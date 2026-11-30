@@ -415,6 +415,28 @@ void main() {
       );
     });
 
+    test('FMT-ZNAME-05: zone names read the same in every language', () {
+      // The database's abbreviation and the offset are not translated; a
+      // full name is, through the resources (FMT-ZNAME-03).
+      for (final text in [
+        r"${at|zone:'Asia/Tokyo'|zoneName}",
+        r"${at|zone:'Asia/Tokyo'|zoneName:narrow}",
+        r"${at|zone:'Asia/Tokyo'|zoneName:full}",
+      ]) {
+        expect(_inLocales(text).values.toSet(), hasLength(1), reason: text);
+      }
+      expect(_inLocales(r"${at|zone:'Asia/Tokyo'|zoneName:narrow}"), {
+        'en': 'UTC+9',
+        'de': 'UTC+9',
+        'fr': 'UTC+9',
+        'ja': 'UTC+9',
+      });
+      expect(
+        _render(r"${at|zone:'Asia/Tokyo'|zoneName}", language: 'ja'),
+        'JST',
+      );
+    });
+
     test(
       'FMT-ZNAME-04: a style other than short, full, narrow is an error',
       () {
