@@ -991,6 +991,46 @@ void main() {
       );
     });
 
+    test('RES-INST-01: isAppResourceProviderInstalled answers without '
+        'throwing or logging, before and after an install', () {
+      final recorder = _RecordingLogOutput();
+      final previous = tomLog.logOutput;
+      tomLog.logOutput = recorder;
+      addTearDown(() => tomLog.logOutput = previous);
+
+      expect(TomTextResourceProvider.isAppResourceProviderInstalled, isFalse);
+      expect(
+        recorder.messages,
+        isEmpty,
+        reason: 'asking is no error: nothing may reach the log',
+      );
+
+      TomTextResourceProvider.setAppResourceProvider(
+        TomTextResourceProvider.from({}),
+      );
+      expect(TomTextResourceProvider.isAppResourceProviderInstalled, isTrue);
+
+      TomTextResourceProvider.clearAppResourceProvider();
+      expect(TomTextResourceProvider.isAppResourceProviderInstalled, isFalse);
+      expect(recorder.messages, isEmpty);
+    });
+
+    test('RES-INST-02: isAppConfigProviderInstalled answers the same way '
+        'for configuration, independently of the text provider', () {
+      final recorder = _RecordingLogOutput();
+      final previous = tomLog.logOutput;
+      tomLog.logOutput = recorder;
+      addTearDown(() => tomLog.logOutput = previous);
+
+      expect(TomConfigResourceProvider.isAppConfigProviderInstalled, isFalse);
+      TomConfigResourceProvider.setAppConfigProvider(
+        TomConfigResourceProvider.from({}),
+      );
+      expect(TomConfigResourceProvider.isAppConfigProviderInstalled, isTrue);
+      expect(TomTextResourceProvider.isAppResourceProviderInstalled, isFalse);
+      expect(recorder.messages, isEmpty);
+    });
+
     test('getAppResources throws before a text provider is installed', () {
       expect(
         () => TomTextResourceProvider.getAppResources(),

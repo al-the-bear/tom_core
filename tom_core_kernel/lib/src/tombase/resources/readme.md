@@ -20,6 +20,11 @@ can answer such a key differently.
 | `TomResourceException` | Raised when a provider is read before one is installed (`resources.text_provider.not_installed`) — a bootstrap bug reported at the first read rather than by rendering the whole UI in raw keys. |
 | `TomTexts` | The texts of a component that is no widget (a service, a controller, a pure-Dart package): constructed inside a scope, it reads an id as `<scope path>.<id>` from the provider, with `{name}` parameters filled. |
 
+Whether one is installed is asked with
+`TomTextResourceProvider.isAppResourceProviderInstalled` (and
+`TomConfigResourceProvider.isAppConfigProviderInstalled`), which neither throw
+nor log.
+
 The app-wide provider is installed once via
 `TomTextResourceProvider.setAppResourceProvider(...)`.
 

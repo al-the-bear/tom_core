@@ -120,6 +120,7 @@ TomTextResourceProvider.from(Map<String, dynamic> resources)
 | -------- | ---- | ----------- |
 | `loader` | `Map<String, dynamic> Function()?` | Optional loader consulted by the default constructor — *every* construction, not just the singleton's. Declares how to build a bundle; setting it installs nothing, and it stays set until something assigns `null`, so later locally-scoped providers are populated from it too. Synchronous by design — see [Loading from an asynchronous source](#loading-from-an-asynchronous-source). |
 | `appResourcesRevision` | `TomInt` | Observable revision counter, incremented whenever the installed bundle changes. Observe it to re-derive text computed from the bundle (see `TomObservableEnum`). |
+| `isAppResourceProviderInstalled` | `bool` | Whether a text provider is installed (static getter). Asks without throwing or logging — `getAppResources` throws an exception that logs itself as an error, because reading before the install is a bootstrap bug and asking is not. For code that installs an empty bundle when the application brought none, or falls back to built-in wording. |
 
 #### Static Methods
 
@@ -189,6 +190,7 @@ TomConfigResourceProvider.from(Map<String, dynamic> resources)
 | Property | Type | Description |
 | -------- | ---- | ----------- |
 | `loader` | `Map<String, dynamic> Function()?` | Optional loader consulted by the default constructor — *every* construction, not just the singleton's. Declares how to build a bundle; setting it installs nothing, and it stays set until something assigns `null`, so later locally-scoped providers are populated from it too. Synchronous by design — see [Loading from an asynchronous source](#loading-from-an-asynchronous-source). |
+| `isAppConfigProviderInstalled` | `bool` | Whether a configuration provider is installed (static getter); asks without throwing or logging, where `getAppConfig` throws. |
 
 #### Static Methods
 

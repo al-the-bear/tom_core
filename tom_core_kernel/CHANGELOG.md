@@ -1,3 +1,16 @@
+## 1.5.0
+
+### Added
+
+- **`TomTextResourceProvider.isAppResourceProviderInstalled`** and
+  **`TomConfigResourceProvider.isAppConfigProviderInstalled`**: whether an
+  application-wide provider is installed, asked without throwing or logging.
+  The only way to find out was to call `getAppResources()` / `getAppConfig()`
+  and catch the `TomResourceException`, which logs itself as an error with a
+  stack trace: right for a read before the install, wrong for a component
+  that only asks (to install an empty bundle when the application brought
+  none, or to show its built-in wording until one is there).
+
 ## 1.4.0
 
 ### Added

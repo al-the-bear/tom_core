@@ -108,6 +108,21 @@ key, which is the intended degradation. Not installing at all is a bootstrap
 bug, and it is reported at the first read rather than rendering the whole UI in
 raw keys.
 
+Reading before the install is the bug; *asking* whether a bundle is installed
+is not, and it neither throws nor logs:
+
+```dart
+if (!TomTextResourceProvider.isAppResourceProviderInstalled) {
+  // A component that can run in an application without a bundle.
+  TomTextResourceProvider.setAppResourceProvider(TomTextResourceProvider.from({}));
+}
+```
+
+`TomConfigResourceProvider.isAppConfigProviderInstalled` asks the same of the
+configuration. Catching the exception of `getAppResources()` instead would
+write an `ERROR` line and a stack trace to the log on every check, because the
+exception logs itself.
+
 Installation is the *only* way a bundle becomes application-wide, and that is
 what keeps `appResourcesRevision` honest: every installed bundle went through
 the one call that bumps the counter. A lazily self-installing lookup could not

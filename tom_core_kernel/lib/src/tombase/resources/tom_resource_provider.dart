@@ -397,6 +397,19 @@ class TomTextResourceProvider {
     _resourceProvider = null;
   }
 
+  /// Whether an application-wide text resource provider is installed.
+  ///
+  /// The question [getAppResources] cannot answer: it throws
+  /// `resources.text_provider.not_installed`, and that exception logs itself
+  /// as an error, because *reading* text before the install is a bootstrap
+  /// bug. *Asking* is not. A component that installs an empty bundle when the
+  /// application brought none, or that shows its built-in wording until a
+  /// bundle is there, asks here; nothing is thrown and nothing is logged.
+  ///
+  /// It answers for this moment only. To follow installs, observe
+  /// [appResourcesRevision], which every install bumps.
+  static bool get isAppResourceProviderInstalled => _resourceProvider != null;
+
   /// Returns the application-wide text resource provider.
   ///
   /// Throws `resources.text_provider.not_installed` when
@@ -411,6 +424,9 @@ class TomTextResourceProvider {
   /// bundle makes every lookup echo its key, which is the intended
   /// degradation. Not installing at all is a bootstrap bug, and this reports
   /// it at the first read rather than rendering the whole UI in raw keys.
+  ///
+  /// Code that only wants to know whether a bundle is there asks
+  /// [isAppResourceProviderInstalled] instead of catching this.
   static TomTextResourceProvider getAppResources() {
     final provider = _resourceProvider;
     if (provider == null) {
@@ -706,6 +722,13 @@ class TomConfigResourceProvider {
   static void clearAppConfigProvider() {
     _configProvider = null;
   }
+
+  /// Whether an application-wide configuration provider is installed.
+  ///
+  /// Asks without throwing or logging, where [getAppConfig] reports a read
+  /// before the install as the bootstrap bug it is. See
+  /// [TomTextResourceProvider.isAppResourceProviderInstalled].
+  static bool get isAppConfigProviderInstalled => _configProvider != null;
 
   /// Returns the application-wide configuration provider.
   ///
