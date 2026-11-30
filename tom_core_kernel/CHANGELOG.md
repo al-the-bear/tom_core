@@ -1,3 +1,53 @@
+## 1.7.0
+
+### Added
+
+- **The structural resolver: `TomResourceHierarchy`**
+  (`resources/tom_resource_hierarchy.dart`). An ordered list of stems is read
+  from a source and merged into one `TomResourceTree` per locale and context
+  path:
+  - each stem with its locale chain, `<stem>`, `<stem>_<language>`,
+    `<stem>_<language>_<COUNTRY>`, JSON or YAML, the last winning, and a
+    later stem winning over an earlier one;
+  - context stems after the plain stems, level by level (`app@EU` for every
+    stem, then `app@EU@Hamburg`), chosen by the context hierarchy
+    `TomResourceContext.setHierarchy(['region', 'city'])` and its values;
+    `TomResourceContext.contextPath` is the path a context selects;
+  - maps merge, a value or a list replaces, `"@remove"` deletes the key from
+    the stems below;
+  - values that begin with `@`: `@ref:key` (absolute, `.x` / `..x` relative,
+    `key@stem` from a named hierarchy, resolved after all merging),
+    `@file:path` (a file's text, relative to the naming file), `@tree:path`
+    (a JSON or YAML tree that may hold `@` values), the spread
+    `"...": "@ref:…"` or a list of `@ref:` / `@tree:` entries (keys of the map
+    win), and `@@` for a text that begins with `@`. They cover the three
+    forms of `processTree`'s `keyName@path@profile` directive.
+
+  A tree is kept per locale and context path, so each request
+  (`TomResourceContext.run`) picks its own. It is built whole or not at all:
+  a missing target or file, a cycle or a malformed directive throws a
+  `TomResourceStructureException` naming the chain, the source, the file and
+  the key, and nothing is kept. Reference: `doc/resources/text_language.md`,
+  "Structure of the resources"; runnable:
+  `example/samples/resources/08_resource_hierarchy_example.dart`.
+- **`TomResourceSource`** (`resources/tom_resource_source.dart`): where trees
+  and files come from, asynchronously (`loadTree(stem, locale)`,
+  `loadFile(path)`), with `TomMemoryResourceSource` and
+  `TomResourceSource.chain` (a database before files, the first answer
+  winning). Files on disk and Flutter assets are sources outside the kernel.
+- **Named hierarchies in texts**: `@{key@tom_default}` reads the text from
+  that hierarchy through the new `hierarchyLookup` of
+  `TomTextTemplate.render` / `renderText` (`TomTextHierarchyLookup`); the
+  imports of such a text stay in its hierarchy. `TomTextTemplate.hierarchyNames`
+  lists the hierarchies a text imports from, and a `TomResourceTree` loads
+  them all.
+
+### Changed
+
+- **New dependency: `yaml` `^3.1.2`**, to read a source's YAML files. Pure
+  Dart, so the kernel still compiles for the web
+  (`tool/check_web_compile.sh`).
+
 ## 1.6.0
 
 ### Added

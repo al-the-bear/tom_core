@@ -50,6 +50,23 @@ class TomResourceContext {
 
   static Map<String, Object?> _application = const {};
 
+  static List<String> _hierarchy = const [];
+
+  /// The context hierarchy: the names whose values select context stems,
+  /// in order (`['region', 'city']`). Empty until [setHierarchy].
+  static List<String> get hierarchy => _hierarchy;
+
+  /// Sets the context hierarchy, once for the whole process.
+  ///
+  /// With `region` = `EU` and `city` = `Hamburg`, a resource hierarchy reads
+  /// after each of its stems the context stems `<stem>@EU` and
+  /// `<stem>@EU@Hamburg` (`TomResourceHierarchy`); a name without a value
+  /// ends the chain at that level. Announced like [setApplication].
+  static void setHierarchy(List<String> names) {
+    _hierarchy = List.unmodifiable(names);
+    TomTextResourceProvider.notifyAppResourcesChanged();
+  }
+
   /// The values, by name. Unmodifiable.
   final Map<String, Object?> values;
 
@@ -66,6 +83,19 @@ class TomResourceContext {
   String? get country {
     final value = values[countryName];
     return value == null ? null : '$value';
+  }
+
+  /// The values of the [hierarchy]'s names, in order, up to the first name
+  /// without a value: the context path that selects the context stems
+  /// (`['EU', 'Hamburg']`).
+  List<String> get contextPath {
+    final path = <String>[];
+    for (final name in _hierarchy) {
+      final value = values[name];
+      if (value == null || '$value'.isEmpty) break;
+      path.add('$value');
+    }
+    return path;
   }
 
   /// The context of the code that asks: the application's values with those
@@ -125,7 +155,10 @@ class TomResourceContext {
 
   /// Forgets the application's values.
   @visibleForTesting
-  static void reset() => _application = const {};
+  static void reset() {
+    _application = const {};
+    _hierarchy = const [];
+  }
 
   @override
   String toString() => 'TomResourceContext($values)';

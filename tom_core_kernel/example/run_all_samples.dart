@@ -169,7 +169,7 @@ Future<void> main() async {
     print('\n${'═' * 70}');
     print('RESOURCES SAMPLES');
     print('═' * 70);
-    resources.run();
+    await resources.run();
     samplesRun++;
 
     // 15. Runtime samples

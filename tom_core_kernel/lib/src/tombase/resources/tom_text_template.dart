@@ -32,6 +32,10 @@ import 'tom_text_functions.dart';
 /// finds the texts an import names.
 typedef TomTextLookup = String? Function(String key);
 
+/// Answers the text stored under a resource key of the named hierarchy
+/// [stem] (`@{key@tom_default}`), or null.
+typedef TomTextHierarchyLookup = String? Function(String key, String stem);
+
 /// Raised when a text cannot be parsed or rendered: a marker that is not
 /// closed, an unknown function, an import that leads back to itself.
 ///
@@ -201,6 +205,10 @@ class TomTextTemplate {
   /// The functions the text calls, as filters or directly.
   Set<String> get functionNames => _collect((c) => c.functions);
 
+  /// The named hierarchies the text imports from (`@{key@tom_default}`):
+  /// what a resolved resource tree loads so these imports can be answered.
+  Set<String> get hierarchyNames => _collect((c) => c.hierarchies);
+
   Set<String> _collect(Set<String> Function(_Names) pick) {
     final names = _Names();
     for (final node in _nodes) {
@@ -215,7 +223,9 @@ class TomTextTemplate {
   ///   (`@{.sibling}`) start from it, and errors name it.
   /// - [params] are the parameters the code passes.
   /// - [lookup] finds the texts imports name; by default the application's
-  ///   [TomTextResourceProvider], when one is installed.
+  ///   [TomTextResourceProvider], when one is installed. [hierarchyLookup]
+  ///   finds those of a named hierarchy (`@{key@tom_default}`); without it
+  ///   such an import is an error (`hierarchy_unavailable`).
   /// - [context] is the resource context, by default
   ///   [TomResourceContext.current]; [language] overrides its language and
   ///   [country] its country. A [language] other than the context's drops
@@ -228,6 +238,7 @@ class TomTextTemplate {
     String? key,
     Map<String, Object?>? params,
     TomTextLookup? lookup,
+    TomTextHierarchyLookup? hierarchyLookup,
     TomResourceContext? context,
     String? language,
     String? country,
@@ -238,6 +249,7 @@ class TomTextTemplate {
         language == null || language == resourceContext.language;
     final run = _Run(
       lookup: lookup ?? _applicationLookup(),
+      hierarchyLookup: hierarchyLookup,
       context: resourceContext.values,
       language: language ?? resourceContext.language,
       country: country ?? (sameLanguage ? resourceContext.country : null),
@@ -257,6 +269,7 @@ class TomTextTemplate {
     String? key,
     Map<String, Object?>? params,
     TomTextLookup? lookup,
+    TomTextHierarchyLookup? hierarchyLookup,
     TomResourceContext? context,
     String? language,
     String? country,
@@ -273,6 +286,7 @@ class TomTextTemplate {
       key: key,
       params: params,
       lookup: lookup,
+      hierarchyLookup: hierarchyLookup,
       context: context,
       language: language,
       country: country,
@@ -306,6 +320,7 @@ class _Names {
   final Set<String> parameters = {};
   final Set<String> contextValues = {};
   final Set<String> functions = {};
+  final Set<String> hierarchies = {};
 }
 
 sealed class _Node {
@@ -413,6 +428,7 @@ class _Import extends _Operand implements _Node {
   @override
   void collect(_Names names, Set<String> locals) {
     for (final alternative in alternatives) {
+      if (alternative.stem != null) names.hierarchies.add(alternative.stem!);
       for (final part in alternative.parts) {
         part.collect(names, locals);
       }
@@ -1049,14 +1065,19 @@ class _Cursor {
 
 /// What one text is rendered with: its key and the parameters in scope.
 class _Scope {
-  const _Scope(this.key, this.params);
+  const _Scope(this.key, this.params, [this.stem]);
   final String? key;
   final Map<String, Object?> params;
+
+  /// The named hierarchy the text came from (`@{key@tom_default}`), whose
+  /// texts its own imports are looked up in; null for the main one.
+  final String? stem;
 }
 
 class _Run {
   _Run({
     required this.lookup,
+    required this.hierarchyLookup,
     required this.context,
     required this.language,
     required this.country,
@@ -1064,6 +1085,7 @@ class _Run {
   });
 
   final TomTextLookup? lookup;
+  final TomTextHierarchyLookup? hierarchyLookup;
   final Map<String, Object?> context;
   final String language;
   final String? country;
@@ -1105,14 +1127,35 @@ class _Run {
   }
 
   /// The text at [key] rendered with [params], or null when there is none.
-  String? renderKey(String key, Map<String, Object?> params, _Scope from) {
-    final source = lookup?.call(key);
+  String? renderKey(
+    String key,
+    Map<String, Object?> params,
+    _Scope from, {
+    String? stem,
+  }) {
+    final String? source;
+    if (stem == null) {
+      source = lookup?.call(key);
+    } else {
+      final find = hierarchyLookup;
+      if (find == null) {
+        _fail(
+          'hierarchy_unavailable',
+          'the text "$key" is read from the hierarchy "$stem", and the text '
+              'is rendered without named hierarchies',
+          from,
+          null,
+        );
+      }
+      source = find(key, stem);
+    }
     if (source == null) return null;
     if (!TomTextTemplate.hasMarkers(source)) return source;
-    if (_chain.contains(key)) {
+    final link = stem == null ? key : '$key@$stem';
+    if (_chain.contains(link)) {
       _fail(
         'import_cycle',
-        'the text imports itself: ${[..._chain, key].join(' -> ')}',
+        'the text imports itself: ${[..._chain, link].join(' -> ')}',
         from,
         null,
       );
@@ -1123,9 +1166,9 @@ class _Run {
     } on TomTextTemplateException catch (e) {
       throw e._at(key);
     }
-    _chain.add(key);
+    _chain.add(link);
     try {
-      return _nodes(template._nodes, _Scope(key, params));
+      return _nodes(template._nodes, _Scope(key, params, stem));
     } on TomTextTemplateException catch (e) {
       throw e._at(key);
     } finally {
@@ -1333,7 +1376,7 @@ class _Run {
           country: country,
           toText: toText,
           renderKey: (key, params) =>
-              renderKey(key, params ?? scope.params, scope),
+              renderKey(key, params ?? scope.params, scope, stem: scope.stem),
         ),
       );
     } on TomTextTemplateException {
@@ -1359,17 +1402,17 @@ class _Run {
       final key = _keyOf(alternative, node, scope);
       if (key == null) continue;
       firstKey ??= key;
-      if (alternative.stem != null) {
+      final stem = alternative.stem ?? scope.stem;
+      if (stem != null && hierarchyLookup == null) {
         _fail(
           'hierarchy_unavailable',
-          'the import ${node.source} names the hierarchy '
-              '"${alternative.stem}"; named hierarchies are not available '
-              'yet',
+          'the import ${node.source} names the hierarchy "$stem", and the '
+              'text is rendered without named hierarchies',
           scope,
           node.position,
         );
       }
-      final text = renderKey(key, scope.params, scope);
+      final text = renderKey(key, scope.params, scope, stem: stem);
       if (text != null) return (text, firstKey);
     }
     return (null, firstKey);

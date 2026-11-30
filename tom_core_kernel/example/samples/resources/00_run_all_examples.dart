@@ -20,16 +20,17 @@ import '04_app_singleton_example.dart' as app_singleton;
 import '05_resource_revision_example.dart' as resource_revision;
 import '06_scoped_texts_example.dart' as scoped_texts;
 import '07_text_language_example.dart' as text_language;
+import '08_resource_hierarchy_example.dart' as resource_hierarchy;
 
 /// Standalone entry point for running resources examples.
-void main() {
+Future<void> main() async {
   bootstrapSamples();
-  run();
+  await run();
 }
 
 /// Run all resources examples.
 /// Called from run_all_samples.dart or can be run standalone via main().
-void run() {
+Future<void> run() async {
   sampleGroupHeader('Resources');
 
   resource_provider.run();
@@ -39,6 +40,7 @@ void run() {
   resource_revision.run();
   scoped_texts.run();
   text_language.run();
+  await resource_hierarchy.run();
 
   sampleGroupFooter('Resources');
 }

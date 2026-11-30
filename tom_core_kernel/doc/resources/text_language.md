@@ -24,6 +24,9 @@ same way.
 - [Repetitions](#repetitions)
 - [Reserved markers](#reserved-markers)
 - [Errors](#errors)
+- [Structure of the resources](#structure-of-the-resources)
+  - [Sources, stems and hierarchies](#sources-stems-and-hierarchies)
+  - [Values that begin with `@`](#values-that-begin-with-)
 - [Writing texts in Dart source](#writing-texts-in-dart-source)
 
 ---
@@ -133,8 +136,12 @@ TomResourceContext.run({'language': 'fr', 'tenant': 'acme'}, () => handle());
   (`a.x -> a.y -> a.x`).
 - **A relative import needs a key.** A text rendered without one
   (`fillTextParams`) cannot import relative to itself.
-- **`@{key@hierarchy}`** names another hierarchy of resource files. It is
-  parsed, and it is an error until hierarchies are available.
+- **`@{key@tom_default}`** reads the text from the named hierarchy
+  `tom_default` ([Structure of the resources](#structure-of-the-resources)).
+  The imports of that text stay in it: its `@{.x}` is a sibling in
+  `tom_default`. A render reads named hierarchies through its
+  `hierarchyLookup`; a `TomResourceTree` loads every hierarchy its texts
+  name and answers them (`(key, stem) => tree.textAt(key, stem: stem)`).
 
 ## Counts and choices
 
@@ -355,7 +362,7 @@ shown with its raw markers. The exception names the resource key of the text
 | `function_failed` | a function that threw, for example on a wrong argument |
 | `import_cycle` | an import that leads back to itself |
 | `relative_import_without_key` | `@{.x}` in a text rendered without a key |
-| `hierarchy_unavailable` | `@{key@hierarchy}` |
+| `hierarchy_unavailable` | `@{key@hierarchy}` in a text rendered without a `hierarchyLookup` |
 | `unreadable_member` | `${a.b}` where `a` is no map, no list and not reflected |
 | `not_a_list` | `%{for}` over a value that is no list |
 | `expression_reserved` | `={ … }` |
@@ -366,7 +373,88 @@ parameter without a value (the marker stays), a missing import (its key), a
 missing text (its key).
 
 `TomTextTemplate.parse(text)` also answers what a text uses, for a checker:
-`parameterNames`, `contextNames` and `functionNames`.
+`parameterNames`, `contextNames`, `functionNames` and `hierarchyNames`.
+
+## Structure of the resources
+
+The markers above work inside one text when it is shown. The **structure** of
+the resources is resolved earlier, once, when a tree is built: which files are
+read, in which order, and the values that begin with `@`. The resolver is
+`TomResourceHierarchy` (`tom_resource_hierarchy.dart`).
+
+### Sources, stems and hierarchies
+
+- **A source** (`TomResourceSource`) answers the tree of a stem in a locale
+  and the content of a file, asynchronously. `TomMemoryResourceSource` holds
+  files in memory; an application writes a source for a database or a remote
+  server; `TomResourceSource.chain([database, files])` asks in order and
+  takes the first answer.
+- **A stem** is the base name of a family of files. `forge_app` is read as
+  `forge_app.json` (the reference), `forge_app_de.json`,
+  `forge_app_de_CH.json`, the last winning. A file may be JSON or YAML
+  (`.json`, `.yaml`, `.yml`).
+- **A hierarchy** is an ordered list of stems, a later one winning:
+  `TomResourceHierarchy(['tom_default', 'forge_shared', 'forge_app'],
+  source: …)`.
+- **Context stems** follow the plain stems when the context hierarchy is set
+  (`TomResourceContext.setHierarchy(['region', 'city'])`) and has values.
+  With `region` = `EU` and `city` = `Hamburg` the order is: every plain stem;
+  then `<stem>@EU` for every stem; then `<stem>@EU@Hamburg` for every stem;
+  each with its locale chain (`forge_app@EU_de.json`). A name without a value
+  ends the chain. The names accumulate, so the Hamburg in the US
+  (`forge_app@US@Hamburg`) stays apart.
+- **Merging:** maps merge key by key; a text, a number or a list replaces
+  what is below it, as does a map laid on a text; `"@remove"` deletes the
+  key from the stems below (a later stem may set it again).
+- **A named hierarchy** is a stem addressed by `@stem` in a reference or an
+  import (`@ref:buttons@tom_default`, `@{mail.hello@tom_default}`). It is
+  loaded with the same locale chain and kept.
+
+`hierarchy.load()` builds the tree for `TomResourceContext.current`: its
+language, country and context path. A tree is kept per locale and context
+path, so a server serving many dealers keeps one per context, and each
+request (`TomResourceContext.run`) picks its own.
+
+### Values that begin with `@`
+
+| Value | Meaning |
+| ----- | ------- |
+| `"@ref:buttons.ok"` | The value at that key: a text or a whole subtree. Resolved after all merging, so a later stem that changes the target shows through. `@ref:.sibling` and `@ref:..up.one` are relative to the key that holds it; `@ref:key@tom_default` reads the named hierarchy. |
+| `"@file:mails/welcome.tpl"` | The file's content as a text, relative to the file that names it. It is a text like any other, so it may hold `${…}` markers. |
+| `"@tree:shared/address.yaml"` | The file read as a tree (JSON or YAML) and placed here. It may hold `@` values itself, relative to its own file. |
+| `"...": "@ref:shared.buttons"` | Spread: the entries of that map are added to this one, and the keys this map already has win. A list is applied in order: `"...": ["@ref:a", "@tree:b.yaml", "@ref:c@tom_default"]`. The `...` key itself does not remain. A relative `@ref:.x` in it is a key of this map. |
+| `"@remove"` | Deletes the key from the stems below. It acts while the stems are merged; a `...` spread is resolved afterwards and may add the key again, so a key kept out of a spread gets a value of its own. |
+| `"@@…"` | A text that really begins with `@`; one `@` is removed (`"@@remove"` is the text `@remove`). |
+
+Any other value that begins with `@` and a name and a colon (`@rfe:x`) is an
+error; other values that begin with `@` (`@D@…`, an e-mail address) are text.
+
+The three forms of the JSON module's `processTree` directive
+(`keyName@path@profile`) each have their form here, the profile being a named
+hierarchy:
+
+| `processTree` | Here |
+| ------------- | ---- |
+| `"..."`: spread the subtree at `path` into the map, without overwriting | `"...": "@ref:path@stem"` |
+| `"@"`: the entry `keyName` of that subtree | `"keyName": "@ref:path.keyName@stem"` |
+| any other value: the whole subtree | `"keyName": "@ref:path@stem"` |
+
+A tree is built whole or not at all. Every directive is resolved into a new
+tree; when one fails, the load throws a `TomResourceStructureException` and
+nothing is kept: the next load reads the sources again, and the trees built
+before stay as they were. Its `kind` is one of:
+
+| Kind | Cause |
+| ---- | ----- |
+| `missing_target` | an `@ref:` whose key does not exist |
+| `missing_file` | an `@file:` or `@tree:` whose file does not exist |
+| `cycle` | a reference that leads back to itself, a file that includes itself, a tree that holds itself |
+| `not_a_map` | a `...` entry that names no map |
+| `unreadable_file` | an `@tree:` file that is no JSON or YAML map |
+| `malformed_directive` | an unknown `@name:`, a `...` entry that is no `@ref:` or `@tree:`, a relative reference that leaves the tree |
+
+The exception names the chain of references or files followed (`chain`), the
+source, the file and the key that hold the directive.
 
 ## Writing texts in Dart source
 

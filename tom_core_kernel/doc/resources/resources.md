@@ -19,6 +19,7 @@ The Resources module provides singleton-based resource management for applicatio
   - [Fallback: key vs. null](#fallback-key-vs-null)
   - [Observing bundle changes](#observing-bundle-changes)
   - [Texts with parameters, and texts outside widgets](#texts-with-parameters-and-texts-outside-widgets)
+  - [Stems, hierarchies and sources](#stems-hierarchies-and-sources)
 - [Usage Examples](#usage-examples)
   - [Loading Resources from JSON Assets](#loading-resources-from-json-assets)
   - [Environment-Specific Configuration](#environment-specific-configuration)
@@ -58,6 +59,15 @@ The Resources module provides singleton-based resource management for applicatio
 | `TomTextScriptScope` | class | What a script of a `!{ … }` marker may read. |
 | `TomTextLookup` | typedef | Answers the text stored under a key, or null: where the engine finds imported texts. |
 | `TomTextFunction` | typedef | A function a text calls by name. |
+| `TomTextHierarchyLookup` | typedef | Answers the text under a key of a named hierarchy (`@{key@stem}`), or null. |
+| `TomResourceSource` | class | Where resource trees and files come from, asynchronously: `loadTree(stem, locale)` and `loadFile(path)`; `chain` asks several in order. |
+| `TomMemoryResourceSource` | class | Resource files held in memory, by path: trees or texts. |
+| `TomChainedResourceSource` | class | Several sources asked in order; the first that has a tree or file answers it. |
+| `TomResourceDocument` | class | A tree a source loaded, with its file and source. |
+| `TomResourceFile` | class | A file a source loaded: its text, path and source. |
+| `TomResourceHierarchy` | class | An ordered list of stems, each with its locale chain and context stems, merged into one resolved tree per locale and context path. |
+| `TomResourceTree` | class | A tree resolved for one locale and context path, with the named hierarchies it uses. |
+| `TomResourceStructureException` | class | A structural directive that cannot be resolved: a missing target or file, a cycle, a malformed directive; names the chain, source, file and key. |
 
 The module consists of two main providers:
 
@@ -568,6 +578,38 @@ reference.
 Runnable: `example/samples/resources/06_scoped_texts_example.dart`,
 `example/samples/resources/07_text_language_example.dart`.
 
+### Stems, hierarchies and sources
+
+The resources of an application are read from **stems**: base names of a
+family of files. A stem `forge_app` is read as `forge_app.json` (the
+reference), then `forge_app_de.json`, then `forge_app_de_CH.json`, the last
+winning; JSON and YAML are both read. A **`TomResourceHierarchy`** is an
+ordered list of stems, a later stem winning (Tom Core's captions, then a
+family of applications, then the application):
+
+```dart
+final hierarchy = TomResourceHierarchy(
+  ['tom_default', 'forge_shared', 'forge_app'],
+  source: TomResourceSource.chain([databaseSource, fileSource]),
+);
+final tree = await hierarchy.load(); // for TomResourceContext.current
+tree.textAt('dialog.ok');
+```
+
+- **Sources** (`TomResourceSource`) answer the tree of a stem in a locale
+  and the content of a file, asynchronously. `TomMemoryResourceSource` holds
+  files in memory; `TomResourceSource.chain` asks several sources and takes
+  the first answer, so a database can override files.
+- **Context stems** follow the plain stems when a context hierarchy is set
+  (`TomResourceContext.setHierarchy(['region', 'city'])`) and has values:
+  `forge_app@EU`, then `forge_app@EU@Hamburg`, each with its locale chain.
+- **Values that begin with `@`** are resolved when the tree is built:
+  `@ref:key` (the value at another key), `@file:path` (a file's text),
+  `@tree:path` (a file's tree), the `...` spread and `@remove`. The
+  reference is [text_language.md](text_language.md#structure-of-the-resources).
+- The tree is kept per locale and context path; a failure throws a
+  `TomResourceStructureException` and keeps nothing.
+
 ## Usage Examples
 
 ### Loading Resources from JSON Assets
@@ -860,13 +902,14 @@ placeholder.
 
 | Dependency | Kind | Imported by | For |
 | ---------- | ---- | ----------- | --- |
-| `dart:async` | dart | `tom_resource_context.dart`, `tom_text_formats.dart` | `Zone` and `runZoned`, which carry a request's context values; `unawaited` for the date data, which loads at once |
-| `dart:convert` | dart | `tom_text_functions.dart` | `jsonEncode` and `utf8` for the `json` and `cutBytes` functions |
+| `dart:async` | dart | `tom_resource_context.dart`, `tom_resource_hierarchy.dart`, `tom_text_formats.dart` | `Zone` and `runZoned`, which carry a request's context values; `unawaited` for the date data, which loads at once, and for the cache of built trees |
+| `dart:convert` | dart | `tom_resource_source.dart`, `tom_text_functions.dart` | `jsonEncode` and `utf8` for the `json` and `cutBytes` functions; `jsonDecode` for a source's JSON files |
 | `intl` | package | `tom_text_formats.dart` | the locale data of the `number`, `currency`, `percent`, `date`, `time` and `dateTime` functions |
 | `meta` | package | `tom_resource_context.dart`, `tom_resource_provider.dart`, `tom_text_functions.dart`, `tom_text_template.dart` | `@visibleForTesting` only; no runtime behaviour |
 | `timezone` | package | `tom_text_formats.dart` | `TZDateTime`, the value `zone` and `now` answer: an instant shown in a zone |
 | `tom_basics` | package | `tom_resource_provider.dart` | `tomLog`, for the one warning the resolvers emit — a key held in both shapes; see [A literal dotted key](#a-literal-dotted-key-and-the-same-key-in-both-shapes) |
-| [json](../json/json.md) | module | `tom_resource_provider.dart` | `lookupObjectInTree`, the tree walk behind every dotted-path lookup |
+| `yaml` | package | `tom_resource_source.dart` | reading a source's YAML files (`forge_app.yaml`, `@tree:address.yaml`) |
+| [json](../json/json.md) | module | `tom_resource_hierarchy.dart`, `tom_resource_provider.dart` | `lookupObjectInTree`, the tree walk behind every dotted-path lookup; `mergeMapsOneSided` and `deepCopyJsonTree` (with its cycle check), which a hierarchy merges and copies its trees with |
 | [little_things](../little_things/little_things.md) | module | `tom_resource_provider.dart`, `tom_text_template.dart` | `TomException`, the base of `TomResourceException` |
 | [observable](../observable/observable.md) | module | `tom_resource_provider.dart`, `tom_text_formats.dart` | it is what carries a bundle change to everything derived from the bundle, so a locale switch reaches bound widgets at all; and `TomObject`, whose value a number or date function formats |
 | [reflection](../reflection/reflection.md) | module | `tom_text_template.dart` | `tomReflector`, to read a member of a reflected object (`${order.total}`) |

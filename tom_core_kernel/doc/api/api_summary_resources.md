@@ -21,13 +21,23 @@ loader functions.
   - [TomResourceContext](#tomresourcecontext)
   - [TomTextScriptEvaluator](#tomtextscriptevaluator)
   - [TomTextScriptScope](#tomtextscriptscope)
+  - [TomResourceSource](#tomresourcesource)
+  - [TomMemoryResourceSource](#tommemoryresourcesource)
+  - [TomChainedResourceSource](#tomchainedresourcesource)
+  - [TomResourceDocument](#tomresourcedocument)
+  - [TomResourceFile](#tomresourcefile)
+  - [TomResourceHierarchy](#tomresourcehierarchy)
+  - [TomResourceTree](#tomresourcetree)
+  - [TomResourceStructureException](#tomresourcestructureexception)
 - [Loading from an Asynchronous Source](#loading-from-an-asynchronous-source)
 - [Global Functions and Constants](#global-functions-and-constants)
 
 ## Overview
 
 Sources: `lib/src/tombase/resources/tom_resource_context.dart`,
+`lib/src/tombase/resources/tom_resource_hierarchy.dart`,
 `lib/src/tombase/resources/tom_resource_provider.dart`,
+`lib/src/tombase/resources/tom_resource_source.dart`,
 `lib/src/tombase/resources/tom_text_functions.dart`,
 `lib/src/tombase/resources/tom_text_template.dart`,
 `lib/src/tombase/resources/tom_texts.dart`.
@@ -81,6 +91,7 @@ call that bumps it. An application with no bundle installs an empty one.
 TomBaseException
   └── TomException
         └── TomResourceException
+              └── TomResourceStructureException
 
 TomTextResourceProvider
 
@@ -103,6 +114,18 @@ TomResourceContext
 TomTextScriptEvaluator   (interface)
 
 TomTextScriptScope
+
+TomResourceSource   (abstract)
+  ├── TomMemoryResourceSource
+  └── TomChainedResourceSource
+
+TomResourceDocument
+
+TomResourceFile
+
+TomResourceHierarchy
+
+TomResourceTree
 ```
 
 ## Classes
@@ -312,7 +335,7 @@ Parses `source`, or answers the template kept from the last time. Throws a
 
 | Method | Signature | Description |
 | ------ | --------- | ----------- |
-| `renderText` | `static String renderText(String source, {String? key, Map<String, Object?>? params, TomTextLookup? lookup, TomResourceContext? context, String? language, String? country, String Function(Object? value)? valueToText})` | Parses `source` (once) and renders it. A text without a marker is answered as it is. |
+| `renderText` | `static String renderText(String source, {String? key, Map<String, Object?>? params, TomTextLookup? lookup, TomTextHierarchyLookup? hierarchyLookup, TomResourceContext? context, String? language, String? country, String Function(Object? value)? valueToText})` | Parses `source` (once) and renders it. A text without a marker is answered as it is. |
 | `hasMarkers` | `static bool hasMarkers(String source)` | Whether `source` holds anything the engine reads. |
 | `clearCache` | `@visibleForTesting static void clearCache()` | Forgets every parsed template. |
 
@@ -325,12 +348,13 @@ Parses `source`, or answers the template kept from the last time. Throws a
 | `parameterNames` | `Set<String>` | The parameters the text reads, loop variables left out. |
 | `contextNames` | `Set<String>` | The context values the text reads. |
 | `functionNames` | `Set<String>` | The functions the text calls. |
+| `hierarchyNames` | `Set<String>` | The named hierarchies the text imports from (`@{key@tom_default}`). |
 
 #### Methods
 
 | Method | Signature | Description |
 | ------ | --------- | ----------- |
-| `render` | `String render({String? key, Map<String, Object?>? params, TomTextLookup? lookup, TomResourceContext? context, String? language, String? country, String Function(Object? value)? valueToText})` | Renders the text. `key` is the resource key it was read from (relative imports start there, errors name it); `lookup` finds imported texts (default: the application's provider, when installed); `context` defaults to `TomResourceContext.current`; `language` overrides its language and `country` its country. Another language than the context's drops the context's country unless `country` names one. Language and country are the locale numbers and dates are formatted for. |
+| `render` | `String render({String? key, Map<String, Object?>? params, TomTextLookup? lookup, TomTextHierarchyLookup? hierarchyLookup, TomResourceContext? context, String? language, String? country, String Function(Object? value)? valueToText})` | Renders the text. `key` is the resource key it was read from (relative imports start there, errors name it); `lookup` finds imported texts (default: the application's provider, when installed), `hierarchyLookup` those of a named hierarchy (`@{key@stem}`; without it such an import is a `hierarchy_unavailable` error); `context` defaults to `TomResourceContext.current`; `language` overrides its language and `country` its country. Another language than the context's drops the context's country unless `country` names one. Language and country are the locale numbers and dates are formatted for. |
 
 ### TomTextTemplateException
 
@@ -403,12 +427,15 @@ application, or for one request in a zone.
 | `setApplication` | `static void setApplication(Map<String, Object?> values)` | Sets the application's values, replacing those set before and keeping the locale unless `values` names it. Announces the change like a new text bundle. |
 | `setLocale` | `static void setLocale(String language, [String? country])` | Sets the application's language and country. |
 | `run` | `static T run<T>(Map<String, Object?> values, T Function() body)` | Runs `body` with `values` laid over the current context, carried by the zone. |
-| `reset` | `@visibleForTesting static void reset()` | Forgets the application's values. |
+| `setHierarchy` | `static void setHierarchy(List<String> names)` | Sets the context hierarchy for the whole process (`['region', 'city']`): the names whose values select context stems. Announced like `setApplication`. |
+| `hierarchy` | `static List<String> get hierarchy` | The context hierarchy; empty until set. |
+| `reset` | `@visibleForTesting static void reset()` | Forgets the application's values and the context hierarchy. |
 | `values` | `final Map<String, Object?> values` | The values, by name; unmodifiable. |
 | `operator []` | `Object? operator [](String name)` | The value of that name, or `null`. |
 | `has` | `bool has(String name)` | Whether a value of that name is set. |
 | `language` | `String get language` | The language code; `en` when none was set. |
 | `country` | `String? get country` | The country code, or `null`. |
+| `contextPath` | `List<String> get contextPath` | The values of the hierarchy's names, in order, up to the first without a value (`['EU', 'Hamburg']`). |
 | `languageName`, `countryName`, `defaultLanguage` | `static const String` | `language`, `country`, `en`. |
 
 ### TomTextScriptEvaluator
@@ -424,6 +451,102 @@ application installs one as `TomTextTemplate.scriptEvaluator`.
 
 What a script may read: `key` (`String?`), `params` and `context`
 (`Map<String, Object?>`), `language` (`String`).
+
+### TomResourceSource
+
+`abstract class`. Where resource trees and files come from, asynchronously. A
+database or a remote server is a source an application writes; files on disk
+and Flutter assets are sources outside the kernel.
+
+| Member | Signature | Description |
+| ------ | --------- | ----------- |
+| `name` | `String get name` | The name errors use for the source. |
+| `loadTree` | `Future<TomResourceDocument?> loadTree(String stem, String? locale)` | The tree of `stem` in `locale` (`de`, `de_CH`; `null` for the reference), or `null`. By default the file `<stem>[_<locale>]` with `.json`, `.yaml` or `.yml`, read through `loadFile`. |
+| `loadFile` | `Future<TomResourceFile?> loadFile(String path)` | The file at `path`, or `null`. |
+| `treeExtensions` | `static const List<String> treeExtensions` | `.json`, `.yaml`, `.yml`, in the order they are tried. |
+| `parseTree` | `static Map<String, dynamic> parseTree(String content, String path)` | `content` as a tree: YAML for `.yaml` / `.yml`, JSON otherwise; a file that is no map or cannot be read throws a `TomResourceException` naming `path`. |
+| `resolvePath` | `static String resolvePath(String from, String path)` | `path` relative to the directory of the file `from`, with `.` and `..` resolved; an absolute path is kept. |
+| `chain` | `static TomResourceSource chain(List<TomResourceSource> sources)` | A source asking `sources` in order and taking the first answer. |
+
+### TomMemoryResourceSource
+
+Resource files held in memory, by path: a tree (`Map`) or a text (`String`,
+parsed by its extension when a tree is asked for).
+
+| Member | Signature | Description |
+| ------ | --------- | ----------- |
+| constructor | `TomMemoryResourceSource(Map<String, Object> files, {String name = 'memory'})` | The files, by path. |
+| `put` | `void put(String path, Object content)` | Adds or replaces a file. |
+| `remove` | `void remove(String path)` | Removes a file. |
+
+### TomChainedResourceSource
+
+Several sources asked in order; the first that has a tree or file answers.
+
+| Member | Signature | Description |
+| ------ | --------- | ----------- |
+| constructor | `TomChainedResourceSource(List<TomResourceSource> sources)` | The chain, the first asked first. |
+| `sources` | `final List<TomResourceSource> sources` | The sources; unmodifiable. |
+
+### TomResourceDocument
+
+A tree a source loaded: `tree` (`Map<String, dynamic>`), `file` (`String`, the
+path relative `@file:` / `@tree:` values start from, and what errors name) and
+`source` (`String`, the source's name).
+
+### TomResourceFile
+
+A file a source loaded: `content`, `path` and `source` (`String`).
+
+### TomResourceHierarchy
+
+An ordered list of stems read from a source and merged into one
+`TomResourceTree` per locale and context path. Each stem brings its locale
+chain (`<stem>`, `<stem>_<language>`, `<stem>_<language>_<COUNTRY>`), then the
+context stems follow, level by level (`<stem>@EU` for every stem, then
+`<stem>@EU@Hamburg`). Maps merge, a value or a list replaces, `@remove`
+deletes; then the `@` directives are resolved. A failure throws a
+`TomResourceStructureException` and keeps nothing.
+
+| Member | Signature | Description |
+| ------ | --------- | ----------- |
+| constructor | `TomResourceHierarchy(List<String> stems, {required TomResourceSource source})` | The stems, the last winning. |
+| `stems` | `final List<String> stems` | The stems; unmodifiable. |
+| `source` | `final TomResourceSource source` | Where trees and files come from. |
+| `load` | `Future<TomResourceTree> load({TomResourceContext? context})` | The tree for the context's language, country and context path (default `TomResourceContext.current`); built on first use and kept. |
+| `loadFor` | `Future<TomResourceTree> loadFor({required String language, String? country, List<String> contextPath = const []})` | The tree for that locale and context path; built on first use and kept. Named hierarchies are kept per locale chain. |
+| `stemsFor` | `List<String> stemsFor(List<String> contextPath)` | The stems read for `contextPath`, in order. |
+| `clearCache` | `void clearCache()` | Forgets every tree built, named hierarchies included. |
+| `localeChain` | `static List<String?> localeChain(String language, String? country)` | `[null, language, language_COUNTRY]`, the reference first. |
+
+### TomResourceTree
+
+A resource tree resolved for one locale and context path.
+
+| Member | Signature | Description |
+| ------ | --------- | ----------- |
+| `values` | `final Map<String, dynamic> values` | The merged, resolved tree. |
+| `language`, `country` | `final String language`, `final String? country` | The locale it was resolved for. |
+| `contextPath` | `final List<String> contextPath` | The context path its context stems were chosen by. |
+| `files` | `final List<String> files` | The files merged, in order, as `<source>:<file>`. |
+| `hierarchyNames` | `Set<String> get hierarchyNames` | The named hierarchies loaded with it. |
+| `valueAt` | `Object? valueAt(String key, {String? stem})` | The value at the dotted key, of the named hierarchy `stem` when given. |
+| `textAt` | `String? textAt(String key, {String? stem})` | The text at the key, or `null` for no value or a value that is no text. Passed as `TomTextTemplate.render`'s `lookup` and, as `(key, stem) => tree.textAt(key, stem: stem)`, its `hierarchyLookup`. |
+
+### TomResourceStructureException
+
+- **Extends:** `TomResourceException`
+
+A structural directive that cannot be resolved. Error key
+`resources.structure.<kind>`.
+
+| Property | Type | Description |
+| -------- | ---- | ----------- |
+| `kind` | `String` | `missing_target`, `missing_file`, `cycle`, `not_a_map`, `unreadable_file` or `malformed_directive`. |
+| `detail` | `String` | The problem in words, without the place. |
+| `resourceKey` | `String?` | The resource key that holds the directive (`key@stem` in a named hierarchy). |
+| `file`, `source` | `String?` | The file that holds it and its source. |
+| `chain` | `List<String>` | The references or files followed to get there, the first one first. |
 
 ## Loading from an Asynchronous Source
 
@@ -459,4 +582,5 @@ application: `rootBundle.loadString` in Flutter,
 | ---- | ----------- | ----------- |
 | `fillTextParams` | `String fillTextParams(String text, Map<String, Object?>? params, {String Function(Object? value)? valueToText})` | `text` rendered with `params` in the text language: each `${name}` replaced by its value (shown as `valueToText` answers, default `toString()`), every other marker carried out. A parameter without a value stays as written; an inserted value is never rendered again; braces without a prefix are text. The text has no key, so it cannot import relative to itself. |
 | `TomTextLookup` | `typedef TomTextLookup = String? Function(String key)` | Answers the text stored under a key, or `null`: where the engine finds imported texts. |
+| `TomTextHierarchyLookup` | `typedef TomTextHierarchyLookup = String? Function(String key, String stem)` | Answers the text under a key of the named hierarchy `stem` (`@{key@tom_default}`), or `null`. |
 | `TomTextFunction` | `typedef TomTextFunction = Object? Function(List<Object?> args, TomTextFunctionContext context)` | A function a text calls by name; as a filter it receives the value on its left first. |

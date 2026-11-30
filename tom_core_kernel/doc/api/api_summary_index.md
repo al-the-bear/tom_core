@@ -27,7 +27,7 @@ declarations are omitted.
 | Offline | [api_summary_offline.md](api_summary_offline.md) | Server entities cached on the device: the storage-engine contract, the device-side repository with its queue of pending changes, the sync protocol, the sync engine with conflict resolution, the protocol's in-memory reference server, and the protocol as a remote API with its HTTP transport. |
 | Preferences | [api_summary_preferences.md](api_summary_preferences.md) | Well-known preference keys, wire DTOs, the value codec, and the `/preferences` API declaration; the notification-preference keys and the `/notification-preferences` API declaration. |
 | Reflection | [api_summary_reflection.md](api_summary_reflection.md) | The kernel reflector, reflection info, and JSON (de)serialization via mirrors. |
-| Resources | [api_summary_resources.md](api_summary_resources.md) | Text and config resource providers over a JSON tree. |
+| Resources | [api_summary_resources.md](api_summary_resources.md) | Text and config resource providers over a JSON tree; the text language; hierarchies of stems from sources. |
 | Scheduling | [api_summary_scheduling.md](api_summary_scheduling.md) | Schedules, job definitions, the persistent run store, the lease lock, and the scheduler. |
 | Scope IDs | [api_summary_scope_ids.md](api_summary_scope_ids.md) | Hierarchical scope identity, scope-path building, and zone-scoped builders. |
 | Security | [api_summary_security.md](api_summary_security.md) | Principals/ACIs, access controls, authorization state machine, resource roles, bearer auth. |
@@ -339,6 +339,15 @@ declarations are omitted.
 | `TomTextScriptEvaluator` | abstract interface class | Evaluates the scripts of `!{ … }` markers; installed by an application. |
 | `TomTextScriptScope` | class | What a script of a `!{ … }` marker may read. |
 | `TomTextLookup` | typedef | Answers the text stored under a key, or null. |
+| `TomTextHierarchyLookup` | typedef | Answers the text under a key of a named hierarchy, or null. |
+| `TomResourceSource` | class | Where resource trees and files come from, asynchronously; `chain` asks several in order. |
+| `TomMemoryResourceSource` | class | Resource files held in memory, by path. |
+| `TomChainedResourceSource` | class | Several sources asked in order; the first answer wins. |
+| `TomResourceDocument` | class | A tree a source loaded, with its file and source. |
+| `TomResourceFile` | class | A file a source loaded. |
+| `TomResourceHierarchy` | class | Stems with their locale chain and context stems, merged into one resolved tree per locale and context path. |
+| `TomResourceTree` | class | A tree resolved for one locale and context path. |
+| `TomResourceStructureException` | class | A structural directive that cannot be resolved; names the chain, source, file and key. |
 | `TomTextFunction` | typedef | A function a text calls by name. |
 
 ### Scheduling (`lib/src/tombase/scheduling/`)
