@@ -1,0 +1,10 @@
+{
+  "rename_demo": {
+    "rename": {
+      "renameDialog": {},
+      "nameField": { "tags": ["edit"] },
+      "cancelButton": {},
+      "renameButton": { "tags": ["edit"] }
+    }
+  }
+}

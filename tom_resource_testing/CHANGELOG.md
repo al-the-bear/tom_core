@@ -1,0 +1,41 @@
+# Changelog
+
+## 0.2.0
+
+### Changed
+
+- **Renamed from `tom_text_testing` to `tom_resource_testing`**: the package
+  now checks every resource file of a package, the texts and the
+  authorization file. Import `package:tom_resource_testing/tom_resource_testing.dart`.
+- The text check no longer reads `<package>_auth.json` as another language's
+  file.
+- `TextElementKind.interactive` marks the kinds an authorization file must
+  declare; the kinds table has the `Editor` kind (`title`, `description`).
+
+### Added
+
+- **The authorization coverage check** of the workspace guideline
+  `ui_authorization.md`: `checkAuthCoverage` / `expectAuthCoverage`, its
+  findings (`AuthCoverageKind`, `AuthCoverageReport`, `AuthCoverageFailure`)
+  and `authResourcePath`.
+- **`withAuthGrades`** with `GradesAuthorizationAdapter`: fixed grades (exact
+  paths, `prefix.*`, `*`) installed for a test body, the previous adapter put
+  back afterwards.
+- **`PackageAuth`**: a package's authorization file read as Tom Core's
+  `TomCatalogueAuthorization` under the package name, with `withPolicy` and
+  `adapterFor(roles, policy:)`.
+
+## 0.1.0
+
+### Added
+
+- **`PackageTexts`**: a package's `lib/resources/<package-name>_<language>.json`
+  loaded, mounted under the package scope or any scope path (`mountedAt`,
+  `install`, `installAt`), and a body run in that scope (`run`);
+  `withPackageTexts`, `mountTexts`, `mergeTexts`, `installTexts`,
+  `clearTexts`, `runInScopePath`.
+- **The coverage check** of the workspace's internationalisation guideline:
+  `checkTextCoverage` / `expectTextCoverage` with `TextIdCarrier`,
+  `AllowedLiteral`, the findings (`TextCoverageKind`) and the element kinds of
+  the guideline's suffix table (`TextElementKinds.standard`).
+- `DartSource`: the lexical reading of a Dart file the check rests on.

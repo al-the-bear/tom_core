@@ -1,4 +1,4 @@
-# tom_text_testing
+# tom_resource_testing
 
 > **Attribution.** The Tom Framework is developed by Peter Nicolai Alexis Kyaw.
 > These packages are BSD-3-Clause licensed and published on pub.dev.
@@ -10,10 +10,10 @@
 > break you. Expect the public surface to shift without notice. Not recommended
 > for production use yet.
 
-Test support for internationalised Tom packages: a package's texts loaded from
-its resource file and installed as Tom Core's text resources under the scope an
-application mounts it under, and the coverage check that holds the resource
-files and the code to each other.
+Test support for a Tom package's resource files: its texts loaded and installed
+as Tom Core's text resources under the scope an application mounts it under,
+its authorization grades installed for a test, and the coverage checks that hold
+the text files, the authorization file and the code to each other.
 
 ## Overview
 
@@ -33,6 +33,14 @@ use to follow them:
 - **`expectTextCoverage`** runs the coverage check and fails the test naming
   every finding with its file, line, id and key; `checkTextCoverage` answers
   the report instead.
+- **`expectAuthCoverage`** does the same for the package's authorization file,
+  `lib/resources/<package-name>_auth.json` (the workspace guideline
+  `_agent_guidelines/ui_authorization.md`); `checkAuthCoverage` answers the
+  report.
+- **`withAuthGrades`** runs a body with fixed grades installed as Tom Core's
+  authorization and puts the previous adapter back; **`PackageAuth`** reads
+  the package's authorization file as Tom Core's `TomCatalogueAuthorization`,
+  mounted under the package name, with or without a policy.
 
 Pure Dart on `tom_core_kernel` only: Flutter and pure-Dart packages take it as
 a dev dependency alike. It takes no test framework (a failed check throws,
@@ -80,6 +88,37 @@ and the same component mounted elsewhere, as the guideline asks once per
 component: `texts.installAt(['files', 'workbench.explorer'])`, then
 `runInScopePath('workbench.explorer', () => RenameDialog(...))`.
 
+`test/auth_coverage_test.dart`, one test:
+
+```dart
+void main() {
+  test('authorization and code agree', () => expectAuthCoverage('my_package'));
+}
+```
+
+A widget test of the grades a component shows (paths under the package name,
+the scope a test constructs in; a key may be a pattern, `prefix.*` or `*`):
+
+```dart
+testWidgets('a viewer sees Rename disabled', (tester) async {
+  await withAuthGrades({
+    'my_package.rename.renameButton': TomAuthState.disabled,
+  }, () async {
+    await tester.pumpWidget(MaterialApp(home: texts.run(() => RenameDialog(...))));
+    // ...
+  });
+});
+```
+
+or under a policy, from the package's own file:
+
+```dart
+TomAuthorization.adapter = PackageAuth.load('my_package').adapterFor(
+  ['viewer'],
+  policy: {'roles': {'viewer': {'fallback': 'default', 'tags': {'edit': 'read'}}}},
+);
+```
+
 ## The coverage check
 
 `checkTextCoverage(packageName)` reads `lib/resources/` and every Dart file of
@@ -110,10 +149,34 @@ trail, assertion, error and exception, key, `RegExp` and `Uri` calls
 `allowedLiterals`, each with its reason. `checkLiterals: false` skips the
 literal check for a package not migrated yet.
 
+## The authorization coverage check
+
+`checkAuthCoverage(packageName)` reads `lib/resources/<package>_auth.json` and
+every Dart file of `lib/`, finding ids by the same carriers (a carrier whose
+literal includes a key names the element without it,
+`actions.saveAction.label` → `actions.saveAction`), and reports:
+
+| Kind | What |
+| --- | --- |
+| `undeclared` | an interactive element the code names that the file does not declare: a kind with `interactive` in `TextElementKinds.standard` (buttons, fields, selects, toggles, sliders, dialogs, tiles, chips, tabs, actions, views and panels, editors) |
+| `unusedDeclaration` | a declared element (a name with a type suffix) no code names |
+| `noSuffix` | a declared leaf whose name ends in no type suffix |
+| `unknownGrade`, `unknownTag` | a `default` that is no grade, a tag outside `TomAuthTags.all` |
+| `shape` | the top level is not the package name alone, a node that is no object, `tags` that is no list, a dotted name, `default` or `tags` on the package block; or no file while the code names interactive elements |
+| `nonLiteralId`, `packageName` | an id written with an interpolation, or one naming the package |
+
+Texts, tooltips, badges and messages need no declaration: they follow the
+element they belong to. A package whose code names no interactive element
+needs no file. The element names of the kinds table are the ones Tom Core's
+`TomUiElementNames` knows, held equal by a test.
+
 ## Tests
 
-`test/fixtures/rename_demo` is the guideline's worked example, verbatim, and
-passes the check; `test/fixtures/broken_demo` breaks every rule once.
+`test/fixtures/rename_demo` is the guidelines' worked example, verbatim, and
+passes both checks; `test/fixtures/broken_demo` and
+`test/fixtures/broken_auth_demo` break every rule of the text check and of the
+authorization check once; `no_auth_demo` and `plain_demo` are a package that
+needs an authorization file and one that does not.
 `test/worked_example_test.dart` holds the fixture to the guideline.
 
 ---

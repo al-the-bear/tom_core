@@ -1,0 +1,17 @@
+{
+  "broken_auth_demo": {
+    "panel": {
+      "okButton": {},
+      "openButton": { "default": "hidden" },
+      "deleteButton": { "tags": ["edit", "danger"] },
+      "copyButton": { "tags": "edit" },
+      "oldButton": {},
+      "stuff": {},
+      "helpButton": "none",
+      "a.bButton": {}
+    },
+    "actions": {
+      "runAction": { "tags": ["edit"] }
+    }
+  }
+}

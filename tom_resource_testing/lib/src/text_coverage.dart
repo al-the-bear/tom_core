@@ -68,6 +68,53 @@ class TextIdCarrier {
   String toString() => name != null ? '$name:' : '$callPattern(';
 }
 
+/// An id literal a carrier found in a source file (shared by the text and
+/// the authorization coverage checks; not exported).
+class FoundIdLiteral {
+  FoundIdLiteral(this.carrier, this.match, this.literal);
+
+  /// The carrier that found it.
+  final TextIdCarrier carrier;
+
+  /// The carrier's match in [DartSource.masked], ending at the literal.
+  final Match match;
+
+  /// The literal.
+  final DartStringLiteral literal;
+
+  /// Its value with each interpolation written as `${}`.
+  String get shownValue =>
+      literal.value.replaceAll(DartStringLiteral.interpolationMark, r'${}');
+}
+
+/// Every id literal [carriers] find in [source], carrier by carrier.
+List<FoundIdLiteral> findIdLiterals(
+  DartSource source,
+  List<TextIdCarrier> carriers,
+) => [
+  for (final carrier in carriers)
+    for (final match in carrier._regExp.allMatches(source.masked))
+      if (source.literalAt(match.end) case final literal?)
+        FoundIdLiteral(carrier, match, literal),
+];
+
+/// The Dart files of [root]`/lib`, generated files left out, sorted.
+List<File> libDartFiles(String root) {
+  final lib = Directory('$root/lib');
+  if (!lib.existsSync()) return [];
+  return lib
+      .listSync(recursive: true)
+      .whereType<File>()
+      .where(
+        (f) =>
+            f.path.endsWith('.dart') &&
+            !f.path.endsWith('.g.dart') &&
+            !f.path.endsWith('.freezed.dart'),
+      )
+      .toList()
+    ..sort((a, b) => a.path.compareTo(b.path));
+}
+
 /// A string literal in `lib/` that the check would report as user-visible
 /// but that is not, with the reason.
 class AllowedLiteral {
@@ -507,56 +554,37 @@ class _Check {
 
   List<_Use> _scanCode() {
     final uses = <_Use>[];
-    final lib = Directory('$root/lib');
-    if (!lib.existsSync()) return uses;
-    final files =
-        lib
-            .listSync(recursive: true)
-            .whereType<File>()
-            .where(
-              (f) =>
-                  f.path.endsWith('.dart') &&
-                  !f.path.endsWith('.g.dart') &&
-                  !f.path.endsWith('.freezed.dart'),
-            )
-            .toList()
-          ..sort((a, b) => a.path.compareTo(b.path));
+    final files = libDartFiles(root);
     final usedAllowances = <AllowedLiteral>{};
     for (final file in files) {
       final relative = _relative(file.path);
       final source = DartSource.parse(file.readAsStringSync());
       final idLiterals = <int>{};
-      for (final carrier in carriers) {
-        for (final match in carrier._regExp.allMatches(source.masked)) {
-          final literal = source.literalAt(match.end);
-          if (literal == null) continue;
-          idLiterals.add(literal.start);
-          if (literal.interpolated) {
-            _add(
-              TextCoverageKind.nonLiteralId,
-              relative,
-              'an id with an interpolation; write each id as one literal '
-              '(a switch answers the literal ids)',
-              line: literal.line,
-              id: literal.value.replaceAll(
-                DartStringLiteral.interpolationMark,
-                r'${}',
-              ),
-            );
-            continue;
-          }
-          uses.add(
-            _Use(
-              literal.value,
-              relative,
-              literal.line,
-              carrier,
-              carrier.paramsArgument == null
-                  ? null
-                  : _params(source, match, carrier.paramsArgument!),
-            ),
+      for (final found in findIdLiterals(source, carriers)) {
+        final literal = found.literal;
+        idLiterals.add(literal.start);
+        if (literal.interpolated) {
+          _add(
+            TextCoverageKind.nonLiteralId,
+            relative,
+            'an id with an interpolation; write each id as one literal '
+            '(a switch answers the literal ids)',
+            line: literal.line,
+            id: found.shownValue,
           );
+          continue;
         }
+        uses.add(
+          _Use(
+            literal.value,
+            relative,
+            literal.line,
+            found.carrier,
+            found.carrier.paramsArgument == null
+                ? null
+                : _params(source, found.match, found.carrier.paramsArgument!),
+          ),
+        );
       }
       if (checkLiterals) {
         _checkLiterals(source, relative, idLiterals, usedAllowances);
@@ -782,6 +810,8 @@ class _Check {
       final name = file.uri.pathSegments.last;
       final match = pattern.firstMatch(name);
       if (match == null || match.group(1) == referenceLanguage) continue;
+      // `<package>_auth.json` is the authorization file, no language.
+      if (match.group(1) == 'auth') continue;
       final relative = 'lib/resources/$name';
       final block = _readFile(relative);
       if (block == null) continue;

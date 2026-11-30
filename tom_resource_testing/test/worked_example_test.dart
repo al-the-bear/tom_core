@@ -1,5 +1,5 @@
 // The worked example of the workspace guideline `_agent_guidelines/i18n.md`
-// section 10, held to the guideline: the fixture `test/fixtures/rename_demo` is a
+// section 10 (and of `ui_authorization.md` section 9), held to the guidelines: the fixture `test/fixtures/rename_demo` is a
 // verbatim copy of its resource file, its component and the assembled file
 // of an application mounting it under `files` and `workbench.explorer`.
 // (The example's widget test needs Flutter; this pure-Dart package checks
@@ -10,7 +10,7 @@ import 'dart:io';
 
 import 'package:test/test.dart';
 import 'package:tom_core_kernel/tom_core_kernel.dart';
-import 'package:tom_text_testing/tom_text_testing.dart';
+import 'package:tom_resource_testing/tom_resource_testing.dart';
 
 const _root = 'test/fixtures/rename_demo';
 
@@ -89,5 +89,48 @@ void main() {
 
   test('its code and file pass the coverage check', () {
     expectTextCoverage('rename_demo', packageRoot: _root);
+  });
+
+  test('its authorization file is the example of ui_authorization.md '
+      'section 9, verbatim, and passes the check', () {
+    final guideline = File('../../../_agent_guidelines/ui_authorization.md');
+    if (!guideline.existsSync()) {
+      markTestSkipped('the workspace guideline is not beside this checkout');
+      return;
+    }
+    final text = guideline.readAsStringSync();
+    final example = text.substring(
+      text.indexOf('## 9 Worked example'),
+      text.indexOf('## 10 '),
+    );
+    final json = RegExp(
+      r'```json\n(.*?)```',
+      dotAll: true,
+    ).firstMatch(example)!.group(1);
+    expect(
+      File('$_root/lib/resources/rename_demo_auth.json').readAsStringSync(),
+      json,
+    );
+    expectAuthCoverage('rename_demo', packageRoot: _root);
+  });
+
+  test('a viewer under the example policy sees what section 9 says', () {
+    final auth = PackageAuth.load('rename_demo', packageRoot: _root);
+    final viewer = auth.adapterFor(
+      ['viewer'],
+      policy: {
+        'roles': {
+          'viewer': {
+            'fallback': 'default',
+            'tags': {'edit': 'read'},
+          },
+        },
+      },
+    );
+    TomAuthState grade(String id) => viewer.resolveAuth('rename_demo.$id');
+    expect(grade('rename.nameField'), TomAuthState.read);
+    expect(grade('rename.renameButton'), TomAuthState.read);
+    expect(grade('rename.cancelButton'), TomAuthState.full);
+    expect(grade('rename.renameDialog'), TomAuthState.full);
   });
 }

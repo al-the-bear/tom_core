@@ -2,7 +2,7 @@ import 'dart:io';
 
 import 'package:test/test.dart';
 import 'package:tom_core_kernel/tom_core_kernel.dart';
-import 'package:tom_text_testing/tom_text_testing.dart';
+import 'package:tom_resource_testing/tom_resource_testing.dart';
 
 const _root = 'test/fixtures/rename_demo';
 
@@ -31,7 +31,7 @@ void main() {
         () => PackageTexts.load('nope', packageRoot: _root),
         throwsA(isA<TextResourceFileException>()),
       );
-      final dir = Directory.systemTemp.createTempSync('tom_text_testing_');
+      final dir = Directory.systemTemp.createTempSync('tom_resource_testing_');
       addTearDown(() => dir.deleteSync(recursive: true));
       File('${dir.path}/lib/resources/other_en.json')
         ..createSync(recursive: true)

@@ -1,12 +1,12 @@
-name: tom_text_testing
+name: tom_resource_testing
 description: >-
-  Test support for internationalised Tom packages: a package's texts loaded
-  from lib/resources/<package-name>_<language>.json and installed as Tom
-  Core's text resources under the package's scope or any scope an
-  application mounts it under, and the coverage check that holds the
-  resource files and the code to each other (ids, unused entries, element
-  suffixes and keys, placeholders, user-visible literals, other languages).
-version: 0.1.0
+  Test support for a Tom package's resource files: its texts from
+  lib/resources/<package-name>_<language>.json installed as Tom Core's text
+  resources under any scope an application mounts it under, its
+  authorization grades installed for a test, and the coverage checks that
+  hold the text files, the authorization file (<package-name>_auth.json)
+  and the code to each other.
+version: 0.2.0
 repository: https://github.com/al-the-bear/tom_core
 
 environment:

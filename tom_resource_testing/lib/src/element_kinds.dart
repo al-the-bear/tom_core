@@ -12,6 +12,7 @@ class TextElementKind {
     required this.allowed,
     this.required = const [],
     this.description = '',
+    this.interactive = false,
   });
 
   /// The type suffixes of an element of this kind (`Button`), each written
@@ -28,6 +29,13 @@ class TextElementKind {
 
   /// What the kind is, for messages.
   final String description;
+
+  /// Whether an element of this kind can be protected: a user acts on it,
+  /// or it is an area holding such elements (workspace guideline
+  /// `ui_authorization.md` section 2). Such an element must be declared in
+  /// the package's authorization file; the others (texts, tooltips,
+  /// badges, messages) follow the element they belong to.
+  final bool interactive;
 
   /// Whether [key] (dotted for a key in a group: `error.empty`) is allowed.
   bool allows(String key) {
@@ -96,6 +104,7 @@ class TextElementKinds {
         ['tooltip'],
       ],
       description: 'a button showing only an icon',
+      interactive: true,
     ),
     TextElementKind(
       suffixes: ['Button'],
@@ -104,6 +113,7 @@ class TextElementKinds {
         ['label'],
       ],
       description: 'a button with a caption',
+      interactive: true,
     ),
     TextElementKind(
       suffixes: ['Fab'],
@@ -112,6 +122,7 @@ class TextElementKinds {
         ['tooltip'],
       ],
       description: 'a floating action button',
+      interactive: true,
     ),
     TextElementKind(
       suffixes: ['MenuItem'],
@@ -120,6 +131,7 @@ class TextElementKinds {
         ['label'],
       ],
       description: 'an entry of a menu',
+      interactive: true,
     ),
     TextElementKind(
       suffixes: ['SearchField'],
@@ -128,6 +140,7 @@ class TextElementKinds {
         ['hint'],
       ],
       description: 'a search box',
+      interactive: true,
     ),
     TextElementKind(
       suffixes: ['Field'],
@@ -136,6 +149,7 @@ class TextElementKinds {
         ['label'],
       ],
       description: 'a text input',
+      interactive: true,
     ),
     TextElementKind(
       suffixes: ['Select'],
@@ -145,6 +159,7 @@ class TextElementKinds {
         ['tooltip'],
       ],
       description: 'a choice from a list',
+      interactive: true,
     ),
     TextElementKind(
       suffixes: ['Option'],
@@ -161,11 +176,13 @@ class TextElementKinds {
         ['label'],
       ],
       description: 'a toggle with its caption',
+      interactive: true,
     ),
     TextElementKind(
       suffixes: ['Slider'],
       allowed: ['label'],
       description: 'a slider',
+      interactive: true,
     ),
     TextElementKind(
       suffixes: ['PickerDialog'],
@@ -189,6 +206,7 @@ class TextElementKinds {
       ],
       description:
           'a date or time picker (Flutter words every key that is absent)',
+      interactive: true,
     ),
     TextElementKind(
       suffixes: ['Dialog'],
@@ -197,6 +215,7 @@ class TextElementKinds {
         ['title'],
       ],
       description: 'a dialog',
+      interactive: true,
     ),
     TextElementKind(
       suffixes: ['Tooltip'],
@@ -213,6 +232,7 @@ class TextElementKinds {
         ['label'],
       ],
       description: 'a row with a title',
+      interactive: true,
     ),
     TextElementKind(
       suffixes: ['Chip'],
@@ -221,6 +241,7 @@ class TextElementKinds {
         ['label'],
       ],
       description: 'a chip',
+      interactive: true,
     ),
     TextElementKind(
       suffixes: ['Tab'],
@@ -229,6 +250,7 @@ class TextElementKinds {
         ['text'],
       ],
       description: 'a fixed tab',
+      interactive: true,
     ),
     TextElementKind(
       suffixes: ['Bar'],
@@ -279,6 +301,7 @@ class TextElementKinds {
         ['label'],
       ],
       description: 'an action or command',
+      interactive: true,
     ),
     TextElementKind(
       suffixes: ['View', 'Panel', 'Section', 'Page'],
@@ -287,6 +310,16 @@ class TextElementKinds {
         ['title'],
       ],
       description: 'a titled area',
+      interactive: true,
+    ),
+    TextElementKind(
+      suffixes: ['Editor'],
+      allowed: ['title', 'description'],
+      required: [
+        ['title'],
+      ],
+      description: 'an editor the application kit offers',
+      interactive: true,
     ),
     TextElementKind(
       suffixes: ['Message'],

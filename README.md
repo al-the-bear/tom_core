@@ -103,7 +103,7 @@ for all entries is this repository root.
 
 | Package | What it is |
 | --- | --- |
-| [`tom_text_testing`](tom_text_testing/README.md) | Test support for internationalised packages: a package's `lib/resources/<package-name>_<language>.json` loaded and installed as the kernel's text resources under the package's scope or any scope an application mounts it under, and the coverage check that holds the resource files and the code to each other (ids, unused entries, element suffixes and keys, placeholders, user-visible literals, other languages). Pure Dart on the kernel only; a dev dependency of Flutter and pure-Dart packages alike. |
+| [`tom_resource_testing`](tom_resource_testing/README.md) | Test support for a package's resource files: its `lib/resources/<package-name>_<language>.json` texts installed as the kernel's text resources under the package's scope or any scope an application mounts it under, authorization grades installed for a test (`withAuthGrades`, `PackageAuth`), and the coverage checks that hold the text files, the authorization file (`<package-name>_auth.json`) and the code to each other |
 
 ### Demo & test apps
 
@@ -168,7 +168,7 @@ tom_core_flutter/      Flutter integration layer (re-exports the kernel)      (r
 tom_flutter_ui/        Flutter widget library: widgets, forms, ACL engine     (UI)
 tom_core_message_bus/  broker-neutral message bus, in-memory bus, conformance (messaging)
 tom_core_storage/      storage port, media, cache, journal; settings          (storage)
-tom_text_testing/      test support: package texts under a scope, coverage    (testing)
+tom_resource_testing/  test support: texts and authorization, coverage checks (testing)
 tom_core_samples/      the sample applications, and the two demo apps:        (samples)
   tom_flutter_form_test/  runnable demo: the form framework                   (demo app)
   tom_flutter_ui_test/    runnable demo/smoke-test: the whole widget library  (demo app)

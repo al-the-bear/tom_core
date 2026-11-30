@@ -1,5 +1,5 @@
 import 'package:test/test.dart';
-import 'package:tom_text_testing/tom_text_testing.dart';
+import 'package:tom_resource_testing/tom_resource_testing.dart';
 
 const _msg = TextIdCarrier.call(
   r'\bMsg',
