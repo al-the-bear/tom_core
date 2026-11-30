@@ -25,6 +25,7 @@ import '09_two_factor_login_example.dart' as two_factor_login;
 import '10_oauth_contract_example.dart' as oauth_contract;
 import '11_access_control_definition_example.dart' as acl_definition;
 import '12_automatic_protection_example.dart' as automatic_protection;
+import '13_catalogue_authorization_example.dart' as catalogue_authorization;
 
 /// Standalone entry point for running security examples.
 Future<void> main() async {
@@ -49,6 +50,7 @@ Future<void> run() async {
   await oauth_contract.run();
   acl_definition.run();
   automatic_protection.run();
+  await catalogue_authorization.run();
 
   sampleGroupFooter('Security');
 }

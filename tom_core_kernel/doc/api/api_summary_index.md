@@ -397,7 +397,20 @@ declarations are omitted.
 | `TomAuthorizer` | class | Per-element authorizer applying a strategy. |
 | `TomUIStateController` | class | Build-time UI-state narrowing controller. |
 | `TomResourceRoleRegistry` | class | Maps role names to a `TomAuthState`. |
-| `TomResourceRoleAdapter` | abstract class | Adapter supplying resource-role mappings. |
+| `TomResourceRoleAdapter` | class | Adapter resolving a resource key through the principal's per-resource role. |
+| `TomCatalogueAuthorization` | class | An application's assembled authorization file (catalogue and policy) with its resolution rules. |
+| `TomCatalogueAuthorizationAdapter` | class | Adapter resolving UI paths from the file for the current principal's roles. |
+| `TomNarrowedAuthorizationAdapter` | class | Two adapters combined; the narrower answer wins. |
+| `TomCatalogueAuthorizationException` | class | A malformed authorization file, with the place named. |
+| `TomAuthCatalogueNode` | class | A catalogue node: own default and tags, children. |
+| `TomAuthPolicy` | class | The policy: `global` rules and roles. |
+| `TomAuthRolePolicy` | class | One role: fallback, path rules, tag rules. |
+| `TomAuthPathRule` | class | A path pattern and the grade it gives. |
+| `TomAuthPathPattern` | class | Exact path, `prefix.*` or `*`. |
+| `TomAuthFallback` | enum | `packageDefault` (`default`), `closed`. |
+| `TomAuthTags` | class | The fixed tag vocabulary. |
+| `TomUiElementNames` | class | The type suffixes that make a segment an element. |
+| `tomAuthStateFromName` | function | Parses a grade's name; null for anything else. |
 | `TomItemType` | class | An item type with ordered permission levels, each mapped to a `TomAuthState`. |
 | `TomItemTypeRegistry` | class | The process-wide registry of item types. |
 | `TomItemPermissions` | abstract final class | The level a principal holds on an item, patterns included. |

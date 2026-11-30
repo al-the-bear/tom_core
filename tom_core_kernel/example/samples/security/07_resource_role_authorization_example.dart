@@ -1,5 +1,6 @@
 /// Demonstrates per-principal-per-resource role authorization (C-5) — the
-/// kernel's only shipped [TomAuthorizationAdapter].
+/// kernel's [TomAuthorizationAdapter] for data keys (the UI's is
+/// [TomCatalogueAuthorizationAdapter], sample 13).
 ///
 /// The global [TomAccessControlInformation.roles] answer "*what is this
 /// principal, everywhere?*". Resource roles answer the finer question "*what is

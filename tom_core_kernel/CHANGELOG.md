@@ -1,3 +1,30 @@
+## 1.3.0
+
+### Added
+
+- **UI authorization from an application's assembled authorization file**
+  (`security/catalogue_authorization.dart`). An application's build writes one
+  `{app}_auth.json`: the packages' catalogue of protectable UI elements (a
+  default grade and tags each, under the scopes the application mounts them
+  with) and the application's policy (per role, path patterns and tags →
+  grade, a fallback, `global` ceilings, the role `*`).
+  `TomCatalogueAuthorization.fromJson` / `load` parse it and refuse a
+  malformed file with a `TomCatalogueAuthorizationException` naming the
+  place; `resolve(path, roles)` applies the rules of the workspace guideline
+  `ui_authorization.md` (within a role: exact path, longer pattern, tag,
+  fallback; the owner element narrows; roles widen; `global` narrows).
+  `TomCatalogueAuthorizationAdapter` resolves for the current principal's
+  roles, read on every resolve, and `narrowedBy` combines it with a data
+  adapter such as `TomResourceRoleAdapter`
+  (`TomNarrowedAuthorizationAdapter`). `TomAuthTags` holds the fixed tag
+  vocabulary, `TomUiElementNames` the type suffixes of element names.
+  Runnable: `example/samples/security/13_catalogue_authorization_example.dart`.
+- **`TomAuthorization.refresh()`**, with `revision`, `addListener` and
+  `removeListener`: announces that the answers may have changed although the
+  adapter is the same (a sign-in, new roles, a reloaded policy), so the UI asks
+  again. Installing another adapter refreshes by itself; `adapter` is now a
+  getter and setter instead of a field, with the same use.
+
 ## 1.2.2
 
 ### Changed

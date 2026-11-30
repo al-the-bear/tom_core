@@ -1,6 +1,6 @@
 # tom_core_kernel
 
-Published on pub.dev as [`tom_core_kernel` 1.2.2](https://pub.dev/packages/tom_core_kernel).
+Published on pub.dev as [`tom_core_kernel` 1.3.0](https://pub.dev/packages/tom_core_kernel).
 
 > **Attribution.** The Tom Framework is developed by Peter Nicolai Alexis Kyaw.
 > These packages are BSD-3-Clause licensed and published on pub.dev.
@@ -56,7 +56,7 @@ Add it from pub.dev:
 
 ```yaml
 dependencies:
-  tom_core_kernel: ^1.2.2
+  tom_core_kernel: ^1.3.0
 ```
 
 Then import the single barrel:
@@ -123,7 +123,8 @@ handle declared so far so a missing binding fails at start-up.
 | `TomAccessControl` (+ `TomNoAccess`, `TomPublicAccess`, `TomAuthenticatedAccess`, `TomGuestAccess`) | Layered access-control rules |
 | `TomBearerAuthentication` | Bearer-token authentication |
 | `TomAccessControlInformation`, `TomGroup`, `TomRole`, `TomEntitlement` | Principal / ACI model |
-| `TomResourceRoleRegistry`, `TomResourceRoleAdapter` | Per-principal-per-resource roles — the same user as `owner` of one resource and `viewer` of another. The kernel's only shipped `TomAuthorizationAdapter` |
+| `TomResourceRoleRegistry`, `TomResourceRoleAdapter` | Per-principal-per-resource roles — the same user as `owner` of one resource and `viewer` of another. The kernel's `TomAuthorizationAdapter` for data keys |
+| `TomCatalogueAuthorization`, `TomCatalogueAuthorizationAdapter` | UI authorization from an application's assembled authorization file: the packages' protectable elements and the application's policy per role; the kernel's `TomAuthorizationAdapter` for UI paths |
 | `tomOAuthApi`, `TomOAuthProviderDto`, `TomOAuthAuthorizationRequest`, `TomOAuthCallbackRequest`, `TomOAuthApiService` | The wire contract for external-identity login ("Sign in with …"). The `/oauth/complete` endpoint — which the *application* calls, forwarding what the provider's redirect left on its own page — answers with `TomAuthenticationResult` — the *same* type `/login` answers with, because an OAuth provider resolves a principal and everything after that is the one login path every credential reaches, second factor included. |
 
 ### Runtime utilities
@@ -413,7 +414,7 @@ the common dependency of the server and Flutter layers. See the
 
 ## Status
 
-- **Version:** 1.2.2
+- **Version:** 1.3.0
 - **Tests:** run with `testkit :test` or `dart test`. No count is given: a
   count is a claim nothing checks, and every added test would be a README edit
   nobody makes. The version above is checked, because a wrong one is the claim

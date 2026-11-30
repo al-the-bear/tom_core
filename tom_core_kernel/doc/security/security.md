@@ -29,7 +29,8 @@ The security module provides a comprehensive authentication and authorization sy
   - [TomAuthorizable](#tomauthorizable)
   - [TomAuthorizationGroup](#tomauthorizationgroup)
   - [TomAuthorization (Global Singleton)](#tomauthorization-global-singleton)
-  - [Per-Resource Roles (the shipped adapter)](#per-resource-roles-the-shipped-adapter)
+  - [Per-Resource Roles](#per-resource-roles)
+  - [UI Authorization from the Assembled File](#ui-authorization-from-the-assembled-file)
   - [Item Permission Levels](#item-permission-levels)
   - [TomAuthorizer](#tomauthorizer)
   - [TomUIStateController](#tomuistatecontroller)
@@ -86,6 +87,18 @@ The security module provides a comprehensive authentication and authorization sy
 | `TomItemTypeRegistry` | class | The process-wide registry of item types. |
 | `TomItemPermissions` | abstract final class | The level a principal holds on an item, from its resource roles; statics only. |
 | `TomResourceRoleAdapter` | abstract class | Adapter supplying resource-role mappings. |
+| `TomCatalogueAuthorization` | class | An application's assembled authorization file (catalogue and policy) and its resolution rules. |
+| `TomCatalogueAuthorizationAdapter` | class | Adapter resolving UI paths from the file for the current principal's roles. |
+| `TomNarrowedAuthorizationAdapter` | class | Two adapters combined; the narrower answer wins. |
+| `TomCatalogueAuthorizationException` | class | A malformed authorization file, with the place named. |
+| `TomAuthCatalogueNode` | class | A catalogue node: own default and tags, children. |
+| `TomAuthPolicy` | class | The policy: `global` rules and roles. |
+| `TomAuthRolePolicy` | class | One role: fallback, path rules, tag rules. |
+| `TomAuthPathRule` | class | A path pattern and the grade it gives. |
+| `TomAuthPathPattern` | class | Exact path, `prefix.*` or `*`. |
+| `TomAuthFallback` | enum | `packageDefault` (`default`), `closed`. |
+| `TomAuthTags` | class | The fixed tag vocabulary. |
+| `TomUiElementNames` | class | The type suffixes that make a segment an element. |
 | `TomAccessControl` | abstract class | Base access-control policy; computes the `min(user, deployment)` meet. |
 | `TomGradedAccess` | class | Access control that resolves to **all four** `TomAuthState` values by composing three binary controls — one each named after the state it grants: `full`, `read`, and `disabled`. |
 | `TomNoAccess` | class | Denies access to all users. |
@@ -159,7 +172,7 @@ including the ones named only in passing here — see
 - **Resource Role**: A role scoped to a *single* resource rather than to the
   principal as a whole, so one user can be `owner` of one project and `viewer`
   of another at the same time. See [Per-Resource
-  Roles](#per-resource-roles-the-shipped-adapter)
+  Roles](#per-resource-roles)
 - **CLI (Client Limits Information)** (`TomClientLimitsInformation`): Quotas and
   feature flags — see [TomClientLimitsInformation](#tomclientlimitsinformation)
 - The principal's three parts — user, ACI and CLI — are **read-only once
@@ -477,7 +490,7 @@ The first four are flat lists that describe the principal *everywhere*.
 `resourceRoles` is the odd one out: it is a map, and each entry scopes a role to
 one resource, which is what lets the same principal hold different rights on two
 projects at once. It is resolved by a different mechanism from the other four —
-see [Per-Resource Roles](#per-resource-roles-the-shipped-adapter).
+see [Per-Resource Roles](#per-resource-roles).
 
 #### TomClientLimitsInformation
 
@@ -895,7 +908,7 @@ section are two-valued and can only produce `full` or `none`, so a model with
 four states needs something that reaches `disabled` and `read`. Three things do:
 [`TomGradedAccess`](#graded-access-all-four-states), which composes binary
 controls into the full ladder; [per-resource
-roles](#per-resource-roles-the-shipped-adapter), whose registry maps a role name
+roles](#per-resource-roles), whose registry maps a role name
 onto any of the four; and [the meet](#the-server-principal-and-the-meet), which
 can cap a user's `full` down to a lower state the deployment is licensed for.
 
@@ -995,17 +1008,29 @@ TomAuthorization.adapter = MyAuthorizationAdapter();
 // Anywhere
 final state = TomAuthorization.resolveAuth('checkout.email');
 
+// The principal or the policy changed: ask again
+TomAuthorization.refresh();
+
 // Tests
 TomAuthorization.reset(); // clears the adapter
 ```
 
 `TomAuthorizationAdapter` is the bridging contract, and it is a one-method
 interface: `TomAuthState resolveAuth(String resourceKeyPath)`. The kernel ships
-exactly one implementation — [`TomResourceRoleAdapter`](#per-resource-roles-the-shipped-adapter),
-described next. Anything else is yours to write, and test doubles that return
-predetermined results are the usual second implementation.
+two implementations: [`TomResourceRoleAdapter`](#per-resource-roles) for data
+keys, and [`TomCatalogueAuthorizationAdapter`](#ui-authorization-from-the-assembled-file)
+for the UI paths of an application. Anything else is yours to write, and test
+doubles that return predetermined results are the usual other implementation.
 
-### Per-Resource Roles (the shipped adapter)
+**Telling the UI to ask again.** An adapter may answer differently tomorrow
+without being replaced: the principal signs in or out, its roles change, the
+policy is reloaded. `TomAuthorization.refresh()` announces that: it bumps
+`TomAuthorization.revision` and calls every listener added with
+`addListener` (removed with `removeListener`). Installing another adapter
+refreshes by itself; installing the same one again does not. The kernel has no
+widgets: a UI layer listens and rebuilds whatever reads its grades.
+
+### Per-Resource Roles
 
 `resource_role_authorization.dart` is the kernel's answer to "*what is this
 principal **on this resource**?*" — as opposed to `TomAccessControlInformation`'s
@@ -1060,6 +1085,109 @@ wrong.
 A runnable walkthrough of all of the above, with both halves of the no-fallback
 guarantee asserted, is
 [`example/samples/security/07_resource_role_authorization_example.dart`](../../example/samples/security/07_resource_role_authorization_example.dart).
+
+### UI Authorization from the Assembled File
+
+`catalogue_authorization.dart` answers the grade of every **UI path** of an
+application (`files.actions.renameAction`, the same path a component's text is
+read under) from one file its build assembles,
+`assets/resources/{app}_auth.json`. The rules are the workspace guideline
+`ui_authorization.md`; this section is the API.
+
+The file holds two parts:
+
+- **`catalogue`**: the packages' declarations, each under the scope the
+  application mounts the package with. A node is an object; its reserved keys
+  are `default` (the grade the package suggests, inherited by the nodes below)
+  and `tags` (from the fixed vocabulary `TomAuthTags`: `edit`, `destructive`,
+  `export`, `external`, `secret`, `admin`; inherited and added to the nodes
+  below). Every other key is a child. A node whose name is a lowerCamelCase
+  word with a type suffix (`saveButton`, `explorerView`, see
+  `TomUiElementNames`) is an **element**; any other is a section.
+- **`policy`** (optional): `global.paths`, and `roles.<role>` with `fallback`
+  (`default` or `closed`), `paths` and `tags`. A pattern is an exact path,
+  `prefix.*` (that node and everything below) or `*`.
+
+```json
+{
+  "catalogue": {
+    "files": {
+      "actions": {
+        "renameAction": { "tags": ["edit"] },
+        "deleteAction": { "tags": ["destructive", "edit"] }
+      },
+      "views": { "diagnosticsView": { "default": "none" } }
+    }
+  },
+  "policy": {
+    "global": { "paths": { "files.terminal.*": "none" } },
+    "roles": {
+      "viewer": { "fallback": "default", "tags": { "edit": "read" } },
+      "*": { "fallback": "closed" }
+    }
+  }
+}
+```
+
+`TomCatalogueAuthorization.resolve(path, roles)` applies the rules:
+
+1. **Within one role** the most specific rule wins: an exact path rule, then the
+   longest matching `prefix.*` (`*` the shortest), then the tag rules matching
+   the element's tags (the narrowest of them), then the role's fallback —
+   `default` gives the package default (`full` when nothing is declared on the
+   way or the path is not declared), `closed` gives `none`.
+2. **The owner narrows**: a path below an element (a view's button) is never
+   wider than that element, resolved the same way. Sections above a path are no
+   owners.
+3. **Across roles** the widest grade wins, so roles add permissions. Only the
+   roles the policy lists count; a principal holding none of them resolves as
+   the role `*`, and when the policy has no `*`, as `none`.
+4. **`global`** then narrows: every global rule matching the path or one of its
+   owners is a ceiling.
+
+Without a policy every path gets its package default, narrowed by its owner.
+
+```dart
+final auth = await TomCatalogueAuthorization.load(
+  'assets/resources/forge_app_auth.json',
+  rootBundle.loadString,                 // File.readAsString on a server
+);
+TomAuthorization.adapter = TomCatalogueAuthorizationAdapter(
+  auth,
+  principal: () => session.principal,    // read on every resolve
+);
+
+// Sign-in or sign-out: same adapter, new answers.
+session.principal = signedIn;
+TomAuthorization.refresh();
+```
+
+`TomCatalogueAuthorization.fromJson` and `load` refuse a malformed file with a
+`TomCatalogueAuthorizationException` whose `path` names the place
+(`catalogue.files.saveAction.tags[1]`, `policy.roles.viewer.fallback`; `load`
+puts the file name in front): an unknown grade, tag, fallback or key, a node
+that is no object, a name holding `.` or `*`, an invalid pattern, a role without
+`fallback`, a `default` or `tags` on the root.
+
+The catalogue answers questions of its own: `declares(path)`, `elementPaths`,
+`packageDefault(path)`, `tagsOf(path)` and `ownerOf(path)`.
+
+**Combining with a data adapter.** `narrowedBy(other, appliesTo: ...)` returns
+a `TomNarrowedAuthorizationAdapter`: the narrower of the two answers wins on
+the paths `appliesTo` accepts. Give `appliesTo` for an adapter that is closed
+outside its own keys — `TomResourceRoleAdapter` answers `none` for every UI
+path nobody granted:
+
+```dart
+TomAuthorization.adapter = catalogueAdapter.narrowedBy(
+  TomResourceRoleAdapter(principal.aci.resourceRoles),
+  appliesTo: (path) => path.startsWith('project.'),
+);
+```
+
+This is presentation: the server enforces every operation that matters on its
+own, and may load the same file to agree with the UI. A runnable walkthrough is
+[`example/samples/security/13_catalogue_authorization_example.dart`](../../example/samples/security/13_catalogue_authorization_example.dart).
 
 ### Item Permission Levels
 
@@ -1580,7 +1708,7 @@ While mixing approaches is supported, it's cleaner to use one:
 - **Fine-grained control**: Entitlement-based
 - **Field-level security**: Resource keys
 - **Per-resource rights** (the same user is `owner` here and `viewer` there):
-  [Resource roles](#per-resource-roles-the-shipped-adapter)
+  [Resource roles](#per-resource-roles)
 
 The last of these is the one that does not compose with the others by accident:
 resource roles resolve through their own adapter and, by design, ignore the
@@ -1843,7 +1971,7 @@ ACI](#token-management), and it *can* name all five because the source it
 refreshes from holds the whole answer. Where a source does not — a settings
 payload that carries the four lists and no per-resource grants — read the
 grants back off the principal and pass them through, rather than clearing what
-that source cannot speak for: [`TomResourceRoleAdapter`](#per-resource-roles-the-shipped-adapter)
+that source cannot speak for: [`TomResourceRoleAdapter`](#per-resource-roles)
 grades an ungranted resource `none`, so on a timer the symptom is UI that
 disappears a few seconds after login, with nothing in the logs.
 
@@ -1854,7 +1982,7 @@ disappears a few seconds after login, with nothing in the logs.
 | Dependency | Kind | Imported by | For |
 | ---------- | ---- | ----------- | --- |
 | `dart:collection` | dart | `tom_authorization.dart` | `HashSet` |
-| `dart:convert` | dart | `webauthn.dart` | `base64Url`, `jsonEncode`, `jsonDecode`, `utf8` |
+| `dart:convert` | dart | `catalogue_authorization.dart`, `webauthn.dart` | `base64Url`, `jsonEncode`, `jsonDecode`, `utf8` |
 | `dart:math` | dart | `two_factor.dart` | `e`, `pow` |
 | `dart:typed_data` | dart | `two_factor.dart`, `webauthn.dart` | `Uint8List` |
 | `crypto` | package | `two_factor.dart` | `Hmac`/`sha1`, the TOTP primitive |

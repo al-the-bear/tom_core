@@ -75,6 +75,7 @@ export 'src/tombase/security/access_controls.dart';
 export 'src/tombase/security/audit_reports_contract.dart';
 export 'src/tombase/security/authentication_authorization.dart';
 export 'src/tombase/security/bearer_authentication.dart';
+export 'src/tombase/security/catalogue_authorization.dart';
 export 'src/tombase/security/oauth_contract.dart';
 export 'src/tombase/security/item_permissions.dart';
 export 'src/tombase/security/resource_role_authorization.dart';

@@ -378,16 +378,57 @@ class TomAuthorization {
   /// ```
   ///
   /// Assigning `null` uninstalls. [reset] does the same and stays the named
-  /// teardown hook for tests; the two coincide here because this class holds
-  /// nothing besides the adapter.
-  static TomAuthorizationAdapter? adapter;
+  /// teardown hook for tests. Assigning another adapter is a change of every
+  /// answer, so it [refresh]es.
+  static TomAuthorizationAdapter? get adapter => _adapter;
+
+  static set adapter(TomAuthorizationAdapter? value) {
+    if (identical(value, _adapter)) return;
+    _adapter = value;
+    refresh();
+  }
+
+  static TomAuthorizationAdapter? _adapter;
+
+  static final List<void Function()> _listeners = [];
+
+  static int _revision = 0;
 
   /// Resolves authorization for the given resource key path.
   ///
   /// Returns [TomAuthState.full] if no adapter is set (development mode).
   static TomAuthState resolveAuth(String resourceKeyPath) {
-    return adapter?.resolveAuth(resourceKeyPath) ?? TomAuthState.full;
+    return _adapter?.resolveAuth(resourceKeyPath) ?? TomAuthState.full;
   }
+
+  /// Announces that answers of [resolveAuth] may have changed although the
+  /// adapter is the same: the principal signed in or out, its roles or the
+  /// policy changed. Bumps [revision] and calls every listener, so the UI
+  /// asks again (a Flutter application rebuilds the widgets that read their
+  /// grades during build).
+  ///
+  /// ```dart
+  /// session.principal = signedIn;
+  /// TomAuthorization.refresh();
+  /// ```
+  static void refresh() {
+    _revision++;
+    for (final listener in List.of(_listeners)) {
+      listener();
+    }
+  }
+
+  /// How many times the answers may have changed ([refresh], a new
+  /// [adapter]): a cache of grades is current while it holds the revision it
+  /// was filled at.
+  static int get revision => _revision;
+
+  /// Calls [listener] on every [refresh].
+  static void addListener(void Function() listener) => _listeners.add(listener);
+
+  /// Stops calling [listener].
+  static void removeListener(void Function() listener) =>
+      _listeners.remove(listener);
 
   /// Resets the adapter. Intended for testing only.
   static void reset() => adapter = null;

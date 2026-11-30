@@ -28,6 +28,17 @@ per-principal-per-resource role resolution.
   - [TomUIStateController](#tomuistatecontroller)
   - [TomResourceRoleRegistry](#tomresourceroleregistry)
   - [TomResourceRoleAdapter](#tomresourceroleadapter)
+  - [TomCatalogueAuthorization](#tomcatalogueauthorization)
+  - [TomAuthCatalogueNode](#tomauthcataloguenode)
+  - [TomAuthPolicy](#tomauthpolicy)
+  - [TomAuthRolePolicy](#tomauthrolepolicy)
+  - [TomAuthPathRule](#tomauthpathrule)
+  - [TomAuthPathPattern](#tomauthpathpattern)
+  - [TomAuthTags](#tomauthtags)
+  - [TomUiElementNames](#tomuielementnames)
+  - [TomCatalogueAuthorizationException](#tomcatalogueauthorizationexception)
+  - [TomCatalogueAuthorizationAdapter](#tomcatalogueauthorizationadapter)
+  - [TomNarrowedAuthorizationAdapter](#tomnarrowedauthorizationadapter)
   - [TomItemType](#tomitemtype)
   - [TomItemTypeRegistry](#tomitemtyperegistry)
   - [TomItemPermissions](#tomitempermissions)
@@ -81,6 +92,7 @@ per-principal-per-resource role resolution.
   - [TomAuthState](#tomauthstate)
   - [AuthGroupMode](#authgroupmode)
   - [TomAuthorizerStrategy](#tomauthorizerstrategy)
+  - [TomAuthFallback](#tomauthfallback)
 - [Global Functions and Constants](#global-functions-and-constants)
   - [Functions](#functions)
   - [Constants](#constants)
@@ -88,7 +100,7 @@ per-principal-per-resource role resolution.
 
 ## Overview
 
-Sources: `lib/src/tombase/security/access_controls.dart`, `lib/src/tombase/security/audit_reports_contract.dart`, `lib/src/tombase/security/authentication_authorization.dart`, `lib/src/tombase/security/bearer_authentication.dart`, `lib/src/tombase/security/item_permissions.dart`, `lib/src/tombase/security/oauth_contract.dart`, `lib/src/tombase/security/resource_role_authorization.dart`, `lib/src/tombase/security/server_principal.dart`, `lib/src/tombase/security/tom_authorization.dart`, `lib/src/tombase/security/two_factor.dart`, `lib/src/tombase/security/user_principal_aci.dart`, `lib/src/tombase/security/webauthn.dart`.
+Sources: `lib/src/tombase/security/access_controls.dart`, `lib/src/tombase/security/audit_reports_contract.dart`, `lib/src/tombase/security/authentication_authorization.dart`, `lib/src/tombase/security/bearer_authentication.dart`, `lib/src/tombase/security/catalogue_authorization.dart`, `lib/src/tombase/security/item_permissions.dart`, `lib/src/tombase/security/oauth_contract.dart`, `lib/src/tombase/security/resource_role_authorization.dart`, `lib/src/tombase/security/server_principal.dart`, `lib/src/tombase/security/tom_authorization.dart`, `lib/src/tombase/security/two_factor.dart`, `lib/src/tombase/security/user_principal_aci.dart`, `lib/src/tombase/security/webauthn.dart`.
 
 `user_principal_aci.dart` holds the identity/authorization data model:
 `TomUser` (identity), `TomPrincipal` (authenticated session + context),
@@ -124,7 +136,12 @@ Principal and the Meet"; the server-side login that installs the principal is
 `resource_role_authorization.dart` (C-5) resolves per-principal-per-resource
 roles: `TomResourceRoleRegistry` maps role names to a `TomAuthState`, and
 `TomResourceRoleAdapter` resolves a resource key through the principal's role
-map. `authentication_authorization.dart` carries the login DTOs
+map. `catalogue_authorization.dart` resolves the UI paths of an application
+from its assembled authorization file: `TomCatalogueAuthorization` (the
+packages' catalogue and the application's policy, with the resolution rules),
+`TomCatalogueAuthorizationAdapter` over it, and
+`TomNarrowedAuthorizationAdapter` to combine it with a data adapter.
+`authentication_authorization.dart` carries the login DTOs
 (`TomAuthenticationMessage`, `TomAuthenticationResult`), and
 `bearer_authentication.dart` manages JWT tokens and principal conversion via
 `TomBearerAuthentication`.
@@ -222,7 +239,9 @@ Object
 ├── TomAuthorizable                          (abstract interface)
 ├── TomOAuthApiService                       (abstract interface)
 ├── TomAuthorizationAdapter                  (abstract)
-│   └── TomResourceRoleAdapter               (implements)
+│   ├── TomResourceRoleAdapter               (implements)
+│   ├── TomCatalogueAuthorizationAdapter     (implements)
+│   └── TomNarrowedAuthorizationAdapter      (implements)
 
 (enums)
 ├── TomAuthState
@@ -666,13 +685,17 @@ Global authorization singleton, initialized at app startup with a concrete
 
 | Property | Type | Description |
 | -------- | ---- | ----------- |
-| `adapter` | `TomAuthorizationAdapter` | *(setter only)* Installs the adapter that backs [resolveAuth]. |
+| `adapter` | `TomAuthorizationAdapter?` | The adapter that backs [resolveAuth], or null when none is installed. Assigning another adapter refreshes. |
+| `revision` | `int` | *(getter)* How many times the answers may have changed ([refresh], a new adapter). |
 
 #### Static Methods
 
 | Method | Return Type | Description |
 | ------ | ----------- | ----------- |
 | `resolveAuth(String resourceKeyPath)` | `TomAuthState` | Resolves authorization; returns [TomAuthState.full] if no adapter is set (development mode). |
+| `refresh()` | `void` | Announces that answers may have changed (principal, roles, policy): bumps [revision] and calls every listener. |
+| `addListener(void Function() listener)` | `void` | Calls [listener] on every refresh. |
+| `removeListener(void Function() listener)` | `void` | Stops calling [listener]. |
 | `reset()` | `void` | Resets the adapter. Intended for testing only. |
 
 ### TomAuthorizer
@@ -784,6 +807,203 @@ const TomResourceRoleAdapter(Map<String, String> resourceRoles)
 | ------ | ----------- | ----------- |
 | `resolveAuth(String resourceKeyPath)` | `TomAuthState` | *(override)* Resolves an item key of a declared type through `TomItemPermissions.gradeOn` (patterns covering the item count); any other key via the principal's role and the registry; [none] when unknown. |
 | `stateOf(String resourceKey)` | `TomAuthState` | The effective state on [resourceKey], exposed for server-side enforcement call sites. |
+
+### TomCatalogueAuthorization
+
+An application's assembled authorization file (`{app}_auth.json`): the
+[catalogue] of protectable UI elements and the application's [policy], with the
+resolution rules of the workspace guideline `ui_authorization.md` section 5.
+
+#### Constructors
+
+```dart
+TomCatalogueAuthorization({required TomAuthCatalogueNode catalogue, TomAuthPolicy? policy})
+factory TomCatalogueAuthorization.fromJson(Map<String, dynamic> json)
+```
+
+#### Static Methods
+
+| Method | Return Type | Description |
+| ------ | ----------- | ----------- |
+| `load(String path, Future<String> Function(String path) read)` | `Future<TomCatalogueAuthorization>` | Reads the file with the target's own reader and parses it; faults name the file. |
+| `ownerOf(String path)` | `String?` | The nearest element above [path], or null. |
+
+#### Properties
+
+| Property | Type | Description |
+| -------- | ---- | ----------- |
+| `catalogue` | `TomAuthCatalogueNode` | The root; its children are the application's top scopes. |
+| `policy` | `TomAuthPolicy?` | The policy, or null when the application has none. |
+| `elementPaths` | `List<String>` | Every declared element's path, depth first. |
+
+#### Methods
+
+| Method | Return Type | Description |
+| ------ | ----------- | ----------- |
+| `resolve(String path, Iterable<String> roles)` | `TomAuthState` | The grade for a principal holding [roles]: within a role exact path, longer pattern, tag (narrowest), fallback; narrowed by the owner; widest across roles; `global` ceilings. A principal of no listed role resolves as `*` (none without it); no policy gives the package defaults. |
+| `declares(String path)` | `bool` | Whether the catalogue declares [path]. |
+| `packageDefault(String path)` | `TomAuthState` | The nearest `default` on [path] or an ancestor; full when none or undeclared. |
+| `tagsOf(String path)` | `Set<String>` | The tags of [path] and its declared ancestors. |
+
+### TomAuthCatalogueNode
+
+One node of the catalogue, as declared (nothing inherited).
+
+#### Constructors
+
+```dart
+TomAuthCatalogueNode({required String name, TomAuthState? defaultGrade, Set<String> tags = const {}, Map<String, TomAuthCatalogueNode> children = const {}})
+```
+
+#### Properties
+
+| Property | Type | Description |
+| -------- | ---- | ----------- |
+| `name` | `String` | The node's segment (the root's is empty). |
+| `defaultGrade` | `TomAuthState?` | The node's own `default`. |
+| `tags` | `Set<String>` | The node's own tags. |
+| `children` | `Map<String, TomAuthCatalogueNode>` | The child nodes by segment. |
+| `isElement` | `bool` | Whether the name is an element name ([TomUiElementNames]). |
+
+### TomAuthPolicy
+
+The application's policy: `global` ceilings and the roles.
+
+#### Constructors
+
+```dart
+TomAuthPolicy({List<TomAuthPathRule> globalPaths = const [], Map<String, TomAuthRolePolicy> roles = const {}})
+```
+
+#### Static Constants
+
+| Constant | Type | Description |
+| -------- | ---- | ----------- |
+| `anyRole` | `String` | `*`: the role of a principal holding none of the listed roles. |
+
+#### Properties
+
+| Property | Type | Description |
+| -------- | ---- | ----------- |
+| `globalPaths` | `List<TomAuthPathRule>` | Each the most a matching path (or an element below it) can have. |
+| `roles` | `Map<String, TomAuthRolePolicy>` | The roles by name. |
+
+### TomAuthRolePolicy
+
+What one role grants.
+
+#### Constructors
+
+```dart
+TomAuthRolePolicy({required TomAuthFallback fallback, List<TomAuthPathRule> paths = const [], Map<String, TomAuthState> tags = const {}})
+```
+
+#### Properties
+
+| Property | Type | Description |
+| -------- | ---- | ----------- |
+| `fallback` | `TomAuthFallback` | What an element no rule names gets. |
+| `paths` | `List<TomAuthPathRule>` | The path rules in file order. |
+| `tags` | `Map<String, TomAuthState>` | The tag rules. |
+
+### TomAuthPathRule
+
+A path rule: a [pattern] and the [grade] it gives.
+
+#### Constructors
+
+```dart
+const TomAuthPathRule(TomAuthPathPattern pattern, TomAuthState grade)
+```
+
+### TomAuthPathPattern
+
+A path pattern: exact, `prefix.*` (the node and everything below) or `*`.
+
+#### Constructors
+
+```dart
+factory TomAuthPathPattern.parse(String pattern, String at)
+```
+
+#### Properties
+
+| Property | Type | Description |
+| -------- | ---- | ----------- |
+| `pattern` | `String` | As written. |
+| `prefix` | `String` | The path without `.*`; empty for `*`. |
+| `isExact` | `bool` | Whether it names one path. |
+| `specificity` | `int` | The prefix's segments (`*` has none). |
+
+#### Methods
+
+| Method | Return Type | Description |
+| ------ | ----------- | ----------- |
+| `matches(String path)` | `bool` | Whether it matches [path]. |
+
+### TomAuthTags
+
+The fixed tag vocabulary: `edit`, `destructive`, `export`, `external`,
+`secret`, `admin`; `all` holds them.
+
+### TomUiElementNames
+
+The type suffixes that make a path segment an element.
+
+| Member | Type | Description |
+| ------ | ---- | ----------- |
+| `suffixes` | `List<String>` | The suffixes, longest of an overlapping pair first. |
+| `isElement(String segment)` | `bool` | Whether [segment] is a lowerCamelCase word with a suffix. |
+
+### TomCatalogueAuthorizationException
+
+A malformed authorization file.
+
+| Property | Type | Description |
+| -------- | ---- | ----------- |
+| `path` | `String` | The place in the file (`catalogue.files.saveAction.tags[1]`). |
+| `message` | `String` | What is wrong there. |
+
+### TomCatalogueAuthorizationAdapter
+
+The [TomAuthorizationAdapter] over an application's [TomCatalogueAuthorization]:
+resolves every path for the roles of the principal its getter answers, read on
+every resolve.
+
+- **Implements:** `TomAuthorizationAdapter`
+
+#### Constructors
+
+```dart
+TomCatalogueAuthorizationAdapter(TomCatalogueAuthorization authorization, {required TomPrincipal? Function() principal})
+```
+
+#### Methods
+
+| Method | Return Type | Description |
+| ------ | ----------- | ----------- |
+| `resolveAuth(String resourceKeyPath)` | `TomAuthState` | *(override)* `authorization.resolve` for the principal's `aci.roles` (none signed in: no roles). |
+| `narrowedBy(TomAuthorizationAdapter other, {bool Function(String path)? appliesTo})` | `TomNarrowedAuthorizationAdapter` | Combined with [other]; the narrower answer wins where [appliesTo] accepts the path. |
+
+### TomNarrowedAuthorizationAdapter
+
+Two adapters combined: [primary]'s answer narrowed by [narrowing]'s where
+[appliesTo] accepts the path (every path when null).
+
+- **Implements:** `TomAuthorizationAdapter`
+
+#### Constructors
+
+```dart
+const TomNarrowedAuthorizationAdapter(TomAuthorizationAdapter primary, TomAuthorizationAdapter narrowing, {bool Function(String path)? appliesTo})
+```
+
+#### Methods
+
+| Method | Return Type | Description |
+| ------ | ----------- | ----------- |
+| `resolveAuth(String resourceKeyPath)` | `TomAuthState` | *(override)* The combined answer. |
+| `narrowedBy(TomAuthorizationAdapter other, {bool Function(String path)? appliesTo})` | `TomNarrowedAuthorizationAdapter` | Narrowed further. |
 
 ### TomItemType
 
@@ -2196,6 +2416,13 @@ Strategy for how a [TomAuthorizer] interacts with resource authorization.
 
 - **Enum values:** `authorizerDecides`, `authorizerNarrowsOnly`
 
+### TomAuthFallback
+
+What a role of the authorization policy grants an element no path or tag rule
+of the role names. `jsonName` is how the authorization file writes it.
+
+- **Enum values:** `packageDefault` (`default`: the package default), `closed` (`none`)
+
 ## Global Functions and Constants
 
 ### Functions
@@ -2206,6 +2433,7 @@ Strategy for how a [TomAuthorizer] interacts with resource authorization.
 | `tomResourceState` | `TomAuthState tomResourceState(String resourceKey)` | Convenience shorthand for [TomResourceKeyProtection.resourceState]: the four-state answer for the ambient principal, for a field that renders editable, read-only, greyed out or not at all. |
 | `tomProtected` | `bool tomProtected(String resourceKey)` | Convenience shorthand for [TomResourceKeyProtection.isProtected], inheriting its precondition: while [TomResourceKeyProtection.globalSettingProtectionDefault] is `false` — its default — this always answers `false`, so a `if (!tomProtected(...))` guard always passes. |
 | `registerTomOAuthApi` | `void registerTomOAuthApi()` | Registers `tomOAuthApi` with the global `tomRemoteApis` registry. Idempotent, and called by both halves — a server before mounting the endpoints, a client before building a caller. Registration is explicit rather than implicit in a top-level initializer because a deployment that configures no providers should not carry the API in its registry. |
+| `tomAuthStateFromName` | `TomAuthState? tomAuthStateFromName(Object? name)` | Parses a grade as the authorization file writes it (`full`, `read`, `disabled`, `none`); null for anything else. |
 | `registerTomAuditReportsApi` | `void registerTomAuditReportsApi()` | Registers `tomAuditReportsApi` with the global `tomRemoteApis` registry. Idempotent; the server's endpoint pipeline calls it for every server (`registerFrameworkApis`), and a client calls it before building a caller. |
 
 ### Constants
