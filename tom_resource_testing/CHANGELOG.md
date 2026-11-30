@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.3.0
+
+### Added
+
+- `checkAuthCoverage` / `expectAuthCoverage` take `usedIds`: element ids the
+  code names through data (a view's, an editor type's or a setting's id turned
+  into its element id), which no carrier can read. A package's test lists them
+  from its real registrations; each counts as a use, reported in `(data)`.
+
 ## 0.2.0
 
 ### Changed

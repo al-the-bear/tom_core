@@ -132,16 +132,24 @@ class AuthCoverageFailure implements Exception {
 /// package family's own, such as Forge's action titles); a carrier whose
 /// literal includes a key names the element without it. A package whose
 /// code names no interactive element needs no file.
+///
+/// [usedIds] are element ids the code names in a way no carrier can read,
+/// because they are built from data: the id of a view, an editor type or a
+/// setting turned into its element id (`editors.yamlEditor`). The package's
+/// test lists them from its real registrations; each counts as a use, in
+/// the file `(data)`.
 AuthCoverageReport checkAuthCoverage(
   String packageName, {
   String packageRoot = '.',
   List<TextIdCarrier> carriers = const [],
   TextElementKinds kinds = TextElementKinds.standard,
+  Iterable<String> usedIds = const [],
 }) => _AuthCheck(
   packageName: packageName,
   root: packageRoot,
   carriers: [...TextIdCarrier.standard, ...carriers],
   kinds: kinds,
+  usedIds: usedIds.toList(),
 ).run();
 
 /// Runs [checkAuthCoverage] and throws an [AuthCoverageFailure] naming every
@@ -152,12 +160,14 @@ void expectAuthCoverage(
   String packageRoot = '.',
   List<TextIdCarrier> carriers = const [],
   TextElementKinds kinds = TextElementKinds.standard,
+  Iterable<String> usedIds = const [],
 }) {
   final report = checkAuthCoverage(
     packageName,
     packageRoot: packageRoot,
     carriers: carriers,
     kinds: kinds,
+    usedIds: usedIds,
   );
   if (!report.isClean) throw AuthCoverageFailure(report);
 }
@@ -168,7 +178,7 @@ class _Use {
 
   final String id;
   final String file;
-  final int line;
+  final int? line;
 }
 
 class _AuthCheck {
@@ -177,7 +187,11 @@ class _AuthCheck {
     required this.root,
     required this.carriers,
     required this.kinds,
+    required this.usedIds,
   });
+
+  /// Ids the code names through data, as the package's test lists them.
+  final List<String> usedIds;
 
   final String packageName;
   final String root;
@@ -211,7 +225,10 @@ class _AuthCheck {
   );
 
   AuthCoverageReport run() {
-    final uses = _scanCode();
+    final uses = [
+      ..._scanCode(),
+      for (final id in usedIds) _Use(id, '(data)', null),
+    ];
     final mustDeclare = [
       for (final use in uses)
         if (_isInteractive(use.id)) use,

@@ -146,4 +146,29 @@ void main() {
     };
     expect(kindSuffixes, unorderedEquals(TomUiElementNames.suffixes));
   });
+
+  test('usedIds: ids the code builds from data count as uses', () {
+    // A view's and an editor's element ids, as a package's test lists them.
+    final report = checkAuthCoverage(
+      'rename_demo',
+      packageRoot: 'test/fixtures/rename_demo',
+      usedIds: const ['views.outlineView', 'rename.renameDialog', 'x.infoText'],
+    );
+    expect(
+      [for (final f in report.ofKind(AuthCoverageKind.undeclared)) f.id],
+      ['views.outlineView'],
+      reason: 'interactive and not declared; a text needs no declaration',
+    );
+    expect(report.findings.single.file, '(data)');
+    expect(report.findings.single.line, isNull);
+
+    // And a declaration only data names is not unused.
+    final broken = checkAuthCoverage(
+      'broken_auth_demo',
+      packageRoot: 'test/fixtures/broken_auth_demo',
+      carriers: const [_msg],
+      usedIds: const ['panel.oldButton'],
+    );
+    expect(broken.ofKind(AuthCoverageKind.unusedDeclaration), isEmpty);
+  });
 }

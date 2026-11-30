@@ -165,6 +165,11 @@ literal includes a key names the element without it,
 | `shape` | the top level is not the package name alone, a node that is no object, `tags` that is no list, a dotted name, `default` or `tags` on the package block; or no file while the code names interactive elements |
 | `nonLiteralId`, `packageName` | an id written with an interpolation, or one naming the package |
 
+Ids the code builds from data (a view's, an editor type's or a setting's id
+turned into its element id) cannot be read from source: the package's test
+passes them as `usedIds`, computed from its real registrations, and they count
+as uses like the others.
+
 Texts, tooltips, badges and messages need no declaration: they follow the
 element they belong to. A package whose code names no interactive element
 needs no file. The element names of the kinds table are the ones Tom Core's
