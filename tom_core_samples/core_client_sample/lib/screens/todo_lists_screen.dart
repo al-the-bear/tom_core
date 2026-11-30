@@ -68,15 +68,11 @@ class _TodoListsScreenState extends State<TodoListsScreen> {
         _loading = false;
         _showingLive = true;
       });
-      _snack(
-        TomCtr.text(
-          'todos.live.loaded',
-        ).replaceAll('{count}', '${items.length}'),
-      );
+      _snack(TomCtr.text('todos.live.loaded', '', {'count': items.length}));
     } catch (e) {
       if (!mounted) return;
       setState(() => _loading = false);
-      _snack(TomCtr.text('todos.live.unreachable').replaceAll('{error}', '$e'));
+      _snack(TomCtr.text('todos.live.unreachable', '', {'error': '$e'}));
     }
   }
 
@@ -106,9 +102,7 @@ class _TodoListsScreenState extends State<TodoListsScreen> {
             padding: const EdgeInsets.symmetric(horizontal: 12),
             child: Center(
               child: TomText(
-                text: TomCtr.text(
-                  'todos.role',
-                ).replaceAll('{role}', _session.role),
+                text: TomCtr.text('todos.role', '', {'role': _session.role}),
               ),
             ),
           ),

@@ -29,14 +29,14 @@
 /// | `file.choose` | `Choose file…` | — |
 /// | `file.none` | `— no file selected` | — |
 /// | `file.dropzoneHint` | `Tap to choose a file` | — |
-/// | `file.selected` | `{name} ({size})` | `name`, `size` |
+/// | `file.selected` | `${name} (${size})` | `name`, `size` |
 /// | `file.download` | `Download` | — |
 /// | `file.clear` | `Clear` | — |
 /// | `file.cancel` | `Cancel` | — |
 /// | `file.retry` | `Retry` | — |
-/// | `file.uploading` | `Uploading {percent}%` | `percent` |
+/// | `file.uploading` | `Uploading ${percent}%` | `percent` |
 /// | `file.uploadingBusy` | `Uploading…` | — |
-/// | `file.downloading` | `Downloading {percent}%` | `percent` |
+/// | `file.downloading` | `Downloading ${percent}%` | `percent` |
 /// | `file.downloadingBusy` | `Downloading…` | — |
 /// | `file.uploaded` | `Uploaded.` | — |
 /// | `file.downloaded` | `Downloaded.` | — |
@@ -88,7 +88,7 @@ abstract final class TomFileLabels {
   static String selected(String? basePath, String name, String size) => _text(
     basePath,
     'file.selected',
-    '{name} ({size})',
+    r'${name} (${size})',
     params: {'name': name, 'size': size},
   );
 
@@ -113,7 +113,7 @@ abstract final class TomFileLabels {
       _text(
         basePath,
         isDownload ? 'file.downloading' : 'file.uploading',
-        isDownload ? 'Downloading {percent}%' : 'Uploading {percent}%',
+        isDownload ? r'Downloading ${percent}%' : r'Uploading ${percent}%',
         params: {'percent': percent},
       );
 
@@ -168,7 +168,8 @@ abstract final class TomFileLabels {
       });
 
   /// Resolves [key] scoped to [basePath], then globally, then [fallback],
-  /// interpolating `{name}` placeholders from [params] at whichever level won.
+  /// rendering it with [params] (`${name}`, the text language of the kernel's
+  /// `TomTextTemplate`) at whichever level won.
   ///
   /// Public because [tomTransferErrorMessage] resolves the transport's error
   /// keys through exactly this order and there is no reason for a second,
@@ -186,8 +187,8 @@ abstract final class TomFileLabels {
     String fallback, {
     Map<String, Object?>? params,
   }) {
-    final resolved =
-        TomCtr.textOrNull(basePath, key) ?? TomCtr.textOrNull(key) ?? fallback;
-    return fillTextParams(resolved, params);
+    return TomCtr.textOrNull(basePath, key, params) ??
+        TomCtr.textOrNull(key, '', params) ??
+        fillTextParams(fallback, params);
   }
 }

@@ -929,7 +929,7 @@ The value is invalid; carries the message to display.
 | Member | Declaration | Description |
 | ------ | ----------- | ----------- |
 | `errorKey` | `final String errorKey` |  |
-| `interpolate` | `String interpolate(String template)` | Substitutes this error's [params] into a resolved message [template], replacing each `{name}` placeholder with its value, by the kernel's `fillTextParams` (one pass). |
+| `interpolate` | `String interpolate(String template)` | Renders [template], a message text that is at hand, with this error's [params] (`${name}`), in the kernel's text language (`fillTextParams`). |
 | `params` | `final Map<String, dynamic>? params` |  |
 
 ### TomValidationPending

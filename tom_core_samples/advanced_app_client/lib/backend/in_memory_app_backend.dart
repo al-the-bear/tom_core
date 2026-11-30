@@ -133,7 +133,7 @@ class InMemoryAppBackend implements AppBackend {
     'two_factor.skip.spendsGrace':
         'You can only postpone this a few more times.',
     'two_factor.cancel.label': 'Back to sign in',
-    'two_factor.attemptsRemaining': '{count} attempt(s) remaining.',
+    'two_factor.attemptsRemaining': r'${count} attempt(s) remaining.',
     'two_factor.error.noRenderableMethods':
         'This app cannot set up any of the offered methods. Please update it.',
     'two_factor.error.unrenderableChallenge':
@@ -156,7 +156,7 @@ class InMemoryAppBackend implements AppBackend {
     'two_factor.totp.enrol.submit': 'Confirm',
     'two_factor.totp.challenge.codeLabel': 'Verification code',
     'two_factor.totp.challenge.submit': 'Verify',
-    'two_factor.totp.challenge.expiresIn': 'Good for another {seconds} s',
+    'two_factor.totp.challenge.expiresIn': r'Good for another ${seconds} s',
     'two_factor.totp.challenge.codeChanged':
         'Your authenticator now shows a new code — enter that one.',
     'two_factor.webauthn.name': 'Passkey',
@@ -196,7 +196,7 @@ class InMemoryAppBackend implements AppBackend {
     'todo.item.description.label': 'Description',
     'board.title': 'My Board',
     'board.empty': 'No items yet',
-    'board.signedInAs': 'Signed in as {name}',
+    'board.signedInAs': r'Signed in as ${name}',
     'board.workspace': 'Workspace',
     'board.project': 'Project',
     'board.shared': 'Project shared',
@@ -212,8 +212,8 @@ class InMemoryAppBackend implements AppBackend {
     'board.item.attachment.label': 'Attachment',
     'board.item.attachment.description':
         'One file per task. It uploads as soon as you pick it.',
-    'board.item.attachment.present': 'Has an attachment ({size})',
-    'board.item.attachment.downloaded': 'Downloaded {name} ({size})',
+    'board.item.attachment.present': r'Has an attachment (${size})',
+    'board.item.attachment.downloaded': r'Downloaded ${name} (${size})',
     'board.item.comment.title': 'Add a comment',
     'board.item.comment.hint': 'Write a comment…',
     'board.item.comment.submit': 'Post comment',
@@ -223,7 +223,7 @@ class InMemoryAppBackend implements AppBackend {
     // server derives its gradable key set from `todo.item.*`.
     'board.item.comment.thread': 'Comments',
     'board.item.comment.empty': 'No comments yet.',
-    'board.item.comment.byline': '{author} · {when}',
+    'board.item.comment.byline': r'${author} · ${when}',
     'board.item.subtask.title': 'Checklist',
     'board.item.subtask.empty': 'No steps yet.',
     'board.item.subtask.hint': 'Add a step…',
@@ -250,13 +250,13 @@ class InMemoryAppBackend implements AppBackend {
     'file.choose': 'Choose file…',
     'file.none': '— no file attached',
     'file.dropzoneHint': 'Tap to choose a file',
-    'file.selected': '{name} ({size})',
+    'file.selected': r'${name} (${size})',
     'file.download': 'Download',
     'file.clear': 'Remove',
     'file.cancel': 'Cancel',
     'file.retry': 'Retry',
-    'file.uploading': 'Uploading {percent}%',
-    'file.downloading': 'Downloading {percent}%',
+    'file.uploading': r'Uploading ${percent}%',
+    'file.downloading': r'Downloading ${percent}%',
     'file.uploadingBusy': 'Uploading…',
     'file.downloadingBusy': 'Downloading…',
     'file.uploaded': 'Uploaded.',

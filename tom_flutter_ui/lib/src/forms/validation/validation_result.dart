@@ -63,21 +63,15 @@ class TomValidationError extends TomValidationResult {
 
   const TomValidationError(this.errorKey, {this.params});
 
-  /// Substitutes this error's [params] into a resolved message [template],
-  /// replacing each `{name}` placeholder with its value.
+  /// Renders [template], a message text that is at hand, with this error's
+  /// [params]: each `${name}` is replaced by its value, in the kernel's text
+  /// language ([fillTextParams]).
   ///
-  /// This lives on the error rather than inside a resolver because *two*
-  /// resolvers need it — [TomField.resolvedErrorMessage] and the decoration
-  /// layer's `resolveFieldValidationMessage`, which is the one that actually
-  /// paints the message. While only the former interpolated, every
-  /// parameterised built-in (`minLength`, `maxLength`, `min`, `max`,
-  /// `minItems`, `maxItems`) rendered its template verbatim on screen — a
-  /// field would say "Use at least {min} characters." Keeping the substitution
-  /// with the data it substitutes is what stops the two paths drifting apart
-  /// again.
-  ///
-  /// The fill is the kernel's [fillTextParams]: one pass, so a value that
-  /// itself holds `{...}` is inserted as it is.
+  /// The resolvers ([TomField.resolvedErrorMessage] and the decoration
+  /// layer's `resolveFieldValidationMessage`) pass [params] when they read
+  /// the message from the resources, so a message can also import other
+  /// texts relative to its own key. This is for a caller that holds a
+  /// template of its own.
   String interpolate(String template) => fillTextParams(template, params);
 
   @override

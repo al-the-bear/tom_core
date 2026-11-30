@@ -1,6 +1,6 @@
 # tom_core_kernel
 
-Published on pub.dev as [`tom_core_kernel` 1.5.0](https://pub.dev/packages/tom_core_kernel).
+Published on pub.dev as [`tom_core_kernel` 1.6.0](https://pub.dev/packages/tom_core_kernel).
 
 > **Attribution.** The Tom Framework is developed by Peter Nicolai Alexis Kyaw.
 > These packages are BSD-3-Clause licensed and published on pub.dev.
@@ -56,7 +56,7 @@ Add it from pub.dev:
 
 ```yaml
 dependencies:
-  tom_core_kernel: ^1.5.0
+  tom_core_kernel: ^1.6.0
 ```
 
 Then import the single barrel:
@@ -136,7 +136,7 @@ handle declared so far so a missing binding fails at start-up.
 | `metrics` | `TomMetricRegistry`, `TomCounter`, `TomGauge`, `TomHistogram`, `TomMetrics.registry`, `tomPrometheusText` | Per-isolate counters, gauges, histograms and observed gauges; one snapshot rendered as Prometheus text and read by the server's OTLP exporter |
 | `scheduling` | `TomScheduler`, `TomJobDefinition`, `TomSchedule` (cron / calendar / interval / once / event), `TomJobStore`, `TomLeaseLock` | Durable, leased job scheduling with retry and catch-up policies, job priorities, pausing, and checkpoints a run resumes from |
 | `json` | map-merge, pretty-print helpers | JSON tree merge/serialization utilities |
-| `resources` | `TomTextResourceProvider`, `TomConfigResourceProvider`, `TomTexts` | Text and configuration resource resolution; texts with `{name}` parameters, read under a scope outside widgets |
+| `resources` | `TomTextResourceProvider`, `TomConfigResourceProvider`, `TomTexts`, `TomTextTemplate`, `TomTextFunctions`, `TomResourceContext` | Text and configuration resource resolution; the text language (`${name}` parameters, `@{key}` imports, functions, conditions, count texts); texts read under a scope outside widgets; the resource context |
 | `settings` | `TomGetSettingsMessage`, `TomGetSettingsResult`, `TomFeatureFlags`, `TomRuleFlagProvider`, `TomFeatureFlagsClient` | The client-settings exchange, and feature flags: rules by tenant, role and stable percentage, read through an OpenFeature-shaped provider, and the `/feature-flags` API a client fetches its evaluated flags from |
 | `offline` | `TomLocalStoreEngine`, `TomLocalRepository`, `TomOfflineStore`, `TomSyncEngine`, `TomSyncTransport`, `TomMemorySyncServer`, `TomHttpSyncTransport`, `tomSyncApi` | Server entities cached on the device: a repository whose every write is queued with its base version, and a sync that pushes under optimistic locking, hands conflicts to the application's resolver and pulls by the server's change sequence. The device database is the application's, behind `TomLocalStoreEngine`. `tomSyncApi` declares the protocol as `POST /sync/push` and `POST /sync/pull`, which `tom_core_server`'s `sync` module serves and `TomHttpSyncTransport` calls |
 | `preferences` | `TomUserPreferenceKeys`, `TomUserPreferenceDto`, `TomUserPreferenceCodec`, `tomUserPreferencesApi` | The contract both preference stores bind to: well-known keys, wire DTOs, the value codec, and the `/preferences` API |
@@ -307,7 +307,7 @@ TomScope.withScope('checkout', () {
 ```dart
 TomTextResourceProvider.setAppResourceProvider(
   TomTextResourceProvider.from({
-    'app': {'greeting': 'Hello, {name}!'},
+    'app': {'greeting': r'Hello, ${name}!'},
   }),
 );
 
@@ -315,6 +315,12 @@ TomTextResourceProvider.setAppResourceProvider(
 final texts = TomScope.withScope('app', () => TomTexts());
 texts.text('greeting', params: {'name': 'Ada'}); // Hello, Ada!
 ```
+
+A text is written in the text language of the resources: `${name}` a
+parameter, `@{key}` another text, `${x|upper}` a function, `%{if …}…%{endif}`
+a conditional part, and count texts with one entry per plural form
+(`texts.count('resultsMessage', n)`). The reference is
+[doc/resources/text_language.md](doc/resources/text_language.md).
 
 ### Locating a bean
 
@@ -420,7 +426,7 @@ the common dependency of the server and Flutter layers. See the
 
 ## Status
 
-- **Version:** 1.5.0
+- **Version:** 1.6.0
 - **Tests:** run with `testkit :test` or `dart test`. No count is given: a
   count is a claim nothing checks, and every added test would be a README edit
   nobody makes. The version above is checked, because a wrong one is the claim

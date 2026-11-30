@@ -60,7 +60,7 @@ same instant can lose an item.
 | `TomNotificationPreferenceSource` / `TomUserPreferencesNotificationSource` | Where the stored values come from: the seam, and its implementation over `TomUserPreferences.getFor`. |
 | `TomQuietHours` | `HH:MM-HH:MM` in the principal's time zone, past midnight allowed; `endAfter` answers when the window ends, at its local time across a daylight-saving change. Its static `wallClockOf`, `instantOf`, `nextWallClock` and `minuteOfDay` are the clock arithmetic the digest times share. |
 | `TomNotificationRenderer` / `TomTemplatedNotificationRenderer` / `TomNotificationRendering` | One notification, one recipient, one channel → one `TomMessage`, from `notification.<type>.<channel>.<part>` then `notification.<type>.<part>`. A webhook gets the notification as JSON. |
-| `TomNotificationDigestItem` / `TomNotificationDigestRendering` | One notification as a digest holds it (`toJson` / `fromJson`), and one digest to render as one message — `renderDigest`, from `notification.digest.*` keys with `{count}` and `{items}`, one line per item from `notification.<type>.digestItem`. |
+| `TomNotificationDigestItem` / `TomNotificationDigestRendering` | One notification as a digest holds it (`toJson` / `fromJson`), and one digest to render as one message — `renderDigest`, from `notification.digest.*` keys with `${count}` and `${items}`, one line per item from `notification.<type>.digestItem`. |
 | `TomNotificationDispatcher` | Fans a notification out: recipients, choices, rendering (all before queueing anything), then `outbox.send`, held until the quiet hours end for a non-urgent type — or, with `digests`, into the recipient's digest for an hourly or daily cadence. `messageIdOf` is the deterministic message id. |
 | `TomNotificationDigests` | The hourly and daily digests: one pending job run per recipient, channel and due time (`notifications.digest`), `add` appending a notification once, the due digest rendered and handed to the outbox under an id derived from the run. `lock` serialises appends across a cluster. |
 | `TomNotificationDispatchReport` / `TomNotificationDelivery` / `TomNotificationDeliveryOutcome` | What a dispatch did: per recipient and channel `queued`, `deferred`, `digested`, `alreadyQueued` or `noAddress`, and who opted out. |
@@ -125,7 +125,7 @@ Future<void> main() async {
             'notification': {
               'taskAssigned': {
                 'subject': 'New task',
-                'body': '"{task}" is yours.',
+                'body': r'"${task}" is yours.',
               },
             },
           },

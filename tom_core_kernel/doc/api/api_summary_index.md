@@ -328,8 +328,18 @@ declarations are omitted.
 | `TomTextResourceProvider` | class | Provides localized text over a JSON tree with key fallback; `appResourcesRevision` announces bundle changes. |
 | `TomConfigResourceProvider` | class | Provides config values over a JSON tree. |
 | `TomResourceException` | class | Thrown when the resource providers are used outside their contract. |
-| `TomTexts` | class | The texts of a component that is no widget, read by id under the scope it was constructed in, with `{name}` parameters filled. |
-| `fillTextParams` | function | Fills `{name}` placeholders from a parameter map in one pass; a placeholder without a value stays as written. |
+| `TomTexts` | class | The texts of a component that is no widget, read by id under the scope it was constructed in, with `${name}` parameters filled. |
+| `fillTextParams` | function | Renders a text that is at hand with a parameter map, in the text language; a parameter without a value stays as written. |
+| `TomTextTemplate` | class | A text of the resource language, parsed once: `${name}`, `#{context}`, `@{key}` imports, functions, `%{if}` / `%{for}`. |
+| `TomTextTemplateException` | class | Raised for a text that cannot be parsed or rendered; names the key, the place and the kind of fault. |
+| `TomTextFunctions` | class | The registry of the functions a text may call; an application registers its own. |
+| `TomTextFunctionContext` | class | What a text function knows about the text that calls it. |
+| `TomPluralRules` | class | The plural form a count takes in a language, by the CLDR rules. |
+| `TomResourceContext` | class | The values every lookup can read: language, country, an application's and a request's own. |
+| `TomTextScriptEvaluator` | abstract interface class | Evaluates the scripts of `!{ … }` markers; installed by an application. |
+| `TomTextScriptScope` | class | What a script of a `!{ … }` marker may read. |
+| `TomTextLookup` | typedef | Answers the text stored under a key, or null. |
+| `TomTextFunction` | typedef | A function a text calls by name. |
 
 ### Scheduling (`lib/src/tombase/scheduling/`)
 

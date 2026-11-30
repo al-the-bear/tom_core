@@ -538,7 +538,7 @@ abstract class TomDeliveredCode2FAService<S extends Object>
   ///
   /// Supplied whether or not a given template mentions them: an unreferenced
   /// parameter costs nothing, whereas a template that wants the user's first
-  /// name and finds no parameter renders a visible `{firstname}`.
+  /// name and finds no parameter renders a visible `${firstname}`.
   Map<String, Object?> templateParameters(
     Tom2FAContext context, {
     required String code,
@@ -655,8 +655,8 @@ abstract class TomDeliveredCode2FAService<S extends Object>
 /// ```dart
 /// TomBean.withType<TomEmailService>(TomEmailService(outbox: outbox, texts: texts));
 /// // The template the code arrives in:
-/// //   email.two_factor_code.subject: "Your {application} sign-in code"
-/// //   email.two_factor_code.text:    "Your code is {code}. It expires in {minutes} minutes."
+/// //   email.two_factor_code.subject: "Your ${application} sign-in code"
+/// //   email.two_factor_code.text:    "Your code is ${code}. It expires in ${minutes} minutes."
 /// ```
 ///
 /// The address comes from the user's confirmed `'email'` enrolment, falling back
@@ -810,7 +810,7 @@ class TomEmailCode2FAService
 ///
 /// ```dart
 /// TomBean.withType<TomSmsService>(TomSmsService(outbox: outbox, texts: texts));
-/// //   sms.two_factor_code.text: "{code} is your {application} code."
+/// //   sms.two_factor_code.text: "${code} is your ${application} code."
 /// ```
 ///
 /// The default validity is shorter than the mailed code's: an SMS arrives in

@@ -94,9 +94,7 @@ class _AssignmentsScreenState extends State<AssignmentsScreen> {
     final name = user.displayName.isEmpty ? user.username : user.displayName;
     final saved = await showAdminEditor(
       context,
-      title: TomCtr.text(
-        'admin.assignments.assignTo',
-      ).replaceAll('{name}', name),
+      title: TomCtr.text('admin.assignments.assignTo', '', {'name': name}),
       children: [
         _AssignmentPicker(roles: roles, groups: groups, choice: choice),
       ],
@@ -122,9 +120,7 @@ class _AssignmentsScreenState extends State<AssignmentsScreen> {
         context,
         TomSnackBar(
           content: TomText(
-            text: TomCtr.text(
-              'admin.assignments.assigned',
-            ).replaceAll('{name}', name),
+            text: TomCtr.text('admin.assignments.assigned', '', {'name': name}),
           ),
         ),
       );
@@ -202,9 +198,9 @@ class _AssignmentsScreenState extends State<AssignmentsScreen> {
           subtitle: TomText(
             text: groups.isEmpty
                 ? TomCtr.text('admin.assignments.noGroups')
-                : TomCtr.text(
-                    'admin.assignments.groups',
-                  ).replaceAll('{groups}', groups.join(', ')),
+                : TomCtr.text('admin.assignments.groups', '', {
+                    'groups': groups.join(', '),
+                  }),
           ),
           trailing: TomOutlinedButton(
             key: Key('assignments-assign-${user.id}'),

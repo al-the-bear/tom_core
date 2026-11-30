@@ -199,6 +199,18 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
     ),
   ];
 
+  /// The text of [key] in [texts], rendered with [params].
+  static String _text(
+    TomTextResourceProvider texts,
+    String key,
+    Map<String, Object?> params,
+  ) => TomTextTemplate.renderText(
+    texts.getText(key),
+    key: key,
+    params: params,
+    lookup: texts.getTextOrNull,
+  );
+
   List<Widget> _codePhaseChildren(
     BuildContext context,
     TomTextResourceProvider texts,
@@ -206,12 +218,10 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
     final challenge = widget.session.pendingChallenge;
     return [
       TomText(
-        // Placeholders are substituted here, the way every other parameterised
+        // Parameters are passed here, the way every other parameterised
         // text in the console is (G-RES): the bundle owns the wording, the
         // screen owns the value.
-        text: texts
-            .getText('adminTwoFactor.intro')
-            .replaceAll('{digits}', '$_digits'),
+        text: _text(texts, 'adminTwoFactor.intro', {'digits': _digits}),
         style: Theme.of(context).textTheme.bodySmall,
       ),
       const SizedBox(height: 16),
@@ -220,9 +230,9 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
       if (challenge != null)
         TomText(
           key: const Key('admin-login-attempts'),
-          text: texts
-              .getText('adminTwoFactor.attemptsRemaining')
-              .replaceAll('{count}', '${challenge.attemptsRemaining}'),
+          text: _text(texts, 'adminTwoFactor.attemptsRemaining', {
+            'count': challenge.attemptsRemaining,
+          }),
           style: Theme.of(context).textTheme.bodySmall,
         ),
       const SizedBox(height: 16),

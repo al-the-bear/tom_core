@@ -35,27 +35,27 @@ class _FakeClock {
 ///
 /// Every user-facing word lives here rather than in the adaptors (G-RES-1), so
 /// these bundles are also the specification of which parameters a deployment may
-/// use: `{code}`, `{minutes}`, `{firstname}`, `{application}`.
+/// use: `${code}`, `${minutes}`, `${firstname}`, `${application}`.
 TomLocalizedTextResources _texts() => TomLocalizedTextResources(
   defaultLocale: TomTextLocale('en'),
   bundles: {
     'en': {
       'email': {
         'two_factor_code': {
-          'subject': 'Your {application} sign-in code',
+          'subject': r'Your ${application} sign-in code',
           'text':
-              'Hello {firstname}, your code is {code}. '
-              'It expires in {minutes} minutes.',
+              r'Hello ${firstname}, your code is ${code}. '
+              r'It expires in ${minutes} minutes.',
         },
         'two_factor_enrolment': {
           'subject': 'Confirm this address',
-          'text': 'Enter {code} to confirm this address for {application}.',
+          'text': r'Enter ${code} to confirm this address for ${application}.',
         },
       },
       'sms': {
-        'two_factor_code': {'text': '{code} is your {application} code.'},
+        'two_factor_code': {'text': r'${code} is your ${application} code.'},
         'two_factor_enrolment': {
-          'text': 'Enter {code} to confirm this number.',
+          'text': r'Enter ${code} to confirm this number.',
         },
       },
     },

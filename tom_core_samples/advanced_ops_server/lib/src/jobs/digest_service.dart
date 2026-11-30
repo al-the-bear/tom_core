@@ -414,13 +414,11 @@ class OpsDigestService {
         'sender': opsServiceUsername,
         'displayName': summary.displayName,
         // Every sentence that states a count, and the two conditional ones,
-        // are resolved here, fully, and passed in as finished text. A template
-        // can neither say "only when there is an overdue count" nor pick
-        // "item" or "items" by the number, so the digest picks the key and the
-        // bundle supplies the words. Resolving each fragment *with its own
-        // parameters* matters: substitution is one pass over the map, so a
-        // fragment inserted with `{openCount}` still in it would resolve or
-        // not depending on map order.
+        // are resolved here, fully, and passed in as finished text: the
+        // digest picks the key and the bundle supplies the words. Each
+        // fragment is resolved *with its own parameters*, because an inserted
+        // value is never rendered again: a fragment passed in with
+        // `${openCount}` still in it would show the marker.
         'openSummary': _counted(
           opsDigestOpenSummarySubKey,
           'openCount',

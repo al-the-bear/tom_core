@@ -12,7 +12,7 @@
 ///
 /// The keys are flat dotted paths (the provider looks a flat key up directly)
 /// and the values are the display strings themselves — this bundle is the one
-/// place the app's copy lives. Parameterised copy uses `{placeholder}`
+/// place the app's copy lives. Parameterised copy uses `${placeholder}`
 /// templates the call site fills with `replaceAll`.
 ///
 /// Two boundaries are intentionally *not* in this bundle: `MaterialApp.title`
@@ -60,13 +60,13 @@ const Map<String, dynamic> appTexts = {
 
   // --- Todo list screen ---
   'todos.appbar.title': 'Todos',
-  'todos.role': 'role: {role}',
+  'todos.role': r'role: ${role}',
   'todos.action.refreshLive': 'Refresh from live server',
   'todos.action.refresh': 'Refresh',
   'todos.action.logout': 'Log out',
   'todos.action.new': 'New todo',
-  'todos.live.loaded': 'Loaded {count} item(s) from the live server.',
-  'todos.live.unreachable': 'Live server unreachable: {error}',
+  'todos.live.loaded': r'Loaded ${count} item(s) from the live server.',
+  'todos.live.unreachable': r'Live server unreachable: ${error}',
   'todos.live.banner': 'Showing live server data (read-only).',
   'todos.live.back': 'Back to my list',
   'todos.empty': 'No todos yet.',

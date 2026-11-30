@@ -75,27 +75,45 @@ class TomCtr {
   ///
   /// Returns resolved text, or empty string if [basePath] is null.
   /// If no resource is found, returns the key as a development indicator.
-  /// [params] fill the text's `{name}` placeholders ([fillTextParams]).
+  ///
+  /// The text is rendered in the kernel's text language ([TomTextTemplate]):
+  /// [params] fill its `${name}` parameters, and imports (`@{.sibling}`)
+  /// start from the text's own key.
   static String text(
     String? basePath, [
     String suffix = '',
     Map<String, Object?>? params,
   ]) {
     if (basePath == null) return '';
-    return fillTextParams(_provider.getText(_key(basePath, suffix)), params);
+    final key = _key(basePath, suffix);
+    return _render(key, _provider.getText(key), params);
   }
 
-  /// Resolves text from resources, returning null if no resource.
-  /// [params] fill the text's `{name}` placeholders ([fillTextParams]).
+  /// Resolves text from resources, returning null if no resource. The text
+  /// is rendered with [params] as [text] renders it.
   static String? textOrNull(
     String? basePath, [
     String suffix = '',
     Map<String, Object?>? params,
   ]) {
     if (basePath == null) return null;
-    final found = _provider.getTextOrNull(_key(basePath, suffix));
-    return found == null ? null : fillTextParams(found, params);
+    final key = _key(basePath, suffix);
+    final found = _provider.getTextOrNull(key);
+    return found == null ? null : _render(key, found, params);
   }
+
+  /// [source], the text stored under [key], rendered with [params]. A text
+  /// without a marker is answered as it is.
+  static String _render(
+    String key,
+    String source,
+    Map<String, Object?>? params,
+  ) => TomTextTemplate.renderText(
+    source,
+    key: key,
+    params: params,
+    lookup: _provider.getTextOrNull,
+  );
 
   /// Resolves a required text resource.
   ///
@@ -109,8 +127,8 @@ class TomCtr {
   /// a perfectly complete widget; the result is then the unused empty string.
   /// Omitting [supersededBy] keeps the text unconditionally required.
   ///
-  /// [params] fill the text's `{name}` placeholders ([fillTextParams]); the
-  /// key answered for a missing resource is returned as it is.
+  /// The text is rendered with [params] as [text] renders it; the key
+  /// answered for a missing resource is returned as it is.
   static String textOrFail(
     String? basePath,
     String suffix, {
@@ -128,7 +146,7 @@ class TomCtr {
     if (!_provider.exists(key) && !_provider.existsObject(key)) {
       return key;
     }
-    return fillTextParams(_provider.getText(key), params);
+    return _render(key, _provider.getText(key), params);
   }
 
   // ===========================================================================

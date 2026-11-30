@@ -122,15 +122,10 @@ one pass renders one mail of each.
 
 The two sentences the digest includes only sometimes (an overdue count, a next
 due date) are **their own resource keys**, resolved separately and passed in as
-`{overdueLine}` / `{nextDueLine}`, empty when the condition does not hold. A
-template cannot express "only when", and the alternative — conditionals in the
-resource format — is the first step of a second template engine beside the one
-the client bundles already use.
+`${overdueLine}` / `${nextDueLine}`, empty when the condition does not hold.
 
-Every sentence that states a count is resolved the same way, for the same
-reason: a template substitutes `{count}` into one sentence, and "1 open item(s)"
-is what that produces. The framework's text resources choose no sentence by
-count, so the digest does — each counted key (`open_summary`, `open_line`,
+Every sentence that states a count is resolved the same way: one sentence with
+`${count}` in it produces "1 open item(s)", so each counted key (`open_summary`, `open_line`,
 `overdue_line`) carries a `one` and an `other` form, `opsCountForm` picks one
 from the number by CLDR's rule for English and German, and the bundle supplies
 every word. The subject's count and the body's are separate keys because German

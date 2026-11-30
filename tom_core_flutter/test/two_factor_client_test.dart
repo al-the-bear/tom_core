@@ -41,7 +41,7 @@ List<String> _renderedText(WidgetTester tester) => tester
 /// The whole seconds the challenge panel's countdown currently shows.
 ///
 /// Read out of the rendered line rather than off the state, so what is asserted
-/// is what a user sees — including that the bundle's `{seconds}` placeholder
+/// is what a user sees — including that the bundle's `${seconds}` placeholder
 /// was substituted at all.
 int _countdownSeconds(WidgetTester tester) {
   final line = tester.widget<Text>(
@@ -86,7 +86,7 @@ void main() {
     Tom2FATexts.skip: 'Not now',
     Tom2FATexts.skipSpendsGrace: 'You can only skip a few more times.',
     Tom2FATexts.cancel: 'Back to sign-in',
-    Tom2FATexts.attemptsRemaining: '{count} tries left',
+    Tom2FATexts.attemptsRemaining: r'${count} tries left',
     Tom2FATexts.noRenderableMethods: 'This app cannot set any of these up.',
     Tom2FATexts.enrolmentExpired: 'This set-up has expired. Start again.',
     Tom2FATexts.challengeExpired: 'This sign-in has expired. Start again.',
@@ -99,7 +99,7 @@ void main() {
     Tom2FATexts.totpEnrolSubmit: 'Finish set-up',
     Tom2FATexts.totpChallengeCodeLabel: 'Authenticator code',
     Tom2FATexts.totpChallengeSubmit: 'Sign in',
-    Tom2FATexts.totpChallengeExpiresIn: 'Good for another {seconds} s',
+    Tom2FATexts.totpChallengeExpiresIn: r'Good for another ${seconds} s',
     Tom2FATexts.totpChallengeCodeChanged: 'Your app shows a new code now.',
     Tom2FATexts.webauthnEnrolIntro: 'Create a passkey on this device.',
     Tom2FATexts.webauthnEnrolSubmit: 'Create passkey',

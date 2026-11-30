@@ -249,9 +249,7 @@ class _BoardScreenState extends State<BoardScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          TomText(
-            text: TomCtr.text('board.signedInAs').replaceAll('{name}', name),
-          ),
+          TomText(text: TomCtr.text('board.signedInAs', '', {'name': name})),
           const SizedBox(height: 8),
           AclBuilder()
               .setAclDefaultHideUnauthorized(true)
@@ -382,9 +380,9 @@ class _BoardScreenState extends State<BoardScreen> {
             ? null
             : Tooltip(
                 key: Key('item-$itemId-attachment'),
-                message: TomCtr.text(
-                  'board.item.attachment.present',
-                ).replaceAll('{size}', tomHumanFileSize(file.byteCount)),
+                message: TomCtr.text('board.item.attachment.present', '', {
+                  'size': tomHumanFileSize(file.byteCount),
+                }),
                 child: const Icon(Icons.attach_file, size: 18),
               ),
         onTap: () => _openItem(item),

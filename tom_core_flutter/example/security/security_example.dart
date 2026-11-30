@@ -188,7 +188,7 @@ Future<void> run() async {
       Tom2FATexts.enrolTitle: 'Set it up',
       Tom2FATexts.challengeTitle: 'Confirm it is you',
       Tom2FATexts.skip: 'Not now',
-      Tom2FATexts.attemptsRemaining: '{count} tries left',
+      Tom2FATexts.attemptsRemaining: r'${count} tries left',
       'two_factor.totp.name': 'Authenticator app',
       'two_factor.totp.description': 'A code from an app on your phone.',
       // `two_factor.sms.*` is deliberately absent — see Example 6.

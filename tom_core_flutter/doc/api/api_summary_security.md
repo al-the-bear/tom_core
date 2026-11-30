@@ -517,7 +517,7 @@ hits that screen.
 | Method | Signature | Description |
 | ------ | --------- | ----------- |
 | `text` | `static String text(String key)` | Resolves `key` against the installed `TomTextResourceProvider`. The single lookup point for this feature, so swapping the provider mid-session changes what every panel shows. An unknown key resolves to the key itself. |
-| `textWith` | `static String textWith(String key, String placeholder, Object value)` | Resolves `key` and substitutes `{placeholder}` with `value` — keeping the wording in the bundle and the value in the code, including where in the sentence the number falls. |
+| `textWith` | `static String textWith(String key, String placeholder, Object value)` | Resolves `key` and substitutes `${placeholder}` with `value` — keeping the wording in the bundle and the value in the code, including where in the sentence the number falls. |
 
 ### TomQrCodeView
 

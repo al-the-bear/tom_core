@@ -1,4 +1,4 @@
-/// `TomCtr`'s text accessors fill `{name}` parameters, and `tom_flutter_ui`
+/// `TomCtr`'s text accessors fill `${name}` parameters, and `tom_flutter_ui`
 /// fills them in one place only: the kernel's `fillTextParams`.
 library;
 
@@ -13,11 +13,13 @@ void main() {
     TomTextResourceProvider.setAppResourceProvider(
       TomTextResourceProvider.from({
         'files': {
-          'rename': {'doneMessage': 'Renamed {from} to {to}.'},
+          'rename': {
+            'doneMessage': r'Renamed ${from} to ${to}.',
+            'again': r'@{.doneMessage} Again?',
+          },
           'plain': 'No parameters',
         },
-        'error': {'tooShort': 'At least {min} characters.'},
-        'form': {'rowErrorsMany': 'Row has {count} validation errors:'},
+        'error': {'tooShort': r'At least ${min} characters.'},
       }),
     );
   });
@@ -42,7 +44,7 @@ void main() {
       () {
         expect(
           TomCtr.textOrNull('files.rename', 'doneMessage', {'from': 'a'}),
-          'Renamed a to {to}.',
+          r'Renamed a to ${to}.',
         );
         expect(TomCtr.textOrNull('files.rename', 'missing', {'x': 1}), isNull);
       },
@@ -67,7 +69,7 @@ void main() {
     test('TCP-4: without params a text is answered as stored', () {
       expect(
         TomCtr.text('files.rename', 'doneMessage'),
-        'Renamed {from} to {to}.',
+        r'Renamed ${from} to ${to}.',
       );
       expect(TomCtr.text('files', 'plain'), 'No parameters');
     });
@@ -77,11 +79,23 @@ void main() {
       expect(
         const TomValidationError(
           'error.tooShort',
-          params: {'min': '{max}', 'max': 9},
-        ).interpolate('Between {min} and {max}.'),
-        'Between {max} and 9.',
+          params: {'min': r'${max}', 'max': 9},
+        ).interpolate(r'Between ${min} and ${max}.'),
+        r'Between ${max} and 9.',
       );
       expect(TomFormLabels.rowErrors(null, 3), 'Row has 3 validation errors:');
+    });
+
+    test('TCP-8: a text is rendered in the text language, with imports '
+        'relative to its own key', () {
+      expect(
+        TomCtr.text('files.rename', 'again', {'from': 'a', 'to': 'b'}),
+        'Renamed a to b. Again?',
+      );
+      expect(
+        TomCtr.textOrNull('files.rename', 'again', {'from': 'a', 'to': 'b'}),
+        'Renamed a to b. Again?',
+      );
     });
 
     test('TCP-6: TomScopePath.join is the kernel rule', () {
@@ -91,9 +105,9 @@ void main() {
     });
   });
 
-  test('TCP-7: no library file fills {name} placeholders by hand; the one '
+  test('TCP-7: no library file fills placeholders by hand; the one '
       'fill is fillTextParams', () {
-    final byHand = RegExp(r"""replaceAll\(\s*['"]\{""");
+    final byHand = RegExp(r"""replaceAll\(\s*r?['"]\\?\$?\{""");
     final offenders = [
       for (final file in Directory('lib').listSync(recursive: true))
         if (file is File &&

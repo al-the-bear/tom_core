@@ -13,7 +13,7 @@
   "admin": {
     "cancel": "Cancel",
     "save": "Save",
-    "delete": { "label": "Delete", "confirm": "Delete \"{name}\"?" },
+    "delete": { "label": "Delete", "confirm": "Delete \"${name}\"?" },
     "users": {
       "create": "New user",
       "edit": "Edit user",
@@ -21,7 +21,7 @@
       "avatar": {
         "label": "Avatar",
         "description": "Uploads as soon as you pick it — Save is not needed.",
-        "downloaded": "Downloaded {name} ({size})"
+        "downloaded": "Downloaded ${name} (${size})"
       }
     },
     "roles": {
@@ -34,17 +34,19 @@
       "edit": "Edit group",
       "empty": "No groups yet.",
       "members": "Members",
-      "memberCount": "{count} member",
-      "memberCountPlural": "{count} members"
+      "memberCount": {
+        "one": "${count} member",
+        "other": "${count} members"
+      }
     },
     "assignments": {
       "title": "Assign roles and groups",
-      "assignTo": "Assign to {name}",
-      "assigned": "Assigned to {name}.",
+      "assignTo": "Assign to ${name}",
+      "assigned": "Assigned to ${name}.",
       "chooseError": "Choose a role or a group to assign.",
       "assign": "Assign",
       "noGroups": "No groups",
-      "groups": "Groups: {groups}",
+      "groups": "Groups: ${groups}",
       "roleLabel": "Role",
       "noRole": "— No role —",
       "groupLabel": "Group",
@@ -55,13 +57,13 @@
     "choose": "Choose image…",
     "none": "— no avatar set",
     "dropzoneHint": "Tap to choose an image",
-    "selected": "{name} ({size})",
+    "selected": "${name} (${size})",
     "download": "Download",
     "clear": "Remove",
     "cancel": "Cancel",
     "retry": "Retry",
-    "uploading": "Uploading {percent}%",
-    "downloading": "Downloading {percent}%",
+    "uploading": "Uploading ${percent}%",
+    "downloading": "Downloading ${percent}%",
     "uploadingBusy": "Uploading…",
     "downloadingBusy": "Downloading…",
     "uploaded": "Uploaded.",

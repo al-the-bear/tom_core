@@ -17,7 +17,7 @@ TomLocalizedTextResources _texts() => TomLocalizedTextResources(
   bundles: {
     'en': {
       'push': {
-        'task_assigned': {'title': 'New task', 'body': '{task} is yours.'},
+        'task_assigned': {'title': 'New task', 'body': r'${task} is yours.'},
         'untitled': {'body': 'No title here.'},
       },
     },
@@ -25,7 +25,7 @@ TomLocalizedTextResources _texts() => TomLocalizedTextResources(
       'push': {
         'task_assigned': {
           'title': 'Neue Aufgabe',
-          'body': '{task} gehört Ihnen.',
+          'body': r'${task} gehört Ihnen.',
         },
       },
     },

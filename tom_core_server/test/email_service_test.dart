@@ -211,8 +211,8 @@ void main() {
       // the same rule fragments have, and the reason both say "resolve fully
       // before passing in".
       expect(
-        service.requiredList(['{firstname}', 'Beta']),
-        '{firstname} and Beta',
+        service.requiredList([r'${firstname}', 'Beta']),
+        r'${firstname} and Beta',
       );
     });
 

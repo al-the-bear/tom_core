@@ -377,7 +377,7 @@ void main() {
     ) async {
       TomTextResourceProvider.setAppResourceProvider(
         TomTextResourceProvider.from(const {
-          'error.dateRange.invalid': 'The range ends before {start}.',
+          'error.dateRange.invalid': r'The range ends before ${start}.',
         }),
       );
       final form = _TestEventSource();

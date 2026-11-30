@@ -215,9 +215,10 @@ class UsersScreen extends StatelessWidget {
       context,
       TomSnackBar(
         content: TomText(
-          text: TomCtr.text('admin.users.avatar.downloaded')
-              .replaceAll('{name}', ref.name)
-              .replaceAll('{size}', tomHumanFileSize(bytes.length)),
+          text: TomCtr.text('admin.users.avatar.downloaded', '', {
+            'name': ref.name,
+            'size': tomHumanFileSize(bytes.length),
+          }),
         ),
       ),
     );

@@ -10,32 +10,32 @@
 # body's object accusative ("Sie haben 1 offenen Vorgang").
 email:
   ops_digest:
-    subject: "{product}: {openSummary}"
+    subject: "${product}: ${openSummary}"
     text: |
-      Guten Morgen {displayName},
+      Guten Morgen ${displayName},
 
-      {openLine}
-      {overdueLine}{nextDueLine}
-      — {product}, gesendet von {sender}
+      ${openLine}
+      ${overdueLine}${nextDueLine}
+      — ${product}, gesendet von ${sender}
     open_summary:
-      one: "{openCount} offener Vorgang"
-      other: "{openCount} offene Vorgänge"
+      one: "${openCount} offener Vorgang"
+      other: "${openCount} offene Vorgänge"
     open_line:
-      one: "Sie haben {openCount} offenen Vorgang."
-      other: "Sie haben {openCount} offene Vorgänge."
+      one: "Sie haben ${openCount} offenen Vorgang."
+      other: "Sie haben ${openCount} offene Vorgänge."
     overdue_line:
       one: |
-        {overdueCount} davon ist überfällig.
+        ${overdueCount} davon ist überfällig.
       other: |
-        {overdueCount} davon sind überfällig.
+        ${overdueCount} davon sind überfällig.
     next_due_line: |
-      Der nächste ist am {nextDue} fällig.
+      Der nächste ist am ${nextDue} fällig.
 
 # Der Auditbericht, den eine gespeicherte Frage zustellt (das Modul
 # audit_reports des Frameworks): der Export hängt an oder ist verlinkt, dies ist
 # die Mail darum.
 audit_reports:
   delivery:
-    subject: "Auditbericht: {name}"
+    subject: "Auditbericht: ${name}"
     text: |
-      Der Auditbericht „{name}“ liegt bei: {count} Einträge.
+      Der Auditbericht „${name}“ liegt bei: ${count} Einträge.

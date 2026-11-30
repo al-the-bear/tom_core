@@ -180,9 +180,9 @@ class _AdminCrudScreenState<T> extends State<AdminCrudScreen<T>> {
         key: const Key('admin-delete-confirm'),
         title: TomText(text: TomCtr.text('admin.delete.label')),
         content: TomText(
-          text: TomCtr.text(
-            'admin.delete.confirm',
-          ).replaceAll('{name}', widget.titleOf(item)),
+          text: TomCtr.text('admin.delete.confirm', '', {
+            'name': widget.titleOf(item),
+          }),
         ),
         actions: [
           TomTextButton(

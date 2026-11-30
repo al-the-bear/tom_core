@@ -96,8 +96,8 @@ TomLocalizedTextResources _texts() => TomLocalizedTextResources(
     'en': {
       'audit_reports': {
         'delivery': {
-          'subject': 'Audit report: {name}',
-          'text': '{count} record(s) for {name}.',
+          'subject': r'Audit report: ${name}',
+          'text': r'${count} record(s) for ${name}.',
         },
       },
     },

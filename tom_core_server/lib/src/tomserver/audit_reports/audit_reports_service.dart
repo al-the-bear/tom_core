@@ -57,8 +57,8 @@ class TomAuditReportDelivery {
 ///
 /// The delivery's subject and text come from resource keys, in the
 /// deployment's default language: `audit_reports.delivery.subject` and
-/// `audit_reports.delivery.text`, each given `{name}` (the question's name),
-/// `{count}` (the records) and `{from}` / `{to}` (the window, when it has one).
+/// `audit_reports.delivery.text`, each given `${name}` (the question's name),
+/// `${count}` (the records) and `${from}` / `${to}` (the window, when it has one).
 class TomAuditReports {
   /// Where the trail is read.
   final TomAuditView view;

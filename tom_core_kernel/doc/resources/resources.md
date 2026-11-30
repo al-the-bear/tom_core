@@ -47,7 +47,17 @@ The Resources module provides singleton-based resource management for applicatio
 | `TomTextResourceProvider` | class | Provides localized text over a JSON tree with key fallback; `appResourcesRevision` announces bundle changes. |
 | `TomConfigResourceProvider` | class | Provides config values over a JSON tree. |
 | `TomResourceException` | class | Thrown when the resource providers are used outside their contract. |
-| `TomTexts` | class | The texts of a component that is no widget, read by id under the scope it was constructed in, with `{name}` parameters filled. |
+| `TomTexts` | class | The texts of a component that is no widget, read by id under the scope it was constructed in, with `${name}` parameters filled. |
+| `TomTextTemplate` | class | A text of the resource language, parsed once: parameters, context values, imports, functions, conditions and repetitions. |
+| `TomTextTemplateException` | class | Raised for a text that cannot be parsed or rendered; names the text's key, the place and the kind of fault. |
+| `TomTextFunctions` | class | The registry of the functions a text may call; an application registers its own. |
+| `TomTextFunctionContext` | class | What a text function knows about the text that calls it. |
+| `TomPluralRules` | class | The plural form a count takes in a language, by the CLDR rules. |
+| `TomResourceContext` | class | The values every lookup can read: language, country, an application's and a request's own. |
+| `TomTextScriptEvaluator` | class | Evaluates the scripts of `!{ … }` markers; installed by an application. |
+| `TomTextScriptScope` | class | What a script of a `!{ … }` marker may read. |
+| `TomTextLookup` | typedef | Answers the text stored under a key, or null: where the engine finds imported texts. |
+| `TomTextFunction` | typedef | A function a text calls by name. |
 
 The module consists of two main providers:
 
@@ -490,20 +500,32 @@ caller rebuilding them — see [`observable`](../observable/observable.md).
 
 ### Texts with parameters, and texts outside widgets
 
-A text may hold `{name}` placeholders. `fillTextParams` fills them from a map:
+A text is written in the **text language** of the resources:
+`${name}` is a parameter, `#{name}` a value of the resource context,
+`@{key}` another text, `${x|upper}` a function applied to a value, and
+`%{if …}…%{endif}` / `%{for …}…%{endfor}` a part that is conditional or
+repeated. Braces without a prefix are plain text. The reference, with every
+function and every error, is [text_language.md](text_language.md).
 
 ```dart
-fillTextParams('Row has {count} errors in {field}.', {'count': 3, 'field': 'Name'});
+fillTextParams(r'Row has ${count} errors in ${field}.', {'count': 3, 'field': 'Name'});
 // Row has 3 errors in Name.
 ```
 
-- A placeholder without a value stays as written, so a missing parameter
+- A parameter without a value (not passed, or null) stays as written, so it
   shows on screen while developing.
-- The text is read once, from left to right: a value that itself contains
-  `{...}` is inserted as it is, whatever order the map has.
+- An inserted value is never rendered again: a value that itself holds a
+  marker is shown as it is.
 - A value is shown by its `toString()`. A package family with a text
   reference type of its own passes `valueToText`, which resolves such a value
   before it is inserted.
+- In Dart source a text is a raw string (`r'…'`), because `${` in an ordinary
+  string is Dart's own interpolation.
+
+`getText` answers a text **as written**; rendering is done by the readers:
+`fillTextParams` for a text that is at hand, `TomTexts` (below) and
+`TomTextTemplate.renderText` for a text with its key, which a relative import
+(`@{.sibling}`) starts from.
 
 A widget reads its texts under its scope path and its `tomId`. Code that is no
 widget (a service, a controller, a module, a pure-Dart package) holds a
@@ -529,11 +551,22 @@ service.done('a', 'b'); // reads files.rename.doneMessage
   so a text follows a language switch.
 - `text` answers the full path for a missing text, `textOrNull` answers
   `null`, `exists` asks, `run(body)` runs a body in the scope.
+- `count(id, n)` reads a count text: the entry of `id` named after the plural
+  form of `n` in the current language (`one`, `other`, …; `zero` for 0 when
+  there is one), rendered with `count`.
 - Without an installed provider, a lookup throws `TomResourceException`, like
   every other read of the application's provider. A `TomTexts` may be given a
   provider of its own instead (`TomTexts(scope, provider)`).
 
-Runnable: `example/samples/resources/06_scoped_texts_example.dart`.
+The **resource context** (`TomResourceContext`) holds the values every lookup
+can read: the language and the country (`setLocale`), an application's own
+values (`setApplication`), and a server request's (`run`, carried by the zone).
+The **function registry** (`TomTextFunctions`) holds the functions a text may
+call, and an application registers its own. Both are described in the
+reference.
+
+Runnable: `example/samples/resources/06_scoped_texts_example.dart`,
+`example/samples/resources/07_text_language_example.dart`.
 
 ## Usage Examples
 
@@ -827,9 +860,12 @@ placeholder.
 
 | Dependency | Kind | Imported by | For |
 | ---------- | ---- | ----------- | --- |
-| `meta` | package | `tom_resource_provider.dart` | `@visibleForTesting` only; no runtime behaviour |
+| `dart:async` | dart | `tom_resource_context.dart` | `Zone` and `runZoned`, which carry a request's context values |
+| `dart:convert` | dart | `tom_text_functions.dart` | `jsonEncode` and `utf8` for the `json` and `cutBytes` functions |
+| `meta` | package | `tom_resource_context.dart`, `tom_resource_provider.dart`, `tom_text_functions.dart`, `tom_text_template.dart` | `@visibleForTesting` only; no runtime behaviour |
 | `tom_basics` | package | `tom_resource_provider.dart` | `tomLog`, for the one warning the resolvers emit — a key held in both shapes; see [A literal dotted key](#a-literal-dotted-key-and-the-same-key-in-both-shapes) |
 | [json](../json/json.md) | module | `tom_resource_provider.dart` | `lookupObjectInTree`, the tree walk behind every dotted-path lookup |
-| [little_things](../little_things/little_things.md) | module | `tom_resource_provider.dart` | `TomException`, the base of `TomResourceException` |
+| [little_things](../little_things/little_things.md) | module | `tom_resource_provider.dart`, `tom_text_template.dart` | `TomException`, the base of `TomResourceException` |
 | [observable](../observable/observable.md) | module | `tom_resource_provider.dart` | it is what carries a bundle change to everything derived from the bundle, so a locale switch reaches bound widgets at all |
+| [reflection](../reflection/reflection.md) | module | `tom_text_template.dart` | `tomReflector`, to read a member of a reflected object (`${order.total}`) |
 | [scope_ids](../scope_ids/scope_ids.md) | module | `tom_texts.dart` | `TomScope`: the scope a `TomTexts` captures, and `TomScope.joinPath`, the rule its paths are built by |

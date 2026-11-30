@@ -65,13 +65,13 @@ Future<void> main() async {
       'en': {
         'notification': {
           'taskAssigned': {
-            'subject': 'New task for {firstname}',
-            'body': '"{task}" is yours now.',
-            'digestItem': '- {task}',
+            'subject': r'New task for ${firstname}',
+            'body': r'"${task}" is yours now.',
+            'digestItem': r'- ${task}',
           },
           'digest': {
-            'subject': 'Your updates, {firstname}',
-            'body': '{count} things happened:\n{items}',
+            'subject': r'Your updates, ${firstname}',
+            'body': '\${count} things happened:\n\${items}',
           },
           'securityAlert': {
             'subject': 'New sign-in',

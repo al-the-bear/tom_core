@@ -1,3 +1,24 @@
+## 1.6.0
+
+### Changed
+
+- **Localized texts are rendered in the kernel's text language**
+  (`TomTextTemplate`, `tom_core_kernel` 1.6.0; reference: the kernel's
+  `doc/resources/text_language.md`). `TomLocalizedTextResources.textOrNull`
+  and `substitute`, and with them the e-mail, SMS and push templates, the
+  notification texts, the two-factor code messages and the audit-report
+  delivery, write a parameter as `${name}`; `{name}` is plain text now, so a
+  body may hold braces (inline CSS) as they are. Resource files have to be
+  rewritten with `${name}`.
+- **A text can do more than place parameters**, for the locale it is asked
+  for: `@{other.key}` imports another text through the same fallback chain
+  (relative to its own key: `@{.signature}`), `%{if ${name}}…%{endif}` shows a
+  part only when a parameter is set, and `plural` names the plural form of a
+  count in the locale's language (`@{.overdue.${count|plural}}`).
+- **A text that is not well formed throws** a `TomTextTemplateException`
+  naming its key, where a `replaceAll` substitution rendered whatever was
+  written. `exists` asks without rendering.
+
 ## 1.5.2
 
 ### Fixed

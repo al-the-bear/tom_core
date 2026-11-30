@@ -133,9 +133,9 @@ bool fieldHasRequiredValidator(List<Object> validators) {
 ///   3. Global:        `errorKey`
 /// Falls through to the raw errorKey as a development indicator.
 ///
-/// Whatever level resolves, the error's `params` are interpolated into it (see
-/// [TomValidationError.interpolate]), so a template such as
-/// `Use at least {min} characters.` reaches the screen with the bound value
+/// Whatever level resolves is rendered with the error's `params`, so a
+/// template such as
+/// `Use at least ${min} characters.` reaches the screen with the bound value
 /// substituted rather than the placeholder showing through.
 String? resolveFieldValidationMessage({
   required TomValidationResult validationState,
@@ -144,12 +144,11 @@ String? resolveFieldValidationMessage({
 }) {
   if (validationState is! TomValidationError) return null;
   final key = validationState.errorKey;
-  final template =
-      TomCtr.textOrNull(basePath, key) ??
-      TomCtr.textOrNull(scope, key) ??
-      TomCtr.textOrNull(key) ??
+  final params = validationState.params;
+  return TomCtr.textOrNull(basePath, key, params) ??
+      TomCtr.textOrNull(scope, key, params) ??
+      TomCtr.textOrNull(key, '', params) ??
       key;
-  return validationState.interpolate(template);
 }
 
 /// Resolves a form-level [TomFormValidationError] to the text a user reads.
@@ -161,18 +160,17 @@ String? resolveFieldValidationMessage({
 /// the global lookup passes the key as the path with no suffix, because
 /// `TomCtr.textOrNull('', key)` would build `'.<key>'`, which never resolves.
 ///
-/// Whatever resolves, the error's `params` replace their `{name}` placeholders.
+/// Whatever resolves is rendered with the error's `params` (`${name}`).
 /// Every widget that shows form-level errors reads them through this, so the
 /// same error says the same thing wherever it is displayed.
 String resolveFormValidationMessage(TomFormValidationError error) {
   final key = error.errorKey;
-  final template =
-      (error.fields.length == 1
-          ? TomCtr.textOrNull(error.fields.first.basePath, key)
+  final params = error.params;
+  return (error.fields.length == 1
+          ? TomCtr.textOrNull(error.fields.first.basePath, key, params)
           : null) ??
-      TomCtr.textOrNull(key) ??
+      TomCtr.textOrNull(key, '', params) ??
       key;
-  return fillTextParams(template, error.params);
 }
 
 /// Text suffix for the required indicator in plain-text slots such as

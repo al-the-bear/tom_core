@@ -75,27 +75,27 @@ final _texts = TomLocalizedTextResources(
     'en': {
       'notification': {
         'taskAssigned': {
-          'subject': '{firstname}, you have a new task',
-          'body': '{taskTitle} was assigned to you.',
-          'sms': {'body': 'New task: {taskTitle}'},
-          'digestItem': '- {taskTitle}',
-          'email': {'html': '<p><b>{taskTitle}</b> was assigned to you.</p>'},
+          'subject': r'${firstname}, you have a new task',
+          'body': r'${taskTitle} was assigned to you.',
+          'sms': {'body': r'New task: ${taskTitle}'},
+          'digestItem': r'- ${taskTitle}',
+          'email': {'html': r'<p><b>${taskTitle}</b> was assigned to you.</p>'},
         },
         'securityAlert': {
           'subject': 'Security alert',
           'body': 'A new device signed in.',
         },
         'digest': {
-          'subject': '{count} updates for {firstname}',
-          'body': 'Since the last digest:\n{items}',
+          'subject': r'${count} updates for ${firstname}',
+          'body': 'Since the last digest:\n\${items}',
         },
       },
     },
     'de': {
       'notification': {
         'taskAssigned': {
-          'subject': '{firstname}, du hast eine neue Aufgabe',
-          'body': '{taskTitle} wurde dir zugewiesen.',
+          'subject': r'${firstname}, du hast eine neue Aufgabe',
+          'body': r'${taskTitle} wurde dir zugewiesen.',
         },
       },
     },
@@ -1051,7 +1051,7 @@ void main() {
             bundles: const {
               'en': {
                 'notification': {
-                  'taskAssigned': {'body': '{taskTitle}'},
+                  'taskAssigned': {'body': r'${taskTitle}'},
                 },
               },
             },

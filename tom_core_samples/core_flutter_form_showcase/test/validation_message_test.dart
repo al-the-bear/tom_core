@@ -142,13 +142,13 @@ void main() {
     );
   });
 
-  testWidgets('error.minLength interpolates its {min} parameter', (
+  testWidgets(r'error.minLength interpolates its ${min} parameter', (
     tester,
   ) async {
     await pumpCompanyForm(tester);
     await typeAndAwaitValidation(tester, 0, 'A');
 
-    // The bundle stores a `{min}` placeholder; the field substitutes the
+    // The bundle stores a `${min}` placeholder; the field substitutes the
     // validator's param. Asserting the *substituted* string is what proves the
     // interpolation happened — a template rendered verbatim would fail here.
     expect(
@@ -159,7 +159,7 @@ void main() {
           'interpolates into the resource template',
     );
     expect(
-      find.textContaining('{min}'),
+      find.textContaining(r'${min}'),
       findsNothing,
       reason: 'an uninterpolated placeholder reaching the screen is a bug',
     );

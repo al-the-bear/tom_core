@@ -104,7 +104,7 @@ void main() {
       // own `toString` shape whatever language the template is in.
       final at = DateTime.utc(2026, 7, 5, 14, 30);
       expect(
-        TomLocalizedTextResources.substitute('Am {at}: {n}', {
+        TomLocalizedTextResources.substitute(r'Am ${at}: ${n}', {
           'at': at,
           'n': 1.5,
         }),

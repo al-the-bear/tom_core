@@ -1,0 +1,132 @@
+/// The context a resource lookup runs in: named values such as the language,
+/// the country, a tenant or a stage, set once for an application or for one
+/// server request.
+library;
+
+import 'dart:async';
+
+import 'package:meta/meta.dart';
+
+import 'tom_resource_provider.dart';
+
+/// Named values every text lookup can read: `#{country}` in a text inserts
+/// one, and the `plural` function reads the [language].
+///
+/// There are two places to set them:
+///
+/// - **Once for an application**, with [setApplication] and [setLocale]. A
+///   client has one user and one language at a time.
+/// - **For one request**, with [run]. A server answers many users at once, so
+///   the values ride on the request's zone, as a `TomScope` does: concurrent
+///   requests never see each other's context, and everything the body
+///   schedules keeps it.
+///
+/// ```dart
+/// TomResourceContext.setLocale('de', 'CH');
+/// TomResourceContext.setApplication({'stage': 'prod'});
+///
+/// // On a server, per request:
+/// TomResourceContext.run({'language': 'fr', 'dealerId': '4711'}, () {
+///   TomResourceContext.current['dealerId']; // 4711
+///   TomResourceContext.current['stage'];    // prod, from the application
+/// });
+/// ```
+///
+/// A value set for a request wins over the application's value of the same
+/// name; a nested [run] wins over the one around it.
+class TomResourceContext {
+  const TomResourceContext._(this.values);
+
+  /// The name of the language value.
+  static const String languageName = 'language';
+
+  /// The name of the country value.
+  static const String countryName = 'country';
+
+  /// The language when none was set.
+  static const String defaultLanguage = 'en';
+
+  static final Object _zoneKey = Object();
+
+  static Map<String, Object?> _application = const {};
+
+  /// The values, by name. Unmodifiable.
+  final Map<String, Object?> values;
+
+  /// The value named [name], or null when there is none.
+  Object? operator [](String name) => values[name];
+
+  /// Whether a value named [name] is set (and not null).
+  bool has(String name) => values[name] != null;
+
+  /// The language code (`en`, `de`), [defaultLanguage] when none was set.
+  String get language => '${values[languageName] ?? defaultLanguage}';
+
+  /// The country code (`CH`), or null when none was set.
+  String? get country {
+    final value = values[countryName];
+    return value == null ? null : '$value';
+  }
+
+  /// The context of the code that asks: the application's values with those
+  /// of every [run] around the caller laid over them.
+  static TomResourceContext get current {
+    final overlay = Zone.current[_zoneKey];
+    if (overlay is Map<String, Object?>) {
+      return TomResourceContext._(
+        Map.unmodifiable({..._application, ...overlay}),
+      );
+    }
+    return TomResourceContext._(Map.unmodifiable(_application));
+  }
+
+  /// Sets the application's values, replacing those set before. The language
+  /// and the country are kept unless [values] names them.
+  ///
+  /// Announces the change like a new text bundle
+  /// ([TomTextResourceProvider.notifyAppResourcesChanged]), so texts that
+  /// read the context are rendered again.
+  static void setApplication(Map<String, Object?> values) {
+    _application = {
+      for (final name in const [languageName, countryName])
+        if (_application[name] != null) name: _application[name],
+      ...values,
+    };
+    TomTextResourceProvider.notifyAppResourcesChanged();
+  }
+
+  /// Sets the application's language and country (`setLocale('de', 'CH')`);
+  /// a null [country] removes the country. Announces the change like
+  /// [setApplication].
+  static void setLocale(String language, [String? country]) {
+    _application = {
+      ..._application,
+      languageName: language,
+      countryName: country,
+    }..removeWhere((name, value) => value == null);
+    TomTextResourceProvider.notifyAppResourcesChanged();
+  }
+
+  /// Runs [body] with [values] laid over the current context. The values are
+  /// carried by the zone, so they reach what [body] schedules and nothing
+  /// outside it. A null value hides the value of that name.
+  static T run<T>(Map<String, Object?> values, T Function() body) {
+    final outer = Zone.current[_zoneKey];
+    return runZoned(
+      body,
+      zoneValues: {
+        _zoneKey: <String, Object?>{
+          if (outer is Map<String, Object?>) ...outer,
+          ...values,
+        },
+      },
+    );
+  }
+
+  /// Forgets the application's values.
+  @visibleForTesting
+  static void reset() => _application = const {};
+
+  @override
+  String toString() => 'TomResourceContext($values)';
+}

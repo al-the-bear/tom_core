@@ -291,9 +291,10 @@ class _ItemDetailScreenState extends State<ItemDetailScreen> {
       context,
       TomSnackBar(
         content: TomText(
-          text: TomCtr.text('board.item.attachment.downloaded')
-              .replaceAll('{name}', ref.name)
-              .replaceAll('{size}', tomHumanFileSize(bytes.length)),
+          text: TomCtr.text('board.item.attachment.downloaded', '', {
+            'name': ref.name,
+            'size': tomHumanFileSize(bytes.length),
+          }),
         ),
       ),
     );
@@ -694,9 +695,10 @@ class _ItemDetailScreenState extends State<ItemDetailScreen> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           TomText(
-            text: TomCtr.text('board.item.comment.byline')
-                .replaceAll('{author}', comment.authorId.get())
-                .replaceAll('{when}', when == null ? '' : _formatWhen(when)),
+            text: TomCtr.text('board.item.comment.byline', '', {
+              'author': comment.authorId.get(),
+              'when': when == null ? '' : _formatWhen(when),
+            }),
             style: Theme.of(context).textTheme.labelSmall,
           ),
           TomText(text: comment.body.get()),

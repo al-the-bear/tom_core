@@ -139,8 +139,8 @@ void main() {
     final f = fieldByTomId('username');
     await tester.enterText(f, 'ab');
     await tester.pumpAndSettle();
-    // Resource template is "Username must be at least {min} characters." —
-    // accept either the substituted ("3") or the raw ("{min}") form.
+    // Resource template is "Username must be at least ${min} characters." —
+    // accept either the substituted ("3") or the raw ("${min}") form.
     expect(
       find.textContaining('Username must be at least'),
       findsAtLeastNWidgets(1),

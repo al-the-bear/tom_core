@@ -208,7 +208,7 @@ one field can override a message every other field shares — then the field's
 scope, then the bare `<key>`, and finally **returns the key itself** as a
 development indicator. Whatever level answers, the error's `params` are
 substituted into it by `TomValidationError.interpolate`, so a template such as
-`Use at least {min} characters.` reaches the screen with the bound value in place
+`Use at least ${min} characters.` reaches the screen with the bound value in place
 of the placeholder.
 
 That last fallback is worth stating plainly, because it fails quietly: a key no
@@ -363,10 +363,12 @@ TomTextResourceProvider.setAppResourceProvider(
 The keys are listed in the class's own dartdoc; the vocabulary covers the modal
 buttons, the picker and search placeholders, the null sentinel, the range
 captions, the date/time picker tooltips, the required-field suffix, the error
-banner and row-error captions, and the unsaved-changes prompt. Two carry
-placeholders — `form.formatHint` interpolates `{pattern}`, `form.rowErrorsMany`
-interpolates `{count}` — and the row-error caption is **two** keys rather than
-one so a language whose plural rule differs from English can serve both.
+banner and row-error captions, and the unsaved-changes prompt. Two take
+parameters: `form.formatHint` takes `${pattern}`, and the row-error caption
+takes `${count}`. The row-error caption is a **count text**: one entry per
+plural form of the language under `form.rowErrors` (`form.rowErrors.one` and
+`form.rowErrors.other` in English, `few` and `many` where a language has them),
+so a language whose plural rule differs from English is served too.
 
 A caption that already has a key of its own is deliberately *not* routed here.
 A list toolbar's `Add` resolves under `<listPath>.add.label`, a reorder handle's

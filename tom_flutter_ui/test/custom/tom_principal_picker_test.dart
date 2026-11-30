@@ -112,8 +112,8 @@ void main() {
     TomTextResourceProvider.setAppResourceProvider(
       TomTextResourceProvider.from({
         'picker': {
-          'typeMore': 'Mindestens {minimum} Zeichen',
-          'matches': '{count} gefunden',
+          'typeMore': r'Mindestens ${minimum} Zeichen',
+          'matches': r'${count} gefunden',
         },
       }),
     );

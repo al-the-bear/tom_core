@@ -3387,7 +3387,7 @@ Parameter interpolation uses `params` from `TomValidationError`:
 
 ```dart
 // Validator: TomValidationError('error.minLength', params: {'min': 5})
-// Resource: "orderForm.name.error.minLength" → "Must be at least {min} characters"
+// Resource: "orderForm.name.error.minLength" → "Must be at least ${min} characters"
 // Resolved: "Must be at least 5 characters"
 ```
 
@@ -3509,8 +3509,8 @@ validated shows nothing, and neither can be dismissed by the user.
 Both word each error with `resolveFormValidationMessage`: an error naming one
 field is looked up under that field's `basePath` first, every error is then
 looked up globally by its key, and the key itself is the fallback. The error's
-`params` replace their `{name}` placeholders, so `error.dateRange.invalid`
-bound to `The range ends before {start}.` reaches the screen with the value
+`params` fill the message's `${name}` parameters, so `error.dateRange.invalid`
+bound to `The range ends before ${start}.` reaches the screen with the value
 substituted.
 
 ```dart

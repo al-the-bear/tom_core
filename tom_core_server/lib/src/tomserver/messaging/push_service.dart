@@ -47,7 +47,7 @@ class TomPushRequest {
   /// The locale to render in; `null` uses the bundle set's default.
   final TomTextLocale? locale;
 
-  /// Values for the template's `{name}` placeholders.
+  /// Values for the template's `${name}` placeholders.
   final Map<String, Object?> parameters;
 
   /// Key/value pairs handed to the app with the notification — an id to open,

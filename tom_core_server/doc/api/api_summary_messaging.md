@@ -1190,7 +1190,7 @@ producing a message with nowhere to go.
 | `templateKey` | `String` | The resource key prefix the subject and bodies live under (final). |
 | `to` | `List<TomRecipient>` | Who receives it; copies are expressed by each recipient's own `TomRecipientKind` (final). |
 | `locale` | `TomTextLocale?` | The locale to render in; `null` uses the bundle set's default (final). |
-| `parameters` | `Map<String, Object?>` | Values for the template's `{name}` placeholders (final). |
+| `parameters` | `Map<String, Object?>` | Values for the template's `${name}` parameters (final). |
 | `from` | `TomRecipient?` | The sender, when this mail needs one of its own. Normally `null` — the deployment default lives in `TomSmtpSettings.defaultFrom` (final). |
 | `replyTo` | `TomRecipient?` | Where replies should go, when that is not the sender (final). |
 | `attachments` | `List<TomAttachment>` | Files to attach (final). |
@@ -1799,7 +1799,7 @@ composition, where the caller still knows *which user* it was reaching.
 | `templateKey` | `String` | The resource key prefix the text lives under (final). |
 | `to` | `List<TomRecipient>` | The destination numbers. `TomRecipient.address` is a phone number here (final). |
 | `locale` | `TomTextLocale?` | The locale to render in; `null` uses the bundle set's default (final). |
-| `parameters` | `Map<String, Object?>` | Values for the template's `{name}` placeholders (final). |
+| `parameters` | `Map<String, Object?>` | Values for the template's `${name}` parameters (final). |
 | `from` | `String?` | The sender id, when this message needs one of its own (final). |
 | `messageId` | `String?` | The **idempotence key** — two sends carrying the same id are one queued message. Matters more here than for mail: an SMS costs money per send, and "resend code" is exactly the case to key (final). |
 

@@ -77,8 +77,8 @@ Future<void> main() async {
         'en': {
           'audit_reports': {
             'delivery': {
-              'subject': 'Audit report: {name}',
-              'text': '{count} record(s).',
+              'subject': r'Audit report: ${name}',
+              'text': r'${count} record(s).',
             },
           },
         },

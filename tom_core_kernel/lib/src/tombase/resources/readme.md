@@ -18,7 +18,13 @@ can answer such a key differently.
 | `TomTextResourceProvider` | Resolves text resources; `from(map)` / `load(loader)` construct it, `getText` / `getTextOrNull` look up. |
 | `TomConfigResourceProvider` | Same resolution model applied to configuration values. |
 | `TomResourceException` | Raised when a provider is read before one is installed (`resources.text_provider.not_installed`) — a bootstrap bug reported at the first read rather than by rendering the whole UI in raw keys. |
-| `TomTexts` | The texts of a component that is no widget (a service, a controller, a pure-Dart package): constructed inside a scope, it reads an id as `<scope path>.<id>` from the provider, with `{name}` parameters filled. |
+| `TomTexts` | The texts of a component that is no widget (a service, a controller, a pure-Dart package): constructed inside a scope, it reads an id as `<scope path>.<id>` from the provider, with `${name}` parameters filled. |
+| `TomTextTemplate` | The text language: parses a text once and renders it with parameters, context values, imports, functions, conditions and repetitions. `TomTextTemplateException` reports a text that cannot be rendered. |
+| `TomTextFunctions` / `TomTextFunction` / `TomTextFunctionContext` | The registry of the functions a text may call (`upper`, `default`, `plural`, …), which an application extends; the shape of such a function; and what it knows of its caller. |
+| `TomTextLookup` | Where the engine finds the texts an import names: a function from a key to the stored text. |
+| `TomPluralRules` | The plural form (`one`, `few`, `other`, …) a count takes in a language. |
+| `TomResourceContext` | The values every lookup can read: language and country, an application's values, a server request's values (zone-carried). |
+| `TomTextScriptEvaluator` / `TomTextScriptScope` | The hook for `!{ … }` scripts: an application installs an evaluator; Tom Core has none. |
 
 Whether one is installed is asked with
 `TomTextResourceProvider.isAppResourceProviderInstalled` (and
@@ -28,13 +34,20 @@ nor log.
 The app-wide provider is installed once via
 `TomTextResourceProvider.setAppResourceProvider(...)`.
 
-## Texts with parameters, and texts outside widgets
+## The text language, and texts outside widgets
 
-A text may hold `{name}` placeholders (`Renamed {from} to {to}.`).
-`fillTextParams(text, params)` fills them in one pass: a placeholder without a
-value stays as written, and an inserted value is never filled again. A widget
-reads its texts under its scope path and its `tomId`; code that is no widget
-holds a `TomTexts`, which captures the scope current when it is constructed:
+A text is written in a small language (`TomTextTemplate`): `${name}` is a
+parameter, `#{name}` a value of the resource context (`TomResourceContext`),
+`@{key}` another text, `${x|upper}` a function of the registry
+(`TomTextFunctions`), `%{if …}…%{endif}` and `%{for …}…%{endfor}` a
+conditional or repeated part. Braces without a prefix are plain text. A
+parameter without a value stays as written; a text that is not well formed
+throws a `TomTextTemplateException` naming its key. The reference is
+[`doc/resources/text_language.md`](../../../../doc/resources/text_language.md).
+
+A widget reads its texts under its scope path and its `tomId`; code that is no
+widget holds a `TomTexts`, which captures the scope current when it is
+constructed:
 
 ```dart complete
 import 'package:tom_core_kernel/tom_core_kernel.dart';
@@ -43,7 +56,8 @@ void main() {
   TomTextResourceProvider.setAppResourceProvider(
     TomTextResourceProvider.from({
       'files': {
-        'rename': {'doneMessage': 'Renamed {from} to {to}.'},
+        'rename': {'doneMessage': r'Renamed ${from} to ${to}.'},
+        'resultsMessage': {'one': '1 result', 'other': r'${count} results'},
       },
     }),
   );
@@ -52,6 +66,7 @@ void main() {
   final texts = TomScope.withScope('files', () => TomTexts());
   print(texts.text('rename.doneMessage', params: {'from': 'a', 'to': 'b'}));
   // Renamed a to b.
+  print(texts.count('resultsMessage', 3)); // 3 results
 }
 ```
 

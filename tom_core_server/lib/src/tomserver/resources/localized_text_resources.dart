@@ -371,34 +371,54 @@ class TomLocalizedTextResources {
     return null;
   }
 
-  /// The text at [key] for [locale], with `{name}` placeholders substituted
-  /// from [parameters]; `null` when no bundle in the chain has the key.
+  /// The text at [key] for [locale], rendered with [parameters]; `null` when
+  /// no bundle in the chain has the key.
   ///
-  /// [parameters] uses the same `{name}` convention as the client's
-  /// parameterised text, so one bundle serves both tiers and a translator sees
-  /// one placeholder syntax rather than two.
+  /// The text is written in the kernel's text language ([TomTextTemplate]),
+  /// the same the client's texts use, so one bundle serves both tiers and a
+  /// translator sees one syntax: `${name}` for a parameter, `@{other.key}` for
+  /// another text (looked up through the same chain, for the same locale),
+  /// `%{if ${name}}…%{endif}` for a part that depends on one. The plural form
+  /// of a count follows [locale]'s language.
   ///
-  /// A placeholder with no matching parameter is left as written rather than
-  /// blanked or reported. Bodies legitimately contain braces — inline CSS above
-  /// all — so "an unmatched brace is a fault" would fail on correct templates;
-  /// and a *visible* `{firstname}` in a proof-read mail is caught by the person
-  /// proof-reading it, which an empty gap is not. A parameter whose value is
-  /// `null` counts as absent for exactly this reason — see [substitute].
+  /// A parameter with no value is left as written rather than blanked or
+  /// reported. Braces without a prefix are plain text, so a body may hold
+  /// inline CSS as it is; and a *visible* `${firstname}` in a proof-read mail
+  /// is caught by the person proof-reading it, which an empty gap is not. A
+  /// parameter whose value is `null` counts as absent for exactly this
+  /// reason — see [substitute].
+  ///
+  /// A text that is not well formed (a marker that is not closed, an unknown
+  /// function, an import that leads back to itself) throws a
+  /// [TomTextTemplateException] naming [key].
   String? textOrNull(
     String key, {
     TomTextLocale? locale,
     Map<String, Object?> parameters = const {},
   }) {
+    final found = _rawOrNull(key, locale);
+    if (found == null) return null;
+    return TomTextTemplate.renderText(
+      found,
+      key: key,
+      params: parameters,
+      lookup: (other) => _rawOrNull(other, locale),
+      language: (resolveLocale(locale) ?? defaultLocale).language,
+    );
+  }
+
+  /// The text stored at [key], as written, through [locale]'s chain.
+  String? _rawOrNull(String key, TomTextLocale? locale) {
     for (final tag in _chain(locale)) {
       final found = _bundles[tag]?.getTextOrNull(key);
-      if (found != null) return substitute(found, parameters);
+      if (found != null) return found;
     }
     return null;
   }
 
   /// Whether [key] resolves for [locale] anywhere in the fallback chain.
   bool exists(String key, {TomTextLocale? locale}) =>
-      textOrNull(key, locale: locale) != null;
+      _rawOrNull(key, locale) != null;
 
   /// Whether someone actually wrote [key] in [locale]'s **own** bundle.
   ///
@@ -411,30 +431,23 @@ class TomLocalizedTextResources {
   bool isTranslated(String key, TomTextLocale locale) =>
       _bundles[locale.tag]?.getTextOrNull(key) != null;
 
-  /// Substitutes `{name}` in [template] from [parameters].
+  /// Renders [template] with [parameters]: `${name}` and every other marker
+  /// of the kernel's text language ([TomTextTemplate]).
   ///
   /// Exposed as a static so a caller holding text from elsewhere — a database
-  /// column, a message already resolved — substitutes it the same way rather
-  /// than writing a second `replaceAll` loop with subtly different escaping.
+  /// column, a message already resolved — renders it the same way rather than
+  /// writing a `replaceAll` loop with subtly different escaping. Such a text
+  /// has no key, so it cannot import relative to itself.
   ///
-  /// A `null` value is skipped, so it behaves exactly like a parameter that was
-  /// never passed and its placeholder is left as written. [parameters] takes
-  /// `Object?` and callers fill it from nullable model fields — a user's
-  /// `firstname` among them — so `null` arrives through the front door.
-  /// Interpolating it wrote the word `null` into the text, which reads as
-  /// finished prose and would slip past the proof-reader the
-  /// unmatched-placeholder rule relies on. Leaving the placeholder puts the
-  /// case where that rule can already see it.
-  static String substitute(String template, Map<String, Object?> parameters) {
-    if (parameters.isEmpty) return template;
-    var result = template;
-    for (final entry in parameters.entries) {
-      final value = entry.value;
-      if (value == null) continue;
-      result = result.replaceAll('{${entry.key}}', '$value');
-    }
-    return result;
-  }
+  /// A `null` value behaves exactly like a parameter that was never passed:
+  /// its marker is left as written. [parameters] takes `Object?` and callers
+  /// fill it from nullable model fields — a user's `firstname` among them —
+  /// so `null` arrives through the front door. Interpolating it would write
+  /// the word `null` into the text, which reads as finished prose and would
+  /// slip past the proof-reader the unmatched-parameter rule relies on.
+  /// Leaving the marker puts the case where that rule can already see it.
+  static String substitute(String template, Map<String, Object?> parameters) =>
+      TomTextTemplate.renderText(template, params: parameters);
 
   /// The tags to try for [locale], most specific first, without repeats.
   List<String> _chain(TomTextLocale? locale) => <String>{

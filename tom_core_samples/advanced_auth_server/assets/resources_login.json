@@ -21,7 +21,7 @@
       "spendsGrace": "You can only postpone this a few more times."
     },
     "cancel": { "label": "Back to sign in" },
-    "attemptsRemaining": "{count} attempt(s) remaining.",
+    "attemptsRemaining": "${count} attempt(s) remaining.",
     "error": {
       "noRenderableMethods": "This app cannot set up any of the offered methods. Please update it.",
       "unrenderableChallenge": "This sign-in method needs a newer version of the app. Please update it, or sign in from a device that has.",
@@ -41,7 +41,7 @@
       "challenge": {
         "codeLabel": "Verification code",
         "submit": "Verify",
-        "expiresIn": "Good for another {seconds} s",
+        "expiresIn": "Good for another ${seconds} s",
         "codeChanged": "Your authenticator now shows a new code — enter that one."
       }
     },
@@ -65,10 +65,10 @@
   },
   "adminTwoFactor": {
     "title": "Advanced Todo — Admin two-step verification",
-    "intro": "Enter the {digits}-digit code from your authenticator app.",
+    "intro": "Enter the ${digits}-digit code from your authenticator app.",
     "code": { "label": "Verification code", "hint": "000000" },
     "submit": "Verify",
     "cancel": "Back to sign in",
-    "attemptsRemaining": "{count} attempt(s) remaining."
+    "attemptsRemaining": "${count} attempt(s) remaining."
   }
 }

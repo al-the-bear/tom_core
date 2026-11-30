@@ -62,7 +62,7 @@ void main() {
 
     test('placeholders are interpolated at whichever level won', () {
       _installResources({
-        'form': {'formatHint': 'Erwartet: {pattern}'},
+        'form': {'formatHint': r'Erwartet: ${pattern}'},
       });
       expect(
         TomFormLabels.formatHint(null, 'TT.MM.JJJJ'),
@@ -80,12 +80,45 @@ void main() {
     test('the row-error caption has a key per plural form', () {
       _installResources({
         'form': {
-          'rowErrorsOne': 'Eine Zeile ist fehlerhaft:',
-          'rowErrorsMany': '{count} Fehler in dieser Zeile:',
+          'rowErrors': {
+            'one': 'Eine Zeile ist fehlerhaft:',
+            'other': r'${count} Fehler in dieser Zeile:',
+          },
+        },
+        'grid': {
+          'form': {
+            'rowErrors': {'other': r'${count} im Raster'},
+          },
         },
       });
       expect(TomFormLabels.rowErrors(null, 1), 'Eine Zeile ist fehlerhaft:');
       expect(TomFormLabels.rowErrors(null, 3), '3 Fehler in dieser Zeile:');
+      // Under a path: its own entry for the form, then the global one for
+      // the form, before any `other`.
+      expect(TomFormLabels.rowErrors('grid', 4), '4 im Raster');
+      expect(TomFormLabels.rowErrors('grid', 1), 'Eine Zeile ist fehlerhaft:');
+      // Without resources: the built-in English.
+      _installResources({});
+      expect(TomFormLabels.rowErrors(null, 1), 'Row has 1 validation error:');
+      expect(TomFormLabels.rowErrors(null, 2), 'Row has 2 validation errors:');
+    });
+
+    test('the row-error caption takes the plural form of the language', () {
+      _installResources({
+        'form': {
+          'rowErrors': {
+            'one': r'${count} błąd',
+            'few': r'${count} błędy',
+            'many': r'${count} błędów',
+            'other': r'${count} błędu',
+          },
+        },
+      });
+      TomResourceContext.setLocale('pl');
+      addTearDown(TomResourceContext.reset);
+      expect(TomFormLabels.rowErrors(null, 1), '1 błąd');
+      expect(TomFormLabels.rowErrors(null, 3), '3 błędy');
+      expect(TomFormLabels.rowErrors(null, 5), '5 błędów');
     });
 
     test('resolve() is the same order, for a caption outside the list', () {

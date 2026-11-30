@@ -1,4 +1,13 @@
-## Unreleased
+## 1.3.0
+
+### Changed
+
+- **The two-factor texts take their parameters as `${name}`.**
+  `Tom2FATexts.textWith` renders the text in the kernel's text language
+  (`TomTextTemplate`, `tom_core_kernel` 1.6.0): `two_factor.attemptsRemaining`
+  takes `${count}` and `two_factor.totp.challenge.expiresIn` takes
+  `${seconds}`, where they took `{count}` and `{seconds}`. Resource files that
+  word them have to be rewritten.
 
 ### Added
 

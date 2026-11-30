@@ -241,14 +241,15 @@ fail. `TomEmailService` fails at send, before anything is queued.
 
 ## Parameters
 
-Placeholders use the same `{name}` convention as the client's parameterised
-text, so one bundle serves both tiers and a translator sees one placeholder
-syntax rather than two:
+Texts are written in the kernel's text language (`TomTextTemplate`, reference:
+`tom_core_kernel/doc/resources/text_language.md`), the same the client's texts
+use, so one bundle serves both tiers and a translator sees one syntax rather
+than two. A parameter is `${name}`:
 
 ```yaml
 email:
   password_reset:
-    subject: "Reset your password, {firstname}"
+    subject: "Reset your password, ${firstname}"
 ```
 
 ```dart
@@ -259,18 +260,24 @@ texts.textOrNull(
 );
 ```
 
-A placeholder with no matching parameter is left as written rather than blanked
-or reported. Bodies legitimately contain braces — inline CSS above all — so
-treating an unmatched brace as a fault would fail on correct templates; and a
-*visible* `{firstname}` in a proof-read mail is caught by the person proof-reading
-it, which an empty gap is not.
+A parameter with no value is left as written rather than blanked or reported.
+Braces without a prefix are plain text, so a body may hold inline CSS as it is;
+and a *visible* `${firstname}` in a proof-read mail is caught by the person
+proof-reading it, which an empty gap is not.
+
+The rest of the language works here as on a client, for the locale asked for:
+`@{other.key}` imports another text through the same fallback chain,
+`%{if ${name}}…%{endif}` shows a part only when a parameter is set, and the
+`plural` function names the plural form of a count in the locale's language
+(`@{.overdue.${count|plural}}`). A text that is not well formed throws a
+`TomTextTemplateException` naming its key.
 
 A parameter whose value is `null` counts as absent, so it lands in exactly that
 case. `parameters` is `Map<String, Object?>` and the example above shows why:
 `TomUser.firstname` is nullable, so a caller writing the obvious thing hands over
 a null without meaning anything by it. Interpolating it would produce `Reset your
 password, null` — text that reads as finished and so slips past the proof-reader
-the rule above depends on. Leaving `{firstname}` standing puts the missing value
+the rule above depends on. Leaving `${firstname}` standing puts the missing value
 where somebody will see it.
 
 `TomLocalizedTextResources.substitute` is exposed as a static so a caller holding
@@ -389,16 +396,16 @@ written that way on purpose.
   `TomLocalizedTextResources` and re-registering the bean, which in practice
   means restarting the process.
   <!-- unpinned: absence — no add, replace or reload exists -->
-- **Substitution is `replaceAll`, not formatting.** `substitute` replaces
-  `{name}` with `'$value'` and does nothing else: no plural forms, no gender, no
-  locale-aware number or date rendering — a `DateTime` interpolates through
-  `toString()`, in the same shape for every locale. A message whose wording
-  depends on a count needs one key per form, chosen by the caller.
+- **Numbers and dates are not formatted for the locale.** A value is inserted
+  as its `toString()`: a `DateTime` and a `double` come out in the same shape
+  for every locale, so the caller formats them before passing them. (Plural
+  forms and choices are there: one key per form, chosen by `plural` or by a
+  parameter.)
   <!-- pinned: test/documented_limitations_test.dart › substitution interpolates through toString, the same everywhere -->
-- **An unfilled placeholder is left in the text and reported to nobody.** A
-  parameter that is missing, or whose value is `null`, leaves `{name}` standing
+- **An unfilled parameter is left in the text and reported to nobody.** A
+  parameter that is missing, or whose value is `null`, leaves `${name}` standing
   where a reader will see it. That is deliberate — writing the word `null` reads
-  as finished prose and slips past a proof-reader, where a bare placeholder does
+  as finished prose and slips past a proof-reader, where a bare marker does
   not — but nothing tells the *program* it happened, so there is no way to fail
   a send on it.
   <!-- pinned: test/resources_test.dart › a null parameter leaves the placeholder rather than writing null -->

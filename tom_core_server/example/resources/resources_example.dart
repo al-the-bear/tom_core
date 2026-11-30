@@ -33,18 +33,18 @@ TomLocalizedTextResources buildResources() => TomLocalizedTextResources(
     'en': {
       'mail': {
         'subject': 'Your invoice',
-        'greeting': 'Hello {firstname},',
-        'footer': 'Sent by {company}.',
+        'greeting': r'Hello ${firstname},',
+        'footer': r'Sent by ${company}.',
       },
     },
     'de': {
-      'mail': {'subject': 'Ihre Rechnung', 'greeting': 'Hallo {firstname},'},
+      'mail': {'subject': 'Ihre Rechnung', 'greeting': r'Hallo ${firstname},'},
     },
     // Austrian German overrides the greeting alone. It has no subject, which
     // is what makes the *middle* rung of the chain observable: `mail.subject`
     // in `de_AT` must land on `de`, not on the default.
     'de_AT': {
-      'mail': {'greeting': 'Grüß dich {firstname},'},
+      'mail': {'greeting': r'Grüß dich ${firstname},'},
     },
   },
 );
@@ -131,7 +131,7 @@ void run() {
   );
   print('6. greeting with a null parameter => $unfilled');
   check(
-    unfilled == 'Hello {firstname},',
+    unfilled == r'Hello ${firstname},',
     'an absent value leaves the placeholder visible instead of writing "null"',
   );
 

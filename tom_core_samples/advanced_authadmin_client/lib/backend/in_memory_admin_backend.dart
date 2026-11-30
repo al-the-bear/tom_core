@@ -137,12 +137,12 @@ class InMemoryAdminBackend implements AdminBackend {
     'adminLogin.submit': 'Sign in',
     'adminTwoFactor.title': 'Advanced Todo — Admin two-step verification',
     'adminTwoFactor.intro':
-        'Enter the {digits}-digit code from your authenticator app.',
+        r'Enter the ${digits}-digit code from your authenticator app.',
     'adminTwoFactor.code.label': 'Verification code',
     'adminTwoFactor.code.hint': '000000',
     'adminTwoFactor.submit': 'Verify',
     'adminTwoFactor.cancel': 'Back to sign in',
-    'adminTwoFactor.attemptsRemaining': '{count} attempt(s) remaining.',
+    'adminTwoFactor.attemptsRemaining': r'${count} attempt(s) remaining.',
   };
 
   /// The canned authenticated console bundle, mirroring `advanced_auth_server`'s
@@ -185,7 +185,7 @@ class InMemoryAdminBackend implements AdminBackend {
     'admin.cancel': 'Cancel',
     'admin.save': 'Save',
     'admin.delete.label': 'Delete',
-    'admin.delete.confirm': 'Delete "{name}"?',
+    'admin.delete.confirm': r'Delete "${name}"?',
     'admin.users.create': 'New user',
     'admin.users.edit': 'Edit user',
     'admin.users.empty': 'No users yet.',
@@ -196,7 +196,7 @@ class InMemoryAdminBackend implements AdminBackend {
     'admin.users.avatar.label': 'Avatar',
     'admin.users.avatar.description':
         'Uploads as soon as you pick it — Save is not needed.',
-    'admin.users.avatar.downloaded': 'Downloaded {name} ({size})',
+    'admin.users.avatar.downloaded': r'Downloaded ${name} (${size})',
     'admin.roles.create': 'New role',
     'admin.roles.edit': 'Edit role',
     'admin.roles.empty': 'No roles yet.',
@@ -204,8 +204,8 @@ class InMemoryAdminBackend implements AdminBackend {
     'admin.groups.edit': 'Edit group',
     'admin.groups.empty': 'No groups yet.',
     'admin.groups.members': 'Members',
-    'admin.groups.memberCount': '{count} member',
-    'admin.groups.memberCountPlural': '{count} members',
+    'admin.groups.memberCount.one': r'${count} member',
+    'admin.groups.memberCount.other': r'${count} members',
     // The framework's file-field chrome, worded at the global level
     // `TomFileLabels` resolves it from — one wording for every file field in the
     // console. Mirrors the auth server bundle's `file.*` / `file_transfer.*` /
@@ -214,13 +214,13 @@ class InMemoryAdminBackend implements AdminBackend {
     'file.choose': 'Choose image…',
     'file.none': '— no avatar set',
     'file.dropzoneHint': 'Tap to choose an image',
-    'file.selected': '{name} ({size})',
+    'file.selected': r'${name} (${size})',
     'file.download': 'Download',
     'file.clear': 'Remove',
     'file.cancel': 'Cancel',
     'file.retry': 'Retry',
-    'file.uploading': 'Uploading {percent}%',
-    'file.downloading': 'Downloading {percent}%',
+    'file.uploading': r'Uploading ${percent}%',
+    'file.downloading': r'Downloading ${percent}%',
     'file.uploadingBusy': 'Uploading…',
     'file.downloadingBusy': 'Downloading…',
     'file.uploaded': 'Uploaded.',
@@ -244,12 +244,12 @@ class InMemoryAdminBackend implements AdminBackend {
     'file_transfer.invalid_descriptor':
         'The server sent an unreadable response.',
     'admin.assignments.title': 'Assign roles and groups',
-    'admin.assignments.assignTo': 'Assign to {name}',
-    'admin.assignments.assigned': 'Assigned to {name}.',
+    'admin.assignments.assignTo': r'Assign to ${name}',
+    'admin.assignments.assigned': r'Assigned to ${name}.',
     'admin.assignments.chooseError': 'Choose a role or a group to assign.',
     'admin.assignments.assign': 'Assign',
     'admin.assignments.noGroups': 'No groups',
-    'admin.assignments.groups': 'Groups: {groups}',
+    'admin.assignments.groups': r'Groups: ${groups}',
     'admin.assignments.roleLabel': 'Role',
     'admin.assignments.noRole': '— No role —',
     'admin.assignments.groupLabel': 'Group',

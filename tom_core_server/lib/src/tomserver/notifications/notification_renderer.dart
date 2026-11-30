@@ -103,7 +103,7 @@ class TomNotificationDigestRendering {
   /// The locale the digest is rendered in.
   final TomTextLocale? locale;
 
-  /// The recipient's template values (`{firstname}`).
+  /// The recipient's template values (`${firstname}`).
   final Map<String, Object?> recipientParameters;
 
   /// The channel the digest goes out on.
@@ -168,12 +168,12 @@ abstract class TomNotificationRenderer {
 ///
 /// so a type states its text once and overrides it where a channel needs it —
 /// typically a shorter SMS. Parameters are the notification's with the
-/// recipient's on top (`{taskTitle}`, `{firstname}`). A missing body is a
+/// recipient's on top (`${taskTitle}`, `${firstname}`). A missing body is a
 /// `notifications.template.missing` failure, naming the key.
 ///
 /// A digest reads `notification.digest`: `<channel>.subject` / `subject` with
-/// `{count}`, and `<channel>.body` / `body` (required) with `{count}` and
-/// `{items}`, the items' lines one per line. Each line is the item's type's
+/// `${count}`, and `<channel>.body` / `body` (required) with `${count}` and
+/// `${items}`, the items' lines one per line. Each line is the item's type's
 /// `digestItem` key, else its channel body, else its body, rendered with the
 /// item's parameters and the recipient's.
 ///

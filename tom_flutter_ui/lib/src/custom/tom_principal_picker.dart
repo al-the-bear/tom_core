@@ -112,12 +112,16 @@ class TomPrincipalPicker extends StatefulWidget {
         semanticsLabel,
         'Find users and groups',
       ),
-      typeMore: fillTextParams(
-        text('typeMore', null, 'Type at least {minimum} characters'),
-        {'minimum': minimumQueryLength},
-      ),
+      typeMore:
+          TomCtr.textOrNull(basePath, 'typeMore', {
+            'minimum': minimumQueryLength,
+          }) ??
+          'Type at least $minimumQueryLength characters',
       searching: text('searching', null, 'Searching'),
-      matches: text('matches', null, '{count} found'),
+      // Rendered when it is shown: the count is not known before.
+      matches: (count) =>
+          TomCtr.textOrNull(basePath, 'matches', {'count': count}) ??
+          '$count found',
       noMatch: text('noMatch', null, 'Nobody found'),
       searchFailed: text('searchFailed', null, 'The search failed'),
       retry: text('retry', null, 'Try again'),
@@ -198,7 +202,7 @@ class _PickerTexts {
   final String semanticsLabel;
   final String typeMore;
   final String searching;
-  final String matches;
+  final String Function(int count) matches;
   final String noMatch;
   final String searchFailed;
   final String retry;
@@ -311,9 +315,7 @@ class _TomPrincipalPickerState extends State<TomPrincipalPicker> {
       _Phase.tooShort => texts.typeMore,
       _Phase.searching => texts.searching,
       _Phase.answered =>
-        _results.isEmpty
-            ? texts.noMatch
-            : fillTextParams(texts.matches, {'count': _results.length}),
+        _results.isEmpty ? texts.noMatch : texts.matches(_results.length),
       _Phase.failed => texts.searchFailed,
     };
   }

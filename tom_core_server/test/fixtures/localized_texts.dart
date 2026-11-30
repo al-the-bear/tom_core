@@ -48,9 +48,9 @@ TomLocalizedTextResources fixtureTexts() => TomLocalizedTextResources(
       },
       'email': {
         'password_reset': {
-          'subject': 'Reset your password, {firstname}',
-          'text': 'Open {link} to choose a new password.',
-          'html': '<p>Open <a href="{link}">this link</a>.</p>',
+          'subject': r'Reset your password, ${firstname}',
+          'text': r'Open ${link} to choose a new password.',
+          'html': r'<p>Open <a href="${link}">this link</a>.</p>',
         },
         'welcome': {'subject': 'Welcome', 'text': 'Glad to have you.'},
         'no_text': {'subject': 'Has a subject but no body'},
@@ -63,15 +63,15 @@ TomLocalizedTextResources fixtureTexts() => TomLocalizedTextResources(
       },
       'email': {
         'password_reset': {
-          'subject': 'Passwort zurücksetzen, {firstname}',
-          'text': 'Öffnen Sie {link}, um ein neues Passwort zu wählen.',
-          'html': '<p>Öffnen Sie <a href="{link}">diesen Link</a>.</p>',
+          'subject': r'Passwort zurücksetzen, ${firstname}',
+          'text': r'Öffnen Sie ${link}, um ein neues Passwort zu wählen.',
+          'html': r'<p>Öffnen Sie <a href="${link}">diesen Link</a>.</p>',
         },
       },
     },
     'de_AT': {
       'email': {
-        'password_reset': {'subject': 'Kennwort zurücksetzen, {firstname}'},
+        'password_reset': {'subject': r'Kennwort zurücksetzen, ${firstname}'},
       },
     },
   },

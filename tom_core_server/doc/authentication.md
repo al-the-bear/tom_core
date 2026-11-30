@@ -1459,17 +1459,17 @@ wired — the two are judged separately. See
 
 ```yaml
 # The four templates, resource-keyed like all user-facing text (G-RES-1).
-email.two_factor_code.subject: "Your {application} sign-in code"
-email.two_factor_code.text: "Your code is {code}. It expires in {minutes} minutes."
+email.two_factor_code.subject: "Your ${application} sign-in code"
+email.two_factor_code.text: "Your code is ${code}. It expires in ${minutes} minutes."
 email.two_factor_enrolment.subject: "Confirm this address"
-email.two_factor_enrolment.text: "Enter {code} to confirm this address."
-sms.two_factor_code.text: "{code} is your {application} code."
-sms.two_factor_enrolment.text: "Enter {code} to confirm this number."
+email.two_factor_enrolment.text: "Enter ${code} to confirm this address."
+sms.two_factor_code.text: "${code} is your ${application} code."
+sms.two_factor_enrolment.text: "Enter ${code} to confirm this number."
 ```
 
 Every template is rendered with `code`, `minutes`, `username`, `firstname`,
 `lastname` and `application` in scope, whether or not it mentions them — an
-unreferenced parameter costs nothing, while a template that wants `{firstname}`
+unreferenced parameter costs nothing, while a template that wants `${firstname}`
 and finds no parameter renders the placeholder.
 
 **Where the destination comes from.** A *confirmed* enrolment first, then the

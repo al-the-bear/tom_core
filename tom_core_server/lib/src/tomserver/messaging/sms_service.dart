@@ -20,7 +20,7 @@
 /// And a **length**. Nothing about composing an email tells the caller what it
 /// will cost; an SMS is billed per 160-character segment (70 if one character
 /// falls outside the GSM alphabet), and the arithmetic is not visible in the
-/// template. A `{firstname}` that arrives as `Zoë` moves an entire message to
+/// template. A `${firstname}` that arrives as `Zoë` moves an entire message to
 /// UCS-2 and triples its price. So:
 ///
 /// - [TomSmsService.segmentationOf] renders and measures without sending, for a
@@ -70,7 +70,7 @@ class TomSmsRequest {
   /// The locale to render in; `null` uses the bundle set's default.
   final TomTextLocale? locale;
 
-  /// Values for the template's `{name}` placeholders.
+  /// Values for the template's `${name}` placeholders.
   final Map<String, Object?> parameters;
 
   /// The sender id shown on the handset, when this message needs one of its

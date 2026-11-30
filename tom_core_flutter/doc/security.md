@@ -595,7 +595,7 @@ bundle.
 | `skip` | `two_factor.skip.label` | The decline affordance |
 | `skipSpendsGrace` | `two_factor.skip.spendsGrace` | Beside it, when declining costs a grace login |
 | `cancel` | `two_factor.cancel.label` | The abandon affordance |
-| `attemptsRemaining` | `two_factor.attemptsRemaining` | Attempt budget; `{count}` is substituted |
+| `attemptsRemaining` | `two_factor.attemptsRemaining` | Attempt budget; `${count}` is substituted |
 | `noRenderableMethods` | `two_factor.error.noRenderableMethods` | The chooser, when nothing offered can be rendered — about *enrolment* |
 | `unrenderableChallenge` | `two_factor.error.unrenderableChallenge` | The challenge stop, when the outstanding challenge's mechanism has no panel in this build |
 | `enrolmentExpired` | `two_factor.error.enrolmentExpired` | Above a set-up panel whose offer has lapsed — a notice, the panel stays |
@@ -607,7 +607,7 @@ bundle.
 | `totpEnrolSubmit` | `two_factor.totp.enrol.submit` | The enrolment submit button |
 | `totpChallengeCodeLabel` | `two_factor.totp.challenge.codeLabel` | The challenge field |
 | `totpChallengeSubmit` | `two_factor.totp.challenge.submit` | The challenge submit button |
-| `totpChallengeExpiresIn` | `two_factor.totp.challenge.expiresIn` | The countdown line; `{seconds}` is substituted |
+| `totpChallengeExpiresIn` | `two_factor.totp.challenge.expiresIn` | The countdown line; `${seconds}` is substituted |
 | `totpChallengeCodeChanged` | `two_factor.totp.challenge.codeChanged` | Shown once a rollover has overtaken a typed code |
 | `webauthnEnrolIntro` | `two_factor.webauthn.enrol.intro` | Above the create-a-passkey button |
 | `webauthnEnrolSubmit` | `two_factor.webauthn.enrol.submit` | The button that asks the platform to make a passkey |
@@ -616,7 +616,7 @@ bundle.
 | `webauthnFailed` | `two_factor.webauthn.failed` | Shown when the platform prompt was cancelled, timed out or refused |
 
 `Tom2FATexts.text(key)` resolves against the installed provider, and
-`textWith(key, placeholder, value)` additionally substitutes `{placeholder}`.
+`textWith(key, placeholder, value)` additionally substitutes `${placeholder}`.
 Substituting here rather than in each panel keeps the *wording* in the bundle
 and the *value* in the code — including where in the sentence the number falls,
 which differs by language.

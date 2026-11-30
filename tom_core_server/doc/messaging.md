@@ -511,7 +511,7 @@ one character to a second segment, it adds *eight* — the message is repacked
 into 153-unit parts. And because a character never straddles a boundary, the
 packing is a greedy walk rather than a division.
 
-This is why a `{firstname}` that arrives as `Zoë` can triple the cost of every
+This is why a `${firstname}` that arrives as `Zoë` can triple the cost of every
 message a template sends, and why nothing in a green test run would say so.
 
 ### Two layers of classification
@@ -1957,9 +1957,9 @@ A template key resolves three resources:
 ```yaml
 email:
   password_reset:
-    subject: "Reset your password, {firstname}"
-    text: "Open {link} to choose a new password."
-    html: "<p>Open <a href=\"{link}\">this link</a>.</p>"
+    subject: "Reset your password, ${firstname}"
+    text: "Open ${link} to choose a new password."
+    html: "<p>Open <a href=\"${link}\">this link</a>.</p>"
 ```
 
 The asymmetry is deliberate. Not every mail has markup, so a missing `.html` is
@@ -2133,7 +2133,7 @@ await smsService.send(TomSmsRequest.toPrincipal(
 ```yaml
 sms:
   two_factor:
-    text: "Your code is {code}. It expires in {minutes}m."
+    text: "Your code is ${code}. It expires in ${minutes}m."
 ```
 
 What `render` hands back is a plain
@@ -2228,7 +2228,7 @@ await pushService.send(TomPushRequest(
 push:
   task_assigned:
     title: "New task"
-    body: "{task} is yours."
+    body: "${task} is yours."
 ```
 
 There is no `toPrincipal`: a user's device tokens are registered by the app, one

@@ -140,25 +140,25 @@ TomLocalizedTextResources _texts() => TomLocalizedTextResources(
     'en': {
       'email': {
         'password_reset': {
-          'subject': 'Reset your password, {firstname}',
+          'subject': r'Reset your password, ${firstname}',
           'text':
-              'Open {link} to choose a new password. '
-              'The link expires in {minutes} minutes.',
+              r'Open ${link} to choose a new password. '
+              r'The link expires in ${minutes} minutes.',
           'html':
-              '<p>Open <a href="{link}">this link</a> to choose a new '
+              r'<p>Open <a href="${link}">this link</a> to choose a new '
               'password.</p>',
         },
         'welcome': {
           'subject': 'Welcome aboard',
-          'text': 'Glad to have you, {firstname}.',
+          'text': r'Glad to have you, ${firstname}.',
         },
         'no_body': {'subject': 'Has a subject and nothing else'},
       },
       'sms': {
-        'two_factor': {'text': 'Your code is {code}, {firstname}.'},
+        'two_factor': {'text': r'Your code is ${code}, ${firstname}.'},
         'delivery_window': {
           'text':
-              'Your delivery is scheduled between {from} and {to} on {date}. '
+              r'Your delivery is scheduled between ${from} and ${to} on ${date}. '
               'Reply CHANGE to move it, or STOP to stop receiving these '
               'messages. Our support team is available every weekday.',
         },
@@ -167,17 +167,17 @@ TomLocalizedTextResources _texts() => TomLocalizedTextResources(
     'de': {
       'email': {
         'password_reset': {
-          'subject': 'Passwort zurücksetzen, {firstname}',
+          'subject': r'Passwort zurücksetzen, ${firstname}',
           'text':
-              'Öffnen Sie {link}, um ein neues Passwort zu wählen. '
-              'Der Link läuft in {minutes} Minuten ab.',
+              r'Öffnen Sie ${link}, um ein neues Passwort zu wählen. '
+              r'Der Link läuft in ${minutes} Minuten ab.',
           'html':
-              '<p>Öffnen Sie <a href="{link}">diesen Link</a>, um ein neues '
+              r'<p>Öffnen Sie <a href="${link}">diesen Link</a>, um ein neues '
               'Passwort zu wählen.</p>',
         },
       },
       'sms': {
-        'two_factor': {'text': 'Ihr Code lautet {code}, {firstname}.'},
+        'two_factor': {'text': r'Ihr Code lautet ${code}, ${firstname}.'},
       },
     },
   },
@@ -230,7 +230,7 @@ Future<void> run() async {
   );
   check(
     mailMessage.subject == 'Reset your password, Ada',
-    'the subject comes from <key>.subject with {firstname} substituted',
+    r'the subject comes from <key>.subject with ${firstname} substituted',
   );
   check(
     mailMessage.textBody!.content.contains('https://app/reset/t0ken'),

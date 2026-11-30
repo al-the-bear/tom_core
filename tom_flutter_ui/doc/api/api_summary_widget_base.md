@@ -330,8 +330,8 @@ shapes say what a *miss* means, so the caller chooses rather than the resolver:
 the plain reader answers the key back (a missing label renders as its own path,
 which is how you spot one on screen), `…OrNull` answers `null`, and `…OrFail`
 throws a `StateError`.
-The three text readers fill `{name}` placeholders from `params` with the
-kernel's `fillTextParams`.
+The three text readers render the text in the kernel's text language
+(`TomTextTemplate`), with the text's key and `params` (`${name}`).
 
 | Static | Signature |
 | ------ | --------- |

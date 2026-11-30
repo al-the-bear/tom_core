@@ -216,7 +216,7 @@ TomEmailRequest(
 ```
 
 Subject and body come out of `assets/text_en.yaml` and `assets/text_de.yaml`,
-resolved through the same `{name}` substitution the client bundles use, so one
+resolved through the same `${name}` substitution the client bundles use, so one
 bundle format and one placeholder syntax serve both tiers. `OpsTexts.load()`
 runs at boot rather than at 06:00 — a malformed bundle should stop a server
 start, not surface as a blank mail somebody already received.
@@ -239,10 +239,10 @@ engine beside the one the client already has. So each conditional sentence is
 email:
   ops_digest:
     text: |
-      You have {openCount} open item(s).
-      {overdueLine}{nextDueLine}
+      You have ${openCount} open item(s).
+      ${overdueLine}${nextDueLine}
     overdue_line: |
-      {overdueCount} of them are past their due date.
+      ${overdueCount} of them are past their due date.
 ```
 
 The job resolves each fragment through `TomEmailService.requiredText` and passes
@@ -252,9 +252,9 @@ failure mode for one class of fault: a fragment nobody translated fails the
 send naming the key, exactly as a missing subject does. Otherwise the optional
 sentence would be the one part of a mail that can silently render blank.
 
-Fragments must be resolved **fully** before being passed in. Substitution is a
-single pass over the parameter map, so a fragment still carrying its own
-placeholder would be substituted or not depending on map order.
+Fragments must be resolved **fully** before being passed in. An inserted value
+is never rendered again, so a fragment still carrying its own `${…}` marker
+would show the marker.
 
 ## One chain, two packages
 

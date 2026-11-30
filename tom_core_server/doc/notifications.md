@@ -395,14 +395,14 @@ typically a shorter SMS:
 ```yaml
 notification:
   taskAssigned:
-    subject: "New task for {firstname}"
-    body: "\"{taskTitle}\" is yours now."
+    subject: "New task for ${firstname}"
+    body: "\"${taskTitle}\" is yours now."
     sms:
-      body: "New task: {taskTitle}"
+      body: "New task: ${taskTitle}"
 ```
 
 The parameters are the notification's with the recipient's on top
-(`{taskTitle}`, `{firstname}`). A missing body fails with
+(`${taskTitle}`, `${firstname}`). A missing body fails with
 `notifications.template.missing`, naming the keys tried; no text resources at
 all fail with `notifications.texts.not_configured`. A push message carries
 `notificationType` and `notificationId` in its data map.
@@ -435,10 +435,10 @@ A [digest](#digests) is rendered by `renderDigest` from keys under
 
 | Text | Keys, in order | Parameters |
 | ---- | -------------- | ---------- |
-| subject | `notification.digest.<channel>.subject`, `notification.digest.subject` | `{count}` and the recipient's |
-| body (required) | `notification.digest.<channel>.body`, `notification.digest.body` | `{count}`, `{items}` and the recipient's |
+| subject | `notification.digest.<channel>.subject`, `notification.digest.subject` | `${count}` and the recipient's |
+| body (required) | `notification.digest.<channel>.body`, `notification.digest.body` | `${count}`, `${items}` and the recipient's |
 
-`{items}` is one line per collected notification, joined by line breaks. Each
+`${items}` is one line per collected notification, joined by line breaks. Each
 line is read under the item's own type: `notification.<type>.<channel>.digestItem`,
 `notification.<type>.digestItem`, then the type's channel body and its body —
 so a type without a digest line still appears, in its full text. A line is
@@ -447,11 +447,11 @@ rendered with the notification's parameters and the recipient's.
 ```yaml
 notification:
   taskAssigned:
-    body: "\"{task}\" is yours now."
-    digestItem: "- {task}"
+    body: "\"${task}\" is yours now."
+    digestItem: "- ${task}"
   digest:
-    subject: "Your updates, {firstname}"
-    body: "{count} things happened:\n{items}"
+    subject: "Your updates, ${firstname}"
+    body: "${count} things happened:\n{items}"
 ```
 
 A missing digest body or item line is `notifications.template.missing`. A

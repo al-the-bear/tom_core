@@ -159,8 +159,8 @@ each — inside its owner's tenant (see [Tenants](#tenants)):
    question's owner;
 3. sends it to the recipients, with the subject and text of the resource keys
    `audit_reports.delivery.subject` and `audit_reports.delivery.text` in the
-   deployment's default language, each given `{name}`, `{count}` and, when the
-   question has a window, `{from}` and `{to}`;
+   deployment's default language, each given `${name}`, `${count}` and, when the
+   question has a window, `${from}` and `${to}`;
 4. records the delivery in the audit trail — `execute` on `TomAuditQuestion`
    with the question's id, `succeeded` or `failed`;
 5. moves the question to its next scheduled time; a question marked for one

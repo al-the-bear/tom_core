@@ -407,7 +407,7 @@ So custom keys take the framework's `error.` prefix, sit in
 rendered form for anything still starting with `error.`, and scans `lib/` so that
 even a rule no interaction can provoke must still have a sentence behind it.
 Parameters are interpolated from the validator: `minLength(2)` passes
-`{min: 2}` into `'Use at least {min} characters.'`, so the bound is stated once
+`{min: 2}` into `'Use at least ${min} characters.'`, so the bound is stated once
 — in the form — and never duplicated in the bundle.
 
 ---
@@ -737,7 +737,7 @@ All the suites that bind a form call `initializeReflection()` in `setUpAll`:
   bind their seeded items, which the smoke test cannot see (an unbound list form
   renders zero rows without throwing).
 - **`validation_message_test.dart`** — every `error.*` key the sample can emit
-  resolves to its human sentence, `{min}` is interpolated, no `Text` in a
+  resolves to its human sentence, `${min}` is interpolated, no `Text` in a
   rendered form shows a raw resource key, and a source scan of `lib/` catches the
   keys no interaction can paint (§8). Without it the silent key-as-message
   fallback is invisible to the rest of the suite.

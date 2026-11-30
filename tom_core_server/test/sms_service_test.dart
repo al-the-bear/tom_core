@@ -29,16 +29,16 @@ TomLocalizedTextResources _texts() => TomLocalizedTextResources(
     'en': {
       'sms': {
         'two_factor': {
-          'text': 'Your code is {code}. It expires in {minutes}m.',
+          'text': r'Your code is ${code}. It expires in ${minutes}m.',
         },
-        'welcome': {'text': 'Welcome aboard, {firstname}.'},
+        'welcome': {'text': r'Welcome aboard, ${firstname}.'},
         'long': {'text': 'x' * 400},
-        'overdue': {'text': 'You have {count} overdue tasks.'},
+        'overdue': {'text': r'You have ${count} overdue tasks.'},
       },
     },
     'de': {
       'sms': {
-        'two_factor': {'text': 'Ihr Code lautet {code}. Gültig {minutes}m.'},
+        'two_factor': {'text': r'Ihr Code lautet ${code}. Gültig ${minutes}m.'},
       },
     },
   },

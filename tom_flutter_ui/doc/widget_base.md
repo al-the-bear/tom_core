@@ -290,16 +290,22 @@ interpolating a scope path into an id.
 The plain variants return `null` (or the key string, for `text`, as a
 development indicator) when nothing resolves.
 
-The three text readers fill `{name}` placeholders with the kernel's
-`fillTextParams`: `text(path, 'doneMessage', {'from': a, 'to': b})`,
-`textOrNull(path, 'doneMessage', params)`, `textOrFail(path, 'label', params:
-...)`. Because `suffix` is an optional positional parameter, `params` is the
-third positional one for `text` and `textOrNull`. A placeholder without a value
-stays as written, and an inserted value is never filled again. That fill is the
-only one in the package: the form and file captions, the validation messages
-and the principal picker use it, and
-`test/widget_base/tom_ctr_text_params_test.dart` refuses a `replaceAll('{…')`
-written by hand anywhere in `lib/`.
+The three text readers render the text they read in the kernel's text
+language (`TomTextTemplate`; reference: the kernel's
+`doc/resources/text_language.md`), with the text's own key, so a label can
+take parameters (`${name}`), import another text (`@{common.save}`,
+`@{.sibling}`), read the resource context (`#{stage}`) and hold conditions.
+A text without a marker is answered as it is.
+
+Parameters are passed as `text(path, 'doneMessage', {'from': a, 'to': b})`,
+`textOrNull(path, 'doneMessage', params)` and `textOrFail(path, 'label',
+params: ...)`. Because `suffix` is an optional positional parameter, `params`
+is the third positional one for `text` and `textOrNull`. A parameter without a
+value stays as written, and an inserted value is never rendered again. Nothing
+in the package fills a text by hand: the form and file captions, the
+validation messages and the principal picker go through these readers, and
+`test/widget_base/tom_ctr_text_params_test.dart` refuses a hand-written
+`replaceAll` fill anywhere in `lib/`.
 
 Every one of them returns **data**, never a widget — that is the line that keeps
 `TomCtr` in this layer. The two helpers that build the `TomText` filling an

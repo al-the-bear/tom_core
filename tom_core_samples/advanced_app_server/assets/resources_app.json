@@ -13,7 +13,7 @@
   "board": {
     "title": "My Board",
     "empty": "No items yet",
-    "signedInAs": "Signed in as {name}",
+    "signedInAs": "Signed in as ${name}",
     "workspace": "Workspace",
     "project": "Project",
     "shared": "Project shared",
@@ -26,8 +26,8 @@
       "attachment": {
         "label": "Attachment",
         "description": "One file per task. It uploads as soon as you pick it.",
-        "present": "Has an attachment ({size})",
-        "downloaded": "Downloaded {name} ({size})"
+        "present": "Has an attachment (${size})",
+        "downloaded": "Downloaded ${name} (${size})"
       },
       "comment": {
         "title": "Add a comment",
@@ -36,7 +36,7 @@
         "added": "Comment added",
         "thread": "Comments",
         "empty": "No comments yet.",
-        "byline": "{author} · {when}"
+        "byline": "${author} · ${when}"
       },
       "subtask": {
         "title": "Checklist",
@@ -51,13 +51,13 @@
     "choose": "Choose file…",
     "none": "— no file attached",
     "dropzoneHint": "Tap to choose a file",
-    "selected": "{name} ({size})",
+    "selected": "${name} (${size})",
     "download": "Download",
     "clear": "Remove",
     "cancel": "Cancel",
     "retry": "Retry",
-    "uploading": "Uploading {percent}%",
-    "downloading": "Downloading {percent}%",
+    "uploading": "Uploading ${percent}%",
+    "downloading": "Downloading ${percent}%",
     "uploadingBusy": "Uploading…",
     "downloadingBusy": "Downloading…",
     "uploaded": "Uploaded.",

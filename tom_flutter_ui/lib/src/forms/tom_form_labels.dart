@@ -51,11 +51,11 @@
 /// | `form.openDatePicker` | `Open date picker` | — |
 /// | `form.openTimePicker` | `Open time picker` | — |
 /// | `form.openDateTimePicker` | `Open date + time picker` | — |
-/// | `form.formatHint` | `Format: {pattern}` | `pattern` |
+/// | `form.formatHint` | `Format: ${pattern}` | `pattern` |
 /// | `form.requiredSuffix` | ` (required)` | — |
 /// | `form.errorBannerTitle` | `Form Errors` | — |
-/// | `form.rowErrorsOne` | `Row has 1 validation error:` | — |
-/// | `form.rowErrorsMany` | `Row has {count} validation errors:` | `count` |
+/// | `form.rowErrors.one` | `Row has 1 validation error:` | `count` |
+/// | `form.rowErrors.other` | `Row has ${count} validation errors:` | `count` |
 /// | `form.masterDetailEmpty` | `Select an item from the list to edit it.` | — |
 /// | `form.unsavedTitle` | `Unsaved changes` | — |
 /// | `form.unsavedMessage` | `You have unsaved edits. What would you like to do?` | — |
@@ -68,10 +68,11 @@
 /// pick a winner among three deliberate wordings; keeping them separate lets an
 /// application collapse them itself by giving all three the same text.
 ///
-/// The one-error and many-errors row captions are split instead of
-/// interpolating a count into one template, for the reason `TomFileLabels`
-/// splits its progress captions: a language whose plural rule differs from
-/// English cannot be served by a single string with a number in it.
+/// The row-error caption is a count text: one entry per plural form of the
+/// language under `form.rowErrors` (`one` and `other` in English; `few` and
+/// `many` where a language has them), because a language whose plural rule
+/// differs from English cannot be served by a single string with a number in
+/// it. `TomFileLabels` splits its progress captions for a like reason.
 ///
 /// Captions that already carry a key of their own are *not* routed through
 /// here. A list toolbar's "Add" resolves under `<listPath>.add.label` and a
@@ -80,7 +81,8 @@
 /// page — a global tier would be the wrong default for them.
 library;
 
-import 'package:tom_core_kernel/tom_core_kernel.dart' show fillTextParams;
+import 'package:tom_core_kernel/tom_core_kernel.dart'
+    show TomPluralRules, TomResourceContext, fillTextParams;
 
 import '../widget_base/tom_construction_helpers.dart';
 
@@ -166,7 +168,7 @@ abstract final class TomFormLabels {
   static String formatHint(String? basePath, String pattern) => _text(
     basePath,
     'form.formatHint',
-    'Format: {pattern}',
+    r'Format: ${pattern}',
     params: {'pattern': pattern},
   );
 
@@ -183,14 +185,32 @@ abstract final class TomFormLabels {
       _text(basePath, 'form.errorBannerTitle', 'Form Errors');
 
   /// The heading of a row error strip reporting [count] errors.
-  static String rowErrors(String? basePath, int count) => count == 1
-      ? _text(basePath, 'form.rowErrorsOne', 'Row has 1 validation error:')
-      : _text(
-          basePath,
-          'form.rowErrorsMany',
-          'Row has {count} validation errors:',
-          params: {'count': count},
-        );
+  ///
+  /// A count text: one entry per plural form of the language, named as CLDR
+  /// names them (`form.rowErrors.one`, `form.rowErrors.other`, and `few` or
+  /// `many` where a language has them; `TomPluralRules`). The entry of
+  /// [count]'s form is taken, else `other`, each first under [basePath] and
+  /// then globally.
+  static String rowErrors(String? basePath, int count) {
+    final form = TomPluralRules.categoryOf(
+      count,
+      TomResourceContext.current.language,
+    );
+    final params = {'count': count};
+    for (final entry in {form, 'other'}) {
+      final key = 'form.rowErrors.$entry';
+      final found =
+          TomCtr.textOrNull(basePath, key, params) ??
+          TomCtr.textOrNull(key, '', params);
+      if (found != null) return found;
+    }
+    return fillTextParams(
+      count == 1
+          ? 'Row has 1 validation error:'
+          : r'Row has ${count} validation errors:',
+      params,
+    );
+  }
 
   /// The placeholder shown by a master-detail form with no row selected.
   static String masterDetailEmpty(String? basePath) => _text(
@@ -211,7 +231,8 @@ abstract final class TomFormLabels {
   );
 
   /// Resolves [key] scoped to [basePath], then globally, then [fallback],
-  /// interpolating `{name}` placeholders from [params] at whichever level won.
+  /// rendering it with [params] (`${name}`, the text language of the kernel's
+  /// `TomTextTemplate`) at whichever level won.
   ///
   /// Public so a widget outside this package can add a caption to the same
   /// vocabulary without a second, subtly different copy of the order.
@@ -228,8 +249,8 @@ abstract final class TomFormLabels {
     String fallback, {
     Map<String, Object?>? params,
   }) {
-    final resolved =
-        TomCtr.textOrNull(basePath, key) ?? TomCtr.textOrNull(key) ?? fallback;
-    return fillTextParams(resolved, params);
+    return TomCtr.textOrNull(basePath, key, params) ??
+        TomCtr.textOrNull(key, '', params) ??
+        fillTextParams(fallback, params);
   }
 }

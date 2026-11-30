@@ -391,6 +391,98 @@ void main() {
       );
     });
 
+    test('RES-LANG-01: a text imports another through the chain of the '
+        'locale asked for, relative to its own key', () {
+      final set = TomLocalizedTextResources(
+        defaultLocale: TomTextLocale('en'),
+        bundles: {
+          'en': {
+            'mail': {
+              'greeting': r'Hello ${firstname},',
+              'signature': 'Regards',
+              'body': r'@{.greeting} thank you. @{.signature}',
+            },
+          },
+          'de': {
+            'mail': {'greeting': r'Hallo ${firstname},'},
+          },
+        },
+      );
+      // German greeting, and the English signature German does not carry.
+      expect(
+        set.textOrNull(
+          'mail.body',
+          locale: TomTextLocale('de'),
+          parameters: {'firstname': 'Ada'},
+        ),
+        'Hallo Ada, thank you. Regards',
+      );
+      expect(
+        set.textOrNull('mail.body', parameters: {'firstname': 'Ada'}),
+        'Hello Ada, thank you. Regards',
+      );
+    });
+
+    test('RES-LANG-02: the plural form of a count follows the locale asked '
+        'for, not the process', () {
+      final set = TomLocalizedTextResources(
+        defaultLocale: TomTextLocale('en'),
+        bundles: {
+          'en': {
+            'tasks': {
+              'summary': r'@{.overdue.${count|plural}}',
+              'overdue': {
+                'one': r'${count} task is overdue',
+                'other': r'${count} tasks are overdue',
+              },
+            },
+          },
+          'pl': {
+            'tasks': {
+              'overdue': {
+                'one': r'${count} zadanie',
+                'few': r'${count} zadania',
+                'many': r'${count} zadań',
+                'other': r'${count} zadania',
+              },
+            },
+          },
+        },
+      );
+      String summary(String tag, int n) => set.textOrNull(
+        'tasks.summary',
+        locale: TomTextLocale(tag),
+        parameters: {'count': n},
+      )!;
+      expect(summary('en', 1), '1 task is overdue');
+      expect(summary('en', 3), '3 tasks are overdue');
+      expect(summary('pl', 3), '3 zadania');
+      expect(summary('pl', 5), '5 zadań');
+    });
+
+    test('RES-LANG-03: a text that is not well formed is an error naming '
+        'its key; exists does not render', () {
+      final set = TomLocalizedTextResources(
+        defaultLocale: TomTextLocale('en'),
+        bundles: {
+          'en': {
+            'mail': {'broken': r'Hello ${firstname'},
+          },
+        },
+      );
+      expect(set.exists('mail.broken'), isTrue);
+      expect(
+        () => set.textOrNull('mail.broken'),
+        throwsA(
+          isA<TomTextTemplateException>().having(
+            (e) => e.textKey,
+            'textKey',
+            'mail.broken',
+          ),
+        ),
+      );
+    });
+
     test(
       'a null parameter leaves the placeholder rather than writing null',
       () {
@@ -399,13 +491,13 @@ void main() {
         // value arrives through the front door. Interpolating it produced
         // `Reset your password, null`, which reads as finished text and so
         // defeats the very argument the unmatched-placeholder rule rests on: a
-        // visible `{firstname}` is caught by whoever proof-reads the mail.
+        // visible `${firstname}` is caught by whoever proof-reads the mail.
         expect(
           texts.textOrNull(
             'email.password_reset.subject',
             parameters: {'firstname': null},
           ),
-          'Reset your password, {firstname}',
+          r'Reset your password, ${firstname}',
         );
       },
     );
@@ -415,15 +507,15 @@ void main() {
       // point of the rule is that a caller need not decide which of "I have no
       // value" and "I am not passing this key" it means.
       expect(
-        TomLocalizedTextResources.substitute('Hi {n}!', {'n': null}),
-        TomLocalizedTextResources.substitute('Hi {n}!', const {}),
+        TomLocalizedTextResources.substitute(r'Hi ${n}!', {'n': null}),
+        TomLocalizedTextResources.substitute(r'Hi ${n}!', const {}),
       );
       expect(
-        TomLocalizedTextResources.substitute('{a} and {b}', {
+        TomLocalizedTextResources.substitute(r'${a} and ${b}', {
           'a': 'one',
           'b': null,
         }),
-        'one and {b}',
+        r'one and ${b}',
         reason: 'a null value does not disturb its neighbours',
       );
     });

@@ -178,7 +178,7 @@ class TomNotificationRecipient {
   final TomTextLocale? locale;
 
   /// Values the renderer offers the templates besides the notification's own
-  /// parameters — typically the recipient's name (`{firstname}`).
+  /// parameters — typically the recipient's name (`${firstname}`).
   final Map<String, Object?> parameters;
 
   /// Creates a recipient.
@@ -235,7 +235,7 @@ class TomNotification {
   /// What kind of notification it is.
   final TomNotificationType type;
 
-  /// The values its templates are rendered with (`{taskTitle}`).
+  /// The values its templates are rendered with (`${taskTitle}`).
   final Map<String, Object?> parameters;
 
   /// Recipients named where it was raised, merged with the audience's.

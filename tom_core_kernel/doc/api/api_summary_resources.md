@@ -13,12 +13,23 @@ loader functions.
   - [TomTextResourceProvider](#tomtextresourceprovider)
   - [TomConfigResourceProvider](#tomconfigresourceprovider)
   - [TomTexts](#tomtexts)
+  - [TomTextTemplate](#tomtexttemplate)
+  - [TomTextTemplateException](#tomtexttemplateexception)
+  - [TomTextFunctions](#tomtextfunctions)
+  - [TomTextFunctionContext](#tomtextfunctioncontext)
+  - [TomPluralRules](#tompluralrules)
+  - [TomResourceContext](#tomresourcecontext)
+  - [TomTextScriptEvaluator](#tomtextscriptevaluator)
+  - [TomTextScriptScope](#tomtextscriptscope)
 - [Loading from an Asynchronous Source](#loading-from-an-asynchronous-source)
 - [Global Functions and Constants](#global-functions-and-constants)
 
 ## Overview
 
-Sources: `lib/src/tombase/resources/tom_resource_provider.dart`,
+Sources: `lib/src/tombase/resources/tom_resource_context.dart`,
+`lib/src/tombase/resources/tom_resource_provider.dart`,
+`lib/src/tombase/resources/tom_text_functions.dart`,
+`lib/src/tombase/resources/tom_text_template.dart`,
 `lib/src/tombase/resources/tom_texts.dart`.
 
 This module provides two process-wide singleton providers. `TomTextResourceProvider`
@@ -73,9 +84,25 @@ TomBaseException
 
 TomTextResourceProvider
 
+        └── TomTextTemplateException
+
 TomConfigResourceProvider
 
 TomTexts
+
+TomTextTemplate
+
+TomTextFunctions
+
+TomTextFunctionContext
+
+TomPluralRules
+
+TomResourceContext
+
+TomTextScriptEvaluator   (interface)
+
+TomTextScriptScope
 ```
 
 ## Classes
@@ -221,12 +248,13 @@ code of a pure-Dart package), read under the scope it was constructed in. A
 widget reads its texts under its scope path and its `tomId`; code that is no
 widget holds a `TomTexts`, constructed inside the scope the application mounts
 the component under. The scope is captured once; the provider is read at every
-lookup, so a text follows a language switch.
+lookup, so a text follows a language switch. Texts are rendered in the text
+language (`TomTextTemplate`), with the text's full path as its key.
 
 ```dart
 final texts = TomScope.withScope('files', () => TomTexts());
 texts.text('rename.doneMessage', params: {'from': 'a', 'to': 'b'});
-// reads files.rename.doneMessage: "Renamed {from} to {to}." -> "Renamed a to b."
+// reads files.rename.doneMessage: "Renamed ${from} to ${to}." -> "Renamed a to b."
 ```
 
 #### Constructors
@@ -252,10 +280,146 @@ provider, looked up at each read (`getAppResources`, which throws
 | Method | Signature | Description |
 | ------ | --------- | ----------- |
 | `path` | `String path(String id)` | The full resource path of `id` under the scope, by `TomScope.joinPath`. |
-| `text` | `String text(String id, {Map<String, Object?>? params, String Function(Object? value)? valueToText})` | The text of `id` with `params` filled (`fillTextParams`); a missing text is its full path. |
-| `textOrNull` | `String? textOrNull(String id, {Map<String, Object?>? params, String Function(Object? value)? valueToText})` | The text of `id` with `params` filled, or `null` when there is none. |
+| `text` | `String text(String id, {Map<String, Object?>? params, String Function(Object? value)? valueToText})` | The text of `id`, rendered with `params`; a missing text is its full path. |
+| `textOrNull` | `String? textOrNull(String id, {Map<String, Object?>? params, String Function(Object? value)? valueToText})` | The text of `id`, rendered with `params`, or `null` when there is none. |
+| `count` | `String count(String id, num count, {Map<String, Object?>? params, String Function(Object? value)? valueToText})` | A count text: the entry of `id` named `zero` when `count` is 0 and there is one, else after the plural form of `count` in the current language, else `other`; rendered with `params` and `count`. With no entry, the full path. |
 | `exists` | `bool exists(String id)` | Whether a text exists for `id`. |
 | `run` | `T run<T>(T Function() body)` | Runs `body` in the scope, so what it constructs is under the same scope. |
+
+### TomTextTemplate
+
+A text of the resource language, parsed once. The language — `${name}`
+parameters, `#{name}` context values, `@{key}` imports, `${x|function}`,
+`%{if}` / `%{for}`, the reserved `={ }` and `!{ }` — is described in
+[`doc/resources/text_language.md`](../resources/text_language.md).
+
+#### Constructors
+
+```dart
+factory TomTextTemplate.parse(String source)
+```
+
+Parses `source`, or answers the template kept from the last time. Throws a
+`TomTextTemplateException` for a text that is not well formed.
+
+#### Static Properties
+
+| Property | Type | Description |
+| -------- | ---- | ----------- |
+| `scriptEvaluator` | `TomTextScriptEvaluator?` | The evaluator of `!{ … }` markers, or `null` when the application has none. |
+
+#### Static Methods
+
+| Method | Signature | Description |
+| ------ | --------- | ----------- |
+| `renderText` | `static String renderText(String source, {String? key, Map<String, Object?>? params, TomTextLookup? lookup, TomResourceContext? context, String? language, String Function(Object? value)? valueToText})` | Parses `source` (once) and renders it. A text without a marker is answered as it is. |
+| `hasMarkers` | `static bool hasMarkers(String source)` | Whether `source` holds anything the engine reads. |
+| `clearCache` | `@visibleForTesting static void clearCache()` | Forgets every parsed template. |
+
+#### Properties
+
+| Property | Type | Description |
+| -------- | ---- | ----------- |
+| `source` | `String` | The text as written. |
+| `isPlain` | `bool` | Whether the text has no marker at all. |
+| `parameterNames` | `Set<String>` | The parameters the text reads, loop variables left out. |
+| `contextNames` | `Set<String>` | The context values the text reads. |
+| `functionNames` | `Set<String>` | The functions the text calls. |
+
+#### Methods
+
+| Method | Signature | Description |
+| ------ | --------- | ----------- |
+| `render` | `String render({String? key, Map<String, Object?>? params, TomTextLookup? lookup, TomResourceContext? context, String? language, String Function(Object? value)? valueToText})` | Renders the text. `key` is the resource key it was read from (relative imports start there, errors name it); `lookup` finds imported texts (default: the application's provider, when installed); `context` defaults to `TomResourceContext.current`, and `language` overrides its language. |
+
+### TomTextTemplateException
+
+Raised when a text cannot be parsed or rendered. Its key is
+`resources.text_template.<kind>`.
+
+- **Extends:** `TomException`
+
+| Property | Type | Description |
+| -------- | ---- | ----------- |
+| `kind` | `String` | One of `malformed_marker`, `unknown_directive`, `unbalanced_block`, `unknown_function`, `function_failed`, `import_cycle`, `relative_import_without_key`, `hierarchy_unavailable`, `unreadable_member`, `not_a_list`, `expression_reserved`, `script_evaluator_missing`. |
+| `detail` | `String` | The problem in words, without the place. |
+| `textKey` | `String?` | The resource key of the text, or `null` for a text rendered without one. |
+| `position` | `int?` | The offset of the faulty marker in `source`. |
+| `source` | `String?` | The text that could not be rendered. |
+
+### TomTextFunctions
+
+The registry of the functions a text may call, as filters (`${x|upper}`),
+predicates (`%{if matches(…)}`) or values. The built-in functions are listed in
+the language reference.
+
+| Static | Signature | Description |
+| ------ | --------- | ----------- |
+| `register` | `static void register(String name, TomTextFunction function, {bool handlesMissing = false})` | Registers `function` under `name` (an identifier), replacing a function of that name. With `handlesMissing` it is also called, as a filter, for a missing value. |
+| `unregister` | `static bool unregister(String name)` | Removes the function; answers whether there was one. |
+| `isRegistered` | `static bool isRegistered(String name)` | Whether a function of that name is registered. |
+| `names` | `static List<String> get names` | The registered names, sorted. |
+| `lookup` | `static TomTextFunction? lookup(String name)` | The function, or `null`. |
+| `handlesMissing` | `static bool handlesMissing(String name)` | Whether the function is called for a missing value. |
+| `reset` | `@visibleForTesting static void reset()` | Restores the built-in functions and forgets every other one. |
+| `personNameKey` | `static const String personNameKey` | `format.personName`, the key `personName` reads its pattern from. |
+
+### TomTextFunctionContext
+
+What a `TomTextFunction` knows about the text that calls it.
+
+| Member | Signature | Description |
+| ------ | --------- | ----------- |
+| `key` | `final String? key` | The resource key of the text that is rendered, or `null`. |
+| `params` | `final Map<String, Object?> params` | The parameters the code passed. |
+| `context` | `final Map<String, Object?> context` | The context values. |
+| `language` | `final String language` | The language the text is rendered for. |
+| `text` | `String text(Object? value)` | `value` as the text it is shown as. |
+| `textAt` | `String? textAt(String key, {Map<String, Object?>? params})` | The text at another key, rendered with the same parameters (or with `params`), or `null`. |
+
+### TomPluralRules
+
+The plural form a count takes in a language, by the CLDR plural rules.
+
+| Static | Signature | Description |
+| ------ | --------- | ----------- |
+| `forms` | `static const List<String> forms` | `zero`, `one`, `two`, `few`, `many`, `other`. |
+| `languages` | `static List<String> get languages` | The languages the table has a rule for. |
+| `formsOf` | `static List<String> formsOf(String language)` | The forms a count text of that language needs; `one` and `other` for a language without a rule. |
+| `categoryOf` | `static String categoryOf(Object? count, String language)` | The form of `count` (a number, or a text holding one); `other` for anything else. A whole `double` counts as the integer; a text keeps its decimal places. |
+
+### TomResourceContext
+
+The values every lookup can read (`#{name}` in a text): set once for an
+application, or for one request in a zone.
+
+| Member | Signature | Description |
+| ------ | --------- | ----------- |
+| `current` | `static TomResourceContext get current` | The application's values with those of every `run` around the caller laid over them. |
+| `setApplication` | `static void setApplication(Map<String, Object?> values)` | Sets the application's values, replacing those set before and keeping the locale unless `values` names it. Announces the change like a new text bundle. |
+| `setLocale` | `static void setLocale(String language, [String? country])` | Sets the application's language and country. |
+| `run` | `static T run<T>(Map<String, Object?> values, T Function() body)` | Runs `body` with `values` laid over the current context, carried by the zone. |
+| `reset` | `@visibleForTesting static void reset()` | Forgets the application's values. |
+| `values` | `final Map<String, Object?> values` | The values, by name; unmodifiable. |
+| `operator []` | `Object? operator [](String name)` | The value of that name, or `null`. |
+| `has` | `bool has(String name)` | Whether a value of that name is set. |
+| `language` | `String get language` | The language code; `en` when none was set. |
+| `country` | `String? get country` | The country code, or `null`. |
+| `languageName`, `countryName`, `defaultLanguage` | `static const String` | `language`, `country`, `en`. |
+
+### TomTextScriptEvaluator
+
+`abstract interface class`. Evaluates the scripts of `!{ … }` markers; an
+application installs one as `TomTextTemplate.scriptEvaluator`.
+
+| Method | Signature | Description |
+| ------ | --------- | ----------- |
+| `evaluate` | `Object? evaluate(String script, TomTextScriptScope scope)` | The value of `script`; it is shown as a parameter of that value would be. |
+
+### TomTextScriptScope
+
+What a script may read: `key` (`String?`), `params` and `context`
+(`Map<String, Object?>`), `language` (`String`).
 
 ## Loading from an Asynchronous Source
 
@@ -289,4 +453,6 @@ application: `rootBundle.loadString` in Flutter,
 
 | Name | Declaration | Description |
 | ---- | ----------- | ----------- |
-| `fillTextParams` | `String fillTextParams(String text, Map<String, Object?>? params, {String Function(Object? value)? valueToText})` | `text` with each `{name}` placeholder replaced by the value `params` holds for `name`, shown as `valueToText` answers (default `toString()`). A placeholder without a value stays as written; the text is read once, so an inserted value is never filled again; braces around nothing or around a name with spaces are text. |
+| `fillTextParams` | `String fillTextParams(String text, Map<String, Object?>? params, {String Function(Object? value)? valueToText})` | `text` rendered with `params` in the text language: each `${name}` replaced by its value (shown as `valueToText` answers, default `toString()`), every other marker carried out. A parameter without a value stays as written; an inserted value is never rendered again; braces without a prefix are text. The text has no key, so it cannot import relative to itself. |
+| `TomTextLookup` | `typedef TomTextLookup = String? Function(String key)` | Answers the text stored under a key, or `null`: where the engine finds imported texts. |
+| `TomTextFunction` | `typedef TomTextFunction = Object? Function(List<Object?> args, TomTextFunctionContext context)` | A function a text calls by name; as a filter it receives the value on its left first. |

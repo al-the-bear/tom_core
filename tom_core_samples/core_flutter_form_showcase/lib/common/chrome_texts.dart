@@ -61,14 +61,14 @@ const Map<String, dynamic> chromeTexts = <String, dynamic>{
 /// anything still starting with `error.`. Adding a validator whose `errorKey` is
 /// not defined here is a failing build.
 ///
-/// `{min}` / `{max}` are interpolated from the validator's `params` at
+/// `${min}` / `${max}` are interpolated from the validator's `params` at
 /// resolution time, so each bound is stated once — in the form that declares it
 /// — and never duplicated as prose here.
 const Map<String, dynamic> showcaseValidationTexts = <String, dynamic>{
   // Built-ins. Their key names come from `TomValidators`, not from this sample.
   'error.required': 'This field is required.',
-  'error.minLength': 'Use at least {min} characters.',
-  'error.maxLength': 'Use at most {max} characters.',
+  'error.minLength': r'Use at least ${min} characters.',
+  'error.maxLength': r'Use at most ${max} characters.',
 
   // Custom rules named by `errorKey:` / `TomValidationError(...)` in
   // forms/company_form.dart. They keep the framework's `error.` prefix so they

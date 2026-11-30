@@ -49,10 +49,10 @@ void main() {
       // number it is about.
       expect(
         texts['two_factor.totp.challenge.expiresIn'],
-        contains('{seconds}'),
+        contains(r'${seconds}'),
       );
       expect(texts['two_factor.totp.challenge.codeChanged'], isNotEmpty);
-      expect(texts['two_factor.attemptsRemaining'], contains('{count}'));
+      expect(texts['two_factor.attemptsRemaining'], contains(r'${count}'));
       // Enrolment is the other half of the same flow: the chooser, the offer's
       // decline affordance, and the TOTP set-up panel.
       expect(texts['two_factor.choose.title'], 'Set up two-step verification');
@@ -74,10 +74,10 @@ void main() {
       expect(texts['two_factor.error.challengeExpired'], contains('expired'));
       expect(texts['two_factor.totp.enrol.submit'], 'Confirm');
       // The admin console still renders its own code form, so it keeps its own
-      // scope — including the `{digits}`/`{count}` texts it substitutes into.
+      // scope — including the `${digits}`/`${count}` texts it substitutes into.
       expect(texts['adminTwoFactor.code.label'], 'Verification code');
-      expect(texts['adminTwoFactor.intro'], contains('{digits}'));
-      expect(texts['adminTwoFactor.attemptsRemaining'], contains('{count}'));
+      expect(texts['adminTwoFactor.intro'], contains(r'${digits}'));
+      expect(texts['adminTwoFactor.attemptsRemaining'], contains(r'${count}'));
     });
 
     test('the loginResources handler returns the login bundle', () async {

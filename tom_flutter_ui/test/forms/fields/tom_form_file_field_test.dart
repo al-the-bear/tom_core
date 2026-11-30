@@ -961,7 +961,7 @@ void main() {
 
     test('placeholders are interpolated at whichever level won', () {
       _installResources({
-        'file': {'uploading': '{percent}% hochgeladen'},
+        'file': {'uploading': r'${percent}% hochgeladen'},
       });
       expect(TomFileLabels.progress(null, false, 7), '7% hochgeladen');
     });

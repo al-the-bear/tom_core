@@ -59,7 +59,7 @@ class Tom2FATexts {
   /// Label of the affordance that abandons the flow and returns to sign-in.
   static const String cancel = '$scope.cancel.label';
 
-  /// Attempt budget line; `{count}` is substituted with the remaining count.
+  /// Attempt budget line; `${count}` is substituted with the remaining count.
   static const String attemptsRemaining = '$scope.attemptsRemaining';
 
   /// Shown when the server offered only mechanisms this build cannot render.
@@ -121,7 +121,7 @@ class Tom2FATexts {
   static const String totpChallengeSubmit = '$scope.totp.challenge.submit';
 
   /// How long the code on the user's authenticator is still current;
-  /// `{seconds}` is substituted with the whole seconds left in the time step.
+  /// `${seconds}` is substituted with the whole seconds left in the time step.
   static const String totpChallengeExpiresIn =
       '$scope.totp.challenge.expiresIn';
 
@@ -159,11 +159,20 @@ class Tom2FATexts {
   static String text(String key) =>
       TomTextResourceProvider.getAppResources().getText(key);
 
-  /// Resolves [key] and substitutes `{`[placeholder]`}` with [value].
+  /// Resolves [key] and renders it with the parameter [placeholder] set to
+  /// [value]: `${`[placeholder]`}` in the text is replaced, in the kernel's
+  /// text language (`TomTextTemplate`).
   ///
-  /// Substituting here rather than in each panel keeps the *wording* in the
+  /// Rendering here rather than in each panel keeps the *wording* in the
   /// bundle and the *value* in the code — including where in the sentence the
   /// number falls, which differs by language.
-  static String textWith(String key, String placeholder, Object value) =>
-      text(key).replaceAll('{$placeholder}', '$value');
+  static String textWith(String key, String placeholder, Object value) {
+    final provider = TomTextResourceProvider.getAppResources();
+    return TomTextTemplate.renderText(
+      provider.getText(key),
+      key: key,
+      params: {placeholder: value},
+      lookup: provider.getTextOrNull,
+    );
+  }
 }

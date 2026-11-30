@@ -890,16 +890,14 @@ abstract class TomField<T> extends TomObject<T> implements TomAuthorizable {
   ///   3. Raw key: the key itself as a visible fallback.
   ///
   /// Parameter interpolation (`{param}` → value) is applied at every
-  /// level so validators that pass `params` (e.g. `{min}`, `{max}`)
+  /// level so validators that pass `params` (e.g. `${min}`, `${max}`)
   /// produce localised messages correctly.
   String get resolvedErrorMessage {
     final state = validationState;
     if (state is! TomValidationError) return '';
-    final template =
-        TomCtr.textOrNull(basePath, state.errorKey) ??
-        TomCtr.textOrNull(state.errorKey) ??
+    return TomCtr.textOrNull(basePath, state.errorKey, state.params) ??
+        TomCtr.textOrNull(state.errorKey, '', state.params) ??
         state.errorKey;
-    return state.interpolate(template);
   }
 
   // --- Validation ---

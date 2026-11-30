@@ -80,7 +80,7 @@ class TomEmailRequest {
   /// The locale to render in; `null` uses the bundle set's default.
   final TomTextLocale? locale;
 
-  /// Values for the template's `{name}` placeholders.
+  /// Values for the template's `${name}` placeholders.
   final Map<String, Object?> parameters;
 
   /// The sender, when this mail needs one of its own.

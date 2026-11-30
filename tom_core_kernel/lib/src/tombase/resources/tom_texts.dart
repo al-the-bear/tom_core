@@ -1,42 +1,41 @@
 /// Texts with parameters, and texts read under a scope by code that is no
 /// widget.
 ///
-/// A text resource may hold `{name}` placeholders (`Renamed {from} to {to}.`).
-/// [fillTextParams] fills them, and [TomTexts] reads a text by its id under
-/// the scope a component was constructed in, the way a widget reads its
-/// texts under its scope path and its `tomId`.
+/// A text resource is written in the text language of [TomTextTemplate]:
+/// `Renamed ${from} to ${to}.` holds two parameters. [fillTextParams] renders
+/// a text that is already at hand, and [TomTexts] reads a text by its id
+/// under the scope a component was constructed in, the way a widget reads
+/// its texts under its scope path and its `tomId`.
 library;
 
 import '../scope_ids/scope_ids.dart';
+import 'tom_resource_context.dart';
 import 'tom_resource_provider.dart';
+import 'tom_text_functions.dart';
+import 'tom_text_template.dart';
 
-/// A `{name}` placeholder: braces around a name without spaces or braces.
-final RegExp _placeholder = RegExp(r'\{([^{}\s]+)\}');
-
-/// [text] with each `{name}` placeholder replaced by the value [params] holds
-/// for `name`.
+/// [text] rendered with [params]: each `${name}` replaced by the value
+/// [params] holds for `name`, and every other marker of the text language
+/// ([TomTextTemplate]) carried out.
 ///
-/// - A value is shown as [valueToText] answers, by default its `toString()`
-///   (`null` shows as `null`). A package family whose parameters can be text
-///   references of its own passes a [valueToText] that resolves them.
-/// - A placeholder [params] holds no value for stays as written, so a missing
-///   parameter is visible on screen while developing.
-/// - The text is read once from left to right: a value that itself contains a
-///   placeholder is inserted as it is and never filled.
-/// - Braces around nothing, or around a name with spaces, are text.
+/// - A value is shown as [valueToText] answers, by default its `toString()`.
+///   A package family whose parameters can be text references of its own
+///   passes a [valueToText] that resolves them.
+/// - A parameter [params] holds no value for (none, or null) stays as
+///   written, so a missing parameter is visible on screen while developing.
+/// - A value that itself holds a marker is inserted as it is and never
+///   rendered.
+/// - Braces without a prefix are text.
+///
+/// The text has no resource key here, so a relative import (`@{.sibling}`)
+/// is an error; a text read from the resources is rendered with its key by
+/// [TomTexts] or [TomTextTemplate.renderText].
 String fillTextParams(
   String text,
   Map<String, Object?>? params, {
   String Function(Object? value)? valueToText,
-}) {
-  if (params == null || params.isEmpty || !text.contains('{')) return text;
-  return text.replaceAllMapped(_placeholder, (match) {
-    final name = match.group(1)!;
-    if (!params.containsKey(name)) return match.group(0)!;
-    final value = params[name];
-    return valueToText == null ? '$value' : valueToText(value);
-  });
-}
+}) =>
+    TomTextTemplate.renderText(text, params: params, valueToText: valueToText);
 
 /// The texts of a component that is no widget (a service, a controller, a
 /// module, code of a pure-Dart package), read under the scope it was
@@ -93,29 +92,79 @@ class TomTexts {
   /// [id] alone at the root), by [TomScope.joinPath].
   String path(String id) => TomScope.joinPath(scopePath, id);
 
-  /// The text of [id] with [params] filled ([fillTextParams]). A missing text
-  /// is its full path, as `TomTextResourceProvider.getText` answers, so it is
-  /// visible on screen.
+  /// The text of [id], rendered with [params] ([TomTextTemplate]). A missing
+  /// text is its full path, as `TomTextResourceProvider.getText` answers, so
+  /// it is visible on screen.
   String text(
     String id, {
     Map<String, Object?>? params,
     String Function(Object? value)? valueToText,
-  }) => fillTextParams(
-    provider.getText(path(id)),
-    params,
+  }) => _render(path(id), provider.getText(path(id)), params, valueToText);
+
+  String _render(
+    String key,
+    String source,
+    Map<String, Object?>? params,
+    String Function(Object? value)? valueToText,
+  ) => TomTextTemplate.renderText(
+    source,
+    key: key,
+    params: params,
+    lookup: provider.getTextOrNull,
     valueToText: valueToText,
   );
 
-  /// The text of [id] with [params] filled, or `null` when there is none.
+  /// The text of [id], rendered with [params], or `null` when there is
+  /// none.
   String? textOrNull(
     String id, {
     Map<String, Object?>? params,
     String Function(Object? value)? valueToText,
   }) {
-    final found = provider.getTextOrNull(path(id));
-    return found == null
-        ? null
-        : fillTextParams(found, params, valueToText: valueToText);
+    final key = path(id);
+    final found = provider.getTextOrNull(key);
+    return found == null ? null : _render(key, found, params, valueToText);
+  }
+
+  /// The text of [id] for [count] things: the entry of [id] named after the
+  /// plural form of [count] in the current language.
+  ///
+  /// A count text is one entry per form, named as CLDR names them
+  /// ([TomPluralRules]):
+  ///
+  /// ```json
+  /// "resultsMessage": {
+  ///   "zero": "No results",
+  ///   "one": "1 result",
+  ///   "other": "${count} results"
+  /// }
+  /// ```
+  ///
+  /// The entry is looked for in this order: `zero` when [count] is 0 (a
+  /// language may word "none" although its rules have no such form), the
+  /// form of [count], then `other`. The text is rendered with [params] and
+  /// `count`. With none of the entries the full path of [id] is answered.
+  String count(
+    String id,
+    num count, {
+    Map<String, Object?>? params,
+    String Function(Object? value)? valueToText,
+  }) {
+    final base = path(id);
+    final language = TomResourceContext.current.language;
+    final forms = <String>{
+      if (count == 0) 'zero',
+      TomPluralRules.categoryOf(count, language),
+      'other',
+    };
+    for (final form in forms) {
+      final key = '$base.$form';
+      final found = provider.getTextOrNull(key);
+      if (found != null) {
+        return _render(key, found, {...?params, 'count': count}, valueToText);
+      }
+    }
+    return base;
   }
 
   /// Whether a text exists for [id].

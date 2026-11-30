@@ -1,6 +1,6 @@
 # tom_core_flutter
 
-Published on pub.dev as [`tom_core_flutter` 1.2.1](https://pub.dev/packages/tom_core_flutter).
+Published on pub.dev as [`tom_core_flutter` 1.3.0](https://pub.dev/packages/tom_core_flutter).
 
 > **Attribution.** The Tom Framework is developed by Peter Nicolai Alexis Kyaw.
 > These packages are BSD-3-Clause licensed and published on pub.dev.
@@ -72,7 +72,7 @@ Add it from pub.dev:
 
 ```yaml
 dependencies:
-  tom_core_flutter: ^1.2.1
+  tom_core_flutter: ^1.3.0
 ```
 
 Then import the single barrel — it re-exports `tom_core_kernel` and
@@ -354,7 +354,7 @@ toolkit lives in [`tom_flutter_ui`](../tom_flutter_ui/README.md). See the
 
 ## Status
 
-- **Version:** 1.2.1
+- **Version:** 1.3.0
 - **Tests:** a module suite per module, each of which also runs the example
   it documents, plus three guards over what the package says about itself: one
   over the markdown — its links, its anchors, its tables of contents and the

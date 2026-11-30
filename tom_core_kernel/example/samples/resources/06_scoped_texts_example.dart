@@ -2,7 +2,7 @@
 /// that is no widget.
 ///
 /// This example covers:
-/// - `fillTextParams` — `{name}` placeholders filled from a map, in one pass
+/// - `fillTextParams` — `${name}` placeholders filled from a map, in one pass
 /// - `TomTexts` — a service captures the scope it was constructed in and
 ///   reads its texts as `<scope path>.<id>`
 /// - the same service mounted under two scopes reads two sets of texts
@@ -35,11 +35,11 @@ void run() {
   // ===========================================================================
 
   print('1. fillTextParams:');
-  final filled = fillTextParams('Row has {count} errors in {field}.', {
+  final filled = fillTextParams(r'Row has ${count} errors in ${field}.', {
     'count': 3,
     'field': 'Name',
   });
-  final partly = fillTextParams('Hello {name}, {missing}', {'name': 'Ada'});
+  final partly = fillTextParams(r'Hello ${name}, ${missing}', {'name': 'Ada'});
   print('   $filled');
   print('   $partly');
   print('');
@@ -52,10 +52,10 @@ void run() {
   TomTextResourceProvider.setAppResourceProvider(
     TomTextResourceProvider.from({
       'files': {
-        'rename': {'doneMessage': 'Renamed {from} to {to}.'},
+        'rename': {'doneMessage': r'Renamed ${from} to ${to}.'},
       },
       'explorer': {
-        'rename': {'doneMessage': '"{from}" is now "{to}".'},
+        'rename': {'doneMessage': r'"${from}" is now "${to}".'},
       },
     }),
   );
@@ -72,7 +72,7 @@ void run() {
   // ===========================================================================
 
   assert(filled == 'Row has 3 errors in Name.');
-  assert(partly == 'Hello Ada, {missing}');
+  assert(partly == r'Hello Ada, ${missing}');
   assert(fromFiles == 'Renamed a.txt to b.txt.');
   assert(fromExplorer == '"a.txt" is now "b.txt".');
 }

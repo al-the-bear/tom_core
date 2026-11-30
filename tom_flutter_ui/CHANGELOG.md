@@ -1,3 +1,28 @@
+## 1.5.0
+
+### Text resources
+
+- **Every text is rendered in the kernel's text language** (`TomTextTemplate`,
+  `tom_core_kernel` 1.6.0; reference: the kernel's
+  `doc/resources/text_language.md`). `TomCtr.text`, `textOrNull` and
+  `textOrFail` render the text they read, with its key, so a label can import
+  another text (`@{common.save}`, `@{.sibling}`), read the resource context
+  and hold conditions; a text without a marker is answered as before.
+- **A parameter is written `${name}`; `{name}` is plain text now.** The
+  built-in captions (`form.formatHint`, `file.selected`, `file.uploading`,
+  `file.downloading`, the principal picker's `typeMore` and `matches`) and the
+  validation messages take `${pattern}`, `${name}`, `${size}`, `${percent}`,
+  `${minimum}`, `${count}`, `${min}`, `${max}`. Resource files that word them
+  have to be rewritten.
+- **The row-error caption is a count text.** `form.rowErrorsOne` and
+  `form.rowErrorsMany` are replaced by one entry per plural form of the
+  language under `form.rowErrors` (`form.rowErrors.one`,
+  `form.rowErrors.other`, and `few` / `many` where a language has them);
+  `TomFormLabels.rowErrors` takes the form of the count, then `other`.
+- **Validation messages and captions are rendered where they are read**, with
+  their parameters, instead of being read first and filled afterwards. A
+  message can therefore use a condition on its parameters.
+
 ## 1.4.0
 
 ### Text resources

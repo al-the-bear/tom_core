@@ -193,7 +193,7 @@ TomNotificationRecipient({
 | `principal` | `TomPrincipal` | Its `qualifiedId` identifies the recipient; its roles select the role defaults of its preferences. |
 | `addresses` | `Map<TomMessageChannel, List<TomRecipient>>` | The addresses on each channel. A push channel may carry several (one per device), and each becomes a recipient of the one message. A channel with no address is skipped. |
 | `locale` | `TomTextLocale?` | The locale it is rendered in; the resources' default when `null`. |
-| `parameters` | `Map<String, Object?>` | Template values besides the notification's own — typically the recipient's name (`{firstname}`). |
+| `parameters` | `Map<String, Object?>` | Template values besides the notification's own — typically the recipient's name (`${firstname}`). |
 | `id` | `String` | `principal.qualifiedId`, the identity two recipients are merged by. |
 
 #### Methods
@@ -224,7 +224,7 @@ TomNotification({
 | -------- | ---- | ----------- |
 | `id` | `String` | Identifies this occurrence; every message it fans out to derives its id from it. Give one of your own when the event has one (`taskAssigned:4711:2026-10-27T10:00`); a random UUID otherwise. |
 | `type` | `TomNotificationType` | What kind of notification it is. |
-| `parameters` | `Map<String, Object?>` | The values its templates are rendered with (`{taskTitle}`). |
+| `parameters` | `Map<String, Object?>` | The values its templates are rendered with (`${taskTitle}`). |
 | `recipients` | `List<TomNotificationRecipient>` | Recipients named where it was raised, merged with the audience's. |
 | `createdAt` | `DateTime` | When it was raised; UTC now by default. |
 
@@ -543,7 +543,7 @@ const TomNotificationDigestRendering({
 | -------- | ---- | ----------- |
 | `recipientId` | `String` | The recipient's id. |
 | `locale` | `TomTextLocale?` | The locale the digest is rendered in. |
-| `recipientParameters` | `Map<String, Object?>` | The recipient's template values (`{firstname}`). |
+| `recipientParameters` | `Map<String, Object?>` | The recipient's template values (`${firstname}`). |
 | `channel` | `TomMessageChannel` | The channel the digest goes out on. |
 | `addresses` | `List<TomRecipient>` | The recipient's addresses on `channel`. |
 | `items` | `List<TomNotificationDigestItem>` | The notifications collected, oldest first; never empty. |
@@ -579,8 +579,8 @@ not rendered from text: its body is the notification as JSON (`type`, `id`,
 `parameters`).
 
 A digest reads under `notification.digest`: `C.subject` then `subject`, with
-`{count}`, and `C.body` then `body` (required), with `{count}` and `{items}`.
-`{items}` is the item lines joined by line breaks; each line is
+`${count}`, and `C.body` then `body` (required), with `${count}` and `${items}`.
+`${items}` is the item lines joined by line breaks; each line is
 `notification.T.C.digestItem`, else `notification.T.digestItem`, else the
 item's channel body, else its body, rendered with the item's parameters and the
 recipient's. A webhook digest is JSON: `{"digest": true, "items": [...]}`.

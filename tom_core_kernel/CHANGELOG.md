@@ -1,3 +1,57 @@
+## 1.6.0
+
+### Added
+
+- **The text language of the resources: `TomTextTemplate`**
+  (`resources/tom_text_template.dart`). A text can hold more than parameters.
+  A marker is a prefix character and `{`; braces without a prefix are plain
+  text, and a doubled prefix is the literal (`$${`):
+  - `${name}` a parameter (`${order.total}` reads into a map, a list or a
+    reflected object), `#{name}` a value of the resource context;
+  - `@{key}` the text at another key, rendered with the same parameters:
+    relative (`@{.sibling}`, `@{..up}`), built from a parameter
+    (`@{salutation.${gender}}`), with alternatives of which the first that
+    exists is taken;
+  - `${x|function:argument}`, functions applied left to right;
+  - `%{if …}…%{elseif …}…%{else}…%{endif}` (presence, `!`, `==` / `!=`,
+    predicates, `&&`, `||`) and `%{for item in ${list}}…%{endfor}`;
+  - `={ … }`, reserved for the expression language, and `!{ … }`, a script for
+    the `TomTextScriptEvaluator` an application installs.
+
+  A text is parsed once. A text that cannot be rendered (a marker that is not
+  closed, an unknown function, an import that leads back to itself) throws a
+  `TomTextTemplateException` naming the text's key and the place; a parameter
+  without a value stays as written and a missing import shows its key. The
+  reference is `doc/resources/text_language.md`; runnable:
+  `example/samples/resources/07_text_language_example.dart`.
+- **`TomTextFunctions`**: the registry of the functions a text may call, which
+  an application extends (`register(name, function)`). Built in: `upper`,
+  `lower`, `capitalize`, `trim`, `cut`, `cutBytes`, `default`, `prefix`,
+  `suffix`, `replace`; `xml`, `html`, `json`, `url`, `stripMarkup`; `join`,
+  `first`, `rest`, `count`; `matches`, `contains`, `startsWith`, `endsWith`,
+  `isEmpty`, `all`, `any`, `none`, `notLatin`; `t`, `exists`, `config`,
+  `option`; `personName`; `plural`.
+- **`TomPluralRules`** and count texts. A count is one entry per plural form,
+  named as CLDR names them (`zero`, `one`, `two`, `few`, `many`, `other`);
+  `categoryOf(count, language)` names the form, for 28 languages.
+  `TomTexts.count(id, n)` reads the entry of a count, and a text takes it with
+  `@{.results.${count|plural}}`.
+- **`TomResourceContext`**: named values every lookup can read (`#{name}`):
+  the language and country (`setLocale`), an application's values
+  (`setApplication`), and a server request's values, carried by the zone
+  (`run`). A change of the application's context is announced like a new text
+  bundle.
+
+### Changed
+
+- **A parameter is written `${name}`; `{name}` is plain text now.**
+  `fillTextParams`, `TomTexts.text` and `textOrNull` render the text language.
+  A text that held `{name}` placeholders has to be rewritten with `${name}`;
+  in Dart source such a text is a raw string (`r'…'`), because `${` in an
+  ordinary string is Dart's own interpolation.
+- **A parameter passed as `null` stays as written**, like one that was not
+  passed. `fillTextParams` wrote the word `null`.
+
 ## 1.5.0
 
 ### Added
