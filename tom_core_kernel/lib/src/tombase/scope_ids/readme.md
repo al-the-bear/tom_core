@@ -12,7 +12,7 @@ namespace instances (e.g. one form per detail row).
 
 | Type | Responsibility |
 | ---- | -------------- |
-| `TomScope` | Scope contract; `withScope`, `current`, `defaultScope`, `buildScopePath`. |
+| `TomScope` | Scope contract; `withScope`, `current`, `defaultScope`, `buildScopePath`, and `joinPath`, the one rule a resource path is built by (`<parent>.<id>`, the id alone at the root). |
 | `TomScopeBase` / `TomScopeMixin` | Default implementation and the mixin behind it. |
 | `ScopeCapture` | Captures the active scope and wraps callbacks so they run in it when invoked later: `wrap0`…`wrap5` and nullable twins for positional shapes, `run` for any other. |
 | `TomScopeException` | Raised when a scope is used before `initScope` gave it an identity (`scope_ids.use_scope.no_identity`). It fails at the point of use, because a half-built scope otherwise surfaces later on a stack mentioning neither scopes nor the constructor that skipped the call. A second `initScope` is refused the same way (`scope_ids.init_scope.already_initialised`), naming the class and the id the scope keeps. |

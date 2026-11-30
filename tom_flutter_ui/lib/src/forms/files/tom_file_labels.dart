@@ -61,6 +61,8 @@
 /// accommodate both ends up correct in neither.
 library;
 
+import 'package:tom_core_kernel/tom_core_kernel.dart' show fillTextParams;
+
 import '../../widget_base/tom_construction_helpers.dart';
 
 /// The user-visible strings of the file widgets.
@@ -186,9 +188,6 @@ abstract final class TomFileLabels {
   }) {
     final resolved =
         TomCtr.textOrNull(basePath, key) ?? TomCtr.textOrNull(key) ?? fallback;
-    if (params == null || params.isEmpty) return resolved;
-    var out = resolved;
-    params.forEach((name, value) => out = out.replaceAll('{$name}', '$value'));
-    return out;
+    return fillTextParams(resolved, params);
   }
 }

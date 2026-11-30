@@ -172,11 +172,7 @@ String resolveFormValidationMessage(TomFormValidationError error) {
           : null) ??
       TomCtr.textOrNull(key) ??
       key;
-  final params = error.params;
-  if (params == null || params.isEmpty) return template;
-  var out = template;
-  params.forEach((name, value) => out = out.replaceAll('{$name}', '$value'));
-  return out;
+  return fillTextParams(template, error.params);
 }
 
 /// Text suffix for the required indicator in plain-text slots such as

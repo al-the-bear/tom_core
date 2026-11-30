@@ -23,8 +23,9 @@ import 'package:tom_core_kernel/tom_core_kernel.dart';
 /// | [qualify]  | `TomScope?`     | `String` | `String`  |
 /// | [resolve]  | `TomScope?`     | `String?`| `String?` |
 ///
-/// [join] is the rule; the other two resolve a scope down to its path and hand
-/// it over, so there is exactly one place a change to the composition lands.
+/// [join] is the rule (the kernel's [TomScope.joinPath], to which it
+/// forwards); the other two resolve a scope down to its path and hand it over,
+/// so there is exactly one place a change to the composition lands.
 class TomScopePath {
   TomScopePath._();
 
@@ -33,8 +34,12 @@ class TomScopePath {
   /// Use this when the parent is already a path string rather than a scope —
   /// a form field derives its base path from its form's `basePath`, which is
   /// itself a resolved path and not a [TomScope].
+  ///
+  /// Forwards to the kernel's [TomScope.joinPath], where the rule lives, so
+  /// that a text read outside widgets (`TomTexts`) builds its path the same
+  /// way.
   static String join(String parentPath, String tomId) =>
-      parentPath.isEmpty ? tomId : '$parentPath.$tomId';
+      TomScope.joinPath(parentPath, tomId);
 
   /// Qualifies [tomId] with the path of [scope], or of [TomScope.current] when
   /// no scope is given.

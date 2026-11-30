@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'package:tom_core_kernel/tom_core_kernel.dart' show fillTextParams;
+
 /// Result of validating a field value.
 ///
 /// This is a sealed class with four variants:
@@ -73,13 +75,10 @@ class TomValidationError extends TomValidationResult {
   /// field would say "Use at least {min} characters." Keeping the substitution
   /// with the data it substitutes is what stops the two paths drifting apart
   /// again.
-  String interpolate(String template) {
-    final values = params;
-    if (values == null || values.isEmpty) return template;
-    var out = template;
-    values.forEach((key, value) => out = out.replaceAll('{$key}', '$value'));
-    return out;
-  }
+  ///
+  /// The fill is the kernel's [fillTextParams]: one pass, so a value that
+  /// itself holds `{...}` is inserted as it is.
+  String interpolate(String template) => fillTextParams(template, params);
 
   @override
   bool operator ==(Object other) =>

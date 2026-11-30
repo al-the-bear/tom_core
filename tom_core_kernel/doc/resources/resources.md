@@ -18,6 +18,7 @@ The Resources module provides singleton-based resource management for applicatio
   - [TomConfigResourceProvider](#tomconfigresourceprovider)
   - [Fallback: key vs. null](#fallback-key-vs-null)
   - [Observing bundle changes](#observing-bundle-changes)
+  - [Texts with parameters, and texts outside widgets](#texts-with-parameters-and-texts-outside-widgets)
 - [Usage Examples](#usage-examples)
   - [Loading Resources from JSON Assets](#loading-resources-from-json-assets)
   - [Environment-Specific Configuration](#environment-specific-configuration)
@@ -46,6 +47,7 @@ The Resources module provides singleton-based resource management for applicatio
 | `TomTextResourceProvider` | class | Provides localized text over a JSON tree with key fallback; `appResourcesRevision` announces bundle changes. |
 | `TomConfigResourceProvider` | class | Provides config values over a JSON tree. |
 | `TomResourceException` | class | Thrown when the resource providers are used outside their contract. |
+| `TomTexts` | class | The texts of a component that is no widget, read by id under the scope it was constructed in, with `{name}` parameters filled. |
 
 The module consists of two main providers:
 
@@ -471,6 +473,53 @@ application-visible.
 strings current, so a language switch re-renders bound widgets without the
 caller rebuilding them — see [`observable`](../observable/observable.md).
 
+### Texts with parameters, and texts outside widgets
+
+A text may hold `{name}` placeholders. `fillTextParams` fills them from a map:
+
+```dart
+fillTextParams('Row has {count} errors in {field}.', {'count': 3, 'field': 'Name'});
+// Row has 3 errors in Name.
+```
+
+- A placeholder without a value stays as written, so a missing parameter
+  shows on screen while developing.
+- The text is read once, from left to right: a value that itself contains
+  `{...}` is inserted as it is, whatever order the map has.
+- A value is shown by its `toString()`. A package family with a text
+  reference type of its own passes `valueToText`, which resolves such a value
+  before it is inserted.
+
+A widget reads its texts under its scope path and its `tomId`. Code that is no
+widget (a service, a controller, a module, a pure-Dart package) holds a
+`TomTexts`. It captures `TomScope.current` when it is constructed, and reads an
+id as `<scope path>.<id>` (`TomScope.joinPath`, the rule every resource path
+follows):
+
+```dart
+class RenameService {
+  final TomTexts _texts = TomTexts();
+
+  String done(String from, String to) =>
+      _texts.text('rename.doneMessage', params: {'from': from, 'to': to});
+}
+
+// The application mounts the package under `files`:
+final service = TomScope.withScope('files', () => RenameService());
+service.done('a', 'b'); // reads files.rename.doneMessage
+```
+
+- The scope is fixed at construction, so a callback that runs outside it
+  still reads the component's own texts; the provider is read at every lookup,
+  so a text follows a language switch.
+- `text` answers the full path for a missing text, `textOrNull` answers
+  `null`, `exists` asks, `run(body)` runs a body in the scope.
+- Without an installed provider, a lookup throws `TomResourceException`, like
+  every other read of the application's provider. A `TomTexts` may be given a
+  provider of its own instead (`TomTexts(scope, provider)`).
+
+Runnable: `example/samples/resources/06_scoped_texts_example.dart`.
+
 ## Usage Examples
 
 ### Loading Resources from JSON Assets
@@ -763,8 +812,9 @@ placeholder.
 
 | Dependency | Kind | Imported by | For |
 | ---------- | ---- | ----------- | --- |
-| `meta` | package | every file | `@visibleForTesting` only; no runtime behaviour |
-| `tom_basics` | package | every file | `tomLog`, for the one warning the resolvers emit — a key held in both shapes; see [A literal dotted key](#a-literal-dotted-key-and-the-same-key-in-both-shapes) |
-| [json](../json/json.md) | module | every file | `lookupObjectInTree`, the tree walk behind every dotted-path lookup |
-| [little_things](../little_things/little_things.md) | module | every file | `TomException`, the base of `TomResourceException` |
-| [observable](../observable/observable.md) | module | every file | it is what carries a bundle change to everything derived from the bundle, so a locale switch reaches bound widgets at all |
+| `meta` | package | `tom_resource_provider.dart` | `@visibleForTesting` only; no runtime behaviour |
+| `tom_basics` | package | `tom_resource_provider.dart` | `tomLog`, for the one warning the resolvers emit — a key held in both shapes; see [A literal dotted key](#a-literal-dotted-key-and-the-same-key-in-both-shapes) |
+| [json](../json/json.md) | module | `tom_resource_provider.dart` | `lookupObjectInTree`, the tree walk behind every dotted-path lookup |
+| [little_things](../little_things/little_things.md) | module | `tom_resource_provider.dart` | `TomException`, the base of `TomResourceException` |
+| [observable](../observable/observable.md) | module | `tom_resource_provider.dart` | it is what carries a bundle change to everything derived from the bundle, so a locale switch reaches bound widgets at all |
+| [scope_ids](../scope_ids/scope_ids.md) | module | `tom_texts.dart` | `TomScope`: the scope a `TomTexts` captures, and `TomScope.joinPath`, the rule its paths are built by |

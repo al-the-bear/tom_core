@@ -7,6 +7,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tom_core_kernel/tom_core_kernel.dart';
 import 'package:tom_flutter_ui/tom_flutter_ui.dart';
 
 class _Rules implements TomAuthorizationAdapter {
@@ -103,6 +104,32 @@ void main() {
     expect(find.text('Alpine Sales'), findsOneWidget);
     expect(find.text('Group'), findsOneWidget);
     expect(find.text('1 found'), findsOneWidget);
+  });
+
+  testWidgets('its texts come from resources with their counts filled', (
+    tester,
+  ) async {
+    TomTextResourceProvider.setAppResourceProvider(
+      TomTextResourceProvider.from({
+        'picker': {
+          'typeMore': 'Mindestens {minimum} Zeichen',
+          'matches': '{count} gefunden',
+        },
+      }),
+    );
+    addTearDown(
+      () => TomTextResourceProvider.setAppResourceProvider(
+        TomTextResourceProvider.from(const {}),
+      ),
+    );
+    await tester.pumpWidget(_Host(directory: _Directory(), tomId: 'picker'));
+    await _type(tester, 'al');
+    expect(find.text('Mindestens 3 Zeichen'), findsOneWidget);
+
+    await tester.enterText(find.byType(TextField), 'alp');
+    await tester.pump(TomPrincipalPicker.defaultDebounce);
+    await tester.pump();
+    expect(find.text('1 gefunden'), findsOneWidget);
   });
 
   testWidgets('a pick reports the selection, shows a chip, clears the query', (

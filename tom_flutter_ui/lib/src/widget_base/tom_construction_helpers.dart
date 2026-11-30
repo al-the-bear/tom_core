@@ -75,15 +75,26 @@ class TomCtr {
   ///
   /// Returns resolved text, or empty string if [basePath] is null.
   /// If no resource is found, returns the key as a development indicator.
-  static String text(String? basePath, [String suffix = '']) {
+  /// [params] fill the text's `{name}` placeholders ([fillTextParams]).
+  static String text(
+    String? basePath, [
+    String suffix = '',
+    Map<String, Object?>? params,
+  ]) {
     if (basePath == null) return '';
-    return _provider.getText(_key(basePath, suffix));
+    return fillTextParams(_provider.getText(_key(basePath, suffix)), params);
   }
 
   /// Resolves text from resources, returning null if no resource.
-  static String? textOrNull(String? basePath, [String suffix = '']) {
+  /// [params] fill the text's `{name}` placeholders ([fillTextParams]).
+  static String? textOrNull(
+    String? basePath, [
+    String suffix = '',
+    Map<String, Object?>? params,
+  ]) {
     if (basePath == null) return null;
-    return _provider.getTextOrNull(_key(basePath, suffix));
+    final found = _provider.getTextOrNull(_key(basePath, suffix));
+    return found == null ? null : fillTextParams(found, params);
   }
 
   /// Resolves a required text resource.
@@ -97,10 +108,14 @@ class TomCtr {
   /// widget makes the text unread, so demanding a resource for it would reject
   /// a perfectly complete widget; the result is then the unused empty string.
   /// Omitting [supersededBy] keeps the text unconditionally required.
+  ///
+  /// [params] fill the text's `{name}` placeholders ([fillTextParams]); the
+  /// key answered for a missing resource is returned as it is.
   static String textOrFail(
     String? basePath,
     String suffix, {
     Widget? supersededBy,
+    Map<String, Object?>? params,
   }) {
     if (supersededBy != null) return '';
     if (basePath == null) {
@@ -113,7 +128,7 @@ class TomCtr {
     if (!_provider.exists(key) && !_provider.existsObject(key)) {
       return key;
     }
-    return _provider.getText(key);
+    return fillTextParams(_provider.getText(key), params);
   }
 
   // ===========================================================================

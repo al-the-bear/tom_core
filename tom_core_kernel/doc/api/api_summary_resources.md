@@ -12,12 +12,14 @@ loader functions.
   - [TomResourceException](#tomresourceexception)
   - [TomTextResourceProvider](#tomtextresourceprovider)
   - [TomConfigResourceProvider](#tomconfigresourceprovider)
+  - [TomTexts](#tomtexts)
 - [Loading from an Asynchronous Source](#loading-from-an-asynchronous-source)
 - [Global Functions and Constants](#global-functions-and-constants)
 
 ## Overview
 
-Source: `lib/src/tombase/resources/tom_resource_provider.dart`.
+Sources: `lib/src/tombase/resources/tom_resource_provider.dart`,
+`lib/src/tombase/resources/tom_texts.dart`.
 
 This module provides two process-wide singleton providers. `TomTextResourceProvider`
 stores and retrieves text-based resources (localized strings, UI labels, error
@@ -72,6 +74,8 @@ TomBaseException
 TomTextResourceProvider
 
 TomConfigResourceProvider
+
+TomTexts
 ```
 
 ## Classes
@@ -208,6 +212,49 @@ TomConfigResourceProvider.from(Map<String, dynamic> resources)
 | `getObject` | `Object getObject(String s)` | Returns the value at path `s` (any type), or the key `s` itself — **as a `String`** — if not found. A direct `as int` therefore throws on a miss, and so does `as int?`. |
 | `getObjectOrNull` | `Object? getObjectOrNull(String s)` | Returns the value at path `s` (any type), or `null` if not found. The accessor to cast: `getObjectOrNull('api.timeout') as int? ?? 5000`. |
 
+### TomTexts
+
+The texts of a component that is no widget (a service, a controller, a module,
+code of a pure-Dart package), read under the scope it was constructed in. A
+widget reads its texts under its scope path and its `tomId`; code that is no
+widget holds a `TomTexts`, constructed inside the scope the application mounts
+the component under. The scope is captured once; the provider is read at every
+lookup, so a text follows a language switch.
+
+```dart
+final texts = TomScope.withScope('files', () => TomTexts());
+texts.text('rename.doneMessage', params: {'from': 'a', 'to': 'b'});
+// reads files.rename.doneMessage: "Renamed {from} to {to}." -> "Renamed a to b."
+```
+
+#### Constructors
+
+```dart
+TomTexts([TomScope? scope, TomTextResourceProvider? provider])
+```
+
+`scope` defaults to `TomScope.current`; `provider` to the application's
+provider, looked up at each read (`getAppResources`, which throws
+`TomResourceException` while none is installed).
+
+#### Properties
+
+| Property | Type | Description |
+| -------- | ---- | ----------- |
+| `scope` | `TomScope` | The scope the texts are read under. |
+| `provider` | `TomTextResourceProvider` | The provider a lookup reads. |
+| `scopePath` | `String` | The scope's path (`workbench.explorer`; empty at the root scope). |
+
+#### Methods
+
+| Method | Signature | Description |
+| ------ | --------- | ----------- |
+| `path` | `String path(String id)` | The full resource path of `id` under the scope, by `TomScope.joinPath`. |
+| `text` | `String text(String id, {Map<String, Object?>? params, String Function(Object? value)? valueToText})` | The text of `id` with `params` filled (`fillTextParams`); a missing text is its full path. |
+| `textOrNull` | `String? textOrNull(String id, {Map<String, Object?>? params, String Function(Object? value)? valueToText})` | The text of `id` with `params` filled, or `null` when there is none. |
+| `exists` | `bool exists(String id)` | Whether a text exists for `id`. |
+| `run` | `T run<T>(T Function() body)` | Runs `body` in the scope, so what it constructs is under the same scope. |
+
 ## Loading from an Asynchronous Source
 
 Both `loader` fields are `Map<String, dynamic> Function()` — synchronous, and
@@ -238,4 +285,6 @@ application: `rootBundle.loadString` in Flutter,
 
 ## Global Functions and Constants
 
-None — this module exposes no top-level functions or constants.
+| Name | Declaration | Description |
+| ---- | ----------- | ----------- |
+| `fillTextParams` | `String fillTextParams(String text, Map<String, Object?>? params, {String Function(Object? value)? valueToText})` | `text` with each `{name}` placeholder replaced by the value `params` holds for `name`, shown as `valueToText` answers (default `toString()`). A placeholder without a value stays as written; the text is read once, so an inserted value is never filled again; braces around nothing or around a name with spaces are text. |

@@ -74,6 +74,7 @@ The abstract contract for a scope.
 | `static TomScope get current` | The scope installed on the current zone, or `defaultScope` |
 | `static T withScope(String, T Function())` | Runs a body in a new child scope named for the string |
 | `static String buildScopePath(TomScope)` | Dot-joins a scope's chain, eliding the root sentinel — by identity, not by id |
+| `static String joinPath(String parentPath, String id)` | `<parentPath>.<id>`, or the id alone when the parent path is empty: the one rule every resource path is built by |
 | `String getScopePath()` | This scope's full path as a dot-separated string |
 | `T runInScope(T Function())` | Runs a body with this scope installed on the zone |
 

@@ -244,8 +244,10 @@ perfectly.
 | `qualify(tomId, [scope])` | `TomScope?` | `String` | `String` |
 | `resolve(tomId, [scope])` | `TomScope?` | `String?` | `String?` |
 
-`join` is the rule; `qualify` and `resolve` resolve a scope down to its path
-and hand it over, so a change to the composition lands in exactly one place.
+`join` is the rule — it forwards to the kernel's `TomScope.joinPath`, so the
+paths a text read outside widgets builds (`TomTexts`) follow it too; `qualify`
+and `resolve` resolve a scope down to its path and hand it over, so a change to
+the composition lands in exactly one place.
 `resolve` is the widget-facing form — a node without a `tomId` has no path at
 all, and `null` is what makes the `TomCtr` accessors return their defaults
 rather than look up the empty string.
@@ -287,6 +289,17 @@ interpolating a scope path into an id.
 
 The plain variants return `null` (or the key string, for `text`, as a
 development indicator) when nothing resolves.
+
+The three text readers fill `{name}` placeholders with the kernel's
+`fillTextParams`: `text(path, 'doneMessage', {'from': a, 'to': b})`,
+`textOrNull(path, 'doneMessage', params)`, `textOrFail(path, 'label', params:
+...)`. Because `suffix` is an optional positional parameter, `params` is the
+third positional one for `text` and `textOrNull`. A placeholder without a value
+stays as written, and an inserted value is never filled again. That fill is the
+only one in the package: the form and file captions, the validation messages
+and the principal picker use it, and
+`test/widget_base/tom_ctr_text_params_test.dart` refuses a `replaceAll('{…')`
+written by hand anywhere in `lib/`.
 
 Every one of them returns **data**, never a widget — that is the line that keeps
 `TomCtr` in this layer. The two helpers that build the `TomText` filling an

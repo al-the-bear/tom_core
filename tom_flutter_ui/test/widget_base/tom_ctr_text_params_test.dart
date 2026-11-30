@@ -1,0 +1,106 @@
+/// `TomCtr`'s text accessors fill `{name}` parameters, and `tom_flutter_ui`
+/// fills them in one place only: the kernel's `fillTextParams`.
+library;
+
+import 'dart:io';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:tom_core_kernel/tom_core_kernel.dart';
+import 'package:tom_flutter_ui/tom_flutter_ui.dart';
+
+void main() {
+  setUp(() {
+    TomTextResourceProvider.setAppResourceProvider(
+      TomTextResourceProvider.from({
+        'files': {
+          'rename': {'doneMessage': 'Renamed {from} to {to}.'},
+          'plain': 'No parameters',
+        },
+        'error': {'tooShort': 'At least {min} characters.'},
+        'form': {'rowErrorsMany': 'Row has {count} validation errors:'},
+      }),
+    );
+  });
+
+  // The test config installs an empty bundle for every test; put it back.
+  tearDown(
+    () => TomTextResourceProvider.setAppResourceProvider(
+      TomTextResourceProvider.from(const {}),
+    ),
+  );
+
+  group('TCP TomCtr with params', () {
+    test('TCP-1: text fills its parameters', () {
+      expect(
+        TomCtr.text('files.rename', 'doneMessage', {'from': 'a', 'to': 'b'}),
+        'Renamed a to b.',
+      );
+    });
+
+    test(
+      'TCP-2: textOrNull fills its parameters, and is null when missing',
+      () {
+        expect(
+          TomCtr.textOrNull('files.rename', 'doneMessage', {'from': 'a'}),
+          'Renamed a to {to}.',
+        );
+        expect(TomCtr.textOrNull('files.rename', 'missing', {'x': 1}), isNull);
+      },
+    );
+
+    test('TCP-3: textOrFail fills its parameters; a missing resource is its '
+        'key as it is', () {
+      expect(
+        TomCtr.textOrFail(
+          'files.rename',
+          'doneMessage',
+          params: {'from': 'a', 'to': 'b'},
+        ),
+        'Renamed a to b.',
+      );
+      expect(
+        TomCtr.textOrFail('files.rename', 'missing', params: {'x': 1}),
+        'files.rename.missing',
+      );
+    });
+
+    test('TCP-4: without params a text is answered as stored', () {
+      expect(
+        TomCtr.text('files.rename', 'doneMessage'),
+        'Renamed {from} to {to}.',
+      );
+      expect(TomCtr.text('files', 'plain'), 'No parameters');
+    });
+
+    test('TCP-5: the labels and validation messages fill in one pass, so an '
+        'inserted value is never filled again', () {
+      expect(
+        const TomValidationError(
+          'error.tooShort',
+          params: {'min': '{max}', 'max': 9},
+        ).interpolate('Between {min} and {max}.'),
+        'Between {max} and 9.',
+      );
+      expect(TomFormLabels.rowErrors(null, 3), 'Row has 3 validation errors:');
+    });
+
+    test('TCP-6: TomScopePath.join is the kernel rule', () {
+      for (final (parent, id) in [('', 'save'), ('files', 'save')]) {
+        expect(TomScopePath.join(parent, id), TomScope.joinPath(parent, id));
+      }
+    });
+  });
+
+  test('TCP-7: no library file fills {name} placeholders by hand; the one '
+      'fill is fillTextParams', () {
+    final byHand = RegExp(r"""replaceAll\(\s*['"]\{""");
+    final offenders = [
+      for (final file in Directory('lib').listSync(recursive: true))
+        if (file is File &&
+            file.path.endsWith('.dart') &&
+            byHand.hasMatch(file.readAsStringSync()))
+          file.path,
+    ];
+    expect(offenders, isEmpty);
+  });
+}

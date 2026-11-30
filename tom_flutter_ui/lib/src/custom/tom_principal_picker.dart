@@ -112,10 +112,9 @@ class TomPrincipalPicker extends StatefulWidget {
         semanticsLabel,
         'Find users and groups',
       ),
-      typeMore: text(
-        'typeMore',
-        null,
-        'Type at least $minimumQueryLength characters',
+      typeMore: fillTextParams(
+        text('typeMore', null, 'Type at least {minimum} characters'),
+        {'minimum': minimumQueryLength},
       ),
       searching: text('searching', null, 'Searching'),
       matches: text('matches', null, '{count} found'),
@@ -314,7 +313,7 @@ class _TomPrincipalPickerState extends State<TomPrincipalPicker> {
       _Phase.answered =>
         _results.isEmpty
             ? texts.noMatch
-            : texts.matches.replaceAll('{count}', '${_results.length}'),
+            : fillTextParams(texts.matches, {'count': _results.length}),
       _Phase.failed => texts.searchFailed,
     };
   }

@@ -18,9 +18,37 @@ can answer such a key differently.
 | `TomTextResourceProvider` | Resolves text resources; `from(map)` / `load(loader)` construct it, `getText` / `getTextOrNull` look up. |
 | `TomConfigResourceProvider` | Same resolution model applied to configuration values. |
 | `TomResourceException` | Raised when a provider is read before one is installed (`resources.text_provider.not_installed`) — a bootstrap bug reported at the first read rather than by rendering the whole UI in raw keys. |
+| `TomTexts` | The texts of a component that is no widget (a service, a controller, a pure-Dart package): constructed inside a scope, it reads an id as `<scope path>.<id>` from the provider, with `{name}` parameters filled. |
 
 The app-wide provider is installed once via
 `TomTextResourceProvider.setAppResourceProvider(...)`.
+
+## Texts with parameters, and texts outside widgets
+
+A text may hold `{name}` placeholders (`Renamed {from} to {to}.`).
+`fillTextParams(text, params)` fills them in one pass: a placeholder without a
+value stays as written, and an inserted value is never filled again. A widget
+reads its texts under its scope path and its `tomId`; code that is no widget
+holds a `TomTexts`, which captures the scope current when it is constructed:
+
+```dart complete
+import 'package:tom_core_kernel/tom_core_kernel.dart';
+
+void main() {
+  TomTextResourceProvider.setAppResourceProvider(
+    TomTextResourceProvider.from({
+      'files': {
+        'rename': {'doneMessage': 'Renamed {from} to {to}.'},
+      },
+    }),
+  );
+  // An application constructs the component inside the scope it mounts it
+  // under; the component's TomTexts remembers that scope.
+  final texts = TomScope.withScope('files', () => TomTexts());
+  print(texts.text('rename.doneMessage', params: {'from': 'a', 'to': 'b'}));
+  // Renamed a to b.
+}
+```
 
 ## Announcing bundle changes
 

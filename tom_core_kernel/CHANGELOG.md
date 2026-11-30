@@ -1,3 +1,26 @@
+## 1.4.0
+
+### Added
+
+- **Texts with parameters: `fillTextParams(text, params)`**
+  (`resources/tom_texts.dart`). Fills `{name}` placeholders from a map in one
+  pass, left to right: a value is shown by its `toString()` (or by
+  `valueToText`, for a package family whose parameters can be text references
+  of its own), a placeholder without a value stays as written, an inserted
+  value is never filled again, and braces around nothing or around a name with
+  spaces are text. The one public fill; `tom_flutter_ui`'s four private copies
+  now use it.
+- **Texts outside widgets: `TomTexts`.** A component that is no widget (a
+  service, a controller, a module, code of a pure-Dart package) holds a
+  `TomTexts`, which captures `TomScope.current` at construction and reads an
+  id as `<scope path>.<id>`: `text(id, params:)` (the full path when missing),
+  `textOrNull`, `exists`, `path(id)`, `scopePath`, `run(body)`. The provider is
+  read at every lookup; an explicit one can be given.
+  Runnable: `example/samples/resources/06_scoped_texts_example.dart`.
+- **`TomScope.joinPath(parentPath, id)`**: the rule every resource path is
+  built by (`<parent>.<id>`, the id alone at the root), moved below its users;
+  `tom_flutter_ui`'s `TomScopePath.join` forwards to it.
+
 ## 1.3.0
 
 ### Added

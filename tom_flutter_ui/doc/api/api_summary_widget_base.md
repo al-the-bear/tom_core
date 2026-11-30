@@ -314,7 +314,7 @@ The one place a scope path and a widget id become a canonical resource path.
 
 | Static | Signature | Returns |
 | ------ | --------- | ------- |
-| `join` | `String join(String parentPath, String tomId)` | `parentPath.tomId` |
+| `join` | `String join(String parentPath, String tomId)` | `parentPath.tomId` (the id alone when `parentPath` is empty); forwards to the kernel's `TomScope.joinPath` |
 | `qualify` | `String qualify(String tomId, [TomScope? scope])` | the id qualified by `scope` or the ambient one |
 | `resolve` | `String? resolve(String? tomId, [TomScope? scope])` | the same, `null` when `tomId` is `null` |
 
@@ -330,14 +330,16 @@ shapes say what a *miss* means, so the caller chooses rather than the resolver:
 the plain reader answers the key back (a missing label renders as its own path,
 which is how you spot one on screen), `…OrNull` answers `null`, and `…OrFail`
 throws a `StateError`.
+The three text readers fill `{name}` placeholders from `params` with the
+kernel's `fillTextParams`.
 
 | Static | Signature |
 | ------ | --------- |
 | `resolvePath` | `String? resolvePath(String? tomId, [TomScope? scope])` |
 | `childTomId` | `String? childTomId(String? tomId, String suffix)` |
-| `text` | `String text(String? basePath, [String suffix = ''])` |
-| `textOrNull` | `String? textOrNull(String? basePath, [String suffix = ''])` |
-| `textOrFail` | `String textOrFail(String? basePath, String suffix)` |
+| `text` | `String text(String? basePath, [String suffix = '', Map<String, Object?>? params])` |
+| `textOrNull` | `String? textOrNull(String? basePath, [String suffix = '', Map<String, Object?>? params])` |
+| `textOrFail` | `String textOrFail(String? basePath, String suffix, {Widget? supersededBy, Map<String, Object?>? params})` |
 | `exists` | `bool exists(String? basePath, [String suffix = ''])` |
 | `color` | `Color? color(String? basePath, [String suffix = ''])` |
 | `colorOrFail` | `Color colorOrFail(String? basePath, String suffix)` |

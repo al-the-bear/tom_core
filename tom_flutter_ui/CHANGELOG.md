@@ -1,3 +1,24 @@
+## 1.4.0
+
+### Text resources
+
+- **`TomCtr.text`, `textOrNull` and `textOrFail` fill `{name}` parameters**
+  with the kernel's `fillTextParams` (`tom_core_kernel` 1.4.0):
+  `TomCtr.text(path, 'doneMessage', {'from': a, 'to': b})`,
+  `textOrFail(path, 'label', params: ...)`. A placeholder without a value stays
+  as written.
+- **One fill.** `TomFormLabels`, `TomFileLabels`, `resolveFormValidationMessage`,
+  `TomValidationError.interpolate` and `TomPrincipalPicker` filled
+  placeholders by hand, one name after the other, so an inserted value that
+  itself held `{...}` was filled again depending on the map's order. All use
+  `fillTextParams` now, which reads the text once; a test refuses a hand-made
+  fill in `lib/`.
+- **`TomPrincipalPicker`'s `typeMore` text takes `{minimum}`**, so a resource
+  can word it (`Mindestens {minimum} Zeichen`); the built-in text is
+  unchanged.
+- **`TomScopePath.join` forwards to the kernel's `TomScope.joinPath`**, so a
+  text read outside widgets with `TomTexts` builds its path by the same rule.
+
 ## 1.3.0
 
 ### Text resources

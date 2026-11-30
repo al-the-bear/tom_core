@@ -207,6 +207,18 @@ abstract class TomScope {
   /// Returns the full scope path as a dot-separated string.
   /// Used as a prefix for resource lookups.
   String getScopePath() => buildScopePath(this);
+
+  /// Joins [parentPath] and [id] into a resource path: `<parentPath>.<id>`,
+  /// or [id] alone when [parentPath] is empty.
+  ///
+  /// This is the one rule every resource path follows: a widget's path (its
+  /// scope path and its `tomId`), a form field's (its form's path and its
+  /// id), and a text read outside widgets (`TomTexts.path`). The separator is
+  /// dropped at the root, because a component at the root addresses its
+  /// resources by the bare id, not by `.id`. Kept here, below every user, so
+  /// a change to the composition lands in one place.
+  static String joinPath(String parentPath, String id) =>
+      parentPath.isEmpty ? id : '$parentPath.$id';
 }
 
 /// Concrete [TomScope] built from a scope id and an optional parent.

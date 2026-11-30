@@ -328,6 +328,8 @@ declarations are omitted.
 | `TomTextResourceProvider` | class | Provides localized text over a JSON tree with key fallback; `appResourcesRevision` announces bundle changes. |
 | `TomConfigResourceProvider` | class | Provides config values over a JSON tree. |
 | `TomResourceException` | class | Thrown when the resource providers are used outside their contract. |
+| `TomTexts` | class | The texts of a component that is no widget, read by id under the scope it was constructed in, with `{name}` parameters filled. |
+| `fillTextParams` | function | Fills `{name}` placeholders from a parameter map in one pass; a placeholder without a value stays as written. |
 
 ### Scheduling (`lib/src/tombase/scheduling/`)
 
