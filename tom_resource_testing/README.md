@@ -130,7 +130,7 @@ TomAuthorization.adapter = PackageAuth.load('my_package').adapterFor(
 | `unusedEntry` | an element of the file no code uses |
 | `noSuffix` | an entry with texts whose name ends in no type suffix (`nameText`, `saveButton`, ...) |
 | `disallowedKey`, `missingRequiredKey` | a key the element's kind does not allow, or a required one it lacks (`TextElementKinds.standard`, the guideline's suffix table (its section 3)) |
-| `placeholders` | the parameters a call passes and the text's `{name}` placeholders differ |
+| `placeholders` | the parameters a call passes and the text's `${name}` parameters differ (Tom Core's text language) |
 | `literal`, `unusedAllowance` | a user-visible string literal left in `lib/`; an allow-list entry that matches nothing |
 | `language` | another language's file lacks a text, has one the reference lacks, or differs in its placeholders (extra plural forms `zero`, `two`, `few` are allowed) |
 | `shape` | the file breaks the guideline's shape: the top level is not the package name alone, a dotted key, `null`, a list |

@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.4.0
+
+- **Parameters in Tom Core's text language.** The coverage check reads a
+  text's parameters as `${name}` (also `${order.total}` and
+  `${count|plural}`, by the name before the path or function); braces
+  without a prefix are plain text. A count's keys are the CLDR plural forms:
+  the reference has `one` and `other`, another language may add `zero`,
+  `two`, `few` and `many`.
+
 ## 0.3.0
 
 ### Added

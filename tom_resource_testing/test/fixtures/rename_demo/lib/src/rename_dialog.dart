@@ -25,7 +25,7 @@ class _RenameDialogState extends TomState<RenameDialog> {
     final error = name.isEmpty
         ? TomCtr.text(field, 'error.empty')
         : widget.taken.contains(name)
-        ? TomCtr.text(field, 'error.taken').replaceAll('{name}', name)
+        ? TomCtr.text(field, 'error.taken', {'name': name})
         : null;
     setState(() => _error = error);
     if (error == null) widget.onRename(name);

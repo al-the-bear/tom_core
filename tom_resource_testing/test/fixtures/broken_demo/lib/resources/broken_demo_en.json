@@ -11,8 +11,8 @@
       "listButton": { "label": ["a"] }
     },
     "save": {
-      "failedMessage": { "text": "Saving {file} failed: {reason}" },
-      "countMessage": { "one": "1 file", "many": "{count} files" }
+      "failedMessage": { "text": "Saving ${file} failed: ${reason}" },
+      "countMessage": { "one": "1 file", "other": "${count} files" }
     }
   }
 }

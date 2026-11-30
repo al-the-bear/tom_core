@@ -23,7 +23,7 @@ class TextElementKind {
   final List<String> allowed;
 
   /// The keys it must have, as alternatives: the entry is complete when it
-  /// holds every key of one of the lists (`[['text'], ['one', 'many']]`).
+  /// holds every key of one of the lists (`[['text'], ['one', 'other']]`).
   /// Empty: nothing is required.
   final List<List<String>> required;
 
@@ -74,7 +74,7 @@ class TextElementKind {
     return best!;
   }
 
-  /// The required keys as text: `label`, or `text | one + many`.
+  /// The required keys as text: `label`, or `text | one + other`.
   String get requiredText => required.isEmpty
       ? 'none'
       : required.map((keys) => keys.join(' + ')).join(' | ');
@@ -325,10 +325,10 @@ class TextElementKinds {
       suffixes: ['Message'],
       // `two` and `few`: plural forms a language other than English adds
       // (section 6).
-      allowed: ['text', 'title', 'zero', 'one', 'two', 'few', 'many'],
+      allowed: ['text', 'title', 'zero', 'one', 'two', 'few', 'many', 'other'],
       required: [
         ['text'],
-        ['one', 'many'],
+        ['one', 'other'],
       ],
       description: 'a sentence shown to the user',
     ),

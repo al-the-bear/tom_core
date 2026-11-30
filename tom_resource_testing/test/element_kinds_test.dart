@@ -32,9 +32,9 @@ void main() {
   test('required keys as alternatives', () {
     final message = kinds.kindOf('savedMessage')!;
     expect(message.missingRequired({'text'}), isEmpty);
-    expect(message.missingRequired({'one', 'many'}), isEmpty);
-    expect(message.missingRequired({'one'}), ['many']);
-    expect(message.requiredText, 'text | one + many');
+    expect(message.missingRequired({'one', 'other'}), isEmpty);
+    expect(message.missingRequired({'one'}), ['other']);
+    expect(message.requiredText, 'text | one + other');
     expect(kinds.kindOf('datePickerDialog')!.missingRequired({}), isEmpty);
     expect(kinds.kindOf('renameDialog')!.missingRequired({}), ['title']);
   });

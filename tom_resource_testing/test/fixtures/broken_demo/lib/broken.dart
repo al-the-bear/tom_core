@@ -22,7 +22,7 @@ Widget build(String kind) => Column(
 void report(String f) {
   debugPrint('Debug only text here');
   final a = Msg('save.failedMessage.text', params: {'file': f});
-  final b = Msg('save.countMessage.many', params: {'count': 2});
+  final b = Msg('save.countMessage.other', params: {'count': 2});
   final c = Msg('save.failedMessage.title');
   final d = Msg('save.countMessage.one');
   // A comment holding tomId: 'files.commented' is not a use, and

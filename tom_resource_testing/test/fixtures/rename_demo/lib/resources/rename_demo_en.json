@@ -8,7 +8,7 @@
         "hint": "e.g. notes.txt",
         "error": {
           "empty": "Enter a name.",
-          "taken": "\"{name}\" exists already."
+          "taken": "\"${name}\" exists already."
         }
       },
       "cancelButton": { "label": "Cancel" },

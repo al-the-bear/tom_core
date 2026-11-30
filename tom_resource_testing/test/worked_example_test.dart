@@ -75,7 +75,7 @@ void main() {
         'workbench.explorer',
         () => _read('rename.nameField.error.taken'),
       ),
-      '"{name}" exists already.',
+      '"\${name}" exists already.',
     );
   });
 

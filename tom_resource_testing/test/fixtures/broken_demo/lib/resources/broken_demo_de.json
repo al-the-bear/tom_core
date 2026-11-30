@@ -10,11 +10,11 @@
       "extraButton": { "label": "Zusätzlich" }
     },
     "save": {
-      "failedMessage": { "text": "Speichern von {file} fehlgeschlagen" },
+      "failedMessage": { "text": "Speichern von ${file} fehlgeschlagen" },
       "countMessage": {
         "one": "1 Datei",
-        "few": "{count} Dateien (wenige)",
-        "many": "{count} Dateien"
+        "few": "${count} Dateien (wenige)",
+        "other": "${count} Dateien"
       }
     }
   }

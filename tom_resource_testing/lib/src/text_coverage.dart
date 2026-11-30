@@ -30,7 +30,7 @@ class TextIdCarrier {
   /// keys (`actions.saveAction.label`); with [paramsArgument] the call's
   /// named argument of that name is a map literal whose keys are the text's
   /// parameters (`params: {'name': ...}`), checked against the text's
-  /// `{name}` placeholders.
+  /// `${name}` parameters.
   const TextIdCarrier.call(
     String pattern, {
     this.includesKey = false,
@@ -275,7 +275,7 @@ const List<String> defaultNonUserCalls = [
 /// 2. no element of the file is unused;
 /// 3. every element's name ends in a type suffix of [kinds], with only
 ///    allowed keys and its required keys;
-/// 4. the parameters a call passes match the text's `{name}` placeholders;
+/// 4. the parameters a call passes match the text's `${name}` parameters;
 /// 5. no user-visible string literal is left in `lib/` (unless a call of
 ///    [nonUserCalls] or an entry of [allowedLiterals] says why not);
 /// 6. every other language's file has the reference file's texts with the
@@ -788,7 +788,12 @@ class _Check {
     }
   }
 
-  static final RegExp _placeholder = RegExp(r'\{([A-Za-z][A-Za-z0-9]*)\}');
+  /// A parameter of Tom Core's text language: `${name}`, also with a path
+  /// (`${order.total}`) or functions (`${count|plural}`); the name is what
+  /// the code passes.
+  static final RegExp _placeholder = RegExp(
+    r'(?<!\$)\$\{([A-Za-z][A-Za-z0-9]*)[^}]*\}',
+  );
 
   Set<String> _placeholders(String text) => {
     for (final match in _placeholder.allMatches(text)) match.group(1)!,
@@ -854,16 +859,17 @@ class _Check {
     return pa.length == pb.length && pa.containsAll(pb);
   }
 
-  /// A plural form a language adds (`zero`, `two`, `few`) beside the
-  /// reference's `one` / `many`.
+  /// A plural form a language adds (`zero`, `two`, `few`, `many`) beside
+  /// the reference's `one` / `other` (the CLDR plural categories Tom Core's
+  /// counts use).
   bool _isExtraPluralForm(String path, Map<String, String> expected) {
     final dot = path.lastIndexOf('.');
     if (dot < 0) return false;
     final form = path.substring(dot + 1);
     final element = path.substring(0, dot);
-    return const {'zero', 'two', 'few'}.contains(form) &&
+    return const {'zero', 'two', 'few', 'many'}.contains(form) &&
         expected.containsKey('$element.one') &&
-        expected.containsKey('$element.many');
+        expected.containsKey('$element.other');
   }
 
   Map<String, String> _flatten(Map<String, dynamic> map, [String path = '']) {
