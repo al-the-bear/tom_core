@@ -610,6 +610,12 @@ tree.textAt('dialog.ok');
 - The tree is kept per locale and context path; a failure throws a
   `TomResourceStructureException` and keeps nothing.
 
+| Error key | Raised when |
+| --------- | ----------- |
+| `resources.source.unreadable` | a source's file cannot be read as JSON or YAML |
+| `resources.source.not_a_map` | a source's file holds something other than a map |
+| `resources.structure.<kind>` | a directive cannot be resolved (`TomResourceStructureException`; the kinds are listed in [text_language.md](text_language.md#values-that-begin-with-)) |
+
 ## Usage Examples
 
 ### Loading Resources from JSON Assets

@@ -96,11 +96,23 @@ void main() {
     test('RH-SRC-04: a file that is no map, or no JSON, is an error', () async {
       expect(
         () => TomMemoryResourceSource({'a.json': '[1, 2]'}).loadTree('a', null),
-        throwsA(isA<TomResourceException>()),
+        throwsA(
+          isA<TomResourceException>().having(
+            (e) => e.key,
+            'key',
+            'resources.source.not_a_map',
+          ),
+        ),
       );
       expect(
         () => TomMemoryResourceSource({'a.json': '{oops'}).loadTree('a', null),
-        throwsA(isA<TomResourceException>()),
+        throwsA(
+          isA<TomResourceException>().having(
+            (e) => e.key,
+            'key',
+            'resources.source.unreadable',
+          ),
+        ),
       );
     });
   });
