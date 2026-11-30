@@ -20,7 +20,7 @@ can answer such a key differently.
 | `TomResourceException` | Raised when a provider is read before one is installed (`resources.text_provider.not_installed`) — a bootstrap bug reported at the first read rather than by rendering the whole UI in raw keys. |
 | `TomTexts` | The texts of a component that is no widget (a service, a controller, a pure-Dart package): constructed inside a scope, it reads an id as `<scope path>.<id>` from the provider, with `${name}` parameters filled. |
 | `TomTextTemplate` | The text language: parses a text once and renders it with parameters, context values, imports, functions, conditions and repetitions. `TomTextTemplateException` reports a text that cannot be rendered. |
-| `TomTextFunctions` / `TomTextFunction` / `TomTextFunctionContext` | The registry of the functions a text may call (`upper`, `default`, `plural`, …), which an application extends; the shape of such a function; and what it knows of its caller. |
+| `TomTextFunctions` / `TomTextFunction` / `TomTextFunctionContext` | The registry of the functions a text may call (`upper`, `default`, `plural`, and `number`, `currency`, `date`, `zone` on `package:intl` and the time-zone database, …), which an application extends; the shape of such a function; and what it knows of its caller. |
 | `TomTextLookup` | Where the engine finds the texts an import names: a function from a key to the stored text. |
 | `TomPluralRules` | The plural form (`one`, `few`, `other`, …) a count takes in a language. |
 | `TomResourceContext` | The values every lookup can read: language and country, an application's values, a server request's values (zone-carried). |

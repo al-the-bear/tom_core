@@ -7,6 +7,7 @@
 /// - a count text: one entry per plural form, chosen by the language
 /// - a condition and a repetition
 /// - the resource context (`#{name}`), and a function of the application
+/// - numbers, dates and time zones, formatted for the locale
 ///
 /// The reference is `doc/resources/text_language.md`. Texts are raw strings
 /// here, because `${` in an ordinary Dart string is Dart's own interpolation.
@@ -36,6 +37,9 @@ void run() {
           'one': r'${count} task is overdue',
           'other': r'${count} tasks are overdue',
         },
+        'invoice':
+            r'${amount|currency:EUR}, due ${due|date:long} at '
+            r"${due|zone:'Europe/Berlin'|time} Berlin time",
         'tasks':
             r'%{if ${tasks}}Open: %{for t in ${tasks}}${t|shout}'
             r'%{if !${tLast}}, %{endif}%{endfor}%{else}Nothing open%{endif}',
@@ -91,6 +95,22 @@ void run() {
   print('');
 
   // ===========================================================================
+  // Example 4: numbers, dates and time zones
+  // ===========================================================================
+
+  print('4. Numbers, dates and time zones, per locale:');
+  final invoice = {'amount': 1234.5, 'due': DateTime.utc(2026, 12, 1, 9)};
+  final english = texts.text('invoice', params: invoice);
+  // The locale comes from the context: here one block, on a server a request.
+  final german = TomResourceContext.run({
+    'language': 'de',
+    'country': 'DE',
+  }, () => texts.text('invoice', params: invoice));
+  print('   $english');
+  print('   $german');
+  print('');
+
+  // ===========================================================================
   // Assertions
   // ===========================================================================
 
@@ -100,6 +120,13 @@ void run() {
   assert(many == '4 tasks are overdue');
   assert(open == 'Open: call!, write!');
   assert(none == 'Nothing open');
+  // CLDR's spaces: a narrow no-break space before AM, a no-break one before €.
+  assert(
+    english == '€1,234.50, due December 1, 2026 at 10:00\u202fAM Berlin time',
+  );
+  assert(
+    german == '1.234,50\u00a0€, due 1. Dezember 2026 at 10:00 Berlin time',
+  );
 
   TomTextFunctions.unregister('shout');
   TomResourceContext.setApplication(const {});

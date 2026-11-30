@@ -398,12 +398,22 @@ class TomLocalizedTextResources {
   }) {
     final found = _rawOrNull(key, locale);
     if (found == null) return null;
+    // The text's language is the bundle's; its numbers and dates are
+    // formatted for the reader's country when the text is in the reader's
+    // language, so a Swiss reader served from the `de` bundle sees Swiss
+    // amounts, and one served the English fallback sees English ones.
+    final resolved = resolveLocale(locale) ?? defaultLocale;
+    final reader = locale ?? defaultLocale;
+    final country = reader.language == resolved.language
+        ? reader.country ?? resolved.country
+        : resolved.country;
     return TomTextTemplate.renderText(
       found,
       key: key,
       params: parameters,
       lookup: (other) => _rawOrNull(other, locale),
-      language: (resolveLocale(locale) ?? defaultLocale).language,
+      language: resolved.language,
+      country: country,
     );
   }
 

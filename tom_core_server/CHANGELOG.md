@@ -15,6 +15,11 @@
   (relative to its own key: `@{.signature}`), `%{if ${name}}…%{endif}` shows a
   part only when a parameter is set, and `plural` names the plural form of a
   count in the locale's language (`@{.overdue.${count|plural}}`).
+- **Numbers and dates are formatted for the reader**: `textOrNull` renders
+  for the resolved locale's language and the reader's country when the text
+  is in the reader's language, so `${amount|currency}` and `${due|date}` in a
+  `de` bundle read the Swiss way for a `de_CH` reader, and the English
+  fallback reads the English way.
 - **A text that is not well formed throws** a `TomTextTemplateException`
   naming its key, where a `replaceAll` substitution rendered whatever was
   written. `exists` asks without rendering.

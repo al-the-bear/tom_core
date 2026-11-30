@@ -12,6 +12,7 @@ import 'dart:convert';
 import 'package:meta/meta.dart';
 
 import 'tom_resource_provider.dart';
+import 'tom_text_formats.dart';
 
 /// A function a text calls by name.
 ///
@@ -30,6 +31,7 @@ class TomTextFunctionContext {
     required this.params,
     required this.context,
     required this.language,
+    this.country,
     required String Function(Object? value) toText,
     required String? Function(String key, Map<String, Object?>? params)
     renderKey,
@@ -48,6 +50,13 @@ class TomTextFunctionContext {
 
   /// The language the text is rendered for.
   final String language;
+
+  /// The country the text is rendered for (`CH`), or null when none is set.
+  final String? country;
+
+  /// The locale numbers and dates are formatted for: [language] and
+  /// [country] (`de_CH`), or [language] alone.
+  String get locale => country == null ? language : '${language}_$country';
 
   final String Function(Object? value) _toText;
   final String? Function(String key, Map<String, Object?>? params) _renderKey;
@@ -129,6 +138,7 @@ abstract final class TomTextFunctions {
   /// Restores the built-in functions and forgets every other one.
   @visibleForTesting
   static void reset() {
+    clock = DateTime.now;
     _functions
       ..clear()
       ..addAll(_builtIns());
@@ -141,6 +151,17 @@ abstract final class TomTextFunctions {
   /// name first says so in its resources (`${last} ${first}`). Without the
   /// resource the order is first name, last name.
   static const String personNameKey = 'format.personName';
+
+  /// The resource key under which the full names of time zones are read.
+  ///
+  /// `zoneName:full` shows the text at `format.zoneName.<IANA id>`
+  /// (`format.zoneName.Europe/Berlin`) when the resources have one, and the
+  /// IANA id otherwise.
+  static const String zoneNameKey = 'format.zoneName';
+
+  /// Where `now` reads the current time from; `DateTime.now` unless an
+  /// application or a test sets another clock.
+  static DateTime Function() clock = DateTime.now;
 
   static Map<String, _Entry> _builtIns() => {
     // --- Text ---------------------------------------------------------
@@ -277,6 +298,9 @@ abstract final class TomTextFunctions {
       }
       return TomPluralRules.categoryOf(value, c.language);
     }),
+    // --- Numbers, dates and time zones (package:intl) -----------------
+    for (final format in tomTextFormatFunctions().entries)
+      format.key: _Entry(format.value),
   };
 
   static final RegExp _notLatin = RegExp(r'[^\u0000-ɏḀ-ỿ -⁯₠-⃏]');

@@ -312,7 +312,7 @@ Parses `source`, or answers the template kept from the last time. Throws a
 
 | Method | Signature | Description |
 | ------ | --------- | ----------- |
-| `renderText` | `static String renderText(String source, {String? key, Map<String, Object?>? params, TomTextLookup? lookup, TomResourceContext? context, String? language, String Function(Object? value)? valueToText})` | Parses `source` (once) and renders it. A text without a marker is answered as it is. |
+| `renderText` | `static String renderText(String source, {String? key, Map<String, Object?>? params, TomTextLookup? lookup, TomResourceContext? context, String? language, String? country, String Function(Object? value)? valueToText})` | Parses `source` (once) and renders it. A text without a marker is answered as it is. |
 | `hasMarkers` | `static bool hasMarkers(String source)` | Whether `source` holds anything the engine reads. |
 | `clearCache` | `@visibleForTesting static void clearCache()` | Forgets every parsed template. |
 
@@ -330,7 +330,7 @@ Parses `source`, or answers the template kept from the last time. Throws a
 
 | Method | Signature | Description |
 | ------ | --------- | ----------- |
-| `render` | `String render({String? key, Map<String, Object?>? params, TomTextLookup? lookup, TomResourceContext? context, String? language, String Function(Object? value)? valueToText})` | Renders the text. `key` is the resource key it was read from (relative imports start there, errors name it); `lookup` finds imported texts (default: the application's provider, when installed); `context` defaults to `TomResourceContext.current`, and `language` overrides its language. |
+| `render` | `String render({String? key, Map<String, Object?>? params, TomTextLookup? lookup, TomResourceContext? context, String? language, String? country, String Function(Object? value)? valueToText})` | Renders the text. `key` is the resource key it was read from (relative imports start there, errors name it); `lookup` finds imported texts (default: the application's provider, when installed); `context` defaults to `TomResourceContext.current`; `language` overrides its language and `country` its country. Another language than the context's drops the context's country unless `country` names one. Language and country are the locale numbers and dates are formatted for. |
 
 ### TomTextTemplateException
 
@@ -361,8 +361,10 @@ the language reference.
 | `names` | `static List<String> get names` | The registered names, sorted. |
 | `lookup` | `static TomTextFunction? lookup(String name)` | The function, or `null`. |
 | `handlesMissing` | `static bool handlesMissing(String name)` | Whether the function is called for a missing value. |
-| `reset` | `@visibleForTesting static void reset()` | Restores the built-in functions and forgets every other one. |
+| `reset` | `@visibleForTesting static void reset()` | Restores the built-in functions and the system clock, and forgets every other function. |
 | `personNameKey` | `static const String personNameKey` | `format.personName`, the key `personName` reads its pattern from. |
+| `zoneNameKey` | `static const String zoneNameKey` | `format.zoneName`: `zoneName:full` shows the text at `format.zoneName.<IANA id>`, else the IANA id. |
+| `clock` | `static DateTime Function() clock` | Where `now` reads the current time; `DateTime.now` unless an application or a test sets another. |
 
 ### TomTextFunctionContext
 
@@ -374,6 +376,8 @@ What a `TomTextFunction` knows about the text that calls it.
 | `params` | `final Map<String, Object?> params` | The parameters the code passed. |
 | `context` | `final Map<String, Object?> context` | The context values. |
 | `language` | `final String language` | The language the text is rendered for. |
+| `country` | `final String? country` | The country the text is rendered for (`CH`), or `null`. |
+| `locale` | `String get locale` | The locale numbers and dates are formatted for: `de_CH`, or the language alone. |
 | `text` | `String text(Object? value)` | `value` as the text it is shown as. |
 | `textAt` | `String? textAt(String key, {Map<String, Object?>? params})` | The text at another key, rendered with the same parameters (or with `params`), or `null`. |
 

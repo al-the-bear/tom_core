@@ -36,6 +36,21 @@
   `categoryOf(count, language)` names the form, for 28 languages.
   `TomTexts.count(id, n)` reads the entry of a count, and a text takes it with
   `@{.results.${count|plural}}`.
+- **Numbers, dates and time zones in texts**: `number` (the locale's decimal
+  format, `compact`, `compactLong` or a pattern), `currency:code` (symbol or
+  ISO code, the currency's decimals), `percent`, `date`, `time` and
+  `dateTime` (`short`, `medium`, `long`, `full` or a pattern), `zone:id` (the
+  instant in another zone), `zoneName` (`short`, `full`, `narrow`) and `now`.
+  They format for the locale of the text, language and country
+  (`TomTextFunctionContext.locale`, `de_CH`), with `package:intl`'s locale
+  data; dates may be a `DateTime`, a zoned value (`TomZonedDateTime`, …) or an
+  observable of either, and any other value is an error naming the text's key
+  and the function. `TomTextTemplate.render` and `renderText` take a
+  `country`; `TomTextFunctions.clock` is where `now` reads the time, and
+  `zoneNameKey` (`format.zoneName.<IANA id>`) where full zone names are read.
+- **`tool/check_web_compile.sh`**: compiles the whole barrel with dart2js and
+  dart2wasm, so a library that cannot run in a browser is caught before an
+  application's web build.
 - **`TomResourceContext`**: named values every lookup can read (`#{name}`):
   the language and country (`setLocale`), an application's values
   (`setApplication`), and a server request's values, carried by the zone
@@ -44,6 +59,12 @@
 
 ### Changed
 
+- **New dependency: `intl` `^0.20.2`**, for the locale data of the number and
+  date functions. The constraint admits what Flutter pins through
+  `flutter_localizations`, so a Flutter application on the kernel resolves:
+  the kernel's SDK floor (Dart 3.10) means Flutter 3.38 or later, which pins
+  `intl` 0.20.2, and Flutter 3.47 asks for `^0.20.3`. `intl` is pure Dart,
+  so the kernel stays platform-neutral and compiles for the web.
 - **A parameter is written `${name}`; `{name}` is plain text now.**
   `fillTextParams`, `TomTexts.text` and `textOrNull` render the text language.
   A text that held `{name}` placeholders has to be rewritten with `${name}`;

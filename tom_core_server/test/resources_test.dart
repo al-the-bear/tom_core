@@ -483,6 +483,31 @@ void main() {
       );
     });
 
+    test('RES-LANG-04: numbers and dates are formatted for the reader: the '
+        "country when the text is in the reader's language", () {
+      final set = TomLocalizedTextResources(
+        defaultLocale: TomTextLocale('en'),
+        bundles: {
+          'en': {
+            'mail': {'total': r'Total: ${amount|currency}'},
+          },
+          'de': {
+            'mail': {'total': r'Summe: ${amount|currency}'},
+          },
+        },
+      );
+      String total(TomTextLocale locale) => set.textOrNull(
+        'mail.total',
+        locale: locale,
+        parameters: {'amount': 1234.5},
+      )!;
+      // de_CH is served the de bundle and formatted the Swiss way.
+      expect(total(TomTextLocale('de', 'CH')), "Summe: CHF\u00a01'234.50");
+      expect(total(TomTextLocale('de')), 'Summe: 1.234,50\u00a0€');
+      // An Italian reader gets the English fallback, formatted in English.
+      expect(total(TomTextLocale('it', 'IT')), r'Total: $1,234.50');
+    });
+
     test(
       'a null parameter leaves the placeholder rather than writing null',
       () {

@@ -19,6 +19,7 @@ same way.
 - [Imports](#imports)
 - [Counts and choices](#counts-and-choices)
 - [Functions](#functions)
+- [Numbers, dates and time zones](#numbers-dates-and-time-zones)
 - [Conditions](#conditions)
 - [Repetitions](#repetitions)
 - [Reserved markers](#reserved-markers)
@@ -104,7 +105,8 @@ TomResourceContext.run({'language': 'fr', 'tenant': 'acme'}, () => handle());
 ```
 
 - `language` and `country` are context values like any other. The language is
-  `en` until one is set, and it decides the plural form of a count.
+  `en` until one is set, and it decides the plural form of a count. Language
+  and country together are the locale numbers and dates are formatted for.
 - A value set with `run` wins over the application's value of the same name; a
   nested `run` wins over the one around it.
 - A context value that is not set stays as written, like a parameter.
@@ -217,6 +219,7 @@ A filter is skipped for a missing value, which stays missing. `default`,
 | `option(value, key)` | the label of a chosen option: the text at `<key>.<value>`, else the value itself |
 | `personName(first, last)` | the two names in the order of the text at `format.personName` (`${last} ${first}`), else first name, last name |
 | `plural`, `plural:zero` | the plural form of a count in the current language |
+| `number`, `currency`, `percent`, `date`, `time`, `dateTime`, `zone`, `zoneName`, `now` | numbers, dates and time zones: [the next section](#numbers-dates-and-time-zones) |
 
 An application adds functions of its own; a text may call only what is
 registered:
@@ -230,10 +233,70 @@ TomTextFunctions.register(
 ```
 
 The function receives its arguments and a `TomTextFunctionContext`: the key of
-the text, the parameters, the context values, the language, `text(value)` to
+the text, the parameters, the context values, the language, the country and
+the `locale` they make (`de_CH`), `text(value)` to
 show a value as the text does, and `textAt(key)` to read another text.
 `register(…, handlesMissing: true)` has it called for a missing value too.
 Registering a name again replaces its function.
+
+## Numbers, dates and time zones
+
+These functions format for the locale the text is rendered for: the context's
+`language` and `country` (`de_CH`), or the language and country a render names
+(`TomTextTemplate.render(language: …, country: …)`; a server renders for the
+reader's locale). A text rendered in another language than the context's is
+formatted for that language alone: a Japanese text is not formatted the Swiss
+way because the application runs in Switzerland. The locale data is
+`package:intl`'s; a locale it does not know is formatted as its language, and a
+language it does not know as English.
+
+| Function | Result | `en` | `de` |
+| -------- | ------ | ---- | ---- |
+| `number` | the locale's decimal format | `1,234,567.891` | `1.234.567,891` |
+| `number:'#,##0.00'` | a pattern: the digits from it, the symbols from the locale | `1,234,567.89` | `1.234.567,89` |
+| `number:compact`, `number:compactLong` | the short forms | `1.23M`, `1.23 million` | `1,23 Mio.`, `1,23 Millionen` |
+| `currency:EUR` | an amount with the currency's symbol and decimals | `€1,234.50` | `1.234,50 €` |
+| `currency:EUR:code` | with the ISO code instead of the symbol | `EUR 1,234.50` | `1.234,50 EUR` |
+| `currency` | in the locale's own currency | `$1,234.50` | `1.234,50 €` |
+| `percent`, `percent:1` | a fraction as a percentage (0.256), with at most that many fraction digits | `26%`, `25.6%` | `26 %`, `25,6 %` |
+| `date:short`, `date:medium`, `date:long`, `date:full` | a date; `medium` without a style | `3/9/2026`, `Mar 9, 2026`, `March 9, 2026`, `Monday, March 9, 2026` | `9.3.2026`, `9. März 2026`, `9. März 2026`, `Montag, 9. März 2026` |
+| `time:short`, `time:medium` | a time; `short` without a style | `2:05 PM`, `2:05:07 PM` | `14:05`, `14:05:07` |
+| `time:long`, `time:full` | with the zone's short or full name (`zoneName`) | `2:05:07 PM UTC` | `14:05:07 UTC` |
+| `dateTime:short` … `dateTime:full` | date and time of one style; `medium` without a style | `3/9/2026 2:05 PM` | `9.3.2026 14:05` |
+| `date:'yyyy-MM-dd'` (also `time`, `dateTime`) | an `intl` date pattern; it has no time-zone fields, `zoneName` shows the zone | `2026-03-09` | `2026-03-09` |
+| `zone:'Europe/Berlin'` | the same instant in that zone; the functions after it show that zone's time | | |
+| `zoneName`, `zoneName:short` | the zone's abbreviation in force at the instant | `CET`, `CEST` | |
+| `zoneName:full` | the text at `format.zoneName.<IANA id>` (`format.zoneName.Europe/Berlin`), else the IANA id | `Europe/Berlin` | `Mitteleuropäische Zeit` (from the resources) |
+| `zoneName:narrow` | the offset from UTC | `UTC+1`, `UTC+5:30`, `UTC` | |
+| `now`, `now('Asia/Tokyo')` | the current time (`TomTextFunctions.clock`), in a zone when one is named | | |
+
+The numbers accept a `num`, a text holding one (`'1234.5'`) and an observable
+of either (`TomInt`). The dates accept:
+
+- a `DateTime`, shown as it is (its local time, or UTC for a UTC value);
+- a `TomZonedDate`, `TomZonedTime` or `TomZonedDateTime`, shown in its own
+  zone;
+- the observables of these (`TomDateTime`, `TomOZonedDate`, …), by their
+  value.
+
+Any other value is an error naming the text's key and the function
+(`function_failed`): a date that arrives as a text is converted by the code,
+not guessed by the text.
+
+The zone a value is shown in may come from the context, one per user:
+
+```text
+Your appointment: ${start|zone:#{timeZone}|dateTime:long}
+```
+
+```dart
+TomResourceContext.run({'timeZone': user.timeZone}, () => sendReminder());
+```
+
+The time-zone database is the kernel's (`TomTimezone`); on the web it must be
+loaded at startup (`await tomSetupTimezones()`) before `zone` or `now` with a
+zone is used. `tool/check_web_compile.sh` compiles the kernel with dart2js and
+dart2wasm, so these functions are known to build for the browser.
 
 ## Conditions
 

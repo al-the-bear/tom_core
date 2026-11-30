@@ -272,6 +272,13 @@ The rest of the language works here as on a client, for the locale asked for:
 (`@{.overdue.${count|plural}}`). A text that is not well formed throws a
 `TomTextTemplateException` naming its key.
 
+Numbers and dates are formatted for the reader (`${amount|currency:EUR}`,
+`${due|zone:'Europe/Berlin'|date:long}`): in the language of the text the
+chain found, and with the reader's country when that text is in the reader's
+language. A `de_CH` reader served from the `de` bundle sees `CHF 1'234.50`; an
+Italian reader served the English fallback sees English amounts, matching the
+words around them.
+
 A parameter whose value is `null` counts as absent, so it lands in exactly that
 case. `parameters` is `Map<String, Object?>` and the example above shows why:
 `TomUser.firstname` is nullable, so a caller writing the obvious thing hands over

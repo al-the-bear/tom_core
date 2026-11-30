@@ -217,7 +217,11 @@ class TomTextTemplate {
   /// - [lookup] finds the texts imports name; by default the application's
   ///   [TomTextResourceProvider], when one is installed.
   /// - [context] is the resource context, by default
-  ///   [TomResourceContext.current]; [language] overrides its language.
+  ///   [TomResourceContext.current]; [language] overrides its language and
+  ///   [country] its country. A [language] other than the context's drops
+  ///   the context's country, unless [country] names one: the numbers and
+  ///   dates of a text in Japanese are not formatted for Switzerland because
+  ///   the application runs there.
   /// - [valueToText] decides how a value is shown, by default its
   ///   `toString()`.
   String render({
@@ -226,13 +230,17 @@ class TomTextTemplate {
     TomTextLookup? lookup,
     TomResourceContext? context,
     String? language,
+    String? country,
     String Function(Object? value)? valueToText,
   }) {
     final resourceContext = context ?? TomResourceContext.current;
+    final sameLanguage =
+        language == null || language == resourceContext.language;
     final run = _Run(
       lookup: lookup ?? _applicationLookup(),
       context: resourceContext.values,
       language: language ?? resourceContext.language,
+      country: country ?? (sameLanguage ? resourceContext.country : null),
       valueToText: valueToText,
     );
     try {
@@ -251,6 +259,7 @@ class TomTextTemplate {
     TomTextLookup? lookup,
     TomResourceContext? context,
     String? language,
+    String? country,
     String Function(Object? value)? valueToText,
   }) {
     if (!hasMarkers(source)) return source;
@@ -266,6 +275,7 @@ class TomTextTemplate {
       lookup: lookup,
       context: context,
       language: language,
+      country: country,
       valueToText: valueToText,
     );
   }
@@ -1049,12 +1059,14 @@ class _Run {
     required this.lookup,
     required this.context,
     required this.language,
+    required this.country,
     required this.valueToText,
   });
 
   final TomTextLookup? lookup;
   final Map<String, Object?> context;
   final String language;
+  final String? country;
   final String Function(Object? value)? valueToText;
 
   /// The keys of the texts being rendered, outermost first.
@@ -1318,6 +1330,7 @@ class _Run {
           params: scope.params,
           context: context,
           language: language,
+          country: country,
           toText: toText,
           renderKey: (key, params) =>
               renderKey(key, params ?? scope.params, scope),

@@ -80,6 +80,10 @@ void main() {
   const roots = [
     'TomObservable',
     'TomTextResourceProvider',
+    // The text language, whose functions format numbers and dates with
+    // package:intl and convert zones with the timezone database.
+    'TomTextTemplate',
+    'TomTextFunctions',
     'TomScope',
     'TomAuthorization',
     'TomFileTransferClient',

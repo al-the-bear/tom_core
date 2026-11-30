@@ -860,12 +860,15 @@ placeholder.
 
 | Dependency | Kind | Imported by | For |
 | ---------- | ---- | ----------- | --- |
-| `dart:async` | dart | `tom_resource_context.dart` | `Zone` and `runZoned`, which carry a request's context values |
+| `dart:async` | dart | `tom_resource_context.dart`, `tom_text_formats.dart` | `Zone` and `runZoned`, which carry a request's context values; `unawaited` for the date data, which loads at once |
 | `dart:convert` | dart | `tom_text_functions.dart` | `jsonEncode` and `utf8` for the `json` and `cutBytes` functions |
+| `intl` | package | `tom_text_formats.dart` | the locale data of the `number`, `currency`, `percent`, `date`, `time` and `dateTime` functions |
 | `meta` | package | `tom_resource_context.dart`, `tom_resource_provider.dart`, `tom_text_functions.dart`, `tom_text_template.dart` | `@visibleForTesting` only; no runtime behaviour |
+| `timezone` | package | `tom_text_formats.dart` | `TZDateTime`, the value `zone` and `now` answer: an instant shown in a zone |
 | `tom_basics` | package | `tom_resource_provider.dart` | `tomLog`, for the one warning the resolvers emit — a key held in both shapes; see [A literal dotted key](#a-literal-dotted-key-and-the-same-key-in-both-shapes) |
 | [json](../json/json.md) | module | `tom_resource_provider.dart` | `lookupObjectInTree`, the tree walk behind every dotted-path lookup |
 | [little_things](../little_things/little_things.md) | module | `tom_resource_provider.dart`, `tom_text_template.dart` | `TomException`, the base of `TomResourceException` |
-| [observable](../observable/observable.md) | module | `tom_resource_provider.dart` | it is what carries a bundle change to everything derived from the bundle, so a locale switch reaches bound widgets at all |
+| [observable](../observable/observable.md) | module | `tom_resource_provider.dart`, `tom_text_formats.dart` | it is what carries a bundle change to everything derived from the bundle, so a locale switch reaches bound widgets at all; and `TomObject`, whose value a number or date function formats |
 | [reflection](../reflection/reflection.md) | module | `tom_text_template.dart` | `tomReflector`, to read a member of a reflected object (`${order.total}`) |
 | [scope_ids](../scope_ids/scope_ids.md) | module | `tom_texts.dart` | `TomScope`: the scope a `TomTexts` captures, and `TomScope.joinPath`, the rule its paths are built by |
+| [timezoned](../timezoned/timezoned.md) | module | `tom_text_formats.dart` | `TomTimezoned` and its variants, shown in their own zone, and `TomTimezone`, the zones `zone` and `now` look up |
