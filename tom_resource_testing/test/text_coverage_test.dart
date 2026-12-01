@@ -41,6 +41,26 @@ void main() {
     );
   });
 
+  test('an element another used text imports is used; one only an unused '
+      'text imports is not', () {
+    final report = checkTextCoverage(
+      'import_demo',
+      packageRoot: 'test/fixtures/import_demo',
+      carriers: const [_msg],
+    );
+    expect(
+      [
+        for (final finding in report.findings)
+          '${finding.kind.name} ${finding.id}',
+      ],
+      [
+        'unusedEntry results.orphanPartText',
+        'unusedEntry results.orphanMessage',
+      ],
+      reason: '$report',
+    );
+  });
+
   group('a package breaking every rule', () {
     late TextCoverageReport report;
     setUpAll(() => report = _broken());

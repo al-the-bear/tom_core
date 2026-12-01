@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.4.1
+
+- **Imported elements are used.** The coverage check counts an element as
+  used when a used element's text imports it (`@{..resultsMessage.${count|plural}}`),
+  and what that element imports in turn, so a count's forms that a sentence
+  imports are no unused entry. Imports are read relative, as a package's
+  file writes them; an element only an unused text imports stays unused.
+
 ## 0.4.0
 
 - **Parameters in Tom Core's text language.** The coverage check reads a

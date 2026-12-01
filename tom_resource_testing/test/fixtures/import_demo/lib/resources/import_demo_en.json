@@ -1,0 +1,26 @@
+{
+  "import_demo": {
+    "results": {
+      "resultsMessage": {
+        "zero": "No results",
+        "one": "1 result",
+        "other": "${count} results"
+      },
+      "filterMessage": {
+        "text": "@{..resultsMessage.${count|plural:zero}, ..resultsMessage.${count|plural}} for \"${query}\"."
+      },
+      "partText": {
+        "label": "a part"
+      },
+      "wholeMessage": {
+        "text": "@{...results.partText.label}, read three levels up"
+      },
+      "orphanPartText": {
+        "label": "a part of nothing used"
+      },
+      "orphanMessage": {
+        "text": "@{..orphanPartText.label}"
+      }
+    }
+  }
+}

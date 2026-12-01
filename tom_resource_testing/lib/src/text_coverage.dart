@@ -776,6 +776,7 @@ class _Check {
         }
       }
     }
+    _addImported(used);
     for (final element in elements.values) {
       if (!used.contains(element.path)) {
         _add(
@@ -786,6 +787,77 @@ class _Check {
         );
       }
     }
+  }
+
+  /// Adds to [used] every element a used element's text imports, and what
+  /// those import in turn: an element only another text reads (a count's
+  /// forms a sentence imports, `@{..resultsMessage.${count|plural}}`) is used.
+  /// Imports in a package's file are relative: `.x` is a key of the same
+  /// element, each further dot one section up.
+  void _addImported(Set<String> used) {
+    final pending = [...used];
+    while (pending.isNotEmpty) {
+      final element = elements[pending.removeLast()];
+      if (element == null) continue;
+      for (final text in element.texts.values) {
+        for (final target in _importTargets(element.path, text)) {
+          final imported = _elementOf(target);
+          if (imported != null && used.add(imported.path)) {
+            pending.add(imported.path);
+          }
+        }
+      }
+    }
+  }
+
+  /// The paths a text of the element at [elementPath] imports, cut before
+  /// the first segment that holds a parameter (`${count|plural}`).
+  Iterable<String> _importTargets(String elementPath, String text) sync* {
+    for (final match in _importMarker.allMatches(text)) {
+      for (final alternative in _splitAlternatives(match.group(1)!)) {
+        final dots = RegExp(r'^\.+').stringMatch(alternative)?.length ?? 0;
+        if (dots == 0) continue; // absolute: not one of the package's
+        final base = elementPath.split('.');
+        final up = dots - 1;
+        if (up > base.length) continue;
+        final segments = [
+          ...base.sublist(0, base.length - up),
+          for (final segment in alternative.substring(dots).split('.'))
+            if (segment.isNotEmpty) segment,
+        ];
+        final fixed = segments.takeWhile((s) => !s.contains(r'${'));
+        yield fixed.join('.');
+      }
+    }
+  }
+
+  /// The element at [path] or the nearest one above it.
+  _Element? _elementOf(String path) {
+    var segments = path.split('.');
+    while (segments.isNotEmpty) {
+      final element = elements[segments.join('.')];
+      if (element != null) return element;
+      segments = segments.sublist(0, segments.length - 1);
+    }
+    return null;
+  }
+
+  /// `@{` ... `}` with the parameters inside it (`${...}`) kept whole.
+  static final RegExp _importMarker = RegExp(r'@\{((?:\$\{[^}]*\}|[^}])*)\}');
+
+  static Iterable<String> _splitAlternatives(String body) sync* {
+    var depth = 0;
+    var start = 0;
+    for (var i = 0; i < body.length; i++) {
+      final c = body[i];
+      if (c == '{') depth++;
+      if (c == '}') depth--;
+      if (c == ',' && depth == 0) {
+        yield body.substring(start, i).trim();
+        start = i + 1;
+      }
+    }
+    yield body.substring(start).trim();
   }
 
   /// A parameter of Tom Core's text language: `${name}`, also with a path
