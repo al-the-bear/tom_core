@@ -4,11 +4,9 @@ import 'dart:io';
 // a dozen tests below name a provider `p`, and a local shadowing the prefix
 // reads as a mistake even where it compiles.
 import 'package:path/path.dart' as paths;
+import 'package:tom_core_kernel/tom_core_kernel_io.dart';
 import 'package:tom_core_server/tom_core_server.dart';
 import 'package:test/test.dart';
-// The tolerant loaders forgive an absent file and nothing else, so the test
-// that pins that names the exception a malformed one raises.
-import 'package:yaml/yaml.dart' show YamlException;
 
 // The required-setting check reads an annotation through the mirrors, so the
 // one configuration that exercises it is reflected rather than hand-written.
@@ -1381,6 +1379,117 @@ void main() {
     });
   });
 
+  group('TomYaml.loadHierarchy', () {
+    // A configuration of a base and its overlays is a resource hierarchy of
+    // stems without a locale chain: the later stem wins per leaf, a stem
+    // without a file is skipped, and the base is required.
+    late Directory dir;
+    late TomFileResourceSource files;
+
+    setUp(() {
+      dir = Directory.systemTemp.createTempSync('tom_yaml_hierarchy_');
+      files = TomFileResourceSource(dir.path);
+      File('${dir.path}/config.yaml').writeAsStringSync(
+        'server:\n  host: localhost\n  port: 8080\n'
+        'database:\n  host: \${YH_DB_HOST:db.local}\n'
+        'shared: "@tree:shared/limits.yaml"\n'
+        'legacy: old\n',
+      );
+      File('${dir.path}/config_dev.yaml').writeAsStringSync(
+        'server:\n  host: dev.internal\nlegacy: "@remove"\n'
+        'mirror: "@ref:server.host"\n',
+      );
+      File(
+        '${dir.path}/config@EU.yaml',
+      ).writeAsStringSync('server:\n  port: 9090\n');
+      File('${dir.path}/shared/limits.yaml')
+        ..createSync(recursive: true)
+        ..writeAsStringSync('maxUsers: \${YH_MAX:100}\n');
+    });
+
+    tearDown(() {
+      TomResourceContext.reset();
+      dir.deleteSync(recursive: true);
+    });
+
+    test('YH-01: overlays are stems; the later wins per leaf; an overlay '
+        'without a file is skipped', () async {
+      final config = await TomYaml.loadHierarchy(
+        ['config', 'config_dev', 'config_prod'],
+        source: files,
+        environment: const {},
+      );
+      expect(config['server'], {'host': 'dev.internal', 'port': 8080});
+      expect(config.containsKey('legacy'), isFalse);
+      expect(config['mirror'], 'dev.internal');
+    });
+
+    test('YH-02: environment substitution reaches every file, @tree ones '
+        'included', () async {
+      final config = await TomYaml.loadHierarchy(
+        ['config'],
+        source: files,
+        environment: const {'YH_DB_HOST': 'db.prod', 'YH_MAX': '7'},
+      );
+      expect((config['database'] as Map)['host'], 'db.prod');
+      expect((config['shared'] as Map)['maxUsers'], '7');
+      final defaults = await TomYaml.loadHierarchy(
+        ['config'],
+        source: files,
+        environment: const {},
+      );
+      expect((defaults['database'] as Map)['host'], 'db.local');
+    });
+
+    test('YH-03: the command line is the last layer', () async {
+      final config = await TomYaml.loadHierarchy(
+        ['config', 'config_dev'],
+        source: files,
+        environment: const {},
+        commandLine: {
+          'server': {'host': 'from.args'},
+        },
+      );
+      expect(config['server'], {'host': 'from.args', 'port': 8080});
+    });
+
+    test('YH-04: context stems follow the plain stems', () async {
+      TomResourceContext.setHierarchy(['region']);
+      final config = await TomResourceContext.run(
+        {'region': 'EU'},
+        () => TomYaml.loadHierarchy(
+          ['config'],
+          source: files,
+          environment: const {},
+        ),
+      );
+      expect((config['server'] as Map)['port'], 9090);
+    });
+
+    test(
+      'YH-05: a missing base is an error naming the stem and the source',
+      () async {
+        await expectLater(
+          TomYaml.loadHierarchy(['absent', 'config'], source: files),
+          throwsA(
+            isA<TomConfigurationException>()
+                .having((e) => e.key, 'key', 'configuration.yaml.base_missing')
+                .having((e) => e.parameters?['stem'], 'stem', 'absent')
+                .having((e) => e.parameters?['source'], 'source', files.name),
+          ),
+        );
+      },
+    );
+
+    test('YH-06: a file that does not parse stops the load', () async {
+      File('${dir.path}/config_dev.yaml').writeAsStringSync('server: [\n');
+      await expectLater(
+        TomYaml.loadHierarchy(['config', 'config_dev'], source: files),
+        throwsA(isA<TomResourceException>()),
+      );
+    });
+  });
+
   group('TomYaml', () {
     late Directory dir;
     setUp(() async {
@@ -1444,23 +1553,6 @@ void main() {
       expect(map['host'], 'explicit.host');
     });
 
-    test('mergeInYamlFile passes the environment through', () async {
-      // mergeInYamlFile is one line over loadYamlFile, and that line is the
-      // whole risk: forgetting to forward the argument would leave every
-      // overlay expanding from the process environment while the base file
-      // expanded from the caller's -- a split that no other assertion here
-      // would notice, because both files parse and merge fine either way.
-      final f = File('${dir.path}/o.yaml');
-      await f.writeAsString('host: \${TOM_CFG_TEST_HOST:fallback}\n');
-      final target = <String, Object?>{};
-      TomYaml.mergeInYamlFile(
-        target,
-        f.path,
-        environment: <String, String>{'TOM_CFG_TEST_HOST': 'overlaid.host'},
-      );
-      expect(target['host'], 'overlaid.host');
-    });
-
     test(
       'a substituted value is text in the map and typed by TomConfig',
       () async {
@@ -1507,81 +1599,6 @@ void main() {
       },
     );
 
-    test('mergeInYamlFile overlays a file onto an existing map', () async {
-      final f = File('${dir.path}/c.yaml');
-      await f.writeAsString('added: yes\n');
-      final existing = <String, Object?>{'existing': 1};
-      TomYaml.mergeInYamlFile(existing, f.path);
-      expect(existing['existing'], 1);
-      expect(existing['added'], 'yes');
-    });
-
-    test('the overlaid file wins the keys the two files share', () async {
-      // The test above uses disjoint keys, so it shows the overlay *arriving*
-      // and says nothing about what happens where two files disagree -- which
-      // is the only question layering asks. Both directions are asserted here
-      // because "one-sided" is a claim about each: the file overwrites what it
-      // names, and leaves what it does not.
-      final f = File('${dir.path}/o.yaml');
-      await f.writeAsString('shared: fromFile\nonlyInFile: yes\n');
-      final target = <String, Object?>{
-        'shared': 'fromTarget',
-        'onlyInTarget': 1,
-      };
-      TomYaml.mergeInYamlFile(target, f.path);
-      expect(target['shared'], 'fromFile');
-      expect(target['onlyInTarget'], 1);
-      expect(target['onlyInFile'], 'yes');
-    });
-
-    test('an overlaid subtree merges into the existing one', () async {
-      // The collision rule above is per *leaf*, not per branch: a file that
-      // names one key of an existing subtree replaces that key and leaves the
-      // subtree's other keys standing. This is what makes a layered file a
-      // patch rather than a wholesale substitution -- an environment overlay
-      // can set `db.host` alone without having to restate `db.port` -- and it
-      // is the behaviour that would quietly invert if the merge ever stopped
-      // recursing, wiping every setting the overlay did not mention.
-      final f = File('${dir.path}/n.yaml');
-      await f.writeAsString('db:\n  host: fromFile\n');
-      final target = <String, Object?>{
-        'db': {'host': 'fromTarget', 'port': 3306},
-      };
-      TomYaml.mergeInYamlFile(target, f.path);
-      expect((target['db'] as Map)['host'], 'fromFile');
-      expect((target['db'] as Map)['port'], 3306);
-    });
-
-    test('the two entry points load a file identically', () async {
-      // The one invariant the two methods have to share and nothing used to
-      // check: whatever loadYamlFile does to a file on the way in --
-      // normalise, substitute, type -- mergeInYamlFile must do the same, or
-      // the same configuration file means two things depending on which
-      // method the caller reached for. Asserted differentially rather than by
-      // restating the expected tree, because the claim is that the two agree,
-      // not that either produces some particular shape; a literal expectation
-      // would have to be updated twice and could drift to match one side.
-      final f = File('${dir.path}/c.yaml');
-      await f.writeAsString(
-        'database:\n'
-        '  host: \${TOM_CFG_TEST_HOST:localhost}\n'
-        '  port: 3306\n'
-        '  debug: true\n'
-        'path: \${PATH}\n',
-      );
-
-      final loaded = TomYaml.loadYamlFile(f.path);
-      final merged = <String, Object?>{};
-      TomYaml.mergeInYamlFile(merged, f.path);
-
-      expect(merged, loaded);
-      // Not vacuous: the file really did carry a substitution and a typed
-      // scalar through both paths.
-      expect((merged['database'] as Map)['host'], 'localhost');
-      expect((merged['database'] as Map)['port'], isA<int>());
-      expect(merged['path'], Platform.environment['PATH']);
-    });
-
     test('both entry points throw when the file is absent', () {
       // The sibling loader in the same configuration pipeline does the
       // opposite -- TomEnvFile.read returns an empty map for an absent file,
@@ -1597,145 +1614,7 @@ void main() {
         () => TomYaml.loadYamlFile(missing),
         throwsA(isA<PathNotFoundException>()),
       );
-      expect(
-        () => TomYaml.mergeInYamlFile(<String, Object?>{}, missing),
-        throwsA(isA<PathNotFoundException>()),
-      );
       expect(TomEnvFile.read(missing), isEmpty);
-    });
-
-    test('a failed merge leaves the target map untouched', () {
-      // mergeInYamlFile reads before it merges, so an absent file cannot
-      // half-apply an overlay. That is what makes the tolerant pair sound: the
-      // caller can carry on with the map it already had. Worth pinning
-      // separately from the throw itself -- were the read ever moved after a
-      // partial merge, the throw would still be there and the remedy would
-      // silently stop being sound.
-      final existing = <String, Object?>{'existing': 1};
-      expect(
-        () => TomYaml.mergeInYamlFile(existing, '${dir.path}/absent.yaml'),
-        throwsA(isA<PathNotFoundException>()),
-      );
-      expect(existing, {'existing': 1});
-    });
-  });
-
-  group('TomYaml tolerates an absent overlay and nothing else', () {
-    // The layered-overlay pattern the module documents asks several candidate
-    // files for an overlay and expects most of them not to exist, so absence
-    // is the normal case there rather than the error case. Before the tolerant
-    // pair every consumer wrote its own: four sample servers each guarded with
-    // `existsSync`, and tom_uam wrapped the load in a bare `catch` -- which
-    // cannot tell an absent file from a malformed one, so a syntax error in a
-    // locale overlay reads as "that locale has no overrides" and the settings
-    // in it stop applying with nothing said.
-    //
-    // Three states, for each of the two entry points: absent, present, and
-    // present but unparseable. The third is the one that decides whether the
-    // tolerance is narrow enough to be safe.
-    late Directory dir;
-
-    setUp(() {
-      dir = Directory.systemTemp.createTempSync('tom_yaml_optional_');
-    });
-
-    tearDown(() => dir.deleteSync(recursive: true));
-
-    /// Writes [content] to `<dir>/<name>` and returns its path.
-    String write(String name, String content) {
-      final file = File('${dir.path}/$name')..writeAsStringSync(content);
-      return file.path;
-    }
-
-    test('an absent file loads as null and merges as false', () {
-      final missing = '${dir.path}/absent.yaml';
-      expect(File(missing).existsSync(), isFalse);
-
-      expect(TomYaml.loadYamlFileIfPresent(missing), isNull);
-
-      final target = <String, Object?>{'existing': 1};
-      expect(TomYaml.mergeInYamlFileIfPresent(target, missing), isFalse);
-      // Untouched, not merely un-thrown at: an overlay that did not apply must
-      // leave nothing of itself behind.
-      expect(target, {'existing': 1});
-    });
-
-    test('a present file loads its content and merges as true', () {
-      final path = write(
-        'present.yaml',
-        'db:\n  host: localhost\n  port: 3306\n',
-      );
-
-      // The same load as loadYamlFile, so the normalisation and the typing are
-      // the strict method's, not a second implementation's.
-      expect(TomYaml.loadYamlFileIfPresent(path), TomYaml.loadYamlFile(path));
-      expect(
-        (TomYaml.loadYamlFileIfPresent(path)!['db'] as Map)['port'],
-        isA<int>(),
-      );
-
-      final target = <String, Object?>{
-        'db': {'host': 'elsewhere', 'user': 'kept'},
-      };
-      expect(TomYaml.mergeInYamlFileIfPresent(target, path), isTrue);
-      // Per leaf, like mergeInYamlFile: `user` survives an overlay that names
-      // only its siblings.
-      expect(target['db'], {'host': 'localhost', 'user': 'kept', 'port': 3306});
-    });
-
-    test('substitution reaches the tolerant pair too', () {
-      final path = write('vars.yaml', 'host: \${OVERLAY_HOST:fallback}\n');
-
-      expect(
-        TomYaml.loadYamlFileIfPresent(
-          path,
-          environment: const {'OVERLAY_HOST': 'from-environment'},
-        )!['host'],
-        'from-environment',
-      );
-
-      final target = <String, Object?>{};
-      expect(
-        TomYaml.mergeInYamlFileIfPresent(
-          target,
-          path,
-          environment: const {'OVERLAY_HOST': 'from-environment'},
-        ),
-        isTrue,
-      );
-      expect(target['host'], 'from-environment');
-    });
-
-    test('a malformed file still throws, on both entry points', () {
-      // The defect the tolerant pair exists to stop being written: a file that
-      // is *there* and does not parse must not be reported as one that is not
-      // there. An overlay skipped for this reason is a setting that silently
-      // never applied, and nothing in the running system says so.
-      final path = write('broken.yaml', 'db:\n  host: [unclosed\n');
-
-      expect(
-        () => TomYaml.loadYamlFileIfPresent(path),
-        throwsA(isA<YamlException>()),
-      );
-      final target = <String, Object?>{'existing': 1};
-      expect(
-        () => TomYaml.mergeInYamlFileIfPresent(target, path),
-        throwsA(isA<YamlException>()),
-      );
-      expect(target, {'existing': 1});
-    });
-
-    test('a directory in place of a file is not an absent file either', () {
-      // The tolerance is keyed on PathNotFoundException, so it forgives the one
-      // condition it names and no neighbouring one. A directory where a file
-      // was expected is a misconfiguration, not a missing overlay.
-      final path = '${dir.path}/a_directory.yaml';
-      Directory(path).createSync();
-
-      expect(
-        () => TomYaml.loadYamlFileIfPresent(path),
-        throwsA(isA<FileSystemException>()),
-      );
     });
   });
 
@@ -1851,21 +1730,13 @@ void main() {
       );
       expect(
         source,
-        contains('TomYaml.mergeInYamlFile('),
-        reason: 'the example must show a layered overlay',
+        contains('TomYaml.loadHierarchy('),
+        reason: 'the example must show a base and its overlays as stems',
       );
       expect(
         source,
-        contains('on PathNotFoundException'),
-        reason: 'the example must show that an absent overlay throws',
-      );
-      expect(
-        source,
-        contains('TomYaml.mergeInYamlFileIfPresent('),
-        reason:
-            'the example must show the tolerant overlay beside the strict one '
-            '-- the contrast is the point, and a reader who meets only the '
-            'throw writes the guard the framework already carries',
+        contains('configuration.yaml.base_missing'),
+        reason: 'the example must show that a missing base stops the boot',
       );
     });
   });

@@ -40,7 +40,7 @@ import '../bin/app_server_start.dart'
         datasourceLoaderFunction,
         datasourcesAsset,
         environmentProd,
-        mergeOptionalYaml,
+        configResourcesStem,
         mergeRequiredYaml;
 
 /// A relative path that resolves to nothing, in the directory the assets live
@@ -151,26 +151,20 @@ void main() {
       );
     });
 
-    test(
-      'a missing overlay leaves the accumulated configuration untouched',
-      () {
-        final loaded = <String, dynamic>{};
-        mergeRequiredYaml(loaded, configResourcesAsset);
-        final beforeOverlay = Map<String, dynamic>.from(loaded);
+    test('a missing overlay stem is skipped', () async {
+      final base = await TomYaml.loadHierarchy([configResourcesStem]);
+      final withAbsent = await TomYaml.loadHierarchy([
+        configResourcesStem,
+        _stemOf(_absentAsset),
+      ]);
+      expect(withAbsent, equals(base));
+    });
 
-        // Reports that it did nothing, rather than leaving the caller to
-        // infer it from a map that did not change.
-        expect(mergeOptionalYaml(loaded, _absentAsset), isFalse);
-
-        expect(loaded, equals(beforeOverlay));
-      },
-    );
-
-    test('a present overlay wins over the base', () {
-      final loaded = <String, dynamic>{};
-      mergeRequiredYaml(loaded, configResourcesAsset);
-      expect(mergeOptionalYaml(loaded, _devConfigAsset), isTrue);
-
+    test('a present overlay wins over the base', () async {
+      final loaded = await TomYaml.loadHierarchy([
+        configResourcesStem,
+        _stemOf(_devConfigAsset),
+      ]);
       expect(
         (loaded['app'] as Map<String, Object?>?)?['title'],
         equals(_appTitle(_devConfigAsset)),
@@ -193,3 +187,6 @@ void main() {
     });
   });
 }
+
+/// [asset] without its `.yaml`: the stem a configuration names it by.
+String _stemOf(String asset) => asset.substring(0, asset.length - 5);

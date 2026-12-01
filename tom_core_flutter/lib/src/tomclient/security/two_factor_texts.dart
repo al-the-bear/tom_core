@@ -173,6 +173,7 @@ class Tom2FATexts {
       key: key,
       params: {placeholder: value},
       lookup: provider.getTextOrNull,
+      hierarchyLookup: provider.getHierarchyTextOrNull,
     );
   }
 }

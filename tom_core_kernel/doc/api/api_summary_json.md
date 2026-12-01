@@ -12,7 +12,6 @@ pretty-printing formatters.
 - [Classes](#classes)
   - [TomJsonSerializable](#tomjsonserializable)
   - [TomJsonPathException](#tomjsonpathexception)
-  - [TomJsonDirectiveException](#tomjsondirectiveexception)
   - [TomJsonCycleException](#tomjsoncycleexception)
 - [Global Functions and Constants](#global-functions-and-constants)
   - [Constants](#constants)
@@ -40,8 +39,8 @@ type whose wire shape belongs to someone else.)
 `map_merge_and_process.dart` exposes top-level functions for working with nested
 `Map<String, dynamic>` trees: one-sided deep merge (`mergeMapsOneSided`),
 value/key traversal with callbacks (`traverseAndProcess`, `traverseAndCreate`),
-dot-path access (`getPathFromTree`, `getObjectFromTree`, `lookupObjectInTree`), profile-based injection
-(`processTree`), JSON sanitization (`makeCleanJsonMap`), and environment-variable
+dot-path access (`getPathFromTree`, `getObjectFromTree`, `lookupObjectInTree`),
+JSON sanitization (`makeCleanJsonMap`), and environment-variable
 substitution (`substituteEnvVars`). `pretty_json.dart` provides `prettyJson` /
 `prettyJsonLine` formatters and a reusable `indentEncoder`.
 
@@ -52,7 +51,6 @@ Object
 ├── TomBaseException
 │   └── TomException
 │       ├── TomJsonPathException
-│       ├── TomJsonDirectiveException
 │       └── TomJsonCycleException
 └── (interfaces)
     └── TomJsonSerializable  (abstract interface)
@@ -89,32 +87,17 @@ is an exception rather than a `null` result.
 | `json.path.missing_key` | A path names a key that is not there. | `path`, `key`, `position` |
 | `json.path.not_a_subtree` | A segment before the last holds a scalar or `null`, so there is nothing to descend into. | `path`, `key`, `position`, `holds` |
 
-### TomJsonDirectiveException
-
-Raised when `processTree` cannot resolve a profile directive. Distinct from
-`TomJsonPathException` because the two are answered differently: a path failure
-is usually a typo in a caller's path, a directive failure usually a provider
-looking in the wrong place. A failure raised by the provider *itself* is neither
-and is not wrapped in one — it propagates with its own type, message and stack.
-
-- **Extends:** `TomException`
-
-| Error key | Raised when | `parameters` |
-| --------- | ----------- | ------------ |
-| `json.directive.malformed_key` | A key carries three or more `@`, so it cannot be an ordinary key, but is not the three-part directive shape either. | `key` |
-| `json.directive.unresolved_key` | A `"@"` directive's provider returned no entry under the directive's own key. | `key`, `path`, `profile`, `providerKeys` |
-
 ### TomJsonCycleException
 
 Raised when a tree walk meets a value that refers back to one of its own
-ancestors. Distinct from the other two because it says something about the input
-document rather than about a path or a directive in it: whatever was handed in
+ancestors. Distinct from `TomJsonPathException` because it says something about
+the input document rather than about a path in it: whatever was handed in
 is a graph, not a tree, and no walk of it can terminate. Following the
 back-reference would exhaust the stack, and `StackOverflowError` is an `Error`
 rather than an `Exception`, so nothing documented catches it.
 
 Raised by `deepCopyJsonTree`, `mergeMapsOneSided`, `traverseAndProcess`,
-`traverseAndCreate`, `substituteEnvVars` and `processTree`. Not by
+`traverseAndCreate` and `substituteEnvVars`. Not by
 `makeCleanJsonMap`, which drops the back-reference like any other value with no
 JSON form, because it exists to produce something encodable and loggable.
 
@@ -160,7 +143,6 @@ rather than walked halfway.
 | `getPathFromTree` | `Map<String, dynamic> getPathFromTree(Map<String, dynamic> baseTree, String path, String name)` | Returns the subtree at a dot-separated `path`; wraps a non-map terminal value in a map keyed by `name`. A terminal `null` is such a value and yields `{name: null}`, which keeps it distinguishable from an absent path. The wrapping is silent: it is what this function exists to do, and a caller that wants the raw value, or wants to decide for itself, calls `getObjectFromTree`. Throws `TomJsonPathException` if the path cannot be resolved. |
 | `getObjectFromTree` | `Object? getObjectFromTree(Map<String, dynamic> baseTree, String path)` | Returns the raw value at a dot-separated `path` (map, list, primitive, or `null`). Presence is decided by `containsKey`, matching `makeCleanJsonMap`: a key present with a `null` value is a value and is returned as `null`, while a key that is absent throws. Throws `TomJsonPathException` if a segment names a key that is not there (`json.path.missing_key`), or if an interior segment holds something with no subtree to descend into (`json.path.not_a_subtree`) — the message and the `holds` parameter distinguish a `null` from another non-map value. |
 | `lookupObjectInTree` | `({bool found, Object? value}) lookupObjectInTree(Map<String, dynamic> baseTree, String path)` | The same walk and rules as `getObjectFromTree`, with a path it cannot resolve — an absent key, or an interior segment with no subtree — reported as `(found: false, value: null)` instead of a thrown `TomJsonPathException`. `found: true` with a `null` value is a key that is present and holds null. For a lenient caller that expects misses, such as the resource providers: a thrown `TomException` renders a stack trace, and under a stack-chaining zone (which `flutter test` installs) each one parses the whole chain, so a miss that throws can cost a widget build seconds. Never throws for a lookup outcome. |
-| `processTree` | `void processTree(Map<String, dynamic> tree, Map<String, dynamic> Function(String keyName, String path, String profileName) provider)` | Resolves `keyName@path@profileName` keys in-place, injecting data from `provider` per the value directive (`"..."` spread, `"@"` replace-key, else replace). The key pattern is anchored, so a key must be *entirely* three non-empty parts: a fourth part is not resolved against the first three. A key that does not match is an ordinary key and is left untouched (`user@example.com`, `@scope/pkg@1.0.0`), except that a key carrying three or more `@` — which a directive never does — throws `TomJsonDirectiveException` (`json.directive.malformed_key`) naming it and restating the expected form. The `"@"` directive takes the provider result's entry under the *same* key; an entry present with a `null` value is assigned like any other, while an absent one throws `TomJsonDirectiveException` (`json.directive.unresolved_key`) naming the directive key, the resolved path, the profile and the keys the provider did return, each also in `parameters`. Anything the provider throws propagates **unaltered** — same type, same message, same stack trace — so a caller catches the provider's own failure type instead of recovering it from a string; nothing is wrapped around it, because the only context a wrapper could add is the directive key, and that is just the three arguments the provider was called with. A resolved directive's own key is **removed** from its map — a carried-out instruction is not part of the configuration it produced — which is what makes resolution idempotent: running it again over a resolved tree calls the provider for nothing. Every directive is resolved before any is applied, so any of these failures leaves `tree` exactly as it was passed, directive keys included. A `tree` containing a container that refers back to one of its own ancestors throws `TomJsonCycleException` during collection, likewise before anything is applied. |
 | `makeCleanJsonMap` | `Map<String, Object?> makeCleanJsonMap(Map map)` | Returns a new map containing only JSON-compatible values (String, int, double, bool, `null`, Map, List), recursively filtering out non-String keys and unsupported values. `null` is a JSON value and is kept, so an absent field stays distinguishable from one that is present and null. A `TomJsonSerializable` value is the one exception to the type filter: it is converted through its `toJson()` and the result cleaned in turn, wherever it appears in the tree. A value that refers back to a container already enclosing it is **dropped**, not raised — a cyclic reference has no JSON form either, and this function exists to hand back something encodable. The serializable object itself is tracked as well as the maps and lists, because each `toJson()` call builds a fresh map. |
 | `substituteEnvVars` | `void substituteEnvVars(Map<String, dynamic> tree, Map<String, String> environment)` | Substitutes `${VAR}` / `${VAR:default}` placeholders in all string values of `tree` in-place using `environment`. A variable present with an **empty** value counts as unset — `{'VAR': ''}` behaves as `{}` — following the shell's `${VAR:-default}` convention that the `:` mirrors. An empty *default* still resolves, so `${VAR:}` is how a caller asks for an empty string; a `${VAR}` whose value is empty keeps its placeholder. Throws `TomJsonCycleException` if a container refers back to one of its own ancestors, through the `traverseAndProcess` it is built on. |
 | `prettyJson` | `String prettyJson(String json)` | Parses `json` and re-encodes it with 2-space indentation and line breaks. Throws `FormatException` on invalid JSON. |

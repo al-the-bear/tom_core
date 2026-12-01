@@ -1993,6 +1993,7 @@ disappears a few seconds after login, with nothing in the logs.
 | [json](../json/json.md) | module | `audit_reports_contract.dart` | `TomJsonSerializable`, the JSON form each audit-report DTO carries itself |
 | [little_things](../little_things/little_things.md) | module | `access_controls.dart`, `bearer_authentication.dart`, `two_factor.dart` | `getFromCurrentZone<TomPrincipal>()` — how resource protection finds the ambient principal without being passed one; and `TomException`, which `TomTokenLifetimeException` and `TomProtectionSettingException` extend |
 | [reflection](../reflection/reflection.md) | module | `audit_reports_contract.dart`, `authentication_authorization.dart`, `oauth_contract.dart`, `two_factor.dart` | `@tomReflector` — the annotation on every DTO in this module, and hence the JSON round trip that carries them over the wire |
+| [resources](../resources/resources.md) | module | `catalogue_authorization.dart` | `TomResourceHierarchy`, `TomResourceSource` and `TomResourceContext`, which `TomCatalogueAuthorization.loadHierarchy` reads the authorization file through |
 | [scope_ids](../scope_ids/scope_ids.md) | module | `tom_authorization.dart` | `TomScope` path resolution for `TomAuthorizationGroup` |
 
 `TomClientJwtToken` is a dependency's type that this module puts in its **own

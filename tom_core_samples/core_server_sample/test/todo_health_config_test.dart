@@ -42,7 +42,7 @@ void main() {
       // (`app.title`) and the asset's shape, so renaming the key in the YAML
       // without renaming it in `health()` fails here instead of silently
       // falling back.
-      _install(mergedConfigAssets([defaultConfigAsset]));
+      _install(await mergedConfigAssets([defaultConfigAsset]));
 
       expect(await _healthTitle(), equals(assetAppTitle(defaultConfigAsset)));
     });
@@ -62,7 +62,7 @@ void main() {
             'anything',
       );
 
-      _install(mergedConfigAssets([defaultConfigAsset, devConfigAsset]));
+      _install(await mergedConfigAssets([defaultConfigAsset, devConfigAsset]));
 
       expect(await _healthTitle(), equals(devTitle));
     });

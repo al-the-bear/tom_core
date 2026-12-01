@@ -738,18 +738,17 @@ void main() {
     });
   });
 
-  group('the three processTree directives', () {
-    // processTree read `keyName@path@profileName` keys and resolved them
-    // against a profile. Each of its value forms has a form here, the
-    // profile being a named hierarchy.
+  group('a named hierarchy as a profile', () {
+    // The three ways a tree takes parts of a profile: its entries spread
+    // into a map, one entry, the whole subtree.
     final files = <String, Object>{
       'profile.json': {
         'db': {'host': 'db.example.com', 'port': 5432, 'user': 'admin'},
       },
     };
 
-    test('RH-PT-01: "..." (spread the subtree, without overwriting) is '
-        '"...": "@ref:path@stem"', () async {
+    test('RH-PT-01: "...": "@ref:path@stem" spreads the subtree, the map\'s '
+        'own keys winning', () async {
       final tree = await _load(
         ['app'],
         {
@@ -766,37 +765,41 @@ void main() {
       });
     });
 
-    test('RH-PT-02: "@" (the entry of the same name) is '
-        '"keyName": "@ref:path.keyName@stem"', () async {
-      final tree = await _load(
-        ['app'],
-        {
-          ...files,
-          'app.json': {
-            'connection': {'host': '@ref:db.host@profile'},
+    test(
+      'RH-PT-02: "keyName": "@ref:path.keyName@stem" takes one entry',
+      () async {
+        final tree = await _load(
+          ['app'],
+          {
+            ...files,
+            'app.json': {
+              'connection': {'host': '@ref:db.host@profile'},
+            },
           },
-        },
-      );
-      expect(tree.values['connection'], {'host': 'db.example.com'});
-    });
+        );
+        expect(tree.values['connection'], {'host': 'db.example.com'});
+      },
+    );
 
-    test('RH-PT-03: any other value (the whole subtree) is '
-        '"keyName": "@ref:path@stem"', () async {
-      final tree = await _load(
-        ['app'],
-        {
-          ...files,
-          'app.json': {'database': '@ref:db@profile'},
-        },
-      );
-      expect(tree.values['database'], {
-        'host': 'db.example.com',
-        'port': 5432,
-        'user': 'admin',
-      });
-    });
+    test(
+      'RH-PT-03: "keyName": "@ref:path@stem" takes the whole subtree',
+      () async {
+        final tree = await _load(
+          ['app'],
+          {
+            ...files,
+            'app.json': {'database': '@ref:db@profile'},
+          },
+        );
+        expect(tree.values['database'], {
+          'host': 'db.example.com',
+          'port': 5432,
+          'user': 'admin',
+        });
+      },
+    );
 
-    test('RH-PT-04: the directives are consumed: no @ value is left', () async {
+    test('RH-PT-04: no @ value is left in the resolved tree', () async {
       final tree = await _load(
         ['app'],
         {

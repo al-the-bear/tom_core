@@ -111,6 +111,7 @@ class TomTexts {
     key: key,
     params: params,
     lookup: provider.getTextOrNull,
+    hierarchyLookup: provider.getHierarchyTextOrNull,
     valueToText: valueToText,
   );
 

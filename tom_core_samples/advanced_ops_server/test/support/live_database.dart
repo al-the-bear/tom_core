@@ -65,7 +65,7 @@ Future<void> bootstrapLiveDatabase() async {
   // environment from the command line first, and a test that runs from a
   // directory without a `.env` would otherwise fall back to `prod`.
   initializeRuntime(['env=dev']);
-  initializeServerResources();
+  await initializeServerResources();
   try {
     await TomDataSourceInfo.initializeDatasourceInfo(
       datasourceLoaderFunction(),

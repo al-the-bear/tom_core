@@ -37,22 +37,18 @@ String assetAppTitle(String asset) {
   return (app! as Map<String, Object?>)['title']! as String;
 }
 
-/// Loads and merges [assets] the way `bin/server_start.dart` merges the base
-/// asset and the active environment overlay.
-///
-/// Uses [TomYaml.mergeInYamlFile] rather than a `Map.addAll`, because the two
-/// are not the same merge: `addAll` replaces a whole branch, the real one
-/// overwrites per leaf. They happen to agree on today's assets — `app` has a
-/// single key — and would part company the moment the overlay stated one key of
-/// a branch that had two. A test that merged differently from the boot would be
-/// asserting about a configuration the server never assembles.
-Map<String, dynamic> mergedConfigAssets(List<String> assets) {
-  final result = <String, dynamic>{};
+/// Loads [assets] as the configuration stems `bin/server_start.dart` reads:
+/// the base asset and the active environment overlay, through
+/// `TomYaml.loadHierarchy`, so the merge is the boot's own (per leaf, not per
+/// branch). A test that merged differently from the boot would be asserting
+/// about a configuration the server never assembles.
+Future<Map<String, dynamic>> mergedConfigAssets(List<String> assets) {
   for (final asset in assets) {
     _requirePackageRoot(asset);
-    TomYaml.mergeInYamlFile(result, asset);
   }
-  return result;
+  return TomYaml.loadHierarchy([
+    for (final asset in assets) asset.substring(0, asset.length - 5),
+  ]);
 }
 
 /// Loads [asset] after checking the working directory is the package root.

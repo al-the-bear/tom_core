@@ -151,8 +151,19 @@ class TomResourceTree {
 /// [TomResourceStructureException] and nothing is kept.
 class TomResourceHierarchy {
   /// The hierarchy of [stems], the last winning, read from [source].
-  TomResourceHierarchy(List<String> stems, {required this.source})
-    : stems = List.unmodifiable(stems);
+  ///
+  /// [localized] false reads each stem without its locale chain: one file
+  /// per stem (`app_auth.json`, `config.yaml`), and one tree per context
+  /// path whatever the locale. Configuration and authorization files are
+  /// read so.
+  TomResourceHierarchy(
+    List<String> stems, {
+    required this.source,
+    this.localized = true,
+  }) : stems = List.unmodifiable(stems);
+
+  /// Whether each stem is read with its locale chain.
+  final bool localized;
 
   /// The stems, the last winning.
   final List<String> stems;
@@ -161,6 +172,7 @@ class TomResourceHierarchy {
   final TomResourceSource source;
 
   final Map<String, Future<TomResourceTree>> _trees = {};
+  final Map<String, TomResourceTree> _ready = {};
   final Map<String, Future<_Prepared>> _named = {};
 
   /// The tree for the [context] (by default [TomResourceContext.current]):
@@ -182,13 +194,35 @@ class TomResourceHierarchy {
     String? country,
     List<String> contextPath = const [],
   }) {
-    final cacheKey = '$language|${country ?? ''}|${contextPath.join('@')}';
+    final cacheKey = _cacheKey(language, country, contextPath);
     final cached = _trees[cacheKey];
     if (cached != null) return cached;
     final built = _build(language, country, List.unmodifiable(contextPath));
     _keep(_trees, cacheKey, built);
+    unawaited(
+      built.then<void>((tree) {
+        // A cache cleared while the tree was built does not take it.
+        if (identical(_trees[cacheKey], built)) _ready[cacheKey] = tree;
+      }, onError: (Object _) {}),
+    );
     return built;
   }
+
+  /// The tree for the [context] (by default [TomResourceContext.current])
+  /// when it has been built, or null: what a synchronous lookup reads.
+  TomResourceTree? treeFor({TomResourceContext? context}) {
+    final current = context ?? TomResourceContext.current;
+    return _ready[_cacheKey(
+      current.language,
+      current.country,
+      current.contextPath,
+    )];
+  }
+
+  String _cacheKey(String language, String? country, List<String> path) =>
+      localized
+      ? '$language|${country ?? ''}|${path.join('@')}'
+      : '|${path.join('@')}';
 
   /// Keeps [future] in [cache] under [key] until it fails: a failed build
   /// is not kept, so the next load tries again.
@@ -213,6 +247,7 @@ class TomResourceHierarchy {
   /// Forgets every tree built, so the next load reads the sources again.
   void clearCache() {
     _trees.clear();
+    _ready.clear();
     _named.clear();
   }
 
@@ -237,7 +272,7 @@ class TomResourceHierarchy {
     String? country,
     List<String> contextPath,
   ) async {
-    final chain = localeChain(language, country);
+    final chain = localized ? localeChain(language, country) : <String?>[null];
     final main = await _load(stemsFor(contextPath), chain);
     // Every named hierarchy a reference or a text names, and those they
     // name in turn, is loaded before anything is resolved.

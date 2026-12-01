@@ -1,9 +1,12 @@
 # Resources Module
 
-Typed, UI-bound access to the kernel **configuration** resources. A
-`TomProperty<T>` resolves a single config key to a typed value **once, at
-construction**, and caches it — handy for binding a config value to a field on
-a service or view-model.
+Typed, UI-bound access to the kernel **configuration** resources, and the
+Flutter source of the resource hierarchies. A `TomProperty<T>` resolves a
+single config key to a typed value **once, at construction**, and caches it —
+handy for binding a config value to a field on a service or view-model.
+`TomAssetResourceSource` reads resource files from an `AssetBundle`, so the
+kernel's providers load their texts and configuration from the application's
+assets.
 
 ## Table of Contents
 
@@ -13,6 +16,7 @@ a service or view-model.
 - [A Property Is a Snapshot](#a-property-is-a-snapshot)
 - [Structured Values](#structured-values)
 - [Core Components](#core-components)
+- [Resources from the Assets](#resources-from-the-assets)
 - [Limitations](#limitations)
 - [Dependencies](#dependencies)
 
@@ -28,6 +32,7 @@ a service or view-model.
 | `TomDoubleProperty` | class | `double` config property; a configured whole number widens — see [Resolution Rules](#resolution-rules). |
 | `TomBoolProperty` | class | `bool` config property. |
 | `TomPropertyException` | class | Both failures of a typed property, told apart by `key`. |
+| `TomAssetResourceSource` | class | Resource files from a Flutter `AssetBundle`: the asset source of `TomResourceHierarchy`. |
 
 Each reads from the application
 [`TomConfigResourceProvider`](../../tom_core_kernel/doc/resources/resources.md)
@@ -290,6 +295,30 @@ raises afterwards.
 path; `rootException` carries the `TypeError`, which is the only record of the
 value's actual runtime type — the message names only the type that was wanted.
 
+## Resources from the Assets
+
+`TomAssetResourceSource(bundle, root: 'assets/resources')` is a
+`TomResourceSource` over a Flutter `AssetBundle` (`rootBundle` in an
+application): a stem `forge_app` is read as
+`assets/resources/forge_app.json` (or `.yaml`, `.yml`), a file `mails/a.tpl`
+as `assets/resources/mails/a.tpl`.
+
+```dart
+final texts = await TomTextResourceProvider.fromHierarchy(
+  TomResourceHierarchy(
+    ['tom_default', 'forge_app'],
+    source: TomAssetResourceSource(rootBundle, root: 'assets/resources'),
+  ),
+);
+TomTextResourceProvider.setAppResourceProvider(texts);
+```
+
+An asset the bundle does not hold is no answer (a locale or context stem
+without a file): the bundle reports it as a `FlutterError`, which the source
+takes for "there is none". The structure of the trees — stems, locale chain,
+context stems, `@ref:` and the other directives — is the kernel's
+(`tom_core_kernel`'s `doc/resources/text_language.md`).
+
 ## Limitations
 
 - **Absent key without default throws `TomPropertyException`** naming the
@@ -326,5 +355,6 @@ value's actual runtime type — the message names only the type that was wanted.
 
 | Dependency | Kind | Imported by | For |
 | ---------- | ---- | ----------- | --- |
-| `tom_core_kernel` | package | every file | `TomConfigResourceProvider`, the provider every property reads from — resolution is a single `getObjectOrNull` call on the provider returned by its `getAppConfig()`, which an application populates with `setAppConfigProvider` |
-| [little_things](little_things.md) | module | every file | `TomClientException` |
+| `flutter` | package | `tom_asset_resource_source.dart` | `AssetBundle`, which the asset source reads from, and `FlutterError`, its answer for an absent asset |
+| `tom_core_kernel` | package | every file | `TomResourceSource`, which the asset source implements, and `TomConfigResourceProvider`, the provider every property reads from — resolution is a single `getObjectOrNull` call on the provider returned by its `getAppConfig()`, which an application populates with `setAppConfigProvider` |
+| [little_things](little_things.md) | module | `tom_properties.dart` | `TomClientException` |

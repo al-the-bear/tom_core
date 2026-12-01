@@ -1,3 +1,23 @@
+## 1.7.0
+
+### Added
+
+- **`TomYaml.loadHierarchy(stems)`**: a configuration of a base and its
+  overlays read as stems of a resource hierarchy without a locale chain, from
+  files under the working directory or any `TomResourceSource`. A later stem
+  wins per leaf; an overlay stem without a file is skipped; a missing base
+  throws `configuration.yaml.base_missing` naming the stem and the
+  source; `@ref:`, `@file:`, `@tree:`, `...`, `@remove` and context stems
+  apply. `${VAR:default}` is substituted from `environment` afterwards, and a
+  `commandLine` map is laid over the result last.
+
+### Removed
+
+- **`TomYaml.mergeInYamlFile`, `loadYamlFileIfPresent` and
+  `mergeInYamlFileIfPresent`**: overlays are the later stems of
+  `loadHierarchy`, which skips an absent overlay and stops on one that does
+  not parse. `loadYamlFile` stays for a single file.
+
 ## 1.6.0
 
 ### Changed

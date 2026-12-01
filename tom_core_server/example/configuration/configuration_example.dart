@@ -2,8 +2,9 @@
 ///
 /// Demonstrates the reflection-free surface: assembling the resource tree at
 /// startup, resolving typed properties with [TomConfig] (dotted paths,
-/// defaults, the `~` operator, obligatory-missing), loading and layering YAML
-/// files with `${VAR:default}` substitution via [TomYaml], and the boundary
+/// defaults, the `~` operator, obligatory-missing), loading YAML files with
+/// `${VAR:default}` substitution and layering them as stems via [TomYaml], and
+/// the boundary
 /// between the merged value map and the provider — steps 10 and 11 show that
 /// the environment reaches a configuration object's *fields* but not
 /// [TomConfig], and the one line that changes that. Steps 6 and 12 show the
@@ -28,6 +29,7 @@ library;
 
 import 'dart:io';
 
+import 'package:tom_core_kernel/tom_core_kernel_io.dart';
 import 'package:tom_core_server/tom_core_server.dart';
 
 import '../_support/check.dart';
@@ -118,11 +120,12 @@ database:
   // DB_HOST is unset, so the `:default` half of the placeholder is used.
   check(db['host'] == 'localhost', r'${VAR:default} falls back to the default');
 
-  // 8. mergeInYamlFile layers one file over a tree already built. The overwrite
-  //    is per LEAF, not per branch: the overlay names server.host alone and
-  //    server.port survives, which is what lets a per-environment file state
-  //    only its differences instead of restating every sibling to avoid losing
-  //    it. A branch the overlay never mentions is untouched entirely.
+  // 8. TomYaml.loadHierarchy reads a base and its overlays as stems, the
+  //    later winning. The overwrite is per LEAF, not per branch: the overlay
+  //    names server.host alone and server.port survives, which is what lets a
+  //    per-environment file state only its differences. An overlay stem with
+  //    no file is skipped (staging ships none); the command line is laid over
+  //    every file, last.
   final base = File('${dir.path}/base.yaml');
   await base.writeAsString('''
 server:
@@ -136,50 +139,33 @@ featureFlags:
 server:
   host: prod.internal
 ''');
-  final tree = <String, Object?>{};
-  TomYaml.mergeInYamlFile(tree, base.path);
-  TomYaml.mergeInYamlFile(tree, production.path);
+  final files = TomFileResourceSource(dir.path);
+  final tree = await TomYaml.loadHierarchy(
+    ['base', 'production', 'staging'],
+    source: files,
+    commandLine: {
+      'featureFlags': {'beta': true},
+    },
+  );
   final server = tree['server'] as Map;
   print('8. layered server.host/port  : ${server['host']}:${server['port']}');
   check(server['host'] == 'prod.internal', 'the overlay wins the key it names');
   check(server['port'] == 8080, 'a sibling the overlay omits survives');
   check(
-    (tree['featureFlags'] as Map)['beta'] == false,
-    'a branch the overlay never mentions is untouched',
+    (tree['featureFlags'] as Map)['beta'] == true,
+    'the command line is the last layer',
   );
 
-  //    An overlay that is not there THROWS rather than being skipped, which
-  //    matters because the usual reason to write this pattern is a set of
-  //    per-environment files of which only one is ever present.
-  var absentThrew = false;
+  //    The base itself is required: without it the boot stops, naming the
+  //    stem and where it was looked for.
+  var missingBase = false;
   try {
-    TomYaml.mergeInYamlFile(tree, '${dir.path}/staging.yaml');
-  } on PathNotFoundException catch (_) {
-    absentThrew = true;
+    await TomYaml.loadHierarchy(['absent', 'production'], source: files);
+  } on TomConfigurationException catch (e) {
+    missingBase = e.key == 'configuration.yaml.base_missing';
   }
-  check(absentThrew, 'an absent overlay throws rather than being skipped');
-  check(
-    server['host'] == 'prod.internal',
-    'the failed merge left the tree as it was',
-  );
-
-  //    mergeInYamlFileIfPresent is that pattern without the try: it forgives an
-  //    absent file, and only an absent file, so a malformed overlay still
-  //    throws instead of being reported as one that is not there. It answers
-  //    whether it applied, which is what lets a boot say which overlays it
-  //    found rather than leaving a reader to infer it from the settings.
-  final applied = TomYaml.mergeInYamlFileIfPresent(tree, production.path);
-  final skipped = TomYaml.mergeInYamlFileIfPresent(
-    tree,
-    '${dir.path}/staging.yaml',
-  );
-  print('8b. overlay applied/skipped  : $applied/$skipped');
-  check(applied, 'a present overlay reports that it applied');
-  check(!skipped, 'an absent overlay reports that it did not');
-  check(
-    server['host'] == 'prod.internal',
-    'the skipped overlay left the tree as it was',
-  );
+  print('8b. a missing base stops     : $missingBase');
+  check(missingBase, 'a missing base throws rather than being skipped');
 
   // 9. The .load constructor is the explicit-provider counterpart of step 1's
   //    hook: same deferred build, but scoped to this provider instead of

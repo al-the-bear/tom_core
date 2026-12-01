@@ -826,6 +826,7 @@ factory TomCatalogueAuthorization.fromJson(Map<String, dynamic> json)
 | Method | Return Type | Description |
 | ------ | ----------- | ----------- |
 | `load(String path, Future<String> Function(String path) read)` | `Future<TomCatalogueAuthorization>` | Reads the file with the target's own reader and parses it; faults name the file. |
+| `loadHierarchy(List<String> stems, {required TomResourceSource source, TomResourceContext? context})` | `Future<TomCatalogueAuthorization>` | Reads the file from `stems` of `source` as a resource hierarchy without a locale chain: a later stem wins (`<package>_auth`, then `{app}_auth`), `@ref:`, `@tree:`, `...` and `@remove` apply, and the context stems of `context` (default: the current one) follow. A directive that cannot be resolved throws `TomResourceStructureException`; a tree that is no authorization file throws `TomCatalogueAuthorizationException` naming the stems. |
 | `ownerOf(String path)` | `String?` | The nearest element above [path], or null. |
 
 #### Properties

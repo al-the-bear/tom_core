@@ -429,15 +429,13 @@ request (`TomResourceContext.run`) picks its own.
 Any other value that begins with `@` and a name and a colon (`@rfe:x`) is an
 error; other values that begin with `@` (`@D@…`, an e-mail address) are text.
 
-The three forms of the JSON module's `processTree` directive
-(`keyName@path@profile`) each have their form here, the profile being a named
-hierarchy:
+A named hierarchy also serves as a profile that other trees take parts of:
 
-| `processTree` | Here |
-| ------------- | ---- |
-| `"..."`: spread the subtree at `path` into the map, without overwriting | `"...": "@ref:path@stem"` |
-| `"@"`: the entry `keyName` of that subtree | `"keyName": "@ref:path.keyName@stem"` |
-| any other value: the whole subtree | `"keyName": "@ref:path@stem"` |
+| To take from the profile `stem` | Write |
+| ------------------------------- | ----- |
+| the entries of the subtree at `path`, the map's own keys winning | `"...": "@ref:path@stem"` |
+| one entry `keyName` of it | `"keyName": "@ref:path.keyName@stem"` |
+| the whole subtree | `"keyName": "@ref:path@stem"` |
 
 A tree is built whole or not at all. Every directive is resolved into a new
 tree; when one fails, the load throws a `TomResourceStructureException` and

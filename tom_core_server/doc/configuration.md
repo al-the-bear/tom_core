@@ -55,9 +55,9 @@ and serves to clients.
   - [Error keys](#error-keys)
 - [Loading YAML](#loading-yaml)
   - [Where the variables come from — and how a `.env` reaches them](#where-the-variables-come-from--and-how-a-env-reaches-them)
-  - [An overlay is a patch, not a replacement](#an-overlay-is-a-patch-not-a-replacement)
+  - [A base and its overlays are stems](#a-base-and-its-overlays-are-stems)
   - [A substituted value is a string](#a-substituted-value-is-a-string)
-  - [A missing file throws, unless you ask for the tolerant loader](#a-missing-file-throws-unless-you-ask-for-the-tolerant-loader)
+  - [A missing file](#a-missing-file)
 - [Feature Flags](#feature-flags)
   - [Defining the flags](#defining-the-flags)
   - [Reading a flag on the server](#reading-a-flag-on-the-server)
@@ -1609,14 +1609,17 @@ the same way.
 | `secrets.fetch.not_found` | a provider's `fetch` | The store holds nothing at the path. |
 | `secrets.fetch.failed` | a provider's `fetch`; `load`, `resolve` | Anything else a fetch fails with — a provider exception that is not a `TomSecretsException` is wrapped in this key, with the original as `rootException`. |
 | `configuration.feature_flags.invalid` | `TomFeatureFlagsServer.configure`, `TomServer.configureFeatureFlags` | The `featureFlags` value is not a map of flags, a flag key is malformed, a definition lacks `default`, a rule lacks `value`, a setting is unknown or a value has the wrong shape. `parameters` carries the `reason`, naming the flag; nothing is installed. |
+| `configuration.yaml.base_missing` | `TomYaml.loadHierarchy` | The first stem, the configuration's base, has no file in the source. `parameters` carries the `stem` and the `source`. |
 
 The provider libraries add their own `secrets.<store>.*` keys for their
 configuration and login failures; each lists them in its guide.
 
 ## Loading YAML
 
-`TomYaml` reads a YAML file into a clean JSON-like map and expands
-`${VAR}` / `${VAR:default}` placeholders from `Platform.environment`:
+`TomYaml` reads YAML configuration and expands `${VAR}` / `${VAR:default}`
+placeholders from `Platform.environment`. `loadYamlFile` reads one file;
+`loadHierarchy` reads a configuration of several files, a base and its
+overlays:
 
 ```dart
 // config.yaml:
@@ -1624,8 +1627,9 @@ configuration and login failures; each lists them in its guide.
 //     host: ${DB_HOST:localhost}
 //     port: ${DB_PORT:3306}
 final map = TomYaml.loadYamlFile('config.yaml');
-// or merge into an existing map:
-TomYaml.mergeInYamlFile(existing, 'config.yaml');
+
+// assets/config.yaml, then assets/config_dev.yaml over it:
+final config = await TomYaml.loadHierarchy(['assets/config', 'assets/config_dev']);
 ```
 
 A placeholder with no matching environment variable falls back to its `:default`
@@ -1641,7 +1645,10 @@ file can see:
 ```dart
 final environment = TomEnvFile.resolveEnvironment();   // OS env + ./.env
 final map = TomYaml.loadYamlFile('config.yaml', environment: environment);
-TomYaml.mergeInYamlFile(existing, 'overlay.yaml', environment: environment);
+final config = await TomYaml.loadHierarchy(
+  ['config', 'config_dev'],
+  environment: environment,
+);
 ```
 
 This parameter is the only route by which a `.env` file can reach a placeholder.
@@ -1656,31 +1663,47 @@ Docker Compose file moves the database and the server keeps dialling the default
 precedence `getDefaultValues` uses for config keys, so both halves of a boot read
 the same file the same way. (Docker Compose resolves the other way round.)
 
-### An overlay is a patch, not a replacement
+### A base and its overlays are stems
 
-`mergeInYamlFile` is one-sided: keys the file names overwrite what is already
-in the target, and keys it does not name survive. The merge **recurses into
-subtrees**, so naming one key of a branch replaces that key alone and leaves
-the branch's other keys standing:
+`loadHierarchy(stems)` reads each stem as one file (`config` is
+`config.yaml`, `.yml` or `.json`) from a source — files under the working
+directory by default, any `TomResourceSource` when one is passed — and merges
+them as a resource hierarchy without a locale chain
+(`tom_core_kernel`'s `doc/resources/text_language.md`, "Structure of the
+resources"):
 
-```yaml
-# base.yaml            # env.yaml (overlaid onto it)
-db:                    db:
-  host: localhost        host: db.prod.internal
-  port: 3306
-  pool: 20
-```
+- **A later stem wins, per leaf.** Naming one key of a branch replaces that
+  key alone and leaves the branch's other keys standing; a value or a list
+  replaces what is below it, and `@remove` deletes a key.
 
-```dart
-final config = TomYaml.loadYamlFile('base.yaml');
-TomYaml.mergeInYamlFile(config, 'env.yaml');
-// db.host = db.prod.internal   (overlaid)
-// db.port = 3306, db.pool = 20 (survive — not wiped by the partial branch)
-```
+  ```yaml
+  # base.yaml            # env.yaml (the next stem)
+  db:                    db:
+    host: localhost        host: db.prod.internal
+    port: 3306
+    pool: 20
+  ```
 
-This is what makes a per-environment file worth having: it states only its
-differences. Were the merge to replace branches wholesale, `env.yaml` above
-would silently drop `port` and `pool`.
+  ```dart
+  final config = await TomYaml.loadHierarchy(['base', 'env']);
+  // db.host = db.prod.internal   (overlaid)
+  // db.port = 3306, db.pool = 20 (survive — not wiped by the partial branch)
+  ```
+
+- **Only the first stem is required.** An overlay stem without a file is
+  skipped (a per-environment file the root environment does not ship); a
+  missing base throws a `TomConfigurationException`
+  (`configuration.yaml.base_missing`), naming the stem
+  and the source, because a missing base is almost always a wrong working
+  directory. A file that is there and does not parse stops the load: a
+  mistyped overlay is never reported as an absent one.
+- **References apply**: `@ref:`, `@file:`, `@tree:` and the `...` spread are
+  resolved, and the context stems of the current resource context follow
+  (`config@EU` after `config`, with `TomResourceContext.setHierarchy`).
+- **Then the environment, then the command line.** Placeholders are
+  substituted in the merged tree (in files read by `@tree:` too), and the
+  `commandLine` map is laid over everything last, so a command-line argument
+  wins over every file.
 
 ### A substituted value is a string
 
@@ -1702,54 +1725,18 @@ already go through (`TomArgs.convertToObjectMap`): `'3306'` for an `int`,
 `'2.5'` for a `double`, `'true'` for a `bool`. Text that is not of the wanted
 type is still `configuration.tom_config.property_type_mismatch`.
 
-### A missing file throws, unless you ask for the tolerant loader
+### A missing file
 
-The strict entry points read the file with no existence check, so an absent path
-surfaces as a `PathNotFoundException`. The file is required, not optional. The
-sibling loader in the same configuration pipeline does the opposite, and that is
-the trap — having met one, a reader has a reasonable and wrong expectation of
-the other:
+`loadYamlFile` reads the file with no existence check, so an absent path
+surfaces as a `PathNotFoundException`: the file is required. The sibling loader
+in the same configuration pipeline does the opposite, and that is the trap —
+having met one, a reader has a reasonable and wrong expectation of the other:
 
 | Loader | Absent file |
 | ------ | ----------- |
 | `TomEnvFile.read('.env')` | returns `{}` |
 | `TomYaml.loadYamlFile('config.yaml')` | throws `PathNotFoundException` |
-| `TomYaml.mergeInYamlFile(map, 'config.yaml')` | throws `PathNotFoundException` |
-| `TomYaml.loadYamlFileIfPresent('config.yaml')` | returns `null` |
-| `TomYaml.mergeInYamlFileIfPresent(map, 'config.yaml')` | returns `false` |
-
-The tolerant pair is what the layered overlay above needs, where the
-per-environment or per-locale file is genuinely optional and absence is the
-normal case:
-
-```dart
-for (final env in TomRuntime.getEnvironmentHierarchy()) {
-  final applied = TomYaml.mergeInYamlFileIfPresent(
-    tree,
-    'assets/config-resources_${env.env}.yaml',
-  );
-  if (!applied) tomLog.info('no overlay for ${env.env}');
-}
-```
-
-Two things about it are deliberate.
-
-**It forgives an absent file and nothing else.** A file that is there and does
-not parse still throws. That is the difference between the tolerant loader and
-the bare `catch` it replaces: a `catch (e)` around the load also swallows a
-syntax error and reports it as absence, so a mistyped overlay goes on being
-skipped and the settings in it silently never apply — which reads, from the
-outside, exactly like a setting that was never written.
-
-**It says whether the file was there** — `null` versus a map,
-`false` versus `true`. An overlay that never applied is precisely what an
-operator hunting a setting with no effect needs to be told, and a loader that
-answers `{}` for both an absent file and an empty one cannot tell them.
-
-The strict pair remains the right choice for a file the process cannot run
-without: an asset that ships with the package and is missing at boot is almost
-always a wrong working directory, and a tolerant load turns that into a server
-started with no configuration whose first symptom appears several layers later.
+| `TomYaml.loadHierarchy(['config', …])` | the base throws `configuration.yaml.base_missing`; a later stem is skipped |
 
 ## Feature Flags
 

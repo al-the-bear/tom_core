@@ -1,3 +1,11 @@
+## 1.6.0
+
+### Changed
+
+- **`TomCtr` texts read named hierarchies** (`@{key@stem}`) of the installed
+  text provider (`TomTextResourceProvider.getHierarchyTextOrNull`, kernel
+  1.8.0).
+
 ## 1.5.0
 
 ### Text resources

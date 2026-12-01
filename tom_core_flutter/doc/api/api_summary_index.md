@@ -15,7 +15,7 @@ the kernel API) and adds the Flutter-specific surface documented here.
 | Little Things | [api_summary_little_things.md](api_summary_little_things.md) | Client-side exception types (`TomClientException`, `TomClientUIException`). |
 | Observing | [api_summary_observing.md](api_summary_observing.md) | Kernel-observable → Flutter bridges (`TomObservingWidget`, `ValueListenableObserver`). |
 | Preferences | [api_summary_preferences.md](api_summary_preferences.md) | Device-stored preferences (`TomDevicePreferences`, per-platform stores) and the account store's client (`TomUserPreferencesClient`). |
-| Resources | [api_summary_resources.md](api_summary_resources.md) | Typed config properties (`TomProperty` and typed subclasses). |
+| Resources | [api_summary_resources.md](api_summary_resources.md) | Typed config properties (`TomProperty` and typed subclasses) and the asset source of the resource hierarchies. |
 | Runtime | [api_summary_runtime.md](api_summary_runtime.md) | Compile-time platform selection (`clientPlatformUtils`). |
 | Security | [api_summary_security.md](api_summary_security.md) | The client second-factor flow (`Tom2FAFlowPanel`, `Tom2FAFlowController`), its pluggable mechanism registry, the shipped TOTP mechanism, and the code-scanner contract (`TomCodeScanner`) an application implements over its camera plugin. |
 
@@ -80,6 +80,7 @@ the kernel API) and adds the Flutter-specific surface documented here.
 | `TomDoubleProperty` | class | `double` config property. |
 | `TomBoolProperty` | class | `bool` config property. |
 | `TomPropertyException` | class | Both failures of a typed property, told apart by `key`. |
+| `TomAssetResourceSource` | class | Resource files from a Flutter `AssetBundle`, the asset source of the kernel's resource hierarchies. |
 
 ### Runtime (`lib/src/tomclient/runtime/`)
 
@@ -129,6 +130,7 @@ the kernel API) and adds the Flutter-specific surface documented here.
 | `Tom2FAFlowController` | Security |
 | `Tom2FAFlowPanel` | Security |
 | `Tom2FATexts` | Security |
+| `TomAssetResourceSource` | Resources |
 | `TomBadCertificatePolicy` | Runtime |
 | `TomBaseClientConfiguration` | Configuration |
 | `TomBoolProperty` | Resources |

@@ -1,13 +1,18 @@
 import 'dart:io';
 
 import 'package:tom_core_kernel/tom_core_kernel.dart';
+import 'package:tom_core_kernel/tom_core_kernel_io.dart';
 
 import 'package:yaml/yaml.dart';
 
+import 'tom_config.dart';
+
 /// Utility class for loading and processing YAML configuration files.
 ///
-/// Provides methods to load YAML files with automatic environment variable
-/// substitution using the `${VAR_NAME}` or `${VAR_NAME:default}` syntax.
+/// [loadYamlFile] reads one file; [loadHierarchy] reads a configuration of
+/// several files (a base and its overlays) as a resource hierarchy. Both
+/// substitute environment variables written `${VAR_NAME}` or
+/// `${VAR_NAME:default}`.
 ///
 /// Substitution runs *after* the YAML parser has assigned types and writes its
 /// expansion back into the tree as text, so a substituted value is always a
@@ -19,7 +24,6 @@ class TomYaml {
   /// Loads a YAML file and returns it as a Map, substituting environment
   /// variables.
   ///
-  /// This is the class's only loader; [mergeInYamlFile] is one line over it.
   /// Values are expanded from [environment] — [Platform.environment] when it is
   /// omitted — and support placeholders like `${VAR_NAME}` or
   /// `${VAR_NAME:default}`.
@@ -44,9 +48,8 @@ class TomYaml {
   /// Throws a [PathNotFoundException] if [filename] does not exist. Note the
   /// contrast with the sibling loader in the same configuration pipeline:
   /// `TomEnvFile.read` returns an empty map for an absent file, where this one
-  /// throws. For an overlay that may legitimately be absent use
-  /// [loadYamlFileIfPresent], which tolerates that one condition and nothing
-  /// else.
+  /// throws. Overlays that may legitimately be absent are the later stems of
+  /// [loadHierarchy].
   static Map<String, Object?> loadYamlFile(
     String filename, {
     Map<String, String>? environment,
@@ -58,85 +61,54 @@ class TomYaml {
     return cleanMap;
   }
 
-  /// Loads a YAML file with [loadYamlFile] and merges it into [result].
+  /// Loads the configuration of [stems] as a resource hierarchy, without a
+  /// locale chain: each stem is one file (`config.yaml` for `config`), and
+  /// each overlay is a later stem that wins
+  /// (`['assets/config', 'assets/config_dev', 'assets/config_local']`).
   ///
-  /// The load *is* [loadYamlFile] — same normalisation, same substitution from
-  /// [environment], same [PathNotFoundException] for an absent [filename]. See
-  /// there for the placeholder syntax and for what [environment] is for; for an
-  /// overlay that may legitimately be absent, see [mergeInYamlFileIfPresent].
+  /// The files are read from [source] (default: files under the working
+  /// directory) and resolved as every resource tree is: maps merge key by
+  /// key, a value or a list replaces, `@remove` deletes, `@ref:`, `@file:`,
+  /// `@tree:` and the `...` spread are resolved, and the context stems of
+  /// [context] (default: the current one) follow
+  /// (`TomResourceContext.setHierarchy`). Then `${VAR}` and
+  /// `${VAR:default}` are substituted from [environment]
+  /// ([Platform.environment] when omitted; see [loadYamlFile]), and
+  /// [commandLine] is laid over the result last, so a command-line argument
+  /// wins over every file.
   ///
-  /// The merge is one-sided: keys from [filename] overwrite those already in
-  /// [result], and keys only in [result] survive. Because the load is an
-  /// argument to the merge it completes first, so a throw leaves [result]
-  /// untouched — an overlay never half-applies.
-  ///
-  /// It **recurses into subtrees**, so the overwrite is per leaf rather than
-  /// per branch: a file naming `db.host` alone replaces that key and leaves the
-  /// `db` branch's other keys standing. That is what lets a per-environment
-  /// file state only its differences instead of restating every sibling
-  /// setting to avoid losing it.
-  static void mergeInYamlFile(
-    Map<String, Object?> result,
-    String filename, {
+  /// Only the first stem is required: an overlay stem without a file is
+  /// skipped (`config_prod` when production ships none), while a missing
+  /// base throws a [TomConfigurationException]
+  /// (`configuration.yaml.base_missing`) naming the stem and the
+  /// source. A file that does not parse, or a directive that cannot be
+  /// resolved, throws as well (`TomResourceStructureException`), and
+  /// nothing is merged.
+  static Future<Map<String, Object?>> loadHierarchy(
+    List<String> stems, {
+    TomResourceSource? source,
     Map<String, String>? environment,
-  }) {
-    mergeMapsOneSided(result, loadYamlFile(filename, environment: environment));
-  }
-
-  /// Loads [filename] with [loadYamlFile], or returns `null` when there is no
-  /// such file.
-  ///
-  /// The tolerant half of the pair. Everything [loadYamlFile] does it does —
-  /// normalisation, substitution from [environment] — and the *only* condition
-  /// it forgives is that the file is not there. A file that exists and does not
-  /// parse still throws, which is the whole point: a bare `catch` around
-  /// [loadYamlFile] reports a YAML syntax error as an absent overlay, so a
-  /// mistyped file goes on being skipped and the settings in it silently never
-  /// apply.
-  ///
-  /// `null` rather than an empty map, so a caller can tell an absent overlay
-  /// from an empty one. An overlay that never applied is exactly what an
-  /// operator hunting a setting that had no effect needs to be told, and a
-  /// method that returns `{}` for both cannot tell them.
-  ///
-  /// This is the shape the layered-overlay pattern needs: a per-environment or
-  /// per-locale file of which only one of the candidates is ever present is the
-  /// normal case, not the error case.
-  static Map<String, Object?>? loadYamlFileIfPresent(
-    String filename, {
-    Map<String, String>? environment,
-  }) {
-    try {
-      return loadYamlFile(filename, environment: environment);
-    } on PathNotFoundException {
-      // Caught rather than pre-empted with `existsSync`, which asks the
-      // question a moment before the answer is used and can be overtaken
-      // between the two. This asks it by attempting the read.
-      return null;
+    Map<String, Object?>? commandLine,
+    TomResourceContext? context,
+  }) async {
+    final files = source ?? TomFileResourceSource();
+    final tree = await TomResourceHierarchy(
+      stems,
+      source: files,
+      localized: false,
+    ).load(context: context);
+    if (stems.isNotEmpty && await files.loadTree(stems.first, null) == null) {
+      throw TomConfigurationException(
+        'configuration.yaml.base_missing',
+        'The configuration base "${stems.first}" (.yaml, .yml or .json) is '
+            'not in ${files.name}. Run from the directory it is read '
+            'relative to.',
+        parameters: {'stem': stems.first, 'source': files.name},
+      );
     }
-  }
-
-  /// Merges [filename] into [result] with [mergeInYamlFile] if there is such a
-  /// file, and reports whether there was.
-  ///
-  /// The tolerant half of the merging pair, over [loadYamlFileIfPresent]: an
-  /// absent [filename] leaves [result] untouched and returns `false`, and every
-  /// other failure — a syntax error above all — still throws. See
-  /// [mergeInYamlFile] for what the merge does, and [loadYamlFileIfPresent] for
-  /// why absence is the only forgiven condition.
-  ///
-  /// The `bool` is the overlay's own answer to "did you apply?". A boot that
-  /// asks every environment in a hierarchy for an overlay can say which ones it
-  /// found, instead of leaving a reader to infer it from the settings that took
-  /// effect.
-  static bool mergeInYamlFileIfPresent(
-    Map<String, Object?> result,
-    String filename, {
-    Map<String, String>? environment,
-  }) {
-    final overlay = loadYamlFileIfPresent(filename, environment: environment);
-    if (overlay == null) return false;
-    mergeMapsOneSided(result, overlay);
-    return true;
+    final result = Map<String, Object?>.from(deepCopyJsonTree(tree.values));
+    substituteEnvVars(result, environment ?? Platform.environment);
+    if (commandLine != null) mergeMapsOneSided(result, commandLine);
+    return result;
   }
 }

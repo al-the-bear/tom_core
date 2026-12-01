@@ -1,3 +1,41 @@
+## 1.8.0
+
+### Added
+
+- **The providers over a resource hierarchy:**
+  `TomTextResourceProvider.fromHierarchy` and
+  `TomConfigResourceProvider.fromHierarchy`. Lookups stay synchronous and
+  read the tree of the current context when it has been built, else the
+  application's; `prepare` loads a context's tree (a server request awaits it
+  under `TomResourceContext.run`); `hierarchy` and `tree` say what a provider
+  reads. A change of the application's context (`setLocale`,
+  `setApplication`, `setHierarchy`) bumps `appResourcesRevision`, loads the
+  new tree and bumps it again when the tree is there; a tree that cannot be
+  built is logged and the previous one stays. Texts render through the
+  engine, with named hierarchies answered by `getHierarchyTextOrNull` (which
+  `TomTexts` and the engine's default lookup pass on); configuration values
+  are never rendered. `from(map)` stays.
+- **`TomResourceHierarchy(localized: false)`**: one file per stem and one tree
+  per context path, for configuration and authorization files;
+  **`treeFor`** answers a built tree synchronously.
+- **`TomFileResourceSource`** (`package:tom_core_kernel/tom_core_kernel_io.dart`):
+  resource files under a directory. It is not exported from the
+  platform-neutral barrel, so the user-interface surface does not reach
+  `dart:io`.
+- **`TomCatalogueAuthorization.loadHierarchy(stems, source:)`**: the
+  authorization file read from stems without a locale chain
+  (`<package>_auth`, `{app}_auth`, context stems), with `@ref:`, `@tree:`,
+  `...` and `@remove`.
+
+### Removed
+
+- **`processTree` and `TomJsonDirectiveException`** (the `json` module). The
+  structural resolver replaces them, the profile being a named hierarchy:
+  `"...": "@ref:path@stem"` for the spread, `"keyName": "@ref:path.keyName@stem"`
+  for the single key, `"keyName": "@ref:path@stem"` for the whole subtree
+  (`doc/resources/text_language.md`, "Structure of the resources"). The last
+  state is archived in `tom_archived/code/261201_process-tree`.
+
 ## 1.7.0
 
 ### Added

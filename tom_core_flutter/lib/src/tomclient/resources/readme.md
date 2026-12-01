@@ -3,7 +3,8 @@
 > **Attribution.** The Tom Framework is developed by Peter Nicolai Alexis Kyaw.
 > These packages are BSD-3-Clause licensed and internal (`publish_to: none`).
 
-Typed, eagerly-resolved configuration values. A `TomProperty<T>` reads its value
+Typed, eagerly-resolved configuration values, and the Flutter source of the
+kernel's resource hierarchies. A `TomProperty<T>` reads its value
 from the kernel `TomConfigResourceProvider` **once at construction** and caches
 it; read it back with `get()` or the `~` operator.
 
@@ -17,6 +18,7 @@ it; read it back with `get()` or the `~` operator.
 | `TomDoubleProperty` | `TomProperty<double>`. A configured whole number widens, since no config file can say "double"; it does not narrow and does not parse. |
 | `TomBoolProperty` | `TomProperty<bool>`. |
 | `TomPropertyException` | Raised from the constructor when resolution fails. One type, two `key` codes: `resources.property.not_configured` (absent or `null`-valued, no default — the message says which) and `resources.property.type_mismatch` (present, uncastable — `rootException` holds the `TypeError`). |
+| `TomAssetResourceSource` | The asset source of the kernel's resource hierarchies: resource files read from a Flutter `AssetBundle` under a root folder (`assets/resources/forge_app.json`), an absent asset answered as none. |
 
 ## Quick start
 

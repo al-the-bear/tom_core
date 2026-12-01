@@ -12,6 +12,10 @@
 /// other holder of the same guard file — other tasks, isolates and processes
 /// alike. See `doc/little_things.md`, "Guarding a file against a second
 /// writer".
+///
+/// And the file source of the resource hierarchies,
+/// [TomFileResourceSource]: a `TomResourceHierarchy` reading `<stem>.json`
+/// or `.yaml` files from a directory. See `doc/resources/resources.md`.
 library;
 
 export 'src/tombase/little_things/file_mutex.dart'
@@ -20,3 +24,6 @@ export 'src/tombase/little_things/file_mutex.dart'
         tomWithFileLockAsync,
         tomFileLockPath,
         tomFileLockStaleAfter;
+
+export 'src/tombase/resources/tom_file_resource_source.dart'
+    show TomFileResourceSource;

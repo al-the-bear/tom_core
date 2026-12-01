@@ -64,7 +64,7 @@ class TomResourceContext {
   /// ends the chain at that level. Announced like [setApplication].
   static void setHierarchy(List<String> names) {
     _hierarchy = List.unmodifiable(names);
-    TomTextResourceProvider.notifyAppResourcesChanged();
+    TomTextResourceProvider.contextChanged();
   }
 
   /// The values, by name. Unmodifiable.
@@ -114,15 +114,17 @@ class TomResourceContext {
   /// and the country are kept unless [values] names them.
   ///
   /// Announces the change like a new text bundle
-  /// ([TomTextResourceProvider.notifyAppResourcesChanged]), so texts that
-  /// read the context are rendered again.
+  /// ([TomTextResourceProvider.contextChanged]), so texts that read the
+  /// context are rendered again; an installed provider over a hierarchy
+  /// loads the tree of the new context and announces it once more when it
+  /// is there.
   static void setApplication(Map<String, Object?> values) {
     _application = {
       for (final name in const [languageName, countryName])
         if (_application[name] != null) name: _application[name],
       ...values,
     };
-    TomTextResourceProvider.notifyAppResourcesChanged();
+    TomTextResourceProvider.contextChanged();
   }
 
   /// Sets the application's language and country (`setLocale('de', 'CH')`);
@@ -134,7 +136,7 @@ class TomResourceContext {
       languageName: language,
       countryName: country,
     }..removeWhere((name, value) => value == null);
-    TomTextResourceProvider.notifyAppResourcesChanged();
+    TomTextResourceProvider.contextChanged();
   }
 
   /// Runs [body] with [values] laid over the current context. The values are

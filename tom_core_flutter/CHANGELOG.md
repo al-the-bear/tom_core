@@ -1,3 +1,16 @@
+## 1.4.0
+
+### Added
+
+- **`TomAssetResourceSource`**: the asset source of the kernel's resource
+  hierarchies, reading resource files from a Flutter `AssetBundle` under a
+  root folder; an asset the bundle does not hold is no answer.
+
+### Changed
+
+- **The two-factor texts read named hierarchies** (`@{key@stem}`) of the
+  installed text provider.
+
 ## 1.3.0
 
 ### Changed

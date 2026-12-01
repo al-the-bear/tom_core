@@ -113,6 +113,7 @@ class TomCtr {
     key: key,
     params: params,
     lookup: _provider.getTextOrNull,
+    hierarchyLookup: _provider.getHierarchyTextOrNull,
   );
 
   /// Resolves a required text resource.

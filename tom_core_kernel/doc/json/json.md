@@ -35,7 +35,6 @@ This module provides utilities for working with JSON data structures in Dart, in
 | ---- | ---- | ------- |
 | `TomJsonSerializable` | abstract class | `toJson()` contract for reflectable objects. |
 | `TomJsonCycleException` | class | Raised when a tree walk meets a value that refers back to one of its own ancestors. |
-| `TomJsonDirectiveException` | class | Raised when a profile directive cannot be resolved by `processTree`. |
 | `TomJsonPathException` | class | Raised when a dot-separated path cannot be resolved against a tree. |
 
 The JSON utilities module consists of three files:
@@ -314,7 +313,7 @@ signature is `void Function(String key, String value, Map location)`, so there
 is no shape other than `String` it could be handed. A directive vocabulary
 designed around map- or list-valued keys is therefore one this function cannot
 deliver, however well the names match; express such a directive as a string
-value, the way `processTree` does.
+value.
 
 ##### Lists are walked per element
 
@@ -416,100 +415,6 @@ missing.
 
 `getPathFromTree` inherits all of this, and wraps a terminal `null` like any
 other non-map value, giving `{name: null}`.
-
-#### `processTree(tree, provider)`
-
-Processes profile-based references in configuration trees.
-
-Keys matching the pattern `keyName@path@profileName` are resolved using the provider function.
-
-##### A directive key is the whole key
-
-The match is anchored: the key must be *entirely* three non-empty
-`@`-separated parts. A key with a fourth part is not resolved against its first
-three — the shape is either the documented one or it is not a directive at all.
-
-A key that does not match is an ordinary key and is left untouched.
-`user@example.com` is a map key, and so are `@scope/package@1.0.0` and the
-timezoned module's own `@D@2024-06-14T15:00:00.000Z_+09:00_Asia/Tokyo`; all
-carry `@` without meaning a directive.
-
-The one exception is a key carrying **three or more** `@`. A directive uses
-exactly two, so a third can only be a separator too many — no ordinary string in
-this framework reaches three. Such a key throws a `TomJsonDirectiveException`
-(`json.directive.malformed_key`) naming it and
-restating the expected form, rather than being silently skipped, because a
-skipped directive is an injection the caller believes happened and did not.
-
-**Value Directives:**
-- `"..."` - Spread resolved data into current map
-- `"@"` - Replace with value at same key from resolved data
-- Other - Replace with entire resolved structure
-
-##### The `"@"` directive needs the key it names
-
-`"@"` takes the value the provider returned *under the same key*, so
-`wanted@path@profile: "@"` needs a provider result containing `wanted`. When it
-is absent, `processTree` throws a `TomJsonDirectiveException`
-(`json.directive.unresolved_key`) naming the directive key, the
-resolved path, the profile, and the keys the provider did return — enough to see
-whether the provider looked in the wrong place or the profile is simply missing
-the entry.
-
-A provider result containing the key with a `null` value is a value like any
-other and is assigned; only an **absent** key is a failure. This is the same
-present-vs-absent distinction `getObjectFromTree` and `makeCleanJsonMap` draw.
-
-##### A provider's failure is the caller's failure
-
-Whatever the provider throws propagates **unaltered** — same type, same message,
-same stack trace. A provider that resolves through `getObjectFromTree` throws a
-path exception; the caller catches *that*, on its own type, rather than
-recovering it by substring-matching a wrapper's message. An `Error` stays an
-`Error` too, so a bug in the provider is still distinguishable from a
-resolution failure.
-
-Nothing is wrapped around it, and that is deliberate rather than an omission.
-The only context a wrapper could add is the directive key and its value — but
-the key is exactly the concatenation of the three arguments the provider was
-just called with, and the value is the directive, which the provider never sees
-and which plays no part in the call that failed. So the wrapper had nothing to
-contribute and two things to lose. A provider whose own errors need to name the
-profile being resolved should say so itself; `processTree` will not paraphrase
-it.
-
-Every directive in the tree is resolved before any is applied, so a failure
-leaves the tree exactly as it was passed — the operation does not half-complete,
-and a caller that catches can retry with a corrected provider on the same tree.
-That holds for a provider failure too: a directive resolved earlier in the same
-call is discarded rather than written.
-
-##### A resolved directive's key is consumed
-
-The key that asked for a value is removed from its map once the value is
-written. A directive is an *instruction*; one that has been carried out is not
-part of the configuration it produced. Left in place it would travel with the
-resolved tree into everything downstream — an encode, a diff against the
-unresolved document, a re-merge — each of which would see the instruction beside
-its own result.
-
-```dart
-final tree = {'database@services.db@production': '@'};
-processTree(tree, provider);
-// tree == {'database': {...}}   — not {'database@services.db@production': '@', 'database': {...}}
-```
-
-The consequence worth naming is **idempotence**: resolving an already-resolved
-tree calls the provider for nothing, because there is no directive left to
-resolve. A provider is typically a vault read, a file load or a token mint, so
-running one a second time is at best wasted work and at worst a repeated side
-effect.
-
-Removal happens with the write rather than with the resolution, so the
-collect-before-apply guarantee above covers it too: a failure leaves every
-directive key exactly where it was. It also settles the one case where the order
-shows: a spread whose provider echoes the directive key back cannot resurrect
-it, which would otherwise leave a key the next resolution would act on again.
 
 #### `makeCleanJsonMap(map)`
 
@@ -749,7 +654,7 @@ final jsonString = jsonEncode(safeData);
 | ---------- | ---- | ----------- | --- |
 | `dart:convert` | dart | `pretty_json.dart` | The `JsonEncoder` behind the formatters |
 | `tom_basics` | package | `map_merge_and_process.dart` | `tomLog`, for the reports listed below |
-| [little_things](../little_things/little_things.md) | module | `map_merge_and_process.dart` | `TomException`, the base of `TomJsonPathException` and `TomJsonDirectiveException` |
+| [little_things](../little_things/little_things.md) | module | `map_merge_and_process.dart` | `TomException`, the base of `TomJsonPathException` and `TomJsonCycleException` |
 
 `json_serializable.dart` imports nothing — the interface is plain Dart. Note
 that `map_merge_and_process.dart` does *not* use `dart:convert`:
@@ -762,27 +667,19 @@ the module does not compile without `tom_basics`.
 
 ### What the module throws
 
-Three families, so a caller can tell them apart by type instead of by reading
+Two families, so a caller can tell them apart by type instead of by reading
 the message, and can catch this module's failures without catching every other
-`Exception` on the stack. All three derive from `TomException`.
+`Exception` on the stack. Both derive from `TomException`.
 
 | Type | Error key | Raised when |
 | ---- | --------- | ----------- |
 | `TomJsonPathException` | `json.path.missing_key` | A path names a key that is not there. `parameters`: `path`, `key`, `position`. |
 | `TomJsonPathException` | `json.path.not_a_subtree` | A segment before the last holds a scalar or `null`, so there is nothing to descend into. `parameters`: `path`, `key`, `position`, `holds`. |
-| `TomJsonDirectiveException` | `json.directive.malformed_key` | A key carries three or more `@`, so it cannot be an ordinary key, but is not the three-part directive shape either. `parameters`: `key`. |
-| `TomJsonDirectiveException` | `json.directive.unresolved_key` | A `"@"` directive's provider returned no entry under the directive's own key. `parameters`: `key`, `path`, `profile`, `providerKeys`. |
 | `TomJsonCycleException` | `json.tree.cycle` | A tree walk met a value that refers back to one of its own ancestors. `parameters`: `path` (dotted, with list indices as `[i]`), `segment`. |
 
 The split is not cosmetic: a path failure is usually a typo in a caller's path,
-a directive failure usually a provider looking in the wrong place, and the two
-are answered by different people. A cycle says something about the input
-document rather than about a path or a directive in it — whatever was handed in
-is a graph, not a tree — so it is a third type again.
-
-A failure raised by a `processTree` provider is none of these and is not
-wrapped in one — it propagates with its own type, message and stack trace. See
-*A provider's failure is the caller's failure*.
+while a cycle says something about the input document — whatever was handed in
+is a graph, not a tree.
 
 ### Cycles
 

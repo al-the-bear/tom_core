@@ -63,6 +63,7 @@ The Resources module provides singleton-based resource management for applicatio
 | `TomResourceSource` | class | Where resource trees and files come from, asynchronously: `loadTree(stem, locale)` and `loadFile(path)`; `chain` asks several in order. |
 | `TomMemoryResourceSource` | class | Resource files held in memory, by path: trees or texts. |
 | `TomChainedResourceSource` | class | Several sources asked in order; the first that has a tree or file answers it. |
+| `TomFileResourceSource` | class | Resource files under a directory (`dart:io`); exported from `tom_core_kernel_io.dart`, not from the platform-neutral barrel. |
 | `TomResourceDocument` | class | A tree a source loaded, with its file and source. |
 | `TomResourceFile` | class | A file a source loaded: its text, path and source. |
 | `TomResourceHierarchy` | class | An ordered list of stems, each with its locale chain and context stems, merged into one resolved tree per locale and context path. |
@@ -609,6 +610,49 @@ tree.textAt('dialog.ok');
   reference is [text_language.md](text_language.md#structure-of-the-resources).
 - The tree is kept per locale and context path; a failure throws a
   `TomResourceStructureException` and keeps nothing.
+- **Sources** that ship: `TomMemoryResourceSource` (tests, trees built in
+  code), `TomFileResourceSource` (a directory, from
+  `package:tom_core_kernel/tom_core_kernel_io.dart`) and, in
+  `tom_core_flutter`, `TomAssetResourceSource` (a Flutter `AssetBundle`).
+- **Configuration and authorization** read their stems without a locale
+  chain (`localized: false`): one file per stem, one tree per context path.
+
+#### The providers over a hierarchy
+
+The application's providers are built over a hierarchy instead of a map:
+
+```dart
+final texts = await TomTextResourceProvider.fromHierarchy(
+  TomResourceHierarchy(['tom_default', 'forge_app'], source: source),
+);
+TomTextResourceProvider.setAppResourceProvider(texts);
+
+final config = await TomConfigResourceProvider.fromHierarchy(
+  TomResourceHierarchy(['config', 'config_local'], source: source, localized: false),
+);
+TomConfigResourceProvider.setAppConfigProvider(config);
+```
+
+- **Lookups stay synchronous.** They read the tree of the current context
+  when it has been built, else the application's tree.
+- **A change of the application's context** (`TomResourceContext.setLocale`,
+  `setApplication`, `setHierarchy`) bumps `appResourcesRevision` at once,
+  loads the new tree, and bumps it again when the tree is there. Until then
+  the previous tree answers, so a screen never falls back to raw keys; a tree
+  that cannot be built is logged and the previous one stays.
+- **A request under its own context** (`TomResourceContext.run`) awaits
+  `provider.prepare()` before it reads.
+- **Texts render through the engine**; named hierarchies
+  (`@{key@tom_default}`) are answered by `getHierarchyTextOrNull`, which the
+  readers pass on. **Configuration values are never rendered**: a `${…}` in a
+  configuration value is just characters.
+- `from(map)` stays, for tests and for a bundle built in code; assigning
+  `resources` replaces a hierarchy with a map.
+
+The authorization file is read the same way:
+`TomCatalogueAuthorization.loadHierarchy(['files_auth', 'forge_app_auth'],
+source: source)` merges a package's file and the application's, with the
+context stems of a dealer or tenant after them.
 
 | Error key | Raised when |
 | --------- | ----------- |
@@ -908,8 +952,9 @@ placeholder.
 
 | Dependency | Kind | Imported by | For |
 | ---------- | ---- | ----------- | --- |
-| `dart:async` | dart | `tom_resource_context.dart`, `tom_resource_hierarchy.dart`, `tom_text_formats.dart` | `Zone` and `runZoned`, which carry a request's context values; `unawaited` for the date data, which loads at once, and for the cache of built trees |
+| `dart:async` | dart | `tom_resource_context.dart`, `tom_resource_hierarchy.dart`, `tom_resource_provider.dart`, `tom_text_formats.dart` | `Zone` and `runZoned`, which carry a request's context values; `unawaited` for the date data, which loads at once, for the cache of built trees, and for a provider's tree loaded after a context change |
 | `dart:convert` | dart | `tom_resource_source.dart`, `tom_text_functions.dart` | `jsonEncode` and `utf8` for the `json` and `cutBytes` functions; `jsonDecode` for a source's JSON files |
+| `dart:io` | dart | `tom_file_resource_source.dart` | reading resource files from a directory; the library is exported only from `tom_core_kernel_io.dart`, so the platform-neutral barrel and the user-interface surface do not reach it |
 | `intl` | package | `tom_text_formats.dart` | the locale data of the `number`, `currency`, `percent`, `date`, `time` and `dateTime` functions |
 | `meta` | package | `tom_resource_context.dart`, `tom_resource_provider.dart`, `tom_text_functions.dart`, `tom_text_template.dart` | `@visibleForTesting` only; no runtime behaviour |
 | `timezone` | package | `tom_text_formats.dart` | `TZDateTime`, the value `zone` and `now` answer: an instant shown in a zone |

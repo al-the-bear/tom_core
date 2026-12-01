@@ -24,6 +24,7 @@ loader functions.
   - [TomResourceSource](#tomresourcesource)
   - [TomMemoryResourceSource](#tommemoryresourcesource)
   - [TomChainedResourceSource](#tomchainedresourcesource)
+  - [TomFileResourceSource](#tomfileresourcesource)
   - [TomResourceDocument](#tomresourcedocument)
   - [TomResourceFile](#tomresourcefile)
   - [TomResourceHierarchy](#tomresourcehierarchy)
@@ -34,13 +35,17 @@ loader functions.
 
 ## Overview
 
-Sources: `lib/src/tombase/resources/tom_resource_context.dart`,
+Sources: `lib/src/tombase/resources/tom_file_resource_source.dart`,
+`lib/src/tombase/resources/tom_resource_context.dart`,
 `lib/src/tombase/resources/tom_resource_hierarchy.dart`,
 `lib/src/tombase/resources/tom_resource_provider.dart`,
 `lib/src/tombase/resources/tom_resource_source.dart`,
 `lib/src/tombase/resources/tom_text_functions.dart`,
 `lib/src/tombase/resources/tom_text_template.dart`,
 `lib/src/tombase/resources/tom_texts.dart`.
+
+`TomFileResourceSource` is exported from `package:tom_core_kernel/tom_core_kernel_io.dart`, the
+library of what needs `dart:io`.
 
 This module provides two process-wide singleton providers. `TomTextResourceProvider`
 stores and retrieves text-based resources (localized strings, UI labels, error
@@ -117,7 +122,8 @@ TomTextScriptScope
 
 TomResourceSource   (abstract)
   ├── TomMemoryResourceSource
-  └── TomChainedResourceSource
+  ├── TomChainedResourceSource
+  └── TomFileResourceSource   (tom_core_kernel_io.dart)
 
 TomResourceDocument
 
@@ -180,12 +186,16 @@ TomTextResourceProvider.from(Map<String, dynamic> resources)
 | `getAppResources` | `static TomTextResourceProvider getAppResources()` | Returns the installed application-wide provider. Throws `TomResourceException` (`resources.text_provider.not_installed`) if `setAppResourceProvider` has not run. |
 | `notifyAppResourcesChanged` | `static void notifyAppResourcesChanged()` | Bumps `appResourcesRevision`. Call after mutating the installed provider's `resources` map in place. A manual contract by design: `resources` hands out the live map, because a read-only view would either leave nested values writable or, as a deep copy, drop the element type of stored collections. |
 | `clearAppResourceProvider` | `@visibleForTesting static void clearAppResourceProvider()` | Returns the process to the un-bootstrapped state. Does not bump `appResourcesRevision` — there is no bundle left for observers to re-derive from. |
+| `fromHierarchy` | `static Future<TomTextResourceProvider> fromHierarchy(TomResourceHierarchy hierarchy, {TomResourceContext? context})` | A provider over `hierarchy`, with the tree of `context` (default: the current one) loaded. Lookups read the tree of the current context when it has been built, else the application's. A change of the application's context loads the new tree and bumps `appResourcesRevision` once it is there; a request under a context of its own awaits `prepare` first. |
+| `contextChanged` | `@internal static void contextChanged()` | Called by `TomResourceContext` when the application's context changed: bumps `appResourcesRevision`, and the installed text and configuration providers over hierarchies load the new context's tree (the text provider announcing it again); a tree that fails is logged and the previous one stays. |
 
 #### Properties
 
 | Property | Type | Description |
 | -------- | ---- | ----------- |
-| `resources` | `Map<String, dynamic>` | The map containing all text resources, possibly nested for dot-notation access. Assigning a new map to the *installed* provider bumps `appResourcesRevision`; in-place mutation cannot be detected. |
+| `resources` | `Map<String, dynamic>` | The map containing all text resources, possibly nested for dot-notation access; for a provider over a hierarchy, the tree of the current context. Assigning a new map replaces the hierarchy and, on the *installed* provider, bumps `appResourcesRevision`; in-place mutation cannot be detected. |
+| `hierarchy` | `TomResourceHierarchy?` | The hierarchy the provider reads, or `null` for one built from a map. |
+| `tree` | `TomResourceTree?` | The tree the lookups read now, or `null` for one built from a map. |
 
 #### Methods
 
@@ -197,6 +207,8 @@ TomTextResourceProvider.from(Map<String, dynamic> resources)
 | `getObjectOrNull` | `Object? getObjectOrNull(String s)` | Returns the value at path `s` (any type), or `null` if not found. |
 | `getText` | `String getText(String s)` | Returns the String value at path `s`, or the key `s` itself if not found. |
 | `getTextOrNull` | `String? getTextOrNull(String s)` | Returns the String value at path `s`, or `null` if not found. |
+| `getHierarchyTextOrNull` | `String? getHierarchyTextOrNull(String key, String stem)` | The text at `key` of the named hierarchy `stem` (`@{key@stem}`), or `null`; always `null` for a provider built from a map. The readers (`TomTexts`, `TomCtr`, the engine's default) pass it as `hierarchyLookup`. |
+| `prepare` | `Future<TomResourceTree?> prepare({TomResourceContext? context})` | Loads the tree for `context` (default: the current one), so lookups under it read it; `null` for a provider built from a map. Throws `TomResourceStructureException` for a tree that cannot be built. |
 
 ### TomConfigResourceProvider
 
@@ -249,17 +261,20 @@ TomConfigResourceProvider.from(Map<String, dynamic> resources)
 | `setAppConfigProvider` | `static void setAppConfigProvider(TomConfigResourceProvider provider)` | Installs `provider` as the application-wide configuration provider. Announces nothing — no configuration revision exists, and `appResourcesRevision` is not bumped; reads after the call see the new provider, values captured earlier do not. |
 | `clearAppConfigProvider` | `@visibleForTesting static void clearAppConfigProvider()` | Returns the process to the un-bootstrapped state. |
 | `getAppConfig` | `static TomConfigResourceProvider getAppConfig()` | Returns the installed application-wide provider. Throws `TomResourceException` (`resources.config_provider.not_installed`) if `setAppConfigProvider` has not run. |
+| `fromHierarchy` | `static Future<TomConfigResourceProvider> fromHierarchy(TomResourceHierarchy hierarchy, {TomResourceContext? context})` | A provider over `hierarchy` (typically `localized: false`), with the tree of `context` loaded; chosen per context as for the text provider. A change of the application's context loads the new tree; nothing is announced. |
 
 #### Properties
 
 | Property | Type | Description |
 | -------- | ---- | ----------- |
-| `resources` | `Map<String, dynamic>` | The map containing all configuration values, possibly nested for dot-notation access. |
+| `resources` | `Map<String, dynamic>` | The map containing all configuration values, possibly nested for dot-notation access; for a provider over a hierarchy, the tree of the current context. Assigning a map replaces the hierarchy. Values are never rendered as texts. |
+| `hierarchy` | `TomResourceHierarchy?` | The hierarchy the provider reads, or `null` for one built from a map. |
 
 #### Methods
 
 | Method | Signature | Description |
 | ------ | --------- | ----------- |
+| `prepare` | `Future<TomResourceTree?> prepare({TomResourceContext? context})` | Loads the tree for `context` (default: the current one); `null` for a provider built from a map. |
 | `exists` | `bool exists(String s)` | Whether any value exists at path `s` (flat key or dot path). |
 | `getObject` | `Object getObject(String s)` | Returns the value at path `s` (any type), or the key `s` itself — **as a `String`** — if not found. A direct `as int` therefore throws on a miss, and so does `as int?`. |
 | `getObjectOrNull` | `Object? getObjectOrNull(String s)` | Returns the value at path `s` (any type), or `null` if not found. The accessor to cast: `getObjectOrNull('api.timeout') as int? ?? 5000`. |
@@ -488,6 +503,19 @@ Several sources asked in order; the first that has a tree or file answers.
 | constructor | `TomChainedResourceSource(List<TomResourceSource> sources)` | The chain, the first asked first. |
 | `sources` | `final List<TomResourceSource> sources` | The sources; unmodifiable. |
 
+### TomFileResourceSource
+
+Exported from `package:tom_core_kernel/tom_core_kernel_io.dart`, never from the
+platform-neutral barrel. Resource files under a directory: a stem
+`config/app` is read as `<root>/config/app.json` (or `.yaml`, `.yml`), a file
+`mails/a.tpl` as `<root>/mails/a.tpl`. An absent file is no answer (`null`);
+every other failure is raised.
+
+| Member | Signature | Description |
+| ------ | --------- | ----------- |
+| constructor | `TomFileResourceSource([String root = '.', String? name])` | The files under `root`; `name` defaults to `files:<root>`. |
+| `root` | `final String root` | The directory paths are read relative to. |
+
 ### TomResourceDocument
 
 A tree a source loaded: `tree` (`Map<String, dynamic>`), `file` (`String`, the
@@ -510,12 +538,14 @@ deletes; then the `@` directives are resolved. A failure throws a
 
 | Member | Signature | Description |
 | ------ | --------- | ----------- |
-| constructor | `TomResourceHierarchy(List<String> stems, {required TomResourceSource source})` | The stems, the last winning. |
+| constructor | `TomResourceHierarchy(List<String> stems, {required TomResourceSource source, bool localized = true})` | The stems, the last winning. |
+| `localized` | `final bool localized` | Whether each stem is read with its locale chain. `false` reads one file per stem and builds one tree per context path whatever the locale: configuration and authorization files. |
 | `stems` | `final List<String> stems` | The stems; unmodifiable. |
 | `source` | `final TomResourceSource source` | Where trees and files come from. |
 | `load` | `Future<TomResourceTree> load({TomResourceContext? context})` | The tree for the context's language, country and context path (default `TomResourceContext.current`); built on first use and kept. |
 | `loadFor` | `Future<TomResourceTree> loadFor({required String language, String? country, List<String> contextPath = const []})` | The tree for that locale and context path; built on first use and kept. Named hierarchies are kept per locale chain. |
 | `stemsFor` | `List<String> stemsFor(List<String> contextPath)` | The stems read for `contextPath`, in order. |
+| `treeFor` | `TomResourceTree? treeFor({TomResourceContext? context})` | The tree for the context (default: the current one) when it has been built, else `null`: what a synchronous lookup reads. |
 | `clearCache` | `void clearCache()` | Forgets every tree built, named hierarchies included. |
 | `localeChain` | `static List<String?> localeChain(String language, String? country)` | `[null, language, language_COUNTRY]`, the reference first. |
 

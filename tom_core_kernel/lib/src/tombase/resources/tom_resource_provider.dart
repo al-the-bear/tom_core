@@ -36,12 +36,16 @@ library;
 // Imports
 // =============================================================================
 
+import 'dart:async';
+
 import 'package:meta/meta.dart';
 import 'package:tom_basics/tom_basics.dart';
 
 import '../json/map_merge_and_process.dart';
 import '../little_things/exception_base.dart';
 import '../observable/tom_observable_objects.dart';
+import 'tom_resource_context.dart';
+import 'tom_resource_hierarchy.dart';
 
 // =============================================================================
 // Exceptions
@@ -369,6 +373,17 @@ class TomTextResourceProvider {
     appResourcesRevision | (~appResourcesRevision) + 1;
   }
 
+  /// Called by [TomResourceContext] when the application's context (its
+  /// language, country, values or context hierarchy) changed: announces the
+  /// change, and an installed provider over a hierarchy loads the tree of
+  /// the new context and announces it again once it is there.
+  @internal
+  static void contextChanged() {
+    notifyAppResourcesChanged();
+    _resourceProvider?._backing?.reload(notifyAppResourcesChanged);
+    TomConfigResourceProvider._configProvider?._backing?.reload(() {});
+  }
+
   /// Sets the application-wide text resource provider instance.
   ///
   /// Use this method to replace the default provider with a custom
@@ -449,6 +464,8 @@ class TomTextResourceProvider {
 
   Map<String, dynamic> _resources = {};
 
+  _HierarchyBacking? _backing;
+
   /// The map containing all text resources.
   ///
   /// Resources can be nested maps, with values accessed using dot notation.
@@ -471,9 +488,13 @@ class TomTextResourceProvider {
   /// cast its owner writes. A contract that is half enforced is harder to rely
   /// on than one that is stated, so the map stays live and the rule stays
   /// written down: here, on [appResourcesRevision], and in the module docs.
-  Map<String, dynamic> get resources => _resources;
+  ///
+  /// A provider over a hierarchy answers the tree of the current context
+  /// ([hierarchy]); assigning a map replaces the hierarchy with it.
+  Map<String, dynamic> get resources => _backing?.values ?? _resources;
 
   set resources(Map<String, dynamic> value) {
+    _backing = null;
     _resources = value;
     // Only the installed provider defines the application-wide bundle;
     // populating a not-yet-installed one (including from a constructor body)
@@ -512,6 +533,44 @@ class TomTextResourceProvider {
   /// [resources] - The pre-populated resource map.
   TomTextResourceProvider.from(Map<String, dynamic> resources)
     : _resources = resources;
+
+  TomTextResourceProvider._over(TomResourceHierarchy hierarchy)
+    : _backing = _HierarchyBacking(hierarchy);
+
+  /// A provider over [hierarchy], with the tree of [context] (default: the
+  /// current one) loaded.
+  ///
+  /// Lookups read the tree of the current context when it has been built,
+  /// else the application's. A change of the application's context
+  /// (`TomResourceContext.setLocale`, `setApplication`, `setHierarchy`)
+  /// loads the new tree and bumps [appResourcesRevision] once it is there.
+  /// Code running under a context of its own (a server request in
+  /// `TomResourceContext.run`) awaits [prepare] first.
+  static Future<TomTextResourceProvider> fromHierarchy(
+    TomResourceHierarchy hierarchy, {
+    TomResourceContext? context,
+  }) async {
+    final provider = TomTextResourceProvider._over(hierarchy);
+    await provider._backing!.prepare(context: context, forApplication: true);
+    return provider;
+  }
+
+  /// The hierarchy the provider reads, or null for one built from a map.
+  TomResourceHierarchy? get hierarchy => _backing?.hierarchy;
+
+  /// The tree the lookups read now, or null for a provider built from a map.
+  TomResourceTree? get tree => _backing?.current;
+
+  /// Loads the tree for [context] (default: the current one), so the
+  /// lookups made under it read it. Answers null for a provider built from
+  /// a map, which has nothing to load.
+  Future<TomResourceTree?> prepare({TomResourceContext? context}) async =>
+      _backing?.prepare(context: context);
+
+  /// The text at [key] of the named hierarchy [stem] (`@{key@stem}`), or
+  /// null; always null for a provider built from a map.
+  String? getHierarchyTextOrNull(String key, String stem) =>
+      _backing?.current?.textAt(key, stem: stem);
 
   // ---------------------------------------------------------------------------
   // Instance Methods
@@ -761,8 +820,20 @@ class TomConfigResourceProvider {
 
   /// The map containing all configuration values.
   ///
-  /// Configuration can be nested maps, with values accessed using dot notation.
-  Map<String, dynamic> resources = {};
+  /// Configuration can be nested maps, with values accessed using dot
+  /// notation. A provider over a hierarchy answers the tree of the current
+  /// context; assigning a map replaces the hierarchy with it. Configuration
+  /// values are never rendered as texts: a `${…}` in one is just characters.
+  Map<String, dynamic> get resources => _backing?.values ?? _resources;
+
+  set resources(Map<String, dynamic> value) {
+    _backing = null;
+    _resources = value;
+  }
+
+  Map<String, dynamic> _resources = {};
+
+  _HierarchyBacking? _backing;
 
   // ---------------------------------------------------------------------------
   // Constructors
@@ -793,7 +864,32 @@ class TomConfigResourceProvider {
   /// Creates a new configuration provider from an existing map.
   ///
   /// [resources] - The pre-populated configuration map.
-  TomConfigResourceProvider.from(this.resources);
+  TomConfigResourceProvider.from(Map<String, dynamic> resources)
+    : _resources = resources;
+
+  TomConfigResourceProvider._over(TomResourceHierarchy hierarchy)
+    : _backing = _HierarchyBacking(hierarchy);
+
+  /// A provider over [hierarchy] (typically read without a locale chain,
+  /// `localized: false`), with the tree of [context] (default: the current
+  /// one) loaded. See [TomTextResourceProvider.fromHierarchy] for how a
+  /// context's tree is chosen.
+  static Future<TomConfigResourceProvider> fromHierarchy(
+    TomResourceHierarchy hierarchy, {
+    TomResourceContext? context,
+  }) async {
+    final provider = TomConfigResourceProvider._over(hierarchy);
+    await provider._backing!.prepare(context: context, forApplication: true);
+    return provider;
+  }
+
+  /// The hierarchy the provider reads, or null for one built from a map.
+  TomResourceHierarchy? get hierarchy => _backing?.hierarchy;
+
+  /// Loads the tree for [context] (default: the current one); null for a
+  /// provider built from a map.
+  Future<TomResourceTree?> prepare({TomResourceContext? context}) async =>
+      _backing?.prepare(context: context);
 
   // ---------------------------------------------------------------------------
   // Instance Methods
@@ -863,4 +959,60 @@ class TomConfigResourceProvider {
   ///
   /// Returns the value if found (can be any type), or null if not found.
   Object? getObjectOrNull(String s) => _resolveObjectOrNull(resources, s);
+}
+
+// =============================================================================
+// The hierarchy behind a provider
+// =============================================================================
+
+/// The trees a provider built over a [TomResourceHierarchy] reads.
+///
+/// A lookup is synchronous and a tree is built asynchronously, so a lookup
+/// reads the tree of the current context when it has been built
+/// ([TomResourceHierarchy.treeFor]) and the application's tree otherwise:
+/// the one [prepare] loaded for the application's context. A server request
+/// running under its own context (`TomResourceContext.run`) awaits
+/// [prepare] first; a client's locale switch loads the new tree in the
+/// background and is announced when it is there.
+class _HierarchyBacking {
+  _HierarchyBacking(this.hierarchy);
+
+  final TomResourceHierarchy hierarchy;
+
+  /// The application's tree: what a lookup reads while the current
+  /// context's tree is not built.
+  TomResourceTree? application;
+
+  TomResourceTree? get current => hierarchy.treeFor() ?? application;
+
+  Map<String, dynamic> get values => current?.values ?? const {};
+
+  /// Loads the tree for [context] (default: the current one). The first
+  /// tree loaded, and every tree loaded for the application's context,
+  /// becomes [application].
+  Future<TomResourceTree> prepare({
+    TomResourceContext? context,
+    bool forApplication = false,
+  }) async {
+    final tree = await hierarchy.load(context: context);
+    if (application == null || forApplication) application = tree;
+    return tree;
+  }
+
+  /// After a change of the application's context: loads its tree in the
+  /// background, then runs [announce]. A tree that fails to build is
+  /// reported and the previous one stays.
+  void reload(void Function() announce) {
+    unawaited(
+      prepare(forApplication: true).then<void>(
+        (_) => announce(),
+        onError: (Object error, StackTrace stack) {
+          tomLog.error(
+            'The resources for the new context could not be loaded; the '
+            'previous ones stay: $error',
+          );
+        },
+      ),
+    );
+  }
 }

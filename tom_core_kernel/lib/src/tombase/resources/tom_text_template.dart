@@ -224,8 +224,9 @@ class TomTextTemplate {
   /// - [params] are the parameters the code passes.
   /// - [lookup] finds the texts imports name; by default the application's
   ///   [TomTextResourceProvider], when one is installed. [hierarchyLookup]
-  ///   finds those of a named hierarchy (`@{key@tom_default}`); without it
-  ///   such an import is an error (`hierarchy_unavailable`).
+  ///   finds those of a named hierarchy (`@{key@tom_default}`), by default
+  ///   the application's provider's when [lookup] is not given; without
+  ///   one such an import is an error (`hierarchy_unavailable`).
   /// - [context] is the resource context, by default
   ///   [TomResourceContext.current]; [language] overrides its language and
   ///   [country] its country. A [language] other than the context's drops
@@ -249,7 +250,8 @@ class TomTextTemplate {
         language == null || language == resourceContext.language;
     final run = _Run(
       lookup: lookup ?? _applicationLookup(),
-      hierarchyLookup: hierarchyLookup,
+      hierarchyLookup:
+          hierarchyLookup ?? (lookup == null ? _applicationHierarchy() : null),
       context: resourceContext.values,
       language: language ?? resourceContext.language,
       country: country ?? (sameLanguage ? resourceContext.country : null),
@@ -293,6 +295,11 @@ class TomTextTemplate {
       valueToText: valueToText,
     );
   }
+
+  static TomTextHierarchyLookup? _applicationHierarchy() =>
+      TomTextResourceProvider.isAppResourceProviderInstalled
+      ? TomTextResourceProvider.getAppResources().getHierarchyTextOrNull
+      : null;
 
   static TomTextLookup? _applicationLookup() =>
       TomTextResourceProvider.isAppResourceProviderInstalled

@@ -55,10 +55,11 @@
 /// ```
 ///
 /// Getting that directory wrong is a caught error rather than a puzzle: the
-/// three assets the boot cannot work without are loaded through
-/// [mergeRequiredYaml], which names the absolute path it tried and the
-/// directory it resolved against. Only the per-environment overlay may be
-/// missing — see [mergeOptionalYaml].
+/// configuration base is read by [configLoaderFunction], which names the stem
+/// it did not find, and the other assets the boot cannot work without are
+/// loaded through [mergeRequiredYaml], which names the absolute path it tried
+/// and the directory it resolved against. Only the per-environment overlays
+/// may be missing.
 ///
 /// This file is also the reflection-generation root (`build.yaml`): the generator
 /// follows its import graph to discover every `@tomReflector` / `@tomComponent`
@@ -201,7 +202,10 @@ void initializeRuntime(List<String> args) {
 
 /// The base configuration asset — required; the boot has no configuration
 /// without it.
-const String configResourcesAsset = 'assets/config-resources_default.yaml';
+const String configResourcesStem = 'assets/config-resources_default';
+
+/// The base configuration file, [configResourcesStem] as YAML.
+const String configResourcesAsset = '$configResourcesStem.yaml';
 
 /// The datasource asset — required; the boot has no database without it.
 const String datasourcesAsset = 'assets/datasources_default.yaml';
@@ -210,21 +214,23 @@ const String datasourcesAsset = 'assets/datasources_default.yaml';
 /// unconditionally, so without it the file columns have nowhere to put bytes.
 const String blobStoresAsset = 'assets/blobstores_default.yaml';
 
-/// Loads [configResourcesAsset] plus the active environment overlay
-/// (`_<env>.yaml`); env/`.env`/args win on top inside the base config.
-///
-/// The base is required and the overlay is not, which is the whole of the
-/// difference between [mergeRequiredYaml] and [mergeOptionalYaml]: every
-/// environment in the hierarchy is asked for an overlay, and the root one
-/// (`prod`) ships none.
-Map<String, dynamic> configLoaderFunction() {
-  final result = <String, dynamic>{};
-  mergeRequiredYaml(result, configResourcesAsset);
-  for (final env in TomRuntime.getEnvironmentHierarchy()) {
-    mergeOptionalYaml(result, 'assets/config-resources_${env.env}.yaml');
-  }
-  return result;
-}
+/// The stems of the configuration, the later winning: the base
+/// [configResourcesStem] and an overlay per environment of the hierarchy
+/// (`assets/config-resources_<env>.yaml`), of which the root (`prod`) ships
+/// none.
+List<String> configurationStems() => [
+  configResourcesStem,
+  for (final env in TomRuntime.getEnvironmentHierarchy())
+    'assets/config-resources_${env.env}',
+];
+
+/// Loads the configuration of [configurationStems] with `TomYaml.loadHierarchy`
+/// (`${VAR:default}` substitution included); env/`.env`/args win on top inside
+/// the base config. The base is required: without it the boot stops, naming
+/// the stem. An environment without an overlay is skipped, while an overlay
+/// that is there and does not parse stops the boot.
+Future<Map<String, dynamic>> configLoaderFunction() =>
+    TomYaml.loadHierarchy(configurationStems());
 
 /// Loads [datasourcesAsset] (with `${VAR:default}` substitution).
 Map<String, dynamic> datasourceLoaderFunction() {
@@ -268,29 +274,15 @@ void mergeRequiredYaml(Map<String, dynamic> into, String path) {
   _mergeYaml(into, path);
 }
 
-/// Merges [path] into [into] if it exists, and reports whether it did.
-///
-/// Only the per-environment overlay may be absent: [configLoaderFunction] asks
-/// every environment in the hierarchy for one, and the root (`prod`) ships
-/// none. A wrong working directory does not reach this function undiagnosed —
-/// the required base asset is loaded first and throws.
-///
-/// The framework answers this, rather than a local `existsSync` guard, so that
-/// the tolerance stays narrow: `mergeInYamlFileIfPresent` forgives an absent
-/// file and nothing else, so an overlay that is *there* and does not parse
-/// still stops the boot instead of being skipped as though it were missing.
-bool mergeOptionalYaml(Map<String, dynamic> into, String path) =>
-    TomYaml.mergeInYamlFileIfPresent(into, path);
-
 void _mergeYaml(Map<String, dynamic> into, String path) {
   mergeMapsOneSided(into, TomYaml.loadYamlFile(path));
 }
 
 /// Installs the config-resource provider so the configuration can read the loaded
 /// `config-resources_*.yaml` keys.
-void initializeServerResources() {
+Future<void> initializeServerResources() async {
   TomServerConfigResourceProvider.setServerConfigProvider(
-    TomServerConfigResourceProvider.from(configLoaderFunction()),
+    TomServerConfigResourceProvider.from(await configLoaderFunction()),
   );
 }
 
@@ -315,7 +307,7 @@ Future<void> main(List<String> args) async {
   // Every advanced_* runtime registers the identical mapping at boot.
   registerProjectRoleVocabulary();
   initializeRuntime(args);
-  initializeServerResources();
+  await initializeServerResources();
 
   final configuration = AppServerConfiguration(args);
 

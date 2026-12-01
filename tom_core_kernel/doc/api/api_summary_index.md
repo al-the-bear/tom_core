@@ -155,14 +155,12 @@ declarations are omitted.
 | `getPathFromTree` | function | Resolves a dotted path from a tree, wrapping a non-map terminal (`null` included) under a supplied name. |
 | `getObjectFromTree` | function | Resolves an object at a dotted path, returning `null` for a present-and-null key and throwing only for an absent one. |
 | `lookupObjectInTree` | function | The same walk as `getObjectFromTree`, reporting a path it cannot resolve as `found: false` instead of throwing — for a lenient caller to whom a miss is an answer. |
-| `processTree` | function | Applies `@`-directive processing to a tree; the key pattern is anchored to exactly three parts, and both a malformed directive key and a `"@"` whose key the provider did not return throw a named `Exception`. |
 | `makeCleanJsonMap` | function | Normalizes a map into a clean JSON map, converting `TomJsonSerializable` values. |
 | `substituteEnvVars` | function | Substitutes `${VAR}` references in a tree; an empty environment value counts as unset. |
 | `prettyJson` | function | Indent-formats a JSON string. |
 | `prettyJsonLine` | function | Single-line pretty JSON. |
 | `indentEncoder` | final | Shared two-space `JsonEncoder`. |
 | `TomJsonCycleException` | class | Raised when a tree walk meets a value that refers back to one of its own ancestors. |
-| `TomJsonDirectiveException` | class | Raised when a profile directive cannot be resolved by `processTree`. |
 | `TomJsonPathException` | class | Raised when a dot-separated path cannot be resolved against a tree. |
 
 ### Little Things (`lib/src/tombase/little_things/`)
@@ -343,6 +341,7 @@ declarations are omitted.
 | `TomResourceSource` | class | Where resource trees and files come from, asynchronously; `chain` asks several in order. |
 | `TomMemoryResourceSource` | class | Resource files held in memory, by path. |
 | `TomChainedResourceSource` | class | Several sources asked in order; the first answer wins. |
+| `TomFileResourceSource` | class | Resource files under a directory (`dart:io`); exported from `tom_core_kernel_io.dart`. |
 | `TomResourceDocument` | class | A tree a source loaded, with its file and source. |
 | `TomResourceFile` | class | A file a source loaded. |
 | `TomResourceHierarchy` | class | Stems with their locale chain and context stems, merged into one resolved tree per locale and context path. |

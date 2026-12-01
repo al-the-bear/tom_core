@@ -439,23 +439,23 @@ alike:
 
 | Asset | If absent |
 | ----- | --------- |
-| `assets/config-resources_default.yaml` | `mergeRequiredYaml` throws |
+| `assets/config-resources_default.yaml` | `configLoaderFunction` throws `configuration.yaml.base_missing` |
 | `assets/datasources_default.yaml` | `mergeRequiredYaml` throws |
-| `assets/config-resources_<env>.yaml` | `mergeOptionalYaml` skips it and says so |
+| `assets/config-resources_<env>.yaml` | skipped |
 
-The overlay has to be optional because the hierarchy loop asks *every*
-environment for one and the root environment (`prod`) ships none — so
-"if present" is the correct rule there and only there. `mergeOptionalYaml` is
-`TomYaml.mergeInYamlFileIfPresent`, which forgives an absent file and nothing
-else: an overlay that is there and does not parse still stops the boot rather
-than being skipped as though it were missing. It returns whether it applied, so
-"there is no overlay for this environment" is an answer rather than an
-inference. Applying it to the other
-two is what made a wrong working directory hard to diagnose: the server started
-with no configuration and no datasource, said nothing, and surfaced a connection
-or missing-key error much further along. The throw names the absolute path it
-tried and the directory it resolved against, which is the pair a reader needs to
-see that the `cd` was wrong. `test/boot_assets_test.dart` pins both halves,
+The configuration is read with `TomYaml.loadHierarchy` as stems: the base, then
+an overlay per environment of the hierarchy, the later winning per leaf. The
+overlay has to be optional because the boot asks *every* environment for one
+and the root environment (`prod`) ships none — so "if present" is the correct
+rule there and only there. Only an absent overlay is forgiven: an overlay that
+is there and does not parse still stops the boot rather than being skipped as
+though it were missing. Making the base or the datasources optional is what
+made a wrong working directory hard to diagnose: the server started with no
+configuration and no datasource, said nothing, and surfaced a connection or
+missing-key error much further along. The base's error names the stem and where
+it was looked for; the datasources' names the absolute path it tried and the
+directory it resolved against, which is the pair a reader needs to see that the
+`cd` was wrong. `test/boot_assets_test.dart` pins both halves,
 including the fact that the root environment has no overlay file — the premise
 the optional branch rests on.
 
@@ -785,9 +785,10 @@ parses the seeded grants and the README's matrix. One loader each, because two
 copies would be free to disagree about what the artifacts say — which is the
 drift these suites exist to catch.
 
-`config_assets.dart` merges with `TomYaml.mergeInYamlFile` — the loader and the
-merge `bin/server_start.dart` itself uses — rather than with `Map.addAll`, which
-replaces a whole branch where the real merge overwrites per leaf. The two agree
+`config_assets.dart` reads the assets with `TomYaml.loadHierarchy` — the loader
+and the merge `bin/server_start.dart` itself uses — rather than with
+`Map.addAll`, which replaces a whole branch where the real merge overwrites per
+leaf. The two agree
 on today's assets only because `app` has a single key, and a test that merged
 differently from the boot would be asserting about a configuration the server
 never assembles.

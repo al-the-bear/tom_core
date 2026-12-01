@@ -46,6 +46,9 @@ library;
 
 import 'dart:convert';
 
+import '../resources/tom_resource_context.dart';
+import '../resources/tom_resource_hierarchy.dart';
+import '../resources/tom_resource_source.dart';
 import 'access_controls.dart';
 import 'resource_role_authorization.dart';
 import 'tom_authorization.dart';
@@ -604,6 +607,37 @@ class TomCatalogueAuthorization {
       return TomCatalogueAuthorization.fromJson(json);
     } on TomCatalogueAuthorizationException catch (e) {
       throw TomCatalogueAuthorizationException('$path: ${e.path}', e.message);
+    }
+  }
+
+  /// Reads the authorization file from the [stems] of [source], merged as
+  /// a resource hierarchy without a locale chain: a later stem wins, and
+  /// `@ref:`, `@tree:`, the `...` spread, `@remove` and the context stems of
+  /// [context] (default: the current one) apply, as they do for texts. A
+  /// package's `<package>_auth.json` can thus be followed by the
+  /// application's `{app}_auth.json`, and a dealer's `{app}_auth@4711.json`
+  /// after both.
+  ///
+  /// Throws a `TomResourceStructureException` for a directive that cannot
+  /// be resolved, and a [TomCatalogueAuthorizationException] naming the
+  /// stems for a file that is no authorization file.
+  static Future<TomCatalogueAuthorization> loadHierarchy(
+    List<String> stems, {
+    required TomResourceSource source,
+    TomResourceContext? context,
+  }) async {
+    final tree = await TomResourceHierarchy(
+      stems,
+      source: source,
+      localized: false,
+    ).load(context: context);
+    try {
+      return TomCatalogueAuthorization.fromJson(tree.values);
+    } on TomCatalogueAuthorizationException catch (e) {
+      throw TomCatalogueAuthorizationException(
+        '${stems.join(' + ')}: ${e.path}',
+        e.message,
+      );
     }
   }
 

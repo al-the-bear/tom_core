@@ -1,7 +1,7 @@
 # Tom Core Flutter API Reference: Resources Module
 
 Typed, eagerly-resolved configuration properties read from the kernel config
-resource providers.
+resource providers, and the asset source of the kernel's resource hierarchies.
 
 ## Table of Contents
 
@@ -13,13 +13,15 @@ resource providers.
   - [TomIntProperty](#tomintproperty)
   - [TomDoubleProperty](#tomdoubleproperty)
   - [TomBoolProperty](#tomboolproperty)
+  - [TomAssetResourceSource](#tomassetresourcesource)
 - [Exceptions](#exceptions)
   - [TomPropertyException](#tompropertyexception)
 - [Global Functions and Constants](#global-functions-and-constants)
 
 ## Overview
 
-Source: `lib/src/tomclient/resources/tom_properties.dart`.
+Sources: `lib/src/tomclient/resources/tom_asset_resource_source.dart`,
+`lib/src/tomclient/resources/tom_properties.dart`.
 
 A `TomProperty<T>` reads its value for `key` from the application
 `TomConfigResourceProvider` **once, at construction**, and caches it. The value
@@ -81,6 +83,9 @@ TomProperty<T>
     ├── TomIntProperty      (T = int)
     ├── TomDoubleProperty   (T = double)
     └── TomBoolProperty     (T = bool)
+
+TomResourceSource (kernel)
+    └── TomAssetResourceSource
 
 TomException (kernel)
     └── TomClientException
@@ -182,6 +187,21 @@ A `TomProperty` holding a `bool` config value.
 TomBoolProperty(String key)
 TomBoolProperty.withDefault(String key, bool value)
 ```
+
+### TomAssetResourceSource
+
+Resource files from a Flutter `AssetBundle`: a stem `forge_app` is read as
+`<root>/forge_app.json` (or `.yaml`, `.yml`), a file `mails/a.tpl` as
+`<root>/mails/a.tpl`. An asset the bundle does not hold is no answer (`null`);
+the bundle reports it as a `FlutterError`.
+
+| Member | Signature | Description |
+| ------ | --------- | ----------- |
+| constructor | `TomAssetResourceSource(AssetBundle bundle, {String root = 'assets'})` | The assets of `bundle` under `root`. |
+| `bundle` | `final AssetBundle bundle` | The bundle the assets are read from (`rootBundle` in an application). |
+| `root` | `final String root` | The asset folder paths are read relative to; empty for the bundle's root. |
+| `name` | `String get name` | `assets:<root>`, the name errors use. |
+| `loadFile` | `Future<TomResourceFile?> loadFile(String path)` | The asset at `<root>/<path>`, or `null`. |
 
 ## Exceptions
 
