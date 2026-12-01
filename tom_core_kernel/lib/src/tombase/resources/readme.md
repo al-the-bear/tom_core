@@ -44,7 +44,9 @@ parameter, `#{name}` a value of the resource context (`TomResourceContext`),
 (`TomTextFunctions`), `%{if …}…%{endif}` and `%{for …}…%{endfor}` a
 conditional or repeated part. Braces without a prefix are plain text. A
 parameter without a value stays as written; a text that is not well formed
-throws a `TomTextTemplateException` naming its key. The reference is
+throws a `TomTextTemplateException` naming its key. The reference of the
+language, the structural values (`@ref:`, `@file:`, `@tree:`, `...`,
+`@remove`), the locale chain and the context stems included, is
 [`doc/resources/text_language.md`](../../../../doc/resources/text_language.md).
 
 A widget reads its texts under its scope path and its `tomId`; code that is no

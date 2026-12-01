@@ -26,7 +26,10 @@ same way.
 - [Errors](#errors)
 - [Structure of the resources](#structure-of-the-resources)
   - [Sources, stems and hierarchies](#sources-stems-and-hierarchies)
+  - [The locale chain](#the-locale-chain)
   - [Values that begin with `@`](#values-that-begin-with-)
+  - [Where the trees come from](#where-the-trees-come-from)
+  - [Assembled at build time](#assembled-at-build-time)
 - [Writing texts in Dart source](#writing-texts-in-dart-source)
 
 ---
@@ -212,7 +215,7 @@ A filter is skipped for a missing value, which stays missing. `default`,
 | `json` | escaped for a JSON string, without the quotes |
 | `url` | percent-encoded as a URL component |
 | `stripMarkup` | without `<…>` tags |
-| `join`, `join:separator` | the items of a list joined (by `, `), empty items left out |
+| `join`, `join:separator` | the items of a list joined (by a comma and a space), empty items left out |
 | `first`, `rest` | the first item of a list; the list without its first item |
 | `count` | the number of items of a list, entries of a map or characters of a text |
 | `matches(value, pattern)` | whether the whole value matches the regular expression |
@@ -244,7 +247,17 @@ the text, the parameters, the context values, the language, the country and
 the `locale` they make (`de_CH`), `text(value)` to
 show a value as the text does, and `textAt(key)` to read another text.
 `register(…, handlesMissing: true)` has it called for a missing value too.
-Registering a name again replaces its function.
+Registering a name again replaces its function; `unregister(name)` removes it,
+`isRegistered(name)` and `names` answer what is there.
+
+`buildkit :tom-resources` refuses a text that calls a function neither Tom Core
+nor the application registers. The application names its own functions in its
+`buildkit.yaml`:
+
+```yaml
+tom-resources:
+  functions: [dealerLine]
+```
 
 ## Numbers, dates and time zones
 
@@ -346,6 +359,25 @@ list renders nothing; a value that is no list is an error.
   interpreter. Tom Core has no script language of its own. Without an
   evaluator a text that holds the marker is an error.
 
+An evaluator answers a value for the script; the value is shown as a parameter
+of that value would be. It reads the text's key, the parameters, the context
+values and the language from a `TomTextScriptScope`:
+
+```dart
+class UpperEvaluator implements TomTextScriptEvaluator {
+  @override
+  Object? evaluate(String script, TomTextScriptScope scope) =>
+      '${scope.params[script.trim()] ?? ''}'.toUpperCase();
+}
+
+TomTextTemplate.scriptEvaluator = UpperEvaluator();
+// "Hello !{ name }" with name = 'ada'  ->  "Hello ADA"
+```
+
+`buildkit :tom-resources` refuses a text that holds `!{ … }` unless the
+application declares that it installs an evaluator (`script-evaluator: true`
+in its `tom-resources:` section).
+
 ## Errors
 
 A text that cannot be rendered throws a `TomTextTemplateException`. It is never
@@ -412,6 +444,24 @@ read, in which order, and the values that begin with `@`. The resolver is
   import (`@ref:buttons@tom_default`, `@{mail.hello@tom_default}`). It is
   loaded with the same locale chain and kept.
 
+### The locale chain
+
+Every stem is read in the locale chain of the language and country, the
+reference first and the most specific last, a later file winning:
+
+| Language, country | Files of the stem `forge_app` |
+| ----------------- | ----------------------------- |
+| `de`, none | `forge_app`, `forge_app_de` |
+| `de`, `CH` | `forge_app`, `forge_app_de`, `forge_app_de_CH` |
+
+A file source looks for each name as `.json`, `.yaml` and `.yml`; a file that
+does not exist is left out. A key that a language's file does not hold keeps
+the reference file's wording. A context stem has its own
+chain (`forge_app@EU`, `forge_app@EU_de`, `forge_app@EU_de_CH`). The chain
+belongs to the stem: `forge_shared_de` is below `forge_app` when `forge_app`
+comes later. A hierarchy built with `localized: false` reads one file per stem
+and no chain: configuration and authorization files.
+
 `hierarchy.load()` builds the tree for `TomResourceContext.current`: its
 language, country and context path. A tree is kept per locale and context
 path, so a server serving many dealers keeps one per context, and each
@@ -455,6 +505,34 @@ before stay as they were. Its `kind` is one of:
 
 The exception names the chain of references or files followed (`chain`), the
 source, the file and the key that hold the directive.
+
+### Where the trees come from
+
+The sources that ship are `TomMemoryResourceSource`, `TomFileResourceSource`
+(a directory, from `package:tom_core_kernel/tom_core_kernel_io.dart`) and, in
+`tom_core_flutter`, `TomAssetResourceSource` (a Flutter `AssetBundle`). The
+application's providers read a hierarchy
+(`TomTextResourceProvider.fromHierarchy`,
+`TomConfigResourceProvider.fromHierarchy`) and follow a change of its context;
+the authorization file is read with `TomCatalogueAuthorization.loadHierarchy`.
+How they are set up: [resources.md](resources.md#stems-hierarchies-and-sources).
+
+### Assembled at build time
+
+An application built with `buildkit :tom-resources` ships one file per
+language, assembled from the resource files of the packages it uses: each
+package's file is a stem placed under the scope the application mounts it at,
+and the application's overrides are the last stem. The command resolves every
+`@ref:`, `@file:`, `@tree:`, `...` and `@remove` with the same resolver, so the
+shipped files hold none, and a directive that cannot be resolved fails the
+build naming the language and the file. Context stems and named hierarchies
+are not assembled; they come from a source at run time, so an application
+whose texts import from a named hierarchy (`@{key@tom_default}`) builds its
+provider over a hierarchy that holds it. After assembling, the command checks the texts:
+that they parse, the functions they call, `!{ … }` without a declared
+evaluator, parameters a translation uses that the reference text does not, and
+the keys of the Tom widgets the code builds. The command is described in
+`tom_build_kit`'s user guide.
 
 ## Writing texts in Dart source
 

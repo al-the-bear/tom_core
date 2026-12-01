@@ -4,7 +4,7 @@ Published on pub.dev as [`tom_core_kernel` 1.9.0](https://pub.dev/packages/tom_c
 
 > **Attribution.** The Tom Framework is developed by Peter Nicolai Alexis Kyaw.
 > These packages are BSD-3-Clause licensed and published on pub.dev.
-
+>
 > **⚠️ Work in progress — unstable API.** The Tom Core packages are under active
 > development and not yet stable. Their version numbers carry no promise about
 > API maturity: they are publishing counters, not semver. The patch number is
@@ -319,7 +319,10 @@ texts.text('greeting', params: {'name': 'Ada'}); // Hello, Ada!
 A text is written in the text language of the resources: `${name}` a
 parameter, `@{key}` another text, `${x|upper}` a function, `%{if …}…%{endif}`
 a conditional part, and count texts with one entry per plural form
-(`texts.count('resultsMessage', n)`). The reference is
+(`texts.count('resultsMessage', n)`). The resource files themselves are read
+as stems with their locale chain and merged, and values such as `@ref:key`,
+`@file:path` and the `...` spread are resolved when the tree is built. The
+reference of both is
 [doc/resources/text_language.md](doc/resources/text_language.md).
 
 ### Locating a bean
@@ -353,7 +356,7 @@ tears them down in a deterministic order on process exit.
 
 ## Architecture
 
-```
+```text
                 tom_core_kernel
                       │
    ┌──────────┬───────┼────────┬───────────┐
@@ -385,7 +388,7 @@ are largely independent.
 
 ## Ecosystem
 
-```
+```text
 tom_basics · tom_crypto · tom_reflection
                  │
           tom_core_kernel        ← you are here
