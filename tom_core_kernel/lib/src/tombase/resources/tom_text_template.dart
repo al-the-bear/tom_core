@@ -209,6 +209,17 @@ class TomTextTemplate {
   /// what a resolved resource tree loads so these imports can be answered.
   Set<String> get hierarchyNames => _collect((c) => c.hierarchies);
 
+  /// Whether the text holds a `!{ … }` script, which only an installed
+  /// [scriptEvaluator] can render: what a resource check asks before it
+  /// ships the text to an application without one.
+  bool get usesScripts {
+    final names = _Names();
+    for (final node in _nodes) {
+      node.collect(names, const {});
+    }
+    return names.scripts > 0;
+  }
+
   Set<String> _collect(Set<String> Function(_Names) pick) {
     final names = _Names();
     for (final node in _nodes) {
@@ -328,6 +339,7 @@ class _Names {
   final Set<String> contextValues = {};
   final Set<String> functions = {};
   final Set<String> hierarchies = {};
+  int scripts = 0;
 }
 
 sealed class _Node {
@@ -488,7 +500,7 @@ class _Script extends _Node {
   final int position;
 
   @override
-  void collect(_Names names, Set<String> locals) {}
+  void collect(_Names names, Set<String> locals) => names.scripts++;
 }
 
 sealed class _Expr {

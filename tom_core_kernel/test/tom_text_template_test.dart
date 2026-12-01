@@ -652,6 +652,21 @@ void main() {
       );
     });
   });
+
+  test('TPL-SCRIPT-USES: usesScripts says whether a text holds a !{} script, '
+      'in a condition or a repetition too', () {
+    expect(TomTextTemplate.parse(r'Hello ${name}').usesScripts, isFalse);
+    expect(TomTextTemplate.parse('!!{ literal }').usesScripts, isFalse);
+    expect(TomTextTemplate.parse('a !{ 1 + 1 } b').usesScripts, isTrue);
+    expect(
+      TomTextTemplate.parse(r'%{if ${x}}!{ x }%{endif}').usesScripts,
+      isTrue,
+    );
+    expect(
+      TomTextTemplate.parse(r'%{for i in ${xs}}!{ i }%{endfor}').usesScripts,
+      isTrue,
+    );
+  });
 }
 
 class _Ref {

@@ -1,3 +1,14 @@
+## 1.7.0
+
+### Added
+
+- **The text-key catalogues as data**:
+  `lib/resources/tom_flutter_ui_text_keys.json` holds `tomWrapperTextKeys`
+  (`wrappers`) and `tomFormFieldTextKeys` (`formFields`) for tools that
+  cannot import a Flutter package; `buildkit :tom-resources` checks an
+  application's resource files against it.
+  `test/widget_base/text_keys_file_test.dart` keeps it equal to the maps.
+
 ## 1.6.0
 
 ### Changed

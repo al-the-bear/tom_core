@@ -373,7 +373,9 @@ parameter without a value (the marker stays), a missing import (its key), a
 missing text (its key).
 
 `TomTextTemplate.parse(text)` also answers what a text uses, for a checker:
-`parameterNames`, `contextNames`, `functionNames` and `hierarchyNames`.
+`parameterNames`, `contextNames`, `functionNames`, `hierarchyNames` and
+`usesScripts`; `buildkit :tom-resources` checks an application's assembled
+files with them.
 
 ## Structure of the resources
 

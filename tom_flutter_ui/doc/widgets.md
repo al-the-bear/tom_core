@@ -234,7 +234,10 @@ Construction needs a resource provider installed
 
 The text keys each wrapper reads under its resource path, as the package states
 them in `tomWrapperTextKeys` (exported, in `widget_base`): a tool that checks a
-resource file reads that map rather than this table. A **required** key is read
+resource file reads that map rather than this table, or, when it cannot import
+a Flutter package, the same catalogue as data in
+`lib/resources/tom_flutter_ui_text_keys.json` (`buildkit :tom-resources` does;
+`test/widget_base/text_keys_file_test.dart` keeps the file equal to the map). A **required** key is read
 whenever the wrapper has a `tomId` and no explicit value, and a missing resource
 shows the dotted key on screen; a widget passed for the same slot takes its
 place. An **optional** key is used only when its resource exists. Keys marked

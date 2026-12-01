@@ -387,7 +387,8 @@ might show (`form.cancel`, `form.done`) lives in `TomFormLabels`.
 What each field, list form and list toolbar reads under its own resource path
 is data: `tomFormFieldTextKeys` (the forms' counterpart of the wrappers'
 `tomWrapperTextKeys`), a map from class name to `TomTextKey`s. A tool that
-checks a resource file reads it there, and
+checks a resource file reads it there, or as data in
+`lib/resources/tom_flutter_ui_text_keys.json` (`formFields`), and
 `test/forms/form_text_keys_test.dart` holds it to the code.
 
 A field reads its keys at `<field path>.<suffix>`: the form's path and the

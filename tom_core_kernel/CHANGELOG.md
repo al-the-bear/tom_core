@@ -1,3 +1,12 @@
+## 1.9.0
+
+### Added
+
+- **`TomTextTemplate.usesScripts`**: whether a text holds a `!{ … }` script
+  (in a condition or a repetition too), which only an installed
+  `scriptEvaluator` renders. `buildkit :tom-resources` refuses such a text
+  for an application that declares no evaluator.
+
 ## 1.8.0
 
 ### Added

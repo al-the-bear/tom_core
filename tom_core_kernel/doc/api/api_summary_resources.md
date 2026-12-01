@@ -364,6 +364,7 @@ Parses `source`, or answers the template kept from the last time. Throws a
 | `contextNames` | `Set<String>` | The context values the text reads. |
 | `functionNames` | `Set<String>` | The functions the text calls. |
 | `hierarchyNames` | `Set<String>` | The named hierarchies the text imports from (`@{key@tom_default}`). |
+| `usesScripts` | `bool` | Whether the text holds a `!{ … }` script, which only an installed `scriptEvaluator` renders. |
 
 #### Methods
 
