@@ -931,7 +931,7 @@ packages:
       path: "../../tom_core_kernel"
       relative: true
     source: path
-    version: "1.8.0"
+    version: "1.9.0"
   tom_core_message_bus:
     dependency: transitive
     description:

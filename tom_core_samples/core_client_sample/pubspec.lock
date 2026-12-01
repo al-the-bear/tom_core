@@ -785,7 +785,7 @@ packages:
       path: "../../tom_core_kernel"
       relative: true
     source: path
-    version: "1.8.0"
+    version: "1.9.0"
   tom_crypto:
     dependency: transitive
     description:
@@ -808,7 +808,7 @@ packages:
       path: "../../tom_flutter_ui"
       relative: true
     source: path
-    version: "1.6.0"
+    version: "1.7.0"
   tom_reflection:
     dependency: transitive
     description:
