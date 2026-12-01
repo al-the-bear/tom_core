@@ -72,7 +72,7 @@ acyclic dependency graph. The canonical shape is:
 
 ---
 
-## 2. Dependency injection (`TomBean` / `TomBeanLocator`)
+## 2. Dependency injection (`TomBean` / `TomComponent`)
 
 Anchor: `tom_core_kernel/lib/src/tombase/beanlocator/bean_locator.dart`
 (`TomBean.withName`, `TomBean.withType`, `TomBean.get`).

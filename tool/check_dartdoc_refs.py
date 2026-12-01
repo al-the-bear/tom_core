@@ -212,7 +212,8 @@ import gate_scope
 #: widening of this root would ever include them.
 REPO_ROOT = Path(__file__).resolve().parent.parent
 
-SKIP_DIRS = {".dart_tool", "build", ".git", "node_modules", "__pycache__"}
+SKIP_DIRS = {".dart_tool", "build", ".git", "node_modules", "__pycache__",
+             "ztmp"}  # scratch: tool/ztmp holds the doc-block gate's samples
 SKIP_SUFFIXES = (".reflection.dart", "_generated.dart", "_bridges.dart", ".g.dart")
 
 DOC_LINE = re.compile(r"^\s*///(.*)$")

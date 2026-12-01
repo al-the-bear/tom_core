@@ -268,7 +268,7 @@ void main() {
         endpointId: 'create',
       );
       final endpoint = impl.convertToTomEndpoint();
-      // requestHeaders instruct a *client* (TomServerConnection reads them when
+      // requestHeaders instruct a *client* (TomServerEndpoint reads them when
       // it calls the endpoint); the served endpoint has no field for them, and
       // the header the client was told to send is not one to send back.
       expect(endpoint.headers.keys, isNot(contains('x-client-sends')));

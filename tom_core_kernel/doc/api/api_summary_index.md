@@ -43,7 +43,6 @@ declarations are omitted.
 | ---- | ---- | ----------- |
 | `TomBean<T>` | class | Typed handle that resolves a registered bean by type or name. |
 | `TomComponent` | class | Annotation marking a class as a locatable component. |
-| `TomNullInterface` | abstract class | Sentinel interface for the null component. |
 | `TomNoInterface` | abstract class | Sentinel interface for an unspecified component interface. |
 | `TomBeanLocatorException` | class | Bean-lookup failure (extends `TomException`). |
 | `tomComponent` | const | Default `TomComponent` annotation instance. |

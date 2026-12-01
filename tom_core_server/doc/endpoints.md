@@ -260,7 +260,7 @@ them is the server's business:
 | Contract field | Direction | Where it goes |
 | -------------- | --------- | ------------- |
 | `TomApiEndpoint.responseHeaders` | server → client | becomes `TomEndpoint.headers`, so the response carries it |
-| `TomApiEndpoint.requestHeaders` | client → server | read by `TomServerConnection` when a *client* calls the endpoint; the server reads it nowhere |
+| `TomApiEndpoint.requestHeaders` | client → server | read by `TomServerEndpoint` when a *client* calls the endpoint; the server reads it nowhere |
 
 The distinction is easy to lose because getting it wrong stays well-formed: a
 response that echoes the caller's own obligations back at it looks like a

@@ -282,7 +282,7 @@ applies that precedence and answers `null` rather than a sentinel.
 | `getCountry` | `static String getCountry()` | Stored country from the current principal, or `"XX"` — a deliberate non-locale sentinel from the ISO 3166-1 user-assigned range, not a country. |
 | `getTimezone` | `static String getTimezone()` | Server timezone from the current principal, or `"utc"`. |
 | `getClientLanguage` | `static String getClientLanguage()` | Client language from the current principal, or `"en"`. |
-| `getClientCountry` | `static String getClientCountry()` | Client country from the current principal, or `"XX"`; often the stored value, since `TomLoginMessage.clientCountry` defaults to it. |
+| `getClientCountry` | `static String getClientCountry()` | Client country from the current principal, or `"XX"`; often the stored value, since `TomAuthenticationMessage.clientCountry` defaults to it. |
 | `getClientTimezone` | `static String getClientTimezone()` | Client timezone from the current principal, or `"utc"`. |
 
 ### TomTenantContext

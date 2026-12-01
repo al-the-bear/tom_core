@@ -1137,7 +1137,7 @@ void registerFixtureAccessApi() {
       // A contract declaring **both** header directions, which is the only way
       // to tell them apart: an entry declaring one of them cannot show which
       // one the server picked up. `requestHeaders` is what a *client* is told
-      // to send (`TomServerConnection` reads it); `responseHeaders` is what the
+      // to send (`TomServerEndpoint` reads it); `responseHeaders` is what the
       // server is told to answer with. Nothing in the package declared either,
       // so the server's reading of the contract went unasserted.
       TomApiEndpoint<Object, Object>(

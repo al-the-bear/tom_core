@@ -313,7 +313,7 @@ class TomApiEndpointImplementation<
       logRequests: logRequests ?? apiImplementation?.logRequestsDefault,
       // The contract states both directions; only the response one belongs
       // here. `endpoint.requestHeaders` is an instruction to the *client*
-      // (`TomServerConnection` reads it when calling this endpoint) and has no
+      // (`TomServerEndpoint` reads it when calling this endpoint) and has no
       // server-side counterpart — a header the caller was told to send is not
       // one to send back.
       headers: endpoint.responseHeaders,
@@ -408,7 +408,7 @@ class TomEndpoint<requestType extends Object, resultType extends Object>
   /// The registry-backed declaration style states the two directions
   /// separately, as `TomApiEndpoint.responseHeaders` and
   /// `TomApiEndpoint.requestHeaders`; only the former maps onto this field.
-  /// `requestHeaders` instructs a *client* (`TomServerConnection` sends them
+  /// `requestHeaders` instructs a *client* (`TomServerEndpoint` sends them
   /// when it calls the endpoint) and reaches nothing on the server.
   final Map<String, String> headers;
 

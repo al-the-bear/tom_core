@@ -60,8 +60,8 @@ concerns on top: it records **which isolate** produced the error and it
 ## TomServerException
 
 ```dart
-class TomPaymentException extends TomServerException {
-  TomPaymentException(
+class PaymentDeclinedException extends TomServerException {
+  PaymentDeclinedException(
     super.key,
     super.defaultUserMessage, {
     super.parameters,
@@ -69,7 +69,7 @@ class TomPaymentException extends TomServerException {
   });
 }
 
-throw TomPaymentException(
+throw PaymentDeclinedException(
   'payment.capture.declined',
   'The payment could not be processed',
   parameters: {'processor': processorName},
@@ -81,7 +81,7 @@ Two things about that shape are the module's rules rather than its taste, and
 both are checked.
 
 **Name a subtype, not the base class.** The catch clause below reaches
-`TomPaymentException` through its parent, so nothing is lost by declaring one —
+`PaymentDeclinedException` through its parent, so nothing is lost by declaring one —
 and a caller that wants to handle a declined payment differently from a failed
 query needs the type to say which it has. Throwing `TomServerException` itself
 leaves it with the key string and nothing else. The package raises the base

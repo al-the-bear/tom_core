@@ -107,7 +107,7 @@ TomTextLocale.lenient('en', 'XX').tag;  // 'en'
 ```
 
 `XX` is not a value somebody has to go out of their way to produce.
-`TomLoginMessage.clientCountry` **defaults** to it, so any client whose device
+`TomAuthenticationMessage.clientCountry` **defaults** to it, so any client whose device
 names no region sends it verbatim and it lands on `TomPrincipal.clientCountry`
 through an ordinary sign-in. Before the range was refused, `fromPrincipal` built
 `en_XX` from exactly that principal — a key nothing carries, resolved through

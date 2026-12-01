@@ -61,7 +61,12 @@ DECLARATION = re.compile(
 #: `` `TomForm.validate()` ``.
 NAME_IN_SPAN = re.compile(r"`(Tom[A-Z]\w*)")
 
-SKIP_DIRS = {".dart_tool", "build", ".git", "node_modules"}
+#: ``ztmp`` is the workspace's scratch folder. ``check_doc_dart_blocks``
+#: leaves the samples that failed under ``tool/ztmp/doc_dart_blocks/``, and a
+#: design document's sample declares the very types it describes: indexed, they
+#: would make those names read as declared, and the count would depend on
+#: which scratch a machine happens to hold.
+SKIP_DIRS = {".dart_tool", "build", ".git", "node_modules", "ztmp"}
 
 
 def declared_names() -> set[str]:

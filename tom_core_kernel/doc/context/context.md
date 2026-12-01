@@ -466,7 +466,7 @@ applies the precedence rule (stored preference over device) and answers `null`
 `'XX'` is a **deliberate non-locale sentinel**, not a country. It sits in the
 range ISO 3166-1 permanently withholds from assignment (`AA`, `QM`–`QZ`,
 `XA`–`XZ`, `ZZ`) precisely so applications can use it to mean "none", which is
-what it means here and in `TomLoginMessage.clientCountry`. Because it is two
+what it means here and in `TomAuthenticationMessage.clientCountry`. Because it is two
 letters, anything checking only the *shape* of a country accepts it: composing
 `TomTextLocale(getLanguage(), getCountry())` would name the bundle `en_XX`,
 which nothing carries. `TomTextLocale`'s country invariant refuses the
