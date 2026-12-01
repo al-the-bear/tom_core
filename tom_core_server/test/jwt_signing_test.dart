@@ -17,26 +17,12 @@ class _JwtConfig extends TomBaseServerConfiguration {
   void setValues(Map<String, Object?> values) {}
 }
 
-/// The bundled sample PEMs, reused verbatim as *a* pair of real keys.
-///
-/// A test that wants "the operator configured RSA keys" needs a parseable PEM
-/// and does not care which one; generating a fresh keypair per test would cost
-/// seconds of RSA key generation to prove nothing the bundled pair does not.
-/// What the tests never do is treat these as *distinct* from the framework's —
-/// see `a configured RSA pair alone does not clear the bundled secret`.
-const _pubPem = '''
------BEGIN PUBLIC KEY-----
-MIIBCgKCAQEApobMwJj9SxpZbk0fcG8Awv9PCiO4/GsPimeH398D+Qt1kUrrMqvm5+AYLh1PcIgE/V+QiFTgBv9Fpuu5YtrnF+oi/dg23MUKPA0yXzHjTyshm3P2uhIRN4c6fVru5HF3HXGh5POR1A6kGW9IGbeKhLCG1yyoNDGzHdrdwNEREw3N6KEKAN4swXOMau7rhaRXTkOWTSyPwhAEI+ZrwTnHBIDsVouqPQ0yAX7vTGK1UFNPGmh7itLECj8WgbxgElyrPgtDknmXmfCzrn3DMJeGbuq9dzl0z5DZysrR3nEqIQB8xnDLkkejjnmn1YOflaZMql3mKSJeJ9KxPUZ+u+6DcwIDAQAB
------END PUBLIC KEY-----
-''';
+/// An RSA pair of the operator's own: the generated one in
+/// `test/fixtures/jwt/` (not tom_crypto's published sample pair, which
+/// tom_crypto treats as a sample key wherever it appears, configured or not).
+final _pubPem = File('test/fixtures/jwt/rsa_a_public.pem').readAsStringSync();
+final _privPem = File('test/fixtures/jwt/rsa_a_private.pem').readAsStringSync();
 
-const _privPem = '''
------BEGIN PRIVATE KEY-----
-MIIFowIBAAKCAQEApobMwJj9SxpZbk0fcG8Awv9PCiO4/GsPimeH398D+Qt1kUrrMqvm5+AYLh1PcIgE/V+QiFTgBv9Fpuu5YtrnF+oi/dg23MUKPA0yXzHjTyshm3P2uhIRN4c6fVru5HF3HXGh5POR1A6kGW9IGbeKhLCG1yyoNDGzHdrdwNEREw3N6KEKAN4swXOMau7rhaRXTkOWTSyPwhAEI+ZrwTnHBIDsVouqPQ0yAX7vTGK1UFNPGmh7itLECj8WgbxgElyrPgtDknmXmfCzrn3DMJeGbuq9dzl0z5DZysrR3nEqIQB8xnDLkkejjnmn1YOflaZMql3mKSJeJ9KxPUZ+u+6DcwKCAQAvUp9dHBze+t3vOnt0uBa/U05i00P+d24zJri2Jeo7G8aNQ30TKUa1HjnA4RNyJzVDy6SHGZeQZXqltNc6AHsrkJ3hBVCR7Gy8JAPsiYDPPrKOOqYiun+qCAPXG8BHqvbupxwatBz85iw8DiOvKzlx+7hV7ZrfOkBse4YJBWCUySF/T+ZVdM3kqoMtfegnGa2AWmGa09qDoCBt1TAHVtNDAu/1UnbvjlHTJ6NFfboibortCRBicmhAu1jcbW6dn9/J9naXlkYxRK22uItXKunv/dqmDQ+lRE9KuKArexYweenHd3yuExuXGOR9XM8vJtgZqTR8WYRDbeWgNQMwXSoBAoIBAC9Sn10cHN763e86e3S4Fr9TTmLTQ/53bjMmuLYl6jsbxo1DfRMpRrUeOcDhE3InNUPLpIcZl5BleqW01zoAeyuQneEFUJHsbLwkA+yJgM8+so46piK6f6oIA9cbwEeq9u6nHBq0HPzmLDwOI68rOXH7uFXtmt86QGx7hgkFYJTJIX9P5lV0zeSqgy196CcZrYBaYZrT2oOgIG3VMAdW00MC7/VSdu+OUdMno0V9uiJuiu0JEGJyaEC7WNxtbp2f38n2dpeWRjFErba4i1cq6e/92qYND6VET0q4oCt7FjB56cd3fK4TG5cY5H1czy8m2BmpNHxZhENt5aA1AzBdKgECgYEA5QjshbsxGUmtMLSFXPn3Y2KW9e2K0r2itb5A2PRB+28aDiFArPmWVhvRujS8KG78NUBwWq/c2c8bET/6j1y0qIsy/2ZBWmoKTSyIbrxybzalMpOWQ5Y37CKypG73EQtigHmuZ6TN0Tr9vkY/q+o+wilVF+EIzcj39WAherAKHwcCgYEAuiHin+jukcxVNKy4bz8dRkHHbmCoCv12fNSihhemfrE/daCWCY1J+VkCrB1a5iuOx6huDAYHXMWl3jjfkvoTX1/YQjhb5f2bMqrHjkyw86k1j6yMdgfO+AG3sqhIz3fszMaVd6UfE7mwwaqE4QfppAJWBvKS9SQaY7KNN2+8cTUCgYB3qPHp7KL6U0Po7me+69oUUq4MTs74y5r22S+IKhVPB/zU5QqlVMD2vBIW9vZXKaUbLU+GEduQ8GNz37lIrWa1qAQ862+5jS1UpK+jK1GeSS6F/hXDuff9pyMuRctPXGNaPDiibbgaWHe5sXoSl4+yYWXT0/6FhToHOPJE5zRigQKBgQCpx2zTFgI+xVZXNNEK0FQgmLGT0eCWHbpthPs2Ou5ok77hyXfyAImgQvu4CRK37rVPEyhGGV2v1q1EdTYh96+iCGfXh1b0A48D+VkLSJMDvq2XfvmkU90KxW5NLUk0zRwXcXA28UvWj0NWc/a+2JvaOTNFJRC9QJA9rkk3btlBnQKBgQCTT4oMD16jRtyxwK+cczzxPX3P4FtZHuppBetUmuq+2xFTvdB/ivUARXcYhibG09+AC1heYtImy+pRXxMPnKXimFFvimJMT4edBq0w2XA33VDoG+xeYM6G0c3bHbk53DTNk+lr4GirKMSe6kYFV3Fo9kmnvW0N9ttLfFQqds+LUg==
------END PRIVATE KEY-----
-''';
-
-/// An HS256 configuration with every field supplied, so nothing falls back.
 _JwtConfig _fullyConfigured() => _JwtConfig()
   ..jwtAlgorithm = 'HS256'
   ..jwtSharedSecretKey = 'a-secret-nobody-published'
@@ -48,15 +34,15 @@ void main() {
   // environment are both process-global, and installJwtSigning writes the
   // first while reading the second. Restoring both around every test keeps the
   // cases independent of one another and of whatever ran before this file.
-  late TomJwtConfiguration originalSigning;
+  TomJwtConfiguration? originalSigning;
 
   setUp(() {
-    originalSigning = TomJwtConfiguration.defaultSignConfiguration;
+    originalSigning = TomJwtConfiguration.installedSignConfiguration;
     TomRuntime.reset();
   });
 
   tearDown(() {
-    TomJwtConfiguration.defaultSignConfiguration = originalSigning;
+    TomJwtConfiguration.installedSignConfiguration = originalSigning;
     TomJwtSigning.reset();
     TomRuntime.reset();
   });
@@ -187,7 +173,7 @@ void main() {
         'secret', () {
       selectEnvironment(development: true);
       final installed = installJwtSigning(_JwtConfig()..jwtAlgorithm = 'HS256');
-      expect(installed.key, same(TomJwtConfiguration.hmacKey));
+      expect(installed.key, same(TomJwtConfiguration.sampleHmacKey));
     });
 
     test('an unconfigured server refuses to boot in production', () {
@@ -221,9 +207,9 @@ void main() {
       // server would be dead but the isolate's default would carry the very
       // bundled key the refusal exists to prevent.
       selectEnvironment(development: false);
-      final before = TomJwtConfiguration.defaultSignConfiguration;
+      final before = TomJwtConfiguration.installedSignConfiguration;
       expect(() => installJwtSigning(_JwtConfig()), throwsA(isA<Exception>()));
-      expect(TomJwtConfiguration.defaultSignConfiguration, same(before));
+      expect(TomJwtConfiguration.installedSignConfiguration, same(before));
     });
 
     test('a configured RSA pair alone does not clear the bundled secret', () {

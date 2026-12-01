@@ -197,8 +197,8 @@ class DevelopmentKeysExample {
   static bool isDevelopmentKey = false;
 
   static void example6DevelopmentKeys() {
-    final devPublic = TomJwtConfiguration.rsaPubKey;
-    final devPrivate = TomJwtConfiguration.rsaPrivKey;
+    final devPublic = TomJwtConfiguration.sampleRsaPublicKey;
+    final devPrivate = TomJwtConfiguration.sampleRsaPrivateKey;
 
     devModulusBits = devPublic.modulus!.bitLength;
     devExponent = devPublic.exponent;
@@ -232,7 +232,7 @@ class KeyComparisonExample {
 
     final publicKey = keyPair.publicKey as RSAPublicKey;
     final privateKey = keyPair.privateKey as RSAPrivateKey;
-    final devPublic = TomJwtConfiguration.rsaPubKey;
+    final devPublic = TomJwtConfiguration.sampleRsaPublicKey;
 
     // Same key pair should have matching modulus
     publicPrivateModulusMatch = publicKey.modulus == privateKey.modulus;

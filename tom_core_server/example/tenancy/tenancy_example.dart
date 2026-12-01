@@ -48,6 +48,11 @@ class _Transport extends TomMessageTransport {
 }
 
 Future<void> main() async {
+  // This example signs tokens with tom_crypto's published sample keys and
+  // installs no keys of its own, so it runs in development mode, without
+  // which tom_crypto refuses them. A real server calls installJwtSigning with
+  // configured keys.
+  TomDevMode.enabled = true;
   // The deployment's tenants. Both share the database here; one line per
   // tenant would give either a schema or a database of its own.
   final tenancy = TomTenancy(

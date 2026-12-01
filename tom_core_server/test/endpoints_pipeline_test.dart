@@ -29,6 +29,7 @@ import 'fixtures/reflection_fixture.dart'
         fixtureInlineAccess,
         registerFixtureAccessApi;
 import 'fixtures/reflection_fixture.reflection.dart';
+import 'fixtures/jwt_test_keys.dart';
 
 /// A [TomLogOutput] that keeps every message handed to it.
 ///
@@ -99,6 +100,10 @@ Request _post(String path, String body) => Request(
 );
 
 void main() {
+  // This suite issues tokens: it installs keys of its own (not tom_crypto's
+  // published sample keys, which are refused outside development).
+  setUpAll(installTestJwtConfiguration);
+
   // One reflection bootstrap for the whole file (each test file is its own
   // isolate, so this does not leak into other suites). The fixture API contract
   // is registered alongside it: FixtureAccessApiService is a
@@ -1728,7 +1733,7 @@ void main() {
       // A verifier fetching the set holds no token of this deployment yet —
       // the set is what it needs to verify one.
       final signing = TomJwtSigningKey.rsa(
-        jwt.RSAPrivateKey.raw(TomJwtConfiguration.rsaPrivKey),
+        jwt.RSAPrivateKey.raw(TomJwtConfiguration.sampleRsaPrivateKey),
       );
       TomJwtSigning.install(
         TomJwtSigning(

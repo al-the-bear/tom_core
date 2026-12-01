@@ -59,6 +59,12 @@ AuthTokenService _service({List<UserRecord> extraUsers = const []}) =>
     );
 
 void main() {
+  // The sample's servers boot in development (env=dev) on tom_crypto's
+  // published sample keys; this suite issues tokens the same way, so it opts
+  // into development mode, without which tom_crypto refuses them.
+  setUpAll(() => TomDevMode.enabled = true);
+  tearDownAll(() => TomDevMode.enabled = null);
+
   group('AuthTokenService.login', () {
     test(
       'accepts the right password and issues the signed token pair',

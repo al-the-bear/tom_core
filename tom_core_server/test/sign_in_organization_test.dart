@@ -4,6 +4,7 @@ library;
 
 import 'package:test/test.dart';
 import 'package:tom_core_server/tom_core_server.dart';
+import 'fixtures/jwt_test_keys.dart';
 
 TomAuthenticationMessage _message({
   String userName = 'alice',
@@ -96,6 +97,10 @@ Map<String, dynamic> _claims(String token) =>
     TomClientJwtToken(token, decrypt: false).payload!;
 
 void main() {
+  // This suite issues tokens: it installs keys of its own (not tom_crypto's
+  // published sample keys, which are refused outside development).
+  setUpAll(installTestJwtConfiguration);
+
   late _Service service;
   late TomAuthenticationService savedUser;
   late TomAuthenticationService savedGuest;

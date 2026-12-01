@@ -36,10 +36,10 @@ String _mint({String? audience}) {
 String? _kidOf(String token) => jwt.JWT.decode(token).header?['kid'] as String?;
 
 void main() {
-  late TomJwtConfiguration original;
+  TomJwtConfiguration? original;
 
   setUp(() {
-    original = TomJwtConfiguration.defaultSignConfiguration;
+    original = TomJwtConfiguration.installedSignConfiguration;
     TomRuntime.reset();
     TomRuntime.addEnvironment(
       const TomEnvironment('dev', isDevelopment: true, isTest: true),
@@ -48,7 +48,7 @@ void main() {
   });
 
   tearDown(() {
-    TomJwtConfiguration.defaultSignConfiguration = original;
+    TomJwtConfiguration.installedSignConfiguration = original;
     TomJwtSigning.reset();
     TomRuntime.reset();
   });

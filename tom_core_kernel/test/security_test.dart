@@ -92,6 +92,12 @@ TomPrincipal createTestPrincipalWithGroups({
 // =============================================================================
 
 void main() {
+  // The token tests sign with tom_crypto's published sample keys (the
+  // default configuration), which it refuses outside development mode: an
+  // explicit opt-in.
+  setUpAll(() => TomDevMode.enabled = true);
+  tearDownAll(() => TomDevMode.enabled = null);
+
   group('a token\'s lifetime decides whether it yields a principal', () {
     // The server verifies a bearer token's signature and deliberately not its
     // lifetime, so a renewal endpoint still receives an expired token. The

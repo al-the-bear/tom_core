@@ -90,10 +90,11 @@ String? _configured(String? value) {
 /// ## The refusal
 ///
 /// Key material left unset falls back to the framework's bundled sample keys —
-/// the RSA pair for RS256, the passphrase for HS256 — and the result is marked
-/// `isDummy`. In a development or test environment that is a warning; anywhere
-/// else it is a [TomSigningKeyException] naming the unset fields, and nothing
-/// is installed. ES256 has no sample key, so an unconfigured ES256 server is
+/// the RSA pair for RS256, the passphrase for HS256 — so the result holds a
+/// sample key and is `isDummy`. In a development or test environment, or in
+/// development mode ([TomDevMode]), that is a warning; anywhere else it is a
+/// [TomSigningKeyException] naming the unset fields, and nothing is
+/// installed. ES256 has no sample key, so an unconfigured ES256 server is
 /// refused in every environment.
 ///
 /// ## Where this belongs in a boot
@@ -134,7 +135,7 @@ TomJwtConfiguration installJwtSigning(
     final secret = _configured(configuration.jwtSharedSecretKey);
     if (secret == null) unconfigured.add('jwtSharedSecretKey');
     final key = secret == null
-        ? TomJwtConfiguration.hmacKey
+        ? TomJwtConfiguration.sampleHmacKey
         : jwt.SecretKey(secret);
     signingKey = key;
     keys.add(TomJwtKey.hmac(key));
@@ -166,7 +167,7 @@ TomJwtConfiguration installJwtSigning(
         throw TomSigningKeyException(unconfigured);
       }
       signing = TomJwtSigningKey.rsa(
-        jwt.RSAPrivateKey.raw(TomJwtConfiguration.rsaPrivKey),
+        jwt.RSAPrivateKey.raw(TomJwtConfiguration.sampleRsaPrivateKey),
       );
     }
     if (signing != null) {
@@ -195,7 +196,7 @@ TomJwtConfiguration installJwtSigning(
       'JWT signing falls back to the framework\'s bundled sample keys for '
       '${unconfigured.join(', ')}. Those keys are published in the tom_crypto '
       'sources; this is permitted here only because the runtime environment is '
-      'a development or test one.',
+      'a development or test one or development mode (TOM_DEV_MODE) is on.',
     );
   }
 
@@ -203,12 +204,11 @@ TomJwtConfiguration installJwtSigning(
     signingKey,
     algorithm.algorithm,
     privPem == null
-        ? TomJwtConfiguration.rsaPrivKey
+        ? TomJwtConfiguration.sampleRsaPrivateKey
         : RsaKeyHelper.parsePrivateKeyFromPem(privPem),
     pubPem == null
-        ? TomJwtConfiguration.rsaPubKey
+        ? TomJwtConfiguration.sampleRsaPublicKey
         : RsaKeyHelper.parsePublicKeyFromPem(pubPem),
-    unconfigured.isNotEmpty,
   )..keyId = signingKeyId;
   TomJwtConfiguration.defaultSignConfiguration = installed;
   TomJwtSigning.install(

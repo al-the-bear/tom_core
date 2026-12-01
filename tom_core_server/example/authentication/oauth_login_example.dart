@@ -664,4 +664,11 @@ Future<String> _loginKey(TomOAuthProviders providers) async {
   }
 }
 
-void main() => run();
+Future<void> main() {
+  // This example signs tokens with tom_crypto's published sample keys and
+  // installs no keys of its own, so it runs in development mode, without
+  // which tom_crypto refuses them. A real server calls installJwtSigning with
+  // configured keys.
+  TomDevMode.enabled = true;
+  return run();
+}

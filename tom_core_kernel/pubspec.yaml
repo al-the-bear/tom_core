@@ -1,6 +1,6 @@
 name: tom_core_kernel
 description: Core kernel library for the TOM framework containing base modules.
-version: 1.9.0
+version: 1.10.0
 repository: https://github.com/al-the-bear/tom_core
 
 # Private keys published on purpose, which pub's secret scan would otherwise
@@ -28,12 +28,12 @@ dependencies:
   # Floor 3.1.1: TomLogOutput.output declares `origin` optional, matching its
   # own documentation. Required, it compiled both ways — an override may widen
   # a required positional — so this module implemented both spellings.
-  tom_basics: ^3.3.0
+  tom_basics: ^3.5.0
   # Floor 1.4.0: the release on pointycastle 4, so the kernel and
   # tom_core_server, which names pointycastle's types itself, share one
   # pointycastle. (1.1.0 already fixed the secure-random bias: earlier versions
   # drew bytes with an exclusive bound of 255, so no byte could be 0xFF.)
-  tom_crypto: ^1.4.0
+  tom_crypto: ^1.6.1
   # HMAC-SHA1 for the RFC 4226 / 6238 one-time-password primitives (TomTotp),
   # which both tiers need: the server to verify a code, an enrolment tool or an
   # authenticator to produce one.

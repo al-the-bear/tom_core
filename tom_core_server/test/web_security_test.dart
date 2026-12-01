@@ -12,6 +12,7 @@ import 'package:http/http.dart' as http;
 import 'package:shelf/shelf.dart';
 import 'package:test/test.dart';
 import 'package:tom_core_server/tom_core_server.dart';
+import 'fixtures/jwt_test_keys.dart';
 
 String _fixture(String name) =>
     File('test/fixtures/mtls/$name').readAsStringSync();
@@ -50,6 +51,10 @@ final String? _openSslMissing = () {
 }();
 
 void main() {
+  // This suite issues tokens: it installs keys of its own (not tom_crypto's
+  // published sample keys, which are refused outside development).
+  setUpAll(installTestJwtConfiguration);
+
   group('security headers', () {
     Future<Response> serve(
       Request request, {

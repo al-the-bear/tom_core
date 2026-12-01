@@ -7,6 +7,7 @@ import 'dart:convert';
 
 import 'package:test/test.dart';
 import 'package:tom_core_server/tom_core_server.dart';
+import 'fixtures/jwt_test_keys.dart';
 
 /// A configuration that skips the generated reflection (the merged values are
 /// irrelevant here) so the self-login fields can be set directly.
@@ -108,6 +109,10 @@ String _shortSpelling(String token) =>
     jsonEncode({'authToken': token, 'authzToken': token});
 
 void main() {
+  // This suite issues tokens: it installs keys of its own (not tom_crypto's
+  // published sample keys, which are refused outside development).
+  setUpAll(installTestJwtConfiguration);
+
   setUp(TomServerPrincipal.clear);
   tearDown(TomServerPrincipal.clear);
 

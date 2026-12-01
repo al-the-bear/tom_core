@@ -96,7 +96,12 @@ import 'dart:io';
 // alongside the standalone implementation of it.
 import 'package:tom_basics_console/tom_basics_console.dart';
 import 'package:tom_core_kernel/tom_core_kernel.dart'
-    show TomEnvironment, TomLoggingWorkerContext, TomPlatform, TomWorkerContext;
+    show
+        TomDevMode,
+        TomEnvironment,
+        TomLoggingWorkerContext,
+        TomPlatform,
+        TomWorkerContext;
 
 /// Prepares the process a sample is about to run in.
 ///
@@ -110,7 +115,9 @@ import 'package:tom_core_kernel/tom_core_kernel.dart'
 /// distinguishes "never ran" from "ran and failed".
 ///
 /// Then installs [TomStandalonePlatformUtils], so the framework's log lines
-/// carry an isolate identity. A sample that wants to demonstrate a *different*
+/// carry an isolate identity, and switches development mode on
+/// ([TomDevMode]): the crypto samples sign with tom_crypto's published sample
+/// keys, which it refuses outside development mode. A sample that wants to demonstrate a *different*
 /// platform implementation installs its own and restores this one when it is
 /// done; see `samples/runtime/01_platform_detection_example.dart`.
 void prepareSampleProcess() {
@@ -125,6 +132,7 @@ void prepareSampleProcess() {
     exit(2);
   }
   TomPlatformUtils.setCurrentPlatform(TomStandalonePlatformUtils());
+  TomDevMode.enabled = true;
 }
 
 /// A worker context that gives the spawned isolate the same platform the

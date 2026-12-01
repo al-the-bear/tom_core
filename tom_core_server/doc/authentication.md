@@ -618,13 +618,16 @@ therefore secret from nobody: the RSA pair as the RS256 signing key, the
 passphrase as the HS256 secret, and the RSA pair as the payload-encryption
 pair. That fallback is a scaffolding convenience and is treated as one:
 
-- **Outside a development or test environment it is refused.** Any unset field
-  makes the boot throw `TomSigningKeyException`, naming the fields and the
+- **Outside a development or test environment, and outside development mode
+  (`TOM_DEV_MODE=TRUE`, tom_basics' `TomDevMode`), it is refused.** Any unset
+  field makes the boot throw `TomSigningKeyException`, naming the fields and the
   environment variables that would fill them. A server that would have signed
   with a published key does not start.
-- **Inside one it warns**, once at boot and again on every sign and verify —
-  `installJwtSigning` passes `isDummy: true` when anything was left unset, which
-  is what keeps the per-operation warning coming.
+- **Inside them it warns**, once at boot, and tom_crypto warns again once per
+  operation (signing, encrypting, decrypting): the installed configuration holds
+  a sample key, so its `isDummy` is true. tom_crypto applies the same rule
+  itself, so code that signs with tom_crypto directly, without the server, is
+  refused the sample keys too.
 - **ES256 has no fallback.** No sample EC key ships, so an ES256 server without
   a `jwtSigningKeyFile` (and without verification keys) is refused in every
   environment.

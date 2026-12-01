@@ -43,6 +43,12 @@ LoginRequest _login() => LoginRequest(
 );
 
 void main() {
+  // The sample's servers boot in development (env=dev) on tom_crypto's
+  // published sample keys; this suite issues tokens the same way, so it opts
+  // into development mode, without which tom_crypto refuses them.
+  setUpAll(() => TomDevMode.enabled = true);
+  tearDownAll(() => TomDevMode.enabled = null);
+
   late TomMemory2FAEnrolmentStore enrolments;
 
   setUp(() {

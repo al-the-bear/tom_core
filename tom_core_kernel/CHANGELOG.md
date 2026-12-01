@@ -1,3 +1,20 @@
+## 1.10.0
+
+### Changed
+
+- **tom_crypto 1.6.1, tom_basics 3.5.0** (re-exported): tom_crypto no longer
+  signs with its published sample JWT keys as a silent default.
+  `TomJwtConfiguration.defaultSignConfiguration` throws
+  `jwt_token.error.not_configured` until one is installed, and signing,
+  encrypting or decrypting with a sample key throws
+  `jwt_token.error.sample_keys`, unless development mode (`TomDevMode`,
+  `TOM_DEV_MODE=TRUE`) or a development/test `TomRuntime` environment permits
+  it with a warning. The sample keys are `sampleHmacKey`,
+  `sampleRsaPrivateKey`, `sampleRsaPublicKey`; `isDummy` is derived from them.
+- The samples switch development mode on in `prepareSampleProcess`; the crypto
+  tests opt in explicitly; the advanced JWT example's own configuration uses a
+  generated pair.
+
 ## 1.9.0
 
 ### Added

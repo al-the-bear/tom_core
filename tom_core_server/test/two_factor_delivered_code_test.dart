@@ -18,6 +18,7 @@ library;
 
 import 'package:test/test.dart';
 import 'package:tom_core_server/tom_core_server.dart';
+import 'fixtures/jwt_test_keys.dart';
 
 // =============================================================================
 // FIXTURES
@@ -150,6 +151,10 @@ String _deliveredCode(TomMemoryMessageTransport transport) {
 }
 
 void main() {
+  // This suite issues tokens: it installs keys of its own (not tom_crypto's
+  // published sample keys, which are refused outside development).
+  setUpAll(installTestJwtConfiguration);
+
   // Every test starts with no send recorded: the default limiter is
   // process-wide, and a code one test sent must not pace the next test's.
   // The send pace itself is asserted in its own group.

@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:tom_core_server/tom_core_server.dart';
 import 'package:test/test.dart';
+import 'fixtures/jwt_test_keys.dart';
 
 /// Builds a client JWT token whose `exp` claim is [validFor] from now.
 /// Pass a negative duration to obtain an already-expired token.
@@ -120,6 +121,10 @@ class StoreThroughWorkerCommand extends TomCommand {
 }
 
 void main() {
+  // This suite issues tokens: it installs keys of its own (not tom_crypto's
+  // published sample keys, which are refused outside development).
+  setUpAll(installTestJwtConfiguration);
+
   // The cache runs in the main isolate by default; keep it that way for the
   // synchronous, single-isolate behaviour under test.
   setUp(() => TomWorker.resetIsMainIsolate());

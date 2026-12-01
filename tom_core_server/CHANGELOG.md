@@ -1,3 +1,20 @@
+## 1.8.0
+
+### Changed
+
+- **`isDevelopmentOrTestRuntime()` is tom_basics'
+  `TomDevMode.permitsDevelopmentFallbacks`:** also true in development mode
+  (`TOM_DEV_MODE=TRUE`, or `TomDevMode.enabled = true`), so one switch relaxes
+  the server and tom_crypto alike. It decides whether `installJwtSigning` may
+  fall back to the bundled sample keys and whether unenforced resource-key
+  grants boot without a warning.
+- `installJwtSigning` builds the configuration without the removed `isDummy`
+  argument; its `isDummy` is derived from the sample keys it holds (tom_crypto
+  1.6.1), which a fallback always puts there. Code that signs with tom_crypto
+  directly, without the server, is refused the sample keys by tom_crypto
+  itself.
+- tom_core_kernel 1.10.0.
+
 ## 1.7.0
 
 ### Added

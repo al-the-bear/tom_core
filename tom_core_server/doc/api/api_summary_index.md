@@ -367,7 +367,7 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | `TomConfigurationException` | class | A property failed the cast to `T` (extends `TomServerException`). |
 | `tomAppId` | top-level getter | The current application id, read from the active configuration's `appId`. |
 | `selectedRuntimeEnvironmentName` | top-level function | Which runtime environment the deployment selected, read before the configuration exists: command line, then `.env`, then the OS environment. |
-| `isDevelopmentOrTestRuntime` | top-level function | Whether the current runtime environment is a development or test one; a boot that declared none is neither. |
+| `isDevelopmentOrTestRuntime` | top-level function | Whether the current runtime environment is a development or test one, or development mode (`TOM_DEV_MODE`) is on; a boot that declared none and is not in development mode is neither. |
 | `TomSecrets` | abstract final class | The registered secrets providers and the secrets resolved through them: load, substitute, refresh, watch. |
 | `TomSecretsProvider` | abstract class | A secret store, registered under the name `secret:<provider>:…` references use. |
 | `TomMapSecretsProvider` | class | A provider answering from a map, for tests and local development. |

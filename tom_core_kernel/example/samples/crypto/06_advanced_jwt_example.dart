@@ -117,15 +117,15 @@ class AdvancedJwtExample {
     print('   - isDummy   : ${defaultConfig.isDummy}');
     print('   - algorithm : ${defaultConfig.algorithm.name}');
 
-    // A production configuration carries its own signing secret and declares
-    // itself non-dummy, which is what silences the development-keys warning
-    // the default configuration prints on every encrypt and decrypt.
+    // A production configuration carries keys of its own: a signing secret
+    // and an RSA pair (generated here). It holds no published sample key, so
+    // it is not a dummy one and tom_crypto signs with it in any runtime.
+    final pair = getRsaKeyPair(RsaKeyHelper.getSecureRandom());
     final customConfig = TomJwtConfiguration(
       SecretKey('a-secret-of-our-own'),
       JWTAlgorithm.HS512,
-      TomJwtConfiguration.rsaPrivKey,
-      TomJwtConfiguration.rsaPubKey,
-      false, // not a dummy configuration
+      pair.privateKey as RSAPrivateKey,
+      pair.publicKey as RSAPublicKey,
     );
 
     print('   Custom configuration:');
@@ -155,7 +155,7 @@ class AdvancedJwtExample {
 
     // Assertions
     assert(defaultConfig.isDummy, 'The shipped default is a development one');
-    assert(!customConfig.isDummy, 'A configured one declares itself real');
+    assert(!customConfig.isDummy, 'Keys of its own make it a real one');
     assert(
       customConfig.algorithm.name != defaultConfig.algorithm.name,
       'The custom configuration signs with a different algorithm',

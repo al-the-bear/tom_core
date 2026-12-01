@@ -9,6 +9,7 @@ library;
 import 'package:shelf/shelf.dart';
 import 'package:test/test.dart';
 import 'package:tom_core_server/tom_core_server.dart';
+import 'fixtures/jwt_test_keys.dart';
 
 Request _request({
   String host = 'app.example.test',
@@ -50,6 +51,10 @@ String _signed(Map<String, dynamic> claims) =>
     TomServerJwtToken(claims).getJWT(TomJwtSigning.current.issuer);
 
 void main() {
+  // This suite issues tokens: it installs keys of its own (not tom_crypto's
+  // published sample keys, which are refused outside development).
+  setUpAll(installTestJwtConfiguration);
+
   tearDown(TomTenancy.reset);
 
   group('resolving a request\'s tenant', () {

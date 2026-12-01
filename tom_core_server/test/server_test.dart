@@ -10,6 +10,7 @@ import 'package:web_socket_channel/web_socket_channel.dart';
 
 import 'fixtures/reflection_fixture.dart';
 import 'fixtures/reflection_fixture.reflection.dart';
+import 'fixtures/jwt_test_keys.dart';
 
 /// Tests for the server module: the per-request log state
 /// ([TomRequestLogInfo]), the credential reader ([extractAuthentication]) and
@@ -123,6 +124,10 @@ class _CapturingLogOutput extends TomLogOutput {
 }
 
 void main() {
+  // This suite issues tokens: it installs keys of its own (not tom_crypto's
+  // published sample keys, which are refused outside development).
+  setUpAll(installTestJwtConfiguration);
+
   group('TomRequestLogInfo', () {
     test('defaults to should-be-logged, not-yet-logged', () {
       final info = TomRequestLogInfo();

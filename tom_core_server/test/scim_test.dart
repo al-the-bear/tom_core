@@ -16,6 +16,7 @@ import 'package:tom_core_server/tom_core_server.dart';
 
 import 'fixtures/reflection_fixture.dart' show registerFixtureAccessApi;
 import 'fixtures/reflection_fixture.reflection.dart';
+import 'fixtures/jwt_test_keys.dart';
 
 const _token = 'scim-secret-for-tests';
 const _enterprise = TomScimSchemas.enterpriseUser;
@@ -51,6 +52,10 @@ Map<String, Object?> _user(String userName, {String externalId = 'ext'}) => {
 };
 
 void main() {
+  // This suite issues tokens: it installs keys of its own (not tom_crypto's
+  // published sample keys, which are refused outside development).
+  setUpAll(installTestJwtConfiguration);
+
   setUpAll(() {
     initializeReflection();
     registerFixtureAccessApi();

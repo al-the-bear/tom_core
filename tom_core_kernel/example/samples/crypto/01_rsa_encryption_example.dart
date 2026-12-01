@@ -30,8 +30,8 @@ class BasicRsaEncryptionExample {
 
   static void example1BasicEncryption() {
     // Use the development keys from TomJwtConfiguration
-    final publicKey = TomJwtConfiguration.rsaPubKey;
-    final privateKey = TomJwtConfiguration.rsaPrivKey;
+    final publicKey = TomJwtConfiguration.sampleRsaPublicKey;
+    final privateKey = TomJwtConfiguration.sampleRsaPrivateKey;
 
     originalMessage = 'Hello, RSA encryption!';
     final messageBytes = Uint8List.fromList(utf8.encode(originalMessage!));
@@ -64,8 +64,8 @@ class JsonEncryptionExample {
   static int encryptedLength = 0;
 
   static void example2JsonEncryption() {
-    final publicKey = TomJwtConfiguration.rsaPubKey;
-    final privateKey = TomJwtConfiguration.rsaPrivKey;
+    final publicKey = TomJwtConfiguration.sampleRsaPublicKey;
+    final privateKey = TomJwtConfiguration.sampleRsaPrivateKey;
 
     originalData = {'userId': '12345', 'secret': 'my-api-key'};
     final jsonString = jsonEncode(originalData);
@@ -95,8 +95,8 @@ class RsaKeyHelperExample {
   static bool roundTripSuccess = false;
 
   static void example3RsaKeyHelperMethods() {
-    final publicKey = TomJwtConfiguration.rsaPubKey;
-    final privateKey = TomJwtConfiguration.rsaPrivKey;
+    final publicKey = TomJwtConfiguration.sampleRsaPublicKey;
+    final privateKey = TomJwtConfiguration.sampleRsaPrivateKey;
 
     helperMessage = 'Encrypted with RsaKeyHelper';
     final helperBytes = Uint8List.fromList(utf8.encode(helperMessage!));
@@ -128,8 +128,8 @@ class TransportEncodingExample {
   static int base64Length = 0;
 
   static void example4Base64Transport() {
-    final publicKey = TomJwtConfiguration.rsaPubKey;
-    final privateKey = TomJwtConfiguration.rsaPrivKey;
+    final publicKey = TomJwtConfiguration.sampleRsaPublicKey;
+    final privateKey = TomJwtConfiguration.sampleRsaPrivateKey;
 
     transportMessage = 'Data for network transmission';
     final transportBytes = Uint8List.fromList(utf8.encode(transportMessage!));
@@ -163,8 +163,8 @@ class EncryptionRandomnessExample {
   static bool bothDecryptCorrectly = false;
 
   static void example5EncryptionRandomness() {
-    final publicKey = TomJwtConfiguration.rsaPubKey;
-    final privateKey = TomJwtConfiguration.rsaPrivKey;
+    final publicKey = TomJwtConfiguration.sampleRsaPublicKey;
+    final privateKey = TomJwtConfiguration.sampleRsaPrivateKey;
 
     const message = 'Same message encrypted twice';
     final messageBytes = Uint8List.fromList(utf8.encode(message));
@@ -199,8 +199,8 @@ class SecureStorageExample {
   static String? retrievedPassword;
 
   static void example6SecureStorage() {
-    final publicKey = TomJwtConfiguration.rsaPubKey;
-    final privateKey = TomJwtConfiguration.rsaPrivKey;
+    final publicKey = TomJwtConfiguration.sampleRsaPublicKey;
+    final privateKey = TomJwtConfiguration.sampleRsaPrivateKey;
 
     // Encrypt credentials
     const username = 'admin@example.com';

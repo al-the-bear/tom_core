@@ -55,22 +55,17 @@ String? selectedRuntimeEnvironmentName(
   return Platform.environment[variable];
 }
 
-/// Whether the active runtime environment is a development or test one.
+/// Whether the active runtime environment is a development or test one, or
+/// development mode is on (`TOM_DEV_MODE=TRUE`, [TomDevMode]).
 ///
 /// The question the server asks before it relaxes something for convenience:
 /// signing with the bundled sample keys, or booting with resource-key grants
-/// unenforced without a warning.
+/// unenforced without a warning. It is tom_basics'
+/// [TomDevMode.permitsDevelopmentFallbacks], so the server and tom_crypto
+/// relax under the same rule.
 ///
-/// A boot that never called `TomRuntime.setCurrentEnvironment` has no current
-/// environment, and [TomRuntime.getCurrentEnvironment] throws for it. That is
-/// resolved here to `false` rather than propagated: a deployment that never
-/// said it was a development server has not said so, and the safe reading of
-/// silence is the strict one.
-bool isDevelopmentOrTestRuntime() {
-  try {
-    final environment = TomRuntime.getCurrentEnvironment();
-    return environment.isDevelopment || environment.isTest;
-  } catch (_) {
-    return false;
-  }
-}
+/// A boot that never called `TomRuntime.setCurrentEnvironment` and is not in
+/// development mode reads as production: a deployment that never said it was
+/// a development server has not said so, and the safe reading of silence is
+/// the strict one.
+bool isDevelopmentOrTestRuntime() => TomDevMode.permitsDevelopmentFallbacks;

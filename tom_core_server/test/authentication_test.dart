@@ -1,5 +1,6 @@
 import 'package:tom_core_server/tom_core_server.dart';
 import 'package:test/test.dart';
+import 'fixtures/jwt_test_keys.dart';
 
 TomAuthenticationData _login(String username, {Object? password}) =>
     TomAuthenticationData(
@@ -114,6 +115,10 @@ class _RecordingAuthService implements TomAuthenticationService {
 }
 
 void main() {
+  // This suite issues tokens: it installs keys of its own (not tom_crypto's
+  // published sample keys, which are refused outside development).
+  setUpAll(installTestJwtConfiguration);
+
   group('TomAuthenticationData', () {
     test('carries the per-attempt fields', () {
       final d = _login('alice', password: 's3cret');

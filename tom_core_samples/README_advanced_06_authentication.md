@@ -159,8 +159,8 @@ file.
 ### Sample keys, the boot refusal, and the development-key warning (G-AUTH-2)
 
 **Neither sample sets any of the JWT fields.** Key material left unset falls
-back to the *framework's bundled sample keys* (`TomJwtConfiguration.rsaPrivKey`
-/ `rsaPubKey`, and `TomJwtConfiguration.hmacKey` under HS256): the RSA pair
+back to the *framework's bundled sample keys* (`TomJwtConfiguration.sampleRsaPrivateKey`
+/ `sampleRsaPublicKey`, and `TomJwtConfiguration.sampleHmacKey` under HS256): the RSA pair
 becomes the RS256 signing key on both servers, and that is the only reason the
 two servers trust each other out of the box — not a configured key, but a shared
 default. Those keys are a **development convenience, not a certificate**: they
@@ -170,7 +170,8 @@ by every sample, so they are public knowledge and useless for real trust.
 The framework says so three times over, in increasing severity:
 
 1. **It refuses to boot on them outside development.** `installJwtSigning`
-   resolves the runtime environment and, unless it is a development or test one,
+   resolves the runtime environment and, unless it is a development or test one
+   or development mode is on (`TOM_DEV_MODE=TRUE`, tom_basics' `TomDevMode`),
    throws `TomSigningKeyException` naming the fields that were not configured.
    A server that never declared an environment counts as *not* development — the
    safe reading of silence is the strict one. This is why both sample servers are
@@ -178,12 +179,13 @@ The framework says so three times over, in increasing severity:
    `tool/run_cross_tier_integration.sh` passes it on the command line).
 2. **It warns once at boot** when the fallback is permitted, naming the
    unconfigured fields.
-3. **It warns on every sign and verify.** The bundled keys leave the
-   `TomJwtConfiguration` marked as a *dummy* configuration (`isDummy == true`),
-   and the framework repeats the development-key warning each time it is used.
-   The sample does **not** suppress it, and there is no flag to: hiding this
-   deployment hazard behind a convenience toggle is exactly the failure mode the
-   warning exists to prevent. Configure the key material and `isDummy` is
+3. **tom_crypto guards every use.** A `TomJwtConfiguration` that holds a
+   sample key is a *dummy* one (`isDummy == true`, derived from the keys
+   themselves). Signing, encrypting or decrypting with it is refused outside a
+   development or test runtime and outside development mode, and inside them it
+   logs the sample-key warning once per operation and process. The sample does
+   **not** suppress it, and there is no flag to: development mode permits the
+   keys, it does not hide them. Configure the key material and `isDummy` is
    `false`, so the warning stops on its own.
 
 **Watching it work.** Generate a key pair:

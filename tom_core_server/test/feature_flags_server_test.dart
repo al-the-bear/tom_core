@@ -13,6 +13,7 @@ import 'package:tom_core_server/tom_core_server.dart';
 
 import 'fixtures/reflection_fixture.dart';
 import 'fixtures/reflection_fixture.reflection.dart';
+import 'fixtures/jwt_test_keys.dart';
 
 /// A JWT signed with this deployment's configuration.
 String _signed(Map<String, dynamic> claims) =>
@@ -43,6 +44,10 @@ const Map<String, Object?> _flags = {
 };
 
 void main() {
+  // This suite issues tokens: it installs keys of its own (not tom_crypto's
+  // published sample keys, which are refused outside development).
+  setUpAll(installTestJwtConfiguration);
+
   late TomFlagProvider previous;
 
   setUpAll(() {
