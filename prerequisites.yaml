@@ -1,0 +1,119 @@
+# What the packages of tom_core need beyond Dart: Flutter for the Flutter runtime and its samples, the
+# repository's gates (Python), the containers of the database, SSO, observability and Git live suites, the
+# kind deployment of the advanced sample, and the GitHub token of the storage live tests. Secrets are named,
+# never stored here.
+# Format: _agent_guidelines/prerequisites_yaml.md (root guidelines); schema: the Tom AI extension's
+# prerequisites.schema.json.
+formatVersion: 1
+sections:
+  - id: repository
+    title: The repository's packages and gates
+    description: >-
+      tom_core_flutter, tom_flutter_ui and the Flutter samples (core_flutter_*, advanced_*_client,
+      core_client_sample, tom_flutter_*_test) are Flutter packages; tool/check_gates.py runs every gate of
+      tool/ after a change (tom_core's rule).
+    secrets: []
+    tools:
+      - id: flutter
+        title: Flutter
+        command: flutter
+        description: >-
+          Builds and tests the Flutter packages; tool/'s Dart SDK lookup (dart_sdk.py) and tom_flutter_ui's
+          generators take the SDK from FLUTTER_ROOT or `flutter` on the PATH.
+        obtain: Install Flutter (https://docs.flutter.dev/get-started/install) and put its bin folder on the PATH.
+      - id: python3
+        title: Python 3
+        command: python3
+        description: tool/check_gates.py and every checker beside it are Python 3 scripts.
+        obtain: macOS ships it with the Xcode command line tools; elsewhere the distribution's python3 package.
+  - id: tom_core_server
+    title: tom_core_server's container suites
+    description: >-
+      The DB-, SSO- and OTel-tagged suites skip without their server; tool/run_db_tests.sh (MariaDB),
+      run_db_tests_postgres.sh, run_sso_tests.sh (Keycloak) and run_otel_tests.sh (collector, promtool) start
+      them in Docker.
+    secrets: []
+    tools:
+      - id: docker
+        title: Docker with compose v2
+        command: docker
+        required: false
+        description: Every container suite's script boots its server with `docker compose`.
+        obtain: Docker Desktop (macOS, Windows) or the distribution's docker engine with the compose plugin.
+        check: docker compose version
+      - id: curl
+        title: curl
+        command: curl
+        required: false
+        description: The scripts wait for the servers' health endpoints with curl.
+        obtain: Installed on macOS; elsewhere the distribution's curl package.
+  - id: tom_core_storage
+    title: tom_core_storage's live suites
+    description: >-
+      The GitHub and Git storage backends against a real scratch repository (TOM_LIVE=1 with GITHUB_TEST_TOKEN
+      and GITHUB_TEST_REPO, tom_test_support's github_live.dart) and a Gitea in Docker; they skip without.
+    secrets:
+      - id: github_test_token
+        title: The GitHub token of the live suites
+        type: access_token
+        required: false
+        description: Without it the GitHub storage live suites skip.
+        obtain: >-
+          A fine-grained personal access token on the scratch repository only, with Contents and Issues read &
+          write; a classic PAT with `repo` needs TOM_ALLOW_WIDE_TOKEN=1 as well.
+        options:
+          - via: env
+            name: GITHUB_TEST_TOKEN
+    tools:
+      - id: docker
+        title: Docker
+        command: docker
+        required: false
+        description: git_storage_test starts a Gitea container; without Docker it skips.
+        obtain: Docker Desktop (macOS, Windows) or the distribution's docker engine.
+        check: docker info --format '{{.ID}}'
+  - id: samples
+    title: The samples' integration runs
+    description: >-
+      core_server_sample and multi_tenant_sample run against a database in Docker (tool/run_integration.sh);
+      advanced_deploy deploys the advanced sample to a local kind cluster (run_kind_integration.sh, which makes
+      its own database passwords); advanced_ops_server mails its digests over SMTP when OPS_SMTP_HOST is set,
+      else writes .eml files.
+    secrets:
+      - id: ops_smtp_password
+        title: advanced_ops_server's SMTP password
+        type: password
+        required: false
+        description: >-
+          Only with OPS_SMTP_HOST (and OPS_SMTP_USER, OPS_SMTP_PORT): the login of the mail server the digests go
+          to. Without SMTP the digests are written as .eml files under OPS_MAIL_DIR.
+        obtain: The SMTP account's password (an app password where the provider has them).
+        options:
+          - via: env
+            name: OPS_SMTP_PASSWORD
+    tools:
+      - id: docker
+        title: Docker with compose v2
+        command: docker
+        required: false
+        description: The samples' databases, and the containers of the kind cluster.
+        obtain: Docker Desktop (macOS, Windows) or the distribution's docker engine with the compose plugin.
+        check: docker compose version
+      - id: kind
+        title: kind
+        command: kind
+        required: false
+        description: advanced_deploy's run_kind_integration.sh creates the cluster `tom-advanced`.
+        obtain: "`brew install kind`, or https://kind.sigs.k8s.io/docs/user/quick-start/#installation"
+      - id: kubectl
+        title: kubectl
+        command: kubectl
+        required: false
+        description: run_kind_integration.sh applies the production templates to the cluster.
+        obtain: "`brew install kubectl`, or https://kubernetes.io/docs/tasks/tools/"
+      - id: openssl
+        title: OpenSSL
+        command: openssl
+        required: false
+        description: run_kind_integration.sh makes the cluster's passwords and certificates with it.
+        obtain: Installed on macOS (LibreSSL); elsewhere the distribution's openssl package.
