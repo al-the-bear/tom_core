@@ -37,6 +37,12 @@ import 'tom_resource_provider.dart';
 class TomResourceContext {
   const TomResourceContext._(this.values);
 
+  /// A context of exactly [values], neither the application's nor a
+  /// request's: what a text is rendered against when the caller names its
+  /// context itself (`TomTextTemplate.renderRestricted`'s `contextValues`).
+  factory TomResourceContext.of(Map<String, Object?> values) =>
+      TomResourceContext._(Map.unmodifiable(values));
+
   /// The name of the language value.
   static const String languageName = 'language';
 

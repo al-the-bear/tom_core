@@ -51,6 +51,9 @@ The Resources module provides singleton-based resource management for applicatio
 | `TomTexts` | class | The texts of a component that is no widget, read by id under the scope it was constructed in, with `${name}` parameters filled. |
 | `TomTextTemplate` | class | A text of the resource language, parsed once: parameters, context values, imports, functions, conditions and repetitions. |
 | `TomTextTemplateException` | class | Raised for a text that cannot be parsed or rendered; names the text's key, the place and the kind of fault. |
+| `TomTextPolicy` | class | What a text may use when it is rendered under a policy or cleaned: `userText` (text a user typed), `standalone` (any string without the resource system). |
+| `TomTextFinding` | class | A marker a policy does not allow, or a text that does not parse: kind, detail, position. |
+| `TomTextSanitized` | class | What `TomTextTemplate.sanitize` answers: the cleaned text and its findings. |
 | `TomTextFunctions` | class | The registry of the functions a text may call; an application registers its own. |
 | `TomTextFunctionContext` | class | What a text function knows about the text that calls it. |
 | `TomPluralRules` | class | The plural form a count takes in a language, by the CLDR rules. |

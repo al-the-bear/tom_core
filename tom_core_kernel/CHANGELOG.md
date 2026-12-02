@@ -1,3 +1,26 @@
+## 1.11.0
+
+### Added
+
+- **Raw texts:** a resource value written `@raw:…` is delivered by every
+  reader without the prefix, its placeholders not resolved and nothing else
+  done to it (`TomTextTemplate.rawPrefix`, `isRawText`, `isRaw`). The
+  structural resolver keeps it; `@@raw:…` is a text that begins with `@raw:`.
+- **Text policies:** `TomTextPolicy.userText` (text a user typed: plain
+  parameters, the formatting and text functions, `%{if}`) and
+  `TomTextPolicy.standalone` (any string without the resource system).
+  Imports, scripts and unregistered functions are never allowed.
+  `render` / `renderText` take a `policy:`; a marker it does not allow throws
+  `TomTextTemplateException` `forbidden_marker`.
+- **`TomTextTemplate.renderRestricted`**: renders any string under a policy
+  (`userText` by default) with no lookup, `contextValues` laid over the
+  resource context.
+- **`TomTextTemplate.sanitize`**: escapes every marker a policy does not
+  allow in a user's text, so it shows as typed, and answers the findings
+  (`TomTextSanitized`, `TomTextFinding`); `TomTextTemplate.escape` escapes
+  every marker; `template.findings(policy)` lists them.
+- **`TomResourceContext.of(values)`**: a context of exactly those values.
+
 ## 1.10.0
 
 ### Changed

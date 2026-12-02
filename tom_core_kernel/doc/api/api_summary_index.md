@@ -328,6 +328,9 @@ declarations are omitted.
 | `TomTexts` | class | The texts of a component that is no widget, read by id under the scope it was constructed in, with `${name}` parameters filled. |
 | `fillTextParams` | function | Renders a text that is at hand with a parameter map, in the text language; a parameter without a value stays as written. |
 | `TomTextTemplate` | class | A text of the resource language, parsed once: `${name}`, `#{context}`, `@{key}` imports, functions, `%{if}` / `%{for}`. |
+| `TomTextPolicy` | class | What a text may use under a policy: `userText`, `standalone`. |
+| `TomTextFinding` | class | A marker a policy does not allow (kind, detail, position). |
+| `TomTextSanitized` | class | The result of `TomTextTemplate.sanitize`: the cleaned text and its findings. |
 | `TomTextTemplateException` | class | Raised for a text that cannot be parsed or rendered; names the key, the place and the kind of fault. |
 | `TomTextFunctions` | class | The registry of the functions a text may call; an application registers its own. |
 | `TomTextFunctionContext` | class | What a text function knows about the text that calls it. |

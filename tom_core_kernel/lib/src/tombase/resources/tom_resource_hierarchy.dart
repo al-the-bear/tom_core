@@ -9,7 +9,8 @@
 /// | `"@tree:shared/address.yaml"` | the file's tree (JSON or YAML), which may hold `@` values itself |
 /// | `"...": "@ref:a"` or a list of `@ref:` / `@tree:` | spread: the entries are added, keys already in the map win |
 /// | `"@remove"` | the key is deleted from the stems below |
-/// | `"@@…"` | a text that begins with `@`; one `@` is removed |
+/// | `"@raw:…"` | a raw text, kept as it is: a reader delivers it without the prefix, unrendered |
+/// | `"@@…"` | a text that begins with `@`; one `@` is removed (`"@@raw:…"` stays a text that begins `@raw:`) |
 ///
 /// The reference is `doc/resources/text_language.md`.
 library;
@@ -373,6 +374,7 @@ class _Prepared {
 const String _ref = '@ref:';
 const String _file = '@file:';
 const String _tree = '@tree:';
+const String _raw = TomTextTemplate.rawPrefix;
 const String _remove = '@remove';
 const String _spread = '...';
 
@@ -456,11 +458,14 @@ class _Preparer {
         )).content;
       case final String s when s.startsWith(_tree):
         return await _subtree(s.substring(_tree.length), path, origin, files);
+      case final String s when s.startsWith(_raw):
+        return s;
       case final String s
           when !s.startsWith('@@') && _directiveLike.hasMatch(s):
         throw TomResourceStructureException(
           'malformed_directive',
-          'the value "$s" is no directive (@ref:, @file:, @tree:, @remove); '
+          'the value "$s" is no directive (@ref:, @file:, @tree:, @raw:, '
+              '@remove); '
               'a text that begins with @ is written @@',
           resourceKey: path,
           file: origin.file,
@@ -618,7 +623,10 @@ class _Resolver {
       case final String s when s.startsWith(_ref):
         return _reference(s.substring(_ref.length), path, stem, chain);
       case final String s when s.startsWith('@@'):
-        return s.substring(1);
+        // Why: `@@raw:x` is the text `@raw:x`, which a reader would take for
+        // a raw text once the `@` is removed; delivered raw, it is the text.
+        final text = s.substring(1);
+        return text.startsWith(_raw) ? '$_raw$text' : text;
       case final Map<String, dynamic> map:
         return _map(map, path, stem, chain);
       case final List<dynamic> list:

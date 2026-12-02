@@ -43,8 +43,9 @@ typedef TomTextHierarchyLookup = String? Function(String key, String stem);
 /// `malformed_marker`, `unknown_directive`, `unbalanced_block`,
 /// `unknown_function`, `function_failed`, `import_cycle`,
 /// `relative_import_without_key`, `hierarchy_unavailable`,
-/// `unreadable_member`, `not_a_list`, `expression_reserved` and
-/// `script_evaluator_missing`. The message names the resource key of the
+/// `unreadable_member`, `not_a_list`, `expression_reserved`,
+/// `script_evaluator_missing` and `forbidden_marker` (a marker the
+/// [TomTextPolicy] of the render does not allow). The message names the resource key of the
 /// text ([textKey], when it has one) and the place in it ([position]).
 ///
 /// A faulty text is reported, never shown: no caller sees the raw marker of
@@ -177,13 +178,31 @@ class TomTextTemplate {
   /// doubled prefix. A text without one is rendered as it is.
   static bool hasMarkers(String source) => _marker.hasMatch(source);
 
+  /// The prefix of a raw text: a resource value written `@raw:…` is
+  /// delivered without the prefix, its placeholders not resolved and
+  /// nothing else done to it.
+  static const String rawPrefix = '@raw:';
+
+  /// Whether [source] is a raw text (it begins with [rawPrefix]).
+  static bool isRawText(String source) => source.startsWith(rawPrefix);
+
+  /// [text] with every marker escaped (its prefix doubled), so that it
+  /// renders as exactly [text]: what a user typed shown as typed.
+  static String escape(String text) =>
+      text.replaceAllMapped(_marker, (m) => '${m[0]![0]}${m[0]}');
+
   /// Parses [source], or answers the template kept from the last time.
   ///
   /// Throws a [TomTextTemplateException] for a text that is not well formed.
   factory TomTextTemplate.parse(String source) {
     final kept = _cache[source];
     if (kept != null) return kept;
-    final parsed = TomTextTemplate._(source, _Parser(source).parse());
+    final parsed = TomTextTemplate._(
+      source,
+      isRawText(source)
+          ? [_Text(source.substring(rawPrefix.length))]
+          : _Parser(source).parse(),
+    );
     if (_cache.length >= _cacheLimit) _cache.clear();
     return _cache[source] = parsed;
   }
@@ -194,6 +213,17 @@ class TomTextTemplate {
 
   /// Whether the text has no marker at all.
   bool get isPlain => _nodes.every((node) => node is _Text);
+
+  /// Whether the text is a raw text (`@raw:…`): rendered, it is the text
+  /// after the prefix, unprocessed.
+  bool get isRaw => isRawText(source);
+
+  /// What [policy] does not allow in the text, in the order of the text.
+  List<TomTextFinding> findings(TomTextPolicy policy) {
+    final out = <_Violation>[];
+    _checkNodes(_nodes, policy, out, const {});
+    return [for (final v in out) v.finding];
+  }
 
   /// The parameters the text reads (`${name}`, `${order.total}` as `order`),
   /// loop variables left out.
@@ -246,6 +276,9 @@ class TomTextTemplate {
   ///   the application runs there.
   /// - [valueToText] decides how a value is shown, by default its
   ///   `toString()`.
+  /// - [policy], when given, is checked first: a marker it does not allow
+  ///   throws a [TomTextTemplateException] (`forbidden_marker`) naming it,
+  ///   and nothing is rendered.
   String render({
     String? key,
     Map<String, Object?>? params,
@@ -255,7 +288,21 @@ class TomTextTemplate {
     String? language,
     String? country,
     String Function(Object? value)? valueToText,
+    TomTextPolicy? policy,
   }) {
+    if (policy != null) {
+      final forbidden = findings(policy);
+      if (forbidden.isNotEmpty) {
+        final first = forbidden.first;
+        throw TomTextTemplateException(
+          'forbidden_marker',
+          '${first.detail}, which the ${policy.name} policy does not allow',
+          textKey: key,
+          position: first.position,
+          source: source,
+        );
+      }
+    }
     final resourceContext = context ?? TomResourceContext.current;
     final sameLanguage =
         language == null || language == resourceContext.language;
@@ -276,7 +323,8 @@ class TomTextTemplate {
   }
 
   /// Renders [source]: parses it (once) and renders it as [render] does.
-  /// A text without a marker is answered as it is.
+  /// A text without a marker is answered as it is; a raw text (`@raw:…`)
+  /// as the text after its prefix.
   static String renderText(
     String source, {
     String? key,
@@ -287,7 +335,9 @@ class TomTextTemplate {
     String? language,
     String? country,
     String Function(Object? value)? valueToText,
+    TomTextPolicy? policy,
   }) {
+    if (isRawText(source)) return source.substring(rawPrefix.length);
     if (!hasMarkers(source)) return source;
     final TomTextTemplate template;
     try {
@@ -304,7 +354,96 @@ class TomTextTemplate {
       language: language,
       country: country,
       valueToText: valueToText,
+      policy: policy,
     );
+  }
+
+  /// Renders any string with the text language, without the resource
+  /// system: no lookup, no named hierarchy, and [policy] enforced (a marker
+  /// it does not allow throws `forbidden_marker`).
+  ///
+  /// The default policy is [TomTextPolicy.userText], for text a user typed;
+  /// [TomTextPolicy.standalone] allows everything that does not read the
+  /// resource system. [contextValues] are laid over the current resource
+  /// context ([context], by default [TomResourceContext.current]): the values
+  /// `#{name}` reads under a policy that allows them, and the `language` /
+  /// `country` the formatting functions use ([language] and [country]
+  /// override them).
+  static String renderRestricted(
+    String text, {
+    Map<String, Object?>? params,
+    TomTextPolicy policy = TomTextPolicy.userText,
+    Map<String, Object?>? contextValues,
+    TomResourceContext? context,
+    String? language,
+    String? country,
+    String Function(Object? value)? valueToText,
+  }) {
+    final base = context ?? TomResourceContext.current;
+    return renderText(
+      text,
+      params: params,
+      lookup: _noLookup,
+      context: contextValues == null
+          ? base
+          : TomResourceContext.of({...base.values, ...contextValues}),
+      language: language,
+      country: country,
+      valueToText: valueToText,
+      policy: policy,
+    );
+  }
+
+  static String? _noLookup(String key) => null;
+
+  /// [text] with every marker [policy] does not allow escaped (its prefix,
+  /// and the prefixes of the markers inside it, doubled), so it renders as
+  /// typed instead of being read; and what was escaped.
+  ///
+  /// For text a user typed before it is stored or rendered: the default
+  /// policy is [TomTextPolicy.userText]. A forbidden `%{if}` or `%{for}`
+  /// has all of its block's directive markers escaped, so the blocks stay
+  /// balanced; its body is checked on its own. A text that does not parse
+  /// is escaped as a whole ([escape]), with one finding of kind `malformed`.
+  /// A raw text (`@raw:…`) is left as it is: it is never processed.
+  static TomTextSanitized sanitize(
+    String text, {
+    TomTextPolicy policy = TomTextPolicy.userText,
+  }) {
+    if (isRawText(text) || !hasMarkers(text)) {
+      return TomTextSanitized._(text, const []);
+    }
+    final TomTextTemplate template;
+    try {
+      template = TomTextTemplate.parse(text);
+    } on TomTextTemplateException catch (e) {
+      return TomTextSanitized._(escape(text), [
+        TomTextFinding._('malformed', e.detail, e.position ?? 0),
+      ]);
+    }
+    final violations = <_Violation>[];
+    _checkNodes(template._nodes, policy, violations, const {});
+    if (violations.isEmpty) return TomTextSanitized._(text, const []);
+    final spans = [for (final v in violations) ...v.spans]
+      ..sort((a, b) => a.$1 != b.$1 ? a.$1 - b.$1 : b.$2 - a.$2);
+    // Outermost spans only: a span inside one already escaped is covered.
+    final outer = <(int, int)>[];
+    for (final span in spans) {
+      if (outer.isNotEmpty && span.$1 <= outer.last.$2) continue;
+      outer.add(span);
+    }
+    final out = StringBuffer();
+    var at = 0;
+    for (final (start, end) in outer) {
+      out
+        ..write(text.substring(at, start))
+        ..write(escape(text.substring(start, end + 1)));
+      at = end + 1;
+    }
+    out.write(text.substring(at));
+    return TomTextSanitized._(out.toString(), [
+      for (final v in violations) v.finding,
+    ]);
   }
 
   static TomTextHierarchyLookup? _applicationHierarchy() =>
@@ -319,6 +458,281 @@ class TomTextTemplate {
 
   @override
   String toString() => 'TomTextTemplate($source)';
+}
+
+// =============================================================================
+// Policies: what a text may use
+// =============================================================================
+
+/// What a text may use when it is rendered with a policy or cleaned with
+/// [TomTextTemplate.sanitize]. Imports (`@{key}`) are never allowed (they
+/// read the resource system), nor are scripts (`!{ }`, they run the
+/// application's evaluator), nor functions that are not registered.
+///
+/// Two policies exist: [userText] for text a user typed, and [standalone]
+/// for any string rendered without the resource system.
+final class TomTextPolicy {
+  const TomTextPolicy._({
+    required this.name,
+    this.contextValues = false,
+    this.memberPaths = false,
+    this.loops = false,
+    this.functions,
+    this.forbiddenFunctions = const {},
+  });
+
+  /// The policy's name, as errors and findings name it.
+  final String name;
+
+  /// Whether `#{name}` context values are allowed.
+  final bool contextValues;
+
+  /// Whether a parameter may be read into (`${order.total}`); a plain
+  /// `${name}` is always allowed.
+  final bool memberPaths;
+
+  /// Whether `%{for}` repetitions are allowed.
+  final bool loops;
+
+  /// The functions allowed, or null for every registered one except
+  /// [forbiddenFunctions].
+  final Set<String>? functions;
+
+  /// Functions never allowed.
+  final Set<String> forbiddenFunctions;
+
+  /// Whether the function [name] may be called: it is registered and the
+  /// policy allows it.
+  bool allowsFunction(String name) =>
+      TomTextFunctions.isRegistered(name) &&
+      !forbiddenFunctions.contains(name) &&
+      (functions == null || functions!.contains(name));
+
+  /// Text a user typed, rendered with the parameters the application chose
+  /// to offer: parameters by plain name (`${name}`), the formatting and text
+  /// functions, `%{if}` conditions over those, and the doubled-prefix
+  /// literals. Not allowed: imports `@{…}`, context values `#{…}`, member
+  /// paths `${a.b}`, the lookup functions (`t`, `exists`, `config`,
+  /// `option`), functions the application registers, scripts `!{ }` and
+  /// `%{for}` repetitions. The reserved `={ }` never parses.
+  static const TomTextPolicy userText = TomTextPolicy._(
+    name: 'userText',
+    functions: {
+      // Text
+      'upper', 'lower', 'capitalize', 'trim', 'cut', 'cutBytes', 'default',
+      'prefix', 'suffix', 'replace',
+      // Escaping
+      'xml', 'html', 'json', 'url', 'stripMarkup',
+      // Lists
+      'join', 'first', 'rest', 'count',
+      // Predicates
+      'matches', 'contains', 'startsWith', 'endsWith', 'isEmpty', 'all',
+      'any', 'none', 'notLatin',
+      // Names, counts, numbers, dates and time zones
+      'personName', 'plural', 'number', 'currency', 'percent', 'date', 'time',
+      'dateTime', 'zone', 'zoneName', 'now',
+    },
+  );
+
+  /// Any string rendered without the resource system: everything except
+  /// what reads it (the imports `@{…}` and the lookup functions `t`,
+  /// `exists`, `config`, `option`) and scripts `!{ }`, which would run the
+  /// application's evaluator on a string from anywhere. Context values,
+  /// member paths, repetitions and the application's functions are allowed.
+  static const TomTextPolicy standalone = TomTextPolicy._(
+    name: 'standalone',
+    contextValues: true,
+    memberPaths: true,
+    loops: true,
+    forbiddenFunctions: {'t', 'exists', 'config', 'option'},
+  );
+
+  @override
+  String toString() => 'TomTextPolicy.$name';
+}
+
+/// A marker a [TomTextPolicy] does not allow, or a text that does not parse.
+final class TomTextFinding {
+  const TomTextFinding._(this.kind, this.detail, this.position);
+
+  /// What it is: `import`, `context_value`, `member_path`, `function`,
+  /// `script`, `loop`, or `malformed` for a text that does not parse.
+  final String kind;
+
+  /// The finding in words (`the import @{secret.key}`).
+  final String detail;
+
+  /// The offset of the marker in the text.
+  final int position;
+
+  @override
+  String toString() => '$kind at $position: $detail';
+}
+
+/// The result of [TomTextTemplate.sanitize]: the cleaned [text] and what was
+/// escaped in it ([findings], empty when nothing was).
+final class TomTextSanitized {
+  const TomTextSanitized._(this.text, this.findings);
+
+  /// The text with every forbidden marker escaped.
+  final String text;
+
+  /// What was escaped, in the order of the text.
+  final List<TomTextFinding> findings;
+
+  /// Whether anything was escaped.
+  bool get changed => findings.isNotEmpty;
+}
+
+class _Violation {
+  _Violation(this.finding, this.spans);
+  final TomTextFinding finding;
+
+  /// The `[start, end]` spans escaping it.
+  final List<(int, int)> spans;
+}
+
+void _checkNodes(
+  List<_Node> nodes,
+  TomTextPolicy policy,
+  List<_Violation> out,
+  Set<String> locals,
+) {
+  for (final node in nodes) {
+    switch (node) {
+      case _Text():
+        break;
+      case _Value(:final position, :final source):
+        final finding = _operandFinding(node, policy, locals);
+        if (finding != null) {
+          out.add(
+            _Violation(finding, [(position, position + source.length - 1)]),
+          );
+        }
+      case _Import(:final position, :final source):
+        final finding = _operandFinding(node, policy, locals);
+        if (finding != null) {
+          out.add(
+            _Violation(finding, [(position, position + source.length - 1)]),
+          );
+        }
+      case _Script(:final position, :final end):
+        out.add(
+          _Violation(TomTextFinding._('script', 'the script !{ }', position), [
+            (position, end),
+          ]),
+        );
+      case _If(:final branches, :final otherwise, :final directives):
+        for (final (condition, _) in branches) {
+          final finding = _exprFinding(condition, policy, locals);
+          if (finding != null) {
+            out.add(_Violation(finding, directives));
+            break;
+          }
+        }
+        for (final (_, body) in branches) {
+          _checkNodes(body, policy, out, locals);
+        }
+        if (otherwise != null) _checkNodes(otherwise, policy, out, locals);
+      case _For(
+        :final variable,
+        :final list,
+        :final body,
+        :final position,
+        :final directives,
+      ):
+        final finding = !policy.loops
+            ? TomTextFinding._('loop', 'the repetition %{for}', position)
+            : _operandFinding(list, policy, locals);
+        if (finding != null) out.add(_Violation(finding, directives));
+        _checkNodes(body, policy, out, {
+          ...locals,
+          variable,
+          for (final extra in _For.extras) '$variable$extra',
+        });
+    }
+  }
+}
+
+TomTextFinding? _exprFinding(
+  _Expr expr,
+  TomTextPolicy policy,
+  Set<String> locals,
+) => switch (expr) {
+  _Truth(:final operand) => _operandFinding(operand, policy, locals),
+  _Not(:final inner) => _exprFinding(inner, policy, locals),
+  _Compare(:final left, :final right) =>
+    _operandFinding(left, policy, locals) ??
+        _operandFinding(right, policy, locals),
+  _Junction(:final terms) =>
+    terms
+        .map((term) => _exprFinding(term, policy, locals))
+        .firstWhere((f) => f != null, orElse: () => null),
+};
+
+TomTextFinding? _operandFinding(
+  _Operand operand,
+  TomTextPolicy policy,
+  Set<String> locals,
+) {
+  switch (operand) {
+    case _Literal():
+      return null;
+    case _CallOperand(:final call):
+      return _callFinding(call, policy, locals);
+    case _Import(:final source, :final position):
+      return TomTextFinding._('import', 'the import $source', position);
+    case _Value(
+      :final source,
+      :final position,
+      :final fromContext,
+      :final path,
+      :final call,
+      :final filters,
+    ):
+      if (fromContext && !policy.contextValues) {
+        return TomTextFinding._(
+          'context_value',
+          'the context value $source',
+          position,
+        );
+      }
+      if (path.length > 1 && !policy.memberPaths) {
+        return TomTextFinding._(
+          'member_path',
+          'the member path $source',
+          position,
+        );
+      }
+      if (call != null) {
+        final finding = _callFinding(call, policy, locals);
+        if (finding != null) return finding;
+      }
+      for (final filter in filters) {
+        final finding = _callFinding(filter, policy, locals);
+        if (finding != null) return finding;
+      }
+      return null;
+  }
+}
+
+TomTextFinding? _callFinding(
+  _Call call,
+  TomTextPolicy policy,
+  Set<String> locals,
+) {
+  if (!policy.allowsFunction(call.name)) {
+    return TomTextFinding._(
+      'function',
+      'the function ${call.name}',
+      call.position,
+    );
+  }
+  for (final arg in call.args) {
+    final finding = _operandFinding(arg, policy, locals);
+    if (finding != null) return finding;
+  }
+  return null;
 }
 
 // =============================================================================
@@ -456,9 +870,13 @@ class _Import extends _Operand implements _Node {
 }
 
 class _If extends _Node {
-  const _If(this.branches, this.otherwise);
+  const _If(this.branches, this.otherwise, this.directives);
   final List<(_Expr, List<_Node>)> branches;
   final List<_Node>? otherwise;
+
+  /// The `[start, end]` of each of its markers (`%{if}`, `%{elseif}`,
+  /// `%{else}`, `%{endif}`), for [TomTextTemplate.sanitize].
+  final List<(int, int)> directives;
 
   @override
   void collect(_Names names, Set<String> locals) {
@@ -475,11 +893,20 @@ class _If extends _Node {
 }
 
 class _For extends _Node {
-  const _For(this.variable, this.list, this.body, this.position);
+  const _For(
+    this.variable,
+    this.list,
+    this.body,
+    this.position,
+    this.directives,
+  );
   final String variable;
   final _Operand list;
   final List<_Node> body;
   final int position;
+
+  /// The `[start, end]` of `%{for}` and `%{endfor}`.
+  final List<(int, int)> directives;
 
   /// The names a loop adds beside its variable.
   static const List<String> extras = ['Index', 'First', 'Last'];
@@ -495,9 +922,12 @@ class _For extends _Node {
 }
 
 class _Script extends _Node {
-  const _Script(this.script, this.position);
+  const _Script(this.script, this.position, this.end);
   final String script;
   final int position;
+
+  /// The index of its closing `}`.
+  final int end;
 
   @override
   void collect(_Names names, Set<String> locals) => names.scripts++;
@@ -572,6 +1002,7 @@ class _Block {
   final String? variable;
   final _Operand? list;
   final List<(_Expr, List<_Node>)> branches = [];
+  final List<(int, int)> directives = [];
   List<_Node> nodes = [];
   List<_Node>? otherwise;
 }
@@ -667,7 +1098,9 @@ class _Parser {
             case '@':
               stack.last.nodes.add(_import(i, end));
             case '!':
-              stack.last.nodes.add(_Script(s.substring(i + 2, end).trim(), i));
+              stack.last.nodes.add(
+                _Script(s.substring(i + 2, end).trim(), i, end),
+              );
             case '=':
               _fail(
                 'expression_reserved',
@@ -712,7 +1145,9 @@ class _Parser {
     switch (word) {
       case 'if':
         final condition = _expression(bodyStart + 2, end);
-        stack.add(_Block.condition(condition, start));
+        stack.add(
+          _Block.condition(condition, start)..directives.add((start, end)),
+        );
       case 'elseif':
         need('if');
         if (top.otherwise != null) {
@@ -720,16 +1155,19 @@ class _Parser {
         }
         top.nodes = [];
         top.branches.add((_expression(bodyStart + 6, end), top.nodes));
+        top.directives.add((start, end));
       case 'else':
         need('if');
         if (body != 'else' || top.otherwise != null) {
           _fail('unbalanced_block', 'a second or malformed %{else}', start);
         }
         top.nodes = top.otherwise = [];
+        top.directives.add((start, end));
       case 'endif':
         need('if');
+        top.directives.add((start, end));
         stack.removeLast();
-        stack.last.nodes.add(_If(top.branches, top.otherwise));
+        stack.last.nodes.add(_If(top.branches, top.otherwise, top.directives));
       case 'for':
         final head = _for.firstMatch(body);
         if (head == null) {
@@ -742,12 +1180,21 @@ class _Parser {
         final cursor = _Cursor(bodyStart + head.end, end);
         final list = _operand(cursor, start);
         _expectEnd(cursor, start);
-        stack.add(_Block.loop(head.group(1), list, start));
+        stack.add(
+          _Block.loop(head.group(1), list, start)..directives.add((start, end)),
+        );
       case 'endfor':
         need('for');
+        top.directives.add((start, end));
         stack.removeLast();
         stack.last.nodes.add(
-          _For(top.variable!, top.list!, top.nodes, top.position),
+          _For(
+            top.variable!,
+            top.list!,
+            top.nodes,
+            top.position,
+            top.directives,
+          ),
         );
       default:
         _fail(
@@ -1169,6 +1616,9 @@ class _Run {
       source = find(key, stem);
     }
     if (source == null) return null;
+    if (TomTextTemplate.isRawText(source)) {
+      return source.substring(TomTextTemplate.rawPrefix.length);
+    }
     if (!TomTextTemplate.hasMarkers(source)) return source;
     final link = stem == null ? key : '$key@$stem';
     if (_chain.contains(link)) {

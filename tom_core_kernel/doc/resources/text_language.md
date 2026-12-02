@@ -23,6 +23,8 @@ same way.
 - [Conditions](#conditions)
 - [Repetitions](#repetitions)
 - [Reserved markers](#reserved-markers)
+- [Raw texts](#raw-texts)
+- [Text a user typed, and any string](#text-a-user-typed-and-any-string)
 - [Errors](#errors)
 - [Structure of the resources](#structure-of-the-resources)
   - [Sources, stems and hierarchies](#sources-stems-and-hierarchies)
@@ -38,7 +40,9 @@ same way.
 
 A marker is **a prefix character followed by `{`**. Braces without a prefix are
 ordinary text, so `{` and `}` never need escaping. A prefix written twice is the
-literal: `$${` shows `${`.
+literal: `$${` shows `${`. A value written `@raw:…` is plain text: it is
+delivered without the prefix and nothing in it is read
+([Raw texts](#raw-texts)).
 
 | Marker | Meaning |
 | ------ | ------- |
@@ -378,6 +382,86 @@ TomTextTemplate.scriptEvaluator = UpperEvaluator();
 application declares that it installs an evaluator (`script-evaluator: true`
 in its `tom-resources:` section).
 
+## Raw texts
+
+A value that begins with `@raw:` is a raw text: every reader delivers the text
+after the prefix, its placeholders not resolved, nothing else done to it.
+
+```json
+"formatHelp": "@raw:Write ${name} where the name goes."
+```
+
+```dart
+texts.text('formatHelp');  // Write ${name} where the name goes.
+```
+
+- It holds per value, so a translation that should stay raw writes the prefix
+  too; `buildkit :tom-resources` warns when the reference text and a
+  translation disagree.
+- An import or `t(key)` of a raw text delivers it the same way.
+- A raw text is never parsed, so it may hold anything, a marker that would not
+  parse included, and no policy applies to it.
+- `TomTextResourceProvider.getText` answers the text as written, prefix
+  included; the readers ([Where a text is rendered](#where-a-text-is-rendered))
+  remove it.
+- A text that really begins with `@raw:` is written `@@raw:…` in a resource
+  file (as every text beginning with `@` is written `@@`); it is delivered as
+  that text, unrendered.
+
+## Text a user typed, and any string
+
+The engine also renders text that is not a resource: a mail template a user
+typed, a string the code builds. It runs there under a **policy** that says
+what the text may use, and no resource is read.
+
+| Policy | For | Allowed | Not allowed |
+| ------ | --- | ------- | ----------- |
+| `TomTextPolicy.userText` | text a user typed | parameters by plain name (`${name}`), the text, escaping, list, predicate, name, count, number, date and time-zone functions, `%{if}` over those, doubled-prefix literals | imports `@{…}`, context values `#{…}`, member paths `${a.b}`, the lookup functions `t`, `exists`, `config`, `option`, the application's own functions, scripts `!{ }`, repetitions `%{for}` |
+| `TomTextPolicy.standalone` | any string, without the resource system | everything else: context values, member paths, repetitions, the application's functions | imports `@{…}`, the lookup functions, scripts `!{ }` |
+
+Under both, a function must be registered, and `={ }` never parses.
+
+**Rendering:** `TomTextTemplate.renderRestricted` renders a string under a
+policy (`userText` by default) with no lookup; a marker the policy does not
+allow throws a `TomTextTemplateException` (`forbidden_marker`) naming it, and
+nothing is rendered. `contextValues` are laid over the current resource
+context: the values `#{name}` reads under `standalone`, and the `language` /
+`country` the formatting functions use.
+
+```dart
+TomTextTemplate.renderRestricted(
+  userTemplate,
+  params: {'name': customer.name, 'due': invoice.dueDate},
+  contextValues: {'language': customer.language},
+);
+```
+
+`render` and `renderText` take a `policy:` too.
+
+**Cleaning:** `TomTextTemplate.sanitize(text)` answers the text with every
+marker the policy does not allow escaped, so it shows as typed instead of
+being read, and the findings (`kind`, `detail`, `position`) of what it
+escaped, for telling the user:
+
+```dart
+final cleaned = TomTextTemplate.sanitize(r'Hi ${name}, @{secret}');
+cleaned.text;      // Hi ${name}, @@{secret}  -> renders "Hi Ada, @{secret}"
+cleaned.findings;  // [import at 12: the import @{secret}]
+```
+
+- A marker holding a forbidden one is escaped whole, its inner markers
+  included.
+- A forbidden `%{if}` (a condition over a forbidden value) or `%{for}` has all
+  of its block's markers escaped, so the blocks stay balanced; the parts
+  inside are checked on their own.
+- A text that does not parse is escaped as a whole (finding `malformed`).
+- A raw text is left as it is.
+
+A cleaned text always renders under the policy it was cleaned for.
+`TomTextTemplate.escape(text)` escapes every marker: the text then renders as
+exactly itself. `template.findings(policy)` lists what a policy does not allow
+without changing anything.
+
 ## Errors
 
 A text that cannot be rendered throws a `TomTextTemplateException`. It is never
@@ -399,6 +483,7 @@ shown with its raw markers. The exception names the resource key of the text
 | `not_a_list` | `%{for}` over a value that is no list |
 | `expression_reserved` | `={ … }` |
 | `script_evaluator_missing` | `!{ … }` without an installed evaluator |
+| `forbidden_marker` | a marker the policy of the render does not allow ([Text a user typed, and any string](#text-a-user-typed-and-any-string)) |
 
 Three things are not errors, because they show where they can be seen: a
 parameter without a value (the marker stays), a missing import (its key), a
@@ -476,7 +561,8 @@ request (`TomResourceContext.run`) picks its own.
 | `"@tree:shared/address.yaml"` | The file read as a tree (JSON or YAML) and placed here. It may hold `@` values itself, relative to its own file. |
 | `"...": "@ref:shared.buttons"` | Spread: the entries of that map are added to this one, and the keys this map already has win. A list is applied in order: `"...": ["@ref:a", "@tree:b.yaml", "@ref:c@tom_default"]`. The `...` key itself does not remain. A relative `@ref:.x` in it is a key of this map. |
 | `"@remove"` | Deletes the key from the stems below. It acts while the stems are merged; a `...` spread is resolved afterwards and may add the key again, so a key kept out of a spread gets a value of its own. |
-| `"@@…"` | A text that really begins with `@`; one `@` is removed (`"@@remove"` is the text `@remove`). |
+| `"@raw:…"` | A raw text: kept as it is, delivered without the prefix and unrendered ([Raw texts](#raw-texts)). |
+| `"@@…"` | A text that really begins with `@`; one `@` is removed (`"@@remove"` is the text `@remove`; `"@@raw:…"` is delivered as the text `@raw:…`). |
 
 Any other value that begins with `@` and a name and a colon (`@rfe:x`) is an
 error; other values that begin with `@` (`@D@…`, an e-mail address) are text.

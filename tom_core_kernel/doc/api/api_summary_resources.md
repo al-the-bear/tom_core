@@ -15,6 +15,9 @@ loader functions.
   - [TomTexts](#tomtexts)
   - [TomTextTemplate](#tomtexttemplate)
   - [TomTextTemplateException](#tomtexttemplateexception)
+  - [TomTextPolicy](#tomtextpolicy)
+  - [TomTextFinding](#tomtextfinding)
+  - [TomTextSanitized](#tomtextsanitized)
   - [TomTextFunctions](#tomtextfunctions)
   - [TomTextFunctionContext](#tomtextfunctioncontext)
   - [TomPluralRules](#tompluralrules)
@@ -92,7 +95,7 @@ call that bumps it. An application with no bundle installs an empty one.
 
 ## Class Hierarchy
 
-```
+```text
 TomBaseException
   └── TomException
         └── TomResourceException
@@ -107,6 +110,12 @@ TomConfigResourceProvider
 TomTexts
 
 TomTextTemplate
+
+TomTextPolicy
+
+TomTextFinding
+
+TomTextSanitized
 
 TomTextFunctions
 
@@ -345,12 +354,17 @@ Parses `source`, or answers the template kept from the last time. Throws a
 | Property | Type | Description |
 | -------- | ---- | ----------- |
 | `scriptEvaluator` | `TomTextScriptEvaluator?` | The evaluator of `!{ … }` markers, or `null` when the application has none. |
+| `rawPrefix` | `static const String` | `@raw:`: a text that begins with it is delivered without it, unrendered. |
 
 #### Static Methods
 
 | Method | Signature | Description |
 | ------ | --------- | ----------- |
-| `renderText` | `static String renderText(String source, {String? key, Map<String, Object?>? params, TomTextLookup? lookup, TomTextHierarchyLookup? hierarchyLookup, TomResourceContext? context, String? language, String? country, String Function(Object? value)? valueToText})` | Parses `source` (once) and renders it. A text without a marker is answered as it is. |
+| `renderText` | `static String renderText(String source, {String? key, Map<String, Object?>? params, TomTextLookup? lookup, TomTextHierarchyLookup? hierarchyLookup, TomResourceContext? context, String? language, String? country, String Function(Object? value)? valueToText, TomTextPolicy? policy})` | Parses `source` (once) and renders it. A text without a marker is answered as it is; a raw text (`@raw:…`) as the text after its prefix. With `policy`, a marker it does not allow throws `forbidden_marker`. |
+| `renderRestricted` | `static String renderRestricted(String text, {Map<String, Object?>? params, TomTextPolicy policy = TomTextPolicy.userText, Map<String, Object?>? contextValues, TomResourceContext? context, String? language, String? country, String Function(Object? value)? valueToText})` | Renders any string under `policy` without the resource system (no lookup). `contextValues` are laid over `context` (default `TomResourceContext.current`). |
+| `sanitize` | `static TomTextSanitized sanitize(String text, {TomTextPolicy policy = TomTextPolicy.userText})` | `text` with every marker `policy` does not allow escaped, and the findings. A forbidden `%{if}` / `%{for}` has all its block's markers escaped; a text that does not parse is escaped whole (`malformed`); a raw text is left as it is. |
+| `escape` | `static String escape(String text)` | `text` with every marker escaped: it renders as exactly `text`. |
+| `isRawText` | `static bool isRawText(String source)` | Whether `source` begins with `@raw:`. |
 | `hasMarkers` | `static bool hasMarkers(String source)` | Whether `source` holds anything the engine reads. |
 | `clearCache` | `@visibleForTesting static void clearCache()` | Forgets every parsed template. |
 
@@ -360,6 +374,7 @@ Parses `source`, or answers the template kept from the last time. Throws a
 | -------- | ---- | ----------- |
 | `source` | `String` | The text as written. |
 | `isPlain` | `bool` | Whether the text has no marker at all. |
+| `isRaw` | `bool` | Whether the text is a raw text (`@raw:…`). |
 | `parameterNames` | `Set<String>` | The parameters the text reads, loop variables left out. |
 | `contextNames` | `Set<String>` | The context values the text reads. |
 | `functionNames` | `Set<String>` | The functions the text calls. |
@@ -370,7 +385,8 @@ Parses `source`, or answers the template kept from the last time. Throws a
 
 | Method | Signature | Description |
 | ------ | --------- | ----------- |
-| `render` | `String render({String? key, Map<String, Object?>? params, TomTextLookup? lookup, TomTextHierarchyLookup? hierarchyLookup, TomResourceContext? context, String? language, String? country, String Function(Object? value)? valueToText})` | Renders the text. `key` is the resource key it was read from (relative imports start there, errors name it); `lookup` finds imported texts (default: the application's provider, when installed), `hierarchyLookup` those of a named hierarchy (`@{key@stem}`; without it such an import is a `hierarchy_unavailable` error); `context` defaults to `TomResourceContext.current`; `language` overrides its language and `country` its country. Another language than the context's drops the context's country unless `country` names one. Language and country are the locale numbers and dates are formatted for. |
+| `findings` | `List<TomTextFinding> findings(TomTextPolicy policy)` | What `policy` does not allow in the text, in order. |
+| `render` | `String render({String? key, Map<String, Object?>? params, TomTextLookup? lookup, TomTextHierarchyLookup? hierarchyLookup, TomResourceContext? context, String? language, String? country, String Function(Object? value)? valueToText, TomTextPolicy? policy})` | Renders the text; with `policy`, a marker it does not allow throws `forbidden_marker` first. `key` is the resource key it was read from (relative imports start there, errors name it); `lookup` finds imported texts (default: the application's provider, when installed), `hierarchyLookup` those of a named hierarchy (`@{key@stem}`; without it such an import is a `hierarchy_unavailable` error); `context` defaults to `TomResourceContext.current`; `language` overrides its language and `country` its country. Another language than the context's drops the context's country unless `country` names one. Language and country are the locale numbers and dates are formatted for. |
 
 ### TomTextTemplateException
 
@@ -381,11 +397,47 @@ Raised when a text cannot be parsed or rendered. Its key is
 
 | Property | Type | Description |
 | -------- | ---- | ----------- |
-| `kind` | `String` | One of `malformed_marker`, `unknown_directive`, `unbalanced_block`, `unknown_function`, `function_failed`, `import_cycle`, `relative_import_without_key`, `hierarchy_unavailable`, `unreadable_member`, `not_a_list`, `expression_reserved`, `script_evaluator_missing`. |
+| `kind` | `String` | One of `malformed_marker`, `unknown_directive`, `unbalanced_block`, `unknown_function`, `function_failed`, `import_cycle`, `relative_import_without_key`, `hierarchy_unavailable`, `unreadable_member`, `not_a_list`, `expression_reserved`, `script_evaluator_missing`, `forbidden_marker`. |
 | `detail` | `String` | The problem in words, without the place. |
 | `textKey` | `String?` | The resource key of the text, or `null` for a text rendered without one. |
 | `position` | `int?` | The offset of the faulty marker in `source`. |
 | `source` | `String?` | The text that could not be rendered. |
+
+### TomTextPolicy
+
+What a text may use when it is rendered with a policy or cleaned with
+`TomTextTemplate.sanitize`. Imports, scripts and unregistered functions are
+never allowed.
+
+| Member | Signature | Description |
+| ------ | --------- | ----------- |
+| `userText` | `static const TomTextPolicy` | Text a user typed: plain parameters, the formatting and text functions, `%{if}` over those. Not: imports, context values, member paths, `t` / `exists` / `config` / `option`, the application's functions, scripts, `%{for}`. |
+| `standalone` | `static const TomTextPolicy` | Any string without the resource system: everything but imports, the lookup functions and scripts. |
+| `name` | `final String name` | `userText` or `standalone`. |
+| `contextValues`, `memberPaths`, `loops` | `final bool` | Whether `#{…}`, `${a.b}` and `%{for}` are allowed. |
+| `functions` | `final Set<String>?` | The functions allowed, or `null` for every registered one but `forbiddenFunctions`. |
+| `forbiddenFunctions` | `final Set<String>` | Functions never allowed. |
+| `allowsFunction` | `bool allowsFunction(String name)` | Whether the function is registered and allowed. |
+
+### TomTextFinding
+
+A marker a policy does not allow, or a text that does not parse.
+
+| Property | Type | Description |
+| -------- | ---- | ----------- |
+| `kind` | `String` | `import`, `context_value`, `member_path`, `function`, `script`, `loop`, `malformed`. |
+| `detail` | `String` | The finding in words (`the import @{secret}`). |
+| `position` | `int` | The offset of the marker. |
+
+### TomTextSanitized
+
+What `TomTextTemplate.sanitize` answers.
+
+| Property | Type | Description |
+| -------- | ---- | ----------- |
+| `text` | `String` | The text with every forbidden marker escaped. |
+| `findings` | `List<TomTextFinding>` | What was escaped, in order. |
+| `changed` | `bool` | Whether anything was escaped. |
 
 ### TomTextFunctions
 
@@ -439,6 +491,7 @@ application, or for one request in a zone.
 
 | Member | Signature | Description |
 | ------ | --------- | ----------- |
+| `of` | `factory TomResourceContext.of(Map<String, Object?> values)` | A context of exactly `values`, neither the application's nor a request's. |
 | `current` | `static TomResourceContext get current` | The application's values with those of every `run` around the caller laid over them. |
 | `setApplication` | `static void setApplication(Map<String, Object?> values)` | Sets the application's values, replacing those set before and keeping the locale unless `values` names it. Announces the change like a new text bundle. |
 | `setLocale` | `static void setLocale(String language, [String? country])` | Sets the application's language and country. |
@@ -615,3 +668,5 @@ application: `rootBundle.loadString` in Flutter,
 | `TomTextLookup` | `typedef TomTextLookup = String? Function(String key)` | Answers the text stored under a key, or `null`: where the engine finds imported texts. |
 | `TomTextHierarchyLookup` | `typedef TomTextHierarchyLookup = String? Function(String key, String stem)` | Answers the text under a key of the named hierarchy `stem` (`@{key@tom_default}`), or `null`. |
 | `TomTextFunction` | `typedef TomTextFunction = Object? Function(List<Object?> args, TomTextFunctionContext context)` | A function a text calls by name; as a filter it receives the value on its left first. |
+
+<!-- markdownlint-configure-file {"MD024": {"siblings_only": true}} -->
