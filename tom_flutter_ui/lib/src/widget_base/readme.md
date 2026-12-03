@@ -34,6 +34,7 @@ which the same test holds to the same barrel.
 | `TomCtr` | Resource resolvers (below) |
 | `TomStyleResolvers` | Style-map parsers (below) |
 | `TomTextKey` / `TomTextKeyKind` / `TomTextKeyPresence` / `tomWrapperTextKeys` | The text keys every widget wrapper reads under its resource path, as data: suffix, kind (text, semantics, setting), presence (required, optional); as data, with `tomFormFieldTextKeys`, in `lib/resources/tom_flutter_ui_text_keys.json` for tools that cannot import Flutter |
+| `tomWrapperTextKeysBySuffix` / `tomWrapperTextKeysFor` | The key lists a wrapper reads instead when its `tomId`'s last segment ends in an element suffix (a text field as a `SearchField`: hint, no label), and the lookup of a wrapper's keys for a `tomId`; in the data file as `wrappersBySuffix` |
 
 ### The family bases
 

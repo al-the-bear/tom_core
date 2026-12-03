@@ -6303,7 +6303,8 @@ Tom wrapper for [TextButton].
 
 **Kind:** `class`
 
-Tom wrapper for [TextField].
+Tom wrapper for [TextField]. A `tomId` ending in `SearchField` makes it a
+search box: it reads its hint and shows no label.
 
 #### Properties and Methods
 
@@ -6379,7 +6380,8 @@ Tom wrapper for [TextField].
 
 **Kind:** `class`
 
-Tom wrapper for [TextFormField].
+Tom wrapper for [TextFormField]. A `tomId` ending in `SearchField` makes it a
+search box: it reads its hint and shows no label.
 
 #### Properties and Methods
 
@@ -6725,4 +6727,6 @@ Tom wrapper for [YearPicker].
 
 ## Global Functions and Constants
 
-None — this module exports types only.
+| Name | Declaration | Description |
+| ---- | ----------- | ----------- |
+| `isSearchFieldId` | `bool isSearchFieldId(String? tomId)` | Whether [tomId] names a search box: its last segment ends in `SearchField` (`find.querySearchField`). `TomTextField` and `TomTextFormField` then read their hint and no label. |

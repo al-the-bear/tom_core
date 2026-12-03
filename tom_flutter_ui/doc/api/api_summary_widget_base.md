@@ -444,3 +444,12 @@ its place. An `optional` key is used only when the resource exists.
 `tomWrapperTextKeys` — `const Map<String, List<TomTextKey>>`: the text keys of
 every widget wrapper, by class name. Every wrapper is listed, an empty list
 meaning it reads no text; `TomDataColumn` is listed too.
+
+`tomWrapperTextKeysBySuffix` — `const Map<String, Map<String, List<TomTextKey>>>`:
+per wrapper, the key lists it reads instead when the last segment of its
+`tomId` ends in an element suffix: `TomTextField` and `TomTextFormField` as a
+`SearchField` read their hint (required) and no label.
+
+| Name | Declaration | Description |
+| ---- | ----------- | ----------- |
+| `tomWrapperTextKeysFor` | `List<TomTextKey>? tomWrapperTextKeysFor(String wrapper, {String? tomId})` | The keys [wrapper] reads when built with [tomId]: the variant of `tomWrapperTextKeysBySuffix` whose suffix ends the id's last segment, else `tomWrapperTextKeys[wrapper]`; null for a wrapper the catalogue does not know. |

@@ -1,3 +1,17 @@
+## 1.8.0
+
+### Added
+
+- **Search boxes**: a `TomTextField` or `TomTextFormField` whose `tomId`'s
+  last segment ends in `SearchField` (`find.querySearchField`) reads its hint
+  and no label, and shows no label; every other text field keeps its required
+  label. `isSearchFieldId` says which ids are search boxes.
+- **Key lists per element kind**: `tomWrapperTextKeysBySuffix` holds the keys
+  a wrapper reads instead for an element suffix (the two text fields as a
+  `SearchField`), `tomWrapperTextKeysFor(wrapper, tomId:)` answers the keys
+  for an id, and the data file carries them as `wrappersBySuffix`, which
+  `buildkit :tom-resources` 1.49.0 reads.
+
 ## 1.7.0
 
 ### Added

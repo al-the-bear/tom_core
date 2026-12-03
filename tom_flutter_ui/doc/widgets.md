@@ -249,6 +249,14 @@ into its slot when no child is given.
 Not read from resources, by design: a text field's counter (Flutter writes the
 character count there) and its error text (what validation reports).
 
+A text field whose element is a search box — its `tomId`'s last segment ends
+in `SearchField`, as in `TomTextField(tomId: 'querySearchField')` — reads its
+`hint` (required) and no `label`, and shows no label even when the resource
+file holds one. Such element-kind variants are in
+`tomWrapperTextKeysBySuffix` (`wrappersBySuffix` in the data file), and
+`tomWrapperTextKeysFor(wrapper, tomId: ...)` answers the keys for a given id;
+the table lists the default keys.
+
 A wrapper not listed reads no text. Form fields (`forms/`) read their own
 keys — `label`, `description`, `hint`, `tooltip` — through `TomFormLabels` and
 the field anatomy, and are not part of this table.

@@ -36,6 +36,11 @@ import '../../widget_base/tom_style_resolvers.dart';
 /// The hint has no requirement at all: it is optional in Flutter, so it is
 /// only looked up when the widget has a `tomId` to look under.
 ///
+/// A search box has no label: when the element is a `SearchField` (the
+/// `tomId`'s last segment ends in `SearchField`, [isSearchFieldId]) no label
+/// is read and none is shown unless `label` or the decoration gives one; its
+/// hint is what tells the user what to type.
+///
 /// The helper, prefix and suffix texts are read from `<basePath>.helper`,
 /// `.prefix` and `.suffix` when the decoration does not carry them, and are
 /// shown only when the resource exists. The counter is not read: Flutter
@@ -74,7 +79,9 @@ InputDecoration _resolveInputDecoration({
 
   return merged.copyWith(
     labelText:
-        label ?? merged.labelText ?? TomCtr.textOrFail(basePath, 'label'),
+        label ??
+        merged.labelText ??
+        (isSearchFieldId(tomId) ? null : TomCtr.textOrFail(basePath, 'label')),
     hintText:
         hint ??
         merged.hintText ??
@@ -87,6 +94,13 @@ InputDecoration _resolveInputDecoration({
   );
 }
 
+/// Whether [tomId] names a search box: its last segment ends in
+/// `SearchField` (`find.querySearchField`). A text field whose element is a
+/// search box reads no label, only its hint (the `SearchField` element of the
+/// i18n guideline's table).
+bool isSearchFieldId(String? tomId) =>
+    tomId != null && tomId.split('.').last.endsWith('SearchField');
+
 /// Tom wrapper for [TextField].
 ///
 /// Adds ID, group, authorization, resource resolution for label/hint.
@@ -94,6 +108,10 @@ InputDecoration _resolveInputDecoration({
 /// The label may come from `label`, from `decoration.labelText`, or from the
 /// `<tomId>.label` resource, in that order: an explicit decoration that
 /// carries its own `labelText` is honoured and needs no resource.
+///
+/// A search box (a `tomId` ending in `SearchField`, [isSearchFieldId]) reads
+/// no label: it shows its `<tomId>.hint` and no floating label, as the find
+/// box of a find bar or an inline search box does.
 class TomTextField extends TomInputBase {
   final TextEditingController? controller;
   final FocusNode? focusNode;
@@ -410,7 +428,8 @@ class TomTextField extends TomInputBase {
 /// for validation. Adds Tom ID, group, authorization, resource resolution.
 ///
 /// The label follows the same precedence as [TomTextField]: `label`, then
-/// `decoration.labelText`, then the `<tomId>.label` resource.
+/// `decoration.labelText`, then the `<tomId>.label` resource; a search box
+/// (a `tomId` ending in `SearchField`) reads no label, only its hint.
 class TomTextFormField extends TomInputBase {
   final TextEditingController? controller;
   final FocusNode? focusNode;

@@ -1,5 +1,7 @@
 // The text-key catalogues as data: lib/resources/tom_flutter_ui_text_keys.json
-// holds tomWrapperTextKeys and tomFormFieldTextKeys for tools that cannot
+// holds tomWrapperTextKeys, tomWrapperTextKeysBySuffix (under
+// `wrappersBySuffix`: wrapper -> element suffix -> keys) and
+// tomFormFieldTextKeys for tools that cannot
 // import a Flutter package (`buildkit :tom-resources` checks an
 // application's resource files against them). This test keeps the file
 // equal to the constants; `TOM_WRITE_TEXT_KEYS=1 flutter test
@@ -8,8 +10,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:tom_flutter_ui/src/forms/tom_form_text_keys.dart';
-import 'package:tom_flutter_ui/src/widget_base/tom_wrapper_text_keys.dart';
+import 'package:tom_flutter_ui/tom_flutter_ui.dart';
 
 const _file = 'lib/resources/tom_flutter_ui_text_keys.json';
 
@@ -27,7 +28,11 @@ Map<String, Object?> _catalogue(Map<String, List<TomTextKey>> keys) => {
 };
 
 String _expected() =>
-    '${const JsonEncoder.withIndent('  ').convert({'wrappers': _catalogue(tomWrapperTextKeys), 'formFields': _catalogue(tomFormFieldTextKeys)})}\n';
+    '${const JsonEncoder.withIndent('  ').convert({
+      'wrappers': _catalogue(tomWrapperTextKeys),
+      'wrappersBySuffix': {for (final entry in (tomWrapperTextKeysBySuffix.entries.toList()..sort((a, b) => a.key.compareTo(b.key)))) entry.key: _catalogue(entry.value)},
+      'formFields': _catalogue(tomFormFieldTextKeys),
+    })}\n';
 
 void main() {
   test('TKF-1: the data file holds the text-key catalogues', () {
@@ -42,7 +47,7 @@ void main() {
       file.existsSync() ? file.readAsStringSync() : null,
       expected,
       reason:
-          '$_file differs from tomWrapperTextKeys / tomFormFieldTextKeys: '
+          '$_file differs from the text-key catalogues: '
           'run TOM_WRITE_TEXT_KEYS=1 flutter test '
           'test/widget_base/text_keys_file_test.dart',
     );

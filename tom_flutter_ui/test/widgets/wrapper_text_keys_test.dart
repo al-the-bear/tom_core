@@ -266,4 +266,64 @@ void main() {
     expect(actual, expected);
     expect(section, contains('A wrapper not listed reads no text.'));
   });
+
+  test('txtkeys-08: a wrapper whose element suffix has its own key list '
+      'reads exactly that list for an id ending in the suffix', () {
+    final wrong = <String>[];
+    for (final MapEntry(key: name, value: variants)
+        in tomWrapperTextKeysBySuffix.entries) {
+      expect(widgetConformanceRegistry, contains(name));
+      for (final MapEntry(key: suffix, value: listed) in variants.entries) {
+        final id = 'query$suffix';
+        final actual = _withoutKind(
+          _recorded(id, widgetConformanceRegistry[name]!),
+        );
+        final expected = _withoutKind(listed);
+        if (actual.length != expected.length || !actual.containsAll(expected)) {
+          wrong.add('$name/$suffix: recorded $actual, listed $expected');
+        }
+        expect(tomWrapperTextKeysFor(name, tomId: 'find.$id'), same(listed));
+        expect(
+          tomWrapperTextKeysFor(name, tomId: '$id.inner'),
+          same(tomWrapperTextKeys[name]),
+          reason: 'only the last segment names the element',
+        );
+      }
+      expect(
+        tomWrapperTextKeysFor(name, tomId: 'nameField'),
+        same(tomWrapperTextKeys[name]),
+      );
+    }
+    expect(wrong, isEmpty);
+    expect(tomWrapperTextKeysFor('TomNoSuchWrapper'), isNull);
+  });
+
+  test('txtkeys-09: a search box needs its hint and no label', () {
+    for (final name in ['TomTextField', 'TomTextFormField']) {
+      final keys = tomWrapperTextKeysFor(name, tomId: 'querySearchField')!;
+      expect(keys.map((k) => k.suffix), isNot(contains('label')), reason: name);
+      expect(
+        keys,
+        contains(
+          const TomTextKey(
+            'hint',
+            TomTextKeyKind.text,
+            TomTextKeyPresence.required,
+          ),
+        ),
+        reason: name,
+      );
+      expect(
+        tomWrapperTextKeys[name],
+        contains(
+          const TomTextKey(
+            'label',
+            TomTextKeyKind.text,
+            TomTextKeyPresence.required,
+          ),
+        ),
+        reason: name,
+      );
+    }
+  });
 }

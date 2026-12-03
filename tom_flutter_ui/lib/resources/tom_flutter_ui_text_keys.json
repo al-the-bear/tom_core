@@ -1257,6 +1257,71 @@
     "TomWrap": [],
     "TomYearPicker": []
   },
+  "wrappersBySuffix": {
+    "TomTextField": {
+      "SearchField": [
+        {
+          "suffix": "helper",
+          "kind": "text",
+          "presence": "optional"
+        },
+        {
+          "suffix": "hint",
+          "kind": "text",
+          "presence": "required"
+        },
+        {
+          "suffix": "obscuringCharacter",
+          "kind": "setting",
+          "presence": "optional"
+        },
+        {
+          "suffix": "prefix",
+          "kind": "text",
+          "presence": "optional"
+        },
+        {
+          "suffix": "restorationId",
+          "kind": "setting",
+          "presence": "optional"
+        },
+        {
+          "suffix": "suffix",
+          "kind": "text",
+          "presence": "optional"
+        }
+      ]
+    },
+    "TomTextFormField": {
+      "SearchField": [
+        {
+          "suffix": "helper",
+          "kind": "text",
+          "presence": "optional"
+        },
+        {
+          "suffix": "hint",
+          "kind": "text",
+          "presence": "required"
+        },
+        {
+          "suffix": "initialValue",
+          "kind": "text",
+          "presence": "optional"
+        },
+        {
+          "suffix": "prefix",
+          "kind": "text",
+          "presence": "optional"
+        },
+        {
+          "suffix": "suffix",
+          "kind": "text",
+          "presence": "optional"
+        }
+      ]
+    }
+  },
   "formFields": {
     "TomCupertinoFormBoolSwitch": [
       {

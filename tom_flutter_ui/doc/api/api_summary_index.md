@@ -432,6 +432,7 @@ Summary: [api_summary_widget_base.md](api_summary_widget_base.md)
 | `TomToggleBase` | abstract class | Base for the Toggle family (switches, checkboxes, radios). |
 | `TomTreeBase` | abstract class | Base for the Tree family (tree views). |
 | `TomWidgetSurface` | abstract interface class | The surface every Tom widget adds on top of the Flutter widget it wraps. |
+| `tomWrapperTextKeysFor` | function | The keys a wrapper reads when built with a given `tomId`: its element suffix's variant, else its own list. |
 
 ### Widgets (`lib/src/widgets/`)
 
@@ -738,6 +739,7 @@ Summary: [api_summary_widgets.md](api_summary_widgets.md)
 | `TomVisibility` | class | Tom wrapper for [Visibility]. |
 | `TomWrap` | class | Tom wrapper for [Wrap]. |
 | `TomYearPicker` | class | Tom wrapper for [YearPicker]. |
+| `isSearchFieldId` | function | Whether a `tomId` names a search box (its last segment ends in `SearchField`), which reads its hint and no label. |
 
 ### Advanced Container Layout (`lib/src/advanced_container_layout/`)
 

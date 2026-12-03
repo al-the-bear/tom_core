@@ -906,3 +906,56 @@ const Map<String, List<TomTextKey>> tomWrapperTextKeys = {
   'TomWrap': [],
   'TomYearPicker': [],
 };
+
+/// The keys a wrapper reads when its element's name ends in a suffix that
+/// changes them, by wrapper and suffix: a text field whose element is a
+/// search box (`querySearchField`) reads no label, only its hint (the
+/// `SearchField` element of the i18n guideline). [tomWrapperTextKeys] holds
+/// every other element of the wrapper.
+const Map<String, Map<String, List<TomTextKey>>> tomWrapperTextKeysBySuffix = {
+  'TomTextField': {
+    'SearchField': [
+      TomTextKey('helper', TomTextKeyKind.text, TomTextKeyPresence.optional),
+      TomTextKey('hint', TomTextKeyKind.text, TomTextKeyPresence.required),
+      TomTextKey(
+        'obscuringCharacter',
+        TomTextKeyKind.setting,
+        TomTextKeyPresence.optional,
+      ),
+      TomTextKey('prefix', TomTextKeyKind.text, TomTextKeyPresence.optional),
+      TomTextKey(
+        'restorationId',
+        TomTextKeyKind.setting,
+        TomTextKeyPresence.optional,
+      ),
+      TomTextKey('suffix', TomTextKeyKind.text, TomTextKeyPresence.optional),
+    ],
+  },
+  'TomTextFormField': {
+    'SearchField': [
+      TomTextKey('helper', TomTextKeyKind.text, TomTextKeyPresence.optional),
+      TomTextKey('hint', TomTextKeyKind.text, TomTextKeyPresence.required),
+      TomTextKey(
+        'initialValue',
+        TomTextKeyKind.text,
+        TomTextKeyPresence.optional,
+      ),
+      TomTextKey('prefix', TomTextKeyKind.text, TomTextKeyPresence.optional),
+      TomTextKey('suffix', TomTextKeyKind.text, TomTextKeyPresence.optional),
+    ],
+  },
+};
+
+/// The keys [wrapper] reads for the element [tomId]: the entry of
+/// [tomWrapperTextKeysBySuffix] whose suffix ends the `tomId`'s last segment,
+/// else [tomWrapperTextKeys]; null for a wrapper the catalogue does not know.
+List<TomTextKey>? tomWrapperTextKeysFor(String wrapper, {String? tomId}) {
+  final bySuffix = tomWrapperTextKeysBySuffix[wrapper];
+  if (bySuffix != null && tomId != null) {
+    final element = tomId.split('.').last;
+    for (final MapEntry(key: suffix, value: keys) in bySuffix.entries) {
+      if (element.endsWith(suffix)) return keys;
+    }
+  }
+  return tomWrapperTextKeys[wrapper];
+}
