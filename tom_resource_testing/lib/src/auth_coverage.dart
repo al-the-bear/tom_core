@@ -316,6 +316,8 @@ class _AuthCheck {
     var children = 0;
     for (final entry in map.entries) {
       final name = entry.key;
+      // Why: a key directive is resolved away when the file is built.
+      if (TomResourceHierarchy.isKeyDirective(name)) continue;
       final value = entry.value;
       final at = path.isEmpty ? name : '$path.$name';
       switch (name) {

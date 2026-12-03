@@ -20,6 +20,14 @@ void main() {
           'plain': 'No parameters',
         },
         'error': {'tooShort': r'At least ${min} characters.'},
+        'mail': {
+          'salutation': {
+            'female': r'Dear Mrs ${name}',
+            'other': r'Dear ${name}',
+          },
+          'greeting': r'@ref:.salutation.${gender}, .salutation.other',
+          'onlyFemale': r'@ref:.salutation.${gender}',
+        },
       }),
     );
   });
@@ -116,5 +124,28 @@ void main() {
           file.path,
     ];
     expect(offenders, isEmpty);
+  });
+
+  group('TCP TomCtr and deferred references', () {
+    test('TCP-DR-1: a deferred reference reads its first existing '
+        'alternative, rendered with the same params', () {
+      expect(
+        TomCtr.text('mail', 'greeting', {'gender': 'female', 'name': 'Ada'}),
+        'Dear Mrs Ada',
+      );
+      expect(TomCtr.textOrNull('mail', 'greeting', {'name': 'Bo'}), 'Dear Bo');
+    });
+
+    test('TCP-DR-2: one that finds nothing reads as a missing text: the key, '
+        'or null', () {
+      expect(
+        TomCtr.text('mail', 'onlyFemale', {'gender': 'male'}),
+        'mail.onlyFemale',
+      );
+      expect(
+        TomCtr.textOrNull('mail', 'onlyFemale', {'gender': 'male'}),
+        isNull,
+      );
+    });
   });
 }

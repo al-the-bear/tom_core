@@ -818,8 +818,14 @@ resolution rules of the workspace guideline `ui_authorization.md` section 5.
 
 ```dart
 TomCatalogueAuthorization({required TomAuthCatalogueNode catalogue, TomAuthPolicy? policy})
-factory TomCatalogueAuthorization.fromJson(Map<String, dynamic> json)
+factory TomCatalogueAuthorization.fromJson(Map<String, dynamic> json, {Object? Function(String key, String stem)? hierarchies})
 ```
+
+A grade (a catalogue `default`, a path rule's, a tag's) may be a deferred
+reference with context values (`"@ref:grades.#{tenant}@grades,
+grades.default@grades"`), read at each resolve: in `json`, or through
+`hierarchies` in a named hierarchy loaded with the file (`loadHierarchy` passes
+them). One that finds nothing counts as absent.
 
 #### Static Methods
 
@@ -861,7 +867,8 @@ TomAuthCatalogueNode({required String name, TomAuthState? defaultGrade, Set<Stri
 | Property | Type | Description |
 | -------- | ---- | ----------- |
 | `name` | `String` | The node's segment (the root's is empty). |
-| `defaultGrade` | `TomAuthState?` | The node's own `default`. |
+| `defaultGrade` | `TomAuthState?` | The node's own `default`; a deferred one is read now, null when it finds nothing. |
+| `hasDefault` | `bool` | Whether the node writes a `default` (fixed or a reference). |
 | `tags` | `Set<String>` | The node's own tags. |
 | `children` | `Map<String, TomAuthCatalogueNode>` | The child nodes by segment. |
 | `isElement` | `bool` | Whether the name is an element name ([TomUiElementNames]). |
@@ -905,7 +912,13 @@ TomAuthRolePolicy({required TomAuthFallback fallback, List<TomAuthPathRule> path
 | -------- | ---- | ----------- |
 | `fallback` | `TomAuthFallback` | What an element no rule names gets. |
 | `paths` | `List<TomAuthPathRule>` | The path rules in file order. |
-| `tags` | `Map<String, TomAuthState>` | The tag rules. |
+| `tags` | `Map<String, TomAuthState>` | The tag rules; deferred grades read now, left out when they find nothing. |
+
+#### Methods
+
+| Method | Return Type | Description |
+| ------ | ----------- | ----------- |
+| `tagGrade(String tag)` | `TomAuthState?` | The grade of `tag`, read now; null when there is none. |
 
 ### TomAuthPathRule
 
@@ -914,8 +927,15 @@ A path rule: a [pattern] and the [grade] it gives.
 #### Constructors
 
 ```dart
-const TomAuthPathRule(TomAuthPathPattern pattern, TomAuthState grade)
+TomAuthPathRule(TomAuthPathPattern pattern, TomAuthState grade)
 ```
+
+#### Properties
+
+| Property | Type | Description |
+| -------- | ---- | ----------- |
+| `pattern` | `TomAuthPathPattern` | The paths it applies to. |
+| `grade` | `TomAuthState?` | The grade it gives; a deferred one is read now, null when it finds nothing (the rule then does not apply). |
 
 ### TomAuthPathPattern
 

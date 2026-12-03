@@ -186,6 +186,85 @@ class TomTextTemplate {
   /// Whether [source] is a raw text (it begins with [rawPrefix]).
   static bool isRawText(String source) => source.startsWith(rawPrefix);
 
+  /// The prefix of a reference: `@ref:a.b`, `@ref:.salutation.${gender},
+  /// .salutation.other`, `@ref:mail.footer@tom_default`.
+  ///
+  /// A reference left in a built resource tree is a **deferred** one: its
+  /// path holds `${…}` or `#{…}`, so it is resolved when it is read, with
+  /// the read's parameters and context (a reference without markers was
+  /// resolved when the tree was built). Its alternatives are tried in order,
+  /// as an import's are; the first that exists answers.
+  static const String referencePrefix = '@ref:';
+
+  /// Whether [source] is a reference (it begins with [referencePrefix]).
+  static bool isReference(String source) => source.startsWith(referencePrefix);
+
+  /// The keys the reference [reference] names, in order, built with
+  /// [params] and the values of [context] (by default
+  /// [TomResourceContext.current]): each with the named hierarchy it names,
+  /// or null. A relative alternative (`.x`, `..x`) is relative to [key],
+  /// the key that holds the reference. An alternative a missing value is
+  /// built from is left out. Throws a [TomTextTemplateException] for a
+  /// reference that does not parse.
+  ///
+  /// What an object read (a subtree, a configuration value, a grade) tries,
+  /// in order, for a deferred reference; a text is rendered by [renderText].
+  static List<({String key, String? stem})> referenceTargets(
+    String reference, {
+    String? key,
+    Map<String, Object?> params = const {},
+    TomResourceContext? context,
+  }) {
+    final node = _referenceNode(reference, key);
+    final resourceContext = context ?? TomResourceContext.current;
+    final run = _Run(
+      lookup: null,
+      hierarchyLookup: null,
+      context: resourceContext.values,
+      language: resourceContext.language,
+      country: resourceContext.country,
+      valueToText: null,
+    );
+    final scope = _Scope(key, params);
+    try {
+      return [
+        for (final alternative in node.alternatives)
+          if (run._keyOf(alternative, node, scope) case final String found)
+            (key: found, stem: alternative.stem),
+      ];
+    } on TomTextTemplateException catch (e) {
+      throw e._at(key);
+    }
+  }
+
+  /// The import node a reference reads as: `@ref:a, b` is `@{a, b}`.
+  static _Import _referenceNode(String reference, String? key) {
+    final body = reference.substring(referencePrefix.length);
+    final TomTextTemplate template;
+    try {
+      template = TomTextTemplate.parse('@{$body}');
+    } on TomTextTemplateException catch (e) {
+      throw TomTextTemplateException(
+        'malformed_marker',
+        'the reference "$reference" does not parse: ${e.detail}',
+        textKey: key,
+        source: reference,
+        cause: e,
+      );
+    }
+    final nodes = template._nodes;
+    if (nodes.length != 1 || nodes.single is! _Import) {
+      throw TomTextTemplateException(
+        'malformed_marker',
+        'a reference names keys, separated by commas: @ref:key, '
+            '@ref:.a.\${x}, .a.other',
+        textKey: key,
+        source: reference,
+      );
+    }
+    return nodes.single as _Import;
+  }
+
   /// [text] with every marker escaped (its prefix doubled), so that it
   /// renders as exactly [text]: what a user typed shown as typed.
   static String escape(String text) =>
@@ -338,6 +417,23 @@ class TomTextTemplate {
     TomTextPolicy? policy,
   }) {
     if (isRawText(source)) return source.substring(rawPrefix.length);
+    if (policy == null && isReference(source)) {
+      // Why: a reference that finds nothing reads as a missing text, which
+      // a reader shows as its key.
+      return _renderReference(
+            source,
+            key: key,
+            params: params,
+            lookup: lookup,
+            hierarchyLookup: hierarchyLookup,
+            context: context,
+            language: language,
+            country: country,
+            valueToText: valueToText,
+          ) ??
+          key ??
+          '';
+    }
     if (!hasMarkers(source)) return source;
     final TomTextTemplate template;
     try {
@@ -356,6 +452,82 @@ class TomTextTemplate {
       valueToText: valueToText,
       policy: policy,
     );
+  }
+
+  /// As [renderText], but null for a reference (`@ref:…`) none of whose
+  /// alternatives exists: what a reader answering null for a missing text
+  /// (`textOrNull`) renders with.
+  static String? renderTextOrNull(
+    String source, {
+    String? key,
+    Map<String, Object?>? params,
+    TomTextLookup? lookup,
+    TomTextHierarchyLookup? hierarchyLookup,
+    TomResourceContext? context,
+    String? language,
+    String? country,
+    String Function(Object? value)? valueToText,
+    TomTextPolicy? policy,
+  }) {
+    if (policy == null && isReference(source)) {
+      return _renderReference(
+        source,
+        key: key,
+        params: params,
+        lookup: lookup,
+        hierarchyLookup: hierarchyLookup,
+        context: context,
+        language: language,
+        country: country,
+        valueToText: valueToText,
+      );
+    }
+    return renderText(
+      source,
+      key: key,
+      params: params,
+      lookup: lookup,
+      hierarchyLookup: hierarchyLookup,
+      context: context,
+      language: language,
+      country: country,
+      valueToText: valueToText,
+      policy: policy,
+    );
+  }
+
+  /// The text the reference [source], held at [key], reads: the first of
+  /// its alternatives that exists, rendered with the same [params]; null
+  /// when none does.
+  static String? _renderReference(
+    String source, {
+    String? key,
+    Map<String, Object?>? params,
+    TomTextLookup? lookup,
+    TomTextHierarchyLookup? hierarchyLookup,
+    TomResourceContext? context,
+    String? language,
+    String? country,
+    String Function(Object? value)? valueToText,
+  }) {
+    final node = _referenceNode(source, key);
+    final resourceContext = context ?? TomResourceContext.current;
+    final sameLanguage =
+        language == null || language == resourceContext.language;
+    final run = _Run(
+      lookup: lookup ?? _applicationLookup(),
+      hierarchyLookup:
+          hierarchyLookup ?? (lookup == null ? _applicationHierarchy() : null),
+      context: resourceContext.values,
+      language: language ?? resourceContext.language,
+      country: country ?? (sameLanguage ? resourceContext.country : null),
+      valueToText: valueToText,
+    );
+    try {
+      return run.renderReferenceRoot(node, key, params ?? const {});
+    } on TomTextTemplateException catch (e) {
+      throw e._at(key);
+    }
   }
 
   /// Renders any string with the text language, without the resource
@@ -1592,6 +1764,21 @@ class _Run {
     }
   }
 
+  /// The reference [node] held at [key]: the first alternative that exists,
+  /// rendered with [params]; null when none does.
+  String? renderReferenceRoot(
+    _Import node,
+    String? key,
+    Map<String, Object?> params,
+  ) {
+    if (key != null) _chain.add(key);
+    try {
+      return _importOf(node, _Scope(key, params)).$1;
+    } finally {
+      if (key != null) _chain.removeLast();
+    }
+  }
+
   /// The text at [key] rendered with [params], or null when there is none.
   String? renderKey(
     String key,
@@ -1619,7 +1806,8 @@ class _Run {
     if (TomTextTemplate.isRawText(source)) {
       return source.substring(TomTextTemplate.rawPrefix.length);
     }
-    if (!TomTextTemplate.hasMarkers(source)) return source;
+    final isReference = TomTextTemplate.isReference(source);
+    if (!isReference && !TomTextTemplate.hasMarkers(source)) return source;
     final link = stem == null ? key : '$key@$stem';
     if (_chain.contains(link)) {
       _fail(
@@ -1628,6 +1816,19 @@ class _Run {
         from,
         null,
       );
+    }
+    if (isReference) {
+      // A deferred reference reads as the text it finds, with the same
+      // parameters; one that finds nothing is a text that does not exist.
+      final node = TomTextTemplate._referenceNode(source, key);
+      _chain.add(link);
+      try {
+        return _importOf(node, _Scope(key, params, stem)).$1;
+      } on TomTextTemplateException catch (e) {
+        throw e._at(key);
+      } finally {
+        _chain.removeLast();
+      }
     }
     final TomTextTemplate template;
     try {

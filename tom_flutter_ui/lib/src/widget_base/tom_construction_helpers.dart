@@ -89,8 +89,9 @@ class TomCtr {
     return _render(key, _provider.getText(key), params);
   }
 
-  /// Resolves text from resources, returning null if no resource. The text
-  /// is rendered with [params] as [text] renders it.
+  /// Resolves text from resources, returning null if no resource (also for a
+  /// deferred reference none of whose alternatives exists). The text is
+  /// rendered with [params] as [text] renders it.
   static String? textOrNull(
     String? basePath, [
     String suffix = '',
@@ -99,7 +100,16 @@ class TomCtr {
     if (basePath == null) return null;
     final key = _key(basePath, suffix);
     final found = _provider.getTextOrNull(key);
-    return found == null ? null : _render(key, found, params);
+    if (found == null) return null;
+    // A deferred reference (`@ref:…${x}`) that finds nothing is a text that
+    // does not exist.
+    return TomTextTemplate.renderTextOrNull(
+      found,
+      key: key,
+      params: params,
+      lookup: _provider.getTextOrNull,
+      hierarchyLookup: _provider.getHierarchyTextOrNull,
+    );
   }
 
   /// [source], the text stored under [key], rendered with [params]. A text

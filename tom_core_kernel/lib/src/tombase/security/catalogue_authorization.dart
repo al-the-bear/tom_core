@@ -46,6 +46,7 @@ library;
 
 import 'dart:convert';
 
+import '../json/map_merge_and_process.dart';
 import '../resources/tom_resource_context.dart';
 import '../resources/tom_resource_hierarchy.dart';
 import '../resources/tom_resource_source.dart';
@@ -164,6 +165,58 @@ TomAuthState? tomAuthStateFromName(Object? name) {
   return null;
 }
 
+/// A grade as the file writes it: a grade name, or a deferred reference
+/// (`"@ref:grades.#{tenant}, grades.default"`) read at each resolve with
+/// the current context; null when the reference finds nothing.
+typedef _GradeOf = TomAuthState? Function();
+
+/// Reads the grades of one authorization file; [tree] is the file, whose
+/// deferred references are resolved in it.
+class _GradeReader {
+  _GradeReader(this.tree, this.hierarchies);
+  final Map<String, dynamic> tree;
+
+  /// The named hierarchies loaded with the file, by stem, when it was read
+  /// as a hierarchy; null for a file read alone.
+  final Object? Function(String key, String stem)? hierarchies;
+
+  /// The grade [json] at [at] gives: fixed, or a deferred reference read at
+  /// each call. Throws for a value that is neither.
+  _GradeOf read(Object? json, String at) {
+    if (TomDeferredReference.isDeferred(json)) {
+      final reference = json as String;
+      return () {
+        final value = TomDeferredReference.resolve(
+          reference,
+          key: at,
+          lookup: (key, stem) => stem == null
+              ? lookupObjectInTree(tree, key).value
+              : hierarchies?.call(key, stem),
+        );
+        if (value == null) return null;
+        final grade = tomAuthStateFromName(value);
+        if (grade == null) {
+          throw TomCatalogueAuthorizationException(
+            at,
+            'the reference ${jsonEncode(reference)} reads '
+            '${jsonEncode(value)}, which is no grade (full, read, disabled '
+            'or none)',
+          );
+        }
+        return grade;
+      };
+    }
+    final grade = tomAuthStateFromName(json);
+    if (grade == null) {
+      throw TomCatalogueAuthorizationException(
+        at,
+        'unknown grade ${jsonEncode(json)} (full, read, disabled or none)',
+      );
+    }
+    return () => grade;
+  }
+}
+
 // =============================================================================
 // Errors
 // =============================================================================
@@ -196,17 +249,34 @@ class TomAuthCatalogueNode {
   /// Creates a node.
   TomAuthCatalogueNode({
     required this.name,
-    this.defaultGrade,
+    TomAuthState? defaultGrade,
     Set<String> tags = const {},
     Map<String, TomAuthCatalogueNode> children = const {},
-  }) : tags = Set.unmodifiable(tags),
+  }) : _defaultGrade = (defaultGrade == null ? null : () => defaultGrade),
+       tags = Set.unmodifiable(tags),
+       children = Map.unmodifiable(children);
+
+  TomAuthCatalogueNode._read({
+    required this.name,
+    required _GradeOf? defaultGrade,
+    required Set<String> tags,
+    required Map<String, TomAuthCatalogueNode> children,
+  }) : _defaultGrade = defaultGrade,
+       tags = Set.unmodifiable(tags),
        children = Map.unmodifiable(children);
 
   /// The node's segment (the root's is empty).
   final String name;
 
-  /// The node's own `default`, or null when it takes its ancestor's.
-  final TomAuthState? defaultGrade;
+  final _GradeOf? _defaultGrade;
+
+  /// The node's own `default`, or null when it takes its ancestor's. A
+  /// `default` written as a deferred reference is read now, with the
+  /// current context; one that finds nothing is no `default`.
+  TomAuthState? get defaultGrade => _defaultGrade?.call();
+
+  /// Whether the node writes a `default` (fixed or a reference).
+  bool get hasDefault => _defaultGrade != null;
 
   /// The node's own `tags` (its ancestors' are added when resolving).
   final Set<String> tags;
@@ -217,11 +287,16 @@ class TomAuthCatalogueNode {
   /// Whether this node is an element ([TomUiElementNames.isElement]).
   bool get isElement => TomUiElementNames.isElement(name);
 
-  static TomAuthCatalogueNode _parse(String name, Object? json, String at) {
+  static TomAuthCatalogueNode _parse(
+    String name,
+    Object? json,
+    String at,
+    _GradeReader grades,
+  ) {
     if (json is! Map) {
       throw TomCatalogueAuthorizationException(at, 'a node must be an object');
     }
-    TomAuthState? defaultGrade;
+    _GradeOf? defaultGrade;
     var tags = <String>{};
     final children = <String, TomAuthCatalogueNode>{};
     for (final entry in json.entries) {
@@ -232,22 +307,15 @@ class TomAuthCatalogueNode {
       final here = '$at.$key';
       switch (key) {
         case 'default':
-          defaultGrade = tomAuthStateFromName(entry.value);
-          if (defaultGrade == null) {
-            throw TomCatalogueAuthorizationException(
-              here,
-              'unknown grade ${jsonEncode(entry.value)} '
-              '(full, read, disabled or none)',
-            );
-          }
+          defaultGrade = grades.read(entry.value, here);
         case 'tags':
           tags = _parseTags(entry.value, here);
         default:
           _checkSegment(key, here);
-          children[key] = _parse(key, entry.value, here);
+          children[key] = _parse(key, entry.value, here, grades);
       }
     }
-    return TomAuthCatalogueNode(
+    return TomAuthCatalogueNode._read(
       name: name,
       defaultGrade: defaultGrade,
       tags: tags,
@@ -354,13 +422,19 @@ class TomAuthPathPattern {
 /// One path rule: a pattern and the grade it gives.
 class TomAuthPathRule {
   /// Creates the rule.
-  const TomAuthPathRule(this.pattern, this.grade);
+  TomAuthPathRule(this.pattern, TomAuthState grade) : _grade = (() => grade);
+
+  TomAuthPathRule._read(this.pattern, this._grade);
 
   /// The paths it applies to.
   final TomAuthPathPattern pattern;
 
-  /// The grade it gives them.
-  final TomAuthState grade;
+  final _GradeOf _grade;
+
+  /// The grade it gives them. A grade written as a deferred reference is
+  /// read now, with the current context; null when it finds nothing, and the
+  /// rule then does not apply.
+  TomAuthState? get grade => _grade();
 }
 
 /// What one role grants.
@@ -371,7 +445,14 @@ class TomAuthRolePolicy {
     List<TomAuthPathRule> paths = const [],
     Map<String, TomAuthState> tags = const {},
   }) : paths = List.unmodifiable(paths),
-       tags = Map.unmodifiable(tags);
+       _tags = {for (final e in tags.entries) e.key: () => e.value};
+
+  TomAuthRolePolicy._read({
+    required this.fallback,
+    required List<TomAuthPathRule> paths,
+    required Map<String, _GradeOf> tags,
+  }) : paths = List.unmodifiable(paths),
+       _tags = Map.unmodifiable(tags);
 
   /// What an element no rule names gets.
   final TomAuthFallback fallback;
@@ -379,8 +460,17 @@ class TomAuthRolePolicy {
   /// The path rules, in file order.
   final List<TomAuthPathRule> paths;
 
-  /// The tag rules: tag → grade.
-  final Map<String, TomAuthState> tags;
+  final Map<String, _GradeOf> _tags;
+
+  /// The tag rules: tag → grade, a grade written as a deferred reference
+  /// read now (left out when it finds nothing).
+  Map<String, TomAuthState> get tags => {
+    for (final entry in _tags.entries)
+      if (entry.value() case final TomAuthState grade) entry.key: grade,
+  };
+
+  /// The grade of [tag], or null.
+  TomAuthState? tagGrade(String tag) => _tags[tag]?.call();
 }
 
 /// The application's policy: the `global` caps and the roles.
@@ -402,7 +492,7 @@ class TomAuthPolicy {
   /// The roles, by name; [anyRole] among them when the policy has it.
   final Map<String, TomAuthRolePolicy> roles;
 
-  static TomAuthPolicy _parse(Object? json, String at) {
+  static TomAuthPolicy _parse(Object? json, String at, _GradeReader grades) {
     final map = _object(json, at);
     var globalPaths = <TomAuthPathRule>[];
     final roles = <String, TomAuthRolePolicy>{};
@@ -419,7 +509,7 @@ class TomAuthPolicy {
               );
             }
           }
-          globalPaths = _parsePaths(global['paths'], '$here.paths');
+          globalPaths = _parsePaths(global['paths'], '$here.paths', grades);
         case 'roles':
           final roleMap = _object(entry.value, here);
           for (final role in roleMap.entries) {
@@ -429,7 +519,11 @@ class TomAuthPolicy {
                 'a role name must not be empty',
               );
             }
-            roles[role.key] = _parseRole(role.value, '$here.${role.key}');
+            roles[role.key] = _parseRole(
+              role.value,
+              '$here.${role.key}',
+              grades,
+            );
           }
         default:
           throw TomCatalogueAuthorizationException(
@@ -441,11 +535,15 @@ class TomAuthPolicy {
     return TomAuthPolicy(globalPaths: globalPaths, roles: roles);
   }
 
-  static TomAuthRolePolicy _parseRole(Object? json, String at) {
+  static TomAuthRolePolicy _parseRole(
+    Object? json,
+    String at,
+    _GradeReader grades,
+  ) {
     final map = _object(json, at);
     TomAuthFallback? fallback;
     var paths = <TomAuthPathRule>[];
-    final tags = <String, TomAuthState>{};
+    final tags = <String, _GradeOf>{};
     for (final entry in map.entries) {
       final here = '$at.${entry.key}';
       switch (entry.key) {
@@ -460,7 +558,7 @@ class TomAuthPolicy {
             );
           }
         case 'paths':
-          paths = _parsePaths(entry.value, here);
+          paths = _parsePaths(entry.value, here, grades);
         case 'tags':
           for (final tag in _object(entry.value, here).entries) {
             final tagAt = '$here.${tag.key}';
@@ -470,7 +568,7 @@ class TomAuthPolicy {
                 'unknown tag (${TomAuthTags.all.join(', ')})',
               );
             }
-            tags[tag.key] = _grade(tag.value, tagAt);
+            tags[tag.key] = grades.read(tag.value, tagAt);
           }
         default:
           throw TomCatalogueAuthorizationException(
@@ -485,29 +583,26 @@ class TomAuthPolicy {
         'a role must state its fallback (default or closed)',
       );
     }
-    return TomAuthRolePolicy(fallback: fallback, paths: paths, tags: tags);
+    return TomAuthRolePolicy._read(
+      fallback: fallback,
+      paths: paths,
+      tags: tags,
+    );
   }
 
-  static List<TomAuthPathRule> _parsePaths(Object? json, String at) {
+  static List<TomAuthPathRule> _parsePaths(
+    Object? json,
+    String at,
+    _GradeReader grades,
+  ) {
     if (json == null) return const [];
     return [
       for (final entry in _object(json, at).entries)
-        TomAuthPathRule(
+        TomAuthPathRule._read(
           TomAuthPathPattern.parse(entry.key, '$at.${entry.key}'),
-          _grade(entry.value, '$at.${entry.key}'),
+          grades.read(entry.value, '$at.${entry.key}'),
         ),
     ];
-  }
-
-  static TomAuthState _grade(Object? json, String at) {
-    final grade = tomAuthStateFromName(json);
-    if (grade == null) {
-      throw TomCatalogueAuthorizationException(
-        at,
-        'unknown grade ${jsonEncode(json)} (full, read, disabled or none)',
-      );
-    }
-    return grade;
   }
 
   static Map<String, Object?> _object(Object? json, String at) {
@@ -556,7 +651,15 @@ class TomCatalogueAuthorization {
   /// Parses an assembled authorization file's JSON. Throws a
   /// [TomCatalogueAuthorizationException] naming the place of the first
   /// fault.
-  factory TomCatalogueAuthorization.fromJson(Map<String, dynamic> json) {
+  ///
+  /// A grade written as a deferred reference (`"@ref:grades.#{tenant},
+  /// grades.default@shared"`) is read at each resolve with the current
+  /// context: in [json], or through [hierarchies] in a named hierarchy
+  /// loaded with the file ([loadHierarchy] passes them).
+  factory TomCatalogueAuthorization.fromJson(
+    Map<String, dynamic> json, {
+    Object? Function(String key, String stem)? hierarchies,
+  }) {
     for (final key in json.keys) {
       if (key != 'catalogue' && key != 'policy') {
         throw TomCatalogueAuthorizationException(
@@ -565,12 +668,14 @@ class TomCatalogueAuthorization {
         );
       }
     }
+    final grades = _GradeReader(json, hierarchies);
     final catalogue = TomAuthCatalogueNode._parse(
       '',
       json['catalogue'] ?? const <String, Object?>{},
       'catalogue',
+      grades,
     );
-    if (catalogue.defaultGrade != null || catalogue.tags.isNotEmpty) {
+    if (catalogue.hasDefault || catalogue.tags.isNotEmpty) {
       throw const TomCatalogueAuthorizationException(
         'catalogue',
         'the root holds scopes only, no default or tags',
@@ -581,7 +686,7 @@ class TomCatalogueAuthorization {
       catalogue: catalogue,
       policy: policyJson == null
           ? null
-          : TomAuthPolicy._parse(policyJson, 'policy'),
+          : TomAuthPolicy._parse(policyJson, 'policy', grades),
     );
   }
 
@@ -632,7 +737,10 @@ class TomCatalogueAuthorization {
       localized: false,
     ).load(context: context);
     try {
-      return TomCatalogueAuthorization.fromJson(tree.values);
+      return TomCatalogueAuthorization.fromJson(
+        tree.values,
+        hierarchies: (key, stem) => tree.valueAt(key, stem: stem),
+      );
     } on TomCatalogueAuthorizationException catch (e) {
       throw TomCatalogueAuthorizationException(
         '${stems.join(' + ')}: ${e.path}',
@@ -672,7 +780,7 @@ class TomCatalogueAuthorization {
     final nodes = _walk(path);
     if (nodes.length != _segments(path).length) return TomAuthState.full;
     for (final node in nodes.reversed) {
-      if (node.defaultGrade != null) return node.defaultGrade!;
+      if (node.defaultGrade case final TomAuthState grade) return grade;
     }
     return TomAuthState.full;
   }
@@ -729,17 +837,21 @@ class TomCatalogueAuthorization {
 
   TomAuthState _ruleGrade(TomAuthRolePolicy role, String path) {
     TomAuthPathRule? best;
+    TomAuthState? bestGrade;
     for (final rule in role.paths) {
       if (!rule.pattern.matches(path)) continue;
-      if (rule.pattern.isExact) return rule.grade;
+      final grade = rule.grade;
+      if (grade == null) continue;
+      if (rule.pattern.isExact) return grade;
       if (best == null || rule.pattern.specificity > best.pattern.specificity) {
         best = rule;
+        bestGrade = grade;
       }
     }
-    if (best != null) return best.grade;
+    if (bestGrade != null) return bestGrade;
     TomAuthState? byTag;
     for (final tag in tagsOf(path)) {
-      final grade = role.tags[tag];
+      final grade = role.tagGrade(tag);
       if (grade != null) byTag = byTag == null ? grade : byTag.narrow(grade);
     }
     if (byTag != null) return byTag;
@@ -752,7 +864,10 @@ class TomCatalogueAuthorization {
   TomAuthState _globalCeiling(TomAuthPolicy policy, String path) {
     var ceiling = TomAuthState.full;
     for (final rule in policy.globalPaths) {
-      if (rule.pattern.matches(path)) ceiling = ceiling.narrow(rule.grade);
+      if (!rule.pattern.matches(path)) continue;
+      if (rule.grade case final TomAuthState grade) {
+        ceiling = ceiling.narrow(grade);
+      }
     }
     final owner = ownerOf(path);
     return owner == null

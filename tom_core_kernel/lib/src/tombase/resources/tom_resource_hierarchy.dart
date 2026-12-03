@@ -7,7 +7,9 @@
 /// | `"@ref:a.b"` | the value at `a.b` of the merged tree (`.x` a sibling, `..x` one level up, `a.b@stem` from the named hierarchy `stem`) |
 /// | `"@file:mails/welcome.tpl"` | the file's text, relative to the file that names it |
 /// | `"@tree:shared/address.yaml"` | the file's tree (JSON or YAML), which may hold `@` values itself |
+/// | `"@ref:.a.${x}, .a.other"` | a **deferred** reference: its path holds `${…}` or `#{…}`, so it stays in the tree and is resolved at each read ([TomDeferredReference], [TomTextTemplate.renderText]) |
 /// | `"...": "@ref:a"` or a list of `@ref:` / `@tree:` | spread: the entries are added, keys already in the map win |
+/// | key `"<name>@<path>@<stem>"` | a **key directive**: the subtree at `path` of the hierarchy `stem` (`.` this tree) is taken in by the mode its value names (`...`, `...!`, `@`, `=`, `<<`, `<<!`, `..<<`, or a map with `mode`, `wins`, `only`, `except`, `rename`, `lists`, `optional`, `remove`); the key itself is removed |
 /// | `"@remove"` | the key is deleted from the stems below |
 /// | `"@raw:…"` | a raw text, kept as it is: a reader delivers it without the prefix, unrendered |
 /// | `"@@…"` | a text that begins with `@`; one `@` is removed (`"@@raw:…"` stays a text that begins `@raw:`) |
@@ -136,6 +138,86 @@ class TomResourceTree {
   }
 }
 
+/// Reads a **deferred reference** for an object read: a subtree, a
+/// configuration value, an authorization grade.
+///
+/// A `@ref:` value whose path holds `${…}` or `#{…}` stays in a built tree
+/// ([TomResourceHierarchy]) and is resolved when it is read. A text is
+/// rendered by [TomTextTemplate.renderText], with the read's parameters;
+/// an object read has no parameters, so only context values (`#{…}`)
+/// choose its target there. The first alternative that exists answers; one
+/// that is itself a deferred reference is followed. None existing answers
+/// null, as a missing key does.
+abstract final class TomDeferredReference {
+  /// Whether [value] is a deferred reference (a `@ref:` text left in a
+  /// built tree).
+  static bool isDeferred(Object? value) =>
+      value is String && TomTextTemplate.isReference(value);
+
+  /// The value the reference [reference], held at [key], reads through
+  /// [lookup] (a key and the named hierarchy it is in, null for the tree
+  /// itself), or null when none of its alternatives exists. [params] and
+  /// [context] (by default [TomResourceContext.current]) build its keys.
+  ///
+  /// Throws a [TomResourceStructureException] (`cycle`) naming the chain
+  /// for a reference that leads back to itself.
+  static Object? resolve(
+    String reference, {
+    required String key,
+    required Object? Function(String key, String? stem) lookup,
+    Map<String, Object?> params = const {},
+    TomResourceContext? context,
+  }) => _resolve(reference, key, null, lookup, params, context, [key]);
+
+  static Object? _resolve(
+    String reference,
+    String key,
+    String? stem,
+    Object? Function(String key, String? stem) lookup,
+    Map<String, Object?> params,
+    TomResourceContext? context,
+    List<String> chain,
+  ) {
+    final targets = TomTextTemplate.referenceTargets(
+      reference,
+      key: key,
+      params: params,
+      context: context,
+    );
+    for (final target in targets) {
+      final targetStem = target.stem ?? stem;
+      final link = targetStem == null
+          ? target.key
+          : '${target.key}@$targetStem';
+      if (chain.contains(link)) {
+        throw TomResourceStructureException(
+          'cycle',
+          'the reference "$reference" leads back to itself',
+          resourceKey: key,
+          chain: [...chain, link],
+        );
+      }
+      final value = lookup(target.key, targetStem);
+      if (value == null) continue;
+      if (isDeferred(value)) {
+        final found = _resolve(
+          value as String,
+          target.key,
+          targetStem,
+          lookup,
+          params,
+          context,
+          [...chain, link],
+        );
+        if (found != null) return found;
+        continue;
+      }
+      return value;
+    }
+    return null;
+  }
+}
+
 /// An ordered list of stems, read from a [TomResourceSource] and merged
 /// into one [TomResourceTree] per locale and context path.
 ///
@@ -162,6 +244,12 @@ class TomResourceHierarchy {
     required this.source,
     this.localized = true,
   }) : stems = List.unmodifiable(stems);
+
+  /// Whether [key] is a key directive (`<name>@<path>@<stem>`, three
+  /// non-empty parts): a key the built tree does not hold, which a tool
+  /// reading a resource file as written (a coverage check, an export)
+  /// leaves out.
+  static bool isKeyDirective(String key) => _isDirectiveKey(key);
 
   /// Whether each stem is read with its locale chain.
   final bool localized;
@@ -350,8 +438,12 @@ class _Prepared {
     void visit(Object? value) {
       switch (value) {
         case final String s when s.startsWith(_ref):
-          final at = s.indexOf('@', _ref.length);
-          if (at > 0) stems.add(s.substring(at + 1).trim());
+          for (final alternative in _alternatives(s.substring(_ref.length))) {
+            final stem = _splitStem(alternative).stem;
+            if (stem != null && !TomTextTemplate.hasMarkers(stem)) {
+              stems.add(stem);
+            }
+          }
         case final String s when TomTextTemplate.hasMarkers(s):
           try {
             stems.addAll(TomTextTemplate.parse(s).hierarchyNames);
@@ -360,6 +452,12 @@ class _Prepared {
             // when it is rendered; the structure of the tree is not wrong.
           }
         case final Map<String, dynamic> map:
+          for (final key in map.keys) {
+            final directive = _directiveKey.firstMatch(key);
+            if (directive != null && directive[3] != _thisTree) {
+              stems.add(directive[3]!);
+            }
+          }
           map.values.forEach(visit);
         case final List<dynamic> list:
           list.forEach(visit);
@@ -382,6 +480,57 @@ const String _spread = '...';
 /// three levels, and a relative `@ref:.x` in it names a sibling `x`.
 const String _spreadSegment = '<spread>';
 final RegExp _directiveLike = RegExp(r'^@[a-zA-Z]+:');
+
+/// A key directive: `<name>@<path>@<stem>`, three non-empty parts.
+final RegExp _directiveKey = RegExp(r'^([^@]+)@([^@]+)@([^@]+)$');
+
+/// The stem part of a key directive that names the tree being built.
+const String _thisTree = '.';
+
+/// Whether [key] is meant as a key directive: two or more `@`. A key with
+/// one `@` (an e-mail address) is an ordinary key, and so is one with two
+/// that does not have three non-empty parts (`@D@2026-01-01`, an npm-style
+/// `@scope/name@1.0`).
+bool _isDirectiveKey(String key) => _directiveKey.hasMatch(key);
+
+/// The alternatives of a reference's body, split at the commas outside
+/// markers: `.a.${x}, .a.other` is two.
+List<String> _alternatives(String body) {
+  final out = <String>[];
+  var depth = 0;
+  var from = 0;
+  for (var i = 0; i < body.length; i++) {
+    final c = body[i];
+    if (c == '{') depth++;
+    if (c == '}') depth--;
+    if (c == ',' && depth == 0) {
+      out.add(body.substring(from, i).trim());
+      from = i + 1;
+    }
+  }
+  out.add(body.substring(from).trim());
+  return out;
+}
+
+/// An alternative's path and the named hierarchy after its first `@`
+/// outside markers, or null.
+({String path, String? stem}) _splitStem(String alternative) {
+  var depth = 0;
+  for (var i = 0; i < alternative.length; i++) {
+    final c = alternative[i];
+    if (c == '{') depth++;
+    if (c == '}') depth--;
+    if (c == '@' &&
+        depth == 0 &&
+        !(i + 1 < alternative.length && alternative[i + 1] == '{')) {
+      return (
+        path: alternative.substring(0, i).trim(),
+        stem: alternative.substring(i + 1).trim(),
+      );
+    }
+  }
+  return (path: alternative.trim(), stem: null);
+}
 
 String _join(String path, String key) => path.isEmpty ? key : '$path.$key';
 
@@ -428,12 +577,32 @@ class _Preparer {
           files,
         );
       } else {
-        out[entry.key] = await _value(
-          entry.value,
-          _join(path, entry.key),
-          origin,
-          files,
-        );
+        final at = _join(path, entry.key);
+        if (_isDirectiveKey(entry.key)) {
+          origins[at] = origin;
+          if (TomTextTemplate.hasMarkers(entry.key) ||
+              entry.key.contains(r'${') ||
+              entry.key.contains('#{')) {
+            throw TomResourceStructureException(
+              'malformed_directive',
+              'the key directive "${entry.key}" holds a marker; a key '
+                  'directive is literal, resolved when the tree is built',
+              resourceKey: at,
+              file: origin.file,
+              source: origin.source,
+            );
+          }
+        } else if ('@'.allMatches(entry.key).length > 2) {
+          throw TomResourceStructureException(
+            'malformed_directive',
+            'the key "${entry.key}" has more than two "@" and is no key '
+                'directive (<name>@<path>@<stem>)',
+            resourceKey: at,
+            file: origin.file,
+            source: origin.source,
+          );
+        }
+        out[entry.key] = await _value(entry.value, at, origin, files);
       }
     }
     return out;
@@ -496,6 +665,16 @@ class _Preparer {
     for (final entry in entries) {
       if (entry is String && entry.startsWith(_ref)) {
         origins[path] = origin;
+        if (TomTextTemplate.hasMarkers(entry)) {
+          throw TomResourceStructureException(
+            'malformed_directive',
+            'a spread is resolved when the tree is built, and "$entry" '
+                'holds a marker: which keys a map has cannot wait for a read',
+            resourceKey: path,
+            file: origin.file,
+            source: origin.source,
+          );
+        }
         out.add(entry);
       } else if (entry is String && entry.startsWith(_tree)) {
         out.add(
@@ -621,12 +800,21 @@ class _Resolver {
   Object? _value(Object? value, String path, String? stem, List<String> chain) {
     switch (value) {
       case final String s when s.startsWith(_ref):
-        return _reference(s.substring(_ref.length), path, stem, chain);
+        final body = s.substring(_ref.length);
+        if (TomTextTemplate.hasMarkers(body)) {
+          _checkDeferred(s, path, stem, chain);
+          return s;
+        }
+        return _literalReference(body, path, stem, chain);
       case final String s when s.startsWith('@@'):
         // Why: `@@raw:x` is the text `@raw:x`, which a reader would take for
-        // a raw text once the `@` is removed; delivered raw, it is the text.
+        // a raw text once the `@` is removed, and `@@ref:x` the text
+        // `@ref:x`, which it would take for a reference; delivered raw, each
+        // is the text.
         final text = s.substring(1);
-        return text.startsWith(_raw) ? '$_raw$text' : text;
+        return text.startsWith(_raw) || text.startsWith(_ref)
+            ? '$_raw$text'
+            : text;
       case final Map<String, dynamic> map:
         return _map(map, path, stem, chain);
       case final List<dynamic> list:
@@ -647,7 +835,7 @@ class _Resolver {
   ) {
     final out = <String, dynamic>{};
     for (final entry in map.entries) {
-      if (entry.key == _spread) continue;
+      if (entry.key == _spread || _isDirectiveKey(entry.key)) continue;
       out[entry.key] = _value(entry.value, _join(path, entry.key), stem, chain);
     }
     final spread = map[_spread];
@@ -672,7 +860,259 @@ class _Resolver {
         }
       }
     }
+    for (final entry in map.entries) {
+      if (_isDirectiveKey(entry.key)) {
+        _directive(out, entry.key, entry.value, path, stem, chain);
+      }
+    }
     return out;
+  }
+
+  // --- references -----------------------------------------------------
+
+  /// A reference without markers: its first alternative that exists,
+  /// resolved now.
+  Object? _literalReference(
+    String body,
+    String path,
+    String? stem,
+    List<String> chain,
+  ) {
+    final alternatives = _alternatives(body);
+    if (alternatives.length == 1) {
+      return _reference(body, path, stem, chain);
+    }
+    for (final alternative in alternatives) {
+      final (:key, stem: targetStem) = _target(alternative, path, stem, chain);
+      if (lookupObjectInTree(_treeOf(targetStem).tree, key).found) {
+        return _reference(alternative, path, stem, chain);
+      }
+    }
+    throw _failure(
+      'missing_target',
+      'none of the alternatives of the reference "$_ref$body" exists',
+      path,
+      stem,
+      [...chain, if (chain.isEmpty) path],
+    );
+  }
+
+  /// The absolute key and the hierarchy one alternative names.
+  ({String key, String? stem}) _target(
+    String alternative,
+    String path,
+    String? stem,
+    List<String> chain,
+  ) {
+    final split = _splitStem(alternative);
+    return (
+      key: _absolute(split.path, path, stem, chain),
+      stem: split.stem ?? stem,
+    );
+  }
+
+  /// What is checked of a deferred reference when the tree is built: it
+  /// parses, its hierarchies are literal and loaded, and its alternatives
+  /// without markers exist.
+  void _checkDeferred(
+    String reference,
+    String path,
+    String? stem,
+    List<String> chain,
+  ) {
+    final body = reference.substring(_ref.length);
+    try {
+      TomTextTemplate.parse('@{$body}');
+    } on TomTextTemplateException catch (e) {
+      throw _failure(
+        'malformed_directive',
+        'the reference "$reference" does not parse: ${e.detail}',
+        path,
+        stem,
+        chain,
+      );
+    }
+    for (final alternative in _alternatives(body)) {
+      final split = _splitStem(alternative);
+      final targetStem = split.stem;
+      if (targetStem != null && TomTextTemplate.hasMarkers(targetStem)) {
+        throw _failure(
+          'malformed_directive',
+          'the reference "$reference" names its hierarchy with a marker; a '
+              'hierarchy is loaded with the tree, so its name is literal',
+          path,
+          stem,
+          chain,
+        );
+      }
+      if (TomTextTemplate.hasMarkers(split.path)) continue;
+      final key = _absolute(split.path, path, stem, chain);
+      final tree = _treeOf(targetStem ?? stem).tree;
+      if (!lookupObjectInTree(tree, key).found) {
+        throw _failure(
+          'missing_target',
+          'the reference "$reference" names "$key"'
+              '${targetStem == null ? '' : ' of the hierarchy "$targetStem"'}, '
+              'which does not exist',
+          path,
+          stem,
+          [...chain, if (chain.isEmpty) path, key],
+        );
+      }
+    }
+  }
+
+  /// [value], found at [holder] of the hierarchy [stem], with its deferred
+  /// references made independent of where it is copied to: a relative
+  /// alternative (`.x`) becomes absolute, and one without a hierarchy names
+  /// [stem].
+  Object? _rebased(Object? value, String holder, String? stem) {
+    switch (value) {
+      case final String s
+          when s.startsWith(_ref) && TomTextTemplate.hasMarkers(s):
+        final alternatives = [
+          for (final alternative in _alternatives(s.substring(_ref.length)))
+            _rebasedAlternative(alternative, holder, stem),
+        ];
+        return '$_ref${alternatives.join(', ')}';
+      case final Map<String, dynamic> map:
+        return {
+          for (final entry in map.entries)
+            entry.key: _rebased(entry.value, _join(holder, entry.key), stem),
+        };
+      case final List<dynamic> list:
+        return [
+          for (var i = 0; i < list.length; i++)
+            _rebased(list[i], '$holder[$i]', stem),
+        ];
+      default:
+        return value;
+    }
+  }
+
+  String _rebasedAlternative(String alternative, String holder, String? stem) {
+    final split = _splitStem(alternative);
+    var path = split.path;
+    if (path.startsWith('.')) {
+      final dots = path.length - path.replaceFirst(RegExp(r'^\.+'), '').length;
+      final segments = holder.split('.');
+      final base = segments
+          .take(dots > segments.length ? 0 : segments.length - dots)
+          .join('.');
+      final rest = path.substring(dots);
+      path = base.isEmpty ? rest : '$base.$rest';
+    }
+    final targetStem = split.stem ?? stem;
+    return targetStem == null ? path : '$path@$targetStem';
+  }
+
+  // --- key directives -------------------------------------------------
+
+  /// Applies the key directive [directiveKey] with [spec] to [out], the
+  /// resolved map at [path] that holds it.
+  void _directive(
+    Map<String, dynamic> out,
+    String directiveKey,
+    Object? spec,
+    String path,
+    String? stem,
+    List<String> chain,
+  ) {
+    final match = _directiveKey.firstMatch(directiveKey)!;
+    final name = match[1]!;
+    final sourcePath = match[2]!;
+    final sourceStem = match[3] == _thisTree ? stem : match[3];
+    final at = _join(path, directiveKey);
+    final options = _DirectiveOptions.parse(
+      spec,
+      (detail) => _failure(
+        'malformed_directive',
+        'the key directive "$directiveKey": $detail',
+        at,
+        stem,
+        chain,
+      ),
+    );
+    // Why: a directive key holds dots of its own (`b@common.buttons@.`), so
+    // a relative path counts its levels from a placeholder segment in the
+    // holding map, as a `...` key does.
+    final key = _absolute(sourcePath, _join(path, _spreadSegment), stem, chain);
+    if (!lookupObjectInTree(_treeOf(sourceStem).tree, key).found) {
+      if (options.optional) {
+        _removeKeys(out, options.remove);
+        return;
+      }
+      throw _failure(
+        'missing_target',
+        'the key directive "$directiveKey" names "$key"'
+            '${sourceStem == null ? '' : ' of the hierarchy "$sourceStem"'}, '
+            'which does not exist',
+        at,
+        stem,
+        [...chain, if (chain.isEmpty) at, key],
+      );
+    }
+    var source = _reference(
+      sourceStem == null ? key : '$key@$sourceStem',
+      at,
+      stem,
+      chain,
+    );
+    final needsMap = options.mode != _DirectiveMode.takeAll || options.filters;
+    if (needsMap && source is! Map<String, dynamic>) {
+      throw _failure(
+        'not_a_map',
+        'the key directive "$directiveKey" (${options.mode.name}) needs a '
+            'map at "$key", and finds a ${source.runtimeType}',
+        at,
+        stem,
+        chain,
+      );
+    }
+    if (source is Map<String, dynamic>) source = options.filter(source);
+    switch (options.mode) {
+      case _DirectiveMode.spread:
+        for (final entry in (source as Map<String, dynamic>).entries) {
+          out[entry.key] = out.containsKey(entry.key)
+              ? options.combine(out[entry.key], entry.value, deep: false)
+              : entry.value;
+        }
+      case _DirectiveMode.take:
+        final map = source as Map<String, dynamic>;
+        if (!map.containsKey(name)) {
+          if (!options.optional) {
+            throw _failure(
+              'missing_target',
+              'the key directive "$directiveKey" takes the entry "$name" of '
+                  '"$key", which has none',
+              at,
+              stem,
+              [...chain, if (chain.isEmpty) at, '$key.$name'],
+            );
+          }
+        } else {
+          out[name] = map[name];
+        }
+      case _DirectiveMode.takeAll:
+        out[name] = source;
+      case _DirectiveMode.merge:
+        out[name] = out.containsKey(name)
+            ? options.combine(out[name], source, deep: true)
+            : source;
+      case _DirectiveMode.deepSpread:
+        for (final entry in (source as Map<String, dynamic>).entries) {
+          out[entry.key] = out.containsKey(entry.key)
+              ? options.combine(out[entry.key], entry.value, deep: true)
+              : entry.value;
+        }
+    }
+    _removeKeys(out, options.remove);
+  }
+
+  static void _removeKeys(Map<String, dynamic> out, List<String> keys) {
+    for (final key in keys) {
+      out.remove(key);
+    }
   }
 
   /// The resolved value [spec] names, from the directive at [path].
@@ -712,7 +1152,11 @@ class _Resolver {
         followed,
       );
     }
-    final resolved = _value(found.value, key, targetStem, followed);
+    final resolved = _rebased(
+      _value(found.value, key, targetStem, followed),
+      key,
+      targetStem,
+    );
     _done[link] = resolved;
     return _copy(resolved);
   }
@@ -767,4 +1211,187 @@ class _Resolver {
     final List<dynamic> list => [for (final item in list) _copy(item)],
     _ => value,
   };
+}
+
+/// The operations of a key directive.
+enum _DirectiveMode { spread, take, takeAll, merge, deepSpread }
+
+/// How a list meets a list in a spread or a merge.
+enum _ListRule { replace, append, merge }
+
+/// A key directive's value: its short form (`...`, `...!`, `@`, `=`, `<<`,
+/// `<<!`, `..<<`) or its long form, a map.
+class _DirectiveOptions {
+  _DirectiveOptions({
+    required this.mode,
+    this.localWins = true,
+    this.only,
+    this.except = const [],
+    this.rename = const {},
+    this.lists = _ListRule.replace,
+    this.optional = false,
+    this.remove = const [],
+  });
+
+  final _DirectiveMode mode;
+  final bool localWins;
+  final List<String>? only;
+  final List<String> except;
+  final Map<String, String> rename;
+  final _ListRule lists;
+  final bool optional;
+  final List<String> remove;
+
+  /// Whether the source's keys are picked or renamed.
+  bool get filters => only != null || except.isNotEmpty || rename.isNotEmpty;
+
+  static const Map<String, (_DirectiveMode, bool)> _short = {
+    '...': (_DirectiveMode.spread, true),
+    '...!': (_DirectiveMode.spread, false),
+    '@': (_DirectiveMode.take, true),
+    '=': (_DirectiveMode.takeAll, true),
+    '<<': (_DirectiveMode.merge, true),
+    '<<!': (_DirectiveMode.merge, false),
+    '..<<': (_DirectiveMode.deepSpread, true),
+  };
+
+  static const Set<String> _fields = {
+    'mode',
+    'wins',
+    'only',
+    'except',
+    'rename',
+    'lists',
+    'optional',
+    'remove',
+  };
+
+  /// Reads [spec]; [fail] builds the error for a value it cannot read.
+  static _DirectiveOptions parse(
+    Object? spec,
+    TomResourceStructureException Function(String detail) fail,
+  ) {
+    if (spec is String) {
+      final short = _short[spec.trim()];
+      if (short == null) {
+        throw fail(
+          'unknown mode "$spec" (${_short.keys.join(', ')}, or a map with '
+          '"mode")',
+        );
+      }
+      return _DirectiveOptions(mode: short.$1, localWins: short.$2);
+    }
+    if (spec is! Map) {
+      throw fail(
+        'the value is a mode (${_short.keys.join(', ')}) or a map with '
+        '"mode", not ${spec.runtimeType}',
+      );
+    }
+    for (final field in spec.keys) {
+      if (!_fields.contains(field)) {
+        throw fail('unknown field "$field" (${_fields.join(', ')})');
+      }
+    }
+    final modeName = spec['mode'];
+    final mode = _DirectiveMode.values
+        .where((m) => m.name == modeName)
+        .firstOrNull;
+    if (mode == null) {
+      throw fail(
+        modeName == null
+            ? 'the map names no "mode" '
+                  '(${_DirectiveMode.values.map((m) => m.name).join(', ')})'
+            : 'unknown mode "$modeName" '
+                  '(${_DirectiveMode.values.map((m) => m.name).join(', ')})',
+      );
+    }
+    final wins = spec['wins'];
+    if (wins != null) {
+      if (mode == _DirectiveMode.take || mode == _DirectiveMode.takeAll) {
+        throw fail(
+          '"wins" applies to spread, merge and deepSpread, not to '
+          '${mode.name}',
+        );
+      }
+      if (wins != 'local' && wins != 'source') {
+        throw fail('"wins" is local or source, not "$wins"');
+      }
+    }
+    List<String> names(String field) {
+      final value = spec[field];
+      if (value == null) return const [];
+      if (value is! List || value.any((e) => e is! String)) {
+        throw fail('"$field" is a list of keys');
+      }
+      return List<String>.from(value);
+    }
+
+    final rename = spec['rename'];
+    if (rename != null &&
+        (rename is! Map || rename.values.any((v) => v is! String))) {
+      throw fail('"rename" maps a key of the source to a key of this tree');
+    }
+    final lists = spec['lists'];
+    final listRule = _ListRule.values
+        .where((r) => r.name == (lists ?? 'replace'))
+        .firstOrNull;
+    if (listRule == null) {
+      throw fail('"lists" is replace, append or merge, not "$lists"');
+    }
+    final optional = spec['optional'];
+    if (optional != null && optional is! bool) {
+      throw fail('"optional" is true or false');
+    }
+    return _DirectiveOptions(
+      mode: mode,
+      localWins: wins != 'source',
+      only: spec.containsKey('only') ? names('only') : null,
+      except: names('except'),
+      rename: rename == null
+          ? const {}
+          : {
+              for (final e in (rename as Map).entries)
+                '${e.key}': e.value as String,
+            },
+      lists: listRule,
+      optional: optional == true,
+      remove: names('remove'),
+    );
+  }
+
+  /// [source] with only the kept keys, renamed.
+  Map<String, dynamic> filter(Map<String, dynamic> source) => {
+    for (final entry in source.entries)
+      if ((only == null || only!.contains(entry.key)) &&
+          !except.contains(entry.key))
+        rename[entry.key] ?? entry.key: entry.value,
+  };
+
+  /// What a key holds when [local] (this tree's value) meets [source]: the
+  /// winner, maps merged when [deep], lists by [lists].
+  Object? combine(Object? local, Object? source, {required bool deep}) {
+    if (local is List && source is List) {
+      return switch (lists) {
+        _ListRule.replace => localWins ? local : source,
+        _ListRule.append => [...local, ...source],
+        _ListRule.merge => [
+          ...local,
+          for (final item in source)
+            if (!local.contains(item)) item,
+        ],
+      };
+    }
+    if (deep &&
+        local is Map<String, dynamic> &&
+        source is Map<String, dynamic>) {
+      final merged = <String, dynamic>{...local};
+      for (final entry in source.entries) {
+        merged[entry.key] = merged.containsKey(entry.key)
+            ? combine(merged[entry.key], entry.value, deep: true)
+            : entry.value;
+      }
+      return merged;
+    }
+    return localWins ? local : source;
+  }
 }

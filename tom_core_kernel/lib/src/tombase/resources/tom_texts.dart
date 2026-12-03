@@ -116,7 +116,7 @@ class TomTexts {
   );
 
   /// The text of [id], rendered with [params], or `null` when there is
-  /// none.
+  /// none (also when it is a reference none of whose alternatives exists).
   String? textOrNull(
     String id, {
     Map<String, Object?>? params,
@@ -124,7 +124,16 @@ class TomTexts {
   }) {
     final key = path(id);
     final found = provider.getTextOrNull(key);
-    return found == null ? null : _render(key, found, params, valueToText);
+    if (found == null) return null;
+    // A deferred reference that finds nothing is a text that does not exist.
+    return TomTextTemplate.renderTextOrNull(
+      found,
+      key: key,
+      params: params,
+      lookup: provider.getTextOrNull,
+      hierarchyLookup: provider.getHierarchyTextOrNull,
+      valueToText: valueToText,
+    );
   }
 
   /// The text of [id] for [count] things: the entry of [id] named after the
@@ -161,9 +170,16 @@ class TomTexts {
     for (final form in forms) {
       final key = '$base.$form';
       final found = provider.getTextOrNull(key);
-      if (found != null) {
-        return _render(key, found, {...?params, 'count': count}, valueToText);
-      }
+      if (found == null) continue;
+      final rendered = TomTextTemplate.renderTextOrNull(
+        found,
+        key: key,
+        params: {...?params, 'count': count},
+        lookup: provider.getTextOrNull,
+        hierarchyLookup: provider.getHierarchyTextOrNull,
+        valueToText: valueToText,
+      );
+      if (rendered != null) return rendered;
     }
     return base;
   }

@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.5.0
+
+### Changed
+
+- The text and authorization coverage checks leave key directives
+  (`<name>@<path>@<stem>`, `tom_core_kernel` 1.13.0) out of a package's file,
+  as the built tree does: no shape, element or unused-entry finding for them.
+  Requires `tom_core_kernel` ^1.13.0.
+
 ## 0.4.1
 
 - **Imported elements are used.** The coverage check counts an element as

@@ -1,7 +1,49 @@
-## Unreleased
+## 1.13.0
+
+### Added
+
+- **Key directives** in resource trees: a key `"<name>@<path>@<stem>"` takes
+  the subtree at `path` of the hierarchy `stem` (`.` the tree being built)
+  in, resolved when the tree is built, the key itself removed. Its value is a
+  mode — `...` (spread, local wins), `...!` (source wins), `@` (take entry
+  `<name>`), `=` (take all), `<<` / `<<!` (deep merge under `<name>`),
+  `..<<` (deep spread) — or a map: `mode`, `wins`, `only`, `except`,
+  `rename`, `lists` (replace, append, merge), `optional`, `remove`. An
+  unknown mode or field, a marker in the key, or a key with more than two
+  `@` that is no directive is `malformed_directive`. In texts, configuration
+  and authorization files alike.
+- **Deferred references:** a `@ref:` whose path holds `${…}` or `#{…}`
+  (alternatives allowed: `@ref:.a.${x}, .a.other`) stays in the built tree
+  and is resolved at each read. Its parsing, literal hierarchies and literal
+  alternatives are checked at load; a spread or a key directive with markers
+  is refused. A text reads with the read's parameters
+  (`TomTextTemplate.renderText`, `TomTexts`, imports), an object read with
+  the context values (`TomDeferredReference`, the providers' `getObject` /
+  `getObjectOrNull` / `existsObject`, `TomConfigResourceProvider`). None
+  existing reads as a missing key; a cycle names the chain.
+- `TomTextTemplate.referencePrefix`, `isReference`, `referenceTargets` and
+  `renderTextOrNull` (null for a reference that finds nothing);
+  `TomTexts.textOrNull` and `count` use it.
+- A literal `@ref:` may list alternatives (`@ref:a.x, a.y`): the first that
+  exists, at load.
+- **Authorization:** a catalogue `default`, a path rule's grade and a tag
+  grade may be a deferred reference with context values, read at each
+  resolve, in the file or in a named hierarchy loaded with it
+  (`TomCatalogueAuthorization.fromJson(hierarchies:)`, passed by
+  `loadHierarchy`). One that finds nothing counts as absent.
+  `TomAuthCatalogueNode.hasDefault`, `TomAuthRolePolicy.tagGrade`.
+
+### Changed
+
+- `TomAuthPathRule.grade` and `TomAuthCatalogueNode.defaultGrade` are
+  getters (`grade` nullable: a deferred grade that finds nothing).
+- `@@ref:…` is delivered as the text `@ref:…` (raw), so it is never read as
+  a reference.
 
 ### Documentation
 
+- `doc/resources/text_language.md`, *Key directives* and *Deferred
+  references*; `doc/resources/resources.md`.
 - `doc/resources/text_language.md`, *Numbers, dates and time zones*: a date
   pattern taken from another key (`${due|date:@{formats.date}}`), so a family
   of applications keeps its date format in one key that a country can

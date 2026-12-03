@@ -349,6 +349,7 @@ declarations are omitted.
 | `TomResourceHierarchy` | class | Stems with their locale chain and context stems, merged into one resolved tree per locale and context path. |
 | `TomResourceTree` | class | A tree resolved for one locale and context path. |
 | `TomResourceStructureException` | class | A structural directive that cannot be resolved; names the chain, source, file and key. |
+| `TomDeferredReference` | class | Reads a deferred reference (`@ref:` with markers left in a built tree) for an object read, with the context values. |
 | `TomTextFunction` | typedef | A function a text calls by name. |
 
 ### Scheduling (`lib/src/tombase/scheduling/`)

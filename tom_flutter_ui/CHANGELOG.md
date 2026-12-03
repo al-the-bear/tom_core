@@ -1,3 +1,12 @@
+## 1.10.0
+
+### Changed
+
+- `TomCtr.textOrNull` answers null for a deferred reference (`@ref:` with
+  markers in its path, `tom_core_kernel` 1.13.0) none of whose alternatives
+  exists, as for a missing text; `TomCtr.text` shows the key then.
+  Requires `tom_core_kernel` ^1.13.0.
+
 ## 1.9.0
 
 ### Added

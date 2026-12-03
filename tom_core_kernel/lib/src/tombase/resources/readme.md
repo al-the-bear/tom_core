@@ -23,7 +23,7 @@ can answer such a key differently.
 | `TomTextFunctions` / `TomTextFunction` / `TomTextFunctionContext` | The registry of the functions a text may call (`upper`, `default`, `plural`, and `number`, `currency`, `date`, `zone` on `package:intl` and the time-zone database, …), which an application extends; the shape of such a function; and what it knows of its caller. |
 | `TomTextLookup` / `TomTextHierarchyLookup` | Where the engine finds the texts an import names: a function from a key (and, for `@{key@stem}`, a named hierarchy) to the stored text. |
 | `TomResourceSource` / `TomMemoryResourceSource` / `TomChainedResourceSource` | Where resource trees and files come from, asynchronously: the tree of a stem in a locale, the content of a file. Memory for tests and trees built in code, a directory in `TomFileResourceSource` (exported from `tom_core_kernel_io.dart`), Flutter assets in `tom_core_flutter`; a chain asks several in order (a database before files). `TomResourceDocument` and `TomResourceFile` are what they answer. |
-| `TomResourceHierarchy` / `TomResourceTree` | The structural resolver: an ordered list of stems, each with its locale chain (`app`, `app_de`, `app_de_CH`) and its context stems (`app@EU`, `app@EU@Hamburg`), merged into one tree per locale and context path whose `@ref:`, `@file:`, `@tree:`, `...` and `@remove` values are resolved. `TomResourceStructureException` names what cannot be resolved. Without a locale chain (`localized: false`) it reads configuration and authorization files. The two providers are built over one (`fromHierarchy`): lookups read the tree of the current context, and a change of the application's context loads the new tree. |
+| `TomResourceHierarchy` / `TomResourceTree` | The structural resolver: an ordered list of stems, each with its locale chain (`app`, `app_de`, `app_de_CH`) and its context stems (`app@EU`, `app@EU@Hamburg`), merged into one tree per locale and context path whose `@ref:`, `@file:`, `@tree:`, `...` and `@remove` values and key directives (`<name>@<path>@<stem>`) are resolved; a deferred `@ref:` (markers in its path) stays and is read at each lookup (`TomDeferredReference` for object reads). `TomResourceStructureException` names what cannot be resolved. Without a locale chain (`localized: false`) it reads configuration and authorization files. The two providers are built over one (`fromHierarchy`): lookups read the tree of the current context, and a change of the application's context loads the new tree. |
 | `TomPluralRules` | The plural form (`one`, `few`, `other`, …) a count takes in a language. |
 | `TomResourceContext` | The values every lookup can read: language and country, an application's values, a server request's values (zone-carried). |
 | `TomTextScriptEvaluator` / `TomTextScriptScope` | The hook for `!{ … }` scripts: an application installs an evaluator; Tom Core has none. |
@@ -46,7 +46,7 @@ conditional or repeated part. Braces without a prefix are plain text. A
 parameter without a value stays as written; a text that is not well formed
 throws a `TomTextTemplateException` naming its key. The reference of the
 language, the structural values (`@ref:`, `@file:`, `@tree:`, `...`,
-`@remove`), the locale chain and the context stems included, is
+`@remove`, key directives, deferred references), the locale chain and the context stems included, is
 [`doc/resources/text_language.md`](../../../../doc/resources/text_language.md).
 
 A widget reads its texts under its scope path and its `tomId`; code that is no

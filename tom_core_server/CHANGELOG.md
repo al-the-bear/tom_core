@@ -1,3 +1,13 @@
+## 1.10.0
+
+### Changed
+
+- `TomLocalizedTextResources.textOrNull` renders a deferred reference
+  (`@ref:.salutation.${gender}, .salutation.other`, `tom_core_kernel`
+  1.13.0) with the read's parameters, and answers null when none of its
+  alternatives exists, as for a missing key; `requiredText` then fails as
+  for one. Requires `tom_core_kernel` ^1.13.0.
+
 ## 1.9.0
 
 ### Added

@@ -280,6 +280,40 @@ void main() {
 
     setUp(() => texts = fixtureTexts());
 
+    test('a deferred reference reads its first existing alternative with '
+        'the parameters, and none existing answers null', () {
+      final deferred = TomLocalizedTextResources(
+        defaultLocale: TomTextLocale('en'),
+        bundles: {
+          'en': {
+            'mail': {
+              'salutation': {
+                'female': r'Dear Mrs ${name}',
+                'other': r'Dear ${name}',
+              },
+              'greeting': r'@ref:.salutation.${gender}, .salutation.other',
+              'onlyFemale': r'@ref:.salutation.${gender}',
+            },
+          },
+        },
+      );
+      expect(
+        deferred.textOrNull(
+          'mail.greeting',
+          parameters: {'gender': 'female', 'name': 'Ada'},
+        ),
+        'Dear Mrs Ada',
+      );
+      expect(
+        deferred.textOrNull('mail.greeting', parameters: {'name': 'Bo'}),
+        'Dear Bo',
+      );
+      expect(
+        deferred.textOrNull('mail.onlyFemale', parameters: {'gender': 'male'}),
+        isNull,
+      );
+    });
+
     test('resolves from the requested locale', () {
       expect(
         texts.textOrNull(

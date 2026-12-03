@@ -355,16 +355,20 @@ Parses `source`, or answers the template kept from the last time. Throws a
 | -------- | ---- | ----------- |
 | `scriptEvaluator` | `TomTextScriptEvaluator?` | The evaluator of `!{ … }` markers, or `null` when the application has none. |
 | `rawPrefix` | `static const String` | `@raw:`: a text that begins with it is delivered without it, unrendered. |
+| `referencePrefix` | `static const String` | `@ref:`: a reference. One left in a built tree is deferred (markers in its path) and is resolved at each read. |
 
 #### Static Methods
 
 | Method | Signature | Description |
 | ------ | --------- | ----------- |
 | `renderText` | `static String renderText(String source, {String? key, Map<String, Object?>? params, TomTextLookup? lookup, TomTextHierarchyLookup? hierarchyLookup, TomResourceContext? context, String? language, String? country, String Function(Object? value)? valueToText, TomTextPolicy? policy})` | Parses `source` (once) and renders it. A text without a marker is answered as it is; a raw text (`@raw:…`) as the text after its prefix. With `policy`, a marker it does not allow throws `forbidden_marker`. |
+| `renderTextOrNull` | `static String? renderTextOrNull(String source, {String? key, Map<String, Object?>? params, TomTextLookup? lookup, TomTextHierarchyLookup? hierarchyLookup, TomResourceContext? context, String? language, String? country, String Function(Object? value)? valueToText, TomTextPolicy? policy})` | As `renderText`, but null for a reference (`@ref:…`) none of whose alternatives exists, where `renderText` answers `key`: what a reader answering null for a missing text renders with. |
+| `referenceTargets` | `static List<({String key, String? stem})> referenceTargets(String reference, {String? key, Map<String, Object?> params = const {}, TomResourceContext? context})` | The keys a reference names, in order, built from `params` and the context's values; an alternative a missing value is built from is left out. Relative alternatives are relative to `key`. |
 | `renderRestricted` | `static String renderRestricted(String text, {Map<String, Object?>? params, TomTextPolicy policy = TomTextPolicy.userText, Map<String, Object?>? contextValues, TomResourceContext? context, String? language, String? country, String Function(Object? value)? valueToText})` | Renders any string under `policy` without the resource system (no lookup). `contextValues` are laid over `context` (default `TomResourceContext.current`). |
 | `sanitize` | `static TomTextSanitized sanitize(String text, {TomTextPolicy policy = TomTextPolicy.userText})` | `text` with every marker `policy` does not allow escaped, and the findings. A forbidden `%{if}` / `%{for}` has all its block's markers escaped; a text that does not parse is escaped whole (`malformed`); a raw text is left as it is. |
 | `escape` | `static String escape(String text)` | `text` with every marker escaped: it renders as exactly `text`. |
 | `isRawText` | `static bool isRawText(String source)` | Whether `source` begins with `@raw:`. |
+| `isReference` | `static bool isReference(String source)` | Whether `source` begins with `@ref:`. `renderText` reads such a text as a reference: the first of its alternatives that exists, rendered with the same parameters (never under a `policy`). |
 | `hasMarkers` | `static bool hasMarkers(String source)` | Whether `source` holds anything the engine reads. |
 | `clearCache` | `@visibleForTesting static void clearCache()` | Forgets every parsed template. |
 
@@ -602,6 +606,25 @@ deletes; then the `@` directives are resolved. A failure throws a
 | `treeFor` | `TomResourceTree? treeFor({TomResourceContext? context})` | The tree for the context (default: the current one) when it has been built, else `null`: what a synchronous lookup reads. |
 | `clearCache` | `void clearCache()` | Forgets every tree built, named hierarchies included. |
 | `localeChain` | `static List<String?> localeChain(String language, String? country)` | `[null, language, language_COUNTRY]`, the reference first. |
+| `isKeyDirective` | `static bool isKeyDirective(String key)` | Whether `key` is a key directive (`<name>@<path>@<stem>`, three non-empty parts), which the built tree does not hold. |
+
+Besides the `@` values, a key `"<name>@<path>@<stem>"` is a **key directive**,
+resolved with them: its value names a mode (`...`, `...!`, `@`, `=`, `<<`,
+`<<!`, `..<<`) or is a map with `mode`, `wins`, `only`, `except`, `rename`,
+`lists`, `optional` and `remove`. A `@ref:` whose path holds `${…}` or `#{…}`
+is **deferred**: it stays in the tree and is resolved at each read.
+
+### TomDeferredReference
+
+Reads a deferred reference for an object read — a subtree, a configuration
+value, an authorization grade — with the context values (an object read has no
+parameters). The providers' `getObject`, `getObjectOrNull`, `existsObject` and
+`TomConfigResourceProvider` read through it.
+
+| Member | Signature | Description |
+| ------ | --------- | ----------- |
+| `isDeferred` | `static bool isDeferred(Object? value)` | Whether `value` is a `@ref:` text left in a built tree. |
+| `resolve` | `static Object? resolve(String reference, {required String key, required Object? Function(String key, String? stem) lookup, Map<String, Object?> params = const {}, TomResourceContext? context})` | The value of the first alternative that exists through `lookup` (one that is itself deferred is followed), or null. A reference leading back to itself throws `TomResourceStructureException` (`cycle`) naming the chain. |
 
 ### TomResourceTree
 

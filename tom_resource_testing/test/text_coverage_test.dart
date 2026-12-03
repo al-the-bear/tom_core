@@ -41,6 +41,14 @@ void main() {
     );
   });
 
+  test('key directives are left out, as the built tree leaves them out', () {
+    final report = checkTextCoverage(
+      'directive_demo',
+      packageRoot: 'test/fixtures/directive_demo',
+    );
+    expect(report.findings, isEmpty, reason: '$report');
+  });
+
   test('an element another used text imports is used; one only an unused '
       'text imports is not', () {
     final report = checkTextCoverage(

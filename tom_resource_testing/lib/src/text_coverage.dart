@@ -6,6 +6,8 @@ library;
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:tom_core_kernel/tom_core_kernel.dart';
+
 import 'dart_source.dart';
 import 'element_kinds.dart';
 import 'package_texts.dart';
@@ -443,6 +445,9 @@ class _Check {
 
   void _checkShape(Map<String, dynamic> map, String path, String file) {
     for (final entry in map.entries) {
+      // Why: a key directive is resolved away when the tree is built; the
+      // texts it takes in are checked where they are written.
+      if (TomResourceHierarchy.isKeyDirective(entry.key)) continue;
       final at = path.isEmpty ? entry.key : '$path.${entry.key}';
       final value = entry.value;
       if (entry.key.contains('.')) {
@@ -479,11 +484,14 @@ class _Check {
   /// suffix, or that holds texts directly.
   void _collectElements(Map<String, dynamic> map, String path, String file) {
     for (final entry in map.entries) {
+      if (TomResourceHierarchy.isKeyDirective(entry.key)) continue;
       final value = entry.value;
       if (value is! Map<String, dynamic>) continue;
       final at = path.isEmpty ? entry.key : '$path.${entry.key}';
       final kind = kinds.kindOf(entry.key);
-      final holdsTexts = value.values.any((v) => v is String);
+      final holdsTexts = value.entries.any(
+        (e) => e.value is String && !TomResourceHierarchy.isKeyDirective(e.key),
+      );
       if (kind == null && !holdsTexts) {
         _collectElements(value, at, file);
         continue;
@@ -536,6 +544,7 @@ class _Check {
     String file,
   ) {
     for (final entry in map.entries) {
+      if (TomResourceHierarchy.isKeyDirective(entry.key)) continue;
       final key = prefix.isEmpty ? entry.key : '$prefix.${entry.key}';
       final value = entry.value;
       if (value is String) {
@@ -947,6 +956,7 @@ class _Check {
   Map<String, String> _flatten(Map<String, dynamic> map, [String path = '']) {
     final out = <String, String>{};
     for (final entry in map.entries) {
+      if (TomResourceHierarchy.isKeyDirective(entry.key)) continue;
       final at = path.isEmpty ? entry.key : '$path.${entry.key}';
       final value = entry.value;
       if (value is String) {

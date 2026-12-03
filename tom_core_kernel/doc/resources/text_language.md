@@ -30,6 +30,8 @@ same way.
   - [Sources, stems and hierarchies](#sources-stems-and-hierarchies)
   - [The locale chain](#the-locale-chain)
   - [Values that begin with `@`](#values-that-begin-with-)
+    - [Key directives](#key-directives)
+    - [Deferred references](#deferred-references)
   - [Where the trees come from](#where-the-trees-come-from)
   - [Assembled at build time](#assembled-at-build-time)
 - [Writing texts in Dart source](#writing-texts-in-dart-source)
@@ -579,13 +581,15 @@ request (`TomResourceContext.run`) picks its own.
 
 | Value | Meaning |
 | ----- | ------- |
-| `"@ref:buttons.ok"` | The value at that key: a text or a whole subtree. Resolved after all merging, so a later stem that changes the target shows through. `@ref:.sibling` and `@ref:..up.one` are relative to the key that holds it; `@ref:key@tom_default` reads the named hierarchy. |
+| `"@ref:buttons.ok"` | The value at that key: a text or a whole subtree. Resolved after all merging, so a later stem that changes the target shows through. `@ref:.sibling` and `@ref:..up.one` are relative to the key that holds it; `@ref:key@tom_default` reads the named hierarchy. Alternatives are tried in order, the first that exists taken: `@ref:a.x, a.y`. |
+| `"@ref:.salutation.${gender}, .salutation.other"` | A **deferred reference**: its path holds `${…}` or `#{…}`, so it is resolved at each read, not when the tree is built ([Deferred references](#deferred-references)). |
 | `"@file:mails/welcome.tpl"` | The file's content as a text, relative to the file that names it. It is a text like any other, so it may hold `${…}` markers. |
 | `"@tree:shared/address.yaml"` | The file read as a tree (JSON or YAML) and placed here. It may hold `@` values itself, relative to its own file. |
 | `"...": "@ref:shared.buttons"` | Spread: the entries of that map are added to this one, and the keys this map already has win. A list is applied in order: `"...": ["@ref:a", "@tree:b.yaml", "@ref:c@tom_default"]`. The `...` key itself does not remain. A relative `@ref:.x` in it is a key of this map. |
 | `"@remove"` | Deletes the key from the stems below. It acts while the stems are merged; a `...` spread is resolved afterwards and may add the key again, so a key kept out of a spread gets a value of its own. |
 | `"@raw:…"` | A raw text: kept as it is, delivered without the prefix and unrendered ([Raw texts](#raw-texts)). |
-| `"@@…"` | A text that really begins with `@`; one `@` is removed (`"@@remove"` is the text `@remove`; `"@@raw:…"` is delivered as the text `@raw:…`). |
+| `"@@…"` | A text that really begins with `@`; one `@` is removed (`"@@remove"` is the text `@remove`; `"@@raw:…"` and `"@@ref:…"` are delivered as the texts `@raw:…` and `@ref:…`). |
+| key `"<name>@<path>@<stem>"` | A **key directive**: takes the subtree at `path` of the hierarchy `stem` (`.` the tree being built) in by the mode its value names ([Key directives](#key-directives)). The key itself does not remain. |
 
 Any other value that begins with `@` and a name and a colon (`@rfe:x`) is an
 error; other values that begin with `@` (`@D@…`, an e-mail address) are text.
@@ -594,9 +598,14 @@ A named hierarchy also serves as a profile that other trees take parts of:
 
 | To take from the profile `stem` | Write |
 | ------------------------------- | ----- |
-| the entries of the subtree at `path`, the map's own keys winning | `"...": "@ref:path@stem"` |
-| one entry `keyName` of it | `"keyName": "@ref:path.keyName@stem"` |
-| the whole subtree | `"keyName": "@ref:path@stem"` |
+| the entries of the subtree at `path`, the map's own keys winning | `"...": "@ref:path@stem"`, or the key `"x@path@stem": "..."` |
+| one entry `keyName` of it | `"keyName": "@ref:path.keyName@stem"`, or `"keyName@path@stem": "@"` |
+| the whole subtree | `"keyName": "@ref:path@stem"`, or `"keyName@path@stem": "="` |
+| anything with a mode or options: the source winning, a deep merge, a subset, renaming, an optional source | a [key directive](#key-directives) |
+
+`@ref:` is the spelling for one value (`"title": "@ref:.heading"`), and a
+`...` list spreads several sources in order; the key directive is for
+operations.
 
 A tree is built whole or not at all. Every directive is resolved into a new
 tree; when one fails, the load throws a `TomResourceStructureException` and
@@ -608,9 +617,93 @@ before stay as they were. Its `kind` is one of:
 | `missing_target` | an `@ref:` whose key does not exist |
 | `missing_file` | an `@file:` or `@tree:` whose file does not exist |
 | `cycle` | a reference that leads back to itself, a file that includes itself, a tree that holds itself |
-| `not_a_map` | a `...` entry that names no map |
+| `not_a_map` | a `...` entry, or a key directive whose mode needs a map, that names no map |
 | `unreadable_file` | an `@tree:` file that is no JSON or YAML map |
-| `malformed_directive` | an unknown `@name:`, a `...` entry that is no `@ref:` or `@tree:`, a relative reference that leaves the tree |
+| `malformed_directive` | an unknown `@name:`, a `...` entry that is no `@ref:` or `@tree:`, a relative reference that leaves the tree; a key directive with an unknown mode or field or a marker in its key, a key with more than two `@` that is no directive; a deferred reference that does not parse or names its hierarchy with a marker, a `...` entry with a marker |
+
+#### Key directives
+
+A key of the form `"<name>@<path>@<stem>"`, three non-empty parts, takes a
+subtree in. `<path>` is a dotted path, absolute or relative to the map that
+holds the directive (`.x`, `..x`); `<stem>` names the hierarchy it is read
+from, a single `.` the tree being built. The key is literal: a marker in it
+is refused. It is resolved when the tree is built, after all stems are merged
+and the `...` spreads applied, so a later stem can change or `@remove` the
+directive, and a later stem that changes the source shows through. A key with
+one `@`, or two around an empty part (`support@example.com`,
+`@D@2026-01-01`), is an ordinary key.
+
+The value names the mode:
+
+| Value | Mode | Writes |
+| ----- | ---- | ------ |
+| `"..."` | spread, local wins | the subtree's entries into the holding map; a key the map has stays |
+| `"...!"` | spread, source wins | the same; the subtree's entry replaces the map's |
+| `"@"` | take one | `<name>` = the subtree's entry `<name>` (a missing entry is `missing_target`) |
+| `"="` | take all | `<name>` = the whole subtree, a copy |
+| `"<<"` | merge, local wins | `<name>` = the subtree merged deeply under the existing `<name>` |
+| `"<<!"` | merge, source wins | the same, the subtree's values winning |
+| `"..<<"` | deep spread, local wins | the subtree merged deeply into the holding map |
+
+In a spread and a merge `<name>` only tells two directives of one map apart;
+it is not written. Or the value is a map, every field optional but `mode`:
+
+```yaml
+"buttons@common.dialog.buttons@tom_default":
+  mode: spread          # spread | take | takeAll | merge | deepSpread
+  wins: local           # local | source  (spread, merge and deepSpread only)
+  only: [ok, cancel]    # keep only these keys of the subtree
+  except: [help]        # drop these keys of the subtree
+  rename: {ok: confirm} # write a key of the subtree under another name
+  lists: replace        # replace | append | merge: how a list meets a list
+  optional: true        # a missing source is no error: nothing is written
+  remove: [legacyHint]  # delete these keys of the holding map afterwards
+```
+
+`lists: append` puts the source's items after this tree's, `merge` only those
+it does not hold yet. An unknown mode or field is an error naming the key: a
+misspelt option never silently does nothing. The short forms are the long
+form with `mode` and `wins` set. Directives apply in texts, configuration and
+authorization files alike; `@tree:` files are placed with `@tree:` or a `...`
+entry, not by a directive.
+
+#### Deferred references
+
+A `@ref:` whose path holds `${…}` or `#{…}` chooses its target when it is
+read:
+
+```json
+"salutation": { "female": "Dear Mrs ${name}", "other": "Dear ${name}" },
+"greeting":   "@ref:.salutation.${gender}, .salutation.other",
+"footer":     "@ref:mail.footers.#{tenant}, mail.footers.default"
+```
+
+- **When the tree is built** it stays as written. What is checked then: it
+  parses, its hierarchies are literal (`@ref:x@#{profile}` is refused), and
+  its alternatives without markers exist (`missing_target` otherwise). A
+  literal reference that copies one makes its relative paths absolute, so it
+  keeps pointing where it was written.
+- **At a read** its keys are built from the read's parameters and the
+  current context, by the rules of an [import](#imports): an alternative a
+  missing value is built from does not exist, and the first that exists
+  answers. A text is rendered with the same parameters
+  (`TomTexts.text`, `TomCtr`, the server's localized texts, an import of
+  it); a subtree is answered as a subtree and a configuration value as it is
+  (`getObject`, `TomDeferredReference`).
+- **None existing** answers as a missing key: the key for `getText` and
+  `text`, null for `textOrNull` and an object read.
+- **A cycle** at a read throws, naming the chain.
+- **Configuration and authorization** reads have no parameters, so only
+  `#{…}` chooses a target there: a configuration value, a catalogue
+  `default`, a policy's grade (in the file, or in a named hierarchy loaded
+  with it). `${…}` in a `TomYaml` file stays its environment substitution.
+- **Not deferred:** a `...` spread or a key directive with a marker is
+  refused, since which keys a map has is settled when the tree is built.
+- A text rendered with a policy (`renderRestricted`) never reads a reference:
+  `@ref:…` typed by a user is shown as typed.
+- `buildkit :tom-resources` ships it as written, checks its literal
+  alternatives, and warns about a reference whose last alternative is built
+  from markers (`deferred_without_fallback`).
 
 The exception names the chain of references or files followed (`chain`), the
 source, the file and the key that hold the directive.

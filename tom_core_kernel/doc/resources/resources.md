@@ -72,6 +72,7 @@ The Resources module provides singleton-based resource management for applicatio
 | `TomResourceHierarchy` | class | An ordered list of stems, each with its locale chain and context stems, merged into one resolved tree per locale and context path. |
 | `TomResourceTree` | class | A tree resolved for one locale and context path, with the named hierarchies it uses. |
 | `TomResourceStructureException` | class | A structural directive that cannot be resolved: a missing target or file, a cycle, a malformed directive; names the chain, source, file and key. |
+| `TomDeferredReference` | class | Reads a deferred reference (`@ref:` with `${…}` / `#{…}` in its path, left in a built tree) for an object read: a subtree, a configuration value, a grade; its first existing alternative, null when none exists. |
 
 The module consists of two main providers:
 
@@ -608,8 +609,18 @@ tree.textAt('dialog.ok');
   (`TomResourceContext.setHierarchy(['region', 'city'])`) and has values:
   `forge_app@EU`, then `forge_app@EU@Hamburg`, each with its locale chain.
 - **Values that begin with `@`** are resolved when the tree is built:
-  `@ref:key` (the value at another key), `@file:path` (a file's text),
-  `@tree:path` (a file's tree), the `...` spread and `@remove`. The
+  `@ref:key` (the value at another key, or the first of several that
+  exists), `@file:path` (a file's text), `@tree:path` (a file's tree), the
+  `...` spread and `@remove`. So are **key directives**,
+  `"<name>@<path>@<stem>": <mode>`, which take a subtree in by a mode
+  (spread, take one, take all, merge, deep spread; the source or this tree
+  winning) and options (`only`, `except`, `rename`, `lists`, `optional`,
+  `remove`), the key itself removed.
+- **Deferred references**, a `@ref:` whose path holds `${…}` or `#{…}`, stay
+  in the tree and are resolved at each read: a text with the read's
+  parameters (`TomTextTemplate.renderText`, `TomTexts`), an object read
+  (`getObject`, configuration, authorization grades) with the context
+  values (`TomDeferredReference`). None existing reads as a missing key. The
   reference is [text_language.md](text_language.md#structure-of-the-resources).
 - The tree is kept per locale and context path; a failure throws a
   `TomResourceStructureException` and keeps nothing.

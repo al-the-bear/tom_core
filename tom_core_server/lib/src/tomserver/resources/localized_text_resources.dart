@@ -407,7 +407,9 @@ class TomLocalizedTextResources {
     final country = reader.language == resolved.language
         ? reader.country ?? resolved.country
         : resolved.country;
-    return TomTextTemplate.renderText(
+    // A deferred reference (`@ref:…${x}`) that finds nothing answers null,
+    // as a missing key does.
+    return TomTextTemplate.renderTextOrNull(
       found,
       key: key,
       params: parameters,

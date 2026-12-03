@@ -1,0 +1,22 @@
+{
+  "directive_demo": {
+    "rename": {
+      "renameDialog": {
+        "title": "Rename file",
+        "shared@shared.dialog@tom_default": { "mode": "spread", "optional": true, "only": ["help"] }
+      },
+      "nameText": { "label": "New name" },
+      "nameField": {
+        "label": "Name",
+        "hint": "e.g. notes.txt",
+        "error": {
+          "empty": "Enter a name.",
+          "taken": "\"${name}\" exists already."
+        }
+      },
+      "cancelButton": { "label": "Cancel" },
+      "renameButton": { "label": "Rename" },
+      "buttons@shared.buttons@tom_default": "..."
+    }
+  }
+}

@@ -186,6 +186,25 @@ String? _resolveStringOrNull(Map<String, dynamic> resources, String path) {
   return flat is String ? flat : null;
 }
 
+/// The object at [path] in [resources]; a deferred reference there is read
+/// with the current context, in [resources] or a named hierarchy of
+/// [backing]'s tree.
+Object? _deferredObjectAt(
+  Map<String, dynamic> resources,
+  _HierarchyBacking? backing,
+  String path,
+) {
+  final value = _resolveObjectOrNull(resources, path);
+  if (!TomDeferredReference.isDeferred(value)) return value;
+  return TomDeferredReference.resolve(
+    value as String,
+    key: path,
+    lookup: (key, stem) => stem == null
+        ? _resolveObjectOrNull(resources, key)
+        : backing?.current?.valueAt(key, stem: stem),
+  );
+}
+
 /// The dotted keys already reported for each bundle map — see "Two shapes for
 /// one key" above.
 final Expando<Set<String>> _reportedBothShapes = Expando(
@@ -597,7 +616,11 @@ class TomTextResourceProvider {
   /// [s] - The resource key or path to check.
   ///
   /// Returns `true` if any value exists at the path, `false` otherwise.
-  bool existsObject(String s) => _resolveObjectOrNull(resources, s) != null;
+  bool existsObject(String s) => _objectAt(s) != null;
+
+  /// The object at [s], a deferred reference (`@ref:…#{…}`) read with the
+  /// current context ([TomDeferredReference]); null when there is none.
+  Object? _objectAt(String s) => _deferredObjectAt(resources, _backing, s);
 
   /// Retrieves the object resource at the given path.
   ///
@@ -613,7 +636,7 @@ class TomTextResourceProvider {
   /// [s] - The resource key or path to retrieve.
   ///
   /// Returns the value if found (can be any type), or the key [s] if not found.
-  Object getObject(String s) => _resolveObjectOrNull(resources, s) ?? s;
+  Object getObject(String s) => _objectAt(s) ?? s;
 
   /// Retrieves the object resource at the given path.
   ///
@@ -629,7 +652,7 @@ class TomTextResourceProvider {
   /// [s] - The resource key or path to retrieve.
   ///
   /// Returns the value if found (can be any type), or null if not found.
-  Object? getObjectOrNull(String s) => _resolveObjectOrNull(resources, s);
+  Object? getObjectOrNull(String s) => _objectAt(s);
 
   /// Retrieves the text value at the given path.
   ///
@@ -903,7 +926,11 @@ class TomConfigResourceProvider {
   /// [s] - The configuration key or path to check.
   ///
   /// Returns `true` if any value exists at the path, `false` otherwise.
-  bool exists(String s) => _resolveObjectOrNull(resources, s) != null;
+  bool exists(String s) => _objectAt(s) != null;
+
+  /// The object at [s], a deferred reference (`@ref:…#{…}`) read with the
+  /// current context ([TomDeferredReference]); null when there is none.
+  Object? _objectAt(String s) => _deferredObjectAt(resources, _backing, s);
 
   /// Retrieves the configuration value at the given path.
   ///
@@ -936,7 +963,7 @@ class TomConfigResourceProvider {
   /// [s] - The configuration key or path to retrieve.
   ///
   /// Returns the value if found (can be any type), or the key [s] if not found.
-  Object getObject(String s) => _resolveObjectOrNull(resources, s) ?? s;
+  Object getObject(String s) => _objectAt(s) ?? s;
 
   /// Retrieves the configuration value at the given path, or `null` when it is
   /// absent.
@@ -958,7 +985,7 @@ class TomConfigResourceProvider {
   /// [s] - The configuration key or path to retrieve.
   ///
   /// Returns the value if found (can be any type), or null if not found.
-  Object? getObjectOrNull(String s) => _resolveObjectOrNull(resources, s);
+  Object? getObjectOrNull(String s) => _objectAt(s);
 }
 
 // =============================================================================
