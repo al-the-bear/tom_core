@@ -1,3 +1,12 @@
+## Unreleased
+
+### Documentation
+
+- `doc/resources/text_language.md`, *Numbers, dates and time zones*: a date
+  pattern taken from another key (`${due|date:@{formats.date}}`), so a family
+  of applications keeps its date format in one key that a country can
+  override; a bare word after the `:` is a literal pattern.
+
 ## 1.12.0
 
 ### Added

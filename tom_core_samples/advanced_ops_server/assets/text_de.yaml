@@ -4,18 +4,20 @@
 # a bundle from the recipient's locale, and a suite that shipped one language
 # would demonstrate the selection with nothing to select between.
 #
-# The key layout is the English bundle's; see there for why counted sentences
-# come in `one` / `other` forms. German also shows why the subject's count and
-# the body's are two keys: the subject is nominative ("1 offener Vorgang"), the
-# body's object accusative ("Sie haben 1 offenen Vorgang").
+# The key layout is the English bundle's; see there for how the counted
+# sentences (one entry per plural form of German: `one`, `other`), the
+# conditional ones and the date are written. German also shows why the
+# subject's count and the body's are two keys: the subject is nominative
+# ("1 offener Vorgang"), the body's object accusative ("Sie haben 1 offenen
+# Vorgang").
 email:
   ops_digest:
-    subject: "${product}: ${openSummary}"
+    subject: "${product}: @{.open_summary.${openCount|plural}}"
     text: |
       Guten Morgen ${displayName},
 
-      ${openLine}
-      ${overdueLine}${nextDueLine}
+      @{.open_line.${openCount|plural}}
+      %{if ${overdueCount} != 0}@{.overdue_line.${overdueCount|plural}}%{endif}%{if ${nextDue}}@{.next_due_line}%{endif}
       — ${product}, gesendet von ${sender}
     open_summary:
       one: "${openCount} offener Vorgang"
@@ -29,7 +31,7 @@ email:
       other: |
         ${overdueCount} davon sind überfällig.
     next_due_line: |
-      Der nächste ist am ${nextDue} fällig.
+      Der nächste ist am ${nextDue|date:'yyyy-MM-dd'} fällig.
 
 # Der Auditbericht, den eine gespeicherte Frage zustellt (das Modul
 # audit_reports des Frameworks): der Export hängt an oder ist verlinkt, dies ist

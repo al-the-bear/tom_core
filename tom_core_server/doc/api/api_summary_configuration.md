@@ -444,8 +444,10 @@ expansion back as text, so a substituted value is always a `String`:
 untyped, and a typed `TomConfig<T>` reads such text as its type by the
 `TomArgs.convertToObjectMap` table, so `TomIntConfig` resolves both to `3306`.
 
-`loadYamlFile` is the class's only loader; the other three methods are one line
-over it, so none of them can disagree about how a file is read.
+`loadYamlFile` is the class's loader of configuration files; the other three
+methods are one line over it, so none of them can disagree about how a file is
+read. `loadTextBundle` reads a file of texts as written, without substitution,
+because a text's `${…}` are the text language's parameters.
 
 The variables come from `Platform.environment` unless an `environment` map is
 passed. Since Dart's process environment is read-only, that parameter is the
@@ -465,6 +467,7 @@ and does not parse stops the load.
 | Method | Signature | Description | Throws |
 | ------ | --------- | ----------- | ------ |
 | `loadYamlFile` | `static Map<String, Object?> loadYamlFile(String filename, {Map<String, String>? environment})` | Loads a YAML file and returns it as a map with environment-variable substitution. `environment` supplies the variables; omitted, it is `Platform.environment`. | `PathNotFoundException` if `filename` is absent |
+| `loadTextBundle` | `static Map<String, Object?> loadTextBundle(String filename)` | Loads a YAML file of texts (a `TomLocalizedTextResources` bundle) as written: no environment substitution, since a text's `${…}` are the text language's parameters (`${user}` stays a parameter, `${due\|date:'yyyy-MM-dd'}` keeps its pattern). | `PathNotFoundException` if `filename` is absent |
 | `loadHierarchy` | `static Future<Map<String, Object?>> loadHierarchy(List<String> stems, {TomResourceSource? source, Map<String, String>? environment, Map<String, Object?>? commandLine, TomResourceContext? context})` | Reads `stems` (each one file, `.yaml`, `.yml` or `.json`) from `source` (default: files under the working directory) as a `TomResourceHierarchy` without a locale chain: a later stem wins per leaf, a value or list replaces, `@remove` deletes, `@ref:` / `@file:` / `@tree:` / `...` resolve, and the context stems of `context` (default: the current one) follow. Then substitutes the environment and lays `commandLine` over the result. An overlay stem without a file is skipped. | `TomConfigurationException` `configuration.yaml.base_missing` when the first stem has no file (`parameters`: `stem`, `source`); `TomResourceException` / `TomResourceStructureException` for a file that does not parse or a directive that cannot be resolved |
 
 ### TomSecretsException

@@ -22,7 +22,9 @@
 /// correction is a rebuild. The auth server externalised its client texts to
 /// `assets/resources_*.json` for the same reason (`auth_resource_bundles.dart`);
 /// YAML is used here because email bodies are multi-line and a block scalar is
-/// readable where an escaped JSON string is not.
+/// readable where an escaped JSON string is not. They are read with
+/// `TomYaml.loadTextBundle`, not `loadYamlFile`: the texts' `${…}` are the
+/// text language's parameters, which environment substitution would rewrite.
 ///
 /// A missing bundle raises rather than yielding an empty set. An empty bundle
 /// set would send every digest with a blank subject, and a blank mail that was
@@ -51,39 +53,26 @@ const String opsDigestOpenSummarySubKey = 'open_summary';
 /// object accusative ("Sie haben 1 offenen Vorgang").
 const String opsDigestOpenLineSubKey = 'open_line';
 
-/// Sub-key of the sentence included only when someone has overdue work.
+/// Sub-key of the sentence the body shows only when someone has overdue work
+/// (`%{if ${overdueCount} != 0}`).
 const String opsDigestOverdueSubKey = 'overdue_line';
 
 /// The sub-keys whose text depends on a count, each carried in every bundle
-/// once per entry of [opsCountForms].
+/// once per plural form of the bundle's language (`TomPluralRules.formsOf`):
+/// `overdue_line.one`, `overdue_line.other`.
+///
+/// The body imports the form the count takes,
+/// `@{.open_line.${openCount|plural}}`, so the choice is the text's, made by
+/// the language's CLDR rule; a bundle for Polish or Arabic adds its forms and
+/// no Dart changes.
 const List<String> opsDigestCountedSubKeys = [
   opsDigestOpenSummarySubKey,
   opsDigestOpenLineSubKey,
   opsDigestOverdueSubKey,
 ];
 
-/// The forms a counted sentence is written in, as the last segment of its key:
-/// `overdue_line.one`, `overdue_line.other`.
-///
-/// The names are CLDR's plural categories, so a bundle translator meets the
-/// vocabulary every localisation tool uses.
-const List<String> opsCountForms = ['one', 'other'];
-
-/// The form of a counted sentence to use for [count].
-///
-/// The text resources substitute a count into a sentence but do not choose a
-/// sentence by count, so the digest chooses the key itself — as it already does
-/// for the sentences that appear only when their condition holds — and every
-/// word stays in the bundles.
-///
-/// This is CLDR's rule for English and German, the two locales [OpsTexts]
-/// ships: `one` for exactly 1, `other` for everything else, zero included.
-/// A locale with more categories (Polish, Arabic) needs this function to take
-/// the locale and [opsCountForms] to grow, and the bundle test then requires
-/// the new forms of every bundle.
-String opsCountForm(int count) => count == 1 ? 'one' : 'other';
-
-/// Sub-key of the sentence included only when a due date is still ahead.
+/// Sub-key of the sentence the body shows only when a due date is still ahead
+/// (`%{if ${nextDue}}`).
 const String opsDigestNextDueSubKey = 'next_due_line';
 
 /// Loads and caches the ops server's localised text.
@@ -141,7 +130,7 @@ class OpsTexts {
           'Text bundle not found: $path (cwd: ${Directory.current.path})',
         );
       }
-      bundles[tag] = TomYaml.loadYamlFile(path);
+      bundles[tag] = TomYaml.loadTextBundle(path);
     }
     return TomLocalizedTextResources(
       bundles: bundles,

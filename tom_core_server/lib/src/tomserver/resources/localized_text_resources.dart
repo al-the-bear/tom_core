@@ -264,8 +264,8 @@ class TomTextLocale {
 /// final texts = TomLocalizedTextResources(
 ///   defaultLocale: TomTextLocale('en'),
 ///   bundles: {
-///     'en': TomYaml.loadYamlFile('resources/text_en.yaml'),
-///     'de': TomYaml.loadYamlFile('resources/text_de.yaml'),
+///     'en': TomYaml.loadTextBundle('resources/text_en.yaml'),
+///     'de': TomYaml.loadTextBundle('resources/text_de.yaml'),
 ///   },
 /// );
 ///
