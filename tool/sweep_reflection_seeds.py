@@ -7,6 +7,8 @@ Run from anywhere, by hand::
     python3 tool/sweep_reflection_seeds.py todo_domain ops # a subset, by name part
     python3 tool/sweep_reflection_seeds.py --status        # the last sweep, and what moved since
     python3 tool/sweep_reflection_seeds.py --list          # the seeds it would check
+    python3 tool/sweep_reflection_seeds.py --needed        # does the change since HEAD need a sweep?
+    python3 tool/sweep_reflection_seeds.py --needed=<ref>  # ... the change since <ref>
     python3 tool/sweep_reflection_seeds.py --help          # this text
 
 Exits 0 only when every selected seed was measured and is up to date.
@@ -59,6 +61,23 @@ Seeds are found by walking `tom_core_samples/` for tracked `*.reflection.dart`
 files, not from a list, and a package holding one without a
 `reflection_generation.sh` beside its pubspec is reported -- it has a seed
 nobody can check.
+
+**Is a sweep needed?** ``--needed`` answers it from the diff, without the
+fifteen minutes: the framework packages' ``lib/`` (``FRAMEWORK``) against
+``HEAD``, or against ``<ref>`` with ``--needed=<ref>`` (for a todo whose
+changes are committed already), uncommitted and untracked files included. A
+sweep is needed when a changed file
+
+* carries a reflection annotation (``@tomReflector``) -- its reflected
+  classes are what the seeds mirror; or
+* changes a public declaration: a type, a public member or getter, a
+  constructor parameter (``this.x`` / ``super.x``), a parameter of a public
+  signature.
+
+A change only to method bodies, private members, comments or generated files
+cannot move a seed, and is answered ``NOT NEEDED``. The check is lexical and
+leans towards ``NEEDED``: a false alarm costs a sweep, a miss a stale seed.
+Exit 0 for not needed, 1 for needed (each reason listed), 2 for an error.
 
 The full output of each check is kept under
 ``tool/ztmp/reflection_sweep/<package>.log``.
@@ -208,11 +227,109 @@ def status() -> int:
     return 0
 
 
-OPTIONS = ("--status", "--list", "--help", "-h")
+#: A reflection annotation on a declaration.
+ANNOTATION = re.compile(r"^\s*@(?:tomReflector|TomReflector|reflector)\b",
+                        re.M)
+#: Declarations whose change moves what a seed can mirror.
+_TYPE_DECL = re.compile(
+    r"^(?:@\w+(?:\([^)]*\))?\s+)*(?:(?:abstract|sealed|base|final|interface)\s+)*"
+    r"(?:class|mixin|enum|extension(?:\s+type)?|typedef)\s+[A-Za-z]")
+_CTOR_PARAM = re.compile(r"\b(?:this|super)\.[A-Za-z]\w*")
+_MEMBER = re.compile(
+    r"^(?:(?:static|final|const|late|var|external|factory|abstract|covariant)\s+)*"
+    r"(?:[\w<>?,.\[\] ]+?\s+)?(?:(?:get|set|operator)\s+)?"
+    r"([A-Za-z]\w*)(?:\.\w+)?\s*(?:\(|;|=|=>|\{|<)")
+_PARAM = re.compile(
+    r"^(?:required\s+)?(?:covariant\s+)?[\w<>?,.\[\] ]+?\s+([A-Za-z]\w*)"
+    r"(?:\s*=\s*[^,:]+)?\s*[,)\]}]?\s*$")
+_STATEMENT = ("return ", "if ", "if(", "for ", "for(", "while ", "switch ",
+              "throw ", "await ", "assert", "case ", "else", "try", "catch",
+              "final ", "var ", "yield", "break", "continue", "super(",
+              "this(", "print(")
+
+
+def _public_declaration(line: str) -> str | None:
+    """Why [line] (one added or removed line) changes a public declaration,
+    or None."""
+    stripped = line.strip()
+    if not stripped or stripped.startswith(("//", "*", "/*", "import ",
+                                            "export ", "part ", "library")):
+        return None
+    indent = len(line) - len(line.lstrip(" "))
+    if _CTOR_PARAM.search(stripped) and ":" not in stripped.split("//")[0]:
+        return "a constructor parameter"
+    if _TYPE_DECL.match(stripped):
+        return "a type declaration"
+    if indent <= 2 and not stripped.endswith(",") and \
+            not stripped.startswith(_STATEMENT[:12]) and not \
+            stripped.startswith(("}", ")", "]", "@")):
+        m = _MEMBER.match(stripped)
+        if m and not m.group(1).startswith("_"):
+            return f"the public declaration `{m.group(1)}`"
+    if 2 <= indent <= 6 and ":" not in stripped and not stripped.startswith(
+            _STATEMENT) and not stripped.endswith(";"):
+        m = _PARAM.match(stripped)
+        if m and not m.group(1).startswith("_") and " " in stripped:
+            return f"the parameter `{m.group(1)}` of a signature"
+    return None
+
+
+def needed(base: str) -> int:
+    """Answers whether the change since [base] can move a seed."""
+    libs = [f"{name}/lib" for name in FRAMEWORK]
+    try:
+        diff = git("diff", "--unified=0", base, "--", *libs)
+        untracked = git("ls-files", "--others", "--exclude-standard", "--",
+                        *libs).split()
+    except subprocess.CalledProcessError as e:
+        print(f"git diff against {base} failed: {e.stderr.strip()}",
+              file=sys.stderr)
+        return 2
+    reasons: list[str] = []
+    changed: dict[str, list[str]] = {}
+    current = None
+    for line in diff.splitlines():
+        if line.startswith("+++ ") or line.startswith("--- "):
+            name = line[4:]
+            if name != "/dev/null":
+                current = name[2:]
+                changed.setdefault(current, [])
+            continue
+        if current and line[:1] in "+-" and not line.startswith(("+++", "---")):
+            changed[current].append(line[1:])
+    for name in untracked:
+        if name.endswith(".dart"):
+            changed[name] = (REPO_ROOT / name).read_text().splitlines()
+    for name, lines in sorted(changed.items()):
+        if not name.endswith(".dart") or re.search(
+                r"\.(reflection|g|versioner|b)\.dart$", name):
+            continue
+        path = REPO_ROOT / name
+        source = path.read_text() if path.exists() else "\n".join(lines)
+        if ANNOTATION.search(source):
+            reasons.append(f"{name}: carries a reflection annotation")
+            continue
+        for line in lines:
+            why = _public_declaration(line)
+            if why:
+                reasons.append(f"{name}: changes {why} ({line.strip()[:70]})")
+                break
+    if not reasons:
+        print(f"NOT NEEDED: no annotated file and no public declaration "
+              f"changed in the framework's lib/ since {base}.")
+        return 0
+    print(f"NEEDED: {len(reasons)} file(s) since {base} can move a seed:")
+    for reason in reasons:
+        print(f"  {reason}")
+    return 1
+
+
+OPTIONS = ("--status", "--list", "--needed", "--help", "-h")
 
 
 def main(argv: list[str]) -> int:
-    unknown = [a for a in argv if a.startswith("-") and a not in OPTIONS]
+    unknown = [a for a in argv if a.startswith("-") and a not in OPTIONS
+               and not a.startswith("--needed=")]
     if unknown:
         # An unknown option is refused rather than ignored: ignored, it would
         # start the full fifteen-minute sweep the caller did not ask for.
@@ -223,6 +340,8 @@ def main(argv: list[str]) -> int:
         return 0
     if argv == ["--status"]:
         return status()
+    if len(argv) == 1 and argv[0].startswith("--needed"):
+        return needed(argv[0].partition("=")[2] or "HEAD")
     packages, unscripted = seed_packages()
     wanted = [a for a in argv if not a.startswith("--")]
     if wanted:

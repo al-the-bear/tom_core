@@ -244,6 +244,7 @@ and commit the seed together with the change that moved it.
 Across every package with a seed at once, from the repository root:
 
 ```bash
+python3 tool/sweep_reflection_seeds.py --needed  # can the change since HEAD move a seed?
 python3 tool/sweep_reflection_seeds.py           # every seed, ~15 minutes
 python3 tool/sweep_reflection_seeds.py --status  # last sweep, and what changed since
 ```
@@ -251,9 +252,13 @@ python3 tool/sweep_reflection_seeds.py --status  # last sweep, and what changed 
 It runs each package's `--check`, reports every seed by package as `FRESH`,
 `STALE` (with the file), `FAILED` or `NOT MEASURED`, and exits non-zero unless
 all are fresh. Because a seed goes stale where nobody is looking, the sweep is
-what a framework change owes the samples: run it after any change to
-`tom_core_kernel`, `tom_core_server`, `tom_core_flutter` or `tom_flutter_ui`,
-after a generator upgrade, and before a release. `--status` is the cheap
+what a framework change owes the samples. It is owed when the change can move a
+seed: a file with a reflection annotation, or a public declaration (a type, a
+public member, a constructor or signature parameter), changed in `lib/` of
+`tom_core_kernel`, `tom_core_server`, `tom_core_flutter` or `tom_flutter_ui`.
+`--needed` reads the diff and answers it, naming each such file. A change to
+method bodies, private members, tests or docs alone owes none. Run it, too,
+after a generator upgrade and before a release. `--status` is the cheap
 question — it reads the last full sweep recorded on this machine and names the
 framework packages and samples whose content has changed since.
 
