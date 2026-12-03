@@ -89,6 +89,7 @@ class TomListFormToolbar<TItem extends TomClass, TForm extends TomForm<TItem>>
   TomListFormToolbar({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -129,22 +130,27 @@ class TomListFormToolbar<TItem extends TomClass, TForm extends TomForm<TItem>>
     final moveDownBase = _childKey(basePath, 'moveDown');
 
     _resolvedAddLabel =
-        addLabel ?? TomCtr.textOrNull(addBase, 'label') ?? 'Add';
+        addLabel ?? TomCtr.textOrNull(addBase, 'label', params) ?? 'Add';
     _resolvedRemoveLabel =
-        removeLabel ?? TomCtr.textOrNull(removeBase, 'label') ?? 'Remove';
+        removeLabel ??
+        TomCtr.textOrNull(removeBase, 'label', params) ??
+        'Remove';
     _resolvedMoveUpLabel =
-        moveUpLabel ?? TomCtr.textOrNull(moveUpBase, 'label');
+        moveUpLabel ?? TomCtr.textOrNull(moveUpBase, 'label', params);
     _resolvedMoveDownLabel =
-        moveDownLabel ?? TomCtr.textOrNull(moveDownBase, 'label');
+        moveDownLabel ?? TomCtr.textOrNull(moveDownBase, 'label', params);
 
-    _resolvedAddTooltip = addTooltip ?? TomCtr.textOrNull(addBase, 'tooltip');
+    _resolvedAddTooltip =
+        addTooltip ?? TomCtr.textOrNull(addBase, 'tooltip', params);
     _resolvedRemoveTooltip =
-        removeTooltip ?? TomCtr.textOrNull(removeBase, 'tooltip');
+        removeTooltip ?? TomCtr.textOrNull(removeBase, 'tooltip', params);
     _resolvedMoveUpTooltip =
-        moveUpTooltip ?? TomCtr.textOrNull(moveUpBase, 'tooltip') ?? 'Move up';
+        moveUpTooltip ??
+        TomCtr.textOrNull(moveUpBase, 'tooltip', params) ??
+        'Move up';
     _resolvedMoveDownTooltip =
         moveDownTooltip ??
-        TomCtr.textOrNull(moveDownBase, 'tooltip') ??
+        TomCtr.textOrNull(moveDownBase, 'tooltip', params) ??
         'Move down';
 
     _resolvedAddIcon = addIcon ?? TomCtr.icon(addBase, 'icon') ?? Icons.add;

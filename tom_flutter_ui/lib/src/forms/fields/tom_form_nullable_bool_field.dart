@@ -50,6 +50,7 @@ abstract class TomFormNullableBoolField extends TomField<bool?> {
   TomFormNullableBoolField(
     super.tomId,
     super.initialValue, {
+    super.params,
     this.labelTextOverride,
     this.descriptionTextOverride,
     this.tristateOverride,
@@ -65,10 +66,11 @@ abstract class TomFormNullableBoolField extends TomField<bool?> {
   });
 
   String? get labelText =>
-      labelTextOverride ?? TomCtr.textOrNull(basePath, 'label');
+      labelTextOverride ?? TomCtr.textOrNull(basePath, 'label', params);
 
   String? get descriptionText =>
-      descriptionTextOverride ?? TomCtr.textOrNull(basePath, 'description');
+      descriptionTextOverride ??
+      TomCtr.textOrNull(basePath, 'description', params);
 
   /// Whether the user can reach the indeterminate state by interacting with
   /// the control. Resolution order mirrors every other field attribute:
@@ -96,6 +98,7 @@ class TomFormNullableBoolCheckbox extends TomFormNullableBoolField
   TomFormNullableBoolCheckbox(
     super.tomId,
     super.initialValue, {
+    super.params,
     super.labelTextOverride,
     super.descriptionTextOverride,
     super.tristateOverride,
@@ -112,11 +115,12 @@ class TomFormNullableBoolCheckbox extends TomFormNullableBoolField
 
   @override
   String? get labelText =>
-      labelTextOverride ?? TomCtr.textOrNull(basePath, 'label');
+      labelTextOverride ?? TomCtr.textOrNull(basePath, 'label', params);
 
   @override
   String? get descriptionText =>
-      descriptionTextOverride ?? TomCtr.textOrNull(basePath, 'description');
+      descriptionTextOverride ??
+      TomCtr.textOrNull(basePath, 'description', params);
 
   @override
   TomFieldStyle resolveStyle(BuildContext context) {

@@ -43,6 +43,7 @@ abstract class TomFormStringListField extends TomField<List<String>> {
   TomFormStringListField(
     super.tomId,
     super.initialValue, {
+    super.params,
     this.labelTextOverride,
     this.descriptionTextOverride,
     super.form,
@@ -58,11 +59,12 @@ abstract class TomFormStringListField extends TomField<List<String>> {
 
   /// Resolved label: explicit → resource → null.
   String? get labelText =>
-      labelTextOverride ?? TomCtr.textOrNull(basePath, 'label');
+      labelTextOverride ?? TomCtr.textOrNull(basePath, 'label', params);
 
   /// Resolved description: explicit → resource → null.
   String? get descriptionText =>
-      descriptionTextOverride ?? TomCtr.textOrNull(basePath, 'description');
+      descriptionTextOverride ??
+      TomCtr.textOrNull(basePath, 'description', params);
 
   /// Toggle an item in the current selection without mutating the list
   /// in place (always allocate a fresh list so `TomField.setValue` can
@@ -161,6 +163,7 @@ class TomFormStringFilterChips extends TomFormStringListField
   TomFormStringFilterChips(
     super.tomId,
     super.initialValue, {
+    super.params,
     required this.source,
     this.chipGap = 8.0,
     super.labelTextOverride,
@@ -256,6 +259,7 @@ class TomFormStringMultiCheckbox extends TomFormStringListField
   TomFormStringMultiCheckbox(
     super.tomId,
     super.initialValue, {
+    super.params,
     required this.source,
     super.labelTextOverride,
     super.descriptionTextOverride,

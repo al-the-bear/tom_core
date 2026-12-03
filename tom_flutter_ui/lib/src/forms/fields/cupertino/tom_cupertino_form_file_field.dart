@@ -38,6 +38,7 @@ class TomCupertinoFormFileUpload extends TomFormFileField
   TomCupertinoFormFileUpload(
     super.tomId,
     super.initialValue, {
+    super.params,
     super.picker,
     super.pickKind,
     super.transferClient,
@@ -61,11 +62,12 @@ class TomCupertinoFormFileUpload extends TomFormFileField
 
   @override
   String? get labelText =>
-      labelTextOverride ?? TomCtr.textOrNull(basePath, 'label');
+      labelTextOverride ?? TomCtr.textOrNull(basePath, 'label', params);
 
   @override
   String? get descriptionText =>
-      descriptionTextOverride ?? TomCtr.textOrNull(basePath, 'description');
+      descriptionTextOverride ??
+      TomCtr.textOrNull(basePath, 'description', params);
 
   @override
   TomFieldStyle resolveStyle(BuildContext context) {
@@ -203,6 +205,7 @@ class TomCupertinoFormFileThumbnail extends TomFormFileField
   TomCupertinoFormFileThumbnail(
     super.tomId,
     super.initialValue, {
+    super.params,
     super.picker,
     super.pickKind,
     super.transferClient,
@@ -227,11 +230,12 @@ class TomCupertinoFormFileThumbnail extends TomFormFileField
 
   @override
   String? get labelText =>
-      labelTextOverride ?? TomCtr.textOrNull(basePath, 'label');
+      labelTextOverride ?? TomCtr.textOrNull(basePath, 'label', params);
 
   @override
   String? get descriptionText =>
-      descriptionTextOverride ?? TomCtr.textOrNull(basePath, 'description');
+      descriptionTextOverride ??
+      TomCtr.textOrNull(basePath, 'description', params);
 
   @override
   TomFieldStyle resolveStyle(BuildContext context) {

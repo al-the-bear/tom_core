@@ -36,6 +36,7 @@ class TomElevatedButton extends TomButtonBase {
   TomElevatedButton({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -56,7 +57,13 @@ class TomElevatedButton extends TomButtonBase {
        onHover = ScopeCapture(scope: scope).wrap1n(onHover),
        onFocusChange = ScopeCapture(scope: scope).wrap1n(onFocusChange) {
     _resolvedLabel =
-        label ?? TomCtr.textOrFail(basePath, 'label', supersededBy: child);
+        label ??
+        TomCtr.textOrFail(
+          basePath,
+          'label',
+          supersededBy: child,
+          params: params,
+        );
     _resolvedIcon = icon ?? _buildResolvedIcon();
     _resolvedStyle = style ?? _resolveStyle();
   }
@@ -131,6 +138,7 @@ class TomTextButton extends TomButtonBase {
   TomTextButton({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -151,7 +159,13 @@ class TomTextButton extends TomButtonBase {
        onHover = ScopeCapture(scope: scope).wrap1n(onHover),
        onFocusChange = ScopeCapture(scope: scope).wrap1n(onFocusChange) {
     _resolvedLabel =
-        label ?? TomCtr.textOrFail(basePath, 'label', supersededBy: child);
+        label ??
+        TomCtr.textOrFail(
+          basePath,
+          'label',
+          supersededBy: child,
+          params: params,
+        );
     _resolvedIcon = icon ?? _buildResolvedIcon();
     _resolvedStyle = style ?? _resolveStyle();
   }
@@ -225,6 +239,7 @@ class TomOutlinedButton extends TomButtonBase {
   TomOutlinedButton({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -245,7 +260,13 @@ class TomOutlinedButton extends TomButtonBase {
        onHover = ScopeCapture(scope: scope).wrap1n(onHover),
        onFocusChange = ScopeCapture(scope: scope).wrap1n(onFocusChange) {
     _resolvedLabel =
-        label ?? TomCtr.textOrFail(basePath, 'label', supersededBy: child);
+        label ??
+        TomCtr.textOrFail(
+          basePath,
+          'label',
+          supersededBy: child,
+          params: params,
+        );
     _resolvedIcon = icon ?? _buildResolvedIcon();
     _resolvedStyle = style ?? _resolveStyle();
   }
@@ -320,6 +341,7 @@ class TomFilledButton extends TomButtonBase {
   TomFilledButton({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -341,7 +363,13 @@ class TomFilledButton extends TomButtonBase {
        onHover = ScopeCapture(scope: scope).wrap1n(onHover),
        onFocusChange = ScopeCapture(scope: scope).wrap1n(onFocusChange) {
     _resolvedLabel =
-        label ?? TomCtr.textOrFail(basePath, 'label', supersededBy: child);
+        label ??
+        TomCtr.textOrFail(
+          basePath,
+          'label',
+          supersededBy: child,
+          params: params,
+        );
     _resolvedIcon = icon ?? _buildResolvedIcon();
     _resolvedStyle = style ?? _resolveStyle();
   }
@@ -471,6 +499,7 @@ class TomFloatingActionButton extends TomButtonBase {
   TomFloatingActionButton({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -500,7 +529,8 @@ class TomFloatingActionButton extends TomButtonBase {
   }) : onPressed = ScopeCapture(scope: scope).wrap0n(onPressed),
        _variant = _FABVariant.regular,
        extendedIconLabelChild = null {
-    _resolvedTooltip = tooltip ?? TomCtr.textOrNull(basePath, 'tooltip');
+    _resolvedTooltip =
+        tooltip ?? TomCtr.textOrNull(basePath, 'tooltip', params);
     _resolvedForegroundColor =
         foregroundColor ?? TomCtr.color(basePath, 'foregroundColor');
     _resolvedBackgroundColor =
@@ -521,7 +551,7 @@ class TomFloatingActionButton extends TomButtonBase {
     _resolvedAutofocus = TomCtr.boolVal(basePath, 'autofocus') ?? autofocus;
     _resolvedMini = TomCtr.boolVal(basePath, 'mini') ?? mini;
     _resolvedIsExtended = isExtended ?? TomCtr.boolVal(basePath, 'isExtended');
-    _resolvedLabel = label ?? TomCtr.textOrNull(basePath, 'label');
+    _resolvedLabel = label ?? TomCtr.textOrNull(basePath, 'label', params);
     _resolvedIcon = _resolveIconWidget();
     _resolvedChild = _resolveChild();
   }
@@ -530,6 +560,7 @@ class TomFloatingActionButton extends TomButtonBase {
   TomFloatingActionButton.small({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -559,7 +590,8 @@ class TomFloatingActionButton extends TomButtonBase {
        icon = null,
        label = null,
        extendedIconLabelChild = null {
-    _resolvedTooltip = tooltip ?? TomCtr.textOrNull(basePath, 'tooltip');
+    _resolvedTooltip =
+        tooltip ?? TomCtr.textOrNull(basePath, 'tooltip', params);
     _resolvedForegroundColor =
         foregroundColor ?? TomCtr.color(basePath, 'foregroundColor');
     _resolvedBackgroundColor =
@@ -589,6 +621,7 @@ class TomFloatingActionButton extends TomButtonBase {
   TomFloatingActionButton.large({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -618,7 +651,8 @@ class TomFloatingActionButton extends TomButtonBase {
        icon = null,
        label = null,
        extendedIconLabelChild = null {
-    _resolvedTooltip = tooltip ?? TomCtr.textOrNull(basePath, 'tooltip');
+    _resolvedTooltip =
+        tooltip ?? TomCtr.textOrNull(basePath, 'tooltip', params);
     _resolvedForegroundColor =
         foregroundColor ?? TomCtr.color(basePath, 'foregroundColor');
     _resolvedBackgroundColor =
@@ -648,6 +682,7 @@ class TomFloatingActionButton extends TomButtonBase {
   TomFloatingActionButton.extended({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -677,7 +712,8 @@ class TomFloatingActionButton extends TomButtonBase {
        _variant = _FABVariant.extended,
        child = null,
        mini = false {
-    _resolvedTooltip = tooltip ?? TomCtr.textOrNull(basePath, 'tooltip');
+    _resolvedTooltip =
+        tooltip ?? TomCtr.textOrNull(basePath, 'tooltip', params);
     _resolvedForegroundColor =
         foregroundColor ?? TomCtr.color(basePath, 'foregroundColor');
     _resolvedBackgroundColor =
@@ -698,7 +734,7 @@ class TomFloatingActionButton extends TomButtonBase {
     _resolvedAutofocus = TomCtr.boolVal(basePath, 'autofocus') ?? autofocus;
     _resolvedMini = false;
     _resolvedIsExtended = isExtended ?? TomCtr.boolVal(basePath, 'isExtended');
-    _resolvedLabel = label ?? TomCtr.textOrNull(basePath, 'label');
+    _resolvedLabel = label ?? TomCtr.textOrNull(basePath, 'label', params);
     _resolvedIcon = _resolveIconWidget();
     _resolvedChild = null;
   }
@@ -896,6 +932,7 @@ class TomMenuItemButton extends TomButtonBase {
   TomMenuItemButton({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -917,7 +954,13 @@ class TomMenuItemButton extends TomButtonBase {
        onHover = ScopeCapture(scope: scope).wrap0n(onHover),
        onFocusChange = ScopeCapture(scope: scope).wrap0n(onFocusChange) {
     _resolvedLabel =
-        label ?? TomCtr.textOrFail(basePath, 'label', supersededBy: child);
+        label ??
+        TomCtr.textOrFail(
+          basePath,
+          'label',
+          supersededBy: child,
+          params: params,
+        );
     _resolvedStyle = style ?? _resolveStyle();
   }
 
@@ -975,6 +1018,7 @@ class TomSubmenuButton extends TomButtonBase {
   TomSubmenuButton({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -998,7 +1042,13 @@ class TomSubmenuButton extends TomButtonBase {
        onHover = ScopeCapture(scope: scope).wrap0n(onHover),
        onFocusChange = ScopeCapture(scope: scope).wrap0n(onFocusChange) {
     _resolvedLabel =
-        label ?? TomCtr.textOrFail(basePath, 'label', supersededBy: child);
+        label ??
+        TomCtr.textOrFail(
+          basePath,
+          'label',
+          supersededBy: child,
+          params: params,
+        );
     _resolvedStyle = style ?? _resolveStyle();
     _resolvedMenuStyle = menuStyle ?? _resolveMenuStyle();
     _resolvedAlignmentOffset =
@@ -1061,6 +1111,7 @@ class TomSegmentedButton<T extends Object> extends TomButtonBase {
   TomSegmentedButton({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -1145,6 +1196,7 @@ class TomIconButton extends TomButtonBase {
   TomIconButton({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -1178,6 +1230,7 @@ class TomIconButton extends TomButtonBase {
   TomIconButton.filled({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -1211,6 +1264,7 @@ class TomIconButton extends TomButtonBase {
   TomIconButton.filledTonal({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -1244,6 +1298,7 @@ class TomIconButton extends TomButtonBase {
   TomIconButton.outlined({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -1274,7 +1329,8 @@ class TomIconButton extends TomButtonBase {
   }
 
   void _initResolvedFields() {
-    _resolvedTooltip = tooltip ?? TomCtr.textOrNull(basePath, 'tooltip');
+    _resolvedTooltip =
+        tooltip ?? TomCtr.textOrNull(basePath, 'tooltip', params);
     _resolvedIcon = _resolveIconWidget();
     _resolvedIconSize = iconSize ?? TomCtr.doubleVal(basePath, 'iconSize');
     _resolvedSplashRadius =
@@ -1435,6 +1491,7 @@ class TomBackButton extends TomButtonBase {
   TomBackButton({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -1464,6 +1521,7 @@ class TomCloseButton extends TomButtonBase {
   TomCloseButton({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -1499,6 +1557,7 @@ class TomDropdownMenuEntry<T> extends TomButtonBase {
   TomDropdownMenuEntry({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -1511,12 +1570,14 @@ class TomDropdownMenuEntry<T> extends TomButtonBase {
     this.style,
     this.labelWidget,
   }) {
-    _resolvedLabel = label ?? TomCtr.textOrFail(basePath, 'label');
+    _resolvedLabel =
+        label ?? TomCtr.textOrFail(basePath, 'label', params: params);
   }
 
   /// Creates the underlying [DropdownMenuEntry] for use in a [DropdownMenu].
   DropdownMenuEntry<T> toEntry(BuildContext context) {
-    final resolvedLabel = label ?? TomCtr.textOrFail(basePath, 'label');
+    final resolvedLabel =
+        label ?? TomCtr.textOrFail(basePath, 'label', params: params);
 
     // Resolve ButtonStyle from resources
     final resolvedStyle = style ?? _resolveStyle();
@@ -1585,6 +1646,7 @@ class TomCupertinoButton extends TomButtonBase {
   TomCupertinoButton({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -1602,7 +1664,13 @@ class TomCupertinoButton extends TomButtonBase {
     this.filled = false,
   }) : onPressed = ScopeCapture(scope: scope).wrap0n(onPressed) {
     _resolvedLabel =
-        label ?? TomCtr.textOrFail(basePath, 'label', supersededBy: child);
+        label ??
+        TomCtr.textOrFail(
+          basePath,
+          'label',
+          supersededBy: child,
+          params: params,
+        );
     _resolvedPadding = padding ?? TomCtr.edgeInsets(basePath, 'padding');
     _resolvedColor = color ?? TomCtr.color(basePath, 'color');
     final edge = minSize ?? TomCtr.doubleVal(basePath, 'minSize');
@@ -1663,6 +1731,7 @@ class TomCheckboxMenuButton extends TomButtonBase {
   TomCheckboxMenuButton({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -1681,7 +1750,13 @@ class TomCheckboxMenuButton extends TomButtonBase {
        onHover = ScopeCapture(scope: scope).wrap0n(onHover),
        onFocusChange = ScopeCapture(scope: scope).wrap0n(onFocusChange) {
     _resolvedLabel =
-        label ?? TomCtr.textOrFail(basePath, 'label', supersededBy: child);
+        label ??
+        TomCtr.textOrFail(
+          basePath,
+          'label',
+          supersededBy: child,
+          params: params,
+        );
   }
 
   @override
@@ -1721,6 +1796,7 @@ class TomRadioMenuButton<T> extends TomButtonBase {
   TomRadioMenuButton({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -1739,7 +1815,13 @@ class TomRadioMenuButton<T> extends TomButtonBase {
        onHover = ScopeCapture(scope: scope).wrap0n(onHover),
        onFocusChange = ScopeCapture(scope: scope).wrap0n(onFocusChange) {
     _resolvedLabel =
-        label ?? TomCtr.textOrFail(basePath, 'label', supersededBy: child);
+        label ??
+        TomCtr.textOrFail(
+          basePath,
+          'label',
+          supersededBy: child,
+          params: params,
+        );
   }
 
   @override
@@ -1769,6 +1851,7 @@ class TomMenuBar extends TomButtonBase {
   TomMenuBar({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -1800,6 +1883,7 @@ class TomCupertinoActionSheetAction extends TomButtonBase {
   TomCupertinoActionSheetAction({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -1837,6 +1921,7 @@ class TomCupertinoDialogAction extends TomButtonBase {
   TomCupertinoDialogAction({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -1879,6 +1964,7 @@ class TomCupertinoContextMenuAction extends TomButtonBase {
   TomCupertinoContextMenuAction({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -1924,6 +2010,7 @@ class TomExpandIcon extends TomButtonBase {
   TomExpandIcon({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -1995,6 +2082,8 @@ class TomSnackBarAction extends SnackBarAction with TomWidgetMixin {
   /// Tom ID for resource resolution.
   @override
   final String? tomId;
+  @override
+  final Map<String, Object?>? params;
 
   /// Optional group membership.
   @override
@@ -2019,6 +2108,7 @@ class TomSnackBarAction extends SnackBarAction with TomWidgetMixin {
   TomSnackBarAction({
     super.key,
     this.tomId,
+    this.params,
     this.tomGroup,
     this.scope,
     this.authorizer,
@@ -2029,7 +2119,7 @@ class TomSnackBarAction extends SnackBarAction with TomWidgetMixin {
     required VoidCallback onPressed,
   }) : super(
          onPressed: ScopeCapture(scope: scope).wrap0(onPressed),
-         label: label ?? TomCtr.text(_p(tomId, scope, 'label')),
+         label: label ?? TomCtr.text(_p(tomId, scope, 'label'), '', params),
          textColor: textColor ?? TomCtr.color(_p(tomId, scope, 'textColor')),
          disabledTextColor:
              disabledTextColor ??

@@ -83,6 +83,7 @@ class TomMasterDetailListForm<
   TomMasterDetailListForm({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -110,7 +111,7 @@ class TomMasterDetailListForm<
         280.0;
     _resolvedGap = _gap ?? TomCtr.doubleVal(basePath, 'gap') ?? 16.0;
     _resolvedPadding = _padding ?? TomCtr.edgeInsets(basePath, 'padding');
-    _resolvedEmptyText = TomCtr.textOrNull(basePath, 'empty');
+    _resolvedEmptyText = TomCtr.textOrNull(basePath, 'empty', params);
     _resolvedMinMasterPaneWidth =
         _minMasterPaneWidth ??
         TomCtr.doubleVal(basePath, 'minMasterPaneWidth') ??

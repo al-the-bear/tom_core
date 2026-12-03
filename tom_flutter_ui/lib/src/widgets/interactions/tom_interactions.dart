@@ -70,6 +70,7 @@ class TomGestureDetector extends TomInteractionBase {
   TomGestureDetector({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -309,6 +310,7 @@ class TomInkWell extends TomInteractionBase {
   TomInkWell({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -479,6 +481,7 @@ class TomInkResponse extends TomInteractionBase {
   TomInkResponse({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -626,6 +629,7 @@ class TomDraggable<T extends Object> extends TomInteractionBase {
   TomDraggable({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -718,6 +722,7 @@ class TomDragTarget<T extends Object> extends TomInteractionBase {
   TomDragTarget({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -789,6 +794,7 @@ class TomLongPressDraggable<T extends Object> extends TomInteractionBase {
   TomLongPressDraggable({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -870,6 +876,7 @@ class TomAbsorbPointer extends TomInteractionBase {
   TomAbsorbPointer({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -900,6 +907,7 @@ class TomIgnorePointer extends TomInteractionBase {
   TomIgnorePointer({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -936,6 +944,7 @@ class TomMouseRegion extends TomInteractionBase {
   TomMouseRegion({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,

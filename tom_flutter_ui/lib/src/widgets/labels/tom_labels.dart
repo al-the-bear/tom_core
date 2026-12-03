@@ -44,6 +44,7 @@ class TomText extends TomLabelBase {
   TomText({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -61,11 +62,12 @@ class TomText extends TomLabelBase {
     this.textWidthBasis,
     this.textHeightBehavior,
   }) {
-    _resolvedText = text ?? TomCtr.textOrFail(basePath, 'label');
+    _resolvedText =
+        text ?? TomCtr.textOrFail(basePath, 'label', params: params);
     _resolvedMaxLines = maxLines ?? TomCtr.intVal(basePath, 'maxLines');
     _resolvedSoftWrap = softWrap ?? TomCtr.boolVal(basePath, 'softWrap');
     _resolvedSemanticsLabel =
-        semanticsLabel ?? TomCtr.textOrNull(basePath, 'semanticsLabel');
+        semanticsLabel ?? TomCtr.textOrNull(basePath, 'semanticsLabel', params);
     _resolvedStyle = style ?? _resolveTextStyle('style');
     _resolvedStrutStyle = strutStyle ?? _resolveStrutStyle('strutStyle');
     _resolvedTextHeightBehavior =
@@ -123,13 +125,22 @@ class TomText extends TomLabelBase {
   /// prefix itself, exactly as a hand-written `TomText` would.
   ///
   /// Use [defaultOrEmpty] for a slot that cannot hold `null`.
+  ///
+  /// [params] are the parent's: a slot's text is the parent's text, rendered
+  /// with the parameters the parent was given.
   static TomText? defaultFor(
     String? tomId, [
     TomScope? scope,
     TomAuthorizationGroup? tomGroup,
+    Map<String, Object?>? params,
   ]) {
     if (tomId == null) return null;
-    return TomText(tomId: tomId, scope: scope, tomGroup: tomGroup);
+    return TomText(
+      tomId: tomId,
+      scope: scope,
+      tomGroup: tomGroup,
+      params: params,
+    );
   }
 
   /// As [defaultFor], but substitutes `SizedBox.shrink()` for a null [tomId]
@@ -142,8 +153,10 @@ class TomText extends TomLabelBase {
     String? tomId, [
     TomScope? scope,
     TomAuthorizationGroup? tomGroup,
+    Map<String, Object?>? params,
   ]) {
-    return defaultFor(tomId, scope, tomGroup) ?? const SizedBox.shrink();
+    return defaultFor(tomId, scope, tomGroup, params) ??
+        const SizedBox.shrink();
   }
 }
 
@@ -207,6 +220,7 @@ class TomSelectableText extends TomLabelBase {
   TomSelectableText({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -239,7 +253,8 @@ class TomSelectableText extends TomLabelBase {
        onSelectionChanged = ScopeCapture(
          scope: scope,
        ).wrap2n(onSelectionChanged) {
-    _resolvedText = text ?? TomCtr.textOrFail(basePath, 'label');
+    _resolvedText =
+        text ?? TomCtr.textOrFail(basePath, 'label', params: params);
     _resolvedCursorColor = cursorColor ?? TomCtr.color(basePath, 'cursorColor');
     _resolvedMaxLines = maxLines ?? TomCtr.intVal(basePath, 'maxLines');
     _resolvedMinLines = minLines ?? TomCtr.intVal(basePath, 'minLines');
@@ -250,7 +265,7 @@ class TomSelectableText extends TomLabelBase {
     _resolvedCursorHeight =
         cursorHeight ?? TomCtr.doubleVal(basePath, 'cursorHeight');
     _resolvedSemanticsLabel =
-        semanticsLabel ?? TomCtr.textOrNull(basePath, 'semanticsLabel');
+        semanticsLabel ?? TomCtr.textOrNull(basePath, 'semanticsLabel', params);
     _resolvedStyle = style ?? _resolveTextStyle('style');
     _resolvedScrollPhysics =
         scrollPhysics ?? _resolveScrollPhysics('scrollPhysics');
@@ -332,6 +347,7 @@ class TomRichText extends TomLabelBase {
   TomRichText({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -417,6 +433,7 @@ class TomBadge extends TomLabelBase {
   TomBadge({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -435,7 +452,13 @@ class TomBadge extends TomLabelBase {
     this.largeSize,
   }) {
     _resolvedLabel =
-        labelText ?? TomCtr.textOrFail(basePath, 'label', supersededBy: label);
+        labelText ??
+        TomCtr.textOrFail(
+          basePath,
+          'label',
+          supersededBy: label,
+          params: params,
+        );
     _resolvedBackgroundColor =
         backgroundColor ?? TomCtr.color(basePath, 'backgroundColor');
     _resolvedTextColor = textColor ?? TomCtr.color(basePath, 'textColor');
@@ -551,6 +574,7 @@ class TomListTile extends TomLabelBase {
   TomListTile({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -592,12 +616,18 @@ class TomListTile extends TomLabelBase {
   }) : onTap = ScopeCapture(scope: scope).wrap0n(onTap),
        onLongPress = ScopeCapture(scope: scope).wrap0n(onLongPress) {
     _resolvedTitle =
-        titleText ?? TomCtr.textOrFail(basePath, 'label', supersededBy: title);
+        titleText ??
+        TomCtr.textOrFail(
+          basePath,
+          'label',
+          supersededBy: title,
+          params: params,
+        );
     // Read only when no subtitle widget is given, and shown only when the
     // resource exists: a tile has no subtitle unless one is asked for.
     _resolvedSubtitle = subtitle != null
         ? null
-        : TomCtr.textOrNull(basePath, 'subtitle');
+        : TomCtr.textOrNull(basePath, 'subtitle', params);
     _resolvedIsThreeLine =
         TomCtr.boolVal(basePath, 'isThreeLine') ?? isThreeLine;
     _resolvedDense = dense ?? TomCtr.boolVal(basePath, 'dense');
@@ -732,6 +762,7 @@ class TomChip extends TomLabelBase {
   TomChip({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -759,7 +790,13 @@ class TomChip extends TomLabelBase {
     this.color,
   }) : onDeleted = ScopeCapture(scope: scope).wrap0n(onDeleted) {
     _resolvedLabel =
-        labelText ?? TomCtr.textOrFail(basePath, 'label', supersededBy: label);
+        labelText ??
+        TomCtr.textOrFail(
+          basePath,
+          'label',
+          supersededBy: label,
+          params: params,
+        );
     _resolvedDeleteIconColor =
         deleteIconColor ?? TomCtr.color(basePath, 'deleteIconColor');
     _resolvedBackgroundColor =
@@ -820,6 +857,7 @@ class TomDefaultTextStyle extends TomLabelBase {
   TomDefaultTextStyle({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -874,6 +912,7 @@ class TomAboutListTile extends TomLabelBase {
   TomAboutListTile({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -888,12 +927,14 @@ class TomAboutListTile extends TomLabelBase {
     this.dense = false,
   }) {
     _resolvedApplicationName =
-        applicationName ?? TomCtr.textOrNull(basePath, 'applicationName');
+        applicationName ??
+        TomCtr.textOrNull(basePath, 'applicationName', params);
     _resolvedApplicationVersion =
-        applicationVersion ?? TomCtr.textOrNull(basePath, 'applicationVersion');
+        applicationVersion ??
+        TomCtr.textOrNull(basePath, 'applicationVersion', params);
     _resolvedApplicationLegalese =
         applicationLegalese ??
-        TomCtr.textOrNull(basePath, 'applicationLegalese');
+        TomCtr.textOrNull(basePath, 'applicationLegalese', params);
   }
 
   @override
@@ -931,6 +972,7 @@ class TomVerticalDivider extends TomLabelBase {
   TomVerticalDivider({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -973,6 +1015,7 @@ class TomMenuAcceleratorLabel extends TomLabelBase {
   TomMenuAcceleratorLabel({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -982,7 +1025,8 @@ class TomMenuAcceleratorLabel extends TomLabelBase {
   }) : builder = builder != null
            ? ScopeCapture(scope: scope).wrap3(builder)
            : null {
-    _resolvedLabel = label ?? TomCtr.textOrFail(basePath, 'label');
+    _resolvedLabel =
+        label ?? TomCtr.textOrFail(basePath, 'label', params: params);
   }
 
   @override
@@ -1012,6 +1056,7 @@ class TomBanner extends TomLabelBase {
   TomBanner({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -1023,7 +1068,8 @@ class TomBanner extends TomLabelBase {
     this.textStyle = _kTextStyle,
     this.color,
   }) {
-    _resolvedMessage = message ?? TomCtr.textOrFail(basePath, 'message');
+    _resolvedMessage =
+        message ?? TomCtr.textOrFail(basePath, 'message', params: params);
     _resolvedColor = color ?? TomCtr.color(basePath, 'color') ?? _kColor;
   }
 

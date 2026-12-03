@@ -149,6 +149,7 @@ class TomExpandableListForm<
   TomExpandableListForm({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -174,7 +175,7 @@ class TomExpandableListForm<
   }) : _policy = policy,
        _padding = padding {
     _resolvedPadding = _padding ?? TomCtr.edgeInsets(basePath, 'padding');
-    _resolvedEmptyText = TomCtr.textOrNull(basePath, 'empty');
+    _resolvedEmptyText = TomCtr.textOrNull(basePath, 'empty', params);
     _resolvedPolicy = _policy ?? _resolvePolicyResource(basePath);
   }
 

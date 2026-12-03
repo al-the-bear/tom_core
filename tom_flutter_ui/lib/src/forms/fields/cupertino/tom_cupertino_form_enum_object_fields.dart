@@ -153,6 +153,7 @@ class TomCupertinoFormEnumPicker<T> extends TomFormEnumField<T>
   TomCupertinoFormEnumPicker(
     super.tomId,
     super.initialValue, {
+    super.params,
     required this.source,
     this.placeholder,
     this.sheetHeight = 216,
@@ -171,11 +172,12 @@ class TomCupertinoFormEnumPicker<T> extends TomFormEnumField<T>
 
   @override
   String? get labelText =>
-      labelTextOverride ?? TomCtr.textOrNull(basePath, 'label');
+      labelTextOverride ?? TomCtr.textOrNull(basePath, 'label', params);
 
   @override
   String? get descriptionText =>
-      descriptionTextOverride ?? TomCtr.textOrNull(basePath, 'description');
+      descriptionTextOverride ??
+      TomCtr.textOrNull(basePath, 'description', params);
 
   @override
   TomFieldStyle resolveStyle(BuildContext context) {
@@ -297,6 +299,7 @@ class TomCupertinoFormEnumSegmented<T extends Object>
   TomCupertinoFormEnumSegmented(
     super.tomId,
     super.initialValue, {
+    super.params,
     required this.source,
     super.labelTextOverride,
     super.descriptionTextOverride,
@@ -313,11 +316,12 @@ class TomCupertinoFormEnumSegmented<T extends Object>
 
   @override
   String? get labelText =>
-      labelTextOverride ?? TomCtr.textOrNull(basePath, 'label');
+      labelTextOverride ?? TomCtr.textOrNull(basePath, 'label', params);
 
   @override
   String? get descriptionText =>
-      descriptionTextOverride ?? TomCtr.textOrNull(basePath, 'description');
+      descriptionTextOverride ??
+      TomCtr.textOrNull(basePath, 'description', params);
 
   @override
   TomFieldStyle resolveStyle(BuildContext context) {
@@ -427,6 +431,7 @@ class TomCupertinoFormObjectPicker<T> extends TomFormObjectField<T>
   TomCupertinoFormObjectPicker(
     super.tomId,
     super.initialValue, {
+    super.params,
     required this.source,
     this.placeholder,
     this.sheetHeight = 216,
@@ -445,11 +450,12 @@ class TomCupertinoFormObjectPicker<T> extends TomFormObjectField<T>
 
   @override
   String? get labelText =>
-      labelTextOverride ?? TomCtr.textOrNull(basePath, 'label');
+      labelTextOverride ?? TomCtr.textOrNull(basePath, 'label', params);
 
   @override
   String? get descriptionText =>
-      descriptionTextOverride ?? TomCtr.textOrNull(basePath, 'description');
+      descriptionTextOverride ??
+      TomCtr.textOrNull(basePath, 'description', params);
 
   @override
   TomFieldStyle resolveStyle(BuildContext context) {

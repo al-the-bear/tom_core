@@ -25,6 +25,7 @@ class TomDecoratedSliver extends TomSliverBase {
   TomDecoratedSliver({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -61,6 +62,7 @@ class TomPinnedHeaderSliver extends TomSliverBase {
   TomPinnedHeaderSliver({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -87,6 +89,7 @@ class TomSliverConstrainedCrossAxis extends TomSliverBase {
   TomSliverConstrainedCrossAxis({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -120,6 +123,7 @@ class TomSliverCrossAxisExpanded extends TomSliverBase {
   TomSliverCrossAxisExpanded({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -145,6 +149,7 @@ class TomSliverCrossAxisGroup extends TomSliverBase {
   TomSliverCrossAxisGroup({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -173,6 +178,7 @@ class TomSliverFillViewport extends TomSliverBase {
   TomSliverFillViewport({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -211,6 +217,7 @@ class TomSliverFixedExtentList extends TomSliverBase {
   TomSliverFixedExtentList({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -240,6 +247,7 @@ class TomSliverFloatingHeader extends TomSliverBase {
   TomSliverFloatingHeader({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -262,6 +270,7 @@ class TomSliverMainAxisGroup extends TomSliverBase {
   TomSliverMainAxisGroup({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -288,6 +297,7 @@ class TomSliverOffstage extends TomSliverBase {
   TomSliverOffstage({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -320,6 +330,7 @@ class TomSliverOpacity extends TomSliverBase {
   TomSliverOpacity({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -358,6 +369,7 @@ class TomSliverPadding extends TomSliverBase {
   TomSliverPadding({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -396,6 +408,7 @@ class TomSliverPersistentHeader extends TomSliverBase {
   TomSliverPersistentHeader({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -429,6 +442,7 @@ class TomSliverPrototypeExtentList extends TomSliverBase {
   TomSliverPrototypeExtentList({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -464,6 +478,7 @@ class TomSliverResizingHeader extends TomSliverBase {
   TomSliverResizingHeader({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -504,6 +519,7 @@ class TomSliverSafeArea extends TomSliverBase {
   TomSliverSafeArea({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -546,6 +562,7 @@ class TomSliverVariedExtentList extends TomSliverBase {
   TomSliverVariedExtentList({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -587,6 +604,7 @@ class TomSliverVisibility extends TomSliverBase {
   TomSliverVisibility({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,

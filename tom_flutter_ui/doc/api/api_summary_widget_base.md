@@ -108,7 +108,7 @@ kernel's `TomAuthorizable` carries three of the four members a Tom widget adds �
 `tomId`, `tomGroup`, `effectiveAuthState`; this adds the fourth, `String? get
 basePath`, the resolved resource path. Naming one contract for both routes to a
 Tom widget — the node chain and `TomWidgetMixin` in `groups/` — is what lets the
-conformance suite treat them uniformly.
+conformance suite treat them uniformly. It also names `Map<String, Object?>? get params`: the parameters every text and semantics key the widget reads is rendered with (`${name}` in the kernel's text language; a value may be a function without arguments, called when a text reads it). An explicit text argument is shown as given.
 
 ## The node chain
 
@@ -123,7 +123,7 @@ Holds `tomId`, `tomGroup`, `scope`, `authorizer`, `uiStateController`, the
 `constructionScope` captured at construction, and the resolved `basePath`. The
 constructor captures `TomScope.current` if no `scope` is given, which is what
 makes a widget built inside a scope resolve against it even when it is rendered
-elsewhere.
+elsewhere. It also holds `params`, the parameters its texts from resources are rendered with, which every wrapper forwards (`super.params`).
 
 #### Properties and Methods — further members
 

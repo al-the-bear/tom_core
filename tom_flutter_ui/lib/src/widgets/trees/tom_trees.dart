@@ -29,6 +29,7 @@ class TomTreeView extends TomTreeBase {
   TomTreeView({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -197,6 +198,7 @@ class TomTreeSliver<T> extends TomTreeBase {
   TomTreeSliver({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,

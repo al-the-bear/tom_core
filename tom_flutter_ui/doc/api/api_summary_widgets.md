@@ -107,6 +107,7 @@ A delegating wrapper around [AclBuilder] that adds Tom UI concerns: - **Element 
 | `id` | `final String id` |  |
 | `idScope` | `final bool idScope` | Whether this container contributes its ID to descendant paths. |
 | `newRow` | `TomAclBuilder<T> newRow({ double dist = 0, double? height, List<(double, double?)> heightBpOverrides = const []})` | Starts a new content row. |
+| `params` | `final Map<String, Object?>? params` | The parameters its texts from resources are rendered with (`${name}`); a value may be a function without arguments, called when a text reads it. |
 | `sameHeightAs` | `TomAclBuilder<T> sameHeightAs(Widget reference)` | Constrains the current component to the same height as [reference]. |
 | `sameSize` | `TomAclBuilder<T> sameSize(Widget reference)` | Constrains the current component to the same size as [reference]. |
 | `sameWidthAs` | `TomAclBuilder<T> sameWidthAs(Widget reference)` | Constrains the current component to the same width as [reference]. |
@@ -485,6 +486,7 @@ Tom wrapper for [AnimatedPositioned] with construction-time resource resolution.
 | Member | Declaration | Description |
 | ------ | ----------- | ----------- |
 | `authorizer` | `final TomAuthorizer? authorizer` | Optional per-widget authorizer, applied after the group's mode. |
+| `params` | `final Map<String, Object?>? params` | The parameters its texts from resources are rendered with (`${name}`); a value may be a function without arguments, called when a text reads it. |
 | `scope` | `final TomScope? scope` | Optional explicit scope for resource resolution. |
 | `tomGroup` | `final TomAuthorizationGroup? tomGroup` | Optional group membership. |
 | `tomId` | `final String? tomId` | Tom ID for resource resolution. |
@@ -501,6 +503,7 @@ Tom wrapper for [AnimatedPositionedDirectional] with construction-time resource 
 | Member | Declaration | Description |
 | ------ | ----------- | ----------- |
 | `authorizer` | `final TomAuthorizer? authorizer` | Optional per-widget authorizer, applied after the group's mode. |
+| `params` | `final Map<String, Object?>? params` | The parameters its texts from resources are rendered with (`${name}`); a value may be a function without arguments, called when a text reads it. |
 | `scope` | `final TomScope? scope` | Optional explicit scope for resource resolution. |
 | `tomGroup` | `final TomAuthorizationGroup? tomGroup` | Optional group membership. |
 | `tomId` | `final String? tomId` | Tom ID for resource resolution. |
@@ -1065,6 +1068,7 @@ Tom widget that EXTENDS [CheckedPopupMenuItem] with authorization.
 | ------ | ----------- | ----------- |
 | `authorizer` | `final TomAuthorizer? authorizer` |  |
 | `basePath` | `final String? basePath` |  |
+| `params` | `final Map<String, Object?>? params` | The parameters its texts from resources are rendered with (`${name}`); a value may be a function without arguments, called when a text reads it. |
 | `scope` | `final TomScope? scope` |  |
 | `tomGroup` | `final TomAuthorizationGroup? tomGroup` |  |
 | `tomId` | `final String? tomId` |  |
@@ -2017,6 +2021,7 @@ Tom wrapper for [CupertinoTabView] (extension pattern).
 | ------ | ----------- | ----------- |
 | `authorizer` | `final TomAuthorizer? authorizer` |  |
 | `basePath` | `final String? basePath` |  |
+| `params` | `final Map<String, Object?>? params` | The parameters its texts from resources are rendered with (`${name}`); a value may be a function without arguments, called when a text reads it. |
 | `scope` | `final TomScope? scope` |  |
 | `tomGroup` | `final TomAuthorizationGroup? tomGroup` |  |
 | `tomId` | `final String? tomId` |  |
@@ -2240,6 +2245,7 @@ Tom extension of [DataCell] with built-in authorization and resource resolution.
 | `empty` | `TomDataCell.empty({ this.tomId, this.tomGroup, this.scope, this.authorizer, this.uiStateController}) : basePath = TomCtr.resolvePath(tomId, scope), super(const SizedBox.shrink(), placeholder: true)` | Creates an empty/placeholder cell. |
 | `isReadonly` | `bool get isReadonly` | Returns true if this cell should be readonly based on authorization. |
 | `isVisible` | `bool get isVisible` | Returns true if this cell's content is rendered at all. |
+| `params` | `final Map<String, Object?>? params` | The parameters its texts from resources are rendered with (`${name}`); a value may be a function without arguments, called when a text reads it. |
 | `scope` | `final TomScope? scope` | Optional explicit scope for resource resolution. |
 | `tomGroup` | `final TomAuthorizationGroup? tomGroup` | Optional group membership. |
 | `tomId` | `final String? tomId` | Tom ID for resource resolution and authorization. |
@@ -2260,6 +2266,7 @@ Tom extension of [DataColumn] with built-in authorization and resource resolutio
 | `basePath` | `final String? basePath` | The resolved canonical resource base path. |
 | `isReadonly` | `bool get isReadonly` | Returns true if this column should be readonly based on authorization. |
 | `isVisible` | `bool get isVisible` | Returns true if this column should be visible based on authorization. |
+| `params` | `final Map<String, Object?>? params` | The parameters its texts from resources are rendered with (`${name}`); a value may be a function without arguments, called when a text reads it. |
 | `scope` | `final TomScope? scope` | Optional explicit scope for resource resolution. |
 | `tomGroup` | `final TomAuthorizationGroup? tomGroup` | Optional group membership. |
 | `tomId` | `final String? tomId` | Tom ID for resource resolution and authorization. |
@@ -2280,6 +2287,7 @@ Tom extension of [DataRow] with built-in authorization.
 | `basePath` | `final String? basePath` | The resolved canonical resource base path. |
 | `isReadonly` | `bool get isReadonly` | Returns true if this row should be readonly based on authorization. |
 | `isVisible` | `bool get isVisible` | Returns true if this row should be visible based on authorization. |
+| `params` | `final Map<String, Object?>? params` | The parameters its texts from resources are rendered with (`${name}`); a value may be a function without arguments, called when a text reads it. |
 | `scope` | `final TomScope? scope` | Optional explicit scope for resource resolution. |
 | `tomGroup` | `final TomAuthorizationGroup? tomGroup` | Optional group membership. |
 | `tomId` | `final String? tomId` | Tom ID for resource resolution and authorization. |
@@ -2810,6 +2818,7 @@ Tom widget that EXTENDS [DropdownMenuItem] with authorization.
 | ------ | ----------- | ----------- |
 | `authorizer` | `final TomAuthorizer? authorizer` |  |
 | `basePath` | `final String? basePath` |  |
+| `params` | `final Map<String, Object?>? params` | The parameters its texts from resources are rendered with (`${name}`); a value may be a function without arguments, called when a text reads it. |
 | `scope` | `final TomScope? scope` |  |
 | `tomGroup` | `final TomAuthorizationGroup? tomGroup` |  |
 | `tomId` | `final String? tomId` |  |
@@ -2925,6 +2934,7 @@ Tom widget that EXTENDS [Expanded] with authorization and resource resolution.
 | ------ | ----------- | ----------- |
 | `authorizer` | `final TomAuthorizer? authorizer` |  |
 | `basePath` | `final String? basePath` |  |
+| `params` | `final Map<String, Object?>? params` | The parameters its texts from resources are rendered with (`${name}`); a value may be a function without arguments, called when a text reads it. |
 | `scope` | `final TomScope? scope` |  |
 | `tomGroup` | `final TomAuthorizationGroup? tomGroup` |  |
 | `tomId` | `final String? tomId` |  |
@@ -2953,6 +2963,7 @@ Tom equivalent for [ExpansionPanel] (non-widget data class).
 | `headerBuilder` | `final ExpansionPanelHeaderBuilder headerBuilder` | Callback that builds the header widget. |
 | `highlightColor` | `final Color? highlightColor` | Highlight color when tapping the header. |
 | `isExpanded` | `final bool isExpanded` | Whether the panel is expanded. |
+| `params` | `final Map<String, Object?>? params` | The parameters its texts from resources are rendered with (`${name}`); a value may be a function without arguments, called when a text reads it. |
 | `scope` | `final TomScope? scope` | Optional explicit scope for resource resolution. |
 | `splashColor` | `final Color? splashColor` | Splash color when tapping the header. |
 | `toPanel` | `ExpansionPanel toPanel()` | Converts this to a Flutter [ExpansionPanel]. |
@@ -3181,6 +3192,7 @@ Tom widget that EXTENDS [Flexible] with authorization and resource resolution.
 | ------ | ----------- | ----------- |
 | `authorizer` | `final TomAuthorizer? authorizer` |  |
 | `basePath` | `final String? basePath` |  |
+| `params` | `final Map<String, Object?>? params` | The parameters its texts from resources are rendered with (`${name}`); a value may be a function without arguments, called when a text reads it. |
 | `scope` | `final TomScope? scope` |  |
 | `tomGroup` | `final TomAuthorizationGroup? tomGroup` |  |
 | `tomId` | `final String? tomId` |  |
@@ -4315,6 +4327,7 @@ Tom widget that EXTENDS [NavigationDestination] with authorization and resources
 | `authorizer` | `final TomAuthorizer? authorizer` |  |
 | `basePath` | `final String? basePath` |  |
 | `build` | `Widget build(BuildContext context)` |  |
+| `params` | `final Map<String, Object?>? params` | The parameters its texts from resources are rendered with (`${name}`); a value may be a function without arguments, called when a text reads it. |
 | `scope` | `final TomScope? scope` |  |
 | `tomGroup` | `final TomAuthorizationGroup? tomGroup` |  |
 | `tomId` | `final String? tomId` |  |
@@ -4361,6 +4374,7 @@ Tom widget that EXTENDS [NavigationDrawerDestination] with authorization.
 | `authorizer` | `final TomAuthorizer? authorizer` |  |
 | `basePath` | `final String? basePath` |  |
 | `build` | `Widget build(BuildContext context)` |  |
+| `params` | `final Map<String, Object?>? params` | The parameters its texts from resources are rendered with (`${name}`); a value may be a function without arguments, called when a text reads it. |
 | `scope` | `final TomScope? scope` |  |
 | `tomGroup` | `final TomAuthorizationGroup? tomGroup` |  |
 | `tomId` | `final String? tomId` |  |
@@ -4736,6 +4750,7 @@ Tom widget that EXTENDS [PopupMenuDivider] with authorization.
 | ------ | ----------- | ----------- |
 | `authorizer` | `final TomAuthorizer? authorizer` |  |
 | `basePath` | `final String? basePath` |  |
+| `params` | `final Map<String, Object?>? params` | The parameters its texts from resources are rendered with (`${name}`); a value may be a function without arguments, called when a text reads it. |
 | `scope` | `final TomScope? scope` |  |
 | `tomGroup` | `final TomAuthorizationGroup? tomGroup` |  |
 | `tomId` | `final String? tomId` |  |
@@ -4759,6 +4774,7 @@ Tom widget that EXTENDS [PopupMenuItem] with authorization and resources.
 | ------ | ----------- | ----------- |
 | `authorizer` | `final TomAuthorizer? authorizer` |  |
 | `basePath` | `final String? basePath` |  |
+| `params` | `final Map<String, Object?>? params` | The parameters its texts from resources are rendered with (`${name}`); a value may be a function without arguments, called when a text reads it. |
 | `scope` | `final TomScope? scope` |  |
 | `tomGroup` | `final TomAuthorizationGroup? tomGroup` |  |
 | `tomId` | `final String? tomId` |  |
@@ -4988,6 +5004,7 @@ Tom wrapper for [RefreshProgressIndicator] with construction-time resource resol
 | ------ | ----------- | ----------- |
 | `authorizer` | `final TomAuthorizer? authorizer` |  |
 | `basePath` | `final String? basePath` |  |
+| `params` | `final Map<String, Object?>? params` | The parameters its texts from resources are rendered with (`${name}`); a value may be a function without arguments, called when a text reads it. |
 | `scope` | `final TomScope? scope` |  |
 | `tomGroup` | `final TomAuthorizationGroup? tomGroup` |  |
 | `tomId` | `final String? tomId` |  |
@@ -5902,6 +5919,7 @@ Tom wrapper for [SnackBar] with construction-time resource resolution.
 | Member | Declaration | Description |
 | ------ | ----------- | ----------- |
 | `authorizer` | `final TomAuthorizer? authorizer` | Optional per-widget authorizer, applied after the group's mode. |
+| `params` | `final Map<String, Object?>? params` | The parameters its texts from resources are rendered with (`${name}`); a value may be a function without arguments, called when a text reads it. |
 | `scope` | `final TomScope? scope` | Optional explicit scope for resource resolution. |
 | `tomGroup` | `final TomAuthorizationGroup? tomGroup` | Optional group membership. |
 | `tomId` | `final String? tomId` | Tom ID for resource resolution. |
@@ -5918,6 +5936,7 @@ Tom wrapper for [SnackBarAction] with construction-time resource resolution.
 | Member | Declaration | Description |
 | ------ | ----------- | ----------- |
 | `authorizer` | `final TomAuthorizer? authorizer` | Optional per-widget authorizer, applied after the group's mode. |
+| `params` | `final Map<String, Object?>? params` | The parameters its texts from resources are rendered with (`${name}`); a value may be a function without arguments, called when a text reads it. |
 | `scope` | `final TomScope? scope` | Optional explicit scope for resource resolution. |
 | `tomGroup` | `final TomAuthorizationGroup? tomGroup` | Optional group membership. |
 | `tomId` | `final String? tomId` | Tom ID for resource resolution. |
@@ -5941,6 +5960,7 @@ Tom widget that EXTENDS [Spacer] with authorization.
 | ------ | ----------- | ----------- |
 | `authorizer` | `final TomAuthorizer? authorizer` |  |
 | `basePath` | `final String? basePath` |  |
+| `params` | `final Map<String, Object?>? params` | The parameters its texts from resources are rendered with (`${name}`); a value may be a function without arguments, called when a text reads it. |
 | `scope` | `final TomScope? scope` |  |
 | `tomGroup` | `final TomAuthorizationGroup? tomGroup` |  |
 | `tomId` | `final String? tomId` |  |
@@ -6124,6 +6144,7 @@ Tom widget that EXTENDS [Tab] with authorization and resources.
 | `authorizer` | `final TomAuthorizer? authorizer` |  |
 | `basePath` | `final String? basePath` |  |
 | `build` | `Widget build(BuildContext context)` |  |
+| `params` | `final Map<String, Object?>? params` | The parameters its texts from resources are rendered with (`${name}`); a value may be a function without arguments, called when a text reads it. |
 | `scope` | `final TomScope? scope` |  |
 | `tomGroup` | `final TomAuthorizationGroup? tomGroup` |  |
 | `tomId` | `final String? tomId` |  |
@@ -6239,6 +6260,7 @@ Tom widget that EXTENDS [TableCell] with authorization and resource resolution.
 | ------ | ----------- | ----------- |
 | `authorizer` | `final TomAuthorizer? authorizer` |  |
 | `basePath` | `final String? basePath` |  |
+| `params` | `final Map<String, Object?>? params` | The parameters its texts from resources are rendered with (`${name}`); a value may be a function without arguments, called when a text reads it. |
 | `scope` | `final TomScope? scope` |  |
 | `tomGroup` | `final TomAuthorizationGroup? tomGroup` |  |
 | `tomId` | `final String? tomId` |  |
@@ -6261,8 +6283,8 @@ Tom wrapper for [Text].
 | Member | Declaration | Description |
 | ------ | ----------- | ----------- |
 | `buildContent` | `Widget buildContent(BuildContext context)` |  |
-| `defaultFor` | `static TomText? defaultFor( String? tomId, [ TomScope? scope, TomAuthorizationGroup? tomGroup])` | A `TomText` for the slot named by [tomId], or `null` when there is no id. |
-| `defaultOrEmpty` | `static Widget defaultOrEmpty( String? tomId, [ TomScope? scope, TomAuthorizationGroup? tomGroup])` | As [defaultFor], but substitutes `SizedBox.shrink()` for a null [tomId] so the result is always a widget. |
+| `defaultFor` | `static TomText? defaultFor( String? tomId, [ TomScope? scope, TomAuthorizationGroup? tomGroup, Map<String, Object?>? params])` | A `TomText` for the slot named by [tomId], or `null` when there is no id; [params] are the parent's, so a slot's text is rendered with them. |
+| `defaultOrEmpty` | `static Widget defaultOrEmpty( String? tomId, [ TomScope? scope, TomAuthorizationGroup? tomGroup, Map<String, Object?>? params])` | As [defaultFor], but substitutes `SizedBox.shrink()` for a null [tomId] so the result is always a widget. |
 | `locale` | `final Locale? locale` |  |
 | `maxLines` | `final int? maxLines` |  |
 | `overflow` | `final TextOverflow? overflow` |  |

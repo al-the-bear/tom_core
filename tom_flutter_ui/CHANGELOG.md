@@ -1,3 +1,28 @@
+## 1.9.0
+
+### Added
+
+- **Text parameters on every widget**: every widget of the package takes
+  `params`, the parameters the texts it reads from resources are rendered
+  with (`${name}`): every wrapper (`TomWidgetSurface.params`, held on
+  `TomNodeBase` and forwarded by every constructor), the form fields
+  (`TomField.params`), the list forms and toolbar, `TomAction.params`, the
+  custom widgets (`TomEmptyState`, `TomPrincipalPicker`) and `TomAclBuilder`.
+  Every text and semantics key a widget reads is rendered with them, and so is
+  the `TomText` it puts into an unfilled slot (`TomText.defaultFor` /
+  `defaultOrEmpty` take them); settings are not, and an explicit text is shown
+  as given. A value may be a function without arguments, called when a text
+  reads it (`tom_core_kernel` 1.12.0). Tests: `wrapper_text_params_test.dart`
+  (one widget per family, an action, a form field, a function value),
+  `wrapper_text_keys_test.dart` txtkeys-10 (every wrapper renders what it
+  reads at construction with its params) and txtkeys-11 (no text read in the
+  source without them). Docs: `doc/widgets.md` (*Text parameters*),
+  `doc/forms.md`.
+
+### Changed
+
+- Requires `tom_core_kernel` ^1.12.0.
+
 ## 1.8.0
 
 ### Added

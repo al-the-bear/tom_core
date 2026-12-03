@@ -56,6 +56,7 @@ class TomListView extends TomListBase {
   TomListView({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -92,6 +93,7 @@ class TomListView extends TomListBase {
   TomListView.builder({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -132,6 +134,7 @@ class TomListView extends TomListBase {
   TomListView.separated({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -178,6 +181,7 @@ class TomListView extends TomListBase {
   TomListView.custom({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -315,6 +319,7 @@ class TomAnimatedList extends TomListBase {
   TomAnimatedList({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -385,6 +390,7 @@ class TomDismissible extends TomListBase {
   TomDismissible({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -471,6 +477,7 @@ class TomListWheelScrollView extends TomListBase {
   TomListWheelScrollView({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -573,6 +580,7 @@ class TomCupertinoListTile extends TomListBase {
   TomCupertinoListTile({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -590,12 +598,18 @@ class TomCupertinoListTile extends TomListBase {
     this.leadingToTitle,
   }) : onTap = ScopeCapture(scope: scope).wrap0n(onTap) {
     _resolvedTitle =
-        titleText ?? TomCtr.textOrFail(basePath, 'label', supersededBy: title);
+        titleText ??
+        TomCtr.textOrFail(
+          basePath,
+          'label',
+          supersededBy: title,
+          params: params,
+        );
     // Read only when no subtitle widget is given, and shown only when the
     // resource exists: a tile has no subtitle unless one is asked for.
     _resolvedSubtitle = subtitle != null
         ? null
-        : TomCtr.textOrNull(basePath, 'subtitle');
+        : TomCtr.textOrNull(basePath, 'subtitle', params);
     _resolvedBackgroundColor =
         backgroundColor ?? TomCtr.color(basePath, 'backgroundColor');
     _resolvedPadding = padding ?? TomCtr.edgeInsets(basePath, 'padding');
@@ -656,6 +670,7 @@ class TomCupertinoListSection extends TomListBase {
   TomCupertinoListSection({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -742,6 +757,7 @@ class TomReorderableList extends TomListBase {
   TomReorderableList({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -856,6 +872,7 @@ class TomSliverReorderableList extends TomListBase {
   TomSliverReorderableList({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,

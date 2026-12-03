@@ -108,10 +108,16 @@ abstract class TomAction<
   /// actually lives.
   final TomScope constructionScope;
 
+  /// The parameters the action's label and tooltip from resources are
+  /// rendered with (`${name}`); a value may be a function without arguments,
+  /// called when a text reads it.
+  final Map<String, Object?>? params;
+
   TomAction({
     required this.actionId,
     required this.controller,
     this.scope,
+    this.params,
     TomAuthorizationGroup? tomGroup,
   }) : tomGroup = tomGroup ?? controller.tomGroup,
        constructionScope = scope ?? controller.constructionScope {
@@ -270,12 +276,12 @@ abstract class TomAction<
   ///
   /// Looks up `<canonicalPath>.label` in the resource system.
   String get label {
-    return TomCtr.textOrNull(canonicalPath, 'label') ?? actionId;
+    return TomCtr.textOrNull(canonicalPath, 'label', params) ?? actionId;
   }
 
   /// Resolves the action's tooltip from resources.
   String? get tooltip {
-    return TomCtr.textOrNull(canonicalPath, 'tooltip');
+    return TomCtr.textOrNull(canonicalPath, 'tooltip', params);
   }
 
   /// Resolves the action's icon name from resources.
@@ -296,6 +302,7 @@ abstract class TomSimpleAction<TContext extends TomActionContext>
     required super.actionId,
     required super.controller,
     super.scope,
+    super.params,
     super.tomGroup,
   });
 

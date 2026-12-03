@@ -51,6 +51,7 @@ class TomReorderHandle extends TomImageBase {
   TomReorderHandle({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -71,7 +72,9 @@ class TomReorderHandle extends TomImageBase {
     _resolvedSize = _size ?? TomCtr.doubleVal(basePath, 'size') ?? 18.0;
     _resolvedColor = _color ?? TomCtr.color(basePath, 'color');
     _resolvedTooltip =
-        _tooltip ?? TomCtr.textOrNull(basePath, 'tooltip') ?? 'Drag to reorder';
+        _tooltip ??
+        TomCtr.textOrNull(basePath, 'tooltip', params) ??
+        'Drag to reorder';
     _resolvedPadding =
         _padding ??
         TomCtr.edgeInsets(basePath, 'padding') ??

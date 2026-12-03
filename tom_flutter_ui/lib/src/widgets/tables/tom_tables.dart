@@ -56,6 +56,7 @@ class TomDataTable extends TomTableBase {
   TomDataTable({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -200,6 +201,7 @@ class TomPaginatedDataTable extends TomTableBase {
   TomPaginatedDataTable({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -323,6 +325,7 @@ class TomTable extends TomTableBase {
   TomTable({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -388,6 +391,7 @@ class TomGridView extends TomTableBase {
   TomGridView({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -489,6 +493,7 @@ class TomReorderableListView extends TomTableBase {
   TomReorderableListView({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -632,6 +637,7 @@ class TomReorderableListView extends TomTableBase {
 class TomDataCell extends DataCell {
   /// Tom ID for resource resolution and authorization.
   final String? tomId;
+  final Map<String, Object?>? params;
 
   /// Optional group membership.
   final TomAuthorizationGroup? tomGroup;
@@ -654,6 +660,7 @@ class TomDataCell extends DataCell {
   /// at render time based on [tomId]. If [child] is null and [tomId] is
   /// provided, creates a default `TomText(tomId: '$tomId.child')`.
   TomDataCell({
+    this.params,
     this.tomId,
     this.tomGroup,
     this.scope,
@@ -681,6 +688,7 @@ class TomDataCell extends DataCell {
                  TomCtr.childTomId(tomId, 'child'),
                  scope,
                  tomGroup,
+                 params,
                ),
          ),
        );
@@ -693,6 +701,7 @@ class TomDataCell extends DataCell {
   /// can ask an empty cell the same question it asks any other.
   TomDataCell.empty({
     this.tomId,
+    this.params,
     this.tomGroup,
     this.scope,
     this.authorizer,
@@ -746,6 +755,7 @@ class TomDataCell extends DataCell {
 class TomDataColumn extends DataColumn {
   /// Tom ID for resource resolution and authorization.
   final String? tomId;
+  final Map<String, Object?>? params;
 
   /// Optional group membership.
   final TomAuthorizationGroup? tomGroup;
@@ -769,6 +779,7 @@ class TomDataColumn extends DataColumn {
   /// provided, creates a default `TomText(tomId: '$tomId.label')`.
   TomDataColumn({
     this.tomId,
+    this.params,
     this.tomGroup,
     this.scope,
     this.authorizer,
@@ -792,9 +803,12 @@ class TomDataColumn extends DataColumn {
                  TomCtr.childTomId(tomId, 'label'),
                  scope,
                  tomGroup,
+                 params,
                ),
          ),
-         tooltip: tooltip ?? TomCtr.textOrNull(_p(tomId, scope, 'tooltip')),
+         tooltip:
+             tooltip ??
+             TomCtr.textOrNull(_p(tomId, scope, 'tooltip'), '', params),
        );
 
   /// Helper to build full path with suffix (for value resolution).
@@ -850,6 +864,7 @@ class TomDataColumn extends DataColumn {
 class TomDataRow extends DataRow {
   /// Tom ID for resource resolution and authorization.
   final String? tomId;
+  final Map<String, Object?>? params;
 
   /// Optional group membership.
   final TomAuthorizationGroup? tomGroup;
@@ -869,6 +884,7 @@ class TomDataRow extends DataRow {
   /// Creates a Tom DataRow with authorization support.
   TomDataRow({
     this.tomId,
+    this.params,
     this.tomGroup,
     this.scope,
     this.authorizer,

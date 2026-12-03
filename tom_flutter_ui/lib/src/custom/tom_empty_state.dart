@@ -26,6 +26,7 @@ class TomEmptyState extends StatelessWidget {
   /// `<basePath>.actionLabel` (each falling back to the explicit
   /// parameters below).
   final String? tomId;
+  final Map<String, Object?>? params;
 
   /// Optional explicit scope override. When `null`, [TomScope.current]
   /// is used to qualify [tomId].
@@ -78,6 +79,7 @@ class TomEmptyState extends StatelessWidget {
   TomEmptyState({
     super.key,
     this.tomId,
+    this.params,
     this.scope,
     this.icon = Icons.inbox_outlined,
     this.title,
@@ -97,14 +99,15 @@ class TomEmptyState extends StatelessWidget {
     /// strings differ only in their key and their fallback, and a precedence
     /// spelled out per string is a precedence that can drift per string.
     String? resolved(String key, String? explicit) =>
-        TomCtr.textOrNull(basePath, key) ?? explicit;
+        TomCtr.textOrNull(basePath, key, params) ?? explicit;
 
     // `textOrFail` closes the headline's chain: it renders the key when a
     // tomId was given but its resource is absent, and throws when neither
     // source was. That is why the title cannot simply be `resolved(...)` —
     // it is the one of the three that may not come out null.
     _resolvedTitle =
-        resolved('title', title) ?? TomCtr.textOrFail(basePath, 'title');
+        resolved('title', title) ??
+        TomCtr.textOrFail(basePath, 'title', params: params);
     _resolvedDescription = resolved('description', description);
     _resolvedActionLabel = resolved('actionLabel', actionLabel);
   }

@@ -54,6 +54,7 @@ class TomCupertinoFormStringInput extends TomFormStringField
   TomCupertinoFormStringInput(
     super.tomId,
     super.initialValue, {
+    super.params,
     super.labelTextOverride,
     super.hintTextOverride,
     super.descriptionTextOverride,
@@ -76,11 +77,12 @@ class TomCupertinoFormStringInput extends TomFormStringField
 
   @override
   String? get labelText =>
-      labelTextOverride ?? TomCtr.textOrNull(basePath, 'label');
+      labelTextOverride ?? TomCtr.textOrNull(basePath, 'label', params);
 
   @override
   String? get descriptionText =>
-      descriptionTextOverride ?? TomCtr.textOrNull(basePath, 'description');
+      descriptionTextOverride ??
+      TomCtr.textOrNull(basePath, 'description', params);
 
   @override
   Widget get widget => TomFieldWidgetAdapter(
@@ -186,6 +188,7 @@ class TomCupertinoFormStringSearchInput extends TomFormStringField
   TomCupertinoFormStringSearchInput(
     super.tomId,
     super.initialValue, {
+    super.params,
     super.labelTextOverride,
     super.hintTextOverride,
     super.descriptionTextOverride,
@@ -203,11 +206,12 @@ class TomCupertinoFormStringSearchInput extends TomFormStringField
 
   @override
   String? get labelText =>
-      labelTextOverride ?? TomCtr.textOrNull(basePath, 'label');
+      labelTextOverride ?? TomCtr.textOrNull(basePath, 'label', params);
 
   @override
   String? get descriptionText =>
-      descriptionTextOverride ?? TomCtr.textOrNull(basePath, 'description');
+      descriptionTextOverride ??
+      TomCtr.textOrNull(basePath, 'description', params);
 
   @override
   Widget get widget => TomFieldWidgetAdapter(
@@ -308,6 +312,7 @@ class TomCupertinoFormStringPicker extends TomFormStringField
   TomCupertinoFormStringPicker(
     super.tomId,
     super.initialValue, {
+    super.params,
     required this.source,
     this.sheetHeight = 216,
     super.labelTextOverride,
@@ -326,11 +331,12 @@ class TomCupertinoFormStringPicker extends TomFormStringField
 
   @override
   String? get labelText =>
-      labelTextOverride ?? TomCtr.textOrNull(basePath, 'label');
+      labelTextOverride ?? TomCtr.textOrNull(basePath, 'label', params);
 
   @override
   String? get descriptionText =>
-      descriptionTextOverride ?? TomCtr.textOrNull(basePath, 'description');
+      descriptionTextOverride ??
+      TomCtr.textOrNull(basePath, 'description', params);
 
   @override
   TomFieldStyle resolveStyle(BuildContext context) {
@@ -514,6 +520,7 @@ class TomCupertinoFormStringSegmented extends TomFormStringField
   TomCupertinoFormStringSegmented(
     super.tomId,
     super.initialValue, {
+    super.params,
     required this.source,
     super.labelTextOverride,
     super.hintTextOverride,
@@ -531,11 +538,12 @@ class TomCupertinoFormStringSegmented extends TomFormStringField
 
   @override
   String? get labelText =>
-      labelTextOverride ?? TomCtr.textOrNull(basePath, 'label');
+      labelTextOverride ?? TomCtr.textOrNull(basePath, 'label', params);
 
   @override
   String? get descriptionText =>
-      descriptionTextOverride ?? TomCtr.textOrNull(basePath, 'description');
+      descriptionTextOverride ??
+      TomCtr.textOrNull(basePath, 'description', params);
 
   @override
   TomFieldStyle resolveStyle(BuildContext context) {

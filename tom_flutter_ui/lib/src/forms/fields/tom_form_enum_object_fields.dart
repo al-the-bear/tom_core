@@ -39,6 +39,7 @@ abstract class TomFormEnumField<T> extends TomField<T> {
   TomFormEnumField(
     super.tomId,
     super.initialValue, {
+    super.params,
     this.labelTextOverride,
     this.descriptionTextOverride,
     super.form,
@@ -53,9 +54,10 @@ abstract class TomFormEnumField<T> extends TomField<T> {
   });
 
   String? get labelText =>
-      labelTextOverride ?? TomCtr.textOrNull(basePath, 'label');
+      labelTextOverride ?? TomCtr.textOrNull(basePath, 'label', params);
   String? get descriptionText =>
-      descriptionTextOverride ?? TomCtr.textOrNull(basePath, 'description');
+      descriptionTextOverride ??
+      TomCtr.textOrNull(basePath, 'description', params);
 }
 
 /// Abstract base for single-value domain-object selection. Same surface
@@ -67,6 +69,7 @@ abstract class TomFormObjectField<T> extends TomField<T> {
   TomFormObjectField(
     super.tomId,
     super.initialValue, {
+    super.params,
     this.labelTextOverride,
     this.descriptionTextOverride,
     super.form,
@@ -81,9 +84,10 @@ abstract class TomFormObjectField<T> extends TomField<T> {
   });
 
   String? get labelText =>
-      labelTextOverride ?? TomCtr.textOrNull(basePath, 'label');
+      labelTextOverride ?? TomCtr.textOrNull(basePath, 'label', params);
   String? get descriptionText =>
-      descriptionTextOverride ?? TomCtr.textOrNull(basePath, 'description');
+      descriptionTextOverride ??
+      TomCtr.textOrNull(basePath, 'description', params);
 }
 
 /// Abstract multi-select list of enum values.
@@ -94,6 +98,7 @@ abstract class TomFormEnumListField<T> extends TomField<List<T>> {
   TomFormEnumListField(
     super.tomId,
     super.initialValue, {
+    super.params,
     this.labelTextOverride,
     this.descriptionTextOverride,
     super.form,
@@ -108,9 +113,10 @@ abstract class TomFormEnumListField<T> extends TomField<List<T>> {
   });
 
   String? get labelText =>
-      labelTextOverride ?? TomCtr.textOrNull(basePath, 'label');
+      labelTextOverride ?? TomCtr.textOrNull(basePath, 'label', params);
   String? get descriptionText =>
-      descriptionTextOverride ?? TomCtr.textOrNull(basePath, 'description');
+      descriptionTextOverride ??
+      TomCtr.textOrNull(basePath, 'description', params);
 
   void toggleItem(T value, bool include) {
     final next = [...get()];
@@ -131,6 +137,7 @@ abstract class TomFormObjectListField<T> extends TomField<List<T>> {
   TomFormObjectListField(
     super.tomId,
     super.initialValue, {
+    super.params,
     this.labelTextOverride,
     this.descriptionTextOverride,
     super.form,
@@ -145,9 +152,10 @@ abstract class TomFormObjectListField<T> extends TomField<List<T>> {
   });
 
   String? get labelText =>
-      labelTextOverride ?? TomCtr.textOrNull(basePath, 'label');
+      labelTextOverride ?? TomCtr.textOrNull(basePath, 'label', params);
   String? get descriptionText =>
-      descriptionTextOverride ?? TomCtr.textOrNull(basePath, 'description');
+      descriptionTextOverride ??
+      TomCtr.textOrNull(basePath, 'description', params);
 
   void toggleItem(T value, bool include) {
     final next = [...get()];
@@ -307,6 +315,7 @@ class TomFormEnumDropdown<T> extends TomFormEnumField<T>
   TomFormEnumDropdown(
     super.tomId,
     super.initialValue, {
+    super.params,
     required this.source,
     super.labelTextOverride,
     super.descriptionTextOverride,
@@ -395,6 +404,7 @@ class TomFormEnumSegmented<T> extends TomFormEnumField<T>
   TomFormEnumSegmented(
     super.tomId,
     super.initialValue, {
+    super.params,
     required this.source,
     super.labelTextOverride,
     super.descriptionTextOverride,
@@ -485,6 +495,7 @@ class TomFormEnumRadioGroup<T> extends TomFormEnumField<T>
   TomFormEnumRadioGroup(
     super.tomId,
     super.initialValue, {
+    super.params,
     required this.source,
     super.labelTextOverride,
     super.descriptionTextOverride,
@@ -592,6 +603,7 @@ class TomFormEnumFilterChips<T> extends TomFormEnumListField<T>
   TomFormEnumFilterChips(
     super.tomId,
     super.initialValue, {
+    super.params,
     required this.source,
     this.chipGap = 8.0,
     super.labelTextOverride,
@@ -680,6 +692,7 @@ class TomFormObjectDropdown<T> extends TomFormObjectField<T>
   TomFormObjectDropdown(
     super.tomId,
     super.initialValue, {
+    super.params,
     required this.source,
     super.labelTextOverride,
     super.descriptionTextOverride,
@@ -771,6 +784,7 @@ class TomFormObjectFilterChips<T> extends TomFormObjectListField<T>
   TomFormObjectFilterChips(
     super.tomId,
     super.initialValue, {
+    super.params,
     required this.source,
     this.chipGap = 8.0,
     super.labelTextOverride,

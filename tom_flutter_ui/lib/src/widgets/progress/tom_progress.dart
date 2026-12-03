@@ -34,6 +34,7 @@ class TomCircularProgressIndicator extends TomProgressBase {
   TomCircularProgressIndicator({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -50,10 +51,12 @@ class TomCircularProgressIndicator extends TomProgressBase {
   }) {
     _resolvedLabel =
         semanticsLabel ??
-        TomCtr.textOrNull(basePath, 'semanticsLabel') ??
-        (tomId != null ? TomCtr.textOrFail(basePath, 'label') : null);
+        TomCtr.textOrNull(basePath, 'semanticsLabel', params) ??
+        (tomId != null
+            ? TomCtr.textOrFail(basePath, 'label', params: params)
+            : null);
     _resolvedSemanticsValue =
-        semanticsValue ?? TomCtr.textOrNull(basePath, 'semanticsValue');
+        semanticsValue ?? TomCtr.textOrNull(basePath, 'semanticsValue', params);
     _resolvedValue = value ?? TomCtr.doubleVal(basePath, 'value');
     _resolvedColor = color ?? TomCtr.color(basePath, 'color');
     _resolvedBackgroundColor =
@@ -105,6 +108,7 @@ class TomLinearProgressIndicator extends TomProgressBase {
   TomLinearProgressIndicator({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -120,10 +124,12 @@ class TomLinearProgressIndicator extends TomProgressBase {
   }) {
     _resolvedLabel =
         semanticsLabel ??
-        TomCtr.textOrNull(basePath, 'semanticsLabel') ??
-        (tomId != null ? TomCtr.textOrFail(basePath, 'label') : null);
+        TomCtr.textOrNull(basePath, 'semanticsLabel', params) ??
+        (tomId != null
+            ? TomCtr.textOrFail(basePath, 'label', params: params)
+            : null);
     _resolvedSemanticsValue =
-        semanticsValue ?? TomCtr.textOrNull(basePath, 'semanticsValue');
+        semanticsValue ?? TomCtr.textOrNull(basePath, 'semanticsValue', params);
     _resolvedValue = value ?? TomCtr.doubleVal(basePath, 'value');
     _resolvedColor = color ?? TomCtr.color(basePath, 'color');
     _resolvedBackgroundColor =
@@ -180,6 +186,7 @@ class TomRefreshIndicator extends TomProgressBase {
   TomRefreshIndicator({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -198,10 +205,12 @@ class TomRefreshIndicator extends TomProgressBase {
   }) : onRefresh = ScopeCapture(scope: scope).wrap0(onRefresh) {
     _resolvedLabel =
         semanticsLabel ??
-        TomCtr.textOrNull(basePath, 'semanticsLabel') ??
-        (tomId != null ? TomCtr.textOrFail(basePath, 'label') : null);
+        TomCtr.textOrNull(basePath, 'semanticsLabel', params) ??
+        (tomId != null
+            ? TomCtr.textOrFail(basePath, 'label', params: params)
+            : null);
     _resolvedSemanticsValue =
-        semanticsValue ?? TomCtr.textOrNull(basePath, 'semanticsValue');
+        semanticsValue ?? TomCtr.textOrNull(basePath, 'semanticsValue', params);
     _resolvedDisplacement =
         TomCtr.doubleVal(basePath, 'displacement') ?? displacement;
     _resolvedEdgeOffset =
@@ -249,6 +258,7 @@ class TomCupertinoActivityIndicator extends TomProgressBase {
   TomCupertinoActivityIndicator({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -294,6 +304,7 @@ class TomCupertinoLinearActivityIndicator extends TomProgressBase {
   TomCupertinoLinearActivityIndicator({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -346,6 +357,7 @@ class TomCupertinoSliverRefreshControl extends TomProgressBase {
   TomCupertinoSliverRefreshControl({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -394,6 +406,8 @@ class TomRefreshProgressIndicator extends RefreshProgressIndicator
   @override
   final String? tomId;
   @override
+  final Map<String, Object?>? params;
+  @override
   final TomAuthorizationGroup? tomGroup;
 
   @override
@@ -411,6 +425,7 @@ class TomRefreshProgressIndicator extends RefreshProgressIndicator
   TomRefreshProgressIndicator({
     super.key,
     this.tomId,
+    this.params,
     this.tomGroup,
     this.scope,
     this.authorizer,
@@ -436,10 +451,10 @@ class TomRefreshProgressIndicator extends RefreshProgressIndicator
              RefreshProgressIndicator.defaultStrokeWidth,
          semanticsLabel:
              semanticsLabel ??
-             TomCtr.textOrNull(_p(tomId, scope, 'semanticsLabel')),
+             TomCtr.textOrNull(_p(tomId, scope, 'semanticsLabel'), '', params),
          semanticsValue:
              semanticsValue ??
-             TomCtr.textOrNull(_p(tomId, scope, 'semanticsValue')),
+             TomCtr.textOrNull(_p(tomId, scope, 'semanticsValue'), '', params),
        );
 
   /// Joins [tomGroup] while mounted — see [TomGroupMemberElement].

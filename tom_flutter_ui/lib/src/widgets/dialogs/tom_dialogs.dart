@@ -87,6 +87,7 @@ class TomAlertDialog extends TomDialogBase {
   TomAlertDialog({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -124,7 +125,9 @@ class TomAlertDialog extends TomDialogBase {
   }) {
     _resolvedTitle =
         titleText ??
-        (tomId != null ? TomCtr.textOrFail(basePath, 'title') : null);
+        (tomId != null
+            ? TomCtr.textOrFail(basePath, 'title', params: params)
+            : null);
     _resolvedIconPadding =
         iconPadding ?? TomCtr.edgeInsets(basePath, 'iconPadding');
     _resolvedIconColor = iconColor ?? TomCtr.color(basePath, 'iconColor');
@@ -146,7 +149,7 @@ class TomAlertDialog extends TomDialogBase {
     _resolvedSurfaceTintColor =
         surfaceTintColor ?? TomCtr.color(basePath, 'surfaceTintColor');
     _resolvedSemanticLabel =
-        semanticLabel ?? TomCtr.textOrNull(basePath, 'semanticLabel');
+        semanticLabel ?? TomCtr.textOrNull(basePath, 'semanticLabel', params);
     _resolvedInsetPadding =
         TomCtr.edgeInsets(basePath, 'insetPadding') ?? insetPadding;
     _resolvedScrollable = TomCtr.boolVal(basePath, 'scrollable') ?? scrollable;
@@ -243,6 +246,7 @@ class TomSimpleDialog extends TomDialogBase {
   TomSimpleDialog({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -265,7 +269,9 @@ class TomSimpleDialog extends TomDialogBase {
   }) {
     _resolvedTitle =
         titleText ??
-        (tomId != null ? TomCtr.textOrFail(basePath, 'title') : null);
+        (tomId != null
+            ? TomCtr.textOrFail(basePath, 'title', params: params)
+            : null);
     _resolvedTitlePadding =
         TomCtr.edgeInsets(basePath, 'titlePadding') ?? titlePadding;
     _resolvedContentPadding =
@@ -277,7 +283,7 @@ class TomSimpleDialog extends TomDialogBase {
     _resolvedSurfaceTintColor =
         surfaceTintColor ?? TomCtr.color(basePath, 'surfaceTintColor');
     _resolvedSemanticLabel =
-        semanticLabel ?? TomCtr.textOrNull(basePath, 'semanticLabel');
+        semanticLabel ?? TomCtr.textOrNull(basePath, 'semanticLabel', params);
     _resolvedInsetPadding =
         insetPadding ?? TomCtr.edgeInsets(basePath, 'insetPadding');
     _resolvedTitleTextStyle =
@@ -348,6 +354,7 @@ class TomDialog extends TomDialogBase {
   TomDialog({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -426,6 +433,7 @@ class TomBottomSheet extends TomDialogBase {
   TomBottomSheet({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -519,6 +527,8 @@ class TomSnackBar extends SnackBar with TomWidgetMixin {
   /// Tom ID for resource resolution.
   @override
   final String? tomId;
+  @override
+  final Map<String, Object?>? params;
 
   /// Optional group membership.
   @override
@@ -543,6 +553,7 @@ class TomSnackBar extends SnackBar with TomWidgetMixin {
   TomSnackBar({
     super.key,
     this.tomId,
+    this.params,
     this.tomGroup,
     this.scope,
     this.authorizer,
@@ -578,6 +589,7 @@ class TomSnackBar extends SnackBar with TomWidgetMixin {
                  TomCtr.childTomId(tomId, 'content'),
                  scope,
                  tomGroup,
+                 params,
                ),
          ),
          backgroundColor:
@@ -634,6 +646,7 @@ class TomMaterialBanner extends TomDialogBase {
   TomMaterialBanner({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -736,6 +749,7 @@ class TomTooltip extends TomDialogBase {
   TomTooltip({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -762,7 +776,7 @@ class TomTooltip extends TomDialogBase {
   }) : onTriggered = ScopeCapture(scope: scope).wrap0n(onTriggered) {
     _resolvedMessage = richMessage != null
         ? null
-        : (message ?? TomCtr.textOrFail(basePath, 'tooltip'));
+        : (message ?? TomCtr.textOrFail(basePath, 'tooltip', params: params));
     _resolvedHeight = height ?? TomCtr.doubleVal(basePath, 'height');
     _resolvedVerticalOffset =
         verticalOffset ?? TomCtr.doubleVal(basePath, 'verticalOffset');
@@ -829,6 +843,7 @@ class TomCupertinoAlertDialog extends TomDialogBase {
   TomCupertinoAlertDialog({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -843,7 +858,9 @@ class TomCupertinoAlertDialog extends TomDialogBase {
   }) {
     _resolvedTitle =
         titleText ??
-        (tomId != null ? TomCtr.textOrFail(basePath, 'title') : null);
+        (tomId != null
+            ? TomCtr.textOrFail(basePath, 'title', params: params)
+            : null);
   }
 
   @override
@@ -880,6 +897,7 @@ class TomCupertinoActionSheet extends TomDialogBase {
   TomCupertinoActionSheet({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -894,7 +912,9 @@ class TomCupertinoActionSheet extends TomDialogBase {
   }) {
     _resolvedTitle =
         titleText ??
-        (tomId != null ? TomCtr.textOrFail(basePath, 'title') : null);
+        (tomId != null
+            ? TomCtr.textOrFail(basePath, 'title', params: params)
+            : null);
   }
 
   @override
@@ -942,6 +962,7 @@ class TomModalBottomSheet extends TomDialogBase {
   TomModalBottomSheet({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -1330,6 +1351,7 @@ class TomAboutDialog extends TomDialogBase {
   TomAboutDialog({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -1342,16 +1364,18 @@ class TomAboutDialog extends TomDialogBase {
   }) {
     _resolvedApplicationName =
         applicationName ??
-        (tomId != null ? TomCtr.textOrFail(basePath, 'applicationName') : null);
+        (tomId != null
+            ? TomCtr.textOrFail(basePath, 'applicationName', params: params)
+            : null);
     _resolvedApplicationVersion =
         applicationVersion ??
         (tomId != null
-            ? TomCtr.textOrFail(basePath, 'applicationVersion')
+            ? TomCtr.textOrFail(basePath, 'applicationVersion', params: params)
             : null);
     _resolvedApplicationLegalese =
         applicationLegalese ??
         (tomId != null
-            ? TomCtr.textOrFail(basePath, 'applicationLegalese')
+            ? TomCtr.textOrFail(basePath, 'applicationLegalese', params: params)
             : null);
   }
 
@@ -1381,6 +1405,7 @@ class TomCupertinoContextMenu extends TomDialogBase {
   TomCupertinoContextMenu({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -1440,6 +1465,7 @@ class TomDatePickerDialog extends TomDialogBase {
   TomDatePickerDialog({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -1465,18 +1491,19 @@ class TomDatePickerDialog extends TomDialogBase {
     _resolvedKeyboardType =
         keyboardType ??
         _resolveTextInputType(TomCtr.textOrNull(basePath, 'keyboardType'));
-    _resolvedCancelText = cancelText ?? TomCtr.textOrNull(basePath, 'cancel');
+    _resolvedCancelText =
+        cancelText ?? TomCtr.textOrNull(basePath, 'cancel', params);
     _resolvedConfirmText =
-        confirmText ?? TomCtr.textOrNull(basePath, 'confirm');
-    _resolvedHelpText = helpText ?? TomCtr.textOrNull(basePath, 'help');
+        confirmText ?? TomCtr.textOrNull(basePath, 'confirm', params);
+    _resolvedHelpText = helpText ?? TomCtr.textOrNull(basePath, 'help', params);
     _resolvedErrorFormatText =
-        errorFormatText ?? TomCtr.textOrNull(basePath, 'errorFormat');
+        errorFormatText ?? TomCtr.textOrNull(basePath, 'errorFormat', params);
     _resolvedErrorInvalidText =
-        errorInvalidText ?? TomCtr.textOrNull(basePath, 'errorInvalid');
+        errorInvalidText ?? TomCtr.textOrNull(basePath, 'errorInvalid', params);
     _resolvedFieldHintText =
-        fieldHintText ?? TomCtr.textOrNull(basePath, 'fieldHint');
+        fieldHintText ?? TomCtr.textOrNull(basePath, 'fieldHint', params);
     _resolvedFieldLabelText =
-        fieldLabelText ?? TomCtr.textOrNull(basePath, 'fieldLabel');
+        fieldLabelText ?? TomCtr.textOrNull(basePath, 'fieldLabel', params);
   }
 
   @override
@@ -1544,6 +1571,7 @@ class TomDateRangePickerDialog extends TomDialogBase {
   TomDateRangePickerDialog({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -1572,26 +1600,30 @@ class TomDateRangePickerDialog extends TomDialogBase {
         keyboardType ??
         _resolveTextInputType(TomCtr.textOrNull(basePath, 'keyboardType')) ??
         TextInputType.datetime;
-    _resolvedHelpText = helpText ?? TomCtr.textOrNull(basePath, 'help');
-    _resolvedCancelText = cancelText ?? TomCtr.textOrNull(basePath, 'cancel');
+    _resolvedHelpText = helpText ?? TomCtr.textOrNull(basePath, 'help', params);
+    _resolvedCancelText =
+        cancelText ?? TomCtr.textOrNull(basePath, 'cancel', params);
     _resolvedConfirmText =
-        confirmText ?? TomCtr.textOrNull(basePath, 'confirm');
-    _resolvedSaveText = saveText ?? TomCtr.textOrNull(basePath, 'save');
+        confirmText ?? TomCtr.textOrNull(basePath, 'confirm', params);
+    _resolvedSaveText = saveText ?? TomCtr.textOrNull(basePath, 'save', params);
     _resolvedErrorFormatText =
-        errorFormatText ?? TomCtr.textOrNull(basePath, 'errorFormat');
+        errorFormatText ?? TomCtr.textOrNull(basePath, 'errorFormat', params);
     _resolvedErrorInvalidText =
-        errorInvalidText ?? TomCtr.textOrNull(basePath, 'errorInvalid');
+        errorInvalidText ?? TomCtr.textOrNull(basePath, 'errorInvalid', params);
     _resolvedErrorInvalidRangeText =
         errorInvalidRangeText ??
-        TomCtr.textOrNull(basePath, 'errorInvalidRange');
+        TomCtr.textOrNull(basePath, 'errorInvalidRange', params);
     _resolvedFieldStartHintText =
-        fieldStartHintText ?? TomCtr.textOrNull(basePath, 'fieldStartHint');
+        fieldStartHintText ??
+        TomCtr.textOrNull(basePath, 'fieldStartHint', params);
     _resolvedFieldEndHintText =
-        fieldEndHintText ?? TomCtr.textOrNull(basePath, 'fieldEndHint');
+        fieldEndHintText ?? TomCtr.textOrNull(basePath, 'fieldEndHint', params);
     _resolvedFieldStartLabelText =
-        fieldStartLabelText ?? TomCtr.textOrNull(basePath, 'fieldStartLabel');
+        fieldStartLabelText ??
+        TomCtr.textOrNull(basePath, 'fieldStartLabel', params);
     _resolvedFieldEndLabelText =
-        fieldEndLabelText ?? TomCtr.textOrNull(basePath, 'fieldEndLabel');
+        fieldEndLabelText ??
+        TomCtr.textOrNull(basePath, 'fieldEndLabel', params);
   }
 
   @override
@@ -1646,6 +1678,7 @@ class TomTimePickerDialog extends TomDialogBase {
   TomTimePickerDialog({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -1663,16 +1696,17 @@ class TomTimePickerDialog extends TomDialogBase {
   }) : onEntryModeChanged = ScopeCapture(
          scope: scope,
        ).wrap1n(onEntryModeChanged) {
-    _resolvedCancelText = cancelText ?? TomCtr.textOrNull(basePath, 'cancel');
+    _resolvedCancelText =
+        cancelText ?? TomCtr.textOrNull(basePath, 'cancel', params);
     _resolvedConfirmText =
-        confirmText ?? TomCtr.textOrNull(basePath, 'confirm');
-    _resolvedHelpText = helpText ?? TomCtr.textOrNull(basePath, 'help');
+        confirmText ?? TomCtr.textOrNull(basePath, 'confirm', params);
+    _resolvedHelpText = helpText ?? TomCtr.textOrNull(basePath, 'help', params);
     _resolvedErrorInvalidText =
-        errorInvalidText ?? TomCtr.textOrNull(basePath, 'errorInvalid');
+        errorInvalidText ?? TomCtr.textOrNull(basePath, 'errorInvalid', params);
     _resolvedHourLabelText =
-        hourLabelText ?? TomCtr.textOrNull(basePath, 'hourLabel');
+        hourLabelText ?? TomCtr.textOrNull(basePath, 'hourLabel', params);
     _resolvedMinuteLabelText =
-        minuteLabelText ?? TomCtr.textOrNull(basePath, 'minuteLabel');
+        minuteLabelText ?? TomCtr.textOrNull(basePath, 'minuteLabel', params);
   }
 
   @override
@@ -1747,6 +1781,7 @@ class TomSimpleDialogOption extends TomDialogBase {
   TomSimpleDialogOption({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -1785,6 +1820,7 @@ class TomLicensePage extends TomDialogBase {
   TomLicensePage({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -1795,12 +1831,14 @@ class TomLicensePage extends TomDialogBase {
     this.applicationLegalese,
   }) {
     _resolvedApplicationName =
-        applicationName ?? TomCtr.textOrNull(basePath, 'applicationName');
+        applicationName ??
+        TomCtr.textOrNull(basePath, 'applicationName', params);
     _resolvedApplicationVersion =
-        applicationVersion ?? TomCtr.textOrNull(basePath, 'applicationVersion');
+        applicationVersion ??
+        TomCtr.textOrNull(basePath, 'applicationVersion', params);
     _resolvedApplicationLegalese =
         applicationLegalese ??
-        TomCtr.textOrNull(basePath, 'applicationLegalese');
+        TomCtr.textOrNull(basePath, 'applicationLegalese', params);
   }
 
   @override

@@ -40,6 +40,7 @@ class TomCupertinoFormBoolSwitch extends TomFormBoolField
   TomCupertinoFormBoolSwitch(
     super.tomId,
     super.initialValue, {
+    super.params,
     super.labelTextOverride,
     super.descriptionTextOverride,
     super.form,
@@ -55,11 +56,12 @@ class TomCupertinoFormBoolSwitch extends TomFormBoolField
 
   @override
   String? get labelText =>
-      labelTextOverride ?? TomCtr.textOrNull(basePath, 'label');
+      labelTextOverride ?? TomCtr.textOrNull(basePath, 'label', params);
 
   @override
   String? get descriptionText =>
-      descriptionTextOverride ?? TomCtr.textOrNull(basePath, 'description');
+      descriptionTextOverride ??
+      TomCtr.textOrNull(basePath, 'description', params);
 
   @override
   TomFieldStyle resolveStyle(BuildContext context) {
@@ -147,6 +149,7 @@ class TomCupertinoFormBoolToggle extends TomFormBoolField
   TomCupertinoFormBoolToggle(
     super.tomId,
     super.initialValue, {
+    super.params,
     this.onLabelOverride,
     this.offLabelOverride,
     super.labelTextOverride,
@@ -164,17 +167,20 @@ class TomCupertinoFormBoolToggle extends TomFormBoolField
 
   @override
   String? get labelText =>
-      labelTextOverride ?? TomCtr.textOrNull(basePath, 'label');
+      labelTextOverride ?? TomCtr.textOrNull(basePath, 'label', params);
 
   @override
   String? get descriptionText =>
-      descriptionTextOverride ?? TomCtr.textOrNull(basePath, 'description');
+      descriptionTextOverride ??
+      TomCtr.textOrNull(basePath, 'description', params);
 
   String get onLabel =>
-      onLabelOverride ?? TomCtr.textOrNull(basePath, 'onLabel') ?? 'On';
+      onLabelOverride ?? TomCtr.textOrNull(basePath, 'onLabel', params) ?? 'On';
 
   String get offLabel =>
-      offLabelOverride ?? TomCtr.textOrNull(basePath, 'offLabel') ?? 'Off';
+      offLabelOverride ??
+      TomCtr.textOrNull(basePath, 'offLabel', params) ??
+      'Off';
 
   @override
   TomFieldStyle resolveStyle(BuildContext context) {
@@ -283,6 +289,7 @@ class TomCupertinoFormNullableBoolToggle extends TomFormNullableBoolField
   TomCupertinoFormNullableBoolToggle(
     super.tomId,
     super.initialValue, {
+    super.params,
     this.onLabelOverride,
     this.offLabelOverride,
     this.nullLabelOverride,
@@ -302,20 +309,25 @@ class TomCupertinoFormNullableBoolToggle extends TomFormNullableBoolField
 
   @override
   String? get labelText =>
-      labelTextOverride ?? TomCtr.textOrNull(basePath, 'label');
+      labelTextOverride ?? TomCtr.textOrNull(basePath, 'label', params);
 
   @override
   String? get descriptionText =>
-      descriptionTextOverride ?? TomCtr.textOrNull(basePath, 'description');
+      descriptionTextOverride ??
+      TomCtr.textOrNull(basePath, 'description', params);
 
   String get onLabel =>
-      onLabelOverride ?? TomCtr.textOrNull(basePath, 'onLabel') ?? 'On';
+      onLabelOverride ?? TomCtr.textOrNull(basePath, 'onLabel', params) ?? 'On';
 
   String get offLabel =>
-      offLabelOverride ?? TomCtr.textOrNull(basePath, 'offLabel') ?? 'Off';
+      offLabelOverride ??
+      TomCtr.textOrNull(basePath, 'offLabel', params) ??
+      'Off';
 
   String get nullLabel =>
-      nullLabelOverride ?? TomCtr.textOrNull(basePath, 'nullLabel') ?? '—';
+      nullLabelOverride ??
+      TomCtr.textOrNull(basePath, 'nullLabel', params) ??
+      '—';
 
   @override
   TomFieldStyle resolveStyle(BuildContext context) {

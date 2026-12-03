@@ -95,7 +95,7 @@ than a probe.
 | `TomAnimatedContainer` / `TomAnimatedOpacity` / `TomAnimated…` | Animated variants |
 | `TomAclBuilder` | Widget-level entry into the [`advanced_container_layout`](../advanced_container_layout/readme.md) engine |
 
-Every widget accepts the same six base parameters — inherited from
+Every widget accepts the same seven base parameters — inherited from
 `TomNodeBase` by the 273 that extend a family base, declared by
 `TomWidgetMixin` for the other 17 (see
 [`widget_base`](../widget_base/readme.md)):
@@ -104,12 +104,13 @@ Every widget accepts the same six base parameters — inherited from
 | --------- | ---- | ------- |
 | `key` | `Key?` | Flutter's widget key, forwarded unchanged |
 | `tomId` | `String?` | Identity; combines with the active scope into `basePath` |
+| `params` | `Map<String, Object?>?` | The parameters every text it reads from resources is rendered with (`${name}`); a value may be a function without arguments |
 | `tomGroup` | `TomAuthorizationGroup?` | Collective-authorization group membership |
 | `scope` | `TomScope?` | Explicit scope override; defaults to `TomScope.current` at construction |
 | `authorizer` | `TomAuthorizer?` | Per-widget verdict, combined per its `TomAuthorizerStrategy` |
 | `uiStateController` | `TomUIStateController?` | Build-time narrowing callback |
 
-`uiStateController` is the only one of the six that runs at build time rather
+`uiStateController` is the only one of the seven that runs at build time rather
 than at construction, and the only hook for state the resource layer cannot
 know — whether *this* row's record is locked, whether the user owns *this*
 item. `effectiveAuthState` composes four layers in order: the resource state

@@ -37,6 +37,7 @@ abstract class TomFormBoolField extends TomField<bool> {
   TomFormBoolField(
     super.tomId,
     super.initialValue, {
+    super.params,
     this.labelTextOverride,
     this.descriptionTextOverride,
     super.form,
@@ -63,6 +64,7 @@ class TomFormBoolCheckbox extends TomFormBoolField
   TomFormBoolCheckbox(
     super.tomId,
     super.initialValue, {
+    super.params,
     super.labelTextOverride,
     super.descriptionTextOverride,
     super.form,
@@ -78,11 +80,12 @@ class TomFormBoolCheckbox extends TomFormBoolField
 
   @override
   String? get labelText =>
-      labelTextOverride ?? TomCtr.textOrNull(basePath, 'label');
+      labelTextOverride ?? TomCtr.textOrNull(basePath, 'label', params);
 
   @override
   String? get descriptionText =>
-      descriptionTextOverride ?? TomCtr.textOrNull(basePath, 'description');
+      descriptionTextOverride ??
+      TomCtr.textOrNull(basePath, 'description', params);
 
   @override
   TomFieldStyle resolveStyle(BuildContext context) {
@@ -171,6 +174,7 @@ class TomFormBoolSwitch extends TomFormBoolField
   TomFormBoolSwitch(
     super.tomId,
     super.initialValue, {
+    super.params,
     super.labelTextOverride,
     super.descriptionTextOverride,
     super.form,
@@ -186,11 +190,12 @@ class TomFormBoolSwitch extends TomFormBoolField
 
   @override
   String? get labelText =>
-      labelTextOverride ?? TomCtr.textOrNull(basePath, 'label');
+      labelTextOverride ?? TomCtr.textOrNull(basePath, 'label', params);
 
   @override
   String? get descriptionText =>
-      descriptionTextOverride ?? TomCtr.textOrNull(basePath, 'description');
+      descriptionTextOverride ??
+      TomCtr.textOrNull(basePath, 'description', params);
 
   @override
   TomFieldStyle resolveStyle(BuildContext context) {
@@ -280,6 +285,7 @@ class TomFormBoolToggle extends TomFormBoolField
   TomFormBoolToggle(
     super.tomId,
     super.initialValue, {
+    super.params,
     this.onLabelOverride,
     this.offLabelOverride,
     super.labelTextOverride,
@@ -297,17 +303,20 @@ class TomFormBoolToggle extends TomFormBoolField
 
   @override
   String? get labelText =>
-      labelTextOverride ?? TomCtr.textOrNull(basePath, 'label');
+      labelTextOverride ?? TomCtr.textOrNull(basePath, 'label', params);
 
   @override
   String? get descriptionText =>
-      descriptionTextOverride ?? TomCtr.textOrNull(basePath, 'description');
+      descriptionTextOverride ??
+      TomCtr.textOrNull(basePath, 'description', params);
 
   String get onLabel =>
-      onLabelOverride ?? TomCtr.textOrNull(basePath, 'onLabel') ?? 'On';
+      onLabelOverride ?? TomCtr.textOrNull(basePath, 'onLabel', params) ?? 'On';
 
   String get offLabel =>
-      offLabelOverride ?? TomCtr.textOrNull(basePath, 'offLabel') ?? 'Off';
+      offLabelOverride ??
+      TomCtr.textOrNull(basePath, 'offLabel', params) ??
+      'Off';
 
   @override
   TomFieldStyle resolveStyle(BuildContext context) {

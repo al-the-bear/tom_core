@@ -39,11 +39,12 @@ mixin _CupertinoNullableLabels<T> on TomField<T> {
   String? get descriptionTextOverride;
 
   String? get labelText =>
-      labelTextOverride ?? TomCtr.textOrNull(basePath, 'label');
+      labelTextOverride ?? TomCtr.textOrNull(basePath, 'label', params);
   String? get hintText =>
-      hintTextOverride ?? TomCtr.textOrNull(basePath, 'hint');
+      hintTextOverride ?? TomCtr.textOrNull(basePath, 'hint', params);
   String? get descriptionText =>
-      descriptionTextOverride ?? TomCtr.textOrNull(basePath, 'description');
+      descriptionTextOverride ??
+      TomCtr.textOrNull(basePath, 'description', params);
 
   /// Text shown in place of the value when null.
   ///
@@ -52,7 +53,7 @@ mixin _CupertinoNullableLabels<T> on TomField<T> {
   /// caption — which is itself resolvable, so the sentinel is translatable
   /// rather than a literal baked into the widget.
   String resolveNullDisplay() =>
-      TomCtr.textOrNull(basePath, 'nullDisplay') ??
+      TomCtr.textOrNull(basePath, 'nullDisplay', params) ??
       hintText ??
       TomFormLabels.nullDisplay(basePath);
 }
@@ -79,6 +80,7 @@ class TomCupertinoFormNStringInput extends TomField<String?>
   TomCupertinoFormNStringInput(
     super.tomId,
     super.initialValue, {
+    super.params,
     this.labelTextOverride,
     this.hintTextOverride,
     this.descriptionTextOverride,
@@ -129,6 +131,7 @@ class TomCupertinoFormNIntInput extends TomField<int?>
   TomCupertinoFormNIntInput(
     super.tomId,
     super.initialValue, {
+    super.params,
     this.labelTextOverride,
     this.hintTextOverride,
     this.descriptionTextOverride,
@@ -179,6 +182,7 @@ class TomCupertinoFormNDoubleInput extends TomField<double?>
   TomCupertinoFormNDoubleInput(
     super.tomId,
     super.initialValue, {
+    super.params,
     this.labelTextOverride,
     this.hintTextOverride,
     this.descriptionTextOverride,
@@ -385,6 +389,7 @@ class TomCupertinoFormNDateInput extends TomField<DateTime?>
   TomCupertinoFormNDateInput(
     super.tomId,
     super.initialValue, {
+    super.params,
     required this.firstDate,
     required this.lastDate,
     this.sheetHeight = 216,

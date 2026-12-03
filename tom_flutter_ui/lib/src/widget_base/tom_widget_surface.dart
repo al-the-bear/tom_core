@@ -44,4 +44,13 @@ abstract interface class TomWidgetSurface implements TomAuthorizable {
   /// same string from the same inputs — a prefix that differs between them
   /// looks up a rule belonging to some other widget.
   String? get basePath;
+
+  /// The parameters the widget renders the texts it reads from resources
+  /// with (`${name}` in the kernel's text language).
+  ///
+  /// Every text and semantics key a widget reads under [basePath] is rendered
+  /// with them; settings are not. A value may be a function without
+  /// arguments, called when a text reads it. An explicit text argument is
+  /// shown as given and never rendered. `null` when there are none.
+  Map<String, Object?>? get params;
 }

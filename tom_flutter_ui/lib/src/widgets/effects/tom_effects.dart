@@ -26,6 +26,7 @@ class TomBackdropFilter extends TomEffectBase {
   TomBackdropFilter({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -60,6 +61,7 @@ class TomColorFiltered extends TomEffectBase {
   TomColorFiltered({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -88,6 +90,7 @@ class TomShaderMask extends TomEffectBase {
   TomShaderMask({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -191,6 +194,7 @@ class TomSelectableRegion extends TomEffectBase {
   TomSelectableRegion({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -232,6 +236,7 @@ class TomSelectionArea extends TomEffectBase {
   TomSelectionArea({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -282,6 +287,7 @@ class TomSensitiveContent extends TomEffectBase {
   TomSensitiveContent({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,

@@ -391,6 +391,13 @@ checks a resource file reads it there, or as data in
 `lib/resources/tom_flutter_ui_text_keys.json` (`formFields`), and
 `test/forms/form_text_keys_test.dart` holds it to the code.
 
+A field renders the texts it reads with its `params` (`TomField.params`,
+`${name}`; a value may be a function without arguments), as every widget of
+the package does with its own: `TomFormStringInput('name', '', form: this,
+params: {'kind': 'customer'})` with `"label": "Name of the ${kind}"`. The list
+forms and the list toolbar take `params` for their texts too. The shared
+captions below and validation messages carry their own parameters.
+
 A field reads its keys at `<field path>.<suffix>`: the form's path and the
 field's `tomId` (`customer.name.label`). Every key is optional: an explicit
 value given in code wins, and without either the field shows no such text. A

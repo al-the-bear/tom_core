@@ -87,6 +87,7 @@ class TomPrincipalPicker extends StatefulWidget {
   TomPrincipalPicker({
     super.key,
     this.tomId,
+    this.params,
     this.scope,
     required this.search,
     this.selected = const [],
@@ -103,7 +104,7 @@ class TomPrincipalPicker extends StatefulWidget {
   }) {
     final basePath = TomCtr.resolvePath(tomId, scope);
     String text(String key, String? explicit, String fallback) =>
-        TomCtr.textOrNull(basePath, key) ?? explicit ?? fallback;
+        TomCtr.textOrNull(basePath, key, params) ?? explicit ?? fallback;
     _texts = _PickerTexts(
       label: text('label', label, 'Share with'),
       hint: text('hint', hint, 'Name, username or e-mail'),
@@ -114,13 +115,17 @@ class TomPrincipalPicker extends StatefulWidget {
       ),
       typeMore:
           TomCtr.textOrNull(basePath, 'typeMore', {
+            ...?params,
             'minimum': minimumQueryLength,
           }) ??
           'Type at least $minimumQueryLength characters',
       searching: text('searching', null, 'Searching'),
       // Rendered when it is shown: the count is not known before.
       matches: (count) =>
-          TomCtr.textOrNull(basePath, 'matches', {'count': count}) ??
+          TomCtr.textOrNull(basePath, 'matches', {
+            ...?params,
+            'count': count,
+          }) ??
           '$count found',
       noMatch: text('noMatch', null, 'Nobody found'),
       searchFailed: text('searchFailed', null, 'The search failed'),
@@ -143,6 +148,7 @@ class TomPrincipalPicker extends StatefulWidget {
   /// Resource key path for the texts and the authorization. `null`: fully
   /// interactive, explicit texts or defaults.
   final String? tomId;
+  final Map<String, Object?>? params;
 
   /// Explicit scope override for [tomId]; [TomScope.current] when `null`.
   final TomScope? scope;

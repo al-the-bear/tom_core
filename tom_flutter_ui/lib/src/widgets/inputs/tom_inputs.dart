@@ -52,6 +52,7 @@ InputDecoration _resolveInputDecoration({
   required String? tomId,
   required String? label,
   required String? hint,
+  required Map<String, Object?>? params,
 }) {
   InputDecoration merged = decoration ?? const InputDecoration();
 
@@ -81,16 +82,23 @@ InputDecoration _resolveInputDecoration({
     labelText:
         label ??
         merged.labelText ??
-        (isSearchFieldId(tomId) ? null : TomCtr.textOrFail(basePath, 'label')),
+        (isSearchFieldId(tomId)
+            ? null
+            : TomCtr.textOrFail(basePath, 'label', params: params)),
     hintText:
         hint ??
         merged.hintText ??
-        (tomId != null ? TomCtr.textOrFail(basePath, 'hint') : null),
+        (tomId != null
+            ? TomCtr.textOrFail(basePath, 'hint', params: params)
+            : null),
     // Shown only when the decoration carries one or the resource exists: a
     // field has no helper, prefix or suffix text unless one is asked for.
-    helperText: merged.helperText ?? TomCtr.textOrNull(basePath, 'helper'),
-    prefixText: merged.prefixText ?? TomCtr.textOrNull(basePath, 'prefix'),
-    suffixText: merged.suffixText ?? TomCtr.textOrNull(basePath, 'suffix'),
+    helperText:
+        merged.helperText ?? TomCtr.textOrNull(basePath, 'helper', params),
+    prefixText:
+        merged.prefixText ?? TomCtr.textOrNull(basePath, 'prefix', params),
+    suffixText:
+        merged.suffixText ?? TomCtr.textOrNull(basePath, 'suffix', params),
   );
 }
 
@@ -209,6 +217,7 @@ class TomTextField extends TomInputBase {
   TomTextField({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -334,6 +343,7 @@ class TomTextField extends TomInputBase {
       tomId: tomId,
       label: label,
       hint: hint,
+      params: params,
     );
     _resolvedScrollPhysics =
         scrollPhysics ?? _resolveScrollPhysics('scrollPhysics');
@@ -474,6 +484,7 @@ class TomTextFormField extends TomInputBase {
   TomTextFormField({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -518,7 +529,7 @@ class TomTextFormField extends TomInputBase {
     _resolvedAutocorrect =
         TomCtr.boolVal(basePath, 'autocorrect') ?? autocorrect;
     _resolvedInitialValue =
-        initialValue ?? TomCtr.textOrNull(basePath, 'initialValue');
+        initialValue ?? TomCtr.textOrNull(basePath, 'initialValue', params);
     _resolvedEnabled = TomCtr.boolVal(basePath, 'enabled') ?? enabled;
     _resolvedReadOnly = TomCtr.boolVal(basePath, 'readOnly') ?? readOnly;
     _resolvedStyle = style ?? _resolveTextStyle();
@@ -528,6 +539,7 @@ class TomTextFormField extends TomInputBase {
       tomId: tomId,
       label: label,
       hint: hint,
+      params: params,
     );
   }
 
@@ -599,6 +611,7 @@ class TomSearchBar extends TomInputBase {
   TomSearchBar({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -626,7 +639,9 @@ class TomSearchBar extends TomInputBase {
        onTap = ScopeCapture(scope: scope).wrap0n(onTap) {
     _resolvedHint =
         hintText ??
-        (tomId != null ? TomCtr.textOrFail(basePath, 'hint') : null);
+        (tomId != null
+            ? TomCtr.textOrFail(basePath, 'hint', params: params)
+            : null);
     _resolvedAutoFocus = TomCtr.boolVal(basePath, 'autoFocus') ?? autoFocus;
     _resolvedConstraints = constraints ?? _resolveBoxConstraints('constraints');
   }
@@ -676,6 +691,7 @@ class TomAutocomplete<T extends Object> extends TomInputBase {
   TomAutocomplete({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -755,6 +771,7 @@ class TomSearchAnchor extends TomInputBase {
   TomSearchAnchor({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -785,7 +802,9 @@ class TomSearchAnchor extends TomInputBase {
        ).wrap2(suggestionsBuilder) {
     _resolvedHint =
         viewHintText ??
-        (tomId != null ? TomCtr.textOrFail(basePath, 'hint') : null);
+        (tomId != null
+            ? TomCtr.textOrFail(basePath, 'hint', params: params)
+            : null);
     _resolvedViewBackgroundColor =
         viewBackgroundColor ?? TomCtr.color(basePath, 'viewBackgroundColor');
     _resolvedViewElevation =
@@ -892,6 +911,7 @@ class TomEditableText extends TomInputBase {
   TomEditableText({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -1045,6 +1065,7 @@ class TomCupertinoTextField extends TomInputBase {
   TomCupertinoTextField({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -1082,7 +1103,9 @@ class TomCupertinoTextField extends TomInputBase {
        onSubmitted = ScopeCapture(scope: scope).wrap1n(onSubmitted) {
     _resolvedPlaceholder =
         placeholder ??
-        (tomId != null ? TomCtr.textOrFail(basePath, 'hint') : null);
+        (tomId != null
+            ? TomCtr.textOrFail(basePath, 'hint', params: params)
+            : null);
     _resolvedPadding =
         padding ??
         TomCtr.edgeInsets(basePath, 'padding') ??
@@ -1153,6 +1176,7 @@ class TomCalendarDatePicker extends TomInputBase {
   TomCalendarDatePicker({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -1202,6 +1226,7 @@ class TomCupertinoDatePicker extends TomInputBase {
   TomCupertinoDatePicker({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -1285,6 +1310,7 @@ class TomCupertinoSearchTextField extends TomInputBase {
   TomCupertinoSearchTextField({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -1321,7 +1347,9 @@ class TomCupertinoSearchTextField extends TomInputBase {
     // nothing to look up and wants no placeholder, not a StateError.
     _resolvedPlaceholder =
         placeholder ??
-        (tomId != null ? TomCtr.textOrFail(basePath, 'hint') : null);
+        (tomId != null
+            ? TomCtr.textOrFail(basePath, 'hint', params: params)
+            : null);
     _resolvedStyle = style ?? _resolveTextStyle('style');
     _resolvedPlaceholderStyle =
         placeholderStyle ?? _resolveTextStyle('placeholderStyle');
@@ -1395,6 +1423,7 @@ class TomCupertinoTimerPicker extends TomInputBase {
   TomCupertinoTimerPicker({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -1447,6 +1476,7 @@ class TomFormClassic extends TomInputBase {
   TomFormClassic({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -1506,6 +1536,7 @@ class TomInputDatePickerFormField extends TomInputBase {
   TomInputDatePickerFormField({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -1532,19 +1563,23 @@ class TomInputDatePickerFormField extends TomInputBase {
     final resolveFromResources = tomId != null;
     _resolvedLabelText =
         fieldLabelText ??
-        (resolveFromResources ? TomCtr.textOrFail(basePath, 'label') : null);
+        (resolveFromResources
+            ? TomCtr.textOrFail(basePath, 'label', params: params)
+            : null);
     _resolvedHintText =
         fieldHintText ??
-        (resolveFromResources ? TomCtr.textOrFail(basePath, 'hint') : null);
+        (resolveFromResources
+            ? TomCtr.textOrFail(basePath, 'hint', params: params)
+            : null);
     _resolvedErrorFormat =
         errorFormatText ??
         (resolveFromResources
-            ? TomCtr.textOrFail(basePath, 'errorFormat')
+            ? TomCtr.textOrFail(basePath, 'errorFormat', params: params)
             : null);
     _resolvedErrorInvalid =
         errorInvalidText ??
         (resolveFromResources
-            ? TomCtr.textOrFail(basePath, 'errorInvalid')
+            ? TomCtr.textOrFail(basePath, 'errorInvalid', params: params)
             : null);
   }
 
@@ -1583,6 +1618,7 @@ class TomYearPicker extends TomInputBase {
   TomYearPicker({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -1677,6 +1713,7 @@ class TomCupertinoTextFormFieldRow extends TomInputBase {
   TomCupertinoTextFormFieldRow({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -1739,7 +1776,9 @@ class TomCupertinoTextFormFieldRow extends TomInputBase {
        validator = ScopeCapture(scope: scope).wrap1n(validator) {
     _resolvedPlaceholder =
         placeholder ??
-        (tomId != null ? TomCtr.textOrFail(basePath, 'hint') : null);
+        (tomId != null
+            ? TomCtr.textOrFail(basePath, 'hint', params: params)
+            : null);
     _resolvedStyle = style ?? _resolveTextStyle('style');
     _resolvedPlaceholderStyle =
         placeholderStyle ?? _resolveTextStyle('placeholderStyle');
@@ -1867,6 +1906,7 @@ class TomDropdownMenuFormField<T> extends TomInputBase {
   TomDropdownMenuFormField({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -1909,13 +1949,17 @@ class TomDropdownMenuFormField<T> extends TomInputBase {
   }) : onSelected = ScopeCapture(scope: scope).wrap1n(onSelected),
        onSaved = ScopeCapture(scope: scope).wrap1n(onSaved),
        validator = ScopeCapture(scope: scope).wrap1n(validator) {
-    _resolvedLabel = label ?? TomCtr.textOrFail(basePath, 'label');
+    _resolvedLabel =
+        label ?? TomCtr.textOrFail(basePath, 'label', params: params);
     _resolvedHint =
         hintText ??
-        (tomId != null ? TomCtr.textOrFail(basePath, 'hint') : null);
+        (tomId != null
+            ? TomCtr.textOrFail(basePath, 'hint', params: params)
+            : null);
     // A helper text is shown only when one is given or its resource exists;
     // a missing helper resource leaves the field without one.
-    _resolvedHelper = helperText ?? TomCtr.textOrNull(basePath, 'helper');
+    _resolvedHelper =
+        helperText ?? TomCtr.textOrNull(basePath, 'helper', params);
     _resolvedTextStyle = textStyle ?? _resolveTextStyle('textStyle');
     _resolvedWidth = width ?? TomCtr.doubleVal(basePath, 'width');
     _resolvedMenuHeight =

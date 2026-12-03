@@ -41,6 +41,7 @@ class TomSwitch extends TomToggleBase {
   TomSwitch({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -137,6 +138,7 @@ class TomCheckbox extends TomToggleBase {
   TomCheckbox({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -265,6 +267,7 @@ class TomRadio<T> extends TomToggleBase {
   TomRadio({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -364,6 +367,7 @@ class TomSwitchListTile extends TomToggleBase {
   TomSwitchListTile({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -392,12 +396,18 @@ class TomSwitchListTile extends TomToggleBase {
     this.hoverColor,
   }) : onChanged = ScopeCapture(scope: scope).wrap1n(onChanged) {
     _resolvedTitle =
-        titleText ?? TomCtr.textOrFail(basePath, 'label', supersededBy: title);
+        titleText ??
+        TomCtr.textOrFail(
+          basePath,
+          'label',
+          supersededBy: title,
+          params: params,
+        );
     // Read only when no subtitle widget is given, and shown only when the
     // resource exists: a tile has no subtitle unless one is asked for.
     _resolvedSubtitle = subtitle != null
         ? null
-        : TomCtr.textOrNull(basePath, 'subtitle');
+        : TomCtr.textOrNull(basePath, 'subtitle', params);
     _resolvedIsThreeLine =
         TomCtr.boolVal(basePath, 'isThreeLine') ?? isThreeLine;
     _resolvedDense = dense ?? TomCtr.boolVal(basePath, 'dense');
@@ -510,6 +520,7 @@ class TomCheckboxListTile extends TomToggleBase {
   TomCheckboxListTile({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -538,12 +549,18 @@ class TomCheckboxListTile extends TomToggleBase {
     this.checkboxShape,
   }) : onChanged = ScopeCapture(scope: scope).wrap1n(onChanged) {
     _resolvedTitle =
-        titleText ?? TomCtr.textOrFail(basePath, 'label', supersededBy: title);
+        titleText ??
+        TomCtr.textOrFail(
+          basePath,
+          'label',
+          supersededBy: title,
+          params: params,
+        );
     // Read only when no subtitle widget is given, and shown only when the
     // resource exists: a tile has no subtitle unless one is asked for.
     _resolvedSubtitle = subtitle != null
         ? null
-        : TomCtr.textOrNull(basePath, 'subtitle');
+        : TomCtr.textOrNull(basePath, 'subtitle', params);
     _resolvedIsThreeLine =
         TomCtr.boolVal(basePath, 'isThreeLine') ?? isThreeLine;
     _resolvedDense = dense ?? TomCtr.boolVal(basePath, 'dense');
@@ -663,6 +680,7 @@ class TomRadioListTile<T> extends TomToggleBase {
   TomRadioListTile({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -689,12 +707,18 @@ class TomRadioListTile<T> extends TomToggleBase {
     this.fillColor,
   }) {
     _resolvedTitle =
-        titleText ?? TomCtr.textOrFail(basePath, 'label', supersededBy: title);
+        titleText ??
+        TomCtr.textOrFail(
+          basePath,
+          'label',
+          supersededBy: title,
+          params: params,
+        );
     // Read only when no subtitle widget is given, and shown only when the
     // resource exists: a tile has no subtitle unless one is asked for.
     _resolvedSubtitle = subtitle != null
         ? null
-        : TomCtr.textOrNull(basePath, 'subtitle');
+        : TomCtr.textOrNull(basePath, 'subtitle', params);
     _resolvedActiveColor = activeColor ?? TomCtr.color(basePath, 'activeColor');
     _resolvedTileColor = tileColor ?? TomCtr.color(basePath, 'tileColor');
     _resolvedSelectedTileColor =
@@ -795,6 +819,7 @@ class TomToggleButtons extends TomToggleBase {
   TomToggleButtons({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -900,6 +925,7 @@ class TomCupertinoSwitch extends TomToggleBase {
   TomCupertinoSwitch({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -980,6 +1006,7 @@ class TomCupertinoCheckbox extends TomToggleBase {
   TomCupertinoCheckbox({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -1003,7 +1030,7 @@ class TomCupertinoCheckbox extends TomToggleBase {
     _resolvedCheckColor = checkColor ?? TomCtr.color(basePath, 'checkColor');
     _resolvedFocusColor = focusColor ?? TomCtr.color(basePath, 'focusColor');
     _resolvedSemanticLabel =
-        semanticLabel ?? TomCtr.textOrNull(basePath, 'semanticLabel');
+        semanticLabel ?? TomCtr.textOrNull(basePath, 'semanticLabel', params);
     _resolvedSide = side ?? _resolveBorderSide('side');
     _resolvedShape = shape ?? _resolveShapeBorder('shape') as OutlinedBorder?;
   }
@@ -1069,6 +1096,7 @@ class TomCupertinoRadio<T> extends TomToggleBase {
   TomCupertinoRadio({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,

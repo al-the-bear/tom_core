@@ -25,6 +25,7 @@ abstract class TomFormDateField extends TomField<DateTime> {
   TomFormDateField(
     super.tomId,
     super.initialValue, {
+    super.params,
     required this.firstDate,
     required this.lastDate,
     this.labelTextOverride,
@@ -49,9 +50,10 @@ abstract class TomFormDateField extends TomField<DateTime> {
        );
 
   String? get labelText =>
-      labelTextOverride ?? TomCtr.textOrNull(basePath, 'label');
+      labelTextOverride ?? TomCtr.textOrNull(basePath, 'label', params);
   String? get descriptionText =>
-      descriptionTextOverride ?? TomCtr.textOrNull(basePath, 'description');
+      descriptionTextOverride ??
+      TomCtr.textOrNull(basePath, 'description', params);
 
   String formatDate(DateTime d) =>
       '${d.year.toString().padLeft(4, '0')}-'
@@ -69,6 +71,7 @@ class TomFormDatePicker extends TomFormDateField
   TomFormDatePicker(
     super.tomId,
     super.initialValue, {
+    super.params,
     required super.firstDate,
     required super.lastDate,
     super.labelTextOverride,
@@ -90,11 +93,12 @@ class TomFormDatePicker extends TomFormDateField
   // picker tile. (Mirrors the same workaround on the Cupertino side.)
   @override
   String? get labelText =>
-      labelTextOverride ?? TomCtr.textOrNull(basePath, 'label');
+      labelTextOverride ?? TomCtr.textOrNull(basePath, 'label', params);
 
   @override
   String? get descriptionText =>
-      descriptionTextOverride ?? TomCtr.textOrNull(basePath, 'description');
+      descriptionTextOverride ??
+      TomCtr.textOrNull(basePath, 'description', params);
 
   @override
   TomFieldStyle resolveStyle(BuildContext context) {
@@ -183,6 +187,7 @@ class TomFormDateCalendar extends TomFormDateField
   TomFormDateCalendar(
     super.tomId,
     super.initialValue, {
+    super.params,
     required super.firstDate,
     required super.lastDate,
     super.labelTextOverride,
@@ -202,11 +207,12 @@ class TomFormDateCalendar extends TomFormDateField
   // standard delegation chain so anatomy renders the label.
   @override
   String? get labelText =>
-      labelTextOverride ?? TomCtr.textOrNull(basePath, 'label');
+      labelTextOverride ?? TomCtr.textOrNull(basePath, 'label', params);
 
   @override
   String? get descriptionText =>
-      descriptionTextOverride ?? TomCtr.textOrNull(basePath, 'description');
+      descriptionTextOverride ??
+      TomCtr.textOrNull(basePath, 'description', params);
 
   @override
   TomFieldStyle resolveStyle(BuildContext context) {
@@ -295,6 +301,7 @@ abstract class TomFormTimeField extends TomField<TimeOfDay> {
   TomFormTimeField(
     super.tomId,
     super.initialValue, {
+    super.params,
     this.labelTextOverride,
     this.descriptionTextOverride,
     super.form,
@@ -309,9 +316,10 @@ abstract class TomFormTimeField extends TomField<TimeOfDay> {
   });
 
   String? get labelText =>
-      labelTextOverride ?? TomCtr.textOrNull(basePath, 'label');
+      labelTextOverride ?? TomCtr.textOrNull(basePath, 'label', params);
   String? get descriptionText =>
-      descriptionTextOverride ?? TomCtr.textOrNull(basePath, 'description');
+      descriptionTextOverride ??
+      TomCtr.textOrNull(basePath, 'description', params);
 
   String formatTime(TimeOfDay t) =>
       '${t.hour.toString().padLeft(2, '0')}:'
@@ -324,6 +332,7 @@ class TomFormTimePicker extends TomFormTimeField
   TomFormTimePicker(
     super.tomId,
     super.initialValue, {
+    super.params,
     super.labelTextOverride,
     super.descriptionTextOverride,
     super.form,
@@ -341,11 +350,12 @@ class TomFormTimePicker extends TomFormTimeField
   // shadows.
   @override
   String? get labelText =>
-      labelTextOverride ?? TomCtr.textOrNull(basePath, 'label');
+      labelTextOverride ?? TomCtr.textOrNull(basePath, 'label', params);
 
   @override
   String? get descriptionText =>
-      descriptionTextOverride ?? TomCtr.textOrNull(basePath, 'description');
+      descriptionTextOverride ??
+      TomCtr.textOrNull(basePath, 'description', params);
 
   @override
   TomFieldStyle resolveStyle(BuildContext context) {
@@ -433,6 +443,7 @@ abstract class TomFormDateTimeField extends TomField<DateTime> {
   TomFormDateTimeField(
     super.tomId,
     super.initialValue, {
+    super.params,
     required this.firstDate,
     required this.lastDate,
     this.labelTextOverride,
@@ -457,9 +468,10 @@ abstract class TomFormDateTimeField extends TomField<DateTime> {
        );
 
   String? get labelText =>
-      labelTextOverride ?? TomCtr.textOrNull(basePath, 'label');
+      labelTextOverride ?? TomCtr.textOrNull(basePath, 'label', params);
   String? get descriptionText =>
-      descriptionTextOverride ?? TomCtr.textOrNull(basePath, 'description');
+      descriptionTextOverride ??
+      TomCtr.textOrNull(basePath, 'description', params);
 
   String formatDateTime(DateTime d) =>
       '${d.year.toString().padLeft(4, '0')}-'
@@ -475,6 +487,7 @@ class TomFormDateTimePicker extends TomFormDateTimeField
   TomFormDateTimePicker(
     super.tomId,
     super.initialValue, {
+    super.params,
     required super.firstDate,
     required super.lastDate,
     super.labelTextOverride,
@@ -494,11 +507,12 @@ class TomFormDateTimePicker extends TomFormDateTimeField
   // shadows.
   @override
   String? get labelText =>
-      labelTextOverride ?? TomCtr.textOrNull(basePath, 'label');
+      labelTextOverride ?? TomCtr.textOrNull(basePath, 'label', params);
 
   @override
   String? get descriptionText =>
-      descriptionTextOverride ?? TomCtr.textOrNull(basePath, 'description');
+      descriptionTextOverride ??
+      TomCtr.textOrNull(basePath, 'description', params);
 
   @override
   TomFieldStyle resolveStyle(BuildContext context) {
@@ -604,6 +618,7 @@ abstract class TomFormDateRangeField extends TomField<DateTimeRange> {
   TomFormDateRangeField(
     super.tomId,
     super.initialValue, {
+    super.params,
     required this.firstDate,
     required this.lastDate,
     this.labelTextOverride,
@@ -629,9 +644,10 @@ abstract class TomFormDateRangeField extends TomField<DateTimeRange> {
        );
 
   String? get labelText =>
-      labelTextOverride ?? TomCtr.textOrNull(basePath, 'label');
+      labelTextOverride ?? TomCtr.textOrNull(basePath, 'label', params);
   String? get descriptionText =>
-      descriptionTextOverride ?? TomCtr.textOrNull(basePath, 'description');
+      descriptionTextOverride ??
+      TomCtr.textOrNull(basePath, 'description', params);
 
   String formatRange(DateTimeRange r) =>
       '${_dateOnly(r.start)}  →  ${_dateOnly(r.end)}';
@@ -648,6 +664,7 @@ class TomFormDateRangePicker extends TomFormDateRangeField
   TomFormDateRangePicker(
     super.tomId,
     super.initialValue, {
+    super.params,
     required super.firstDate,
     required super.lastDate,
     super.labelTextOverride,
@@ -667,11 +684,12 @@ class TomFormDateRangePicker extends TomFormDateRangeField
   // shadows.
   @override
   String? get labelText =>
-      labelTextOverride ?? TomCtr.textOrNull(basePath, 'label');
+      labelTextOverride ?? TomCtr.textOrNull(basePath, 'label', params);
 
   @override
   String? get descriptionText =>
-      descriptionTextOverride ?? TomCtr.textOrNull(basePath, 'description');
+      descriptionTextOverride ??
+      TomCtr.textOrNull(basePath, 'description', params);
 
   @override
   TomFieldStyle resolveStyle(BuildContext context) {
@@ -784,6 +802,7 @@ abstract class TomFormTimeRangeField extends TomField<TomTimeOfDayRange> {
   TomFormTimeRangeField(
     super.tomId,
     super.initialValue, {
+    super.params,
     this.labelTextOverride,
     this.descriptionTextOverride,
     super.form,
@@ -798,9 +817,10 @@ abstract class TomFormTimeRangeField extends TomField<TomTimeOfDayRange> {
   });
 
   String? get labelText =>
-      labelTextOverride ?? TomCtr.textOrNull(basePath, 'label');
+      labelTextOverride ?? TomCtr.textOrNull(basePath, 'label', params);
   String? get descriptionText =>
-      descriptionTextOverride ?? TomCtr.textOrNull(basePath, 'description');
+      descriptionTextOverride ??
+      TomCtr.textOrNull(basePath, 'description', params);
 
   String formatTime(TimeOfDay t) =>
       '${t.hour.toString().padLeft(2, '0')}:'
@@ -827,6 +847,7 @@ abstract class TomFormDateTimeRangeField extends TomField<DateTimeRange> {
   TomFormDateTimeRangeField(
     super.tomId,
     super.initialValue, {
+    super.params,
     required this.firstDate,
     required this.lastDate,
     this.labelTextOverride,
@@ -843,9 +864,10 @@ abstract class TomFormDateTimeRangeField extends TomField<DateTimeRange> {
   });
 
   String? get labelText =>
-      labelTextOverride ?? TomCtr.textOrNull(basePath, 'label');
+      labelTextOverride ?? TomCtr.textOrNull(basePath, 'label', params);
   String? get descriptionText =>
-      descriptionTextOverride ?? TomCtr.textOrNull(basePath, 'description');
+      descriptionTextOverride ??
+      TomCtr.textOrNull(basePath, 'description', params);
 
   String formatDateTime(DateTime d) =>
       '${d.year.toString().padLeft(4, '0')}-'
@@ -879,6 +901,7 @@ class TomFormDateTextInput extends TomFormDateField
   TomFormDateTextInput(
     super.tomId,
     super.initialValue, {
+    super.params,
     required super.firstDate,
     required super.lastDate,
     this.format,
@@ -897,11 +920,12 @@ class TomFormDateTextInput extends TomFormDateField
 
   @override
   String? get labelText =>
-      labelTextOverride ?? TomCtr.textOrNull(basePath, 'label');
+      labelTextOverride ?? TomCtr.textOrNull(basePath, 'label', params);
 
   @override
   String? get descriptionText =>
-      descriptionTextOverride ?? TomCtr.textOrNull(basePath, 'description');
+      descriptionTextOverride ??
+      TomCtr.textOrNull(basePath, 'description', params);
 
   /// Resolves the effective format: resource → constructor param → ISO default.
   TomDateTimeFormat get resolvedFormat {
@@ -916,7 +940,8 @@ class TomFormDateTextInput extends TomFormDateField
   ///   2. [TomDateTimeFormat.displayPattern] on the resolved format
   ///   3. [TomDateTimeFormat.pattern] (fallback)
   String get resolvedHintText =>
-      TomCtr.textOrNull(basePath, 'dateHint') ?? resolvedFormat.hintText;
+      TomCtr.textOrNull(basePath, 'dateHint', params) ??
+      resolvedFormat.hintText;
 
   @override
   TomFieldStyle resolveStyle(BuildContext context) {
@@ -1100,6 +1125,7 @@ class TomFormTimeTextInput extends TomFormTimeField
   TomFormTimeTextInput(
     super.tomId,
     super.initialValue, {
+    super.params,
     this.format,
     super.labelTextOverride,
     super.descriptionTextOverride,
@@ -1116,11 +1142,12 @@ class TomFormTimeTextInput extends TomFormTimeField
 
   @override
   String? get labelText =>
-      labelTextOverride ?? TomCtr.textOrNull(basePath, 'label');
+      labelTextOverride ?? TomCtr.textOrNull(basePath, 'label', params);
 
   @override
   String? get descriptionText =>
-      descriptionTextOverride ?? TomCtr.textOrNull(basePath, 'description');
+      descriptionTextOverride ??
+      TomCtr.textOrNull(basePath, 'description', params);
 
   /// Resolves the effective format: resource → constructor param → 24 h default.
   TomDateTimeFormat get resolvedFormat {
@@ -1135,7 +1162,8 @@ class TomFormTimeTextInput extends TomFormTimeField
   ///   2. [TomDateTimeFormat.displayPattern] on the resolved format
   ///   3. [TomDateTimeFormat.pattern] (fallback)
   String get resolvedHintText =>
-      TomCtr.textOrNull(basePath, 'timeHint') ?? resolvedFormat.hintText;
+      TomCtr.textOrNull(basePath, 'timeHint', params) ??
+      resolvedFormat.hintText;
 
   @override
   TomFieldStyle resolveStyle(BuildContext context) {
@@ -1309,6 +1337,7 @@ class TomFormDateTimeTextInput extends TomFormDateTimeField
   TomFormDateTimeTextInput(
     super.tomId,
     super.initialValue, {
+    super.params,
     required super.firstDate,
     required super.lastDate,
     this.format,
@@ -1327,11 +1356,12 @@ class TomFormDateTimeTextInput extends TomFormDateTimeField
 
   @override
   String? get labelText =>
-      labelTextOverride ?? TomCtr.textOrNull(basePath, 'label');
+      labelTextOverride ?? TomCtr.textOrNull(basePath, 'label', params);
 
   @override
   String? get descriptionText =>
-      descriptionTextOverride ?? TomCtr.textOrNull(basePath, 'description');
+      descriptionTextOverride ??
+      TomCtr.textOrNull(basePath, 'description', params);
 
   /// Resolves the effective format: resource → constructor param → ISO default.
   TomDateTimeFormat get resolvedFormat {
@@ -1346,7 +1376,8 @@ class TomFormDateTimeTextInput extends TomFormDateTimeField
   ///   2. [TomDateTimeFormat.displayPattern] on the resolved format
   ///   3. [TomDateTimeFormat.pattern] (fallback)
   String get resolvedHintText =>
-      TomCtr.textOrNull(basePath, 'dateTimeHint') ?? resolvedFormat.hintText;
+      TomCtr.textOrNull(basePath, 'dateTimeHint', params) ??
+      resolvedFormat.hintText;
 
   @override
   TomFieldStyle resolveStyle(BuildContext context) {

@@ -34,6 +34,7 @@ abstract class TomFormDoubleField extends TomField<double> {
   TomFormDoubleField(
     super.tomId,
     super.initialValue, {
+    super.params,
     this.labelTextOverride,
     this.hintTextOverride,
     this.descriptionTextOverride,
@@ -57,11 +58,12 @@ abstract class TomFormDoubleField extends TomField<double> {
        );
 
   String? get labelText =>
-      labelTextOverride ?? TomCtr.textOrNull(basePath, 'label');
+      labelTextOverride ?? TomCtr.textOrNull(basePath, 'label', params);
   String? get hintText =>
-      hintTextOverride ?? TomCtr.textOrNull(basePath, 'hint');
+      hintTextOverride ?? TomCtr.textOrNull(basePath, 'hint', params);
   String? get descriptionText =>
-      descriptionTextOverride ?? TomCtr.textOrNull(basePath, 'description');
+      descriptionTextOverride ??
+      TomCtr.textOrNull(basePath, 'description', params);
 }
 
 // ---------------------------------------------------------------------------
@@ -80,6 +82,7 @@ class TomFormDoubleInput extends TomFormDoubleField
   TomFormDoubleInput(
     super.tomId,
     super.initialValue, {
+    super.params,
     this.decimals,
     super.labelTextOverride,
     super.hintTextOverride,
@@ -101,11 +104,12 @@ class TomFormDoubleInput extends TomFormDoubleField
 
   @override
   String? get labelText =>
-      labelTextOverride ?? TomCtr.textOrNull(basePath, 'label');
+      labelTextOverride ?? TomCtr.textOrNull(basePath, 'label', params);
 
   @override
   String? get descriptionText =>
-      descriptionTextOverride ?? TomCtr.textOrNull(basePath, 'description');
+      descriptionTextOverride ??
+      TomCtr.textOrNull(basePath, 'description', params);
 
   @override
   Widget get widget => TomFieldWidgetAdapter(
@@ -226,6 +230,7 @@ class TomFormCurrencyDoubleInput extends TomFormDoubleField
   TomFormCurrencyDoubleInput(
     super.tomId,
     super.initialValue, {
+    super.params,
     this.locale,
     this.currencyCode,
     super.labelTextOverride,
@@ -246,11 +251,12 @@ class TomFormCurrencyDoubleInput extends TomFormDoubleField
 
   @override
   String? get labelText =>
-      labelTextOverride ?? TomCtr.textOrNull(basePath, 'label');
+      labelTextOverride ?? TomCtr.textOrNull(basePath, 'label', params);
 
   @override
   String? get descriptionText =>
-      descriptionTextOverride ?? TomCtr.textOrNull(basePath, 'description');
+      descriptionTextOverride ??
+      TomCtr.textOrNull(basePath, 'description', params);
 
   /// Currency formatting profile derived from [locale] / [currencyCode].
   /// Without `intl`, we ship a minimal table covering the common cases
@@ -434,6 +440,7 @@ class TomFormPercentDoubleInput extends TomFormDoubleField
   TomFormPercentDoubleInput(
     super.tomId,
     super.initialValue, {
+    super.params,
     this.decimals = 1,
     super.labelTextOverride,
     super.hintTextOverride,
@@ -451,11 +458,12 @@ class TomFormPercentDoubleInput extends TomFormDoubleField
 
   @override
   String? get labelText =>
-      labelTextOverride ?? TomCtr.textOrNull(basePath, 'label');
+      labelTextOverride ?? TomCtr.textOrNull(basePath, 'label', params);
 
   @override
   String? get descriptionText =>
-      descriptionTextOverride ?? TomCtr.textOrNull(basePath, 'description');
+      descriptionTextOverride ??
+      TomCtr.textOrNull(basePath, 'description', params);
 
   @override
   Widget get widget => TomFieldWidgetAdapter(
@@ -571,6 +579,7 @@ class TomFormDoubleSlider extends TomFormDoubleField
   TomFormDoubleSlider(
     super.tomId,
     super.initialValue, {
+    super.params,
     required this.min,
     required this.max,
     this.divisions,

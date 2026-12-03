@@ -357,6 +357,7 @@ separate, longer debounce for `TomSlowValidator`s), the optional action icon, an
 | `isSlowValidationPending` | `bool get isSlowValidationPending` |  |
 | `obscureText` | `bool obscureText` |  |
 | `onActionIconPressed` | `final VoidCallback? onActionIconPressed` | Callback invoked when the action icon is tapped. |
+| `params` | `final Map<String, Object?>? params` | The parameters its texts from resources are rendered with (`${name}`); a value may be a function without arguments, called when a text reads it. |
 | `reset` | `void reset()` | Reset to initial value and reset validation to pristine. |
 | `resolveEffectiveAuth` | `TomAuthState resolveEffectiveAuth()` | Resolve the effective authorization state for this field. |
 | `resolvedErrorMessage` | `String get resolvedErrorMessage` | Translates the field's current [TomValidationError] to a human-readable string, or returns an empty string when the field has no error. |

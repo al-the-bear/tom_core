@@ -22,6 +22,7 @@ abstract class TomFormDurationField extends TomField<Duration> {
   TomFormDurationField(
     super.tomId,
     super.initialValue, {
+    super.params,
     this.labelTextOverride,
     this.descriptionTextOverride,
     super.form,
@@ -36,9 +37,10 @@ abstract class TomFormDurationField extends TomField<Duration> {
   });
 
   String? get labelText =>
-      labelTextOverride ?? TomCtr.textOrNull(basePath, 'label');
+      labelTextOverride ?? TomCtr.textOrNull(basePath, 'label', params);
   String? get descriptionText =>
-      descriptionTextOverride ?? TomCtr.textOrNull(basePath, 'description');
+      descriptionTextOverride ??
+      TomCtr.textOrNull(basePath, 'description', params);
 }
 
 // ---------------------------------------------------------------------------
@@ -54,6 +56,7 @@ class TomFormDurationInput extends TomFormDurationField
   TomFormDurationInput(
     super.tomId,
     super.initialValue, {
+    super.params,
     this.maxHours = 99,
     super.labelTextOverride,
     super.descriptionTextOverride,

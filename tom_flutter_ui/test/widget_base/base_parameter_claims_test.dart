@@ -77,14 +77,15 @@ void main() {
   );
 
   group('base parameter claims', () {
-    test('tcinc807-01: the family base takes key plus the five policy '
-        'parameters', () {
+    test('tcinc807-01: the family base takes key, the text parameters and '
+        'the five policy parameters', () {
       // The one place the list is written down twice — here and in the
       // constructor — because a derived list that derives from itself checks
       // nothing. Every other assertion in this file reads `baseParameters`.
       expect(baseParameters, [
         'key',
         'tomId',
+        'params',
         'tomGroup',
         'scope',
         'authorizer',
@@ -120,7 +121,7 @@ void main() {
       );
     });
 
-    test('tcinc807-04: TomWidgetMixin exposes the five non-key members', () {
+    test('tcinc807-04: TomWidgetMixin exposes the six non-key members', () {
       // The kit's second route to the widget surface. `key` is Flutter's, so
       // the mixin has nothing to say about it; the other five it must declare
       // itself, or the seventeen widgets that use it accept less than the 273
@@ -164,7 +165,10 @@ void main() {
               .listSync(recursive: true)
               .whereType<File>()
               .where((f) => f.path.endsWith('.md'))
-              .where((f) => !f.path.contains('/build/'))) {
+              .where((f) => !f.path.contains('/build/'))
+              // The changelog records what was true when each entry was
+              // written; an old entry's count is history, not a claim.
+              .where((f) => !f.path.endsWith('CHANGELOG.md'))) {
         for (final m in claim.allMatches(file.readAsStringSync())) {
           found++;
           expect(

@@ -126,6 +126,7 @@ class TomCupertinoFormDatePicker extends TomFormDateField
   TomCupertinoFormDatePicker(
     super.tomId,
     super.initialValue, {
+    super.params,
     required super.firstDate,
     required super.lastDate,
     super.labelTextOverride,
@@ -147,11 +148,12 @@ class TomCupertinoFormDatePicker extends TomFormDateField
   // picker tile.
   @override
   String? get labelText =>
-      labelTextOverride ?? TomCtr.textOrNull(basePath, 'label');
+      labelTextOverride ?? TomCtr.textOrNull(basePath, 'label', params);
 
   @override
   String? get descriptionText =>
-      descriptionTextOverride ?? TomCtr.textOrNull(basePath, 'description');
+      descriptionTextOverride ??
+      TomCtr.textOrNull(basePath, 'description', params);
 
   @override
   TomFieldStyle resolveStyle(BuildContext context) {
@@ -245,6 +247,7 @@ class TomCupertinoFormTimePicker extends TomFormTimeField
   TomCupertinoFormTimePicker(
     super.tomId,
     super.initialValue, {
+    super.params,
     super.labelTextOverride,
     super.descriptionTextOverride,
     super.form,
@@ -260,11 +263,12 @@ class TomCupertinoFormTimePicker extends TomFormTimeField
 
   @override
   String? get labelText =>
-      labelTextOverride ?? TomCtr.textOrNull(basePath, 'label');
+      labelTextOverride ?? TomCtr.textOrNull(basePath, 'label', params);
 
   @override
   String? get descriptionText =>
-      descriptionTextOverride ?? TomCtr.textOrNull(basePath, 'description');
+      descriptionTextOverride ??
+      TomCtr.textOrNull(basePath, 'description', params);
 
   @override
   TomFieldStyle resolveStyle(BuildContext context) {
@@ -358,6 +362,7 @@ class TomCupertinoFormDateTimePicker extends TomFormDateTimeField
   TomCupertinoFormDateTimePicker(
     super.tomId,
     super.initialValue, {
+    super.params,
     required super.firstDate,
     required super.lastDate,
     super.labelTextOverride,
@@ -375,11 +380,12 @@ class TomCupertinoFormDateTimePicker extends TomFormDateTimeField
 
   @override
   String? get labelText =>
-      labelTextOverride ?? TomCtr.textOrNull(basePath, 'label');
+      labelTextOverride ?? TomCtr.textOrNull(basePath, 'label', params);
 
   @override
   String? get descriptionText =>
-      descriptionTextOverride ?? TomCtr.textOrNull(basePath, 'description');
+      descriptionTextOverride ??
+      TomCtr.textOrNull(basePath, 'description', params);
 
   @override
   TomFieldStyle resolveStyle(BuildContext context) {
@@ -479,6 +485,7 @@ class TomCupertinoFormDurationPicker extends TomFormDurationField
   TomCupertinoFormDurationPicker(
     super.tomId,
     super.initialValue, {
+    super.params,
     this.mode = CupertinoTimerPickerMode.hm,
     this.minuteInterval = 1,
     super.labelTextOverride,
@@ -496,11 +503,12 @@ class TomCupertinoFormDurationPicker extends TomFormDurationField
 
   @override
   String? get labelText =>
-      labelTextOverride ?? TomCtr.textOrNull(basePath, 'label');
+      labelTextOverride ?? TomCtr.textOrNull(basePath, 'label', params);
 
   @override
   String? get descriptionText =>
-      descriptionTextOverride ?? TomCtr.textOrNull(basePath, 'description');
+      descriptionTextOverride ??
+      TomCtr.textOrNull(basePath, 'description', params);
 
   @override
   TomFieldStyle resolveStyle(BuildContext context) {
@@ -610,6 +618,7 @@ class TomCupertinoFormDateRangePicker extends TomFormDateRangeField
   TomCupertinoFormDateRangePicker(
     super.tomId,
     super.initialValue, {
+    super.params,
     required super.firstDate,
     required super.lastDate,
     super.labelTextOverride,
@@ -627,11 +636,12 @@ class TomCupertinoFormDateRangePicker extends TomFormDateRangeField
 
   @override
   String? get labelText =>
-      labelTextOverride ?? TomCtr.textOrNull(basePath, 'label');
+      labelTextOverride ?? TomCtr.textOrNull(basePath, 'label', params);
 
   @override
   String? get descriptionText =>
-      descriptionTextOverride ?? TomCtr.textOrNull(basePath, 'description');
+      descriptionTextOverride ??
+      TomCtr.textOrNull(basePath, 'description', params);
 
   @override
   TomFieldStyle resolveStyle(BuildContext context) {

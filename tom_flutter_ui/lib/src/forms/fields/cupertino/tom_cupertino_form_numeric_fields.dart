@@ -49,6 +49,7 @@ class TomCupertinoFormIntInput extends TomFormIntField
   TomCupertinoFormIntInput(
     super.tomId,
     super.initialValue, {
+    super.params,
     super.labelTextOverride,
     super.hintTextOverride,
     super.descriptionTextOverride,
@@ -69,11 +70,12 @@ class TomCupertinoFormIntInput extends TomFormIntField
 
   @override
   String? get labelText =>
-      labelTextOverride ?? TomCtr.textOrNull(basePath, 'label');
+      labelTextOverride ?? TomCtr.textOrNull(basePath, 'label', params);
 
   @override
   String? get descriptionText =>
-      descriptionTextOverride ?? TomCtr.textOrNull(basePath, 'description');
+      descriptionTextOverride ??
+      TomCtr.textOrNull(basePath, 'description', params);
 
   @override
   Widget get widget => TomFieldWidgetAdapter(
@@ -199,6 +201,7 @@ class TomCupertinoFormIntPicker extends TomFormIntField
   TomCupertinoFormIntPicker(
     super.tomId,
     super.initialValue, {
+    super.params,
     required this.min,
     required this.max,
     this.step = 1,
@@ -226,11 +229,12 @@ class TomCupertinoFormIntPicker extends TomFormIntField
   // the label above the picker tile.
   @override
   String? get labelText =>
-      labelTextOverride ?? TomCtr.textOrNull(basePath, 'label');
+      labelTextOverride ?? TomCtr.textOrNull(basePath, 'label', params);
 
   @override
   String? get descriptionText =>
-      descriptionTextOverride ?? TomCtr.textOrNull(basePath, 'description');
+      descriptionTextOverride ??
+      TomCtr.textOrNull(basePath, 'description', params);
 
   @override
   TomFieldStyle resolveStyle(BuildContext context) {
@@ -399,6 +403,7 @@ class TomCupertinoFormDoubleInput extends TomFormDoubleField
   TomCupertinoFormDoubleInput(
     super.tomId,
     super.initialValue, {
+    super.params,
     this.decimals,
     super.labelTextOverride,
     super.hintTextOverride,
@@ -420,11 +425,12 @@ class TomCupertinoFormDoubleInput extends TomFormDoubleField
 
   @override
   String? get labelText =>
-      labelTextOverride ?? TomCtr.textOrNull(basePath, 'label');
+      labelTextOverride ?? TomCtr.textOrNull(basePath, 'label', params);
 
   @override
   String? get descriptionText =>
-      descriptionTextOverride ?? TomCtr.textOrNull(basePath, 'description');
+      descriptionTextOverride ??
+      TomCtr.textOrNull(basePath, 'description', params);
 
   @override
   Widget get widget => TomFieldWidgetAdapter(
@@ -557,6 +563,7 @@ class TomCupertinoFormCurrencyDoubleInput extends TomFormDoubleField
   TomCupertinoFormCurrencyDoubleInput(
     super.tomId,
     super.initialValue, {
+    super.params,
     this.locale,
     this.currencyCode,
     super.labelTextOverride,
@@ -577,11 +584,12 @@ class TomCupertinoFormCurrencyDoubleInput extends TomFormDoubleField
 
   @override
   String? get labelText =>
-      labelTextOverride ?? TomCtr.textOrNull(basePath, 'label');
+      labelTextOverride ?? TomCtr.textOrNull(basePath, 'label', params);
 
   @override
   String? get descriptionText =>
-      descriptionTextOverride ?? TomCtr.textOrNull(basePath, 'description');
+      descriptionTextOverride ??
+      TomCtr.textOrNull(basePath, 'description', params);
 
   /// Reuses the same lightweight `TomCurrencyFormatProfile` shipped with
   /// [TomFormCurrencyDoubleInput] so Cupertino renders identical numbers.

@@ -41,6 +41,7 @@ class TomCard extends TomContainerBase {
   TomCard({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -140,6 +141,7 @@ class TomExpansionTile extends TomContainerBase {
   TomExpansionTile({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -173,7 +175,13 @@ class TomExpansionTile extends TomContainerBase {
          scope: scope,
        ).wrap1n(onExpansionChanged) {
     _resolvedTitle =
-        titleText ?? TomCtr.textOrFail(basePath, 'label', supersededBy: title);
+        titleText ??
+        TomCtr.textOrFail(
+          basePath,
+          'label',
+          supersededBy: title,
+          params: params,
+        );
     _resolvedBackgroundColor =
         backgroundColor ?? TomCtr.color(basePath, 'backgroundColor');
     _resolvedCollapsedBackgroundColor =
@@ -278,6 +286,7 @@ class TomScaffold extends TomContainerBase {
   TomScaffold({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -397,6 +406,7 @@ class TomAppBar extends TomContainerBase implements PreferredSizeWidget {
   TomAppBar({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -442,7 +452,8 @@ class TomAppBar extends TomContainerBase implements PreferredSizeWidget {
   @override
   Widget buildContent(BuildContext context) {
     final resolvedTitle =
-        titleText ?? (tomId != null ? TomCtr.text(basePath, 'label') : null);
+        titleText ??
+        (tomId != null ? TomCtr.text(basePath, 'label', params) : null);
     final effectiveTitle =
         title ?? (resolvedTitle != null ? Text(resolvedTitle) : null);
 
@@ -566,6 +577,7 @@ class TomBottomAppBar extends TomContainerBase {
   TomBottomAppBar({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -629,6 +641,7 @@ class TomDivider extends TomContainerBase {
   TomDivider({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -693,6 +706,7 @@ class TomContainer extends TomContainerBase {
   TomContainer({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -795,6 +809,7 @@ class TomColumn extends TomContainerBase {
   TomColumn({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -839,6 +854,7 @@ class TomRow extends TomContainerBase {
   TomRow({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -890,6 +906,7 @@ class TomWrap extends TomContainerBase {
   TomWrap({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -941,6 +958,7 @@ class TomStack extends TomContainerBase {
   TomStack({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -985,6 +1003,7 @@ class TomIndexedStack extends TomContainerBase {
   TomIndexedStack({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -1028,6 +1047,7 @@ class TomSizedBox extends TomContainerBase {
   TomSizedBox({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -1058,6 +1078,7 @@ class TomConstrainedBox extends TomContainerBase {
   TomConstrainedBox({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -1083,6 +1104,7 @@ class TomPadding extends TomContainerBase {
   TomPadding({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -1112,6 +1134,7 @@ class TomCenter extends TomContainerBase {
   TomCenter({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -1150,6 +1173,7 @@ class TomAlign extends TomContainerBase {
   TomAlign({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -1184,6 +1208,7 @@ class TomAspectRatio extends TomContainerBase {
   TomAspectRatio({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -1208,6 +1233,7 @@ class TomFittedBox extends TomContainerBase {
   TomFittedBox({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -1243,6 +1269,7 @@ class TomFractionallySizedBox extends TomContainerBase {
   TomFractionallySizedBox({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -1276,6 +1303,7 @@ class TomIntrinsicHeight extends TomContainerBase {
   TomIntrinsicHeight({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -1302,6 +1330,7 @@ class TomIntrinsicWidth extends TomContainerBase {
   TomIntrinsicWidth({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -1352,6 +1381,7 @@ class TomMaterial extends TomContainerBase {
   TomMaterial({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -1421,6 +1451,7 @@ class TomDecoratedBox extends TomContainerBase {
   TomDecoratedBox({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -1450,6 +1481,7 @@ class TomClipRRect extends TomContainerBase {
   TomClipRRect({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -1480,6 +1512,7 @@ class TomClipOval extends TomContainerBase {
   TomClipOval({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -1504,6 +1537,7 @@ class TomClipRect extends TomContainerBase {
   TomClipRect({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -1581,6 +1615,7 @@ class TomSliverAppBar extends TomContainerBase {
   TomSliverAppBar({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -1621,7 +1656,13 @@ class TomSliverAppBar extends TomContainerBase {
     this.clipBehavior,
   }) {
     _resolvedTitle =
-        titleText ?? TomCtr.textOrFail(basePath, 'label', supersededBy: title);
+        titleText ??
+        TomCtr.textOrFail(
+          basePath,
+          'label',
+          supersededBy: title,
+          params: params,
+        );
     _resolvedElevation = elevation ?? TomCtr.doubleVal(basePath, 'elevation');
     _resolvedScrolledUnderElevation =
         scrolledUnderElevation ??
@@ -1712,6 +1753,7 @@ class TomSliverToBoxAdapter extends TomContainerBase {
   TomSliverToBoxAdapter({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -1732,6 +1774,7 @@ class TomSliverList extends TomContainerBase {
   TomSliverList({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -1753,6 +1796,7 @@ class TomSliverGrid extends TomContainerBase {
   TomSliverGrid({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -1776,6 +1820,7 @@ class TomSliverFillRemaining extends TomContainerBase {
   TomSliverFillRemaining({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -1820,6 +1865,7 @@ class TomCustomScrollView extends TomContainerBase {
   TomCustomScrollView({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -1892,6 +1938,7 @@ class TomCustomScrollView extends TomContainerBase {
 class TomExpansionPanel {
   /// Tom ID for resource resolution and authorization.
   final String? tomId;
+  final Map<String, Object?>? params;
 
   /// Optional group membership.
   final TomAuthorizationGroup? tomGroup;
@@ -1928,6 +1975,7 @@ class TomExpansionPanel {
 
   TomExpansionPanel({
     this.tomId,
+    this.params,
     this.tomGroup,
     this.scope,
     this.authorizer,
@@ -1998,6 +2046,7 @@ class TomExpansionPanelList extends TomContainerBase {
   TomExpansionPanelList({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -2055,6 +2104,7 @@ class TomInk extends TomContainerBase {
   TomInk({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -2120,6 +2170,8 @@ class TomInk extends TomContainerBase {
 class TomExpanded extends Expanded with TomWidgetMixin {
   @override
   final String? tomId;
+  @override
+  final Map<String, Object?>? params;
 
   @override
   final TomAuthorizationGroup? tomGroup;
@@ -2139,6 +2191,7 @@ class TomExpanded extends Expanded with TomWidgetMixin {
   /// Creates a Tom Expanded widget with optional resource resolution.
   TomExpanded({
     this.tomId,
+    this.params,
     this.tomGroup,
     this.scope,
     this.authorizer,
@@ -2154,6 +2207,7 @@ class TomExpanded extends Expanded with TomWidgetMixin {
                TomCtr.childTomId(tomId, 'child'),
                scope,
                tomGroup,
+               params,
              ),
        );
 
@@ -2182,6 +2236,8 @@ class TomExpanded extends Expanded with TomWidgetMixin {
 class TomFlexible extends Flexible with TomWidgetMixin {
   @override
   final String? tomId;
+  @override
+  final Map<String, Object?>? params;
 
   @override
   final TomAuthorizationGroup? tomGroup;
@@ -2201,6 +2257,7 @@ class TomFlexible extends Flexible with TomWidgetMixin {
   /// Creates a Tom Flexible widget with optional resource resolution.
   TomFlexible({
     this.tomId,
+    this.params,
     this.tomGroup,
     this.scope,
     this.authorizer,
@@ -2217,6 +2274,7 @@ class TomFlexible extends Flexible with TomWidgetMixin {
                TomCtr.childTomId(tomId, 'child'),
                scope,
                tomGroup,
+               params,
              ),
        );
 
@@ -2241,6 +2299,8 @@ class TomFlexible extends Flexible with TomWidgetMixin {
 class TomSpacer extends Spacer with TomWidgetMixin {
   @override
   final String? tomId;
+  @override
+  final Map<String, Object?>? params;
 
   @override
   final TomAuthorizationGroup? tomGroup;
@@ -2260,6 +2320,7 @@ class TomSpacer extends Spacer with TomWidgetMixin {
   /// Creates a Tom Spacer widget.
   TomSpacer({
     this.tomId,
+    this.params,
     this.tomGroup,
     this.scope,
     this.authorizer,
@@ -2307,6 +2368,7 @@ class TomPositioned extends TomContainerBase {
   TomPositioned({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -2326,6 +2388,7 @@ class TomPositioned extends TomContainerBase {
   TomPositioned.fill({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -2387,6 +2450,7 @@ class TomPositionedDirectional extends TomContainerBase {
   TomPositionedDirectional({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -2430,6 +2494,8 @@ class TomPositionedDirectional extends TomContainerBase {
 class TomTableCell extends TableCell with TomWidgetMixin {
   @override
   final String? tomId;
+  @override
+  final Map<String, Object?>? params;
 
   @override
   final TomAuthorizationGroup? tomGroup;
@@ -2449,6 +2515,7 @@ class TomTableCell extends TableCell with TomWidgetMixin {
   /// Creates a Tom TableCell widget with optional resource resolution.
   TomTableCell({
     this.tomId,
+    this.params,
     this.tomGroup,
     this.scope,
     this.authorizer,
@@ -2464,6 +2531,7 @@ class TomTableCell extends TableCell with TomWidgetMixin {
                TomCtr.childTomId(tomId, 'child'),
                scope,
                tomGroup,
+               params,
              ),
        );
 
@@ -2491,6 +2559,7 @@ class TomSafeArea extends TomContainerBase {
   TomSafeArea({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -2541,6 +2610,7 @@ class TomSingleChildScrollView extends TomContainerBase {
   TomSingleChildScrollView({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -2611,6 +2681,7 @@ class TomCarouselView extends TomContainerBase {
   TomCarouselView({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -2677,6 +2748,7 @@ class TomVisibility extends TomContainerBase {
   TomVisibility({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -2719,6 +2791,7 @@ class TomOffstage extends TomContainerBase {
   TomOffstage({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -2750,6 +2823,7 @@ class TomCupertinoPageScaffold extends TomContainerBase {
   TomCupertinoPageScaffold({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -2791,6 +2865,7 @@ class TomCupertinoTabScaffold extends TomContainerBase {
   TomCupertinoTabScaffold({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -2835,6 +2910,7 @@ class TomCupertinoFormRow extends TomContainerBase {
   TomCupertinoFormRow({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -2880,6 +2956,7 @@ class TomCupertinoFormSection extends TomContainerBase {
   TomCupertinoFormSection({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -2951,6 +3028,7 @@ class TomNestedScrollView extends TomContainerBase {
   TomNestedScrollView({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -3023,6 +3101,7 @@ class TomScrollbar extends TomContainerBase {
   TomScrollbar({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -3083,6 +3162,7 @@ class TomCupertinoScrollbar extends TomContainerBase {
   TomCupertinoScrollbar({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -3149,6 +3229,7 @@ class TomDraggableScrollableSheet extends TomContainerBase {
   TomDraggableScrollableSheet({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -3231,6 +3312,7 @@ class TomInteractiveViewer extends TomContainerBase {
   TomInteractiveViewer({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -3327,6 +3409,7 @@ class TomClipPath extends TomContainerBase {
   TomClipPath({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -3355,6 +3438,7 @@ class TomColoredBox extends TomContainerBase {
   TomColoredBox({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -3385,6 +3469,7 @@ class TomOpacity extends TomContainerBase {
   TomOpacity({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -3424,6 +3509,7 @@ class TomTransform extends TomContainerBase {
   TomTransform({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -3472,6 +3558,7 @@ class TomRotatedBox extends TomContainerBase {
   TomRotatedBox({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -3508,6 +3595,7 @@ class TomOverflowBar extends TomContainerBase {
   TomOverflowBar({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -3561,6 +3649,7 @@ class TomOverflowBox extends TomContainerBase {
   TomOverflowBox({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -3609,6 +3698,7 @@ class TomSizedOverflowBox extends TomContainerBase {
   TomSizedOverflowBox({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -3637,6 +3727,7 @@ class TomUnconstrainedBox extends TomContainerBase {
   TomUnconstrainedBox({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -3674,6 +3765,7 @@ class TomConstraintsTransformBox extends TomContainerBase {
   TomConstraintsTransformBox({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -3714,6 +3806,7 @@ class TomLimitedBox extends TomContainerBase {
   TomLimitedBox({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -3752,6 +3845,7 @@ class TomBaseline extends TomContainerBase {
   TomBaseline({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -3787,6 +3881,7 @@ class TomListBody extends TomContainerBase {
   TomListBody({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -3819,6 +3914,7 @@ class TomFlow extends TomContainerBase {
   TomFlow({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -3850,6 +3946,7 @@ class TomCustomMultiChildLayout extends TomContainerBase {
   TomCustomMultiChildLayout({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -3874,6 +3971,7 @@ class TomCustomSingleChildLayout extends TomContainerBase {
   TomCustomSingleChildLayout({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -3906,6 +4004,7 @@ class TomCustomPaint extends TomContainerBase {
   TomCustomPaint({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -3959,6 +4058,7 @@ class TomPhysicalModel extends TomContainerBase {
   TomPhysicalModel({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -4019,6 +4119,7 @@ class TomPhysicalShape extends TomContainerBase {
   TomPhysicalShape({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -4066,6 +4167,7 @@ class TomFractionalTranslation extends TomContainerBase {
   TomFractionalTranslation({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -4101,6 +4203,7 @@ class TomGridTile extends TomContainerBase {
   TomGridTile({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -4132,6 +4235,7 @@ class TomGridTileBar extends TomContainerBase {
   TomGridTileBar({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -4178,6 +4282,7 @@ class TomCupertinoExpansionTile extends TomContainerBase {
   TomCupertinoExpansionTile({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -4189,7 +4294,13 @@ class TomCupertinoExpansionTile extends TomContainerBase {
     this.transitionMode = ExpansionTileTransitionMode.fade,
   }) {
     _resolvedTitle =
-        titleText ?? TomCtr.textOrFail(basePath, 'label', supersededBy: title);
+        titleText ??
+        TomCtr.textOrFail(
+          basePath,
+          'label',
+          supersededBy: title,
+          params: params,
+        );
   }
 
   @override
@@ -4214,6 +4325,7 @@ class TomClipRSuperellipse extends TomContainerBase {
   TomClipRSuperellipse({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -4239,6 +4351,8 @@ class TomClipRSuperellipse extends TomContainerBase {
 class TomCupertinoTabView extends CupertinoTabView with TomWidgetMixin {
   @override
   final String? tomId;
+  @override
+  final Map<String, Object?>? params;
 
   @override
   final TomAuthorizationGroup? tomGroup;
@@ -4258,6 +4372,7 @@ class TomCupertinoTabView extends CupertinoTabView with TomWidgetMixin {
   TomCupertinoTabView({
     super.key,
     this.tomId,
+    this.params,
     this.tomGroup,
     this.scope,
     this.authorizer,

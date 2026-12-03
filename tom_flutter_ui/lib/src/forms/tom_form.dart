@@ -632,6 +632,7 @@ abstract class TomField<T> extends TomObject<T> implements TomAuthorizable {
     this.actionIcon,
     this.actionIconTooltip,
     this.onActionIconPressed,
+    this.params,
   }) : _codeValidators = validators,
        super(_initialValue) {
     // A field takes its frame from its form, not from the zone the late
@@ -680,6 +681,12 @@ abstract class TomField<T> extends TomObject<T> implements TomAuthorizable {
 
   TomForm? form;
   bool obscureText;
+
+  /// The parameters the field's texts (label, description, hint, helper,
+  /// tooltip, ...) are rendered with (`${name}` in the kernel's text
+  /// language); a value may be a function without arguments, called when a
+  /// text reads it. Explicit text overrides are shown as given.
+  final Map<String, Object?>? params;
 
   /// Optional icon rendered in the field's action slot (trailing by
   /// default, configurable per-style via `actionIconPlacement`). When
@@ -879,7 +886,8 @@ abstract class TomField<T> extends TomObject<T> implements TomAuthorizable {
   /// Subclasses that carry an explicit label-text override (e.g.
   /// [TomFormStringField]) should override this to surface that override
   /// at the highest priority, before the resource lookup.
-  String get resolvedLabel => TomCtr.textOrNull(basePath, 'label') ?? tomId;
+  String get resolvedLabel =>
+      TomCtr.textOrNull(basePath, 'label', params) ?? tomId;
 
   /// Translates the field's current [TomValidationError] to a human-readable
   /// string, or returns an empty string when the field has no error.
@@ -1099,10 +1107,10 @@ abstract class TomField<T> extends TomObject<T> implements TomAuthorizable {
 /// any specific field at construction time.
 class TomTextFormFieldBase<T> extends TomField<T> {
   /// Returns translated text with scope prefix applied.
-  String t(String key) => TomCtr.text(scope, key);
+  String t(String key) => TomCtr.text(scope, key, params);
 
   /// Returns translated text or `null` if no resource exists.
-  String? tOrNull(String key) => TomCtr.textOrNull(scope, key);
+  String? tOrNull(String key) => TomCtr.textOrNull(scope, key, params);
 
   late TextEditingController _textEditingController;
   String currentRawValue = "";
@@ -1130,6 +1138,7 @@ class TomTextFormFieldBase<T> extends TomField<T> {
   TomTextFormFieldBase(
     super.tomId,
     super.initialValue, {
+    super.params,
     super.form,
     super.obscureText,
     this.labelText,
@@ -1256,9 +1265,11 @@ class TomTextFormFieldBase<T> extends TomField<T> {
   Widget get widget {
     // Parameter → resource → null
     final resolvedLabel =
-        labelText ?? TomCtr.textOrNull(basePath, 'label') ?? tomId;
-    final resolvedHelper = helperText ?? TomCtr.textOrNull(basePath, 'helper');
-    final resolvedHint = hintText ?? TomCtr.textOrNull(basePath, 'hint');
+        labelText ?? TomCtr.textOrNull(basePath, 'label', params) ?? tomId;
+    final resolvedHelper =
+        helperText ?? TomCtr.textOrNull(basePath, 'helper', params);
+    final resolvedHint =
+        hintText ?? TomCtr.textOrNull(basePath, 'hint', params);
     final resolvedPrefixIcon = prefixIcon ?? _resolveIconOrNull('prefixIcon');
     final resolvedSuffixIcon = suffixIcon ?? _resolveIconOrNull('suffixIcon');
 

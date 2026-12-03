@@ -135,6 +135,7 @@ abstract class TomFormFileField extends TomField<TomFileRef?> {
   TomFormFileField(
     super.tomId,
     super.initialValue, {
+    super.params,
     this.picker,
     this.pickKind = TomFilePickKind.any,
     this.transferClient,
@@ -172,13 +173,14 @@ abstract class TomFormFileField extends TomField<TomFileRef?> {
   /// declared here would silently never render. So the resolution lives here,
   /// once, and each concrete's `labelText` returns it.
   String? get resolvedLabelText =>
-      labelTextOverride ?? TomCtr.textOrNull(basePath, 'label');
+      labelTextOverride ?? TomCtr.textOrNull(basePath, 'label', params);
 
   /// The field's helper line: the explicit override, else
   /// `<basePath>.description`. Named for the same reason as
   /// [resolvedLabelText].
   String? get resolvedDescriptionText =>
-      descriptionTextOverride ?? TomCtr.textOrNull(basePath, 'description');
+      descriptionTextOverride ??
+      TomCtr.textOrNull(basePath, 'description', params);
 
   /// Whether this field can open a picker at all.
   ///
@@ -564,6 +566,7 @@ class TomFormFileUpload extends TomFormFileField
   TomFormFileUpload(
     super.tomId,
     super.initialValue, {
+    super.params,
     super.picker,
     super.pickKind,
     super.transferClient,
@@ -692,6 +695,7 @@ class TomFormFileDropzone extends TomFormFileField
   TomFormFileDropzone(
     super.tomId,
     super.initialValue, {
+    super.params,
     super.picker,
     super.pickKind,
     super.transferClient,
@@ -849,6 +853,7 @@ class TomFormFileThumbnail extends TomFormFileField
   TomFormFileThumbnail(
     super.tomId,
     super.initialValue, {
+    super.params,
     super.picker,
     super.pickKind,
     super.transferClient,

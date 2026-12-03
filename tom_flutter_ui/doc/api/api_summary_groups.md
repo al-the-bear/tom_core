@@ -106,6 +106,7 @@ Mixin for Tom widgets that extend Flutter widgets directly.
 | `effectiveScope` | `TomScope get effectiveScope` | The scope this widget resolves in: the explicit [scope] when it was given one, otherwise whatever the zone carries. |
 | `getAuth` | `TomAuthState getAuth()` | Gets the effective authorization state for this widget. |
 | `getText` | `String getText(String suffix)` | Gets a text resource for this widget. |
+| `params` | `Map<String, Object?>? get params` | The parameters its texts from resources are rendered with (`${name}`); a value may be a function without arguments, called when a text reads it. |
 | `scope` | `TomScope? get scope` |  |
 | `tomGroup` | `TomAuthorizationGroup? get tomGroup` |  |
 | `tomId` | `String? get tomId` |  |

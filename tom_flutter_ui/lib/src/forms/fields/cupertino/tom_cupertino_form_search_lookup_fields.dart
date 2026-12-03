@@ -53,6 +53,7 @@ class TomCupertinoFormSearchInput<T> extends TomFormSearchField<T>
   TomCupertinoFormSearchInput(
     super.tomId,
     super.initialValue, {
+    super.params,
     required this.source,
     this.searchPredicate,
     this.labelOf,
@@ -72,11 +73,12 @@ class TomCupertinoFormSearchInput<T> extends TomFormSearchField<T>
 
   @override
   String? get labelText =>
-      labelTextOverride ?? TomCtr.textOrNull(basePath, 'label');
+      labelTextOverride ?? TomCtr.textOrNull(basePath, 'label', params);
 
   @override
   String? get descriptionText =>
-      descriptionTextOverride ?? TomCtr.textOrNull(basePath, 'description');
+      descriptionTextOverride ??
+      TomCtr.textOrNull(basePath, 'description', params);
 
   @override
   Widget get widget => TomFieldWidgetAdapter(
@@ -250,6 +252,7 @@ class TomCupertinoFormLookupSheet<T> extends TomFormLookupField<T>
   TomCupertinoFormLookupSheet(
     super.tomId,
     super.initialValue, {
+    super.params,
     required this.source,
     this.labelOf,
     this.sheetTitle,
@@ -268,11 +271,12 @@ class TomCupertinoFormLookupSheet<T> extends TomFormLookupField<T>
 
   @override
   String? get labelText =>
-      labelTextOverride ?? TomCtr.textOrNull(basePath, 'label');
+      labelTextOverride ?? TomCtr.textOrNull(basePath, 'label', params);
 
   @override
   String? get descriptionText =>
-      descriptionTextOverride ?? TomCtr.textOrNull(basePath, 'description');
+      descriptionTextOverride ??
+      TomCtr.textOrNull(basePath, 'description', params);
 
   @override
   TomFieldStyle resolveStyle(BuildContext context) {

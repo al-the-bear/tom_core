@@ -21,6 +21,7 @@ abstract class TomPolicyNodeBase extends TomNodeBase {
   TomPolicyNodeBase({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,

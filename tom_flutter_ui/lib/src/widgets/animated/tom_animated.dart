@@ -33,6 +33,7 @@ class TomAnimatedAlign extends TomAnimatedBase {
   TomAnimatedAlign({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -88,6 +89,7 @@ class TomAnimatedBuilder extends TomAnimatedBase {
   TomAnimatedBuilder({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -153,6 +155,7 @@ class TomAnimatedContainer extends TomAnimatedBase {
   TomAnimatedContainer({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -250,6 +253,7 @@ class TomAnimatedCrossFade extends TomAnimatedBase {
   TomAnimatedCrossFade({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -324,6 +328,7 @@ class TomAnimatedDefaultTextStyle extends TomAnimatedBase {
   TomAnimatedDefaultTextStyle({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -392,6 +397,7 @@ class TomAnimatedFractionallySizedBox extends TomAnimatedBase {
   TomAnimatedFractionallySizedBox({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -451,6 +457,7 @@ class TomAnimatedOpacity extends TomAnimatedBase {
   TomAnimatedOpacity({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -502,6 +509,7 @@ class TomAnimatedPadding extends TomAnimatedBase {
   TomAnimatedPadding({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -566,6 +574,7 @@ class TomAnimatedPhysicalModel extends TomAnimatedBase {
   TomAnimatedPhysicalModel({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -642,6 +651,8 @@ class TomAnimatedPositioned extends AnimatedPositioned with TomWidgetMixin {
   /// Tom ID for resource resolution.
   @override
   final String? tomId;
+  @override
+  final Map<String, Object?>? params;
 
   /// Optional group membership.
   @override
@@ -662,6 +673,7 @@ class TomAnimatedPositioned extends AnimatedPositioned with TomWidgetMixin {
   TomAnimatedPositioned({
     super.key,
     this.tomId,
+    this.params,
     this.tomGroup,
     this.scope,
     this.authorizer,
@@ -689,6 +701,7 @@ class TomAnimatedPositioned extends AnimatedPositioned with TomWidgetMixin {
                  TomCtr.childTomId(tomId, 'child'),
                  scope,
                  tomGroup,
+                 params,
                ),
          ),
          left: left ?? TomCtr.doubleVal(_p(tomId, scope, 'left')),
@@ -722,6 +735,8 @@ class TomAnimatedPositionedDirectional extends AnimatedPositionedDirectional
   /// Tom ID for resource resolution.
   @override
   final String? tomId;
+  @override
+  final Map<String, Object?>? params;
 
   /// Optional group membership.
   @override
@@ -742,6 +757,7 @@ class TomAnimatedPositionedDirectional extends AnimatedPositionedDirectional
   TomAnimatedPositionedDirectional({
     super.key,
     this.tomId,
+    this.params,
     this.tomGroup,
     this.scope,
     this.authorizer,
@@ -769,6 +785,7 @@ class TomAnimatedPositionedDirectional extends AnimatedPositionedDirectional
                  TomCtr.childTomId(tomId, 'child'),
                  scope,
                  tomGroup,
+                 params,
                ),
          ),
          start: start ?? TomCtr.doubleVal(_p(tomId, scope, 'start')),
@@ -806,6 +823,7 @@ class TomAnimatedRotation extends TomAnimatedBase {
   TomAnimatedRotation({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -863,6 +881,7 @@ class TomAnimatedScale extends TomAnimatedBase {
   TomAnimatedScale({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -919,6 +938,7 @@ class TomAnimatedSize extends TomAnimatedBase {
   TomAnimatedSize({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -972,6 +992,7 @@ class TomAnimatedSlide extends TomAnimatedBase {
   TomAnimatedSlide({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -1020,6 +1041,7 @@ class TomAnimatedSwitcher extends TomAnimatedBase {
   TomAnimatedSwitcher({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -1071,6 +1093,7 @@ class TomHero extends TomAnimatedBase {
   TomHero({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -1118,6 +1141,7 @@ class TomRotationTransition extends TomAnimatedBase {
   TomRotationTransition({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -1151,6 +1175,7 @@ class TomScaleTransition extends TomAnimatedBase {
   TomScaleTransition({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -1183,6 +1208,7 @@ class TomFadeTransition extends TomAnimatedBase {
   TomFadeTransition({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,

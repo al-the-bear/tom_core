@@ -59,6 +59,7 @@ class TomFilterChip extends TomChipBase {
   TomFilterChip({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -91,7 +92,13 @@ class TomFilterChip extends TomChipBase {
   }) : onSelected = ScopeCapture(scope: scope).wrap1n(onSelected),
        onDeleted = ScopeCapture(scope: scope).wrap0n(onDeleted) {
     _resolvedLabel =
-        labelText ?? TomCtr.textOrFail(basePath, 'label', supersededBy: label);
+        labelText ??
+        TomCtr.textOrFail(
+          basePath,
+          'label',
+          supersededBy: label,
+          params: params,
+        );
     _chipLabel = label ?? Text(_resolvedLabel);
     _resolvedCheckmarkColor =
         checkmarkColor ?? TomCtr.color(basePath, 'checkmarkColor');
@@ -117,7 +124,7 @@ class TomFilterChip extends TomChipBase {
         TomCtr.boolVal(basePath, 'showCheckmark') ?? showCheckmark;
     _resolvedDeleteButtonTooltipMessage =
         deleteButtonTooltipMessage ??
-        TomCtr.textOrNull(basePath, 'deleteButtonTooltipMessage');
+        TomCtr.textOrNull(basePath, 'deleteButtonTooltipMessage', params);
     _resolvedShape = shape ?? _resolveShapeBorder('shape') as OutlinedBorder?;
     _resolvedSide = side ?? _resolveBorderSide('side');
     _resolvedVisualDensity =
@@ -215,6 +222,7 @@ class TomChoiceChip extends TomChipBase {
   TomChoiceChip({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -240,7 +248,13 @@ class TomChoiceChip extends TomChipBase {
     this.pressElevation,
   }) : onSelected = ScopeCapture(scope: scope).wrap1n(onSelected) {
     _resolvedLabel =
-        labelText ?? TomCtr.textOrFail(basePath, 'label', supersededBy: label);
+        labelText ??
+        TomCtr.textOrFail(
+          basePath,
+          'label',
+          supersededBy: label,
+          params: params,
+        );
     _chipLabel = label ?? Text(_resolvedLabel);
     _resolvedSelectedColor =
         selectedColor ?? TomCtr.color(basePath, 'selectedColor');
@@ -346,6 +360,7 @@ class TomActionChip extends TomChipBase {
   TomActionChip({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -369,8 +384,15 @@ class TomActionChip extends TomChipBase {
     this.pressElevation,
   }) : onPressed = ScopeCapture(scope: scope).wrap0n(onPressed) {
     _resolvedLabel =
-        labelText ?? TomCtr.textOrFail(basePath, 'label', supersededBy: label);
-    _resolvedTooltip = tooltip ?? TomCtr.textOrNull(basePath, 'tooltip');
+        labelText ??
+        TomCtr.textOrFail(
+          basePath,
+          'label',
+          supersededBy: label,
+          params: params,
+        );
+    _resolvedTooltip =
+        tooltip ?? TomCtr.textOrNull(basePath, 'tooltip', params);
     _chipLabel = label ?? Text(_resolvedLabel);
     _resolvedBackgroundColor =
         backgroundColor ?? TomCtr.color(basePath, 'backgroundColor');
@@ -487,6 +509,7 @@ class TomInputChip extends TomChipBase {
   TomInputChip({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -523,8 +546,15 @@ class TomInputChip extends TomChipBase {
        onDeleted = ScopeCapture(scope: scope).wrap0n(onDeleted),
        onPressed = ScopeCapture(scope: scope).wrap0n(onPressed) {
     _resolvedLabel =
-        labelText ?? TomCtr.textOrFail(basePath, 'label', supersededBy: label);
-    _resolvedTooltip = tooltip ?? TomCtr.textOrNull(basePath, 'tooltip');
+        labelText ??
+        TomCtr.textOrFail(
+          basePath,
+          'label',
+          supersededBy: label,
+          params: params,
+        );
+    _resolvedTooltip =
+        tooltip ?? TomCtr.textOrNull(basePath, 'tooltip', params);
     _chipLabel = label ?? Text(_resolvedLabel);
     _resolvedDeleteIconColor =
         deleteIconColor ?? TomCtr.color(basePath, 'deleteIconColor');
@@ -548,7 +578,7 @@ class TomInputChip extends TomChipBase {
     _resolvedPadding = padding ?? TomCtr.edgeInsets(basePath, 'padding');
     _resolvedDeleteButtonTooltipMessage =
         deleteButtonTooltipMessage ??
-        TomCtr.textOrNull(basePath, 'deleteButtonTooltipMessage');
+        TomCtr.textOrNull(basePath, 'deleteButtonTooltipMessage', params);
     _resolvedShowCheckmark =
         TomCtr.boolVal(basePath, 'showCheckmark') ?? showCheckmark;
     _resolvedShape = shape ?? _resolveShapeBorder('shape') as OutlinedBorder?;
@@ -667,6 +697,7 @@ class TomRawChip extends TomChipBase {
   TomRawChip({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -705,8 +736,15 @@ class TomRawChip extends TomChipBase {
        onDeleted = ScopeCapture(scope: scope).wrap0n(onDeleted),
        onPressed = ScopeCapture(scope: scope).wrap0n(onPressed) {
     _resolvedLabel =
-        labelText ?? TomCtr.textOrFail(basePath, 'label', supersededBy: label);
-    _resolvedTooltip = tooltip ?? TomCtr.textOrNull(basePath, 'tooltip');
+        labelText ??
+        TomCtr.textOrFail(
+          basePath,
+          'label',
+          supersededBy: label,
+          params: params,
+        );
+    _resolvedTooltip =
+        tooltip ?? TomCtr.textOrNull(basePath, 'tooltip', params);
     _chipLabel = label ?? Text(_resolvedLabel);
     _resolvedDeleteIconColor =
         deleteIconColor ?? TomCtr.color(basePath, 'deleteIconColor');
@@ -732,7 +770,7 @@ class TomRawChip extends TomChipBase {
     _resolvedPadding = padding ?? TomCtr.edgeInsets(basePath, 'padding');
     _resolvedDeleteButtonTooltipMessage =
         deleteButtonTooltipMessage ??
-        TomCtr.textOrNull(basePath, 'deleteButtonTooltipMessage');
+        TomCtr.textOrNull(basePath, 'deleteButtonTooltipMessage', params);
     _resolvedShape = shape ?? _resolveShapeBorder('shape') as OutlinedBorder?;
     _resolvedSide = side ?? _resolveBorderSide('side');
     _resolvedVisualDensity =

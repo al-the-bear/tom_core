@@ -63,6 +63,7 @@ class TomListRowMoveButtons<
   TomListRowMoveButtons({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -90,10 +91,12 @@ class TomListRowMoveButtons<
         TomCtr.icon(moveDownBase, 'icon') ??
         Icons.arrow_downward;
     _resolvedMoveUpTooltip =
-        moveUpTooltip ?? TomCtr.textOrNull(moveUpBase, 'tooltip') ?? 'Move up';
+        moveUpTooltip ??
+        TomCtr.textOrNull(moveUpBase, 'tooltip', params) ??
+        'Move up';
     _resolvedMoveDownTooltip =
         moveDownTooltip ??
-        TomCtr.textOrNull(moveDownBase, 'tooltip') ??
+        TomCtr.textOrNull(moveDownBase, 'tooltip', params) ??
         'Move down';
     _resolvedIconSize = iconSize ?? TomCtr.doubleVal(basePath, 'size') ?? 18.0;
     _resolvedSpacing = spacing ?? TomCtr.doubleVal(basePath, 'spacing') ?? 0.0;

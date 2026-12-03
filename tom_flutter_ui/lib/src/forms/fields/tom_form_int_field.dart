@@ -38,6 +38,7 @@ abstract class TomFormIntField extends TomField<int> {
   TomFormIntField(
     super.tomId,
     super.initialValue, {
+    super.params,
     this.labelTextOverride,
     this.hintTextOverride,
     this.descriptionTextOverride,
@@ -61,11 +62,12 @@ abstract class TomFormIntField extends TomField<int> {
        );
 
   String? get labelText =>
-      labelTextOverride ?? TomCtr.textOrNull(basePath, 'label');
+      labelTextOverride ?? TomCtr.textOrNull(basePath, 'label', params);
   String? get hintText =>
-      hintTextOverride ?? TomCtr.textOrNull(basePath, 'hint');
+      hintTextOverride ?? TomCtr.textOrNull(basePath, 'hint', params);
   String? get descriptionText =>
-      descriptionTextOverride ?? TomCtr.textOrNull(basePath, 'description');
+      descriptionTextOverride ??
+      TomCtr.textOrNull(basePath, 'description', params);
 }
 
 // ---------------------------------------------------------------------------
@@ -81,6 +83,7 @@ class TomFormIntInput extends TomFormIntField
   TomFormIntInput(
     super.tomId,
     super.initialValue, {
+    super.params,
     super.labelTextOverride,
     super.hintTextOverride,
     super.descriptionTextOverride,
@@ -101,11 +104,12 @@ class TomFormIntInput extends TomFormIntField
 
   @override
   String? get labelText =>
-      labelTextOverride ?? TomCtr.textOrNull(basePath, 'label');
+      labelTextOverride ?? TomCtr.textOrNull(basePath, 'label', params);
 
   @override
   String? get descriptionText =>
-      descriptionTextOverride ?? TomCtr.textOrNull(basePath, 'description');
+      descriptionTextOverride ??
+      TomCtr.textOrNull(basePath, 'description', params);
 
   @override
   Widget get widget => TomFieldWidgetAdapter(
@@ -224,6 +228,7 @@ class TomFormIntSlider extends TomFormIntField
   TomFormIntSlider(
     super.tomId,
     super.initialValue, {
+    super.params,
     required this.min,
     required this.max,
     this.divisions,
@@ -320,6 +325,7 @@ class TomFormIntStepper extends TomFormIntField
   TomFormIntStepper(
     super.tomId,
     super.initialValue, {
+    super.params,
     this.step = 1,
     super.minValue,
     super.maxValue,

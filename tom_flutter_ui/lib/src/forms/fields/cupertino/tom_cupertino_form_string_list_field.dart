@@ -47,6 +47,7 @@ class TomCupertinoFormStringListCheckedPicker extends TomFormStringListField
   TomCupertinoFormStringListCheckedPicker(
     super.tomId,
     super.initialValue, {
+    super.params,
     required this.source,
     this.sheetHeight = 320,
     this.hintTextOverride,
@@ -64,7 +65,7 @@ class TomCupertinoFormStringListCheckedPicker extends TomFormStringListField
   });
 
   String? get hintText =>
-      hintTextOverride ?? TomCtr.textOrNull(basePath, 'hint');
+      hintTextOverride ?? TomCtr.textOrNull(basePath, 'hint', params);
 
   @override
   TomFieldStyle resolveStyle(BuildContext context) {

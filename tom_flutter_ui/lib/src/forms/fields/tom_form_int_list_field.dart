@@ -30,6 +30,7 @@ abstract class TomFormIntListField extends TomField<List<int>> {
   TomFormIntListField(
     super.tomId,
     super.initialValue, {
+    super.params,
     this.labelTextOverride,
     this.descriptionTextOverride,
     super.form,
@@ -44,10 +45,11 @@ abstract class TomFormIntListField extends TomField<List<int>> {
   });
 
   String? get labelText =>
-      labelTextOverride ?? TomCtr.textOrNull(basePath, 'label');
+      labelTextOverride ?? TomCtr.textOrNull(basePath, 'label', params);
 
   String? get descriptionText =>
-      descriptionTextOverride ?? TomCtr.textOrNull(basePath, 'description');
+      descriptionTextOverride ??
+      TomCtr.textOrNull(basePath, 'description', params);
 
   /// Toggle a value in/out of the selection. Allocates a fresh list so
   /// `TomField.setValue` can detect the change and fire its notifier.
@@ -78,6 +80,7 @@ class TomFormIntFilterChips extends TomFormIntListField
   TomFormIntFilterChips(
     super.tomId,
     super.initialValue, {
+    super.params,
     required this.source,
     this.chipGap = 8.0,
     super.labelTextOverride,

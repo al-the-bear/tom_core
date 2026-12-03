@@ -94,6 +94,7 @@ class TomFormStringSegmented extends TomFormStringField
   TomFormStringSegmented(
     super.tomId,
     super.initialValue, {
+    super.params,
     required this.source,
     super.labelTextOverride,
     super.descriptionTextOverride,
@@ -207,6 +208,7 @@ class TomFormStringRadioGroup extends TomFormStringField
   TomFormStringRadioGroup(
     super.tomId,
     super.initialValue, {
+    super.params,
     required this.source,
     super.labelTextOverride,
     super.descriptionTextOverride,
@@ -319,6 +321,7 @@ class TomFormStringChoiceChips extends TomFormStringField
   TomFormStringChoiceChips(
     super.tomId,
     super.initialValue, {
+    super.params,
     required this.source,
     this.chipGap = 8.0,
     super.labelTextOverride,

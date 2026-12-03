@@ -31,6 +31,11 @@ class TomAclBuilder<T extends TomScreenElementsProvider> {
   final bool idScope;
 
   final T elementProvider;
+
+  /// The parameters the container's title from resources is rendered with
+  /// (`${name}`); a value may be a function without arguments.
+  final Map<String, Object?>? params;
+
   final AclBuilder _builder;
   final String? _explicitTitle;
   final bool _explicitPadding;
@@ -46,6 +51,7 @@ class TomAclBuilder<T extends TomScreenElementsProvider> {
     required this.id,
     this.idScope = false,
     required this.elementProvider,
+    this.params,
     String? title,
     Widget? titleWidget,
     AclBorderStyle? borderStyle,
@@ -746,7 +752,7 @@ class TomAclBuilder<T extends TomScreenElementsProvider> {
 
     // Resolve unset parameters from resources
     if (_explicitTitle == null) {
-      final resourceTitle = TomCtr.text(containerPath, 'title');
+      final resourceTitle = TomCtr.text(containerPath, 'title', params);
       // Only use resource title if it doesn't look like a missing-key fallback
       if (!resourceTitle.contains('.title')) {
         _builder.setAclTitle(resourceTitle);

@@ -101,6 +101,7 @@ class TomInlineListForm<TItem extends TomClass, TForm extends TomForm<TItem>>
   TomInlineListForm({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -121,7 +122,7 @@ class TomInlineListForm<TItem extends TomClass, TForm extends TomForm<TItem>>
     this.rowMoveButtonsPosition = TomRowMoveButtonsPosition.trailing,
   }) : _padding = padding {
     _resolvedPadding = _padding ?? TomCtr.edgeInsets(basePath, 'padding');
-    _resolvedEmptyText = TomCtr.textOrNull(basePath, 'empty');
+    _resolvedEmptyText = TomCtr.textOrNull(basePath, 'empty', params);
   }
 
   /// The list whose rows are rendered inline.

@@ -49,6 +49,9 @@ mixin TomWidgetMixin on Widget implements TomWidgetSurface {
   @override
   String? get basePath => TomScopePath.resolve(tomId, effectiveScope);
 
+  @override
+  Map<String, Object?>? get params => null;
+
   /// Gets the effective authorization state for this widget.
   ///
   /// The layers and their order live in [TomAuthLayers.resolve], shared with
@@ -76,7 +79,7 @@ mixin TomWidgetMixin on Widget implements TomWidgetSurface {
   /// numbers, insets) are resolved through the [TomCtr] statics directly, with
   /// [basePath] as the path — the one resolution surface every widget uses.
   String getText(String suffix) {
-    return TomCtr.text(basePath, suffix);
+    return TomCtr.text(basePath, suffix, params);
   }
 
   /// Returns `SizedBox.shrink()` if authorization says hidden, `null` otherwise.

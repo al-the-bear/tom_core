@@ -190,6 +190,37 @@ TomText(text: 'Hello');        // explicit — no resource lookup for the text
 TomText(tomId: 'app.greeting'); // resolves the label from resources by basePath
 ```
 
+### Text parameters
+
+Every widget of the package takes `params`, the parameters the texts it reads
+from resources are rendered with (`${name}` in the kernel's text language,
+`tom_core_kernel`'s `doc/resources/text_language.md`):
+
+```dart
+// "closeDialog": {"title": "Close ${name}?"}
+TomAlertDialog(tomId: 'closeDialog', params: {'name': file.name});
+// A value may be a function without arguments, called when a text reads it.
+TomText(tomId: 'fileCount', params: {'count': () => files.length});
+```
+
+- **Every text and semantics key** the widget reads is rendered with them —
+  label, title, hint, helper, tooltip, subtitle, semantic labels — and so is
+  the `TomText` a widget puts into an unfilled `child:` / `content:` slot
+  (`TomText.defaultFor(..., params)`). Settings read through the text
+  resources (`restorationId`, `keyboardType`, `curve`, …) are not.
+- **An explicit text wins and is shown as given**, never rendered.
+- **When the values are read:** with the texts, at construction. A parent's
+  `build` constructs the widget again, so values from the parent's state are
+  current on every rebuild, and a function value is called again then. A
+  value that changes without a rebuild is shown at the next one.
+- Form fields (`TomField.params`), actions (`TomAction.params`), the custom
+  widgets (`TomEmptyState`, `TomPrincipalPicker`) and `TomAclBuilder` take
+  `params` the same way.
+
+`test/widgets/wrapper_text_params_test.dart` shows one widget per family;
+`wrapper_text_keys_test.dart` holds every wrapper to it (txtkeys-10 by
+construction, txtkeys-11 by the source).
+
 Nullable resolvers (`TomCtr.intVal`, `TomCtr.textStyle`, …) return `null` when
 the key is absent. The `*OrFail` resolvers are for values a widget structurally
 requires — but what counts as missing differs by type, and only three of the

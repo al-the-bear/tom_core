@@ -1,3 +1,4 @@
+import 'dart:collection';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -101,6 +102,66 @@ Map<String, Set<String>> _sourceReads() {
 Set<(String, TomTextKeyPresence)> _withoutKind(Iterable<TomTextKey> keys) => {
   for (final k in keys) (k.suffix, k.presence),
 };
+
+/// Answers every text key of [keys] under [id] with `${<key>}` (dots as
+/// underscores), so a wrapper's text names the parameter it is rendered
+/// with; every other value comes from [objects].
+class _ParamTextProvider extends TomTextResourceProvider {
+  _ParamTextProvider(this.id, this.keys, this.objects);
+
+  final String id;
+  final Set<String> keys;
+  final TomTextResourceProvider objects;
+
+  /// The text keys asked for, as suffixes.
+  final Set<String> asked = {};
+
+  String? _text(String path) {
+    if (!path.startsWith('$id.')) return null;
+    final suffix = path.substring(id.length + 1);
+    if (keys.contains(suffix)) asked.add(suffix);
+    return keys.contains(suffix) ? '\${${suffix.replaceAll('.', '_')}}' : null;
+  }
+
+  @override
+  bool exists(String s) => _text(s) != null;
+
+  @override
+  String getText(String s) => _text(s) ?? s;
+
+  @override
+  String? getTextOrNull(String s) => _text(s);
+
+  @override
+  bool existsObject(String s) => objects.existsObject(s);
+
+  @override
+  Object? getObjectOrNull(String s) => objects.getObjectOrNull(s);
+}
+
+/// Parameters that answer every name with a function noting it: what a text
+/// rendered with them asked for.
+class _NotingParams extends MapBase<String, Object?> {
+  final Set<String> asked = {};
+
+  @override
+  Object? operator [](Object? key) => () {
+    asked.add('$key');
+    return 'x';
+  };
+
+  @override
+  void operator []=(String key, Object? value) {}
+
+  @override
+  void clear() {}
+
+  @override
+  Iterable<String> get keys => const [];
+
+  @override
+  Object? remove(Object? key) => null;
+}
 
 void main() {
   setUpAll(() {
@@ -325,5 +386,94 @@ void main() {
         reason: name,
       );
     }
+  });
+
+  test('txtkeys-10: each wrapper renders every text it reads at '
+      'construction with the parameters it was given', () {
+    final wrong = <String>[];
+    for (final MapEntry(key: name, value: build)
+        in widgetConformanceRegistry.entries) {
+      final texts = {
+        for (final k in tomWrapperTextKeys[name]!)
+          if (k.kind != TomTextKeyKind.setting) k.suffix,
+      };
+      if (texts.isEmpty) continue;
+      final provider = _ParamTextProvider('w', texts, _objectValues('w'));
+      TomTextResourceProvider.setAppResourceProvider(provider);
+      final params = _NotingParams();
+      build('w', null, params);
+      final read = provider.asked;
+      final rendered = {for (final a in params.asked) a.replaceAll('_', '.')};
+      final missed = read.difference(rendered);
+      if (missed.isNotEmpty) wrong.add('$name: ${missed.toList()..sort()}');
+    }
+    expect(wrong, isEmpty, reason: 'texts read without the given params');
+  });
+
+  test('txtkeys-11: no text a widget of the package reads from resources '
+      'is read without its params, settings and style values aside', () {
+    // The construction-time reads are held to behaviour by txtkeys-10; this
+    // catches the reads in `build` and in the form fields, which no
+    // construction sees.
+    const settings = {
+      'blendMode',
+      'curve',
+      'hitTestBehavior',
+      'keyboardType',
+      'obscuringCharacter',
+      'restorationId',
+      'sensitivity',
+      'src',
+      'dateFormat',
+      'dateTimeFormat',
+      'policy',
+      'timeFormat',
+      'validators',
+      'icon',
+    };
+    const exempt = [
+      'lib/src/forms/style/', 'lib/src/theme/', 'lib/src/resource_auth/',
+      'lib/src/widget_base/tom_construction_helpers.dart',
+      // Framework captions and validation messages carry their own params.
+      'lib/src/forms/tom_form_labels.dart',
+      'lib/src/forms/files/tom_file_labels.dart',
+      'lib/src/forms/decoration/tom_field_anatomy.dart',
+    ];
+    final call = RegExp(r'TomCtr\.(?:textOrFail|textOrNull|text)\(');
+    // The arguments of the call whose `(` ends at [start].
+    String argumentsAt(String source, int start) {
+      var depth = 0;
+      for (var i = start; i < source.length; i++) {
+        final c = source[i];
+        if (c == '(' || c == '[' || c == '{') depth++;
+        if (c == ')' || c == ']' || c == '}') {
+          if (depth == 0) return source.substring(start, i);
+          depth--;
+        }
+      }
+      return source.substring(start);
+    }
+
+    final offenders = <String>[];
+    for (final file in Directory('lib/src').listSync(recursive: true)) {
+      if (file is! File || !file.path.endsWith('.dart')) continue;
+      final path = file.path.replaceAll(r'\', '/');
+      if (exempt.any(path.startsWith)) continue;
+      final source = file.readAsStringSync();
+      for (final m in call.allMatches(source)) {
+        final args = argumentsAt(source, m.end);
+        if (args.contains('params')) continue;
+        final key = RegExp(r"'([\w.]+)'").firstMatch(args)?.group(1);
+        if (key != null && settings.contains(key)) continue;
+        final line = '\n'.allMatches(source.substring(0, m.start)).length + 1;
+        final text = '${m.group(0)}$args)'.replaceAll(RegExp(r'\s+'), ' ');
+        final lineStart = source.lastIndexOf('\n', m.start) + 1;
+        if (source.substring(lineStart, m.start).trim().startsWith('//')) {
+          continue;
+        }
+        offenders.add('$path:$line $text');
+      }
+    }
+    expect(offenders, isEmpty);
   });
 }

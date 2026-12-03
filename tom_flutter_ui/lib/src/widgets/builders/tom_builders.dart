@@ -23,6 +23,7 @@ class TomStatefulBuilder extends TomBuilderBase {
   TomStatefulBuilder({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -51,6 +52,7 @@ class TomStreamBuilder<T> extends TomBuilderBase {
   TomStreamBuilder({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -91,6 +93,7 @@ class TomFutureBuilder<T> extends TomBuilderBase {
   TomFutureBuilder({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -131,6 +134,7 @@ class TomValueListenableBuilder<T> extends TomBuilderBase {
   TomValueListenableBuilder({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -171,6 +175,7 @@ class TomListenableBuilder extends TomBuilderBase {
   TomListenableBuilder({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -214,6 +219,7 @@ class TomTweenAnimationBuilder<T extends Object> extends TomBuilderBase {
   TomTweenAnimationBuilder({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -275,6 +281,7 @@ class TomOrientationBuilder extends TomBuilderBase {
   TomOrientationBuilder({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -303,6 +310,7 @@ class TomLayoutBuilder extends TomBuilderBase {
   TomLayoutBuilder({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,

@@ -59,6 +59,7 @@ class TomDropdownButton<T> extends TomSelectBase {
   TomDropdownButton({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -91,8 +92,10 @@ class TomDropdownButton<T> extends TomSelectBase {
        onTap = ScopeCapture(scope: scope).wrap0n(onTap) {
     _resolvedHint =
         hint ??
-        TomCtr.textOrNull(basePath, 'hint') ??
-        (tomId != null ? TomCtr.textOrFail(basePath, 'hint') : null);
+        TomCtr.textOrNull(basePath, 'hint', params) ??
+        (tomId != null
+            ? TomCtr.textOrFail(basePath, 'hint', params: params)
+            : null);
     _resolvedElevation = elevation ?? TomCtr.intVal(basePath, 'elevation') ?? 8;
     _resolvedIconDisabledColor =
         iconDisabledColor ?? TomCtr.color(basePath, 'iconDisabledColor');
@@ -205,6 +208,7 @@ class TomPopupMenuButton<T> extends TomSelectBase {
   TomPopupMenuButton({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -232,7 +236,8 @@ class TomPopupMenuButton<T> extends TomSelectBase {
   }) : onSelected = ScopeCapture(scope: scope).wrap1n(onSelected),
        onCanceled = ScopeCapture(scope: scope).wrap0n(onCanceled),
        itemBuilder = ScopeCapture(scope: scope).wrap1(itemBuilder) {
-    _resolvedTooltip = tooltip ?? TomCtr.textOrNull(basePath, 'tooltip');
+    _resolvedTooltip =
+        tooltip ?? TomCtr.textOrNull(basePath, 'tooltip', params);
     _resolvedElevation = elevation ?? TomCtr.doubleVal(basePath, 'elevation');
     _resolvedShadowColor = shadowColor ?? TomCtr.color(basePath, 'shadowColor');
     _resolvedSurfaceTintColor =
@@ -335,6 +340,7 @@ class TomDropdownMenu<T> extends TomSelectBase {
   TomDropdownMenu({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -367,14 +373,18 @@ class TomDropdownMenu<T> extends TomSelectBase {
        searchCallback = ScopeCapture(scope: scope).wrap2n(searchCallback) {
     _resolvedLabel =
         label ??
-        TomCtr.textOrNull(basePath, 'label') ??
-        TomCtr.textOrFail(basePath, 'label');
+        TomCtr.textOrNull(basePath, 'label', params) ??
+        TomCtr.textOrFail(basePath, 'label', params: params);
     _resolvedHint =
         hintText ??
-        TomCtr.textOrNull(basePath, 'hint') ??
-        (tomId != null ? TomCtr.textOrFail(basePath, 'hint') : null);
-    _resolvedHelperText = helperText ?? TomCtr.textOrNull(basePath, 'helper');
-    _resolvedErrorText = errorText ?? TomCtr.textOrNull(basePath, 'error');
+        TomCtr.textOrNull(basePath, 'hint', params) ??
+        (tomId != null
+            ? TomCtr.textOrFail(basePath, 'hint', params: params)
+            : null);
+    _resolvedHelperText =
+        helperText ?? TomCtr.textOrNull(basePath, 'helper', params);
+    _resolvedErrorText =
+        errorText ?? TomCtr.textOrNull(basePath, 'error', params);
     _resolvedEnabled = TomCtr.boolVal(basePath, 'enabled') ?? enabled;
     _resolvedWidth = width ?? TomCtr.doubleVal(basePath, 'width');
     _resolvedMenuHeight =
@@ -456,6 +466,7 @@ class TomMenuAnchor extends TomSelectBase {
   TomMenuAnchor({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -565,6 +576,7 @@ class TomDropdownButtonFormField<T> extends TomSelectBase {
   TomDropdownButtonFormField({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -607,7 +619,9 @@ class TomDropdownButtonFormField<T> extends TomSelectBase {
     _effectiveDecoration =
         decoration ??
         _resolveInputDecoration() ??
-        InputDecoration(labelText: TomCtr.textOrFail(basePath, 'label'));
+        InputDecoration(
+          labelText: TomCtr.textOrFail(basePath, 'label', params: params),
+        );
     _resolvedElevation = elevation ?? TomCtr.intVal(basePath, 'elevation') ?? 8;
     _resolvedIconDisabledColor =
         iconDisabledColor ?? TomCtr.color(basePath, 'iconDisabledColor');
@@ -708,6 +722,7 @@ class TomCupertinoSlidingSegmentedControl<T extends Object>
   TomCupertinoSlidingSegmentedControl({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -777,6 +792,7 @@ class TomPopupMenuItem<T> extends PopupMenuItem<T> with TomWidgetMixin {
   /// Creates a Tom PopupMenuItem.
   TomPopupMenuItem({
     this.tomId,
+    this.params,
     this.tomGroup,
     this.scope,
     this.authorizer,
@@ -799,6 +815,8 @@ class TomPopupMenuItem<T> extends PopupMenuItem<T> with TomWidgetMixin {
 
   @override
   final String? tomId;
+  @override
+  final Map<String, Object?>? params;
 
   @override
   final TomAuthorizationGroup? tomGroup;
@@ -839,6 +857,7 @@ class TomPopupMenuDivider extends PopupMenuDivider with TomWidgetMixin {
   /// Creates a Tom PopupMenuDivider.
   TomPopupMenuDivider({
     this.tomId,
+    this.params,
     this.tomGroup,
     this.scope,
     this.authorizer,
@@ -853,6 +872,8 @@ class TomPopupMenuDivider extends PopupMenuDivider with TomWidgetMixin {
 
   @override
   final String? tomId;
+  @override
+  final Map<String, Object?>? params;
 
   @override
   final TomAuthorizationGroup? tomGroup;
@@ -899,6 +920,7 @@ class TomCheckedPopupMenuItem<T> extends CheckedPopupMenuItem<T>
   /// Creates a Tom CheckedPopupMenuItem.
   TomCheckedPopupMenuItem({
     this.tomId,
+    this.params,
     this.tomGroup,
     this.scope,
     this.authorizer,
@@ -920,6 +942,8 @@ class TomCheckedPopupMenuItem<T> extends CheckedPopupMenuItem<T>
 
   @override
   final String? tomId;
+  @override
+  final Map<String, Object?>? params;
 
   @override
   final TomAuthorizationGroup? tomGroup;
@@ -983,6 +1007,7 @@ class TomCupertinoPicker extends TomSelectBase {
   TomCupertinoPicker({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -1055,6 +1080,7 @@ class TomCupertinoSegmentedControl<T extends Object> extends TomSelectBase {
   TomCupertinoSegmentedControl({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -1111,6 +1137,7 @@ class TomDropdownMenuItem<T> extends DropdownMenuItem<T> with TomWidgetMixin {
   /// Creates a Tom DropdownMenuItem.
   TomDropdownMenuItem({
     this.tomId,
+    this.params,
     this.tomGroup,
     this.scope,
     this.authorizer,
@@ -1129,6 +1156,8 @@ class TomDropdownMenuItem<T> extends DropdownMenuItem<T> with TomWidgetMixin {
 
   @override
   final String? tomId;
+  @override
+  final Map<String, Object?>? params;
 
   @override
   final TomAuthorizationGroup? tomGroup;

@@ -59,9 +59,13 @@ abstract class TomNodeBase extends StatelessWidget implements TomWidgetSurface {
   @override
   final String? basePath;
 
+  @override
+  final Map<String, Object?>? params;
+
   TomNodeBase({
     super.key,
     this.tomId,
+    this.params,
     this.tomGroup,
     this.scope,
     this.authorizer,

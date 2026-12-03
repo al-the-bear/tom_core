@@ -63,6 +63,7 @@ class TomIcon extends TomImageBase {
     this.icon,
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -81,7 +82,9 @@ class TomIcon extends TomImageBase {
     _resolvedIcon = icon ?? _resolveIconFromResources();
     _resolvedSemanticLabel =
         semanticLabel ??
-        (tomId != null ? TomCtr.textOrFail(basePath, 'alt') : null);
+        (tomId != null
+            ? TomCtr.textOrFail(basePath, 'alt', params: params)
+            : null);
     _resolvedSize = size ?? TomCtr.doubleVal(basePath, 'size');
     _resolvedColor = color ?? TomCtr.color(basePath, 'color');
     _resolvedFill = fill ?? TomCtr.doubleVal(basePath, 'fill');
@@ -151,6 +154,7 @@ class TomImage extends TomImageBase {
   TomImage({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -172,7 +176,9 @@ class TomImage extends TomImageBase {
   }) {
     _resolvedSemanticLabel =
         semanticLabel ??
-        (tomId != null ? TomCtr.textOrFail(basePath, 'alt') : null);
+        (tomId != null
+            ? TomCtr.textOrFail(basePath, 'alt', params: params)
+            : null);
     _resolvedWidth = width ?? TomCtr.doubleVal(basePath, 'width');
     _resolvedHeight = height ?? TomCtr.doubleVal(basePath, 'height');
     _resolvedColor = color ?? TomCtr.color(basePath, 'color');
@@ -235,6 +241,7 @@ class TomCircleAvatar extends TomImageBase {
   TomCircleAvatar({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -318,6 +325,7 @@ class TomFadeInImage extends TomImageBase {
   TomFadeInImage({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -350,7 +358,9 @@ class TomFadeInImage extends TomImageBase {
            : null {
     _resolvedSemanticLabel =
         imageSemanticLabel ??
-        (tomId != null ? TomCtr.textOrFail(basePath, 'alt') : null);
+        (tomId != null
+            ? TomCtr.textOrFail(basePath, 'alt', params: params)
+            : null);
     _resolvedWidth = width ?? TomCtr.doubleVal(basePath, 'width');
     _resolvedHeight = height ?? TomCtr.doubleVal(basePath, 'height');
     _resolvedPlaceholderColor =
@@ -410,6 +420,7 @@ class TomImageIcon extends TomImageBase {
   TomImageIcon({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -421,7 +432,9 @@ class TomImageIcon extends TomImageBase {
   }) {
     _resolvedSemanticLabel =
         semanticLabel ??
-        (tomId != null ? TomCtr.textOrFail(basePath, 'semanticLabel') : null);
+        (tomId != null
+            ? TomCtr.textOrFail(basePath, 'semanticLabel', params: params)
+            : null);
     _resolvedSize = size ?? TomCtr.doubleVal(basePath, 'size');
     _resolvedColor = color ?? TomCtr.color(basePath, 'color');
   }
@@ -462,6 +475,7 @@ class TomInkImage extends TomImageBase {
   TomInkImage({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -545,6 +559,7 @@ class TomNetworkImage extends TomImageBase {
   TomNetworkImage({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -580,7 +595,9 @@ class TomNetworkImage extends TomImageBase {
            : null {
     _resolvedSemanticLabel =
         semanticLabel ??
-        (tomId != null ? TomCtr.textOrFail(basePath, 'semanticLabel') : null);
+        (tomId != null
+            ? TomCtr.textOrFail(basePath, 'semanticLabel', params: params)
+            : null);
     _resolvedSrc = TomCtr.textOrNull(basePath, 'src') ?? src;
     _resolvedScale = TomCtr.doubleVal(basePath, 'scale') ?? scale;
     _resolvedWidth = width ?? TomCtr.doubleVal(basePath, 'width');
@@ -665,6 +682,7 @@ class TomAssetImage extends TomImageBase {
   TomAssetImage({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -698,7 +716,9 @@ class TomAssetImage extends TomImageBase {
            : null {
     _resolvedSemanticLabel =
         semanticLabel ??
-        (tomId != null ? TomCtr.textOrFail(basePath, 'semanticLabel') : null);
+        (tomId != null
+            ? TomCtr.textOrFail(basePath, 'semanticLabel', params: params)
+            : null);
     _resolvedWidth = width ?? TomCtr.doubleVal(basePath, 'width');
     _resolvedHeight = height ?? TomCtr.doubleVal(basePath, 'height');
     _resolvedColor = color ?? TomCtr.color(basePath, 'color');
@@ -768,6 +788,7 @@ class TomFileImage extends TomImageBase {
   TomFileImage({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -798,7 +819,9 @@ class TomFileImage extends TomImageBase {
            : null {
     _resolvedSemanticLabel =
         semanticLabel ??
-        (tomId != null ? TomCtr.textOrFail(basePath, 'semanticLabel') : null);
+        (tomId != null
+            ? TomCtr.textOrFail(basePath, 'semanticLabel', params: params)
+            : null);
     _resolvedWidth = width ?? TomCtr.doubleVal(basePath, 'width');
     _resolvedHeight = height ?? TomCtr.doubleVal(basePath, 'height');
     _resolvedColor = color ?? TomCtr.color(basePath, 'color');
@@ -851,6 +874,7 @@ class TomAnimatedIcon extends TomImageBase {
   TomAnimatedIcon({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -863,7 +887,7 @@ class TomAnimatedIcon extends TomImageBase {
     this.textDirection,
   }) {
     _resolvedSemanticLabel =
-        semanticLabel ?? TomCtr.textOrNull(basePath, 'semanticLabel');
+        semanticLabel ?? TomCtr.textOrNull(basePath, 'semanticLabel', params);
     _resolvedColor = color ?? TomCtr.color(basePath, 'color');
     _resolvedSize = size ?? TomCtr.doubleVal(basePath, 'size');
   }
@@ -895,6 +919,7 @@ class TomImageFiltered extends TomImageBase {
   TomImageFiltered({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,

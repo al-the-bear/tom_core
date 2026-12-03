@@ -52,6 +52,7 @@ class TomNavigationRail extends TomNavigationBase {
   TomNavigationRail({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -177,6 +178,7 @@ class TomNavigationBar extends TomNavigationBase {
   TomNavigationBar({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -290,6 +292,7 @@ class TomTabBar extends TomNavigationBase implements PreferredSizeWidget {
   TomTabBar({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -426,6 +429,7 @@ class TomNavigationDrawer extends TomNavigationBase {
   TomNavigationDrawer({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -507,6 +511,7 @@ class TomDrawer extends TomNavigationBase {
   TomDrawer({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -523,8 +528,10 @@ class TomDrawer extends TomNavigationBase {
   }) {
     _resolvedLabel =
         semanticLabel ??
-        TomCtr.textOrNull(basePath, 'semanticLabel') ??
-        (tomId != null ? TomCtr.textOrFail(basePath, 'label') : null);
+        TomCtr.textOrNull(basePath, 'semanticLabel', params) ??
+        (tomId != null
+            ? TomCtr.textOrFail(basePath, 'label', params: params)
+            : null);
     _resolvedBackgroundColor =
         backgroundColor ?? TomCtr.color(basePath, 'backgroundColor');
     _resolvedShadowColor = shadowColor ?? TomCtr.color(basePath, 'shadowColor');
@@ -596,6 +603,7 @@ class TomBottomNavigationBar extends TomNavigationBase {
   TomBottomNavigationBar({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -705,6 +713,7 @@ class TomStepper extends TomNavigationBase {
   TomStepper({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -774,6 +783,7 @@ class TomTabBarView extends TomNavigationBase {
   TomTabBarView({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -825,6 +835,7 @@ class TomPageView extends TomNavigationBase {
   TomPageView({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -888,6 +899,7 @@ class TomCupertinoTabBar extends TomNavigationBase {
   TomCupertinoTabBar({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -951,6 +963,7 @@ class TomCupertinoNavigationBar extends TomNavigationBase {
   TomCupertinoNavigationBar({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -969,7 +982,8 @@ class TomCupertinoNavigationBar extends TomNavigationBase {
     this.heroTag,
   }) {
     _resolvedPreviousPageTitle =
-        previousPageTitle ?? TomCtr.textOrNull(basePath, 'previousPageTitle');
+        previousPageTitle ??
+        TomCtr.textOrNull(basePath, 'previousPageTitle', params);
     _resolvedBackgroundColor =
         backgroundColor ?? TomCtr.color(basePath, 'backgroundColor');
   }
@@ -1030,6 +1044,7 @@ class TomBreadcrumb extends TomNavigationBase {
   TomBreadcrumb({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -1093,6 +1108,7 @@ class TomTab extends Tab with TomWidgetMixin {
   /// At least one of [text], [icon], or [child] must be non-null.
   TomTab({
     this.tomId,
+    this.params,
     this.tomGroup,
     this.scope,
     this.authorizer,
@@ -1111,6 +1127,8 @@ class TomTab extends Tab with TomWidgetMixin {
 
   @override
   final String? tomId;
+  @override
+  final Map<String, Object?>? params;
 
   @override
   final TomAuthorizationGroup? tomGroup;
@@ -1166,6 +1184,7 @@ class TomNavigationDestination extends NavigationDestination
   /// Creates a Tom NavigationDestination.
   TomNavigationDestination({
     this.tomId,
+    this.params,
     this.tomGroup,
     this.scope,
     this.authorizer,
@@ -1184,6 +1203,8 @@ class TomNavigationDestination extends NavigationDestination
 
   @override
   final String? tomId;
+  @override
+  final Map<String, Object?>? params;
 
   @override
   final TomAuthorizationGroup? tomGroup;
@@ -1242,6 +1263,7 @@ class TomNavigationDrawerDestination extends NavigationDrawerDestination
   /// Creates a Tom NavigationDrawerDestination.
   TomNavigationDrawerDestination({
     this.tomId,
+    this.params,
     this.tomGroup,
     this.scope,
     this.authorizer,
@@ -1260,6 +1282,8 @@ class TomNavigationDrawerDestination extends NavigationDrawerDestination
 
   @override
   final String? tomId;
+  @override
+  final Map<String, Object?>? params;
 
   @override
   final TomAuthorizationGroup? tomGroup;
@@ -1329,6 +1353,7 @@ class TomCupertinoSliverNavigationBar extends TomNavigationBase {
   TomCupertinoSliverNavigationBar({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -1350,7 +1375,8 @@ class TomCupertinoSliverNavigationBar extends TomNavigationBase {
     this.alwaysShowMiddle = true,
   }) {
     _resolvedPreviousPageTitle =
-        previousPageTitle ?? TomCtr.textOrNull(basePath, 'previousPageTitle');
+        previousPageTitle ??
+        TomCtr.textOrNull(basePath, 'previousPageTitle', params);
     _resolvedBackgroundColor =
         backgroundColor ?? TomCtr.color(basePath, 'backgroundColor');
   }
@@ -1394,6 +1420,7 @@ class TomFlexibleSpaceBar extends TomNavigationBase {
   TomFlexibleSpaceBar({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -1439,6 +1466,7 @@ class TomDrawerHeader extends TomNavigationBase {
   TomDrawerHeader({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -1494,6 +1522,7 @@ class TomUserAccountsDrawerHeader extends TomNavigationBase {
   TomUserAccountsDrawerHeader({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -1544,6 +1573,7 @@ class TomCupertinoNavigationBarBackButton extends TomNavigationBase {
   TomCupertinoNavigationBarBackButton({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -1553,7 +1583,8 @@ class TomCupertinoNavigationBarBackButton extends TomNavigationBase {
     VoidCallback? onPressed,
   }) : onPressed = ScopeCapture(scope: scope).wrap0n(onPressed) {
     _resolvedTitle =
-        previousPageTitle ?? TomCtr.textOrNull(basePath, 'previousPageTitle');
+        previousPageTitle ??
+        TomCtr.textOrNull(basePath, 'previousPageTitle', params);
   }
 
   @override
@@ -1584,6 +1615,7 @@ class TomTabPageSelector extends TomNavigationBase {
   TomTabPageSelector({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,

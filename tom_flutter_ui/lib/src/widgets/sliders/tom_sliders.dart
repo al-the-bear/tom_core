@@ -39,6 +39,7 @@ class TomSlider extends TomSliderBase {
   TomSlider({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -65,7 +66,7 @@ class TomSlider extends TomSliderBase {
        semanticFormatterCallback = ScopeCapture(
          scope: scope,
        ).wrap1n(semanticFormatterCallback) {
-    _resolvedLabel = label ?? TomCtr.textOrNull(basePath, 'label');
+    _resolvedLabel = label ?? TomCtr.textOrNull(basePath, 'label', params);
     _resolvedMin = TomCtr.doubleVal(basePath, 'min') ?? min;
     _resolvedMax = TomCtr.doubleVal(basePath, 'max') ?? max;
     _resolvedDivisions = divisions ?? TomCtr.intVal(basePath, 'divisions');
@@ -126,6 +127,7 @@ class TomRangeSlider extends TomSliderBase {
   TomRangeSlider({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,
@@ -200,6 +202,7 @@ class TomCupertinoSlider extends TomSliderBase {
   TomCupertinoSlider({
     super.key,
     super.tomId,
+    super.params,
     super.tomGroup,
     super.scope,
     super.authorizer,

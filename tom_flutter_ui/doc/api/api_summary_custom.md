@@ -294,6 +294,7 @@ the application asks — a server's subject search, a local list, a test fake.
 TomPrincipalPicker({
   Key? key,
   String? tomId,
+  Map<String, Object?>? params,
   TomScope? scope,
   required TomPrincipalSearch search,
   List<TomPrincipalCandidate> selected = const [],
@@ -312,6 +313,7 @@ TomPrincipalPicker({
 
 | Parameter | Type | Description |
 |-----------|------|-------------|
+| `params` | `final Map<String, Object?>? params` | The parameters its texts from resources are rendered with (`${name}`); a value may be a function without arguments, called when a text reads it. |
 | `tomId` | `String?` | Key of the texts and of the authorization. `null`: fully interactive. |
 | `scope` | `TomScope?` | Explicit scope; the ambient one when null. |
 | `search` | `TomPrincipalSearch` | Finds the candidates for a query. |
@@ -475,6 +477,7 @@ loading state, which has not finished, and an error state, which failed.
 TomEmptyState({
   Key? key,
   String? tomId,
+  Map<String, Object?>? params,
   TomScope? scope,
   IconData icon = Icons.inbox_outlined,
   String? title,
@@ -487,6 +490,7 @@ TomEmptyState({
 
 | Parameter | Type | Description |
 |-----------|------|-------------|
+| `params` | `final Map<String, Object?>? params` | The parameters its texts from resources are rendered with (`${name}`); a value may be a function without arguments, called when a text reads it. |
 | `tomId` | `String?` | Base path for `<basePath>.title` / `.description` / `.actionLabel`. |
 | `scope` | `TomScope?` | Explicit scope; the ambient one when null. |
 | `icon` | `IconData` | Glyph above the headline. |

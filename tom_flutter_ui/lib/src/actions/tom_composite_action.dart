@@ -61,6 +61,7 @@ class TomCompositeAction extends TomAction<TomActionContext, TomActionUndo> {
     required this.steps,
     this.stopOnBlockedStep = true,
     super.scope,
+    super.params,
     super.tomGroup,
   });
 

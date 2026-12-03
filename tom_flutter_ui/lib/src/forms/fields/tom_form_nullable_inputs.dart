@@ -53,11 +53,12 @@ mixin _NullableFieldLabels<T> on TomField<T> {
   String? get nullDisplayOverride;
 
   String? get labelText =>
-      labelTextOverride ?? TomCtr.textOrNull(basePath, 'label');
+      labelTextOverride ?? TomCtr.textOrNull(basePath, 'label', params);
   String? get hintText =>
-      hintTextOverride ?? TomCtr.textOrNull(basePath, 'hint');
+      hintTextOverride ?? TomCtr.textOrNull(basePath, 'hint', params);
   String? get descriptionText =>
-      descriptionTextOverride ?? TomCtr.textOrNull(basePath, 'description');
+      descriptionTextOverride ??
+      TomCtr.textOrNull(basePath, 'description', params);
 
   /// Text shown in place of the value when null, applying the resolution
   /// order documented on [nullDisplayOverride]. Concretes call this from
@@ -68,7 +69,7 @@ mixin _NullableFieldLabels<T> on TomField<T> {
     // falling through to the hint / sentinel. Lets
     // forms ship a localised "Not set" / "Bitte wählen" placeholder
     // without touching the field declaration.
-    final resourced = TomCtr.textOrNull(basePath, 'nullDisplay');
+    final resourced = TomCtr.textOrNull(basePath, 'nullDisplay', params);
     if (resourced != null) return resourced;
     final hint = hintText;
     if (hint != null) return hint;
@@ -98,6 +99,7 @@ class TomFormNStringInput extends TomField<String?>
   TomFormNStringInput(
     super.tomId,
     super.initialValue, {
+    super.params,
     this.labelTextOverride,
     this.hintTextOverride,
     this.descriptionTextOverride,
@@ -151,6 +153,7 @@ class TomFormNIntInput extends TomField<int?>
   TomFormNIntInput(
     super.tomId,
     super.initialValue, {
+    super.params,
     this.labelTextOverride,
     this.hintTextOverride,
     this.descriptionTextOverride,
@@ -204,6 +207,7 @@ class TomFormNDoubleInput extends TomField<double?>
   TomFormNDoubleInput(
     super.tomId,
     super.initialValue, {
+    super.params,
     this.labelTextOverride,
     this.hintTextOverride,
     this.descriptionTextOverride,
@@ -435,6 +439,7 @@ class TomFormNDateInput extends TomField<DateTime?>
   TomFormNDateInput(
     super.tomId,
     super.initialValue, {
+    super.params,
     required this.firstDate,
     required this.lastDate,
     this.labelTextOverride,
@@ -583,6 +588,7 @@ class TomFormNEnumDropdown<T> extends TomField<T?>
   TomFormNEnumDropdown(
     super.tomId,
     super.initialValue, {
+    super.params,
     required this.source,
     this.labelTextOverride,
     this.hintTextOverride,
@@ -603,11 +609,12 @@ class TomFormNEnumDropdown<T> extends TomField<T?>
   // resolution chain so the field anatomy renders the label above.
   @override
   String? get labelText =>
-      labelTextOverride ?? TomCtr.textOrNull(basePath, 'label');
+      labelTextOverride ?? TomCtr.textOrNull(basePath, 'label', params);
 
   @override
   String? get descriptionText =>
-      descriptionTextOverride ?? TomCtr.textOrNull(basePath, 'description');
+      descriptionTextOverride ??
+      TomCtr.textOrNull(basePath, 'description', params);
 
   @override
   Widget get widget => TomFieldWidgetAdapter(

@@ -39,6 +39,7 @@ abstract class TomFormSearchField<T> extends TomField<T> {
   TomFormSearchField(
     super.tomId,
     super.initialValue, {
+    super.params,
     this.labelTextOverride,
     this.hintTextOverride,
     this.descriptionTextOverride,
@@ -54,11 +55,12 @@ abstract class TomFormSearchField<T> extends TomField<T> {
   });
 
   String? get labelText =>
-      labelTextOverride ?? TomCtr.textOrNull(basePath, 'label');
+      labelTextOverride ?? TomCtr.textOrNull(basePath, 'label', params);
   String? get hintText =>
-      hintTextOverride ?? TomCtr.textOrNull(basePath, 'hint');
+      hintTextOverride ?? TomCtr.textOrNull(basePath, 'hint', params);
   String? get descriptionText =>
-      descriptionTextOverride ?? TomCtr.textOrNull(basePath, 'description');
+      descriptionTextOverride ??
+      TomCtr.textOrNull(basePath, 'description', params);
 }
 
 /// Abstract base for modal-picker lookup fields.
@@ -69,6 +71,7 @@ abstract class TomFormLookupField<T> extends TomField<T> {
   TomFormLookupField(
     super.tomId,
     super.initialValue, {
+    super.params,
     this.labelTextOverride,
     this.descriptionTextOverride,
     super.form,
@@ -83,9 +86,10 @@ abstract class TomFormLookupField<T> extends TomField<T> {
   });
 
   String? get labelText =>
-      labelTextOverride ?? TomCtr.textOrNull(basePath, 'label');
+      labelTextOverride ?? TomCtr.textOrNull(basePath, 'label', params);
   String? get descriptionText =>
-      descriptionTextOverride ?? TomCtr.textOrNull(basePath, 'description');
+      descriptionTextOverride ??
+      TomCtr.textOrNull(basePath, 'description', params);
 }
 
 // ===========================================================================
@@ -110,6 +114,7 @@ class TomFormSearchInput<T> extends TomFormSearchField<T>
   TomFormSearchInput(
     super.tomId,
     super.initialValue, {
+    super.params,
     required this.source,
     this.searchPredicate,
     this.labelOf,
@@ -129,11 +134,12 @@ class TomFormSearchInput<T> extends TomFormSearchField<T>
 
   @override
   String? get labelText =>
-      labelTextOverride ?? TomCtr.textOrNull(basePath, 'label');
+      labelTextOverride ?? TomCtr.textOrNull(basePath, 'label', params);
 
   @override
   String? get descriptionText =>
-      descriptionTextOverride ?? TomCtr.textOrNull(basePath, 'description');
+      descriptionTextOverride ??
+      TomCtr.textOrNull(basePath, 'description', params);
 
   @override
   Widget get widget => TomFieldWidgetAdapter(
@@ -374,6 +380,7 @@ class TomFormLookupDialog<T> extends TomFormLookupField<T>
   TomFormLookupDialog(
     super.tomId,
     super.initialValue, {
+    super.params,
     required this.source,
     this.labelOf,
     this.dialogTitle,
@@ -399,11 +406,12 @@ class TomFormLookupDialog<T> extends TomFormLookupField<T>
   // already re-declares them for the same reason.
   @override
   String? get labelText =>
-      labelTextOverride ?? TomCtr.textOrNull(basePath, 'label');
+      labelTextOverride ?? TomCtr.textOrNull(basePath, 'label', params);
 
   @override
   String? get descriptionText =>
-      descriptionTextOverride ?? TomCtr.textOrNull(basePath, 'description');
+      descriptionTextOverride ??
+      TomCtr.textOrNull(basePath, 'description', params);
 
   @override
   Widget get widget => TomFieldWidgetAdapter(

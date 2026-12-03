@@ -46,6 +46,7 @@ abstract class TomFormIntRangeField extends TomField<TomNumRange<int>> {
   TomFormIntRangeField(
     super.tomId,
     super.initialValue, {
+    super.params,
     required this.min,
     required this.max,
     this.labelTextOverride,
@@ -62,9 +63,10 @@ abstract class TomFormIntRangeField extends TomField<TomNumRange<int>> {
   }) : assert(max > min, 'TomFormIntRangeField: max must be > min');
 
   String? get labelText =>
-      labelTextOverride ?? TomCtr.textOrNull(basePath, 'label');
+      labelTextOverride ?? TomCtr.textOrNull(basePath, 'label', params);
   String? get descriptionText =>
-      descriptionTextOverride ?? TomCtr.textOrNull(basePath, 'description');
+      descriptionTextOverride ??
+      TomCtr.textOrNull(basePath, 'description', params);
 }
 
 @tomReflector
@@ -75,6 +77,7 @@ class TomFormIntRangeSlider extends TomFormIntRangeField
   TomFormIntRangeSlider(
     super.tomId,
     super.initialValue, {
+    super.params,
     required super.min,
     required super.max,
     this.divisions,
@@ -176,6 +179,7 @@ abstract class TomFormDoubleRangeField extends TomField<TomNumRange<double>> {
   TomFormDoubleRangeField(
     super.tomId,
     super.initialValue, {
+    super.params,
     required this.min,
     required this.max,
     this.labelTextOverride,
@@ -192,9 +196,10 @@ abstract class TomFormDoubleRangeField extends TomField<TomNumRange<double>> {
   }) : assert(max > min, 'TomFormDoubleRangeField: max must be > min');
 
   String? get labelText =>
-      labelTextOverride ?? TomCtr.textOrNull(basePath, 'label');
+      labelTextOverride ?? TomCtr.textOrNull(basePath, 'label', params);
   String? get descriptionText =>
-      descriptionTextOverride ?? TomCtr.textOrNull(basePath, 'description');
+      descriptionTextOverride ??
+      TomCtr.textOrNull(basePath, 'description', params);
 }
 
 @tomReflector
@@ -206,6 +211,7 @@ class TomFormDoubleRangeSlider extends TomFormDoubleRangeField
   TomFormDoubleRangeSlider(
     super.tomId,
     super.initialValue, {
+    super.params,
     required super.min,
     required super.max,
     this.divisions,

@@ -119,6 +119,7 @@ TomAction({
   required String actionId,
   required TomActionController controller,
   TomScope? scope,
+  Map<String, Object?>? params,
   TomAuthorizationGroup? tomGroup,
 })
 ```
@@ -135,6 +136,7 @@ discoverable. The controller refuses a duplicate `actionId` — see
 | `actionId` | `String` | Unique id within the controller. |
 | `controller` | `TomActionController` | The owner; supplies the canonical-path prefix, the fallback scope frame and the fallback group. |
 | `scope` | `TomScope?` | Explicit frame for this action's paths, overriding the controller's. |
+| `params` | `Map<String, Object?>?` | The parameters `label` and `tooltip` are rendered with (`${name}`); a value may be a function without arguments, called when a text reads it. |
 | `tomGroup` | `TomAuthorizationGroup?` | Resolved at construction: the action's own group when given one, otherwise `controller.tomGroup`. |
 | `constructionScope` | `TomScope` | The frame every path this action produces comes out of: `scope ?? controller.constructionScope`. |
 | `tomId` | `String?` | `TomAuthorizable` identity — the `actionId`. |
@@ -145,8 +147,8 @@ discoverable. The controller refuses a duplicate `actionId` — see
 | `effectiveAuthState` | `TomAuthState` | `authState` with the group's mode folded over it, resolved in `constructionScope`. |
 | `isAuthorized` | `bool` | `effectiveAuthState.isInteractive` — read before dispatch by `TomActionTrigger` and `TomCompositeAction`. |
 | `authorizer` | `TomAuthorizer` | `TomAuthorizer.fromAction`, carrying the *widget full + action none ⇒ disabled* rule. |
-| `label` | `String` | `<canonicalPath>.label` from resources, falling back to `actionId`. |
-| `tooltip` | `String?` | `<canonicalPath>.tooltip` from resources, or null. |
+| `label` | `String` | `<canonicalPath>.label` from resources, rendered with `params`, falling back to `actionId`. |
+| `tooltip` | `String?` | `<canonicalPath>.tooltip` from resources, rendered with `params`, or null. |
 | `iconName` | `String?` | `<canonicalPath>.iconName` from resources, or null. The widget maps the name to an icon. |
 
 #### Methods
@@ -175,6 +177,7 @@ TomSimpleAction({
   required String actionId,
   required TomActionController controller,
   TomScope? scope,
+  Map<String, Object?>? params,
   TomAuthorizationGroup? tomGroup,
 })
 ```
@@ -463,6 +466,7 @@ TomCompositeAction({
   required List<TomCompositeStep> steps,
   bool stopOnBlockedStep = true,
   TomScope? scope,
+  Map<String, Object?>? params,
   TomAuthorizationGroup? tomGroup,
 })
 ```

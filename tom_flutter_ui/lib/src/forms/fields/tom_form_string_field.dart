@@ -47,6 +47,7 @@ abstract class TomFormStringField extends TomField<String> {
   TomFormStringField(
     super.tomId,
     super.initialValue, {
+    super.params,
     this.labelTextOverride,
     this.hintTextOverride,
     this.descriptionTextOverride,
@@ -67,7 +68,7 @@ abstract class TomFormStringField extends TomField<String> {
 
   /// Resolved label: explicit → resource → tomId.
   String? get labelText =>
-      labelTextOverride ?? TomCtr.textOrNull(basePath, 'label');
+      labelTextOverride ?? TomCtr.textOrNull(basePath, 'label', params);
 
   /// Overrides [TomField.resolvedLabel] to surface the explicit
   /// [labelTextOverride] at the highest priority, matching the resolution
@@ -77,11 +78,12 @@ abstract class TomFormStringField extends TomField<String> {
 
   /// Resolved hint: explicit → resource → null.
   String? get hintText =>
-      hintTextOverride ?? TomCtr.textOrNull(basePath, 'hint');
+      hintTextOverride ?? TomCtr.textOrNull(basePath, 'hint', params);
 
   /// Resolved description: explicit → resource → null.
   String? get descriptionText =>
-      descriptionTextOverride ?? TomCtr.textOrNull(basePath, 'description');
+      descriptionTextOverride ??
+      TomCtr.textOrNull(basePath, 'description', params);
 }
 
 // ---------------------------------------------------------------------------
@@ -109,6 +111,7 @@ class TomFormStringInput extends TomFormStringField
   TomFormStringInput(
     super.tomId,
     super.initialValue, {
+    super.params,
     super.labelTextOverride,
     super.hintTextOverride,
     super.descriptionTextOverride,
@@ -133,11 +136,12 @@ class TomFormStringInput extends TomFormStringField
   // Re-expose the resource-resolving versions from TomFormStringField.
   @override
   String? get labelText =>
-      labelTextOverride ?? TomCtr.textOrNull(basePath, 'label');
+      labelTextOverride ?? TomCtr.textOrNull(basePath, 'label', params);
 
   @override
   String? get descriptionText =>
-      descriptionTextOverride ?? TomCtr.textOrNull(basePath, 'description');
+      descriptionTextOverride ??
+      TomCtr.textOrNull(basePath, 'description', params);
 
   @override
   Widget get widget => TomFieldWidgetAdapter(
@@ -340,6 +344,7 @@ class TomFormStringDropdown extends TomFormStringField
   TomFormStringDropdown(
     super.tomId,
     super.initialValue, {
+    super.params,
     required this.source,
     super.labelTextOverride,
     super.hintTextOverride,
@@ -357,11 +362,12 @@ class TomFormStringDropdown extends TomFormStringField
 
   @override
   String? get labelText =>
-      labelTextOverride ?? TomCtr.textOrNull(basePath, 'label');
+      labelTextOverride ?? TomCtr.textOrNull(basePath, 'label', params);
 
   @override
   String? get descriptionText =>
-      descriptionTextOverride ?? TomCtr.textOrNull(basePath, 'description');
+      descriptionTextOverride ??
+      TomCtr.textOrNull(basePath, 'description', params);
 
   /// Field-level cache of the async-loaded items. Populated on the first
   /// successful `_loadItems()` and used to synchronously seed a freshly
