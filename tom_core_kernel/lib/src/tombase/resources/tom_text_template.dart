@@ -8,7 +8,7 @@
 ///
 /// | Marker | Meaning |
 /// | ------ | ------- |
-/// | `${name}` | a parameter the code passes; `${order.total}` reads into a map, a list or a reflected object |
+/// | `${name}` | a parameter the code passes (a function without arguments is called when the text reads it); `${order.total}` reads into a map, a list or a reflected object |
 /// | `#{name}` | a value of the [TomResourceContext] |
 /// | `@{key}` | the text at another key, rendered with the same parameters; `@{.sibling}`, `@{..up}`; `@{a.${x}, a.other}` takes the first that exists |
 /// | `${x\|filter:arg}` | functions of [TomTextFunctions], applied left to right |
@@ -1752,7 +1752,7 @@ class _Run {
     } else {
       final root = node.fromContext ? context : scope.params;
       final first = node.path.first;
-      value = root[first];
+      value = _read(root[first]);
       if (value == null) {
         // `${now}`: a function without arguments reads like a parameter.
         if (!node.fromContext &&
@@ -1773,7 +1773,7 @@ class _Run {
         i < node.path.length && !identical(value, _missing);
         i++
       ) {
-        value = _member(value, node.path[i], node, scope) ?? _missing;
+        value = _read(_member(value, node.path[i], node, scope)) ?? _missing;
       }
     }
     for (final filter in node.filters) {
@@ -1788,6 +1788,12 @@ class _Run {
     }
     return value;
   }
+
+  /// [value] as a text reads it: a function without arguments is called, so
+  /// a parameter (or a member) can be computed when, and only if, a text uses
+  /// it (`params: {'count': () => items.length}`).
+  static Object? _read(Object? value) =>
+      value is Object? Function() ? value() : value;
 
   Object? _member(Object? target, String name, _Value node, _Scope scope) {
     if (target is Map) return target[name];

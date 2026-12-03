@@ -115,6 +115,57 @@ void main() {
         'Saved the file.',
       );
     });
+
+    test('TPL-PARAM-08: a function value is called when the text reads it, '
+        'and only then', () {
+      var calls = 0;
+      Object? count() {
+        calls++;
+        return 3;
+      }
+
+      expect(render(r'${n} items', params: {'n': count}), '3 items');
+      expect(calls, 1);
+      expect(render('no parameter', params: {'n': count}), 'no parameter');
+      expect(calls, 1, reason: 'a text without the parameter never calls it');
+      expect(
+        render(
+          r'%{if ${n}}${n|upper}%{else}none%{endif}',
+          params: {'n': () => null},
+        ),
+        'none',
+      );
+      expect(
+        render(r'${n}', params: {'n': () => null}),
+        r'${n}',
+        reason: 'a null result is a missing value',
+      );
+    });
+
+    test('TPL-PARAM-09: a path reads into a computed value, and a computed '
+        'member is called too', () {
+      expect(
+        render(
+          r'${order.total} by ${order.customer.name}',
+          params: {
+            'order': () => {
+              'total': () => 42,
+              'customer': {'name': 'Ada'},
+            },
+          },
+        ),
+        '42 by Ada',
+      );
+      expect(
+        render(
+          r'%{for l in ${lines}}${l}%{endfor}',
+          params: {
+            'lines': () => ['a', 'b'],
+          },
+        ),
+        'ab',
+      );
+    });
   });
 
   group('TPL-CTX #{name}', () {

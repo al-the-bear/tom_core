@@ -1,3 +1,14 @@
+## 1.12.0
+
+### Added
+
+- **Computed parameters:** a parameter value (or a member reached by a path)
+  that is a function without arguments, `Object? Function()`, is called when a
+  text reads it, and only then: `params: {'count': () => items.length}`. Every
+  reader gets it — `TomTextTemplate.renderText`, `TomTexts`, `TomCtr` and the
+  wrappers of `tom_flutter_ui`, the server's localized texts. Reference:
+  `doc/resources/text_language.md`, *Parameters*.
+
 ## 1.11.0
 
 ### Added

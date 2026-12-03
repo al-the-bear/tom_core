@@ -97,6 +97,11 @@ texts.text('rename.doneMessage', params: {'from': 'a.txt', 'to': 'b.txt'});
   object whose class is reflected (`@tomReflector`). A step that is not there
   is a missing value. A value that is no map, no list and not reflected cannot
   be read into, which is an error.
+- **A value may be computed:** a function without arguments
+  (`params: {'count': () => items.length}`) is called when the text reads
+  the parameter, and only then; its result is the value, read into by a path
+  like any other. A member that is such a function is called the same way. A
+  text that never uses the parameter never calls it.
 - **A caller decides how a value is shown** with `valueToText`: a package
   family whose parameters can be text references of its own resolves them
   there.
