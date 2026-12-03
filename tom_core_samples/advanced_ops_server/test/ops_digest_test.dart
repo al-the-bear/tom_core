@@ -605,17 +605,59 @@ void main() {
       expect(many.textBody?.content, contains('2 davon sind überfällig.'));
     });
 
-    test('the form is chosen by the count alone', () {
-      expect(opsCountForm(1), 'one');
-      for (final count in [0, 2, 11, 21, 101]) {
-        expect(opsCountForm(count), 'other', reason: 'count $count');
+    test('the form is the language\'s rule for the count, chosen by the '
+        'text', () {
+      // The digest passes the counts; the bundle imports the sentence of the
+      // form CLDR gives the count in the bundle's language.
+      for (final count in [2, 11, 21, 101]) {
+        final english = compose(count, count);
+        expect(english.subject, endsWith(': $count open items'));
+        expect(
+          english.textBody?.content,
+          contains('$count of them are past their due date.'),
+        );
+        final german = compose(count, count, 'de');
+        expect(german.subject, endsWith(': $count offene Vorgänge'));
       }
+    });
+
+    test('the body reads exactly as the layout says, with and without the '
+        'conditional sentences', () {
+      final full = service.composeFor(
+        OpsDigestSummary(
+          userId: 1,
+          displayName: 'User 1',
+          emailAddress: 'user@example.com',
+          openCount: 3,
+          overdueCount: 2,
+          nextDue: DateTime.utc(2026, 8, 9),
+        ),
+        DateTime.utc(2026, 8, 2),
+      );
+      expect(
+        full.textBody?.content,
+        'Good morning User 1,\n'
+        '\n'
+        'You have 3 open items.\n'
+        '2 of them are past their due date.\n'
+        'The next one falls due on 2026-08-09.\n'
+        '\n'
+        '— Advanced Todo, sent by $opsServiceUsername\n',
+      );
+      expect(
+        compose(1, 0).textBody?.content,
+        'Good morning User 1,\n'
+        '\n'
+        'You have 1 open item.\n'
+        '\n'
+        '— Advanced Todo, sent by $opsServiceUsername\n',
+      );
     });
   });
 
   group('the shipped text bundles', () {
     test('carry every key the digest resolves, in every locale', () {
-      // The digest reads nine keys; a bundle missing one fails a send rather
+      // The digest's body imports nine keys; a bundle missing one fails a send rather
       // than a build, so this is the test that turns a translation gap into a
       // red suite instead of a blank line in somebody's mail.
       final texts = OpsTexts.load();
@@ -626,10 +668,12 @@ void main() {
           'subject',
           'text',
           opsDigestNextDueSubKey,
-          // A counted sentence is two keys, one per form, and a locale that
-          // carries only one of them renders a count it cannot say.
+          // A counted sentence is one key per plural form of the bundle's
+          // language, and a locale that lacks one renders a count it cannot
+          // say.
           for (final counted in opsDigestCountedSubKeys)
-            for (final form in opsCountForms) '$counted.$form',
+            for (final form in TomPluralRules.formsOf(locale.language))
+              '$counted.$form',
         ]) {
           // `isTranslated`, not `exists`: the latter follows the fallback
           // chain and would answer yes for an entirely empty German bundle.

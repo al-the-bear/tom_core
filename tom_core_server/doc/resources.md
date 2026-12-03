@@ -297,16 +297,20 @@ it the same way rather than writing a second `replaceAll` loop.
 final texts = TomLocalizedTextResources(
   defaultLocale: TomTextLocale('en'),
   bundles: {
-    'en': TomYaml.loadYamlFile('resources/text_en.yaml'),
-    'de': TomYaml.loadYamlFile('resources/text_de.yaml'),
+    'en': TomYaml.loadTextBundle('resources/text_en.yaml'),
+    'de': TomYaml.loadTextBundle('resources/text_de.yaml'),
   },
 );
 
 TomBean.withType<TomLocalizedTextResources>(texts);
 ```
 
-`TomYaml.loadYamlFile` comes from the configuration module and is the usual
-source on this tier; it throws `PathNotFoundException` when the file is absent,
+`TomYaml.loadTextBundle` comes from the configuration module and reads the
+file as written. Not `loadYamlFile`: that one expands `${VAR:default}`
+placeholders from the environment, and a text's `${…}` are the text language's
+parameters, so it would answer `${user}` with the process's `USER` and turn
+`${due|date:'yyyy-MM-dd'}` into `'yyyy-MM-dd'`. `loadTextBundle` throws
+`PathNotFoundException` when the file is absent,
 which is the right failure for a bundle the deployment declared. For a message
 naming the path, check `existsSync` first — `advanced_ops_server`'s
 `ops_texts.dart` does, because a bundle missing from a container image is
@@ -499,13 +503,13 @@ translation gap into a red suite rather than a blank line in somebody's mail.
 | [little_things](little_things.md) | module | every file | `TomServerException`, the base of `TomResourceLocaleException` |
 
 Not a dependency of the module, but of anyone installing one: the
-**configuration** module supplies `TomYaml.loadYamlFile`, which is how a bundle
-gets from a YAML file into the `bundles` map (see `doc/configuration.md`). This
-module takes maps and does not read files, so the loader is the caller's choice
-— but it is the same loader the rest of the tier uses, and that buys one thing
-worth having: `loadYamlFile` expands `${VAR}` and `${VAR:default}` from the
-environment, so a bundle can carry a deployment-specific support address or base
-URL without a second mechanism for getting it there.
+**configuration** module supplies `TomYaml.loadTextBundle`, which is how a
+bundle gets from a YAML file into the `bundles` map (see `doc/configuration.md`).
+This module takes maps and does not read files, so the loader is the caller's
+choice; `loadTextBundle` substitutes nothing, because a text's `${…}` are its
+parameters. A deployment-specific value — a support address, a base URL —
+reaches a text as a context value (`#{supportAddress}`) or through the `config`
+function of the text language.
 
 Consumers: the messaging module's `TomEmailService` (see `doc/messaging.md`).
 Any server-side text rendered *for a user* rather than *for the process* belongs

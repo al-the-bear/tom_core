@@ -312,6 +312,24 @@ Any other value is an error naming the text's key and the function
 (`function_failed`): a date that arrives as a text is converted by the code,
 not guessed by the text.
 
+A date's format often belongs to a country or a family of applications more
+than to one text. A text can take its pattern from another key, which is looked
+up through the reader's locale chain and the stems like every text. One key
+then serves all the dates of a family, and a country can override it
+(`app_de_AT`) without touching a sentence:
+
+```yaml
+formats:
+  date: "dd.MM.yyyy"            # in a family's standard stem; app_de_AT may say "d. MMMM yyyy"
+mail:
+  due: "Due on ${due|date:@{formats.date}}."    # or ${due|date:${t('formats.date')}}
+```
+
+The names of months and weekdays (`MMM`, `MMMM`, `EEE`) come from the
+formatting locale, so the pattern carries only their order. A bare word after
+the `:` is a literal pattern, so the key must be written as an import or a
+marker as above, never `date:t(...)`.
+
 The zone a value is shown in may come from the context, one per user:
 
 ```text

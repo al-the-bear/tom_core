@@ -1508,6 +1508,32 @@ void main() {
       expect(db['port'], 3306);
     });
 
+    test('loadTextBundle reads texts as written: a text\'s markers are not '
+        'placeholders', () async {
+      // The text language and the placeholders share `${…}`: substitution
+      // would answer `${PATH}` with the process's PATH and read the date
+      // function's pattern as a placeholder's default.
+      final f = File('${dir.path}/text_en.yaml');
+      await f.writeAsString(
+        'mail:\n'
+        "  due: \"Due on \${due|date:'yyyy-MM-dd'} for \${PATH}.\"\n"
+        '  count: 3\n',
+      );
+      final map = TomYaml.loadTextBundle(f.path);
+      final mail = map['mail'] as Map;
+      expect(mail['due'], r"Due on ${due|date:'yyyy-MM-dd'} for ${PATH}.");
+      expect(mail['count'], 3);
+      expect(
+        TomYaml.loadYamlFile(f.path)['mail'],
+        isNot(containsPair('due', mail['due'])),
+        reason: 'loadYamlFile substitutes, which is why texts need their own',
+      );
+      expect(
+        () => TomYaml.loadTextBundle('${dir.path}/absent.yaml'),
+        throwsA(isA<PathNotFoundException>()),
+      );
+    });
+
     test('substitutes a missing variable with its :default', () async {
       final f = File('${dir.path}/c.yaml');
       await f.writeAsString('host: \${TOM_CFG_TEST_HOST:fallback}\n');

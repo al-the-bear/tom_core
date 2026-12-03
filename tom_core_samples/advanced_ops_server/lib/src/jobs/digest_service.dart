@@ -413,57 +413,17 @@ class OpsDigestService {
         'product': productName,
         'sender': opsServiceUsername,
         'displayName': summary.displayName,
-        // Every sentence that states a count, and the two conditional ones,
-        // are resolved here, fully, and passed in as finished text: the
-        // digest picks the key and the bundle supplies the words. Each
-        // fragment is resolved *with its own parameters*, because an inserted
-        // value is never rendered again: a fragment passed in with
-        // `${openCount}` still in it would show the marker.
-        'openSummary': _counted(
-          opsDigestOpenSummarySubKey,
-          'openCount',
-          summary.openCount,
-          locale,
-        ),
-        'openLine': _counted(
-          opsDigestOpenLineSubKey,
-          'openCount',
-          summary.openCount,
-          locale,
-        ),
-        'overdueLine': summary.overdueCount == 0
-            ? ''
-            : _counted(
-                opsDigestOverdueSubKey,
-                'overdueCount',
-                summary.overdueCount,
-                locale,
-              ),
-        'nextDueLine': next == null
-            ? ''
-            : email.requiredText(
-                opsDigestTemplateKey,
-                opsDigestNextDueSubKey,
-                locale: locale,
-                parameters: {'nextDue': _dateOnly(next)},
-              ),
+        // Values only: which sentence a count takes, whether the overdue and
+        // next-due sentences appear, and how the date reads are the text's
+        // (`assets/text_*.yaml`, in the text language).
+        'openCount': summary.openCount,
+        'overdueCount': summary.overdueCount,
+        // In UTC, as the due dates are stored, so the day does not shift with
+        // the server's zone.
+        'nextDue': next?.toUtc(),
       },
     );
   }
-
-  /// The sentence under [subKey] in the form [count] takes, with [count]
-  /// substituted as [parameter].
-  String _counted(
-    String subKey,
-    String parameter,
-    int count,
-    TomTextLocale? locale,
-  ) => email.requiredText(
-    opsDigestTemplateKey,
-    '$subKey.${opsCountForm(count)}',
-    locale: locale,
-    parameters: {parameter: count},
-  );
 
   /// The rendered message for one person, without queueing it.
   ///
@@ -473,11 +433,4 @@ class OpsDigestService {
   /// queues.
   TomMessage composeFor(OpsDigestSummary summary, DateTime window) =>
       email.render(requestFor(summary, window));
-
-  static String _dateOnly(DateTime value) {
-    final utc = value.toUtc();
-    final month = utc.month.toString().padLeft(2, '0');
-    final day = utc.day.toString().padLeft(2, '0');
-    return '${utc.year}-$month-$day';
-  }
 }

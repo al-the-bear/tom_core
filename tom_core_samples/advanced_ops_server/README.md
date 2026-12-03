@@ -120,19 +120,27 @@ German". It comes from the account: `RepositoryDigestAudience` reads the stored
 default. In the seeded data `bob` reads German and `carol` has no preference, so
 one pass renders one mail of each.
 
-The two sentences the digest includes only sometimes (an overdue count, a next
-due date) are **their own resource keys**, resolved separately and passed in as
-`${overdueLine}` / `${nextDueLine}`, empty when the condition does not hold.
+The digest passes values only — `openCount`, `overdueCount` and the `nextDue`
+date — and the bundle, written in Tom Core's text language, decides what is said
+about them:
 
-Every sentence that states a count is resolved the same way: one sentence with
-`${count}` in it produces "1 open item(s)", so each counted key (`open_summary`, `open_line`,
-`overdue_line`) carries a `one` and an `other` form, `opsCountForm` picks one
-from the number by CLDR's rule for English and German, and the bundle supplies
-every word. The subject's count and the body's are separate keys because German
-declines them differently: "1 offener Vorgang" in the subject, "Sie haben 1
-offenen Vorgang" in the body. A third locale with more plural categories would
-extend `opsCountForms`, and the bundle test would then demand the new forms of
-every bundle.
+- **Counts.** Every sentence that states a count is a key per plural form of
+  the bundle's language (`open_summary`, `open_line`, `overdue_line`, each with
+  `one` and `other` in English and German), and the subject and body import the
+  one the count takes: `@{.open_line.${openCount|plural}}`. The choice is the
+  language's CLDR rule, made by the text; a bundle for a language with more
+  forms adds them, and the bundle test demands every form
+  `TomPluralRules.formsOf` names for the bundle's language. The subject's count
+  and the body's are separate keys because German declines them differently:
+  "1 offener Vorgang" in the subject, "Sie haben 1 offenen Vorgang" in the body.
+- **Sentences that hold only sometimes** are shown under `%{if}`: the overdue
+  sentence when `${overdueCount} != 0`, the next-due sentence when there is a
+  `${nextDue}`.
+- **The date** is formatted by the text, `${nextDue|date:'yyyy-MM-dd'}`, from
+  the due `DateTime` in UTC.
+
+The bundles are read with `TomYaml.loadTextBundle`, which substitutes nothing:
+`loadYamlFile` would treat the texts' `${…}` as environment placeholders.
 
 ## Identity: the narrow cap
 
@@ -543,8 +551,6 @@ const String opsDigestOpenLineSubKey
 const String opsDigestOverdueSubKey
 const String opsDigestNextDueSubKey
 const List<String> opsDigestCountedSubKeys
-const List<String> opsCountForms
-String opsCountForm(int count)
 class OpsTexts
   static const String assetDirectory
   static const List<String> localeTags
@@ -562,7 +568,7 @@ Fifteen suites; all but the two live ones, `ops_live_test.dart` and
 | Suite | What it settles |
 | --- | --- |
 | `ops_retention_test.dart` | one `destroy` per candidate, each carrying an entity; the terminal-status filter; the unscoped pass |
-| `ops_digest_test.dart` | composition from template keys in two languages, the singular and plural of every counted sentence in both, that the shipped bundles carry every key the digest resolves (both forms of each counted one), that an unknown template fails before anything is queued, the message id as idempotence key, and a failed send redelivered *without* recomposition |
+| `ops_digest_test.dart` | composition from template keys in two languages, the singular and plural of every counted sentence in both, the whole body as laid out, with and without the conditional sentences, that the shipped bundles carry every key the digest imports (each counted one in every plural form of the bundle's language), that an unknown template fails before anything is queued, the message id as idempotence key, and a failed send redelivered *without* recomposition |
 | `ops_report_test.dart` | the rendered projection, the date-partitioned key, the window derived from `run.scheduledFor` |
 | `ops_anchor_test.dart` | the publisher's schedule — and that no `@TomScheduledJob` declares it |
 | `ops_jobs_test.dart` | every declared schedule, retry policy, timeout and overlap flag |

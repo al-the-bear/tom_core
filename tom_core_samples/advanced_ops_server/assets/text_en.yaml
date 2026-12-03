@@ -1,21 +1,23 @@
 # The ops server's user-facing text, English.
 #
-# Everything a recipient reads lives here rather than in Dart. `text` is the
-# whole body. The sentences it assembles from are separate keys that the digest
-# resolves on its own and passes in finished:
+# Everything a recipient reads lives here rather than in Dart; the digest
+# passes only values (`openCount`, `overdueCount`, the `nextDue` date) and the
+# text decides what is said about them, in Tom Core's text language:
 #
-# - A sentence that states a count comes in two forms, `one` and `other`, and
-#   the digest picks the one the count takes.
-# - A sentence that only holds sometimes (`overdue_line`, `next_due_line`) is
-#   passed in as an empty string when its condition does not hold.
+# - A sentence that states a count comes in one entry per plural form of the
+#   language (CLDR: `one` and `other` for English), and `text` imports the
+#   one the count takes: `@{.open_line.${openCount|plural}}`.
+# - A sentence that only holds sometimes is shown under `%{if}`: the overdue
+#   line when `overdueCount` is not 0, the next-due line when there is a date.
+# - The date is formatted here, `${nextDue|date:'yyyy-MM-dd'}`.
 email:
   ops_digest:
-    subject: "${product}: ${openSummary}"
+    subject: "${product}: @{.open_summary.${openCount|plural}}"
     text: |
       Good morning ${displayName},
 
-      ${openLine}
-      ${overdueLine}${nextDueLine}
+      @{.open_line.${openCount|plural}}
+      %{if ${overdueCount} != 0}@{.overdue_line.${overdueCount|plural}}%{endif}%{if ${nextDue}}@{.next_due_line}%{endif}
       — ${product}, sent by ${sender}
     open_summary:
       one: "${openCount} open item"
@@ -29,7 +31,7 @@ email:
       other: |
         ${overdueCount} of them are past their due date.
     next_due_line: |
-      The next one falls due on ${nextDue}.
+      The next one falls due on ${nextDue|date:'yyyy-MM-dd'}.
 
 # The audit report a saved question delivers (the framework's audit_reports
 # module): the export is attached or linked, this is the mail around it.

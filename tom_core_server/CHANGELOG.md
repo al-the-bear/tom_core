@@ -1,3 +1,16 @@
+## 1.9.0
+
+### Added
+
+- **`TomYaml.loadTextBundle(path)`** reads a YAML file of texts (a
+  `TomLocalizedTextResources` bundle) as written. `loadYamlFile` substitutes
+  `${VAR:default}` placeholders from the environment, and a text's `${…}` are
+  the text language's parameters: it answered `${user}` with the process's
+  `USER` and turned `${due|date:'yyyy-MM-dd'}` into `'yyyy-MM-dd'`. The
+  documentation of the resources module and of `TomLocalizedTextResources`
+  now installs bundles with it. A deployment-specific value reaches a text as
+  a context value (`#{name}`) or through the `config` function.
+
 ## 1.8.0
 
 ### Changed
