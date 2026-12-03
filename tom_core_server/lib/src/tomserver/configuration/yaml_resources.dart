@@ -12,7 +12,8 @@ import 'tom_config.dart';
 /// [loadYamlFile] reads one file; [loadHierarchy] reads a configuration of
 /// several files (a base and its overlays) as a resource hierarchy. Both
 /// substitute environment variables written `${VAR_NAME}` or
-/// `${VAR_NAME:default}`.
+/// `${VAR_NAME:default}`. [loadTextBundle] reads a file of texts and
+/// substitutes nothing: a text's `${…}` are the text language's.
 ///
 /// Substitution runs *after* the YAML parser has assigned types and writes its
 /// expansion back into the tree as text, so a substituted value is always a
@@ -60,6 +61,20 @@ class TomYaml {
     substituteEnvVars(cleanMap, environment ?? Platform.environment);
     return cleanMap;
   }
+
+  /// Loads a YAML file of texts, a bundle of `TomLocalizedTextResources`, as
+  /// written: **no environment substitution**.
+  ///
+  /// A text is written in the kernel's text language, whose parameters share
+  /// the placeholders' syntax: [loadYamlFile] would answer `${user}` with the
+  /// process's `USER` and read `${due|date:'yyyy-MM-dd'}` as a placeholder
+  /// with a default, writing `'yyyy-MM-dd'` into the text. A value that
+  /// depends on the deployment reaches a text as a context value (`#{name}`)
+  /// or through the `config` function instead. Throws
+  /// `PathNotFoundException` when [filename] is absent, as [loadYamlFile]
+  /// does.
+  static Map<String, Object?> loadTextBundle(String filename) =>
+      makeCleanJsonMap(loadYaml(File(filename).readAsStringSync()) as Map);
 
   /// Loads the configuration of [stems] as a resource hierarchy, without a
   /// locale chain: each stem is one file (`config.yaml` for `config`), and
