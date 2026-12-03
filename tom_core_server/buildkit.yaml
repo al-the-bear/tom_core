@@ -1,7 +1,7 @@
 # yaml-language-server: $schema=../../../../../../../.tom/json-schema/buildkit/buildkit.schema.json
 # buildkit configuration of tom_core_server
 
-project_id: CS
-name: core-server
+project_id: TCSER
+natures: [tom-framework, tom-server]
 description: >-
   Server-side framework library

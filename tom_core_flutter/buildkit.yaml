@@ -1,7 +1,7 @@
 # yaml-language-server: $schema=../../../../../../../.tom/json-schema/buildkit/buildkit.schema.json
 # buildkit configuration of tom_core_flutter
 
-project_id: CF
-name: core-flutter
+project_id: TCFLU
+natures: [tom-framework, tom-flutter]
 description: >-
   Flutter integration library
