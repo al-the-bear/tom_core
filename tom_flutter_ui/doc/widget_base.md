@@ -20,6 +20,7 @@ in this module:
 - [Overview](#overview)
 - [The node hierarchy](#the-node-hierarchy)
 - [Authorization enforcement](#authorization-enforcement)
+  - [Rebuilding when the grades change](#rebuilding-when-the-grades-change)
 - [The widget-family taxonomy](#the-widget-family-taxonomy)
 - [Scope propagation](#scope-propagation)
 - [Screen-element providers](#screen-element-providers)
@@ -149,6 +150,35 @@ but always provide `buildContent`. That is why this switch does not delegate to
 hooks are override points, and only their *default* bodies resolve from the
 theme. The two enforcement points share the styling one level down — the same
 `TomStateStyle` pair — rather than sharing the dispatch.
+
+### Rebuilding when the grades change
+
+The grades are read while building, so they change on screen when the widgets
+build again. The kernel announces that the answers of
+`TomAuthorization.resolveAuth` may have changed with
+`TomAuthorization.refresh()`: after a sign-in or sign-out, new roles or a
+reloaded policy. Installing another adapter refreshes too.
+`TomAuthorizationScope`, placed once near the root, turns that announcement
+into a rebuild of its whole subtree:
+
+```dart
+runApp(TomAuthorizationScope(child: MyApp()));
+
+// when the session changes:
+session.principal = signedIn;
+TomAuthorization.refresh();
+```
+
+- **Every element below the scope rebuilds**, as a hot reload does. A widget
+  that reads its grade in `build` registers with nothing, so nothing narrower
+  could be notified. A refresh is rare, so one full rebuild is cheap enough.
+- **A refresh during a build** (an adapter installed by a widget's build) is
+  applied after the frame.
+- **No grade is kept past a refresh:** every Tom widget, form, action, list
+  toolbar and container reads its grade while building. A widget that keeps
+  something derived from a grade outside its build reads
+  `TomAuthorizationScope.revisionOf(context)`, which makes it depend on the
+  revision, and recomputes when the revision changes.
 
 ## The widget-family taxonomy
 
@@ -534,8 +564,8 @@ asserted the same way for every entry in it.
 
 | Dependency | Kind | Imported by | For |
 | ---------- | ---- | ----------- | --- |
-| `flutter` | package | `tom_construction_helpers.dart`, `tom_node_base.dart`, `tom_policy_node_base.dart`, `tom_scope_widgets.dart`, `tom_style_resolvers.dart` | `widgets.dart` and `material.dart` — the base classes every Tom widget extends |
-| `tom_core_kernel` | package | 8 of 12 files | `TomScope`, `TomAuthorization`, `TomAuthState`, `TomAuthorizable`, `TomAuthorizationGroup`, `TomAuthorizer`, `TomTextResourceProvider` |
+| `flutter` | package | `tom_authorization_scope.dart`, `tom_construction_helpers.dart`, `tom_node_base.dart`, `tom_policy_node_base.dart`, `tom_scope_widgets.dart`, `tom_style_resolvers.dart` | `widgets.dart` and `material.dart` — the base classes every Tom widget extends; `scheduler.dart`, the frame phase a refresh arrives in |
+| `tom_core_kernel` | package | 9 of 13 files | `TomScope`, `TomAuthorization`, `TomAuthState`, `TomAuthorizable`, `TomAuthorizationGroup`, `TomAuthorizer`, `TomTextResourceProvider` |
 | [groups](groups.md) | module | `tom_node_base.dart` | `TomStatelessGroupMemberElement`, which holds a node's group membership while it is mounted |
 | [resource_auth](resource_auth.md) | module | `tom_construction_helpers.dart`, `tom_style_resolvers.dart` | `TomUIColors`, `TomUIIcons` |
 | [theme](theme.md) | module | `tom_policy_node_base.dart` | `TomThemeScope` |

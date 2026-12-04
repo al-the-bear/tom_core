@@ -398,6 +398,7 @@ Summary: [api_summary_widget_base.md](api_summary_widget_base.md)
 | ---- | ---- | ----------- |
 | `TomAnimatedBase` | abstract class | Base for the Animated family (implicit animations). |
 | `TomAuthLayers` | class | Composes the authorization layers into one effective [TomAuthState]. |
+| `TomAuthorizationScope` | class | Rebuilds its subtree whenever [TomAuthorization.refresh] announces that the grades may have changed. |
 | `TomBuilderBase` | abstract class | Base for the Builder family (stream, future, value listenable builders). |
 | `TomButtonBase` | abstract class | Base for the Button family. |
 | `TomChipBase` | abstract class | Base for the Chip family (filter, choice, action chips). |

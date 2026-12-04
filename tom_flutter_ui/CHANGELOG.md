@@ -1,3 +1,21 @@
+## 1.11.0
+
+### Added
+
+- **`TomAuthorizationScope`** (`widget_base`): placed near the root, it
+  rebuilds its subtree on every `TomAuthorization.refresh()` — a sign-in or
+  sign-out, new roles, a reloaded policy, another adapter installed — so
+  every widget that reads its grade while building shows the new one. A
+  refresh during a build is applied after the frame.
+  `TomAuthorizationScope.revisionOf(context)` lets a widget that keeps
+  something derived from a grade depend on the revision.
+
+### Fixed
+
+- `TomListFormToolbar` and `TomListRowMoveButtons` read their buttons' grades
+  while building instead of keeping the grades they had when constructed, so
+  a refresh shows or hides a button.
+
 ## 1.10.0
 
 ### Changed

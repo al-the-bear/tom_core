@@ -1,6 +1,6 @@
 # tom_flutter_ui
 
-Published on pub.dev as [`tom_flutter_ui` 1.10.0](https://pub.dev/packages/tom_flutter_ui).
+Published on pub.dev as [`tom_flutter_ui` 1.11.0](https://pub.dev/packages/tom_flutter_ui).
 
 > Part of the Tom Framework. © Peter Nicolai Alexis Kyaw — BSD 3-Clause
 > licensed.
@@ -47,7 +47,7 @@ Or:
 flutter pub add tom_flutter_ui --path ../tom_flutter_ui
 ```
 
-It is on pub.dev (`tom_flutter_ui: ^1.10.0`). It targets **Dart SDK `^3.11.0`** / **Flutter `>=1.17.0`** and
+It is on pub.dev (`tom_flutter_ui: ^1.11.0`). It targets **Dart SDK `^3.11.0`** / **Flutter `>=1.17.0`** and
 depends on the sibling [`tom_core_kernel`](../tom_core_kernel/README.md) (state,
 security, resources, reflection) and on [`tom_undo`](../../basics/tom_undo/README.md)
 for the undo/redo stack its action history runs on. A single barrel re-exports
@@ -188,6 +188,7 @@ atomic transactions, undo/redo history, composites, and widget triggers.
 | `TomStatelessWidget`, `TomStatefulWidget`, `TomState` | Construction-time helpers |
 | `TomScreenElementsProviderBase`, `TomStyleResolvers`, `TomCtr` | Element provider & resolvers |
 | `TomAuthorizationGroup` | Collective visibility control without an id on every leaf |
+| `TomAuthorizationScope` | Rebuilds its subtree when `TomAuthorization.refresh()` announces new grades (sign-in, new roles, a reloaded policy) |
 | `TomAuthGuard`, `TomAuthTreeView`, `TomEmptyState`, `TomErrorBoundary` | Non-form composites |
 | `TomInfiniteScroll`, `TomLoadingOverlay`, `TomChoiceGroup`, `TomSkeletonLoader` | More composites |
 
@@ -295,6 +296,21 @@ starts a new one, `setPSize` / `setMSize` set preferred / minimum sizes, and
 layout responsive; `AclBorderStyle` + `AclTitlePosition` draw titled groups.
 `build()` returns an `Acl` widget you drop into any Flutter tree.
 
+### Authorization that changes at run time
+
+Every Tom widget reads its grade while it builds. Wrap the application once in
+`TomAuthorizationScope`; it rebuilds the tree whenever the kernel announces
+that the grades may have changed:
+
+```dart
+runApp(TomAuthorizationScope(child: MyApp()));
+
+// after a sign-in, a role change or a reloaded policy:
+TomAuthorization.refresh();
+```
+
+See [`doc/widget_base.md`](doc/widget_base.md#rebuilding-when-the-grades-change).
+
 ### Actions
 
 A `TomActionController` owns and names a group of `TomAction`s, supplying the
@@ -379,7 +395,7 @@ tooling rather than part of this package's documentation.
 
 ## Status
 
-- **Version:** 1.10.0 (on pub.dev)
+- **Version:** 1.11.0 (on pub.dev)
 - **Tests:** run with `flutter test`. No count is given: a count is a claim
   nothing checks, and every added test would be a README edit nobody makes. The
   version above is checked, because a wrong one is the claim that actively

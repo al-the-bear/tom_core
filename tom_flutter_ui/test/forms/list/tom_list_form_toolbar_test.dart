@@ -37,6 +37,17 @@ OrderItemListForm _listWith(List<String> products) {
 List<String> _formProducts(OrderItemListForm list) =>
     list.forms.map((f) => f.product.get()).toList();
 
+/// Withholds the toolbar's Add button while [denied].
+class _DenyAdd implements TomAuthorizationAdapter {
+  bool denied = true;
+
+  @override
+  TomAuthState resolveAuth(String resourceKeyPath) =>
+      denied && resourceKeyPath == 'itemsToolbar.add'
+      ? TomAuthState.none
+      : TomAuthState.full;
+}
+
 void main() {
   setUpAll(initializeReflection);
 
@@ -539,6 +550,34 @@ void main() {
       await tester.pump();
 
       expect(_formProducts(list), ['B', 'A', 'C']);
+    });
+  });
+
+  group('TomListFormToolbar authorization', () {
+    tearDown(TomAuthorization.reset);
+
+    testWidgets('a button follows TomAuthorization.refresh(): its grade is '
+        'read while building, not kept from construction', (tester) async {
+      final adapter = _DenyAdd();
+      TomAuthorization.adapter = adapter;
+      final list = _listWith(['a', 'b']);
+      await tester.pumpWidget(
+        TomAuthorizationScope(
+          child: _app(
+            TomListFormToolbar<OrderItem, OrderItemForm>(
+              tomId: 'itemsToolbar',
+              listForm: list,
+            ),
+          ),
+        ),
+      );
+      expect(addButton(), findsNothing);
+      expect(removeButton(), findsOneWidget);
+
+      adapter.denied = false;
+      TomAuthorization.refresh();
+      await tester.pump();
+      expect(addButton(), findsOneWidget);
     });
   });
 }

@@ -252,6 +252,12 @@ What this module *does* own is everything a widget resolves once its
 authorization state is known: the colour, icon, and configuration lookups
 above.
 
+When the grades change at run time (a sign-in, new roles, a reloaded policy,
+announced with `TomAuthorization.refresh()`), the widgets show the new ones
+once they build again. `TomAuthorizationScope` (in `widget_base`, beside the
+layer composition it rebuilds) does that for its whole subtree. See
+[widget_base.md, Rebuilding when the grades change](widget_base.md#rebuilding-when-the-grades-change).
+
 ## Why name → object indirection?
 
 Storing `"mRed"` / `"mSave"` in resources rather than `Colors.red` / `Icons.save`

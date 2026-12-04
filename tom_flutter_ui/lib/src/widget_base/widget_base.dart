@@ -32,6 +32,7 @@
 library;
 
 export 'tom_auth_layers.dart';
+export 'tom_authorization_scope.dart';
 export 'tom_construction_helpers.dart';
 export 'tom_family_base.dart';
 export 'tom_node_base.dart';

@@ -43,6 +43,7 @@ resource entries into Flutter values.
   - [TomScreenElementsProviderBase](#tomscreenelementsproviderbase)
 - [Authorization](#authorization)
   - [TomAuthLayers](#tomauthlayers)
+  - [TomAuthorizationScope](#tomauthorizationscope)
 - [Path composition](#path-composition)
   - [TomScopePath](#tomscopepath)
 - [Resource resolution](#resource-resolution)
@@ -57,7 +58,7 @@ resource entries into Flutter values.
 
 ## Overview
 
-Sources: `lib/src/widget_base/tom_auth_layers.dart`, `lib/src/widget_base/tom_construction_helpers.dart`, `lib/src/widget_base/tom_family_base.dart`, `lib/src/widget_base/tom_node_base.dart`, `lib/src/widget_base/tom_policy_node_base.dart`, `lib/src/widget_base/tom_scope_path.dart`, `lib/src/widget_base/tom_scope_widgets.dart`, `lib/src/widget_base/tom_screen_elements_provider.dart`, `lib/src/widget_base/tom_style_resolvers.dart`, `lib/src/widget_base/tom_widget_surface.dart`, `lib/src/widget_base/tom_wrapper_text_keys.dart`, `lib/src/widget_base/widget_base.dart`.
+Sources: `lib/src/widget_base/tom_auth_layers.dart`, `lib/src/widget_base/tom_authorization_scope.dart`, `lib/src/widget_base/tom_construction_helpers.dart`, `lib/src/widget_base/tom_family_base.dart`, `lib/src/widget_base/tom_node_base.dart`, `lib/src/widget_base/tom_policy_node_base.dart`, `lib/src/widget_base/tom_scope_path.dart`, `lib/src/widget_base/tom_scope_widgets.dart`, `lib/src/widget_base/tom_screen_elements_provider.dart`, `lib/src/widget_base/tom_style_resolvers.dart`, `lib/src/widget_base/tom_widget_surface.dart`, `lib/src/widget_base/tom_wrapper_text_keys.dart`, `lib/src/widget_base/widget_base.dart`.
 
 The module `lib/src/widget_base/` is barrelled by `widget_base.dart`.
 
@@ -68,7 +69,7 @@ the widget before it ever builds. This module supplies all four, so neither the
 widget kit nor the form system re-implements identity, resource lookup or the
 authorization gate.
 
-Thirty-three exported types and sixty-two public statics. The bulk of both is
+Thirty-four exported types and sixty-three public statics. The bulk of both is
 two static classes — `TomCtr` (23 statics) and `TomStyleResolvers` (36) — plus
 the twenty family branch bases, each of which is a widget family.
 
@@ -90,6 +91,7 @@ TomAuthorizable (tom_core_kernel)
 
 StatelessWidget → TomStatelessWidget
 StatefulWidget  → TomStatefulWidget → TomState<T>
+StatefulWidget  → TomAuthorizationScope
 
 TomScreenElementsProvider → TomScreenElementsProviderBase
 
@@ -305,6 +307,27 @@ Three callers share it — `TomPolicyNodeBase.resolveEffectiveAuth`,
 `TomWidgetMixin.getAuth` and `TomField.resolveEffectiveAuth` — and only the
 last supplies `narrowBy`. `groupScope` is passed rather than derived so the
 group's rule and the widget's `basePath` are looked up in the same scope.
+
+### TomAuthorizationScope
+
+Rebuilds its subtree on every `TomAuthorization.refresh()` (a sign-in or
+sign-out, new roles, a reloaded policy, another adapter installed), so every
+widget that reads its grade while building asks again. Placed once near the
+root.
+
+```dart
+const TomAuthorizationScope({Key? key, required Widget child})
+static int revisionOf(BuildContext context)
+```
+
+| Member | Description |
+| ------ | ----------- |
+| `child` | The subtree whose grades follow the authorization. |
+| `revisionOf` | The `TomAuthorization.revision` the nearest scope built with, registering `context` to rebuild when it changes; without a scope, `TomAuthorization.revision`. For a widget that keeps something derived from a grade outside its build. |
+
+Every element below the scope is marked to rebuild, as a hot reload does: a
+widget that reads a grade in `build` registers with nothing narrower. A refresh
+that fires during a build is applied after the frame.
 
 ## Path composition
 

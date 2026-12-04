@@ -163,10 +163,10 @@ class TomListFormToolbar<TItem extends TomClass, TForm extends TomForm<TItem>>
         TomCtr.icon(moveDownBase, 'icon') ??
         Icons.arrow_downward;
 
-    _addAuthState = _resolveButtonAuth(addBase);
-    _removeAuthState = _resolveButtonAuth(removeBase);
-    _moveUpAuthState = _resolveButtonAuth(moveUpBase);
-    _moveDownAuthState = _resolveButtonAuth(moveDownBase);
+    _addPath = addBase;
+    _removePath = removeBase;
+    _moveUpPath = moveUpBase;
+    _moveDownPath = moveDownBase;
   }
 
   /// The list whose membership / order is mutated by the buttons.
@@ -237,12 +237,18 @@ class TomListFormToolbar<TItem extends TomClass, TForm extends TomForm<TItem>>
   late final IconData _resolvedMoveUpIcon;
   late final IconData _resolvedMoveDownIcon;
 
-  // Per-button authorization snapshot (resolved at construction time so
-  // the build pass is purely declarative).
-  late final TomAuthState _addAuthState;
-  late final TomAuthState _removeAuthState;
-  late final TomAuthState _moveUpAuthState;
-  late final TomAuthState _moveDownAuthState;
+  // The resource path each button's grade is read at.
+  late final String? _addPath;
+  late final String? _removePath;
+  late final String? _moveUpPath;
+  late final String? _moveDownPath;
+
+  // Why: read while building, never kept: a TomAuthorization.refresh()
+  // (TomAuthorizationScope) rebuilds the toolbar and must change them.
+  TomAuthState get _addAuthState => _resolveButtonAuth(_addPath);
+  TomAuthState get _removeAuthState => _resolveButtonAuth(_removePath);
+  TomAuthState get _moveUpAuthState => _resolveButtonAuth(_moveUpPath);
+  TomAuthState get _moveDownAuthState => _resolveButtonAuth(_moveDownPath);
 
   static String? _childKey(String? base, String suffix) {
     if (base == null) return null;

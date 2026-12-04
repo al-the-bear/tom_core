@@ -101,8 +101,8 @@ class TomListRowMoveButtons<
     _resolvedIconSize = iconSize ?? TomCtr.doubleVal(basePath, 'size') ?? 18.0;
     _resolvedSpacing = spacing ?? TomCtr.doubleVal(basePath, 'spacing') ?? 0.0;
 
-    _moveUpAuthState = _resolveButtonAuth(moveUpBase);
-    _moveDownAuthState = _resolveButtonAuth(moveDownBase);
+    _moveUpPath = moveUpBase;
+    _moveDownPath = moveDownBase;
   }
 
   /// The list whose rows are reordered.
@@ -137,8 +137,13 @@ class TomListRowMoveButtons<
   late final double _resolvedIconSize;
   late final double _resolvedSpacing;
 
-  late final TomAuthState _moveUpAuthState;
-  late final TomAuthState _moveDownAuthState;
+  late final String? _moveUpPath;
+  late final String? _moveDownPath;
+
+  // Why: read while building, never kept: a TomAuthorization.refresh()
+  // (TomAuthorizationScope) rebuilds the buttons and must change them.
+  TomAuthState get _moveUpAuthState => _resolveButtonAuth(_moveUpPath);
+  TomAuthState get _moveDownAuthState => _resolveButtonAuth(_moveDownPath);
 
   static String? _childKey(String? base, String suffix) {
     if (base == null) return null;
