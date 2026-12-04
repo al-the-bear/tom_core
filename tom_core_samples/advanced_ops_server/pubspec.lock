@@ -931,7 +931,7 @@ packages:
       path: "../../tom_core_kernel"
       relative: true
     source: path
-    version: "1.13.0"
+    version: "1.14.0"
   tom_core_message_bus:
     dependency: transitive
     description:
@@ -945,7 +945,7 @@ packages:
       path: "../../tom_core_server"
       relative: true
     source: path
-    version: "1.10.0"
+    version: "1.11.0"
   tom_crypto:
     dependency: transitive
     description:
