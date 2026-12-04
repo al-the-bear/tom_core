@@ -414,7 +414,7 @@ A boot step that logs before the server starts can call
 
 ## Request Context and Zone Values
 
-Three channels carry per-request state:
+Four channels carry per-request state:
 
 - **The shelf request context** holds `TomRequestLogInfo` (keyed by
   `TomRequestLogInfo.contextName`). Set its `shouldBeLogged` to `false` to
@@ -432,6 +432,11 @@ Three channels carry per-request state:
   code recovers any of them with
   `getFromCurrentZone<T>()` — this is how the endpoints pipeline and
   `TomServerException` obtain the request id and principal.
+- **The resource context's time zone.** The same middleware runs the handler
+  in a resource context whose `timeZone` is the principal's
+  (`TomPrincipal.timezone`, when the time-zone database knows it), so every
+  text the request renders shows dates in the user's zone; an anonymous
+  request renders in UTC. See `doc/resources.md`.
 - **The current transaction.** The same middleware wraps that whole zone in
   `TomTransactionManager.runInTransactionScope`, so the transaction every
   repository call finds as "current" belongs to the one request rather than to

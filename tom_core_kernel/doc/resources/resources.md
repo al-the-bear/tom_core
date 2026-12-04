@@ -574,7 +574,8 @@ service.done('a', 'b'); // reads files.rename.doneMessage
   provider of its own instead (`TomTexts(scope, provider)`).
 
 The **resource context** (`TomResourceContext`) holds the values every lookup
-can read: the language and the country (`setLocale`), an application's own
+can read: the language and the country (`setLocale`), the reader's time zone
+(`setTimeZone`, which every date and time is shown in), an application's own
 values (`setApplication`), and a server request's (`run`, carried by the zone).
 The **function registry** (`TomTextFunctions`) holds the functions a text may
 call, and an application registers its own. Both are described in the
@@ -650,7 +651,7 @@ TomConfigResourceProvider.setAppConfigProvider(config);
 - **Lookups stay synchronous.** They read the tree of the current context
   when it has been built, else the application's tree.
 - **A change of the application's context** (`TomResourceContext.setLocale`,
-  `setApplication`, `setHierarchy`) bumps `appResourcesRevision` at once,
+  `setTimeZone`, `setApplication`, `setHierarchy`) bumps `appResourcesRevision` at once,
   loads the new tree, and bumps it again when the tree is there. Until then
   the previous tree answers, so a screen never falls back to raw keys; a tree
   that cannot be built is logged and the previous one stays.
@@ -976,7 +977,6 @@ placeholder.
 | `yaml` | package | `tom_resource_source.dart` | reading a source's YAML files (`forge_app.yaml`, `@tree:address.yaml`) |
 | [json](../json/json.md) | module | `tom_resource_hierarchy.dart`, `tom_resource_provider.dart` | `lookupObjectInTree`, the tree walk behind every dotted-path lookup; `mergeMapsOneSided` and `deepCopyJsonTree` (with its cycle check), which a hierarchy merges and copies its trees with |
 | [little_things](../little_things/little_things.md) | module | `tom_resource_provider.dart`, `tom_text_template.dart` | `TomException`, the base of `TomResourceException` |
-| [observable](../observable/observable.md) | module | `tom_resource_provider.dart`, `tom_text_formats.dart` | it is what carries a bundle change to everything derived from the bundle, so a locale switch reaches bound widgets at all; and `TomObject`, whose value a number or date function formats |
-| [reflection](../reflection/reflection.md) | module | `tom_text_template.dart` | `tomReflector`, to read a member of a reflected object (`${order.total}`) |
+| [observable](../observable/observable.md) | module | `tom_resource_provider.dart`, `tom_text_formats.dart`, `tom_text_template.dart` | it is what carries a bundle change to everything derived from the bundle, so a locale switch reaches bound widgets at all; `TomObject` and `TomClass`, which a text reads as their values; and, through it, `tomReflector`, to read a member of a reflected object (`${order.total}`) |
 | [scope_ids](../scope_ids/scope_ids.md) | module | `tom_texts.dart` | `TomScope`: the scope a `TomTexts` captures, and `TomScope.joinPath`, the rule its paths are built by |
-| [timezoned](../timezoned/timezoned.md) | module | `tom_text_formats.dart` | `TomTimezoned` and its variants, shown in their own zone, and `TomTimezone`, the zones `zone` and `now` look up |
+| [timezoned](../timezoned/timezoned.md) | module | `tom_resource_context.dart`, `tom_text_formats.dart` | `TomTimezoned` and its variants, shown in the reader's zone or (`zone:own`) their own, and `TomTimezone`, the zones `setTimeZone` checks and `zone` and `now` look up |

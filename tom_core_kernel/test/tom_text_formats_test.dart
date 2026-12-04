@@ -228,7 +228,8 @@ void main() {
       );
     });
 
-    test('FMT-DATE-03: a zoned value shows its own zone', () {
+    test('FMT-DATE-03: a zoned value is shown in the reader\'s zone, '
+        'zone:own keeps its own', () {
       final tokyo = TomTimezone.fromName('Asia/Tokyo');
       final params = {
         'zoned': TomZonedDateTime.fromDateTime(_at, tokyo),
@@ -239,15 +240,30 @@ void main() {
           timezone: TomTimezone.fromName('America/New_York'),
         ),
       };
-      expect(_inLocales(r'${zoned|time:long}', params: params), {
+      // No reader's zone set: UTC.
+      expect(
+        _render(r'${zoned|time}', language: 'de', params: params),
+        '14:05',
+      );
+      expect(_inLocales(r'${zoned|zone:own|time:long}', params: params), {
         'en': '11:05:07 PM JST',
         'de': '23:05:07 JST',
         'fr': '23:05:07 JST',
         'ja': '23:05:07 JST',
       });
-      // Midnight in New York is 05:00 UTC; the date stays the 9th.
+      // Midnight in New York is 05:00 UTC: the 9th in UTC, the 8th in Los
+      // Angeles.
       expect(
         _render(r'${day|date:full}', language: 'de', params: params),
+        'Montag, 9. März 2026',
+      );
+      TomResourceContext.setTimeZone('America/Los_Angeles');
+      expect(
+        _render(r'${day|date:full}', language: 'de', params: params),
+        'Sonntag, 8. März 2026',
+      );
+      expect(
+        _render(r'${day|zone:own|date:full}', language: 'de', params: params),
         'Montag, 9. März 2026',
       );
     });
@@ -268,8 +284,17 @@ void main() {
         _render(r'${obs|date:short}', language: 'fr', params: params),
         '09/03/2026',
       );
+      // Midnight in Berlin is the 23rd in UTC, the reader's zone here.
       expect(
         _render(r'${zonedObs|date:long}', language: 'de', params: params),
+        '23. Dezember 2026',
+      );
+      expect(
+        _render(
+          r'${zonedObs|zone:own|date:long}',
+          language: 'de',
+          params: params,
+        ),
         '24. Dezember 2026',
       );
     });
@@ -446,6 +471,134 @@ void main() {
         );
       },
     );
+  });
+
+  group("the reader's zone", () {
+    test('FMT-RZ-01: a DateTime is shown in the reader\'s zone, else UTC', () {
+      expect(_render(r'${at|time}', language: 'de'), '14:05');
+      TomResourceContext.setTimeZone('Asia/Tokyo');
+      expect(TomResourceContext.current.timeZone, 'Asia/Tokyo');
+      expect(_render(r'${at|time}', language: 'de'), '23:05');
+      expect(_render(r'${at|zoneName}'), 'JST');
+      // A local DateTime is an instant like any other.
+      expect(
+        _render(r'${t|time}', language: 'de', params: {'t': _at.toLocal()}),
+        '23:05',
+      );
+      // setApplication keeps the zone; a request's zone wins.
+      TomResourceContext.setApplication({'stage': 'prod'});
+      expect(_render(r'${at|time}', language: 'de'), '23:05');
+      TomResourceContext.run({'timeZone': 'America/New_York'}, () {
+        expect(_render(r'${at|time}', language: 'de'), '10:05');
+      });
+    });
+
+    test('FMT-RZ-02: zone:reader names the reader\'s zone', () {
+      TomResourceContext.setTimeZone('Asia/Tokyo');
+      final berlin = TomZonedDateTime.fromDateTime(
+        _at,
+        TomTimezone.fromName('Europe/Berlin'),
+      );
+      expect(
+        _render(
+          r'${t|zone:own|zoneName} ${t|zone:reader|zoneName}',
+          params: {'t': berlin},
+        ),
+        'CET JST',
+      );
+    });
+
+    test('FMT-RZ-03: a TomZonedTime is taken on a date in its own zone', () {
+      TomTextFunctions.clock = () => _at; // 9 March: Berlin is UTC+1
+      TomResourceContext.setTimeZone('Asia/Tokyo');
+      final params = {
+        't': TomZonedTime(
+          hour: 10,
+          timezone: TomTimezone.fromName('Europe/Berlin'),
+        ),
+        'summer': TomZonedDate(
+          year: 2026,
+          month: 7,
+          day: 1,
+          timezone: TomTimezone.fromName('Europe/Berlin'),
+        ),
+      };
+      // Today, 10:00 in Berlin is 18:00 in Tokyo.
+      expect(_render(r'${t|time}', language: 'de', params: params), '18:00');
+      expect(
+        _render(r'${t|zone:own|time}', language: 'de', params: params),
+        '10:00',
+      );
+      // On 1 July Berlin is UTC+2: 17:00 in Tokyo.
+      expect(
+        _render(
+          r"${t|zone:reader:'2026-07-01'|time}",
+          language: 'de',
+          params: params,
+        ),
+        '17:00',
+      );
+      expect(
+        _render(
+          r'${t|zone:reader:${summer}|time}',
+          language: 'de',
+          params: params,
+        ),
+        '17:00',
+      );
+    });
+
+    test('FMT-RZ-04: zone:own needs a value with a zone of its own', () {
+      expect(
+        () => _render(r'${at|zone:own|time}'),
+        throwsA(
+          isA<TomTextTemplateException>().having(
+            (e) => e.detail,
+            'detail',
+            contains('zone:own'),
+          ),
+        ),
+      );
+    });
+
+    test('FMT-RZ-05: now is the reader\'s current time', () {
+      TomTextFunctions.clock = () => _at;
+      TomResourceContext.setTimeZone('Asia/Tokyo');
+      expect(_render(r'${now|time}', language: 'de'), '23:05');
+      expect(_render(r"${now('UTC')|time}", language: 'de'), '14:05');
+    });
+
+    test('FMT-RZ-06: setTimeZone refuses an unknown zone; null removes it', () {
+      expect(
+        () => TomResourceContext.setTimeZone('Mars/Olympus'),
+        throwsArgumentError,
+      );
+      TomResourceContext.setTimeZone('UTC');
+      expect(TomResourceContext.current.timeZone, 'UTC');
+      TomResourceContext.setTimeZone('Asia/Tokyo');
+      TomResourceContext.setTimeZone(null);
+      expect(TomResourceContext.current.timeZone, isNull);
+      expect(_render(r'${at|time}', language: 'de'), '14:05');
+    });
+
+    test('FMT-RZ-07: an unknown zone in the context is an error', () {
+      TomResourceContext.setApplication({'timeZone': 'Mars/Olympus'});
+      expect(
+        () => _render(r'${at|time}'),
+        throwsA(
+          isA<TomTextTemplateException>().having(
+            (e) => e.detail,
+            'detail',
+            contains('Mars/Olympus'),
+          ),
+        ),
+      );
+    });
+
+    test('FMT-RZ-08: a date without a function is shown as it is', () {
+      TomResourceContext.setTimeZone('Asia/Tokyo');
+      expect(_render(r'${at}'), _at.toString());
+    });
   });
 
   group('now', () {

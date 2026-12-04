@@ -247,9 +247,15 @@ abstract class TomTemplatedMessageService<R> {
     String subKey, {
     TomTextLocale? locale,
     Map<String, Object?> parameters = const {},
+    String? timeZone,
   }) {
     final key = '$templateKey.$subKey';
-    final value = texts.textOrNull(key, locale: locale, parameters: parameters);
+    final value = texts.textOrNull(
+      key,
+      locale: locale,
+      parameters: parameters,
+      timeZone: timeZone,
+    );
     if (value == null) {
       throw TomMessagingException(
         'messaging.$channelName.template.missing',

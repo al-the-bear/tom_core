@@ -366,6 +366,38 @@ void main() {
   tz.initializeTimeZones();
   tearDown(retainedObservers.clear);
 
+  group('texts read a TomClass through its members', () {
+    test('a path reads a member and unpacks it, nested classes too', () {
+      final customer = TestCustomer();
+      customer.name | 'Ada';
+      customer.address.city | 'Hamburg';
+      expect(
+        TomTextTemplate.renderText(
+          r'${c.name} lives in ${c.address.city}',
+          params: {'c': customer},
+        ),
+        'Ada lives in Hamburg',
+      );
+    });
+
+    test('a repetition over a TomList of TomClasses reads each item', () {
+      final write = TestTask();
+      write.title | 'write';
+      final check = TestTask();
+      check.title | 'test';
+      check.completed | true;
+      final tasks = TomList<TestTask>()..addAll([write, check]);
+      expect(
+        TomTextTemplate.renderText(
+          r'%{for t in ${tasks}}${t.title}%{if ${t.completed}}✓%{endif};'
+          r'%{endfor}',
+          params: {'tasks': tasks},
+        ),
+        'write;test✓;',
+      );
+    });
+  });
+
   group('TomObservable', () {
     test('notifyObservers takes no payload', () {
       // Asserted on the function type, because what matters is what the

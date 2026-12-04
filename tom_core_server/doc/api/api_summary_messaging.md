@@ -1138,7 +1138,7 @@ const TomTemplatedMessageService({
 | `sendNow` | `Future<void> sendNow(R request)` | Renders, queues and delivers immediately, for a message a human is waiting on. Retry behaviour is unchanged: only the first attempt skips the wait. |
 | `requiredList` | `String requiredList(Iterable<String> items, {TomTextLocale? locale})` | Joins `items` with the separators the bundle gives for `locale` — the answer to the *list* half of "a template has no control flow", as `requiredText` is to the conditional half. Three items render `Alpha, Beta and Gamma`; one renders itself and consults no separator, so a deployment that never joins more than one never supplies the keys; an empty list is the empty string, because a caller needing "you have nothing outstanding" is in the conditional case. **The separators have no Dart default** — `", "` and `" and "` are English, and a framework that routes every user-facing string through a bundle cannot make these the two it writes in code — so a bundle missing them fails the send naming `messaging.list.last`. It joins strings and substitutes nothing, so resolve items fully before passing them in. |
 | `deliverNow` | `Future<TomDeliveryReceipt> deliverNow(R request)` | Renders and delivers **now, reporting the outcome** — no queue, no retry. The deliberate exception to "always through the outbox", for a payload whose value expires before the retry budget would and whose non-arrival the caller must therefore learn about immediately (a second-factor code is the case it exists for). The trade is explicit: `send`/`sendNow` cannot fail for a transport reason, this one can. Returns the transport's own receipt, so a partial delivery — some recipients accepted, others refused — is visible rather than being flattened into a success or a throw. |
-| `requiredText` | `String requiredText(String templateKey, String subKey, {TomTextLocale? locale, Map<String, Object?> parameters = const {}})` | Resolves `<templateKey>.<subKey>` or raises `TomMessagingException` (`messaging.<channelName>.template.missing`) naming the key and locale. Public for the **conditional fragment** — a sentence a body includes only sometimes, resolved on its own and passed in as a parameter. Resolve fragments fully before passing them in: substitution is one pass over the map. |
+| `requiredText` | `String requiredText(String templateKey, String subKey, {TomTextLocale? locale, Map<String, Object?> parameters = const {}, String? timeZone})` | Resolves `<templateKey>.<subKey>`, its dates shown in `timeZone` (else the context's zone, else UTC), or raises `TomMessagingException` (`messaging.<channelName>.template.missing`) naming the key and locale. Public for the **conditional fragment** — a sentence a body includes only sometimes, resolved on its own and passed in as a parameter. Resolve fragments fully before passing them in: substitution is one pass over the map. |
 
 ### TomEmailRequest
 
@@ -1157,6 +1157,7 @@ TomEmailRequest({
   required List<TomRecipient> to,
   TomTextLocale? locale,
   Map<String, Object?> parameters = const {},
+  String? timeZone,
   TomRecipient? from,
   TomRecipient? replyTo,
   List<TomAttachment> attachments = const [],
@@ -1169,6 +1170,7 @@ factory TomEmailRequest.toPrincipal({
   required TomPrincipal principal,
   Map<String, Object?> parameters = const {},
   TomTextLocale? locale,
+  String? timeZone,
   TomRecipient? from,
   TomRecipient? replyTo,
   List<TomAttachment> attachments = const [],
@@ -1179,8 +1181,9 @@ factory TomEmailRequest.toPrincipal({
 
 An empty template key or an empty recipient list raises
 `TomMessagingException`. `toPrincipal` derives the address from
-`TomUser.email`, the display name from the user's names, and the locale from
-`TomTextLocale.fromPrincipal`; a principal with no address raises rather than
+`TomUser.email`, the display name from the user's names, the locale from
+`TomTextLocale.fromPrincipal`, and the time zone from `TomPrincipal.timezone`
+(when the database knows it, unless `timeZone` names one); a principal with no address raises rather than
 producing a message with nowhere to go.
 
 #### Properties
@@ -1191,6 +1194,7 @@ producing a message with nowhere to go.
 | `to` | `List<TomRecipient>` | Who receives it; copies are expressed by each recipient's own `TomRecipientKind` (final). |
 | `locale` | `TomTextLocale?` | The locale to render in; `null` uses the bundle set's default (final). |
 | `parameters` | `Map<String, Object?>` | Values for the template's `${name}` parameters (final). |
+| `timeZone` | `String?` | The reader's time zone the dates and times are shown in (an IANA id); `null` uses the zone of the context the send runs in, else UTC (final). |
 | `from` | `TomRecipient?` | The sender, when this mail needs one of its own. Normally `null` — the deployment default lives in `TomSmtpSettings.defaultFrom` (final). |
 | `replyTo` | `TomRecipient?` | Where replies should go, when that is not the sender (final). |
 | `attachments` | `List<TomAttachment>` | Files to attach (final). |
@@ -1772,6 +1776,7 @@ TomSmsRequest({
   required List<TomRecipient> to,
   TomTextLocale? locale,
   Map<String, Object?> parameters = const {},
+  String? timeZone,
   String? from,
   String? messageId,
 })
@@ -1781,12 +1786,14 @@ factory TomSmsRequest.toPrincipal({
   required TomPrincipal principal,
   Map<String, Object?> parameters = const {},
   TomTextLocale? locale,
+  String? timeZone,
   String? from,
   String? messageId,
 })
 ```
 
-`toPrincipal` prefers `TomUser.mobile` and falls back to `TomUser.phone` — the
+`toPrincipal` takes the principal's locale and time zone as the email request
+does. It prefers `TomUser.mobile` and falls back to `TomUser.phone` — the
 ordering matters, because a landline that silently swallows a two-factor code is
 a support call nobody can diagnose. A principal reachable by neither raises
 `TomMessagingException` (`messaging.sms.principal.no_number`) here, at
@@ -1800,6 +1807,7 @@ composition, where the caller still knows *which user* it was reaching.
 | `to` | `List<TomRecipient>` | The destination numbers. `TomRecipient.address` is a phone number here (final). |
 | `locale` | `TomTextLocale?` | The locale to render in; `null` uses the bundle set's default (final). |
 | `parameters` | `Map<String, Object?>` | Values for the template's `${name}` parameters (final). |
+| `timeZone` | `String?` | The reader's time zone the dates and times are shown in (an IANA id); `null` uses the zone of the context the send runs in, else UTC (final). |
 | `from` | `String?` | The sender id, when this message needs one of its own (final). |
 | `messageId` | `String?` | The **idempotence key** — two sends carrying the same id are one queued message. Matters more here than for mail: an SMS costs money per send, and "resend code" is exactly the case to key (final). |
 
@@ -2388,6 +2396,7 @@ TomPushRequest({
   required List<TomRecipient> to,
   TomTextLocale? locale,
   Map<String, Object?> parameters = const {},
+  String? timeZone,
   Map<String, String> data = const {},
   String? messageId,
 })
@@ -2404,6 +2413,7 @@ blank template key and `messaging.push.recipients.empty` for an empty `to`.
 | `to` | `List<TomRecipient>` | The device tokens (final). |
 | `locale` | `TomTextLocale?` | The locale to render in (final). |
 | `parameters` | `Map<String, Object?>` | Values for the template's placeholders (final). |
+| `timeZone` | `String?` | The reader's time zone the dates and times are shown in (an IANA id); `null` uses the zone of the context the send runs in, else UTC (final). |
 | `data` | `Map<String, String>` | Key/value pairs handed to the app — an id to open, never text to show (final). |
 | `messageId` | `String?` | The idempotence key the outbox deduplicates on (final). |
 

@@ -196,6 +196,11 @@ class TomNotificationRecipient {
   /// The identity two recipients are merged by.
   String get id => principal.qualifiedId;
 
+  /// The time zone the notification's dates are shown in: the principal's
+  /// ([TomPrincipal.timezone]) when the time-zone database knows it, else
+  /// `null` (the context's zone, else UTC).
+  String? get timeZone => TomResourceContext.knownTimeZone(principal.timezone);
+
   /// This recipient with [other]'s addresses added, its own kept first; the
   /// locale and parameters of this one win.
   TomNotificationRecipient merge(TomNotificationRecipient other) {

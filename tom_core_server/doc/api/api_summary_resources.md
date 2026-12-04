@@ -172,7 +172,7 @@ last silently wins: `{'en': …, 'en_XX': …}` yields a single `en` bundle.
 
 | Method | Signature | Description |
 | ------ | --------- | ----------- |
-| `textOrNull` | `String? textOrNull(String key, {TomTextLocale? locale, Map<String, Object?> parameters = const {}})` | The text at `key` for `locale`, with `${name}` parameters substituted; `null` when no bundle in the chain has the key. |
+| `textOrNull` | `String? textOrNull(String key, {TomTextLocale? locale, Map<String, Object?> parameters = const {}, String? timeZone})` | The text at `key` for `locale`, with `${name}` parameters substituted and its dates shown in `timeZone` (else the context's zone — in a request the signed-in user's — else UTC); `null` when no bundle in the chain has the key. |
 | `exists` | `bool exists(String key, {TomTextLocale? locale})` | Whether `key` resolves anywhere in the fallback chain — "will a render find something". |
 | `isTranslated` | `bool isTranslated(String key, TomTextLocale locale)` | Whether `key` is in that locale's **own** bundle, un-chained — "did somebody write this translation". |
 | `hasLocale` | `bool hasLocale(TomTextLocale locale)` | Whether a bundle exists for the locale's **exact** tag — "did this deployment ship this bundle". |

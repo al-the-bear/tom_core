@@ -270,6 +270,7 @@ class TomNotificationDispatcher {
   ) => TomNotificationDigestRendering(
     recipientId: rendering.recipient.id,
     locale: rendering.recipient.locale,
+    timeZone: rendering.recipient.timeZone,
     recipientParameters: rendering.recipient.parameters,
     channel: rendering.channel,
     addresses: rendering.addresses,

@@ -1,3 +1,33 @@
+## 1.14.0
+
+### Added
+
+- **The reader's time zone:** the context value `timeZone`
+  (`TomResourceContext.timeZoneName`, the `timeZone` getter) and
+  `TomResourceContext.setTimeZone(id)`, the hook a client calls with the
+  device's zone and the user's choice from the settings; it refuses an
+  unknown zone, `null` removes it, and it is announced like `setLocale`.
+  `setApplication` keeps it. A server sets it per request with `run`.
+- `zone:reader` (the reader's zone) and `zone:own` (a zoned value's own
+  zone); `zone:<zone>:<date>` takes a `TomZonedTime` on that date, read in
+  the time's own zone.
+
+### Changed
+
+- **Every date and time is shown in the reader's zone**, UTC while none is
+  set: `date`, `time`, `dateTime` and `zoneName` show a `DateTime`, a
+  `TomZonedDateTime` and a `TomZonedDate` (its midnight in its own zone) in
+  it, and a `TomZonedTime` taken on today's date in its own zone; `now`
+  answers the reader's current time. A value `zone` or `now` placed in a zone
+  keeps it. Before, a `DateTime` was shown in the host's zone and a zoned
+  value in its own; a text that wants its own zone now says `zone:own`.
+- **Observables are read as their values everywhere a text reads a value:**
+  inserted, in conditions and comparisons (`TomBool(false)` no longer holds),
+  as a function's input, argument and result, in `%{for}` (a `TomList` and
+  its items), and on paths (a `TomMap`'s keys, a `TomClass`'s members). An
+  observable holding null is a missing value.
+- An enum is shown by its name.
+
 ## 1.13.0
 
 ### Added

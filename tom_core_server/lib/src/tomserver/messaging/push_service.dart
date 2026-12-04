@@ -50,6 +50,10 @@ class TomPushRequest {
   /// Values for the template's `${name}` placeholders.
   final Map<String, Object?> parameters;
 
+  /// The reader's time zone the dates and times are shown in (an IANA id);
+  /// `null` uses the zone of the context the send runs in, else UTC.
+  final String? timeZone;
+
   /// Key/value pairs handed to the app with the notification — an id to open,
   /// never text to show.
   final Map<String, String> data;
@@ -64,6 +68,7 @@ class TomPushRequest {
     required this.to,
     this.locale,
     this.parameters = const {},
+    this.timeZone,
     this.data = const {},
     this.messageId,
   }) {
@@ -121,12 +126,14 @@ class TomPushService extends TomTemplatedMessageService<TomPushRequest> {
       titleSubKey,
       locale: request.locale,
       parameters: request.parameters,
+      timeZone: request.timeZone,
     ),
     body: requiredText(
       request.templateKey,
       bodySubKey,
       locale: request.locale,
       parameters: request.parameters,
+      timeZone: request.timeZone,
     ),
     data: request.data,
   );

@@ -83,6 +83,10 @@ class TomEmailRequest {
   /// Values for the template's `${name}` placeholders.
   final Map<String, Object?> parameters;
 
+  /// The reader's time zone the dates and times are shown in (an IANA id);
+  /// `null` uses the zone of the context the send runs in, else UTC.
+  final String? timeZone;
+
   /// The sender, when this mail needs one of its own.
   ///
   /// Normally `null`: the deployment's default sender already lives in
@@ -115,6 +119,7 @@ class TomEmailRequest {
     required this.to,
     this.locale,
     this.parameters = const {},
+    this.timeZone,
     this.from,
     this.replyTo,
     this.attachments = const [],
@@ -136,7 +141,8 @@ class TomEmailRequest {
     }
   }
 
-  /// Creates a request addressed to [principal], in that principal's language.
+  /// Creates a request addressed to [principal], in that principal's language
+  /// and time zone ([TomPrincipal.timezone], unless [timeZone] names one).
   ///
   /// Derives three things the caller would otherwise re-derive at every send
   /// site — and would eventually get subtly different: the address from
@@ -152,6 +158,7 @@ class TomEmailRequest {
     required TomPrincipal principal,
     Map<String, Object?> parameters = const {},
     TomTextLocale? locale,
+    String? timeZone,
     TomRecipient? from,
     TomRecipient? replyTo,
     List<TomAttachment> attachments = const [],
@@ -178,6 +185,8 @@ class TomEmailRequest {
       to: [TomRecipient(address, displayName: name.isEmpty ? null : name)],
       locale: locale ?? TomTextLocale.fromPrincipal(principal),
       parameters: parameters,
+      timeZone:
+          timeZone ?? TomResourceContext.knownTimeZone(principal.timezone),
       from: from,
       replyTo: replyTo,
       attachments: attachments,
@@ -230,17 +239,20 @@ class TomEmailService extends TomTemplatedMessageService<TomEmailRequest> {
       subjectSubKey,
       locale: request.locale,
       parameters: request.parameters,
+      timeZone: request.timeZone,
     );
     final text = requiredText(
       request.templateKey,
       textSubKey,
       locale: request.locale,
       parameters: request.parameters,
+      timeZone: request.timeZone,
     );
     final html = texts.textOrNull(
       '${request.templateKey}.$htmlSubKey',
       locale: request.locale,
       parameters: request.parameters,
+      timeZone: request.timeZone,
     );
     return TomMessage.email(
       id: request.messageId,

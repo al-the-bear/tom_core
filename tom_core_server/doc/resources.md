@@ -16,6 +16,7 @@ concurrently. This module makes the locale an argument.
   - [Asking the other question](#asking-the-other-question)
 - [A Miss Is Null, Never the Key](#a-miss-is-null-never-the-key)
 - [Parameters](#parameters)
+- [The Reader's Time Zone](#the-readers-time-zone)
 - [Installing a Bundle Set](#installing-a-bundle-set)
   - [The bean is what a service reads when it is not handed one](#the-bean-is-what-a-service-reads-when-it-is-not-handed-one)
   - [The keys are validated, not just normalised](#the-keys-are-validated-not-just-normalised)
@@ -290,6 +291,34 @@ where somebody will see it.
 `TomLocalizedTextResources.substitute` is exposed as a static so a caller holding
 text from elsewhere — a database column, a message already resolved — substitutes
 it the same way rather than writing a second `replaceAll` loop.
+
+## The Reader's Time Zone
+
+The kernel's date and time functions show every date and time in the reader's
+zone, the resource context's `timeZone`, and in UTC without one. On a server
+the reader is chosen per render, like the locale:
+
+- **A request** renders in the signed-in user's zone:
+  `tomDefaultAuthenticationMiddleware` runs the handler in a resource context
+  carrying `TomPrincipal.timezone` (when the time-zone database knows it). An
+  anonymous request renders in UTC.
+- **A message to someone else** names its recipient's zone:
+  `textOrNull(..., timeZone: 'Asia/Tokyo')`, the `timeZone` of
+  `TomEmailRequest`, `TomSmsRequest` and `TomPushRequest` (their `toPrincipal`
+  forms take the principal's), and a notification recipient's
+  (`TomNotificationRecipient.timeZone`, kept with a digest).
+
+```dart
+texts.textOrNull(
+  'mail.reminder.text',
+  locale: TomTextLocale.fromPrincipal(user),
+  parameters: {'start': appointment.start},
+  timeZone: user.timezone,
+);
+```
+
+A text that wants another zone says so: `${start|zone:own|time}` for a zoned
+value's own zone (the kernel's text-language reference, *The reader's zone*).
 
 ## Installing a Bundle Set
 

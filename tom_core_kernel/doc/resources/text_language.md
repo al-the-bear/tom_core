@@ -20,6 +20,7 @@ same way.
 - [Counts and choices](#counts-and-choices)
 - [Functions](#functions)
 - [Numbers, dates and time zones](#numbers-dates-and-time-zones)
+  - [The reader's zone](#the-readers-zone)
 - [Conditions](#conditions)
 - [Repetitions](#repetitions)
 - [Reserved markers](#reserved-markers)
@@ -81,7 +82,9 @@ nothing. A text without any marker is answered as it is.
 ## Parameters
 
 `${name}` is replaced by the value the code passes for `name`, shown by its
-`toString()`.
+`toString()`; an enum is shown by its name. A date is no exception: without a
+date function it is shown by its `toString()`, so a text says how it wants a
+date shown ([Numbers, dates and time zones](#numbers-dates-and-time-zones)).
 
 ```dart
 texts.text('rename.doneMessage', params: {'from': 'a.txt', 'to': 'b.txt'});
@@ -104,6 +107,15 @@ texts.text('rename.doneMessage', params: {'from': 'a.txt', 'to': 'b.txt'});
   the parameter, and only then; its result is the value, read into by a path
   like any other. A member that is such a function is called the same way. A
   text that never uses the parameter never calls it.
+- **An observable is read as the value it holds**, wherever a value is read:
+  inserted (`${name}` with a `TomString` shows `Ada`), in a condition
+  (`TomBool(false)` does not hold), compared, passed to a function, repeated
+  over (`%{for}` walks a `TomList` and reads each item), and on a path
+  (`${totals.eu}` into a `TomMap`). An observable holding null is a missing
+  value. A `TomClass` has no single value: a path reads its members
+  (`${order.total}`, `${order.address.city}`), and each member is read as its
+  value. A function's result is read the same way. The value is read when the
+  text is rendered; a widget shows a change when it is built again.
 - **A caller decides how a value is shown** with `valueToText`: a package
   family whose parameters can be text references of its own resolves them
   there.
@@ -115,6 +127,7 @@ application or for one server request, not for one call.
 
 ```dart
 TomResourceContext.setLocale('de', 'CH');            // language and country
+TomResourceContext.setTimeZone('Europe/Zurich');     // the reader's zone
 TomResourceContext.setApplication({'stage': 'prod'}); // once per application
 
 // On a server, per request; concurrent requests keep their own values.
@@ -124,6 +137,9 @@ TomResourceContext.run({'language': 'fr', 'tenant': 'acme'}, () => handle());
 - `language` and `country` are context values like any other. The language is
   `en` until one is set, and it decides the plural form of a count. Language
   and country together are the locale numbers and dates are formatted for.
+- `timeZone` is the reader's time zone (`Europe/Berlin`): the date and time
+  functions show every date and time in it, and in UTC while none is set
+  ([The reader's zone](#the-readers-zone)).
 - A value set with `run` wins over the application's value of the same name; a
   nested `run` wins over the one around it.
 - A context value that is not set stays as written, like a parameter.
@@ -296,19 +312,26 @@ language it does not know as English.
 | `dateTime:short` … `dateTime:full` | date and time of one style; `medium` without a style | `3/9/2026 2:05 PM` | `9.3.2026 14:05` |
 | `date:'yyyy-MM-dd'` (also `time`, `dateTime`) | an `intl` date pattern; it has no time-zone fields, `zoneName` shows the zone | `2026-03-09` | `2026-03-09` |
 | `zone:'Europe/Berlin'` | the same instant in that zone; the functions after it show that zone's time | | |
+| `zone:reader`, `zone:own` | in the reader's zone; in a zoned value's own zone | | |
+| `zone:reader:${day}` | a `TomZonedTime` taken on `day`, a date in the time's own zone | | |
 | `zoneName`, `zoneName:short` | the zone's abbreviation in force at the instant | `CET`, `CEST` | |
 | `zoneName:full` | the text at `format.zoneName.<IANA id>` (`format.zoneName.Europe/Berlin`), else the IANA id | `Europe/Berlin` | `Mitteleuropäische Zeit` (from the resources) |
 | `zoneName:narrow` | the offset from UTC | `UTC+1`, `UTC+5:30`, `UTC` | |
-| `now`, `now('Asia/Tokyo')` | the current time (`TomTextFunctions.clock`), in a zone when one is named | | |
+| `now`, `now('Asia/Tokyo')` | the current time (`TomTextFunctions.clock`) in the reader's zone, or in the zone named | | |
 
 The numbers accept a `num`, a text holding one (`'1234.5'`) and an observable
 of either (`TomInt`). The dates accept:
 
-- a `DateTime`, shown as it is (its local time, or UTC for a UTC value);
-- a `TomZonedDate`, `TomZonedTime` or `TomZonedDateTime`, shown in its own
-  zone;
+- a `DateTime`, by the instant it holds;
+- a `TomZonedDateTime`, by its instant, and a `TomZonedDate`, by its midnight
+  in its own zone: at one moment the date differs between Europe and
+  Australia;
+- a `TomZonedTime`, a wall time without a date, taken on today's date in its
+  own zone, or on the date `zone` names;
 - the observables of these (`TomDateTime`, `TomOZonedDate`, …), by their
   value.
+
+Each is shown in the reader's zone, unless `zone` placed it in another first.
 
 Any other value is an error naming the text's key and the function
 (`function_failed`): a date that arrives as a text is converted by the code,
@@ -332,15 +355,39 @@ formatting locale, so the pattern carries only their order. A bare word after
 the `:` is a literal pattern, so the key must be written as an import or a
 marker as above, never `date:t(...)`.
 
-The zone a value is shown in may come from the context, one per user:
+### The reader's zone
+
+Every date and time is shown in the reader's zone, the context value
+`timeZone`, and in UTC while none is set. A text names another zone only when
+it means one:
 
 ```text
-Your appointment: ${start|zone:#{timeZone}|dateTime:long}
+Your appointment: ${start|dateTime:long}                 # in your zone
+The office opens at ${opening|zone:own|time} local time. # in the office's
+Doors open ${doors|zone:reader:${day}|time}.             # a wall time on a day
 ```
 
+- `zone:own` shows a zoned value in the zone it was given; a plain `DateTime`
+  has none, and `zone:own` on it is an error.
+- `zone:reader` names the reader's zone, where a text converts explicitly.
+- A `TomZonedTime` needs a date to be converted, since the offset between two
+  zones changes with summer time. Without one it is taken on today's date in
+  its own zone; `zone:<zone>:<date>` names the date (a `DateTime`, a
+  `TomZonedDate` or `2026-07-01`), read in the time's own zone.
+
+The reader's zone is set by code, never by a text or the configuration:
+
 ```dart
+// A client: the device's zone at start, the user's choice from the settings.
+TomResourceContext.setTimeZone('Asia/Tokyo');   // null: back to UTC
+
+// A server, per request or per recipient.
 TomResourceContext.run({'timeZone': user.timeZone}, () => sendReminder());
 ```
+
+`setTimeZone` refuses a zone the database does not know, and announces the
+change like `setLocale`, so the texts are shown again. A zone in the context
+that the database does not know is an error when a date is shown.
 
 The time-zone database is the kernel's (`TomTimezone`); on the web it must be
 loaded at startup (`await tomSetupTimezones()`) before `zone` or `now` with a

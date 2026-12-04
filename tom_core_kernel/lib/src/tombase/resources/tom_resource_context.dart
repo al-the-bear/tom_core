@@ -7,10 +7,12 @@ import 'dart:async';
 
 import 'package:meta/meta.dart';
 
+import '../timezoned/timezones.dart';
 import 'tom_resource_provider.dart';
 
 /// Named values every text lookup can read: `#{country}` in a text inserts
-/// one, and the `plural` function reads the [language].
+/// one, the `plural` function reads the [language], and the date and time
+/// functions show their values in the [timeZone].
 ///
 /// There are two places to set them:
 ///
@@ -23,10 +25,15 @@ import 'tom_resource_provider.dart';
 ///
 /// ```dart
 /// TomResourceContext.setLocale('de', 'CH');
+/// TomResourceContext.setTimeZone('Europe/Zurich');
 /// TomResourceContext.setApplication({'stage': 'prod'});
 ///
 /// // On a server, per request:
-/// TomResourceContext.run({'language': 'fr', 'dealerId': '4711'}, () {
+/// TomResourceContext.run({
+///   'language': 'fr',
+///   'timeZone': 'America/Montreal',
+///   'dealerId': '4711',
+/// }, () {
 ///   TomResourceContext.current['dealerId']; // 4711
 ///   TomResourceContext.current['stage'];    // prod, from the application
 /// });
@@ -48,6 +55,10 @@ class TomResourceContext {
 
   /// The name of the country value.
   static const String countryName = 'country';
+
+  /// The name of the time-zone value: the reader's zone, an IANA id
+  /// (`Europe/Berlin`) or `UTC`.
+  static const String timeZoneName = 'timeZone';
 
   /// The language when none was set.
   static const String defaultLanguage = 'en';
@@ -91,6 +102,15 @@ class TomResourceContext {
     return value == null ? null : '$value';
   }
 
+  /// The reader's time zone (`Europe/Berlin`), or null when none was set.
+  ///
+  /// The date and time functions of the text language show every date and
+  /// time in it, and in UTC when none is set.
+  String? get timeZone {
+    final value = values[timeZoneName];
+    return value == null || '$value'.trim().isEmpty ? null : '$value';
+  }
+
   /// The values of the [hierarchy]'s names, in order, up to the first name
   /// without a value: the context path that selects the context stems
   /// (`['EU', 'Hamburg']`).
@@ -116,8 +136,9 @@ class TomResourceContext {
     return TomResourceContext._(Map.unmodifiable(_application));
   }
 
-  /// Sets the application's values, replacing those set before. The language
-  /// and the country are kept unless [values] names them.
+  /// Sets the application's values, replacing those set before. The
+  /// language, the country and the time zone are kept unless [values] names
+  /// them.
   ///
   /// Announces the change like a new text bundle
   /// ([TomTextResourceProvider.contextChanged]), so texts that read the
@@ -126,7 +147,7 @@ class TomResourceContext {
   /// is there.
   static void setApplication(Map<String, Object?> values) {
     _application = {
-      for (final name in const [languageName, countryName])
+      for (final name in const [languageName, countryName, timeZoneName])
         if (_application[name] != null) name: _application[name],
       ...values,
     };
@@ -143,6 +164,36 @@ class TomResourceContext {
       countryName: country,
     }..removeWhere((name, value) => value == null);
     TomTextResourceProvider.contextChanged();
+  }
+
+  /// Sets the reader's time zone of the application (`Europe/Berlin`); null
+  /// removes it, so dates are shown in UTC.
+  ///
+  /// The hook a client calls at start with the device's zone and again when
+  /// the user chooses another zone in the settings; a server sets the zone
+  /// per request with [run] instead. Throws an [ArgumentError] for an id the
+  /// time-zone database does not know. Announces the change like
+  /// [setApplication].
+  static void setTimeZone(String? id) {
+    final name = id?.trim();
+    if (name != null && name.isNotEmpty && knownTimeZone(name) == null) {
+      throw ArgumentError.value(id, 'id', 'no time zone of this id is known');
+    }
+    _application = {
+      ..._application,
+      timeZoneName: (name == null || name.isEmpty) ? null : name,
+    }..removeWhere((key, value) => value == null);
+    TomTextResourceProvider.contextChanged();
+  }
+
+  /// [id] when the time-zone database knows it (`Europe/Berlin`; `UTC` in
+  /// any case), else null: for a zone read from a user's record before it is
+  /// set as the reader's zone.
+  static String? knownTimeZone(String? id) {
+    final name = id?.trim();
+    if (name == null || name.isEmpty) return null;
+    if (name.toUpperCase() == 'UTC') return 'UTC';
+    return TomTimezone.fromName(name) == null ? null : name;
   }
 
   /// Runs [body] with [values] laid over the current context. The values are

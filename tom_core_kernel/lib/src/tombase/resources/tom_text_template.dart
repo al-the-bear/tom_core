@@ -23,7 +23,7 @@ library;
 import 'package:meta/meta.dart';
 
 import '../little_things/exception_base.dart';
-import '../reflection/reflection.dart';
+import '../observable/tom_observable_objects.dart';
 import 'tom_resource_context.dart';
 import 'tom_resource_provider.dart';
 import 'tom_text_functions.dart';
@@ -1734,7 +1734,9 @@ class _Run {
 
   String toText(Object? value) {
     if (value == null || identical(value, _missing)) return '';
-    return valueToText == null ? '$value' : valueToText!(value);
+    if (valueToText != null) return valueToText!(value);
+    // An enum (also one unpacked from a TomObservableEnum) shows its name.
+    return value is Enum ? value.name : '$value';
   }
 
   Never _fail(
@@ -1990,11 +1992,21 @@ class _Run {
     return value;
   }
 
-  /// [value] as a text reads it: a function without arguments is called, so
-  /// a parameter (or a member) can be computed when, and only if, a text uses
-  /// it (`params: {'count': () => items.length}`).
+  /// [value] as a text reads it:
+  ///
+  /// - a function without arguments is called, so a parameter (or a member)
+  ///   can be computed when, and only if, a text uses it
+  ///   (`params: {'count': () => items.length}`);
+  /// - an observable is unpacked to the value it holds (`TomString` to its
+  ///   text, `TomList` to its list), and one holding null is missing. A
+  ///   [TomClass] has no single value: it stays as it is, and a path reads
+  ///   its members (`${order.total}`).
   static Object? _read(Object? value) =>
-      value is Object? Function() ? value() : value;
+      _unpack(value is Object? Function() ? value() : value);
+
+  /// The value an observable holds ([TomClass] excepted), or [value].
+  static Object? _unpack(Object? value) =>
+      value is TomObject && value is! TomClass ? value.get() : value;
 
   Object? _member(Object? target, String name, _Value node, _Scope scope) {
     if (target is Map) return target[name];
@@ -2042,17 +2054,21 @@ class _Run {
       for (final arg in call.args) _operand(arg, scope),
     ];
     try {
-      return function(
-        args,
-        TomTextFunctionContext(
-          key: scope.key,
-          params: scope.params,
-          context: context,
-          language: language,
-          country: country,
-          toText: toText,
-          renderKey: (key, params) =>
-              renderKey(key, params ?? scope.params, scope, stem: scope.stem),
+      // A function's result is a value like any other: unpacked when it is
+      // an observable.
+      return _unpack(
+        function(
+          args,
+          TomTextFunctionContext(
+            key: scope.key,
+            params: scope.params,
+            context: context,
+            language: language,
+            country: country,
+            toText: toText,
+            renderKey: (key, params) =>
+                renderKey(key, params ?? scope.params, scope, stem: scope.stem),
+          ),
         ),
       );
     } on TomTextTemplateException {

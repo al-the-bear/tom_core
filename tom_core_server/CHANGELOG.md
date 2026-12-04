@@ -1,3 +1,19 @@
+## 1.11.0
+
+### Added
+
+- **The reader's time zone** (tom_core_kernel 1.14.0): a request's texts show
+  dates in the signed-in user's zone — `tomDefaultAuthenticationMiddleware`
+  runs the handler in a resource context carrying `TomPrincipal.timezone`
+  when the time-zone database knows it; an anonymous request renders in UTC.
+- `TomLocalizedTextResources.textOrNull(timeZone:)` and
+  `TomTemplatedMessageService.requiredText(timeZone:)` render in a named zone.
+- `timeZone` on `TomEmailRequest`, `TomSmsRequest` and `TomPushRequest`;
+  their `toPrincipal` forms take the principal's.
+- `TomNotificationRecipient.timeZone` (the principal's) and
+  `TomNotificationDigestRendering.timeZone`, kept in a digest's payload:
+  notifications and digests show dates in the recipient's zone.
+
 ## 1.10.0
 
 ### Changed

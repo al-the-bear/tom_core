@@ -103,6 +103,10 @@ class TomNotificationDigestRendering {
   /// The locale the digest is rendered in.
   final TomTextLocale? locale;
 
+  /// The recipient's time zone the dates are shown in (an IANA id), or
+  /// `null` for the zone of the context, else UTC.
+  final String? timeZone;
+
   /// The recipient's template values (`${firstname}`).
   final Map<String, Object?> recipientParameters;
 
@@ -122,6 +126,7 @@ class TomNotificationDigestRendering {
   const TomNotificationDigestRendering({
     required this.recipientId,
     this.locale,
+    this.timeZone,
     this.recipientParameters = const {},
     required this.channel,
     required this.addresses,
@@ -270,6 +275,7 @@ class TomTemplatedNotificationRenderer extends TomNotificationRenderer {
     rendering.channel,
     part,
     locale: rendering.recipient.locale,
+    timeZone: rendering.recipient.timeZone,
     parameters: rendering.parameters,
     required: required,
     channelOnly: channelOnly,
@@ -281,6 +287,7 @@ class TomTemplatedNotificationRenderer extends TomNotificationRenderer {
     TomMessageChannel channel,
     String part, {
     required TomTextLocale? locale,
+    String? timeZone,
     required Map<String, Object?> parameters,
     required String subject,
     bool required = false,
@@ -297,6 +304,7 @@ class TomTemplatedNotificationRenderer extends TomNotificationRenderer {
         key,
         locale: locale,
         parameters: parameters,
+        timeZone: timeZone,
       );
       if (value != null) return value;
     }
@@ -340,6 +348,7 @@ class TomTemplatedNotificationRenderer extends TomNotificationRenderer {
           channel,
           'digestItem',
           locale: rendering.locale,
+          timeZone: rendering.timeZone,
           parameters: {...item.parameters, ...rendering.recipientParameters},
           subject: item.type,
           required: true,
@@ -360,6 +369,7 @@ class TomTemplatedNotificationRenderer extends TomNotificationRenderer {
       channel,
       'subject',
       locale: rendering.locale,
+      timeZone: rendering.timeZone,
       parameters: parameters,
       subject: 'digest',
     );
@@ -368,6 +378,7 @@ class TomTemplatedNotificationRenderer extends TomNotificationRenderer {
       channel,
       'body',
       locale: rendering.locale,
+      timeZone: rendering.timeZone,
       parameters: parameters,
       subject: 'digest',
       required: true,

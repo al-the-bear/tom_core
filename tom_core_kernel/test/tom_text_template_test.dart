@@ -6,6 +6,8 @@ import 'package:tom_core_kernel/tom_core_kernel.dart';
 ///
 /// Texts are written as raw Dart strings (`r'...'`), because `${` in an
 /// ordinary Dart string is Dart's own interpolation.
+enum _Level { warning, error }
+
 void main() {
   /// Renders [source] as the text of [key] over [texts].
   String render(
@@ -592,6 +594,97 @@ void main() {
         fails('malformed_marker'),
       );
       expect(() => render(r'%{for x in ${xs}}'), fails('unbalanced_block'));
+    });
+  });
+
+  group('TPL-OBS observables are read as their values', () {
+    test('TPL-OBS-01: an observable is inserted as the value it holds', () {
+      expect(
+        render(
+          r'${name} is ${age}, ${share}, ${active}',
+          params: {
+            'name': TomString('Ada'),
+            'age': TomInt(36),
+            'share': TomDouble(0.5),
+            'active': TomBool(true),
+          },
+        ),
+        'Ada is 36, 0.5, true',
+      );
+    });
+
+    test('TPL-OBS-02: an observable holding null is missing', () {
+      expect(
+        render(r'[${mail}]', params: {'mail': TomNString(null)}),
+        r'[${mail}]',
+      );
+      expect(
+        render(r"${mail|default:'none'}", params: {'mail': TomNString(null)}),
+        'none',
+      );
+    });
+
+    test('TPL-OBS-03: conditions and comparisons read the value', () {
+      final params = {'active': TomBool(false), 'state': TomString('open')};
+      expect(
+        render(r'%{if ${active}}on%{else}off%{endif}', params: params),
+        'off',
+      );
+      expect(
+        render(r"%{if ${state} == 'open'}open%{endif}", params: params),
+        'open',
+      );
+    });
+
+    test('TPL-OBS-04: a function receives the value', () {
+      expect(
+        render(r'${name|upper}', params: {'name': TomString('Ada')}),
+        'ADA',
+      );
+      expect(
+        render(r'${name|cut:2}', params: {'name': TomString('Ada')}),
+        isNot(contains('~')),
+      );
+    });
+
+    test('TPL-OBS-05: a repetition walks a TomList and reads its items', () {
+      final lines = TomList<TomString>()
+        ..addAll([TomString('a'), TomString('b')]);
+      expect(
+        render(
+          r'%{for line in ${lines}}${line};%{endfor} ${lines.1}',
+          params: {'lines': lines},
+        ),
+        'a;b; b',
+      );
+    });
+
+    test('TPL-OBS-06: a TomMap is read by its keys', () {
+      final totals = TomMap<String, TomInt>()..add('eu', TomInt(3));
+      expect(render(r'${totals.eu}', params: {'totals': totals}), '3');
+    });
+
+    test('TPL-OBS-07: an enum, also an observable one, shows its name', () {
+      expect(
+        render(
+          r'${level} ${observed}',
+          params: {
+            'level': _Level.warning,
+            'observed': TomObservableEnum(_Level.error, values: _Level.values),
+          },
+        ),
+        'warning error',
+      );
+    });
+
+    test('TPL-OBS-08: a context value may be an observable', () {
+      TomResourceContext.setApplication({'dealer': TomString('4711')});
+      expect(render(r'#{dealer}'), '4711');
+    });
+
+    test('TPL-OBS-09: an observable a function returns is unpacked', () {
+      TomTextFunctions.register('greeting', (args, c) => TomString('Hi'));
+      expect(render(r'${greeting}'), 'Hi');
     });
   });
 

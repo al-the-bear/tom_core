@@ -195,6 +195,7 @@ TomNotificationRecipient({
 | `locale` | `TomTextLocale?` | The locale it is rendered in; the resources' default when `null`. |
 | `parameters` | `Map<String, Object?>` | Template values besides the notification's own — typically the recipient's name (`${firstname}`). |
 | `id` | `String` | `principal.qualifiedId`, the identity two recipients are merged by. |
+| `timeZone` | `String?` | The zone its dates are shown in: `principal.timezone` when the time-zone database knows it, else `null` (the context's zone, else UTC). |
 
 #### Methods
 
@@ -529,6 +530,7 @@ recipient on one channel, as one message.
 const TomNotificationDigestRendering({
   required String recipientId,
   TomTextLocale? locale,
+  String? timeZone,
   Map<String, Object?> recipientParameters = const {},
   required TomMessageChannel channel,
   required List<TomRecipient> addresses,
@@ -543,6 +545,7 @@ const TomNotificationDigestRendering({
 | -------- | ---- | ----------- |
 | `recipientId` | `String` | The recipient's id. |
 | `locale` | `TomTextLocale?` | The locale the digest is rendered in. |
+| `timeZone` | `String?` | The recipient's zone the dates are shown in, or `null` for the context's zone, else UTC. Kept in the digest's stored payload. |
 | `recipientParameters` | `Map<String, Object?>` | The recipient's template values (`${firstname}`). |
 | `channel` | `TomMessageChannel` | The channel the digest goes out on. |
 | `addresses` | `List<TomRecipient>` | The recipient's addresses on `channel`. |

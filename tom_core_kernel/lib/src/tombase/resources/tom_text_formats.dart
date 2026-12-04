@@ -17,6 +17,7 @@ import 'package:timezone/timezone.dart' as tz;
 import '../observable/tom_observable_objects.dart';
 import '../timezoned/date_timestamp.dart';
 import '../timezoned/timezones.dart';
+import 'tom_resource_context.dart';
 import 'tom_text_functions.dart';
 
 /// The functions this library adds to the registry, by name.
@@ -88,18 +89,102 @@ num _numberOf(String function, Object? value) {
   );
 }
 
-/// [value] as the wall clock it is shown with: a [TomTimezoned] (and a
-/// [TomOZonedDate] and the like) in its own zone, a zoned [tz.TZDateTime]
-/// in its location, a [TomDateTime] and any other [DateTime] as it is.
-DateTime _timeOf(String function, Object? value) {
+/// The instant [value] stands for, as a [DateTime], or [value] itself when
+/// `zone` or `now` placed it in a zone already ([_isPlaced]).
+///
+/// A [TomZonedDateTime] and a [TomZonedDate] are their instant (a date is
+/// its midnight in its own zone). A [TomZonedTime] is a wall time without a
+/// date: it is taken on [date] (read in the time's own zone) or, without one,
+/// on today's date in its own zone. A [TomDateTime] and any other [DateTime]
+/// are the instant they hold.
+DateTime _instantOf(
+  String function,
+  Object? value,
+  TomTextFunctionContext c, {
+  Object? date,
+}) {
   final unwrapped = _unwrap(value);
-  if (unwrapped is TomTimezoned) return unwrapped.toDateTime();
+  if (unwrapped is DateTime && _isPlaced(unwrapped)) return unwrapped;
+  if (unwrapped is TomZonedTime) return _timeOnDate(unwrapped, date, c);
+  if (unwrapped is TomTimezoned) {
+    return DateTime.fromMicrosecondsSinceEpoch(
+      unwrapped.microsecondsSinceEpoch,
+      isUtc: true,
+    );
+  }
   if (unwrapped is DateTime) return unwrapped;
   throw ArgumentError(
     '$function formats a DateTime, a TomDateTime or a zoned value '
     '(TomZonedDate, TomZonedTime, TomZonedDateTime), not '
     '${unwrapped is String ? 'the text "$unwrapped"' : 'a ${unwrapped.runtimeType}'}',
   );
+}
+
+/// The wall time [time] on [date] in the time's own zone, or on today's date
+/// there when [date] is null or empty.
+tz.TZDateTime _timeOnDate(
+  TomZonedTime time,
+  Object? date,
+  TomTextFunctionContext c,
+) {
+  final location = time.timezone.location;
+  final day =
+      _dayOf(date, c) ?? tz.TZDateTime.from(TomTextFunctions.clock(), location);
+  final wall = time.toDateTime();
+  return tz.TZDateTime(
+    location,
+    day.year,
+    day.month,
+    day.day,
+    wall.hour,
+    wall.minute,
+    wall.second,
+    wall.millisecond,
+    wall.microsecond,
+  );
+}
+
+/// The calendar day [date] names: a zoned value's day in its own zone, a
+/// [DateTime]'s day as it holds it, an ISO text (`2026-03-29`); null for
+/// nothing.
+DateTime? _dayOf(Object? date, TomTextFunctionContext c) {
+  final unwrapped = _unwrap(date);
+  if (unwrapped == null) return null;
+  if (unwrapped is TomTimezoned) return unwrapped.toDateTime();
+  if (unwrapped is DateTime) return unwrapped;
+  final text = c.text(unwrapped).trim();
+  if (text.isEmpty) return null;
+  return DateTime.tryParse(text) ??
+      (throw ArgumentError('zone takes a date, not the text "$text"'));
+}
+
+/// The values `zone` and `now` placed in a zone: the date and time functions
+/// show them as they are. Every other value is shown in the reader's zone.
+final Expando<bool> _placed = Expando<bool>('placed in a zone');
+
+bool _isPlaced(DateTime value) => _placed[value] ?? false;
+
+/// [instant] in [location], marked as placed.
+tz.TZDateTime _place(DateTime instant, tz.Location location) {
+  final placed = tz.TZDateTime.from(instant, location);
+  _placed[placed] = true;
+  return placed;
+}
+
+/// [value] as the wall clock it is shown with: placed by `zone` or `now` as
+/// it is, any other date or time in the reader's zone ([_readerZone]).
+DateTime _shown(String function, Object? value, TomTextFunctionContext c) {
+  final instant = _instantOf(function, value, c);
+  if (_isPlaced(instant)) return instant;
+  return tz.TZDateTime.from(instant, _readerZone(c).location);
+}
+
+/// The reader's zone: the context value `timeZone`
+/// (`TomResourceContext.timeZoneName`), else UTC.
+TomTimezone _readerZone(TomTextFunctionContext c) {
+  final id = c.context[TomResourceContext.timeZoneName];
+  if (id == null || '$id'.trim().isEmpty) return TomTimezone.utc;
+  return _zoneById('the context value timeZone', '$id'.trim());
 }
 
 // --- numbers -----------------------------------------------------------
@@ -178,7 +263,7 @@ Object? _formatDate(
   List<Object?> a,
   TomTextFunctionContext c,
 ) {
-  final value = _timeOf(function, _at(a, 0));
+  final value = _shown(function, _at(a, 0), c);
   final locale = _dateLocales.of(c);
   final style = a.length > 1 ? c.text(a[1]) : '';
   if (style.isNotEmpty && !_dateStyles.contains(style)) {
@@ -218,29 +303,57 @@ DateFormat _timePart(String style, String locale) =>
 
 // --- zones -------------------------------------------------------------
 
+/// The keyword of `zone` for the reader's zone.
+const _readerKeyword = 'reader';
+
+/// The keyword of `zone` for a zoned value's own zone.
+const _ownKeyword = 'own';
+
+/// The zone [name] (an IANA id or `UTC`); [what] names the caller.
+TomTimezone _zoneById(String what, String name) {
+  if (name.toUpperCase() == 'UTC') return TomTimezone.utc;
+  return TomTimezone.fromName(name) ??
+      (throw ArgumentError('$what: no time zone "$name" is known'));
+}
+
 TomTimezone _zoneNamed(String function, Object? id, TomTextFunctionContext c) {
   final name = c.text(id).trim();
   if (name.isEmpty) {
     throw ArgumentError('$function takes a time zone id (Europe/Berlin)');
   }
-  if (name == 'UTC') return TomTimezone.utc;
-  return TomTimezone.fromName(name) ??
-      (throw ArgumentError('$function: no time zone "$name" is known'));
+  if (name == _readerKeyword) return _readerZone(c);
+  return _zoneById(function, name);
 }
 
-/// `zone:id`: the instant of the value in the zone [id], as the wall clock
+/// `zone:id[:date]`: the value in the zone [id] — an IANA id, `reader` (the
+/// reader's zone) or `own` (a zoned value's own zone) — as the wall clock
 /// there; the date and time functions after it show that zone's time.
+///
+/// A `TomZonedTime` is taken on [date] (in the time's own zone), else on
+/// today's date there.
 Object? _zone(List<Object?> a, TomTextFunctionContext c) {
-  final value = _timeOf('zone', _at(a, 0));
   if (a.length < 2) {
     throw ArgumentError('zone takes a time zone id (Europe/Berlin)');
   }
-  return tz.TZDateTime.from(value, _zoneNamed('zone', a[1], c).location);
+  final value = _unwrap(_at(a, 0));
+  final instant = _instantOf('zone', value, c, date: _at(a, 2));
+  if (c.text(a[1]).trim() == _ownKeyword) {
+    final own = switch (value) {
+      TomTimezoned(:final timezone) => timezone.location,
+      tz.TZDateTime(:final location) => location,
+      _ => throw ArgumentError(
+        'zone:own needs a value with a zone of its own (TomZonedDate, '
+        'TomZonedTime, TomZonedDateTime), not a ${value.runtimeType}',
+      ),
+    };
+    return _place(instant, own);
+  }
+  return _place(instant, _zoneNamed('zone', a[1], c).location);
 }
 
 /// `zoneName[:short|full|narrow]`: the zone the value is shown in.
 Object? _zoneName(List<Object?> a, TomTextFunctionContext c) {
-  final value = _timeOf('zoneName', _at(a, 0));
+  final value = _shown('zoneName', _at(a, 0), c);
   final style = a.length > 1 ? c.text(a[1]) : 'short';
   if (style != 'short' && style != 'full' && style != 'narrow') {
     throw ArgumentError('zoneName is short, full or narrow, not "$style"');
@@ -281,10 +394,12 @@ String _zoneText(DateTime value, String style, TomTextFunctionContext c) {
   }
 }
 
-/// `now[:id]`: the current time ([TomTextFunctions.clock]), in the zone
-/// [id] when given, else as the clock answers it.
+/// `now[:id]`: the current time ([TomTextFunctions.clock]) in the zone [id]
+/// (an IANA id or `reader`), else in the reader's zone.
 Object? _now(List<Object?> a, TomTextFunctionContext c) {
   final now = TomTextFunctions.clock();
-  if (a.isEmpty || c.text(a[0]).trim().isEmpty) return now;
-  return tz.TZDateTime.from(now, _zoneNamed('now', a[0], c).location);
+  if (a.isEmpty || c.text(a[0]).trim().isEmpty) {
+    return _place(now, _readerZone(c).location);
+  }
+  return _place(now, _zoneNamed('now', a[0], c).location);
 }

@@ -73,6 +73,10 @@ class TomSmsRequest {
   /// Values for the template's `${name}` placeholders.
   final Map<String, Object?> parameters;
 
+  /// The reader's time zone the dates and times are shown in (an IANA id);
+  /// `null` uses the zone of the context the send runs in, else UTC.
+  final String? timeZone;
+
   /// The sender id shown on the handset, when this message needs one of its
   /// own.
   ///
@@ -95,6 +99,7 @@ class TomSmsRequest {
     required this.to,
     this.locale,
     this.parameters = const {},
+    this.timeZone,
     this.from,
     this.messageId,
   }) {
@@ -113,7 +118,8 @@ class TomSmsRequest {
     }
   }
 
-  /// Creates a request addressed to [principal], in that principal's language.
+  /// Creates a request addressed to [principal], in that principal's language
+  /// and time zone ([TomPrincipal.timezone], unless [timeZone] names one).
   ///
   /// Prefers [TomUser.mobile] and falls back to [TomUser.phone]. The fallback
   /// is worth having — many directories hold one number in whichever field the
@@ -128,6 +134,7 @@ class TomSmsRequest {
     required TomPrincipal principal,
     Map<String, Object?> parameters = const {},
     TomTextLocale? locale,
+    String? timeZone,
     String? from,
     String? messageId,
   }) {
@@ -150,6 +157,8 @@ class TomSmsRequest {
       to: [TomRecipient(number)],
       locale: locale ?? TomTextLocale.fromPrincipal(principal),
       parameters: parameters,
+      timeZone:
+          timeZone ?? TomResourceContext.knownTimeZone(principal.timezone),
       from: from,
       messageId: messageId,
     );
@@ -248,5 +257,6 @@ class TomSmsService extends TomTemplatedMessageService<TomSmsRequest> {
     textSubKey,
     locale: request.locale,
     parameters: request.parameters,
+    timeZone: request.timeZone,
   );
 }

@@ -388,6 +388,12 @@ class TomLocalizedTextResources {
   /// parameter whose value is `null` counts as absent for exactly this
   /// reason — see [substitute].
   ///
+  /// Dates and times are shown in [timeZone], the reader's zone (an IANA id),
+  /// when given; else in the zone of the context the call runs in
+  /// (`TomResourceContext.timeZone`: in a request the signed-in user's), else
+  /// in UTC. A mail to someone other than the caller names its recipient's
+  /// zone here.
+  ///
   /// A text that is not well formed (a marker that is not closed, an unknown
   /// function, an import that leads back to itself) throws a
   /// [TomTextTemplateException] naming [key].
@@ -395,6 +401,7 @@ class TomLocalizedTextResources {
     String key, {
     TomTextLocale? locale,
     Map<String, Object?> parameters = const {},
+    String? timeZone,
   }) {
     final found = _rawOrNull(key, locale);
     if (found == null) return null;
@@ -409,7 +416,7 @@ class TomLocalizedTextResources {
         : resolved.country;
     // A deferred reference (`@ref:…${x}`) that finds nothing answers null,
     // as a missing key does.
-    return TomTextTemplate.renderTextOrNull(
+    String? render() => TomTextTemplate.renderTextOrNull(
       found,
       key: key,
       params: parameters,
@@ -417,6 +424,11 @@ class TomLocalizedTextResources {
       language: resolved.language,
       country: country,
     );
+    return timeZone == null
+        ? render()
+        : TomResourceContext.run({
+            TomResourceContext.timeZoneName: timeZone,
+          }, render);
   }
 
   /// The text stored at [key], as written, through [locale]'s chain.

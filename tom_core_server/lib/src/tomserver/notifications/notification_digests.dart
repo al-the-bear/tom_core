@@ -229,6 +229,7 @@ class TomNotificationDigests implements TomClosable {
         : <String, Object?>{
             'recipientId': recipient.id,
             'locale': recipient.locale?.tag,
+            'timeZone': recipient.timeZone,
             'recipientParameters': _jsonValues(recipient.parameters),
             'channel': channel.name,
             'addresses': [
@@ -316,6 +317,7 @@ class TomNotificationDigests implements TomClosable {
       TomNotificationDigestRendering(
         recipientId: map['recipientId']! as String,
         locale: locale == null ? null : TomTextLocale.parse(locale),
+        timeZone: map['timeZone'] as String?,
         recipientParameters: (map['recipientParameters'] as Map? ?? const {})
             .cast<String, Object?>(),
         channel: TomMessageChannel(map['channel']! as String),

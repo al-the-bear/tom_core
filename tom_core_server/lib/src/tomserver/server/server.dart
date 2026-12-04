@@ -544,11 +544,18 @@ Middleware tomDefaultAuthenticationMiddleware(
       // Each request also gets its own current transaction, for the same reason
       // it gets its own principal: two requests interleaving in one isolate must
       // not be able to see — let alone commit or roll back — each other's work.
+      // The texts the request renders show dates in the signed-in user's
+      // zone (TomResourceContext.timeZone), UTC without one.
+      final readerZone = TomResourceContext.knownTimeZone(principal?.timezone);
       Future<Response> handle() async =>
           await TomTransactionManager.runInTransactionScope(
             () => runZoned<FutureOr<Response>>(
               zoneValues: zoneValues.zoneValues,
-              () => innerHandler(newRequest),
+              () => readerZone == null
+                  ? innerHandler(newRequest)
+                  : TomResourceContext.run({
+                      TomResourceContext.timeZoneName: readerZone,
+                    }, () => innerHandler(newRequest)),
             ),
           );
       return tenancy == null ? handle() : TomTenantContext.run(tenant, handle);

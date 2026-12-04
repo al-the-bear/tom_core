@@ -31,6 +31,7 @@ loader functions.
   - [TomResourceDocument](#tomresourcedocument)
   - [TomResourceFile](#tomresourcefile)
   - [TomResourceHierarchy](#tomresourcehierarchy)
+  - [TomDeferredReference](#tomdeferredreference)
   - [TomResourceTree](#tomresourcetree)
   - [TomResourceStructureException](#tomresourcestructureexception)
 - [Loading from an Asynchronous Source](#loading-from-an-asynchronous-source)
@@ -497,8 +498,10 @@ application, or for one request in a zone.
 | ------ | --------- | ----------- |
 | `of` | `factory TomResourceContext.of(Map<String, Object?> values)` | A context of exactly `values`, neither the application's nor a request's. |
 | `current` | `static TomResourceContext get current` | The application's values with those of every `run` around the caller laid over them. |
-| `setApplication` | `static void setApplication(Map<String, Object?> values)` | Sets the application's values, replacing those set before and keeping the locale unless `values` names it. Announces the change like a new text bundle. |
+| `setApplication` | `static void setApplication(Map<String, Object?> values)` | Sets the application's values, replacing those set before and keeping the locale and the time zone unless `values` names them. Announces the change like a new text bundle. |
 | `setLocale` | `static void setLocale(String language, [String? country])` | Sets the application's language and country. |
+| `setTimeZone` | `static void setTimeZone(String? id)` | Sets the reader's time zone of the application (`Europe/Berlin`, `UTC`); `null` removes it. Throws `ArgumentError` for a zone the database does not know. Announced like `setApplication`. The hook a client calls with the device's zone and the user's choice. |
+| `knownTimeZone` | `static String? knownTimeZone(String? id)` | `id` when the time-zone database knows it (`UTC` in any case, answered `UTC`), else `null`. |
 | `run` | `static T run<T>(Map<String, Object?> values, T Function() body)` | Runs `body` with `values` laid over the current context, carried by the zone. |
 | `setHierarchy` | `static void setHierarchy(List<String> names)` | Sets the context hierarchy for the whole process (`['region', 'city']`): the names whose values select context stems. Announced like `setApplication`. |
 | `hierarchy` | `static List<String> get hierarchy` | The context hierarchy; empty until set. |
@@ -508,8 +511,9 @@ application, or for one request in a zone.
 | `has` | `bool has(String name)` | Whether a value of that name is set. |
 | `language` | `String get language` | The language code; `en` when none was set. |
 | `country` | `String? get country` | The country code, or `null`. |
+| `timeZone` | `String? get timeZone` | The reader's time zone, or `null`: the date and time functions then show UTC. |
 | `contextPath` | `List<String> get contextPath` | The values of the hierarchy's names, in order, up to the first without a value (`['EU', 'Hamburg']`). |
-| `languageName`, `countryName`, `defaultLanguage` | `static const String` | `language`, `country`, `en`. |
+| `languageName`, `countryName`, `timeZoneName`, `defaultLanguage` | `static const String` | `language`, `country`, `timeZone`, `en`. |
 
 ### TomTextScriptEvaluator
 
