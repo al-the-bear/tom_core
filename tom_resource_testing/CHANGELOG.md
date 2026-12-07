@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.5.1
+
+### Fixed
+
+- **Raw texts hold no markers** (`@raw:…`, `tom_core_kernel` 1.11.0): the
+  coverage check reads no `${name}` in them, so a call is never compared with
+  a raw text's parameters and a raw text has no placeholders when another
+  language is compared, and their `@{…}` marks no element used, so an element only a raw
+  text names is an `unusedEntry`. A text starting `@@raw:` stays a normal
+  text.
+
 ## 0.5.0
 
 ### Changed
@@ -74,3 +85,7 @@
   `AllowedLiteral`, the findings (`TextCoverageKind`) and the element kinds of
   the guideline's suffix table (`TextElementKinds.standard`).
 - `DartSource`: the lexical reading of a Dart file the check rests on.
+
+<!-- Every version has its own Added / Changed / Fixed: headings repeat
+across versions, never within one. -->
+<!-- markdownlint-configure-file {"MD024": {"siblings_only": true}} -->

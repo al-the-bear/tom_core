@@ -69,6 +69,23 @@ void main() {
     );
   });
 
+  test('a raw text (@raw:) holds no markers: no placeholder findings, and '
+      'the element it names is not used; @@raw: is a normal text', () {
+    final report = checkTextCoverage(
+      'raw_demo',
+      packageRoot: 'test/fixtures/raw_demo',
+      carriers: const [_msg],
+    );
+    expect(
+      [
+        for (final finding in report.findings)
+          '${finding.kind.name} ${finding.id}',
+      ],
+      ['placeholders help.escapedText', 'unusedEntry help.otherText'],
+      reason: '$report',
+    );
+  });
+
   group('a package breaking every rule', () {
     late TextCoverageReport report;
     setUpAll(() => report = _broken());

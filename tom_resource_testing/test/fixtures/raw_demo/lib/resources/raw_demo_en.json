@@ -1,0 +1,15 @@
+{
+  "raw_demo": {
+    "help": {
+      "formatText": {
+        "label": "@raw:Write ${name} or @{..otherText.label} as is"
+      },
+      "otherText": {
+        "label": "only the raw text names me"
+      },
+      "escapedText": {
+        "label": "@@raw:${count} shown"
+      }
+    }
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "raw_demo": {
+    "help": {
+      "formatText": {
+        "label": "@raw:Schreib ${anders} wie es ist"
+      },
+      "otherText": {
+        "label": "nur der Rohtext nennt mich"
+      },
+      "escapedText": {
+        "label": "@@raw:${count} angezeigt"
+      }
+    }
+  }
+}

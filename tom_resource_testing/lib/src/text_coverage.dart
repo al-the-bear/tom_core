@@ -759,11 +759,19 @@ class _Check {
         );
         continue;
       }
+      // Why: a raw text (`@raw:`) is shown as written; whoever reads it gets
+      // it without the prefix and may fill it in however it likes, so it is
+      // never compared with what the call passes.
+      final compared = [
+        for (final text
+            in key != null ? [element.texts[key]!] : element.texts.values)
+          if (!TomTextTemplate.isRawText(text)) text,
+      ];
       final params = use.params;
-      if (params != null) {
-        final placeholders = key != null
-            ? _placeholders(element.texts[key]!)
-            : {for (final text in element.texts.values) ..._placeholders(text)};
+      if (params != null && compared.isNotEmpty) {
+        final placeholders = {
+          for (final text in compared) ..._placeholders(text),
+        };
         final unknown = params.difference(placeholders);
         final missing = placeholders.difference(params);
         if (unknown.isNotEmpty || missing.isNotEmpty) {
@@ -820,8 +828,10 @@ class _Check {
   }
 
   /// The paths a text of the element at [elementPath] imports, cut before
-  /// the first segment that holds a parameter (`${count|plural}`).
+  /// the first segment that holds a parameter (`${count|plural}`). A raw
+  /// text (`@raw:`) imports nothing: nothing in it is read.
   Iterable<String> _importTargets(String elementPath, String text) sync* {
+    if (TomTextTemplate.isRawText(text)) return;
     for (final match in _importMarker.allMatches(text)) {
       for (final alternative in _splitAlternatives(match.group(1)!)) {
         final dots = RegExp(r'^\.+').stringMatch(alternative)?.length ?? 0;
@@ -876,9 +886,11 @@ class _Check {
     r'(?<!\$)\$\{([A-Za-z][A-Za-z0-9]*)[^}]*\}',
   );
 
-  Set<String> _placeholders(String text) => {
-    for (final match in _placeholder.allMatches(text)) match.group(1)!,
-  };
+  /// The parameters [text] reads; none for a raw text (`@raw:`), which is
+  /// shown as written (`@@raw:` is a normal text).
+  Set<String> _placeholders(String text) => TomTextTemplate.isRawText(text)
+      ? const {}
+      : {for (final match in _placeholder.allMatches(text)) match.group(1)!};
 
   // --- the other languages -------------------------------------------------
 
