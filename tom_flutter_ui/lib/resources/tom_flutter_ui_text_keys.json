@@ -832,6 +832,18 @@
         "presence": "optional"
       }
     ],
+    "TomObsText": [
+      {
+        "suffix": "label",
+        "kind": "text",
+        "presence": "required"
+      },
+      {
+        "suffix": "semanticsLabel",
+        "kind": "semantics",
+        "presence": "optional"
+      }
+    ],
     "TomOffstage": [],
     "TomOpacity": [],
     "TomOrientationBuilder": [],

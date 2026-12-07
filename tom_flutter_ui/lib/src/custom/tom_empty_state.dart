@@ -18,6 +18,8 @@ import 'package:tom_core_kernel/tom_core_kernel.dart';
 
 import '../widget_base/tom_construction_helpers.dart';
 
+import '../widget_base/tom_observed_params.dart';
+
 /// Standard placeholder for empty data views.
 class TomEmptyState extends StatelessWidget {
   /// Optional resource path for resolving `title`, `description`, and
@@ -88,6 +90,7 @@ class TomEmptyState extends StatelessWidget {
     this.onActionPressed,
     this.iconSize = 48,
   }) {
+    TomObservedParams.report(params);
     // `resolvePath` is documented as a call-once-per-widget operation, and
     // all three strings share the base path.
     final basePath = TomCtr.resolvePath(tomId, scope);

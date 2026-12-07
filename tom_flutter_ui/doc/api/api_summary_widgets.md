@@ -6298,6 +6298,37 @@ Tom wrapper for [Text].
 | `textHeightBehavior` | `final TextHeightBehavior? textHeightBehavior` |  |
 | `textWidthBasis` | `final TextWidthBasis? textWidthBasis` |  |
 
+
+### TomObsText
+
+**Kind:** `class`
+
+A [TomText] that follows the observables in its [params] and the resource context: it builds a `TomText` with its own arguments inside a `TomObserving`, so a change re-renders the text without its parent building again. Its constructor takes exactly `TomText`'s parameters; the scope current when it is constructed is the inner `TomText`'s unless `scope` names one.
+
+#### Properties and Methods
+
+| Member | Declaration | Description |
+| ------ | ----------- | ----------- |
+| `authorizer` | `final TomAuthorizer? authorizer` | [TomText.authorizer]. |
+| `build` | `Widget build(BuildContext context)` | A `TomObserving` building the `TomText`. |
+| `locale` | `final Locale? locale` | [TomText.locale]. |
+| `maxLines` | `final int? maxLines` | [TomText.maxLines]. |
+| `overflow` | `final TextOverflow? overflow` | [TomText.overflow]. |
+| `params` | `final Map<String, Object?>? params` | [TomText.params]: the observables among them are followed. |
+| `scope` | `final TomScope scope` | The scope the inner `TomText` is constructed in. |
+| `semanticsLabel` | `final String? semanticsLabel` | [TomText.semanticsLabel]. |
+| `softWrap` | `final bool? softWrap` | [TomText.softWrap]. |
+| `strutStyle` | `final StrutStyle? strutStyle` | [TomText.strutStyle]. |
+| `style` | `final TextStyle? style` | [TomText.style]. |
+| `text` | `final String? text` | [TomText.text]. |
+| `textAlign` | `final TextAlign? textAlign` | [TomText.textAlign]. |
+| `textDirection` | `final TextDirection? textDirection` | [TomText.textDirection]. |
+| `textHeightBehavior` | `final TextHeightBehavior? textHeightBehavior` | [TomText.textHeightBehavior]. |
+| `textWidthBasis` | `final TextWidthBasis? textWidthBasis` | [TomText.textWidthBasis]. |
+| `tomGroup` | `final TomAuthorizationGroup? tomGroup` | [TomText.tomGroup]. |
+| `tomId` | `final String? tomId` | [TomText.tomId]. |
+| `uiStateController` | `final TomUIStateController? uiStateController` | [TomText.uiStateController]. |
+
 ### TomTextButton
 
 **Kind:** `class`

@@ -9,6 +9,8 @@ import '../../widget_base/tom_construction_helpers.dart';
 import '../../widget_base/tom_family_base.dart';
 import '../../widget_base/tom_style_resolvers.dart';
 
+import '../../widget_base/tom_observed_params.dart';
+
 /// Tom wrapper for [NavigationRail].
 ///
 /// Adds ID, group, authorization, and resource resolution for labels.
@@ -1119,7 +1121,9 @@ class TomTab extends Tab with TomWidgetMixin {
     super.iconMargin,
     super.height,
     super.child,
-  }) : basePath = TomCtr.resolvePath(tomId, scope);
+  }) : basePath = TomCtr.resolvePath(tomId, scope) {
+    TomObservedParams.report(params);
+  }
 
   /// Joins [tomGroup] while mounted — see [TomGroupMemberElement].
   @override
@@ -1195,7 +1199,9 @@ class TomNavigationDestination extends NavigationDestination
     required super.label,
     super.tooltip,
     super.enabled,
-  }) : basePath = TomCtr.resolvePath(tomId, scope);
+  }) : basePath = TomCtr.resolvePath(tomId, scope) {
+    TomObservedParams.report(params);
+  }
 
   /// Joins [tomGroup] while mounted — see [TomGroupMemberElement].
   @override
@@ -1274,7 +1280,9 @@ class TomNavigationDrawerDestination extends NavigationDrawerDestination
     required super.label,
     super.backgroundColor,
     super.enabled,
-  }) : basePath = TomCtr.resolvePath(tomId, scope);
+  }) : basePath = TomCtr.resolvePath(tomId, scope) {
+    TomObservedParams.report(params);
+  }
 
   /// Joins [tomGroup] while mounted — see [TomGroupMemberElement].
   @override

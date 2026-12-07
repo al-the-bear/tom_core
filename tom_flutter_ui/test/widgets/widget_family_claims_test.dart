@@ -36,7 +36,7 @@ final _catalogueRow = RegExp(
 /// widget kit". Two digits is deliberately not matched: "18 widgets have
 /// wrapping problems" and "20 branch bases" are *subset* counts, true of a
 /// part rather than of the whole, and every kit-wide total worth guarding —
-/// 299, 290, 273 — happens to be three digits. The small kit-wide numbers are
+/// 300, 291, 273 — happens to be three digits. The small kit-wide numbers are
 /// not left unguarded either; the family-base, mixin and non-widget cases
 /// above fix 20, 17 and 9 by name.
 final _censusClaim = RegExp(
@@ -66,8 +66,8 @@ void main() {
   String? parentOf(String name) => parentIn(classes[name]);
 
   group('tccf1: the family census the documents quote', () {
-    test('tccf1-01: widgets/ declares 299 Tom types', () {
-      expect(classes.length, 299);
+    test('tccf1-01: widgets/ declares 300 Tom types', () {
+      expect(classes.length, 300);
     });
 
     test('tccf1-02: 273 of them extend one of the 20 family bases', () {
@@ -90,12 +90,13 @@ void main() {
       },
     );
 
-    test('tccf1-04: the remaining 9 types are not widgets at all', () {
+    test('tccf1-04: of the remaining 10 types, 9 are not widgets at all and '
+        'one composes its surface', () {
       final rest = classes.keys
           .where((n) => !bases.contains(parentOf(n)))
           .where((n) => !classes[n]!.contains('TomWidgetMixin'))
           .toSet();
-      expect(rest, nonWidgetTypes);
+      expect(rest, {...nonWidgetTypes, ...composedSurfaceWidgets});
     });
 
     test(

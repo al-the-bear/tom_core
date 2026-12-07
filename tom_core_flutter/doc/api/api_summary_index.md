@@ -13,7 +13,6 @@ the kernel API) and adds the Flutter-specific surface documented here.
 | ------ | ------- | ---------------- |
 | Configuration | [api_summary_configuration.md](api_summary_configuration.md) | Machine-scoped client settings (`TomBaseClientConfiguration`, `TomSetting`, stores) and their composition with the narrower preference scopes. |
 | Little Things | [api_summary_little_things.md](api_summary_little_things.md) | Client-side exception types (`TomClientException`, `TomClientUIException`). |
-| Observing | [api_summary_observing.md](api_summary_observing.md) | Kernel-observable → Flutter bridges (`TomObservingWidget`, `ValueListenableObserver`). |
 | Preferences | [api_summary_preferences.md](api_summary_preferences.md) | Device-stored preferences (`TomDevicePreferences`, per-platform stores) and the account store's client (`TomUserPreferencesClient`). |
 | Resources | [api_summary_resources.md](api_summary_resources.md) | Typed config properties (`TomProperty` and typed subclasses) and the asset source of the resource hierarchies. |
 | Runtime | [api_summary_runtime.md](api_summary_runtime.md) | Compile-time platform selection (`clientPlatformUtils`). |
@@ -44,14 +43,6 @@ the kernel API) and adds the Flutter-specific surface documented here.
 | ---- | ---- | ----------- |
 | `TomClientException` | class | Client-side subtype of the kernel `TomException`. |
 | `TomClientUIException` | class | Client exception whose message is safe to show in the UI. |
-
-### Observing (`lib/src/tomclient/observing/`)
-
-| Type | Kind | Description |
-| ---- | ---- | ----------- |
-| `TomObservingWidget<T>` | class | Widget that rebuilds when its observable `subState` notifies. |
-| `TomObservingWidgetState<T>` | class | `State` managing the observer lifecycle. |
-| `ValueListenableObserver<T>` | class | Adapts a `TomObservable` to Flutter's `ValueListenable`. |
 
 ### Preferences (`lib/src/tomclient/preferences/`)
 
@@ -158,8 +149,6 @@ the kernel API) and adds the Flutter-specific surface documented here.
 | `TomIntProperty` | Resources |
 | `TomMemoryClientConfigurationStore` | Configuration |
 | `TomMemoryDevicePreferenceStore` | Preferences |
-| `TomObservingWidget<T>` | Observing |
-| `TomObservingWidgetState<T>` | Observing |
 | `TomOverridableBy` | Configuration |
 | `TomPlatformDevicePreferenceStore` | Preferences |
 | `TomPreferenceLookup` | Configuration |
@@ -177,4 +166,3 @@ the kernel API) and adds the Flutter-specific surface documented here.
 | `TomWebAuthn2FAClientMechanism` | Security |
 | `TomWebAuthnPlatform` | Security |
 | `TomWebAuthnPlatformException` | Security |
-| `ValueListenableObserver<T>` | Observing |

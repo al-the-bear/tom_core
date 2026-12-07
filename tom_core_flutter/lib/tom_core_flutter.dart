@@ -10,8 +10,6 @@ export 'src/tomclient/configuration/client_configuration_store.dart';
 export 'src/tomclient/configuration/effective_settings.dart';
 export 'src/tomclient/configuration/environment_reader.dart';
 export 'src/tomclient/configuration/file_configuration_store.dart';
-export 'src/tomclient/observing/tom_observing_widget.dart';
-export 'src/tomclient/observing/value_listenable_observer.dart';
 export 'src/tomclient/little_things/client_exceptions.dart';
 export 'src/tomclient/preferences/device_preference_json.dart';
 export 'src/tomclient/preferences/device_preference_store.dart';

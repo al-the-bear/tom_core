@@ -5,6 +5,8 @@ import '../groups/tom_group_membership.dart';
 import 'tom_scope_path.dart';
 import 'tom_widget_surface.dart';
 
+import 'tom_observed_params.dart';
+
 /// Base class for all Tom UI elements (widgets, actions, containers).
 ///
 /// Provides:
@@ -71,7 +73,9 @@ abstract class TomNodeBase extends StatelessWidget implements TomWidgetSurface {
     this.authorizer,
     this.uiStateController,
   }) : constructionScope = scope ?? TomScope.current,
-       basePath = TomScopePath.resolve(tomId, scope);
+       basePath = TomScopePath.resolve(tomId, scope) {
+    TomObservedParams.report(params);
+  }
 
   /// Joins [tomGroup] while mounted rather than on construction, so the group
   /// counts the node in the tree and not every instance a rebuild produced.

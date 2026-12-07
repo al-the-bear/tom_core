@@ -9,6 +9,8 @@ import '../../widget_base/tom_family_base.dart';
 import '../../widget_base/tom_style_resolvers.dart';
 import '../labels/tom_labels.dart';
 
+import '../../widget_base/tom_observed_params.dart';
+
 /// Tom wrapper for [DataTable].
 ///
 /// Adds ID, group, authorization, and resource resolution to the standard
@@ -691,7 +693,9 @@ class TomDataCell extends DataCell {
                  params,
                ),
          ),
-       );
+       ) {
+    TomObservedParams.report(params);
+  }
 
   /// Creates an empty/placeholder cell.
   ///
@@ -707,7 +711,9 @@ class TomDataCell extends DataCell {
     this.authorizer,
     this.uiStateController,
   }) : basePath = TomCtr.resolvePath(tomId, scope),
-       super(const SizedBox.shrink(), placeholder: true);
+       super(const SizedBox.shrink(), placeholder: true) {
+    TomObservedParams.report(params);
+  }
 
   /// The authorization state this cell resolves to.
   ///
@@ -809,7 +815,9 @@ class TomDataColumn extends DataColumn {
          tooltip:
              tooltip ??
              TomCtr.textOrNull(_p(tomId, scope, 'tooltip'), '', params),
-       );
+       ) {
+    TomObservedParams.report(params);
+  }
 
   /// Helper to build full path with suffix (for value resolution).
   static String? _p(String? tomId, TomScope? scope, String suffix) {
@@ -897,7 +905,9 @@ class TomDataRow extends DataRow {
     required super.cells,
     super.mouseCursor,
   }) : basePath = TomCtr.resolvePath(tomId, scope),
-       super();
+       super() {
+    TomObservedParams.report(params);
+  }
 
   /// The authorization state this row resolves to.
   ///

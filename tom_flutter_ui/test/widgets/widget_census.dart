@@ -117,3 +117,9 @@ const mixinSurfaceWidgets = {
   'TomTab',
   'TomTableCell',
 };
+
+/// The widgets that carry the surface by composing a Tom widget rather than
+/// being one: `TomObsText` builds a `TomText` inside a `TomObserving`, so it
+/// implements `TomWidgetSurface` itself, forwarding to what the inner widget
+/// resolves. Like the mixin users it belongs to no family.
+const composedSurfaceWidgets = {'TomObsText'};

@@ -19,6 +19,8 @@ import 'validation/form_validation_error.dart';
 import 'validation/validation_result.dart';
 import 'validation/validator_registry.dart';
 
+import '../widget_base/tom_observed_params.dart';
+
 // ---------------------------------------------------------------------------
 // TomForm — Form Container (tom_ui_widgets_forms.md §5)
 // ---------------------------------------------------------------------------
@@ -635,6 +637,7 @@ abstract class TomField<T> extends TomObject<T> implements TomAuthorizable {
     this.params,
   }) : _codeValidators = validators,
        super(_initialValue) {
+    TomObservedParams.report(params);
     // A field takes its frame from its form, not from the zone the late
     // initializer happens to fire in: `late final x = TomFormStringInput(...,
     // form: this)` runs during reflection-driven member enumeration, where

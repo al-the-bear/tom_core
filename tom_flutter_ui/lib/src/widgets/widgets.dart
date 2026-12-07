@@ -1,10 +1,10 @@
-/// The general widget kit — 299 types across 20 sub-folders.
+/// The general widget kit — 300 types across 20 sub-folders.
 ///
 /// These are the non-form widgets: buttons, inputs, containers, tables,
-/// toggles, dialogs and the rest. 290 of the 299 are thin wrappers that add
-/// the Tom surface — identity, resource path, authorization — to a Flutter
-/// widget and otherwise stay out of the way; 273 of those get it by
-/// extending their family base class, the remaining 17 by mixing it in.
+/// toggles, dialogs and the rest. 291 of the 300 are widgets carrying the
+/// Tom surface — identity, resource path, authorization. All but one are
+/// thin wrappers of a Flutter widget, 273 of them extending their family
+/// base class and 17 mixing it in; `TomObsText` composes a `TomText`.
 /// Nothing here re-implements Flutter behaviour, so a wrapper reads as its
 /// Flutter original plus a `tomId`.
 ///

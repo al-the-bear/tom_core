@@ -8,6 +8,8 @@ import '../../widget_base/tom_family_base.dart';
 import '../../widget_base/tom_style_resolvers.dart';
 import '../labels/tom_labels.dart';
 
+import '../../widget_base/tom_observed_params.dart';
+
 // =============================================================================
 // Section II: Animated Widgets
 // =============================================================================
@@ -710,7 +712,9 @@ class TomAnimatedPositioned extends AnimatedPositioned with TomWidgetMixin {
          bottom: bottom ?? TomCtr.doubleVal(_p(tomId, scope, 'bottom')),
          width: width ?? TomCtr.doubleVal(_p(tomId, scope, 'width')),
          height: height ?? TomCtr.doubleVal(_p(tomId, scope, 'height')),
-       );
+       ) {
+    TomObservedParams.report(params);
+  }
 
   /// Helper to build full path with suffix (for value resolution).
   static String? _p(String? tomId, TomScope? scope, String suffix) {
@@ -794,7 +798,9 @@ class TomAnimatedPositionedDirectional extends AnimatedPositionedDirectional
          bottom: bottom ?? TomCtr.doubleVal(_p(tomId, scope, 'bottom')),
          width: width ?? TomCtr.doubleVal(_p(tomId, scope, 'width')),
          height: height ?? TomCtr.doubleVal(_p(tomId, scope, 'height')),
-       );
+       ) {
+    TomObservedParams.report(params);
+  }
 
   /// Helper to build full path with suffix (for value resolution).
   static String? _p(String? tomId, TomScope? scope, String suffix) {

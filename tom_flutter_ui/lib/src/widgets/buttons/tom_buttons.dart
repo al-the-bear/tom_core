@@ -8,6 +8,8 @@ import '../../widget_base/tom_construction_helpers.dart';
 import '../../widget_base/tom_family_base.dart';
 import '../../widget_base/tom_style_resolvers.dart';
 
+import '../../widget_base/tom_observed_params.dart';
+
 /// Tom wrapper for [ElevatedButton].
 ///
 /// Adds ID, group, authorization, and resource resolution to the standard
@@ -2124,7 +2126,9 @@ class TomSnackBarAction extends SnackBarAction with TomWidgetMixin {
          disabledTextColor:
              disabledTextColor ??
              TomCtr.color(_p(tomId, scope, 'disabledTextColor')),
-       );
+       ) {
+    TomObservedParams.report(params);
+  }
 
   /// Joins [tomGroup] while mounted — see [TomGroupMemberElement].
   @override

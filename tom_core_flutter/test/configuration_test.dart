@@ -5,6 +5,7 @@ import 'dart:isolate';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tom_core_flutter/tom_core_flutter.dart';
+import 'package:tom_flutter_ui/tom_flutter_ui.dart' show TomObservingWidget;
 
 // The neutral file store is selected by conditional *export*, so on this target
 // the barrel name resolves to the io variant. Importing the neutral source

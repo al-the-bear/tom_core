@@ -4,7 +4,7 @@ import 'package:tom_core_kernel/tom_core_kernel.dart';
 
 /// Adapts a kernel [TomObservable] to Flutter's [ValueListenable] contract.
 ///
-/// `ValueListenableObserver` lets a [TomObservable] drive any Flutter API that
+/// `TomValueListenableObserver` lets a [TomObservable] drive any Flutter API that
 /// consumes a [ValueListenable] — e.g. a [ValueListenableBuilder] or an
 /// [AnimatedBuilder]. It registers as a [TomObserver] on [observable] and,
 /// whenever the kernel state notifies, forwards the notification to every
@@ -12,7 +12,7 @@ import 'package:tom_core_kernel/tom_core_kernel.dart';
 ///
 /// ```dart
 /// final error = TomString('');
-/// final adaptor = ValueListenableObserver<TomString>(error);
+/// final adaptor = TomValueListenableObserver<TomString>(error);
 ///
 /// ValueListenableBuilder<TomString>(
 ///   valueListenable: adaptor,
@@ -48,8 +48,8 @@ import 'package:tom_core_kernel/tom_core_kernel.dart';
 ///
 /// ```dart
 /// class _MyScreenState extends State<MyScreen> {
-///   late final ValueListenableObserver<TomString> error =
-///       ValueListenableObserver(widget.state.error);
+///   late final TomValueListenableObserver<TomString> error =
+///       TomValueListenableObserver(widget.state.error);
 ///
 ///   @override
 ///   void dispose() {
@@ -69,10 +69,10 @@ import 'package:tom_core_kernel/tom_core_kernel.dart';
 /// caller can choose, and an adaptor still held in a field never becomes
 /// unreachable at all. "It stops eventually, at a point you cannot observe" is
 /// not a contract to build on.
-class ValueListenableObserver<T extends TomObservable>
+class TomValueListenableObserver<T extends TomObservable>
     implements TomObserver<T>, ValueListenable<T> {
   /// Registers this adaptor as an observer of [observable].
-  ValueListenableObserver(this.observable) {
+  TomValueListenableObserver(this.observable) {
     observable.addObserver(this);
   }
 
@@ -139,7 +139,7 @@ class ValueListenableObserver<T extends TomObservable>
     // `toString()` of the observable while trace logging is off.
     tomLog.trace(
       () =>
-          "ValueListenableObserver: notified "
+          "TomValueListenableObserver: notified "
           "${observable.runtimeType} $observable",
     );
   }
@@ -153,10 +153,10 @@ class ValueListenableObserver<T extends TomObservable>
   void addListener(VoidCallback listener) {
     assert(
       !_isDisposed,
-      'A disposed ValueListenableObserver is off the observable\'s observer '
+      'A disposed TomValueListenableObserver is off the observable\'s observer '
       'list, so this listener would never fire. Build a new adaptor.',
     );
-    tomLog.trace(() => "ValueListenableObserver: Listener added $listener");
+    tomLog.trace(() => "TomValueListenableObserver: Listener added $listener");
     _listeners.add(listener);
   }
 
@@ -177,7 +177,9 @@ class ValueListenableObserver<T extends TomObservable>
   /// there is nothing left to remove, so nothing is lost by accepting it.
   @override
   void removeListener(VoidCallback listener) {
-    tomLog.trace(() => "ValueListenableObserver: Listener removed $listener");
+    tomLog.trace(
+      () => "TomValueListenableObserver: Listener removed $listener",
+    );
     _listeners.remove(listener);
   }
 

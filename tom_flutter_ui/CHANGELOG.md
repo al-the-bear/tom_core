@@ -1,3 +1,28 @@
+## 1.12.0
+
+### Added
+
+- **`TomObserving`** (new module `observing`): rebuilds what its builder
+  builds whenever an observable shown there changes: every `TomObservable` in
+  the `params` of the Tom widgets the builder constructs (top level, inside
+  plain maps and lists; a `TomClass`, `TomList` or `TomMap` as a whole), every
+  entry of `observe`, and `TomTextResourceProvider.appResourcesRevision`, so
+  a language or time-zone switch shows at once. The builder runs in the scope
+  current when the widget was constructed; the followed set is renewed after
+  every build and released on dispose; a notification during a build is
+  applied after the frame.
+- **`TomObsText`** (`widgets`): a `TomText` built inside a `TomObserving`,
+  with exactly `TomText`'s parameters.
+- **`TomObservedParams`** (`widget_base`): the collector every Tom widget
+  constructor with `params` reports to (`report`, `collect`).
+
+### Changed
+
+- `TomObservingWidget`, `TomObservingWidgetState` and the `ValueListenable`
+  adaptor moved here from `tom_core_flutter` (module `observing`); the
+  adaptor is named `TomValueListenableObserver` (the package's exported names
+  are Tom-prefixed). `TomObservingWidget`'s constructor is `const`.
+
 ## 1.11.0
 
 ### Added
@@ -390,7 +415,7 @@
 
 - **`widgets` says where its signatures are, and the inventory gate stops
   losing two of them (tcopen292).** The catalogue module is not owed a
-  `doc/api/` summary — its 299 public types are derived from the sources by
+  `doc/api/` summary — its 300 public types are derived from the sources by
   `test/widgets/widget_census.dart`, held in both directions by
   `widget_conformance_test.dart`, and *constructed* by
   `widget_conformance_registry.dart`, so a wrapper whose constructor changes
@@ -405,7 +430,7 @@
   in column 0 — 450 lines later — and `TomFloatingActionButton` and
   `TomIconButton` fell outside every inventory check in the package. The
   symptom was two scans disagreeing with nothing comparing them: the census
-  counts 299 public types in `widgets`, the gate counted 297. A new case now
+  counts 300 public types in `widgets`, the gate counted 297. A new case now
   asserts the property directly — whatever the stripper removes, no public
   declaration may be among it.
 
@@ -1891,7 +1916,7 @@
   surface are one contract instead of two independent declarations of
   `basePath` that nothing required.
 - **A conformance suite over the whole widget kit**
-  (`test/widgets/widget_conformance_test.dart`, 13 tests). It builds all 290
+  (`test/widgets/widget_conformance_test.dart`, 13 tests). It builds all 291
   exported widgets from a registry of factories and asserts, for each, that the
   id it was given is the id it reports, that its `basePath` resolves bare and
   under a scope, that it reports the family its base fixes or is one of the
@@ -2038,7 +2063,7 @@
   constructor also registered with `tomGroup` and never unregistered; the base
   owns that lifecycle now.
 - **Four documents claimed every widget in the kit reports its family.** 17 of
-  the 290 wrappers extend a Flutter widget directly (their parent type-checks
+  the 291 wrappers extend a Flutter widget directly (their parent type-checks
   for the Flutter subtype) and have no family base to get `family` from, and 9
   further types under `widgets/` are not widgets at all. The catalogue in
   `doc/widgets.md` also listed two widgets under families they do not report:
@@ -2187,8 +2212,8 @@
   `doc/widgets.md` catalogued the button family without saying two of its
   members were on the way out. Their replacements already exist and are already
   demonstrated — `TomOverflowBar` for the bar, `TomElevatedButton` /
-  `TomTextButton` / `TomOutlinedButton` for the button. The kit is 299 types,
-  290 of them widgets, 273 of those on a family base.
+  `TomTextButton` / `TomOutlinedButton` for the button. The kit is 300 types,
+  291 of them widgets, 273 of those on a family base.
   `test/widgets/widget_family_claims_test.dart` now fails on any `@Deprecated`
   under `lib/src/widgets/`: an unpublished kit deletes instead of deprecating,
   because deprecating defers a free removal until it is expensive.

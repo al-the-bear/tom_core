@@ -3,7 +3,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:tom_core_kernel/tom_core_kernel.dart';
 
+import '../../observing/tom_observing.dart';
+import '../../widget_base/tom_auth_layers.dart';
 import '../../widget_base/tom_family_base.dart';
+import '../../widget_base/tom_scope_path.dart';
+import '../../widget_base/tom_widget_surface.dart';
 import '../../widget_base/tom_construction_helpers.dart';
 import '../../widget_base/tom_style_resolvers.dart';
 
@@ -158,6 +162,143 @@ class TomText extends TomLabelBase {
     return defaultFor(tomId, scope, tomGroup, params) ??
         const SizedBox.shrink();
   }
+}
+
+/// A [TomText] that follows the observables in its [params] and the resource
+/// context: when one of them changes it reads its texts again and shows them,
+/// without its parent building again.
+///
+/// ```dart
+/// TomObsText(tomId: 'cartCountText', params: {'count': cart.count}) // a TomInt
+/// ```
+///
+/// It takes exactly [TomText]'s parameters and builds a [TomText] with them
+/// inside a [TomObserving], which follows every observable in [params]
+/// (`TomString`, `TomInt`, a `TomList` a repetition walks, a `TomClass` a
+/// path reads) and the resource revision (a language or time-zone switch).
+/// The scope current when it is constructed is the inner [TomText]'s, unless
+/// [scope] names one.
+class TomObsText extends StatelessWidget implements TomWidgetSurface {
+  /// Creates a text that follows its [params]; the parameters are [TomText]'s.
+  TomObsText({
+    super.key,
+    this.tomId,
+    this.params,
+    this.tomGroup,
+    TomScope? scope,
+    this.authorizer,
+    this.uiStateController,
+    this.text,
+    this.style,
+    this.strutStyle,
+    this.textAlign,
+    this.textDirection,
+    this.locale,
+    this.softWrap,
+    this.overflow,
+    this.maxLines,
+    this.semanticsLabel,
+    this.textWidthBasis,
+    this.textHeightBehavior,
+  }) : scope = scope ?? TomScope.current,
+       basePath = TomScopePath.resolve(tomId, scope ?? TomScope.current);
+
+  /// [TomText.tomId].
+  @override
+  final String? tomId;
+
+  /// [TomText.params]: the observables among them are followed.
+  @override
+  final Map<String, Object?>? params;
+
+  /// [TomText.tomGroup].
+  @override
+  final TomAuthorizationGroup? tomGroup;
+
+  /// The resource path of the inner [TomText]: [tomId] under [scope].
+  @override
+  final String? basePath;
+
+  /// The inner [TomText]'s grade, composed by [TomAuthLayers.resolve] from
+  /// the same layers.
+  @override
+  TomAuthState get effectiveAuthState => TomAuthLayers.resolve(
+    basePath: basePath,
+    group: tomGroup,
+    groupScope: scope,
+    authorizer: authorizer,
+    uiStateController: uiStateController,
+  );
+
+  /// The scope the inner [TomText] is constructed in: the one given, else
+  /// the one current when this widget was constructed.
+  final TomScope scope;
+
+  /// [TomText.authorizer].
+  final TomAuthorizer? authorizer;
+
+  /// [TomText.uiStateController].
+  final TomUIStateController? uiStateController;
+
+  /// [TomText.text].
+  final String? text;
+
+  /// [TomText.style].
+  final TextStyle? style;
+
+  /// [TomText.strutStyle].
+  final StrutStyle? strutStyle;
+
+  /// [TomText.textAlign].
+  final TextAlign? textAlign;
+
+  /// [TomText.textDirection].
+  final TextDirection? textDirection;
+
+  /// [TomText.locale].
+  final Locale? locale;
+
+  /// [TomText.softWrap].
+  final bool? softWrap;
+
+  /// [TomText.overflow].
+  final TextOverflow? overflow;
+
+  /// [TomText.maxLines].
+  final int? maxLines;
+
+  /// [TomText.semanticsLabel].
+  final String? semanticsLabel;
+
+  /// [TomText.textWidthBasis].
+  final TextWidthBasis? textWidthBasis;
+
+  /// [TomText.textHeightBehavior].
+  final TextHeightBehavior? textHeightBehavior;
+
+  @override
+  Widget build(BuildContext context) => TomObserving(
+    builder: (_) => TomText(
+      tomId: tomId,
+      params: params,
+      tomGroup: tomGroup,
+      scope: scope,
+      authorizer: authorizer,
+      uiStateController: uiStateController,
+      text: text,
+      style: style,
+      strutStyle: strutStyle,
+      textAlign: textAlign,
+      textDirection: textDirection,
+      locale: locale,
+      softWrap: softWrap,
+      overflow: overflow,
+      maxLines: maxLines,
+      semanticsLabel: semanticsLabel,
+      textWidthBasis: textWidthBasis,
+      textHeightBehavior: textHeightBehavior,
+    ),
+  );
 }
 
 /// Tom wrapper for [SelectableText].

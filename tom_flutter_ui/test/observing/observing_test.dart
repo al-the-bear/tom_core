@@ -2,9 +2,10 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:tom_core_flutter/tom_core_flutter.dart';
+import 'package:tom_core_kernel/tom_core_kernel.dart';
+import 'package:tom_flutter_ui/tom_flutter_ui.dart';
 
-import '../example/observing/observing_example.dart' as example;
+import '../../example/observing/observing_example.dart' as example;
 
 /// A [TomObserver] that does nothing but count, so a test can hold one
 /// deliberately and ask how many notifications reached it.
@@ -15,7 +16,7 @@ class _CountingObserver implements TomObserver<TomBool> {
   void onNotify(TomBool observable) => calls++;
 }
 
-/// A [ValueListenableObserver] that counts the notifications it is handed.
+/// A [TomValueListenableObserver] that counts the notifications it is handed.
 ///
 /// `onNotify` is the inherited forwarding step, so counting calls to it answers
 /// the one question the adaptor's public surface otherwise cannot: whether this
@@ -23,7 +24,7 @@ class _CountingObserver implements TomObserver<TomBool> {
 /// removed registration both produce silence; only the second stops `onNotify`
 /// from being reached — which is why this is a subclass rather than a reach
 /// into the listener slot, now that the slot is private.
-class _CountingAdaptor extends ValueListenableObserver<TomBool> {
+class _CountingAdaptor extends TomValueListenableObserver<TomBool> {
   _CountingAdaptor(super.observable);
 
   /// How many times the observable has notified this adaptor.
@@ -37,7 +38,7 @@ class _CountingAdaptor extends ValueListenableObserver<TomBool> {
 }
 
 /// Tests for the observing module (`TomObservingWidget`,
-/// `ValueListenableObserver`).
+/// `TomValueListenableObserver`).
 ///
 /// Both adapt the kernel observation model: a `TomObservable` is read with `~`
 /// and mutated with `|`, and notifies its observers on change.
@@ -730,16 +731,16 @@ void main() {
     });
   });
 
-  group('ValueListenableObserver', () {
+  group('TomValueListenableObserver', () {
     test('value returns the observed observable', () {
       final source = TomBool(true);
-      final adaptor = ValueListenableObserver<TomBool>(source);
+      final adaptor = TomValueListenableObserver<TomBool>(source);
       expect(identical(adaptor.value, source), isTrue);
     });
 
     test('invokes the registered listener once per notification', () {
       final source = TomBool(false);
-      final adaptor = ValueListenableObserver<TomBool>(source);
+      final adaptor = TomValueListenableObserver<TomBool>(source);
 
       var calls = 0;
       adaptor.addListener(() => calls++);
@@ -753,7 +754,7 @@ void main() {
 
     test('stops notifying after removeListener', () {
       final source = TomBool(false);
-      final adaptor = ValueListenableObserver<TomBool>(source);
+      final adaptor = TomValueListenableObserver<TomBool>(source);
 
       var calls = 0;
       void listener() => calls++;
@@ -773,7 +774,7 @@ void main() {
     group('the Listenable contract', () {
       test('addListener appends rather than replacing', () {
         final source = TomBool(false);
-        final adaptor = ValueListenableObserver<TomBool>(source);
+        final adaptor = TomValueListenableObserver<TomBool>(source);
 
         var first = 0;
         var second = 0;
@@ -788,7 +789,7 @@ void main() {
 
       test('removeListener removes only the listener it is given', () {
         final source = TomBool(false);
-        final adaptor = ValueListenableObserver<TomBool>(source);
+        final adaptor = TomValueListenableObserver<TomBool>(source);
 
         var kept = 0;
         var dropped = 0;
@@ -809,7 +810,7 @@ void main() {
         // consumer removing its own listener would then have stopped every
         // other consumer, which is the multicast failure in miniature.
         final source = TomBool(false);
-        final adaptor = ValueListenableObserver<TomBool>(source);
+        final adaptor = TomValueListenableObserver<TomBool>(source);
 
         var calls = 0;
         adaptor.addListener(() => calls++);
@@ -825,7 +826,7 @@ void main() {
         // and one removal undoes one registration. A `Set` would collapse both
         // halves of that silently.
         final source = TomBool(false);
-        final adaptor = ValueListenableObserver<TomBool>(source);
+        final adaptor = TomValueListenableObserver<TomBool>(source);
 
         var calls = 0;
         void listener() => calls++;
@@ -845,7 +846,7 @@ void main() {
         // does not shift the ones after it. Without that this throws a
         // concurrent-modification error, or skips a listener.
         final source = TomBool(false);
-        final adaptor = ValueListenableObserver<TomBool>(source);
+        final adaptor = TomValueListenableObserver<TomBool>(source);
 
         var selfRemoving = 0;
         var following = 0;
@@ -870,7 +871,7 @@ void main() {
         // The snapshot's other edge. Calling a listener registered *during*
         // this dispatch would run it for a change it was not there for.
         final source = TomBool(false);
-        final adaptor = ValueListenableObserver<TomBool>(source);
+        final adaptor = TomValueListenableObserver<TomBool>(source);
 
         var late = 0;
         adaptor.addListener(() => adaptor.addListener(() => late++));
@@ -889,7 +890,7 @@ void main() {
         // returns *before* it, so a notification to a listener-less adaptor
         // writes nothing.
         final source = TomBool(false);
-        final adaptor = ValueListenableObserver<TomBool>(source);
+        final adaptor = TomValueListenableObserver<TomBool>(source);
         addTearDown(adaptor.dispose);
 
         final recorder = _RecordingLogOutput();
@@ -900,14 +901,14 @@ void main() {
         try {
           source | true;
           final withoutListener = recorder.messages
-              .where((m) => m.contains('ValueListenableObserver: notified'))
+              .where((m) => m.contains('TomValueListenableObserver: notified'))
               .length;
           expect(withoutListener, 0, reason: 'nothing to notify, so no line');
 
           adaptor.addListener(() {});
           source | false;
           final withListener = recorder.messages
-              .where((m) => m.contains('ValueListenableObserver: notified'))
+              .where((m) => m.contains('TomValueListenableObserver: notified'))
               .length;
           expect(withListener, 1, reason: 'and the guard is the only reason');
         } finally {
@@ -920,7 +921,7 @@ void main() {
         // A widget tearing down cannot always control whether the listenable
         // it registered on was disposed first, and refusing the call would
         // turn a correct teardown into a crash.
-        final adaptor = ValueListenableObserver<TomBool>(TomBool(false));
+        final adaptor = TomValueListenableObserver<TomBool>(TomBool(false));
         void listener() {}
         adaptor.addListener(listener);
         adaptor.dispose();
@@ -932,7 +933,7 @@ void main() {
     group('dispose ends the subscription', () {
       test('a disposed adaptor stops forwarding', () {
         final source = TomBool(false);
-        final adaptor = ValueListenableObserver<TomBool>(source);
+        final adaptor = TomValueListenableObserver<TomBool>(source);
 
         var calls = 0;
         adaptor.addListener(() => calls++);
@@ -979,7 +980,7 @@ void main() {
         // Left as a silent no-op this is the shape that wastes an afternoon:
         // the builder is wired, the value changes, and nothing happens. The
         // assert costs nothing in release and fails where the mistake is.
-        final adaptor = ValueListenableObserver<TomBool>(TomBool(false));
+        final adaptor = TomValueListenableObserver<TomBool>(TomBool(false));
         adaptor.dispose();
 
         expect(
@@ -1032,7 +1033,7 @@ void main() {
         // single-slot replacement is traced and where use after `dispose` is
         // caught.
         final source = File(
-          'lib/src/tomclient/observing/value_listenable_observer.dart',
+          'lib/src/observing/tom_value_listenable_observer.dart',
         ).readAsStringSync();
 
         expect(source, contains('final T observable;'));
@@ -1049,7 +1050,7 @@ void main() {
         // A teardown that punishes a second call makes every call site
         // defensive instead of simple.
         final source = TomBool(false);
-        final adaptor = ValueListenableObserver<TomBool>(source);
+        final adaptor = TomValueListenableObserver<TomBool>(source);
         adaptor.addListener(() {});
 
         adaptor.dispose();
@@ -1061,8 +1062,8 @@ void main() {
         // this observable", so one screen going away must not silence the
         // other.
         final source = TomBool(false);
-        final going = ValueListenableObserver<TomBool>(source);
-        final staying = ValueListenableObserver<TomBool>(source);
+        final going = TomValueListenableObserver<TomBool>(source);
+        final staying = TomValueListenableObserver<TomBool>(source);
 
         var stayingCalls = 0;
         going.addListener(() {});
@@ -1076,11 +1077,11 @@ void main() {
     });
   });
 
-  testWidgets('ValueListenableObserver drives a ValueListenableBuilder', (
+  testWidgets('TomValueListenableObserver drives a ValueListenableBuilder', (
     tester,
   ) async {
     final source = TomBool(false);
-    final adaptor = ValueListenableObserver<TomBool>(source);
+    final adaptor = TomValueListenableObserver<TomBool>(source);
 
     await tester.pumpWidget(
       MaterialApp(
@@ -1104,7 +1105,7 @@ void main() {
     // structurally substitutable, so nothing at either call site would have
     // shown that the first builder had silently stopped.
     final source = TomBool(false);
-    final adaptor = ValueListenableObserver<TomBool>(source);
+    final adaptor = TomValueListenableObserver<TomBool>(source);
     addTearDown(adaptor.dispose);
 
     Widget label(String prefix) => ValueListenableBuilder<TomBool>(
@@ -1142,7 +1143,7 @@ void main() {
 
     test('the observable is never stringified by the adaptor', () {
       final source = _CountingToString(false);
-      final adaptor = ValueListenableObserver<_CountingToString>(source);
+      final adaptor = TomValueListenableObserver<_CountingToString>(source);
       addTearDown(adaptor.dispose);
       adaptor.addListener(() {});
 
@@ -1181,7 +1182,7 @@ void main() {
       // The other half: deferring must not mean dropping. Without this, the
       // assertions above pass just as well on a module that logs nothing.
       final source = _CountingToString(false);
-      final adaptor = ValueListenableObserver<_CountingToString>(source);
+      final adaptor = TomValueListenableObserver<_CountingToString>(source);
       addTearDown(adaptor.dispose);
       adaptor.addListener(() {});
 
@@ -1199,7 +1200,7 @@ void main() {
 
       expect(
         recorder.messages.any(
-          (message) => message.contains('ValueListenableObserver: notified'),
+          (message) => message.contains('TomValueListenableObserver: notified'),
         ),
         isTrue,
         reason: 'the closure is called when the level admits the line',
@@ -1275,7 +1276,7 @@ void main() {
     const lifecycleFiles = <String>[
       'doc/observing.md',
       'doc/api/api_summary_observing.md',
-      'lib/src/tomclient/observing/tom_observing_widget.dart',
+      'lib/src/observing/tom_observing_widget.dart',
     ];
 
     final deregisters = RegExp(
@@ -1351,8 +1352,8 @@ void main() {
     const surfaceFiles = <String>[
       'doc/observing.md',
       'doc/api/api_summary_observing.md',
-      'lib/src/tomclient/observing/value_listenable_observer.dart',
-      'lib/src/tomclient/observing/readme.md',
+      'lib/src/observing/tom_value_listenable_observer.dart',
+      'lib/src/observing/readme.md',
     ];
 
     test('every file that describes the surface still describes it', () {

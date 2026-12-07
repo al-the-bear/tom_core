@@ -46,7 +46,7 @@ typedef TomWidgetFactory =
 /// resolution. All of that is decided at *construction*, from those two
 /// arguments. Rendering is not in scope here and is covered by the
 /// hand-written `testWidgets` files, which can afford to set a widget up
-/// properly because there are a dozen of them rather than 290.
+/// properly because there are a dozen of them rather than 291.
 ///
 /// The required arguments are therefore inert stubs: a builder returning
 /// `const SizedBox()`, an empty destination list, a zero `Duration`. These are
@@ -724,6 +724,7 @@ final Map<String, TomWidgetFactory> widgetConformanceRegistry = {
   ),
   'TomNetworkImage': (id, s, [p]) =>
       TomNetworkImage(tomId: id, params: p, scope: s, src: 'x'),
+  'TomObsText': (id, s, [p]) => TomObsText(tomId: id, params: p, scope: s),
   'TomOffstage': (id, s, [p]) => TomOffstage(tomId: id, params: p, scope: s),
   'TomOpacity': (id, s, [p]) => TomOpacity(tomId: id, params: p, scope: s),
   'TomOrientationBuilder': (id, s, [p]) => TomOrientationBuilder(

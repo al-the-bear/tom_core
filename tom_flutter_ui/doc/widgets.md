@@ -1,7 +1,7 @@
 # Widgets Module
 
-`widgets/` is the **general widget kit** of `tom_flutter_ui`: 299 Tom types,
-290 of them thin wrappers over the Flutter and Cupertino widget set. Each
+`widgets/` is the **general widget kit** of `tom_flutter_ui`: 300 Tom types,
+291 of them thin wrappers over the Flutter and Cupertino widget set. Each
 wrapper adds the Tom concerns — a `tomId`, scope-resolved `basePath`,
 authorization, group membership, and resource-driven display values — on top of
 the Flutter widget it delegates to, while keeping the familiar Flutter
@@ -18,7 +18,7 @@ constructor shape.
 > a constructor that changes shape fails to compile.
 
 The kit spans **20 sub-folders**, one per widget family, behind the
-`widgets.dart` barrel. 273 of the 290 wrappers extend their family base class
+`widgets.dart` barrel. 273 of the 291 wrappers extend their family base class
 (`TomButtonBase`, `TomLabelBase`, …) from `widget_base/`; the other 17 mix in
 `TomWidgetMixin` because their Flutter original must stay a specific subtype
 (see [Family catalogue](#family-catalogue)). Both routes give the same `tomId`,
@@ -57,7 +57,7 @@ the family table.
 
 ## The shared family contract
 
-273 of the kit's 290 widgets are `TomFamilyBase` subclasses, and each belongs
+273 of the kit's 291 widgets are `TomFamilyBase` subclasses, and each belongs
 to the family whose base it extends. The family is asked with a type test:
 
 ```dart
@@ -359,6 +359,7 @@ the field anatomy, and are not part of this table.
 | `TomMouseRegion` | — | `hitTestBehavior` (setting) |
 | `TomNestedScrollView` | — | `restorationId` (setting) |
 | `TomNetworkImage` | `semanticLabel` (semantics) | `src` (setting) |
+| `TomObsText` | `label` | `semanticsLabel` (semantics) |
 | `TomOutlinedButton` | `label` | — |
 | `TomPopupMenuButton` | — | `tooltip` |
 | `TomRadioListTile` | `label` | `subtitle` |
@@ -439,6 +440,7 @@ narrowing layers.
 | `tom_core_kernel` | package | 22 of 24 files | `TomAuthState`, `TomAuthorization`, `TomAuthorizationGroup`, `TomScope`, `TomTextResourceProvider`, and the authorizer/UI-state types |
 | [advanced_container_layout](advanced_container_layout.md) | module | `containers/acl/tom_acl.dart` | `AclBorderKind`, `AclBorderStyle`, `AclBuilder`, `AclDensity`, `AclDirection`, `AclFormFactor` |
 | [groups](groups.md) | module | 8 of 24 files | `TomAuthGate`, `TomWidgetMixin` |
+| [observing](observing.md) | module | `labels/tom_labels.dart` | `TomObserving`, which `TomObsText` builds its `TomText` in |
 | [resource_auth](resource_auth.md) | module | `images/tom_images.dart` | `TomIcon`'s icon table, through `tom_icons.dart` |
 | [theme](theme.md) | module | `containers/acl/tom_acl.dart` | `TomThemeScope` |
 | [widget_base](widget_base.md) | module | 21 of 24 files | the family base classes, `TomCtr`, and the style resolvers; `../groups/...` for `TomWidgetMixin`; `../theme/...` for the read-only style used by the readonly treatment |

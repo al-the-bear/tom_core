@@ -23,7 +23,8 @@ enum _Claim {
   ///
   /// Reserved for the two catalogues, where enumerating in the readme would
   /// produce a worse document *and* a second copy of a list already kept:
-  /// `widgets/` is 290 mechanical Flutter wrappers whose exhaustive list is
+  /// `widgets/` is 291 widgets, nearly all mechanical Flutter wrappers, whose
+  /// exhaustive list is
   /// `test/widgets/widget_conformance_registry.dart` (held to the module in
   /// both directions by that suite's registry-completeness case), and `forms/`
   /// is a parallel
@@ -47,6 +48,7 @@ const _moduleClaims = <String, _Claim>{
   'custom': _Claim.inventory,
   'forms': _Claim.rule,
   'groups': _Claim.inventory,
+  'observing': _Claim.inventory,
   'resource_auth': _Claim.inventory,
   'theme': _Claim.inventory,
   'widget_base': _Claim.inventory,
@@ -317,6 +319,7 @@ enum _BarrelDoc {
 const _barrelDocs = <String, _BarrelDoc>{
   'actions': _BarrelDoc.complete,
   'groups': _BarrelDoc.complete,
+  'observing': _BarrelDoc.complete,
   'theme': _BarrelDoc.complete,
   'forms': _BarrelDoc.orientation,
   'widgets': _BarrelDoc.orientation,
@@ -398,7 +401,7 @@ const _summaryThreshold = 10;
 ///
 /// A [_Claim.rule] module is not in scope at all — its complete list is kept
 /// and checked elsewhere by that classification, which is what the
-/// classification is for. That is why `widgets` (299 types) is absent from
+/// classification is for. That is why `widgets` (300 types) is absent from
 /// this set while `forms` (202) has a summary anyway: a rule module may have
 /// one, it is simply not owed one.
 const _summaryBacklog = <String>{};
@@ -696,7 +699,7 @@ void main() {
       // it simply stops being part of the surface every other case here is
       // derived from. `widgets/` is where that bit, because it is the one
       // module with no inventory to compare against — its own
-      // `widget_census.dart` counted 299 public types while this file's scan
+      // `widget_census.dart` counted the kit's public types while this file's scan
       // counted 297, and nothing put the two numbers side by side.
       //
       // So the helper is checked against itself: whatever it removes, the set

@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 
 import 'package:tom_core_kernel/tom_core_kernel.dart';
 
+import 'tom_observation_set.dart';
+
 /// A widget that rebuilds whenever a [TomObservable] notifies its observers.
 ///
 /// `TomObservingWidget` bridges the kernel observation model to Flutter: it
@@ -58,7 +60,7 @@ class TomObservingWidget<T extends TomObservable> extends StatefulWidget {
   /// a parent that rebuilds with the same key keeps the `State`, and one that
   /// rebuilds with a different key disposes it and starts over. The second is
   /// the normal wish when a list row rebinds to an unrelated model.
-  TomObservingWidget({
+  const TomObservingWidget({
     super.key,
     required this.builder,
     required this.subState,
@@ -119,24 +121,24 @@ class TomObservingWidget<T extends TomObservable> extends StatefulWidget {
 class TomObservingWidgetState<T extends TomObservable>
     extends State<TomObservingWidget<T>>
     implements TomObserver {
+  late final TomObservationSet _observations = TomObservationSet(this);
+
   @override
   void initState() {
     super.initState();
-    widget.subState.addObserver(this);
+    _observations.follow([widget.subState]);
   }
 
   @override
   void didUpdateWidget(covariant TomObservingWidget<T> oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (!identical(widget.subState, oldWidget.subState)) {
-      oldWidget.subState.removeObserver(this);
-      widget.subState.addObserver(this);
-    }
+    // Follows the new `subState` and lets the old one go when it changed.
+    _observations.follow([widget.subState]);
   }
 
   @override
   void dispose() {
-    widget.subState.removeObserver(this);
+    _observations.release();
     super.dispose();
   }
 

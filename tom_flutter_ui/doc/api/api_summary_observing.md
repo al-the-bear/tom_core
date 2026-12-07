@@ -1,4 +1,4 @@
-# Tom Core Flutter API Reference: Observing Module
+# Tom Flutter UI API Reference: Observing Module
 
 Bridges the kernel observation model (`TomObservable` / `TomObserver`) to
 Flutter's rebuild and `ValueListenable` contracts.
@@ -8,19 +8,25 @@ Flutter's rebuild and `ValueListenable` contracts.
 - [Overview](#overview)
 - [Class Hierarchy](#class-hierarchy)
 - [Classes](#classes)
+  - [TomObserving](#tomobserving)
   - [TomObservingWidget&lt;T&gt;](#tomobservingwidgett)
   - [TomObservingWidgetState&lt;T&gt;](#tomobservingwidgetstatet)
-  - [ValueListenableObserver&lt;T&gt;](#valuelistenableobservert)
+  - [TomValueListenableObserver&lt;T&gt;](#tomvaluelistenableobservert)
 - [Global Functions and Constants](#global-functions-and-constants)
 
 ## Overview
 
-Source: `lib/src/tomclient/observing/tom_observing_widget.dart`,
-`lib/src/tomclient/observing/value_listenable_observer.dart`.
+Sources: `lib/src/observing/observing.dart`,
+`lib/src/observing/tom_observing.dart`,
+`lib/src/observing/tom_observing_widget.dart`,
+`lib/src/observing/tom_value_listenable_observer.dart`.
 
+`TomObserving` rebuilds what its builder builds whenever an observable in the
+`params` of the Tom widgets it constructs changes, one named in `observe`, or
+the resource context (`TomTextResourceProvider.appResourcesRevision`).
 `TomObservingWidget` rebuilds a subtree whenever a `TomObservable` notifies,
 managing observer registration across the standard `State` lifecycle.
-`ValueListenableObserver` adapts a `TomObservable` to Flutter's
+`TomValueListenableObserver` adapts a `TomObservable` to Flutter's
 `ValueListenable`, so kernel state can drive a `ValueListenableBuilder` or
 `AnimatedBuilder`.
 
@@ -28,16 +34,53 @@ managing observer registration across the standard `State` lifecycle.
 
 ```
 StatefulWidget  (Flutter)
+    ├── TomObserving
     └── TomObservingWidget<T extends TomObservable>
 
 State<TomObservingWidget<T>>  (Flutter) + TomObserver
     └── TomObservingWidgetState<T extends TomObservable>
 
 TomObserver<T> + ValueListenable<T>
-    └── ValueListenableObserver<T extends TomObservable>
+    └── TomValueListenableObserver<T extends TomObservable>
 ```
 
 ## Classes
+
+### TomObserving
+
+A widget that builds again whenever an observable its builder's Tom widgets
+show changes. `TomObsText` (`widgets/`) is a `TomText` built inside one.
+
+- **Extends:** `StatefulWidget`
+
+#### Constructors
+
+```dart
+TomObserving({
+  Key? key,
+  required Widget Function(BuildContext context) builder,
+  List<TomObservable> observe = const [],
+})
+```
+
+The constructor captures `TomScope.current` as `constructionScope`.
+
+#### Properties
+
+| Property | Type | Description |
+| -------- | ---- | ----------- |
+| `builder` | `Widget Function(BuildContext)` | Builds the widgets whose `params` are followed; runs in `constructionScope`, inside the collecting zone of `TomObservedParams`. |
+| `observe` | `List<TomObservable>` | Further observables to follow. |
+| `constructionScope` | `TomScope` | The scope current when the widget was constructed. |
+
+#### What is followed
+
+Every `TomObservable` in the collected `params` (top level, inside plain maps
+and lists; a `TomClass`, `TomList` or `TomMap` as a whole; not a function
+value), every entry of `observe`, and
+`TomTextResourceProvider.appResourcesRevision`. The set is renewed after every
+build and released on dispose; a notification during a build is applied after
+the frame.
 
 ### TomObservingWidget&lt;T&gt;
 
@@ -49,7 +92,7 @@ A widget that rebuilds whenever its observable `subState` notifies.
 #### Constructors
 
 ```dart
-TomObservingWidget({
+const TomObservingWidget({
   Key? key,
   required Widget Function(T state, Widget? child) builder,
   required T subState,
@@ -97,7 +140,7 @@ so the widget keeps the observable alive. See
 | `build` | `Widget build(BuildContext context)` | *(override)* Invokes `child` with the current `subState`. |
 | `onNotify` | `void onNotify(TomObservable observable)` | *(override)* Calls `setState` to rebuild on notification. |
 
-### ValueListenableObserver&lt;T&gt;
+### TomValueListenableObserver&lt;T&gt;
 
 Adapts a kernel `TomObservable` to Flutter's `ValueListenable` contract.
 
@@ -122,7 +165,7 @@ Adapts a kernel `TomObservable` to Flutter's `ValueListenable` contract.
 #### Constructors
 
 ```dart
-ValueListenableObserver(T observable)
+TomValueListenableObserver(T observable)
 ```
 
 Registers this adaptor as an observer of `observable`. The subscription ends

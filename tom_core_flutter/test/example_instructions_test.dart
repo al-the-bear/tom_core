@@ -64,7 +64,6 @@ void main() {
       containsAll(<String>[
         'configuration',
         'little_things',
-        'observing',
         'preferences',
         'resources',
         'runtime',

@@ -297,7 +297,6 @@ void main() {
         containsAll(<String>[
           'configuration',
           'little_things',
-          'observing',
           'preferences',
           'resources',
           'runtime',
@@ -361,7 +360,7 @@ void main() {
       // rule nobody knows is dead.
       expect(
         _declaredPublicMembers(const [
-          'lib/src/tomclient/observing/tom_observing_widget.dart',
+          'lib/src/tomclient/security/two_factor_webauthn_client.dart',
         ]),
         isNot(contains('Function')),
       );

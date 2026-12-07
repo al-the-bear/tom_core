@@ -19,7 +19,6 @@ Located in `lib/src/tomclient/` (keep in sync with the folder):
 | ------ | ----------- |
 | `configuration/` | Machine-scoped client settings — declare, load, observe, persist only the overrides |
 | `little_things/` | The client exception family (`TomClientException`, `TomClientUIException`) |
-| `observing/` | Observable state patterns for Flutter — rebuild a widget when a kernel `TomObservable` notifies |
 | `preferences/` | Device-local preferences and the typed client for the account's server-held ones |
 | `resources/` | Typed, eagerly-resolved config values (`TomProperty` and its variants) |
 | `runtime/` | Flutter runtime / platform detection — the compile-time-selected `TomPlatformUtils` |
@@ -84,8 +83,8 @@ Iterate in order. Each step states its **done** condition.
 > module afterwards, see step 8), and all review-findings issues are
 > resolved. The six real modules each already received a full per-module pass
 > (dartdoc + `doc/{module}.md` + executable example + test suite) — six was the
-> count on 15 July 2026; all **seven** modules carry those four artifacts
-> today. The
+> count on 15 July 2026; all **six** modules carry those four artifacts
+> today (`observing` moved to `tom_flutter_ui`). The
 > open-ended **deepening** work — scaling test/example surface coverage and
 > optional `doc/api/api_summary_{module}.md` files — is tracked as quest todo
 > **RCE3** (the kernel reference has no `api.dart`/`doc/api` either).
@@ -98,9 +97,9 @@ Iterate in order. Each step states its **done** condition.
 > `doc/api/`). This package's six per-module summaries
 > (`forms`, `little_things`, `observing`, `resources`, `runtime`, `security`)
 > plus `api_summary_index.md` were re-verified accurate against current source
-> — that was the set on 15 July 2026; `doc/api/` holds **seven**
-> today, `forms` having gone with the module and `configuration` and
-> `preferences` having arrived since (see the Target Modules table, which is
+> — that was the set on 15 July 2026; `doc/api/` holds seven files
+> today (six summaries and the index), `forms` and `observing` having gone with
+> their modules and `configuration` and `preferences` having arrived since (see the Target Modules table, which is
 > the current census);
 > `dart analyze` is clean and the OT2 59/59 serial baseline stands unchanged.
 > Two follow-ups were filed rather than rushed into a doc pass: **RCF2** —
@@ -163,7 +162,7 @@ Iterate in order. Each step states its **done** condition.
 12. **Per-module pass — `security/`.** ✅ **Done (OT2).** Every file in the
     module is exported from the package barrel.
 13. **Barrel exports & dead code.** ✅ **Done (OT2, 2026-07-15).** Barrel exports
-    every module — six at OT2, **seven** today; the
+    every module — six at OT2, **six** today; the
     unused `_onChange` is gone;
     `dart analyze` clean. Verify every public symbol is exported from
     `lib/`; remove unused private declarations. *Done when `flutter analyze` is

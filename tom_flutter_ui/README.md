@@ -1,6 +1,6 @@
 # tom_flutter_ui
 
-Published on pub.dev as [`tom_flutter_ui` 1.11.0](https://pub.dev/packages/tom_flutter_ui).
+Published on pub.dev as [`tom_flutter_ui` 1.12.0](https://pub.dev/packages/tom_flutter_ui).
 
 > Part of the Tom Framework. © Peter Nicolai Alexis Kyaw — BSD 3-Clause
 > licensed.
@@ -47,7 +47,7 @@ Or:
 flutter pub add tom_flutter_ui --path ../tom_flutter_ui
 ```
 
-It is on pub.dev (`tom_flutter_ui: ^1.11.0`). It targets **Dart SDK `^3.11.0`** / **Flutter `>=1.17.0`** and
+It is on pub.dev (`tom_flutter_ui: ^1.12.0`). It targets **Dart SDK `^3.11.0`** / **Flutter `>=1.17.0`** and
 depends on the sibling [`tom_core_kernel`](../tom_core_kernel/README.md) (state,
 security, resources, reflection) and on [`tom_undo`](../../basics/tom_undo/README.md)
 for the undo/redo stack its action history runs on. A single barrel re-exports
@@ -166,6 +166,18 @@ both barrels into one library is legal — the config enums above are named
 Anything outside that list is kernel work rather than UI work: import
 `package:tom_core_kernel/tom_core_kernel.dart` for it. See
 [`doc/kernel_types.md`](doc/kernel_types.md).
+
+### Observing (`observing/`)
+
+Kernel observables driving rebuilds, so a screen follows its model without
+`setState` plumbing:
+
+| Type | Responsibility |
+| ---- | -------------- |
+| `TomObserving` | Rebuilds its builder's Tom widgets when an observable in their `params`, in its `observe` list or the resource context (language, time zone) changes |
+| `TomObsText` | A `TomText` that follows its own `params` the same way |
+| `TomObservingWidget` | Rebuilds a builder when one observable notifies |
+| `TomValueListenableObserver` | Adapts an observable to Flutter's `ValueListenable` |
 
 ### Actions (`actions/`)
 
@@ -330,6 +342,7 @@ tom_flutter_ui
 ├── resource_auth/               # TomUIColors / TomUIIcons / TomConfigProvider
 ├── kernel_types.dart            # the one bridge to tom_core_kernel
 ├── groups/                      # TomWidgetMixin — collective-visibility wiring
+├── observing/                   # TomObserving / TomObservingWidget — observables driving rebuilds
 ├── actions/                     # TomAction system (transactions, undo/redo, triggers)
 ├── advanced_container_layout/   # AclBuilder fluent row engine + Acl render widgets
 ├── forms/                       # TomForm model + TomFormFieldFamily field catalogue + styles
@@ -352,6 +365,7 @@ icons, configuration) and `theme` (appearance). `forms`, `widgets`, and
 | `TomAction` / `TomActionController` | The action system entry points |
 | `TomUIColors` / `TomUIIcons` | Resource-resolved colour / icon namespaces |
 | `TomAuthorizationGroup` | Collective visibility control |
+| `TomObserving` / `TomObsText` | Widgets that follow the observables in their `params` and the resource context |
 
 ## Ecosystem
 
@@ -384,7 +398,7 @@ Per-module guides live in [`doc/`](doc):
 (+ [`form_authorizers.md`](doc/form_authorizers.md),
 [`forms_file_fields.md`](doc/forms_file_fields.md),
 [`formstyle_migration.md`](doc/formstyle_migration.md)),
-[`groups.md`](doc/groups.md),
+[`groups.md`](doc/groups.md), [`observing.md`](doc/observing.md),
 [`advanced_container_layout.md`](doc/advanced_container_layout.md)
 (+ [`flutter_alignments_improvements.md`](doc/flutter_alignments_improvements.md)),
 [`widgets.md`](doc/widgets.md), [`custom.md`](doc/custom.md),
@@ -395,7 +409,7 @@ tooling rather than part of this package's documentation.
 
 ## Status
 
-- **Version:** 1.11.0 (on pub.dev)
+- **Version:** 1.12.0 (on pub.dev)
 - **Tests:** run with `flutter test`. No count is given: a count is a claim
   nothing checks, and every added test would be a README edit nobody makes. The
   version above is checked, because a wrong one is the claim that actively

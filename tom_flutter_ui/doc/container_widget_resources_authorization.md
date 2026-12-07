@@ -2562,7 +2562,7 @@ List views participate in the same authorization model:
 ### Completed
 
 - Base class chain: `TomNodeBase` → `TomPolicyNodeBase` → `TomFamilyBase` → 20 family branch bases
-- 290 wrapped Flutter widgets, 273 of them on a family branch base
+- 291 wrapped Flutter widgets, 273 of them on a family branch base
 - Authorization: `TomAuthState`, `TomAuthorizable`, `TomAuthorizationGroup`, `TomAuthorization` singleton, `TomAuthorizer`, `TomAuthorizerStrategy`, `TomUIStateController`
 - Authorization enforcement in `TomPolicyNodeBase` (4-state switch, `resolveEffectiveAuth()`)
 - `TomStateStyle` via `TomThemeScope` for readonly visual treatment

@@ -1,7 +1,7 @@
 /// Executable example for the `widgets/` module of `tom_flutter_ui`.
 ///
-/// `widgets/` is the **general widget kit** — 290 thin Tom wrappers over the
-/// Flutter/Cupertino widget set, grouped into 20 families (buttons, labels,
+/// `widgets/` is the **general widget kit** — 291 widgets, all but one thin Tom
+/// wrappers over the Flutter/Cupertino widget set, grouped into 20 families (buttons, labels,
 /// inputs, toggles, containers, dialogs, navigation, progress, …). 273 of them
 /// extend a family base class (`TomButtonBase`, `TomLabelBase`, …) from
 /// `widget_base/` and so share the whole Tom contract:

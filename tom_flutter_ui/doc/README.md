@@ -56,6 +56,7 @@ One doc per `lib/src/` module — the public API of that module in isolation.
 | [forms.md](forms.md) | `forms/` — the form / field runtime. |
 | [form_authorizers.md](form_authorizers.md) | Form-field authorizers — how per-field `TomAuthState` is applied. |
 | [groups.md](groups.md) | `groups/` — `tomGroup` collective visibility control. |
+| [observing.md](observing.md) | `observing/` — kernel observables driving rebuilds: `TomObserving`, `TomObsText`, `TomObservingWidget`, `TomValueListenableObserver`. |
 | [actions.md](actions.md) | `actions/` — the action runtime. |
 | [resource_auth.md](resource_auth.md) | `resource_auth/` — colour / icon / config resolution. |
 | [advanced_container_layout.md](advanced_container_layout.md) | `advanced_container_layout/` — the ACL widgets and builder. |

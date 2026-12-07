@@ -6,6 +6,8 @@ import 'tom_action_context.dart';
 import 'tom_action_controller.dart';
 import 'tom_action_transaction.dart';
 
+import '../widget_base/tom_observed_params.dart';
+
 // =============================================================================
 // TomActionUndo — tag interface for undo state
 // =============================================================================
@@ -121,6 +123,7 @@ abstract class TomAction<
     TomAuthorizationGroup? tomGroup,
   }) : tomGroup = tomGroup ?? controller.tomGroup,
        constructionScope = scope ?? controller.constructionScope {
+    TomObservedParams.report(params);
     this.tomGroup?.register(this);
     controller.registerAction(this);
   }

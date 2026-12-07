@@ -114,7 +114,7 @@ Abstract base for a client app's machine-scoped settings holder.
 One observable, addressable setting.
 
 - **Extends:** `TomObject<T>` — so `get()`, `set()`, `~`, `|`, `<<`, `call()`,
-  `addObserver` and `TomObservingWidget` all apply.
+  `addObserver` and `tom_flutter_ui`'s `TomObservingWidget` all apply.
 - **Construction:** only via the holder's `*Setting` declaration methods.
 
 #### Properties

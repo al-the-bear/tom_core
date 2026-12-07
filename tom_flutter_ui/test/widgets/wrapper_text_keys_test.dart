@@ -186,10 +186,13 @@ void main() {
       final recorded = _recorded('w', entry.value);
       final listed = tomWrapperTextKeys[name]!;
       // A key read only at build time is in the source but not recorded.
+      // A composed widget reads nothing itself: the widget it builds reads
+      // its keys, at build time.
       final buildOnly = {
         for (final k in listed)
-          if (!recorded.any((r) => r.suffix == k.suffix) &&
-              (sourceReads[name] ?? const <String>{}).contains(k.suffix))
+          if (composedSurfaceWidgets.contains(name) ||
+              (!recorded.any((r) => r.suffix == k.suffix) &&
+                  (sourceReads[name] ?? const <String>{}).contains(k.suffix)))
             k,
       };
       final expected = _withoutKind(listed.toSet().difference(buildOnly));

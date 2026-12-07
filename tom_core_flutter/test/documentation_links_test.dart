@@ -373,7 +373,7 @@ void main() {
       );
       // Pins that the walk still finds the documents — the check above is
       // vacuous if `checked` is zero.
-      expect(checked, greaterThanOrEqualTo(7));
+      expect(checked, greaterThanOrEqualTo(6));
     });
   });
 
@@ -496,7 +496,7 @@ void main() {
             'nothing:\n${unrelated.join('\n')}',
       );
       // Vacuous if the walk stops finding module documents or their sections.
-      expect(checked, greaterThanOrEqualTo(7));
+      expect(checked, greaterThanOrEqualTo(6));
     });
   });
 }

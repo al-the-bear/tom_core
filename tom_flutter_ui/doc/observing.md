@@ -3,7 +3,10 @@
 Bridges the kernel observation model (`TomObservable` / `TomObserver`) to
 Flutter's rebuild and listenable machinery. It lets observable kernel state
 drive widget rebuilds directly, without `ChangeNotifier`/`ValueNotifier`
-plumbing.
+plumbing: a subtree of Tom widgets follows the observables in its `params`
+(`TomObserving`, and `TomObsText` for a single text), a builder follows one
+observable (`TomObservingWidget`), and any `ValueListenable` consumer can read
+one (`TomValueListenableObserver`).
 
 ## Table of Contents
 
@@ -19,11 +22,13 @@ plumbing.
 
 | Type | Kind | Purpose |
 | ---- | ---- | ------- |
+| `TomObserving` | class | A `StatefulWidget` whose builder's Tom widgets follow the observables in their `params`, its `observe` list and the resource context. |
 | `TomObservingWidget` | class | A `StatefulWidget` that rebuilds its subtree whenever the bound `TomObservable` notifies. |
 | `TomObservingWidgetState` | class | `State` managing the observer lifecycle. |
-| `ValueListenableObserver` | class | Adapts a `TomObservable` to Flutter's `ValueListenable`; implements `TomObserver<T>` and `ValueListenable<T>`. |
+| `TomValueListenableObserver` | class | Adapts a `TomObservable` to Flutter's `ValueListenable`; implements `TomObserver<T>` and `ValueListenable<T>`. |
 
-Both adapt the kernel observation primitives:
+`TomObsText` (`widgets/`) is a `TomText` that follows its own `params`, built
+on `TomObserving`. All of them adapt the kernel observation primitives:
 
 - A [`TomObservable`](../../tom_core_kernel/doc/observable/observable.md) is read
   with `~`, set with `|`, and notifies its observers on change.
@@ -31,10 +36,32 @@ Both adapt the kernel observation primitives:
 
 ## Quick Start
 
-Rebuild a widget when an observable changes:
+Show a text that follows the observables it is given:
 
 ```dart
-import 'package:tom_core_flutter/tom_core_flutter.dart';
+import 'package:tom_flutter_ui/tom_flutter_ui.dart';
+
+final count = TomInt(1);
+
+TomObsText(tomId: 'resultsText', params: {'count': count});
+
+count | 3; // the text is read again: "3 results"
+```
+
+Make a subtree of Tom widgets follow their model:
+
+```dart
+TomObserving(
+  builder: (context) => Column(children: [
+    TomText(tomId: 'greetingText', params: {'name': customer.name}),
+    TomText(tomId: 'itemText', params: {'item': item}), // a TomClass
+  ]),
+);
+```
+
+Rebuild a widget when one observable changes:
+
+```dart
 
 final showForm = TomBool(false);
 
@@ -51,7 +78,7 @@ Feed an observable into any `ValueListenable` consumer:
 
 ```dart
 final error = TomString('');
-final adaptor = ValueListenableObserver<TomString>(error);
+final adaptor = TomValueListenableObserver<TomString>(error);
 
 ValueListenableBuilder<TomString>(
   valueListenable: adaptor,
@@ -117,7 +144,52 @@ merely a closure call.
 that reaches for a child it was not given should fail at the `!`, which names
 the call site, rather than render something empty.
 
-### `ValueListenableObserver<T extends TomObservable>`
+### `TomObserving`
+
+```dart
+TomObserving({Key? key, required Widget Function(BuildContext context) builder, List<TomObservable> observe = const []});
+```
+
+A Tom widget reads its texts when it is constructed, with the `params` it is
+given, so it shows a changed observable only when it is constructed again.
+`TomObserving` constructs its builder's widgets again whenever something they
+show changes. It follows:
+
+- **every observable in the `params`** of the Tom widgets its `builder`
+  constructs: at the top level and inside plain maps and lists; a `TomClass`,
+  `TomList` or `TomMap` as a whole, since it notifies for its members. A
+  function value (`() => x`) is not followed;
+- **every entry of `observe`**, for what the builder reads otherwise;
+- **the resource revision**, `TomTextResourceProvider.appResourcesRevision`,
+  which every change of the resource context (`TomResourceContext.setLocale`,
+  `setTimeZone`, `setApplication`, `setHierarchy`) and every bundle reload
+  bumps: a language or time-zone switch shows at once.
+
+How it finds the `params`: the builder runs inside a collecting zone, and every
+Tom widget constructor with `params` reports them to it
+(`TomObservedParams.report`, `widget_base`). Only the widgets constructed during
+the builder call are seen, not those their own `build` constructs later: wrap
+those in a `TomObserving` of their own, or name the observable in `observe`.
+
+The builder runs in the scope current when the `TomObserving` was constructed,
+so its widgets resolve their ids as if constructed in its place. After every
+build the followed set is compared with the previous one: an observable the
+builder no longer shows is let go, a new one is followed; all are let go on
+dispose. The registration logic is the one `TomObservingWidget` uses.
+
+A notification that arrives while the tree is being built is applied after the
+frame, unlike `TomObservingWidget`'s (see below): the resource revision may be
+bumped by a widget that sets the locale or the time zone while it builds.
+
+### `TomObsText`
+
+A `TomText` that follows the observables in its `params` and the resource
+revision: it takes exactly `TomText`'s parameters and builds a `TomText` with
+them inside a `TomObserving`. The scope current when it is constructed is the
+inner `TomText`'s, unless `scope` names one. It lives in `widgets/` beside
+`TomText`.
+
+### `TomValueListenableObserver<T extends TomObservable>`
 
 Adapts a `TomObservable` to `ValueListenable<T>`. `value` returns the observed
 observable; `addListener` appends a callback fired on each
@@ -162,15 +234,15 @@ beyond a single build must be disposed**.
   `addListener` and `removeListener`, which is where registration is traced and
   where use after `dispose` is caught.
 - **Construction subscribes; `dispose` is what ends it.** The adaptor registers
-  itself on the observable in its constructor, and `ValueListenableObserver.dispose()`
+  itself on the observable in its constructor, and `TomValueListenableObserver.dispose()`
   is the only thing that deregisters it. An adaptor held beyond a single build —
   in a `State` field, which is the normal way to hold one — **must** be disposed,
   exactly like the `TomObservingWidget` it is the non-widget counterpart of:
 
   ```dart
   class _MyScreenState extends State<MyScreen> {
-    late final ValueListenableObserver<TomString> error =
-        ValueListenableObserver(widget.state.error);
+    late final TomValueListenableObserver<TomString> error =
+        TomValueListenableObserver(widget.state.error);
 
     @override
     void dispose() {
@@ -237,7 +309,7 @@ beyond a single build must be disposed**.
   that is still reachable but no longer wanted **keeps receiving notifications
   for as long as something else holds it**. Collection is not a substitute for
   removing it.
-- **`ValueListenableObserver` is a real multicast `Listenable`.** `addListener`
+- **`TomValueListenableObserver` is a real multicast `Listenable`.** `addListener`
   appends and `removeListener` removes the callback it is given, so one adaptor
   may be handed to any number of consumers — two `ValueListenableBuilder`s, a
   builder plus an `AnimatedBuilder`, a manual registration in a
@@ -271,5 +343,7 @@ beyond a single build must be disposed**.
 
 | Dependency | Kind | Imported by | For |
 | ---------- | ---- | ----------- | --- |
-| `flutter` | package | every file | `StatefulWidget`/`State` and `ValueListenable` |
-| `tom_core_kernel` | package | every file | `TomObservable` and `TomObserver`, the observation primitives both adapters bridge |
+| `dart:collection` | dart | `tom_observation_set.dart` | `LinkedHashSet.identity`, `UnmodifiableSetView`: the followed set, by identity |
+| `flutter` | package | `tom_observing.dart`, `tom_observing_widget.dart`, `tom_value_listenable_observer.dart` | `StatefulWidget`/`State`, `ValueListenable`, and the frame phase a notification arrives in |
+| `tom_core_kernel` | package | `tom_observation_set.dart`, `tom_observing.dart`, `tom_observing_widget.dart`, `tom_value_listenable_observer.dart` | `TomObservable` and `TomObserver`, the observation primitives these adapters bridge; `TomScope`; `TomTextResourceProvider.appResourcesRevision` |
+| [widget_base](widget_base.md) | module | `tom_observing.dart` | `TomObservedParams`, the collector the Tom widgets report their `params` to |

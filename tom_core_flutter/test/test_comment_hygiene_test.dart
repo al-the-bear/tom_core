@@ -45,7 +45,6 @@ void main() {
   /// file is where the forbidden patterns are written down, so it is the most
   /// likely place for one to be introduced by someone documenting the rule.
   const commentedFiles = <String>[
-    'test/observing_test.dart',
     'test/resources_test.dart',
     'test/test_comment_hygiene_test.dart',
   ];
@@ -73,12 +72,6 @@ void main() {
   /// Per guarded module file, the claims its comments must still make, mapped
   /// to what a reader loses when one goes missing.
   const mustKeepSaying = <String, Map<String, String>>{
-    'test/observing_test.dart': {
-      '`TomObservingWidgetState.dispose` is what this pins':
-          'the disposal test no longer names the hook it pins',
-      '`TomObservingWidgetState.didUpdateWidget` is what this pins':
-          'the swap test no longer names the hook it pins',
-    },
     'test/resources_test.dart': {
       'the key and the value that could not be cast':
           'the type-mismatch group no longer says what the report has to name',
@@ -112,7 +105,7 @@ void main() {
         isEmpty,
         reason: 'the guard is scanning a file it cannot read',
       );
-      expect(commentedFiles.length, greaterThanOrEqualTo(3));
+      expect(commentedFiles.length, greaterThanOrEqualTo(2));
     });
 
     test('every required claim names a file the guard scans', () {
@@ -122,7 +115,7 @@ void main() {
       expect(mustKeepSaying.keys, everyElement(isIn(commentedFiles)));
       expect(
         mustKeepSaying.values.fold<int>(0, (sum, m) => sum + m.length),
-        greaterThanOrEqualTo(6),
+        greaterThanOrEqualTo(4),
       );
     });
   });

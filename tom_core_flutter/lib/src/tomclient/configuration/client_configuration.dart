@@ -73,7 +73,8 @@ enum TomOverridableBy {
 ///
 /// A [TomSetting] is a [TomObject] — so everything that already works on an
 /// observable value works on a setting unchanged: the `~`/`|`/`<<`/`call()`
-/// operators, `addObserver`, and `TomObservingWidget`. What it adds is the two
+/// operators, `addObserver`, and `tom_flutter_ui`'s `TomObservingWidget`. What
+/// it adds is the two
 /// pieces of identity a *setting* has and a plain observable value does not:
 ///
 /// - [key] — the dotted configuration key. This, not the Dart field name, is
@@ -362,7 +363,8 @@ T coerceSettingValue<T>(String key, Object? raw) {
 /// Both granularities are available and both are live at once:
 ///
 /// - **per field** — observe the [TomSetting]; it is a [TomObject], so a
-///   `TomObservingWidget` bound to it rebuilds on that one setting;
+///   `TomObservingWidget` (`tom_flutter_ui`) bound to it rebuilds on that one
+///   setting;
 /// - **whole holder** — observe the holder; it observes each of its settings
 ///   and re-emits, so a single observer sees every change.
 ///

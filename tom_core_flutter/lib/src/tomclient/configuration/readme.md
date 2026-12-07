@@ -24,7 +24,7 @@ usual — and keeping them apart is not the same as keeping them unrelated: see
 | Type | Responsibility |
 | ---- | -------------- |
 | `TomBaseClientConfiguration` | The holder. Declare settings in `declareSettings()`, then `load()` / `save()` / `reset(key)` / `resetAll()`. Is a `TomObservable` **and** observes each of its settings, so one observer sees every change. |
-| `TomSetting<T>` | One addressable setting, and a `TomObject<T>` — so `~`/`\|`/`<<`/`call()`, `addObserver` and `TomObservingWidget` all work on it unchanged. Adds `key` (the dotted identity), `declaredDefault`, `baseline`, `envAlias`, `isFromEnvironment`, `overridableBy`, `isOverridden` and `reset()`. Constructed only by the holder's four `*Setting` methods. |
+| `TomSetting<T>` | One addressable setting, and a `TomObject<T>` — so `~`/`\|`/`<<`/`call()`, `addObserver` and `tom_flutter_ui`'s `TomObservingWidget` all work on it unchanged. Adds `key` (the dotted identity), `declaredDefault`, `baseline`, `envAlias`, `isFromEnvironment`, `overridableBy`, `isOverridden` and `reset()`. Constructed only by the holder's four `*Setting` methods. |
 | `TomOverridableBy` | Which narrower client scope, if any, may shadow a setting: `none` (the default — scope-pinned), `user`, `device`. Declared on the setting, at the wider scope, so the relation is stated once. |
 | `TomEffectiveSettings` | Reads a setting together with the preference scopes it opens itself to — the one place the order between the three client scopes is written. |
 | `TomPreferenceLookup` | `Future<T?> Function<T extends Object>(String key)` — the one-key read both preference stores already carry, so an application passes the method rather than an adapter. |

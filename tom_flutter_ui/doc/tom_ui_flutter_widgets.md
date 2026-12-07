@@ -371,6 +371,7 @@ Remaining Flutter SDK widgets not yet wrapped, sorted by family. Scanned using t
 | `AboutListTile` | Yes | Yes | `child` (Widget), `icon` (Widget) | `applicationName`, `applicationVersion`, `applicationLegalese` | Yes | — | Yes | List tile that opens About dialog. Auth on about access; resources for app name and version strings. |
 | `VerticalDivider` | Yes | Yes | — | — | Yes | — | Yes | Vertical separator line. Auth-based visibility — auto-hide when adjacent items hidden, avoiding orphan dividers. |
 | `MenuAcceleratorLabel` | Yes | Yes | — | `label` (String) | Yes | — | Yes | Keyboard accelerator underline display. Auth controls menu label visibility; resource for label text. |
+| `Text` (observing: `TomObsText`) | Yes | Yes | — | `data` (String), `semanticsLabel` | Yes | — | Yes | A `TomText` that follows the observables in its `params` and the resource context, built inside a `TomObserving`. Composes rather than extends: it carries the Tom surface itself and belongs to no family. |
 | `Banner` | Yes | Yes | `child` (Widget) | `message` (String) | Yes | — | Yes | Diagonal banner overlay with child. Auth on banner display; resource for message text. Can be used for production banners (e.g., "Beta", "Preview"). |
 | `CupertinoListTileChevron` | No | Yes | — | — | No | — | — | Chevron ">" icon for list tiles. Purely decorative indicator inside CupertinoListTile (wrapped) — no content, no text. |
 | `FlutterLogo` | No | Yes | — | — | No | — | — | Flutter logo widget. Purely decorative branding — no child, no text, no auth target. |
@@ -524,7 +525,7 @@ Remaining Flutter SDK widgets not yet wrapped, sorted by family. Scanned using t
 | **II. Extended — Toggle** | 2 | — | — | 0 |
 | **II. Extended — Container** | 45 | — | — | 3 |
 | **II. Extended — Dialog** | 7 | — | — | 2 |
-| **II. Extended — Label** | 4 | — | — | 3 |
+| **II. Extended — Label** | 5 | — | — | 3 |
 | **II. Extended — Image** | 2 | — | — | 0 |
 | **II. Extended — Navigation** | 9 | — | — | 1 |
 | **II. Extended — Progress** | 3 | — | — | 0 |
@@ -535,7 +536,7 @@ Remaining Flutter SDK widgets not yet wrapped, sorted by family. Scanned using t
 | **II. Extended — Effect** | 6 | — | — | 1 |
 | **II. Extended — Interaction** | 9 | — | — | 3 |
 | **II. Extended — Builder** | 8 | — | — | 0 |
-| **Totals** | **290** | **0** | **0** | **15** |
+| **Totals** | **291** | **0** | **0** | **15** |
 
 ### Widgets with Wrapping Problems
 

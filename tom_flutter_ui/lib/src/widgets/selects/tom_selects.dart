@@ -8,6 +8,8 @@ import '../../widget_base/tom_construction_helpers.dart';
 import '../../widget_base/tom_family_base.dart';
 import '../../widget_base/tom_style_resolvers.dart';
 
+import '../../widget_base/tom_observed_params.dart';
+
 /// Tom wrapper for [DropdownButton].
 ///
 /// Adds ID, group, authorization, and resource resolution for hint label.
@@ -807,7 +809,9 @@ class TomPopupMenuItem<T> extends PopupMenuItem<T> with TomWidgetMixin {
     super.labelTextStyle,
     super.mouseCursor,
     required super.child,
-  }) : basePath = TomCtr.resolvePath(tomId, scope);
+  }) : basePath = TomCtr.resolvePath(tomId, scope) {
+    TomObservedParams.report(params);
+  }
 
   /// Joins [tomGroup] while mounted — see [TomGroupMemberElement].
   @override
@@ -864,7 +868,9 @@ class TomPopupMenuDivider extends PopupMenuDivider with TomWidgetMixin {
     this.uiStateController,
     super.key,
     super.height,
-  }) : basePath = TomCtr.resolvePath(tomId, scope);
+  }) : basePath = TomCtr.resolvePath(tomId, scope) {
+    TomObservedParams.report(params);
+  }
 
   /// Joins [tomGroup] while mounted — see [TomGroupMemberElement].
   @override
@@ -934,7 +940,9 @@ class TomCheckedPopupMenuItem<T> extends CheckedPopupMenuItem<T>
     super.labelTextStyle,
     super.mouseCursor,
     super.child,
-  }) : basePath = TomCtr.resolvePath(tomId, scope);
+  }) : basePath = TomCtr.resolvePath(tomId, scope) {
+    TomObservedParams.report(params);
+  }
 
   /// Joins [tomGroup] while mounted — see [TomGroupMemberElement].
   @override
@@ -1148,7 +1156,9 @@ class TomDropdownMenuItem<T> extends DropdownMenuItem<T> with TomWidgetMixin {
     super.enabled,
     super.alignment,
     required super.child,
-  }) : basePath = TomCtr.resolvePath(tomId, scope);
+  }) : basePath = TomCtr.resolvePath(tomId, scope) {
+    TomObservedParams.report(params);
+  }
 
   /// Joins [tomGroup] while mounted — see [TomGroupMemberElement].
   @override

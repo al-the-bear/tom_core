@@ -1,29 +1,33 @@
-/// Executable example for the observing module of `tom_core_flutter`.
+/// Executable example for the observing module of `tom_flutter_ui`.
 ///
-/// Demonstrates how `ValueListenableObserver` bridges a kernel `TomObservable`
+/// Demonstrates how `TomValueListenableObserver` bridges a kernel `TomObservable`
 /// to a Flutter listener, how observable mutation (`|`) propagates a
 /// notification, that the adaptor is a real multicast `Listenable` —
 /// `addListener` appends and `removeListener` takes the listener it is given —
 /// and the teardown that distinguishes `dispose` from `removeListener`.
 /// `TomObservingWidget` is
-/// exercised in the widget tests (`test/observing_test.dart`) because it needs
+/// exercised in the widget tests (`test/observing/observing_test.dart`) because it needs
 /// a `WidgetTester` pump loop.
 ///
 /// The barrel import pulls in `flutter/material` (and thus `dart:ui`), so this
 /// runs under the Flutter toolchain, not bare `dart run`. Run it with
-/// `flutter test test/observing_test.dart`: that suite calls [run], so the
+/// `flutter test test/observing/observing_test.dart`: that suite calls [run], so the
 /// command executes everything below and its exit code says whether the
 /// assertions held. Pointing `flutter test` at *this* file also runs it, but
 /// then exits 79 ("No tests were found") whether it succeeded or not — an
 /// example declares no `test()` of its own.
 library;
 
-import 'package:tom_core_flutter/tom_core_flutter.dart';
+// Demonstration example: console output is intentional.
+// ignore_for_file: avoid_print
+
+import 'package:tom_core_kernel/tom_core_kernel.dart';
+import 'package:tom_flutter_ui/tom_flutter_ui.dart';
 
 void run() {
   // Example 1: adapt a TomObservable to Flutter's ValueListenable contract.
   final flag = TomBool(false);
-  final adaptor = ValueListenableObserver<TomBool>(flag);
+  final adaptor = TomValueListenableObserver<TomBool>(flag);
 
   // `value` returns the observed observable itself; read it with `~`.
   print('initial value: ${~adaptor.value}');
@@ -61,7 +65,7 @@ void run() {
   // consumer of the adaptor is notified — two ValueListenableBuilders over one
   // adaptor both rebuild, which is what the `Listenable` contract promises and
   // what any Flutter API handed this type assumes.
-  final second = ValueListenableObserver<TomBool>(flag);
+  final second = TomValueListenableObserver<TomBool>(flag);
   var first = 0;
   var latest = 0;
   second.addListener(() => first++);

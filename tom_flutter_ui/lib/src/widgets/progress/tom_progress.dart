@@ -8,6 +8,8 @@ import '../../widget_base/tom_construction_helpers.dart';
 import '../../widget_base/tom_family_base.dart';
 import '../../widget_base/tom_style_resolvers.dart';
 
+import '../../widget_base/tom_observed_params.dart';
+
 /// Tom wrapper for [CircularProgressIndicator].
 ///
 /// Adds ID, group, and authorization.
@@ -455,7 +457,9 @@ class TomRefreshProgressIndicator extends RefreshProgressIndicator
          semanticsValue:
              semanticsValue ??
              TomCtr.textOrNull(_p(tomId, scope, 'semanticsValue'), '', params),
-       );
+       ) {
+    TomObservedParams.report(params);
+  }
 
   /// Joins [tomGroup] while mounted — see [TomGroupMemberElement].
   @override

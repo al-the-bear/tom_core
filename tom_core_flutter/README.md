@@ -1,6 +1,6 @@
 # tom_core_flutter
 
-Published on pub.dev as [`tom_core_flutter` 1.4.0](https://pub.dev/packages/tom_core_flutter).
+Published on pub.dev as [`tom_core_flutter` 1.5.0](https://pub.dev/packages/tom_core_flutter).
 
 > **Attribution.** The Tom Framework is developed by Peter Nicolai Alexis Kyaw.
 > These packages are BSD-3-Clause licensed and published on pub.dev.
@@ -28,7 +28,6 @@ Flutter-specific extensions through a single import.
 
 What it adds on top of the kernel is deliberately small:
 
-- **Observing widgets** that rebuild when a kernel `TomObservable` notifies.
 - **UI-bound properties** — typed `TomProperty<T>` accessors over the kernel
   resource tree.
 - **Client configuration** — a machine-scoped settings holder that resolves
@@ -72,7 +71,7 @@ Add it from pub.dev:
 
 ```yaml
 dependencies:
-  tom_core_flutter: ^1.4.0
+  tom_core_flutter: ^1.5.0
 ```
 
 Then import the single barrel — it re-exports `tom_core_kernel` and
@@ -87,14 +86,6 @@ import 'package:tom_core_flutter/tom_core_flutter.dart';
 `*.reflection.dart`.
 
 ## Features
-
-### Observing widgets (`observing`)
-
-| Type | What it is |
-| ---- | ---------- |
-| `TomObservingWidget<T extends TomObservable>` | A `StatefulWidget` that rebuilds its `child` builder whenever the bound `subState` notifies |
-| `TomObservingWidgetState<T>` | The `TomObserver` state behind the widget (registers/rebuilds on notify) |
-| `ValueListenableObserver<T extends TomObservable>` | Bridges a kernel `TomObservable` to a Flutter `Listenable`/listener |
 
 ### Resources (`resources`)
 
@@ -174,20 +165,18 @@ and the server are two readings of one contract. See
 
 ## Quick start
 
-Rebuild a widget automatically whenever an observable kernel value changes:
+Read a typed value from the resource tree, with a default when it is unset:
 
 ```dart
 import 'package:tom_core_flutter/tom_core_flutter.dart';
 
-final counter = TomInt(0);
-
-final widget = TomObservingWidget<TomInt>(
-  subState: counter,
-  builder: (state, _) => Text('Count: ${~state}'), // ~ reads the value
-);
-
-counter | 5; // | sets the value → the widget rebuilds with "Count: 5"
+final timeout = TomIntProperty.withDefault('http.timeoutSeconds', 30);
+final seconds = ~timeout; // ~ reads the value: 30 when the key is unset
 ```
+
+The widgets that rebuild when a kernel observable changes (`TomObservingWidget`,
+`TomObserving`, `TomObsText`, `TomValueListenableObserver`) are in
+[`tom_flutter_ui`](../tom_flutter_ui/README.md)'s `observing` module.
 
 ## Example projects
 
@@ -197,7 +186,6 @@ Flutter toolchain (`flutter test` / a Flutter entry point).
 
 | Example | Demonstrates |
 | ------- | ------------ |
-| [`example/observing/`](example/observing/observing_example.dart) | `ValueListenableObserver` bridging a `TomObservable` to a Flutter listener |
 | [`example/resources/`](example/resources/resources_example.dart) | Resolving typed config via `TomProperty` subclasses and `.withDefault`, and both construction-time failures — an unconfigured obligatory key and a value of the wrong type |
 | [`example/configuration/`](example/configuration/configuration_example.dart) | Declaring a client settings holder, loading overrides, observing, and persisting only what changed |
 | [`example/preferences/`](example/preferences/preferences_example.dart) | Registering a device store once, typed reads/writes, persistence across a restart, reading and writing the account store over a real socket, and the device-over-server precedence |
@@ -214,19 +202,6 @@ Flutter toolchain (`flutter test` / a Flutter entry point).
 > [samples map](../tom_core_samples/README.md) for the full learning path.
 
 ## Usage
-
-### Observing kernel state in a widget
-
-```dart
-final name = TomString('Ada');
-
-TomObservingWidget<TomString>(
-  subState: name,
-  builder: (state, _) => Text(~state), // rebuilds on every notify
-);
-
-name | 'Grace'; // widget now shows "Grace"
-```
 
 ### Reading typed configuration
 
@@ -293,10 +268,10 @@ TomPlatformUtils.setCurrentPlatform(clientPlatformUtils);
              │
    import 'package:tom_core_flutter/tom_core_flutter.dart'
              │  (re-exports the kernel + tom_reflection)
-   ┌─────────┼───────────┬───────────┬───────────────┬──────────────┐
- observing  resources   runtime     security   configuration   preferences
- (rebuild) (TomProperty) (platform) (2FA marker) (install       (device-local
-                                                  settings)      values)
+   ┌─────────┼───────────┬───────────────┬──────────────┐
+ resources   runtime     security   configuration   preferences
+ (TomProperty) (platform) (2FA marker) (install      (device-local
+                                        settings)     values)
              │
        tom_core_kernel  (TomObservable, TomObject,
                          TomUserPreferenceDto / Keys / Codec, …)
@@ -306,8 +281,6 @@ TomPlatformUtils.setCurrentPlatform(clientPlatformUtils);
 
 | Type | Responsibility |
 | ---- | -------------- |
-| `TomObservingWidget` | Rebuilds a subtree when its observable notifies |
-| `ValueListenableObserver` | Adapts a `TomObservable` to a Flutter listener |
 | `TomProperty<T>` | Typed accessor over the kernel resource tree |
 | `TomBaseClientConfiguration` | Owns the machine-scoped settings of one install |
 | `TomSetting<T>` | One observable, persistable setting |
@@ -339,7 +312,7 @@ toolkit lives in [`tom_flutter_ui`](../tom_flutter_ui/README.md). See the
 ## Further documentation
 
 - Per-module guides under [`doc/`](doc/) — one markdown file per module
-  (`doc/observing.md`, `doc/resources.md`, `doc/configuration.md`,
+  (`doc/resources.md`, `doc/configuration.md`,
   `doc/preferences.md`, `doc/runtime.md`, `doc/security.md`,
   `doc/little_things.md`).
 - Per-module API reference under [`doc/api/`](doc/api/) —
@@ -354,7 +327,7 @@ toolkit lives in [`tom_flutter_ui`](../tom_flutter_ui/README.md). See the
 
 ## Status
 
-- **Version:** 1.4.0
+- **Version:** 1.5.0
 - **Tests:** a module suite per module, each of which also runs the example
   it documents, plus three guards over what the package says about itself: one
   over the markdown — its links, its anchors, its tables of contents and the

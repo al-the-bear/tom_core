@@ -44,6 +44,7 @@ resource entries into Flutter values.
 - [Authorization](#authorization)
   - [TomAuthLayers](#tomauthlayers)
   - [TomAuthorizationScope](#tomauthorizationscope)
+  - [TomObservedParams](#tomobservedparams)
 - [Path composition](#path-composition)
   - [TomScopePath](#tomscopepath)
 - [Resource resolution](#resource-resolution)
@@ -58,7 +59,7 @@ resource entries into Flutter values.
 
 ## Overview
 
-Sources: `lib/src/widget_base/tom_auth_layers.dart`, `lib/src/widget_base/tom_authorization_scope.dart`, `lib/src/widget_base/tom_construction_helpers.dart`, `lib/src/widget_base/tom_family_base.dart`, `lib/src/widget_base/tom_node_base.dart`, `lib/src/widget_base/tom_policy_node_base.dart`, `lib/src/widget_base/tom_scope_path.dart`, `lib/src/widget_base/tom_scope_widgets.dart`, `lib/src/widget_base/tom_screen_elements_provider.dart`, `lib/src/widget_base/tom_style_resolvers.dart`, `lib/src/widget_base/tom_widget_surface.dart`, `lib/src/widget_base/tom_wrapper_text_keys.dart`, `lib/src/widget_base/widget_base.dart`.
+Sources: `lib/src/widget_base/tom_auth_layers.dart`, `lib/src/widget_base/tom_authorization_scope.dart`, `lib/src/widget_base/tom_construction_helpers.dart`, `lib/src/widget_base/tom_family_base.dart`, `lib/src/widget_base/tom_node_base.dart`, `lib/src/widget_base/tom_observed_params.dart`, `lib/src/widget_base/tom_policy_node_base.dart`, `lib/src/widget_base/tom_scope_path.dart`, `lib/src/widget_base/tom_scope_widgets.dart`, `lib/src/widget_base/tom_screen_elements_provider.dart`, `lib/src/widget_base/tom_style_resolvers.dart`, `lib/src/widget_base/tom_widget_surface.dart`, `lib/src/widget_base/tom_wrapper_text_keys.dart`, `lib/src/widget_base/widget_base.dart`.
 
 The module `lib/src/widget_base/` is barrelled by `widget_base.dart`.
 
@@ -69,7 +70,7 @@ the widget before it ever builds. This module supplies all four, so neither the
 widget kit nor the form system re-implements identity, resource lookup or the
 authorization gate.
 
-Thirty-four exported types and sixty-three public statics. The bulk of both is
+Thirty-five exported types and sixty-five public statics. The bulk of both is
 two static classes — `TomCtr` (23 statics) and `TomStyleResolvers` (36) — plus
 the twenty family branch bases, each of which is a widget family.
 
@@ -96,6 +97,7 @@ StatefulWidget  → TomAuthorizationScope
 TomScreenElementsProvider → TomScreenElementsProviderBase
 
 TomAuthLayers     — one static
+TomObservedParams — two statics
 TomScopePath      — three statics
 TomCtr            — 23 statics
 TomStyleResolvers — 36 statics
@@ -328,6 +330,21 @@ static int revisionOf(BuildContext context)
 Every element below the scope is marked to rebuild, as a hot reload does: a
 widget that reads a grade in `build` registers with nothing narrower. A refresh
 that fires during a build is applied after the frame.
+
+### TomObservedParams
+
+Two statics: how `TomObserving` learns which observables its builder's widgets
+show.
+
+```dart
+static void report(Map<String, Object?>? params)
+static (T, Set<TomObservable>) collect<T>(T Function() body)
+```
+
+| Static | Description |
+| ------ | ----------- |
+| `report` | Called by every Tom widget constructor that takes `params`; hands them to the collector of the current zone, and does nothing outside `collect`. |
+| `collect` | Runs `body` in a collecting zone and answers its result with the observables reported meanwhile, by identity, in the order first reported: a `TomObservable` at the top level or inside a plain map or list (recursively); a `TomClass`, `TomList` or `TomMap` as a whole; not a function value. |
 
 ## Path composition
 

@@ -100,7 +100,7 @@ getter on `TomWidgetMixin` — would let a wrapper take a `tomId`, resolve
 nothing, compile, read as gated at the call site and show to everyone. With a
 single supertype naming all four members, the conformance
 suite can enumerate the kit against it: `test/widgets/widget_conformance_test.dart`
-builds all 290 widgets and asserts each one resolves its own path, belongs to
+builds all 291 widgets and asserts each one resolves its own path, belongs to
 a family (or is one of the seventeen), and answers all four authorization states
 from that path. A wrapper that skips the surface cannot be added to the suite's
 registry — the factory type refuses it — and one that is added to the kit but
@@ -564,8 +564,10 @@ asserted the same way for every entry in it.
 
 | Dependency | Kind | Imported by | For |
 | ---------- | ---- | ----------- | --- |
+| `dart:async` | dart | `tom_observed_params.dart` | `runZoned` and `Zone`: the collecting zone `TomObservedParams.collect` runs its body in |
+| `dart:collection` | dart | `tom_observed_params.dart` | identity sets for the collected observables and the walked maps and lists |
 | `flutter` | package | `tom_authorization_scope.dart`, `tom_construction_helpers.dart`, `tom_node_base.dart`, `tom_policy_node_base.dart`, `tom_scope_widgets.dart`, `tom_style_resolvers.dart` | `widgets.dart` and `material.dart` — the base classes every Tom widget extends; `scheduler.dart`, the frame phase a refresh arrives in |
-| `tom_core_kernel` | package | 9 of 13 files | `TomScope`, `TomAuthorization`, `TomAuthState`, `TomAuthorizable`, `TomAuthorizationGroup`, `TomAuthorizer`, `TomTextResourceProvider` |
+| `tom_core_kernel` | package | 10 of 14 files | `TomScope`, `TomAuthorization`, `TomAuthState`, `TomAuthorizable`, `TomAuthorizationGroup`, `TomAuthorizer`, `TomTextResourceProvider` |
 | [groups](groups.md) | module | `tom_node_base.dart` | `TomStatelessGroupMemberElement`, which holds a node's group membership while it is mounted |
 | [resource_auth](resource_auth.md) | module | `tom_construction_helpers.dart`, `tom_style_resolvers.dart` | `TomUIColors`, `TomUIIcons` |
 | [theme](theme.md) | module | `tom_policy_node_base.dart` | `TomThemeScope` |

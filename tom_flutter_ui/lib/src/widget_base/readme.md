@@ -28,6 +28,7 @@ which the same test holds to the same barrel.
 | `TomNodeBase` / `TomPolicyNodeBase` | Base widget classes carrying `tomId` + authorization |
 | `TomFamilyBase` | The common supertype of the family bases below; it declares no members of its own |
 | `TomAuthLayers` | Composes the four authorization layers in order; `TomAuthLayers.resolve` is the one place that order lives |
+| `TomObservedParams` | Collects the observables in the `params` of the Tom widgets constructed inside `TomObservedParams.collect`: every constructor with `params` calls `TomObservedParams.report`; `TomObserving` (`observing/`) follows what it gathers |
 | `TomAuthorizationScope` | Rebuilds its subtree on every `TomAuthorization.refresh()` (sign-in, new roles, a reloaded policy), so the grades read while building are read again; `TomAuthorizationScope.revisionOf` for a widget that keeps something derived from a grade |
 | `TomStatelessWidget` / `TomStatefulWidget` / `TomState` | Construction-time base helpers |
 | `TomScreenElementsProvider` / `TomScreenElementsProviderBase` | The element-provider contract forms/ACL build against |

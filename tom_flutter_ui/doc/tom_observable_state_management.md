@@ -37,7 +37,7 @@ This document describes the observable state management patterns currently imple
     - [TomMap\<K, V\>](#tommapk-v)
   - [Part 5 — Flutter Integration: Current Patterns](#part-5--flutter-integration-current-patterns)
     - [TomObservingWidget](#tomobservingwidget)
-    - [ValueListenableObserver — Adapter to Flutter](#valuelistenableobserver--adapter-to-flutter)
+    - [TomValueListenableObserver — Adapter to Flutter](#tomvaluelistenableobserver--adapter-to-flutter)
     - [Tom Forms Framework — TomForm / TomField (tom_flutter_ui)](#tom-forms-framework--tomform--tomfield-tom_flutter_ui)
     - [TomTextResourceProvider / TomConfigResourceProvider](#tomtextresourceprovider--tomconfigresourceprovider)
     - [Global State Extension Pattern](#global-state-extension-pattern)
@@ -415,14 +415,14 @@ users.removeObserver(usersObserver);
 
 > For the full widget architecture built on top of these integration patterns — including authorization-aware widgets, the action system, screen definitions, and the theming layer — see [tom_ui_design_architecture.md](tom_ui_design_architecture.md).
 
-**Packages:** `tom_core_flutter` and `tom_flutter_ui`  
-**Source:** `tom_core_flutter/lib/src/tomclient/observing/` and `tom_flutter_ui/lib/src/forms/`
+**Package:** `tom_flutter_ui`  
+**Source:** `tom_flutter_ui/lib/src/observing/` and `tom_flutter_ui/lib/src/forms/`
 
 ### TomObservingWidget
 
 A `StatefulWidget` that listens to a `TomObservable` substate and rebuilds via `setState` when notified.
 
-**Source:** `tom_core_flutter/lib/src/tomclient/observing/tom_observing_widget.dart`
+**Source:** `tom_flutter_ui/lib/src/observing/tom_observing_widget.dart`
 
 ```dart
 class TomObservingWidget<T extends TomObservable> extends StatefulWidget {
@@ -437,7 +437,7 @@ The state class implements `TomObserver` and registers itself on the observable 
 **Usage (from tom_uam_client):**
 
 ```dart
-import 'package:tom_core_flutter/tom_core_flutter.dart';
+import 'package:tom_flutter_ui/tom_flutter_ui.dart';
 
 TomObservingWidget<BlocFormData>(
   subState: state.formData,
@@ -452,18 +452,18 @@ TomObservingWidget<BlocFormData>(
 
 This rebuilds only when `formData` (or any of its members) changes, without requiring a `StreamBuilder` or external state management library.
 
-### ValueListenableObserver — Adapter to Flutter
+### TomValueListenableObserver — Adapter to Flutter
 
 Bridges the Tom observable system to Flutter's `ValueListenable<T>` interface, enabling use with `ValueListenableBuilder`.
 
-**Source:** `tom_core_flutter/lib/src/tomclient/observing/value_listenable_observer.dart`
+**Source:** `tom_flutter_ui/lib/src/observing/tom_value_listenable_observer.dart`
 
-```dart
-import 'package:tom_core_flutter/tom_core_flutter.dart';
+```dart quote
+import 'package:tom_flutter_ui/tom_flutter_ui.dart';
 
-class ValueListenableObserver<T extends TomObservable>
+class TomValueListenableObserver<T extends TomObservable>
     implements TomObserver<T>, ValueListenable<T> {
-  ValueListenableObserver(this.observable) {
+  TomValueListenableObserver(this.observable) {
     observable.addObserver(this);
   }
   // Delegates addListener/removeListener to a voidCallback
@@ -474,8 +474,8 @@ class ValueListenableObserver<T extends TomObservable>
 **Usage (from loginformpage.dart):**
 
 ```dart
-ValueListenableBuilder<AppErrorInfo>(
-  valueListenable: ValueListenableObserver<AppErrorInfo>(state.error),
+final errorView = ValueListenableBuilder<AppErrorInfo>(
+  valueListenable: TomValueListenableObserver<AppErrorInfo>(state.error),
   builder: (context, errorInfo, child) {
     return Column(
       children: [
@@ -484,7 +484,7 @@ ValueListenableBuilder<AppErrorInfo>(
       ],
     );
   },
-)
+);
 ```
 
 This wraps any `TomObservable` (here `AppErrorInfo extends TomClass`) into a `ValueListenable`, making it compatible with Flutter's standard `ValueListenableBuilder`.
@@ -599,12 +599,13 @@ This provides:
 - A singleton observable state tree (`AppState.appState`)
 - Sub-states as `TomClass` members (auto-observed by parent)
 - Access from any widget via the `state` extension getter
-- Reactive UI binding via `TomObservingWidget` or `ValueListenableObserver`
+- Reactive UI binding via `TomObservingWidget` or `TomValueListenableObserver`
 
 **Sub-state example:**
 
 ```dart
 import 'package:tom_core_flutter/tom_core_flutter.dart';
+import 'package:tom_flutter_ui/tom_flutter_ui.dart';
 
 @tomReflector
 class AppErrorInfo extends TomClass {
@@ -634,6 +635,7 @@ class AppErrorInfo extends TomClass {
 
 ```dart
 import 'package:tom_core_flutter/tom_core_flutter.dart';
+import 'package:tom_flutter_ui/tom_flutter_ui.dart';
 
 // Option A: Using TomObservingWidget (Tom-native)
 TomObservingWidget<AppErrorInfo>(
@@ -645,7 +647,7 @@ TomObservingWidget<AppErrorInfo>(
 
 // Option B: Using ValueListenableBuilder via adapter
 ValueListenableBuilder<AppErrorInfo>(
-  valueListenable: ValueListenableObserver<AppErrorInfo>(state.error),
+  valueListenable: TomValueListenableObserver<AppErrorInfo>(state.error),
   builder: (context, e, child) => Column(
     children: [Text(~e.errorKey), Text(~e.errorMessage)],
   ),
@@ -688,7 +690,7 @@ TomObservable (base class)
         └── TomTextFormFieldBase<T> — Classic tier, used directly
 
 ValueListenable<T> (Flutter interface)
-└── ValueListenableObserver<T>  — Adapter: TomObservable → ValueListenable
+└── TomValueListenableObserver<T>  — Adapter: TomObservable → ValueListenable
 ```
 
 ---
@@ -725,7 +727,7 @@ The following extensions are planned to bring the Tom observable state managemen
 
 **Goal:** Make Tom observables fully interchangeable with Flutter's native notification system.
 
-**Current state:** `ValueListenableObserver<T>` already adapts `TomObservable` → `ValueListenable<T>`, allowing use with `ValueListenableBuilder`. This is a one-direction adapter.
+**Current state:** `TomValueListenableObserver<T>` already adapts `TomObservable` → `ValueListenable<T>`, allowing use with `ValueListenableBuilder`. This is a one-direction adapter.
 
 **Planned:**
 

@@ -7,7 +7,7 @@ import 'widget_conformance_registry.dart';
 
 // Every exported widget honours the base surface, or the suite says so.
 //
-// Two hundred and twenty-five of the kit's 290 widgets were named in no test
+// Two hundred and twenty-five of the kit's 291 widgets were named in no test
 // and no example. That is not a coverage statistic to be improved by writing
 // 225 more `testWidgets` — a wrapper's rendering *is* the Flutter widget it
 // delegates to, and asserting that `TomPadding` pads would be asserting
@@ -16,7 +16,7 @@ import 'widget_conformance_registry.dart';
 // that `TomWidgetSurface` names.
 //
 // That part is decided entirely at construction, from two arguments — a
-// `tomId` and a scope — so it can be asserted for all 290 at once without a
+// `tomId` and a scope — so it can be asserted for all 291 at once without a
 // host, a pump or a bespoke parent per widget. This file does that.
 //
 // ## Why the gap was invisible
@@ -111,7 +111,7 @@ void main() {
             'a widget was added to the kit but not to the conformance '
             'registry, so nothing checks that it carries the Tom surface',
       );
-      expect(actual, hasLength(290));
+      expect(actual, hasLength(291));
     });
 
     test('tccm1-02: the nine non-widgets are the only types left out', () {
@@ -204,12 +204,13 @@ void main() {
         expect(faults, isEmpty, reason: faults.join('\n'));
       });
 
-      test('tccm1-08: exactly the 17 mixin users belong to no family', () {
+      test('tccm1-08: exactly the 17 mixin users and the composed widgets '
+          'belong to no family', () {
         final familyless = widgetConformanceRegistry.entries
             .where((e) => e.value('save', null) is! TomFamilyBase)
             .map((e) => e.key)
             .toSet();
-        expect(familyless, mixinSurfaceWidgets);
+        expect(familyless, {...mixinSurfaceWidgets, ...composedSurfaceWidgets});
       });
     },
   );
@@ -222,7 +223,7 @@ void main() {
     // `disabled`) is implemented centrally by the family bases and pinned by
     // `wrapper_auth_gate_test.dart` and the auth-layers suite; here the
     // question is narrower and
-    // applies to all 290: does the widget reach the resolver at all, through
+    // applies to all 291: does the widget reach the resolver at all, through
     // its own path?
     for (final state in TomAuthState.values) {
       final id = (9 + state.index).toString().padLeft(2, '0');

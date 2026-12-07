@@ -13,6 +13,8 @@ import '../../widget_base/tom_family_base.dart';
 import '../../widget_base/tom_style_resolvers.dart';
 import '../labels/tom_labels.dart';
 
+import '../../widget_base/tom_observed_params.dart';
+
 /// Tom wrapper for [Card].
 ///
 /// Adds ID, group, authorization, and resource resolution for tooltip/label.
@@ -1987,7 +1989,9 @@ class TomExpansionPanel {
     this.backgroundColor,
     this.splashColor,
     this.highlightColor,
-  });
+  }) {
+    TomObservedParams.report(params);
+  }
 
   /// Converts this to a Flutter [ExpansionPanel].
   ///
@@ -2209,7 +2213,9 @@ class TomExpanded extends Expanded with TomWidgetMixin {
                tomGroup,
                params,
              ),
-       );
+       ) {
+    TomObservedParams.report(params);
+  }
 
   /// Joins [tomGroup] while mounted — see [TomGroupMemberElement].
   @override
@@ -2276,7 +2282,9 @@ class TomFlexible extends Flexible with TomWidgetMixin {
                tomGroup,
                params,
              ),
-       );
+       ) {
+    TomObservedParams.report(params);
+  }
 
   /// Joins [tomGroup] while mounted — see [TomGroupMemberElement].
   @override
@@ -2327,7 +2335,9 @@ class TomSpacer extends Spacer with TomWidgetMixin {
     this.uiStateController,
     super.key,
     super.flex,
-  }) : basePath = TomCtr.resolvePath(tomId, scope);
+  }) : basePath = TomCtr.resolvePath(tomId, scope) {
+    TomObservedParams.report(params);
+  }
 
   /// Joins [tomGroup] while mounted — see [TomGroupMemberElement].
   @override
@@ -2533,7 +2543,9 @@ class TomTableCell extends TableCell with TomWidgetMixin {
                tomGroup,
                params,
              ),
-       );
+       ) {
+    TomObservedParams.report(params);
+  }
 
   /// Joins [tomGroup] while mounted — see [TomGroupMemberElement].
   @override
@@ -4385,7 +4397,9 @@ class TomCupertinoTabView extends CupertinoTabView with TomWidgetMixin {
     super.onUnknownRoute,
     super.navigatorObservers,
     super.restorationScopeId,
-  }) : basePath = TomCtr.resolvePath(tomId, scope);
+  }) : basePath = TomCtr.resolvePath(tomId, scope) {
+    TomObservedParams.report(params);
+  }
 
   /// Joins [tomGroup] while mounted — see [TomGroupMemberElement].
   @override

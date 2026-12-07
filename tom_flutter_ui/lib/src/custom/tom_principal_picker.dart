@@ -6,6 +6,8 @@ import 'package:tom_core_kernel/tom_core_kernel.dart';
 import '../widget_base/tom_construction_helpers.dart';
 import '../widget_base/tom_scope_path.dart';
 
+import '../widget_base/tom_observed_params.dart';
+
 /// Whether a [TomPrincipalCandidate] is one user or a group of users.
 enum TomPrincipalKind {
   /// One user.
@@ -102,6 +104,7 @@ class TomPrincipalPicker extends StatefulWidget {
     this.disabledOpacity = 0.4,
     this.resultsMaxHeight = 280,
   }) {
+    TomObservedParams.report(params);
     final basePath = TomCtr.resolvePath(tomId, scope);
     String text(String key, String? explicit, String fallback) =>
         TomCtr.textOrNull(basePath, key, params) ?? explicit ?? fallback;

@@ -12,6 +12,8 @@ import '../../../advanced_container_layout/row_alignment.dart';
 import '../../../widget_base/tom_scope_path.dart';
 import '../../../widget_base/tom_screen_elements_provider.dart';
 
+import '../../../widget_base/tom_observed_params.dart';
+
 /// A delegating wrapper around [AclBuilder] that adds Tom UI concerns:
 ///
 /// - **Element provider** — typed access to screen elements via `(T p) => p.field`.
@@ -83,6 +85,7 @@ class TomAclBuilder<T extends TomScreenElementsProvider> {
          titleBorderAlign: titleBorderAlign ?? AclTitleBorderAlign.bottom,
          titleVerticalOffset: titleVerticalOffset ?? 0.0,
        ) {
+    TomObservedParams.report(params);
     _builder.setAclId(id);
     _builder.setAclIdScope(idScope);
   }

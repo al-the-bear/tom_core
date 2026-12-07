@@ -28,6 +28,7 @@
 /// | `forms` | The form and field runtime: typed observable fields, validation, layout separation. | [TomForm] |
 /// | `actions` | The action runtime — business logic with typed context, authorization and undo. | [TomAction], [TomActionController] |
 /// | `groups` | `tomGroup` collective visibility control over whole UI regions. | [TomWidgetMixin], [TomAuthorizationGroup] |
+/// | `observing` | Observables driving rebuilds: a subtree, a builder or a `ValueListenable` following the kernel's observables. | [TomObserving], [TomObservingWidget] |
 /// | `resource_auth` | Colour, icon and config resolution. | [TomUIColors], [TomUIIcons], [TomConfigProvider] |
 /// | `theme` | Theming and style variants. | [TomTheme] |
 /// | `custom` | Non-form custom widgets built on the same kit. | [TomEmptyState] |
@@ -49,6 +50,7 @@ export 'src/custom/tom_custom_widgets.dart';
 export 'src/forms/tom_forms.dart';
 export 'src/groups/groups.dart';
 export 'src/kernel_types.dart';
+export 'src/observing/observing.dart';
 export 'src/resource_auth/resource_auth.dart';
 export 'src/theme/theme.dart';
 export 'src/widget_base/widget_base.dart';

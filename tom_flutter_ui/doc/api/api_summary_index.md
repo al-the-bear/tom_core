@@ -20,9 +20,10 @@ fails rather than misleading.
 | `custom` | [api_summary_custom.md](api_summary_custom.md) | The eight composites that are not form fields: authorization guards, list states, and loading affordances. |
 | `groups` | [api_summary_groups.md](api_summary_groups.md) | The authorization groups widgets share and the mixin that lets a widget extending Flutter directly take part in them. |
 | `forms` | [api_summary_forms.md](api_summary_forms.md) | The declarative forms framework: form and field bases, the Material and Cupertino field catalogues, styling, validation, events, selection sources, file transfer, and the list containers. |
+| `observing` | [api_summary_observing.md](api_summary_observing.md) | Kernel observables driving Flutter rebuilds: a subtree following its widgets' `params` and the resource context, a builder bound to one observable, and the `ValueListenable` adaptor. |
 | `resource_auth` | [api_summary_resource_auth.md](api_summary_resource_auth.md) | Resource resolution: colour and icon names to Flutter objects, and the environment and platform configuration they resolve against. |
 | `theme` | [api_summary_theme.md](api_summary_theme.md) | Tom's theme extensions over Flutter's `ThemeData`, the scope that provides them, and the serialisable root theme spec. |
-| `widgets` | [api_summary_widgets.md](api_summary_widgets.md) | The 299 Tom wrappers over Material, Cupertino and the widget layer, and the family bases they extend. |
+| `widgets` | [api_summary_widgets.md](api_summary_widgets.md) | The 300 Tom wrappers over Material, Cupertino and the widget layer, and the family bases they extend. |
 | `widget_base` | [api_summary_widget_base.md](api_summary_widget_base.md) | The foundation every Tom widget stands on: the node chain carrying identity and authorization, the family bases, and the two static resolvers. |
 
 ## Which modules get one
@@ -359,6 +360,17 @@ Summary: [api_summary_groups.md](api_summary_groups.md)
 | `TomStatefulGroupMemberElement` | class | The element of a stateful Tom widget: a [StatefulElement] that keeps its widget's group membership — see [TomGroupMemberElement]. |
 | `TomStatelessGroupMemberElement` | class | The element of a stateless Tom widget: a [StatelessElement] that keeps its widget's group membership — see [TomGroupMemberElement]. |
 
+### Observing (`lib/src/observing/`)
+
+Summary: [api_summary_observing.md](api_summary_observing.md)
+
+| Type | Kind | Description |
+| ---- | ---- | ----------- |
+| `TomObserving` | class | Rebuilds what its builder builds whenever an observable shown there changes. |
+| `TomObservingWidget` | class | A widget that rebuilds whenever a [TomObservable] notifies its observers. |
+| `TomObservingWidgetState` | class | The [State] for [TomObservingWidget]; observes the current subState and rebuilds on every notification. |
+| `TomValueListenableObserver` | class | Adapts a [TomObservable] to Flutter's [ValueListenable]. |
+
 ### Resource Auth (`lib/src/resource_auth/`)
 
 Summary: [api_summary_resource_auth.md](api_summary_resource_auth.md)
@@ -414,6 +426,7 @@ Summary: [api_summary_widget_base.md](api_summary_widget_base.md)
 | `TomListBase` | abstract class | Base for the List family (list views, list tiles). |
 | `TomNavigationBase` | abstract class | Base for the Navigation family (tab bars, drawers, rails). |
 | `TomNodeBase` | abstract class | Base class for all Tom UI elements (widgets, actions, containers). |
+| `TomObservedParams` | class | Collects the observables in the `params` of the Tom widgets constructed inside `collect`, so `TomObserving` can follow what its builder shows. |
 | `TomPolicyNodeBase` | abstract class | Authorization enforcement layer for Tom UI elements. |
 | `TomProgressBase` | abstract class | Base for the Progress family (indicators, spinners). |
 | `TomScopePath` | class | Builds canonical resource paths from a [TomScope] and a widget id. |
@@ -634,6 +647,7 @@ Summary: [api_summary_widgets.md](api_summary_widgets.md)
 | `TomNavigationRail` | class | Tom wrapper for [NavigationRail]. |
 | `TomNestedScrollView` | class | Tom wrapper for [NestedScrollView]. |
 | `TomNetworkImage` | class | Tom wrapper for [Image] that uses [NetworkImage] as its provider. |
+| `TomObsText` | class | A [TomText] that follows the observables in its [params] and the resource context. |
 | `TomOffstage` | class | Tom wrapper for [Offstage]. |
 | `TomOpacity` | class | Tom wrapper for [Opacity]. |
 | `TomOrientationBuilder` | class | Tom-aware wrapper for [OrientationBuilder]. |

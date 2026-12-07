@@ -633,6 +633,15 @@ const Map<String, List<TomTextKey>> tomWrapperTextKeys = {
     ),
     TomTextKey('src', TomTextKeyKind.setting, TomTextKeyPresence.optional),
   ],
+  // Read by the TomText it builds, under the same path.
+  'TomObsText': [
+    TomTextKey('label', TomTextKeyKind.text, TomTextKeyPresence.required),
+    TomTextKey(
+      'semanticsLabel',
+      TomTextKeyKind.semantics,
+      TomTextKeyPresence.optional,
+    ),
+  ],
   'TomOffstage': [],
   'TomOpacity': [],
   'TomOrientationBuilder': [],

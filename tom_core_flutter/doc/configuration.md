@@ -338,7 +338,7 @@ What has changed is that the screen can now *ask*.
 ### `TomSetting<T>`
 
 A `TomObject<T>` — so `~`, `|`, `<<`, `call()`, `addObserver` and
-`TomObservingWidget` all work on it unchanged — plus:
+`TomObservingWidget` (in `tom_flutter_ui`) all work on it unchanged — plus:
 
 - `key` — the dotted configuration key. This, not the Dart field name, is the
   setting's identity: it is what the config resources and the store are keyed
@@ -400,7 +400,8 @@ everything is worse than a failure at startup.
 
 Both granularities are live at once:
 
-- **per field** — observe the `TomSetting`; a `TomObservingWidget` bound to it
+- **per field** — observe the `TomSetting`; a `TomObservingWidget`
+  (`tom_flutter_ui`) bound to it
   rebuilds on that one setting;
 - **whole holder** — observe the holder; it observes each of its settings and
   re-emits, so one observer sees every change.

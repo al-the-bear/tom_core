@@ -29,6 +29,8 @@ import '../../widget_base/tom_scope_widgets.dart';
 import '../../widget_base/tom_style_resolvers.dart';
 import '../labels/tom_labels.dart';
 
+import '../../widget_base/tom_observed_params.dart';
+
 /// Tom wrapper for [AlertDialog].
 ///
 /// Adds ID, group, authorization, and resource resolution to the standard
@@ -601,7 +603,9 @@ class TomSnackBar extends SnackBar with TomWidgetMixin {
          padding: padding ?? TomCtr.edgeInsets(_p(tomId, scope, 'padding')),
          closeIconColor:
              closeIconColor ?? TomCtr.color(_p(tomId, scope, 'closeIconColor')),
-       );
+       ) {
+    TomObservedParams.report(params);
+  }
 
   /// Helper to build full path with suffix (for value resolution).
   static String? _p(String? tomId, TomScope? scope, String suffix) {

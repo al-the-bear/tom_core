@@ -1,3 +1,13 @@
+## 1.5.0
+
+### Changed
+
+- **The `observing` module moved to `tom_flutter_ui`**: `TomObservingWidget`,
+  `TomObservingWidgetState` and `TomValueListenableObserver` (formerly
+  `ValueListenableObserver`) are imported from
+  `package:tom_flutter_ui/tom_flutter_ui.dart`, beside the new `TomObserving`
+  and `TomObsText`. This package no longer exports them.
+
 ## 1.4.0
 
 ### Added
