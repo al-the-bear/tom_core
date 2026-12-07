@@ -43423,7 +43423,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         const <int>[8063, 8064],
         const <int>[2602, 2768, 2604, 2605, 2606, 8063, 8064],
         const <int>[],
-        141,
+        -1,
         const {},
         const {},
         {},
@@ -50351,7 +50351,7 @@ final _data = <r.Reflection, r.ReflectorData>{
           10733,
         ],
         const <int>[10709, 10735],
-        141,
+        -1,
         const {},
         const {},
         {
@@ -50657,7 +50657,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         const <int>[10816, 10817, 10818, 10819],
         const <int>[2602, 2768, 2604, 2605, 2606, 10816, 10817],
         const <int>[],
-        141,
+        -1,
         const {},
         const {},
         {
@@ -57496,7 +57496,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         {},
         {
           r'': (bool b) =>
-              ({distance = 1e-3, time = 1e-3, velocity = 1e-3}) => b
+              ({distance = 0.001, time = 0.001, velocity = 0.001}) => b
               ? prefix119.Tolerance(
                   distance: distance,
                   time: time,
@@ -312420,7 +312420,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         269,
         const <int>[],
         const [],
-        1e-3,
+        0.001,
         #distance,
       ),
       r.ParameterMirrorImpl(
@@ -312433,7 +312433,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         269,
         const <int>[],
         const [],
-        1e-3,
+        0.001,
         #time,
       ),
       r.ParameterMirrorImpl(
@@ -312446,7 +312446,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         269,
         const <int>[],
         const [],
-        1e-3,
+        0.001,
         #velocity,
       ),
       r.ParameterMirrorImpl(
