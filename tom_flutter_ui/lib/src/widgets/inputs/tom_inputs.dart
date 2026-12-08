@@ -1559,29 +1559,26 @@ class TomInputDatePickerFormField extends TomInputBase {
     this.focusNode,
   }) : onDateSubmitted = ScopeCapture(scope: scope).wrap1n(onDateSubmitted),
        onDateSaved = ScopeCapture(scope: scope).wrap1n(onDateSaved) {
-    // Why the tomId guard: every one of these is optional in Flutter, which
-    // falls back to MaterialLocalizations. Demanding a resource for them made
-    // a plain `TomInputDatePickerFormField(...)` unconstructible.
-    final resolveFromResources = tomId != null;
+    // Why the tomId guard on the label: it is optional in Flutter, which
+    // falls back to MaterialLocalizations. Demanding a resource without a
+    // tomId made a plain `TomInputDatePickerFormField(...)` unconstructible;
+    // with one, a missing label shows its key like every other label.
     _resolvedLabelText =
         fieldLabelText ??
-        (resolveFromResources
+        (tomId != null
             ? TomCtr.textOrFail(basePath, 'label', params: params)
             : null);
     // The hint is optional: without a resource Flutter shows its own
     // localized date format (`MaterialLocalizations.dateHelpText`).
     _resolvedHintText =
         fieldHintText ?? TomCtr.textOrNull(basePath, 'hint', params);
+    // The two validation messages are optional, as in the date picker
+    // dialogs: without a resource Flutter words them itself
+    // (`MaterialLocalizations.invalidDateFormatLabel`, `dateOutOfRangeLabel`).
     _resolvedErrorFormat =
-        errorFormatText ??
-        (resolveFromResources
-            ? TomCtr.textOrFail(basePath, 'errorFormat', params: params)
-            : null);
+        errorFormatText ?? TomCtr.textOrNull(basePath, 'errorFormat', params);
     _resolvedErrorInvalid =
-        errorInvalidText ??
-        (resolveFromResources
-            ? TomCtr.textOrFail(basePath, 'errorInvalid', params: params)
-            : null);
+        errorInvalidText ?? TomCtr.textOrNull(basePath, 'errorInvalid', params);
   }
 
   @override

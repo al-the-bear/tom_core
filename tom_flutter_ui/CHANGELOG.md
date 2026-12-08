@@ -1,3 +1,14 @@
+## 1.16.0
+
+### Changed
+
+- **`TomInputDatePickerFormField`'s validation messages are optional.** It
+  reads `<path>.errorFormat` and `<path>.errorInvalid` only when the resource
+  exists (`TomCtr.textOrNull`), as the date picker dialogs do: without one,
+  Flutter's own localized message shows
+  (`MaterialLocalizations.invalidDateFormatLabel`, `dateOutOfRangeLabel`)
+  instead of the key. The text-key catalogue marks both optional.
+
 ## 1.15.0
 
 ### Added

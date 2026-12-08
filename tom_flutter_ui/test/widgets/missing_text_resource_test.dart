@@ -405,6 +405,40 @@ void main() {
         const DefaultMaterialLocalizations().dateHelpText,
       );
     });
+
+    testWidgets('tccd1-29: TomInputDatePickerFormField without error '
+        "resources shows Flutter's own validation messages", (tester) async {
+      install({
+        'due': {'label': 'Due'},
+      });
+      final form = GlobalKey<FormState>();
+      await tester.pumpWidget(
+        _host(
+          Form(
+            key: form,
+            child: TomInputDatePickerFormField(
+              tomId: 'due',
+              initialDate: DateTime(2026, 1, 1),
+              firstDate: DateTime(2020),
+              lastDate: DateTime(2030),
+            ),
+          ),
+        ),
+      );
+      const localizations = DefaultMaterialLocalizations();
+
+      await tester.enterText(find.byType(TextField), 'not a date');
+      form.currentState!.validate();
+      await tester.pump();
+      expect(find.text(localizations.invalidDateFormatLabel), findsOneWidget);
+      expect(find.text('due.errorFormat'), findsNothing);
+
+      await tester.enterText(find.byType(TextField), '01/01/2040');
+      form.currentState!.validate();
+      await tester.pump();
+      expect(find.text(localizations.dateOutOfRangeLabel), findsOneWidget);
+      expect(find.text('due.errorInvalid'), findsNothing);
+    });
   });
 
   group('tccd1: one text, one key', () {

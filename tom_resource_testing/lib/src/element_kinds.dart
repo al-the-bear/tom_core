@@ -259,7 +259,12 @@ class TextElementKinds {
     ),
     TextElementKind(
       suffixes: ['Field'],
-      components: ['TomTextField', 'TomTextFormField', 'TomCupertinoTextField'],
+      components: [
+        'TomTextField',
+        'TomTextFormField',
+        'TomCupertinoTextField',
+        'TomInputDatePickerFormField',
+      ],
       // `error.<name>`: the wrappers read no validation message; the
       // component passes it.
       allowed: ['error.*'],

@@ -703,12 +703,12 @@ const String tomFlutterUiTextKeysJson = r'''
       {
         "suffix": "errorFormat",
         "kind": "text",
-        "presence": "required"
+        "presence": "optional"
       },
       {
         "suffix": "errorInvalid",
         "kind": "text",
-        "presence": "required"
+        "presence": "optional"
       },
       {
         "suffix": "hint",

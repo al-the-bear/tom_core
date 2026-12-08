@@ -358,7 +358,7 @@ the field anatomy, and are not part of this table.
 | `TomImage` | `alt` (semantics) | — |
 | `TomImageIcon` | `semanticLabel` (semantics) | — |
 | `TomInputChip` | `label` | `deleteButtonTooltipMessage`, `tooltip` |
-| `TomInputDatePickerFormField` | `errorFormat`, `errorInvalid`, `label` | `hint` |
+| `TomInputDatePickerFormField` | `label` | `errorFormat`, `errorInvalid`, `hint` |
 | `TomLicensePage` | — | `applicationLegalese`, `applicationName`, `applicationVersion` |
 | `TomLinearProgressIndicator` | `label` (semantics) | `semanticsLabel` (semantics), `semanticsValue` (semantics) |
 | `TomListTile` | `label` | `subtitle` |

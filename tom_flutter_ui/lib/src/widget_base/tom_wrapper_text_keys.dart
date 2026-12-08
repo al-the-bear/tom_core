@@ -530,11 +530,11 @@ const Map<String, List<TomTextKey>> tomWrapperTextKeys = {
     TomTextKey('tooltip', TomTextKeyKind.text, TomTextKeyPresence.optional),
   ],
   'TomInputDatePickerFormField': [
-    TomTextKey('errorFormat', TomTextKeyKind.text, TomTextKeyPresence.required),
+    TomTextKey('errorFormat', TomTextKeyKind.text, TomTextKeyPresence.optional),
     TomTextKey(
       'errorInvalid',
       TomTextKeyKind.text,
-      TomTextKeyPresence.required,
+      TomTextKeyPresence.optional,
     ),
     TomTextKey('hint', TomTextKeyKind.text, TomTextKeyPresence.optional),
     TomTextKey('label', TomTextKeyKind.text, TomTextKeyPresence.required),

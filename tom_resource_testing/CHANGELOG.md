@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.7.1
+
+### Changed
+
+- A `Field` names `TomInputDatePickerFormField` among its components (the
+  i18n guideline's section 3), so a date input's entry may hold its two
+  validation messages, `errorFormat` and `errorInvalid` (optional since
+  tom_flutter_ui 1.16.0: Flutter words them when they are absent).
+
 ## 0.7.0
 
 ### Added

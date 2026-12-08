@@ -184,4 +184,14 @@ void main() {
       });
     },
   );
+
+  test('a field drawn by a TomInputDatePickerFormField may word its two '
+      'validation messages, which Flutter words when they are absent', () {
+    final kind = TextElementKinds.standard.kindOf('dueField')!;
+    expect(kind.components, contains('TomInputDatePickerFormField'));
+    final field = kinds.kindOf('dueField')!;
+    expect(field.allows('errorFormat'), isTrue);
+    expect(field.allows('errorInvalid'), isTrue);
+    expect(field.missingRequired({'label'}), isEmpty);
+  });
 }
