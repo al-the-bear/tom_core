@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.5.2
+
+### Changed
+
+- **The element kinds follow the revised suffix table** (workspace guideline
+  `i18n.md` § 3, which follows `tom_flutter_ui`'s text-key catalogue):
+  - `Field` allows `prefix`, `suffix` and `initialValue`, and is complete with
+    `hint` alone (a `TomCupertinoTextField` reads no label): required
+    `label | hint`.
+  - `Select` allows `error` (the one fixed error text of a `TomDropdownMenu`)
+    beside `error.*`, and is complete with `hint` alone (a
+    `TomDropdownButton`): required `label | tooltip | hint`.
+  - `Progress` allows `label`, the fallback of the semantics label.
+  - `Icon` and `Image` require `alt`: an entry without it is a
+    `missingRequiredKey`.
+  - `PickerDialog` no longer allows `title`: no picker reads one.
+  - `Button` keeps `tooltip`, now listed by the guideline too.
+
 ## 0.5.1
 
 ### Fixed

@@ -87,7 +87,10 @@ class TextElementKinds {
   /// The kinds.
   final List<TextElementKind> kinds;
 
-  /// The table of the guideline's section 3.
+  /// The table of the guideline's section 3, which follows tom_flutter_ui's
+  /// text-key catalogue (`tomWrapperTextKeys`): a kind allows every key the
+  /// wrappers of its row read, and requires, as alternatives, what each of
+  /// those wrappers shows as its path when it is missing.
   static const standard = TextElementKinds([
     TextElementKind(
       suffixes: ['Text'],
@@ -108,6 +111,8 @@ class TextElementKinds {
     ),
     TextElementKind(
       suffixes: ['Button'],
+      // `tooltip`: no button wrapper reads it; code that shows one reads it
+      // and passes it to a TomTooltip.
       allowed: ['label', 'tooltip'],
       required: [
         ['label'],
@@ -144,19 +149,33 @@ class TextElementKinds {
     ),
     TextElementKind(
       suffixes: ['Field'],
-      allowed: ['label', 'hint', 'helper', 'error.*'],
+      allowed: [
+        'label',
+        'hint',
+        'helper',
+        'prefix',
+        'suffix',
+        'initialValue',
+        'error.*',
+      ],
+      // `hint` alone: a TomCupertinoTextField reads no label.
       required: [
         ['label'],
+        ['hint'],
       ],
       description: 'a text input',
       interactive: true,
     ),
     TextElementKind(
       suffixes: ['Select'],
-      allowed: ['label', 'hint', 'helper', 'tooltip', 'error.*'],
+      // `error`: the one fixed error text of a TomDropdownMenu.
+      allowed: ['label', 'hint', 'helper', 'tooltip', 'error', 'error.*'],
+      // `tooltip` alone: a TomPopupMenuButton; `hint` alone: a
+      // TomDropdownButton, which reads no label.
       required: [
         ['label'],
         ['tooltip'],
+        ['hint'],
       ],
       description: 'a choice from a list',
       interactive: true,
@@ -187,7 +206,6 @@ class TextElementKinds {
     TextElementKind(
       suffixes: ['PickerDialog'],
       allowed: [
-        'title',
         'help',
         'cancel',
         'confirm',
@@ -278,12 +296,18 @@ class TextElementKinds {
     ),
     TextElementKind(
       suffixes: ['Progress'],
-      allowed: ['semanticsLabel', 'semanticsValue'],
+      // `label`: the fallback of the semantics label, which the linear and
+      // circular indicators and TomRefreshIndicator require.
+      allowed: ['label', 'semanticsLabel', 'semanticsValue'],
       description: 'a progress indicator',
     ),
     TextElementKind(
       suffixes: ['Icon', 'Image'],
       allowed: ['alt'],
+      // TomIcon and TomImage announce `<path>.alt` when it is missing.
+      required: [
+        ['alt'],
+      ],
       description: 'an icon or image that means something',
     ),
     TextElementKind(
