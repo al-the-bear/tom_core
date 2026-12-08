@@ -10,7 +10,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:tom_core_kernel/tom_core_kernel.dart';
 import 'package:tom_flutter_ui/tom_flutter_ui.dart';
 
-import '../support/list_form_fixtures.dart';
+import '../support/observing_fixtures.dart';
 
 /// A `TomInt` that counts the observers registered on it.
 class _Watched extends TomInt {

@@ -73,7 +73,7 @@ resolves `basePath` through
 [`TomScopePath.resolve`](#path-composition-tomscopepath) and, if a `tomGroup`
 was supplied, registers the widget with that group. `basePath` is computed in
 the constructor, so it is readable on a node that has never been built —
-[`example/widget_base/widget_base_nodes_example.dart`](../example/widget_base/widget_base_nodes_example.dart)
+[`tom_flutter_ui_forms/example/widget_base/widget_base_nodes_example.dart`](../../tom_flutter_ui_forms/example/widget_base/widget_base_nodes_example.dart)
 composes a nested provider and prints the paths that come out.
 
 ### The two routes to the surface
@@ -131,7 +131,7 @@ applied afterwards would undo the narrowing the controller just performed.
 `resolveEffectiveAuth()` is public and takes no `BuildContext`, so the whole
 gate can be exercised on a constructed node without a widget tree — which is
 how
-[`example/widget_base/widget_base_nodes_example.dart`](../example/widget_base/widget_base_nodes_example.dart)
+[`tom_flutter_ui_forms/example/widget_base/widget_base_nodes_example.dart`](../../tom_flutter_ui_forms/example/widget_base/widget_base_nodes_example.dart)
 walks one layer at a time: a resource grant, a group ceiling that narrows it,
 an authorizer that overrides it, and a controller that cannot widen it back.
 
@@ -209,10 +209,10 @@ extend ordinary branch bases like `TomImageBase`.)
 describes a further, form-oriented classification as a design intent; no type
 in the package carries it.
 
-`test/widget_base/tom_family_base_test.dart` pins the twenty bases, that each
+`tom_flutter_ui_forms/test/widget_base/tom_family_base_test.dart` pins the twenty bases, that each
 is a `TomFamilyBase`, and that each widget belongs to exactly the one family it
 extends.
-[`example/widget_base/widget_base_nodes_example.dart`](../example/widget_base/widget_base_nodes_example.dart)
+[`tom_flutter_ui_forms/example/widget_base/widget_base_nodes_example.dart`](../../tom_flutter_ui_forms/example/widget_base/widget_base_nodes_example.dart)
 shows the type test on two concrete widgets — `is TomLabelBase` and
 `is TomButtonBase`.
 
@@ -334,7 +334,7 @@ is the third positional one for `text` and `textOrNull`. A parameter without a
 value stays as written, and an inserted value is never rendered again. Nothing
 in the package fills a text by hand: the form and file captions, the
 validation messages and the principal picker go through these readers, and
-`test/widget_base/tom_ctr_text_params_test.dart` refuses a hand-written
+`tom_flutter_ui_forms/test/widget_base/tom_ctr_text_params_test.dart` refuses a hand-written
 `replaceAll` fill anywhere in `lib/`.
 
 Every one of them returns **data**, never a widget — that is the line that keeps
@@ -343,8 +343,9 @@ unclaimed `child:` slot are `TomText.defaultFor` and `TomText.defaultOrEmpty`,
 and they live in `lib/src/widgets/labels/` with the eight slots that call them.
 Hosting them here made `widget_base/` import `widgets/` — a foundation
 depending on three of its own siblings by routing through the layer built on
-top of them. `test/widget_base/widget_base_layering_test.dart` now holds that
-arrow down transitively. `childTomId` stays because it composes the *id*, which
+top of them. The arrow now points down by construction: `widget_base` is in
+`tom_flutter_ui_forms`, which cannot import `tom_flutter_ui`, and
+`tom_flutter_ui_forms/test/supply_chain_test.dart` holds that it does not. `childTomId` stays because it composes the *id*, which
 is a `String`, and is the half of the job this layer is allowed to do.
 
 The five `…OrFail` variants are for values a widget genuinely cannot render
@@ -390,7 +391,7 @@ A third exit is unique to `textOrFail`: passing `supersededBy` a non-null widget
 returns `''` without consulting anything, including in the null-`tomId` case.
 The text is not going to be rendered, so there is nothing to require.
 
-`test/widget_base/tom_ctr_helpers_test.dart` asserts all five variants against
+`tom_flutter_ui_forms/test/widget_base/tom_ctr_helpers_test.dart` asserts all five variants against
 both conditions in one place, so the asymmetry is a stated contract rather than
 an accident of five separate methods. The same file scans the source for the
 `…OrFail` set and holds it to exactly those five, and to the presence of the
@@ -468,7 +469,7 @@ carrying the value under the property's own name (`radius`, `alignment`,
 `resolveOffset` has no such key, `{dx, dy}` being a value form rather than a
 wrapper.
 
-[`test/widget_base/style_resolvers_layering_test.dart`](../test/widget_base/style_resolvers_layering_test.dart)
+[`tom_flutter_ui_forms/test/widget_base/style_resolvers_layering_test.dart`](../../tom_flutter_ui_forms/test/widget_base/style_resolvers_layering_test.dart)
 reads the source and holds it to every part of that rule — including the
 derived one, so a parser widened to `dynamic` later drags its resolver along —
 and so a resolver that opens a second route to the provider, or a parser that
@@ -476,10 +477,10 @@ starts reading resources and can no longer be called with a plain map, fails
 rather than silently moving the boundary. It also fails if any member name is
 declared in both classes, which is what keeps the private-copy arrangement from
 coming back.
-[`test/widget_base/style_resolvers_resource_route_test.dart`](../test/widget_base/style_resolvers_resource_route_test.dart)
+[`tom_flutter_ui_forms/test/widget_base/style_resolvers_resource_route_test.dart`](../../tom_flutter_ui_forms/test/widget_base/style_resolvers_resource_route_test.dart)
 exercises the same five through a real resource tree, asserting that each
 scalar or list form yields exactly what the direct `parse…` call does, and
-[`test/widget_base/shared_parsers_test.dart`](../test/widget_base/shared_parsers_test.dart)
+[`tom_flutter_ui_forms/test/widget_base/shared_parsers_test.dart`](../../tom_flutter_ui_forms/test/widget_base/shared_parsers_test.dart)
 does the same for the two `TomCtr` resolves.
 
 | Resolver | Parses |
@@ -554,7 +555,7 @@ An unrecognised value for `type` in `parseShapeBorder` or `shape` in
 `parseDecoration` counts as contributing nothing, on the same grounds: reading
 a misspelled name as the default shape would turn a typo into a real shape.
 
-[`test/widget_base/widget_base_resolvers_test.dart`](../test/widget_base/widget_base_resolvers_test.dart)
+[`tom_flutter_ui_forms/test/widget_base/widget_base_resolvers_test.dart`](../../tom_flutter_ui_forms/test/widget_base/widget_base_resolvers_test.dart)
 asserts the `null` return for all 19 parsers, and holds its own list of them to
 the class's member count so a parser added later cannot be exempt in silence.
 There is no exempt parser: the list is the whole class, and the property is
@@ -567,7 +568,7 @@ asserted the same way for every entry in it.
 | `dart:async` | dart | `tom_observed_params.dart` | `runZoned` and `Zone`: the collecting zone `TomObservedParams.collect` runs its body in |
 | `dart:collection` | dart | `tom_observed_params.dart` | identity sets for the collected observables and the walked maps and lists |
 | `flutter` | package | `tom_authorization_scope.dart`, `tom_construction_helpers.dart`, `tom_node_base.dart`, `tom_policy_node_base.dart`, `tom_scope_widgets.dart`, `tom_style_resolvers.dart` | `widgets.dart` and `material.dart` — the base classes every Tom widget extends; `scheduler.dart`, the frame phase a refresh arrives in |
-| `tom_core_kernel` | package | 10 of 14 files | `TomScope`, `TomAuthorization`, `TomAuthState`, `TomAuthorizable`, `TomAuthorizationGroup`, `TomAuthorizer`, `TomTextResourceProvider` |
+| `tom_core_kernel_base` | package | 10 of 14 files | `TomScope`, `TomAuthorization`, `TomAuthState`, `TomAuthorizable`, `TomAuthorizationGroup`, `TomAuthorizer`, `TomTextResourceProvider` |
 | [groups](groups.md) | module | `tom_node_base.dart` | `TomStatelessGroupMemberElement`, which holds a node's group membership while it is mounted |
 | [resource_auth](resource_auth.md) | module | `tom_construction_helpers.dart`, `tom_style_resolvers.dart` | `TomUIColors`, `TomUIIcons` |
 | [theme](theme.md) | module | `tom_policy_node_base.dart` | `TomThemeScope` |
@@ -578,9 +579,9 @@ asserted the same way for every entry in it.
 > binding on one side, nodes on the other — and both are exercised by
 > `flutter test`:
 >
-> - [`example/widget_base/widget_base_example.dart`](../example/widget_base/widget_base_example.dart)
+> - [`tom_flutter_ui_forms/example/widget_base/widget_base_example.dart`](../../tom_flutter_ui_forms/example/widget_base/widget_base_example.dart)
 >   — resource binding: `TomCtr` lookups and `TomStyleResolvers` parsing.
-> - [`example/widget_base/widget_base_nodes_example.dart`](../example/widget_base/widget_base_nodes_example.dart)
+> - [`tom_flutter_ui_forms/example/widget_base/widget_base_nodes_example.dart`](../../tom_flutter_ui_forms/example/widget_base/widget_base_nodes_example.dart)
 >   — identity and scope composition, the four-layer authorization gate, and
 >   the family a widget belongs to. None of the three needs a widget tree:
 >   `basePath` is computed in the constructor, `resolveEffectiveAuth()` takes

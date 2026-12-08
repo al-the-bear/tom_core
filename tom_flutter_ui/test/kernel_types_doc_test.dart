@@ -1,4 +1,5 @@
-// `lib/src/kernel_types.dart` carries a fixed list of kernel names, and
+// `lib/src/kernel_types.dart` (in tom_flutter_ui_forms, which this package
+// re-exports) carries a fixed list of kernel names, and
 // `doc/kernel_types.md` enumerates that list in prose. Nothing kept the two in
 // step before, and they drifted: the previous list's documentation named eight
 // of its nine names, omitting `AuthGroupMode` — the enum deciding whether a
@@ -16,12 +17,14 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 
+import 'support/module_sources.dart';
+
 void main() {
   group('doc/kernel_types.md enumerates the bridge', () {
     test('names every symbol the show list carries', () {
       // The library dartdoc discusses the show list at length; drop it before
       // matching so its prose cannot be mistaken for the list itself.
-      final source = File('lib/src/kernel_types.dart')
+      final source = moduleSource('lib/src/kernel_types.dart')
           .readAsStringSync()
           .replaceAll(RegExp(r'^\s*///.*$', multiLine: true), '');
       final shown = RegExp(r'show\s+([^;]+);').firstMatch(source);

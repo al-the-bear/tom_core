@@ -3,7 +3,7 @@ description: >-
   The Flutter widget library of the Tom Framework: authorization-aware,
   resource-bound, observable widgets, a declarative form system, the Tom
   Action system, and a fluent row-based layout engine over tom_core_kernel.
-version: 1.16.0
+version: 1.17.0
 repository: https://github.com/al-the-bear/tom_core
 
 environment:
@@ -11,14 +11,14 @@ environment:
   flutter: ">=1.17.0"
 
 dependencies:
-  # The undo/redo stack the action system's history runs on, and the atomic
-  # application of a transaction's steps.
-  tom_undo:
-    path: ../../basics/tom_undo
   flutter:
     sdk: flutter
   tom_core_kernel:
     path: ../tom_core_kernel
+  # The form system, the widget base, actions, groups, theming and resource
+  # resolution; this package re-exports it in full.
+  tom_flutter_ui_forms:
+    path: ../tom_flutter_ui_forms
   # Cupertino icon font — declared here so any consumer of
   # `tom_flutter_ui`'s Cupertino field widgets pulls the font in
   # transitively (the CupertinoIcons.ttf is what every CupertinoIcons.*
@@ -30,15 +30,14 @@ dev_dependencies:
   flutter_test:
     sdk: flutter
   flutter_lints: ^6.0.0
-  # Reflection for the test tree only. `TomForm` is a `TomClass`, whose member
-  # discovery goes through kernel reflection, so the `forms/list/` tests need a
-  # generated mirror for their fixtures — see `build.yaml`.
+  # Reflection for the test tree only. A `TomClass` discovers its members
+  # through kernel reflection, so the `observing/` tests need a generated
+  # mirror for their fixture — see `build.yaml`.
   build_runner: ^2.10.4
   build: ^4.0.3
   tom_reflection_generator: ">=1.4.0"
-  # `widget_base_layering_test.dart` walks the import graph of `lib/src/` as
-  # files on disk, so it resolves relative import targets against the importing
-  # file's directory itself. Test-tree only; nothing in `lib/` uses it.
+  # `example_instructions_test.dart` resolves paths on disk. Test-tree only;
+  # nothing in `lib/` uses it.
   path: ^1.9.0
 
 # No `flutter:` section: this library ships no assets, no fonts, and leaves

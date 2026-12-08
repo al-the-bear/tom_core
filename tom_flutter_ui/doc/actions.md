@@ -433,7 +433,7 @@ composite, and that says nothing about what the composite then reaches.
 | Dependency | Kind | Imported by | For |
 | ---------- | ---- | ----------- | --- |
 | `flutter` | package | `tom_action_trigger.dart` | `package:flutter/widgets.dart` only — the trigger is a widget, not a Material one |
-| `tom_core_kernel` | package | `tom_action.dart`, `tom_action_controller.dart` | `TomAuthorizable`, `TomAuthorizationGroup`, `TomAuthState`, `TomAuthorization`, `TomAuthorizer`, `TomScope` |
+| `tom_core_kernel_base` | package | `tom_action.dart`, `tom_action_controller.dart` | `TomAuthorizable`, `TomAuthorizationGroup`, `TomAuthState`, `TomAuthorization`, `TomAuthorizer`, `TomScope` |
 | `tom_undo` | package | `tom_action_transaction.dart`, `tom_undo_history.dart` | `TomUndoStack` under `TomUndoHistory`, and `tomApplyAll` for a transaction's atomic undo and redo |
 | [widget_base](widget_base.md) | module | `tom_action.dart`, `tom_action_controller.dart` | `TomCtr` for `label` / `tooltip` / `iconName` resource resolution |
 
@@ -444,5 +444,5 @@ composite, and that says nothing about what the composite then reaches.
 >
 > | Example | Covers |
 > | ------- | ------ |
-> | [`actions_example.dart`](../example/actions/actions_example.dart) | The quick start — a controller and its actions, a transaction, the trigger → history wiring, undo and redo, `canExecute`, a guarded composite. |
-> | [`actions_advanced_example.dart`](../example/actions/actions_advanced_example.dart) | The coordinator actions, the authorization surface, resource-resolved captions, the transaction API including `rollback`, construction and invocation scope frames, controller groups, and the duplicate-id refusal. |
+> | [`actions_example.dart`](../../tom_flutter_ui_forms/example/actions/actions_example.dart) | The quick start — a controller and its actions, a transaction, the trigger → history wiring, undo and redo, `canExecute`, a guarded composite. |
+> | [`actions_advanced_example.dart`](../../tom_flutter_ui_forms/example/actions/actions_advanced_example.dart) | The coordinator actions, the authorization surface, resource-resolved captions, the transaction API including `rollback`, construction and invocation scope frames, controller groups, and the duplicate-id refusal. |

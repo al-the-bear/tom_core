@@ -183,7 +183,8 @@ def superclasses(directory: Path) -> dict[str, str]:
     parents: dict[str, str] = {}
     for source in sorted(directory.rglob("*.dart")):
         try:
-            text = source.read_text()
+            # A forwarding library is read as the file holding its classes.
+            text = gate_scope.read_source(source)
         except (OSError, UnicodeDecodeError):
             continue
         for match in EXTENDS.finditer(text):

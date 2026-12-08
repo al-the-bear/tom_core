@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Hold `tom_flutter_ui`'s generated resource tables to the installed Flutter SDK.
+"""Hold `tom_flutter_ui_forms`' generated resource tables to the installed Flutter SDK.
 
 Run from anywhere::
 
@@ -9,7 +9,7 @@ Run from anywhere::
 Exit 0 when both tables match what their generators emit today, 1 when either
 differs, 2 when no Flutter SDK can be found (NOT MEASURED -- never clean).
 
-**What is checked.** `tom_flutter_ui/lib/src/resource_auth/tom_icons_generated.dart`
+**What is checked.** `tom_flutter_ui_forms/lib/src/resource_auth/tom_icons_generated.dart`
 and `tom_colors_generated.dart` are written by `tool/generate_icons.dart` and
 `tool/generate_colors.dart`, which read the Flutter SDK's own icon and colour
 declarations. Both generators emit no timestamp and format their output, so a
@@ -51,7 +51,7 @@ from dart_sdk import dart_bin_directory
 from gate_report import report_faults
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
-PACKAGE = REPO_ROOT / "tom_flutter_ui"
+PACKAGE = REPO_ROOT / "tom_flutter_ui_forms"
 TABLE_DIR = Path("lib/src/resource_auth")
 SCRATCH_ROOT = REPO_ROOT / "tool" / "ztmp"
 
@@ -181,7 +181,7 @@ def main(argv: list[str]) -> int:
     findings = judge(committed_tables(), generated)
     for table, lines in findings.items():
         if lines:
-            print(f"STALE     tom_flutter_ui/{TABLE_DIR / table}: "
+            print(f"STALE     tom_flutter_ui_forms/{TABLE_DIR / table}: "
                   f"{len(lines)} line(s) differ from a regeneration")
             for line in lines[:20]:
                 print(f"            {line}")
@@ -192,7 +192,7 @@ def main(argv: list[str]) -> int:
     print(f"tables regenerated       : {len(findings)}")
     print(f"stale tables             : {sum(1 for v in findings.values() if v)}")
     if any(findings.values()):
-        print("Regenerate in tom_flutter_ui with `dart run tool/generate_icons.dart` "
+        print("Regenerate in tom_flutter_ui_forms with `dart run tool/generate_icons.dart` "
               "and `dart run tool/generate_colors.dart`, and read the diff for "
               "removed keys before committing it.")
     return report_faults(sum(len(v) for v in findings.values()))

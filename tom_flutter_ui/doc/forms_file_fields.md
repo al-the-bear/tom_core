@@ -298,7 +298,7 @@ is logged in.
 `TomMemoryFileTransferClient` implements the same contract in memory, with a
 configurable chunk size so a test can observe several progress events. Every
 scenario in this module's tests and its example runs against it — see
-[`example/forms/file_fields_example.dart`](../example/forms/file_fields_example.dart),
+[`tom_flutter_ui_forms/example/forms/file_fields_example.dart`](../../tom_flutter_ui_forms/example/forms/file_fields_example.dart),
 exercised by `flutter test`.
 
 `TomFilePickers.fixed(ref)` is the matching picker for a test, a demo or a

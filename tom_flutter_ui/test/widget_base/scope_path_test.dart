@@ -1,7 +1,7 @@
-import 'dart:io';
-
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tom_flutter_ui/tom_flutter_ui.dart';
+
+import '../support/module_sources.dart';
 
 // A resource path is `<scopePath>.<tomId>`, with the dot dropped when the
 // scope path is empty. That is one rule, and it was written out by hand in
@@ -43,15 +43,9 @@ const _rawScopePathReaders = <String, int>{
   'lib/src/widget_base/tom_screen_elements_provider.dart': 2,
 };
 
-/// Every `.dart` file under `lib/`, as workspace-relative paths.
-List<String> _libSources() =>
-    Directory('lib')
-        .listSync(recursive: true)
-        .whereType<File>()
-        .map((f) => f.path)
-        .where((p) => p.endsWith('.dart'))
-        .toList()
-      ..sort();
+/// Every `.dart` file under `lib/`, this package's and the forms package's
+/// (`support/module_sources.dart`), as paths of this package.
+List<String> _libSources() => libSources();
 
 /// Matches the signature of a `getScopePath()` override, which declares the
 /// method rather than calling it.
@@ -65,7 +59,7 @@ final _scopePathDeclaration = RegExp(r'\bString\s+getScopePath\s*\(');
 /// implementation — only executable code can drift. A class that *implements*
 /// the method is likewise not reading a scope path, so its signature line does
 /// not count; the calls in its body still do.
-int _scopePathCalls(String path) => File(path)
+int _scopePathCalls(String path) => moduleSource(path)
     .readAsLinesSync()
     .where((line) => !line.trimLeft().startsWith('//'))
     .where((line) => line.contains('getScopePath()'))
@@ -215,7 +209,7 @@ void main() {
       final offenders = <String>[];
       for (final path in _libSources()) {
         if (_rawScopePathReaders.containsKey(path)) continue;
-        final source = File(path).readAsStringSync();
+        final source = moduleSource(path).readAsStringSync();
         if (inlineJoin.hasMatch(source)) offenders.add(path);
       }
       expect(offenders, isEmpty);

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tom_flutter_ui/tom_flutter_ui.dart';
 
+import '../support/module_sources.dart';
 import 'widget_census.dart';
 
 // What the kit's documents may claim about widget families.
@@ -264,7 +265,7 @@ void main() {
       // widget and field surface; a third would be added when a third grows
       // one.
       final faults = <String>[];
-      final files = ['lib/src/widgets', 'lib/src/forms']
+      final files = ['lib/src/widgets', '$formsPackage/lib/src/forms']
           .map(Directory.new)
           .expand((d) => d.listSync(recursive: true))
           .whereType<File>()

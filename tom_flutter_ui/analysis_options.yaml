@@ -10,11 +10,11 @@ analyzer:
     # staged copy's `dart pub publish --dry-run` refuses one that remains.
     invalid_dependency: ignore
   exclude:
-    # Generated reflection mirror for the form test fixtures — emitted by the
-    # reflection generator from `test/support/list_form_fixtures.dart`. It
+    # Generated reflection mirror for the observing test fixtures — emitted by the
+    # reflection generator from `test/support/observing_fixtures.dart`. It
     # mirrors the whole Flutter surface, so it carries every deprecation the
     # SDK still exposes; none of that is actionable here.
-    - test/support/list_form_fixtures.reflection.dart
+    - test/support/observing_fixtures.reflection.dart
     - build/**
 
 linter:

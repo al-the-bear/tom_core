@@ -1017,7 +1017,7 @@ consumer.
 **Non-goals.** No style-system changes. No consumer updates.
 
 **Tests.** New unit test file
-`test/widget_base/tom_ctr_helpers_test.dart` covering each resolver
+`tom_flutter_ui_forms/test/widget_base/tom_ctr_helpers_test.dart` covering each resolver
 with representative resource trees (present, absent, malformed).
 
 **Deliverable.** ~250 lines added to
@@ -1085,7 +1085,7 @@ the new one.
   field types — empty mixins that future field widgets can mix in.
 - Migrate `test/forms/decoration/tom_field_decoration_mixin_test.dart`
   into separate tests under `test/forms/decoration/` per new mixin.
-- Migrate `test/forms/fields/tom_form_string_field_test.dart`.
+- Migrate `tom_flutter_ui_forms/test/forms/fields/tom_form_string_field_test.dart`.
 
 **Non-goals.** Demos still compile against `TomFormStyleLegacy` and the
 old-shaped `copyWith(labelPlacement: ...)` calls. Demo migration is

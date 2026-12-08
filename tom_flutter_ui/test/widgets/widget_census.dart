@@ -1,5 +1,7 @@
 import 'dart:io';
 
+import '../support/module_sources.dart';
+
 /// The census of `lib/src/widgets/`, read from the sources rather than listed.
 ///
 /// Two suites need the same three answers — which Tom types the widget kit
@@ -59,7 +61,7 @@ String? parentIn(String? clause) =>
 /// copy of the catalogue it is guarding — adding a family base makes it a
 /// family base here too, with no edit.
 Set<String> familyBases() {
-  final source = File(
+  final source = moduleSource(
     'lib/src/widget_base/tom_family_base.dart',
   ).readAsStringSync();
   return RegExp(

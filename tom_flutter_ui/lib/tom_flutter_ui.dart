@@ -34,6 +34,12 @@
 /// | `custom` | Non-form custom widgets built on the same kit. | [TomEmptyState] |
 /// | `kernel_types` | The one bridge to `tom_core_kernel`: every kernel type named in a public signature here. | [TomScope], [TomAuthState] |
 ///
+/// The units `widget_base`, `forms`, `actions`, `groups`, `resource_auth`,
+/// `theme` and `kernel_types` are the package `tom_flutter_ui_forms`, which
+/// this package depends on and re-exports: an application that needs only the
+/// forms can depend on it and resolves no `tom_core_kernel` (it stands on
+/// `tom_core_kernel_base`). They are documented here with the rest.
+///
 /// ## Documentation
 ///
 /// `doc/README.md` indexes the full set and explains its two tiers — **design
@@ -44,14 +50,11 @@
 /// `doc/acl_design_specification.md` (design).
 library;
 
-export 'src/actions/actions.dart';
+// The units `widget_base`, `forms`, `actions`, `groups`, `resource_auth`,
+// `theme` and `kernel_types`, through the forms package's public barrel.
+export 'package:tom_flutter_ui_forms/tom_flutter_ui_forms.dart';
+
 export 'src/advanced_container_layout/advanced_container_layout.dart';
 export 'src/custom/tom_custom_widgets.dart';
-export 'src/forms/tom_forms.dart';
-export 'src/groups/groups.dart';
-export 'src/kernel_types.dart';
 export 'src/observing/observing.dart';
-export 'src/resource_auth/resource_auth.dart';
-export 'src/theme/theme.dart';
-export 'src/widget_base/widget_base.dart';
 export 'src/widgets/widgets.dart';

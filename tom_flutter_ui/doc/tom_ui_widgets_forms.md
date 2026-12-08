@@ -1194,7 +1194,7 @@ Ellipsis rather than wrapping, because the closed button draws the selected
 item into a row of fixed height: a label that reflowed to a second line would
 merely trade a horizontal overflow for a vertical one.
 
-`test/forms/fields/tom_form_dropdown_narrow_constraint_test.dart` renders all
+`tom_flutter_ui_forms/test/forms/fields/tom_form_dropdown_narrow_constraint_test.dart` renders all
 four dropdown fields into a box narrower than their longest label and fails if
 any of them overflows again.
 
@@ -4452,7 +4452,7 @@ Every class here takes a required `source:` — see
 than `TomFormSearchField<T>`: it searches a list of strings and binds a
 `String`, so the string family is the one whose validators and formatting
 apply. The misfiling is deliberate and pinned by
-`test/forms/fields/field_family_membership_test.dart`, which would otherwise
+`tom_flutter_ui_forms/test/forms/fields/field_family_membership_test.dart`, which would otherwise
 report it as an error of the same kind it exists to catch.
 
 ### C.7.1. Usage
@@ -4543,7 +4543,7 @@ They are base and concrete at once, which is why they are grouped rather than
 placed in the tables above. `TomFormNEnumDropdown<T>` is filed here and not
 under `TomFormEnumField<T>` for the reason it is nullable: it binds `T?`, so it
 is not a member of the enum family, and
-`test/forms/fields/field_family_membership_test.dart` pins that too.
+`tom_flutter_ui_forms/test/forms/fields/field_family_membership_test.dart` pins that too.
 
 <!-- /class-inventory -->
 

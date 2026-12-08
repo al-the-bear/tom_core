@@ -1,6 +1,6 @@
 # tom_flutter_ui
 
-Published on pub.dev as [`tom_flutter_ui` 1.16.0](https://pub.dev/packages/tom_flutter_ui).
+Published on pub.dev as [`tom_flutter_ui` 1.17.0](https://pub.dev/packages/tom_flutter_ui).
 
 > Part of the Tom Framework. © Peter Nicolai Alexis Kyaw — BSD 3-Clause
 > licensed.
@@ -47,11 +47,16 @@ Or:
 flutter pub add tom_flutter_ui --path ../tom_flutter_ui
 ```
 
-It is on pub.dev (`tom_flutter_ui: ^1.16.0`). It targets **Dart SDK `^3.11.0`** / **Flutter `>=1.17.0`** and
+It is on pub.dev (`tom_flutter_ui: ^1.17.0`). It targets **Dart SDK `^3.11.0`** / **Flutter `>=1.17.0`** and
 depends on the sibling [`tom_core_kernel`](../tom_core_kernel/README.md) (state,
-security, resources, reflection) and on [`tom_undo`](../../basics/tom_undo/README.md)
-for the undo/redo stack its action history runs on. A single barrel re-exports
-every module:
+security, resources, reflection) and on
+[`tom_flutter_ui_forms`](../tom_flutter_ui_forms/README.md), which holds the
+form system and the widget base it stands on (`forms`, `widget_base`,
+`actions`, `groups`, `resource_auth`, `theme`) and which this package
+re-exports. An application that needs only the forms can depend on
+`tom_flutter_ui_forms` alone: it stands on
+[`tom_core_kernel_base`](../tom_core_kernel_base/README.md) and resolves none
+of the kernel's token handling. A single barrel re-exports every module:
 
 ```dart
 import 'package:tom_flutter_ui/tom_flutter_ui.dart';
@@ -253,9 +258,10 @@ Run it with `flutter run example/gallery_demo.dart` for the full gallery.
 | [`example/gallery_demo.dart`](example/gallery_demo.dart) | A single `runApp` demo paging the three pillars — widget kit, custom composites, and the form feature set (lifecycle, four authorization states, authorizers, nesting, validation) |
 | [`example/widgets/`](example/widgets) | Per-widget usage snippets for the general kit |
 | [`example/advanced_container_layout/`](example/advanced_container_layout) | ACL sizing, growth, borders, variants, breakpoints |
-| [`example/forms/`](example/forms) | Form fields, validation, styles, list / master-detail forms |
-| [`example/actions/`](example/actions) | Actions, transactions, undo/redo, triggers |
-| [`example/theme/`](example/theme) · [`example/resource_auth/`](example/resource_auth) · [`example/groups/`](example/groups) · [`example/custom/`](example/custom) · [`example/widget_base/`](example/widget_base) | Per-module samples |
+| [`example/custom/`](example/custom) · [`example/observing/`](example/observing) | Per-module samples |
+| [`tom_flutter_ui_forms/example/forms/`](../tom_flutter_ui_forms/example/forms) | Form fields, validation, styles, list / master-detail forms |
+| [`tom_flutter_ui_forms/example/actions/`](../tom_flutter_ui_forms/example/actions) | Actions, transactions, undo/redo, triggers |
+| [`theme/`](../tom_flutter_ui_forms/example/theme) · [`resource_auth/`](../tom_flutter_ui_forms/example/resource_auth) · [`groups/`](../tom_flutter_ui_forms/example/groups) · [`widget_base/`](../tom_flutter_ui_forms/example/widget_base) in `tom_flutter_ui_forms/example/` | Per-module samples of the forms package's modules |
 
 The companion demo/test apps [`tom_flutter_form_test`](../tom_core_samples/tom_flutter_form_test/doc/demo_catalogue.md)
 and [`tom_flutter_ui_test`](../tom_core_samples/tom_flutter_ui_test/doc/demo_catalogue.md) exercise
@@ -409,7 +415,7 @@ tooling rather than part of this package's documentation.
 
 ## Status
 
-- **Version:** 1.16.0 (on pub.dev)
+- **Version:** 1.17.0 (on pub.dev)
 - **Tests:** run with `flutter test`. No count is given: a count is a claim
   nothing checks, and every added test would be a README edit nobody makes. The
   version above is checked, because a wrong one is the claim that actively

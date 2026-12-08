@@ -106,7 +106,7 @@ RECORD = LOG_DIR / "last_run.json"
 #: Packages whose `lib/` can move a sample's seed. Each sample is an input to
 #: its own seed too, and its `pubspec.lock` carries the generator version.
 FRAMEWORK = ["tom_core_kernel_base", "tom_core_kernel", "tom_core_server",
-             "tom_core_flutter", "tom_flutter_ui"]
+             "tom_core_flutter", "tom_flutter_ui_forms", "tom_flutter_ui"]
 
 STALE_LINE = re.compile(r"^\s*STALE(?: \([a-z]+\))?: (.+?)\s*$", re.M)
 SUCCEEDED = re.compile(r"Reflection check succeeded .*?(\d+) up to date")

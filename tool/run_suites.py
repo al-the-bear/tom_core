@@ -76,6 +76,7 @@ PACKAGES = (
     "tom_core_agentic",
     "tom_core_openapi",
     "tom_core_secrets",
+    "tom_flutter_ui_forms",
     "tom_flutter_ui",
     "tom_core_flutter",
     "tom_flutter_ui_test",

@@ -53,12 +53,23 @@ void main() {
       final barrel = File('lib/tom_flutter_ui.dart').readAsStringSync();
       final exported = exportLine
           .allMatches(barrel)
-          .map((m) => moduleOf(m.group(1)!))
+          .map((m) => m.group(1)!)
+          .where((target) => target.startsWith('src/'))
+          .map(moduleOf)
           .toSet();
 
+      // A module whose files all forward to tom_flutter_ui_forms is exported
+      // through that package's barrel (checked below), not module by module.
       final modules = Directory('lib/src')
           .listSync()
           .whereType<Directory>()
+          .where(
+            (d) => !d
+                .listSync(recursive: true)
+                .whereType<File>()
+                .where((f) => f.path.endsWith('.dart'))
+                .every((f) => isForwardingLibrary(f.path)),
+          )
           .map((d) => d.uri.pathSegments.where((s) => s.isNotEmpty).last)
           .toSet();
 
@@ -82,9 +93,15 @@ void main() {
       final targets = exportLine.allMatches(barrel).map((m) => m.group(1)!);
 
       expect(targets, isNotEmpty);
+      expect(
+        targets,
+        contains('package:tom_flutter_ui_forms/tom_flutter_ui_forms.dart'),
+        reason: 'the forms package is re-exported through its public barrel',
+      );
       for (final target in targets) {
+        final path = directiveTarget('lib/tom_flutter_ui.dart', target);
         expect(
-          File('lib/$target').existsSync(),
+          path != null && File(path).existsSync(),
           isTrue,
           reason: 'lib/tom_flutter_ui.dart exports $target, which is missing',
         );
@@ -106,13 +123,7 @@ void main() {
     /// carries the rest of that file's imports in behind it — which is exactly
     /// how `tom_file_picker_registry.dart`, exported all along through
     /// `src/forms/tom_forms.dart`, went unnoticed here.
-    const exempt = <String, String>{
-      'test/forms/files/file_opener_test.dart':
-          'asserts that the two halves of a conditional import agree with the '
-          'half actually resolved, which needs all three by path; the '
-          'file_opener trio is deliberately not exported, being internal '
-          'plumbing behind TomFilePickers.toFileRef',
-    };
+    const exempt = <String, String>{};
 
     /// Every `.dart` file under `test/` and `example/`, generated output aside.
     ///

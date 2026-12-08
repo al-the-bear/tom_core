@@ -3,6 +3,8 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 
+import 'support/module_sources.dart';
+
 /// What a module readme claims about the surface its module exports.
 ///
 /// Every module is classified, and that is the point of the enum rather than a
@@ -193,12 +195,12 @@ List<File> _surfaceDocuments() => [
 List<String> _exportedSources(String module) {
   final dir = 'lib/src/$module';
   final barrelName = _moduleBarrels[module] ?? '$module.dart';
-  final barrel = File('$dir/$barrelName').readAsStringSync();
+  final barrel = moduleSource('$dir/$barrelName').readAsStringSync();
   // The barrel itself, because a module may declare a type in it rather than
   // in a file beneath it. Omitting it made the barrel a blind spot.
   final sources = <String>[barrel];
   for (final m in _export.allMatches(barrel)) {
-    final library = File('$dir/${m.group(1)}');
+    final library = moduleSource('$dir/${m.group(1)}');
     if (!library.existsSync()) continue;
     final text = library.readAsStringSync();
     sources.add(text);
@@ -207,7 +209,7 @@ List<String> _exportedSources(String module) {
     // only the named one drops most of its exported surface — which reads as
     // an inventory getting smaller rather than a scan getting narrower.
     for (final part in _part.allMatches(text)) {
-      final file = File('$dir/${part.group(1)}');
+      final file = moduleSource('$dir/${part.group(1)}');
       if (file.existsSync()) sources.add(file.readAsStringSync());
     }
   }
@@ -346,7 +348,7 @@ final _dartdocLink = RegExp(r'\[(\w+)\]');
 /// The `///` block a barrel carries above its `library;` directive.
 String _libraryDartdoc(String module) {
   final dir = 'lib/src/$module';
-  final barrel = File(
+  final barrel = moduleSource(
     '$dir/${_moduleBarrels[module] ?? '$module.dart'}',
   ).readAsStringSync();
   final upToLibrary = barrel
@@ -552,7 +554,9 @@ void main() {
     // with `tom_basics`' `TomEnvironment` / `TomPlatform`) came back as two
     // faults for naming the very types it is warning about.
     final declared = _typesDeclaredIn(Directory('lib/src'))
+        .union(_typesDeclaredIn(_packageLib('tom_flutter_ui_forms')))
         .union(_typesDeclaredIn(_packageLib('tom_core_kernel')))
+        .union(_typesDeclaredIn(_packageLib('tom_core_kernel_base')))
         .union(_typesDeclaredIn(_packageLib('tom_basics')));
     final documents = _surfaceDocuments();
 

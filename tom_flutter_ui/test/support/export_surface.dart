@@ -21,14 +21,51 @@ import 'dart:io';
 ///
 /// Walked rather than listed: a file added tomorrow is covered without anyone
 /// remembering these tests exist.
-List<String> allLibrarySources() =>
-    Directory('lib')
-        .listSync(recursive: true)
-        .whereType<File>()
-        .map((f) => f.path)
-        .where((p) => p.endsWith('.dart'))
-        .toList()
-      ..sort();
+List<String> allLibrarySources() => _dartFilesUnder('lib');
+
+/// The `lib/` of tom_flutter_ui_forms, which this package depends on and
+/// re-exports through its barrel, as a path from this package's root.
+///
+/// The walk follows the barrel there, so the names and files the barrel
+/// offers include the forms package's. Its files are keyed by this path
+/// (`../tom_flutter_ui_forms/lib/src/...`), never confused with this
+/// package's forwarding file of the same name.
+const formsLib = '../tom_flutter_ui_forms/lib';
+
+/// [allLibrarySources] and the forms package's `lib/` files: every file the
+/// package barrel can lead to.
+List<String> surfaceSources() => [
+  ...allLibrarySources(),
+  ..._dartFilesUnder(formsLib),
+];
+
+List<String> _dartFilesUnder(String root) => Directory(root).existsSync()
+    ? (Directory(root)
+          .listSync(recursive: true)
+          .whereType<File>()
+          .map((f) => f.path)
+          .where((p) => p.endsWith('.dart'))
+          .toList()
+        ..sort())
+    : <String>[];
+
+/// The one directive of a forwarding library: a file this package keeps at
+/// the path of a library that moved to tom_flutter_ui_forms, so the library
+/// keeps its URI. It exports the moved file and declares nothing.
+final _forwardingExport = RegExp(
+  r"^export 'package:tom_flutter_ui_forms/src/[^']+';$",
+);
+
+/// Whether [path] is a forwarding library: comments and one
+/// [_forwardingExport], nothing else.
+bool isForwardingLibrary(String path) {
+  final code = File(path)
+      .readAsLinesSync()
+      .map((line) => line.trim())
+      .where((line) => line.isNotEmpty && !line.startsWith('//'))
+      .toList();
+  return code.length == 1 && _forwardingExport.hasMatch(code.single);
+}
 
 /// Type names declared in [source] — `class`, `enum`, `mixin`, `extension`
 /// and `typedef`.
@@ -64,17 +101,21 @@ Set<String> declaredTypesWithParts(String path) {
 }
 
 /// The repo-relative path a directive in [from] names, or `null` when the
-/// target leaves the package (`dart:…`, or another package's `package:` URI).
+/// target leaves the package and the forms package (`dart:…`, or another
+/// package's `package:` URI).
 ///
 /// `package:tom_flutter_ui/…` and a relative path are both resolved, because a
 /// file inside the package may reach its neighbours either way and the two
 /// spellings have to land on the same key for the fixpoint below to join them.
 String? directiveTarget(String from, String target) {
   const own = 'package:tom_flutter_ui/';
+  const forms = 'package:tom_flutter_ui_forms/';
   if (target.startsWith('package:')) {
-    return target.startsWith(own)
-        ? 'lib/${target.substring(own.length)}'
-        : null;
+    if (target.startsWith(own)) return 'lib/${target.substring(own.length)}';
+    if (target.startsWith(forms)) {
+      return '$formsLib/${target.substring(forms.length)}';
+    }
+    return null;
   }
   if (target.contains(':')) return null; // dart:…
   final segments = from.split('/')..removeLast();
@@ -95,7 +136,7 @@ String? directiveTarget(String from, String target) {
 /// Computed to a fixpoint rather than by recursion, so an export cycle
 /// terminates instead of needing a visited set carried through the walk.
 Map<String, Set<String>> exportSurfaces() {
-  final sources = allLibrarySources();
+  final sources = surfaceSources();
   final exports = <String, List<String>>{};
   final surfaces = <String, Set<String>>{};
   for (final path in sources) {
@@ -167,14 +208,15 @@ Set<String> barrelReachableFiles() {
   return reached;
 }
 
-/// Where each type under `lib/` is declared, as `name -> repo-relative path`.
+/// Where each type under `lib/` (this package's and the forms package's) is
+/// declared, as `name -> path`.
 ///
 /// First declaration wins. A duplicated type name would make the entry
 /// arbitrary, but only for the path a failure message prints — membership,
 /// which is what the checks branch on, is unaffected.
 Map<String, String> typeHomes() {
   final homes = <String, String>{};
-  for (final path in allLibrarySources()) {
+  for (final path in surfaceSources()) {
     for (final name in declaredTypes(File(path).readAsStringSync())) {
       homes.putIfAbsent(name, () => path);
     }

@@ -32,7 +32,7 @@ resources) into widgets that extend Flutter widgets directly.
 
 | Symbol | Kind | Purpose |
 | ------ | ---- | ------- |
-| `TomAuthorizationGroup` | class | A group of `TomAuthorizable` members with weak-reference tracking, a mode, and collective auth resolution. Defined in `tom_core_kernel`, re-exported here. |
+| `TomAuthorizationGroup` | class | A group of `TomAuthorizable` members with weak-reference tracking, a mode, and collective auth resolution. Defined in `tom_core_kernel_base` (which `tom_core_kernel` re-exports), re-exported here. |
 | `AuthGroupMode` | enum | `controlsAll` / `controlsWidest` / `controlsNarrowest` — how the group's state applies to members. Re-exported alongside the group. |
 | `TomWidgetMixin` | mixin | Gives a Flutter-widget subclass the Tom id/group/auth/resource API; implements `TomAuthorizable`. |
 | `TomAuthGate` | class | A one-slot widget that resolves an id/group through the mixin and applies the result to its `child`. For wrappers that cannot resolve their own. |
@@ -355,12 +355,12 @@ ceiling for both.
 | Dependency | Kind | Imported by | For |
 | ---------- | ---- | ----------- | --- |
 | `flutter` | package | `tom_auth_gate.dart`, `tom_group_membership.dart`, `tom_widget_mixin.dart` | `package:flutter/widgets.dart`, and `ParentData` from `rendering.dart` |
-| `tom_core_kernel` | package | `tom_auth_gate.dart`, `tom_group_membership.dart`, `tom_widget_mixin.dart` | `TomAuthorizationGroup`, `AuthGroupMode`, `TomAuthState`, `TomAuthorization`, `TomAuthorizer`, `TomScope`, `TomCtr` |
+| `tom_core_kernel_base` | package | `tom_auth_gate.dart`, `tom_group_membership.dart`, `tom_widget_mixin.dart` | `TomAuthorizationGroup`, `AuthGroupMode`, `TomAuthState`, `TomAuthorization`, `TomAuthorizer`, `TomScope`, `TomCtr` |
 | [theme](theme.md) | module | `tom_widget_mixin.dart` | the read-only style for the `read` treatment |
 | [widget_base](widget_base.md) | module | `tom_auth_gate.dart`, `tom_widget_mixin.dart` | `TomAuthLayers`, `TomCtr`, `TomScopePath`, `TomWidgetSurface` |
 
 > The group and mixin resolution logic is pure and needs no widget tree (only
 > `applyAuthState` does), but the package barrel pulls in `flutter/material`
 > (→ `dart:ui`), so run the example under the Flutter toolchain — see
-> [`example/groups/groups_example.dart`](../example/groups/groups_example.dart),
+> [`tom_flutter_ui_forms/example/groups/groups_example.dart`](../../tom_flutter_ui_forms/example/groups/groups_example.dart),
 > exercised by `flutter test`.

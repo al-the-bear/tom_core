@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 """Every kernel type in a public tom_flutter_ui signature must be bridged.
 
-`tom_flutter_ui` does not re-export `tom_core_kernel` wholesale — the two
-packages both declare a `TomEnvironment` and a `TomPlatform`, so a blanket
-re-export would reach consumers as an `ambiguous_import`. The single bridge is
-the `show` list in `lib/src/kernel_types.dart`, and a kernel type that appears
+`tom_flutter_ui` and the forms package it re-exports, `tom_flutter_ui_forms`,
+do not re-export the kernel wholesale — they and the kernel both declare a
+`TomEnvironment` and a `TomPlatform`, so a blanket re-export would reach
+consumers as an `ambiguous_import`. The single bridge is the `show` list in
+`tom_flutter_ui_forms/lib/src/kernel_types.dart`, and a kernel type that appears
 in a public signature without appearing there is invisible from inside the
 package: the ~85 files declaring those signatures import the kernel barrel
 unfiltered, so they compile either way. Only a consumer sees the gap.
@@ -29,7 +30,11 @@ from gate_report import report_faults
 
 CORE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 UI = os.path.join(CORE, 'tom_flutter_ui')
-BRIDGE = os.path.join(UI, 'lib', 'src', 'kernel_types.dart')
+FORMS = os.path.join(CORE, 'tom_flutter_ui_forms')
+# The packages whose public signatures the bridge covers: tom_flutter_ui and
+# the forms package it re-exports, which holds the bridge itself.
+UI_PACKAGES = (UI, FORMS)
+BRIDGE = os.path.join(FORMS, 'lib', 'src', 'kernel_types.dart')
 
 KERNEL_PACKAGES = (
     os.path.join(CORE, 'tom_core_kernel_base', 'lib'),
@@ -174,22 +179,25 @@ def main() -> int:
     # travel through the bridge: `TomEnvironment` and `TomPlatform` are
     # declared in both `tom_basics` and `resource_auth/tom_config_provider.dart`.
     own: set[str] = set()
-    for path in dart_files(os.path.join(UI, 'lib')):
-        for line in strip_noise(open(path, encoding='utf-8')
-                                .read()).splitlines():
-            match = DECL.match(line)
-            if match:
-                own.add(match.group(1))
+    for package in UI_PACKAGES:
+        for path in dart_files(os.path.join(package, 'lib')):
+            for line in strip_noise(open(path, encoding='utf-8')
+                                    .read()).splitlines():
+                match = DECL.match(line)
+                if match:
+                    own.add(match.group(1))
     names -= own
 
     used: dict[str, list[str]] = {}
-    for path in dart_files(os.path.join(UI, 'lib')):
-        rel = os.path.relpath(path, UI)
-        if rel == os.path.join('lib', 'src', 'kernel_types.dart'):
-            continue
-        for start, text in public_signature_text(path):
-            for name in declaration_hits(text, names):
-                used.setdefault(name, []).append(f'{rel}:{start}')
+    for package in UI_PACKAGES:
+        for path in dart_files(os.path.join(package, 'lib')):
+            rel = os.path.relpath(path, CORE)
+            if os.path.relpath(path, package) == os.path.join(
+                    'lib', 'src', 'kernel_types.dart'):
+                continue
+            for start, text in public_signature_text(path):
+                for name in declaration_hits(text, names):
+                    used.setdefault(name, []).append(f'{rel}:{start}')
 
     missing = {n: sites for n, sites in used.items() if n not in bridged}
 
@@ -204,8 +212,9 @@ def main() -> int:
             sites = missing[name]
             print(f'  {name} — {len(sites)} site(s), e.g. {sites[0]}')
         print()
-        print('Add each name to the show list in lib/src/kernel_types.dart, '
-              'then exercise it from test/kernel_types_test.dart.')
+        print('Add each name to the show list in tom_flutter_ui_forms/lib/src/'
+              'kernel_types.dart, then exercise it from tom_flutter_ui\'s '
+              'test/kernel_types_test.dart.')
     else:
         unused = sorted(bridged - set(used))
         if unused:

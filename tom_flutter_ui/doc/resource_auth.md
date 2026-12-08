@@ -143,7 +143,7 @@ counts are computed from the maps below it, and each generator runs
 `dart format` over what it wrote — so regenerating an unchanged SDK produces no
 diff at all. That is what makes the checked-in tables checkable: you regenerate
 and look for a diff, and a count that moved means the SDK moved. Two tests in
-`test/resource_auth/resource_auth_test.dart` hold each header to both
+`tom_flutter_ui_forms/test/resource_auth/resource_auth_test.dart` hold each header to both
 properties; they cannot tell a table that is behind the installed SDK, because
 its header still agrees with its own entries. That check is the repository's
 gate `tom_ai/core/tool/check_generated_resource_tables.py`, which regenerates
@@ -280,5 +280,5 @@ sibling generated file.
 > The colour, icon, and config resolvers are pure logic and need no widget tree,
 > but the package barrel pulls in `flutter/material` (→ `dart:ui`), so run the
 > example under the Flutter toolchain — see
-> [`example/resource_auth/resource_auth_example.dart`](../example/resource_auth/resource_auth_example.dart),
+> [`tom_flutter_ui_forms/example/resource_auth/resource_auth_example.dart`](../../tom_flutter_ui_forms/example/resource_auth/resource_auth_example.dart),
 > exercised by `flutter test`.

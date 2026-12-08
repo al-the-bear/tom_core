@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tom_flutter_ui/tom_flutter_ui.dart';
 
+import '../support/module_sources.dart';
+
 // The eight wrappers that cannot resolve their own authorization.
 //
 // Most of the kit gates itself: 273 of the 291 widget classes extend a family
@@ -504,7 +506,10 @@ void main() {
       );
       final checked = <String>[];
       final missing = <String>[];
-      for (final file in Directory('lib').listSync(recursive: true)) {
+      for (final file in [
+        ...Directory('lib').listSync(recursive: true),
+        ...Directory('$formsPackage/lib').listSync(recursive: true),
+      ]) {
         if (file is! File || !file.path.endsWith('.dart')) continue;
         final source = file.readAsStringSync();
         for (final match in classDecl.allMatches(source)) {

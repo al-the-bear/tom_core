@@ -389,7 +389,7 @@ is data: `tomFormFieldTextKeys` (the forms' counterpart of the wrappers'
 `tomWrapperTextKeys`), a map from class name to `TomTextKey`s. A tool that
 checks a resource file reads it there, or as data in
 `lib/resources/tom_flutter_ui_text_keys.json` (`formFields`), and
-`test/forms/form_text_keys_test.dart` holds it to the code. Which classes each
+`tom_flutter_ui_forms/test/forms/form_text_keys_test.dart` holds it to the code. Which classes each
 factory method of `TomFormFieldFamily` builds is data too:
 `tomFormFieldFamilyClasses` (`formFieldFamily` in the data file), the Material
 class and the Cupertino one per method, so a tool that sees only
@@ -512,7 +512,7 @@ upload/download with progress, cancel and retry over the kernel's
 `TomFileTransferClient`), and `TomFileTransferIndicator`.
 
 See [`forms_file_fields.md`](forms_file_fields.md) for the whole path, and
-[`../example/forms/file_fields_example.dart`](../example/forms/file_fields_example.dart)
+[`tom_flutter_ui_forms/example/forms/file_fields_example.dart`](../../tom_flutter_ui_forms/example/forms/file_fields_example.dart)
 for a runnable walkthrough that needs neither a server nor a picker package.
 
 ## List and master-detail forms
@@ -613,15 +613,14 @@ not solve.
 | `dart:io` | dart | `files/file_opener_io.dart` | `File`, `FileSystemException` |
 | `dart:typed_data` | dart | `fields/tom_form_file_field.dart`, `files/tom_file_transfer_controller.dart`, `form_field_family.dart` | `Uint8List` |
 | `flutter` | package | 52 of 75 files | `widgets.dart`, `material.dart`, `cupertino.dart`, `services.dart` and `foundation.dart` — both design languages, plus the input formatters |
-| `tom_core_kernel` | package | 43 of 75 files | `TomClass`/reflection, `TomScope`, `TomObject`/observables, and the authorization types (`TomAuthState`, `TomAuthorizer`, `TomUIStateController`, …) |
+| `tom_core_kernel_base` | package | 43 of 75 files | `TomClass`/reflection, `TomScope`, `TomObject`/observables, and the authorization types (`TomAuthState`, `TomAuthorizer`, `TomUIStateController`, …) |
 | [actions](actions.md) | module | `tom_form.dart` | `TomAction`, `TomActionController` |
 | [resource_auth](resource_auth.md) | module | `style/tom_form_style_scope.dart` | `TomUIColors` |
 | [widget_base](widget_base.md) | module | 36 of 75 files | `TomAuthLayers`, `TomContainerBase`, `TomCtr`, `TomImageBase`, `TomListBase`, `TomScopePath` |
-| [widgets](widgets.md) | module | `fields/tom_form_file_field.dart` | `TomMessenger` |
 
 > The model, validation, selectable-source, event, and style-value surfaces are
 > pure logic and need no widget tree, but the package barrel pulls in
 > `flutter/material` (→ `dart:ui`), so run the example under the Flutter
 > toolchain — see
-> [`example/forms/forms_example.dart`](../example/forms/forms_example.dart),
+> [`tom_flutter_ui_forms/example/forms/forms_example.dart`](../../tom_flutter_ui_forms/example/forms/forms_example.dart),
 > exercised by `flutter test`.

@@ -121,7 +121,7 @@ applied afterwards would undo the narrowing, because `applyMode` widens under
 is enforced rather than trusted: `TomUIStateController.apply` returns
 `currentAuth.narrow(result)`, so a controller that answers `full` for a `read`
 widget still yields `read`. The order is pinned by
-`test/widget_base/auth_resolution_order_test.dart`.
+`tom_flutter_ui_forms/test/widget_base/auth_resolution_order_test.dart`.
 
 ## Quick start
 

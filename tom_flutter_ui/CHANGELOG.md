@@ -1,3 +1,23 @@
+## 1.17.0
+
+### Changed
+
+- **The form system and the widget base moved to `tom_flutter_ui_forms`**,
+  which this package now depends on and re-exports through its barrel: the
+  modules `forms`, `widget_base`, `actions`, `groups`, `resource_auth` and
+  `theme`, and the kernel bridge `kernel_types.dart` (111 libraries). A
+  package that imports `tom_flutter_ui` sees the same types: every moved
+  library keeps a forwarding file at its old path, so generated
+  `*.reflection.dart` files and imports by path compile unchanged. A package
+  that needs only the forms can depend on `tom_flutter_ui_forms`, which
+  stands on `tom_core_kernel_base` and resolves no `tom_core_kernel`,
+  `tom_crypto`, `pointycastle`, `asn1lib` or `dart_jsonwebtoken`. The moved
+  modules' tests and examples moved with them; the modules are still
+  documented here. `tom_undo` is no longer a direct dependency.
+- The file field reports a rejected file on the nearest `ScaffoldMessenger`
+  directly instead of through `TomMessenger`, which stays with the widget
+  kit's dialogs.
+
 ## 1.16.0
 
 ### Changed

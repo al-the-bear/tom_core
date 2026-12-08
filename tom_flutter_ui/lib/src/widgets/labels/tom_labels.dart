@@ -120,7 +120,8 @@ class TomText extends TomLabelBase {
   // reads resources and lives in `widget_base/`, the foundation `TomText`
   // itself is built on — so hosting them there made the foundation import the
   // layer above it, and every caller of these two is in `widgets/` anyway.
-  // `widget_base_layering_test.dart` holds that arrow down.
+  // `widget_base` is in tom_flutter_ui_forms, which cannot import this
+  // package; its `supply_chain_test.dart` holds that arrow down.
 
   /// A `TomText` for the slot named by [tomId], or `null` when there is no id.
   ///

@@ -50,7 +50,7 @@ void run(CounterController controller, CounterContext ctx) {
 }
 ```
 
-(All three are the app's own types — see `example/actions/`. `IncrementAction`
+(All three are the app's own types — see `tom_flutter_ui_forms/example/actions/`. `IncrementAction`
 and `CounterContext` *extend* `TomAction` and `TomActionContext`;
 `IncrementUndo` *implements* `TomActionUndo`, which is an
 `abstract interface class` and so cannot be extended outside its own library.
@@ -64,8 +64,8 @@ Both run under `flutter test` and assert their own results.
 
 | File | Covers |
 | ---- | ------ |
-| `example/actions/actions_example.dart` | The quick start above, end to end: a controller and its actions, a transaction, the trigger → history wiring, undo and redo, `canExecute`, a guarded composite. |
-| `example/actions/actions_advanced_example.dart` | The coordinator actions, the authorization surface, resource-resolved captions, the transaction API including `rollback`, construction and invocation scope frames, controller groups, and the duplicate-id refusal. |
+| `tom_flutter_ui_forms/example/actions/actions_example.dart` | The quick start above, end to end: a controller and its actions, a transaction, the trigger → history wiring, undo and redo, `canExecute`, a guarded composite. |
+| `tom_flutter_ui_forms/example/actions/actions_advanced_example.dart` | The coordinator actions, the authorization surface, resource-resolved captions, the transaction API including `rollback`, construction and invocation scope frames, controller groups, and the duplicate-id refusal. |
 
 ---
 

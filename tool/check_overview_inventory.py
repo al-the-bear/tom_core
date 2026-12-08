@@ -56,6 +56,7 @@ MODULE_ROOTS = {
     "tom_core_server": "lib/src/tomserver",
     "tom_core_flutter": "lib/src/tomclient",
     "tom_flutter_ui": "lib/src",
+    "tom_flutter_ui_forms": "lib/src",
     "tom_core_agentic": "lib/src",
     "tom_core_secrets": "lib/src",
 }

@@ -215,9 +215,9 @@ family-keyed theme would apply in some places and silently not in others.
 | Dependency | Kind | Imported by | For |
 | ---------- | ---- | ----------- | --- |
 | `flutter` | package | `tom_state_style.dart`, `tom_style_variants.dart`, `tom_theme.dart` | `widgets.dart` and `material.dart` — `InheritedWidget` and the `ButtonStyle` / `ColorScheme` the variants build |
-| `tom_core_kernel` | package | `tom_theme.dart` | `TomAuthState`, the enum `TomTheme.applyAuthState` switches over |
+| `tom_core_kernel_base` | package | `tom_theme.dart` | `TomAuthState`, the enum `TomTheme.applyAuthState` switches over |
 
 > Because the barrel pulls in `flutter/material` (→ `dart:ui`), code that
 > imports `theme` runs under the Flutter toolchain. See
-> [`example/theme/theme_example.dart`](../example/theme/theme_example.dart),
+> [`tom_flutter_ui_forms/example/theme/theme_example.dart`](../../tom_flutter_ui_forms/example/theme/theme_example.dart),
 > exercised by `flutter test`.

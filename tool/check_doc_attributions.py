@@ -243,15 +243,18 @@ def contents(path: Path, _seen: frozenset[Path] = frozenset()) -> str:
     """
     if path in _seen:
         return ""
+    # A forwarding library (gate_scope.forwarded_to) is read as the file it
+    # forwards to; that file's relative directives resolve beside it.
+    real = gate_scope.module_source(path)
     try:
-        text = path.read_text(encoding="utf-8", errors="ignore")
+        text = real.read_text(encoding="utf-8", errors="ignore")
     except OSError:
         return ""
     chunks = [text]
     for target in EXPORT.findall(text) + PART.findall(text):
         if ":" in target:  # package: / dart: -- outside this file's directory
             continue
-        resolved = (path.parent / target).resolve()
+        resolved = (real.parent / target).resolve()
         if resolved.is_file():
             chunks.append(contents(resolved, _seen | {path}))
     return "\n".join(chunks)

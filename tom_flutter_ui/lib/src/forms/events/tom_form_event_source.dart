@@ -1,17 +1,5 @@
-import 'tom_form_event.dart';
-import 'tom_form_event_listener.dart';
-
-/// Abstract event source for form events.
-///
-/// Allows widgets like [TomFormErrorBanner] to be decoupled from the full
-/// [TomForm] implementation, improving testability.
-abstract class TomFormEventSource {
-  /// Register a listener for form events.
-  void addListener(TomFormEventListener listener);
-
-  /// Remove a previously registered listener.
-  void removeListener(TomFormEventListener listener);
-
-  /// Dispatch an event to all registered listeners.
-  void fireEvent(TomFormEvent event);
-}
+// Moved to tom_flutter_ui_forms, which tom_flutter_ui depends on and
+// re-exports. This file stays so the library keeps its old URI: generated
+// `*.reflection.dart` files and other packages' imports name it.
+// ignore_for_file: implementation_imports
+export 'package:tom_flutter_ui_forms/src/forms/events/tom_form_event_source.dart';

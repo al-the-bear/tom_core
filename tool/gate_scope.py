@@ -171,9 +171,12 @@ def read_source(path: Path) -> str:
 #: Packages whose modules' code partly lives in another package: the modules
 #: tom_core_kernel documents keep their readme, guide, API summary and examples
 #: in the kernel while part of their code (and its unit tests) moved to
-#: tom_core_kernel_base, the kernel's slim base.
+#: tom_core_kernel_base, the kernel's slim base; the modules tom_flutter_ui
+#: documents keep their readme, guide and API summary there while their code,
+#: tests and examples moved to tom_flutter_ui_forms.
 CODE_ELSEWHERE: dict[str, tuple[str, ...]] = {
     "tom_core_kernel": ("tom_core_kernel_base",),
+    "tom_flutter_ui": ("tom_flutter_ui_forms",),
 }
 
 #: The package documenting each package of [CODE_ELSEWHERE]'s values.

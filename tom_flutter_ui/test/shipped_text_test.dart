@@ -40,7 +40,13 @@ import 'package:flutter_test/flutter_test.dart';
 
 /// The trees swept. Everything the package ships plus everything a reader of
 /// the suite sees.
-const _sweptRoots = <String>['lib', 'test'];
+const _sweptRoots = <String>[
+  'lib',
+  'test',
+  // The forms package this one re-exports ships the same kind of text.
+  '../tom_flutter_ui_forms/lib',
+  '../tom_flutter_ui_forms/test',
+];
 
 /// This guard, excluded from its own sweep — it necessarily quotes every token
 /// it forbids.

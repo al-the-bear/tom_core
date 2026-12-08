@@ -100,8 +100,13 @@ void main() {
     // full: a name they declare reaches a consumer exactly as the kernel's own
     // do, which is how `TomEnvironment` and `TomPlatform` collided in the
     // first place.
-    final ui = _publicTypesIn(Directory('lib/src'));
+    // This package's own types and those of the forms package it re-exports;
+    // the kernel's, its slim base's (which the kernel re-exports), and theirs.
+    final ui = _publicTypesIn(
+      Directory('lib/src'),
+    ).union(_publicTypesIn(_packageLib('tom_flutter_ui_forms')));
     final reachable = _publicTypesIn(_packageLib('tom_core_kernel'))
+        .union(_publicTypesIn(_packageLib('tom_core_kernel_base')))
         .union(_publicTypesIn(_packageLib('tom_basics')))
         .union(_publicTypesIn(_packageLib('tom_crypto')));
 
@@ -110,7 +115,7 @@ void main() {
     expect(
       ui.length,
       greaterThan(500),
-      reason: 'found ${ui.length} types under lib/src — the scan is broken',
+      reason: 'found ${ui.length} types — the scan is broken',
     );
     expect(
       reachable.length,

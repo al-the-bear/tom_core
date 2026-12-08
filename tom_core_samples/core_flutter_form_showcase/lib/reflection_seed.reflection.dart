@@ -214,90 +214,91 @@ import 'package:tom_core_kernel_base/src/tombase/timezoned/date_timestamp.dart'
     as prefix181;
 import 'package:tom_core_kernel_base/src/tombase/timezoned/timezones.dart'
     as prefix182;
-import 'package:tom_flutter_ui/src/actions/tom_action.dart' as prefix183;
-import 'package:tom_flutter_ui/src/actions/tom_action_context.dart'
+import 'package:tom_flutter_ui_forms/src/actions/tom_action.dart' as prefix183;
+import 'package:tom_flutter_ui_forms/src/actions/tom_action_context.dart'
     as prefix184;
-import 'package:tom_flutter_ui/src/actions/tom_action_controller.dart'
+import 'package:tom_flutter_ui_forms/src/actions/tom_action_controller.dart'
     as prefix185;
-import 'package:tom_flutter_ui/src/actions/tom_action_transaction.dart'
+import 'package:tom_flutter_ui_forms/src/actions/tom_action_transaction.dart'
     as prefix186;
-import 'package:tom_flutter_ui/src/forms/decoration/tom_dropdown_decoration_mixin.dart'
+import 'package:tom_flutter_ui_forms/src/forms/decoration/tom_dropdown_decoration_mixin.dart'
     as prefix187;
-import 'package:tom_flutter_ui/src/forms/decoration/tom_generic_field_decoration_mixin.dart'
+import 'package:tom_flutter_ui_forms/src/forms/decoration/tom_generic_field_decoration_mixin.dart'
     as prefix188;
-import 'package:tom_flutter_ui/src/forms/decoration/tom_string_input_decoration_mixin.dart'
+import 'package:tom_flutter_ui_forms/src/forms/decoration/tom_string_input_decoration_mixin.dart'
     as prefix189;
-import 'package:tom_flutter_ui/src/forms/events/tom_form_event.dart'
+import 'package:tom_flutter_ui_forms/src/forms/events/tom_form_event.dart'
     as prefix190;
-import 'package:tom_flutter_ui/src/forms/events/tom_form_event_listener.dart'
+import 'package:tom_flutter_ui_forms/src/forms/events/tom_form_event_listener.dart'
     as prefix191;
-import 'package:tom_flutter_ui/src/forms/fields/cupertino/tom_cupertino_form_bool_fields.dart'
+import 'package:tom_flutter_ui_forms/src/forms/fields/cupertino/tom_cupertino_form_bool_fields.dart'
     as prefix192;
-import 'package:tom_flutter_ui/src/forms/fields/cupertino/tom_cupertino_form_date_time_fields.dart'
+import 'package:tom_flutter_ui_forms/src/forms/fields/cupertino/tom_cupertino_form_date_time_fields.dart'
     as prefix193;
-import 'package:tom_flutter_ui/src/forms/fields/cupertino/tom_cupertino_form_enum_object_fields.dart'
+import 'package:tom_flutter_ui_forms/src/forms/fields/cupertino/tom_cupertino_form_enum_object_fields.dart'
     as prefix194;
-import 'package:tom_flutter_ui/src/forms/fields/cupertino/tom_cupertino_form_file_field.dart'
+import 'package:tom_flutter_ui_forms/src/forms/fields/cupertino/tom_cupertino_form_file_field.dart'
     as prefix195;
-import 'package:tom_flutter_ui/src/forms/fields/cupertino/tom_cupertino_form_nullable_inputs.dart'
+import 'package:tom_flutter_ui_forms/src/forms/fields/cupertino/tom_cupertino_form_nullable_inputs.dart'
     as prefix196;
-import 'package:tom_flutter_ui/src/forms/fields/cupertino/tom_cupertino_form_numeric_fields.dart'
+import 'package:tom_flutter_ui_forms/src/forms/fields/cupertino/tom_cupertino_form_numeric_fields.dart'
     as prefix197;
-import 'package:tom_flutter_ui/src/forms/fields/cupertino/tom_cupertino_form_search_lookup_fields.dart'
+import 'package:tom_flutter_ui_forms/src/forms/fields/cupertino/tom_cupertino_form_search_lookup_fields.dart'
     as prefix198;
-import 'package:tom_flutter_ui/src/forms/fields/cupertino/tom_cupertino_form_string_fields.dart'
+import 'package:tom_flutter_ui_forms/src/forms/fields/cupertino/tom_cupertino_form_string_fields.dart'
     as prefix199;
-import 'package:tom_flutter_ui/src/forms/fields/cupertino/tom_cupertino_form_string_list_field.dart'
+import 'package:tom_flutter_ui_forms/src/forms/fields/cupertino/tom_cupertino_form_string_list_field.dart'
     as prefix200;
-import 'package:tom_flutter_ui/src/forms/fields/tom_date_time_format.dart'
+import 'package:tom_flutter_ui_forms/src/forms/fields/tom_date_time_format.dart'
     as prefix201;
-import 'package:tom_flutter_ui/src/forms/fields/tom_form_bool_field.dart'
+import 'package:tom_flutter_ui_forms/src/forms/fields/tom_form_bool_field.dart'
     as prefix202;
-import 'package:tom_flutter_ui/src/forms/fields/tom_form_date_time_fields.dart'
+import 'package:tom_flutter_ui_forms/src/forms/fields/tom_form_date_time_fields.dart'
     as prefix203;
-import 'package:tom_flutter_ui/src/forms/fields/tom_form_double_field.dart'
+import 'package:tom_flutter_ui_forms/src/forms/fields/tom_form_double_field.dart'
     as prefix204;
-import 'package:tom_flutter_ui/src/forms/fields/tom_form_duration_field.dart'
+import 'package:tom_flutter_ui_forms/src/forms/fields/tom_form_duration_field.dart'
     as prefix205;
-import 'package:tom_flutter_ui/src/forms/fields/tom_form_enum_object_fields.dart'
+import 'package:tom_flutter_ui_forms/src/forms/fields/tom_form_enum_object_fields.dart'
     as prefix206;
-import 'package:tom_flutter_ui/src/forms/fields/tom_form_file_field.dart'
+import 'package:tom_flutter_ui_forms/src/forms/fields/tom_form_file_field.dart'
     as prefix207;
-import 'package:tom_flutter_ui/src/forms/fields/tom_form_int_field.dart'
+import 'package:tom_flutter_ui_forms/src/forms/fields/tom_form_int_field.dart'
     as prefix208;
-import 'package:tom_flutter_ui/src/forms/fields/tom_form_int_list_field.dart'
+import 'package:tom_flutter_ui_forms/src/forms/fields/tom_form_int_list_field.dart'
     as prefix209;
-import 'package:tom_flutter_ui/src/forms/fields/tom_form_nullable_bool_field.dart'
+import 'package:tom_flutter_ui_forms/src/forms/fields/tom_form_nullable_bool_field.dart'
     as prefix210;
-import 'package:tom_flutter_ui/src/forms/fields/tom_form_nullable_inputs.dart'
+import 'package:tom_flutter_ui_forms/src/forms/fields/tom_form_nullable_inputs.dart'
     as prefix211;
-import 'package:tom_flutter_ui/src/forms/fields/tom_form_range_fields.dart'
+import 'package:tom_flutter_ui_forms/src/forms/fields/tom_form_range_fields.dart'
     as prefix212;
-import 'package:tom_flutter_ui/src/forms/fields/tom_form_search_lookup_fields.dart'
+import 'package:tom_flutter_ui_forms/src/forms/fields/tom_form_search_lookup_fields.dart'
     as prefix213;
-import 'package:tom_flutter_ui/src/forms/fields/tom_form_string_field.dart'
+import 'package:tom_flutter_ui_forms/src/forms/fields/tom_form_string_field.dart'
     as prefix214;
-import 'package:tom_flutter_ui/src/forms/fields/tom_form_string_list_field.dart'
+import 'package:tom_flutter_ui_forms/src/forms/fields/tom_form_string_list_field.dart'
     as prefix215;
-import 'package:tom_flutter_ui/src/forms/fields/tom_form_string_selection.dart'
+import 'package:tom_flutter_ui_forms/src/forms/fields/tom_form_string_selection.dart'
     as prefix216;
-import 'package:tom_flutter_ui/src/forms/files/file_ref.dart' as prefix217;
-import 'package:tom_flutter_ui/src/forms/files/tom_file_picker_registry.dart'
+import 'package:tom_flutter_ui_forms/src/forms/files/file_ref.dart'
+    as prefix217;
+import 'package:tom_flutter_ui_forms/src/forms/files/tom_file_picker_registry.dart'
     as prefix218;
-import 'package:tom_flutter_ui/src/forms/files/tom_file_transfer_controller.dart'
+import 'package:tom_flutter_ui_forms/src/forms/files/tom_file_transfer_controller.dart'
     as prefix219;
-import 'package:tom_flutter_ui/src/forms/selection/tom_selectable_source.dart'
+import 'package:tom_flutter_ui_forms/src/forms/selection/tom_selectable_source.dart'
     as prefix220;
-import 'package:tom_flutter_ui/src/forms/style/form_style_enums.dart'
+import 'package:tom_flutter_ui_forms/src/forms/style/form_style_enums.dart'
     as prefix221;
-import 'package:tom_flutter_ui/src/forms/style/tom_form_style.dart'
+import 'package:tom_flutter_ui_forms/src/forms/style/tom_form_style.dart'
     as prefix222;
-import 'package:tom_flutter_ui/src/forms/tom_form.dart' as prefix223;
-import 'package:tom_flutter_ui/src/forms/tom_form_child_container.dart'
+import 'package:tom_flutter_ui_forms/src/forms/tom_form.dart' as prefix223;
+import 'package:tom_flutter_ui_forms/src/forms/tom_form_child_container.dart'
     as prefix224;
-import 'package:tom_flutter_ui/src/forms/validation/form_validation_error.dart'
+import 'package:tom_flutter_ui_forms/src/forms/validation/form_validation_error.dart'
     as prefix225;
-import 'package:tom_flutter_ui/src/forms/validation/validation_result.dart'
+import 'package:tom_flutter_ui_forms/src/forms/validation/validation_result.dart'
     as prefix226;
 import 'package:vector_math/vector_math_64.dart' as prefix227;
 
@@ -319259,7 +319260,7 @@ final _data = <r.Reflection, r.ReflectorData>{
       r.LibraryMirrorImpl(
         r'',
         Uri.parse(
-          'package:tom_flutter_ui/src/forms/fields/cupertino/tom_cupertino_form_bool_fields.dart',
+          'package:tom_flutter_ui_forms/src/forms/fields/cupertino/tom_cupertino_form_bool_fields.dart',
         ),
         const prefix177.TomReflector(),
         const <int>[],
@@ -319271,7 +319272,7 @@ final _data = <r.Reflection, r.ReflectorData>{
       r.LibraryMirrorImpl(
         r'',
         Uri.parse(
-          'package:tom_flutter_ui/src/forms/fields/cupertino/tom_cupertino_form_date_time_fields.dart',
+          'package:tom_flutter_ui_forms/src/forms/fields/cupertino/tom_cupertino_form_date_time_fields.dart',
         ),
         const prefix177.TomReflector(),
         const <int>[],
@@ -319283,7 +319284,7 @@ final _data = <r.Reflection, r.ReflectorData>{
       r.LibraryMirrorImpl(
         r'',
         Uri.parse(
-          'package:tom_flutter_ui/src/forms/fields/cupertino/tom_cupertino_form_enum_object_fields.dart',
+          'package:tom_flutter_ui_forms/src/forms/fields/cupertino/tom_cupertino_form_enum_object_fields.dart',
         ),
         const prefix177.TomReflector(),
         const <int>[],
@@ -319295,7 +319296,7 @@ final _data = <r.Reflection, r.ReflectorData>{
       r.LibraryMirrorImpl(
         r'',
         Uri.parse(
-          'package:tom_flutter_ui/src/forms/fields/cupertino/tom_cupertino_form_file_field.dart',
+          'package:tom_flutter_ui_forms/src/forms/fields/cupertino/tom_cupertino_form_file_field.dart',
         ),
         const prefix177.TomReflector(),
         const <int>[],
@@ -319307,7 +319308,7 @@ final _data = <r.Reflection, r.ReflectorData>{
       r.LibraryMirrorImpl(
         r'',
         Uri.parse(
-          'package:tom_flutter_ui/src/forms/fields/cupertino/tom_cupertino_form_nullable_inputs.dart',
+          'package:tom_flutter_ui_forms/src/forms/fields/cupertino/tom_cupertino_form_nullable_inputs.dart',
         ),
         const prefix177.TomReflector(),
         const <int>[],
@@ -319319,7 +319320,7 @@ final _data = <r.Reflection, r.ReflectorData>{
       r.LibraryMirrorImpl(
         r'',
         Uri.parse(
-          'package:tom_flutter_ui/src/forms/fields/cupertino/tom_cupertino_form_numeric_fields.dart',
+          'package:tom_flutter_ui_forms/src/forms/fields/cupertino/tom_cupertino_form_numeric_fields.dart',
         ),
         const prefix177.TomReflector(),
         const <int>[],
@@ -319331,7 +319332,7 @@ final _data = <r.Reflection, r.ReflectorData>{
       r.LibraryMirrorImpl(
         r'',
         Uri.parse(
-          'package:tom_flutter_ui/src/forms/fields/cupertino/tom_cupertino_form_search_lookup_fields.dart',
+          'package:tom_flutter_ui_forms/src/forms/fields/cupertino/tom_cupertino_form_search_lookup_fields.dart',
         ),
         const prefix177.TomReflector(),
         const <int>[],
@@ -319343,7 +319344,7 @@ final _data = <r.Reflection, r.ReflectorData>{
       r.LibraryMirrorImpl(
         r'',
         Uri.parse(
-          'package:tom_flutter_ui/src/forms/fields/cupertino/tom_cupertino_form_string_fields.dart',
+          'package:tom_flutter_ui_forms/src/forms/fields/cupertino/tom_cupertino_form_string_fields.dart',
         ),
         const prefix177.TomReflector(),
         const <int>[],
@@ -319355,7 +319356,7 @@ final _data = <r.Reflection, r.ReflectorData>{
       r.LibraryMirrorImpl(
         r'',
         Uri.parse(
-          'package:tom_flutter_ui/src/forms/fields/cupertino/tom_cupertino_form_string_list_field.dart',
+          'package:tom_flutter_ui_forms/src/forms/fields/cupertino/tom_cupertino_form_string_list_field.dart',
         ),
         const prefix177.TomReflector(),
         const <int>[],
@@ -319367,7 +319368,7 @@ final _data = <r.Reflection, r.ReflectorData>{
       r.LibraryMirrorImpl(
         r'',
         Uri.parse(
-          'package:tom_flutter_ui/src/forms/fields/tom_form_bool_field.dart',
+          'package:tom_flutter_ui_forms/src/forms/fields/tom_form_bool_field.dart',
         ),
         const prefix177.TomReflector(),
         const <int>[],
@@ -319379,7 +319380,7 @@ final _data = <r.Reflection, r.ReflectorData>{
       r.LibraryMirrorImpl(
         r'',
         Uri.parse(
-          'package:tom_flutter_ui/src/forms/fields/tom_form_date_time_fields.dart',
+          'package:tom_flutter_ui_forms/src/forms/fields/tom_form_date_time_fields.dart',
         ),
         const prefix177.TomReflector(),
         const <int>[],
@@ -319391,7 +319392,7 @@ final _data = <r.Reflection, r.ReflectorData>{
       r.LibraryMirrorImpl(
         r'',
         Uri.parse(
-          'package:tom_flutter_ui/src/forms/fields/tom_form_double_field.dart',
+          'package:tom_flutter_ui_forms/src/forms/fields/tom_form_double_field.dart',
         ),
         const prefix177.TomReflector(),
         const <int>[],
@@ -319403,7 +319404,7 @@ final _data = <r.Reflection, r.ReflectorData>{
       r.LibraryMirrorImpl(
         r'',
         Uri.parse(
-          'package:tom_flutter_ui/src/forms/fields/tom_form_duration_field.dart',
+          'package:tom_flutter_ui_forms/src/forms/fields/tom_form_duration_field.dart',
         ),
         const prefix177.TomReflector(),
         const <int>[],
@@ -319415,7 +319416,7 @@ final _data = <r.Reflection, r.ReflectorData>{
       r.LibraryMirrorImpl(
         r'',
         Uri.parse(
-          'package:tom_flutter_ui/src/forms/fields/tom_form_enum_object_fields.dart',
+          'package:tom_flutter_ui_forms/src/forms/fields/tom_form_enum_object_fields.dart',
         ),
         const prefix177.TomReflector(),
         const <int>[],
@@ -319427,7 +319428,7 @@ final _data = <r.Reflection, r.ReflectorData>{
       r.LibraryMirrorImpl(
         r'',
         Uri.parse(
-          'package:tom_flutter_ui/src/forms/fields/tom_form_file_field.dart',
+          'package:tom_flutter_ui_forms/src/forms/fields/tom_form_file_field.dart',
         ),
         const prefix177.TomReflector(),
         const <int>[],
@@ -319439,7 +319440,7 @@ final _data = <r.Reflection, r.ReflectorData>{
       r.LibraryMirrorImpl(
         r'',
         Uri.parse(
-          'package:tom_flutter_ui/src/forms/fields/tom_form_int_field.dart',
+          'package:tom_flutter_ui_forms/src/forms/fields/tom_form_int_field.dart',
         ),
         const prefix177.TomReflector(),
         const <int>[],
@@ -319451,7 +319452,7 @@ final _data = <r.Reflection, r.ReflectorData>{
       r.LibraryMirrorImpl(
         r'',
         Uri.parse(
-          'package:tom_flutter_ui/src/forms/fields/tom_form_int_list_field.dart',
+          'package:tom_flutter_ui_forms/src/forms/fields/tom_form_int_list_field.dart',
         ),
         const prefix177.TomReflector(),
         const <int>[],
@@ -319463,7 +319464,7 @@ final _data = <r.Reflection, r.ReflectorData>{
       r.LibraryMirrorImpl(
         r'',
         Uri.parse(
-          'package:tom_flutter_ui/src/forms/fields/tom_form_nullable_bool_field.dart',
+          'package:tom_flutter_ui_forms/src/forms/fields/tom_form_nullable_bool_field.dart',
         ),
         const prefix177.TomReflector(),
         const <int>[],
@@ -319475,7 +319476,7 @@ final _data = <r.Reflection, r.ReflectorData>{
       r.LibraryMirrorImpl(
         r'',
         Uri.parse(
-          'package:tom_flutter_ui/src/forms/fields/tom_form_nullable_inputs.dart',
+          'package:tom_flutter_ui_forms/src/forms/fields/tom_form_nullable_inputs.dart',
         ),
         const prefix177.TomReflector(),
         const <int>[],
@@ -319487,7 +319488,7 @@ final _data = <r.Reflection, r.ReflectorData>{
       r.LibraryMirrorImpl(
         r'',
         Uri.parse(
-          'package:tom_flutter_ui/src/forms/fields/tom_form_range_fields.dart',
+          'package:tom_flutter_ui_forms/src/forms/fields/tom_form_range_fields.dart',
         ),
         const prefix177.TomReflector(),
         const <int>[],
@@ -319499,7 +319500,7 @@ final _data = <r.Reflection, r.ReflectorData>{
       r.LibraryMirrorImpl(
         r'',
         Uri.parse(
-          'package:tom_flutter_ui/src/forms/fields/tom_form_search_lookup_fields.dart',
+          'package:tom_flutter_ui_forms/src/forms/fields/tom_form_search_lookup_fields.dart',
         ),
         const prefix177.TomReflector(),
         const <int>[],
@@ -319511,7 +319512,7 @@ final _data = <r.Reflection, r.ReflectorData>{
       r.LibraryMirrorImpl(
         r'',
         Uri.parse(
-          'package:tom_flutter_ui/src/forms/fields/tom_form_string_field.dart',
+          'package:tom_flutter_ui_forms/src/forms/fields/tom_form_string_field.dart',
         ),
         const prefix177.TomReflector(),
         const <int>[],
@@ -319523,7 +319524,7 @@ final _data = <r.Reflection, r.ReflectorData>{
       r.LibraryMirrorImpl(
         r'',
         Uri.parse(
-          'package:tom_flutter_ui/src/forms/fields/tom_form_string_list_field.dart',
+          'package:tom_flutter_ui_forms/src/forms/fields/tom_form_string_list_field.dart',
         ),
         const prefix177.TomReflector(),
         const <int>[],
@@ -319535,7 +319536,7 @@ final _data = <r.Reflection, r.ReflectorData>{
       r.LibraryMirrorImpl(
         r'',
         Uri.parse(
-          'package:tom_flutter_ui/src/forms/fields/tom_form_string_selection.dart',
+          'package:tom_flutter_ui_forms/src/forms/fields/tom_form_string_selection.dart',
         ),
         const prefix177.TomReflector(),
         const <int>[],
@@ -319546,7 +319547,7 @@ final _data = <r.Reflection, r.ReflectorData>{
       ),
       r.LibraryMirrorImpl(
         r'',
-        Uri.parse('package:tom_flutter_ui/src/forms/tom_form.dart'),
+        Uri.parse('package:tom_flutter_ui_forms/src/forms/tom_form.dart'),
         const prefix177.TomReflector(),
         const <int>[],
         {},
@@ -319567,7 +319568,7 @@ final _data = <r.Reflection, r.ReflectorData>{
       r.LibraryMirrorImpl(
         r'',
         Uri.parse(
-          'package:tom_flutter_ui/src/forms/decoration/tom_generic_field_decoration_mixin.dart',
+          'package:tom_flutter_ui_forms/src/forms/decoration/tom_generic_field_decoration_mixin.dart',
         ),
         const prefix177.TomReflector(),
         const <int>[],
@@ -319579,7 +319580,7 @@ final _data = <r.Reflection, r.ReflectorData>{
       r.LibraryMirrorImpl(
         r'',
         Uri.parse(
-          'package:tom_flutter_ui/src/forms/decoration/tom_string_input_decoration_mixin.dart',
+          'package:tom_flutter_ui_forms/src/forms/decoration/tom_string_input_decoration_mixin.dart',
         ),
         const prefix177.TomReflector(),
         const <int>[],
@@ -319591,7 +319592,7 @@ final _data = <r.Reflection, r.ReflectorData>{
       r.LibraryMirrorImpl(
         r'',
         Uri.parse(
-          'package:tom_flutter_ui/src/forms/decoration/tom_dropdown_decoration_mixin.dart',
+          'package:tom_flutter_ui_forms/src/forms/decoration/tom_dropdown_decoration_mixin.dart',
         ),
         const prefix177.TomReflector(),
         const <int>[],
@@ -319602,7 +319603,7 @@ final _data = <r.Reflection, r.ReflectorData>{
       ),
       r.LibraryMirrorImpl(
         r'',
-        Uri.parse('package:tom_flutter_ui/src/actions/tom_action.dart'),
+        Uri.parse('package:tom_flutter_ui_forms/src/actions/tom_action.dart'),
         const prefix177.TomReflector(),
         const <int>[],
         {},
@@ -319613,19 +319614,7 @@ final _data = <r.Reflection, r.ReflectorData>{
       r.LibraryMirrorImpl(
         r'',
         Uri.parse(
-          'package:tom_flutter_ui/src/forms/tom_form_child_container.dart',
-        ),
-        const prefix177.TomReflector(),
-        const <int>[],
-        {},
-        {},
-        const [],
-        null,
-      ),
-      r.LibraryMirrorImpl(
-        r'',
-        Uri.parse(
-          'package:tom_flutter_ui/src/forms/events/tom_form_event_listener.dart',
+          'package:tom_flutter_ui_forms/src/forms/tom_form_child_container.dart',
         ),
         const prefix177.TomReflector(),
         const <int>[],
@@ -319637,7 +319626,19 @@ final _data = <r.Reflection, r.ReflectorData>{
       r.LibraryMirrorImpl(
         r'',
         Uri.parse(
-          'package:tom_flutter_ui/src/forms/events/tom_form_event.dart',
+          'package:tom_flutter_ui_forms/src/forms/events/tom_form_event_listener.dart',
+        ),
+        const prefix177.TomReflector(),
+        const <int>[],
+        {},
+        {},
+        const [],
+        null,
+      ),
+      r.LibraryMirrorImpl(
+        r'',
+        Uri.parse(
+          'package:tom_flutter_ui_forms/src/forms/events/tom_form_event.dart',
         ),
         const prefix177.TomReflector(),
         const <int>[],
@@ -319747,7 +319748,7 @@ final _data = <r.Reflection, r.ReflectorData>{
       r.LibraryMirrorImpl(
         r'',
         Uri.parse(
-          'package:tom_flutter_ui/src/forms/style/form_style_enums.dart',
+          'package:tom_flutter_ui_forms/src/forms/style/form_style_enums.dart',
         ),
         const prefix177.TomReflector(),
         const <int>[],
@@ -319758,7 +319759,9 @@ final _data = <r.Reflection, r.ReflectorData>{
       ),
       r.LibraryMirrorImpl(
         r'',
-        Uri.parse('package:tom_flutter_ui/src/forms/style/tom_form_style.dart'),
+        Uri.parse(
+          'package:tom_flutter_ui_forms/src/forms/style/tom_form_style.dart',
+        ),
         const prefix177.TomReflector(),
         const <int>[],
         {},
@@ -319769,7 +319772,7 @@ final _data = <r.Reflection, r.ReflectorData>{
       r.LibraryMirrorImpl(
         r'',
         Uri.parse(
-          'package:tom_flutter_ui/src/forms/validation/validation_result.dart',
+          'package:tom_flutter_ui_forms/src/forms/validation/validation_result.dart',
         ),
         const prefix177.TomReflector(),
         const <int>[],
@@ -319811,7 +319814,7 @@ final _data = <r.Reflection, r.ReflectorData>{
       r.LibraryMirrorImpl(
         r'',
         Uri.parse(
-          'package:tom_flutter_ui/src/forms/selection/tom_selectable_source.dart',
+          'package:tom_flutter_ui_forms/src/forms/selection/tom_selectable_source.dart',
         ),
         const prefix177.TomReflector(),
         const <int>[],
@@ -319822,7 +319825,7 @@ final _data = <r.Reflection, r.ReflectorData>{
       ),
       r.LibraryMirrorImpl(
         r'',
-        Uri.parse('package:tom_flutter_ui/src/forms/files/file_ref.dart'),
+        Uri.parse('package:tom_flutter_ui_forms/src/forms/files/file_ref.dart'),
         const prefix177.TomReflector(),
         const <int>[],
         {},
@@ -319833,7 +319836,7 @@ final _data = <r.Reflection, r.ReflectorData>{
       r.LibraryMirrorImpl(
         r'',
         Uri.parse(
-          'package:tom_flutter_ui/src/forms/files/tom_file_picker_registry.dart',
+          'package:tom_flutter_ui_forms/src/forms/files/tom_file_picker_registry.dart',
         ),
         const prefix177.TomReflector(),
         const <int>[],
@@ -319857,7 +319860,7 @@ final _data = <r.Reflection, r.ReflectorData>{
       r.LibraryMirrorImpl(
         r'',
         Uri.parse(
-          'package:tom_flutter_ui/src/forms/files/tom_file_transfer_controller.dart',
+          'package:tom_flutter_ui_forms/src/forms/files/tom_file_transfer_controller.dart',
         ),
         const prefix177.TomReflector(),
         const <int>[],
@@ -319889,7 +319892,7 @@ final _data = <r.Reflection, r.ReflectorData>{
       r.LibraryMirrorImpl(
         r'',
         Uri.parse(
-          'package:tom_flutter_ui/src/forms/fields/tom_date_time_format.dart',
+          'package:tom_flutter_ui_forms/src/forms/fields/tom_date_time_format.dart',
         ),
         const prefix177.TomReflector(),
         const <int>[],
@@ -319911,7 +319914,7 @@ final _data = <r.Reflection, r.ReflectorData>{
       r.LibraryMirrorImpl(
         r'',
         Uri.parse(
-          'package:tom_flutter_ui/src/actions/tom_action_controller.dart',
+          'package:tom_flutter_ui_forms/src/actions/tom_action_controller.dart',
         ),
         const prefix177.TomReflector(),
         const <int>[],
@@ -319923,7 +319926,7 @@ final _data = <r.Reflection, r.ReflectorData>{
       r.LibraryMirrorImpl(
         r'',
         Uri.parse(
-          'package:tom_flutter_ui/src/actions/tom_action_transaction.dart',
+          'package:tom_flutter_ui_forms/src/actions/tom_action_transaction.dart',
         ),
         const prefix177.TomReflector(),
         const <int>[],

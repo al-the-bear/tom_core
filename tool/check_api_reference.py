@@ -81,7 +81,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from gate_report import report_faults
-from gate_scope import package_dir, read_source
+from gate_scope import CODE_ELSEWHERE, package_dir, read_source
 
 TOOL_DIR = Path(__file__).resolve().parent
 REPO_ROOT = TOOL_DIR.parent
@@ -557,9 +557,22 @@ class Package:
     def libraries(self) -> list[str]:
         """The text of every public library: each `lib/*.dart`, not only the
         package's main barrel (`lib/tom_core_kernel_io.dart`,
-        `lib/agent_sdk.dart` export API of their own)."""
-        return [path.read_text(encoding="utf-8")
-                for path in sorted((self.root / "lib").glob("*.dart"))]
+        `lib/agent_sdk.dart` export API of their own).
+
+        A package whose barrel re-exports the public barrel of a package
+        holding part of its modules' code (`gate_scope.CODE_ELSEWHERE`:
+        tom_flutter_ui re-exports tom_flutter_ui_forms) counts that package's
+        libraries too: their `export 'src/...'` lines name the same module
+        paths, which this package keeps as forwarding files."""
+        own = [path.read_text(encoding="utf-8")
+               for path in sorted((self.root / "lib").glob("*.dart"))]
+        reexported = [
+            path.read_text(encoding="utf-8")
+            for other in CODE_ELSEWHERE.get(self.name, ())
+            if any(f"export 'package:{other}/" in text for text in own)
+            for path in sorted((package_dir(other) / "lib").glob("*.dart"))
+        ]
+        return own + reexported
 
     def hidden(self) -> set[str]:
         """The names a library hides on an export (`export 'x.dart' hide

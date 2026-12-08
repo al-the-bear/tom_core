@@ -2,6 +2,8 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 
+import '../support/module_sources.dart';
+
 // What a Tom widget accepts is one list, and the documents that enumerate
 // it have to quote that list rather than a remembered version of it.
 //
@@ -56,7 +58,7 @@ List<String> firstColumnAfter(String source, String heading) {
   return rows;
 }
 
-String _read(String path) => File(path).readAsStringSync();
+String _read(String path) => moduleSource(path).readAsStringSync();
 
 const _numberWords = {
   1: 'one',

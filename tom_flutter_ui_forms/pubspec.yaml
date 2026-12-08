@@ -1,0 +1,45 @@
+name: tom_flutter_ui_forms
+description: >-
+  The declarative form system of the Tom Framework and the widget base it
+  stands on: form fields in Material and Cupertino, labels, styling,
+  validation, the Tom Action system and theming, over tom_core_kernel_base.
+version: 1.0.0
+repository: https://github.com/al-the-bear/tom_core
+
+environment:
+  sdk: ^3.11.0
+  flutter: ">=1.17.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  # The kernel's slim base: observables, the text resources, scopes and the
+  # authorization model, without the kernel's crypto and HTTP dependencies.
+  tom_core_kernel_base:
+    path: ../tom_core_kernel_base
+  # The undo/redo stack the action system's history runs on, and the atomic
+  # application of a transaction's steps; a form is an action controller.
+  tom_undo:
+    path: ../../basics/tom_undo
+  # Cupertino icon font — declared here so any consumer of the Cupertino field
+  # widgets pulls the font in transitively (the CupertinoIcons.ttf is what
+  # every CupertinoIcons.* IconData binds to). Without it, icons render as
+  # placeholder rectangles.
+  cupertino_icons: ^1.0.8
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+  # Reflection for the test tree only. `TomForm` is a `TomClass`, whose member
+  # discovery goes through reflection, so the `forms/list/` tests need a
+  # generated mirror for their fixtures — see `build.yaml`.
+  build_runner: ^2.10.4
+  build: ^4.0.3
+  tom_reflection_generator: ">=1.4.0"
+  # The layering and supply-chain tests walk files and the resolved package
+  # graph on disk. Test-tree only; nothing in `lib/` uses it.
+  path: ^1.9.0
+
+# No `flutter:` section: this library ships no assets, no fonts, and leaves
+# `uses-material-design` to the consuming application.

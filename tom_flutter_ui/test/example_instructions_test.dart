@@ -83,20 +83,15 @@ void main() {
     expect(
       directories,
       containsAll(<String>[
-        'actions',
         'advanced_container_layout',
         'custom',
-        'forms',
-        'groups',
-        'resource_auth',
-        'theme',
-        'widget_base',
+        'observing',
         'widgets',
       ]),
     );
     expect(
       exampleFiles(),
-      hasLength(greaterThanOrEqualTo(11)),
+      hasLength(greaterThanOrEqualTo(6)),
       reason:
           'two directories ship two examples each; a walk that found one '
           'per directory has stopped reading recursively',

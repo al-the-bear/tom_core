@@ -1,8 +1,5 @@
-/// The no-filesystem half of [file_opener.dart] — used on the web.
-library;
-
-/// Always `null`: the web has no file paths to open.
-Stream<List<int>> Function()? openFilePath(String path) => null;
-
-/// Always `null`: the web has no file paths to measure.
-int? fileLengthAt(String path) => null;
+// Moved to tom_flutter_ui_forms, which tom_flutter_ui depends on and
+// re-exports. This file stays so the library keeps its old URI: generated
+// `*.reflection.dart` files and other packages' imports name it.
+// ignore_for_file: implementation_imports
+export 'package:tom_flutter_ui_forms/src/forms/files/file_opener_stub.dart';

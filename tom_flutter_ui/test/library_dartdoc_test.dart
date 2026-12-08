@@ -166,16 +166,25 @@ List<_DocumentedMember> _documentedMembers(String path) {
   return out;
 }
 
-/// The `export 'src/…';` targets of the package barrel, as repo-relative paths.
+/// The `export 'src/…';` targets of the package barrel, as repo-relative paths,
+/// and those of tom_flutter_ui_forms' barrel, which the package barrel
+/// re-exports, as paths into that package (`../tom_flutter_ui_forms/lib/…`).
 ///
 /// Derived rather than listed, so a newly added unit is covered the moment it
 /// is exported instead of when someone remembers to update this file.
 List<String> _moduleBarrels() {
-  final source = File(_packageBarrel).readAsStringSync();
-  return RegExp(
-    r"^export '([^']+)';",
-    multiLine: true,
-  ).allMatches(source).map((m) => 'lib/${m.group(1)!}').toList();
+  List<String> srcExports(String barrel, String lib) {
+    final source = File(barrel).readAsStringSync();
+    return RegExp(
+      r"^export '(src/[^']+)';",
+      multiLine: true,
+    ).allMatches(source).map((m) => '$lib/${m.group(1)!}').toList();
+  }
+
+  return [
+    ...srcExports(_packageBarrel, 'lib'),
+    ...srcExports('$formsLib/tom_flutter_ui_forms.dart', formsLib),
+  ];
 }
 
 /// The unit a module barrel belongs to: its directory under `lib/src/`, or its
@@ -186,7 +195,8 @@ List<String> _moduleBarrels() {
 /// `lib/src/forms/tom_forms.dart` → `forms` (the file name and the unit name
 /// disagree, which is why this reads the directory rather than the basename).
 String _unitName(String barrelPath) {
-  final parts = barrelPath.split('/'); // lib / src / … / <file>.dart
+  final inLib = barrelPath.substring(barrelPath.indexOf('lib/src/'));
+  final parts = inLib.split('/'); // lib / src / … / <file>.dart
   return parts.length > 3 ? parts[2] : parts.last.replaceAll('.dart', '');
 }
 
@@ -958,6 +968,9 @@ void main() {
       );
       final offences = <String>[];
       for (final path in allLibrarySources()) {
+        // A forwarding library exists to export one moved file by its path;
+        // it keeps that file's old URI and is no reach into a private layout.
+        if (isForwardingLibrary(path)) continue;
         final source = File(path).readAsStringSync();
         for (final m in directive.allMatches(source)) {
           final package = m.group(2)!;

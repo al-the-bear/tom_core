@@ -1,38 +1,5 @@
-/// A single item that can be selected from a [TomSelectableSource].
-class TomSelectableItem<T> {
-  final T value;
-  final String label;
-  final String? description;
-  final bool enabled;
-
-  const TomSelectableItem({
-    required this.value,
-    required this.label,
-    this.description,
-    this.enabled = true,
-  });
-
-  @override
-  bool operator ==(Object other) =>
-      identical(this, other) ||
-      other is TomSelectableItem<T> && other.value == value;
-
-  @override
-  int get hashCode => value.hashCode;
-
-  @override
-  String toString() =>
-      'TomSelectableItem($label: $value${!enabled ? ', disabled' : ''})';
-}
-
-/// Abstract source of selectable items for selection-based form fields.
-///
-/// Provides both a one-shot [getItems] and an optional [itemsStream]
-/// for sources that update over time.
-abstract class TomSelectableSource<T> {
-  /// Fetches the current list of selectable items.
-  Future<List<TomSelectableItem<T>>> getItems();
-
-  /// Optional stream of item updates. Returns `null` if the source is static.
-  Stream<List<TomSelectableItem<T>>>? get itemsStream => null;
-}
+// Moved to tom_flutter_ui_forms, which tom_flutter_ui depends on and
+// re-exports. This file stays so the library keeps its old URI: generated
+// `*.reflection.dart` files and other packages' imports name it.
+// ignore_for_file: implementation_imports
+export 'package:tom_flutter_ui_forms/src/forms/selection/tom_selectable_source.dart';
