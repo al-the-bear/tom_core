@@ -52,6 +52,7 @@ GENERATED = (".reflection.dart", ".versioner.dart", ".g.dart", ".b.dart")
 #: Each package's module root, relative to the package.
 MODULE_ROOTS = {
     "tom_core_kernel": "lib/src/tombase",
+    "tom_core_kernel_base": "lib/src/tombase",
     "tom_core_server": "lib/src/tomserver",
     "tom_core_flutter": "lib/src/tomclient",
     "tom_flutter_ui": "lib/src",

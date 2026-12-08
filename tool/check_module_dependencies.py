@@ -118,7 +118,12 @@ def dependencies(package: str, mdir: Path) -> dict[str, tuple[str, set[str]]]:
         if path.name.endswith(GENERATED):
             continue
         rel = path.relative_to(mdir).as_posix()
-        for uri in IMPORT.findall(path.read_text()):
+        # A forwarding library (gate_scope.forwarded_to) is read as the file it
+        # forwards to, whose relative imports resolve inside its own package's
+        # module tree, laid out like this one.
+        source = gate_scope.module_source(path).resolve()
+        here = source.parents[len(path.resolve().relative_to(src).parts) - 1]
+        for uri in IMPORT.findall(source.read_text()):
             if uri.startswith("dart:"):
                 key, kind = uri, "dart"
             elif uri.startswith("package:"):
@@ -127,9 +132,9 @@ def dependencies(package: str, mdir: Path) -> dict[str, tuple[str, set[str]]]:
                 # Resolved rather than pattern-matched: a nested module reaches
                 # a sibling through `../../`, and the same prefix can still be
                 # inside the module it started in.
-                target = (path.parent / uri).resolve()
+                target = (source.parent / uri).resolve()
                 try:
-                    inside = target.relative_to(src)
+                    inside = target.relative_to(here)
                 except ValueError:
                     continue
                 if inside.parts[0] == mdir.name:

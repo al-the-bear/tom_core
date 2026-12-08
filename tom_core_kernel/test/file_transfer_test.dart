@@ -21,6 +21,8 @@ import 'package:http/http.dart' show Client;
 import 'package:test/test.dart';
 import 'package:tom_core_kernel/tom_core_kernel.dart';
 
+import 'support/module_sources.dart';
+
 // =============================================================================
 // TEST SERVER
 // =============================================================================
@@ -237,7 +239,7 @@ void main() {
     ];
 
     String readSource(String path) {
-      final file = File(path);
+      final file = moduleSource(path);
       // A clear failure beats an ArgumentError from readAsStringSync: this
       // resolves against the CWD, which `dart test` sets to the package root.
       expect(

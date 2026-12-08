@@ -1,6 +1,6 @@
 # tom_core_kernel
 
-Published on pub.dev as [`tom_core_kernel` 1.14.0](https://pub.dev/packages/tom_core_kernel).
+Published on pub.dev as [`tom_core_kernel` 1.15.0](https://pub.dev/packages/tom_core_kernel).
 
 > **Attribution.** The Tom Framework is developed by Peter Nicolai Alexis Kyaw.
 > These packages are BSD-3-Clause licensed and published on pub.dev.
@@ -23,6 +23,14 @@ Flutter. Everything layered above it (the
 [server stack](../tom_core_server/README.md), the
 [Flutter](../tom_core_flutter/README.md) /
 [UI](../tom_flutter_ui/README.md) layers) depends on the contracts defined here.
+
+The part of the kernel a user interface takes — observables, text resources,
+scopes, the authorization model, the file-transfer contract, the exception base
+and the reflector — is a package of its own,
+[`tom_core_kernel_base`](../tom_core_kernel_base/README.md), which the kernel
+depends on and re-exports in full. A package that needs only those types can
+depend on it and resolves none of the kernel's token handling; everything else
+imports the kernel. The modules are documented here either way.
 
 The kernel is **reflection-aware**: it builds on
 [`tom_reflection`](../../reflection/tom_reflection/README.md) so observable
@@ -56,7 +64,7 @@ Add it from pub.dev:
 
 ```yaml
 dependencies:
-  tom_core_kernel: ^1.14.0
+  tom_core_kernel: ^1.15.0
 ```
 
 Then import the single barrel:
@@ -429,7 +437,7 @@ the common dependency of the server and Flutter layers. See the
 
 ## Status
 
-- **Version:** 1.14.0
+- **Version:** 1.15.0
 - **Tests:** run with `testkit :test` or `dart test`. No count is given: a
   count is a claim nothing checks, and every added test would be a README edit
   nobody makes. The version above is checked, because a wrong one is the claim

@@ -81,7 +81,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from gate_report import report_faults
-from gate_scope import package_dir
+from gate_scope import package_dir, read_source
 
 TOOL_DIR = Path(__file__).resolve().parent
 REPO_ROOT = TOOL_DIR.parent
@@ -331,7 +331,7 @@ def parse_declarations(root: Path) -> dict[str, Declaration]:
         if path.name.endswith((".reflection.dart", ".g.dart")):
             continue
         source = without_block_comments(without_multiline_strings(
-            path.read_text(encoding="utf-8")))
+            read_source(path)))
         current: Declaration | None = None
         header: list[str] = []
         for line in source.split("\n"):
@@ -609,7 +609,7 @@ class Package:
         path = self.module_dir(module) / file
         if not path.exists():
             return reached
-        source = without_block_comments(path.read_text(encoding="utf-8"))
+        source = without_block_comments(read_source(path))
         for directive in re.finditer(r"^(?:export|part(?!\s+of\b))\s+([^;]*);", source,
                                      re.M):
             for target in re.findall(r"'([^']+\.dart)'", directive.group(1)):
@@ -627,7 +627,7 @@ class Package:
         for file in files:
             path = self.module_dir(module) / file
             if path.exists():
-                names |= scan(path.read_text(encoding="utf-8"))
+                names |= scan(read_source(path))
         return names
 
 

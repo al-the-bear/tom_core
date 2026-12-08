@@ -18,6 +18,7 @@ unique across the two repositories, which is what makes that unambiguous.
 from __future__ import annotations
 
 import os
+import re
 from pathlib import Path
 
 TOOL_DIR = Path(__file__).resolve().parent
@@ -125,4 +126,77 @@ def tracked_files(*pathspecs: str) -> list[Path]:
         if out.returncode != 0:
             continue
         found += [root / p for p in out.stdout.split("\0") if p]
+    return found
+
+
+#: A library that only forwards to another package's file: one `export` of a
+#: `package:<name>/src/...` URI, and nothing else but comments.
+_FORWARD = re.compile(r"^export\s+'package:(\w+)/(src/[^']+)';\s*$", re.M)
+
+
+def forwarded_to(path: Path) -> Path | None:
+    """The file [path] forwards to, when it is a forwarding library; else
+    None.
+
+    tom_core_kernel keeps a file at each path whose code moved to
+    tom_core_kernel_base, so the library keeps its URI; the declarations are in
+    the base. A gate that reads a module's declarations reads them through
+    [module_source], which follows such a file to the one holding them."""
+    try:
+        text = Path(path).read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return None
+    code = [line for line in text.splitlines()
+            if line.strip() and not line.lstrip().startswith("//")]
+    if len(code) != 1:
+        return None
+    match = _FORWARD.match(code[0])
+    if match is None:
+        return None
+    target = package_dir(match.group(1)) / "lib" / match.group(2)
+    return target if target.is_file() else None
+
+
+def module_source(path: Path) -> Path:
+    """The file holding the declarations of [path]: the file a forwarding
+    library forwards to, else [path] itself."""
+    return forwarded_to(path) or Path(path)
+
+
+def read_source(path: Path) -> str:
+    """The text of [module_source] of [path]."""
+    return module_source(path).read_text(encoding="utf-8", errors="replace")
+
+
+#: Packages whose modules' code partly lives in another package: the modules
+#: tom_core_kernel documents keep their readme, guide, API summary and examples
+#: in the kernel while part of their code (and its unit tests) moved to
+#: tom_core_kernel_base, the kernel's slim base.
+CODE_ELSEWHERE: dict[str, tuple[str, ...]] = {
+    "tom_core_kernel": ("tom_core_kernel_base",),
+}
+
+#: The package documenting each package of [CODE_ELSEWHERE]'s values.
+DOCUMENTED_BY: dict[str, str] = {
+    other: package
+    for package, others in CODE_ELSEWHERE.items()
+    for other in others
+}
+
+
+def code_counterparts(path: Path) -> list[Path]:
+    """[path] and, for a path inside a package of [CODE_ELSEWHERE], the same
+    path inside each package holding part of its code, where that exists.
+
+    `tom_core_kernel/lib/src/tombase/json` answers itself and
+    `tom_core_kernel_base/lib/src/tombase/json`: a gate asking what a kernel
+    module declares or raises reads both."""
+    found = [Path(path)]
+    relative = rel(Path(path))
+    if not relative.parts:
+        return found
+    for other in CODE_ELSEWHERE.get(relative.parts[0], ()):
+        counterpart = package_dir(other).joinpath(*relative.parts[1:])
+        if counterpart.exists():
+            found.append(counterpart)
     return found

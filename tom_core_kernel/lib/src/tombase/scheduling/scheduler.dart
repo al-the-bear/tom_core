@@ -50,6 +50,7 @@ import 'dart:math';
 import 'package:tom_basics/tom_basics.dart';
 
 import '../context/tenant_context.dart';
+import '../isolate_pooling/tenant_scoped_command.dart';
 import '../isolate_pooling/tom_worker.dart';
 import '../little_things/exception_base.dart';
 import '../metrics/metrics.dart';

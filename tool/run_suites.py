@@ -70,6 +70,7 @@ LOG_DIR = TOOL_DIR / "ztmp" / "suites"
 #: Every package that carries a suite, in build order (the order a failure in a
 #: lower package is most informative in).
 PACKAGES = (
+    "tom_core_kernel_base",
     "tom_core_kernel",
     "tom_core_server",
     "tom_core_agentic",

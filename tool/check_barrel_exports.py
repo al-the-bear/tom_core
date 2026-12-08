@@ -210,7 +210,11 @@ def audit(package: Path, faults: list[str]) -> int:
         if path.name.endswith(GENERATED):
             continue
         text = path.read_text(encoding="utf-8", errors="replace")
-        if is_barrel(text):
+        # A forwarding library keeps a moved file's URI (gate_scope.
+        # forwarded_to); it exports one file of another package and gathers
+        # nothing beside it, so it is no barrel. Its target's package is
+        # audited on its own.
+        if is_barrel(text) and gate_scope.forwarded_to(path) is None:
             barrels[path.resolve()] = text
     if not barrels:
         return 0

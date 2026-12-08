@@ -1,0 +1,40 @@
+name: tom_core_kernel_base
+description: >-
+  The part of the Tom Core kernel a user interface takes: observables, text
+  resources and their text language, scopes, the authorization model, the
+  file-transfer contract and the exception base, without the kernel's token
+  handling, HTTP client or dart:io. tom_core_kernel re-exports it.
+version: 1.0.0
+repository: https://github.com/al-the-bear/tom_core
+
+environment:
+  sdk: ^3.10.0
+
+# What the moved libraries import, and nothing else: no tom_crypto, no http of
+# its own, no dart:io (test/supply_chain_test.dart holds both).
+dependencies:
+  # The reflector and its annotations (`@tomReflector`), which the observable
+  # value types and the JSON converter are built on.
+  tom_reflection: ^1.0.2
+  # Logging, the exception base's TomBaseException, platform utilities.
+  tom_basics: ^3.5.0
+  # `@nonVirtual` on the access-control evaluation entry points.
+  meta: ^1.9.0
+  # The exception base's stack-trace rendering.
+  stack_trace: ^1.12.1
+  # The timezone-aware instants (TomDateTimestamp and the zoned types) and the
+  # text language's `zone` functions.
+  timezone: ^0.11.1
+  # The text language's number, currency, percent and date functions format
+  # with intl's locale data.
+  intl: ^0.20.2
+  # Resource files written in YAML (TomResourceHierarchy).
+  yaml: ^3.1.2
+
+dev_dependencies:
+  lints: ^6.0.0
+  test: ^1.28.0
+  path: ^1.9.0
+  build_runner: ^2.10.4
+  build: ^4.0.3
+  tom_reflection_generator: ">=1.4.0"

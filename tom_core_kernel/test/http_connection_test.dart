@@ -15,6 +15,7 @@ import 'package:test/test.dart';
 import 'package:tom_core_kernel/tom_core_kernel.dart';
 
 import 'http_connection_test.reflection.dart';
+import 'support/module_sources.dart';
 import 'support/recording_client.dart';
 
 // ============================================================================
@@ -2451,7 +2452,7 @@ void main() {
         // added later with a value already taken, which is exactly how the
         // collision arrived: the suite asserted each constant's value
         // separately and both assertions passed.
-        final source = File(
+        final source = moduleSource(
           'lib/src/tombase/http_connection/server_call_error.dart',
         ).readAsStringSync();
         final declaration = RegExp(

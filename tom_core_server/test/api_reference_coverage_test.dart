@@ -2492,9 +2492,13 @@ final Map<String, _Declaration> _declarations = _parseDeclarations(
 /// this package declare the type this heading names", and a kernel name in it
 /// would make a summary heading of `TomException` read as a class section this
 /// package owes members to.
-final Map<String, _Declaration> _kernelDeclarations = _parseDeclarations(
-  '../tom_core_kernel/lib/src/tombase',
-);
+///
+/// The kernel's modules are read in both packages that hold their code:
+/// tom_core_kernel and tom_core_kernel_base, which it re-exports.
+final Map<String, _Declaration> _kernelDeclarations = {
+  ..._parseDeclarations('../tom_core_kernel_base/lib/src/tombase'),
+  ..._parseDeclarations('../tom_core_kernel/lib/src/tombase'),
+};
 
 /// [type]'s declaration, from this package or else the kernel.
 _Declaration? _declarationOf(String type) =>
@@ -3699,7 +3703,11 @@ final RegExp _caseHump = RegExp(r'[a-z0-9][A-Z]');
 /// as missing. Prose is excluded because a dartdoc sentence mentions everything
 /// and would make the census answer "yes" to anything.
 final Set<String> _packageVocabulary = {
-  for (final root in const ['lib', '../tom_core_kernel/lib'])
+  for (final root in const [
+    'lib',
+    '../tom_core_kernel/lib',
+    '../tom_core_kernel_base/lib',
+  ])
     if (Directory(root).existsSync())
       for (final file in Directory(root).listSync(recursive: true))
         if (file is File && file.path.endsWith('.dart'))
@@ -8387,7 +8395,8 @@ class After {}
       // half that survives is the parameters the source types outright. So the
       // sentinel is what makes the silence audible.
       expect(
-        Directory('../tom_core_kernel/lib/src/tombase').existsSync(),
+        Directory('../tom_core_kernel/lib/src/tombase').existsSync() &&
+            Directory('../tom_core_kernel_base/lib/src/tombase').existsSync(),
         isTrue,
         reason:
             'the sibling package is where an inherited parameter is finally '

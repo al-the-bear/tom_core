@@ -16,7 +16,6 @@ tenant, the W3C trace and the request id a piece of work belongs to.
   - [TomContextProviders](#tomcontextproviders)
   - [TomTenantContext](#tomtenantcontext)
   - [TomTenantException](#tomtenantexception)
-  - [TomTenantScopedCommand](#tomtenantscopedcommand)
   - [TomTenantEvent](#tomtenantevent)
   - [TomTraceContext](#tomtracecontext)
   - [TomRequestId](#tomrequestid)
@@ -106,8 +105,6 @@ TomContextProviders
 TomTenantContext  (abstract final)
 TomException  (little_things)
     └── TomTenantException
-TomCommand  (isolate_pooling)
-    └── TomTenantScopedCommand
 TomTenantEvent
 
 TomTraceContext
@@ -326,33 +323,6 @@ A tenant identifier or context that cannot be used.
 ```dart
 TomTenantException(String key, String defaultUserMessage, {Map<String, Object?>? parameters})
 ```
-
-### TomTenantScopedCommand
-
-A `TomCommand` that runs `inner` inside `tenantId`'s context — wherever it
-executes, including a worker isolate the command is copied into, where the zone
-does not follow. The scheduler wraps the body of every run of a tenant in one.
-
-- **Extends:** `TomCommand`
-
-#### Constructors
-
-```dart
-TomTenantScopedCommand(String tenantId, TomCommand inner)
-```
-
-#### Properties
-
-| Property | Type | Description |
-| -------- | ---- | ----------- |
-| `tenantId` | `String` | The tenant the command runs for (final). |
-| `inner` | `TomCommand` | The work (final). |
-
-#### Methods
-
-| Method | Signature | Description |
-| ------ | --------- | ----------- |
-| `execute` | `Future<Object?> execute()` | *(override)* Runs `inner.execute()` inside `TomTenantContext.run(tenantId, …)`. |
 
 ### TomTenantEvent
 

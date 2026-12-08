@@ -1,6 +1,6 @@
 name: tom_core_kernel
 description: Core kernel library for the TOM framework containing base modules.
-version: 1.14.0
+version: 1.15.0
 repository: https://github.com/al-the-bear/tom_core
 
 # Private keys published on purpose, which pub's secret scan would otherwise
@@ -14,6 +14,13 @@ environment:
 
 # Add regular dependencies here.
 dependencies:
+  # The part of the kernel a user interface takes (observables, text
+  # resources, scopes, the authorization model, the file-transfer contract,
+  # the exception base, the reflector): moved there so a consumer of those
+  # alone resolves no token handling. The kernel re-exports all of it, and
+  # keeps a forwarding file at each moved library's old path.
+  tom_core_kernel_base:
+    path: ../tom_core_kernel_base
   tom_reflection: ^1.0.2
   # Floor 1.0.3: setCurrentEnvironment now applies its fallback unconditionally
   # — earlier it kept an already-set environment when the requested name

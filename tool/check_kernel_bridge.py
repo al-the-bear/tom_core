@@ -32,6 +32,7 @@ UI = os.path.join(CORE, 'tom_flutter_ui')
 BRIDGE = os.path.join(UI, 'lib', 'src', 'kernel_types.dart')
 
 KERNEL_PACKAGES = (
+    os.path.join(CORE, 'tom_core_kernel_base', 'lib'),
     os.path.join(CORE, 'tom_core_kernel', 'lib'),
     os.path.join(os.path.dirname(CORE), 'basics', 'tom_basics', 'lib'),
     os.path.join(os.path.dirname(CORE), 'basics', 'tom_crypto', 'lib'),

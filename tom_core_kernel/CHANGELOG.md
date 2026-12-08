@@ -1,3 +1,26 @@
+## 1.15.0
+
+### Changed
+
+- **The part a user interface takes moved to `tom_core_kernel_base`**, which
+  the kernel now depends on and re-exports in full: the observables, the text
+  resources and their text language, the scopes, the authorization model of
+  `security/` with the access controls and principals it evaluates, the
+  file-transfer value types and `TomFileTransferClient`, the exception base
+  with `TomServerCallError`, the reflector and annotations, the JSON
+  converter, the tenant context and the timezone-aware instants (34
+  libraries). A package that imports the kernel sees the same types: every
+  moved library keeps a forwarding file at its old path, so generated
+  `*.reflection.dart` files and other packages' imports compile unchanged. A
+  package that needs only these types can depend on `tom_core_kernel_base`
+  and resolves no `tom_crypto`, `pointycastle`, `asn1lib` or
+  `dart_jsonwebtoken`. The moved libraries' tests moved with them.
+- `TomTenantScopedCommand` moved from `context/tenant_context.dart` to
+  `isolate_pooling/tenant_scoped_command.dart`: the tenant context is part
+  of what a user interface takes, the worker pool it sends commands to is
+  not, and the import between them put the whole pool (and `dart:isolate`)
+  under every user of the context. Still exported from the barrel.
+
 ## 1.14.0
 
 ### Added

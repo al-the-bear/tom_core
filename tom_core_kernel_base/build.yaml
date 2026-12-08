@@ -1,0 +1,15 @@
+# Build configuration for tom_core_kernel_base
+#
+# Reflection generator configuration for the tests that reflect their own
+# fixtures.
+
+targets:
+  $default:
+    builders:
+      tom_reflection_generator:reflection_generator:
+        generate_for:
+          - test/json_protection_test.dart
+          - test/little_things_test.dart
+          - test/observable_test.dart
+          - test/reflection_test.dart
+          - test/resources_test.dart

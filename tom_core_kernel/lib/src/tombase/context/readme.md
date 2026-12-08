@@ -47,7 +47,6 @@ written in. `tom_core_server` provides the OpenTelemetry tracer;
 | `TomZoneValues` | Backing store keyed into the zone alongside the context. |
 | `TomTenantContext` | The current tenant in the zone: `currentId`, `run`, `require`, `validate`, `qualify`. |
 | `TomTenantException` | `tenancy.id.invalid` / `tenancy.context.missing`. |
-| `TomTenantScopedCommand` | Runs a `TomCommand` inside a tenant wherever it executes, a worker isolate included. |
 | `TomTenantEvent` | An event-triggered job's event, naming the tenant the run belongs to. |
 | `TomTraceContext` | The W3C trace and span in the zone: `parse` a `traceparent` (`null` when invalid) and its `tracestate` (`validTraceState`), `newRoot`, `child`, `traceparent`, `headers`, `current`, `run`. |
 | `TomRequestId` | The id of the current unit of work in the zone: `TomRequestId()` (a v4 UUID), `of`, `tryOf`, `isValid`, `value`, `current`, `run`, `runRoot` (optionally the first span of its trace: `spanName`, `spanKind`, `spanAttributes`), `runChild`. |

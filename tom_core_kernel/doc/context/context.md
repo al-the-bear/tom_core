@@ -70,7 +70,6 @@ all when it installs none: see [Tracing](#tracing).
 | `TomContextProviders` | class | Static accessors for the ambient providers (organization, application, …). |
 | `TomTenantContext` | abstract final class | The current tenant, held in the zone: `currentId`, `run`, `require`, `validate`, `qualify`, `idPattern`. |
 | `TomTenantException` | class | A tenant id that cannot be used, or a tenant's work with no tenant in context. |
-| `TomTenantScopedCommand` | class | A `TomCommand` that runs its inner command inside a tenant, wherever it executes. |
 | `TomTenantEvent` | class | An event for an event-triggered job, carrying the tenant it was raised for. |
 | `TomTraceContext` | class | The W3C trace and span the current zone's work belongs to: `parse`, `newRoot`, `child`, `traceparent`, `traceState`, `headers`, `current`, `run`. |
 | `TomRequestId` | final class | The id of the current unit of work — a request, a job run, a socket message: `of`, `tryOf`, `isValid`, `value`, `current`, `run`, `runRoot`, `runChild`. |
@@ -665,7 +664,7 @@ TomTenantContext.qualify('alice');           // alice
 Work that leaves the request carries the tenant explicitly. A `TomJobRun`
 records its `tenant`, and the scheduler runs the run's body back inside it: the
 body factory runs in the tenant's zone, and the command it returns is wrapped in
-a `TomTenantScopedCommand`, which re-enters the tenant when it executes — in a
+a `TomTenantScopedCommand` (`isolate_pooling`), which re-enters the tenant when it executes — in a
 worker isolate too, where the zone does not follow but the command, copied
 across, does.
 
@@ -1126,6 +1125,5 @@ than a `!`.
 | `dart:async` | dart | every file | `Future`, and `runZoned` for `TomTraceContext.run`, `TomTracing.within` and `TomTracing.untraced` |
 | `dart:collection` | dart | `execution_context.dart` | `UnmodifiableMapView`, the read-only view `contextMap` hands out |
 | `dart:math` | dart | `request_id.dart`, `trace_context.dart` | `Random.secure`, the source of new trace and span ids and of a new request id's UUID |
-| [isolate_pooling](../isolate_pooling/isolate_pooling.md) | module | `tenant_context.dart` | `TomCommand`, which `TomTenantScopedCommand` extends so a tenant survives an isolate hop |
 | [little_things](../little_things/little_things.md) | module | `execution_context.dart`, `tenant_context.dart` | `getFromCurrentZone`, the zone lookup the context installs itself for, and `TomException`, the base of `TomTenantException` |
 | [security](../security/security.md) | module | `execution_context.dart` | `TomPrincipal` for authenticated user context |

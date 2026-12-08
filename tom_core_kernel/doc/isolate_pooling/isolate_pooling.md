@@ -51,6 +51,7 @@ The isolate pooling module provides a robust framework for managing Dart isolate
 | `TomWorkerContext` | class | Per-worker isolate context/bootstrap. |
 | `TomExecutor` | abstract class | Executes a command inside a worker. |
 | `TomCommand` | abstract class | A unit of work sent to a worker. |
+| `TomTenantScopedCommand` | class | A `TomCommand` that runs its inner command inside a tenant, wherever it executes. |
 | `TomWorkerException` | class | Worker failure (extends `TomException`). |
 | `TomWorkerDiedException` | class | Exception used to fail a command whose worker isolate died mid-flight. |
 
@@ -855,12 +856,13 @@ surface, or the dartdoc in `lib/src/tombase/isolate_pooling/tom_worker.dart`.
 
 | Dependency | Kind | Imported by | For |
 | ---------- | ---- | ----------- | --- |
-| `dart:async` | dart | every file | `Completer`, `Future`, `Timer`, `unawaited` |
-| `dart:collection` | dart | every file | `UnmodifiableListView` |
-| `dart:isolate` | dart | every file | directly, which is what makes the module native-only |
-| `meta` | package | every file | `@visibleForTesting` only; no runtime behaviour |
-| `tom_basics` | package | every file | `tomLog`, at `trace` for the dispatch loop and `warn` / `error` for a worker that died |
-| [little_things](../little_things/little_things.md) | module | every file | `TomException`, the base of `TomWorkerException` and `TomWorkerDiedException`, and `tomPrintStackTrace` for reporting a failure raised inside a worker isolate |
+| `dart:async` | dart | `tom_worker.dart` | `Completer`, `Future`, `Timer`, `unawaited` |
+| `dart:collection` | dart | `tom_worker.dart` | `UnmodifiableListView` |
+| `dart:isolate` | dart | `tom_worker.dart` | directly, which is what makes the module native-only |
+| `meta` | package | `tom_worker.dart` | `@visibleForTesting` only; no runtime behaviour |
+| `tom_basics` | package | `tom_worker.dart` | `tomLog`, at `trace` for the dispatch loop and `warn` / `error` for a worker that died |
+| [context](../context/context.md) | module | `tenant_scoped_command.dart` | `TomTenantContext.run`, the tenant `TomTenantScopedCommand` runs its inner command in |
+| [little_things](../little_things/little_things.md) | module | `tom_worker.dart` | `TomException`, the base of `TomWorkerException` and `TomWorkerDiedException`, and `tomPrintStackTrace` for reporting a failure raised inside a worker isolate |
 
 - **Runtime Module**: `TomEnvironment` and `TomPlatform`, carried in a
   `TomWorkerContext` for the application's own isolate-side setup to read — see

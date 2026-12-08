@@ -60,7 +60,6 @@ declarations are omitted.
 | `tomExecutionContext` | var | Pre-wired execution context (reassignable). |
 | `TomTenantContext` | abstract final class | The current tenant — an isolation boundary, not an organization — held in the zone. |
 | `TomTenantException` | class | Invalid tenant id or missing tenant context (extends `TomException`). |
-| `TomTenantScopedCommand` | class | A `TomCommand` that runs its inner command inside a tenant, across isolates too. |
 | `TomTenantEvent` | class | An event for an event-triggered job, carrying its tenant. |
 | `TomTraceContext` | class | The W3C trace and span the current zone's work belongs to; parses and renders `traceparent` and carries `tracestate`. |
 | `TomRequestId` | final class | The id of the current unit of work — a request, a job run, a socket message — that every log line, server exception and audit entry of it names. |
@@ -138,6 +137,7 @@ declarations are omitted.
 | `TomCreatorChannel` | abstract interface class | The worker-to-creator back-channel; `current` is the running isolate's. |
 | `TomWorkerContext` | class | Per-worker isolate context/bootstrap. |
 | `TomExecutor` | abstract class | Executes a command inside a worker. |
+| `TomTenantScopedCommand` | class | A `TomCommand` that runs its inner command inside a tenant, across isolates too. |
 | `TomCommand` | abstract class | A unit of work sent to a worker. |
 | `TomWorkerException` | class | Worker failure (extends `TomException`). |
 | `TomWorkerDiedException` | class | Exception used to fail a command whose worker isolate died mid-flight. |

@@ -37,6 +37,7 @@ export 'src/tombase/http_connection/resilience.dart';
 export 'src/tombase/http_connection/httpmethods.dart';
 export 'src/tombase/http_connection/mimetypes.dart';
 export 'src/tombase/http_connection/headers.dart';
+export 'src/tombase/isolate_pooling/tenant_scoped_command.dart';
 export 'src/tombase/isolate_pooling/tom_worker.dart';
 export 'src/tombase/json/json_serializable.dart';
 export 'src/tombase/json/map_merge_and_process.dart';

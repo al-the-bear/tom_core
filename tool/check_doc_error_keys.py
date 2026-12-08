@@ -468,9 +468,10 @@ def audit_package(path: Path, text: str) -> Report | None:
         return None
 
     roots = [
-        package / folder
+        root
         for folder in PACKAGE_SOURCE_FOLDERS
         if (package / folder).is_dir()
+        for root in gate_scope.code_counterparts(package / folder)
     ]
     families = raised_families(roots)
     if not families:
@@ -513,10 +514,10 @@ def audit_prose(guide: Path, module: Path, project: Path) -> Report | None:
     over a whole document. Returns None when the module raises nothing: a module
     with no error vocabulary owes its guide no mention of one.
     """
-    families = raised_families([module])
+    families = raised_families(gate_scope.code_counterparts(module))
     if not families:
         return None
-    keys, _ = census([project], families)
+    keys, _ = census(gate_scope.code_counterparts(project), families)
     if not keys:
         return None
 
@@ -571,12 +572,17 @@ def raises_in(package: Path) -> dict[str, str]:
 
 
 def named_by_tests(package: Path) -> set[str]:
-    """Every key-shaped token some test of `package` names."""
-    tests = package / "test"
-    if not tests.is_dir():
-        return set()
+    """Every key-shaped token some test of `package` names, or of the package
+    documenting it (`gate_scope.DOCUMENTED_BY`), whose suite tests it through
+    the re-export."""
+    suites = [package / "test"]
+    documenting = gate_scope.DOCUMENTED_BY.get(package.name)
+    if documenting is not None:
+        suites.append(gate_scope.package_dir(documenting) / "test")
     return {
         key
+        for tests in suites
+        if tests.is_dir()
         for path in tests.rglob("*_test.dart")
         for key in named_in(path.read_text(encoding="utf-8", errors="replace"))
     }

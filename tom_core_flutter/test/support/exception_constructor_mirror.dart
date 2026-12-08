@@ -33,10 +33,12 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 
 /// The kernel constructor every client exception in this package ultimately
-/// forwards to. A path dependency (`pubspec.yaml`), so this relative path is as
-/// stable as the package layout itself.
+/// forwards to, declared in tom_core_kernel_base, which tom_core_kernel
+/// re-exports. The kernel is a path dependency (`pubspec.yaml`) and takes the
+/// base by path beside it, so this relative path is as stable as the package
+/// layout itself.
 const kernelExceptionPath =
-    '../tom_core_kernel/lib/src/tombase/little_things/exception_base.dart';
+    '../tom_core_kernel_base/lib/src/tombase/little_things/exception_base.dart';
 
 /// The parameter lines of [name]'s constructor, from `(` to the `})` or `)`
 /// that closes the list.

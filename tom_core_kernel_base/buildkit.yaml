@@ -1,0 +1,7 @@
+# yaml-language-server: $schema=../../../../../../../.tom/json-schema/buildkit/buildkit.schema.json
+# buildkit configuration of tom_core_kernel_base
+
+project_id: TCKBS
+natures: [tom-framework]
+description: >-
+  The slim part of the Tom Core kernel a user interface takes

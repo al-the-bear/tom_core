@@ -27,6 +27,8 @@ import 'dart:io';
 
 import 'package:test/test.dart';
 
+import 'support/module_sources.dart';
+
 /// Modules the package barrel exports that ship no `readme.md`.
 ///
 /// Empty, and the second test below keeps it that way in both directions: a
@@ -64,8 +66,8 @@ Map<String, List<String>> _filesByModule() {
 
 /// Every public type declared in [files].
 Set<String> _publicTypes(List<String> files) => {
-  for (final path in files.where((p) => File(p).existsSync()))
-    for (final match in _declaration.allMatches(File(path).readAsStringSync()))
+  for (final file in files.map(moduleSource).where((f) => f.existsSync()))
+    for (final match in _declaration.allMatches(file.readAsStringSync()))
       if (!match.group(1)!.startsWith('_')) match.group(1)!,
 };
 

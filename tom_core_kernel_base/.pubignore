@@ -1,0 +1,16 @@
+# Files kept in the repository but not shipped in the published archive.
+#
+# With a .pubignore present pub no longer reads .gitignore, so the lines that
+# file needs are repeated here first.
+.dart_tool/
+pubspec.lock
+
+# It imports the formatting guard in tom_ai/core/tool.
+test/formatting_test.dart
+# They read the modules' documents in tom_core_kernel beside this package.
+test/serialized_form_is_not_rebuilt_test.dart
+test/serialized_form_no_trailing_space_test.dart
+test/timezone_throw_contract_test.dart
+test/timezoned_dependency_table_test.dart
+test/timezoned_platform_selection_test.dart
+test/timezoned_shared_members_test.dart

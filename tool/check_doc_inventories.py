@@ -514,7 +514,7 @@ def declared_types(folder: Path) -> set[str]:
     """
     names: set[str] = set()
     for source in sorted(folder.rglob("*.dart")):
-        text = source.read_text(encoding="utf-8", errors="replace")
+        text = gate_scope.read_source(source)
         names |= {m.group(1) for m in DECLARATION.finditer(text)}
     return names
 
@@ -592,8 +592,11 @@ LIB_FILE = re.compile(r"`([\w.]+\.dart)`\s+(?:is\s+)?(" + NUMBER + r")\b")
 
 
 def line_count(path: Path) -> int:
-    """Count lines the way ``wc -l`` does -- the tool the numbers came from."""
-    return path.read_text(encoding="utf-8", errors="replace").count("\n")
+    """Count lines the way ``wc -l`` does -- the tool the numbers came from.
+
+    A forwarding library (`gate_scope.forwarded_to`) counts as the file it
+    forwards to: a document measures the module's code, wherever it lives."""
+    return gate_scope.read_source(path).count("\n")
 
 
 def rewrite_groups(match: re.Match[str], values: dict[int, str]) -> tuple[int, int, str]:

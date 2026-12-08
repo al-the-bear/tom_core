@@ -799,7 +799,14 @@ packages:
       path: "../../tom_core_kernel"
       relative: true
     source: path
-    version: "1.14.0"
+    version: "1.15.0"
+  tom_core_kernel_base:
+    dependency: transitive
+    description:
+      path: "../../tom_core_kernel_base"
+      relative: true
+    source: path
+    version: "1.0.0"
   tom_crypto:
     dependency: transitive
     description:

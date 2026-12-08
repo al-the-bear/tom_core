@@ -16,13 +16,15 @@ executors, and load-balancing worker pools.
   - [TomWorkerContext](#tomworkercontext)
   - [TomWorker](#tomworker)
   - [TomWorkerPool](#tomworkerpool)
+  - [TomTenantScopedCommand](#tomtenantscopedcommand)
   - [TomCommandDispatcher](#tomcommanddispatcher)
   - [TomCreatorChannel](#tomcreatorchannel)
 - [Global Functions and Constants](#global-functions-and-constants)
 
 ## Overview
 
-Source: `lib/src/tombase/isolate_pooling/tom_worker.dart`.
+Source: `lib/src/tombase/isolate_pooling/tom_worker.dart`,
+`lib/src/tombase/isolate_pooling/tenant_scoped_command.dart`.
 
 The Isolate Pooling module manages Dart isolates for parallel processing.
 `TomWorker` spawns a worker isolate and manages bidirectional communication with
@@ -66,6 +68,7 @@ TomException  (kernel)
 TomExecutor
 
 TomCommand
+    └── TomTenantScopedCommand
 
 TomWorkerContext
 
@@ -319,6 +322,33 @@ run:
    it through mechanism 1.
 
 A failed in-flight command is deliberately **not** re-dispatched.
+
+### TomTenantScopedCommand
+
+A `TomCommand` that runs `inner` inside `tenantId`'s context (`TomTenantContext`, `context` module) — wherever it
+executes, including a worker isolate the command is copied into, where the zone
+does not follow. The scheduler (`scheduling`) wraps the body of every run of a tenant in one.
+
+- **Extends:** `TomCommand`
+
+#### Constructors
+
+```dart
+TomTenantScopedCommand(String tenantId, TomCommand inner)
+```
+
+#### Properties
+
+| Property | Type | Description |
+| -------- | ---- | ----------- |
+| `tenantId` | `String` | The tenant the command runs for (final). |
+| `inner` | `TomCommand` | The work (final). |
+
+#### Methods
+
+| Method | Signature | Description |
+| ------ | --------- | ----------- |
+| `execute` | `Future<Object?> execute()` | *(override)* Runs `inner.execute()` inside `TomTenantContext.run(tenantId, …)`. |
 
 ### TomCommandDispatcher
 
