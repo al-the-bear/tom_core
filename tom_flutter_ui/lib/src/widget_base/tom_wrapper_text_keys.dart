@@ -424,7 +424,7 @@ const Map<String, List<TomTextKey>> tomWrapperTextKeys = {
   ],
   'TomDropdownMenuFormField': [
     TomTextKey('helper', TomTextKeyKind.text, TomTextKeyPresence.optional),
-    TomTextKey('hint', TomTextKeyKind.text, TomTextKeyPresence.required),
+    TomTextKey('hint', TomTextKeyKind.text, TomTextKeyPresence.optional),
     TomTextKey('label', TomTextKeyKind.text, TomTextKeyPresence.required),
   ],
   'TomDropdownMenuItem': [],
@@ -536,7 +536,7 @@ const Map<String, List<TomTextKey>> tomWrapperTextKeys = {
       TomTextKeyKind.text,
       TomTextKeyPresence.required,
     ),
-    TomTextKey('hint', TomTextKeyKind.text, TomTextKeyPresence.required),
+    TomTextKey('hint', TomTextKeyKind.text, TomTextKeyPresence.optional),
     TomTextKey('label', TomTextKeyKind.text, TomTextKeyPresence.required),
   ],
   'TomInteractiveViewer': [],

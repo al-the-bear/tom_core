@@ -533,7 +533,7 @@ const String tomFlutterUiTextKeysJson = r'''
       {
         "suffix": "hint",
         "kind": "text",
-        "presence": "required"
+        "presence": "optional"
       },
       {
         "suffix": "label",
@@ -713,7 +713,7 @@ const String tomFlutterUiTextKeysJson = r'''
       {
         "suffix": "hint",
         "kind": "text",
-        "presence": "required"
+        "presence": "optional"
       },
       {
         "suffix": "label",

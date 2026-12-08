@@ -356,6 +356,55 @@ void main() {
       );
       expect(find.text('size.helper'), findsNothing);
     });
+
+    testWidgets('tccd1-27: TomDropdownMenuFormField with a label and no hint '
+        'resource shows no hint', (tester) async {
+      install({
+        'size': {'label': 'Size'},
+      });
+      await tester.pumpWidget(
+        _host(
+          TomDropdownMenuFormField<int>(
+            tomId: 'size',
+            dropdownMenuEntries: const [
+              DropdownMenuEntry(value: 1, label: 'One'),
+            ],
+          ),
+        ),
+      );
+      expect(find.text('Size'), findsWidgets);
+      expect(find.text('size.hint'), findsNothing);
+    });
+
+    testWidgets('tccd1-28: TomInputDatePickerFormField without a hint '
+        "resource shows Flutter's localized date format", (tester) async {
+      install({
+        'due': {
+          'label': 'Due',
+          'errorFormat': 'Not a date',
+          'errorInvalid': 'Out of range',
+        },
+      });
+      await tester.pumpWidget(
+        _host(
+          TomInputDatePickerFormField(
+            tomId: 'due',
+            initialDate: DateTime(2026, 1, 1),
+            firstDate: DateTime(2020),
+            lastDate: DateTime(2030),
+          ),
+        ),
+      );
+      final decoration = tester
+          .widget<TextField>(find.byType(TextField))
+          .decoration!;
+      expect(decoration.labelText, 'Due');
+      expect(decoration.hintText, isNot('due.hint'));
+      expect(
+        decoration.hintText,
+        const DefaultMaterialLocalizations().dateHelpText,
+      );
+    });
   });
 
   group('tccd1: one text, one key', () {

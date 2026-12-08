@@ -1,3 +1,15 @@
+## 1.14.0
+
+### Changed
+
+- **Every labelled field's `hint` is optional.** `TomDropdownMenuFormField`
+  and `TomInputDatePickerFormField` read `<path>.hint` only when the resource
+  exists (`TomCtr.textOrNull`), as `TomTextField`, `TomTextFormField` and
+  `TomDropdownMenu` do since 1.13.0. A dropdown without a hint resource shows
+  no placeholder instead of `<path>.hint`; a date input shows Flutter's own
+  localized date format (`MaterialLocalizations.dateHelpText`). The text-key
+  catalogue marks both hints optional.
+
 ## 1.13.0
 
 ### Changed

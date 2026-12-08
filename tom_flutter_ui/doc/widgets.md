@@ -336,7 +336,7 @@ the field anatomy, and are not part of this table.
 | `TomDropdownButtonFormField` | `label` | — |
 | `TomDropdownMenu` | `label` | `error`, `helper`, `hint` |
 | `TomDropdownMenuEntry` | `label` | — |
-| `TomDropdownMenuFormField` | `hint`, `label` | `helper` |
+| `TomDropdownMenuFormField` | `label` | `helper`, `hint` |
 | `TomElevatedButton` | `label` | — |
 | `TomExpanded` | `child.label` | `child.semanticsLabel` (semantics) |
 | `TomExpansionTile` | `label` | — |
@@ -352,7 +352,7 @@ the field anatomy, and are not part of this table.
 | `TomImage` | `alt` (semantics) | — |
 | `TomImageIcon` | `semanticLabel` (semantics) | — |
 | `TomInputChip` | `label` | `deleteButtonTooltipMessage`, `tooltip` |
-| `TomInputDatePickerFormField` | `errorFormat`, `errorInvalid`, `hint`, `label` | — |
+| `TomInputDatePickerFormField` | `errorFormat`, `errorInvalid`, `label` | `hint` |
 | `TomLicensePage` | — | `applicationLegalese`, `applicationName`, `applicationVersion` |
 | `TomLinearProgressIndicator` | `label` (semantics) | `semanticsLabel` (semantics), `semanticsValue` (semantics) |
 | `TomListTile` | `label` | `subtitle` |

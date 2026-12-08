@@ -1568,11 +1568,10 @@ class TomInputDatePickerFormField extends TomInputBase {
         (resolveFromResources
             ? TomCtr.textOrFail(basePath, 'label', params: params)
             : null);
+    // The hint is optional: without a resource Flutter shows its own
+    // localized date format (`MaterialLocalizations.dateHelpText`).
     _resolvedHintText =
-        fieldHintText ??
-        (resolveFromResources
-            ? TomCtr.textOrFail(basePath, 'hint', params: params)
-            : null);
+        fieldHintText ?? TomCtr.textOrNull(basePath, 'hint', params);
     _resolvedErrorFormat =
         errorFormatText ??
         (resolveFromResources
@@ -1953,11 +1952,9 @@ class TomDropdownMenuFormField<T> extends TomInputBase {
        validator = ScopeCapture(scope: scope).wrap1n(validator) {
     _resolvedLabel =
         label ?? TomCtr.textOrFail(basePath, 'label', params: params);
-    _resolvedHint =
-        hintText ??
-        (tomId != null
-            ? TomCtr.textOrFail(basePath, 'hint', params: params)
-            : null);
+    // A labelled field shows a hint only when one is given or its resource
+    // exists: the label already says what to choose.
+    _resolvedHint = hintText ?? TomCtr.textOrNull(basePath, 'hint', params);
     // A helper text is shown only when one is given or its resource exists;
     // a missing helper resource leaves the field without one.
     _resolvedHelper =

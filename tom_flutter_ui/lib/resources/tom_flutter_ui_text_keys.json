@@ -526,7 +526,7 @@
       {
         "suffix": "hint",
         "kind": "text",
-        "presence": "required"
+        "presence": "optional"
       },
       {
         "suffix": "label",
@@ -706,7 +706,7 @@
       {
         "suffix": "hint",
         "kind": "text",
-        "presence": "required"
+        "presence": "optional"
       },
       {
         "suffix": "label",

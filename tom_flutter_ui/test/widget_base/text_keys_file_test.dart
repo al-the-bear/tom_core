@@ -30,7 +30,7 @@ String _copySource(String json) =>
     '\n'
     '/// tom_flutter_ui\'s text-key catalogue as data, for a package that\n'
     '/// resolves no tom_flutter_ui (see `TextKeyCatalogue.bundled`).\n'
-    "const String tomFlutterUiTextKeysJson = r'''\n${json}''';\n";
+    "const String tomFlutterUiTextKeysJson = r'''\n$json''';\n";
 
 Map<String, Object?> _catalogue(Map<String, List<TomTextKey>> keys) => {
   for (final entry
