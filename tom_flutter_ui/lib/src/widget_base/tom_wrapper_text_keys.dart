@@ -416,7 +416,7 @@ const Map<String, List<TomTextKey>> tomWrapperTextKeys = {
   'TomDropdownMenu': [
     TomTextKey('error', TomTextKeyKind.text, TomTextKeyPresence.optional),
     TomTextKey('helper', TomTextKeyKind.text, TomTextKeyPresence.optional),
-    TomTextKey('hint', TomTextKeyKind.text, TomTextKeyPresence.required),
+    TomTextKey('hint', TomTextKeyKind.text, TomTextKeyPresence.optional),
     TomTextKey('label', TomTextKeyKind.text, TomTextKeyPresence.required),
   ],
   'TomDropdownMenuEntry': [
@@ -832,7 +832,9 @@ const Map<String, List<TomTextKey>> tomWrapperTextKeys = {
     TomTextKey('label', TomTextKeyKind.text, TomTextKeyPresence.required),
     TomTextKey('subtitle', TomTextKeyKind.text, TomTextKeyPresence.optional),
   ],
-  'TomTab': [],
+  'TomTab': [
+    TomTextKey('text', TomTextKeyKind.text, TomTextKeyPresence.required),
+  ],
   'TomTabBar': [],
   'TomTabBarView': [],
   'TomTabPageSelector': [],
@@ -858,7 +860,7 @@ const Map<String, List<TomTextKey>> tomWrapperTextKeys = {
   ],
   'TomTextField': [
     TomTextKey('helper', TomTextKeyKind.text, TomTextKeyPresence.optional),
-    TomTextKey('hint', TomTextKeyKind.text, TomTextKeyPresence.required),
+    TomTextKey('hint', TomTextKeyKind.text, TomTextKeyPresence.optional),
     TomTextKey('label', TomTextKeyKind.text, TomTextKeyPresence.required),
     TomTextKey(
       'obscuringCharacter',
@@ -875,7 +877,7 @@ const Map<String, List<TomTextKey>> tomWrapperTextKeys = {
   ],
   'TomTextFormField': [
     TomTextKey('helper', TomTextKeyKind.text, TomTextKeyPresence.optional),
-    TomTextKey('hint', TomTextKeyKind.text, TomTextKeyPresence.required),
+    TomTextKey('hint', TomTextKeyKind.text, TomTextKeyPresence.optional),
     TomTextKey(
       'initialValue',
       TomTextKeyKind.text,

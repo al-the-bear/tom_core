@@ -1095,19 +1095,23 @@ class TomBreadcrumb extends TomNavigationBase {
 /// **StatelessWidget pattern:**
 /// - Override `build()`, check visibility, apply readonly, delegate to super
 ///
+/// With a [tomId] and neither `text` nor `child`, the caption is read when
+/// the tab is constructed, from `<path>.text` (required: a missing resource
+/// shows the key). A given `text` or `child` wins and nothing is read, so the
+/// tab never passes both to [Tab].
+///
 /// ```dart
 /// TabBar(
 ///   tabs: [
-///     TomTab(tomId: 'home', text: 'Home'),
-///     TomTab(tomId: 'settings', text: 'Settings'),
+///     TomTab(tomId: 'homeTab'),                 // reads homeTab.text
+///     TomTab(tomId: 'settingsTab', text: 'Settings'),
 ///   ],
 /// )
 /// ```
 class TomTab extends Tab with TomWidgetMixin {
   /// Creates a Tom Tab.
   ///
-  /// Requires [tomId] for authorization and resource resolution.
-  /// At least one of [text], [icon], or [child] must be non-null.
+  /// At least one of [text], [icon], [child] or [tomId] must be non-null.
   TomTab({
     this.tomId,
     this.params,
@@ -1116,12 +1120,23 @@ class TomTab extends Tab with TomWidgetMixin {
     this.authorizer,
     this.uiStateController,
     super.key,
-    super.text,
+    String? text,
     super.icon,
     super.iconMargin,
     super.height,
     super.child,
-  }) : basePath = TomCtr.resolvePath(tomId, scope) {
+  }) : basePath = TomCtr.resolvePath(tomId, scope),
+       super(
+         text:
+             text ??
+             (child == null && tomId != null
+                 ? TomCtr.textOrFail(
+                     TomCtr.resolvePath(tomId, scope),
+                     'text',
+                     params: params,
+                   )
+                 : null),
+       ) {
     TomObservedParams.report(params);
   }
 
@@ -1154,13 +1169,11 @@ class TomTab extends Tab with TomWidgetMixin {
     final hidden = checkHidden();
     if (hidden != null) return hidden;
 
-    final resolvedText = text ?? (tomId != null ? getText('text') : null);
-
     return applyAuthState(
       context,
       Tab(
         key: key,
-        text: resolvedText,
+        text: text,
         icon: icon,
         iconMargin: iconMargin,
         height: height,

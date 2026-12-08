@@ -1,3 +1,21 @@
+## 1.13.0
+
+### Changed
+
+- **A labelled field's `hint` is optional.** `TomTextField`,
+  `TomTextFormField` and `TomDropdownMenu` read `<path>.hint` only when the
+  resource exists (`TomCtr.textOrNull`); a missing one leaves the field
+  without a placeholder instead of showing `<path>.hint`. The hint stays
+  required where it is the only caption: a search box (`tomId` ending in
+  `SearchField`), `TomCupertinoTextField` and `TomDropdownButton`. The
+  text-key catalogue (`tomWrapperTextKeys`, `tom_flutter_ui_text_keys.json`)
+  says so.
+- **`TomTab` reads its caption.** With a `tomId` and neither `text` nor
+  `child`, it reads `<path>.text` when constructed (required: a missing
+  resource shows the key); a given `text` or `child` wins and nothing is
+  read. It used to read the text in `build`, also beside a `child`, which
+  `Tab` refuses. The catalogue lists `TomTab: text (required)`.
+
 ## 1.12.0
 
 ### Added

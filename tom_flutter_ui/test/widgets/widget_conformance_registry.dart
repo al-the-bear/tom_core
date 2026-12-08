@@ -1043,7 +1043,7 @@ final Map<String, TomWidgetFactory> widgetConformanceRegistry = {
       TomSwitch(tomId: id, params: p, scope: s, value: false),
   'TomSwitchListTile': (id, s, [p]) =>
       TomSwitchListTile(tomId: id, params: p, scope: s, value: false),
-  'TomTab': (id, s, [p]) => TomTab(tomId: id, params: p, scope: s, text: 'x'),
+  'TomTab': (id, s, [p]) => TomTab(tomId: id, params: p, scope: s),
   'TomTabBar': (id, s, [p]) =>
       TomTabBar(tomId: id, params: p, scope: s, tabs: const <Widget>[]),
   'TomTabBarView': (id, s, [p]) =>

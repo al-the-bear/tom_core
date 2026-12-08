@@ -280,10 +280,14 @@ into its slot when no child is given.
 Not read from resources, by design: a text field's counter (Flutter writes the
 character count there) and its error text (what validation reports).
 
+A `TomTab` reads its `text` only when it has neither a `text` nor a `child`:
+`Tab` takes one of the two, so a given one wins and nothing is read.
+
 A text field whose element is a search box — its `tomId`'s last segment ends
 in `SearchField`, as in `TomTextField(tomId: 'querySearchField')` — reads its
-`hint` (required) and no `label`, and shows no label even when the resource
-file holds one. Such element-kind variants are in
+`hint`, required there since it is the field's only caption, and no `label`,
+and shows no label even when the resource file holds one. A labelled field's
+`hint` is optional: the label says what goes in. Such element-kind variants are in
 `tomWrapperTextKeysBySuffix` (`wrappersBySuffix` in the data file), and
 `tomWrapperTextKeysFor(wrapper, tomId: ...)` answers the keys for a given id;
 the table lists the default keys.
@@ -330,7 +334,7 @@ the field anatomy, and are not part of this table.
 | `TomDrawer` | `label` (semantics) | `semanticLabel` (semantics) |
 | `TomDropdownButton` | `hint` | — |
 | `TomDropdownButtonFormField` | `label` | — |
-| `TomDropdownMenu` | `hint`, `label` | `error`, `helper` |
+| `TomDropdownMenu` | `label` | `error`, `helper`, `hint` |
 | `TomDropdownMenuEntry` | `label` | — |
 | `TomDropdownMenuFormField` | `hint`, `label` | `helper` |
 | `TomElevatedButton` | `label` | — |
@@ -382,11 +386,12 @@ the field anatomy, and are not part of this table.
 | `TomSnackBarAction` | `label` | — |
 | `TomSubmenuButton` | `label` | — |
 | `TomSwitchListTile` | `label` | `subtitle` |
+| `TomTab` | `text` | — |
 | `TomTableCell` | `child.label` | `child.semanticsLabel` (semantics) |
 | `TomText` | `label` | `semanticsLabel` (semantics) |
 | `TomTextButton` | `label` | — |
-| `TomTextField` | `hint`, `label` | `helper`, `obscuringCharacter` (setting), `prefix`, `restorationId` (setting), `suffix` |
-| `TomTextFormField` | `hint`, `label` | `helper`, `initialValue`, `prefix`, `suffix` |
+| `TomTextField` | `label` | `helper`, `hint`, `obscuringCharacter` (setting), `prefix`, `restorationId` (setting), `suffix` |
+| `TomTextFormField` | `label` | `helper`, `hint`, `initialValue`, `prefix`, `suffix` |
 | `TomTimePickerDialog` | — | `cancel`, `confirm`, `errorInvalid`, `help`, `hourLabel`, `minuteLabel` |
 | `TomTooltip` | `tooltip` | — |
 | `TomTweenAnimationBuilder` | — | `curve` (setting) |

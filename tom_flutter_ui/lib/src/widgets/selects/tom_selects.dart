@@ -377,12 +377,9 @@ class TomDropdownMenu<T> extends TomSelectBase {
         label ??
         TomCtr.textOrNull(basePath, 'label', params) ??
         TomCtr.textOrFail(basePath, 'label', params: params);
-    _resolvedHint =
-        hintText ??
-        TomCtr.textOrNull(basePath, 'hint', params) ??
-        (tomId != null
-            ? TomCtr.textOrFail(basePath, 'hint', params: params)
-            : null);
+    // A labelled menu shows a hint only when one is given or its resource
+    // exists: the label already says what to choose.
+    _resolvedHint = hintText ?? TomCtr.textOrNull(basePath, 'hint', params);
     _resolvedHelperText =
         helperText ?? TomCtr.textOrNull(basePath, 'helper', params);
     _resolvedErrorText =

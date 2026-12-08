@@ -97,17 +97,54 @@ void main() {
       );
     });
 
-    testWidgets('tccd1-06: TomTextField labels and hints with its own keys', (
+    testWidgets('tccd1-06: TomTextField labels with its own key and shows no '
+        'hint without one; a search box hints with its own key', (
       tester,
     ) async {
       // The label reaches `textOrFail` through the decoration chain rather
-      // than directly, and comes out the same way.
+      // than directly, and comes out the same way. A labelled field's hint is
+      // optional: the label says what goes in, so a missing hint resource
+      // leaves the field without a placeholder.
       await tester.pumpWidget(_host(TomTextField(tomId: 'name')));
-      final decoration = tester
+      var decoration = tester
           .widget<TextField>(find.byType(TextField))
           .decoration!;
       expect(decoration.labelText, 'name.label');
-      expect(decoration.hintText, 'name.hint');
+      expect(decoration.hintText, isNull);
+
+      // A search box has no label: its hint is its only caption, so a missing
+      // one shows its key.
+      await tester.pumpWidget(_host(TomTextField(tomId: 'querySearchField')));
+      decoration = tester.widget<TextField>(find.byType(TextField)).decoration!;
+      expect(decoration.labelText, isNull);
+      expect(decoration.hintText, 'querySearchField.hint');
+    });
+
+    testWidgets('tccd1-25: a labelled TomDropdownMenu shows no hint without '
+        'one', (tester) async {
+      await tester.pumpWidget(
+        _host(
+          TomDropdownMenu<int>(
+            tomId: 'size',
+            dropdownMenuEntries: const [
+              DropdownMenuEntry(value: 1, label: 'One'),
+            ],
+          ),
+        ),
+      );
+      final menu = tester.widget<DropdownMenu<int>>(
+        find.byType(DropdownMenu<int>),
+      );
+      expect(menu.hintText, isNull);
+    });
+
+    testWidgets('tccd1-26: a TomTab without text or child captions with its '
+        'own key; a given text or child wins', (tester) async {
+      await tester.pumpWidget(_host(TomTab(tomId: 'homeTab')));
+      expect(find.text('homeTab.text'), findsOneWidget);
+      expect(TomTab(tomId: 'homeTab', text: 'Home').text, 'Home');
+      final withChild = TomTab(tomId: 'homeTab', child: const Text('Home'));
+      expect(withChild.text, isNull);
     });
   });
 

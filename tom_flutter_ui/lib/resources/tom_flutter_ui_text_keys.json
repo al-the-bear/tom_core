@@ -502,7 +502,7 @@
       {
         "suffix": "hint",
         "kind": "text",
-        "presence": "required"
+        "presence": "optional"
       },
       {
         "suffix": "label",
@@ -1106,7 +1106,13 @@
         "presence": "optional"
       }
     ],
-    "TomTab": [],
+    "TomTab": [
+      {
+        "suffix": "text",
+        "kind": "text",
+        "presence": "required"
+      }
+    ],
     "TomTabBar": [],
     "TomTabBarView": [],
     "TomTabPageSelector": [],
@@ -1151,7 +1157,7 @@
       {
         "suffix": "hint",
         "kind": "text",
-        "presence": "required"
+        "presence": "optional"
       },
       {
         "suffix": "label",
@@ -1188,7 +1194,7 @@
       {
         "suffix": "hint",
         "kind": "text",
-        "presence": "required"
+        "presence": "optional"
       },
       {
         "suffix": "initialValue",

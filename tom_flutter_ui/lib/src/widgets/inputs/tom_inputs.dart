@@ -33,8 +33,10 @@ import '../../widget_base/tom_style_resolvers.dart';
 /// field renders `name.label` as its label. A widget that must not ship with a
 /// key showing has to check `exists` itself; this function will not.
 ///
-/// The hint has no requirement at all: it is optional in Flutter, so it is
-/// only looked up when the widget has a `tomId` to look under.
+/// The hint is optional, as in Flutter: a labelled field shows one only when
+/// it is given or its `<basePath>.hint` resource exists. A search box (below)
+/// is the exception: its hint is its only caption, so with a `tomId` a
+/// missing hint resource shows the dotted key, as a missing label does.
 ///
 /// A search box has no label: when the element is a `SearchField` (the
 /// `tomId`'s last segment ends in `SearchField`, [isSearchFieldId]) no label
@@ -88,9 +90,9 @@ InputDecoration _resolveInputDecoration({
     hintText:
         hint ??
         merged.hintText ??
-        (tomId != null
+        (isSearchFieldId(tomId)
             ? TomCtr.textOrFail(basePath, 'hint', params: params)
-            : null),
+            : TomCtr.textOrNull(basePath, 'hint', params)),
     // Shown only when the decoration carries one or the resource exists: a
     // field has no helper, prefix or suffix text unless one is asked for.
     helperText:
