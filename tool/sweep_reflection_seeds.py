@@ -3,7 +3,7 @@
 
 Run from anywhere, by hand::
 
-    python3 tool/sweep_reflection_seeds.py                 # every seed (~15 min)
+    python3 tool/sweep_reflection_seeds.py                 # every seed (~5 min)
     python3 tool/sweep_reflection_seeds.py todo_domain ops # a subset, by name part
     python3 tool/sweep_reflection_seeds.py --status        # the last sweep, and what moved since
     python3 tool/sweep_reflection_seeds.py --list          # the seeds it would check
@@ -24,9 +24,10 @@ names it cites resolve. The one detector is the generator's own
 of them found seven stale seeds once and four more a week later, every time
 after the framework change that moved them had long been committed.
 
-**Why it is not a gate.** Each package's check builds analyzer summaries for
-its whole dependency graph: about a minute for a Dart package and two to three
-for a Flutter one, about fifteen minutes in all, against a gate suite of three.
+**Why it is not a gate.** Each package's check is a full generation run: from
+about 7 s for a small Dart package to about 35 s for the largest Flutter seed
+(tom_reflection_generator 1.10.0), about five minutes in all, against a gate
+suite of three.
 It is a script you run, and the moments to run it are named in
 `tom_core_samples/README.md` § "Reflection seeds": after a framework change a
 sample reaches, after a generator upgrade, and before a release. Nothing runs it
@@ -35,7 +36,7 @@ on a schedule -- the workspace starts builds and checks by hand.
 **Remembering to run it** is what failed twice, so the script records each
 full sweep (a subset is not recorded, since it does not say every seed is
 fresh) (machine-local, in ``tool/ztmp/reflection_sweep/last_run.json``) and
-``--status`` answers the question that matters without the fifteen minutes:
+``--status`` answers the question that matters without the five minutes:
 when the last sweep ran, what it found, and which inputs have changed since --
 the framework packages' ``lib/`` and each sample, compared by content, so an
 uncommitted edit counts and the commit that records regenerated seeds does not.
@@ -63,7 +64,7 @@ files, not from a list, and a package holding one without a
 nobody can check.
 
 **Is a sweep needed?** ``--needed`` answers it from the diff, without the
-fifteen minutes: the framework packages' ``lib/`` (``FRAMEWORK``) against
+five minutes: the framework packages' ``lib/`` (``FRAMEWORK``) against
 ``HEAD``, or against ``<ref>`` with ``--needed=<ref>`` (for a todo whose
 changes are committed already), uncommitted and untracked files included. A
 sweep is needed when a changed file

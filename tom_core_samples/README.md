@@ -245,7 +245,7 @@ Across every package with a seed at once, from the repository root:
 
 ```bash
 python3 tool/sweep_reflection_seeds.py --needed  # can the change since HEAD move a seed?
-python3 tool/sweep_reflection_seeds.py           # every seed, ~15 minutes
+python3 tool/sweep_reflection_seeds.py           # every seed, ~5 minutes
 python3 tool/sweep_reflection_seeds.py --status  # last sweep, and what changed since
 ```
 
