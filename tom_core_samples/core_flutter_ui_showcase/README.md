@@ -28,8 +28,10 @@ this README alone, and what it adds is gitignored.
 
 | Piece | File | Role |
 | --- | --- | --- |
-| Entry point | `lib/main.dart` | Installs the `chromeTexts` resource bundle then `runApp` |
+| Entry point | `lib/main.dart` | Installs the `showcaseTexts` resource bundle then `runApp` |
 | Chrome bundle | `lib/common/chrome_texts.dart` | The showcase's own interactive-chrome strings |
+| Observing texts | `lib/common/observing_texts.dart` | The resource texts the observing widgets render with their observables |
+| Installed bundle | `lib/common/showcase_texts.dart` | `showcaseTexts`: the chrome bundle and the observing texts as one |
 | App shell | `lib/showcase_app.dart` | `MaterialApp` + a home index listing every group |
 | The teaching cell | `lib/common/showcase_cell.dart` | A `ShowcaseCell` shows a curated snippet beside the live widget |
 | Code block | `lib/common/code_block.dart` | Monospace, copy-to-clipboard source rendering |
@@ -101,6 +103,13 @@ snippet, so G-RES-1 applies: each is a resource key resolved through the
 `setUp`). The only string kept hardcoded outside the bundle is
 `MaterialApp.title` — OS-level app identity, not on-screen copy. See
 `lib/common/chrome_texts.dart`.
+
+**The observing group is the one teaching exception.** Its widgets show a
+resource text rendered with the observables in their `params`, and following
+those observables is what the group teaches, so its cells use `tomId:` and
+their texts are a bundle of their own, `lib/common/observing_texts.dart`. A
+reader copying one of those cells copies the entry it names as well. `main`
+installs both bundles as one, `showcaseTexts` (`lib/common/showcase_texts.dart`).
 
 Tom widgets resolve their inputs in the constructor body (`late final` fields),
 so they are **not** `const`-constructible. None of the snippets wrap a Tom
@@ -185,6 +194,31 @@ asset to show anything and is left to the coverage note below.
 TomText(text: 'Headline text', style: Theme.of(context).textTheme.headlineSmall)
 TomChip(labelText: 'Flutter')
 TomBadge(labelText: '5', child: TomIcon(icon: Icons.notifications_outlined))
+```
+
+### Observing widgets — `groups/observing_group.dart`
+
+`TomObsText` and `TomObserving` from `tom_flutter_ui`'s `observing` module:
+texts that follow the observables in their `params` and the time zone of the
+reader. A counter (`TomInt`) and a basket (`TomList`) each shown by a
+`TomObsText`; a customer (`TomMap`) shown by two `TomText`s inside one
+`TomObserving`; and a switch that sets the time zone of the reader with
+`TomResourceContext.setTimeZone`, whose stand-up time beside it is shown in the
+new zone at once. No demo calls `setState` to show a new value: each demo's
+`State` builds once, and the observing widgets re-render what changed.
+
+The customer is a `TomMap` rather than a `TomClass` because a `TomClass` needs
+generated reflection and this sample has no generation step; a text reads a
+`TomMap`'s entries by path (`${customer.city}`) all the same.
+
+```dart
+TomObsText(tomId: 'observing.counterText', params: {'count': counter})
+TomFilledButton(label: 'Add one', onPressed: () => counter.set(counter.get() + 1))
+TomObserving(builder: (context) => TomColumn(
+  mainAxisSize: MainAxisSize.min,
+  crossAxisAlignment: CrossAxisAlignment.start,
+  children: [TomText(tomId: 'observing.cityText', params: {'customer': customer})],
+))
 ```
 
 ### Cards & surfaces — `groups/cards_group.dart`
@@ -280,8 +314,8 @@ renderings can be compared side by side.
 
 ## Coverage and extending the showcase
 
-This first cut covers eight component families that exercise the breadth of the
-library — display, input, layout, the ACL engine, and the authorization model.
+This first cut covers nine component families that exercise the breadth of the
+library — display, observing, input, layout, the ACL engine, and the authorization model.
 `tom_flutter_ui` ships more (forms, tables, trees, navigation, dialogs,
 selects). Adding a group is mechanical:
 
@@ -300,6 +334,7 @@ new group that throws at build time fails CI without any extra test wiring.
 | File | Guards |
 | --- | --- |
 | `test/showcase_smoke_test.dart` | Every group screen builds without throwing, and every cell's demo — and every label inside it — occupies area (`visible_demos.dart`); the home screen lists every group; every "### \<title\> — `groups/<file>.dart`" section above names a file that exists and declares that exact title; the chrome paragraph above names every class in `lib/` that extends `TomStatelessWidget`, and no class in `lib/` extends a raw `StatelessWidget`/`StatefulWidget` |
+| `test/observing_group_test.dart` | The observing screen: the counter, the basket and the customer texts change when their observables do, the stand-up time follows the time-zone switch at once and the zone is set back when the screen goes, and the observing widgets the screen constructed are the same objects after every change — no demo was built again to show it |
 | `test/showcase_cell_test.dart` | A cell always renders **both** the snippet and the child; no cell has an empty snippet; no snippet names an identifier that exists nowhere in the file that renders it; each cell's child builds the widget its snippet leads with (following a private demo widget into its `State`); no snippet quotes a construct and then omits what the child passes to it (arguments, ACL builder calls, or a `TomSizedBox` constraint); no illustration in this README shows a literal, identifier or number its group file does not have |
 
 ---

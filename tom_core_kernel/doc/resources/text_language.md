@@ -115,7 +115,15 @@ texts.text('rename.doneMessage', params: {'from': 'a.txt', 'to': 'b.txt'});
   value. A `TomClass` has no single value: a path reads its members
   (`${order.total}`, `${order.address.city}`), and each member is read as its
   value. A function's result is read the same way. The value is read when the
-  text is rendered; a widget shows a change when it is built again.
+  text is rendered, and a Tom widget renders its texts when it is
+  constructed, so it shows a change when it is constructed again.
+  `tom_flutter_ui`'s `TomObsText` (one text) and `TomObserving` (the Tom
+  widgets its builder constructs) do that themselves: they follow every
+  observable in their widgets' `params` — at the top level and inside plain
+  maps and lists, a `TomClass`, `TomList` or `TomMap` as a whole — and show a
+  change at once. A function value is not followed, since what it reads is
+  not known; such a widget names those observables in its `observe:` list
+  (`tom_flutter_ui/doc/observing.md`).
 - **A caller decides how a value is shown** with `valueToText`: a package
   family whose parameters can be text references of its own resolves them
   there.
@@ -386,7 +394,10 @@ TomResourceContext.run({'timeZone': user.timeZone}, () => sendReminder());
 ```
 
 `setTimeZone` refuses a zone the database does not know, and announces the
-change like `setLocale`, so the texts are shown again. A zone in the context
+change like `setLocale`, so the texts are shown again. The announcement bumps
+`TomTextResourceProvider.appResourcesRevision`, which `tom_flutter_ui`'s
+`TomObsText` and `TomObserving` follow: their dates are shown in the new zone
+at once, without a rebuild from above. A zone in the context
 that the database does not know is an error when a date is shown.
 
 The time-zone database is the kernel's (`TomTimezone`); on the web it must be

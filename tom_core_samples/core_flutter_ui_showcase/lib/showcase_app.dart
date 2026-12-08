@@ -16,6 +16,7 @@ import 'groups/buttons_group.dart';
 import 'groups/cards_group.dart';
 import 'groups/labels_group.dart';
 import 'groups/layout_group.dart';
+import 'groups/observing_group.dart';
 import 'groups/progress_group.dart';
 import 'groups/toggles_sliders_group.dart';
 
@@ -23,6 +24,7 @@ import 'groups/toggles_sliders_group.dart';
 final List<ShowcaseGroup> showcaseGroups = [
   buttonsGroup,
   labelsGroup,
+  observingGroup,
   cardsGroup,
   togglesSlidersGroup,
   progressGroup,

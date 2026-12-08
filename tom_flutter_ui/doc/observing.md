@@ -189,6 +189,53 @@ them inside a `TomObserving`. The scope current when it is constructed is the
 inner `TomText`'s, unless `scope` names one. It lives in `widgets/` beside
 `TomText`.
 
+#### Choosing `TomObsText` or `TomObserving`
+
+| Shows | Use |
+| ----- | --- |
+| one text | `TomObsText` in place of the `TomText`: the same parameters, nothing to wrap |
+| several Tom widgets of one model (a card, a row of a form, a summary) | one `TomObserving` around them |
+| something a widget reads outside its `params` (`~flag ? … : …`, a `TomText(text: '${~name}')`) | `TomObserving` with the observable in `observe:` |
+| one observable that picks the subtree, not its texts | `TomObservingWidget` |
+
+Wrap as little as shows the value. A `TomObserving` constructs everything its
+builder returns again on each change, so one around a whole page builds the
+page again when a single counter moves; one around the card that shows the
+counter builds the card.
+
+#### What is not followed
+
+| Not followed | Why | Instead |
+| ------------ | --- | ------- |
+| a function value, `params: {'count': () => items.length}` | it is called when the text reads it; what it reads is not known | name `items` in `observe:` |
+| a value read in the builder rather than passed in `params` (`~name`, `name.get()`) | nothing reports it | name it in `observe:` |
+| the widgets a child's `build` constructs later: a `TomListView.builder`'s items, your own widget whose `build` constructs `TomText`s | they are constructed after the builder returns, outside the collection | a `TomObserving` (or `TomObsText`) inside that `build`, or `observe:` |
+| a `TomClass` member passed on its own, `params: {'name': customer.name}`, as part of the class | the member is followed, the class is not | pass the class, `params: {'customer': customer}`, when the text reads several members |
+
+#### What a subscription costs
+
+- **One registration per observable and widget.** Each followed observable
+  holds one observer entry for each observing widget that follows it, added
+  when it is first shown and removed when it is no longer shown or the widget
+  is disposed. An observable no widget shows any more has no entry left.
+- **One walk per build.** After the builder returns, the reported `params` are
+  walked once (plain maps and lists recursively, an observable not looked
+  into) and the followed set is compared with the previous one by identity.
+  Both are proportional to what the builder's widgets were given.
+- **One rebuild per change, of the observing widget's own subtree.** A change
+  marks the `TomObserving` dirty; several changes before the next frame build
+  it once. Its builder runs again and its widgets are constructed again, which
+  reads their texts again — that is the work a change costs.
+- **Every observing widget follows the resource revision.** A language or
+  time-zone switch, or a reloaded bundle, rebuilds every `TomObserving` and
+  `TomObsText` on screen in the same frame. That is what such a switch must do;
+  it is also why the subtrees should be small.
+
+The `core_flutter_ui_showcase` sample shows both widgets on its *Observing
+widgets* screen: a counter and a list in `TomObsText`s, a `TomMap` shown by two
+`TomText`s in one `TomObserving`, and a switch of the time zone of the reader
+whose time beside it is shown in the new zone at once.
+
 ### `TomValueListenableObserver<T extends TomObservable>`
 
 Adapts a `TomObservable` to `ValueListenable<T>`. `value` returns the observed
