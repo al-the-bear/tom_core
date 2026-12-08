@@ -16,6 +16,10 @@
         "label": "Geburtstag",
         "dateFormat": "dd.MM.yyyy"
       },
+      "email": {
+        "label": "E-Mail",
+        "placeholder": "Deine Adresse"
+      },
       "kind": {
         "label": "Art"
       }

@@ -918,6 +918,29 @@ const Map<String, List<TomTextKey>> tomWrapperTextKeys = {
   'TomYearPicker': [],
 };
 
+/// The text keys of the components that read texts under a resource path of
+/// their own but are no widget wrapper, by class name: the empty-state
+/// placeholder and the action.
+///
+/// `TomEmptyState` reads its keys at construction, its `title` required (a
+/// missing one shows the dotted key). A `TomAction` reads its keys when they
+/// are asked for, through `label` (falling back to the action's id),
+/// `tooltip` and `iconName`; the icon name is a setting, read through the
+/// resources and never shown. `test/widget_base/component_text_keys_test.dart`
+/// holds the map to both.
+const Map<String, List<TomTextKey>> tomComponentTextKeys = {
+  'TomAction': [
+    TomTextKey('icon', TomTextKeyKind.setting, TomTextKeyPresence.optional),
+    TomTextKey('label', TomTextKeyKind.text, TomTextKeyPresence.optional),
+    TomTextKey('tooltip', TomTextKeyKind.text, TomTextKeyPresence.optional),
+  ],
+  'TomEmptyState': [
+    TomTextKey('actionLabel', TomTextKeyKind.text, TomTextKeyPresence.optional),
+    TomTextKey('description', TomTextKeyKind.text, TomTextKeyPresence.optional),
+    TomTextKey('title', TomTextKeyKind.text, TomTextKeyPresence.required),
+  ],
+};
+
 /// The keys a wrapper reads when its element's name ends in a suffix that
 /// changes them, by wrapper and suffix: a text field whose element is a
 /// search box (`querySearchField`) reads no label, only its hint (the

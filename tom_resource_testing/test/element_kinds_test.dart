@@ -105,7 +105,7 @@ void main() {
       for (final kind in TextElementKinds.standard.kinds) {
         for (final component in kind.components) {
           expect(
-            catalogue.wrapperKeys(component),
+            catalogue.keysOf(component),
             isNotNull,
             reason: '${kind.suffixes.first} names $component',
           );
@@ -121,7 +121,7 @@ void main() {
           for (final component in kind.components)
             for (final suffix in kind.suffixes)
               ...catalogue
-                  .wrapperKeys(component, elementName: 'x$suffix')!
+                  .keysOf(component, elementName: 'x$suffix')!
                   .map((k) => k.suffix),
         };
         expect(
@@ -160,4 +160,28 @@ void main() {
       expect(view.allows('label'), isFalse);
     });
   });
+
+  group(
+    'the empty state and the action take their keys from the catalogue',
+    () {
+      test('an empty state reads its keys from TomEmptyState', () {
+        final kind = TextElementKinds.standard.kindOf('noFilesEmptyState')!;
+        expect(kind.components, ['TomEmptyState']);
+        final empty = kinds.kindOf('noFilesEmptyState')!;
+        expect(empty.allows('actionLabel'), isTrue);
+        expect(empty.missingRequired({}), ['title']);
+      });
+
+      test('an action reads its keys from TomAction, and keeps the kit\'s '
+          'description', () {
+        final kind = TextElementKinds.standard.kindOf('saveAction')!;
+        expect(kind.components, ['TomAction']);
+        expect(kind.allowed, ['description']);
+        final action = kinds.kindOf('saveAction')!;
+        expect(action.allows('tooltip'), isTrue);
+        expect(action.isSetting('icon'), isTrue);
+        expect(action.missingRequired({}), ['label']);
+      });
+    },
+  );
 }

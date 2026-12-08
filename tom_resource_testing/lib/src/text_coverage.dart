@@ -375,7 +375,7 @@ class _Use {
     this.line,
     this.carrier,
     this.params, {
-    this.formClass,
+    this.formClasses = const {},
     this.via,
   });
 
@@ -385,15 +385,27 @@ class _Use {
   final TextIdCarrier carrier;
   final Set<String>? params;
 
-  /// The form class that reads the element, for a form field or a form
-  /// element named by `tomId`.
-  final String? formClass;
+  /// The form classes that read the element, for a form field or a form
+  /// element named by `tomId`: one for a constructor, both a
+  /// `TomFormFieldFamily` method can build for a family call; empty for an
+  /// element checked by suffix.
+  final Set<String> formClasses;
 
   /// How the code names it, when it is no carrier (`TomFormStringInput(`).
   final String? via;
 
   String get naming => via ?? '$carrier';
 }
+
+/// A method call (`family.stringInput(`), its type arguments and the opening
+/// of its arguments: a `TomFormFieldFamily` method when the catalogue names
+/// it.
+final RegExp _methodCall = RegExp(
+  r'\.([a-z][A-Za-z0-9]*)\s*(?:<[^<>()]*(?:<[^<>()]*>[^<>()]*)*>\s*)?\(\s*',
+);
+
+/// `form:` as a named argument.
+final RegExp _formArgument = RegExp(r'\bform\s*:');
 
 /// A form field's constructor: a class of tom_flutter_ui's forms, its type
 /// arguments, and the field id as its first argument.
@@ -466,8 +478,8 @@ class _Check {
     // reads it with, which the file alone does not say.
     final uses = _scanCode();
     for (final use in uses) {
-      if (use.formClass case final formClass?) {
-        formClasses.putIfAbsent(use.id, () => {}).add(formClass);
+      if (use.formClasses.isNotEmpty) {
+        formClasses.putIfAbsent(use.id, () => {}).addAll(use.formClasses);
       }
     }
     final reference = _readFile(referenceFile);
@@ -716,9 +728,9 @@ class _Check {
             found.carrier.paramsArgument == null
                 ? null
                 : _params(source, found.match, found.carrier.paramsArgument!),
-            formClass: call != null && catalogue.formFieldKeys(call) != null
-                ? call
-                : null,
+            formClasses: call != null && catalogue.formFieldKeys(call) != null
+                ? {call}
+                : const {},
           ),
         );
       }
@@ -761,22 +773,7 @@ class _Check {
       idLiterals.add(literal.start);
       final formId = _formIdOf(source, match.start);
       if (literal.interpolated || formId == null) {
-        _add(
-          TextCoverageKind.nonLiteralId,
-          relative,
-          literal.interpolated
-              ? 'a field id with an interpolation; write it as one literal'
-              : 'the form of this $className writes no literal formId in the '
-                    'class that constructs the field, so the check cannot '
-                    'place it; write `super(formId: \'...\')` there',
-          line: literal.line,
-          id: literal.interpolated
-              ? literal.value.replaceAll(
-                  DartStringLiteral.interpolationMark,
-                  r'${}',
-                )
-              : literal.value,
-        );
+        _unplaceable(relative, literal, 'this $className');
         continue;
       }
       idLiterals.add(formId.start);
@@ -787,12 +784,83 @@ class _Check {
           literal.line,
           TextIdCarrier.tomId,
           _params(source, match, 'params'),
-          formClass: className,
+          formClasses: {className},
           via: '$className(',
         ),
       );
     }
+    uses.addAll(_familyFields(source, relative, idLiterals));
     return uses;
+  }
+
+  /// The form fields built by a `TomFormFieldFamily` method
+  /// (`TomFormFieldFamily.material.stringInput('name', '', form: this)`),
+  /// placed like a constructed field and read with both classes the method
+  /// can build (the family is often chosen at run time). Why only a call that
+  /// passes `form:`: a method of the same name may belong to another type (a
+  /// map's `lookup('key')`), and a field built for a form names it.
+  List<_Use> _familyFields(
+    DartSource source,
+    String relative,
+    Set<int> idLiterals,
+  ) {
+    final uses = <_Use>[];
+    for (final match in _methodCall.allMatches(source.masked)) {
+      final method = match.group(1)!;
+      final classes = catalogue.familyClasses(method);
+      if (classes == null) continue;
+      final literal = source.literalAt(match.end);
+      if (literal == null) continue;
+      final arguments = source.masked.substring(
+        match.end,
+        source.closingParen(match.end),
+      );
+      if (!_formArgument.hasMatch(arguments)) continue;
+      idLiterals.add(literal.start);
+      final formId = _formIdOf(source, match.start);
+      if (literal.interpolated || formId == null) {
+        _unplaceable(relative, literal, 'this $method field');
+        continue;
+      }
+      idLiterals.add(formId.start);
+      uses.add(
+        _Use(
+          '${formId.value}.${literal.value}',
+          relative,
+          literal.line,
+          TextIdCarrier.tomId,
+          _params(source, match, 'params'),
+          formClasses: {
+            for (final name in classes)
+              if (catalogue.formFieldKeys(name) != null) name,
+          },
+          via: '.$method(',
+        ),
+      );
+    }
+    return uses;
+  }
+
+  /// Reports a form field the check cannot place: its id [literal] holds an
+  /// interpolation, or the form of [what] writes no literal `formId` in the
+  /// class that builds the field.
+  void _unplaceable(String relative, DartStringLiteral literal, String what) {
+    _add(
+      TextCoverageKind.nonLiteralId,
+      relative,
+      literal.interpolated
+          ? 'a field id with an interpolation; write it as one literal'
+          : 'the form of $what writes no literal formId in the class that '
+                'builds the field, so the check cannot place it; write '
+                '`super(formId: \'...\')` there',
+      line: literal.line,
+      id: literal.interpolated
+          ? literal.value.replaceAll(
+              DartStringLiteral.interpolationMark,
+              r'${}',
+            )
+          : literal.value,
+    );
   }
 
   /// The `formId:` literal in the body of the class that holds [offset], or

@@ -153,8 +153,10 @@ such an element (`Field`: `TomTextField`, `TomTextFormField`,
 keys. The check resolves it against the catalogue (`resolvedWith`): an entry
 may hold every key one of the components reads (settings included), and must
 hold, besides one of the guideline's alternatives, every key all of them
-require (a progress indicator's `label`). A kind no component draws (a view, a
-message) keeps the keys the table gives it.
+require (a progress indicator's `label`). The components are widget wrappers
+(`wrappers` of the catalogue) or the components that read texts of their own
+without being one (`components`: `TomEmptyState`, `TomAction`). A kind no
+component draws (a view, a message) keeps the keys the table gives it.
 
 **The catalogue** (`TextKeyCatalogue`) is tom_flutter_ui's
 `lib/resources/tom_flutter_ui_text_keys.json`, read from the tom_flutter_ui
@@ -169,7 +171,11 @@ as its first argument under its form's `formId`
 (`super(formId: 'customer')` and `TomFormStringInput('name', '', form: this)`
 read `customer.name`): the check finds every constructor of a class the
 catalogue lists under `formFields` and places the field under the `formId`
-literal of the class that constructs it. A list form or list toolbar named by
+literal of the class that constructs it. A field built by a
+`TomFormFieldFamily` method (`family.stringInput('email', '', form: this)`)
+is found the same way, when the call passes `form:`, and read with both
+classes the method can build (`formFieldFamily` of the catalogue). A list
+form or list toolbar named by
 `tomId` (`TomListFormToolbar(tomId: 'addressesList', ...)`) is a form element
 too. A form element needs no type suffix; it may hold the keys its class reads
 (all optional), the shared captions (`form.*`, `file.*`) and validation

@@ -485,6 +485,11 @@ its place. An `optional` key is used only when the resource exists.
 every widget wrapper, by class name. Every wrapper is listed, an empty list
 meaning it reads no text; `TomDataColumn` is listed too.
 
+`tomComponentTextKeys` — `const Map<String, List<TomTextKey>>`: the text keys
+of the components that read texts under a path of their own but are no widget
+wrapper: `TomEmptyState` (`title` required, `description`, `actionLabel`) and
+`TomAction` (`label`, `tooltip`, and `icon`, a setting).
+
 `tomWrapperTextKeysBySuffix` — `const Map<String, Map<String, List<TomTextKey>>>`:
 per wrapper, the key lists it reads instead when the last segment of its
 `tomId` ends in an element suffix: `TomTextField` and `TomTextFormField` as a

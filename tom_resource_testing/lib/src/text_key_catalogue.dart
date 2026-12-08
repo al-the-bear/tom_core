@@ -5,7 +5,9 @@
 /// `tomWrapperTextKeysBySuffix` and `tomFormFieldTextKeys`, and ships them for
 /// tools that cannot import a Flutter package as
 /// `lib/resources/tom_flutter_ui_text_keys.json` (sections `wrappers`,
-/// `wrappersBySuffix`, `formFields`). This package is such a tool: the
+/// `wrappersBySuffix`, `formFields`, and `components` for the components that
+/// are no wrapper, `formFieldFamily` for the classes each `TomFormFieldFamily`
+/// method builds). This package is such a tool: the
 /// coverage check reads the file of the tom_flutter_ui the checked package
 /// resolves ([TextKeyCatalogue.forPackage]), so it always knows the keys of
 /// the widgets that package draws, and a copy of the file for a package that
@@ -85,6 +87,8 @@ class TextKeyCatalogue {
     this._wrappers,
     this._wrappersBySuffix,
     this._formFields,
+    this._components,
+    this._familyClasses,
   );
 
   /// Reads the catalogue from the data file's JSON; [source] says where it
@@ -110,10 +114,36 @@ class TextKeyCatalogue {
         '"wrappersBySuffix" is no object',
       );
     }
-    return TextKeyCatalogue._(source, classes(json['wrappers'], 'wrappers'), {
-      for (final entry in bySuffix.entries)
-        entry.key: classes(entry.value, 'wrappersBySuffix.${entry.key}'),
-    }, classes(json['formFields'], 'formFields'));
+    // Why the defaults: a tom_flutter_ui released before these sections
+    // existed ships a file without them.
+    final family = json['formFieldFamily'] ?? const <String, Object?>{};
+    if (family is! Map<String, dynamic>) {
+      throw TextKeyCatalogueException(source, '"formFieldFamily" is no object');
+    }
+    List<String> names(String method, Object? list) {
+      if (list is! List || list.any((name) => name is! String)) {
+        throw TextKeyCatalogueException(
+          source,
+          '"formFieldFamily.$method" is no list of class names',
+        );
+      }
+      return list.cast<String>();
+    }
+
+    return TextKeyCatalogue._(
+      source,
+      classes(json['wrappers'], 'wrappers'),
+      {
+        for (final entry in bySuffix.entries)
+          entry.key: classes(entry.value, 'wrappersBySuffix.${entry.key}'),
+      },
+      classes(json['formFields'], 'formFields'),
+      classes(json['components'] ?? const <String, Object?>{}, 'components'),
+      {
+        for (final entry in family.entries)
+          entry.key: names(entry.key, entry.value),
+      },
+    );
   }
 
   /// The copy of the catalogue this package ships, for a package that
@@ -186,6 +216,8 @@ class TextKeyCatalogue {
   final Map<String, List<CatalogueKey>> _wrappers;
   final Map<String, Map<String, List<CatalogueKey>>> _wrappersBySuffix;
   final Map<String, List<CatalogueKey>> _formFields;
+  final Map<String, List<CatalogueKey>> _components;
+  final Map<String, List<String>> _familyClasses;
 
   /// The wrapper classes the catalogue knows.
   Iterable<String> get wrappers => _wrappers.keys;
@@ -206,6 +238,21 @@ class TextKeyCatalogue {
     }
     return _wrappers[wrapper];
   }
+
+  /// The keys a component that is no widget wrapper reads (`TomEmptyState`,
+  /// `TomAction`); null for a class the catalogue does not list there.
+  List<CatalogueKey>? componentKeys(String className) => _components[className];
+
+  /// The keys [className] reads, a wrapper ([wrapperKeys]) or another
+  /// component ([componentKeys]); null for a class the catalogue does not
+  /// know.
+  List<CatalogueKey>? keysOf(String className, {String? elementName}) =>
+      wrapperKeys(className, elementName: elementName) ??
+      componentKeys(className);
+
+  /// The classes the `TomFormFieldFamily` method [method] builds, the
+  /// Material class first; null for a name that is no such method.
+  List<String>? familyClasses(String method) => _familyClasses[method];
 
   /// The keys the form class [className] reads under its field's path; null
   /// for a class the catalogue does not know.

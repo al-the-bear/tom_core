@@ -292,6 +292,12 @@ and shows no label even when the resource file holds one. A labelled field's
 `tomWrapperTextKeysFor(wrapper, tomId: ...)` answers the keys for a given id;
 the table lists the default keys.
 
+Two components read texts under a path of their own without being widget
+wrappers, and are listed apart in `tomComponentTextKeys` (`components` in the
+data file): `TomEmptyState` reads `title` (required), `description` and
+`actionLabel` when it is constructed; a `TomAction` reads `label`, `tooltip`
+and `icon` (a setting: an icon name, never shown) when they are asked for.
+
 A wrapper not listed reads no text. Form fields (`forms/`) read their own
 keys — `label`, `description`, `hint`, `tooltip` — through `TomFormLabels` and
 the field anatomy, and are not part of this table.

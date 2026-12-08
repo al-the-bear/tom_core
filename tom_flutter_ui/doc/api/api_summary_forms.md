@@ -3092,6 +3092,7 @@ Cupertino image-preview rendering of `TomFormFileField`.
 | `resolveFieldValidationMessage` | `String? resolveFieldValidationMessage({ required TomValidationResult validationState, required String basePath, required String scope})` | Resolves a validation-error message through the TomCtr resource chain. |
 | `resolveFormValidationMessage` | `String resolveFormValidationMessage(TomFormValidationError error)` | Resolves a form-level [TomFormValidationError] to the text a user reads. |
 | `tomFileIsRenderableImage` | `bool tomFileIsRenderableImage(TomFileRef ref, TomFilePickKind pickKind)` | Whether [ref] names a file [TomFormFileThumbnail] can paint inline. |
+| `tomFormFieldFamilyClasses` | `const Map<String, List<String>> tomFormFieldFamilyClasses` | The classes each factory method of `TomFormFieldFamily` builds, by method name: the Material class, then the Cupertino one. |
 | `tomFormFieldTextKeys` | `const Map<String, List<TomTextKey>> tomFormFieldTextKeys` | The text keys every form field, list form and list toolbar reads under its resource path, by class name; every key optional. |
 | `tomHumanFileSize` | `String tomHumanFileSize(int bytes)` | A human-readable rendering of a byte count. |
 | `tomTransferErrorMessage` | `String tomTransferErrorMessage(TomFileTransferState state, {String? basePath})` | A user-facing message for a failed transfer. |

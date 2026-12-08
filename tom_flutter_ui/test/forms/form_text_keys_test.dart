@@ -288,4 +288,69 @@ void main() {
     };
     expect(actual, expected);
   });
+
+  // `tomFormFieldFamilyClasses` says which classes each factory method of
+  // `TomFormFieldFamily` builds, so a tool that reads a field built by the
+  // family (`family.stringInput('name', ...)`) knows its keys.
+  test('ftk-07: each factory method builds the classes the map names, read '
+      'from its source', () {
+    final source = File(
+      'lib/src/forms/form_field_family.dart',
+    ).readAsStringSync();
+    final methods = RegExp(
+      r'^  [A-Za-z][A-Za-z<>?, ]* ([a-z][A-Za-z]*)(?:<[^>]*>)?\(',
+      multiLine: true,
+    ).allMatches(source).toList();
+    final returned = RegExp(r'return (\w+)(?:<[^>(]*>)?\(');
+    final built = <String, List<String>>{};
+    for (var i = 0; i < methods.length; i++) {
+      final body = source.substring(
+        methods[i].end,
+        i + 1 < methods.length ? methods[i + 1].start : source.length,
+      );
+      built[methods[i].group(1)!] = [
+        for (final m in returned.allMatches(body)) m.group(1)!,
+      ];
+    }
+    // A method that returns another method's field builds its classes.
+    final actual = <String, (String, String)>{};
+    for (final MapEntry(key: method, value: calls) in built.entries) {
+      var classes = calls;
+      if (classes.length == 1 && built.containsKey(classes.single)) {
+        classes = built[classes.single]!;
+      }
+      final material = classes.firstWhere((c) => c.startsWith('TomForm'));
+      final cupertino = classes.firstWhere(
+        (c) => c.startsWith('TomCupertinoForm'),
+      );
+      actual[method] = (material, cupertino);
+    }
+    expect(actual, {
+      for (final MapEntry(key: method, value: classes)
+          in tomFormFieldFamilyClasses.entries)
+        method: (classes.first, classes.last),
+    });
+    expect(actual, contains('stringInput'));
+    for (final classes in tomFormFieldFamilyClasses.values) {
+      expect(classes, hasLength(2));
+      for (final name in classes) {
+        expect(tomFormFieldTextKeys, contains(name), reason: name);
+      }
+    }
+  });
+
+  test('ftk-08: the fields the factory builds are the classes the map '
+      'names', () {
+    final named = {
+      for (final classes in tomFormFieldFamilyClasses.values) ...classes,
+    };
+    for (final build in _familyFields) {
+      for (final family in [
+        TomFormFieldFamily.material,
+        TomFormFieldFamily.cupertino,
+      ]) {
+        expect(named, contains(_typeName(build(family))));
+      }
+    }
+  });
 }

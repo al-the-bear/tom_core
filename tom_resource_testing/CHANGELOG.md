@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.7.0
+
+### Added
+
+- **Fields built by `TomFormFieldFamily` are found.** A call of a family
+  method the catalogue lists under `formFieldFamily`
+  (`family.stringInput('email', '', form: this)`) that passes `form:` is a
+  form field, placed under the class's `formId` literal like a constructed
+  one, and its entry is checked against both classes the method can build.
+- **`TomEmptyState` and `TomAction` are components of their kinds.** The
+  catalogue lists them under `components` (tom_flutter_ui 1.15.0); the
+  `EmptyState` and `Action` kinds take their keys from there and keep by hand
+  only an action's `description`, which an application kit's action type
+  reads. `TextKeyCatalogue` gains `componentKeys`, `keysOf` and
+  `familyClasses`; a file without the two sections reads as one without
+  them.
+
 ## 0.6.0
 
 ### Changed

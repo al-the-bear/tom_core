@@ -492,3 +492,54 @@ const Map<String, List<TomTextKey>> tomFormFieldTextKeys = {
     TomTextKey('validators', TomTextKeyKind.setting, _optional),
   ],
 };
+
+/// The classes each factory method of `TomFormFieldFamily` builds, by method
+/// name: the Material class first, then the Cupertino one. A field built by
+/// the family (`family.stringInput('name', ...)`) reads the keys of the class
+/// its family builds, in [tomFormFieldTextKeys]; a tool that only sees the
+/// call reads both. `test/forms/form_text_keys_test.dart` holds the map to the
+/// factory's source and to the fields it builds.
+const Map<String, List<String>> tomFormFieldFamilyClasses = {
+  'boolSwitch': ['TomFormBoolSwitch', 'TomCupertinoFormBoolSwitch'],
+  'boolToggle': ['TomFormBoolToggle', 'TomCupertinoFormBoolToggle'],
+  'currencyInput': [
+    'TomFormCurrencyDoubleInput',
+    'TomCupertinoFormCurrencyDoubleInput',
+  ],
+  'datePicker': ['TomFormDatePicker', 'TomCupertinoFormDatePicker'],
+  'dateRangePicker': [
+    'TomFormDateRangePicker',
+    'TomCupertinoFormDateRangePicker',
+  ],
+  'dateTimePicker': ['TomFormDateTimePicker', 'TomCupertinoFormDateTimePicker'],
+  'doubleInput': ['TomFormDoubleInput', 'TomCupertinoFormDoubleInput'],
+  'durationPicker': ['TomFormDurationInput', 'TomCupertinoFormDurationPicker'],
+  'enumPicker': ['TomFormEnumDropdown', 'TomCupertinoFormEnumPicker'],
+  'enumPickerFor': ['TomFormEnumDropdown', 'TomCupertinoFormEnumPicker'],
+  'enumSegmented': ['TomFormEnumSegmented', 'TomCupertinoFormEnumSegmented'],
+  'fileThumbnail': ['TomFormFileThumbnail', 'TomCupertinoFormFileThumbnail'],
+  'fileUpload': ['TomFormFileUpload', 'TomCupertinoFormFileUpload'],
+  'intInput': ['TomFormIntInput', 'TomCupertinoFormIntInput'],
+  'lookup': ['TomFormLookupDialog', 'TomCupertinoFormLookupSheet'],
+  'nDateInput': ['TomFormNDateInput', 'TomCupertinoFormNDateInput'],
+  'nDoubleInput': ['TomFormNDoubleInput', 'TomCupertinoFormNDoubleInput'],
+  'nIntInput': ['TomFormNIntInput', 'TomCupertinoFormNIntInput'],
+  'nStringInput': ['TomFormNStringInput', 'TomCupertinoFormNStringInput'],
+  'nullableBoolToggle': [
+    'TomFormNullableBoolCheckbox',
+    'TomCupertinoFormNullableBoolToggle',
+  ],
+  'objectPicker': ['TomFormObjectDropdown', 'TomCupertinoFormObjectPicker'],
+  'searchInput': ['TomFormSearchInput', 'TomCupertinoFormSearchInput'],
+  'stringInput': ['TomFormStringInput', 'TomCupertinoFormStringInput'],
+  'stringMultiSelect': [
+    'TomFormStringFilterChips',
+    'TomCupertinoFormStringListCheckedPicker',
+  ],
+  'stringPicker': ['TomFormStringDropdown', 'TomCupertinoFormStringPicker'],
+  'stringSegmented': [
+    'TomFormStringSegmented',
+    'TomCupertinoFormStringSegmented',
+  ],
+  'timePicker': ['TomFormTimePicker', 'TomCupertinoFormTimePicker'],
+};

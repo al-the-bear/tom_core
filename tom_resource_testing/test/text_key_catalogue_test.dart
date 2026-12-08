@@ -86,4 +86,37 @@ void main() {
     expect(catalogue.source, TextKeyCatalogue.bundled.source);
     expect(catalogue.wrapperKeys('TomText'), isNotNull);
   });
+
+  test('components that are no wrapper: the empty state and the action', () {
+    final bundled = TextKeyCatalogue.bundled;
+    expect(bundled.wrapperKeys('TomEmptyState'), isNull);
+    expect(
+      bundled.componentKeys('TomEmptyState')!.map((k) => k.suffix),
+      unorderedEquals(['title', 'description', 'actionLabel']),
+    );
+    expect(
+      bundled.keysOf('TomAction')!.map((k) => k.suffix),
+      contains('label'),
+    );
+    expect(bundled.keysOf('TomText'), isNotNull, reason: 'a wrapper too');
+  });
+
+  test('the classes a TomFormFieldFamily method builds, Material and '
+      'Cupertino', () {
+    expect(TextKeyCatalogue.bundled.familyClasses('stringInput'), [
+      'TomFormStringInput',
+      'TomCupertinoFormStringInput',
+    ]);
+    expect(TextKeyCatalogue.bundled.familyClasses('noSuchMethod'), isNull);
+  });
+
+  test('a catalogue without the newer sections reads as one without them', () {
+    final old = TextKeyCatalogue.fromJson({
+      'wrappers': <String, Object?>{},
+      'wrappersBySuffix': <String, Object?>{},
+      'formFields': <String, Object?>{},
+    }, source: 'an older file');
+    expect(old.componentKeys('TomEmptyState'), isNull);
+    expect(old.familyClasses('stringInput'), isNull);
+  });
 }

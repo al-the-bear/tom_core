@@ -1,7 +1,8 @@
 // The text-key catalogues as data: lib/resources/tom_flutter_ui_text_keys.json
 // holds tomWrapperTextKeys, tomWrapperTextKeysBySuffix (under
-// `wrappersBySuffix`: wrapper -> element suffix -> keys) and
-// tomFormFieldTextKeys for tools that cannot
+// `wrappersBySuffix`: wrapper -> element suffix -> keys),
+// tomFormFieldTextKeys, tomComponentTextKeys (under `components`) and
+// tomFormFieldFamilyClasses (under `formFieldFamily`) for tools that cannot
 // import a Flutter package (`buildkit :tom-resources` checks an
 // application's resource files against them). This test keeps the file
 // equal to the constants; `TOM_WRITE_TEXT_KEYS=1 flutter test
@@ -50,6 +51,8 @@ String _expected() =>
       'wrappers': _catalogue(tomWrapperTextKeys),
       'wrappersBySuffix': {for (final entry in (tomWrapperTextKeysBySuffix.entries.toList()..sort((a, b) => a.key.compareTo(b.key)))) entry.key: _catalogue(entry.value)},
       'formFields': _catalogue(tomFormFieldTextKeys),
+      'components': _catalogue(tomComponentTextKeys),
+      'formFieldFamily': {for (final entry in (tomFormFieldFamilyClasses.entries.toList()..sort((a, b) => a.key.compareTo(b.key)))) entry.key: entry.value},
     })}\n';
 
 void main() {

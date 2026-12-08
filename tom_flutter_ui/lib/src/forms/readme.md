@@ -46,6 +46,7 @@ discard, validation, and authorization.
 | `TomFormEvent` / `TomFormEventSource` / `TomFormEventListener` | The form event bus |
 | `TomListForm` / `TomMasterDetailListForm` | Collection / master-detail forms |
 | `tomFormFieldTextKeys` | The text keys each field, list form and toolbar reads under its path, as data (`doc/forms.md`, *Text keys per field*) |
+| `tomFormFieldFamilyClasses` | The Material and Cupertino classes each `TomFormFieldFamily` factory method builds, as data (`formFieldFamily` in the data file) |
 
 The field catalogue spans a parallel Material/Cupertino set — string
 (`TomFormStringInput`, `TomFormStringDropdown`, …), boolean, numeric, date/time,

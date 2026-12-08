@@ -241,9 +241,9 @@ void main() {
       final disallowed = form().ofKind(TextCoverageKind.disallowedKey);
       expect(
         [for (final f in disallowed) '${f.id} / ${f.key}'],
-        ['customer.name / tooltip'],
+        ['customer.name / tooltip', 'customer.email / placeholder'],
       );
-      expect(disallowed.single.message, contains('TomFormStringInput'));
+      expect(disallowed.first.message, contains('TomFormStringInput'));
     });
 
     test('a list toolbar named by tomId is checked by its class too', () {
@@ -272,6 +272,29 @@ void main() {
       final nonLiteral = form().ofKind(TextCoverageKind.nonLiteralId);
       expect(nonLiteral.single.id, 'note');
       expect(nonLiteral.single.message, contains('formId'));
+    });
+
+    test('a field built by a TomFormFieldFamily method is found, and checked '
+        'against the classes the method builds', () {
+      final report = form();
+      final email = [
+        for (final f in report.findings)
+          if (f.id == 'customer.email') f,
+      ];
+      expect([for (final f in email) f.kind], [TextCoverageKind.disallowedKey]);
+      expect(
+        email.single.message,
+        allOf(
+          contains('TomCupertinoFormStringInput'),
+          contains('TomFormStringInput'),
+        ),
+      );
+    });
+
+    test('a call named like a family method that builds no field is no '
+        'field', () {
+      final report = form();
+      expect([for (final f in report.findings) f.id], isNot(contains('city')));
     });
   });
 }

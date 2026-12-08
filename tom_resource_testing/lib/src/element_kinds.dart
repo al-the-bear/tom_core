@@ -75,7 +75,7 @@ class TextElementKind {
     Set<String>? requiredByAll;
     for (final component in components) {
       for (final suffix in suffixes) {
-        final keys = catalogue.wrapperKeys(component, elementName: 'x$suffix');
+        final keys = catalogue.keysOf(component, elementName: 'x$suffix');
         if (keys == null) continue;
         for (final key in keys) {
           read.putIfAbsent(key.suffix, () => key);
@@ -426,11 +426,9 @@ class TextElementKinds {
       ],
       description: 'an icon or image that means something',
     ),
-    // The kinds below are drawn by no wrapper the catalogue lists: their
-    // keys are the guideline's.
     TextElementKind(
       suffixes: ['EmptyState'],
-      allowed: ['title', 'description', 'actionLabel'],
+      components: ['TomEmptyState'],
       required: [
         ['title'],
       ],
@@ -438,13 +436,18 @@ class TextElementKinds {
     ),
     TextElementKind(
       suffixes: ['Action'],
-      allowed: ['label', 'tooltip', 'description'],
+      components: ['TomAction'],
+      // `description`: no TomAction reads it; an application kit's action
+      // type does (a command palette's line under the label).
+      allowed: ['description'],
       required: [
         ['label'],
       ],
       description: 'an action or command',
       interactive: true,
     ),
+    // The kinds below are drawn by no component the catalogue lists: their
+    // keys are the guideline's.
     TextElementKind(
       suffixes: ['View', 'Panel', 'Section', 'Page'],
       allowed: ['title', 'description', 'empty'],

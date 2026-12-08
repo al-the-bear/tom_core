@@ -16,12 +16,24 @@ class CustomerForm extends TomForm<Customer> {
 
   late final birthday = TomFormDateTextInput('birthday', null, form: this);
 
+  // Built by the family: the entry is checked against the keys of both
+  // classes the method builds.
+  late final email = TomFormFieldFamily.cupertino.stringInput(
+    'email',
+    '',
+    form: this,
+  );
+
   late final kind = TomFormEnumDropdown<CustomerKind>(
     'kind',
     CustomerKind.person,
     form: this,
   );
 }
+
+// A call named like a family method that builds no field (no form, no
+// formId): not a field, and not reported.
+String cityOf(Map<String, String> cities) => Lookup(cities).lookup('city');
 
 class AddressList {
   Widget toolbar(TomListForm list) =>

@@ -389,7 +389,11 @@ is data: `tomFormFieldTextKeys` (the forms' counterpart of the wrappers'
 `tomWrapperTextKeys`), a map from class name to `TomTextKey`s. A tool that
 checks a resource file reads it there, or as data in
 `lib/resources/tom_flutter_ui_text_keys.json` (`formFields`), and
-`test/forms/form_text_keys_test.dart` holds it to the code.
+`test/forms/form_text_keys_test.dart` holds it to the code. Which classes each
+factory method of `TomFormFieldFamily` builds is data too:
+`tomFormFieldFamilyClasses` (`formFieldFamily` in the data file), the Material
+class and the Cupertino one per method, so a tool that sees only
+`family.stringInput('name', ...)` knows the keys of what it builds.
 
 A field renders the texts it reads with its `params` (`TomField.params`,
 `${name}`; a value may be a function without arguments), as every widget of

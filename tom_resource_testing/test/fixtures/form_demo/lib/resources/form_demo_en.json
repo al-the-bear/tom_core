@@ -17,6 +17,10 @@
         "label": "Birthday",
         "dateFormat": "dd.MM.yyyy"
       },
+      "email": {
+        "label": "Email",
+        "placeholder": "Your address"
+      },
       "kind": {
         "label": "Kind"
       }

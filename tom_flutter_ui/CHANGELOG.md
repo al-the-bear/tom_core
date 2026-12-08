@@ -1,3 +1,18 @@
+## 1.15.0
+
+### Added
+
+- **`tomComponentTextKeys`** (`widget_base`): the text keys of the
+  components that read texts under a path of their own but are no widget
+  wrapper, `TomEmptyState` (`title` required, `description`, `actionLabel`)
+  and `TomAction` (`label`, `tooltip`, `icon` as a setting), held to the code
+  by `component_text_keys_test.dart`; `components` in
+  `tom_flutter_ui_text_keys.json`.
+- **`tomFormFieldFamilyClasses`** (`forms`): the Material and Cupertino
+  classes each `TomFormFieldFamily` factory method builds, held to the
+  factory's source and to the fields it builds; `formFieldFamily` in the
+  data file.
+
 ## 1.14.0
 
 ### Changed

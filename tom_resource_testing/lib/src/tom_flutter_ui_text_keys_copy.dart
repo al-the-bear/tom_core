@@ -2985,6 +2985,152 @@ const String tomFlutterUiTextKeysJson = r'''
         "presence": "optional"
       }
     ]
+  },
+  "components": {
+    "TomAction": [
+      {
+        "suffix": "icon",
+        "kind": "setting",
+        "presence": "optional"
+      },
+      {
+        "suffix": "label",
+        "kind": "text",
+        "presence": "optional"
+      },
+      {
+        "suffix": "tooltip",
+        "kind": "text",
+        "presence": "optional"
+      }
+    ],
+    "TomEmptyState": [
+      {
+        "suffix": "actionLabel",
+        "kind": "text",
+        "presence": "optional"
+      },
+      {
+        "suffix": "description",
+        "kind": "text",
+        "presence": "optional"
+      },
+      {
+        "suffix": "title",
+        "kind": "text",
+        "presence": "required"
+      }
+    ]
+  },
+  "formFieldFamily": {
+    "boolSwitch": [
+      "TomFormBoolSwitch",
+      "TomCupertinoFormBoolSwitch"
+    ],
+    "boolToggle": [
+      "TomFormBoolToggle",
+      "TomCupertinoFormBoolToggle"
+    ],
+    "currencyInput": [
+      "TomFormCurrencyDoubleInput",
+      "TomCupertinoFormCurrencyDoubleInput"
+    ],
+    "datePicker": [
+      "TomFormDatePicker",
+      "TomCupertinoFormDatePicker"
+    ],
+    "dateRangePicker": [
+      "TomFormDateRangePicker",
+      "TomCupertinoFormDateRangePicker"
+    ],
+    "dateTimePicker": [
+      "TomFormDateTimePicker",
+      "TomCupertinoFormDateTimePicker"
+    ],
+    "doubleInput": [
+      "TomFormDoubleInput",
+      "TomCupertinoFormDoubleInput"
+    ],
+    "durationPicker": [
+      "TomFormDurationInput",
+      "TomCupertinoFormDurationPicker"
+    ],
+    "enumPicker": [
+      "TomFormEnumDropdown",
+      "TomCupertinoFormEnumPicker"
+    ],
+    "enumPickerFor": [
+      "TomFormEnumDropdown",
+      "TomCupertinoFormEnumPicker"
+    ],
+    "enumSegmented": [
+      "TomFormEnumSegmented",
+      "TomCupertinoFormEnumSegmented"
+    ],
+    "fileThumbnail": [
+      "TomFormFileThumbnail",
+      "TomCupertinoFormFileThumbnail"
+    ],
+    "fileUpload": [
+      "TomFormFileUpload",
+      "TomCupertinoFormFileUpload"
+    ],
+    "intInput": [
+      "TomFormIntInput",
+      "TomCupertinoFormIntInput"
+    ],
+    "lookup": [
+      "TomFormLookupDialog",
+      "TomCupertinoFormLookupSheet"
+    ],
+    "nDateInput": [
+      "TomFormNDateInput",
+      "TomCupertinoFormNDateInput"
+    ],
+    "nDoubleInput": [
+      "TomFormNDoubleInput",
+      "TomCupertinoFormNDoubleInput"
+    ],
+    "nIntInput": [
+      "TomFormNIntInput",
+      "TomCupertinoFormNIntInput"
+    ],
+    "nStringInput": [
+      "TomFormNStringInput",
+      "TomCupertinoFormNStringInput"
+    ],
+    "nullableBoolToggle": [
+      "TomFormNullableBoolCheckbox",
+      "TomCupertinoFormNullableBoolToggle"
+    ],
+    "objectPicker": [
+      "TomFormObjectDropdown",
+      "TomCupertinoFormObjectPicker"
+    ],
+    "searchInput": [
+      "TomFormSearchInput",
+      "TomCupertinoFormSearchInput"
+    ],
+    "stringInput": [
+      "TomFormStringInput",
+      "TomCupertinoFormStringInput"
+    ],
+    "stringMultiSelect": [
+      "TomFormStringFilterChips",
+      "TomCupertinoFormStringListCheckedPicker"
+    ],
+    "stringPicker": [
+      "TomFormStringDropdown",
+      "TomCupertinoFormStringPicker"
+    ],
+    "stringSegmented": [
+      "TomFormStringSegmented",
+      "TomCupertinoFormStringSegmented"
+    ],
+    "timePicker": [
+      "TomFormTimePicker",
+      "TomCupertinoFormTimePicker"
+    ]
   }
 }
 ''';
