@@ -2,15 +2,27 @@
 /// of the workspace guideline `_agent_guidelines/i18n.md`): a name's type
 /// suffix says which keys its entry in a resource file may have and which it
 /// must have.
+///
+/// A kind names the components that draw such an element (the table's
+/// Component column). Which keys those read is not written here: it is
+/// tom_flutter_ui's text-key catalogue ([TextKeyCatalogue]), and
+/// [TextElementKinds.resolvedWith] takes the keys from there. A kind lists by
+/// hand only what no component reads (a field's `error.<name>`, a captioned
+/// button's `tooltip`) and, for a kind no component draws (a view, a
+/// message), all of its keys.
 library;
+
+import 'text_key_catalogue.dart';
 
 /// One kind of screen element: the suffixes that name it, the keys its
 /// entry may have and the keys it must have.
 class TextElementKind {
   const TextElementKind({
     required this.suffixes,
-    required this.allowed,
+    this.components = const [],
+    this.allowed = const [],
     this.required = const [],
+    this.settings = const [],
     this.description = '',
     this.interactive = false,
   });
@@ -19,13 +31,28 @@ class TextElementKind {
   /// after a lowerCamelCase word: `saveButton`.
   final List<String> suffixes;
 
+  /// The tom_flutter_ui classes that draw an element of this kind, as the
+  /// catalogue names them (`TomTextField`); empty for a kind no component
+  /// draws (read with `TomCtr`).
+  final List<String> components;
+
   /// The keys the entry may have. `error.*` allows every key under `error`.
+  ///
+  /// In [TextElementKinds.standard], only the keys no [components] read;
+  /// [resolvedWith] adds every key they read.
   final List<String> allowed;
 
   /// The keys it must have, as alternatives: the entry is complete when it
   /// holds every key of one of the lists (`[['text'], ['one', 'other']]`).
   /// Empty: nothing is required.
+  ///
+  /// In [TextElementKinds.standard], the guideline's own; [resolvedWith] adds
+  /// to each alternative the keys every one of the [components] requires.
   final List<List<String>> required;
+
+  /// The allowed keys that are settings: read through the text resources,
+  /// never shown, so not translated (filled in by [resolvedWith]).
+  final List<String> settings;
 
   /// What the kind is, for messages.
   final String description;
@@ -36,6 +63,62 @@ class TextElementKind {
   /// the package's authorization file; the others (texts, tooltips,
   /// badges, messages) follow the element they belong to.
   final bool interactive;
+
+  /// This kind with the keys its [components] read in [catalogue]: allowed
+  /// are its own [allowed] and every key a component reads (for each of its
+  /// [suffixes], so a `SearchField` reads a text field's search variant);
+  /// required, the guideline's alternatives each with the keys every
+  /// component requires. A component the catalogue does not know adds
+  /// nothing.
+  TextElementKind resolvedWith(TextKeyCatalogue catalogue) {
+    final read = <String, CatalogueKey>{};
+    Set<String>? requiredByAll;
+    for (final component in components) {
+      for (final suffix in suffixes) {
+        final keys = catalogue.wrapperKeys(component, elementName: 'x$suffix');
+        if (keys == null) continue;
+        for (final key in keys) {
+          read.putIfAbsent(key.suffix, () => key);
+        }
+        final mandatory = {
+          for (final key in keys)
+            if (key.isRequired) key.suffix,
+        };
+        requiredByAll = requiredByAll == null
+            ? mandatory
+            : requiredByAll.intersection(mandatory);
+      }
+    }
+    final always = (requiredByAll ?? const <String>{}).toList()..sort();
+    return TextElementKind(
+      suffixes: suffixes,
+      components: components,
+      allowed: [
+        ...allowed,
+        for (final key in (read.keys.toList()..sort()))
+          if (!allowed.contains(key)) key,
+      ],
+      required: required.isEmpty
+          ? [if (always.isNotEmpty) always]
+          : [
+              for (final alternative in required)
+                [
+                  ...alternative,
+                  for (final key in always)
+                    if (!alternative.contains(key)) key,
+                ],
+            ],
+      settings: [
+        for (final key in read.values)
+          if (key.isSetting) key.suffix,
+      ],
+      description: description,
+      interactive: interactive,
+    );
+  }
+
+  /// Whether [key] is one of the [settings].
+  bool isSetting(String key) => settings.contains(key);
 
   /// Whether [key] (dotted for a key in a group: `error.empty`) is allowed.
   bool allows(String key) {
@@ -87,14 +170,20 @@ class TextElementKinds {
   /// The kinds.
   final List<TextElementKind> kinds;
 
-  /// The table of the guideline's section 3, which follows tom_flutter_ui's
-  /// text-key catalogue (`tomWrapperTextKeys`): a kind allows every key the
-  /// wrappers of its row read, and requires, as alternatives, what each of
-  /// those wrappers shows as its path when it is missing.
+  /// These kinds with the keys their components read in [catalogue]
+  /// ([TextElementKind.resolvedWith]): the kinds a check uses.
+  TextElementKinds resolvedWith(TextKeyCatalogue catalogue) => TextElementKinds(
+    [for (final kind in kinds) kind.resolvedWith(catalogue)],
+  );
+
+  /// The table of the guideline's section 3: per suffix the components
+  /// that draw the element, the keys no component reads and the guideline's
+  /// required keys. Resolve it against the catalogue ([resolvedWith]) for
+  /// the keys the components read.
   static const standard = TextElementKinds([
     TextElementKind(
       suffixes: ['Text'],
-      allowed: ['label', 'semanticsLabel'],
+      components: ['TomText', 'TomSelectableText'],
       required: [
         ['label'],
       ],
@@ -102,7 +191,9 @@ class TextElementKinds {
     ),
     TextElementKind(
       suffixes: ['IconButton'],
-      allowed: ['tooltip'],
+      components: ['TomIconButton'],
+      // The wrapper shows no tooltip when it is missing; the guideline
+      // requires it, the only text of the element.
       required: [
         ['tooltip'],
       ],
@@ -111,9 +202,16 @@ class TextElementKinds {
     ),
     TextElementKind(
       suffixes: ['Button'],
+      components: [
+        'TomElevatedButton',
+        'TomFilledButton',
+        'TomOutlinedButton',
+        'TomTextButton',
+        'TomCupertinoButton',
+      ],
       // `tooltip`: no button wrapper reads it; code that shows one reads it
       // and passes it to a TomTooltip.
-      allowed: ['label', 'tooltip'],
+      allowed: ['tooltip'],
       required: [
         ['label'],
       ],
@@ -122,7 +220,7 @@ class TextElementKinds {
     ),
     TextElementKind(
       suffixes: ['Fab'],
-      allowed: ['label', 'tooltip'],
+      components: ['TomFloatingActionButton'],
       required: [
         ['tooltip'],
       ],
@@ -131,7 +229,13 @@ class TextElementKinds {
     ),
     TextElementKind(
       suffixes: ['MenuItem'],
-      allowed: ['label'],
+      components: [
+        'TomMenuItemButton',
+        'TomSubmenuButton',
+        'TomCheckboxMenuButton',
+        'TomRadioMenuButton',
+        'TomPopupMenuItem',
+      ],
       required: [
         ['label'],
       ],
@@ -140,7 +244,13 @@ class TextElementKinds {
     ),
     TextElementKind(
       suffixes: ['SearchField'],
-      allowed: ['hint'],
+      components: [
+        'TomSearchBar',
+        'TomSearchAnchor',
+        'TomCupertinoSearchTextField',
+        'TomTextField',
+        'TomTextFormField',
+      ],
       required: [
         ['hint'],
       ],
@@ -149,15 +259,10 @@ class TextElementKinds {
     ),
     TextElementKind(
       suffixes: ['Field'],
-      allowed: [
-        'label',
-        'hint',
-        'helper',
-        'prefix',
-        'suffix',
-        'initialValue',
-        'error.*',
-      ],
+      components: ['TomTextField', 'TomTextFormField', 'TomCupertinoTextField'],
+      // `error.<name>`: the wrappers read no validation message; the
+      // component passes it.
+      allowed: ['error.*'],
       // `hint` alone: a TomCupertinoTextField reads no label.
       required: [
         ['label'],
@@ -168,8 +273,13 @@ class TextElementKinds {
     ),
     TextElementKind(
       suffixes: ['Select'],
-      // `error`: the one fixed error text of a TomDropdownMenu.
-      allowed: ['label', 'hint', 'helper', 'tooltip', 'error', 'error.*'],
+      components: [
+        'TomDropdownMenu',
+        'TomDropdownButtonFormField',
+        'TomDropdownButton',
+        'TomPopupMenuButton',
+      ],
+      allowed: ['error.*'],
       // `tooltip` alone: a TomPopupMenuButton; `hint` alone: a
       // TomDropdownButton, which reads no label.
       required: [
@@ -182,7 +292,10 @@ class TextElementKinds {
     ),
     TextElementKind(
       suffixes: ['Option'],
-      allowed: ['label'],
+      // A TomDropdownMenuItem or a segment takes its caption as a TomText
+      // child named by the element's id: the entry's `label`, which a
+      // TomDropdownMenuEntry reads itself.
+      components: ['TomDropdownMenuEntry', 'TomDropdownMenuItem'],
       required: [
         ['label'],
       ],
@@ -190,7 +303,11 @@ class TextElementKinds {
     ),
     TextElementKind(
       suffixes: ['Switch', 'Checkbox', 'Radio'],
-      allowed: ['label', 'subtitle'],
+      components: [
+        'TomSwitchListTile',
+        'TomCheckboxListTile',
+        'TomRadioListTile',
+      ],
       required: [
         ['label'],
       ],
@@ -199,28 +316,16 @@ class TextElementKinds {
     ),
     TextElementKind(
       suffixes: ['Slider'],
-      allowed: ['label'],
+      components: ['TomSlider'],
       description: 'a slider',
       interactive: true,
     ),
     TextElementKind(
       suffixes: ['PickerDialog'],
-      allowed: [
-        'help',
-        'cancel',
-        'confirm',
-        'save',
-        'fieldLabel',
-        'fieldHint',
-        'fieldStartLabel',
-        'fieldStartHint',
-        'fieldEndLabel',
-        'fieldEndHint',
-        'errorFormat',
-        'errorInvalid',
-        'errorInvalidRange',
-        'hourLabel',
-        'minuteLabel',
+      components: [
+        'TomDatePickerDialog',
+        'TomTimePickerDialog',
+        'TomDateRangePickerDialog',
       ],
       description:
           'a date or time picker (Flutter words every key that is absent)',
@@ -228,7 +333,11 @@ class TextElementKinds {
     ),
     TextElementKind(
       suffixes: ['Dialog'],
-      allowed: ['title', 'semanticLabel'],
+      components: [
+        'TomAlertDialog',
+        'TomSimpleDialog',
+        'TomCupertinoAlertDialog',
+      ],
       required: [
         ['title'],
       ],
@@ -237,7 +346,7 @@ class TextElementKinds {
     ),
     TextElementKind(
       suffixes: ['Tooltip'],
-      allowed: ['tooltip'],
+      components: ['TomTooltip'],
       required: [
         ['tooltip'],
       ],
@@ -245,7 +354,7 @@ class TextElementKinds {
     ),
     TextElementKind(
       suffixes: ['Tile'],
-      allowed: ['label', 'subtitle'],
+      components: ['TomListTile', 'TomExpansionTile', 'TomCupertinoListTile'],
       required: [
         ['label'],
       ],
@@ -254,7 +363,13 @@ class TextElementKinds {
     ),
     TextElementKind(
       suffixes: ['Chip'],
-      allowed: ['label', 'tooltip', 'deleteButtonTooltipMessage'],
+      components: [
+        'TomChip',
+        'TomFilterChip',
+        'TomChoiceChip',
+        'TomActionChip',
+        'TomInputChip',
+      ],
       required: [
         ['label'],
       ],
@@ -263,7 +378,7 @@ class TextElementKinds {
     ),
     TextElementKind(
       suffixes: ['Tab'],
-      allowed: ['text'],
+      components: ['TomTab'],
       required: [
         ['text'],
       ],
@@ -272,7 +387,7 @@ class TextElementKinds {
     ),
     TextElementKind(
       suffixes: ['Bar'],
-      allowed: ['label'],
+      components: ['TomAppBar', 'TomSliverAppBar'],
       required: [
         ['label'],
       ],
@@ -280,7 +395,7 @@ class TextElementKinds {
     ),
     TextElementKind(
       suffixes: ['Badge'],
-      allowed: ['label'],
+      components: ['TomBadge'],
       required: [
         ['label'],
       ],
@@ -288,7 +403,7 @@ class TextElementKinds {
     ),
     TextElementKind(
       suffixes: ['Banner'],
-      allowed: ['message'],
+      components: ['TomBanner'],
       required: [
         ['message'],
       ],
@@ -296,20 +411,23 @@ class TextElementKinds {
     ),
     TextElementKind(
       suffixes: ['Progress'],
-      // `label`: the fallback of the semantics label, which the linear and
-      // circular indicators and TomRefreshIndicator require.
-      allowed: ['label', 'semanticsLabel', 'semanticsValue'],
+      components: [
+        'TomLinearProgressIndicator',
+        'TomCircularProgressIndicator',
+        'TomRefreshIndicator',
+      ],
       description: 'a progress indicator',
     ),
     TextElementKind(
       suffixes: ['Icon', 'Image'],
-      allowed: ['alt'],
-      // TomIcon and TomImage announce `<path>.alt` when it is missing.
+      components: ['TomIcon', 'TomImage'],
       required: [
         ['alt'],
       ],
       description: 'an icon or image that means something',
     ),
+    // The kinds below are drawn by no wrapper the catalogue lists: their
+    // keys are the guideline's.
     TextElementKind(
       suffixes: ['EmptyState'],
       allowed: ['title', 'description', 'actionLabel'],

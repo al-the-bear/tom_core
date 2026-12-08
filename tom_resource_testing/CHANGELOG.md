@@ -1,5 +1,40 @@
 # Changelog
 
+## 0.6.0
+
+### Changed
+
+- **The keys come from tom_flutter_ui's text-key catalogue.** A kind of
+  `TextElementKinds.standard` now names the components that draw it (the
+  guideline's Component column, `TextElementKind.components`) and lists by
+  hand only the keys no component reads; `resolvedWith(TextKeyCatalogue)`
+  adds every key the components read (settings included, `isSetting`) and
+  requires the keys all of them require. The check resolves the kinds
+  itself. A progress indicator's `label` is required now (all three
+  indicators require it). Code that asked `TextElementKinds.standard`
+  directly for keys resolves it first.
+- **`TextKeyCatalogue`** reads `tom_flutter_ui_text_keys.json` from the
+  tom_flutter_ui the checked package resolves, else from the copy this
+  package ships (`TextKeyCatalogue.bundled`, held equal to the file by
+  tom_flutter_ui's tests). `checkTextCoverage` and `expectTextCoverage` take
+  `catalogue:`.
+
+### Added
+
+- **Form elements are checked by class.** A form field
+  (`TomFormStringInput('name', ...)` and every other class the catalogue
+  lists under `formFields`) is found by its constructor and placed under the
+  `formId` literal of the class that constructs it; a list form or list
+  toolbar named by `tomId` is found by that call. Its entry needs no type
+  suffix and may hold the keys its class reads, the shared captions
+  (`form.*`, `file.*`) and validation messages (`error.*`); anything else is
+  a `disallowedKey`. A field whose form writes no literal `formId` is a
+  `nonLiteralId`.
+- **Settings are not translated.** A key the catalogue marks `setting` (a
+  field's `validators`, a date input's `dateFormat`, a text field's
+  `obscuringCharacter`) is not required in another language's file, and one
+  that carries it is a `language` finding.
+
 ## 0.5.2
 
 ### Changed

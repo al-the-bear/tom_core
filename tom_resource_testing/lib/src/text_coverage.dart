@@ -11,6 +11,7 @@ import 'package:tom_core_kernel/tom_core_kernel.dart';
 import 'dart_source.dart';
 import 'element_kinds.dart';
 import 'package_texts.dart';
+import 'text_key_catalogue.dart';
 
 /// Where code names a text id: a named argument (`tomId: '...'`) or the
 /// first argument of a call (`TomCtr.resolvePath('...')`,
@@ -276,12 +277,22 @@ const List<String> defaultNonUserCalls = [
 ///    (and a key named with it, for a carrier that [TextIdCarrier.includesKey]);
 /// 2. no element of the file is unused;
 /// 3. every element's name ends in a type suffix of [kinds], with only
-///    allowed keys and its required keys;
+///    allowed keys and its required keys; the keys a kind allows and
+///    requires are those its components read in tom_flutter_ui's text-key
+///    [catalogue] (default: the one the package resolves,
+///    [TextKeyCatalogue.forPackage]) plus the guideline's own. A form field
+///    (`TomFormStringInput('name', ...)` under its form's `formId`) and a
+///    list form or list toolbar named by `tomId` are checked by their class
+///    against the catalogue's form keys instead, and need no type suffix;
+///    besides their class's keys they may hold the shared captions
+///    (`form.*`, `file.*`) and validation messages (`error.*`);
 /// 4. the parameters a call passes match the text's `${name}` parameters;
 /// 5. no user-visible string literal is left in `lib/` (unless a call of
 ///    [nonUserCalls] or an entry of [allowedLiterals] says why not);
 /// 6. every other language's file has the reference file's texts with the
-///    same placeholders (plus plural forms of its own).
+///    same placeholders (plus plural forms of its own), except the settings
+///    (keys the catalogue marks `setting`: read, never shown, never
+///    translated), which another language's file does not carry.
 ///
 /// Ids are found where [carriers] say ([TextIdCarrier.standard] plus the
 /// package family's own, such as `ForgeText`). [checkLiterals] off skips
@@ -294,6 +305,7 @@ TextCoverageReport checkTextCoverage(
   List<String> nonUserCalls = const [],
   List<AllowedLiteral> allowedLiterals = const [],
   TextElementKinds kinds = TextElementKinds.standard,
+  TextKeyCatalogue? catalogue,
   bool checkLiterals = true,
 }) => _Check(
   packageName: packageName,
@@ -305,6 +317,7 @@ TextCoverageReport checkTextCoverage(
       RegExp(pattern),
   ],
   allowedLiterals: allowedLiterals,
+  catalogue: catalogue ?? TextKeyCatalogue.forPackage(packageRoot),
   kinds: kinds,
   checkLiterals: checkLiterals,
 ).run();
@@ -320,6 +333,7 @@ void expectTextCoverage(
   List<String> nonUserCalls = const [],
   List<AllowedLiteral> allowedLiterals = const [],
   TextElementKinds kinds = TextElementKinds.standard,
+  TextKeyCatalogue? catalogue,
   bool checkLiterals = true,
 }) {
   final report = checkTextCoverage(
@@ -330,30 +344,68 @@ void expectTextCoverage(
     nonUserCalls: nonUserCalls,
     allowedLiterals: allowedLiterals,
     kinds: kinds,
+    catalogue: catalogue,
     checkLiterals: checkLiterals,
   );
   if (!report.isClean) throw TextCoverageFailure(report);
 }
 
-/// An element of a resource file: its path, kind and keys with their texts.
+/// An element of a resource file: its path, kind (or the form classes that
+/// read it) and keys with their texts.
 class _Element {
-  _Element(this.path, this.kind);
+  _Element(this.path, this.kind, [this.formClasses = const {}]);
 
   final String path;
   final TextElementKind? kind;
+
+  /// The form classes the code reads this element with (a form field, a
+  /// list form, a list toolbar); empty for an element checked by suffix.
+  final Set<String> formClasses;
   final Map<String, String> texts = {};
+
+  /// Its keys that are settings (read, never shown, never translated).
+  final Set<String> settings = {};
 }
 
 /// A use of an id in code.
 class _Use {
-  _Use(this.id, this.file, this.line, this.carrier, this.params);
+  _Use(
+    this.id,
+    this.file,
+    this.line,
+    this.carrier,
+    this.params, {
+    this.formClass,
+    this.via,
+  });
 
   final String id;
   final String file;
   final int line;
   final TextIdCarrier carrier;
   final Set<String>? params;
+
+  /// The form class that reads the element, for a form field or a form
+  /// element named by `tomId`.
+  final String? formClass;
+
+  /// How the code names it, when it is no carrier (`TomFormStringInput(`).
+  final String? via;
+
+  String get naming => via ?? '$carrier';
 }
+
+/// A form field's constructor: a class of tom_flutter_ui's forms, its type
+/// arguments, and the field id as its first argument.
+final RegExp _formFieldConstructor = RegExp(
+  r'\b((?:TomForm|TomCupertinoForm)[A-Za-z0-9]*)\s*(?:<[^<>()]*(?:<[^<>()]*>[^<>()]*)*>\s*)?\(\s*',
+);
+
+/// `class Name` (also `abstract class`, `final class`, ...).
+final RegExp _classDeclaration = RegExp(r'\bclass\s+[A-Za-z_$][A-Za-z0-9_$]*');
+
+/// `formId:` as a named argument.
+final RegExp _formIdArgument = RegExp(r'\bformId\s*:\s*');
 
 class _Check {
   _Check({
@@ -363,9 +415,10 @@ class _Check {
     required this.carriers,
     required this.nonUserCalls,
     required this.allowedLiterals,
-    required this.kinds,
+    required this.catalogue,
+    required TextElementKinds kinds,
     required this.checkLiterals,
-  });
+  }) : kinds = kinds.resolvedWith(catalogue);
 
   final String packageName;
   final String root;
@@ -373,11 +426,17 @@ class _Check {
   final List<TextIdCarrier> carriers;
   final List<RegExp> nonUserCalls;
   final List<AllowedLiteral> allowedLiterals;
+  final TextKeyCatalogue catalogue;
+
+  /// The kinds resolved against [catalogue]: the keys their components read.
   final TextElementKinds kinds;
   final bool checkLiterals;
 
   final findings = <TextCoverageFinding>[];
   final elements = <String, _Element>{};
+
+  /// The elements the code reads with a form class, by path.
+  final formClasses = <String, Set<String>>{};
 
   late final String referenceFile = textResourcePath(
     packageName,
@@ -403,9 +462,16 @@ class _Check {
   );
 
   TextCoverageReport run() {
+    // Why the code first: a form element is checked by the class the code
+    // reads it with, which the file alone does not say.
+    final uses = _scanCode();
+    for (final use in uses) {
+      if (use.formClass case final formClass?) {
+        formClasses.putIfAbsent(use.id, () => {}).add(formClass);
+      }
+    }
     final reference = _readFile(referenceFile);
     if (reference != null) _collectElements(reference, '', referenceFile);
-    final uses = _scanCode();
     _checkUses(uses);
     _checkLanguages(reference);
     return TextCoverageReport(packageName, List.unmodifiable(findings));
@@ -488,6 +554,10 @@ class _Check {
       final value = entry.value;
       if (value is! Map<String, dynamic>) continue;
       final at = path.isEmpty ? entry.key : '$path.${entry.key}';
+      if (formClasses[at] case final classes?) {
+        _collectFormElement(at, classes, value, file);
+        continue;
+      }
       final kind = kinds.kindOf(entry.key);
       final holdsTexts = value.entries.any(
         (e) => e.value is String && !TomResourceHierarchy.isKeyDirective(e.key),
@@ -499,6 +569,9 @@ class _Check {
       final element = _Element(at, kind);
       elements[at] = element;
       _collectKeys(element, value, '', file);
+      if (kind != null) {
+        element.settings.addAll(element.texts.keys.where(kind.isSetting));
+      }
       if (kind == null) {
         _add(
           TextCoverageKind.noSuffix,
@@ -535,6 +608,49 @@ class _Check {
     }
   }
 
+  /// The element at [at] that the code reads with the form [classes]: only
+  /// the keys those classes read, the shared captions (`form.*`, `file.*`)
+  /// and the validation messages (`error.*`); every form key is optional, and
+  /// no type suffix is asked for.
+  void _collectFormElement(
+    String at,
+    Set<String> classes,
+    Map<String, dynamic> value,
+    String file,
+  ) {
+    final element = _Element(at, null, classes);
+    elements[at] = element;
+    _collectKeys(element, value, '', file);
+    final read = <String, CatalogueKey>{
+      for (final className in classes)
+        for (final key in catalogue.formFieldKeys(className)!) key.suffix: key,
+    };
+    for (final key in element.texts.keys) {
+      final known = read[key];
+      if (known != null) {
+        if (known.isSetting) element.settings.add(key);
+        continue;
+      }
+      if (_sharedFormKey.hasMatch(key)) continue;
+      final names = (classes.toList()..sort()).join(', ');
+      _add(
+        TextCoverageKind.disallowedKey,
+        file,
+        'a $names (form element) reads '
+        '${read.isEmpty ? 'no key of its own' : (read.keys.toList()..sort()).join(', ')}, '
+        'besides the shared captions (form.*, file.*) and validation '
+        'messages (error.*)',
+        id: at,
+        key: key,
+      );
+    }
+  }
+
+  /// The keys every form element may hold beside its class's own: a field's
+  /// overrides of the shared captions (`TomFormLabels`, `TomFileLabels`) and
+  /// its validation messages.
+  static final RegExp _sharedFormKey = RegExp(r'^(form|file|error)\.');
+
   /// Adds [map]'s texts to [element] under [prefix]; a map named by a type
   /// suffix is an element of its own.
   void _collectKeys(
@@ -550,7 +666,9 @@ class _Check {
       if (value is String) {
         element.texts[key] = value;
       } else if (value is Map<String, dynamic>) {
-        if (prefix.isEmpty && kinds.kindOf(entry.key) != null) {
+        if (prefix.isEmpty &&
+            element.formClasses.isEmpty &&
+            kinds.kindOf(entry.key) != null) {
           _collectElements({entry.key: value}, element.path, file);
         } else {
           _collectKeys(element, value, key, file);
@@ -569,6 +687,7 @@ class _Check {
       final relative = _relative(file.path);
       final source = DartSource.parse(file.readAsStringSync());
       final idLiterals = <int>{};
+      uses.addAll(_formFields(source, relative, idLiterals));
       for (final found in findIdLiterals(source, carriers)) {
         final literal = found.literal;
         idLiterals.add(literal.start);
@@ -583,6 +702,11 @@ class _Check {
           );
           continue;
         }
+        // A list form or list toolbar named by `tomId` reads the keys of its
+        // class in the form catalogue.
+        final call = found.carrier == TextIdCarrier.tomId
+            ? source.enclosingCall(literal.start)
+            : null;
         uses.add(
           _Use(
             literal.value,
@@ -592,6 +716,9 @@ class _Check {
             found.carrier.paramsArgument == null
                 ? null
                 : _params(source, found.match, found.carrier.paramsArgument!),
+            formClass: call != null && catalogue.formFieldKeys(call) != null
+                ? call
+                : null,
           ),
         );
       }
@@ -612,6 +739,89 @@ class _Check {
       }
     }
     return uses;
+  }
+
+  /// The form fields constructed in [source]: a class of the catalogue's form
+  /// keys whose first argument is the field id, placed under the `formId`
+  /// written as a literal in the class that constructs it
+  /// (`super(formId: 'customer')` and `TomFormStringInput('name', ...)` read
+  /// `customer.name`). A field id or form id that is no literal is reported:
+  /// the check cannot place the field.
+  List<_Use> _formFields(
+    DartSource source,
+    String relative,
+    Set<int> idLiterals,
+  ) {
+    final uses = <_Use>[];
+    for (final match in _formFieldConstructor.allMatches(source.masked)) {
+      final className = match.group(1)!;
+      if (catalogue.formFieldKeys(className) == null) continue;
+      final literal = source.literalAt(match.end);
+      if (literal == null) continue; // a named argument first, or a variable
+      idLiterals.add(literal.start);
+      final formId = _formIdOf(source, match.start);
+      if (literal.interpolated || formId == null) {
+        _add(
+          TextCoverageKind.nonLiteralId,
+          relative,
+          literal.interpolated
+              ? 'a field id with an interpolation; write it as one literal'
+              : 'the form of this $className writes no literal formId in the '
+                    'class that constructs the field, so the check cannot '
+                    'place it; write `super(formId: \'...\')` there',
+          line: literal.line,
+          id: literal.interpolated
+              ? literal.value.replaceAll(
+                  DartStringLiteral.interpolationMark,
+                  r'${}',
+                )
+              : literal.value,
+        );
+        continue;
+      }
+      idLiterals.add(formId.start);
+      uses.add(
+        _Use(
+          '${formId.value}.${literal.value}',
+          relative,
+          literal.line,
+          TextIdCarrier.tomId,
+          _params(source, match, 'params'),
+          formClass: className,
+          via: '$className(',
+        ),
+      );
+    }
+    return uses;
+  }
+
+  /// The `formId:` literal in the body of the class that holds [offset], or
+  /// null.
+  DartStringLiteral? _formIdOf(DartSource source, int offset) {
+    final masked = source.masked;
+    for (final declaration in _classDeclaration.allMatches(masked)) {
+      final open = masked.indexOf('{', declaration.end);
+      if (open < 0 || open > offset) continue;
+      var depth = 0;
+      var close = masked.length;
+      for (var i = open; i < masked.length; i++) {
+        final c = masked.codeUnitAt(i);
+        if (c == 0x7B) depth++;
+        if (c == 0x7D && --depth == 0) {
+          close = i;
+          break;
+        }
+      }
+      if (offset > close) continue;
+      for (final argument in _formIdArgument.allMatches(
+        masked.substring(open, close),
+      )) {
+        final literal = source.literalAt(open + argument.end);
+        if (literal != null && !literal.interpolated) return literal;
+      }
+      return null;
+    }
+    return null;
   }
 
   /// The keys of the map literal passed as [argument] in the call whose id
@@ -741,7 +951,7 @@ class _Check {
         _add(
           TextCoverageKind.missingId,
           use.file,
-          'used by ${use.carrier} but not in $referenceFile',
+          'used by ${use.naming} but not in $referenceFile',
           line: use.line,
           id: use.id,
         );
@@ -752,7 +962,7 @@ class _Check {
         _add(
           TextCoverageKind.missingKey,
           use.file,
-          'used by ${use.carrier} but $referenceFile has no such key',
+          'used by ${use.naming} but $referenceFile has no such key',
           line: use.line,
           id: element.path,
           key: key,
@@ -899,6 +1109,12 @@ class _Check {
     final dir = Directory('$root/lib/resources');
     if (!dir.existsSync()) return;
     final expected = _flatten(reference);
+    // Why: a setting is read through the text resources but never shown, so
+    // it is not translated; only the reference file carries it.
+    final settings = {
+      for (final element in elements.values)
+        for (final key in element.settings) '${element.path}.$key',
+    };
     final pattern = RegExp(
       '^${RegExp.escape(packageName)}_([A-Za-z_]+)\\.json\$',
     );
@@ -915,6 +1131,18 @@ class _Check {
       if (block == null) continue;
       final actual = _flatten(block);
       for (final path in expected.keys) {
+        if (settings.contains(path)) {
+          if (actual.containsKey(path)) {
+            _add(
+              TextCoverageKind.language,
+              relative,
+              'a setting (read through the resources, never shown): it is not '
+              'translated; leave it out of this file',
+              id: path,
+            );
+          }
+          continue;
+        }
         if (!actual.containsKey(path)) {
           _add(
             TextCoverageKind.language,

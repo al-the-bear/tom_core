@@ -1,0 +1,33 @@
+{
+  "form_demo": {
+    "customer": {
+      "name": {
+        "label": "Name of the ${kind}",
+        "hint": "First and last name",
+        "validators": "required,minLength:2",
+        "tooltip": "a key no string input reads",
+        "form": {
+          "cancel": "Back"
+        },
+        "error": {
+          "required": "Every ${kind} has a name"
+        }
+      },
+      "birthday": {
+        "label": "Birthday",
+        "dateFormat": "dd.MM.yyyy"
+      },
+      "kind": {
+        "label": "Kind"
+      }
+    },
+    "addressesList": {
+      "add": {
+        "label": "Add address"
+      },
+      "remove": {
+        "tooltip": "Remove this address"
+      }
+    }
+  }
+}

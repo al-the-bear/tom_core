@@ -219,4 +219,59 @@ void main() {
       expect(unchecked.ofKind(TextCoverageKind.unusedAllowance), isEmpty);
     });
   });
+
+  // Form fields take their id positionally under the form's `formId`; the
+  // check finds them by constructor and checks their entries by class
+  // against tom_flutter_ui's form-field catalogue, not by name suffix.
+  group('form fields', () {
+    TextCoverageReport form() =>
+        checkTextCoverage('form_demo', packageRoot: 'test/fixtures/form_demo');
+
+    test('a field is found by its constructor under the form\'s id, and its '
+        'entry needs no type suffix', () {
+      final report = form();
+      expect(report.ofKind(TextCoverageKind.missingId), isEmpty);
+      expect(report.ofKind(TextCoverageKind.noSuffix), isEmpty);
+      final unused = report.ofKind(TextCoverageKind.unusedEntry);
+      expect(unused.map((f) => f.id), isEmpty, reason: '$report');
+    });
+
+    test('an entry has only the keys its class reads, the shared captions '
+        'and validation messages', () {
+      final disallowed = form().ofKind(TextCoverageKind.disallowedKey);
+      expect(
+        [for (final f in disallowed) '${f.id} / ${f.key}'],
+        ['customer.name / tooltip'],
+      );
+      expect(disallowed.single.message, contains('TomFormStringInput'));
+    });
+
+    test('a list toolbar named by tomId is checked by its class too', () {
+      final report = form();
+      expect([
+        for (final f in report.findings)
+          if (f.id == 'addressesList') f,
+      ], isEmpty);
+    });
+
+    test('the field\'s params are held to its texts', () {
+      expect(form().ofKind(TextCoverageKind.placeholders), isEmpty);
+    });
+
+    test('a setting is not translated: another language need not carry it, '
+        'and should not', () {
+      final language = form().ofKind(TextCoverageKind.language);
+      expect(
+        [for (final f in language) f.id],
+        ['customer.birthday.dateFormat'],
+      );
+      expect(language.single.message, contains('setting'));
+    });
+
+    test('a field whose form has no literal formId cannot be placed', () {
+      final nonLiteral = form().ofKind(TextCoverageKind.nonLiteralId);
+      expect(nonLiteral.single.id, 'note');
+      expect(nonLiteral.single.message, contains('formId'));
+    });
+  });
 }

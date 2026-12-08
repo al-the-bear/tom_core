@@ -2,7 +2,11 @@ import 'package:test/test.dart';
 import 'package:tom_resource_testing/tom_resource_testing.dart';
 
 void main() {
-  const kinds = TextElementKinds.standard;
+  // The kinds as the check uses them: the guideline's table resolved against
+  // tom_flutter_ui's text-key catalogue.
+  final kinds = TextElementKinds.standard.resolvedWith(
+    TextKeyCatalogue.bundled,
+  );
 
   test('the longest suffix names the kind', () {
     expect(kinds.suffixOf('saveButton'), 'Button');
@@ -68,7 +72,7 @@ void main() {
         'semantics label', () {
       final progress = kinds.kindOf('uploadProgress')!;
       expect(progress.allows('label'), isTrue);
-      expect(progress.missingRequired({}), isEmpty);
+      expect(progress.allows('semanticsValue'), isTrue);
     });
 
     test('an icon or image requires alt', () {
@@ -89,6 +93,71 @@ void main() {
       final button = kinds.kindOf('saveButton')!;
       expect(button.allows('tooltip'), isTrue);
       expect(button.missingRequired({'label'}), isEmpty);
+    });
+  });
+
+  // The keys of a kind come from the components that draw it (section 3's
+  // Component column), read from the catalogue; the table adds only what no
+  // component reads.
+  group('the kinds take their keys from the catalogue', () {
+    test('every component the table names is in the catalogue', () {
+      final catalogue = TextKeyCatalogue.bundled;
+      for (final kind in TextElementKinds.standard.kinds) {
+        for (final component in kind.components) {
+          expect(
+            catalogue.wrapperKeys(component),
+            isNotNull,
+            reason: '${kind.suffixes.first} names $component',
+          );
+        }
+      }
+    });
+
+    test('a kind with components lists by hand only keys no component '
+        'reads', () {
+      final catalogue = TextKeyCatalogue.bundled;
+      for (final kind in TextElementKinds.standard.kinds) {
+        final read = {
+          for (final component in kind.components)
+            for (final suffix in kind.suffixes)
+              ...catalogue
+                  .wrapperKeys(component, elementName: 'x$suffix')!
+                  .map((k) => k.suffix),
+        };
+        expect(
+          kind.allowed.where(read.contains),
+          isEmpty,
+          reason: '${kind.suffixes.first}: a hand copy of catalogue keys',
+        );
+      }
+    });
+
+    test('a field allows the settings its components read, and knows them '
+        'as settings', () {
+      final field = kinds.kindOf('nameField')!;
+      expect(field.allows('obscuringCharacter'), isTrue);
+      expect(field.isSetting('obscuringCharacter'), isTrue);
+      expect(field.isSetting('label'), isFalse);
+      expect(field.allows('error.taken'), isTrue, reason: 'a table key');
+    });
+
+    test('a key every component requires is required: a progress '
+        'indicator\'s label', () {
+      final progress = kinds.kindOf('uploadProgress')!;
+      expect(progress.missingRequired({}), ['label']);
+      expect(progress.missingRequired({'label'}), isEmpty);
+    });
+
+    test('the table\'s alternatives stay: a field is complete with label or '
+        'hint', () {
+      final field = kinds.kindOf('nameField')!;
+      expect(field.requiredText, 'label | hint');
+    });
+
+    test('a kind without components keeps its keys from the table', () {
+      final view = kinds.kindOf('settingsView')!;
+      expect(view.allows('title'), isTrue);
+      expect(view.allows('label'), isFalse);
     });
   });
 }

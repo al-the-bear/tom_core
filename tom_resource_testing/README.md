@@ -129,12 +129,12 @@ TomAuthorization.adapter = PackageAuth.load('my_package').adapterFor(
 | `missingId`, `missingKey` | an id (or id and key) the code uses that the reference file (`_en`) lacks |
 | `unusedEntry` | an element of the file no code uses |
 | `noSuffix` | an entry with texts whose name ends in no type suffix (`nameText`, `saveButton`, ...) |
-| `disallowedKey`, `missingRequiredKey` | a key the element's kind does not allow, or a required one it lacks (`TextElementKinds.standard`, the guideline's suffix table (its section 3)) |
+| `disallowedKey`, `missingRequiredKey` | a key the element's kind does not allow, or a required one it lacks (the keys its components read in tom_flutter_ui's text-key catalogue, plus the guideline's own: see below); for a form element, a key its class does not read |
 | `placeholders` | the parameters a call passes and the text's `${name}` parameters differ (Tom Core's text language); a raw text is never compared |
 | `literal`, `unusedAllowance` | a user-visible string literal left in `lib/`; an allow-list entry that matches nothing |
-| `language` | another language's file lacks a text, has one the reference lacks, or differs in its placeholders (extra plural forms `zero`, `two`, `few` are allowed) |
+| `language` | another language's file lacks a text, has one the reference lacks, or differs in its placeholders (extra plural forms `zero`, `two`, `few` are allowed); or carries a setting, which is not translated |
 | `shape` | the file breaks the guideline's shape: the top level is not the package name alone, a dotted key, `null`, a list |
-| `nonLiteralId`, `packageName` | an id written with an interpolation, or one naming the package |
+| `nonLiteralId`, `packageName` | an id written with an interpolation, a form field whose form writes no literal `formId`, or an id naming the package |
 
 **Raw texts** (`@raw:…`, shown exactly as written) hold no markers: their
 `${name}` is no placeholder and their `@{…}` imports nothing. A call is never
@@ -143,6 +143,39 @@ prefix and may fill it in itself), a raw text has no placeholders when another
 language's file is compared, and an element only a raw text names is an
 `unusedEntry`. A text
 starting `@@raw:` is a normal text.
+
+**The keys of an element** come from its name's type suffix and
+tom_flutter_ui's text-key catalogue. `TextElementKinds.standard` is the
+guideline's suffix table (its section 3): per suffix the components that draw
+such an element (`Field`: `TomTextField`, `TomTextFormField`,
+`TomCupertinoTextField`), the keys no component reads (a field's
+`error.<name>`, a captioned button's `tooltip`) and the guideline's required
+keys. The check resolves it against the catalogue (`resolvedWith`): an entry
+may hold every key one of the components reads (settings included), and must
+hold, besides one of the guideline's alternatives, every key all of them
+require (a progress indicator's `label`). A kind no component draws (a view, a
+message) keeps the keys the table gives it.
+
+**The catalogue** (`TextKeyCatalogue`) is tom_flutter_ui's
+`lib/resources/tom_flutter_ui_text_keys.json`, read from the tom_flutter_ui
+the checked package resolves (its `.dart_tool/package_config.json`), so it
+always matches the widgets the package draws. A package that resolves no
+tom_flutter_ui, or has not been resolved yet, gets the copy this package
+ships (`TextKeyCatalogue.bundled`), which tom_flutter_ui's own test writes
+and holds equal to the file. `catalogue:` passes another.
+
+**Form elements** are found and checked by class. A form field takes its id
+as its first argument under its form's `formId`
+(`super(formId: 'customer')` and `TomFormStringInput('name', '', form: this)`
+read `customer.name`): the check finds every constructor of a class the
+catalogue lists under `formFields` and places the field under the `formId`
+literal of the class that constructs it. A list form or list toolbar named by
+`tomId` (`TomListFormToolbar(tomId: 'addressesList', ...)`) is a form element
+too. A form element needs no type suffix; it may hold the keys its class reads
+(all optional), the shared captions (`form.*`, `file.*`) and validation
+messages (`error.*`). A key the catalogue marks `setting` (a field's
+`validators`, a date input's `dateFormat`) is read and never shown, so only
+the reference file carries it.
 
 **Ids** are found where a `TextIdCarrier` says: `tomId: '<id>'` and
 `TomCtr.resolvePath('<id>', ...)` always (`TextIdCarrier.standard`), plus the
@@ -189,7 +222,10 @@ needs no file. The element names of the kinds table are the ones Tom Core's
 passes both checks; `test/fixtures/broken_demo` and
 `test/fixtures/broken_auth_demo` break every rule of the text check and of the
 authorization check once; `no_auth_demo` and `plain_demo` are a package that
-needs an authorization file and one that does not.
+needs an authorization file and one that does not; `form_demo` holds form
+fields, a list toolbar, a setting and a form without a literal `formId`.
+`test/text_key_catalogue_test.dart` reads the catalogue from a resolved
+tom_flutter_ui and falls back to the bundled copy.
 `test/worked_example_test.dart` holds the fixture to the guideline.
 
 ---

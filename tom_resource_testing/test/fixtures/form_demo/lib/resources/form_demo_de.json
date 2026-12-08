@@ -1,0 +1,32 @@
+{
+  "form_demo": {
+    "customer": {
+      "name": {
+        "label": "Name des ${kind}",
+        "hint": "Vor- und Nachname",
+        "tooltip": "ein Schlüssel, den kein Texteingabefeld liest",
+        "form": {
+          "cancel": "Zurück"
+        },
+        "error": {
+          "required": "Jeder ${kind} hat einen Namen"
+        }
+      },
+      "birthday": {
+        "label": "Geburtstag",
+        "dateFormat": "dd.MM.yyyy"
+      },
+      "kind": {
+        "label": "Art"
+      }
+    },
+    "addressesList": {
+      "add": {
+        "label": "Adresse hinzufügen"
+      },
+      "remove": {
+        "tooltip": "Diese Adresse entfernen"
+      }
+    }
+  }
+}

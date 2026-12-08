@@ -31,6 +31,13 @@ export 'src/auth_grades.dart'
     show GradesAuthorizationAdapter, PackageAuth, withAuthGrades;
 export 'src/dart_source.dart' show DartSource, DartStringLiteral;
 export 'src/element_kinds.dart' show TextElementKind, TextElementKinds;
+export 'src/text_key_catalogue.dart'
+    show
+        CatalogueKey,
+        CatalogueKeyKind,
+        CatalogueKeyPresence,
+        TextKeyCatalogue,
+        TextKeyCatalogueException;
 export 'src/package_texts.dart'
     show
         PackageTexts,
