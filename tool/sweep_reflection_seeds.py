@@ -56,7 +56,7 @@ records regenerated seeds and segments does not.
 **The generator runs compiled.** Through `dart run` the generator runs JIT, and
 warming up the analyzer is most of a run: the 23 checks take about 290 s that
 way and about 40 s compiled ahead of time (2026-12-09, mbp;
-reflection_optimization.md § 2.1 and § 4.5 in the reflection quest). So the sweep
+reflection_optimization.md § 2 and § 8 in the reflection quest). So the sweep
 compiles the generator each seed resolves with `dart compile exe`, against
 that seed's own package config, into
 ``.dart_tool/reflection_generator/<generator version>+<Dart SDK>+<closure>/``
