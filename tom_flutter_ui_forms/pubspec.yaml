@@ -21,6 +21,14 @@ dependencies:
   # application of a transaction's steps; a form is an action controller.
   tom_undo:
     path: ../../basics/tom_undo
+  # The runtime the package's reflection segment
+  # (lib/src/<package>.reflection_segment.dart) is registered with: 1.1.0
+  # added the segment registry.
+  tom_reflection: ^1.1.0
+  # The reflection segment imports the libraries of the annotations it
+  # mirrors; `meta`'s come through Flutter, and a library under lib/ declares
+  # what it imports.
+  meta: ^1.9.0
   # Cupertino icon font — declared here so any consumer of the Cupertino field
   # widgets pulls the font in transitively (the CupertinoIcons.ttf is what
   # every CupertinoIcons.* IconData binds to). Without it, icons render as
@@ -36,7 +44,7 @@ dev_dependencies:
   # generated mirror for their fixtures — see `build.yaml`.
   build_runner: ^2.10.4
   build: ^4.0.3
-  tom_reflection_generator: ">=1.11.0"
+  tom_reflection_generator: ">=1.13.3"
   # The layering and supply-chain tests walk files and the resolved package
   # graph on disk. Test-tree only; nothing in `lib/` uses it.
   path: ^1.9.0

@@ -140,9 +140,13 @@ final _relativeLibImport = RegExp(
 );
 
 /// Generated sources carry whatever the generator emits, and are corrected by
-/// regenerating rather than by editing.
+/// regenerating rather than by editing: the seeds, the package's reflection
+/// segment (`lib/src/<package>.reflection_segment.dart`, which imports the
+/// package's own libraries by their `src/` URIs) and other generated parts.
 bool _isGenerated(String path) =>
-    path.endsWith('.reflection.dart') || path.endsWith('.g.dart');
+    path.endsWith('.reflection.dart') ||
+    path.endsWith('.reflection_segment.dart') ||
+    path.endsWith('.g.dart');
 
 // -----------------------------------------------------------------------------
 // The scans

@@ -600,7 +600,7 @@ application that publishes or subscribes imports it itself. See the
   no separate invocation: a normal test run is the gate, which is the point —
   `dart analyze` cannot see any of these. The one check too slow to run that way
   is `tool/check_reflection_current.sh`, which regenerates and compares
-  exactly (two to four minutes).
+  exactly (about half a minute).
 - **Mutation sweep:** `testkit :mutations` breaks one recorded behaviour at a
   time in `lib/` and reports whether the tests that name it noticed. A green
   test that *names* a behaviour is not the same as one that pins it, and

@@ -32,7 +32,7 @@ dependencies:
     path: ../advanced_auth_server
   advanced_todo_domain:
     path: ../advanced_todo_domain
-  tom_reflection: ">=1.0.1"
+  tom_reflection: ">=1.1.0"
 
 dev_dependencies:
   lints: ^6.0.0

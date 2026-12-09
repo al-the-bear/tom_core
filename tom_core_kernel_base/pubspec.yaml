@@ -15,7 +15,7 @@ environment:
 dependencies:
   # The reflector and its annotations (`@tomReflector`), which the observable
   # value types and the JSON converter are built on.
-  tom_reflection: ^1.0.2
+  tom_reflection: ^1.1.0
   # Logging, the exception base's TomBaseException, platform utilities.
   tom_basics: ^3.5.0
   # `@nonVirtual` on the access-control evaluation entry points.
@@ -37,4 +37,4 @@ dev_dependencies:
   path: ^1.9.0
   build_runner: ^2.10.4
   build: ^4.0.3
-  tom_reflection_generator: ">=1.11.0"
+  tom_reflection_generator: ">=1.13.3"

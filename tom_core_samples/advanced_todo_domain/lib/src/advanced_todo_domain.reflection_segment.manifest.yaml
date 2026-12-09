@@ -1,0 +1,46 @@
+# GENERATED FILE - DO NOT MODIFY BY HAND
+# The fingerprint of the reflection segment beside it, written
+# by tom_reflection_generator. Not imported by any library.
+formatVersion: 1
+package: 'advanced_todo_domain'
+segment: 'lib/src/advanced_todo_domain.reflection_segment.dart'
+generatorVersion: '1.13.3'
+runtimeVersion: '1.2.0'
+sourcesHash: '0d7d4aa5b8ee1f4d74d5900c40352c09d1b3358e681e9476ccaeb66e9f582347'
+foreignDeclarationsHash: '593766aaef95de412bf0136a923264dbf0c9d7eff404cbd733a7eff717671323'
+foreignDeclarations:
+  'constant package:tom_core_kernel_base/src/tombase/reflection/reflection.dart#tomReflector': '85bd245f27f05c478961ea9ce850d33128ff2932060cd14d8c30056c50168a3d'
+reflectors:
+  - reflector: 'package:tom_core_kernel_base/src/tombase/reflection/reflection.dart#TomReflector'
+    capabilitiesHash: '1275bf8d8a26dee2f215c231eadf771d5e251294f5efbe50ac1b27d2013dcd5e'
+    capabilities:
+      - 'InvokingCapability()'
+      - 'TypingCapability'
+      - '_ReflectedTypeCapability'
+      - 'TypeAnnotationQuantifyCapability(transitive: false)'
+      - 'SuperclassQuantifyCapability(dart:core#Object, excludeUpperBound: false)'
+    classes:
+      - 'package:advanced_todo_domain/src/enums.dart#ProjectRole'
+      - 'package:advanced_todo_domain/src/enums.dart#TodoLabel'
+      - 'package:advanced_todo_domain/src/enums.dart#TodoPriority'
+      - 'package:advanced_todo_domain/src/enums.dart#TodoStatus'
+      - 'package:advanced_todo_domain/src/enums.dart#UserStatus'
+      - 'package:advanced_todo_domain/src/project.dart#Project'
+      - 'package:advanced_todo_domain/src/share.dart#Share'
+      - 'package:advanced_todo_domain/src/subtask.dart#Subtask'
+      - 'package:advanced_todo_domain/src/todo_comment.dart#TodoComment'
+      - 'package:advanced_todo_domain/src/todo_item.dart#TodoItem'
+      - 'package:advanced_todo_domain/src/todo_list.dart#TodoList'
+      - 'package:advanced_todo_domain/src/user.dart#User'
+      - 'package:advanced_todo_domain/src/workspace.dart#Workspace'
+    foreignTypes:
+      - 'dart:core#Enum'
+      - 'dart:core#List'
+      - 'package:tom_core_kernel_base/src/tombase/observable/tom_observable_objects.dart#TomBool'
+      - 'package:tom_core_kernel_base/src/tombase/observable/tom_observable_objects.dart#TomClass'
+      - 'package:tom_core_kernel_base/src/tombase/observable/tom_observable_objects.dart#TomInt'
+      - 'package:tom_core_kernel_base/src/tombase/observable/tom_observable_objects.dart#TomList'
+      - 'package:tom_core_kernel_base/src/tombase/observable/tom_observable_objects.dart#TomNDateTime'
+      - 'package:tom_core_kernel_base/src/tombase/observable/tom_observable_objects.dart#TomNDouble'
+      - 'package:tom_core_kernel_base/src/tombase/observable/tom_observable_objects.dart#TomString'
+excludedReflectors: {}

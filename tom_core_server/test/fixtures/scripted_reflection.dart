@@ -163,20 +163,37 @@ void installReflectedClasses(List<r.ClassMirror> classes) {
   };
 }
 
-/// A copy of the generated reflection data, installed in its place, whose
-/// entries can be swapped one at a time.
+/// Patches of the generated reflection data, one entry at a time.
 ///
-/// The copy is installed before anything is swapped, and every swap happens
-/// before the first lookup a test makes: generated mirrors cache the data they
-/// first read and the declarations they first compute, so a swap made after a
-/// mirror has been used would not be seen by it.
+/// The generated data comes in segments, one per package plus the seed's own
+/// (`tom_reflection` 1.1.0): a class's mirror, a field's mirror or a setter
+/// lives in the segment that holds it. The first patch of a segment copies it
+/// and puts the copy in its place (`replaceReflectionData`); every later patch
+/// of that segment changes the copy.
+///
+/// Every swap happens before the first lookup a test makes: generated mirrors
+/// cache the declarations they first compute, so a swap made after a mirror
+/// has been used would not be seen by it.
 class PatchedReflection {
-  PatchedReflection._(this._data);
+  PatchedReflection._();
 
-  /// Copies the currently installed data for `tomReflector` and installs the
-  /// copy. The generated `initializeReflection()` must have run first.
+  /// Starts patching the data `initializeReflection()` installed, which must
+  /// have run first.
   factory PatchedReflection.install() {
-    final real = r.data[tomReflector]!;
+    r.reflectionDataOf(tomReflector);
+    return PatchedReflection._();
+  }
+
+  /// The copies made so far, by segment name.
+  final Map<String, r.ReflectorData> _copies = {};
+
+  /// The installed data of every segment, copies included, in order.
+  Map<String, r.ReflectorData> get _segments =>
+      r.reflectionDataOf(tomReflector);
+
+  /// The installed copy of [segment], made and installed on first use.
+  r.ReflectorData _copyOf(String segment) => _copies.putIfAbsent(segment, () {
+    final real = _segments[segment]!;
     final copy = r.ReflectorData(
       List.of(real.typeMirrors),
       real.memberMirrors == null ? null : List.of(real.memberMirrors!),
@@ -187,25 +204,34 @@ class PatchedReflection {
       Map.of(real.setters),
       real.libraryMirrors,
       real.parameterListShapes,
+      externalTypes: real.externalTypes,
     );
-    r.data = {...r.data, tomReflector: copy};
-    return PatchedReflection._(copy);
-  }
+    r.replaceReflectionData(tomReflector, segment, copy);
+    return copy;
+  });
 
-  final r.ReflectorData _data;
+  /// The segment holding the class [type], and its index there.
+  (String, int) _holderOf(Type type) {
+    for (final MapEntry(key: name, value: data) in _segments.entries) {
+      final index = data.types
+          .take(data.supportedClassCount)
+          .toList()
+          .indexOf(type);
+      if (index >= 0) return (name, index);
+    }
+    throw StateError('$type is not reflected');
+  }
 
   /// The installed mirror for [type].
   r.ClassMirror classMirror(Type type) {
-    final index = _data.types.indexOf(type);
-    if (index < 0) throw StateError('$type is not reflected');
-    return _data.typeMirrors[index] as r.ClassMirror;
+    final (segment, index) = _holderOf(type);
+    return _segments[segment]!.typeMirrors[index] as r.ClassMirror;
   }
 
   /// Replaces the mirror for [type] with [mirror].
   void replaceClass(Type type, r.ClassMirror mirror) {
-    final index = _data.types.indexOf(type);
-    if (index < 0) throw StateError('$type is not reflected');
-    _data.typeMirrors[index] = mirror;
+    final (segment, index) = _holderOf(type);
+    _copyOf(segment).typeMirrors[index] = mirror;
   }
 
   /// Replaces the mirror of [owner]'s field [field] with what [patch] makes of
@@ -219,7 +245,8 @@ class PatchedReflection {
     String field,
     r.VariableMirror Function(r.VariableMirror real) patch,
   ) {
-    final members = _data.memberMirrors!;
+    final (segment, _) = _holderOf(owner);
+    final members = _copyOf(segment).memberMirrors!;
     final ownerName = '$owner';
     for (var i = 0; i < members.length; i++) {
       final member = members[i];
@@ -233,11 +260,19 @@ class PatchedReflection {
     throw StateError('$owner.$field is not a reflected field');
   }
 
-  /// Replaces the reflective setter for every field named [field].
+  /// Replaces the reflective setter for every field named [field], in every
+  /// segment that has one.
   void replaceSetter(
     String field,
     Object? Function(Object? instance, Object? value) setter,
   ) {
-    _data.setters['$field='] = setter;
+    final holders = [
+      for (final MapEntry(key: name, value: data) in _segments.entries)
+        if (data.setters.containsKey('$field=')) name,
+    ];
+    if (holders.isEmpty) throw StateError('no reflected setter $field=');
+    for (final segment in holders) {
+      _copyOf(segment).setters['$field='] = setter;
+    }
   }
 }

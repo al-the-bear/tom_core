@@ -9,4 +9,10 @@ targets:
         generate_for:
           - test/run_all_tests.dart
         options:
+          # The package's reflection segment: the reflection data of its own
+          # classes, in lib/src/<package>.reflection_segment.dart with its
+          # manifest. Every seed that reaches this package links against it
+          # and holds only the classes no segment holds
+          # (tom_reflection_generator 1.12.0).
+          reflection_segment: true
           formatted: true

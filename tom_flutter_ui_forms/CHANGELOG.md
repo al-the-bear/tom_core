@@ -1,3 +1,12 @@
+## Unreleased
+
+### Added — the reflection segment
+
+- The package's reflection segment, `lib/src/tom_flutter_ui_forms.reflection_segment.dart` with
+  its manifest (`reflection_segment: true` in `build.yaml`): the reflection data of the package's
+  own `@tomReflector` classes, which every seed reaching the package links against.
+  `tom_reflection` ^1.1.0 and `meta` are declared dependencies, as the segment imports them.
+
 ## 1.0.1
 
 ### Changed

@@ -21,7 +21,7 @@ dependencies:
   # keeps a forwarding file at each moved library's old path.
   tom_core_kernel_base:
     path: ../tom_core_kernel_base
-  tom_reflection: ^1.0.2
+  tom_reflection: ^1.1.0
   # Floor 1.0.3: setCurrentEnvironment now applies its fallback unconditionally
   # — earlier it kept an already-set environment when the requested name
   # was absent, so the runtime fallback sample never switched. 1.0.2 added
@@ -72,4 +72,4 @@ dev_dependencies:
   # Floor 1.3.1: type-literal annotation arguments (e.g. `@TomComponent(EmailService)`)
   # are emitted import-prefixed; earlier versions dropped the prefix and produced
   # an undefined-name reference that broke the samples runner.
-  tom_reflection_generator: ">=1.11.0"
+  tom_reflection_generator: ">=1.13.3"

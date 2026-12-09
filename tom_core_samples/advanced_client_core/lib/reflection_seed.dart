@@ -9,12 +9,13 @@
 //     RoleDto/GroupDto/GrantMatrixDto/ShareRequest/GradedFieldDto/…) the
 //     `dtoFromJson`/`dtoToJsonString` helpers serialize.
 //
-// The generated `initializeReflection()` *assigns* the reflection registry
-// (last writer wins), so exactly one seed may run per program — and it must
-// cover BOTH families. Neither advanced_todo_domain's own seed nor
-// advanced_todo_contracts' own seed covers the other, so this file is the one
-// combined seed the client-core tests install (the Flutter apps build their own
-// combined seed that additionally covers their forms).
+// The generated `initializeReflection()` resets the reflection registry and
+// registers the reflection segments of advanced_todo_domain,
+// advanced_todo_contracts, this package and the framework's, then its own data,
+// so exactly one seed runs per program and both families come from their
+// packages' segments. This file is the seed the client-core tests install (the
+// Flutter apps install their own, which registers the same segments and their
+// forms).
 //
 // This seed is intentionally NOT re-exported from `advanced_client_core.dart`:
 // the Flutter apps that consume the client core install their own
@@ -26,10 +27,9 @@ import 'package:advanced_todo_domain/advanced_todo_domain.dart';
 // ignore: unused_import
 import 'package:advanced_todo_contracts/advanced_todo_contracts.dart';
 
-// Re-export only the generated combined `initializeReflection()`. The two source
-// barrels are imported (above) for generator discovery but intentionally NOT
-// re-exported: each carries its own `initializeReflection`, which would collide
-// with the combined one this seed exports.
+// Re-export only the generated `initializeReflection()`. The two source barrels
+// are imported (above) so their segments are linked, and are not re-exported:
+// the client-core tests import them directly.
 export 'reflection_seed.reflection.dart' show initializeReflection;
 
 // The reflection generator treats this file as a runnable program and requires a

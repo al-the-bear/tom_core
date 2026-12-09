@@ -212,67 +212,94 @@ bootstrap) — see its `README.md` for the one-command bring-up.
 
 ## Reflection seeds
 
-Fifteen of the nineteen packages carry a generated `*.reflection.dart` — the
-reflection seed a program or a test installs with `initializeReflection()`.
-The rule for them is the same in every package, decided once here:
+Sixteen of the twenty-one packages carry a generated `*.reflection.dart` — the
+reflection seed a program or a test installs with `initializeReflection()` —
+and four carry a **reflection segment** besides: `todo_domain`,
+`advanced_todo_domain`, `advanced_todo_contracts` and `advanced_client_core`,
+the packages other samples build on, like the framework packages (every
+framework package with a `@tomReflector` class has one). The rule for both is
+the same in every package, decided once here:
 
-**Seeds are tracked, and kept equal to what the generator emits today.** They
-are not gitignored, because a fresh checkout must analyze, test and run without
-anyone running the generator first: every server and client entrypoint
-imports its own, and each domain package's tests and examples import the one
-rooted at its `test/run_all_tests.dart`. No library barrel exports a seed — a
-consumer installs its own, so two would collide on `initializeReflection`. And they are not
-pinned to a generator version, because a pinned seed is one that no run of
-`./reflection_generation.sh` reproduces — a consumer who regenerates then sees a
-diff indistinguishable from a real model change.
+**Seeds and segments are tracked, and kept equal to what the generator emits
+today.** They are not gitignored, because a fresh checkout must analyze, test
+and run without anyone running the generator first: every server and client
+entrypoint imports its own seed, and each domain package's tests and examples
+import the one rooted at its `test/run_all_tests.dart`. No library barrel
+exports a seed — a consumer installs its own, so two would collide on
+`initializeReflection`. And they are not pinned to a generator version, because
+a pinned seed is one that no run of `./reflection_generation.sh` reproduces — a
+consumer who regenerates then sees a diff indistinguishable from a real model
+change.
 
-What makes the rule hard to keep is that a seed goes stale **without any edit in
-its package**. It mirrors every type reachable from its root, including the
-framework's, so a change in `tom_core_kernel` or `tom_core_server`, or a new
-generator release, moves it. A stale seed still analyzes and still passes the
-suites, so nothing fails; the check that sees it is the generator's own:
+**What a segment is.** A package opted in with `reflection_segment: true` in its
+`build.yaml` has its own classes' reflection data in
+`lib/src/<package>.reflection_segment.dart`, with a manifest beside it (its
+fingerprint: the generator version, a hash of the package's sources, the
+declarations of other packages it depends on). A seed is **linked** against the
+segments of every package it reaches: it holds only the classes no segment
+holds — the program's own, those of packages without a segment, SDK and
+third-party classes — and its `initializeReflection()` registers each segment
+and then its own data. So a seed is small, and a framework change moves the
+framework package's segment, not every seed: a seed moves only when a class it
+holds itself changes. A class another package's seed needs reflected is
+covered by that package's segment once the package is opted in; no seed has to
+reach for it (there is no capture anchor any more).
+
+A stale seed or segment still analyzes and still passes the suites, so nothing
+fails; the check that sees it is the generator's own:
 
 ```bash
 cd tom_core_samples/<sample>
 ./reflection_generation.sh --check   # exits non-zero, naming the file, when stale
 ```
 
-With `TOM_REFLECTION_GENERATOR` set to a compiled generator the script runs
-that instead of `dart run` — the sweep below does this, with the binary it
-builds under `tom_ai/core/.dart_tool/reflection_generator/`; by hand,
-`TOM_REFLECTION_GENERATOR=<binary> ./reflection_generation.sh`. The seed is
+A seed's check also reports a stale segment of a package it reaches (by its
+path), and a seed's run regenerates such a segment in place before linking
+against it. With `TOM_REFLECTION_GENERATOR` set to a compiled generator the
+script runs that instead of `dart run` — the sweep below does this, with the
+binary it builds under `tom_ai/core/.dart_tool/reflection_generator/`; by hand,
+`TOM_REFLECTION_GENERATOR=<binary> ./reflection_generation.sh`. The output is
 the same either way.
 
 Run it after a model change, after a framework change the sample reaches, and
 before committing a regenerated seed. When it fails: regenerate, run the
 package's suite — and its live runner, where it has one — against the result,
-and commit the seed together with the change that moved it.
+and commit the seed and segment together with the change that moved them.
 
-Across every package with a seed at once, from the repository root:
+Across every package with a seed or a segment at once, the framework packages
+included, from the repository root:
 
 ```bash
-python3 tool/sweep_reflection_seeds.py --needed  # can the change since HEAD move a seed?
-python3 tool/sweep_reflection_seeds.py           # every seed, about 30 s
-python3 tool/sweep_reflection_seeds.py --regenerate  # regenerate every seed, then check it
+python3 tool/sweep_reflection_seeds.py --needed  # what can the change since HEAD move?
+python3 tool/sweep_reflection_seeds.py           # every seed and segment, about SWEEPTIME
+python3 tool/sweep_reflection_seeds.py --regenerate  # regenerate each package, then check it
 python3 tool/sweep_reflection_seeds.py --status  # last sweep, and what changed since
 ```
 
-It compiles the generator once (with `dart compile exe`, about 20 s, kept
-until the generator, its dependencies or the Dart SDK change) and runs each
-package's `--check` with it — through `dart run` (`--jit`) the same checks take
-about three times as long. It reports every seed by package as `FRESH`,
-`STALE` (with the file), `FAILED` or `NOT MEASURED`, and exits non-zero unless
-all are fresh. Because a seed goes stale where nobody is looking, the sweep is
-what a framework change owes the samples. It is owed when the change can move a
-seed: a file with a reflection annotation, or a public declaration (a type, a
-public member, a constructor or signature parameter), changed in `lib/` of
-`tom_core_kernel_base`, `tom_core_kernel`, `tom_core_server`,
-`tom_core_flutter`, `tom_flutter_ui_forms` or `tom_flutter_ui`.
-`--needed` reads the diff and answers it, naming each such file. A change to
-method bodies, private members, tests or docs alone owes none. Run it, too,
-after a generator upgrade and before a release. `--status` is the cheap
-question — it reads the last full sweep recorded on this machine and names the
-framework packages and samples whose content has changed since.
+It finds the packages by their seeds and segments, runs them in dependency
+order (a segment before the seeds linking against it), compiles the generator
+once (with `dart compile exe`, about 20 s, kept until the generator, its
+dependencies or the Dart SDK change) and runs each package's `--check` with it
+— through `dart run` (`--jit`) the same checks take JITTIME. It reports every
+package as `FRESH`, `STALE` (with the files), `FAILED` or `NOT MEASURED`, and
+exits non-zero unless all are fresh.
+
+`--needed` reads the diff and names the packages a change owes a run:
+
+- a package with a segment, when its `lib/` sources changed at all — the
+  manifest hashes them, so even a comment makes the segment stale
+  (regenerating it takes seconds);
+- a package with a segment that depends on a declaration of a changed library
+  of another package (a mixin it applies, a constant it names);
+- a package whose seed holds a class of a changed library, when the change can
+  move a mirror: a file with a reflection annotation, or a public declaration
+  (a type, a public member, a constructor or signature parameter).
+
+It closes with the `--regenerate` command for exactly those packages. A change
+to a `build.yaml`, a pubspec or the generator is not read: run the full sweep
+after one. `--status` is the cheap question — it reads the last full sweep
+recorded on this machine and names the framework packages and samples whose
+content has changed since.
 
 ---
 

@@ -19,7 +19,7 @@ dependencies:
   tom_core_kernel:
     path: ../../tom_core_kernel
   tom_basics: ">=3.0.0"
-  tom_reflection: ">=1.0.1"
+  tom_reflection: ">=1.1.0"
   timezone: any
   # Cupertino icon font — required by every Cupertino widget the
   # Phase 5 demos exercise (Demo M / N / O). Without this dep the
@@ -35,7 +35,7 @@ dev_dependencies:
   flutter_lints: ^6.0.0
   # Hosted, lower bound only: pub takes the analyzer-10 line (1.8.x) while
   # flutter or tom_d4rt hold analyzer below 14, and 1.9+ once they move.
-  tom_reflection_generator: ">=1.11.0"
+  tom_reflection_generator: ">=1.13.3"
   build: ^4.0.3
   build_runner: ^2.10.4
 

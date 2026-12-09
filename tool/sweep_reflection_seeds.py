@@ -1,35 +1,44 @@
 #!/usr/bin/env python3
-"""Check every sample's reflection seed against what the generator emits today.
+"""Check every reflection seed and segment against what the generator emits today.
 
 Run from anywhere, by hand::
 
-    python3 tool/sweep_reflection_seeds.py                 # every seed (~30 s compiled)
-    python3 tool/sweep_reflection_seeds.py todo_domain ops # a subset, by name part
-    python3 tool/sweep_reflection_seeds.py --regenerate    # regenerate each seed, then check it
-    python3 tool/sweep_reflection_seeds.py --jit           # through `dart run`, not compiled (~1.5 min)
+    python3 tool/sweep_reflection_seeds.py                 # every package (~40 s compiled)
+    python3 tool/sweep_reflection_seeds.py todo_domain ops # a subset, by name or name part
+    python3 tool/sweep_reflection_seeds.py --regenerate    # regenerate each package, then check it (~3 min)
+    python3 tool/sweep_reflection_seeds.py --jit           # through `dart run`, not compiled (~5 min)
     python3 tool/sweep_reflection_seeds.py --status        # the last sweep, and what moved since
-    python3 tool/sweep_reflection_seeds.py --list          # the seeds it would check
-    python3 tool/sweep_reflection_seeds.py --needed        # does the change since HEAD need a sweep?
+    python3 tool/sweep_reflection_seeds.py --list          # the packages it would check, in order
+    python3 tool/sweep_reflection_seeds.py --needed        # what can the change since HEAD move?
     python3 tool/sweep_reflection_seeds.py --needed=<ref>  # ... the change since <ref>
     python3 tool/sweep_reflection_seeds.py --help          # this text
 
-Exits 0 only when every selected seed was measured and is up to date.
+Exits 0 only when every selected package was measured and is up to date.
 
-**Why this exists.** The `*.reflection.dart` seeds under
-`tom_core_samples/` mirror every type reachable from their roots, the
-framework's included, so they go stale **without any edit in their own
-package**: a `tom_core_kernel` or `tom_core_server` member added, or a new
-`tom_reflection_generator`, moves them. A stale seed still analyzes and still
-passes every suite, and `check_reflection_artifacts.py` checks only that the
-names it cites resolve. The one detector is the generator's own
-`./reflection_generation.sh --check`, per package -- and a manual sweep of all
-of them found seven stale seeds once and four more a week later, every time
-after the framework change that moved them had long been committed.
+**What it checks.** Every package of the repository with a generated seed
+(``*.reflection.dart``) or a reflection segment
+(``lib/src/<package>.reflection_segment.dart``, written for a package with
+``reflection_segment: true``): the framework packages, whose own tests and
+examples carry seeds and which carry the segments of their classes, and the
+samples. They are found by those files, tracked or not yet, and run in
+dependency order -- a package before those that take it by path -- so a
+segment is current before the seeds that link against it are checked.
 
-**Why it is not a gate.** Each package's check is a full generation run, about
-30 s for all of them compiled and about a minute and a half through `dart run`
-(below), plus about 20 s per binary to compile the generator after it
-changes -- against a gate suite of three.
+**Why this exists.** A seed holds the classes no segment holds and is linked
+against the segments of the packages it reaches; a segment holds its package's
+classes and records a fingerprint (its sources, the foreign declarations it
+depends on, the generator). Either goes stale **without any edit in the package
+that holds it** -- a new ``tom_reflection_generator``, a declaration a segment
+depends on -- and a segment goes stale with **any** edit to its package's
+``lib/``. A stale one still analyzes and still passes every suite, and
+``check_reflection_artifacts.py`` checks only that the names it cites resolve.
+The one detector is the generator's own ``./reflection_generation.sh --check``,
+per package, which also names a stale segment of a package a seed reaches.
+
+**Why it is not a gate.** Each package's check is a full generation run: about
+40 s for all 23 packages compiled, about 5 minutes through `dart run`, and about
+3 minutes to regenerate them all (2026-12-09, mbp), plus about 20 s per binary to
+compile the generator after it changes -- against a gate suite of three.
 It is a script you run, and the moments to run it are named in
 `tom_core_samples/README.md` § "Reflection seeds": after a framework change a
 sample reaches, after a generator upgrade, and before a release. Nothing runs it
@@ -40,14 +49,14 @@ full sweep (a subset is not recorded, since it does not say every seed is
 fresh) (machine-local, in ``tool/ztmp/reflection_sweep/last_run.json``) and
 ``--status`` answers the question that matters without the five minutes:
 when the last sweep ran, what it found, and which inputs have changed since --
-the framework packages' ``lib/`` and each sample, compared by content, so an
-uncommitted edit counts and the commit that records regenerated seeds does not.
-A changed framework package makes every seed suspect; a changed sample, its own.
+every framework package's ``lib/`` and each swept package, compared by content
+without the generated files, so an uncommitted edit counts and the commit that
+records regenerated seeds and segments does not.
 
 **The generator runs compiled.** Through `dart run` the generator runs JIT, and
-warming up the analyzer is most of a run: the 16 checks took 82-85 s that way
-and 30 s compiled ahead of time (2026-12-09, mbp, alternating;
-reflection_optimization.md § 2.1 in the reflection quest). So the sweep
+warming up the analyzer is most of a run: the 23 checks take about 290 s that
+way and about 40 s compiled ahead of time (2026-12-09, mbp;
+reflection_optimization.md § 2.1 and § 4.5 in the reflection quest). So the sweep
 compiles the generator each seed resolves with `dart compile exe`, against
 that seed's own package config, into
 ``.dart_tool/reflection_generator/<generator version>+<Dart SDK>+<closure>/``
@@ -75,11 +84,15 @@ seed), then checks it as usual.
 **Verdicts, one per seed:**
 
 ``FRESH``
-    The generator checked the seed and found it equal to what it emits.
+    The generator checked the package's seeds and segment and found them equal
+    to what it emits.
 ``STALE``
-    The generator named the seed as differing (or missing). The remedy is to
-    run ``./reflection_generation.sh`` in that package, run its suite against
-    the result, and commit the seed with the change that moved it.
+    The generator named a file as differing (or missing): a seed, the package's
+    segment or its manifest, or the segment of a package a seed reaches. The
+    remedy is to run ``./reflection_generation.sh`` in that package (a stale
+    segment of another package is regenerated by its own package's run, or by
+    the seed's run that reaches it), run its suite against the result, and
+    commit what moved with the change that moved it.
 ``FAILED``
     The generator could not check -- a resolution failure, a pub cache that
     cannot supply a locked package. Its log is named.
@@ -88,27 +101,36 @@ seed), then checks it as usual.
     verdict rather than as fresh: a script that matched no file is not a seed
     that passed.
 
-Seeds are found by walking `tom_core_samples/` for tracked `*.reflection.dart`
-files, not from a list, and a package holding one without a
-`reflection_generation.sh` beside its pubspec is reported -- it has a seed
-nobody can check.
+A package holding a seed or a segment without a ``reflection_generation.sh``
+beside its pubspec is reported -- it has output nobody can check.
 
-**Is a sweep needed?** ``--needed`` answers it from the diff, without the
-five minutes: the framework packages' ``lib/`` (``FRAMEWORK``) against
-``HEAD``, or against ``<ref>`` with ``--needed=<ref>`` (for a todo whose
-changes are committed already), uncommitted and untracked files included. A
-sweep is needed when a changed file
+**What is needed?** ``--needed`` answers it from the diff, without the sweep:
+the ``lib/`` of every framework package and every package with a segment,
+against ``HEAD``, or against ``<ref>`` with ``--needed=<ref>`` (for a todo whose
+changes are committed already), uncommitted and untracked files included,
+generated files left out. It names each package the change owes a run, and
+why:
 
-* carries a reflection annotation (``@tomReflector``) -- its reflected
-  classes are what the seeds mirror; or
-* changes a public declaration: a type, a public member or getter, a
+* a package with a segment whose ``lib/`` sources changed at all -- the
+  manifest hashes them, so a comment is enough; regenerating a segment takes
+  seconds;
+* a package with a segment whose manifest lists a declaration of a changed
+  library of another package (a mixin its classes apply, a constant they name);
+* a package whose seed emits a class of a changed library (the seed imports
+  that library for its own mirrors), when the change can move a mirror: the
+  file carries a reflection annotation (``@tomReflector``), or the change
+  touches a public declaration -- a type, a public member or getter, a
   constructor parameter (``this.x`` / ``super.x``), a parameter of a public
   signature.
 
-A change only to method bodies, private members, comments or generated files
-cannot move a seed, and is answered ``NOT NEEDED``. The check is lexical and
-leans towards ``NEEDED``: a false alarm costs a sweep, a miss a stale seed.
-Exit 0 for not needed, 1 for needed (each reason listed), 2 for an error.
+A seed holds only the classes no segment holds and refers to the others by
+their ``Type``, so a framework change moves the framework package's segment
+and, as a rule, no seed: adding a public member to a reflected kernel class and
+regenerating the kernel's segment leaves all 23 packages fresh (2026-12-09).
+The check is lexical and leans towards ``NEEDED``. It ends with the
+``--regenerate`` command for exactly those packages. A change to a
+``build.yaml``, a pubspec or the generator is not read; run the full sweep after
+one. Exit 0 for not needed, 1 for needed (each reason listed), 2 for an error.
 
 The full output of each check is kept under
 ``tool/ztmp/reflection_sweep/<package>.log``.
@@ -130,7 +152,6 @@ from pathlib import Path
 from urllib.parse import unquote, urlparse
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
-SAMPLES = REPO_ROOT / "tom_core_samples"
 SCRIPT = "reflection_generation.sh"
 LOG_DIR = REPO_ROOT / "tool" / "ztmp" / "reflection_sweep"
 RECORD = LOG_DIR / "last_run.json"
@@ -143,11 +164,11 @@ GENERATOR_ENV = "TOM_REFLECTION_GENERATOR"
 #: How long a compiled generator no sweep uses is kept.
 UNUSED_FOR = 24 * 3600
 
-#: Packages whose `lib/` can move a sample's seed. Each sample is an input to
-#: its own seed too, and its `pubspec.lock` carries the generator version.
-FRAMEWORK = ["tom_core_kernel_base", "tom_core_kernel", "tom_core_cloud_credentials",
-             "tom_core_secrets", "tom_core_server", "tom_core_flutter",
-             "tom_flutter_ui_forms", "tom_flutter_ui"]
+#: What the generator writes: a seed, a package's segment and its manifest.
+SEED_SUFFIX = ".reflection.dart"
+SEGMENT_SUFFIX = ".reflection_segment.dart"
+OUTPUT_SUFFIXES = (SEED_SUFFIX, SEGMENT_SUFFIX,
+                   ".reflection_segment.manifest.yaml")
 
 STALE_LINE = re.compile(r"^\s*STALE(?: \([a-z]+\))?: (.+?)\s*$", re.M)
 SUCCEEDED = re.compile(r"Reflection check succeeded .*?(\d+) up to date")
@@ -186,7 +207,7 @@ def _content(root: Path) -> bytes:
 def generator_build(package: str, sdk: str) -> tuple[str, Path, Path] | str:
     """(key, entry point, package config) of the generator [package]
     resolves, or why it cannot be compiled."""
-    tool = SAMPLES / package / ".dart_tool"
+    tool = REPO_ROOT / package / ".dart_tool"
     config_file = tool / "package_config.json"
     graph_file = tool / "package_graph.json"
     if not config_file.is_file() or not graph_file.is_file():
@@ -278,18 +299,92 @@ def git(*args: str) -> str:
                           text=True, check=True).stdout
 
 
+def _path_dependencies(package: str) -> set[str]:
+    """The packages of this repository [package] takes by path, as paths
+    relative to the repository."""
+    pubspec = REPO_ROOT / package / "pubspec.yaml"
+    found = set()
+    section = None
+    for line in pubspec.read_text(encoding="utf-8").splitlines():
+        if re.match(r"^(dependencies|dev_dependencies):", line):
+            section = line
+        elif re.match(r"^\S", line):
+            section = None
+        match = re.match(r"^\s+path:\s*['\"]?([^'\"\s]+)", line)
+        if section and match:
+            target = (REPO_ROOT / package / match.group(1)).resolve()
+            if target.is_relative_to(REPO_ROOT):
+                found.add(target.relative_to(REPO_ROOT).as_posix())
+    return found
+
+
+def in_dependency_order(packages: list[str]) -> list[str]:
+    """[packages] with each after those of them it takes by path; otherwise
+    by path. A segment is generated before the seeds that link against it."""
+    remaining = sorted(packages)
+    dependencies = {p: _path_dependencies(p) & set(packages) for p in packages}
+    ordered: list[str] = []
+    while remaining:
+        ready = [p for p in remaining if dependencies[p] <= set(ordered)]
+        # A cycle cannot be ordered; take the rest by path.
+        for package in ready or remaining:
+            ordered.append(package)
+            remaining.remove(package)
+            if not ready:
+                break
+    return ordered
+
+
+def framework_packages() -> list[str]:
+    """The repository's own packages: a top-level folder with a pubspec and a
+    `lib/`, in dependency order. Their `lib/` is what a seed or another
+    package's segment can refer to."""
+    return in_dependency_order([
+        d.name for d in REPO_ROOT.iterdir()
+        if (d / "pubspec.yaml").is_file() and (d / "lib").is_dir()])
+
+
+def _package_of(path: str) -> str | None:
+    """The package (folder with a pubspec, relative to the repository) a
+    repository path belongs to."""
+    folder = (REPO_ROOT / path).parent
+    while folder != REPO_ROOT and folder.is_relative_to(REPO_ROOT):
+        if (folder / "pubspec.yaml").is_file():
+            return folder.relative_to(REPO_ROOT).as_posix()
+        folder = folder.parent
+    return None
+
+
+def output_files() -> list[str]:
+    """Every seed and segment library of the repository, tracked or not yet
+    (a segment generated for the first time is checked before its commit)."""
+    patterns = [f"*{SEED_SUFFIX}", f"*{SEGMENT_SUFFIX}"]
+    names = git("ls-files", "--", *patterns).split() + git(
+        "ls-files", "--others", "--exclude-standard", "--", *patterns).split()
+    return sorted(set(names))
+
+
 def seed_packages() -> tuple[list[str], list[str]]:
-    """Packages with a tracked seed, and those among them with no script."""
-    seeds = git("ls-files", "--", "tom_core_samples/*.reflection.dart")
-    packages = sorted({Path(p).parts[1] for p in seeds.split()})
-    unscripted = [p for p in packages if not (SAMPLES / p / SCRIPT).is_file()]
-    return [p for p in packages if p not in unscripted], unscripted
+    """Packages with a seed or a segment, in dependency order, and those
+    among them with no script."""
+    packages = {p for p in map(_package_of, output_files()) if p}
+    ordered = in_dependency_order(sorted(packages))
+    unscripted = [p for p in ordered
+                  if not (REPO_ROOT / p / SCRIPT).is_file()]
+    return [p for p in ordered if p not in unscripted], unscripted
+
+
+def segment_packages() -> list[str]:
+    """Packages with a segment, in dependency order."""
+    return in_dependency_order(sorted({
+        p for f in output_files() if f.endswith(SEGMENT_SUFFIX)
+        for p in [_package_of(f)] if p}))
 
 
 def classify(package: str, exit_code: int, output: str) -> Result:
     # The generator names a stale file twice, once absolute and once relative
     # to the package; report each once, relative to the repository.
-    root = SAMPLES / package
+    root = REPO_ROOT / package
     stale = sorted({
         str((root / found).resolve().relative_to(REPO_ROOT))
         for found in STALE_LINE.findall(output)
@@ -309,7 +404,7 @@ def check(package: str, binary: Path | None = None,
     """Runs [package]'s script with `--check` -- after a run without it when
     [regenerate] -- with the compiled [binary], or through `dart run`."""
     LOG_DIR.mkdir(parents=True, exist_ok=True)
-    log = LOG_DIR / f"{package}.log"
+    log = LOG_DIR / f"{package.replace('/', '__')}.log"
     env = dict(os.environ)
     env.pop(GENERATOR_ENV, None)
     if binary is not None:
@@ -317,10 +412,10 @@ def check(package: str, binary: Path | None = None,
     started = time.monotonic()
     output = ""
     if regenerate:
-        run = subprocess.run([f"./{SCRIPT}"], cwd=SAMPLES / package,
+        run = subprocess.run([f"./{SCRIPT}"], cwd=REPO_ROOT / package,
                              capture_output=True, text=True, env=env)
         output = run.stdout + run.stderr + "\n--- check ---\n"
-    run = subprocess.run([f"./{SCRIPT}", "--check"], cwd=SAMPLES / package,
+    run = subprocess.run([f"./{SCRIPT}", "--check"], cwd=REPO_ROOT / package,
                          capture_output=True, text=True, env=env)
     output += run.stdout + run.stderr
     log.write_text(output, encoding="utf-8")
@@ -347,19 +442,24 @@ def tracked(pathspec: str) -> list[Path]:
 
 
 def input_digests(packages: list[str]) -> dict[str, str]:
-    """A content digest of everything that can move a seed, by input.
+    """A content digest of everything that can move a seed or a segment, by
+    input.
 
-    The framework packages are read through `lib/` only -- their tests and
-    docs cannot reach a mirror. A sample is read whole except for its seeds,
-    which are the output, plus its `pubspec.lock`, which pins the generator and
+    Every framework package is read through `lib/` (`<package>/lib`): its
+    classes are what a segment holds or a seed refers to, and its tests and
+    docs cannot reach a mirror. A swept package is read whole except for what
+    the generator writes, plus its `pubspec.lock`, which pins the generator and
     is not tracked.
     """
-    digests = {name: digest(tracked(f"{name}/lib")) for name in FRAMEWORK}
+    digests = {f"{name}/lib": digest(
+        [f for f in tracked(f"{name}/lib")
+         if not f.name.endswith(OUTPUT_SUFFIXES)])
+        for name in framework_packages()}
     for package in packages:
-        files = [f for f in tracked(f"tom_core_samples/{package}")
-                 if not f.name.endswith(".reflection.dart")]
-        files.append(SAMPLES / package / "pubspec.lock")
-        digests[f"tom_core_samples/{package}"] = digest(files)
+        files = [f for f in tracked(package)
+                 if not f.name.endswith(OUTPUT_SUFFIXES)]
+        files.append(REPO_ROOT / package / "pubspec.lock")
+        digests[package] = digest(files)
     return digests
 
 
@@ -380,11 +480,11 @@ def status() -> int:
         return 1
     changed = sorted(k for k in now if then.get(k) != now[k])
     if changed:
-        print("changed since, so the seeds are unverified:")
+        print("changed since, so the seeds and segments are unverified:")
         for name in changed:
             print(f"  {name}")
     else:
-        print("changed since: nothing that can move a seed")
+        print("changed since: nothing that can move a seed or a segment")
     healthy = all(r["verdict"] == "FRESH" for r in record["results"])
     if changed or not healthy:
         print("Run the sweep again before relying on the seeds.")
@@ -439,18 +539,34 @@ def _public_declaration(line: str) -> str | None:
     return None
 
 
-def needed(base: str) -> int:
-    """Answers whether the change since [base] can move a seed."""
-    libs = [f"{name}/lib" for name in FRAMEWORK]
-    try:
-        diff = git("diff", "--unified=0", base, "--", *libs)
-        untracked = git("ls-files", "--others", "--exclude-standard", "--",
-                        *libs).split()
-    except subprocess.CalledProcessError as e:
-        print(f"git diff against {base} failed: {e.stderr.strip()}",
-              file=sys.stderr)
-        return 2
-    reasons: list[str] = []
+#: Generated sources: a change to one is the generator's, not an input.
+GENERATED = re.compile(
+    r"\.(reflection|reflection_segment|g|versioner|b)\.dart$")
+#: An import of a seed: the library URI and the prefix it is imported as.
+SEED_IMPORT = re.compile(r"^import\s+'([^']+)'\s+as\s+(prefix\d+);", re.M)
+#: A class mirror a seed emits, by the prefix of its library.
+SEED_CLASS = re.compile(r"ClassMirrorImpl<(prefix\d+)\.\w+")
+
+
+def package_uri(path: str) -> str | None:
+    """The `package:` URI of a repository file under a package's `lib/`."""
+    package = _package_of(path)
+    if package is None:
+        return None
+    relative = Path(path).relative_to(package)
+    if relative.parts[0] != "lib":
+        return None
+    pubspec = (REPO_ROOT / package / "pubspec.yaml").read_text(encoding="utf-8")
+    name = re.search(r"^name:\s*(\S+)", pubspec, re.M).group(1)
+    return f"package:{name}/{Path(*relative.parts[1:]).as_posix()}"
+
+
+def _changed_sources(base: str, libs: list[str]) -> dict[str, list[str]]:
+    """The hand-written `.dart` files under [libs] that differ from [base],
+    with their added and removed lines (an untracked file: all its lines)."""
+    diff = git("diff", "--unified=0", base, "--", *libs)
+    untracked = git("ls-files", "--others", "--exclude-standard", "--",
+                    *libs).split()
     changed: dict[str, list[str]] = {}
     current = None
     for line in diff.splitlines():
@@ -465,27 +581,100 @@ def needed(base: str) -> int:
     for name in untracked:
         if name.endswith(".dart"):
             changed[name] = (REPO_ROOT / name).read_text().splitlines()
-    for name, lines in sorted(changed.items()):
-        if not name.endswith(".dart") or re.search(
-                r"\.(reflection|g|versioner|b)\.dart$", name):
+    return {name: lines for name, lines in changed.items()
+            if name.endswith(".dart") and not GENERATED.search(name)}
+
+
+def _public_change(name: str, lines: list[str]) -> str | None:
+    """Why the change to [name] can move a mirror of its classes, or None."""
+    path = REPO_ROOT / name
+    source = path.read_text() if path.exists() else "\n".join(lines)
+    if ANNOTATION.search(source):
+        return "carries a reflection annotation"
+    for line in lines:
+        why = _public_declaration(line)
+        if why:
+            return f"changes {why} ({line.strip()[:60]})"
+    return None
+
+
+def _foreign_libraries(package: str) -> set[str]:
+    """The libraries of other packages whose declarations [package]'s segment
+    depends on (its manifest's `foreignDeclarations`)."""
+    manifests = list((REPO_ROOT / package / "lib" / "src").glob(
+        "*.reflection_segment.manifest.yaml"))
+    libraries = set()
+    for manifest in manifests:
+        text = manifest.read_text(encoding="utf-8")
+        block = re.search(r"^foreignDeclarations:\n((?:[ ].*\n)*)", text, re.M)
+        for key in re.findall(r"^\s+'?[a-z]+ ([^#']+)#", block.group(1) if
+                              block else "", re.M):
+            libraries.add(key)
+    return libraries
+
+
+def _emitted_libraries(seed: str) -> set[str]:
+    """The libraries whose classes [seed] emits as its own mirrors."""
+    text = (REPO_ROOT / seed).read_text(encoding="utf-8")
+    prefixes = {prefix: uri for uri, prefix in SEED_IMPORT.findall(text)}
+    return {prefixes[p] for p in SEED_CLASS.findall(text) if p in prefixes}
+
+
+def needed(base: str) -> int:
+    """Answers which segments and seeds the change since [base] can move.
+
+    A segment's manifest hashes its package's sources, so any change to them
+    makes the segment stale (regenerating it takes seconds); a segment also
+    depends on the foreign declarations its manifest lists. A seed holds only
+    the classes no segment holds, so a framework change moves it only when it
+    changes a class the seed emits itself.
+    """
+    sources = sorted(set(framework_packages()) | set(segment_packages()))
+    try:
+        changed = _changed_sources(base, [f"{p}/lib" for p in sources])
+    except subprocess.CalledProcessError as e:
+        print(f"git diff against {base} failed: {e.stderr.strip()}",
+              file=sys.stderr)
+        return 2
+    uris = {name: package_uri(name) for name in changed}
+    public = {name: _public_change(name, lines)
+              for name, lines in changed.items()}
+    reasons: dict[str, list[str]] = {}
+    for package in segment_packages():
+        own = [n for n in changed if _package_of(n) == package]
+        if own:
+            reasons.setdefault(package, []).append(
+                f"segment: {len(own)} source file(s) changed "
+                f"({', '.join(sorted(Path(n).name for n in own)[:3])}"
+                f"{', ...' if len(own) > 3 else ''})")
+        foreign = _foreign_libraries(package)
+        for name in changed:
+            if uris[name] in foreign and _package_of(name) != package:
+                reasons.setdefault(package, []).append(
+                    f"segment: depends on a declaration of {uris[name]}")
+    for seed in output_files():
+        if not seed.endswith(SEED_SUFFIX):
             continue
-        path = REPO_ROOT / name
-        source = path.read_text() if path.exists() else "\n".join(lines)
-        if ANNOTATION.search(source):
-            reasons.append(f"{name}: carries a reflection annotation")
-            continue
-        for line in lines:
-            why = _public_declaration(line)
-            if why:
-                reasons.append(f"{name}: changes {why} ({line.strip()[:70]})")
-                break
+        package = _package_of(seed)
+        emitted = _emitted_libraries(seed)
+        for name in changed:
+            if (uris[name] in emitted and public[name]
+                    and _package_of(name) != package):
+                reasons.setdefault(package, []).append(
+                    f"seed {Path(seed).name}: emits classes of "
+                    f"{uris[name]}, which {public[name]}")
     if not reasons:
-        print(f"NOT NEEDED: no annotated file and no public declaration "
-              f"changed in the framework's lib/ since {base}.")
+        print(f"NOT NEEDED: no segment's sources and no class a seed emits "
+              f"changed since {base}.")
         return 0
-    print(f"NEEDED: {len(reasons)} file(s) since {base} can move a seed:")
-    for reason in reasons:
-        print(f"  {reason}")
+    print(f"NEEDED: {len(reasons)} package(s) since {base}:")
+    for package in in_dependency_order(sorted(reasons)):
+        print(f"  {package}")
+        for reason in dict.fromkeys(reasons[package]):
+            print(f"    {reason}")
+    names = " ".join(Path(p).name for p in in_dependency_order(sorted(reasons)))
+    print(f"Regenerate and check them with:\n"
+          f"  python3 tool/sweep_reflection_seeds.py --regenerate {names}")
     return 1
 
 
@@ -515,9 +704,10 @@ def main(argv: list[str]) -> int:
     if wanted:
         # An exact name selects that package alone, so `todo_domain` does not
         # also pick `advanced_todo_domain`; anything else is a name part.
+        names = {Path(p).name for p in packages}
         packages = [p for p in packages
-                    if any(w == p or (w not in packages and w in p)
-                           for w in wanted)]
+                    if any(w in (p, Path(p).name)
+                           or (w not in names and w in p) for w in wanted)]
         if not packages:
             print(f"no seeded package matches {' '.join(wanted)}",
                   file=sys.stderr)
@@ -570,7 +760,7 @@ def main(argv: list[str]) -> int:
         if r.verdict in ("FAILED", "NOT MEASURED"):
             print(f"{'':13} log:   {r.log}")
     for p in unscripted:
-        print(f"{'UNCHECKABLE':13} {p:32}  has a seed and no {SCRIPT}")
+        print(f"{'UNCHECKABLE':13} {p:32}  has generated output and no {SCRIPT}")
 
     if not wanted:
         RECORD.write_text(json.dumps({
@@ -585,13 +775,16 @@ def main(argv: list[str]) -> int:
 
     bad = [r for r in results if r.verdict != "FRESH"]
     print()
-    print(f"seeds checked            : {len(results)}")
+    with_segment = set(segment_packages())
+    print(f"packages checked         : {len(results)} "
+          f"({sum(r.package in with_segment for r in results)} with a segment)")
     print(f"sweep time               : {sweep_seconds:.0f} s")
     print(f"not fresh                : {len(bad)}")
     print(f"without a script         : {len(unscripted)}")
     if any(r.verdict == "STALE" for r in results):
         print("Regenerate each stale package with ./reflection_generation.sh, "
-              "run its suite, and commit the seed with the change that moved it.")
+              "run its suite, and commit what moved with the change that moved "
+              "it.")
     return 0 if not bad and not unscripted else 1
 
 

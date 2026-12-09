@@ -1,3 +1,14 @@
+## Unreleased
+
+### Added — the reflection segment
+
+- The package's reflection segment, `lib/src/tom_core_server.reflection_segment.dart` with its
+  manifest (`reflection_segment: true` in `build.yaml`): the reflection data of the package's own
+  `@tomReflector` classes, which every seed reaching the package links against. The two seeds of
+  the package's tests and examples hold only their own classes and those no segment holds.
+  `tom_reflection` ^1.2.0 (the test helper that patches generated data reaches the segment holding
+  a class through `reflectionDataOf` / `replaceReflectionData`).
+
 ## 1.13.0
 
 ### Changed

@@ -12,9 +12,13 @@
 /// so the seed pulls in the drafts, the three forms over them, AND the contract
 /// DTOs.
 ///
-/// Why one seed reflects everything: the generated `initializeReflection()`
-/// *assigns* the reflection data (last writer wins), so exactly one seed's
-/// `initializeReflection()` may run per program. This file is that one seed.
+/// Why one seed, and what it holds: the generated `initializeReflection()`
+/// resets the reflection registry, registers the reflection segments of the
+/// packages this program reaches (advanced_todo_contracts, the framework's) and
+/// then its own data, so exactly one seed's `initializeReflection()` runs per
+/// program. The contract DTOs come from advanced_todo_contracts' segment; this
+/// seed holds the client-local drafts and forms and the classes no segment
+/// holds.
 library;
 
 // ignore: unused_import
@@ -34,12 +38,10 @@ import 'forms/role_form.dart';
 // ignore: unused_import
 import 'forms/group_form.dart';
 // The reflection-first contract DTOs the live admin backend round-trips through
-// the client core: they must be in this one combined seed so
-// `dtoFromJson`/`dtoToJsonString` resolve at runtime.
+// the client core, so that `dtoFromJson`/`dtoToJsonString` resolve at runtime:
+// they are in advanced_todo_contracts' segment, which the seed registers.
 // ignore: unused_import
 import 'package:advanced_todo_contracts/advanced_todo_contracts.dart';
-// `tomReflector` for the contract-DTO capture anchor below.
-import 'package:tom_core_kernel/tom_core_kernel.dart';
 
 // Re-export the client-local reflected types so they are discoverable through
 // this one entry point, plus the generated output so `main.dart` and the tests
@@ -56,33 +58,7 @@ export 'forms/role_form.dart';
 export 'forms/group_form.dart';
 export 'reflection_seed.reflection.dart';
 
-// Contract-DTO capture anchor. A bare barrel import — or a `main()` that merely
-// *constructs* the DTOs — does NOT get them into the reflected graph: the
-// generator follows the type graph, which is why the client-local drafts make
-// it in (the reflected forms reference them as type-argument types) and the
-// imported wire DTOs do not. So we anchor each contract DTO the same way the
-// forms anchor the drafts: as a *field type* on a reflected holder. This holder
-// is generator plumbing only — never constructed or reflected at runtime; it
-// exists solely so the type-graph walk reaches every wire DTO the admin console
-// round-trips through advanced_client_core. (Regenerate with
-// ./reflection_generation.sh, which runs with the summary cache enabled.)
-@tomReflector
-class _ContractDtoAnchor {
-  CreateUserRequest? createUserRequest;
-  RoleDto? roleDto;
-  GroupDto? groupDto;
-  AssignmentRequest? assignmentRequest;
-  LoginRequest? loginRequest;
-  UserDto? userDto;
-  LoginResult? loginResult;
-  GrantMatrixDto? grantMatrixDto;
-  ResourceBundleDto? resourceBundleDto;
-}
-
 // The reflection generator treats this file as a runnable program and requires a
-// `main`. It is never executed by the app (the entry point is `main.dart`). The
-// bare type reference marks the capture anchor as "used" without constructing or
-// reflecting it.
-void main() {
-  _ContractDtoAnchor;
-}
+// `main`. It is never executed by the app (the entry point is `main.dart`); this
+// stub exists solely to satisfy that generator contract.
+void main() {}

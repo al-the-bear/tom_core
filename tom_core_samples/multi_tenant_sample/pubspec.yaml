@@ -16,7 +16,7 @@ dependencies:
     path: ../../tom_core_server
   tom_core_kernel:
     path: ../../tom_core_kernel
-  tom_reflection: ">=1.0.1"
+  tom_reflection: ">=1.1.0"
   shelf: ^1.4.2
 
 dev_dependencies:

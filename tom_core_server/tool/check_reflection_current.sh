@@ -17,15 +17,15 @@
 #
 #   tom_core_server/tool/check_reflection_current.sh
 #
-# Exit 0: the two generated files are byte-identical to a fresh generation.
+# Exit 0: the generated files — both seeds, the package's reflection segment
+#         and its manifest — are byte-identical to a fresh generation.
 # Exit 1: they differ — regenerate and commit, or the graph is mid-edit.
 # Exit 2: the working tree already had uncommitted changes to a generated file,
 #         so this check cannot attribute a difference to staleness.
 #
-# Why this is not a test: a run takes two to four minutes against the whole
-# package graph, which is longer than the unit suite's entire wall time. Paying
-# that on every unrelated change would get the suite skipped. Run this before
-# publishing, and after any change to a reflected root.
+# Why this is not a test: a run resolves the whole package graph, about half a
+# minute, paid on every unrelated change it would get the suite skipped. Run
+# this before publishing, and after any change to a reflected root or to lib/.
 #
 # The working tree is left as it was found: on failure the regenerated files are
 # reverted, so a red run does not silently commit itself.
@@ -38,6 +38,8 @@ cd "$PROJECT_DIR"
 GENERATED=(
   "test/fixtures/reflection_fixture.reflection.dart"
   "example/example_reflection.reflection.dart"
+  "lib/src/tom_core_server.reflection_segment.dart"
+  "lib/src/tom_core_server.reflection_segment.manifest.yaml"
 )
 
 # A dirty generated file before we start makes the result unattributable: a
@@ -52,7 +54,7 @@ if [ -n "$dirty" ]; then
   exit 2
 fi
 
-echo "Regenerating reflection metadata (two to four minutes)..."
+echo "Regenerating reflection metadata (about half a minute)..."
 ./reflection_generation.sh
 
 changed="$(git status --porcelain -- "${GENERATED[@]}")"
@@ -69,7 +71,7 @@ echo "$changed" >&2
 echo "" >&2
 git --no-pager diff --stat -- "${GENERATED[@]}" >&2
 echo "" >&2
-echo "  Run ./reflection_generation.sh and commit both generated files." >&2
+echo "  Run ./reflection_generation.sh and commit the generated files." >&2
 echo "  A diff of several thousand lines is expected and is not churn — see" >&2
 echo "  doc/reflection_generation.md for why one added member renumbers many." >&2
 

@@ -41,13 +41,21 @@ import 'dart:io';
 import 'package:test/test.dart';
 import 'package:path/path.dart' as p;
 
-/// Every `.dart` file under `lib/`, as paths relative to the package root.
+/// Every hand-written `.dart` file under `lib/`, as paths relative to the
+/// package root. The package's reflection segment
+/// (`lib/src/tom_core_server.reflection_segment.dart`) is generated: it names
+/// every library it mirrors by its `package:` URI, and is corrected by
+/// regenerating rather than by editing.
 List<String> _libraryFiles() =>
     Directory('lib')
         .listSync(recursive: true)
         .whereType<File>()
         .map((entity) => p.normalize(entity.path))
-        .where((path) => path.endsWith('.dart'))
+        .where(
+          (path) =>
+              path.endsWith('.dart') &&
+              !path.endsWith('.reflection_segment.dart'),
+        )
         .toList()
       ..sort();
 

@@ -8,11 +8,12 @@
 // cross-package todo_domain entities ([TodoItem], [User]) plus the client-local
 // [LoginCredentials], so the seed imports all three sources.
 //
-// Why one seed reflects everything: the generated `initializeReflection()`
-// *assigns* the reflection data (last writer wins), so exactly one seed's
-// `initializeReflection()` may run per program. This file is that one seed —
-// it must therefore cover every reflected type the app touches, which is why it
-// pulls in todo_domain's entities even though they live in another package.
+// Why one seed, and what it holds: the generated `initializeReflection()`
+// resets the reflection registry, registers the reflection segments of the
+// packages this program reaches (todo_domain and the framework's) and then its
+// own data, so exactly one seed's `initializeReflection()` runs per program.
+// todo_domain's entities come from its segment; the import below puts
+// todo_domain into the program the generator links.
 
 // ignore: unused_import
 import 'domain/login_credentials.dart';
@@ -31,10 +32,9 @@ import 'package:todo_domain/todo_domain.dart';
 export 'domain/login_credentials.dart';
 export 'forms/login_form.dart';
 export 'forms/todo_item_form.dart';
-// todo_domain is imported (above) for generator discovery and not re-exported:
-// callers import todo_domain directly for its entities, and this file stays the
-// one place that says which reflection the program installs. todo_domain ships
-// no seed of its own, so nothing it exports competes with the one below.
+// todo_domain is imported (above) so its segment is linked, and not
+// re-exported: callers import todo_domain directly for its entities, and this
+// file stays the one place that says which reflection the program installs.
 export 'reflection_seed.reflection.dart';
 
 // The reflection generator treats this file as a runnable program and requires

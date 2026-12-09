@@ -10,10 +10,9 @@
 /// ## Why a name check rather than a regeneration
 ///
 /// The exact check would be to regenerate and compare, and that is what
-/// `tool/check_reflection_current.sh` does. It cannot live here: a run takes
-/// two to four minutes against the whole package graph, which is longer than
-/// this suite's entire wall time and would be paid by every developer on every
-/// unrelated change.
+/// `tool/check_reflection_current.sh` does. It does not live here: a run
+/// resolves the whole package graph, about half a minute, paid by every
+/// developer on every unrelated change.
 ///
 /// So this test buys most of that certainty for milliseconds. It cannot prove
 /// the generated file is *current* — only that it is not missing the things
@@ -30,6 +29,15 @@
 /// bare `FixtureExportRecord` also occurs inside type references the generator
 /// emits for *other* classes that mention it, so an unquoted match would report
 /// a class as captured when only a reference to it survived.
+///
+/// ## The segment is part of what a root installs
+///
+/// The package's own classes (`lib/`) are in its reflection segment,
+/// `lib/src/tom_core_server.reflection_segment.dart`, not in a seed: each seed
+/// is linked against the segments of the packages it reaches and registers
+/// them in its `initializeReflection()`, holding only the classes no segment
+/// holds. So a root's reflection data is its seed together with that segment,
+/// and both are read here; that the seed registers the segment is checked too.
 ///
 /// ## What this does not check
 ///
@@ -313,11 +321,30 @@ Set<String> _columnFields(String source) {
 
 String _read(String path) => File(p.normalize(path)).readAsStringSync();
 
+/// The package's reflection segment, which every seed of the package registers.
+const _segmentPath = 'lib/src/tom_core_server.reflection_segment.dart';
+
 void main() {
   group('a generated reflection file still describes its root', () {
     for (final root in _roots) {
-      final generated = _read(root.generatedPath);
+      final seed = _read(root.generatedPath);
+      // What the root installs: its seed and the segment the seed registers.
+      final generated = '$seed\n${_read(_segmentPath)}';
       final sources = _sourcesOf(root);
+
+      test('${root.generatedPath} registers the package segment', () {
+        expect(
+          seed,
+          contains(
+            "import 'package:tom_core_server/src/"
+            "tom_core_server.reflection_segment.dart'",
+          ),
+          reason:
+              '${root.generatedPath} does not link against $_segmentPath, so '
+              'the package classes in it are not registered. Run '
+              './reflection_generation.sh and commit the generated files.',
+        );
+      });
 
       test('${root.generatedPath} captures every reflected class', () {
         final declared = <String>{};
@@ -347,11 +374,11 @@ void main() {
           missing,
           isEmpty,
           reason:
-              '${root.generatedPath} does not mention $missing.\n'
+              '${root.generatedPath} and $_segmentPath do not mention '
+              '$missing.\n'
               'The checked-in reflection metadata is stale: these classes were '
               'added to the root since it was last generated. Run '
-              './reflection_generation.sh (two to four minutes) and commit '
-              'both generated files.',
+              './reflection_generation.sh and commit the generated files.',
         );
       });
 
@@ -377,8 +404,8 @@ void main() {
           missing,
           isEmpty,
           reason:
-              '${root.generatedPath} does not mention the column field(s) '
-              '$missing.\n'
+              '${root.generatedPath} and $_segmentPath do not mention the '
+              'column field(s) $missing.\n'
               'The entity reflects but the member does not, so the failure '
               'this prevents is a null column rather than a missing class. '
               'Run ./reflection_generation.sh and commit both generated files.',

@@ -1,0 +1,56 @@
+# GENERATED FILE - DO NOT MODIFY BY HAND
+# The fingerprint of the reflection segment beside it, written
+# by tom_reflection_generator. Not imported by any library.
+formatVersion: 1
+package: 'advanced_todo_contracts'
+segment: 'lib/src/advanced_todo_contracts.reflection_segment.dart'
+generatorVersion: '1.13.3'
+runtimeVersion: '1.2.0'
+sourcesHash: '7203be78949a2fcc9130284072d0ceab0880cbd704b6cca1db34e087b4e4c116'
+foreignDeclarationsHash: '1f4481a6287cf6b9f39781719651158e5cf277f390f11c4180483f5d3cf8ccfb'
+foreignDeclarations:
+  'constant dart:core#override': 'e0dee0a13fbfc247471ded0bdbc68388b1fe429f70be5bfc9ae9469dad8fcb52'
+  'constant package:advanced_todo_domain/src/enums.dart#ProjectRole.viewer': '668675c837504e6dedc7dd37b212d9681eb2d76d3876addc18236aab30da0e75'
+  'constant package:tom_core_kernel_base/src/tombase/reflection/reflection.dart#tomReflector': '85bd245f27f05c478961ea9ce850d33128ff2932060cd14d8c30056c50168a3d'
+  'constant package:tom_core_kernel_base/src/tombase/security/tom_authorization.dart#TomAuthState.none': 'f107c038710b1a4a04449fdeb9fae2463cceaaffdb80c4e00b9ed06ec910666f'
+reflectors:
+  - reflector: 'package:tom_core_kernel_base/src/tombase/reflection/reflection.dart#TomReflector'
+    capabilitiesHash: '1275bf8d8a26dee2f215c231eadf771d5e251294f5efbe50ac1b27d2013dcd5e'
+    capabilities:
+      - 'InvokingCapability()'
+      - 'TypingCapability'
+      - '_ReflectedTypeCapability'
+      - 'TypeAnnotationQuantifyCapability(transitive: false)'
+      - 'SuperclassQuantifyCapability(dart:core#Object, excludeUpperBound: false)'
+    classes:
+      - 'package:advanced_todo_contracts/src/add_child_requests.dart#AddCommentRequest'
+      - 'package:advanced_todo_contracts/src/add_child_requests.dart#AddSubtaskRequest'
+      - 'package:advanced_todo_contracts/src/admin_dtos.dart#AssignmentRequest'
+      - 'package:advanced_todo_contracts/src/admin_dtos.dart#CreateUserRequest'
+      - 'package:advanced_todo_contracts/src/admin_dtos.dart#GroupDto'
+      - 'package:advanced_todo_contracts/src/admin_dtos.dart#RoleDto'
+      - 'package:advanced_todo_contracts/src/entity_id_request.dart#EntityIdRequest'
+      - 'package:advanced_todo_contracts/src/file_descriptor_dto.dart#FileDescriptorDto'
+      - 'package:advanced_todo_contracts/src/graded_field_dto.dart#GradedFieldDto'
+      - 'package:advanced_todo_contracts/src/grant_matrix_dto.dart#GrantMatrixDto'
+      - 'package:advanced_todo_contracts/src/login_dtos.dart#LoginRequest'
+      - 'package:advanced_todo_contracts/src/login_dtos.dart#LoginResult'
+      - 'package:advanced_todo_contracts/src/login_dtos.dart#SecondFactorRequest'
+      - 'package:advanced_todo_contracts/src/login_dtos.dart#TwoFactorEnrolmentRequest'
+      - 'package:advanced_todo_contracts/src/login_dtos.dart#UserDto'
+      - 'package:advanced_todo_contracts/src/resource_bundle_dto.dart#ResourceBundleDto'
+      - 'package:advanced_todo_contracts/src/share_request.dart#ShareRequest'
+    foreignTypes:
+      - 'dart:core#DateTime'
+      - 'dart:core#Iterable'
+      - 'dart:core#List'
+      - 'dart:core#Map'
+      - 'dart:core#Object'
+      - 'dart:core#String'
+      - 'dart:core#bool'
+      - 'dart:core#int'
+      - 'package:advanced_todo_domain/src/enums.dart#ProjectRole'
+      - 'package:advanced_todo_domain/src/enums.dart#UserStatus'
+      - 'package:tom_core_kernel_base/src/tombase/http_connection/file_transfer.dart#TomFileMetadata'
+      - 'package:tom_core_kernel_base/src/tombase/security/tom_authorization.dart#TomAuthState'
+excludedReflectors: {}

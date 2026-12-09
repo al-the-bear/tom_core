@@ -11,8 +11,9 @@
 /// The generated `initializeReflection()` the demo calls comes from
 /// `example/example_reflection.reflection.dart` — the example suite's single
 /// reflection root, which imports this file. It is shared rather than
-/// demo-local because every root reaches the package barrel and so costs a
-/// further ~1.7 MB of generated source capturing the same framework surface.
+/// demo-local because every root also holds the classes it reaches that no
+/// reflection segment holds, so a second one would cost a further seed of
+/// about 0.4 MB.
 library;
 
 import 'package:tom_core_server/tom_core_server.dart';

@@ -35,7 +35,7 @@ dev_dependencies:
   # mirror for their fixture — see `build.yaml`.
   build_runner: ^2.10.4
   build: ^4.0.3
-  tom_reflection_generator: ">=1.11.0"
+  tom_reflection_generator: ">=1.13.3"
   # `example_instructions_test.dart` resolves paths on disk. Test-tree only;
   # nothing in `lib/` uses it.
   path: ^1.9.0

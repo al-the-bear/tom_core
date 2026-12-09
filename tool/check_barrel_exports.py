@@ -84,7 +84,9 @@ is a fault. Without that the list becomes a place inconvenient files go, which
 is the failure mode of every suppression mechanism that is not itself checked.
 
 **Generated output is skipped by shape**, not by marker: ``*.reflection.dart``,
-``*.versioner.dart``, ``*.g.dart`` and ``*.freezed.dart``. A marker naming one
+``*.reflection_segment.dart`` (a package's reflection segment, which the seeds
+reaching the package import directly), ``*.versioner.dart``, ``*.g.dart`` and
+``*.freezed.dart``. A marker naming one
 of them would describe a file no human maintains and the next build rewrites,
 so there is nothing for a reader to weigh. Committed-but-generated files that
 a *hand-written* neighbour wraps are a different case and do carry markers --
@@ -115,6 +117,7 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 #: docstring on why these take no marker.
 GENERATED = (
     ".reflection.dart",
+    ".reflection_segment.dart",
     ".versioner.dart",
     ".g.dart",
     ".freezed.dart",

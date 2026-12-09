@@ -27,12 +27,13 @@
 ///    reflector.
 ///
 /// **One root, not one per example.** The generator follows this file's import
-/// graph and emits `example_reflection.reflection.dart` beside it, and because
-/// every root reaches the package barrel, each one costs a further ~1.7 MB of
-/// generated source capturing the same framework surface. Naming the demos'
-/// types here instead keeps that cost paid once, and is why a new example that
-/// needs reflection should add its type to the list below rather than a second
-/// root to `build.yaml`.
+/// graph and emits `example_reflection.reflection.dart` beside it, holding the
+/// examples' own classes and every class it reaches that no reflection segment
+/// holds (SDK and third-party classes; the framework's own classes are in the
+/// packages' segments, which it registers). A second root would hold those a
+/// second time, about 0.4 MB. Naming the demos' types here instead keeps that
+/// cost paid once, and is why a new example that needs reflection should add
+/// its type to the list below rather than a second root to `build.yaml`.
 library;
 
 import 'package:tom_core_server/tom_core_server.dart';

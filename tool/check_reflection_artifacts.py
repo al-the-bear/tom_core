@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Analyze every checked-in `*.reflection.dart`, which nothing else does.
+"""Analyze every checked-in `*.reflection.dart` and reflection segment.
 
 Run from anywhere::
 
@@ -22,9 +22,11 @@ up to the moment its tests were run.
 
 **Why analysis and not regeneration.** `reflection_generation.sh --check`
 answers a stronger question — is this file what the generator would emit today
-— and answers it in about ninety seconds per package, twenty-odd minutes for
-the repository. That is the right check to run before a release and the wrong
-one to run on every gate pass. This one asks the weaker question that covers
+— and answers it in a few seconds per package with the generator compiled,
+about forty seconds for the repository (`tool/sweep_reflection_seeds.py`), and
+five minutes through `dart run`. That is the right check to run before a
+release and after a change it names, and the wrong one to run on every gate
+pass, which must not depend on a compiled generator being built. This one asks the weaker question that covers
 the failure above: does every name the artifact writes still resolve. It costs
 about four seconds per package because the analyzer is already the tool for it,
 and an explicitly named file is analyzed whether or not the options exclude it.
@@ -33,6 +35,14 @@ The two are complements, and the difference is worth stating. An artifact can
 pass here and still be stale: a mirror that is merely *missing* a class the
 source has added references nothing that does not exist. What it cannot do is
 pass here and fail to compile, which is the failure that takes a suite down.
+
+**Segments too.** A package's reflection segment
+(`lib/src/<package>.reflection_segment.dart`, written by the generator for a
+package with `reflection_segment: true`) is generated as well and names the
+package's own members the same way, so it is analyzed with the seeds. Unlike a
+seed it is not excluded from analysis -- it is part of the package's `lib/` and
+ships with it -- but nobody reads its findings there either, and a run here
+names the file that needs regenerating.
 
 **Only `error` severity counts.** A warning or an info in generated code is the
 generator's style — `deprecated_member_use` on a reflected deprecated member is
@@ -70,8 +80,13 @@ LANDMARKS = ["tom_core_kernel", "tom_core_server", "advanced_ops_server"]
 MINIMUM_ARTIFACTS = 25
 
 
+#: What the generator writes and this gate analyzes: seeds and segments.
+ARTIFACT_SUFFIXES = (".reflection.dart", ".reflection_segment.dart")
+
+
 def artifacts() -> list[Path]:
-    """Every checked-in reflection artifact under [REPO_ROOT], sorted."""
+    """Every checked-in reflection artifact under [REPO_ROOT], sorted: the
+    seeds and the packages' segments."""
     found: list[Path] = []
     stack = list(gate_scope.ROOTS)
     while stack:
@@ -81,7 +96,7 @@ def artifacts() -> list[Path]:
                 if entry.name in SKIPPED or entry.name.startswith("."):
                     continue
                 stack.append(entry)
-            elif entry.name.endswith(".reflection.dart"):
+            elif entry.name.endswith(ARTIFACT_SUFFIXES):
                 found.append(entry)
     return sorted(found)
 

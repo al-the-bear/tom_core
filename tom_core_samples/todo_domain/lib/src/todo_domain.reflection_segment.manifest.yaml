@@ -1,0 +1,47 @@
+# GENERATED FILE - DO NOT MODIFY BY HAND
+# The fingerprint of the reflection segment beside it, written
+# by tom_reflection_generator. Not imported by any library.
+formatVersion: 1
+package: 'todo_domain'
+segment: 'lib/src/todo_domain.reflection_segment.dart'
+generatorVersion: '1.13.3'
+runtimeVersion: '1.2.0'
+sourcesHash: 'e732ca30c48b768fe3b63c4ddc94f49680482722e0b77f5f86ef139264abf736'
+foreignDeclarationsHash: '26c311f355da29240f87c86cb7de46d26fd098d5b04a51ba5fe093473186ec71'
+foreignDeclarations:
+  'constant dart:core#override': 'e0dee0a13fbfc247471ded0bdbc68388b1fe429f70be5bfc9ae9469dad8fcb52'
+  'constant package:tom_core_kernel_base/src/tombase/reflection/reflection.dart#tomReflector': '85bd245f27f05c478961ea9ce850d33128ff2932060cd14d8c30056c50168a3d'
+  'constant package:tom_core_kernel_base/src/tombase/security/tom_authorization.dart#TomAuthState.none': 'f107c038710b1a4a04449fdeb9fae2463cceaaffdb80c4e00b9ed06ec910666f'
+reflectors:
+  - reflector: 'package:tom_core_kernel_base/src/tombase/reflection/reflection.dart#TomReflector'
+    capabilitiesHash: '1275bf8d8a26dee2f215c231eadf771d5e251294f5efbe50ac1b27d2013dcd5e'
+    capabilities:
+      - 'InvokingCapability()'
+      - 'TypingCapability'
+      - '_ReflectedTypeCapability'
+      - 'TypeAnnotationQuantifyCapability(transitive: false)'
+      - 'SuperclassQuantifyCapability(dart:core#Object, excludeUpperBound: false)'
+    classes:
+      - 'package:todo_domain/src/enums.dart#TodoLabel'
+      - 'package:todo_domain/src/enums.dart#TodoPriority'
+      - 'package:todo_domain/src/project.dart#Project'
+      - 'package:todo_domain/src/todo_item.dart#TodoItem'
+      - 'package:todo_domain/src/todo_list.dart#TodoList'
+      - 'package:todo_domain/src/user.dart#User'
+      - 'package:todo_domain/src/wire/todo_field_matrix_dto.dart#TodoFieldMatrixDto'
+      - 'package:todo_domain/src/wire/todo_item_dto.dart#TodoItemDto'
+    foreignTypes:
+      - 'dart:core#Enum'
+      - 'dart:core#Iterable'
+      - 'dart:core#List'
+      - 'dart:core#Map'
+      - 'dart:core#Object'
+      - 'dart:core#String'
+      - 'dart:core#bool'
+      - 'package:tom_core_kernel_base/src/tombase/observable/tom_observable_objects.dart#TomBool'
+      - 'package:tom_core_kernel_base/src/tombase/observable/tom_observable_objects.dart#TomClass'
+      - 'package:tom_core_kernel_base/src/tombase/observable/tom_observable_objects.dart#TomList'
+      - 'package:tom_core_kernel_base/src/tombase/observable/tom_observable_objects.dart#TomNDateTime'
+      - 'package:tom_core_kernel_base/src/tombase/observable/tom_observable_objects.dart#TomString'
+      - 'package:tom_core_kernel_base/src/tombase/security/tom_authorization.dart#TomAuthState'
+excludedReflectors: {}
