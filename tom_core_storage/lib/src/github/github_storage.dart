@@ -59,6 +59,19 @@ class TomGitHubStorage extends TomStorage {
   @visibleForTesting
   static const maxBlobBytes = 41820160;
 
+  /// The largest single-file save [commit] makes in one request.
+  ///
+  /// A changeset that replaces a whole single-file container is written with
+  /// one `PUT /contents/{path}` naming the blob it replaces — GitHub's own
+  /// per-path compare-and-swap — instead of a blob, a tree, a commit and a ref
+  /// update with the reads they need. Each GitHub write costs about a second
+  /// and the client spaces writes a second apart, so that is the difference
+  /// between a save that lands in about a second and one that takes eight.
+  /// Above this size the git data path is taken: its blob upload reports
+  /// progress, and a request body of a few megabytes is where a save starts
+  /// to be dominated by its upload anyway.
+  static const singleFileCommitLimit = 4 * 1024 * 1024;
+
   final TomTokenSource? _tokens;
 
   /// Builds the authenticated client from a secret. The default reaches
@@ -552,6 +565,26 @@ class TomGitHubStorage extends TomStorage {
   }) async {
     tomGuardChangeset(locator, changeset, this);
     final loc = await _locate(locator);
+    if (changeset.isSingleFile &&
+        changeset.containerBytes.length <= singleFileCommitLimit &&
+        !_emptyRepos.contains(loc.repoSlug)) {
+      // No read first: the write names the blob it replaces, and GitHub
+      // refuses it when that is not the file's any more — the same
+      // compare-and-swap the read below would make, made where it cannot be
+      // stale.
+      final head = await _commitOneFile(
+        locator,
+        loc,
+        changeset.containerBytes,
+        expectedHead: expectedHead,
+        message: message,
+        onProgress: onProgress,
+      );
+      if (head != null) return head;
+      // GitHub would not write it although the document has not moved (no
+      // branch yet, a folder at the path, a race on the ref itself): the git
+      // data path below decides, from a fresh read.
+    }
     // Force a refresh: a stale snapshot would let a lost race through.
     _snapshots.remove(loc.repoKey);
     var snapshot = await _snapshot(loc);
@@ -683,57 +716,165 @@ class TomGitHubStorage extends TomStorage {
           actualHead: head,
         );
       }
-      // The branch now points at `commit`, and we know both it and the tree
-      // beneath it — so the new head is a fact we hold, not one to go and
-      // fetch. Re-reading the ref would cost three requests *and* make the
-      // answer depend on GitHub serving our own write straight back to us,
-      // which it does not promise: under concurrent traffic on a repository
-      // the ref read can still answer with the commit we just replaced, and a
-      // head that has not moved is indistinguishable from a save that did
-      // nothing. The tree is fetched by sha instead, and a sha is content —
-      // that read cannot be stale.
-      final full = await _api.git.getTree(
-        owner: loc.owner,
-        repo: loc.repo,
-        sha: tree.sha,
-        recursive: true,
-      );
-      if (full.truncated) {
-        throw TomStorageException(
-          locator,
-          'The repository tree is too large for a single listing; this backend '
-          'cannot resolve document paths in it',
-        );
-      }
-      // No ETag, because we never read the ref: the next poll of this branch
-      // pays one full read. That is once per write, against a write that has
-      // just cost several requests anyway — and that read is exactly the one
-      // a replica can answer with the commit we just replaced, which is why
-      // the write is also recorded as an authority above.
-      final landed = _TreeSnapshot(
+      return _land(
+        locator,
+        loc,
         commitSha: commit.sha,
         treeSha: tree.sha,
-        tree: full,
+        written: written,
       );
-      _snapshots[loc.repoKey] = landed;
-      await _remember(loc, landed);
-      for (final blob in written.entries) {
-        await cache?.writeBlob(
-          blob.key,
-          blob.value.bytes,
-          opaque: _isOpaque(blob.value.path),
-          owner: locator,
-        );
-      }
-      final head = landed.objectShaFor(loc.path);
-      if (head == null) {
-        throw TomStorageException(
-          locator,
-          'The commit landed but left nothing at ${loc.path}',
-        );
-      }
-      return head;
     });
+  }
+
+  /// Writes [bytes] as the whole single-file container at [loc] in one
+  /// contents-API request that names the blob it replaces ([expectedHead]).
+  ///
+  /// Answers the new head, or null when GitHub refused the write although the
+  /// document has not moved — the caller then takes the git data path. Throws
+  /// [TomCasConflictException] when the document moved: the per-path
+  /// compare-and-swap is GitHub's, so the conflict is the same one the git
+  /// data path finds, and the caller merges and retries as it does there.
+  Future<String?> _commitOneFile(
+    String locator,
+    TomGitHubLocator loc,
+    Uint8List bytes, {
+    required String? expectedHead,
+    String? message,
+    TomCommitProgressSink? onProgress,
+  }) {
+    onProgress?.call(
+      TomCommitProgress(
+        bytesCompleted: 0,
+        bytesTotal: bytes.length,
+        objectsCompleted: 0,
+        objectsTotal: 1,
+        currentPath: TomChangeset.containerPath,
+        currentBytes: bytes.length,
+      ),
+    );
+    return _wrap(locator, 'commit', () async {
+      final GitHubContentWriteResult result;
+      try {
+        result = await _api.contents.writeFile(
+          owner: loc.owner,
+          repo: loc.repo,
+          path: loc.path,
+          message:
+              message ?? '${commitMessagePrefix}save ${_basename(loc.path)}',
+          bytes: bytes,
+          sha: expectedHead,
+          branch: loc.branch,
+          author: committer,
+          committer: committer,
+        );
+      } on GitHubException catch (error) {
+        final status = error.statusCode;
+        if (status != 404 && status != 409 && status != 422) rethrow;
+        // 409: the sha named is not the file's any more. 422: the file exists
+        // and no sha was named, or a sha was named and the file is gone (or a
+        // folder is at the path). 404: no such branch yet. A lost race when
+        // the document moved, which a fresh read tells; else the git data
+        // path decides.
+        _snapshots.remove(loc.repoKey);
+        final head = (await _snapshot(loc))?.objectShaFor(loc.path);
+        if (head != expectedHead) {
+          throw TomCasConflictException(
+            locator,
+            expectedHead: expectedHead,
+            actualHead: head,
+          );
+        }
+        return null;
+      }
+      onProgress?.call(
+        TomCommitProgress(
+          bytesCompleted: bytes.length,
+          bytesTotal: bytes.length,
+          objectsCompleted: 1,
+          objectsTotal: 1,
+        ),
+      );
+      // The contents API builds on the branch's head, which another writer
+      // may have moved past the snapshot held while leaving this document
+      // alone; the commit that snapshot names was superseded either way.
+      _recordAuthority(
+        loc,
+        result.commitSha,
+        result.treeSha,
+        _snapshots[loc.repoKey]?.commitSha,
+      );
+      return _land(
+        locator,
+        loc,
+        commitSha: result.commitSha,
+        treeSha: result.treeSha,
+        written: {
+          if (result.contentSha case final sha?)
+            sha: (path: loc.path, bytes: bytes),
+        },
+      );
+    });
+  }
+
+  /// Takes up a commit that landed: its tree as the branch's snapshot, the
+  /// blobs it [written] in the cache, and the document's new head.
+  Future<String> _land(
+    String locator,
+    TomGitHubLocator loc, {
+    required String commitSha,
+    required String treeSha,
+    required Map<String, ({String path, Uint8List bytes})> written,
+  }) async {
+    // The branch now points at `commit`, and we know both it and the tree
+    // beneath it — so the new head is a fact we hold, not one to go and
+    // fetch. Re-reading the ref would cost three requests *and* make the
+    // answer depend on GitHub serving our own write straight back to us,
+    // which it does not promise: under concurrent traffic on a repository
+    // the ref read can still answer with the commit we just replaced, and a
+    // head that has not moved is indistinguishable from a save that did
+    // nothing. The tree is fetched by sha instead, and a sha is content —
+    // that read cannot be stale.
+    final full = await _api.git.getTree(
+      owner: loc.owner,
+      repo: loc.repo,
+      sha: treeSha,
+      recursive: true,
+    );
+    if (full.truncated) {
+      throw TomStorageException(
+        locator,
+        'The repository tree is too large for a single listing; this backend '
+        'cannot resolve document paths in it',
+      );
+    }
+    // No ETag, because we never read the ref: the next poll of this branch
+    // pays one full read. That is once per write, against a write that has
+    // just cost several requests anyway — and that read is exactly the one
+    // a replica can answer with the commit we just replaced, which is why
+    // the write is also recorded as an authority above.
+    final landed = _TreeSnapshot(
+      commitSha: commitSha,
+      treeSha: treeSha,
+      tree: full,
+    );
+    _snapshots[loc.repoKey] = landed;
+    await _remember(loc, landed);
+    for (final blob in written.entries) {
+      await cache?.writeBlob(
+        blob.key,
+        blob.value.bytes,
+        opaque: _isOpaque(blob.value.path),
+        owner: locator,
+      );
+    }
+    final head = landed.objectShaFor(loc.path);
+    if (head == null) {
+      throw TomStorageException(
+        locator,
+        'The commit landed but left nothing at ${loc.path}',
+      );
+    }
+    return head;
   }
 
   @override
@@ -967,9 +1108,9 @@ class TomGitHubStorage extends TomStorage {
   /// A repository created and never pushed to has no refs, and GitHub refuses
   /// **every** git-data write against it — not just the ref update at the end,
   /// but the very first blob. The contents API is the one endpoint that can
-  /// author an initial commit, so it is used for exactly that and for nothing
-  /// else: documents are still saved through the git data API, so there is
-  /// still one compare-and-swap mechanism.
+  /// author an initial commit, so it is used for that before anything else is
+  /// written. (A single-file save uses it too, once the repository has its
+  /// first commit: see [singleFileCommitLimit].)
   ///
   /// The commit always lands on the repository's **default** branch, whatever
   /// branch the document is addressed on. An empty repository's HEAD names a

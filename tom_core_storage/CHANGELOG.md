@@ -1,6 +1,21 @@
 # Changelog
 
-## Unreleased
+## 0.1.4
+
+### Changed
+
+- **A single-file save to GitHub is one request.** `TomGitHubStorage.commit`
+  writes a changeset that replaces a whole single-file container of at most
+  `singleFileCommitLimit` (4 MiB) with one `PUT /contents/{path}` naming the
+  blob it replaces, without reading the branch first: GitHub's per-path
+  compare-and-swap refuses it when the document moved, which is reported as
+  `TomCasConflictException` as before; a change of another document on the
+  branch does not stop it. A save of a small vault takes about 1.8 s in
+  place of about 8 (blob, tree, commit and ref writes a second apart, with
+  three reads before them). Larger containers, multi-file changesets, a
+  branch that does not exist yet take the git data
+  path as before. The commit names `committer` as on that path. Needs
+  `tom_github_api` 1.6.0.
 
 ### Added
 

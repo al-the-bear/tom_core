@@ -1,6 +1,6 @@
 # tom_core_storage
 
-Published on pub.dev as [`tom_core_storage` 0.1.3](https://pub.dev/packages/tom_core_storage).
+Published on pub.dev as [`tom_core_storage` 0.1.4](https://pub.dev/packages/tom_core_storage).
 
 > **Attribution.** The Tom Framework is developed by Peter Nicolai Alexis Kyaw.
 > These packages are BSD-3-Clause licensed and published on pub.dev.
@@ -68,7 +68,7 @@ Dart SDK `^3.10.0`. No Flutter dependency.
 | `TomLfsPointer` | Recognises a Git-LFS pointer, so a backend refuses it by name instead of delivering 130 bytes as content. |
 | `TomTokenSource` | Where a remote backend's access token comes from. |
 | `TomLocalFileSystemStorage` | The local filesystem (`io.dart`): atomic multi-file commits through staged temps and a recorded intent; every commit moves the head, however fast two same-size commits follow each other. |
-| `TomGitHubStorage` | A GitHub repository (`github.dart`): one save is one commit, compare-and-swap on the branch head, conditional reads, rate-limit waits, LFS refusal, progress per object. |
+| `TomGitHubStorage` | A GitHub repository (`github.dart`): one save is one commit, compare-and-swap on the branch head (a single-file save of up to 4 MiB: one contents-API request, compare-and-swap on the file's blob), conditional reads, rate-limit waits, LFS refusal, progress per object. |
 | `TomGitHubLocator` | `github:<owner>/<repo>[@<branch>]/<path>` — parsed and printed. |
 | `TomGitStorage` | Any git server over smart HTTP (`git.dart`), and with an `openLocal` opener a repository in a folder on this device, with no git binary. For a server a local clone is the medium, a head is the document's object id in the branch tip, a commit is a compare-and-swap on it and then a push; a push that lost the race to a change of another document is rebuilt on the new tip and pushed again, one that lost it to this document is a `TomCasConflictException`. A folder's repository is written in place under git's ref lock; a branch some working tree has checked out is read and never written. |
 | `TomGitLocator` | `git:<repository-url>[#<branch>]::<path>`, the URL `http(s):` or `file:` — parsed and printed; without a branch, the server's default or the folder's `HEAD`; an empty path is the repository root, a folder. |
@@ -274,7 +274,7 @@ before it is read, so a listing answers it as 0.
 
 ## Status
 
-Version **0.1.3**. `dart test` runs the unit suite, the settings suite in
+Version **0.1.4**. `dart test` runs the unit suite, the settings suite in
 `test/settings/` (the device file and its write queue, the bootstrap against a
 failing and a wiped keychain, the key port, forgetting a location), the
 local-filesystem atomicity suite, the GitHub backend against an in-memory GitHub, the storage
