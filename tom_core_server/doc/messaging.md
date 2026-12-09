@@ -799,7 +799,12 @@ forget it.
 - **`TomFcmServiceAccountCredential`** signs an RS256 assertion with the
   service account's key, exchanges it at the token endpoint for an access
   token, and reuses that token until five minutes before the expiry the
-  endpoint states. `fromJson` reads the key file Google issues.
+  endpoint states. `fromJson` reads the key file Google issues. The grant is
+  `tom_core_cloud_credentials`' `TomGoogleServiceAccountCredential` for FCM's
+  scope; this class sends its token request through the transport's exchange
+  and turns its failures into the transport's: an unreachable token endpoint
+  is a transient `messaging.push.credential_unavailable`, a refused grant a
+  permanent `messaging.push.credential_refused`.
 - **`TomApnsProviderToken`** signs an ES256 token with the `.p8` key, carrying
   the Team ID as issuer and the Key ID in the header. It reuses one token for
   fifty minutes: Apple rejects a token older than an hour and one replaced more
@@ -2644,10 +2649,12 @@ was processed before, and reads nothing out of a mailbox.
 | `dart:typed_data` | dart | `message.dart`, `push_transport.dart` | `Uint8List`, `BytesBuilder` |
 | `async` | package | `smtp_transport.dart` | `StreamQueue` drives the SMTP line protocol |
 | `crypto` | package | `delivery_callback_verifier.dart` | `Hmac`, `md5`, `sha1`, `sha256`, `sha512` — the carriers' callback signatures and Twilio's `bodySHA256` |
-| `dart_jsonwebtoken` | package | `push_transport.dart` | ES256 and RS256 signing of the APNs provider token and the FCM service-account assertion |
+| `dart_jsonwebtoken` | package | `push_transport.dart` | ES256 signing of the APNs provider token |
+| `http` | package | `push_transport.dart` | `BaseClient`, through which the FCM credential's token request takes the push transport's exchange |
 | `http2` | package | `push_transport.dart` | the HTTP/2 client APNs requires |
 | `path` | package | `message_transport.dart` | file naming in `TomFileMessageTransport` |
 | `shelf` | package | `delivery_report_endpoint.dart` | `Request` / `Response`, because a carrier acts on the status code and the pipeline's own envelope would make every refusal a `500` |
+| `tom_core_cloud_credentials` | package | `push_transport.dart` | `TomGoogleServiceAccountCredential`, the service-account grant behind `TomFcmServiceAccountCredential` |
 | `tom_core_kernel` | package | 15 of 24 files | `TomScheduler`, `TomJobStore`, `TomJobDefinition`, `TomRetryPolicy`, `TomJobAlertSink`, `TomPermanentFailure`, `TomPermanentJobFailure`, `TomCommand`, `TomClosable`, `TomPrincipal`, `TomUser`, `TomBean`, `TomDataSource`, `tomLog`, `TomHeader` / `TomMimeType`, `TomTracing` / `TomSpanKind` / `TomTraceContext` (the outbox's send and delivery spans), and `TomServerChannel` / `TomServerCall` / `TomServerCallSpecs` — the HTTP call layer `TomSmsTransport`, `TomWebhookTransport` and `TomHttp1PushExchange` reach their endpoints through, rather than a raw client |
 | `tom_core_message_bus` | package | `bus_relay.dart` | `TomMessageBus`, `TomBusCodec` and `TomBusException`, the bus the relay publishes to |
 | `uuid` | package | `message.dart` | `UuidV4`, for a message id when the caller supplies none |

@@ -1,0 +1,26 @@
+name: tom_core_cloud_credentials
+description: >-
+  What a request to a cloud provider is signed or authorized with: AWS
+  Signature Version 4 and Google service-account access tokens, for the Tom
+  Framework, without the server.
+version: 1.0.0
+repository: https://github.com/al-the-bear/tom_core
+
+environment:
+  sdk: ^3.10.0
+
+dependencies:
+  # The HMAC and SHA-256 of Signature Version 4.
+  crypto: ^3.0.0
+  # The RS256 assertion of the Google service-account grant.
+  dart_jsonwebtoken: ^3.1.1
+  # The token request.
+  http: ^1.6.0
+  # The exception base and the resilient HTTP client the token request runs
+  # under.
+  tom_core_kernel:
+    path: ../tom_core_kernel
+
+dev_dependencies:
+  lints: ^6.0.0
+  test: ^1.28.0

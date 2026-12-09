@@ -13,8 +13,8 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:tom_core_kernel/tom_core_kernel.dart';
+import 'package:tom_core_cloud_credentials/tom_core_cloud_credentials.dart';
 
-import 'aws_v4_signer.dart';
 import 'blob_store.dart';
 import 'database_blob_sql.dart';
 import 'database_blob_store.dart';

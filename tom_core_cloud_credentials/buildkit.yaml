@@ -1,0 +1,8 @@
+# yaml-language-server: $schema=../../../../../../../.tom/json-schema/buildkit/buildkit.schema.json
+# buildkit configuration of tom_core_cloud_credentials
+
+project_id: TCCLC
+natures: [tom-framework]
+description: >-
+  AWS Signature Version 4 and Google service-account access tokens for the
+  Tom Framework, without the server

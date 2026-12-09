@@ -82,8 +82,6 @@ without the second; the second is built entirely on the first.
 | `defaultBlobManifestTable` / `defaultBlobChunkTable` | const String | The default names of those two tables — `tom_blob` and `tom_blob_chunk` |
 | `TomBlobManifestRow` / `TomBlobChunkRow` | class | The reflected row types the database backend's result mapper materialises |
 | `TomS3BlobStore` | class | Any S3-compatible object store, single-PUT or multipart |
-| `TomAwsV4Signer` / `TomAwsCredentials` | class | AWS SigV4 request signing |
-| `TomAwsCredentialsSource` | typedef | The credentials of each request, from a function — static keys or a role's temporary credentials; taken by the AWS secrets provider and the AWS message bus |
 | `TomBlobStoreInfo` | class | The configured stores, by name, with a default |
 | `TomBlobStoreBackend` | abstract class | A backend: its settings as fields, and the store they build |
 | `TomMemoryBlobStoreBackend` / `TomDirectoryBlobStoreBackend` / `TomDatabaseBlobStoreBackend` / `TomS3BlobStoreBackend` | class | The four built-in backends — `memory`, `directory`, `database`, `s3` |
@@ -1596,8 +1594,9 @@ as a raw `FileSystemException`, `storedAt` reported as UTC by all of them, and
 the property the whole abstraction exists for, that one key cannot reach
 another. On top of that it covers the two backends needing no infrastructure
 (`TomMemoryBlobStore`, `TomDirectoryBlobStore`), the parts of
-`TomDatabaseBlobStore` that need no database, `TomAwsV4Signer`, `TomS3BlobStore`
-and the `TomBlobStoreInfo` registry with its configuration.
+`TomDatabaseBlobStore` that need no database, `TomS3BlobStore` and the
+`TomBlobStoreInfo` registry with its configuration. The signer's own tests,
+against AWS's published vectors, are `tom_core_cloud_credentials`'.
 
 `test/file_storage_schema_test.dart` is a reading of the source tree: the
 migration files match the shipped DDL, and the blob schema encodes what the
@@ -1650,10 +1649,8 @@ results the same way.
   its descriptor, and the module's error.
 - **`TomMemoryBlobStore` / `TomDirectoryBlobStore` / `TomDatabaseBlobStore` /
   `TomS3BlobStore`** — the four shipped backends.
-- **`TomAwsV4Signer` / `TomAwsCredentials`** — SigV4 signing for the S3 backend.
-- **`TomAwsCredentialsSource`** — the credentials of each signed request, from a
-  function; the shape `tom_core_secrets`' AWS provider and
-  `tom_core_message_bus_aws` take.
+- **`TomAwsV4Signer` / `TomAwsCredentials`** — SigV4 signing for the S3
+  backend, from `tom_core_cloud_credentials`.
 - **`TomBlobStoreInfo` / `TomBlobStoreBackend`** — the configured registry, and
   the backend classes whose fields are a store's settings; the four built-ins
   and an application's own, registered through a `TomBlobStoreBackendFactory`.
@@ -1724,12 +1721,13 @@ results the same way.
 | Dependency | Kind | Imported by | For |
 | ---------- | ---- | ----------- | --- |
 | `dart:async` | dart | `blob_store.dart`, `blob_store_backends.dart`, `database_blob_store.dart`, `deduplicating_blob_store.dart`, `directory_blob_store.dart`, `s3_blob_store.dart` | `Future`, `FutureOr`, `Stream`, `runZoned` for `runAs` |
-| `dart:convert` | dart | `aws_v4_signer.dart`, `blob_store.dart`, `database_blob_store.dart`, `directory_blob_store.dart`, `s3_blob_store.dart` | `base64`, `jsonDecode`, `jsonEncode`, `utf8` |
+| `dart:convert` | dart | `blob_store.dart`, `database_blob_store.dart`, `directory_blob_store.dart`, `s3_blob_store.dart` | `base64`, `jsonDecode`, `jsonEncode`, `utf8` |
 | `dart:io` | dart | `blob_store_backends.dart`, `directory_blob_store.dart` | `File` / `Directory` for the directory backend |
 | `dart:typed_data` | dart | `blob_store.dart` | `Uint8List` |
-| `crypto` | package | `aws_v4_signer.dart`, `blob_store.dart`, `s3_blob_store.dart` | HMAC-SHA256 and SHA-256 for SigV4; the chunked SHA-256 behind `TomBlobDigest`; the MD5 S3 requires on a `DeleteObjects` body |
+| `crypto` | package | `blob_store.dart`, `s3_blob_store.dart` | the chunked SHA-256 behind `TomBlobDigest`; the SHA-256 of a signed S3 body; the MD5 S3 requires on a `DeleteObjects` body |
 | `http` | package | `s3_blob_store.dart` | the S3 backend's transport (injectable, so it is mockable) |
 | `path` | package | `directory_blob_store.dart` | key-to-path joining in the directory backend |
+| `tom_core_cloud_credentials` | package | `blob_store_backends.dart`, `s3_blob_store.dart` | `TomAwsV4Signer` and `TomAwsCredentials`, which sign every S3 request |
 | `tom_core_kernel` | package | `blob_ledger_sql.dart`, `blob_store_backends.dart`, `blob_store_registry.dart`, `database_blob_store.dart`, `deduplicating_blob_store.dart`, `s3_blob_store.dart` | `TomServerException` by way of `TomStorageException`, `tomLog`, and the `TomAuthState` grades the C-4 gate reads; `@tomReflector` and `tomReflectionInfo`, through which a backend's settings are checked against its fields and bound onto them; `TomResilientClient`, the S3 store's default client; `TomPrincipal`, the default owner of a deduplicating store's write; `TomJobDefinition` and `TomCommand` for the reclaim job |
 | `uuid` | package | `database_blob_store.dart`, `deduplicating_blob_store.dart` | key generation, the database backend's upload ids, and a deduplicating store's staging and content keys |
 | [datasources](datasources.md) | module | `blob_ledger_sql.dart`, `database_blob_sql.dart`, `database_blob_store.dart` | `TomDataSource` for the database backend and the SQL ledger; `TomFrameworkTable` and `sqlInstant` for their tables |

@@ -145,7 +145,7 @@ UNUSED_FOR = 24 * 3600
 
 #: Packages whose `lib/` can move a sample's seed. Each sample is an input to
 #: its own seed too, and its `pubspec.lock` carries the generator version.
-FRAMEWORK = ["tom_core_kernel_base", "tom_core_kernel", "tom_core_server",
+FRAMEWORK = ["tom_core_kernel_base", "tom_core_kernel", "tom_core_cloud_credentials", "tom_core_server",
              "tom_core_flutter", "tom_flutter_ui_forms", "tom_flutter_ui"]
 
 STALE_LINE = re.compile(r"^\s*STALE(?: \([a-z]+\))?: (.+?)\s*$", re.M)

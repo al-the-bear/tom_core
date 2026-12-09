@@ -2,8 +2,11 @@
 
 Per-module API summaries for `tom_core_server` — the server layer of Tom Core.
 It re-exports all of `tom_core_kernel` (see that package's docs for the kernel
-API), `mysql_client`, and `tom_basics_console`, and adds the server-specific
-surface documented here.
+API), `tom_core_cloud_credentials` (`TomAwsV4Signer` and the Google
+service-account credential; see its
+[API summary](../../../tom_core_cloud_credentials/doc/api/api_summary_index.md)),
+`mysql_client`, and `tom_basics_console`, and adds the server-specific surface
+documented here.
 
 ## Quick Navigation
 
@@ -611,9 +614,6 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | `TomBlobStoreBackend` | abstract class | One backend: its settings as fields, and the store they build. |
 | `TomMemoryBlobStoreBackend` / `TomDirectoryBlobStoreBackend` / `TomDatabaseBlobStoreBackend` / `TomS3BlobStoreBackend` | class | The four built-in backends, registered as `memory`, `directory`, `database` and `s3`. |
 | `TomBlobStoreBackendFactory` | typedef | Creates a fresh backend of one type. |
-| `TomAwsV4Signer` | class | Signs HTTP requests with AWS Signature Version 4. |
-| `TomAwsCredentials` | class | The key pair, optionally with a session token. |
-| `TomAwsCredentialsSource` | typedef | Supplies the credentials of each AWS request; used by the AWS secrets provider and the AWS message bus. |
 | `TomBlobManifestRow` | class | One row of the blob manifest table. |
 | `TomBlobChunkRow` | class | One chunk row's payload. |
 | `TomStorageException` | class | Storage failure (extends `TomServerException`). |
@@ -1413,9 +1413,6 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | `TomAuthorizationCacheRetrieveMessage` | Authorization |
 | `TomAuthorizationCacheStoreMessage` | Authorization |
 | `TomAuthStateCodec` | Authorization |
-| `TomAwsCredentials` | File Storage |
-| `TomAwsCredentialsSource` | File Storage |
-| `TomAwsV4Signer` | File Storage |
 | `TomBaseServerConfiguration` | Configuration |
 | `TomBinaryOperator` | Object Persistence |
 | `TomBlindIndex` | Object Persistence |

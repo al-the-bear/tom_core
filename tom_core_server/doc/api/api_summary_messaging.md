@@ -2128,14 +2128,16 @@ Parses the key immediately and raises `TomMessagingException`
 
 An FCM access token minted from a Google service-account key: an RS256
 assertion exchanged at `tokenUri` under the JWT-bearer grant, cached until five
-minutes before the stated expiry.
+minutes before the stated expiry. The grant is `tom_core_cloud_credentials`'
+`TomGoogleServiceAccountCredential` for FCM's scope, its token request sent
+through `exchange`; this class turns its failures into delivery failures.
 
 - **Extends:** `TomPushCredential`
 
 #### Constructors
 
 ```dart
-TomFcmServiceAccountCredential({
+factory TomFcmServiceAccountCredential({
   required String clientEmail,
   required String privateKeyPem,
   Uri? tokenUri,
@@ -2162,12 +2164,12 @@ the first two is missing or the text is not JSON.
 | Property | Type | Description |
 | -------- | ---- | ----------- |
 | `messagingScope` | `static const String` | `https://www.googleapis.com/auth/firebase.messaging`. |
-| `clientEmail` | `String` | The assertion's issuer (final). |
-| `tokenUri` | `Uri` | Where the assertion is exchanged; defaults to `https://oauth2.googleapis.com/token` (final). |
-| `scope` | `String` | The scope requested (final). |
-| `projectId` | `String?` | The project, when the key file named it (final). |
+| `clientEmail` | `String` | The assertion's issuer (getter). |
+| `tokenUri` | `Uri` | Where the assertion is exchanged; defaults to `https://oauth2.googleapis.com/token` (getter). |
+| `scope` | `String` | The scope requested (getter). |
+| `projectId` | `String?` | The project, when the key file named it (getter). |
 | `exchange` | `TomPushExchange` | How the token request is sent; defaults to `TomHttp1PushExchange` (final). |
-| `now` | `DateTime Function()` | The clock; injectable for tests (final). |
+| `now` | `DateTime Function()` | The clock; injectable for tests (getter). |
 
 #### Methods
 

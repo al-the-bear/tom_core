@@ -1,3 +1,20 @@
+## 1.12.0
+
+### Changed
+
+- **The AWS signer and the Google service-account flow moved to
+  `tom_core_cloud_credentials`**, which this package depends on and
+  re-exports from its barrel: `TomAwsV4Signer`, `TomAwsCredentials` and
+  `TomAwsCredentialsSource` (from `file_storage/`), and the JWT-bearer grant
+  behind the FCM credential, as `TomGoogleServiceAccountCredential`. A server
+  imports them as before. The AWS and Google message-bus adapters and the
+  secrets providers take them from that package and need no server for them.
+- `TomFcmServiceAccountCredential` is now the push transport's adapter over
+  `TomGoogleServiceAccountCredential`: the same constructor, `fromJson`,
+  `messagingScope`, `exchange` seam and error keys
+  (`messaging.push.bad_service_account`, `bad_key`, `credential_unavailable`,
+  `credential_refused`), with the grant itself performed by the new package.
+
 ## 1.11.0
 
 ### Added

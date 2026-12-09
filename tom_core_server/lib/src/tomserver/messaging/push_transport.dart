@@ -58,7 +58,9 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:dart_jsonwebtoken/dart_jsonwebtoken.dart' as jwt;
+import 'package:http/http.dart' as http;
 import 'package:http2/transport.dart' as h2;
+import 'package:tom_core_cloud_credentials/tom_core_cloud_credentials.dart';
 import 'package:tom_core_kernel/tom_core_kernel.dart';
 
 import 'message.dart';
@@ -487,53 +489,71 @@ class TomApnsProviderToken extends TomPushCredential {
 
 /// An FCM access token, minted from a Google service-account key.
 ///
-/// The OAuth 2.0 JWT-bearer grant: an assertion signed with the account's RSA
-/// key is exchanged at [tokenUri] for an access token, which is cached until
-/// five minutes before the expiry the token endpoint states.
+/// The push transport's view of [TomGoogleServiceAccountCredential], which
+/// performs the OAuth 2.0 JWT-bearer grant and caches the token until five
+/// minutes before the expiry the token endpoint states. This class supplies
+/// FCM's scope, sends the token request through the transport's
+/// [TomPushExchange], and answers a failure the way the transport classifies
+/// one: an unreachable token endpoint is a transient
+/// `messaging.push.credential_unavailable`, a refused grant a permanent
+/// `messaging.push.credential_refused`.
 class TomFcmServiceAccountCredential extends TomPushCredential {
   /// The scope FCM's HTTP v1 API requires.
   static const String messagingScope =
       'https://www.googleapis.com/auth/firebase.messaging';
 
   /// The service account's email — the assertion's issuer.
-  final String clientEmail;
+  String get clientEmail => _google.clientEmail;
 
   /// Where the assertion is exchanged.
-  final Uri tokenUri;
+  Uri get tokenUri => _google.tokenUri;
 
   /// The scope requested.
-  final String scope;
+  String get scope => _google.scope;
 
   /// The project the account belongs to, when the key file named it.
-  final String? projectId;
+  String? get projectId => _google.projectId;
 
   /// How the token request is sent; injectable for tests.
   final TomPushExchange exchange;
 
   /// The clock; injectable for tests.
-  final DateTime Function() now;
+  DateTime Function() get now => _google.now;
 
-  final jwt.RSAPrivateKey _key;
-
-  String? _token;
-  DateTime? _expiresAt;
+  final TomGoogleServiceAccountCredential _google;
 
   /// Creates the credential from its parts.
-  TomFcmServiceAccountCredential({
-    required this.clientEmail,
+  ///
+  /// A [privateKeyPem] that is not an RSA private key is refused under
+  /// `messaging.push.bad_key`.
+  factory TomFcmServiceAccountCredential({
+    required String clientEmail,
     required String privateKeyPem,
     Uri? tokenUri,
-    this.scope = messagingScope,
-    this.projectId,
+    String scope = messagingScope,
+    String? projectId,
     TomPushExchange? exchange,
     DateTime Function()? now,
-  }) : tokenUri = tokenUri ?? Uri.parse('https://oauth2.googleapis.com/token'),
-       exchange = exchange ?? TomHttp1PushExchange(),
-       now = now ?? DateTime.now,
-       _key = _parseKey(
-         () => jwt.RSAPrivateKey(privateKeyPem),
-         'FCM service-account key',
-       );
+  }) {
+    final through = exchange ?? TomHttp1PushExchange();
+    return TomFcmServiceAccountCredential._(
+      through,
+      _parseKey(
+        () => TomGoogleServiceAccountCredential(
+          clientEmail: clientEmail,
+          privateKeyPem: privateKeyPem,
+          scope: scope,
+          tokenUri: tokenUri,
+          projectId: projectId,
+          httpClient: _ExchangeClient(through),
+          now: now,
+        ),
+        'FCM service-account key',
+      ),
+    );
+  }
+
+  TomFcmServiceAccountCredential._(this.exchange, this._google);
 
   /// Creates the credential from the JSON key file Google issues.
   ///
@@ -574,88 +594,70 @@ class TomFcmServiceAccountCredential extends TomPushCredential {
 
   @override
   Future<String> token() async {
-    final expires = _expiresAt;
-    if (_token != null && expires != null && now().isBefore(expires)) {
-      return _token!;
-    }
-    final issued = now();
-    final assertion = jwt
-        .JWT({
-          'iss': clientEmail,
-          'scope': scope,
-          'aud': tokenUri.toString(),
-          'iat': _epochSeconds(issued),
-          'exp': _epochSeconds(issued.add(const Duration(hours: 1))),
-        })
-        .sign(_key, algorithm: jwt.JWTAlgorithm.RS256, noIssueAt: true);
-
-    final TomPushGatewayResponse response;
     try {
-      response = await exchange.exchange(
-        TomPushGatewayRequest(
-          url: tokenUri,
-          headers: const {'Content-Type': 'application/x-www-form-urlencoded'},
-          body: Uri(
-            queryParameters: {
-              'grant_type': 'urn:ietf:params:oauth:grant-type:jwt-bearer',
-              'assertion': assertion,
-            },
-          ).query,
-        ),
-      );
-    } catch (error, stack) {
-      throw TomDeliveryException.transient(
-        'messaging.push.credential_unavailable',
-        'Could not reach the token endpoint at ${tokenUri.host}.',
-        parameters: {'host': tokenUri.host},
-        rootException: error,
-        stack: stack,
-      );
-    }
-
-    final json = _decodeOrNull(response.body);
-    final token = tomVendorValueAt(json, 'access_token');
-    if (response.statusCode != 200 || token == null) {
-      final parameters = <String, Object?>{
-        'host': tokenUri.host,
-        'httpStatus': response.statusCode,
-        if (tomVendorValueAt(json, 'error') case final code?)
-          'providerCode': code,
-      };
-      // A refused grant — a revoked key, a wrong account — will be refused
-      // again; an outage at the token endpoint will not.
-      if (TomDeliveryException.isTransientHttpStatus(response.statusCode)) {
+      return await _google.token();
+    } on TomCloudCredentialException catch (error, stack) {
+      // The delivery failure states its own message rather than passing the
+      // credential's along: what reaches a response is the transport's to say.
+      final status = error.statusCode;
+      if (error.isTransient) {
         throw TomDeliveryException.transient(
           'messaging.push.credential_unavailable',
-          'The token endpoint answered ${response.statusCode}.',
-          statusCode: response.statusCode,
-          parameters: parameters,
+          status == null
+              ? 'Could not reach the token endpoint at ${tokenUri.host}.'
+              : 'The token endpoint answered $status.',
+          statusCode: status,
+          parameters: error.parameters,
+          rootException: error.rootException,
+          stack: error.stack ?? stack,
         );
       }
       throw TomDeliveryException.permanent(
         'messaging.push.credential_refused',
-        'The token endpoint refused the service-account assertion '
-            '(${response.statusCode}).',
-        statusCode: response.statusCode,
-        parameters: parameters,
+        'The token endpoint refused the service-account assertion ($status).',
+        statusCode: status,
+        parameters: error.parameters,
       );
     }
-    final lifetime =
-        int.tryParse(tomVendorValueAt(json, 'expires_in') ?? '') ?? 3600;
-    // Five minutes early, so a token is never presented in the last moments
-    // of its life and expires on the way to the service.
-    _expiresAt = issued.add(Duration(seconds: lifetime - 300));
-    return _token = token;
   }
 
   @override
-  void invalidate() {
-    _token = null;
-    _expiresAt = null;
-  }
+  void invalidate() => _google.invalidate();
 
   @override
   String toString() => 'TomFcmServiceAccountCredential($clientEmail)';
+}
+
+/// An [http.Client] that sends through a [TomPushExchange], so the Google
+/// credential's token request takes the same path — and the same test seam —
+/// as every push request.
+class _ExchangeClient extends http.BaseClient {
+  _ExchangeClient(this._exchange);
+
+  final TomPushExchange _exchange;
+
+  @override
+  Future<http.StreamedResponse> send(http.BaseRequest request) async {
+    final body = request is http.Request
+        ? request.body
+        : await request.finalize().bytesToString();
+    final response = await _exchange.exchange(
+      TomPushGatewayRequest(
+        url: request.url,
+        method: request.method,
+        headers: request.headers,
+        body: body,
+      ),
+    );
+    final bytes = utf8.encode(response.body);
+    return http.StreamedResponse(
+      Stream.value(bytes),
+      response.statusCode,
+      contentLength: bytes.length,
+      headers: response.headers,
+      request: request,
+    );
+  }
 }
 
 K _parseKey<K>(K Function() parse, String what) {

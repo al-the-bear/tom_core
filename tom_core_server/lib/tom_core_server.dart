@@ -143,7 +143,6 @@ export 'src/tomserver/export/pdf_renderer.dart';
 export 'src/tomserver/export/tabular_renderer.dart';
 export 'src/tomserver/export/tabular_result.dart';
 export 'src/tomserver/export/xlsx_renderer.dart';
-export 'src/tomserver/file_storage/aws_v4_signer.dart';
 export 'src/tomserver/file_storage/blob_ledger.dart';
 export 'src/tomserver/file_storage/blob_ledger_sql.dart';
 export 'src/tomserver/file_storage/blob_store.dart';
@@ -258,4 +257,7 @@ export 'package:mysql_client/mysql_client.dart';
 // reason about that answer must be able to name the type.
 export 'package:mysql_client/exception.dart';
 export 'package:tom_core_kernel/tom_core_kernel.dart';
+// AWS Signature Version 4 and the Google service-account credential, which
+// the S3 store and the push transport build on.
+export 'package:tom_core_cloud_credentials/tom_core_cloud_credentials.dart';
 export 'package:tom_basics_console/tom_basics_console.dart';

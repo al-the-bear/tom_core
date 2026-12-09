@@ -18,9 +18,6 @@ named registry that selects one from configuration.
   - [TomDatabaseBlobStore](#tomdatabaseblobstore)
   - [TomBlobManifestRow](#tomblobmanifestrow)
   - [TomBlobChunkRow](#tomblobchunkrow)
-  - [TomAwsCredentials](#tomawscredentials)
-  - [TomAwsCredentialsSource](#tomawscredentialssource)
-  - [TomAwsV4Signer](#tomawsv4signer)
   - [TomS3BlobStore](#toms3blobstore)
   - [TomBlobStoreBackend](#tomblobstorebackend)
   - [The four built-in backends](#the-four-built-in-backends)
@@ -47,7 +44,6 @@ Source: `lib/src/tomserver/file_storage/blob_store.dart`,
 `lib/src/tomserver/file_storage/database_blob_store.dart`,
 `lib/src/tomserver/file_storage/database_blob_sql.dart`,
 `lib/src/tomserver/file_storage/s3_blob_store.dart`,
-`lib/src/tomserver/file_storage/aws_v4_signer.dart`,
 `lib/src/tomserver/file_storage/blob_store_backends.dart`,
 `lib/src/tomserver/file_storage/blob_store_registry.dart`,
 `lib/src/tomserver/file_storage/blob_ledger.dart`,
@@ -99,11 +95,9 @@ are all derived, and `blobManifestTableDdl` / `blobChunkTableDdl` render their
 reflected row types the data source's mapper materialises results into.
 
 Requests to an object store are signed by `TomAwsV4Signer` using a
-`TomAwsCredentials` pair; signing is a pure function of a request and a key, so
-it lives apart from the store and is verified against AWS's published test
-vectors. `TomAwsCredentialsSource`, declared beside them, is the function a
-signing client calls for each request's credentials — the shape
-`tom_core_secrets`' AWS provider and `tom_core_message_bus_aws` take. Finally, `TomBlobStoreInfo` is the process-wide registry of named,
+`TomAwsCredentials` pair, both from `tom_core_cloud_credentials`, which this
+package re-exports; their reference is that package's
+[API summary](../../../tom_core_cloud_credentials/doc/api/api_summary_cloud_credentials.md). Finally, `TomBlobStoreInfo` is the process-wide registry of named,
 configured stores — the same shape as `TomDataSourceInfo` — and a
 `TomBlobStoreBackend` is what a configured store's `type` names: a class whose
 fields are that backend's settings, so a key in a store's block that names no
@@ -174,9 +168,6 @@ TomStoredBlob
 TomBlobManifestRow
 TomBlobChunkRow
 
-TomAwsCredentials
-TomAwsCredentialsSource  (typedef)
-TomAwsV4Signer
 
 TomBlobStoreBackend  (abstract)
     ├── TomMemoryBlobStoreBackend
@@ -655,91 +646,6 @@ TomBlobChunkRow()
 | Property | Type | Description |
 | -------- | ---- | ----------- |
 | `chunkData` | `String` | The base64-encoded bytes of this chunk, decoded by `TomDatabaseBlobStore.get` (column `chunk_data`). |
-
-### TomAwsCredentials
-
-The credentials a signer presents — a key pair, optionally with a session token
-for temporary (STS / instance-role) credentials.
-
-#### Constructors
-
-```dart
-const TomAwsCredentials({
-  required String accessKeyId,
-  required String secretAccessKey,
-  String? sessionToken,
-})
-```
-
-#### Properties
-
-| Property | Type | Description |
-| -------- | ---- | ----------- |
-| `accessKeyId` | `String` | The public key id (final). |
-| `secretAccessKey` | `String` | The secret used to derive the signing key; never transmitted (final). |
-| `sessionToken` | `String?` | The session token accompanying temporary credentials, or `null` (final). |
-
-### TomAwsCredentialsSource
-
-Supplies the credentials an AWS request is signed with. Called for every
-request, so a source can hand out refreshed temporary credentials — an instance
-or task role's, cached by the source until shortly before they expire. Used by
-`tom_core_secrets`' `TomAwsSecretsProvider` and `tom_core_message_bus_aws`'
-`TomAwsMessageBus`; `TomS3BlobStore` takes a fixed `TomAwsCredentials` instead.
-
-```dart
-typedef TomAwsCredentialsSource = Future<TomAwsCredentials> Function();
-```
-
-### TomAwsV4Signer
-
-Signs HTTP requests with AWS Signature Version 4 — the request signing every
-S3-compatible object store speaks. Kept apart from the store that uses it
-because signing is a pure function of a request and a key, so it is verified
-against the algorithm's published test vectors rather than against a live
-bucket.
-
-#### Constructors
-
-```dart
-const TomAwsV4Signer({
-  required TomAwsCredentials credentials,
-  required String region,
-  String service = 's3',
-})
-```
-
-#### Static Properties
-
-| Property | Type | Description |
-| -------- | ---- | ----------- |
-| `algorithm` | `static const String` | The algorithm identifier that opens the string to sign: `AWS4-HMAC-SHA256`. |
-| `unsignedPayload` | `static const String` | The payload hash to send when the body is not hashed in advance (`UNSIGNED-PAYLOAD`), permitted by S3 over TLS. |
-| `emptyPayloadHash` | `static const String` | The SHA-256 of the empty string — the payload hash of every bodyless request, precomputed because it appears in most of them. |
-
-#### Static Methods
-
-| Method | Signature | Description |
-| ------ | --------- | ----------- |
-| `canonicalPath` | `static String canonicalPath(Uri uri)` | The canonical (percent-encoded, slash-preserving) path; an empty path canonicalises to `/` and every segment is encoded with the unreserved-character set. |
-| `canonicalQuery` | `static String canonicalQuery(Uri uri)` | The canonical query string: every parameter encoded and sorted, values included even when empty (`?uploads` signs as `uploads=`). A repeated name contributes all of its values, sorted among themselves (`?x=2&x=1` → `x=1&x=2`) — read from `queryParametersAll`, because `queryParameters` keeps only the last value of a repeated name and signing a subset of what is sent yields `SignatureDoesNotMatch`. Encoded before sorting, so the order is over the bytes the server re-derives. |
-| `encodeRfc3986` | `static String encodeRfc3986(String value)` | Percent-encodes `value` leaving only the RFC 3986 unreserved characters — stricter than `Uri.encodeComponent`, which leaves `!`, `*`, `'`, `(` and `)` alone. |
-| `hashPayload` | `static String hashPayload(List<int> payload)` | The hex SHA-256 of `payload` — the payload hash of a signed body. |
-
-#### Properties
-
-| Property | Type | Description |
-| -------- | ---- | ----------- |
-| `credentials` | `TomAwsCredentials` | The credentials to sign with (final). |
-| `region` | `String` | The region the credential scope names, e.g. `eu-central-1` (final). |
-| `service` | `String` | The service the credential scope names (final). |
-
-#### Methods
-
-| Method | Signature | Description |
-| ------ | --------- | ----------- |
-| `signedHeaders` | `Map<String, String> signedHeaders({required String method, required Uri uri, required Map<String, String> headers, required String payloadHash, DateTime? now})` | The headers to send with a signed request: the caller's own headers plus `host`, `x-amz-date`, `x-amz-content-sha256`, the optional `x-amz-security-token`, and `authorization`. `now` is injectable so a test can assert against a published vector; it defaults to the current UTC time. |
-| `signingKey` | `List<int> signingKey(String dateStamp)` | The date-scoped signing key for `dateStamp` (`YYYYMMDD`), derived by HMAC-ing date, region, service and terminator in turn so a leaked key is scoped to one day, region and service. |
 
 ### TomS3BlobStore
 

@@ -40,8 +40,8 @@ import 'dart:convert';
 import 'package:crypto/crypto.dart';
 import 'package:http/http.dart' as http;
 import 'package:tom_core_kernel/tom_core_kernel.dart' show TomResilientClient;
+import 'package:tom_core_cloud_credentials/tom_core_cloud_credentials.dart';
 
-import 'aws_v4_signer.dart';
 import 'blob_store.dart';
 
 /// A blob store over an S3-compatible object store.
