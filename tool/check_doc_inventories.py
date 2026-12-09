@@ -506,6 +506,11 @@ DECLARATION = re.compile(
 )
 
 
+#: Generated Dart output: a reflection seed, and a package's reflection segment
+#: (`lib/src/<package>.reflection_segment.dart`). They count as files and as
+#: Dart files, never as hand-written code.
+GENERATED_DART = (".reflection.dart", ".reflection_segment.dart")
+
 def declared_types(folder: Path) -> set[str]:
     """Every `Tom` class declared under `folder`, recursively.
 
@@ -1129,7 +1134,7 @@ def package_atom_claims(
         return [f for f in dart if f.startswith(f"{folder}/")]
 
     def handwritten(paths: list[str]) -> list[str]:
-        return [p for p in paths if not p.endswith(".reflection.dart")]
+        return [p for p in paths if not p.endswith(GENERATED_DART)]
 
     claims: list[tuple[re.Match[str], int, str]] = []
     if file_claim is not None:
@@ -1210,7 +1215,7 @@ def audit_library_size(text: str, report: Report) -> bool:
     sources = [
         f for f in tracked
         if f.startswith("lib/") and f.endswith(".dart")
-        and not f.endswith(".reflection.dart")
+        and not f.endswith(GENERATED_DART)
     ]
     measured = sum(line_count(package / f) for f in sources)
     report.mark(total.span())

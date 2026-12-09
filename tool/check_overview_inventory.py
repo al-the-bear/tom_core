@@ -47,7 +47,8 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 OVERVIEW = (REPO_ROOT.parent.parent / "_ai" / "quests" / "tom_core"
             / "overview.tom_core.md")
 
-GENERATED = (".reflection.dart", ".versioner.dart", ".g.dart", ".b.dart")
+GENERATED = (".reflection.dart", ".reflection_segment.dart", ".versioner.dart",
+             ".g.dart", ".b.dart")
 
 #: Each package's module root, relative to the package.
 MODULE_ROOTS = {
