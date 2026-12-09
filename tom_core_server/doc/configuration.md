@@ -5,7 +5,8 @@ resolved configuration tree, **typed accessors** (`TomConfig<T>`) for individual
 properties, and a reflected **configuration base class**
 (`TomBaseServerConfiguration`) that a server subclasses and that is filled from
 all configuration sources at startup. `TomYaml` loads YAML files with
-environment-variable substitution, and `TomSecrets` resolves values written as
+environment-variable substitution, and `TomSecrets` — of the secrets port
+`tom_core_secrets`, which this package re-exports — resolves values written as
 **secret references** — `secret:<provider>:<path>[#<field>]` — from a secret
 store before the configuration is built. The `featureFlags` key holds the
 deployment's **feature flags**, which `TomFeatureFlagsServer` installs at start
@@ -83,15 +84,16 @@ and serves to clients.
 | `tomAppId` | getter | Process-wide application id, read from the active configuration's `appId` |
 | `selectedRuntimeEnvironmentName` | function | Which runtime environment this deployment selected, read before any configuration exists: command line, then `.env`, then the OS environment |
 | `isDevelopmentOrTestRuntime` | function | Whether the current runtime environment is development or test, or development mode (`TOM_DEV_MODE`) is on; a boot that declared none and is not in development mode is neither |
-| `TomSecrets` | abstract final class | The registered secrets providers and the secrets resolved through them: `load` before the configuration is built, `substitute` in the merge, `refresh` / `watch` / `startRefresh` for rotation |
-| `TomSecretsProvider` | abstract class | A secret store, registered under the name references use |
-| `TomMapSecretsProvider` | class | A provider answering from a map — tests and local development |
-| `TomSecretReference` | class | A parsed `secret:<provider>:<path>[#<field>]` reference |
-| `TomSecretPayload` | class | What a provider read for one path, and the field a reference picks from it |
-| `TomSecretSubscription` | class | A watcher's registration, ended by `cancel` |
-| `TomSecretsRefresh` | class | What one refresh found: the references that changed and the ones that failed |
-| `TomSecretsException` | class | A secret that could not be read or resolved, keyed `secrets.*` (extends `TomServerException`) |
 | `TomFeatureFlagsServer` | class | The feature flags of the `featureFlags` key, installed at start, and the `GET /feature-flags` endpoint serving a client the ones it may read |
+
+The secret references of [Secret References](#secret-references) are resolved
+by the secrets port, `tom_core_secrets`, which this package depends on and
+re-exports: `TomSecrets`, `TomSecretsProvider`, `TomMapSecretsProvider`,
+`TomSecretReference`, `TomSecretPayload`, `TomSecretSubscription`,
+`TomSecretsRefresh` and `TomSecretsException`, documented in its
+[guide](../../tom_core_secrets/doc/secrets.md). `TomServerConfigResourceProvider`
+implements the port's `TomSecretsConfiguration`, the configuration a secrets
+provider reads its own settings from.
 
 ## The Resource Provider
 
@@ -1092,7 +1094,7 @@ than storing plaintext.
 | `datasource` | `String` | required | The registered data source the data-key table is in: a `TomSqlDataKeyStore` over it. Resolved by name on every call, so under tenancy a routed data source keeps each tenant's data keys in the tenant's schema or database. |
 | `table` | `String` | `tom_encryption_key` | The table's name. |
 | `createSchema` | `bool` | `true` | Whether the store creates the table on first use in each data source. `false` for a database user that may not run DDL; the deployment then applies the reference migration `example/object_persistence/migrations/tenant/default/main/[1]-create_tom_encryption_key.sql` (or its `migrations_postgresql` form). |
-| `keys` | list of maps | required | The key-encryption keys, **primary first**: each with an `id`, its name (1 to 128 characters, recorded with every data key it wraps), and a `kind`, default `aes`. An `aes` entry carries `key`, the base64 of its 32 bytes or a `secret:` reference to it; an entry of another kind carries the settings of a key held by a key-management service, built by the factory a package registered for the kind (`aws-kms`, `vault-transit` and `azure-keyvault` from `tom_core_secrets`; see [object_persistence.md](object_persistence.md#keys-held-by-a-key-management-service)). The primary wraps every data key created; the others only unwrap, so a rotated-out key stays listed until the data keys are re-wrapped. |
+| `keys` | list of maps | required | The key-encryption keys, **primary first**: each with an `id`, its name (1 to 128 characters, recorded with every data key it wraps), and a `kind`, default `aes`. An `aes` entry carries `key`, the base64 of its 32 bytes or a `secret:` reference to it; an entry of another kind carries the settings of a key held by a key-management service, built by the factory a package registered for the kind (`aws-kms`, `vault-transit` and `azure-keyvault` from `tom_core_secrets_providers`; see [object_persistence.md](object_persistence.md#keys-held-by-a-key-management-service)). The primary wraps every data key created; the others only unwrap, so a rotated-out key stays listed until the data keys are re-wrapped. |
 | `refreshSeconds` | `int` | `300` | How often a node reads the data keys again, which is how it learns of a rotation another node made. |
 | `acceptPlaintext` | `bool` | `true` | Whether a stored value of an encrypted column that is not ciphertext reads as it is (`TomFieldEncryption.acceptPlaintext`). On while a column that held plaintext is being encrypted; off once every column is, and a plaintext value then fails its read with `field_encryption.plaintext_refused`. |
 
@@ -1133,7 +1135,7 @@ entry without a `key`, or an entry whose `kind` no package registered throws a
 anything is installed; a key that is not the base64 of 32 bytes throws
 `field_encryption.invalid_kek`, and the factory of another kind refuses its own
 settings with its own key (`secrets.kek.config.invalid` from
-`tom_core_secrets`). A data source the name does not resolve to throws
+`tom_core_secrets_providers`). A data source the name does not resolve to throws
 `field_encryption.no_datasource` when the keyring first loads, which `start()`
 awaits.
 
@@ -1515,62 +1517,24 @@ values and watchers — a server's shutdown, and a test's tear-down.
 
 ### Writing a provider
 
-A store is reached through a `TomSecretsProvider`:
-
-```dart quote
-abstract class TomSecretsProvider {
-  String get name;
-  Future<TomSecretPayload> fetch(TomSecretReference reference);
-  Future<void> close() async {}
-}
-```
-
-`fetch` receives the whole reference — provider, path and field — and
-answers a `TomSecretPayload` in one of two shapes:
-
-- **the whole secret at the path** (`TomSecretPayload(data, version: ...)`):
-  the secret as a `String`, or a `Map<String, Object?>` for one with several
-  members, and the store's version when it reports one. The payload, not the
-  provider, picks the field: a map is read by key, and a string that holds a
-  JSON object is decoded for a field, the shape a store that keeps one JSON
-  string needs; a member that is not a string is handed on JSON-encoded.
-  `TomSecrets` fetches such a path once however many of its fields the
-  configuration names, so they come from one version of the secret.
-- **the value of exactly the field named** (`TomSecretPayload.field(value,
-  version: ...)`), from a store that reads one field at a time (the Tom
-  Secrets Manager's `local` provider); each reference is then fetched on its
-  own.
-
-`TomSecrets.versionOf(reference)` answers the version stored with a value.
-`fetch` throws `TomSecretsException` —
-`secrets.fetch.not_found` for a secret the store does not hold,
-`secrets.fetch.failed` for anything else — and never puts a secret's value in a
-message. `TomSecrets.register` installs it under its `name`, replacing one of
-that name. Step 9 of the example is a complete third-party provider:
-
-```dart
-class PrefixProvider implements TomSecretsProvider {
-  @override
-  String get name => 'prefix';
-
-  @override
-  Future<TomSecretPayload> fetch(TomSecretReference reference) async =>
-      TomSecretPayload('hello ${reference.path}', version: '1');
-
-  @override
-  Future<void> close() async {}
-}
-```
-
-`TomMapSecretsProvider(name, secrets)` answers from a map — for tests, and for
-local development where a deployment's secrets come from a file nobody commits.
-Changing its `secrets` map simulates a rotation.
+A store is reached through a `TomSecretsProvider` of the secrets port: `fetch`
+receives the whole reference and answers the whole secret at its path or the
+value of exactly its field, and `TomSecrets.register` installs it under its
+`name`. The contract, the two shapes of `TomSecretPayload` and a complete
+third-party provider are in `tom_core_secrets`' guide,
+[Writing a provider](../../tom_core_secrets/doc/secrets.md#writing-a-provider);
+step 9 of this package's example registers one. A provider reads its own
+settings from `TomSecretsConfiguration.current`, which in a server is the
+active `TomServerConfigResourceProvider`: setting it with
+`setServerConfigProvider` or `loader`, or reading it with `getServerConfig`,
+installs it as the port's source.
 
 ### The provider libraries
 
-The three cloud stores are libraries of one package, `tom_core_secrets` in
-`tom_core_extensions`, so a deployment imports only the store it uses and no
-cloud SDK; each is reached over its HTTP API with `package:http`. The Tom
+The three cloud stores are libraries of one package,
+`tom_core_secrets_providers` in `tom_core_extensions`, which depends on the
+secrets port and not on the server, so a deployment imports only the store it
+uses and no cloud SDK; each is reached over its HTTP API with `package:http`. The Tom
 Secrets Manager's provider is the product's own package,
 [`tom_secrets_provider`](https://pub.dev/packages/tom_secrets_provider), which
 reaches the secrets service over its local client protocol: tom_core depends
@@ -1580,9 +1544,9 @@ registers the provider. Each provider builds itself from configuration with
 
 | Library | Provider | Reference | Authentication | Settings |
 | ------- | -------- | --------- | -------------- | -------- |
-| [`tom_core_secrets/vault.dart`](../../../core_extension/tom_core_secrets/README.md#hashicorp-vault-vaultdart) | `TomVaultSecretsProvider` | `secret:vault:secret/data/billing#jwt` — the API path after `/v1/`, KV version 1 or 2 | a token, or AppRole; Vault Enterprise namespaces | `secrets.vault`, `VAULT_*` |
-| [`tom_core_secrets/aws.dart`](../../../core_extension/tom_core_secrets/README.md#aws-secrets-manager-awsdart) | `TomAwsSecretsProvider` | `secret:aws:prod/billing#password` — a secret name or ARN | static keys, or a credentials source for a role; signed with `TomAwsV4Signer` | `secrets.aws`, `AWS_*` |
-| [`tom_core_secrets/azure.dart`](../../../core_extension/tom_core_secrets/README.md#azure-key-vault-azuredart) | `TomAzureKeyVaultSecretsProvider` | `secret:azure:db-password[/<version>]` | a service principal, the host's managed identity, or a static token | `secrets.azure`, `AZURE_*` |
+| [`tom_core_secrets_providers/vault.dart`](../../../core_extension/tom_core_secrets_providers/README.md#hashicorp-vault-vaultdart) | `TomVaultSecretsProvider` | `secret:vault:secret/data/billing#jwt` — the API path after `/v1/`, KV version 1 or 2 | a token, or AppRole; Vault Enterprise namespaces | `secrets.vault`, `VAULT_*` |
+| [`tom_core_secrets_providers/aws.dart`](../../../core_extension/tom_core_secrets_providers/README.md#aws-secrets-manager-awsdart) | `TomAwsSecretsProvider` | `secret:aws:prod/billing#password` — a secret name or ARN | static keys, or a credentials source for a role; signed with `TomAwsV4Signer` | `secrets.aws`, `AWS_*` |
+| [`tom_core_secrets_providers/azure.dart`](../../../core_extension/tom_core_secrets_providers/README.md#azure-key-vault-azuredart) | `TomAzureKeyVaultSecretsProvider` | `secret:azure:db-password[/<version>]` | a service principal, the host's managed identity, or a static token | `secrets.azure`, `AZURE_*` |
 | [`tom_secrets_provider`](https://pub.dev/packages/tom_secrets_provider) | `TomLocalSecretsProvider` | `secret:local:[env:prod]db.main#UserName` — a Tom Secrets Manager reference, the field after the last `#` | the secrets service on the same machine identifies the process and keeps its approvals | `secrets.local`, `TSM_RUNTIME_DIR` |
 
 A provider's settings live under `secrets.<store>` in the configuration
@@ -1593,9 +1557,10 @@ keys](#unknown-keys-in-the-configuration-resources) names it.
 
 ### Error keys
 
-Every secrets failure is a `TomSecretsException`, a `TomServerException` with
-`clientThrow` `false`. A message names the reference or the path, never a
-secret's value. A malformed [feature-flag](#feature-flags) configuration is a
+Every secrets failure is a `TomSecretsException` of `tom_core_secrets`, a
+`TomException` with no client-facing message: secrets fail at a server's start
+or in a refresh, never in a request. A message names the reference or the path,
+never a secret's value. A malformed [feature-flag](#feature-flags) configuration is a
 `TomConfigurationException`, listed here beside them because it stops the start
 the same way.
 
@@ -1994,11 +1959,13 @@ command-line reference beating a resource value, an unloaded reference refused
 (`secrets.provider.unknown`), a rotation reaching a watcher, a refresh that
 cannot fetch keeping the last value, and a third-party provider. Run it with
 `dart run example/configuration/secrets_example.dart`; `test/examples_test.dart`
-runs it and requires all nine steps. `test/secrets_test.dart` covers the same
-surface in four groups — parsing references, reading a payload's fields,
-resolving configuration (precedence, unloaded and unknown references, one fetch
-per path) and rotation (watchers, fail-soft refresh, `startRefresh`) — with no
-external store.
+runs it and requires all nine steps. `test/secrets_configuration_test.dart`
+covers what the server adds to the secrets port: a reference in a resource
+becoming the secret, a secret keeping the precedence of the source it was
+written in, a reference never loaded refused by the configuration, and
+`TomServerConfigResourceProvider` as the configuration a secrets provider
+reads. Parsing references, payloads, resolving and rotation are covered by
+`tom_core_secrets`' own suite, with no external store.
 
 `test/feature_flags_server_test.dart` covers [Feature Flags](#feature-flags):
 the flags installed from `featureFlags` at start, a malformed definition
@@ -2022,13 +1989,12 @@ falsifiable from the suite, as is each limitation it admits to.
 
 | Dependency | Kind | Imported by | For |
 | ---------- | ---- | ----------- | --- |
-| `dart:async` | dart | `secrets.dart` | `Timer`, for `startRefresh` |
-| `dart:convert` | dart | `secrets.dart` | `jsonDecode` / `jsonEncode`, for a field of a JSON secret |
 | `dart:io` | dart | `base_server_configuration.dart`, `runtime_environment.dart`, `yaml_resources.dart` | `File`, `Platform` |
 | `shelf` | package | `base_server_configuration.dart` | the `Middleware` / `Handler` / `Request` / `Response` types used by the configuration's handler fields |
-| `tom_core_kernel` | package | `base_server_configuration.dart`, `feature_flags_server.dart`, `runtime_environment.dart`, `secrets.dart`, `yaml_resources.dart` | `tomReflector`, `getObjectFromTree`, `mergeMapsOneSided`, `makeCleanJsonMap`, `substituteEnvVars`, `TomRuntime`, `tomLog`; `tomComponent`, `TomFeatureFlags`, `TomRuleFlagProvider`, `TomFlagContext` and `tomFeatureFlagsApiId` for the feature flags |
+| `tom_core_kernel` | package | `base_server_configuration.dart`, `feature_flags_server.dart`, `runtime_environment.dart`, `yaml_resources.dart` | `tomReflector`, `getObjectFromTree`, `mergeMapsOneSided`, `makeCleanJsonMap`, `substituteEnvVars`, `TomRuntime`, `tomLog`; `tomComponent`, `TomFeatureFlags`, `TomRuleFlagProvider`, `TomFlagContext` and `tomFeatureFlagsApiId` for the feature flags |
+| `tom_core_secrets` | package | `base_server_configuration.dart` | `TomSecrets`, whose `substitute` `getDefaultValues` calls; `TomSecretsConfiguration`, which `TomServerConfigResourceProvider` implements and installs as the port's source |
 | `yaml` | package | `yaml_resources.dart` | YAML parsing for `TomYaml` |
 | [cmdline](cmdline.md) | module | `base_server_configuration.dart`, `runtime_environment.dart`, `tom_config.dart` | `TomArgs` and `TomEnvFile` (source parsing/merging); `TomArgs.convertToObjectMap` also reads a text value as the type a `TomConfig` wants |
 | [endpoints](endpoints.md) | module | `feature_flags_server.dart` | `TomApiImplementation` and `TomApiEndpointImplementation`, binding `TomFeatureFlagsServer` to `tomFeatureFlagsApi` |
-| [little_things](little_things.md) | module | `secrets.dart`, `tom_config.dart` | `TomServerException`, the base of `TomConfigurationException` and `TomSecretsException` |
+| [little_things](little_things.md) | module | `tom_config.dart` | `TomServerException`, the base of `TomConfigurationException` |
 | [server](server.md) | module | `base_server_configuration.dart` | `tomLoggingMiddleware` |

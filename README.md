@@ -73,6 +73,9 @@ for all entries is this repository root.
 | Package | What it is |
 | --- | --- |
 | [`tom_core_kernel`](tom_core_kernel/README.md) | The platform-neutral foundation: dependency injection (bean locator), observable state, security and four-state authorization, resource resolution, logging, JSON, and runtime utilities. Reflection-aware; no UI or server-runtime dependency, so any Dart target can consume it. |
+| [`tom_core_kernel_base`](tom_core_kernel_base/README.md) | The part of the kernel a user interface takes: observables, text resources and their text language, scopes, the authorization model, the file-transfer contract and the exception base — without the kernel's token handling, HTTP client or `dart:io`. The kernel depends on and re-exports it. |
+| [`tom_core_cloud_credentials`](tom_core_cloud_credentials/README.md) | What a request to a cloud provider is signed or authorized with: AWS Signature Version 4 and Google service-account access tokens, without the server. The server depends on and re-exports it; the AWS and Google bus adapters take it directly. |
+| [`tom_core_secrets`](tom_core_secrets/README.md) | The secrets port: secret references in configuration (`secret:<provider>:<path>[#<field>]`) and the provider interface a store implements, rotation, the key-encryption key of field encryption with the kinds a key-management package registers, and the configuration a provider reads — without the server. The server depends on and re-exports it; the stores are `tom_core_secrets_providers` (in `tom_core_extensions`) and the Tom Secrets Manager's `tom_secrets_provider`. |
 
 ### Runtimes
 
@@ -86,6 +89,7 @@ for all entries is this repository root.
 | Package | What it is |
 | --- | --- |
 | [`tom_flutter_ui`](tom_flutter_ui/README.md) | The Flutter widget library: a Material/Cupertino-aware widget set, a declarative form system, a behavioural action system, and a fluent row-based layout engine (Advanced Container Layout). Every widget understands the kernel's `tomId`/`tomGroup` visibility, the four-state `TomAuthState` model, and resource-driven styling. |
+| [`tom_flutter_ui_forms`](tom_flutter_ui_forms/README.md) | The form system of `tom_flutter_ui` and the widget base it stands on, on Flutter and `tom_core_kernel_base` alone. `tom_flutter_ui` depends on and re-exports it. |
 
 ### Messaging
 
@@ -163,9 +167,13 @@ above link the relevant files. The most common entry points:
 
 ```text
 tom_core_kernel/       platform-neutral foundation (DI, state, security, …)   (foundation)
+tom_core_kernel_base/  the kernel's slim base a user interface takes          (foundation)
+tom_core_cloud_credentials/  AWS signing and Google service-account tokens    (foundation)
+tom_core_secrets/      secrets port: references, providers, key-encryption keys (foundation)
 tom_core_server/       backend runtime: HTTP, persistence, auth               (runtime)
 tom_core_flutter/      Flutter integration layer (re-exports the kernel)      (runtime)
 tom_flutter_ui/        Flutter widget library: widgets, forms, ACL engine     (UI)
+tom_flutter_ui_forms/  the form system and the widget base it stands on      (UI)
 tom_core_message_bus/  broker-neutral message bus, in-memory bus, conformance (messaging)
 tom_core_storage/      storage port, media, cache, journal; settings          (storage)
 tom_resource_testing/  test support: texts and authorization, coverage checks (testing)
@@ -175,9 +183,12 @@ tom_core_samples/      the sample applications, and the two demo apps:        (s
 tool/                  repo-wide developer tooling (see below)                (tooling)
 ```
 
-Dependency direction, simplified: everything roots at `tom_core_kernel`;
-`tom_core_server` and `tom_core_flutter` build on and re-export it;
-`tom_flutter_ui` builds on the kernel and is exercised by the two demo apps;
+Dependency direction, simplified: everything roots at `tom_core_kernel_base`
+and the `tom_core_kernel` that re-exports it; `tom_core_server` and
+`tom_core_flutter` build on and re-export the kernel, and the server also
+re-exports `tom_core_cloud_credentials` (on the kernel) and `tom_core_secrets`
+(on the base); `tom_flutter_ui` builds on the kernel and re-exports
+`tom_flutter_ui_forms` (on the base), and is exercised by the two demo apps;
 `tom_core_message_bus` builds on the kernel, and `tom_core_server` depends on it
 without re-exporting it.
 
@@ -270,7 +281,7 @@ about, and the gates, are green. `tool/run_suites.py` runs what "green" means
 for this repository — every package suite and the gate suite — with one verdict:
 
 ```bash
-python3 tool/run_suites.py                   # all nine package suites, then the gates
+python3 tool/run_suites.py                   # all thirteen package suites, then the gates
 python3 tool/run_suites.py kernel server     # a subset, by name or unique part of one
 python3 tool/run_suites.py --no-gates flutter_ui
 python3 tool/run_suites.py --list            # what would run, and with which runner
@@ -733,10 +744,11 @@ Every warning counts, not only unresolved references: a documentation build
 that is allowed to say one thing is a build nobody reads. The log names every
 warning by file and line and is kept under `tool/ztmp/dartdoc/`; the HTML is
 deleted once it has been read. Packages are gated only once they are silent,
-the same rule `check_doc_dart_blocks.py` states. Four packages —
-`tom_core_kernel`, `tom_core_agentic`, `tom_core_openapi` and
-`tom_core_secrets` — are listed and the `advanced_*` samples are discovered, and all of them
-build in parallel — about eighty seconds, against four minutes in series.
+the same rule `check_doc_dart_blocks.py` states. Seven packages —
+`tom_core_kernel_base`, `tom_core_kernel`, `tom_core_cloud_credentials`,
+`tom_core_secrets`, `tom_core_agentic`, `tom_core_openapi` and
+`tom_core_secrets_providers` — are listed and the `advanced_*` samples are
+discovered, and all of them build in parallel.
 
 **A silent build is necessary, not sufficient.** `dart doc` resolves a
 reference by walking outward until something answers, and an answer is never a
@@ -994,9 +1006,11 @@ caller writes their names; types are compared structurally, so a typedef, a raw
 generic or a record with its fields reordered is the same type the analyzer
 prints expanded. A fence that is not a list of declarations — a truncated
 parameter list — is a fault; one that parses as statements is a usage sample
-and is left to the gate above. Seven packages: `tom_core_kernel`,
+and is left to the gate above. Nine packages: `tom_core_kernel`,
 `tom_core_server`, `tom_core_flutter`, `tom_core_agentic`,
-`tom_core_openapi`, `tom_core_secrets` and `tom_flutter_ui`. The `Methods` and `Properties` tables quote signatures
+`tom_core_cloud_credentials`, `tom_core_openapi`, `tom_core_secrets`,
+`tom_core_secrets_providers` and `tom_flutter_ui`. The `Methods` and
+`Properties` tables quote signatures
 too, as inline code, and are not read.
 
 ```bash

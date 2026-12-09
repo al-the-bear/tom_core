@@ -22,12 +22,12 @@ is the step that failed; this runs all of them, so nobody has to.
 
 **What "green" means here** is what the quest overview says it means: every
 package that carries a suite passes it, and the gates hold. That is the five
-framework packages, the three packages split out of them
-(`tom_core_kernel_base`, `tom_core_cloud_credentials`, `tom_flutter_ui_forms`),
-`tom_core_openapi`, `tom_core_secrets`, and the two `tom_flutter_ui` harnesses
-in `tom_core_samples/` -- twelve suites -- plus `check_gates.py`.
-`tom_core_agentic`, `tom_core_openapi` and `tom_core_secrets` live in
-`tom_core_extensions` (`gate_scope.py`).
+framework packages, the four packages split out of them
+(`tom_core_kernel_base`, `tom_core_cloud_credentials`, `tom_core_secrets`,
+`tom_flutter_ui_forms`), `tom_core_openapi`, `tom_core_secrets_providers`, and
+the two `tom_flutter_ui` harnesses in `tom_core_samples/` -- thirteen suites --
+plus `check_gates.py`. `tom_core_agentic`, `tom_core_openapi` and
+`tom_core_secrets_providers` live in `tom_core_extensions` (`gate_scope.py`).
 
 **How each suite runs.** Flutter packages run under `flutter test`, the rest
 under `dart test`, each in its own package directory with its own
@@ -75,10 +75,11 @@ PACKAGES = (
     "tom_core_kernel_base",
     "tom_core_kernel",
     "tom_core_cloud_credentials",
+    "tom_core_secrets",
     "tom_core_server",
     "tom_core_agentic",
     "tom_core_openapi",
-    "tom_core_secrets",
+    "tom_core_secrets_providers",
     "tom_flutter_ui_forms",
     "tom_flutter_ui",
     "tom_core_flutter",

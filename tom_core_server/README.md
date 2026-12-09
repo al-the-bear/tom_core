@@ -1,6 +1,6 @@
 # tom_core_server
 
-Published on pub.dev as [`tom_core_server` 1.12.0](https://pub.dev/packages/tom_core_server).
+Published on pub.dev as [`tom_core_server` 1.13.0](https://pub.dev/packages/tom_core_server).
 
 > **Attribution.** The Tom Framework is developed by Peter Nicolai Alexis Kyaw.
 > These packages are BSD-3-Clause licensed and published on pub.dev.
@@ -99,7 +99,7 @@ Add it from pub.dev:
 
 ```yaml
 dependencies:
-  tom_core_server: ^1.12.0
+  tom_core_server: ^1.13.0
 ```
 
 Then import the single barrel — it re-exports `tom_core_kernel`,
@@ -181,7 +181,7 @@ added.
 
 | Module | Key types | What it does |
 | ------ | --------- | ------------ |
-| `configuration` | `TomBaseServerConfiguration`, `TomServerConfigResourceProvider`, `TomConfig<T>`, `TomYaml`, `TomSecrets`, `TomSecretsProvider`, `TomFeatureFlagsServer` | Typed config + YAML resources; any value may be a `secret:<provider>:<path>[#<field>]` reference, loaded from a secret store before the configuration is built, substituted with the precedence of the source it was written in, and refreshed fail-soft with watchers for rotation. The Vault, AWS Secrets Manager and Azure Key Vault providers are the libraries of `tom_core_secrets`, in `tom_core_extensions`. The `featureFlags` key holds feature flags by tenant, role and stable percentage, installed at start and served to clients by `GET /feature-flags` |
+| `configuration` | `TomBaseServerConfiguration`, `TomServerConfigResourceProvider`, `TomConfig<T>`, `TomYaml`, `TomFeatureFlagsServer` | Typed config + YAML resources; any value may be a `secret:<provider>:<path>[#<field>]` reference, loaded from a secret store before the configuration is built, substituted with the precedence of the source it was written in, and refreshed fail-soft with watchers for rotation. `TomSecrets` and the provider interface are the secrets port `tom_core_secrets`, re-exported; the Vault, AWS Secrets Manager and Azure Key Vault providers are the libraries of `tom_core_secrets_providers`, in `tom_core_extensions`. The `featureFlags` key holds feature flags by tenant, role and stable percentage, installed at start and served to clients by `GET /feature-flags` |
 | `cache` | `TomCache`, `TomCacheManager` | Isolate-backed server-side cache |
 | `authentication` | `TomAuthenticationService`, `TomAuthenticationData`, `TomAuthenticationAdaptor`, `Tom2FAAdaptor`, `Tom2FAService`, `Tom2FARegistry`, `TomTotp2FAService`, `TomServerSelfLogin`, `TomOAuthAuthenticationService`, `TomOAuthFlow`, `TomOAuthProviders`, `TomSamlProviders`, `TomSamlFlow`, `TomExternalRoleMapping`, `TomExternalIdentityStore`, `TomScimService`, `TomScimProvisioning`, `TomScimIdentityDirectory`, `TomJwtSigning`, `TomJwksService`, `TomApiKeys`, `TomServiceAccount`, `TomSqlApiKeyStore`, `TomSessionCookie` | Authentication service and adaptor annotations; tokens signed RS256 (default), ES256 or HS256 from configured key files, verified by key id through a rotation, and published as a JSON Web Key Set at `/.well-known/jwks.json`; second-factor challenges behind one service contract, with a TOTP implementation and a registry that picks the factor per principal; a server's own login when it calls another service as itself; and external identity — an OAuth 2.0 / OIDC authorization-code + PKCE login written as *another implementation of the same service contract*, so it reaches the unchanged token and 2FA path instead of a second one; and enterprise single sign-on over OpenID Connect (endpoints read from the issuer's discovery document, nonce-bound `id_token`) or SAML 2.0 (signed responses verified against the identity provider's metadata), with group claims mapped onto roles on every login and just-in-time provisioning; and user provisioning over SCIM 2.0 — the `/scim/v2` endpoints Entra ID and Okta provision users and groups through, with deactivation and group changes revoking the sessions they affect on every node, and single sign-on resolving to the provisioned account; and service accounts authenticating with API keys in `X-API-Key` — shown once as `tomk.<keyId>.<secret>`, stored as a SHA-256 hash, scoped to a subset of the account's roles, rotated with an optional overlap and revoked on every node that shares the cache invalidation channel; and browser sessions holding the access token in an `HttpOnly` cookie, every unsafe request authenticated by it held to a double-submit CSRF check |
 | `authorization` | `TomAuthorizationCache`, `TomResourceGrant`, `TomGradedAccessControlInformation`, `TomPrincipalResourceGrant`, `TomPrincipalDelegation`, `TomDelegationResolver`, `TomResourceDataScope` | Isolate-backed authorization cache; graded per-key grants that add the middle states the kernel's granted/denied list cannot express; per-principal-per-resource roles; delegation of those roles by explicit share, out-of-office window, or revocable hand-over; and the row scope that filters an entity's rows by those grants — `read` to list, `full` to write — with no application-side resolver |
@@ -568,7 +568,7 @@ application that publishes or subscribes imports it itself. See the
 
 ## Status
 
-- **Version:** 1.12.0
+- **Version:** 1.13.0
 - **Tests:** run with `testkit :test` or `dart test`. Part of the suite is
   tagged `db` and skips unless a live database is reachable. The same suites
   run against both databases: `tool/run_db_tests.sh` brings up a throwaway

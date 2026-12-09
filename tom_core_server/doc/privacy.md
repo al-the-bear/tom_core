@@ -747,11 +747,12 @@ repositories, so it is the live suite's.
 | `dart:math` | dart | `subject_keys.dart` | `Random.secure`, for a subject key's bytes |
 | `dart:typed_data` | dart | `subject_keys.dart` | `Uint8List`, for key material |
 | `tom_core_kernel` | package | `privacy.dart`, `subject_keys.dart` | `TomTenantContext`, the tenant a key belongs to; `tomReflector`; and the scheduling the retention job runs on — `TomJobDefinition`, `TomSchedule`, `TomCommand` |
+| `tom_core_secrets` | package | `subject_keys.dart` | `TomKeyEncryptionKey`, the key-encryption key a subject key is wrapped under |
 | [audit](audit.md) | module | `privacy.dart`, `subject_keys.dart` | `TomAuditTrail` — the operations' own records, and `personalValueSealer`, which installing subject keys sets — and `TomAuditRecord`, which `reveal` opens |
 | [datasources](datasources.md) | module | `subject_keys.dart`, `subject_keys_sql.dart` | `TomFrameworkTable`, the subject-key table's single declaration; `TomDataSource`, `TomDataSourceInfo` and `TomSchemaProvisioning`, to resolve and provision the store's data source; `sqlInstant` / `parseSqlInstant` |
 | [export](export.md) | module | `privacy.dart` | `TomTabularResult` / `TomTabularSection.ofEntities`, the subject-access export's shape, and `TomExportFormats`, its renderers |
 | [little_things](little_things.md) | module | `personal_data.dart` | `TomServerException`, the base of `TomPrivacyException` |
-| [object_persistence](object_persistence.md) | module | `personal_data.dart`, `privacy.dart`, `subject_keys.dart` | `TomAnnotationAnalyzer` and `TomColumnInformation`, to resolve the declarations; `TomRepository`, `TomPageRequest` / `TomSortField` and `TomDataScope.runUnscoped`, to run the operations; `TomAesGcm`, `TomKeyEncryptionKey` and `TomFieldEncryption.keyring`, to seal values and wrap keys; `TomDbTable` / `TomDbColumn` on `TomSubjectKeyRow` |
+| [object_persistence](object_persistence.md) | module | `personal_data.dart`, `privacy.dart`, `subject_keys.dart` | `TomAnnotationAnalyzer` and `TomColumnInformation`, to resolve the declarations; `TomRepository`, `TomPageRequest` / `TomSortField` and `TomDataScope.runUnscoped`, to run the operations; `TomAesGcm` and `TomFieldEncryption.keyring`, to seal values and wrap keys; `TomDbTable` / `TomDbColumn` on `TomSubjectKeyRow` |
 | [tenancy](tenancy.md) | module | `privacy.dart` | `TomTenancy.current` and `forEachTenant`, which a retention run with no tenant applies a tenant table's policy in |
 
 - The object_persistence module — `TomSqlDatasourceRepository` passes the

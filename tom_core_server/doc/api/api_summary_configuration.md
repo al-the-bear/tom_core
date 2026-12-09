@@ -3,7 +3,7 @@
 The server configuration surface: a process-wide resource provider, a reflected
 base configuration class merged from all sources, typed single-property views,
 YAML loading with environment-variable substitution, secret references
-resolved from a secret store before the configuration is built, and the feature
+substituted before the configuration is built, and the feature
 flags of the `featureFlags` key with the endpoint serving them to clients.
 
 ## Table of Contents
@@ -20,14 +20,6 @@ flags of the `featureFlags` key with the endpoint serving them to clients.
   - [TomBoolConfig](#tomboolconfig)
   - [TomConfigurationException](#tomconfigurationexception)
   - [TomYaml](#tomyaml)
-  - [TomSecretsException](#tomsecretsexception)
-  - [TomSecretReference](#tomsecretreference)
-  - [TomSecretPayload](#tomsecretpayload)
-  - [TomSecretsProvider](#tomsecretsprovider)
-  - [TomMapSecretsProvider](#tommapsecretsprovider)
-  - [TomSecretSubscription](#tomsecretsubscription)
-  - [TomSecretsRefresh](#tomsecretsrefresh)
-  - [TomSecrets](#tomsecrets)
   - [TomFeatureFlagsServer](#tomfeatureflagsserver)
 - [Global Functions and Constants](#global-functions-and-constants)
 
@@ -37,7 +29,6 @@ Source: `lib/src/tomserver/configuration/base_server_configuration.dart`,
 `lib/src/tomserver/configuration/tom_config.dart`,
 `lib/src/tomserver/configuration/yaml_resources.dart`,
 `lib/src/tomserver/configuration/runtime_environment.dart`,
-`lib/src/tomserver/configuration/secrets.dart`,
 `lib/src/tomserver/configuration/feature_flags_server.dart`.
 
 `TomServerConfigResourceProvider` holds the resolved configuration tree and
@@ -53,16 +44,15 @@ specialised subclasses `TomStringConfig`, `TomIntConfig`, `TomDoubleConfig`, and
 one type told apart by `key`, and a failed cast chains the `TypeError`. `TomYaml` loads YAML
 files with `${VAR}` / `${VAR:default}` environment-variable substitution.
 
-`TomSecrets` resolves configuration values written as
-`secret:<provider>:<path>[#<field>]` through the `TomSecretsProvider` registered
-under the provider name. A boot calls `TomSecrets.load` with
-`TomBaseServerConfiguration.collectSources(args)` before it builds its
+Secret references (`secret:<provider>:<path>[#<field>]`) are resolved by
+`TomSecrets` of the secrets port `tom_core_secrets`, which this package
+re-exports (its API summary is that package's). A boot calls `TomSecrets.load`
+with `TomBaseServerConfiguration.collectSources(args)` before it builds its
 configuration; `getDefaultValues` then substitutes each reference in place, so
 a secret has the precedence of the source it was written in.
-`TomSecretReference` parses a reference, `TomSecretPayload` is what a provider
-read, `TomMapSecretsProvider` answers from a map, `watch` / `refresh` /
-`startRefresh` carry rotation (`TomSecretSubscription`, `TomSecretsRefresh`),
-and every failure is a `TomSecretsException`.
+`TomServerConfigResourceProvider` implements the port's
+`TomSecretsConfiguration`, the configuration a secrets provider reads its own
+settings from, and installs `getServerConfig` as its source.
 
 `TomFeatureFlagsServer` is the server half of the kernel's feature flags:
 `configure` installs the `featureFlags` key as a `TomRuleFlagProvider` in
@@ -72,7 +62,8 @@ and its `evaluateFlags` endpoint implements `GET /feature-flags`.
 ## Class Hierarchy
 
 ```text
-TomServerConfigResourceProvider
+TomSecretsConfiguration  (tom_core_secrets)
+    └── TomServerConfigResourceProvider  (implements)
 
 TomBaseServerConfiguration  (abstract, @tomReflector)
 
@@ -87,18 +78,9 @@ TomFeatureFlagsServer  (@tomReflector, @tomComponent,
 
 TomException  (tom_core_kernel)
     └── TomServerException
-            ├── TomConfigurationException
-            └── TomSecretsException
+            └── TomConfigurationException
 
 TomYaml
-
-TomSecrets  (abstract final)
-TomSecretsProvider  (abstract)
-    └── TomMapSecretsProvider  (implements)
-TomSecretReference
-TomSecretPayload
-TomSecretSubscription
-TomSecretsRefresh
 ```
 
 ## Classes
@@ -112,6 +94,13 @@ as a path first and as a literal top-level key only if the walk fails, so
 `server.port` resolves whether it was written nested or flat; where a tree
 carries both, the path wins and the flat key is unreachable.
 
+It is also the configuration a secrets provider reads its own settings from:
+as soon as a configuration is supplied — `setServerConfigProvider`, `loader`,
+or the first `getServerConfig` — `getServerConfig` is installed as
+`TomSecretsConfiguration.source`.
+
+- **Implements:** `TomSecretsConfiguration` (`tom_core_secrets`)
+
 #### Constructors
 
 ```dart
@@ -124,14 +113,14 @@ TomServerConfigResourceProvider.from(Map<String, dynamic> resources)
 
 | Method | Signature | Description |
 | ------ | --------- | ----------- |
-| `setServerConfigProvider` | `static void setServerConfigProvider(TomServerConfigResourceProvider provider)` | Installs `provider` as the process-wide configuration source. |
+| `setServerConfigProvider` | `static void setServerConfigProvider(TomServerConfigResourceProvider provider)` | Installs `provider` as the process-wide configuration source, and `getServerConfig` as `TomSecretsConfiguration.source`. |
 | `getServerConfig` | `static TomServerConfigResourceProvider getServerConfig()` | Returns the active provider, creating a default one (using `loader` if set) on first access. The provider it creates when `loader` is unset is a **placeholder**: returned rather than refused, so a direct `exists`/`get` still answers, but marked (`isUnconfiguredPlaceholder`) and refused by `TomConfig`. |
 
 #### Properties
 
 | Property | Type | Description |
 | -------- | ---- | ----------- |
-| `loader` | `Map<String, dynamic> Function()?` | Optional factory for the default provider's `resources`, invoked the first time `getServerConfig` lazily creates a provider (static). Reachable **only before a provider exists** — it fires on that creation, so after any `setServerConfigProvider` call it can never run and `.load` is the equivalent left. |
+| `loader` | `Map<String, dynamic> Function()?` | Optional factory for the default provider's `resources`, invoked the first time `getServerConfig` lazily creates a provider (static getter and setter; setting it installs `getServerConfig` as `TomSecretsConfiguration.source`). Reachable **only before a provider exists** — it fires on that creation, so after any `setServerConfigProvider` call it can never run and `.load` is the equivalent left. |
 | `isUnconfiguredPlaceholder` | `bool` | Whether this provider is the placeholder `getServerConfig` creates when nothing has been installed and no `loader` was set (read-only). True of exactly one object: the one built because a caller asked for the active provider before anything supplied it. A provider installed, built by `loader`, or constructed directly is false however empty its `resources` are — an empty tree installed on purpose is a statement, which is the same distinction `exists` draws one level down. `TomConfig` reads it and refuses to resolve; a caller reading the provider directly is unaffected, since `exists` answering false for every key is true. |
 | `resources` | `Map<String, dynamic>` | The configuration tree: a possibly-nested map of property values. |
 
@@ -469,261 +458,6 @@ and does not parse stops the load.
 | `loadYamlFile` | `static Map<String, Object?> loadYamlFile(String filename, {Map<String, String>? environment})` | Loads a YAML file and returns it as a map with environment-variable substitution. `environment` supplies the variables; omitted, it is `Platform.environment`. | `PathNotFoundException` if `filename` is absent |
 | `loadTextBundle` | `static Map<String, Object?> loadTextBundle(String filename)` | Loads a YAML file of texts (a `TomLocalizedTextResources` bundle) as written: no environment substitution, since a text's `${…}` are the text language's parameters (`${user}` stays a parameter, `${due\|date:'yyyy-MM-dd'}` keeps its pattern). | `PathNotFoundException` if `filename` is absent |
 | `loadHierarchy` | `static Future<Map<String, Object?>> loadHierarchy(List<String> stems, {TomResourceSource? source, Map<String, String>? environment, Map<String, Object?>? commandLine, TomResourceContext? context})` | Reads `stems` (each one file, `.yaml`, `.yml` or `.json`) from `source` (default: files under the working directory) as a `TomResourceHierarchy` without a locale chain: a later stem wins per leaf, a value or list replaces, `@remove` deletes, `@ref:` / `@file:` / `@tree:` / `...` resolve, and the context stems of `context` (default: the current one) follow. Then substitutes the environment and lays `commandLine` over the result. An overlay stem without a file is skipped. | `TomConfigurationException` `configuration.yaml.base_missing` when the first stem has no file (`parameters`: `stem`, `source`); `TomResourceException` / `TomResourceStructureException` for a file that does not parse or a directive that cannot be resolved |
-
-### TomSecretsException
-
-A failure to read or resolve a secret, keyed `secrets.<area>.<condition>`.
-Never names a secret's value — only its reference or path.
-
-- **Extends:** `TomServerException`
-
-| `key` | Condition |
-| ----- | --------- |
-| `secrets.reference.malformed` | A reference that is not `secret:<provider>:<path>[#<field>]`, or names an empty path or field. |
-| `secrets.reference.unresolved` | A reference `TomSecrets.load` or `resolve` never resolved, read through `current` or `substitute`. |
-| `secrets.provider.unknown` | No provider is registered under the reference's provider name. |
-| `secrets.field.required` | The secret holds several values and the reference names no field. |
-| `secrets.field.missing` | The secret has no member of the field's name. |
-| `secrets.fetch.not_found` | The provider's store holds nothing at the path. |
-| `secrets.fetch.failed` | Any other fetch failure; a provider exception that is not a `TomSecretsException` is wrapped in it as `rootException`. |
-
-`parameters` carries the `reference`, or the `provider` and `path`.
-`clientThrow` defaults to `false`: a message names an internal reference.
-
-#### Constructors
-
-```dart
-TomSecretsException(
-  String key,
-  String defaultUserMessage, {
-  Map<String, Object?>? parameters,
-  Object? rootException,
-  bool clientThrow = false,
-})
-```
-
-### TomSecretReference
-
-A parsed `secret:<provider>:<path>[#<field>]` reference. The provider runs to
-the first colon after the prefix, so a path may hold colons; the field follows
-the last `#`. Two references are equal when their text is.
-
-#### Constructors
-
-```dart
-const TomSecretReference(this.provider, this.path, [this.field])
-```
-
-#### Factory Constructors
-
-```dart
-factory TomSecretReference.parse(String text)
-```
-
-| Factory | Description |
-| ------- | ----------- |
-| `parse` | Parses `text`. Throws `TomSecretsException` `secrets.reference.malformed` for text without the prefix, without a provider or path, or with an empty path or field. |
-
-#### Static Properties
-
-| Property | Type | Description |
-| -------- | ---- | ----------- |
-| `prefix` | `String` | The prefix every reference starts with, `secret:` (a `const`). |
-
-#### Properties
-
-| Property | Type | Description |
-| -------- | ---- | ----------- |
-| `provider` | `String` | The provider's registered name. |
-| `path` | `String` | Where the secret lives in the provider's own terms — a Vault API path, a secret id or ARN, a Key Vault secret name. |
-| `field` | `String?` | The member of a multi-valued secret to take, or `null` for the whole. |
-| `hashCode` | `int` | *(getter)* *(override)* Derived from the reference's text, so equal references hash alike. |
-
-#### Static Methods
-
-| Method | Signature | Description |
-| ------ | --------- | ----------- |
-| `isReference` | `static bool isReference(Object? value)` | Whether `value` is a `String` starting with `prefix`. |
-
-#### Methods
-
-| Method | Signature | Description |
-| ------ | --------- | ----------- |
-| `toString` | `String toString()` | The reference as written: `secret:<provider>:<path>[#<field>]`. The key `TomSecrets` stores values and watchers under. |
-
-#### Operators
-
-| Operator | Signature | Description |
-| -------- | --------- | ----------- |
-| `==` | `bool operator ==(Object other)` | Equal when `other` is a `TomSecretReference` with the same text. |
-
-### TomSecretPayload
-
-What a provider read for a reference: the whole secret at its path, or the
-value of exactly the field it names.
-
-#### Constructors
-
-```dart
-const TomSecretPayload(this.data, {this.version})
-const TomSecretPayload.field(String this.data, {this.version})
-```
-
-The first is the whole secret at a path, from which every field referenced at
-that path is read; `.field` is the value of exactly the field the fetched
-reference names (its default field when it names none), from a store that
-reads one field at a time.
-
-#### Properties
-
-| Property | Type | Description |
-| -------- | ---- | ----------- |
-| `data` | `Object` | The secret: a `String`, or a `Map<String, Object?>` for a secret with several members. |
-| `version` | `String?` | The store's version of the secret, when it reports one. |
-| `isField` | `bool` | Whether `data` is the value of the reference's field alone (`.field`). |
-
-#### Methods
-
-| Method | Signature | Description |
-| ------ | --------- | ----------- |
-| `valueOf` | `String valueOf(TomSecretReference reference)` | The value `reference` names. A `.field` payload is its `data`. Without a field, `data` must be a `String` (`secrets.field.required` otherwise). With a field, the member of a map — or of the JSON object a string decodes to — is taken; a member that is not a string is JSON-encoded; an absent one is `secrets.field.missing`. |
-
-### TomSecretsProvider
-
-A secret store. Implemented once per store and registered with
-`TomSecrets.register` under `name`, the middle part of the references that
-address it.
-
-```dart
-abstract class TomSecretsProvider {
-  String get name;
-  Future<TomSecretPayload> fetch(TomSecretReference reference);
-  Future<void> close() async {}
-}
-```
-
-#### Properties
-
-| Property | Type | Description |
-| -------- | ---- | ----------- |
-| `name` | `String` | *(getter)* The name references use for this store (`vault`, `aws`, `azure`, `local`). |
-
-#### Methods
-
-| Method | Signature | Description |
-| ------ | --------- | ----------- |
-| `fetch` | `Future<TomSecretPayload> fetch(TomSecretReference reference)` | Reads the secret `reference` names: the whole secret at its path (`TomSecretPayload`, every field referenced at that path taken from it), or the value of exactly its field (`TomSecretPayload.field`; each other field of the path is then fetched on its own). Throws `TomSecretsException` — `secrets.fetch.not_found` for a secret the store does not hold, `secrets.fetch.failed` for anything else — and never puts the value in a message. |
-| `close` | `Future<void> close()` | Releases anything the provider holds open; the default holds nothing. Called by `TomSecrets.reset`. |
-
-### TomMapSecretsProvider
-
-A provider over a map — for tests, and for local development where a
-deployment's secrets come from a file nobody commits.
-
-- **Implements:** `TomSecretsProvider`
-
-#### Constructors
-
-```dart
-TomMapSecretsProvider(this.name, Map<String, Object> secrets)
-```
-
-`secrets` is copied.
-
-#### Properties
-
-| Property | Type | Description |
-| -------- | ---- | ----------- |
-| `name` | `String` | The provider name references use. |
-| `secrets` | `Map<String, Object>` | The secrets, by path — a `String` or a map of members. Change them to simulate a rotation. |
-
-#### Methods
-
-| Method | Signature | Description |
-| ------ | --------- | ----------- |
-| `fetch` | `Future<TomSecretPayload> fetch(TomSecretReference reference)` | The entry at the reference's path; `secrets.fetch.not_found` when there is none. |
-| `close` | `Future<void> close()` | Does nothing. |
-
-### TomSecretSubscription
-
-A watcher's registration, returned by `TomSecrets.watch`. It has no public
-constructor.
-
-#### Methods
-
-| Method | Signature | Description |
-| ------ | --------- | ----------- |
-| `cancel` | `void cancel()` | Stops the watcher being called. |
-
-### TomSecretsRefresh
-
-What one `TomSecrets.refresh` found.
-
-#### Constructors
-
-```dart
-const TomSecretsRefresh({this.changed = const [], this.failed = const []})
-```
-
-#### Properties
-
-| Property | Type | Description |
-| -------- | ---- | ----------- |
-| `changed` | `List<String>` | The references whose value changed. |
-| `failed` | `List<String>` | The references that could not be fetched, kept at their last value. |
-
-### TomSecrets
-
-The registered providers and the secrets resolved through them. All members
-are static. A boot registers its providers, calls `load` with
-`TomBaseServerConfiguration.collectSources(args)`, and then builds its
-configuration, whose `getDefaultValues` calls `substitute`. The first load is
-fatal on any failure; a `refresh` keeps the last value of a reference it
-cannot fetch.
-
-```dart
-abstract final class TomSecrets {
-  static void register(TomSecretsProvider provider);
-  static Map<String, TomSecretsProvider> get providers;
-  static Set<String> get references;
-  static Future<void> load(Object? values);
-  static Future<String> resolve(String reference);
-  static String current(String reference);
-  static String? versionOf(String reference);
-  static Object? substitute(Object? values);
-  static TomSecretSubscription watch(
-    String reference,
-    void Function(String value) onChange,
-  );
-  static Future<TomSecretsRefresh> refresh();
-  static void startRefresh(Duration every);
-  static void stopRefresh();
-  static Future<void> reset();
-}
-```
-
-#### Static Properties
-
-| Property | Type | Description |
-| -------- | ---- | ----------- |
-| `providers` | `Map<String, TomSecretsProvider>` | *(getter)* The registered providers, by name (unmodifiable). |
-| `references` | `Set<String>` | *(getter)* The references resolved so far (unmodifiable). |
-
-#### Static Methods
-
-| Method | Signature | Description |
-| ------ | --------- | ----------- |
-| `register` | `static void register(TomSecretsProvider provider)` | Registers `provider` under its name, replacing one of that name. |
-| `load` | `static Future<void> load(Object? values)` | Resolves every reference `values` holds — strings anywhere in the tree — fetching each provider path once however many fields of it are named, and remembers the values. Throws `TomSecretsException` on the first reference it cannot resolve. |
-| `resolve` | `static Future<String> resolve(String reference)` | Resolves `reference` now and answers its value; fails as `load` does. |
-| `current` | `static String current(String reference)` | The resolved value of `reference`; `secrets.reference.unresolved` when it was never loaded. |
-| `versionOf` | `static String? versionOf(String reference)` | The version the store reported with the current value of `reference` (`TomSecretPayload.version`); `null` when it reports none or the reference was never resolved. |
-| `substitute` | `static Object? substitute(Object? values)` | `values` with every reference replaced by its resolved value, maps and lists walked; `secrets.reference.unresolved` for a reference not loaded, never its text left in place. |
-| `watch` | `static TomSecretSubscription watch(String reference, void Function(String value) onChange)` | Calls `onChange` with the new value whenever a `refresh` finds `reference` changed. |
-| `refresh` | `static Future<TomSecretsRefresh> refresh()` | Fetches every resolved reference again and calls the watchers of those that changed; a watcher that throws is logged. A reference that cannot be fetched keeps its value and is listed in `failed`. |
-| `startRefresh` | `static void startRefresh(Duration every)` | Refreshes every `every` until `stopRefresh`, replacing a running timer. |
-| `stopRefresh` | `static void stopRefresh()` | Stops the periodic refresh. |
-| `reset` | `static Future<void> reset()` | Stops the timer, closes every provider and forgets every provider, value and watcher — a server's shutdown, and test support. |
 
 ### TomFeatureFlagsServer
 

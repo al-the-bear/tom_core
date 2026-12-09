@@ -23,6 +23,7 @@ import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:tom_core_kernel/tom_core_kernel.dart';
+import 'package:tom_core_secrets/tom_core_secrets.dart';
 
 import '../audit/audit_record.dart';
 import '../datasources/datasource_initialization.dart';

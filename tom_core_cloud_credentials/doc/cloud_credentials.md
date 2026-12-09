@@ -18,7 +18,7 @@ the [API summary](api/api_summary_cloud_credentials.md).
 The users are the S3 blob store and the push transport of `tom_core_server`
 (which re-exports this package), `tom_core_message_bus_aws` (SNS and SQS),
 `tom_core_message_bus_gcp` (Pub/Sub) and the AWS libraries of
-`tom_core_secrets`. None of them needs the server for what they sign or
+`tom_core_secrets_providers`. None of them needs the server for what they sign or
 authorize with: this package depends on `tom_core_kernel` (the exception base
 and the resilient HTTP client), `http`, `crypto` and `dart_jsonwebtoken`.
 

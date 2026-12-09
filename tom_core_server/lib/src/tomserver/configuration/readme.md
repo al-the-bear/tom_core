@@ -9,7 +9,8 @@ property sources (YAML via `TomYaml`, env, args) into the active
 resolve individual keys — obligatory (throws when absent) or with a default.
 A value in any source may be a secret reference, `secret:<provider>:<path>[#<field>]`,
 which `TomSecrets` resolves from a secret store before the configuration is
-built. The `featureFlags` key holds the deployment's feature flags, installed at
+built. The secret types are the secrets port `tom_core_secrets`, which the
+server depends on and re-exports. The `featureFlags` key holds the deployment's feature flags, installed at
 start and served to clients by `TomFeatureFlagsServer`.
 
 ## Key types
@@ -25,9 +26,8 @@ start and served to clients by `TomFeatureFlagsServer`.
 | `TomStringConfig` · `TomIntConfig` · `TomDoubleConfig` · `TomBoolConfig` | Typed specialisations of `TomConfig<T>`. |
 | `TomConfigurationException` | Raised when a value fails the cast to `T`. Chains the `TypeError` as `rootException` — read it for a generic mismatch, where the message alone names a value that looks valid. |
 | `TomYaml` | Parses YAML configuration resources, expanding `${VAR:default}` from `Platform.environment` or from an `environment:` map you pass (`TomEnvFile.resolveEnvironment()` to include a `.env`). `loadTextBundle` reads a file of texts as written, with no substitution, since a text's `${…}` are the text language's parameters. `loadYamlFile` reads one file and throws `PathNotFoundException` when it does not exist — unlike `TomEnvFile.read`, which returns `{}`. `loadHierarchy(stems)` reads a base and its overlays as a resource hierarchy without a locale chain: a later stem wins per leaf, an overlay without a file is skipped, a missing base throws `configuration.yaml.base_missing`, `@ref:` / `@tree:` / `...` / `@remove` and context stems apply, and a `commandLine` map is the last layer. |
-| `TomSecrets` | The secrets registry: `register` a `TomSecretsProvider`, `load` every reference in `TomBaseServerConfiguration.collectSources(args)` before the configuration is built (fatal on any failure), and `getDefaultValues` substitutes each in place — so a secret has its source's precedence. `refresh` / `startRefresh` re-read the store fail-soft and call `watch`ers of changed references. |
-| `TomSecretsProvider` · `TomMapSecretsProvider` | A secret store, registered under the name references use; the map-backed one is for tests and local development. Vault, AWS Secrets Manager, Azure Key Vault and the Tom Secrets Manager are libraries of `tom_core_secrets`, in `tom_core_extensions` (`vault.dart`, `aws.dart`, `azure.dart`, `local.dart`). |
-| `TomSecretReference` · `TomSecretPayload` · `TomSecretSubscription` · `TomSecretsRefresh` · `TomSecretsException` | A parsed reference, what a provider read, a watcher's registration, a refresh's outcome, and every secrets failure, keyed `secrets.*`. |
+| `TomBaseServerConfiguration.collectSources` / `getDefaultValues` | What a boot hands to `TomSecrets.load` (`tom_core_secrets`) before the configuration is built, with the references still in it, and the merge with each reference substituted in place — so a secret has its source's precedence. A reference `load` did not resolve is refused (`secrets.reference.unresolved`). |
+| `TomServerConfigResourceProvider` as `TomSecretsConfiguration` | The configuration a secrets provider reads its own settings from (`secrets.vault`, `secrets.aws`, `secrets.azure`): `setServerConfigProvider`, setting `loader`, or the first `getServerConfig` installs `getServerConfig` as the port's `TomSecretsConfiguration.source`. The providers are `tom_core_secrets_providers` (`vault.dart`, `aws.dart`, `azure.dart`) and the Tom Secrets Manager's `tom_secrets_provider`. |
 | `TomFeatureFlagsServer` | The server half of feature flags: `configure` installs the flags of the `featureFlags` key (`configurationKey`) as a `TomRuleFlagProvider` in `TomFeatureFlags.provider` — a value of the wrong shape throws `TomConfigurationException` keyed `configuration.feature_flags.invalid` — and `evaluateFlags` serves `GET /feature-flags`, the flags marked `exposed` evaluated for the caller. `TomServer.start` calls `configure` through `TomServer.configureFeatureFlags`. |
 | `selectedRuntimeEnvironmentName` | Which runtime environment the deployment selected (`env`), read from the command line, then the `.env`, then the OS environment. The selection has to happen *before* the configuration exists — it is what picks the overlay — so it reads those sources itself rather than coming out of the merge. |
 
@@ -81,7 +81,8 @@ that checks its own results — beginning with the loader hook, because a provid
 installed after the first read is a provider that read did not see.
 `example/configuration/secrets_example.dart` walks secret references in nine
 checked steps — precedence, an unloaded reference refused, rotation, a
-third-party provider — and `test/secrets_test.dart` covers them.
+third-party provider — and `test/secrets_configuration_test.dart` covers what
+the server adds to the port.
 `test/feature_flags_server_test.dart` covers the feature flags' configuration
 and endpoint.
 `test/configuration_test.dart` covers the module and also runs the example,

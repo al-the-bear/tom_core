@@ -1,6 +1,6 @@
 name: tom_core_server
 description: Server library for the TOM framework.
-version: 1.12.0
+version: 1.13.0
 repository: https://github.com/al-the-bear/tom_core
 
 # Private keys published on purpose, which pub's secret scan would otherwise
@@ -28,6 +28,10 @@ dependencies:
   # credential (the push transport); re-exported from the barrel.
   tom_core_cloud_credentials:
     path: ../tom_core_cloud_credentials
+  # The secrets port (secret references, the provider interface, the
+  # key-encryption key of field encryption); re-exported from the barrel.
+  tom_core_secrets:
+    path: ../tom_core_secrets
   tom_basics_console: ^1.0.0
   # The broker-neutral message bus the bus relay (messaging/bus_relay.dart)
   # publishes to.

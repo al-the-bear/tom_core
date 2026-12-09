@@ -1,0 +1,9 @@
+# yaml-language-server: $schema=../../../../../../../.tom/json-schema/buildkit/buildkit.schema.json
+# buildkit configuration of tom_core_secrets
+
+project_id: TCSEC
+natures: [tom-framework]
+description: >-
+  The secrets port of the Tom Framework: secret references, the provider
+  interface, key-encryption keys and the provider configuration, without the
+  server

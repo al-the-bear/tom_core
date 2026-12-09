@@ -84,7 +84,6 @@ export 'src/tomserver/cmdline/env_file.dart';
 export 'src/tomserver/configuration/base_server_configuration.dart';
 export 'src/tomserver/configuration/feature_flags_server.dart';
 export 'src/tomserver/configuration/runtime_environment.dart';
-export 'src/tomserver/configuration/secrets.dart';
 export 'src/tomserver/configuration/tom_config.dart';
 export 'src/tomserver/configuration/yaml_resources.dart';
 export 'src/tomserver/cache/bus_invalidation_channel.dart';
@@ -260,4 +259,8 @@ export 'package:tom_core_kernel/tom_core_kernel.dart';
 // AWS Signature Version 4 and the Google service-account credential, which
 // the S3 store and the push transport build on.
 export 'package:tom_core_cloud_credentials/tom_core_cloud_credentials.dart';
+// The secrets port: secret references in configuration, the provider
+// interface the stores implement, and the key-encryption key of field
+// encryption.
+export 'package:tom_core_secrets/tom_core_secrets.dart';
 export 'package:tom_basics_console/tom_basics_console.dart';

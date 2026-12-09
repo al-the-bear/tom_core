@@ -18,7 +18,7 @@ documented here.
 | Authorization | [api_summary_authorization.md](api_summary_authorization.md) | Authorization cache, graded access, principal delegation and resource grants. |
 | Cache | [api_summary_cache.md](api_summary_cache.md) | Isolate-backed server cache, its command messages, cross-node invalidation and item-authorization answers. |
 | Command Line | [api_summary_cmdline.md](api_summary_cmdline.md) | CLI argument parsing (`TomArgs`) and `.env` file loading (`TomEnvFile`). |
-| Configuration | [api_summary_configuration.md](api_summary_configuration.md) | Server config provider, typed config values, YAML resources, secret references resolved from a secret store, and the configured feature flags with their endpoint. |
+| Configuration | [api_summary_configuration.md](api_summary_configuration.md) | Server config provider, typed config values, YAML resources, secret references substituted (the secrets port is `tom_core_secrets`), and the configured feature flags with their endpoint. |
 | Datasources | [api_summary_datasources.md](api_summary_datasources.md) | DB type system, SQL dialects, queries, MariaDB datasource/prepared statements, read replicas. |
 | Database Migration | [api_summary_db_migration.md](api_summary_db_migration.md) | Migration runner, versioning, rollback with down scripts, the record of the last run readiness reads, and the MariaDB and PostgreSQL migration adaptors. |
 | Endpoints | [api_summary_endpoints.md](api_summary_endpoints.md) | Service/endpoint annotations, routing, handler pipeline, error handling, and the three transports over it: HTML form bodies, redirects and WebSockets — plus the HTTP surface of file columns, idempotency keys that answer a retried request with the first one's response, and the CORS allow-list deciding which browser origins may read a response. |
@@ -359,7 +359,7 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 
 | Type | Kind | Description |
 | ---- | ---- | ----------- |
-| `TomServerConfigResourceProvider` | class | Server-side config resource provider. |
+| `TomServerConfigResourceProvider` | class | Server-side config resource provider; the `TomSecretsConfiguration` secrets providers read. |
 | `TomBaseServerConfiguration` | abstract class | Base reflected server configuration. |
 | `TomConfig<T>` | class | Typed configuration value. |
 | `TomStringConfig` | class | `String` config value. |
@@ -371,14 +371,6 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | `tomAppId` | top-level getter | The current application id, read from the active configuration's `appId`. |
 | `selectedRuntimeEnvironmentName` | top-level function | Which runtime environment the deployment selected, read before the configuration exists: command line, then `.env`, then the OS environment. |
 | `isDevelopmentOrTestRuntime` | top-level function | Whether the current runtime environment is a development or test one, or development mode (`TOM_DEV_MODE`) is on; a boot that declared none and is not in development mode is neither. |
-| `TomSecrets` | abstract final class | The registered secrets providers and the secrets resolved through them: load, substitute, refresh, watch. |
-| `TomSecretsProvider` | abstract class | A secret store, registered under the name `secret:<provider>:…` references use. |
-| `TomMapSecretsProvider` | class | A provider answering from a map, for tests and local development. |
-| `TomSecretReference` | class | A parsed `secret:<provider>:<path>[#<field>]` reference. |
-| `TomSecretPayload` | class | What a provider read for one path. |
-| `TomSecretSubscription` | class | A watcher's registration, ended by `cancel`. |
-| `TomSecretsRefresh` | class | What one refresh found: changed and failed references. |
-| `TomSecretsException` | class | A secret that could not be read or resolved (extends `TomServerException`). |
 | `TomFeatureFlagsServer` | class | The `featureFlags` configuration key, installed as the flag provider, and the `GET /feature-flags` endpoint. |
 
 ### Datasources (`lib/src/tomserver/datasources/`)
@@ -885,9 +877,7 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | `TomBlindIndexNormalization` | enum | `exact`, `trim` or `trimLowercase` — how a blind index normalises a value. |
 | `TomFieldEncryption` | abstract final class | The installed keyring, the cipher, blind-index lookups, raw reads and audit redaction (static). |
 | `TomFieldKeyring` | class | The data keys, unwrapped and cached; rotates data keys, index keys and key-encryption keys. |
-| `TomKeyEncryptionKey` | abstract class | What wraps the data keys. |
 | `TomAesKeyEncryptionKey` | class | An application-held AES-256 key-encryption key. |
-| `TomKeyEncryptionKeyFactory` | typedef | Builds the key-encryption key of a `fieldEncryption.keys` entry of a registered kind (`TomFieldEncryption.registerKeyKind`). |
 | `TomAesGcm` | abstract final class | AES-256-GCM with a random nonce: the cipher of field encryption, data-key wrapping and the sealing of audit values (static). |
 | `TomDataKeyStore` | abstract class | Where the wrapped data keys are kept. |
 | `TomSqlDataKeyStore` / `TomMemoryDataKeyStore` | class | The data keys in `tom_encryption_key` of a data source resolved by name per call / in memory. |
@@ -1703,15 +1693,12 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | `TomJwtKeyException` | Authentication |
 | `TomJwtSigning` | Authentication |
 | `TomJwtSigningKey` | Authentication |
-| `TomKeyEncryptionKey` | Object Persistence |
-| `TomKeyEncryptionKeyFactory` | Object Persistence |
 | `TomLeaseRow` | Scheduling |
 | `TomLiteralSelect` | Datasources |
 | `TomLocalInvalidationChannel` | Cache |
 | `TomLocalizedTextResources` | Resources |
 | `tomLoggingMiddleware` | Server |
 | `TomLoginException` | Authentication |
-| `TomMapSecretsProvider` | Configuration |
 | `TomMemory2FAEnrolmentStore` | Authentication |
 | `TomMemory2FAGraceStore` | Authentication |
 | `TomMemoryApiKeyStore` | Authentication |
@@ -1956,13 +1943,6 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | `TomScimService` | Authentication |
 | `TomScimStore` | Authentication |
 | `TomScimValuePath` | Authentication |
-| `TomSecretPayload` | Configuration |
-| `TomSecretReference` | Configuration |
-| `TomSecrets` | Configuration |
-| `TomSecretsException` | Configuration |
-| `TomSecretsProvider` | Configuration |
-| `TomSecretsRefresh` | Configuration |
-| `TomSecretSubscription` | Configuration |
 | `TomSecurityHeaders` | Server |
 | `TomSecurityHeadersException` | Server |
 | `tomSecurityHeadersMiddleware` | Server |

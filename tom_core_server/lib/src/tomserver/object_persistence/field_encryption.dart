@@ -69,9 +69,9 @@ import 'package:crypto/crypto.dart';
 import 'package:pointycastle/export.dart'
     show AEADParameters, AESEngine, GCMBlockCipher, KeyParameter;
 import 'package:tom_core_kernel/tom_core_kernel.dart';
+import 'package:tom_core_secrets/tom_core_secrets.dart';
 import 'package:uuid/v4.dart';
 
-import '../configuration/secrets.dart';
 import '../datasources/datasource_initialization.dart';
 import '../datasources/framework_table.dart';
 import '../datasources/sql_instant.dart';
@@ -165,30 +165,6 @@ class TomDataKeyRecord {
     createdAt: createdAt,
   );
 }
-
-/// A key-encryption key: what wraps the data keys, and never touches the
-/// database.
-abstract class TomKeyEncryptionKey {
-  /// The key's id, recorded with every data key it wraps.
-  String get id;
-
-  /// [dataKey], wrapped; [keyId] is the data key's id, bound into the wrapping
-  /// so a wrapped key cannot be passed off as another.
-  Future<List<int>> wrap(List<int> dataKey, {required String keyId});
-
-  /// The data key [wrapped] holds; throws when it was not wrapped by this key
-  /// for [keyId].
-  Future<List<int>> unwrap(List<int> wrapped, {required String keyId});
-}
-
-/// Builds the key-encryption key [id] of a `fieldEncryption.keys` entry from
-/// the entry's [settings] — what a provider package registers for its `kind`
-/// with [TomFieldEncryption.registerKeyKind].
-typedef TomKeyEncryptionKeyFactory =
-    Future<TomKeyEncryptionKey> Function(
-      String id,
-      Map<String, Object?> settings,
-    );
 
 /// A key-encryption key held by the application: a 256-bit AES key, wrapping
 /// with AES-GCM.
@@ -804,26 +780,7 @@ abstract final class TomFieldEncryption {
   static TomFieldKeyring? _keyring;
 
   /// The kind of a `keys` entry that names none: an application-held AES key.
-  static const String aesKeyKind = 'aes';
-
-  static final Map<String, TomKeyEncryptionKeyFactory> _keyKinds = {};
-
-  /// Lets a `fieldEncryption.keys` entry of [kind] build its key with
-  /// [factory] — how a provider package offers a key held by its
-  /// key-management service. Registering a kind again replaces its factory;
-  /// `aes` is built in and cannot be replaced.
-  static void registerKeyKind(String kind, TomKeyEncryptionKeyFactory factory) {
-    if (kind == aesKeyKind || kind.isEmpty) {
-      throw TomFieldEncryptionException(
-        'field_encryption.config.invalid',
-        "The key kind '$kind' cannot be registered: `$aesKeyKind` is built in.",
-      );
-    }
-    _keyKinds[kind] = factory;
-  }
-
-  /// The kinds registered with [registerKeyKind], besides `aes`.
-  static Iterable<String> get keyKinds => _keyKinds.keys;
+  static const String aesKeyKind = TomKeyEncryptionKeyKinds.applicationKeyKind;
 
   /// The installed keyring, or `null`.
   static TomFieldKeyring? get keyring => _keyring;
@@ -866,7 +823,8 @@ abstract final class TomFieldEncryption {
   /// `{id, key}`: `key` the base64 of 32 bytes or a `secret:` reference to
   /// it, resolved here through `TomSecrets`. Any other kind is a key held by a
   /// key-management service, built from the rest of the entry by the factory a
-  /// provider package registered for it ([registerKeyKind]) — `tom_core_secrets`
+  /// provider package registered for it ([TomKeyEncryptionKeyKinds.register])
+  /// — `tom_core_secrets_providers`
   /// registers `aws-kms`, `azure-keyvault` and `vault-transit`.
   ///
   /// Throws `field_encryption.config.invalid` for a value of the wrong shape.
@@ -903,11 +861,12 @@ abstract final class TomFieldEncryption {
       final kind = entry['kind'] ?? aesKeyKind;
       if (kind is! String) invalid("the `kind` of key '$id' is not a string");
       if (kind != aesKeyKind) {
-        final factory = _keyKinds[kind];
+        final factory = TomKeyEncryptionKeyKinds.factoryFor(kind);
         if (factory == null) {
           invalid(
             "the key '$id' is of kind '$kind', which no package registered; "
-            'known: ${[aesKeyKind, ..._keyKinds.keys].join(', ')}',
+            'known: '
+            '${[aesKeyKind, ...TomKeyEncryptionKeyKinds.kinds].join(', ')}',
           );
         }
         keys.add(await factory(id, entry.cast<String, Object?>()));

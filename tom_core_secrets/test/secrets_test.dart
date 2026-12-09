@@ -1,24 +1,14 @@
-/// Secret references in configuration: parsing, resolving through a provider,
-/// taking the precedence of the source they were written in, and refreshing
-/// rotated values.
+/// Secret references: parsing, resolving through a provider, substituting
+/// them in configuration values, and refreshing rotated values.
 library;
 
 import 'package:test/test.dart';
-import 'package:tom_core_server/tom_core_server.dart';
-
-import 'fixtures/reflection_fixture.dart' show FixtureRequiredConfig;
-import 'fixtures/reflection_fixture.reflection.dart';
+import 'package:tom_core_secrets/tom_core_secrets.dart';
 
 Matcher _refused(String key) =>
     throwsA(isA<TomSecretsException>().having((e) => e.key, 'key', key));
 
-void _resources(Map<String, dynamic> resources) =>
-    TomServerConfigResourceProvider.setServerConfigProvider(
-      TomServerConfigResourceProvider.from(resources),
-    );
-
 void main() {
-  setUpAll(initializeReflection);
   tearDown(TomSecrets.reset);
 
   group('TomSecretReference', () {
@@ -85,7 +75,7 @@ void main() {
     });
   });
 
-  group('resolving configuration', () {
+  group('resolving references', () {
     late TomMapSecretsProvider vault;
 
     setUp(() {
@@ -96,41 +86,36 @@ void main() {
       TomSecrets.register(vault);
     });
 
-    test('a reference in a resource becomes the secret', () async {
-      _resources({
+    test('every reference in the values is substituted by its secret; '
+        'other values stay as they are', () async {
+      final values = {
         'dbUrl': 'secret:vault:secret/data/billing#db',
         'label': 'plain',
+        'nested': {
+          'jwt': 'secret:vault:secret/data/billing#jwt',
+          'list': ['secret:vault:secret/data/other', 3],
+        },
+      };
+      await TomSecrets.load(values);
+      expect(TomSecrets.substitute(values), {
+        'dbUrl': 'db-pass',
+        'label': 'plain',
+        'nested': {
+          'jwt': 'jwt-from-vault',
+          'list': ['plain-secret', 3],
+        },
       });
-      await TomSecrets.load(TomBaseServerConfiguration.collectSources([]));
-      final config = FixtureRequiredConfig([]);
-      expect(config.dbUrl, 'db-pass');
-      expect(config.label, 'plain');
+      expect(
+        await TomSecrets.resolve('secret:vault:secret/data/billing#jwt'),
+        'jwt-from-vault',
+      );
     });
 
-    test(
-      'a secret keeps the precedence of the source it was written in',
-      () async {
-        // The resource names a secret; the command line, which outranks
-        // resources, names a plain value — and wins.
-        _resources({'dbUrl': 'secret:vault:secret/data/billing#db'});
-        final args = ['dbUrl=from-the-command-line'];
-        await TomSecrets.load(TomBaseServerConfiguration.collectSources(args));
-        expect(FixtureRequiredConfig(args).dbUrl, 'from-the-command-line');
-        // And the reverse: a reference on the command line outranks a plain
-        // resource value.
-        _resources({'dbUrl': 'from-the-resource'});
-        final secretArgs = ['dbUrl=secret:vault:secret/data/other'];
-        await TomSecrets.load(
-          TomBaseServerConfiguration.collectSources(secretArgs),
-        );
-        expect(FixtureRequiredConfig(secretArgs).dbUrl, 'plain-secret');
-      },
-    );
-
     test('a reference that was never loaded is refused, never passed on', () {
-      _resources({'dbUrl': 'secret:vault:secret/data/billing#db'});
       expect(
-        () => FixtureRequiredConfig([]),
+        () => TomSecrets.substitute({
+          'dbUrl': 'secret:vault:secret/data/billing#db',
+        }),
         _refused('secrets.reference.unresolved'),
       );
     });

@@ -80,7 +80,6 @@ column-level access rights (C-4) and field-level encryption at rest.
     - [TomDataKeyPurpose](#tomdatakeypurpose)
     - [TomDataKeyState](#tomdatakeystate)
     - [TomDataKeyRecord](#tomdatakeyrecord)
-    - [TomKeyEncryptionKey](#tomkeyencryptionkey)
     - [TomAesKeyEncryptionKey](#tomaeskeyencryptionkey)
     - [TomAesGcm](#tomaesgcm)
     - [TomDataKeyStore](#tomdatakeystore)
@@ -229,9 +228,10 @@ TomGroupedRow  (plain value holder)
 
 TomSubquery  (plain value holder — rendered by TomExists / TomInSubquery)
 
-TomKeyEncryptionKey  (contract — wraps the data keys)
+TomKeyEncryptionKey  (tom_core_secrets — wraps the data keys)
     └── TomAesKeyEncryptionKey
-        (and every key kind a package registers with registerKeyKind)
+        (and every key kind a package registers with
+         TomKeyEncryptionKeyKinds.register)
 
 TomAesGcm  (abstract final, static-only — the cipher)
 
@@ -2142,32 +2142,10 @@ const TomDataKeyRecord({required String id, required TomDataKeyPurpose purpose, 
 | ------ | --------- | ----------- |
 | `copyWith` | `TomDataKeyRecord copyWith({TomDataKeyState? state, String? kekId, String? wrapped})` | This record with `state`, `kekId` or `wrapped` replaced — a rotation and a re-wrap. |
 
-#### TomKeyEncryptionKey
-
-A key-encryption key: what wraps the data keys, and never touches the database.
-`wrap` and `unwrap` are asynchronous, so an implementation may call out to a
-key-management service. `tom_core_secrets` implements it for AWS KMS
-(`TomAwsKmsKeyEncryptionKey`), Vault Transit
-(`TomVaultTransitKeyEncryptionKey`) and Azure Key Vault
-(`TomAzureKeyVaultKeyEncryptionKey`), each registered as a `fieldEncryption`
-key kind.
-
-##### Properties
-
-| Property | Type | Description |
-| -------- | ---- | ----------- |
-| `id` | `String` | *(getter)* The key's id, recorded with every data key it wraps. |
-
-##### Methods
-
-| Method | Signature | Description |
-| ------ | --------- | ----------- |
-| `wrap` | `Future<List<int>> wrap(List<int> dataKey, {required String keyId})` | `dataKey`, wrapped; `keyId` is the data key's id, bound into the wrapping so a wrapped key cannot be passed off as another. |
-| `unwrap` | `Future<List<int>> unwrap(List<int> wrapped, {required String keyId})` | The data key `wrapped` holds; throws when it was not wrapped by this key for `keyId`. |
-
 #### TomAesKeyEncryptionKey
 
-- **Implements:** `TomKeyEncryptionKey`
+- **Implements:** `TomKeyEncryptionKey` (`tom_core_secrets`: what wraps the
+  data keys, and never touches the database)
 
 A key-encryption key held by the application: a 256-bit AES key, wrapping with
 AES-GCM under the additional data `tom-data-key:<keyId>`. The key comes from
@@ -2391,7 +2369,7 @@ and the data source call. All members are static.
 | `prefix` | `String` | `'tomenc:v1:'` | What every stored ciphertext starts with. |
 | `redacted` | `String` | `'[encrypted]'` | What an audit record holds for an encrypted field or a blind index, in place of its value. |
 | `configurationKey` | `String` | `'fieldEncryption'` | The configuration key `configure`'s settings are read from. |
-| `aesKeyKind` | `String` | `'aes'` | The kind of a `keys` entry that names none: an application-held AES key, built in. |
+| `aesKeyKind` | `String` | `TomKeyEncryptionKeyKinds.applicationKeyKind` (`'aes'`) | The kind of a `keys` entry that names none: an application-held AES key, built in. |
 
 ##### Static Methods
 
@@ -2399,8 +2377,7 @@ and the data source call. All members are static.
 | ------ | --------- | ----------- |
 | `install` | `static Future<void> install(TomFieldKeyring keyring)` | Installs `keyring` and loads its keys for the current context. |
 | `reset` | `static void reset()` | Removes the keyring and restores the defaults (`acceptPlaintext` on). For tests. |
-| `registerKeyKind` | `static void registerKeyKind(String kind, TomKeyEncryptionKeyFactory factory)` | Lets a `keys` entry of `kind` build its key with `factory` — how a provider package offers a key held by its key-management service. Registering a kind again replaces its factory. Throws `field_encryption.config.invalid` for `aes` or an empty kind. |
-| `configure` | `static Future<void> configure(Object? settings)` | Installs a keyring from `settings`, the `fieldEncryption` configuration map: `datasource` (required), `table` (default `tom_encryption_key`), `createSchema` (default `true`), `keys` (required, primary first: each with an `id` and a `kind`, default `aes`; an `aes` entry carries `key`, the base64 of 32 bytes or a `secret:` reference to it, resolved here through `TomSecrets.resolve`; any other kind is built from the entry by the factory registered for it), `refreshSeconds` (default 300) and `acceptPlaintext` (default `true`). Throws `field_encryption.config.invalid` for a value of the wrong shape or a kind nothing registered (naming the known kinds) and `field_encryption.invalid_kek` for a bad key, before anything is installed. |
+| `configure` | `static Future<void> configure(Object? settings)` | Installs a keyring from `settings`, the `fieldEncryption` configuration map: `datasource` (required), `table` (default `tom_encryption_key`), `createSchema` (default `true`), `keys` (required, primary first: each with an `id` and a `kind`, default `aes`; an `aes` entry carries `key`, the base64 of 32 bytes or a `secret:` reference to it, resolved here through `TomSecrets.resolve`; any other kind is built from the entry by the factory registered for it with `TomKeyEncryptionKeyKinds.register`), `refreshSeconds` (default 300) and `acceptPlaintext` (default `true`). Throws `field_encryption.config.invalid` for a value of the wrong shape or a kind nothing registered (naming the known kinds) and `field_encryption.invalid_kek` for a bad key, before anything is installed. |
 | `raw` | `static R raw<R>(R Function() body)` | Runs `body` with decryption off: the data source maps an encrypted column's stored value as it is, and loads no references. What a `TomFieldReencryption` pass reads through. |
 | `isCiphertext` | `static bool isCiphertext(String? stored)` | Whether `stored` is ciphertext of this format. |
 | `keyIdOf` | `static String? keyIdOf(String? stored)` | The data key id `stored` was encrypted under, or `null` for plaintext. |
@@ -2420,7 +2397,6 @@ and the data source call. All members are static.
 | Property | Type | Description |
 | -------- | ---- | ----------- |
 | `keyring` | `TomFieldKeyring?` | *(static, getter)* The installed keyring, or `null`. |
-| `keyKinds` | `Iterable<String>` | *(static, getter)* The kinds registered with `registerKeyKind`, besides `aes`. |
 | `acceptPlaintext` | `bool` | *(static)* Whether a value of an encrypted column that is not ciphertext reads as it is. On by default, so a column marked `@TomEncrypted` after it held data keeps reading until a pass has encrypted it; off once every column is. |
 | `isRaw` | `bool` | *(static, getter)* Whether the current zone reads raw. |
 | `isSystemScope` | `bool` | *(static, getter)* Whether the zone's encryption work is for a system table: its data keys are kept in the system data source under tenant `''`, whatever tenant is in context, so every tenant reads the row back. |
@@ -2792,8 +2768,8 @@ from them are the documentation.
 
 ### Typedefs
 
-Six top-level typedefs: four used by the scoping/authorization APIs, one by the
-entity lifecycle, one by field encryption:
+Five top-level typedefs: four used by the scoping/authorization APIs, one by
+the entity lifecycle:
 
 | Typedef | Definition | Source |
 | ------- | ---------- | ------ |
@@ -2802,4 +2778,3 @@ entity lifecycle, one by field encryption:
 | `TomDataScopeResolver` | `List<Object?>? Function(TomPrincipal? principal)` | `data_scope.dart` |
 | `TomAsyncDataScopeResolver` | `Future<List<List<Object?>>?> Function(TomPrincipal? principal)` | `data_scope.dart` |
 | `TomEntityChangeListener` | `FutureOr<void> Function(TomEntityChange)` | `entity_lifecycle.dart` |
-| `TomKeyEncryptionKeyFactory` | `Future<TomKeyEncryptionKey> Function(String id, Map<String, Object?> settings)` — builds the key-encryption key `id` of a `fieldEncryption.keys` entry from the entry, for a kind registered with `TomFieldEncryption.registerKeyKind` | `field_encryption.dart` |

@@ -73,7 +73,7 @@ const TomAwsCredentials({
 Supplies the credentials an AWS request is signed with. Called for every
 request, so a source can hand out refreshed temporary credentials — an instance
 or task role's, cached by the source until shortly before they expire. Used by
-`tom_core_secrets`' `TomAwsSecretsProvider` and `tom_core_message_bus_aws`'
+`tom_core_secrets_providers`' `TomAwsSecretsProvider` and `tom_core_message_bus_aws`'
 `TomAwsMessageBus`; `tom_core_server`'s `TomS3BlobStore` takes a fixed
 `TomAwsCredentials` instead.
 

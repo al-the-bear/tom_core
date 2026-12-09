@@ -13,11 +13,12 @@
 ///
 /// for instance `jwtSharedSecretKey: "secret:vault:secret/data/billing#jwt"`.
 /// [TomSecrets.load] fetches every reference the configuration sources hold,
-/// and `TomBaseServerConfiguration.getDefaultValues` then puts the secret
-/// where the reference was. A secret therefore takes the **precedence of the
-/// source the reference was written in** — the existing order of resources,
-/// environment, `.env` and arguments decides, unchanged; a secret is not a new
-/// layer with a rank of its own. A reference that was never loaded is refused
+/// and [TomSecrets.substitute] puts the secret where the reference was —
+/// `tom_core_server`'s `TomBaseServerConfiguration.getDefaultValues` does so
+/// for a server. A secret therefore takes the **precedence of the source the
+/// reference was written in** — the existing order of resources, environment,
+/// `.env` and arguments decides, unchanged; a secret is not a new layer with a
+/// rank of its own. A reference that was never loaded is refused
 /// (`secrets.reference.unresolved`) rather than passed on as its own text, so
 /// a server cannot start with `secret:vault:…` as its database password.
 ///
@@ -32,10 +33,11 @@
 /// the references use. [TomSecretsProvider.fetch] receives the whole
 /// [TomSecretReference], path and field, so a store that reads one field at a
 /// time fetches exactly the one named. The framework ships
-/// [TomMapSecretsProvider] for tests and local development; the stores are
-/// libraries of `tom_core_secrets`, in `tom_core_extensions` — `vault.dart`,
-/// `aws.dart`, `azure.dart`, `local.dart` (the Tom Secrets Manager) — so a
-/// deployment imports only the store it uses. A third party implements
+/// [TomMapSecretsProvider] for tests and local development. The stores are
+/// packages of their own, each depending on this one and not on the server:
+/// `tom_core_secrets_providers` (`vault.dart`, `aws.dart`, `azure.dart`, one
+/// library per store, so a deployment imports only the store it uses) and the
+/// Tom Secrets Manager's `tom_secrets_provider`. A third party implements
 /// [TomSecretsProvider] the same way.
 ///
 /// ## Rotation
@@ -55,21 +57,20 @@ library;
 import 'dart:async';
 import 'dart:convert';
 
-import 'package:tom_core_kernel/tom_core_kernel.dart';
-
-import '../little_things/server_exception.dart';
+import 'package:tom_core_kernel_base/tom_core_kernel_base.dart';
 
 /// A failure to read or resolve a secret, keyed `secrets.<area>.<condition>`.
 ///
-/// Never names a secret's value — only its reference.
-class TomSecretsException extends TomServerException {
+/// Never names a secret's value — only its reference. Raised at a server's
+/// start or by a refresh, never on behalf of a client request, so it carries
+/// no client-facing message.
+class TomSecretsException extends TomException {
   /// A failure with [key] and [defaultUserMessage].
   TomSecretsException(
     super.key,
     super.defaultUserMessage, {
     super.parameters,
     super.rootException,
-    super.clientThrow = false,
   });
 }
 
@@ -306,7 +307,7 @@ abstract final class TomSecrets {
   /// and remembers them.
   ///
   /// Called by a boot before it builds its configuration, with the merged
-  /// sources (`TomBaseServerConfiguration.collectSources`). Throws
+  /// sources (a server's `TomBaseServerConfiguration.collectSources`). Throws
   /// [TomSecretsException] on the first reference it cannot resolve: a
   /// server must not start without its secrets.
   static Future<void> load(Object? values) async {

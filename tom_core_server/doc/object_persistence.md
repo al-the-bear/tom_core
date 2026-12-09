@@ -158,9 +158,7 @@ be expressed three ways — a parsed *query sentence*, a programmatically built
 | `TomBlindIndex` / `TomBlindIndexNormalization` | class / enum | Makes a `String` column the blind index of an encrypted field — what a lookup by value compares — and how it normalises the value first |
 | `TomFieldEncryption` | abstract final class | The isolate's field encryption: the installed keyring, the cipher, blind indexes and lookups, raw reads, audit redaction. Statics only |
 | `TomFieldKeyring` | class | The data keys, unwrapped and cached; creates them, and rotates data keys, index keys and key-encryption keys |
-| `TomKeyEncryptionKey` | abstract class | What wraps the data keys; never touches the database |
 | `TomAesKeyEncryptionKey` | class | A key-encryption key held by the application: a 256-bit AES key, wrapping with AES-GCM |
-| `TomKeyEncryptionKeyFactory` | typedef | Builds the key-encryption key a `fieldEncryption.keys` entry of a registered kind describes |
 | `TomAesGcm` | abstract final class | AES-256-GCM with a random nonce: the one cipher of field encryption, data-key wrapping and the privacy module's sealing of audit values. Statics only |
 | `TomDataKeyStore` | abstract class | Where the wrapped data keys are kept |
 | `TomSqlDataKeyStore` / `TomMemoryDataKeyStore` | class | The data keys in `tom_encryption_key` of a data source resolved by name per call / in memory |
@@ -2543,8 +2541,10 @@ creates the table on first use in each data source it reaches; with
 binds one data source once. A name that resolves to no registered data source
 raises `field_encryption.no_datasource`.
 
-A `TomKeyEncryptionKey` wraps and unwraps; the wrapping binds the data key's id,
-so a wrapped key cannot be passed off as another's. `TomAesKeyEncryptionKey` is
+A `TomKeyEncryptionKey` — the interface is the secrets port's,
+[`tom_core_secrets`](../../tom_core_secrets/doc/secrets.md#key-encryption-keys),
+which the server re-exports — wraps and unwraps; the wrapping binds the data
+key's id, so a wrapped key cannot be passed off as another's. `TomAesKeyEncryptionKey` is
 a 256-bit AES key held by the application, wrapping with AES-GCM — built from 32
 bytes, or from their base64 with `TomAesKeyEncryptionKey.base64(id, key)`. A key
 with an empty id, an id longer than 128 characters, other than 32 bytes or
@@ -2606,26 +2606,24 @@ Each entry of the configuration's `keys` list has an `id` and a `kind`. The kind
 application-held `TomAesKeyEncryptionKey`, whose entry carries `key` — the
 base64 of 32 bytes or a `secret:` reference to it. Any other kind is a key that
 never leaves a key-management service: `configure` hands the whole entry to the
-`TomKeyEncryptionKeyFactory` a package registered for that kind, and the factory
-builds the `TomKeyEncryptionKey`:
+`TomKeyEncryptionKeyFactory` a package registered for that kind with the
+secrets port's `TomKeyEncryptionKeyKinds`, and the factory builds the
+`TomKeyEncryptionKey`:
 
 ```dart
-typedef TomKeyEncryptionKeyFactory =
-    Future<TomKeyEncryptionKey> Function(String id, Map<String, Object?> settings);
-
-TomFieldEncryption.registerKeyKind('my-hsm', (id, settings) async =>
+TomKeyEncryptionKeyKinds.register('my-hsm', (id, settings) async =>
     MyHsmKeyEncryptionKey(id, slot: settings['slot']! as String));
 ```
 
-`TomFieldEncryption.registerKeyKind(kind, factory)` registers a kind; a kind
+`TomKeyEncryptionKeyKinds.register(kind, factory)` registers a kind; a kind
 registered again has its factory replaced, and `aes` or an empty kind is
-refused with `field_encryption.config.invalid`. `TomFieldEncryption.keyKinds`
+refused with `secrets.kek.kind_reserved`. `TomKeyEncryptionKeyKinds.kinds`
 lists the registered kinds besides `aes`. An entry whose kind nothing
 registered stops `configure` with `field_encryption.config.invalid`, naming the
 kinds that are known. A factory registers before `configure` runs — before
 `TomServer.start` applies `fieldEncryption`.
 
-[`tom_core_secrets`](../../../core_extension/tom_core_secrets/README.md)
+[`tom_core_secrets_providers`](../../../core_extension/tom_core_secrets_providers/README.md)
 registers three kinds, each with one call from its library, and reaches the
 service with the credentials of the matching secrets provider:
 
@@ -2638,7 +2636,7 @@ service with the credentials of the matching secrets provider:
 ```dart
 import 'dart:io';
 
-import 'package:tom_core_secrets/tom_core_secrets.dart';
+import 'package:tom_core_secrets_providers/tom_core_secrets_providers.dart';
 
 TomAwsKmsKeyEncryptionKey.register(environment: Platform.environment);
 TomVaultTransitKeyEncryptionKey.register(environment: Platform.environment);
@@ -2679,9 +2677,9 @@ fieldEncryption:
 
 The settings of each kind, the credentials and the failures
 (`secrets.kek.config.invalid`, `secrets.kek.failed`) are in the package's
-guides: [AWS KMS](../../../core_extension/tom_core_secrets/doc/aws_secrets.md#key-encryption-keys-for-field-encryption),
-[Vault Transit](../../../core_extension/tom_core_secrets/doc/vault_secrets.md#key-encryption-keys-for-field-encryption)
-and [Azure Key Vault](../../../core_extension/tom_core_secrets/doc/azure_secrets.md#key-encryption-keys-for-field-encryption).
+guides: [AWS KMS](../../../core_extension/tom_core_secrets_providers/doc/aws_secrets.md#key-encryption-keys-for-field-encryption),
+[Vault Transit](../../../core_extension/tom_core_secrets_providers/doc/vault_secrets.md#key-encryption-keys-for-field-encryption)
+and [Azure Key Vault](../../../core_extension/tom_core_secrets_providers/doc/azure_secrets.md#key-encryption-keys-for-field-encryption).
 
 **Moving to a service key** is a key-encryption-key rotation: list the service
 key first and the application-held AES key after it, restart, and run
@@ -2848,7 +2846,7 @@ deployment's keys rather than the caller's input.
 | `field_encryption.plaintext_refused` | An encrypted column held plaintext while `acceptPlaintext` is off. |
 | `field_encryption.unknown_kek` | A data key is wrapped under a key-encryption key the keyring was not given, or does not unwrap under it. |
 | `field_encryption.invalid_kek` | A key-encryption key has no id, too long an id, or not 32 bytes; or a keyring was given none. |
-| `field_encryption.config.invalid` | The `fieldEncryption` configuration has the wrong shape, or a `keys` entry names a kind no package registered; or `registerKeyKind` was given `aes` or an empty kind. |
+| `field_encryption.config.invalid` | The `fieldEncryption` configuration has the wrong shape, or a `keys` entry names a kind no package registered. |
 | `field_encryption.no_datasource` | The data source a `TomSqlDataKeyStore`, or an entity the pass covers, names is not registered. |
 
 The four `annotation_analyzer.encryption.*` refusals are in
@@ -3431,16 +3429,8 @@ applied in every tenant.
 
 ## Not Yet Implemented
 
-The first three entries are about [Field-Level Encryption](#field-level-encryption).
+The first two entries are about [Field-Level Encryption](#field-level-encryption).
 
-- **The key-encryption key is held by the application.**
-  `TomAesKeyEncryptionKey` is the only `TomKeyEncryptionKey`: its key bytes are
-  read into the process, usually from a secret store. A key-encryption key that
-  never leaves a key-management service — AWS KMS, Azure Key Vault keys,
-  HashiCorp Vault Transit — unwrapping each data key by a call, is not offered.
-  `TomKeyEncryptionKey` is the seam one implements, and its `wrap` and `unwrap`
-  are asynchronous for that reason.
-  <!-- unpinned: absence — no KMS-backed key-encryption key exists -->
 - **An observable `TomClass` entity cannot have encrypted fields.** The
   repository encrypts, and the row mapping decrypts, the fields of a reflected
   entity class; the mapping of a `TomClass` holder reads its observable members
@@ -3497,9 +3487,9 @@ is a string and `>` and `%` are directly writable in one. See
 | `crypto` | package | `field_encryption.dart` | `Hmac` and `sha256`, the blind index |
 | `pointycastle` | package | `field_encryption.dart` | `GCMBlockCipher` over `AESEngine`, the AES-256-GCM cipher values and data keys are sealed with |
 | `tom_core_kernel` | package | 10 of 19 files | `tomReflector` (mirrors), the `TomZoned*` date/time types, and `TomJobDefinition` / `TomSchedule` / `TomCommand` / `TomTenantContext` for the re-encryption job and its run in every tenant, and for the orphan-sweep job; `getFromCurrentZone` / `TomPrincipal` and `TomTenantContext` for the principal and tenant a change and a history row record |
+| `tom_core_secrets` | package | `field_encryption.dart` | `TomKeyEncryptionKey`, the interface a key-encryption key implements; `TomKeyEncryptionKeyKinds`, the factories `configure` builds an entry of a registered kind with; `TomSecrets.resolve` and `TomSecretReference.isReference`, which resolve a `secret:` reference to a key-encryption key in `configure` |
 | `uuid` | package | `field_encryption.dart`, `file_reference.dart` | `Uuid.v4`, for the file name in a blob key; `UuidV4`, for a data key's id |
 | [audit](audit.md) | module | `crud_repository.dart` | `TomAuditAction`, `TomAuditTrail` |
-| [configuration](configuration.md) | module | `field_encryption.dart` | `TomSecrets.resolve` and `TomSecretReference.isReference`, which resolve a `secret:` reference to a key-encryption key in `configure` |
 | [datasources](datasources.md) | module | 12 of 19 files | `TomDbType`/`TomOperator`/`SqlString`, `TomStandardSqlDialect` / `MariadbSqlDialect` (including the `aggregate`, `aliased`, `groupByClause` and `havingClause` fragments, the `exists`, `inSubquery` and `subquery` fragments, and the `upsert` fragment), `TomQuery` family (`TomSelect` / `TomCount` / `TomDelete` / `TomUpdate` / `TomLiteralSelect`), `TomAggregateFunction`, `TomTypedPersistenceBase`, `TomTypePersistenceInfo`, `TomDataSourceInfo`, `TomPreparedStatement`; `TomFrameworkTable`, `TomSchemaProvisioning` and `sqlInstant` / `parseSqlInstant` for the data-key table |
 | [file_storage](file_storage.md) | module | `blob_migration.dart`, `blob_orphan_sweep.dart`, `crud_repository.dart`, `file_reference.dart` | `TomBlobStore`, `TomBlobStoreInfo`, `TomStorageException`, `TomStoredBlob`; `TomDeduplicatingBlobStore` and `tomBlobKeyUnder` for the orphan sweep |
 | [little_things](little_things.md) | module | 8 of 19 files | `TomServerException` (base of the module's exceptions) |

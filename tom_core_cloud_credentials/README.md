@@ -36,7 +36,7 @@ nothing else:
 
 `tom_core_server` depends on this package and re-exports it from its barrel,
 so a server names these types through its own import. `tom_core_message_bus_aws`,
-`tom_core_message_bus_gcp` and `tom_core_secrets` take them from here.
+`tom_core_message_bus_gcp` and `tom_core_secrets_providers` take them from here.
 
 ## Installation
 

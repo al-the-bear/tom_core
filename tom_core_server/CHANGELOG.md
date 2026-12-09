@@ -1,3 +1,31 @@
+## 1.13.0
+
+### Changed
+
+- **The secrets port moved to `tom_core_secrets`**, which this package depends
+  on and re-exports from its barrel: `TomSecrets`, `TomSecretsProvider`,
+  `TomMapSecretsProvider`, `TomSecretReference`, `TomSecretPayload`,
+  `TomSecretSubscription`, `TomSecretsRefresh` and `TomSecretsException` (from
+  `configuration/`), and the key-encryption key of field encryption,
+  `TomKeyEncryptionKey` with `TomKeyEncryptionKeyFactory` (from
+  `object_persistence/`). A server names them through its own import. The
+  secrets providers implement the port and need no server.
+- **`TomSecretsException` extends the kernel's `TomException`**, no longer
+  `TomServerException`; it had `clientThrow` `false` and is raised at start or
+  in a refresh, never in a request.
+- **Breaking: the key kinds of field encryption are registered with the
+  port's `TomKeyEncryptionKeyKinds.register`** (and listed by
+  `TomKeyEncryptionKeyKinds.kinds`); `TomFieldEncryption.registerKeyKind` and
+  `TomFieldEncryption.keyKinds` are gone. Registering `aes` or an empty kind
+  throws `TomSecretsException` `secrets.kek.kind_reserved`.
+  `TomFieldEncryption.aesKeyKind` is the port's
+  `TomKeyEncryptionKeyKinds.applicationKeyKind`.
+- **`TomServerConfigResourceProvider` implements the port's
+  `TomSecretsConfiguration`**, the configuration a secrets provider reads its
+  own settings from: `setServerConfigProvider`, setting `loader`, or the first
+  `getServerConfig` installs `getServerConfig` as
+  `TomSecretsConfiguration.source`. `loader` is a static getter and setter.
+
 ## 1.12.0
 
 ### Changed

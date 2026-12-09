@@ -210,10 +210,12 @@ SCRATCH_ROOT = TOOL_DIR / "ztmp" / "doc_dart_blocks"
 #: PATH.
 PACKAGES = [
     "tom_core_kernel",
+    "tom_core_cloud_credentials",
     "tom_core_agentic",
     "tom_core_flutter",
     "tom_core_openapi",
     "tom_core_secrets",
+    "tom_core_secrets_providers",
     "tom_core_server",
     "tom_flutter_ui",
     "tom_flutter_ui_test",

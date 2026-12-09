@@ -589,19 +589,15 @@ void main() {
         _refused('field_encryption.config.invalid'),
       );
       expect(
-        () => TomFieldEncryption.registerKeyKind(
-          TomFieldEncryption.aesKeyKind,
-          (id, settings) async => throw UnimplementedError(),
-        ),
-        throwsA(isA<TomFieldEncryptionException>()),
+        TomFieldEncryption.aesKeyKind,
+        TomKeyEncryptionKeyKinds.applicationKeyKind,
       );
 
       final built = <(String, Map<String, Object?>)>[];
-      TomFieldEncryption.registerKeyKind('test-kms', (id, settings) async {
+      TomKeyEncryptionKeyKinds.register('test-kms', (id, settings) async {
         built.add((id, settings));
         return TomAesKeyEncryptionKey(id, List.filled(32, 7));
       });
-      expect(TomFieldEncryption.keyKinds, contains('test-kms'));
       // The factory runs; the keyring then fails on the unregistered data
       // source, which is how far a configuration without a database gets.
       await expectLater(

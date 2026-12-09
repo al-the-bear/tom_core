@@ -2,8 +2,7 @@ import 'dart:io';
 
 import 'package:shelf/shelf.dart';
 import 'package:tom_core_kernel/tom_core_kernel.dart';
-
-import 'secrets.dart';
+import 'package:tom_core_secrets/tom_core_secrets.dart';
 
 import '../cmdline/args.dart';
 import '../cmdline/env_file.dart';
@@ -23,8 +22,16 @@ import 'tom_config.dart';
 /// written nested under `server:` or flat as `server.port:`. Where a tree
 /// carries *both*, the path wins and the flat key is unreachable — never
 /// merged and never reported. Use one spelling per key.
-class TomServerConfigResourceProvider {
+///
+/// It is also the configuration a secrets provider reads its own settings
+/// from: as soon as a configuration is supplied — [setServerConfigProvider],
+/// [loader], or the first [getServerConfig] — [getServerConfig] is installed
+/// as [TomSecretsConfiguration.source], so a provider built in a server's boot
+/// (`TomVaultSecretsProvider.fromConfiguration`) reads this provider.
+class TomServerConfigResourceProvider implements TomSecretsConfiguration {
   static TomServerConfigResourceProvider? _configProvider;
+
+  static Map<String, dynamic> Function()? _loader;
 
   /// Optional factory for the default provider's [resources]. When set, it is
   /// invoked the first time [getServerConfig] lazily creates a provider.
@@ -36,13 +43,19 @@ class TomServerConfigResourceProvider {
   /// [TomServerConfigResourceProvider.load] from that point on; it defers the
   /// same build, scoped to one provider instead of standing as a process-wide
   /// default.
-  static Map<String, dynamic> Function()? loader;
+  static Map<String, dynamic> Function()? get loader => _loader;
+
+  static set loader(Map<String, dynamic> Function()? loader) {
+    _loader = loader;
+    TomSecretsConfiguration.source = getServerConfig;
+  }
 
   /// Installs [provider] as the process-wide configuration source.
   static void setServerConfigProvider(
     TomServerConfigResourceProvider provider,
   ) {
     _configProvider = provider;
+    TomSecretsConfiguration.source = getServerConfig;
   }
 
   /// Returns the active provider, creating a default one (using [loader] if
@@ -62,6 +75,7 @@ class TomServerConfigResourceProvider {
       // documented lazy path, not the mistake.
       created._isUnconfiguredPlaceholder = loader == null;
       _configProvider = created;
+      TomSecretsConfiguration.source = getServerConfig;
     }
     return _configProvider!;
   }
@@ -108,6 +122,7 @@ class TomServerConfigResourceProvider {
   /// That is the point of the distinction — a deliberately cleared setting is
   /// configured, and [TomConfig] must see it as configured so it does not
   /// silently substitute a default the operator was overriding.
+  @override
   bool exists(String s) {
     try {
       getObjectFromTree(resources, s);
@@ -142,6 +157,7 @@ class TomServerConfigResourceProvider {
   /// remove: a missing `host` reads back as the host name `host`, and the
   /// failure surfaces at connect time rather than at lookup. Every read in this
   /// package is gated, and `configuration_test.dart` fails on one that is not.
+  @override
   Object? get(String s) {
     try {
       return getObjectFromTree(resources, s);
