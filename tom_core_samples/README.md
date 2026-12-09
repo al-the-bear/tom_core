@@ -243,7 +243,7 @@ and then its own data. So a seed is small, and a framework change moves the
 framework package's segment, not every seed: a seed moves only when a class it
 holds itself changes. A class another package's seed needs reflected is
 covered by that package's segment once the package is opted in; no seed has to
-reach for it (there is no capture anchor any more).
+reach for it.
 
 A stale seed or segment still analyzes and still passes the suites, so nothing
 fails; the check that sees it is the generator's own:
