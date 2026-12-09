@@ -752,6 +752,8 @@ class TomGitHubStorage extends TomStorage {
         currentBytes: bytes.length,
       ),
     );
+    // The listing held before the write: what the new tree is computed from.
+    final held = _snapshots[loc.repoKey];
     return _wrap(locator, 'commit', () async {
       final GitHubContentWriteResult result;
       try {
@@ -803,11 +805,23 @@ class TomGitHubStorage extends TomStorage {
         result.treeSha,
         _snapshots[loc.repoKey]?.commitSha,
       );
+      // The new tree, when it is the held one with this file written: git's
+      // tree ids are content, so a computed tree whose id is the one GitHub
+      // answered is that tree, and the read after the write is not needed.
+      // Another writer's change in between makes the ids differ, and the tree
+      // is read.
+      final contentSha = result.contentSha;
+      GitHubTree? computed;
+      if (held != null && !held.tree.truncated && contentSha != null) {
+        final tree = held.tree.withBlob(loc.path, contentSha, bytes.length);
+        if (tree.sha == result.treeSha) computed = tree;
+      }
       return _land(
         locator,
         loc,
         commitSha: result.commitSha,
         treeSha: result.treeSha,
+        tree: computed,
         written: {
           if (result.contentSha case final sha?)
             sha: (path: loc.path, bytes: bytes),
@@ -816,14 +830,16 @@ class TomGitHubStorage extends TomStorage {
     });
   }
 
-  /// Takes up a commit that landed: its tree as the branch's snapshot, the
-  /// blobs it [written] in the cache, and the document's new head.
+  /// Takes up a commit that landed: its tree (read, unless the caller knows
+  /// it as [tree]) as the branch's snapshot, the blobs it [written] in the
+  /// cache, and the document's new head.
   Future<String> _land(
     String locator,
     TomGitHubLocator loc, {
     required String commitSha,
     required String treeSha,
     required Map<String, ({String path, Uint8List bytes})> written,
+    GitHubTree? tree,
   }) async {
     // The branch now points at `commit`, and we know both it and the tree
     // beneath it — so the new head is a fact we hold, not one to go and
@@ -834,12 +850,14 @@ class TomGitHubStorage extends TomStorage {
     // head that has not moved is indistinguishable from a save that did
     // nothing. The tree is fetched by sha instead, and a sha is content —
     // that read cannot be stale.
-    final full = await _api.git.getTree(
-      owner: loc.owner,
-      repo: loc.repo,
-      sha: treeSha,
-      recursive: true,
-    );
+    final full =
+        tree ??
+        await _api.git.getTree(
+          owner: loc.owner,
+          repo: loc.repo,
+          sha: treeSha,
+          recursive: true,
+        );
     if (full.truncated) {
       throw TomStorageException(
         locator,

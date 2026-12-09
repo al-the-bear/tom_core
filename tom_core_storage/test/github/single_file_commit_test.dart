@@ -182,13 +182,45 @@ void main() {
     expect(await storage.headOf(onBranch), saved);
   });
 
-  test('STORAGE-ONEFILE-08: no read goes before the write', () async {
-    await storage.commit(
-      _locator,
-      TomChangeset.singleFile(_bytes('b')),
-      expectedHead: head,
-    );
+  test(
+    'STORAGE-ONEFILE-08: with the branch\'s listing held, the write is '
+    'the only request: the new tree is computed and matches GitHub\'s',
+    () async {
+      final next = await storage.commit(
+        _locator,
+        TomChangeset.singleFile(_bytes('b')),
+        expectedHead: head,
+      );
 
-    expect(server.requestLog.first, 'PUT /repos/$_slug/contents/fleet.kdbx');
-  });
+      expect(server.requestLog, ['PUT /repos/$_slug/contents/fleet.kdbx']);
+      // The snapshot taken up is the branch as it is: a read answers from it.
+      expect(await storage.headOf(_locator), next);
+      expect(utf8.decode(await storage.readBytes(_locator)), 'b');
+    },
+  );
+
+  test(
+    'STORAGE-ONEFILE-09: another writer changed another document in '
+    'between: the computed tree does not match and the tree is read',
+    () async {
+      server.beforeContentWrite = () =>
+          server.commitFiles(_slug, {'other.kdbx': 'other'});
+
+      final next = await storage.commit(
+        _locator,
+        TomChangeset.singleFile(_bytes('b')),
+        expectedHead: head,
+      );
+
+      expect(
+        server.requestLog.where((r) => r.contains('/git/trees/')),
+        isNotEmpty,
+      );
+      expect(await storage.headOf(_locator), next);
+      expect(
+        utf8.decode(await storage.readBytes('github:$_slug/other.kdbx')),
+        'other',
+      );
+    },
+  );
 }

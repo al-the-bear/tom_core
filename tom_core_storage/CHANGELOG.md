@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.1.5
+
+- A single-file save to GitHub no longer reads the tree after the write when
+  the branch's listing is held: the new tree is computed from it
+  (`GitHubTree.withBlob`) and taken when its id is the one GitHub answered,
+  else read as before. A save is then the one write request (about 1.4 s
+  live). Needs `tom_github_api` 1.6.1.
+
 ## 0.1.4
 
 ### Changed
