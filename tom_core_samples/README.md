@@ -271,8 +271,8 @@ included, from the repository root:
 
 ```bash
 python3 tool/sweep_reflection_seeds.py --needed  # what can the change since HEAD move?
-python3 tool/sweep_reflection_seeds.py           # every seed and segment, about SWEEPTIME
-python3 tool/sweep_reflection_seeds.py --regenerate  # regenerate each package, then check it
+python3 tool/sweep_reflection_seeds.py           # every seed and segment, about 40 s
+python3 tool/sweep_reflection_seeds.py --regenerate  # regenerate each package, then check it, about 3 min
 python3 tool/sweep_reflection_seeds.py --status  # last sweep, and what changed since
 ```
 
@@ -280,7 +280,7 @@ It finds the packages by their seeds and segments, runs them in dependency
 order (a segment before the seeds linking against it), compiles the generator
 once (with `dart compile exe`, about 20 s, kept until the generator, its
 dependencies or the Dart SDK change) and runs each package's `--check` with it
-— through `dart run` (`--jit`) the same checks take JITTIME. It reports every
+— through `dart run` (`--jit`) the same checks take about five minutes. It reports every
 package as `FRESH`, `STALE` (with the files), `FAILED` or `NOT MEASURED`, and
 exits non-zero unless all are fresh.
 
