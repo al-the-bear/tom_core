@@ -14,7 +14,8 @@
 /// interface, which is all a third-party provider is.
 ///
 /// Run with `dart run example/configuration/secrets_example.dart`.
-/// The same behaviour is covered by `test/secrets_test.dart`.
+/// What the server adds to the secrets port is covered by
+/// `test/secrets_configuration_test.dart`.
 library;
 
 import 'package:tom_core_server/tom_core_server.dart';
