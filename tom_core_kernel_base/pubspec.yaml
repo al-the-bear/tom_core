@@ -4,7 +4,7 @@ description: >-
   resources and their text language, scopes, the authorization model, the
   file-transfer contract and the exception base, without the kernel's token
   handling, HTTP client or dart:io. tom_core_kernel re-exports it.
-version: 1.0.0
+version: 1.1.0
 repository: https://github.com/al-the-bear/tom_core
 
 environment:

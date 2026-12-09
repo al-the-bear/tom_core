@@ -1,3 +1,28 @@
+## 1.1.0
+
+### Changed
+
+- **`tomReflector` covers the types its classes' members name one level
+  deep, not their whole closure.** The reflector carried
+  `typeAnnotationDeepQuantifyCapability`, which covers every class a covered
+  class's members name, then every class *those* classes' members name, and
+  so on. In a Flutter application that pulled most of the Flutter and
+  `dart:ui` API into each generated `*.reflection.dart` (a tom_core sample's
+  seed: 769 class mirrors, 328,000 lines). The reflector now keeps
+  `typeAnnotationQuantifyCapability` only: an annotated class, its
+  superclasses and the classes its fields, parameters and return types name
+  (with their type arguments) are covered. The same seed has 331 class
+  mirrors and 106,000 lines; the 45 seeds of tom_core together go from 4.7 to
+  2.3 million lines. Nothing in tom_core and its samples navigated further:
+  the JSON converter only converts annotated classes, and every suite and
+  live runner passes on the regenerated seeds.
+
+  What it means for you: after you regenerate your seeds, a class that is
+  neither annotated nor named by a member of an annotated class is no longer
+  reflectable. Annotate it with `@tomReflector` if your code reflects it.
+- The redundant `typeRelationsCapability` and `metadataCapability` are gone
+  from the list; `typingCapability` already implies both.
+
 ## 1.0.0
 
 ### Added

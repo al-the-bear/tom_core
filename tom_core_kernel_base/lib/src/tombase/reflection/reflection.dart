@@ -16,13 +16,16 @@ import 'package:tom_reflection/tom_reflection.dart';
 ///
 /// This reflector provides the following capabilities:
 /// - **invokingCapability**: Call methods and constructors via reflection
-/// - **typingCapability**: Access type information at runtime
-/// - **typeRelationsCapability**: Navigate class hierarchies
+/// - **typingCapability**: Access type information at runtime, the
+///   declarations, the metadata (annotations) and the class hierarchy
 /// - **reflectedTypeCapability**: Get actual Dart Type objects
-/// - **typeAnnotationDeepQuantifyCapability**: Access nested type annotations
-/// - **typeAnnotationQuantifyCapability**: Access type annotations
-/// - **metadataCapability**: Access annotations and metadata
-/// - **superclassQuantifyCapability**: Access superclass information
+/// - **typeAnnotationQuantifyCapability**: Cover the classes the members of a
+///   covered class name as their types (fields, parameters, return types and
+///   their type arguments), one level: a type reached only through another
+///   non-annotated type is not covered. Annotate a class with `@tomReflector`
+///   when it must be reflectable for itself
+/// - **superclassQuantifyCapability**: Cover the superclasses of a covered
+///   class
 ///
 /// Usage:
 /// ```dart
@@ -41,11 +44,8 @@ class TomReflector extends Reflection {
     : super.fromList(const [
         invokingCapability,
         typingCapability,
-        typeRelationsCapability,
         reflectedTypeCapability,
-        typeAnnotationDeepQuantifyCapability,
         typeAnnotationQuantifyCapability,
-        metadataCapability,
         superclassQuantifyCapability,
       ]);
 }

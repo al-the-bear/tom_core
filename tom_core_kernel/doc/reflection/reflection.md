@@ -176,16 +176,22 @@ class TomReflector extends Reflection {
   const TomReflector()
     : super.fromList(const [
         invokingCapability,          // Call methods and constructors
-        typingCapability,            // Access type information
-        typeRelationsCapability,     // Navigate class hierarchies
+        typingCapability,            // Type information, declarations,
+                                     // annotations, class hierarchy
         reflectedTypeCapability,     // Get actual Dart Type objects
-        typeAnnotationDeepQuantifyCapability,
-        typeAnnotationQuantifyCapability,
-        metadataCapability,          // Access annotations
-        superclassQuantifyCapability, // Access superclass information
+        typeAnnotationQuantifyCapability, // Cover the types members name
+        superclassQuantifyCapability, // Cover superclasses
       ]);
 }
 ```
+
+A class annotated with `@tomReflector` is covered, and so are its superclasses
+and the classes its members name as their types (fields, parameters, return
+types and their type arguments). That cover is one level deep: a class reached
+only through the members of another class that is not annotated itself is not
+covered. Annotate every class that must be reflectable for itself; the JSON
+converter only converts annotated classes anyway (see
+[Deep Nesting](#deep-nesting)).
 
 ### TomReflectionInfo
 
