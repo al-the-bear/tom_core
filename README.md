@@ -54,7 +54,7 @@ re-export it, so an app depends on one of them and gets the kernel API for free.
 The **UI library** is the rich widget set that the Flutter runtime's thin
 integration layer complements.
 
-```
+```text
                     tom_core_kernel            (platform-neutral foundation)
                    /       |        \
        tom_core_server  tom_core_flutter  tom_flutter_ui
@@ -161,7 +161,7 @@ above link the relevant files. The most common entry points:
 
 ## Repository layout
 
-```
+```text
 tom_core_kernel/       platform-neutral foundation (DI, state, security, …)   (foundation)
 tom_core_server/       backend runtime: HTTP, persistence, auth               (runtime)
 tom_core_flutter/      Flutter integration layer (re-exports the kernel)      (runtime)
@@ -285,12 +285,14 @@ non-zero if any suite failed. Run it before calling a cross-package change
 finished. It is deliberately not a `check_*.py`: the gate runner would discover
 it and start nine test suites.
 
-**Nor are the gates the reflection seeds.** The thirteen sample seeds mirror
+**Nor are the gates the reflection seeds.** The sixteen sample seeds mirror
 every type reachable from their roots, the framework's included, so a change to
 `tom_core_kernel` or `tom_core_server`, or a generator upgrade, makes them stale
 without touching a sample — and a stale seed analyzes and passes every suite.
-Only the generator's own `--check` sees it, and it takes about fifteen minutes
-over all thirteen, so it is a script run by hand rather than a gate:
+Only the generator's own `--check` sees it, and it takes about 30 s over all
+sixteen with the generator compiled (which the sweep does itself; about a
+minute and a half through `dart run`), so it is a script run by hand rather
+than a gate:
 
 ```bash
 python3 tool/sweep_reflection_seeds.py                  # every seed
@@ -2338,7 +2340,6 @@ assessing the item against the code — closing it, or filing the todo that
 tracks it — rather than by attaching whichever id is nearest. An open end
 written as a paragraph rather than an item is invisible to the gate, as it is
 to a reader wanting to check it; the rule is to write it as an item.
-
 
 ```bash
 python3 tool/check_suite_figures.py             # the report

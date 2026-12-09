@@ -42,13 +42,13 @@ and `advanced_todo_contracts` an endpoint table generated from its registry.
 > entities every sample reuses, then follow the [learning path](#learning-path)
 > from the server up through the responsive UI. The samples are designed to be
 > read in that order; each one assumes the one before it.
-
+>
 > **Looking for the secured, full-stack version?** The `advanced_*` packages in
 > this folder form a separate suite — **two servers, two databases, two Flutter
 > clients** with live four-state field authorization and cross-user sharing. It
 > is the secured successor to `core_server_sample` / `core_client_sample`. See
 > its own map: [**Advanced Tom Core Full-Stack Sample**](README_advanced_sample.md).
-
+>
 > **Status: built.** All eight subprojects below are present and analyze-clean
 > with green test suites — the shared `todo_domain` package, the six samples of
 > the todo application, and the code-scanner sample.
@@ -84,7 +84,7 @@ server persists them, the client edits them, and the showcases render them. That
 single source of truth is what lets the articles build on one another instead of
 restarting from scratch each time.
 
-```
+```text
                          todo_domain
               (shared reflected entities: the model)
                        /              \
@@ -177,6 +177,7 @@ previous ones introduced.
 [`core_flutter_code_scanner_sample`](core_flutter_code_scanner_sample/README.md)
 is not on the path: it assumes nothing from the samples before it and can be
 read at any point.
+
 ---
 
 ## Running the samples
@@ -236,6 +237,12 @@ cd tom_core_samples/<sample>
 ./reflection_generation.sh --check   # exits non-zero, naming the file, when stale
 ```
 
+With `TOM_REFLECTION_GENERATOR` set to a compiled generator the script runs
+that instead of `dart run` — the sweep below does this, with the binary it
+builds under `tom_ai/core/.dart_tool/reflection_generator/`; by hand,
+`TOM_REFLECTION_GENERATOR=<binary> ./reflection_generation.sh`. The seed is
+the same either way.
+
 Run it after a model change, after a framework change the sample reaches, and
 before committing a regenerated seed. When it fails: regenerate, run the
 package's suite — and its live runner, where it has one — against the result,
@@ -245,17 +252,22 @@ Across every package with a seed at once, from the repository root:
 
 ```bash
 python3 tool/sweep_reflection_seeds.py --needed  # can the change since HEAD move a seed?
-python3 tool/sweep_reflection_seeds.py           # every seed, ~5 minutes
+python3 tool/sweep_reflection_seeds.py           # every seed, about 30 s
+python3 tool/sweep_reflection_seeds.py --regenerate  # regenerate every seed, then check it
 python3 tool/sweep_reflection_seeds.py --status  # last sweep, and what changed since
 ```
 
-It runs each package's `--check`, reports every seed by package as `FRESH`,
+It compiles the generator once (with `dart compile exe`, about 20 s, kept
+until the generator, its dependencies or the Dart SDK change) and runs each
+package's `--check` with it — through `dart run` (`--jit`) the same checks take
+about three times as long. It reports every seed by package as `FRESH`,
 `STALE` (with the file), `FAILED` or `NOT MEASURED`, and exits non-zero unless
 all are fresh. Because a seed goes stale where nobody is looking, the sweep is
 what a framework change owes the samples. It is owed when the change can move a
 seed: a file with a reflection annotation, or a public declaration (a type, a
 public member, a constructor or signature parameter), changed in `lib/` of
-`tom_core_kernel`, `tom_core_server`, `tom_core_flutter` or `tom_flutter_ui`.
+`tom_core_kernel_base`, `tom_core_kernel`, `tom_core_server`,
+`tom_core_flutter`, `tom_flutter_ui_forms` or `tom_flutter_ui`.
 `--needed` reads the diff and answers it, naming each such file. A change to
 method bodies, private members, tests or docs alone owes none. Run it, too,
 after a generator upgrade and before a release. `--status` is the cheap
@@ -280,7 +292,7 @@ framework packages and samples whose content has changed since.
 
 ## Repository layout
 
-```
+```text
 tom_core_samples/
   README.md                      this map
   README_advanced_*.md           the advanced sample's guides — start at README_advanced_sample.md

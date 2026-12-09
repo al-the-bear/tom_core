@@ -18,6 +18,14 @@
 #   ./reflection_generation.sh [--rebuild-cache]
 set -e
 cd "$(dirname "$0")"
+# With TOM_REFLECTION_GENERATOR set to an executable, run that instead of
+# `dart run`: the same generator compiled ahead of time, which the seed sweep
+# (tool/sweep_reflection_seeds.py) builds and sets. JIT spends most of a run
+# warming up the analyzer, so compiled a check takes one to three seconds
+# instead of four to seven. Unset, the generator runs through `dart run`.
+if [ -n "${TOM_REFLECTION_GENERATOR:-}" ]; then
+  exec "$TOM_REFLECTION_GENERATOR" "$@"
+fi
 # Resolve the Dart SDK: an explicit $DART wins, otherwise `dart` from PATH.
 # Why no baked-in SDK path: the fleet's hosts install Dart in different places,
 # so any absolute default is wrong on most of them and fails with a bare "no
