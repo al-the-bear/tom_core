@@ -36,7 +36,7 @@ dev_dependencies:
   # generated mirror for their fixtures — see `build.yaml`.
   build_runner: ^2.10.4
   build: ^4.0.3
-  tom_reflection_generator: ">=1.4.0"
+  tom_reflection_generator: ">=1.11.0"
   # The layering and supply-chain tests walk files and the resolved package
   # graph on disk. Test-tree only; nothing in `lib/` uses it.
   path: ^1.9.0

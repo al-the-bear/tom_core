@@ -700,10 +700,10 @@ packages:
     dependency: transitive
     description:
       name: tom_analyzer_shared
-      sha256: "396ac4b98b382a1b73101b92644fcf09e0320b227672bfbfb2a08d6706c1fe18"
+      sha256: cfce69d56a0985553520ebb9ebfd7c7caf37a423840bc28ecf045cb39bec73d0
       url: "https://pub.dev"
     source: hosted
-    version: "0.13.1"
+    version: "0.14.0"
   tom_basics:
     dependency: transitive
     description:
@@ -776,10 +776,10 @@ packages:
     dependency: "direct dev"
     description:
       name: tom_reflection_generator
-      sha256: af7b64a65ff32bc0b96eafedaa6865d6212471408664319d43827ed4b563684a
+      sha256: b3052afb23015c889e655cae64d8532e094be10ec7da5e33052ca03f7744af96
       url: "https://pub.dev"
     source: hosted
-    version: "1.10.0"
+    version: "1.11.0"
   tom_undo:
     dependency: transitive
     description:
