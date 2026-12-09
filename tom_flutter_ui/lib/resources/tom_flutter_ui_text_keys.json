@@ -566,7 +566,7 @@
     ],
     "TomFadeInImage": [
       {
-        "suffix": "alt",
+        "suffix": "imageSemanticLabel",
         "kind": "semantics",
         "presence": "required"
       }
@@ -642,7 +642,7 @@
     "TomHero": [],
     "TomIcon": [
       {
-        "suffix": "alt",
+        "suffix": "semanticLabel",
         "kind": "semantics",
         "presence": "required"
       }
@@ -657,7 +657,7 @@
     "TomIgnorePointer": [],
     "TomImage": [
       {
-        "suffix": "alt",
+        "suffix": "semanticLabel",
         "kind": "semantics",
         "presence": "required"
       }

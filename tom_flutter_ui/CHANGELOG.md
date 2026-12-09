@@ -1,3 +1,15 @@
+## 1.18.0
+
+### Changed
+
+- **Breaking:** `TomIcon` and `TomImage` read their semantic label from the
+  resource key `semanticLabel` and `TomFadeInImage` from
+  `imageSemanticLabel` — Flutter's own names, which `TomAssetImage`,
+  `TomFileImage`, `TomNetworkImage`, `TomImageIcon` and `TomAnimatedIcon`
+  already read — no longer from `alt`. A resource file that gave an icon or
+  image an `alt` renames it. The catalogue (`tom_flutter_ui_forms` 1.0.1),
+  `lib/resources/tom_flutter_ui_text_keys.json` and `doc/widgets.md` follow.
+
 ## 1.17.0
 
 ### Changed

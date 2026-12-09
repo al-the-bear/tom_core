@@ -11,7 +11,8 @@ import '../../widget_base/tom_style_resolvers.dart';
 
 /// Tom wrapper for [Icon].
 ///
-/// Adds ID, group, authorization, and resource resolution for icon and alt.
+/// Adds ID, group, authorization, and resource resolution for the icon and
+/// its `semanticLabel`.
 ///
 /// Drop-in replacement for Flutter's [Icon] widget:
 /// ```dart
@@ -26,7 +27,7 @@ import '../../widget_base/tom_style_resolvers.dart';
 /// Example resource entry:
 /// ```yaml
 /// w-saveButton.icon: "save"
-/// w-saveButton.alt: "Save the document"
+/// w-saveButton.semanticLabel: "Save the document"
 /// ```
 class TomIcon extends TomImageBase {
   /// The icon to display.
@@ -83,7 +84,7 @@ class TomIcon extends TomImageBase {
     _resolvedSemanticLabel =
         semanticLabel ??
         (tomId != null
-            ? TomCtr.textOrFail(basePath, 'alt', params: params)
+            ? TomCtr.textOrFail(basePath, 'semanticLabel', params: params)
             : null);
     _resolvedSize = size ?? TomCtr.doubleVal(basePath, 'size');
     _resolvedColor = color ?? TomCtr.color(basePath, 'color');
@@ -177,7 +178,7 @@ class TomImage extends TomImageBase {
     _resolvedSemanticLabel =
         semanticLabel ??
         (tomId != null
-            ? TomCtr.textOrFail(basePath, 'alt', params: params)
+            ? TomCtr.textOrFail(basePath, 'semanticLabel', params: params)
             : null);
     _resolvedWidth = width ?? TomCtr.doubleVal(basePath, 'width');
     _resolvedHeight = height ?? TomCtr.doubleVal(basePath, 'height');
@@ -290,7 +291,8 @@ class TomCircleAvatar extends TomImageBase {
 
 /// Tom wrapper for [FadeInImage].
 ///
-/// Adds ID, group, authorization, and resource resolution for alt text.
+/// Adds ID, group, authorization, and resource resolution for its
+/// `imageSemanticLabel`.
 class TomFadeInImage extends TomImageBase {
   final ImageProvider placeholder;
   final ImageProvider image;
@@ -359,7 +361,7 @@ class TomFadeInImage extends TomImageBase {
     _resolvedSemanticLabel =
         imageSemanticLabel ??
         (tomId != null
-            ? TomCtr.textOrFail(basePath, 'alt', params: params)
+            ? TomCtr.textOrFail(basePath, 'imageSemanticLabel', params: params)
             : null);
     _resolvedWidth = width ?? TomCtr.doubleVal(basePath, 'width');
     _resolvedHeight = height ?? TomCtr.doubleVal(basePath, 'height');

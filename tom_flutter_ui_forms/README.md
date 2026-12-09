@@ -1,6 +1,6 @@
 # tom_flutter_ui_forms
 
-Published on pub.dev as [`tom_flutter_ui_forms` 1.0.0](https://pub.dev/packages/tom_flutter_ui_forms).
+Published on pub.dev as [`tom_flutter_ui_forms` 1.0.1](https://pub.dev/packages/tom_flutter_ui_forms).
 
 > **Attribution.** The Tom Framework is developed by Peter Nicolai Alexis Kyaw.
 > These packages are BSD-3-Clause licensed and published on pub.dev.
@@ -53,7 +53,7 @@ The file fields take a `TomFileTransferClient`, the interface in
 
 ```yaml
 dependencies:
-  tom_flutter_ui_forms: ^1.0.0
+  tom_flutter_ui_forms: ^1.0.1
 ```
 
 ```dart

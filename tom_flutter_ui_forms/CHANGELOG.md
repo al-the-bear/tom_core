@@ -1,3 +1,13 @@
+## 1.0.1
+
+### Changed
+
+- **Breaking:** the text-key catalogue (`tomWrapperTextKeys`) records the
+  key Flutter names the label assistive technology reads: `TomIcon` and
+  `TomImage` read `semanticLabel`, `TomFadeInImage` `imageSemanticLabel`
+  (`FadeInImage`'s name), no longer `alt`, as the other image and icon
+  wrappers already did (tom_flutter_ui 1.18.0).
+
 ## 1.0.0
 
 ### Added

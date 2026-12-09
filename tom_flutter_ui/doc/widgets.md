@@ -346,16 +346,16 @@ the field anatomy, and are not part of this table.
 | `TomElevatedButton` | `label` | — |
 | `TomExpanded` | `child.label` | `child.semanticsLabel` (semantics) |
 | `TomExpansionTile` | `label` | — |
-| `TomFadeInImage` | `alt` (semantics) | — |
+| `TomFadeInImage` | `imageSemanticLabel` (semantics) | — |
 | `TomFileImage` | `semanticLabel` (semantics) | — |
 | `TomFilledButton` | `label` | — |
 | `TomFilterChip` | `label` | `deleteButtonTooltipMessage` |
 | `TomFlexible` | `child.label` | `child.semanticsLabel` (semantics) |
 | `TomFloatingActionButton` | — | `label`, `tooltip` |
 | `TomGridView` | — | `restorationId` (setting) |
-| `TomIcon` | `alt` (semantics) | — |
+| `TomIcon` | `semanticLabel` (semantics) | — |
 | `TomIconButton` | — | `tooltip` |
-| `TomImage` | `alt` (semantics) | — |
+| `TomImage` | `semanticLabel` (semantics) | — |
 | `TomImageIcon` | `semanticLabel` (semantics) | — |
 | `TomInputChip` | `label` | `deleteButtonTooltipMessage`, `tooltip` |
 | `TomInputDatePickerFormField` | `label` | `errorFormat`, `errorInvalid`, `hint` |

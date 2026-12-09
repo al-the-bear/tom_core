@@ -446,7 +446,11 @@ const Map<String, List<TomTextKey>> tomWrapperTextKeys = {
     TomTextKey('label', TomTextKeyKind.text, TomTextKeyPresence.required),
   ],
   'TomFadeInImage': [
-    TomTextKey('alt', TomTextKeyKind.semantics, TomTextKeyPresence.required),
+    TomTextKey(
+      'imageSemanticLabel',
+      TomTextKeyKind.semantics,
+      TomTextKeyPresence.required,
+    ),
   ],
   'TomFadeTransition': [],
   'TomFileImage': [
@@ -498,14 +502,22 @@ const Map<String, List<TomTextKey>> tomWrapperTextKeys = {
   ],
   'TomHero': [],
   'TomIcon': [
-    TomTextKey('alt', TomTextKeyKind.semantics, TomTextKeyPresence.required),
+    TomTextKey(
+      'semanticLabel',
+      TomTextKeyKind.semantics,
+      TomTextKeyPresence.required,
+    ),
   ],
   'TomIconButton': [
     TomTextKey('tooltip', TomTextKeyKind.text, TomTextKeyPresence.optional),
   ],
   'TomIgnorePointer': [],
   'TomImage': [
-    TomTextKey('alt', TomTextKeyKind.semantics, TomTextKeyPresence.required),
+    TomTextKey(
+      'semanticLabel',
+      TomTextKeyKind.semantics,
+      TomTextKeyPresence.required,
+    ),
   ],
   'TomImageFiltered': [],
   'TomImageIcon': [

@@ -51,7 +51,7 @@ void main() {
         'volumeSlider': {'label': r'Volume of ${name}'},
         'editorBar': {'label': r'Editing ${name}'},
         'closeDialog': {'title': r'Close ${name}?'},
-        'saveIcon': {'alt': r'Save ${name}'},
+        'saveIcon': {'semanticLabel': r'Save ${name}'},
         'loadingProgress': {'label': r'Loading ${name}'},
         'tagChip': {'label': r'Tag ${name}'},
         'personTile': {'label': r'Person ${name}', 'subtitle': r'Of ${name}'},
@@ -162,7 +162,7 @@ void main() {
     expect(find.text('Close Ada?'), findsOneWidget);
   });
 
-  testWidgets('prm-image: TomIcon alt text', (tester) async {
+  testWidgets('prm-image: TomIcon semantic label', (tester) async {
     await tester.pumpWidget(
       _host(TomIcon(tomId: 'saveIcon', params: _ada, icon: Icons.save)),
     );

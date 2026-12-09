@@ -1,3 +1,12 @@
+## 1.15.1
+
+### Changed
+
+- `TomUiElementNames.suffixes` adds `Drawer` and `About`, the new rows of the
+  i18n guideline's section 3 (a drawer; an application's about dialog, about
+  tile or licence page), so their segments are elements of an authorization
+  file.
+
 ## 1.15.0
 
 ### Changed

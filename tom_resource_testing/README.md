@@ -153,10 +153,17 @@ such an element (`Field`: `TomTextField`, `TomTextFormField`,
 keys. The check resolves it against the catalogue (`resolvedWith`): an entry
 may hold every key one of the components reads (settings included), and must
 hold, besides one of the guideline's alternatives, every key all of them
-require (a progress indicator's `label`). The components are widget wrappers
-(`wrappers` of the catalogue) or the components that read texts of their own
-without being one (`components`: `TomEmptyState`, `TomAction`). A kind no
-component draws (a view, a message) keeps the keys the table gives it.
+require (a drawer's `label`). A kind whose elements are also read with
+`TomCtr` (`alsoReadWithoutComponent`: a message, sometimes a `TomSnackBar`'s
+content) requires only the table's alternatives. The components are widget
+wrappers (`wrappers` of the catalogue) or the components that read texts of
+their own without being one (`components`: `TomEmptyState`, `TomAction`). A
+kind no component draws (a view, an editor) keeps the keys the table gives it.
+Every wrapper of the catalogue that reads a text is a component of a kind, or
+one of the slot wrappers (`TextElementKinds.slotWrappers`: `TomExpanded`,
+`TomFlexible`, ...) that pass their `child` slot to a `TomText` and draw no
+element of their own; `test/element_kinds_test.dart` holds that, and holds the
+kinds equal to the guideline's table.
 
 **The catalogue** (`TextKeyCatalogue`) is tom_flutter_ui's
 `lib/resources/tom_flutter_ui_text_keys.json`, read from the tom_flutter_ui

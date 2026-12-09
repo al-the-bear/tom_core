@@ -25,6 +25,7 @@ class TextElementKind {
     this.settings = const [],
     this.description = '',
     this.interactive = false,
+    this.alsoReadWithoutComponent = false,
   });
 
   /// The type suffixes of an element of this kind (`Button`), each written
@@ -64,6 +65,13 @@ class TextElementKind {
   /// badges, messages) follow the element they belong to.
   final bool interactive;
 
+  /// Whether an element of this kind is also read with `TomCtr` (or outside
+  /// widgets) rather than drawn by one of the [components]: a message is
+  /// mostly a sentence a component passes on, sometimes a snack bar. Then a
+  /// key every component requires is not required of every element, and the
+  /// table's own alternatives say what is.
+  final bool alsoReadWithoutComponent;
+
   /// This kind with the keys its [components] read in [catalogue]: allowed
   /// are its own [allowed] and every key a component reads (for each of its
   /// [suffixes], so a `SearchField` reads a text field's search variant);
@@ -89,7 +97,9 @@ class TextElementKind {
             : requiredByAll.intersection(mandatory);
       }
     }
-    final always = (requiredByAll ?? const <String>{}).toList()..sort();
+    final always = alsoReadWithoutComponent
+        ? <String>[]
+        : ((requiredByAll ?? const <String>{}).toList()..sort());
     return TextElementKind(
       suffixes: suffixes,
       components: components,
@@ -114,6 +124,7 @@ class TextElementKind {
       ],
       description: description,
       interactive: interactive,
+      alsoReadWithoutComponent: alsoReadWithoutComponent,
     );
   }
 
@@ -183,7 +194,14 @@ class TextElementKinds {
   static const standard = TextElementKinds([
     TextElementKind(
       suffixes: ['Text'],
-      components: ['TomText', 'TomSelectableText'],
+      // A TomDataColumn reads a column heading's tooltip; its caption is a
+      // TomText child named by the element's id (`nameColumnText`).
+      components: [
+        'TomText',
+        'TomSelectableText',
+        'TomObsText',
+        'TomDataColumn',
+      ],
       required: [
         ['label'],
       ],
@@ -208,6 +226,7 @@ class TextElementKinds {
         'TomOutlinedButton',
         'TomTextButton',
         'TomCupertinoButton',
+        'TomSnackBarAction',
       ],
       // `tooltip`: no button wrapper reads it; code that shows one reads it
       // and passes it to a TomTooltip.
@@ -235,6 +254,7 @@ class TextElementKinds {
         'TomCheckboxMenuButton',
         'TomRadioMenuButton',
         'TomPopupMenuItem',
+        'TomMenuAcceleratorLabel',
       ],
       required: [
         ['label'],
@@ -263,12 +283,14 @@ class TextElementKinds {
         'TomTextField',
         'TomTextFormField',
         'TomCupertinoTextField',
+        'TomCupertinoTextFormFieldRow',
         'TomInputDatePickerFormField',
       ],
       // `error.<name>`: the wrappers read no validation message; the
       // component passes it.
       allowed: ['error.*'],
-      // `hint` alone: a TomCupertinoTextField reads no label.
+      // `hint` alone: a TomCupertinoTextField and a
+      // TomCupertinoTextFormFieldRow read no label.
       required: [
         ['label'],
         ['hint'],
@@ -283,6 +305,7 @@ class TextElementKinds {
         'TomDropdownButtonFormField',
         'TomDropdownButton',
         'TomPopupMenuButton',
+        'TomDropdownMenuFormField',
       ],
       allowed: ['error.*'],
       // `tooltip` alone: a TomPopupMenuButton; `hint` alone: a
@@ -312,9 +335,13 @@ class TextElementKinds {
         'TomSwitchListTile',
         'TomCheckboxListTile',
         'TomRadioListTile',
+        'TomCupertinoCheckbox',
       ],
+      // `semanticLabel` alone: a TomCupertinoCheckbox has no caption, only
+      // the label assistive technology reads.
       required: [
         ['label'],
+        ['semanticLabel'],
       ],
       description: 'a toggle with its caption',
       interactive: true,
@@ -342,6 +369,7 @@ class TextElementKinds {
         'TomAlertDialog',
         'TomSimpleDialog',
         'TomCupertinoAlertDialog',
+        'TomCupertinoActionSheet',
       ],
       required: [
         ['title'],
@@ -359,7 +387,12 @@ class TextElementKinds {
     ),
     TextElementKind(
       suffixes: ['Tile'],
-      components: ['TomListTile', 'TomExpansionTile', 'TomCupertinoListTile'],
+      components: [
+        'TomListTile',
+        'TomExpansionTile',
+        'TomCupertinoListTile',
+        'TomCupertinoExpansionTile',
+      ],
       required: [
         ['label'],
       ],
@@ -374,6 +407,7 @@ class TextElementKinds {
         'TomChoiceChip',
         'TomActionChip',
         'TomInputChip',
+        'TomRawChip',
       ],
       required: [
         ['label'],
@@ -392,9 +426,19 @@ class TextElementKinds {
     ),
     TextElementKind(
       suffixes: ['Bar'],
-      components: ['TomAppBar', 'TomSliverAppBar'],
+      // A Cupertino navigation bar takes its title as a TomText child named
+      // by the bar's id; it and its back button read `previousPageTitle`,
+      // the back button's only text.
+      components: [
+        'TomAppBar',
+        'TomSliverAppBar',
+        'TomCupertinoNavigationBar',
+        'TomCupertinoSliverNavigationBar',
+        'TomCupertinoNavigationBarBackButton',
+      ],
       required: [
         ['label'],
+        ['previousPageTitle'],
       ],
       description: 'an app bar or tool bar with a title',
     ),
@@ -420,16 +464,53 @@ class TextElementKinds {
         'TomLinearProgressIndicator',
         'TomCircularProgressIndicator',
         'TomRefreshIndicator',
+        'TomRefreshProgressIndicator',
+      ],
+      // `semanticsLabel` alone: a TomRefreshProgressIndicator reads no
+      // `label`; the other three fall back from it to `label`.
+      required: [
+        ['label'],
+        ['semanticsLabel'],
       ],
       description: 'a progress indicator',
     ),
     TextElementKind(
       suffixes: ['Icon', 'Image'],
-      components: ['TomIcon', 'TomImage'],
+      // Each reads Flutter's own name for the label assistive technology
+      // reads: `semanticLabel`, a TomFadeInImage `imageSemanticLabel`.
+      components: [
+        'TomIcon',
+        'TomImage',
+        'TomAssetImage',
+        'TomFileImage',
+        'TomNetworkImage',
+        'TomImageIcon',
+        'TomAnimatedIcon',
+        'TomFadeInImage',
+      ],
       required: [
-        ['alt'],
+        ['semanticLabel'],
+        ['imageSemanticLabel'],
       ],
       description: 'an icon or image that means something',
+    ),
+    TextElementKind(
+      suffixes: ['Drawer'],
+      components: ['TomDrawer'],
+      required: [
+        ['label'],
+      ],
+      description: 'a drawer (its entries are elements of their own)',
+      interactive: true,
+    ),
+    TextElementKind(
+      suffixes: ['About'],
+      components: ['TomAboutDialog', 'TomAboutListTile', 'TomLicensePage'],
+      required: [
+        ['applicationName'],
+      ],
+      description: "an application's about dialog, tile or licence page",
+      interactive: true,
     ),
     TextElementKind(
       suffixes: ['EmptyState'],
@@ -451,8 +532,8 @@ class TextElementKinds {
       description: 'an action or command',
       interactive: true,
     ),
-    // The kinds below are drawn by no component the catalogue lists: their
-    // keys are the guideline's.
+    // The kinds below are read with TomCtr: their keys are the guideline's
+    // (a message drawn by a TomSnackBar adds its `content.*`).
     TextElementKind(
       suffixes: ['View', 'Panel', 'Section', 'Page'],
       allowed: ['title', 'description', 'empty'],
@@ -473,16 +554,31 @@ class TextElementKinds {
     ),
     TextElementKind(
       suffixes: ['Message'],
+      components: ['TomSnackBar'],
       // `two` and `few`: plural forms a language other than English adds
       // (section 6).
       allowed: ['text', 'title', 'zero', 'one', 'two', 'few', 'many', 'other'],
       required: [
         ['text'],
         ['one', 'other'],
+        ['content.label'],
       ],
       description: 'a sentence shown to the user',
+      alsoReadWithoutComponent: true,
     ),
   ]);
+
+  /// The catalogue's wrappers that read a text but draw no element of their
+  /// own: a slot wrapper passes its `child` slot to a `TomText`, so its keys
+  /// (`child.label`, `child.semanticsLabel`) are that text's, under the id of
+  /// whatever element the slot shows. No kind names them.
+  static const List<String> slotWrappers = [
+    'TomAnimatedPositioned',
+    'TomAnimatedPositionedDirectional',
+    'TomExpanded',
+    'TomFlexible',
+    'TomTableCell',
+  ];
 
   /// The kind [name] names by its suffix (the longest suffix that matches
   /// after at least one lowercase-led word), or null.

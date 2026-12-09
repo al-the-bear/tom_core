@@ -1,5 +1,34 @@
 # Changelog
 
+## 0.8.0
+
+### Changed
+
+- **Every text-reading wrapper of tom_flutter_ui is placed** (the i18n
+  guideline's section 3): `Text` names `TomObsText` and `TomDataColumn`;
+  `Button` `TomSnackBarAction`; `MenuItem` `TomMenuAcceleratorLabel`; `Field`
+  `TomCupertinoTextFormFieldRow`; `Select` `TomDropdownMenuFormField`;
+  `Checkbox` `TomCupertinoCheckbox` (complete with `semanticLabel`); `Dialog`
+  `TomCupertinoActionSheet`; `Tile` `TomCupertinoExpansionTile`; `Chip`
+  `TomRawChip`; `Bar` the three Cupertino navigation bars (complete with
+  `previousPageTitle`, a back button's only text); `Progress`
+  `TomRefreshProgressIndicator` (complete with `semanticsLabel`); `Message`
+  `TomSnackBar` (complete with `content.label`). New kinds `Drawer`
+  (`TomDrawer`) and `About` (`TomAboutDialog`, `TomAboutListTile`,
+  `TomLicensePage`), both interactive.
+- **An icon or image requires Flutter's name for its semantic label:**
+  `semanticLabel` (a `TomFadeInImage`: `imageSemanticLabel`), no longer
+  `alt`; the kind names every image and icon wrapper (tom_flutter_ui 1.18.0).
+
+### Added
+
+- `TextElementKinds.slotWrappers`: the wrappers that pass their `child` slot
+  to a `TomText` and draw no element (`TomExpanded`, `TomFlexible`,
+  `TomAnimatedPositioned`, `TomAnimatedPositionedDirectional`,
+  `TomTableCell`).
+- `TextElementKind.alsoReadWithoutComponent`: a kind whose elements are also
+  read with `TomCtr` requires of every element only the table's alternatives.
+
 ## 0.7.1
 
 ### Changed

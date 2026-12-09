@@ -573,7 +573,7 @@ const String tomFlutterUiTextKeysJson = r'''
     ],
     "TomFadeInImage": [
       {
-        "suffix": "alt",
+        "suffix": "imageSemanticLabel",
         "kind": "semantics",
         "presence": "required"
       }
@@ -649,7 +649,7 @@ const String tomFlutterUiTextKeysJson = r'''
     "TomHero": [],
     "TomIcon": [
       {
-        "suffix": "alt",
+        "suffix": "semanticLabel",
         "kind": "semantics",
         "presence": "required"
       }
@@ -664,7 +664,7 @@ const String tomFlutterUiTextKeysJson = r'''
     "TomIgnorePointer": [],
     "TomImage": [
       {
-        "suffix": "alt",
+        "suffix": "semanticLabel",
         "kind": "semantics",
         "presence": "required"
       }

@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:test/test.dart';
 import 'package:tom_resource_testing/tom_resource_testing.dart';
 
@@ -38,7 +40,7 @@ void main() {
     expect(message.missingRequired({'text'}), isEmpty);
     expect(message.missingRequired({'one', 'other'}), isEmpty);
     expect(message.missingRequired({'one'}), ['other']);
-    expect(message.requiredText, 'text | one + other');
+    expect(message.requiredText, 'text | one + other | content.label');
     expect(kinds.kindOf('datePickerDialog')!.missingRequired({}), isEmpty);
     expect(kinds.kindOf('renameDialog')!.missingRequired({}), ['title']);
   });
@@ -75,11 +77,19 @@ void main() {
       expect(progress.allows('semanticsValue'), isTrue);
     });
 
-    test('an icon or image requires alt', () {
+    test('an icon or image requires the label assistive technology reads, '
+        'under Flutter\'s name for it', () {
       for (final name in ['warningIcon', 'logoImage']) {
         final kind = kinds.kindOf(name)!;
-        expect(kind.missingRequired({}), ['alt'], reason: name);
-        expect(kind.missingRequired({'alt'}), isEmpty, reason: name);
+        expect(kind.missingRequired({}), ['semanticLabel'], reason: name);
+        expect(kind.missingRequired({'semanticLabel'}), isEmpty, reason: name);
+        // A TomFadeInImage reads FadeInImage's `imageSemanticLabel`.
+        expect(
+          kind.missingRequired({'imageSemanticLabel'}),
+          isEmpty,
+          reason: name,
+        );
+        expect(kind.allows('alt'), isFalse, reason: name);
       }
     });
 
@@ -141,11 +151,22 @@ void main() {
       expect(field.allows('error.taken'), isTrue, reason: 'a table key');
     });
 
-    test('a key every component requires is required: a progress '
-        'indicator\'s label', () {
+    test('a key every component requires is required', () {
+      final drawer = const TextElementKind(
+        suffixes: ['Drawer'],
+        components: ['TomDrawer'],
+      ).resolvedWith(TextKeyCatalogue.bundled);
+      expect(drawer.required, [
+        ['label'],
+      ]);
+    });
+
+    test('a progress indicator requires its label, or the semantics label '
+        'of a TomRefreshProgressIndicator, which reads no label', () {
       final progress = kinds.kindOf('uploadProgress')!;
       expect(progress.missingRequired({}), ['label']);
       expect(progress.missingRequired({'label'}), isEmpty);
+      expect(progress.missingRequired({'semanticsLabel'}), isEmpty);
     });
 
     test('the table\'s alternatives stay: a field is complete with label or '
@@ -193,5 +214,119 @@ void main() {
     expect(field.allows('errorFormat'), isTrue);
     expect(field.allows('errorInvalid'), isTrue);
     expect(field.missingRequired({'label'}), isEmpty);
+  });
+
+  // Every wrapper of the catalogue that reads a text draws an element of a
+  // kind of section 3, or is a slot wrapper that only passes its child to a
+  // TomText.
+  group('every text-reading wrapper is placed', () {
+    final catalogue = TextKeyCatalogue.bundled;
+    final placed = {
+      for (final kind in TextElementKinds.standard.kinds) ...kind.components,
+    };
+
+    test('a wrapper reading a text is a component of a kind or a slot '
+        'wrapper', () {
+      final unplaced = [
+        for (final wrapper in catalogue.wrappers)
+          if (catalogue.wrapperKeys(wrapper)!.any((key) => !key.isSetting) &&
+              !placed.contains(wrapper) &&
+              !TextElementKinds.slotWrappers.contains(wrapper))
+            wrapper,
+      ];
+      expect(unplaced, isEmpty);
+    });
+
+    test(
+      'a slot wrapper reads only its child\'s keys and draws no element',
+      () {
+        for (final wrapper in TextElementKinds.slotWrappers) {
+          final keys = catalogue.wrapperKeys(wrapper);
+          expect(keys, isNotNull, reason: wrapper);
+          expect(
+            keys!.where((key) => !key.isSetting).map((key) => key.suffix),
+            everyElement(startsWith('child.')),
+            reason: wrapper,
+          );
+          expect(placed, isNot(contains(wrapper)), reason: wrapper);
+        }
+      },
+    );
+
+    test('a drawer and an about dialog are kinds of their own', () {
+      final drawer = kinds.kindOf('mainDrawer')!;
+      expect(drawer.missingRequired({}), ['label']);
+      expect(drawer.allows('semanticLabel'), isTrue);
+      expect(drawer.interactive, isTrue);
+      final about = kinds.kindOf('appAbout')!;
+      expect(about.missingRequired({}), ['applicationName']);
+      expect(about.allows('applicationLegalese'), isTrue);
+      expect(about.interactive, isTrue);
+    });
+
+    test('a bar allows previousPageTitle, a Cupertino back button\'s only '
+        'text', () {
+      final bar = kinds.kindOf('detailsBar')!;
+      expect(bar.missingRequired({'label'}), isEmpty);
+      expect(bar.missingRequired({'previousPageTitle'}), isEmpty);
+    });
+
+    test('a toggle is complete with the semantic label of a '
+        'TomCupertinoCheckbox', () {
+      final toggle = kinds.kindOf('termsCheckbox')!;
+      expect(toggle.missingRequired({'semanticLabel'}), isEmpty);
+      expect(toggle.missingRequired({}), ['label']);
+    });
+
+    test('a message is a sentence, or the content of a TomSnackBar; the '
+        'snack bar\'s key is no requirement of every message', () {
+      final message = kinds.kindOf('savedMessage')!;
+      expect(message.missingRequired({'text'}), isEmpty);
+      expect(message.missingRequired({'one', 'other'}), isEmpty);
+      expect(message.missingRequired({'content.label'}), isEmpty);
+      expect(message.missingRequired({}), ['text']);
+      expect(message.allows('content.semanticsLabel'), isTrue);
+    });
+
+    test('a text may carry a column heading\'s tooltip', () {
+      expect(kinds.kindOf('nameColumnText')!.allows('tooltip'), isTrue);
+    });
+  });
+
+  // The kinds are the guideline's table: each row's suffixes and the
+  // components its Component column names (a parenthesised remark names no
+  // component; `TomCtr` is how an element is read, not a component).
+  test('the kinds match section 3 of the guideline', () {
+    final text = File('../../../_agent_guidelines/i18n.md').readAsStringSync();
+    final section = text.substring(
+      text.indexOf('## 3 Screen-element names and their keys'),
+      text.indexOf('## 4 '),
+    );
+    final row = RegExp(
+      r'^\| (`[A-Za-z]+`(?:, `[A-Za-z]+`)*) \| [^|]* \| ([^|]*) \|',
+      multiLine: true,
+    );
+    final name = RegExp(r'`([A-Za-z]+)`');
+    final table = <String, Set<String>>{};
+    for (final match in row.allMatches(section)) {
+      var components = match.group(2)!;
+      final remark = RegExp(r'\([^()]*\)');
+      while (remark.hasMatch(components)) {
+        components = components.replaceAll(remark, '');
+      }
+      final names = {
+        for (final m in name.allMatches(components))
+          if (m.group(1)!.startsWith('Tom') && m.group(1) != 'TomCtr')
+            m.group(1)!,
+      };
+      for (final suffix in name.allMatches(match.group(1)!)) {
+        table[suffix.group(1)!] = names;
+      }
+    }
+    final kinds = {
+      for (final kind in TextElementKinds.standard.kinds)
+        for (final suffix in kind.suffixes) suffix: kind.components.toSet(),
+    };
+    expect(table, kinds);
   });
 }

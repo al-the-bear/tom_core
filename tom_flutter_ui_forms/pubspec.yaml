@@ -3,7 +3,7 @@ description: >-
   The declarative form system of the Tom Framework and the widget base it
   stands on: form fields in Material and Cupertino, labels, styling,
   validation, the Tom Action system and theming, over tom_core_kernel_base.
-version: 1.0.0
+version: 1.0.1
 repository: https://github.com/al-the-bear/tom_core
 
 environment:
