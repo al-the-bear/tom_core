@@ -371,9 +371,11 @@ void main() {
                   'http://127.0.0.1:${server.port}/.well-known/jwks.json',
                 ),
               );
-            final verified = await jose.JsonWebToken.decodeAndVerify(
-              _mint(),
-              store,
+            // The set is served from loopback over plain HTTP, which the
+            // default loader refuses; production key sets are https.
+            final verified = await jose.JsonWebKeySetLoader.runZoned(
+              () => jose.JsonWebToken.decodeAndVerify(_mint(), store),
+              loader: jose.DefaultJsonWebKeySetLoader(allowHttp: true),
             );
             expect(verified.claims['username'], 'alice', reason: algorithm);
           } finally {
