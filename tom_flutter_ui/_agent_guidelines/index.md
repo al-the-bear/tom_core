@@ -18,3 +18,9 @@
 | [Documentation](../../../../../../../../_agent_guidelines/documentation_guidelines.md) | User docs vs development docs |
 | [Unit Tests](../../../../_agent_guidelines/dart/unit_tests.md) | Test structure, matchers, mocking |
 | [Examples](../../../../_agent_guidelines/dart/examples.md) | Example file creation |
+
+## Test Ids
+
+A test name starts with its id, `<PREFIX>-<n>: <description>`. Each test file has prefixes of its own (`ACG` for `acl_container_group_test.dart`, `prm-*` for `wrapper_text_params_test.dart`, the `tcc*` / `tcinc*` codes of the todo that added a file); a prefix belongs to one file.
+
+Every id is unique in the package (the workspace rule: `dart/test_tracking.md` § ID Conventions): `issuekit :validate` reports a second use as `Duplicate <id>`. A new test continues after the highest number of its prefix; a new file gets a prefix of its own; a group that carries an id takes `<PREFIX>-G<n>` (`group('ACG-G1: a container group', ...)`).

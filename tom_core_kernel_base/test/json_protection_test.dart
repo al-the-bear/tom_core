@@ -42,7 +42,7 @@ Map<String, Object?> _renderAs(TomPrincipal? principal) => runZoned(
 void main() {
   setUpAll(initializeReflection);
 
-  test('TPL-PARAM-08: a text reads the member of a reflected object', () {
+  test('TPL-PARAM-10: a text reads the member of a reflected object', () {
     // Here because this file has a reflected fixture; the text language
     // itself is tested in tom_text_template_test.dart.
     expect(

@@ -27,7 +27,7 @@ AclGroupVisibilityController _hidden() =>
     AclBinaryVisibilityController(initialMode: AclGroupVisibilityMode.hidden);
 
 void main() {
-  group('ACG-1: a container group [2026-09-30]', () {
+  group('ACG-G1: a container group [2026-09-30]', () {
     testWidgets('ACG-1: hides every component that names no group of its own', (
       tester,
     ) async {
