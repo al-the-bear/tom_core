@@ -302,7 +302,7 @@ roots reach and link against the segments, so a change to `tom_core_kernel` or
 `tom_core_server`, or a generator upgrade, makes a seed or a segment stale
 without touching the package that holds it — and a stale one analyzes and
 passes every suite. Only the generator's own `--check` sees it; the sweep runs
-the shared `reflectiongenerator` binary's `--check` in all 23, about 40 s, and
+the shared `reflectiongenerator` binary's `--check` in all 23, about 30 s, and
 needs that binary on `PATH`, so it is a script run by hand rather than a
 gate:
 

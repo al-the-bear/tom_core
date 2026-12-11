@@ -271,8 +271,8 @@ included, from the repository root:
 
 ```bash
 python3 tool/sweep_reflection_seeds.py --needed  # what can the change since HEAD move?
-python3 tool/sweep_reflection_seeds.py           # every seed and segment, about 40 s
-python3 tool/sweep_reflection_seeds.py --regenerate  # regenerate each package, then check it, about 90 s
+python3 tool/sweep_reflection_seeds.py           # every seed and segment, about 30 s
+python3 tool/sweep_reflection_seeds.py --regenerate  # regenerate each package, then check it, about 1 min
 python3 tool/sweep_reflection_seeds.py --status  # last sweep, and what changed since
 ```
 

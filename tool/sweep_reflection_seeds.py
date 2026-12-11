@@ -3,9 +3,9 @@
 
 Run from anywhere, by hand::
 
-    python3 tool/sweep_reflection_seeds.py                 # every package (~40 s)
+    python3 tool/sweep_reflection_seeds.py                 # every package (~30 s)
     python3 tool/sweep_reflection_seeds.py todo_domain ops # a subset, by name or name part
-    python3 tool/sweep_reflection_seeds.py --regenerate    # regenerate each package, then check it (~1.5 min)
+    python3 tool/sweep_reflection_seeds.py --regenerate    # regenerate each package, then check it (~1 min)
     python3 tool/sweep_reflection_seeds.py --status        # the last sweep, and what moved since
     python3 tool/sweep_reflection_seeds.py --list          # the packages it would check, in order
     python3 tool/sweep_reflection_seeds.py --needed        # what can the change since HEAD move?
@@ -35,9 +35,9 @@ The one detector is the generator's own ``reflectiongenerator --check``, per
 package, which also names a stale segment of a package a seed reaches.
 
 **Why it is not a gate.** Each package's check is a full generation run: about
-40 s for all 23 packages, and about 90 s to regenerate and check them all
-(2026-12-11, mbp) -- against a gate suite of three -- and it needs the shared
-generator binary, which the gates do not.
+26 s for all 23 packages, and about 52 s to regenerate and check them all
+(2026-12-11, mbp, generator 1.17.1) -- against a gate suite of three -- and it
+needs the shared generator binary, which the gates do not.
 It is a script you run, and the moments to run it are named in
 `tom_core_samples/README.md` § "Reflection seeds": after a framework change a
 sample reaches, after a generator upgrade, and before a release. Nothing runs it
