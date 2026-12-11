@@ -296,14 +296,15 @@ non-zero if any suite failed. Run it before calling a cross-package change
 finished. It is deliberately not a `check_*.py`: the gate runner would discover
 it and start nine test suites.
 
-**Nor are the gates the reflection seeds.** The sixteen sample seeds mirror
-every type reachable from their roots, the framework's included, so a change to
-`tom_core_kernel` or `tom_core_server`, or a generator upgrade, makes them stale
-without touching a sample — and a stale seed analyzes and passes every suite.
-Only the generator's own `--check` sees it, and it takes about 30 s over all
-sixteen with the generator compiled (which the sweep does itself; about a
-minute and a half through `dart run`), so it is a script run by hand rather
-than a gate:
+**Nor are the gates the reflection seeds.** The seeds of the 23 packages that
+carry one or a segment (8 framework packages have a segment) mirror what their
+roots reach and link against the segments, so a change to `tom_core_kernel` or
+`tom_core_server`, or a generator upgrade, makes a seed or a segment stale
+without touching the package that holds it — and a stale one analyzes and
+passes every suite. Only the generator's own `--check` sees it; the sweep runs
+the shared `reflectiongenerator` binary's `--check` in all 23, about 40 s, and
+needs that binary on `PATH`, so it is a script run by hand rather than a
+gate:
 
 ```bash
 python3 tool/sweep_reflection_seeds.py                  # every seed
@@ -317,10 +318,10 @@ tracked seed but no `tom_reflection_generator:` section in its `buildkit.yaml`
 is reported as uncheckable. A
 full sweep records its result on this machine
 (`tool/ztmp/reflection_sweep/last_run.json`) together with a content digest of
-every input — each framework package's `lib/`, and each sample minus its seeds
-plus its `pubspec.lock`, which pins the generator. `--status` recomputes them
-and names what changed: the reminder to run it again, without the fifteen
-minutes. Comparing content rather than commits means an uncommitted edit
+every input — each framework package's `lib/`, each swept package minus its
+seeds plus its `pubspec.lock`, and the generator by its `--version`.
+`--status` recomputes them and names what changed: the reminder to run it
+again, without a sweep. Comparing content rather than commits means an uncommitted edit
 counts, and the commit that saves regenerated seeds does not. Run it after a framework change a sample
 reaches, after a generator upgrade, and before a release;
 `tom_core_samples/README.md` § "Reflection seeds" says what to do with a stale
@@ -330,7 +331,7 @@ one.
 | ---- | ------------ |
 | [`tool/check_gates.py`](tool/check_gates.py) | Runs every gate below, and every gate's `--self-test`, and holds each to its recorded fault count |
 | [`tool/run_suites.py`](tool/run_suites.py) | Runs every package suite and the gate suite, with a per-suite verdict and one exit status |
-| [`tool/sweep_reflection_seeds.py`](tool/sweep_reflection_seeds.py) | Runs `buildkit :reflectiongenerator --check` in every sample and reports each seed FRESH, STALE, FAILED or NOT MEASURED; `--status` names what changed since the last sweep |
+| [`tool/sweep_reflection_seeds.py`](tool/sweep_reflection_seeds.py) | Runs the shared `reflectiongenerator --check` in every package with a seed or a segment and reports each FRESH, STALE, FAILED or NOT MEASURED; `--status` names what changed since the last sweep |
 | [`tool/fill_api_reference.py`](tool/fill_api_reference.py) | Writes into a package's `doc/api/` what `check_api_reference.py` finds missing — Source lists, function tables, index rows, member rows and whole summaries — from the source and its dartdoc; it keeps what a person wrote |
 | [`tool/gate_report.py`](tool/gate_report.py) | The contract a gate implements: prints the machine-readable fault total and derives the exit status from it |
 | [`tool/dart_sdk.py`](tool/dart_sdk.py) | Finds the `dart` the gates need when the shell's PATH has none — PATH, the SDKs' own environment variables, `flutter` on PATH, then conventional install locations — so the gate runner can put it on every gate's PATH |

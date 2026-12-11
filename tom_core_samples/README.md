@@ -272,17 +272,18 @@ included, from the repository root:
 ```bash
 python3 tool/sweep_reflection_seeds.py --needed  # what can the change since HEAD move?
 python3 tool/sweep_reflection_seeds.py           # every seed and segment, about 40 s
-python3 tool/sweep_reflection_seeds.py --regenerate  # regenerate each package, then check it, about 3 min
+python3 tool/sweep_reflection_seeds.py --regenerate  # regenerate each package, then check it, about 90 s
 python3 tool/sweep_reflection_seeds.py --status  # last sweep, and what changed since
 ```
 
 It finds the packages by their seeds and segments, runs them in dependency
-order (a segment before the seeds linking against it), compiles the generator
-once (with `dart compile exe`, about 20 s, kept until the generator, its
-dependencies or the Dart SDK change) and runs each package's `--check` with it
-— through `dart run` (`--jit`) the same checks take about five minutes. It reports every
-package as `FRESH`, `STALE` (with the files), `FAILED` or `NOT MEASURED`, and
-exits non-zero unless all are fresh.
+order (a segment before the seeds linking against it), and runs the shared
+`reflectiongenerator` binary from `PATH` with `--check` in each, as
+`buildkit :reflectiongenerator --check` does but without skipping a package
+whose inputs did not change. It reports every package as `FRESH`, `STALE`
+(with the files), `FAILED` or `NOT MEASURED`, a package with a seed or segment
+and no `tom_reflection_generator:` section as `UNCHECKABLE`, and exits
+non-zero unless all are fresh.
 
 `--needed` reads the diff and names the packages a change owes a run:
 
@@ -299,7 +300,7 @@ It closes with the `--regenerate` command for exactly those packages. A change
 to a `buildkit.yaml`'s `tom_reflection_generator:` section, a pubspec or the generator is not read: run the full sweep
 after one. `--status` is the cheap question — it reads the last full sweep
 recorded on this machine and names the framework packages and samples whose
-content has changed since.
+content has changed since, and the generator when its `--version` has.
 
 ---
 

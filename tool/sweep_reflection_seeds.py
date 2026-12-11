@@ -3,10 +3,9 @@
 
 Run from anywhere, by hand::
 
-    python3 tool/sweep_reflection_seeds.py                 # every package (~40 s compiled)
+    python3 tool/sweep_reflection_seeds.py                 # every package (~40 s)
     python3 tool/sweep_reflection_seeds.py todo_domain ops # a subset, by name or name part
-    python3 tool/sweep_reflection_seeds.py --regenerate    # regenerate each package, then check it (~3 min)
-    python3 tool/sweep_reflection_seeds.py --jit           # through `dart run`, not compiled (~5 min)
+    python3 tool/sweep_reflection_seeds.py --regenerate    # regenerate each package, then check it (~1.5 min)
     python3 tool/sweep_reflection_seeds.py --status        # the last sweep, and what moved since
     python3 tool/sweep_reflection_seeds.py --list          # the packages it would check, in order
     python3 tool/sweep_reflection_seeds.py --needed        # what can the change since HEAD move?
@@ -32,13 +31,13 @@ that holds it** -- a new ``tom_reflection_generator``, a declaration a segment
 depends on -- and a segment goes stale with **any** edit to its package's
 ``lib/``. A stale one still analyzes and still passes every suite, and
 ``check_reflection_artifacts.py`` checks only that the names it cites resolve.
-The one detector is the generator's own ``./reflection_generation.sh --check``,
-per package, which also names a stale segment of a package a seed reaches.
+The one detector is the generator's own ``reflectiongenerator --check``, per
+package, which also names a stale segment of a package a seed reaches.
 
 **Why it is not a gate.** Each package's check is a full generation run: about
-40 s for all 23 packages compiled, about 5 minutes through `dart run`, and about
-3 minutes to regenerate them all (2026-12-09, mbp), plus about 20 s per binary to
-compile the generator after it changes -- against a gate suite of three.
+40 s for all 23 packages, and about 90 s to regenerate and check them all
+(2026-12-11, mbp) -- against a gate suite of three -- and it needs the shared
+generator binary, which the gates do not.
 It is a script you run, and the moments to run it are named in
 `tom_core_samples/README.md` § "Reflection seeds": after a framework change a
 sample reaches, after a generator upgrade, and before a release. Nothing runs it
@@ -47,39 +46,25 @@ on a schedule -- the workspace starts builds and checks by hand.
 **Remembering to run it** is what failed twice, so the script records each
 full sweep (a subset is not recorded, since it does not say every seed is
 fresh) (machine-local, in ``tool/ztmp/reflection_sweep/last_run.json``) and
-``--status`` answers the question that matters without the five minutes:
-when the last sweep ran, what it found, and which inputs have changed since --
-every framework package's ``lib/`` and each swept package, compared by content
-without the generated files, so an uncommitted edit counts and the commit that
-records regenerated seeds and segments does not.
+``--status`` answers the question that matters without a sweep: when the last
+sweep ran, what it found, and which inputs have changed since -- every
+framework package's ``lib/``, each swept package, compared by content without
+the generated files (so an uncommitted edit counts and the commit that records
+regenerated seeds and segments does not), and the generator, by what the binary
+answers to ``--version``.
 
-**The generator runs compiled.** Through `dart run` the generator runs JIT, and
-warming up the analyzer is most of a run: the 23 checks take about 290 s that
-way and about 40 s compiled ahead of time (2026-12-09, mbp;
-reflection_optimization.md § 2 and § 8 in the reflection quest). So the sweep
-compiles the generator each seed resolves with `dart compile exe`, against
-that seed's own package config, into
-``.dart_tool/reflection_generator/<generator version>+<Dart SDK>+<closure>/``
-of this repository (gitignored). ``<closure>`` hashes every package of the
-generator's resolved dependency closure (``.dart_tool/package_graph.json``):
-hosted ones by name, version and location, path ones -- the generator itself,
-for the samples that take it by path -- by the content of their
-``pubspec.yaml``, ``lib/`` and ``bin/``. Seeds resolving the same closure share
-one binary; an edit, an upgrade or another SDK builds a new one, once (about
-20 s). A full sweep removes the binaries no sweep has used for a day (a sweep
-running beside it may still need one it did not use). Nothing is installed
-elsewhere and nothing is scheduled.
+**The generator is the shared binary.** The sweep runs ``reflectiongenerator``
+from ``PATH`` -- the binaries layer's ``$TOM_BINARY_PATH/<platform>/``, the
+same binary ``buildkit :reflectiongenerator`` runs -- in each package, with
+``--check``. The binary reads the package's configuration from the
+``tom_reflection_generator:`` section of its ``buildkit.yaml``, so the run is
+what ``buildkit :reflectiongenerator --check`` does in the package, without
+buildkit's skip of a package whose inputs did not change: a sweep checks every
+package, every time. Without the binary on ``PATH`` the sweep stops before the
+first check.
 
-The sweep still runs each package's ``reflection_generation.sh`` -- one code
-path, with the package's own arguments -- and hands it the binary in
-``TOM_REFLECTION_GENERATOR``, which the script runs instead of `dart run`. The
-same works by hand: ``TOM_REFLECTION_GENERATOR=<binary> ./reflection_generation.sh``.
-A seed whose generator cannot be compiled (no package graph, a failed compile)
-runs through `dart run`, and the sweep says so. ``--jit`` runs every seed
-through `dart run`; the verdicts and the seeds are the same either way.
-
-``--regenerate`` runs each script without ``--check`` first (rewriting the
-seed), then checks it as usual.
+``--regenerate`` runs the generator without ``--check`` first (an output whose
+code is unchanged is not rewritten), then checks the package as usual.
 
 **Verdicts, one per seed:**
 
@@ -89,7 +74,7 @@ seed), then checks it as usual.
 ``STALE``
     The generator named a file as differing (or missing): a seed, the package's
     segment or its manifest, or the segment of a package a seed reaches. The
-    remedy is to run ``./reflection_generation.sh`` in that package (a stale
+    remedy is to run ``buildkit :reflectiongenerator`` in that package (a stale
     segment of another package is regenerated by its own package's run, or by
     the seed's run that reaches it), run its suite against the result, and
     commit what moved with the change that moved it.
@@ -98,11 +83,12 @@ seed), then checks it as usual.
     cannot supply a locked package. Its log is named.
 ``NOT MEASURED``
     The run exited cleanly without checking anything. Reported as its own
-    verdict rather than as fresh: a script that matched no file is not a seed
+    verdict rather than as fresh: a run that matched no file is not a seed
     that passed.
 
-A package holding a seed or a segment without a ``reflection_generation.sh``
-beside its pubspec is reported -- it has output nobody can check.
+A package holding a seed or a segment whose ``buildkit.yaml`` has no
+``tom_reflection_generator:`` section is reported ``UNCHECKABLE`` -- it has
+output nobody can check.
 
 **What is needed?** ``--needed`` answers it from the diff, without the sweep:
 the ``lib/`` of every framework package and every package with a segment,
@@ -129,8 +115,8 @@ and, as a rule, no seed: adding a public member to a reflected kernel class and
 regenerating the kernel's segment leaves all 23 packages fresh (2026-12-09).
 The check is lexical and leans towards ``NEEDED``. It ends with the
 ``--regenerate`` command for exactly those packages. A change to a
-``build.yaml``, a pubspec or the generator is not read; run the full sweep after
-one. Exit 0 for not needed, 1 for needed (each reason listed), 2 for an error.
+``buildkit.yaml``, a pubspec or the generator is not read; run the full sweep
+after one. Exit 0 for not needed, 1 for needed (each reason listed), 2 for an error.
 
 The full output of each check is kept under
 ``tool/ztmp/reflection_sweep/<package>.log``.
@@ -140,7 +126,6 @@ from __future__ import annotations
 
 import hashlib
 import json
-import os
 import re
 import shutil
 import subprocess
@@ -149,20 +134,14 @@ import time
 from dataclasses import asdict, dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
-from urllib.parse import unquote, urlparse
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
-SCRIPT = "reflection_generation.sh"
+#: The shared generator binary (the binaries layer, on PATH).
+GENERATOR_BINARY = "reflectiongenerator"
+#: The `buildkit.yaml` section that configures a package's generation.
+CONFIG_SECTION = "tom_reflection_generator:"
 LOG_DIR = REPO_ROOT / "tool" / "ztmp" / "reflection_sweep"
 RECORD = LOG_DIR / "last_run.json"
-
-GENERATOR = "tom_reflection_generator"
-#: Where the compiled generators live, one folder per resolved closure.
-COMPILED = REPO_ROOT / ".dart_tool" / "reflection_generator"
-#: What reflection_generation.sh runs instead of `dart run` when it is set.
-GENERATOR_ENV = "TOM_REFLECTION_GENERATOR"
-#: How long a compiled generator no sweep uses is kept.
-UNUSED_FOR = 24 * 3600
 
 #: What the generator writes: a seed, a package's segment and its manifest.
 SEED_SUFFIX = ".reflection.dart"
@@ -182,116 +161,13 @@ class Result:
     seconds: float
     stale: list[str] = field(default_factory=list)
     log: str = ""
-    #: `compiled` or `dart run`: how the generator ran.
-    runner: str = ""
 
 
-def dart_sdk_version() -> str:
-    out = subprocess.run(["dart", "--version"], capture_output=True, text=True)
-    match = re.search(r"Dart SDK version: (\S+)", out.stdout + out.stderr)
-    return match.group(1) if match else "unknown"
-
-
-def _content(root: Path) -> bytes:
-    """The sources a compiled generator is built from, of a path package."""
-    hasher = hashlib.sha256()
-    files = [root / "pubspec.yaml"] + sorted(
-        f for sub in ("lib", "bin") for f in (root / sub).rglob("*.dart"))
-    for f in files:
-        if f.is_file():
-            hasher.update(str(f.relative_to(root)).encode() + b"\0")
-            hasher.update(f.read_bytes() + b"\0")
-    return hasher.digest()
-
-
-def generator_build(package: str, sdk: str) -> tuple[str, Path, Path] | str:
-    """(key, entry point, package config) of the generator [package]
-    resolves, or why it cannot be compiled."""
-    tool = REPO_ROOT / package / ".dart_tool"
-    config_file = tool / "package_config.json"
-    graph_file = tool / "package_graph.json"
-    if not config_file.is_file() or not graph_file.is_file():
-        return ("no .dart_tool/package_config.json or package_graph.json "
-                "(run pub get)")
-    config = json.loads(config_file.read_text(encoding="utf-8"))
-    def root_of(uri: str) -> Path:
-        if uri.startswith("file://"):
-            return Path(unquote(urlparse(uri).path))
-        return Path(os.path.normpath(config_file.parent / unquote(uri)))
-
-    roots = {entry["name"]: root_of(entry["rootUri"])
-             for entry in config["packages"]}
-    graph = {p["name"]: p for p in json.loads(
-        graph_file.read_text(encoding="utf-8"))["packages"]}
-    if GENERATOR not in graph or GENERATOR not in roots:
-        return f"{GENERATOR} is not among its dependencies"
-    closure, queue = set(), [GENERATOR]
-    while queue:
-        name = queue.pop()
-        if name in closure or name not in graph:
-            continue
-        closure.add(name)
-        queue.extend(graph[name].get("dependencies", []))
-    hasher = hashlib.sha256(sdk.encode())
-    for name in sorted(closure):
-        root = roots.get(name)
-        hasher.update(f"{name}@{graph[name].get('version')}\0".encode())
-        if root is None:
-            continue
-        if f"{os.sep}hosted{os.sep}" in str(root):
-            hasher.update(str(root).encode() + b"\0")
-        else:
-            hasher.update(_content(root))
-    version = graph[GENERATOR].get("version", "unknown")
-    key = f"{version}+{sdk}+{hasher.hexdigest()[:12]}"
-    entry = roots[GENERATOR] / "bin" / f"{GENERATOR}.dart"
-    return key, entry, config_file
-
-
-def compiled_generator(package: str, sdk: str,
-                       built: dict[str, Path | str]) -> Path | str:
-    """The compiled generator for [package], built when missing; or why
-    there is none. [built] remembers the answer per key for this sweep."""
-    build = generator_build(package, sdk)
-    if isinstance(build, str):
-        return build
-    key, entry, config_file = build
-    if key in built:
-        return built[key]
-    binary = COMPILED / key / GENERATOR
-    if not binary.is_file():
-        print(f"    compiling {GENERATOR} {key} ...", flush=True)
-        binary.parent.mkdir(parents=True, exist_ok=True)
-        # A name of this process's own, renamed into place: a sweep running
-        # beside it never sees half a binary.
-        partial = binary.with_name(f"{GENERATOR}.{os.getpid()}.partial")
-        run = subprocess.run(
-            ["dart", "compile", "exe", f"--packages={config_file}",
-             str(entry), "-o", str(partial)],
-            capture_output=True, text=True)
-        if run.returncode != 0 or not partial.is_file():
-            partial.unlink(missing_ok=True)
-            built[key] = (f"dart compile exe failed: "
-                          f"{(run.stdout + run.stderr).strip()[-300:]}")
-            return built[key]
-        partial.rename(binary)
-    # Marks it used, for remove_unused_binaries.
-    os.utime(binary)
-    built[key] = binary
-    return binary
-
-
-def remove_unused_binaries(used: set[str]) -> None:
-    """Removes the compiled generators this full sweep did not use and no
-    sweep has used for [UNUSED_FOR] seconds."""
-    if not COMPILED.is_dir():
-        return
-    cutoff = time.time() - UNUSED_FOR
-    for folder in COMPILED.iterdir():
-        binary = folder / GENERATOR
-        last_used = binary.stat().st_mtime if binary.is_file() else 0
-        if folder.is_dir() and folder.name not in used and last_used < cutoff:
-            shutil.rmtree(folder, ignore_errors=True)
+def generator_version(binary: str) -> str:
+    """What the shared generator answers to `--version` (its first line)."""
+    out = subprocess.run([binary, "--version"], capture_output=True, text=True)
+    lines = (out.stdout + out.stderr).strip().splitlines()
+    return lines[0] if out.returncode == 0 and lines else "unknown"
 
 
 def git(*args: str) -> str:
@@ -364,14 +240,21 @@ def output_files() -> list[str]:
     return sorted(set(names))
 
 
+def configured(package: str) -> bool:
+    """Whether [package]'s `buildkit.yaml` configures the generator."""
+    config = REPO_ROOT / package / "buildkit.yaml"
+    return config.is_file() and any(
+        line.rstrip() == CONFIG_SECTION
+        for line in config.read_text(encoding="utf-8").splitlines())
+
+
 def seed_packages() -> tuple[list[str], list[str]]:
     """Packages with a seed or a segment, in dependency order, and those
-    among them with no script."""
+    among them whose `buildkit.yaml` does not configure the generator."""
     packages = {p for p in map(_package_of, output_files()) if p}
     ordered = in_dependency_order(sorted(packages))
-    unscripted = [p for p in ordered
-                  if not (REPO_ROOT / p / SCRIPT).is_file()]
-    return [p for p in ordered if p not in unscripted], unscripted
+    unconfigured = [p for p in ordered if not configured(p)]
+    return [p for p in ordered if p not in unconfigured], unconfigured
 
 
 def segment_packages() -> list[str]:
@@ -399,30 +282,24 @@ def classify(package: str, exit_code: int, output: str) -> Result:
     return Result(package, "NOT MEASURED", 0)
 
 
-def check(package: str, binary: Path | None = None,
-          regenerate: bool = False) -> Result:
-    """Runs [package]'s script with `--check` -- after a run without it when
-    [regenerate] -- with the compiled [binary], or through `dart run`."""
+def check(package: str, binary: str, regenerate: bool = False) -> Result:
+    """Runs the shared generator [binary] in [package] with `--check` --
+    after a generation run when [regenerate]."""
     LOG_DIR.mkdir(parents=True, exist_ok=True)
     log = LOG_DIR / f"{package.replace('/', '__')}.log"
-    env = dict(os.environ)
-    env.pop(GENERATOR_ENV, None)
-    if binary is not None:
-        env[GENERATOR_ENV] = str(binary)
     started = time.monotonic()
     output = ""
     if regenerate:
-        run = subprocess.run([f"./{SCRIPT}"], cwd=REPO_ROOT / package,
-                             capture_output=True, text=True, env=env)
+        run = subprocess.run([binary], cwd=REPO_ROOT / package,
+                             capture_output=True, text=True)
         output = run.stdout + run.stderr + "\n--- check ---\n"
-    run = subprocess.run([f"./{SCRIPT}", "--check"], cwd=REPO_ROOT / package,
-                         capture_output=True, text=True, env=env)
+    run = subprocess.run([binary, "--check"], cwd=REPO_ROOT / package,
+                         capture_output=True, text=True)
     output += run.stdout + run.stderr
     log.write_text(output, encoding="utf-8")
     result = classify(package, run.returncode, output)
     result.seconds = round(time.monotonic() - started, 1)
     result.log = str(log.relative_to(REPO_ROOT))
-    result.runner = "compiled" if binary is not None else "dart run"
     return result
 
 
@@ -441,15 +318,16 @@ def tracked(pathspec: str) -> list[Path]:
     return [REPO_ROOT / name for name in git("ls-files", "--", pathspec).split()]
 
 
-def input_digests(packages: list[str]) -> dict[str, str]:
+def input_digests(packages: list[str], generator: str) -> dict[str, str]:
     """A content digest of everything that can move a seed or a segment, by
     input.
 
     Every framework package is read through `lib/` (`<package>/lib`): its
     classes are what a segment holds or a seed refers to, and its tests and
     docs cannot reach a mirror. A swept package is read whole except for what
-    the generator writes, plus its `pubspec.lock`, which pins the generator and
-    is not tracked.
+    the generator writes, plus its `pubspec.lock`, which pins the
+    `tom_reflection` runtime the segments record and is not tracked. The
+    generator itself is an input by its `--version` ([generator]).
     """
     digests = {f"{name}/lib": digest(
         [f for f in tracked(f"{name}/lib")
@@ -460,6 +338,7 @@ def input_digests(packages: list[str]) -> dict[str, str]:
                  if not f.name.endswith(OUTPUT_SUFFIXES)]
         files.append(REPO_ROOT / package / "pubspec.lock")
         digests[package] = digest(files)
+    digests[GENERATOR_BINARY] = hashlib.sha256(generator.encode()).hexdigest()
     return digests
 
 
@@ -472,7 +351,9 @@ def status() -> int:
     print(f"last sweep : {record['finished']} at commit {record['commit'][:10]}")
     for row in record["results"]:
         print(f"  {row['verdict']:13} {row['package']}")
-    now = input_digests([r["package"] for r in record["results"]])
+    binary = shutil.which(GENERATOR_BINARY)
+    now = input_digests([r["package"] for r in record["results"]],
+                        generator_version(binary) if binary else "absent")
     then = record.get("inputs")
     if then is None:
         print("The recorded sweep holds no input digests, so what changed since "
@@ -678,8 +559,7 @@ def needed(base: str) -> int:
     return 1
 
 
-OPTIONS = ("--status", "--list", "--needed", "--help", "-h", "--jit",
-           "--regenerate")
+OPTIONS = ("--status", "--list", "--needed", "--help", "-h", "--regenerate")
 
 
 def main(argv: list[str]) -> int:
@@ -687,7 +567,7 @@ def main(argv: list[str]) -> int:
                and not a.startswith("--needed=")]
     if unknown:
         # An unknown option is refused rather than ignored: ignored, it would
-        # start the full fifteen-minute sweep the caller did not ask for.
+        # start the full sweep the caller did not ask for.
         print(f"unknown option {' '.join(unknown)}; see --help", file=sys.stderr)
         return 2
     if "--help" in argv or "-h" in argv:
@@ -697,9 +577,8 @@ def main(argv: list[str]) -> int:
         return status()
     if len(argv) == 1 and argv[0].startswith("--needed"):
         return needed(argv[0].partition("=")[2] or "HEAD")
-    packages, unscripted = seed_packages()
+    packages, unconfigured = seed_packages()
     wanted = [a for a in argv if not a.startswith("-")]
-    jit = "--jit" in argv
     regenerate = "--regenerate" in argv
     if wanted:
         # An exact name selects that package alone, so `todo_domain` does not
@@ -715,63 +594,54 @@ def main(argv: list[str]) -> int:
     if "--list" in argv:
         for p in packages:
             print(p)
-        for p in unscripted:
-            print(f"{p}  (no {SCRIPT})")
+        for p in unconfigured:
+            print(f"{p}  (no {CONFIG_SECTION} section in buildkit.yaml)")
         return 0
 
-    if shutil.which("dart") is None:
+    binary = shutil.which(GENERATOR_BINARY)
+    if binary is None:
         # Without it every check fails at once and the sweep reports each seed
         # FAILED in 0 s, which reads as a broken generator rather than a PATH.
-        print("dart is not on PATH; put the Flutter SDK's bin directory on it "
-              "first", file=sys.stderr)
+        print(f"{GENERATOR_BINARY} is not on PATH; put the binaries layer's "
+              f"platform folder ($TOM_BINARY_PATH/<platform>) on it first",
+              file=sys.stderr)
         return 2
+    generator = generator_version(binary)
+    print(f"generator: {generator}", flush=True)
 
     commit = git("rev-parse", "HEAD").strip()
     # Taken before the checks, so an edit made while they run reads as a
     # change at the next --status rather than being certified by this sweep.
-    inputs = input_digests(packages)
-    sdk = dart_sdk_version()
-    built: dict[str, Path | str] = {}
-    used: set[str] = set()
+    inputs = input_digests(packages, generator)
     sweep_started = time.monotonic()
     results: list[Result] = []
     for index, package in enumerate(packages, 1):
         print(f"[{index}/{len(packages)}] {package} ...", flush=True)
-        binary = None
-        if not jit:
-            compiled = compiled_generator(package, sdk, built)
-            if isinstance(compiled, Path):
-                binary = compiled
-                used.add(compiled.parent.name)
-            else:
-                print(f"    no compiled generator ({compiled}); "
-                      f"through `dart run`", flush=True)
         result = check(package, binary, regenerate)
         results.append(result)
-        print(f"    {result.verdict} in {result.seconds:.0f} s "
-              f"({result.runner})", flush=True)
+        print(f"    {result.verdict} in {result.seconds:.0f} s", flush=True)
     sweep_seconds = round(time.monotonic() - sweep_started, 1)
 
     print()
     for r in results:
-        print(f"{r.verdict:13} {r.package:32} {r.seconds:6.0f} s  {r.runner}")
+        print(f"{r.verdict:13} {r.package:32} {r.seconds:6.0f} s")
         for path in r.stale:
             print(f"{'':13} stale: {path}")
         if r.verdict in ("FAILED", "NOT MEASURED"):
             print(f"{'':13} log:   {r.log}")
-    for p in unscripted:
-        print(f"{'UNCHECKABLE':13} {p:32}  has generated output and no {SCRIPT}")
+    for p in unconfigured:
+        print(f"{'UNCHECKABLE':13} {p:32}  has generated output and no "
+              f"{CONFIG_SECTION} section in buildkit.yaml")
 
     if not wanted:
         RECORD.write_text(json.dumps({
             "finished": datetime.now(timezone.utc).isoformat(timespec="seconds"),
             "commit": commit,
+            "generator": generator,
             "seconds": sweep_seconds,
             "inputs": inputs,
             "results": [asdict(r) for r in results],
         }, indent=1) + "\n", encoding="utf-8")
-        if not jit and used:
-            remove_unused_binaries(used)
 
     bad = [r for r in results if r.verdict != "FRESH"]
     print()
@@ -780,12 +650,12 @@ def main(argv: list[str]) -> int:
           f"({sum(r.package in with_segment for r in results)} with a segment)")
     print(f"sweep time               : {sweep_seconds:.0f} s")
     print(f"not fresh                : {len(bad)}")
-    print(f"without a script         : {len(unscripted)}")
+    print(f"without a configuration  : {len(unconfigured)}")
     if any(r.verdict == "STALE" for r in results):
-        print("Regenerate each stale package with ./reflection_generation.sh, "
-              "run its suite, and commit what moved with the change that moved "
-              "it.")
-    return 0 if not bad and not unscripted else 1
+        print("Regenerate each stale package with `buildkit "
+              ":reflectiongenerator` in it, run its suite, and commit what "
+              "moved with the change that moved it.")
+    return 0 if not bad and not unconfigured else 1
 
 
 if __name__ == "__main__":
