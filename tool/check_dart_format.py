@@ -46,8 +46,9 @@ Three things are left out, each for a stated reason:
     would report a documentation snippet's wrapping as a package's defect. The
     same directory is skipped by ``check_comments_read_as_is.py``.
 [GENERATED]
-    A generator that emits unformatted code is the generator's defect, and
-    failing here would point the reader at the wrong package.
+    A generated file's layout is its generator's: the reflection generator lays
+    out its seeds and segments itself, without ``dart format``, and failing
+    here would point the reader at the wrong package.
 
 **If this fails on a machine where nothing was edited**, the SDK's formatter has
 changed its output. Reformat and commit that as its own whitespace-only change.
@@ -67,7 +68,13 @@ import gate_scope
 REPO_ROOT = Path(__file__).resolve().parent.parent
 
 #: Machine-written files, which this repository does not author.
-GENERATED = (".reflection.dart", ".versioner.dart", ".g.dart", ".freezed.dart")
+GENERATED = (
+    ".reflection.dart",
+    ".reflection_segment.dart",
+    ".versioner.dart",
+    ".g.dart",
+    ".freezed.dart",
+)
 
 #: Directories whose contents are not this repository's to format.
 SKIPPED = {"ztmp", "build", "coverage"}

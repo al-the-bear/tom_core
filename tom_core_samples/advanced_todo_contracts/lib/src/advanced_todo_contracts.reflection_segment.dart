@@ -7,17 +7,14 @@
 // segment: reflectionSegmentName)`; it never initializes reflection itself.
 // Its fingerprint is in advanced_todo_contracts.reflection_segment.manifest.yaml beside it.
 import 'dart:core';
-
 import 'package:advanced_todo_contracts/src/add_child_requests.dart' as prefix0;
 import 'package:advanced_todo_contracts/src/admin_dtos.dart' as prefix1;
 import 'package:advanced_todo_contracts/src/entity_id_request.dart' as prefix2;
-import 'package:advanced_todo_contracts/src/file_descriptor_dto.dart'
-    as prefix3;
+import 'package:advanced_todo_contracts/src/file_descriptor_dto.dart' as prefix3;
 import 'package:advanced_todo_contracts/src/graded_field_dto.dart' as prefix4;
 import 'package:advanced_todo_contracts/src/grant_matrix_dto.dart' as prefix5;
 import 'package:advanced_todo_contracts/src/login_dtos.dart' as prefix6;
-import 'package:advanced_todo_contracts/src/resource_bundle_dto.dart'
-    as prefix7;
+import 'package:advanced_todo_contracts/src/resource_bundle_dto.dart' as prefix7;
 import 'package:advanced_todo_contracts/src/share_request.dart' as prefix8;
 import 'package:advanced_todo_domain/src/enums.dart' as prefix9;
 import 'package:advanced_todo_domain/src/project.dart' as prefix10;
@@ -28,38 +25,22 @@ import 'package:advanced_todo_domain/src/todo_item.dart' as prefix14;
 import 'package:advanced_todo_domain/src/todo_list.dart' as prefix15;
 import 'package:advanced_todo_domain/src/user.dart' as prefix16;
 import 'package:advanced_todo_domain/src/workspace.dart' as prefix17;
-import 'package:tom_core_kernel/src/tombase/beanlocator/bean_locator.dart'
-    as prefix18;
-import 'package:tom_core_kernel/src/tombase/logging/remote_logoutput.dart'
-    as prefix19;
-import 'package:tom_core_kernel/src/tombase/logging/remote_logserver.dart'
-    as prefix20;
-import 'package:tom_core_kernel/src/tombase/offline/sync_contract.dart'
-    as prefix21;
-import 'package:tom_core_kernel/src/tombase/preferences/user_preferences_contract.dart'
-    as prefix22;
-import 'package:tom_core_kernel/src/tombase/security/audit_reports_contract.dart'
-    as prefix23;
-import 'package:tom_core_kernel/src/tombase/security/authentication_authorization.dart'
-    as prefix24;
-import 'package:tom_core_kernel/src/tombase/security/oauth_contract.dart'
-    as prefix25;
-import 'package:tom_core_kernel/src/tombase/security/two_factor.dart'
-    as prefix26;
-import 'package:tom_core_kernel/src/tombase/settings/settings_client_authorization.dart'
-    as prefix27;
-import 'package:tom_core_kernel_base/src/tombase/http_connection/file_transfer.dart'
-    as prefix28;
-import 'package:tom_core_kernel_base/src/tombase/observable/tom_observable.dart'
-    as prefix29;
-import 'package:tom_core_kernel_base/src/tombase/observable/tom_observable_enum.dart'
-    as prefix30;
-import 'package:tom_core_kernel_base/src/tombase/observable/tom_observable_objects.dart'
-    as prefix31;
-import 'package:tom_core_kernel_base/src/tombase/reflection/reflection.dart'
-    as prefix32;
-import 'package:tom_core_kernel_base/src/tombase/security/tom_authorization.dart'
-    as prefix33;
+import 'package:tom_core_kernel/src/tombase/beanlocator/bean_locator.dart' as prefix18;
+import 'package:tom_core_kernel/src/tombase/logging/remote_logoutput.dart' as prefix19;
+import 'package:tom_core_kernel/src/tombase/logging/remote_logserver.dart' as prefix20;
+import 'package:tom_core_kernel/src/tombase/offline/sync_contract.dart' as prefix21;
+import 'package:tom_core_kernel/src/tombase/preferences/user_preferences_contract.dart' as prefix22;
+import 'package:tom_core_kernel/src/tombase/security/audit_reports_contract.dart' as prefix23;
+import 'package:tom_core_kernel/src/tombase/security/authentication_authorization.dart' as prefix24;
+import 'package:tom_core_kernel/src/tombase/security/oauth_contract.dart' as prefix25;
+import 'package:tom_core_kernel/src/tombase/security/two_factor.dart' as prefix26;
+import 'package:tom_core_kernel/src/tombase/settings/settings_client_authorization.dart' as prefix27;
+import 'package:tom_core_kernel_base/src/tombase/http_connection/file_transfer.dart' as prefix28;
+import 'package:tom_core_kernel_base/src/tombase/observable/tom_observable.dart' as prefix29;
+import 'package:tom_core_kernel_base/src/tombase/observable/tom_observable_enum.dart' as prefix30;
+import 'package:tom_core_kernel_base/src/tombase/observable/tom_observable_objects.dart' as prefix31;
+import 'package:tom_core_kernel_base/src/tombase/reflection/reflection.dart' as prefix32;
+import 'package:tom_core_kernel_base/src/tombase/security/tom_authorization.dart' as prefix33;
 
 // ignore_for_file: camel_case_types
 // ignore_for_file: implementation_imports
@@ -93,15 +74,13 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         {},
         {},
         {
-          r'': (bool b) =>
-              ({id = '', body = ''}) =>
-                  b ? prefix0.AddCommentRequest(body: body, id: id) : null,
+          r'': (bool b) => ({id = '', body = ''}) => b ? prefix0.AddCommentRequest(body: body, id: id) : null
         },
         0,
         0,
         const <int>[],
         const <Object>[prefix32.tomReflector],
-        null,
+        null
       ),
       r.NonGenericClassMirrorImpl<prefix0.AddSubtaskRequest>(
         r'AddSubtaskRequest',
@@ -116,16 +95,13 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         {},
         {},
         {
-          r'': (bool b) =>
-              ({id = '', title = '', done = false}) => b
-              ? prefix0.AddSubtaskRequest(done: done, id: id, title: title)
-              : null,
+          r'': (bool b) => ({id = '', title = '', done = false}) => b ? prefix0.AddSubtaskRequest(done: done, id: id, title: title) : null
         },
         0,
         1,
         const <int>[],
         const <Object>[prefix32.tomReflector],
-        null,
+        null
       ),
       r.NonGenericClassMirrorImpl<prefix1.CreateUserRequest>(
         r'CreateUserRequest',
@@ -140,22 +116,23 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         {},
         {},
         {
-          r'': (bool b) =>
-              ({username = '', password = '', displayName = '', email = ''}) =>
-                  b
-                  ? prefix1.CreateUserRequest(
-                      displayName: displayName,
-                      email: email,
-                      password: password,
-                      username: username,
-                    )
-                  : null,
+          r'': (bool b) => ({
+            username = '',
+            password = '',
+            displayName = '',
+            email = ''
+          }) => b ? prefix1.CreateUserRequest(
+            displayName: displayName,
+            email: email,
+            password: password,
+            username: username
+          ) : null
         },
         1,
         2,
         const <int>[],
         const <Object>[prefix32.tomReflector],
-        null,
+        null
       ),
       r.NonGenericClassMirrorImpl<prefix1.RoleDto>(
         r'RoleDto',
@@ -170,15 +147,13 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         {},
         {},
         {
-          r'': (bool b) =>
-              ({key = '', name = ''}) =>
-                  b ? prefix1.RoleDto(key: key, name: name) : null,
+          r'': (bool b) => ({key = '', name = ''}) => b ? prefix1.RoleDto(key: key, name: name) : null
         },
         1,
         3,
         const <int>[],
         const <Object>[prefix32.tomReflector],
-        null,
+        null
       ),
       r.NonGenericClassMirrorImpl<prefix1.GroupDto>(
         r'GroupDto',
@@ -193,20 +168,17 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         {},
         {},
         {
-          r'': (bool b) =>
-              ({id = '', name = '', memberUserIds}) => b
-              ? prefix1.GroupDto(
-                  id: id,
-                  memberUserIds: memberUserIds,
-                  name: name,
-                )
-              : null,
+          r'': (bool b) => ({id = '', name = '', memberUserIds}) => b ? prefix1.GroupDto(
+            id: id,
+            memberUserIds: memberUserIds,
+            name: name
+          ) : null
         },
         1,
         4,
         const <int>[],
         const <Object>[prefix32.tomReflector],
-        null,
+        null
       ),
       r.NonGenericClassMirrorImpl<prefix1.AssignmentRequest>(
         r'AssignmentRequest',
@@ -221,20 +193,21 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         {},
         {},
         {
-          r'': (bool b) =>
-              ({userId = '', roleKey = '', groupId = ''}) => b
-              ? prefix1.AssignmentRequest(
-                  groupId: groupId,
-                  roleKey: roleKey,
-                  userId: userId,
-                )
-              : null,
+          r'': (bool b) => ({
+            userId = '',
+            roleKey = '',
+            groupId = ''
+          }) => b ? prefix1.AssignmentRequest(
+            groupId: groupId,
+            roleKey: roleKey,
+            userId: userId
+          ) : null
         },
         1,
         5,
         const <int>[],
         const <Object>[prefix32.tomReflector],
-        null,
+        null
       ),
       r.NonGenericClassMirrorImpl<prefix2.EntityIdRequest>(
         r'EntityIdRequest',
@@ -249,14 +222,13 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         {},
         {},
         {
-          r'': (bool b) =>
-              ({id = ''}) => b ? prefix2.EntityIdRequest(id: id) : null,
+          r'': (bool b) => ({id = ''}) => b ? prefix2.EntityIdRequest(id: id) : null
         },
         2,
         6,
         const <int>[],
         const <Object>[prefix32.tomReflector],
-        null,
+        null
       ),
       r.NonGenericClassMirrorImpl<prefix3.FileDescriptorDto>(
         r'FileDescriptorDto',
@@ -265,76 +237,41 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         7,
         const prefix32.TomReflector(),
         const <int>[
-          18,
-          19,
-          20,
-          21,
-          22,
-          23,
-          24,
-          108,
-          109,
-          110,
-          118,
-          119,
-          127,
-          128,
+          18, 19, 20, 21, 22, 23, 24, 108, 109, 110, 118, 119, 127, 128
         ],
         const <int>[
-          110,
-          109,
-          111,
-          112,
-          113,
-          114,
-          115,
-          116,
-          117,
-          118,
-          119,
-          120,
-          121,
-          122,
-          123,
-          124,
-          125,
-          126,
+          110, 109, 111, 112, 113, 114, 115, 116, 117, 118, 119, 120, 121, 122,
+          123, 124, 125, 126
         ],
         const <int>[108],
         17,
         {r'slotOf': () => prefix3.FileDescriptorDto.slotOf},
         {},
         {
-          r'': (bool b) =>
-              ({
-                slot = '',
-                key = '',
-                mediaType = '',
-                byteCount = 0,
-                fileName = '',
-                storedAt = '',
-                digest = '',
-              }) => b
-              ? prefix3.FileDescriptorDto(
-                  byteCount: byteCount,
-                  digest: digest,
-                  fileName: fileName,
-                  key: key,
-                  mediaType: mediaType,
-                  slot: slot,
-                  storedAt: storedAt,
-                )
-              : null,
-          r'fromMetadata': (bool b) =>
-              (slot, metadata) => b
-              ? prefix3.FileDescriptorDto.fromMetadata(slot, metadata)
-              : null,
+          r'': (bool b) => ({
+            slot = '',
+            key = '',
+            mediaType = '',
+            byteCount = 0,
+            fileName = '',
+            storedAt = '',
+            digest = ''
+          }) => b ? prefix3.FileDescriptorDto(
+            byteCount: byteCount,
+            digest: digest,
+            fileName: fileName,
+            key: key,
+            mediaType: mediaType,
+            slot: slot,
+            storedAt: storedAt
+          ) : null,
+          r'fromMetadata': (bool b) => (slot, metadata) => b ? prefix3.FileDescriptorDto.fromMetadata(slot, metadata) : null
         },
         3,
         7,
         const <int>[],
         const <Object>[prefix32.tomReflector],
-        null,
+        null
       ),
       r.NonGenericClassMirrorImpl<prefix4.GradedFieldDto>(
         r'GradedFieldDto',
@@ -349,16 +286,19 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         {r'parseAccess': () => prefix4.GradedFieldDto.parseAccess},
         {},
         {
-          r'': (bool b) =>
-              ({resourceKey = '', access = prefix33.TomAuthState.none}) => b
-              ? prefix4.GradedFieldDto(access: access, resourceKey: resourceKey)
-              : null,
+          r'': (bool b) => ({
+            resourceKey = '',
+            access = prefix33.TomAuthState.none
+          }) => b ? prefix4.GradedFieldDto(
+            access: access,
+            resourceKey: resourceKey
+          ) : null
         },
         4,
         8,
         const <int>[],
         const <Object>[prefix32.tomReflector],
-        null,
+        null
       ),
       r.NonGenericClassMirrorImpl<prefix5.GrantMatrixDto>(
         r'GrantMatrixDto',
@@ -373,17 +313,14 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         {},
         {},
         {
-          r'': (bool b) =>
-              ([grades]) => b ? prefix5.GrantMatrixDto(grades) : null,
-          r'fromGrades': (bool b) =>
-              (gradesByRole) =>
-                  b ? prefix5.GrantMatrixDto.fromGrades(gradesByRole) : null,
+          r'': (bool b) => ([grades]) => b ? prefix5.GrantMatrixDto(grades) : null,
+          r'fromGrades': (bool b) => (gradesByRole) => b ? prefix5.GrantMatrixDto.fromGrades(gradesByRole) : null
         },
         5,
         9,
         const <int>[],
         const <Object>[prefix32.tomReflector],
-        null,
+        null
       ),
       r.NonGenericClassMirrorImpl<prefix6.LoginRequest>(
         r'LoginRequest',
@@ -398,21 +335,23 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         {},
         {},
         {
-          r'': (bool b) =>
-              ({username = '', password = '', app = '', org = ''}) => b
-              ? prefix6.LoginRequest(
-                  app: app,
-                  org: org,
-                  password: password,
-                  username: username,
-                )
-              : null,
+          r'': (bool b) => ({
+            username = '',
+            password = '',
+            app = '',
+            org = ''
+          }) => b ? prefix6.LoginRequest(
+            app: app,
+            org: org,
+            password: password,
+            username: username
+          ) : null
         },
         6,
         10,
         const <int>[],
         const <Object>[prefix32.tomReflector],
-        null,
+        null
       ),
       r.NonGenericClassMirrorImpl<prefix6.SecondFactorRequest>(
         r'SecondFactorRequest',
@@ -427,19 +366,16 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         {},
         {},
         {
-          r'': (bool b) =>
-              ({code = '', challengeToken = ''}) => b
-              ? prefix6.SecondFactorRequest(
-                  challengeToken: challengeToken,
-                  code: code,
-                )
-              : null,
+          r'': (bool b) => ({code = '', challengeToken = ''}) => b ? prefix6.SecondFactorRequest(
+            challengeToken: challengeToken,
+            code: code
+          ) : null
         },
         6,
         11,
         const <int>[],
         const <Object>[prefix32.tomReflector],
-        null,
+        null
       ),
       r.NonGenericClassMirrorImpl<prefix6.TwoFactorEnrolmentRequest>(
         r'TwoFactorEnrolmentRequest',
@@ -454,20 +390,21 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         {},
         {},
         {
-          r'': (bool b) =>
-              ({type = '', code = '', enrolmentToken = ''}) => b
-              ? prefix6.TwoFactorEnrolmentRequest(
-                  code: code,
-                  enrolmentToken: enrolmentToken,
-                  type: type,
-                )
-              : null,
+          r'': (bool b) => ({
+            type = '',
+            code = '',
+            enrolmentToken = ''
+          }) => b ? prefix6.TwoFactorEnrolmentRequest(
+            code: code,
+            enrolmentToken: enrolmentToken,
+            type: type
+          ) : null
         },
         6,
         12,
         const <int>[],
         const <Object>[prefix32.tomReflector],
-        null,
+        null
       ),
       r.NonGenericClassMirrorImpl<prefix6.UserDto>(
         r'UserDto',
@@ -477,56 +414,37 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         const prefix32.TomReflector(),
         const <int>[37, 38, 39, 40, 41, 42, 43, 172, 180, 181, 189, 190],
         const <int>[
-          172,
-          173,
-          174,
-          175,
-          176,
-          177,
-          178,
-          179,
-          180,
-          181,
-          182,
-          183,
-          184,
-          185,
-          186,
-          187,
-          188,
-          189,
+          172, 173, 174, 175, 176, 177, 178, 179, 180, 181, 182, 183, 184, 185,
+          186, 187, 188, 189
         ],
         const <int>[],
         17,
         {},
         {},
         {
-          r'': (bool b) =>
-              ({
-                id = '',
-                username = '',
-                displayName = '',
-                email = '',
-                status,
-                language = '',
-                country = '',
-              }) => b
-              ? prefix6.UserDto(
-                  country: country,
-                  displayName: displayName,
-                  email: email,
-                  id: id,
-                  language: language,
-                  status: status,
-                  username: username,
-                )
-              : null,
+          r'': (bool b) => ({
+            id = '',
+            username = '',
+            displayName = '',
+            email = '',
+            status,
+            language = '',
+            country = ''
+          }) => b ? prefix6.UserDto(
+            country: country,
+            displayName: displayName,
+            email: email,
+            id: id,
+            language: language,
+            status: status,
+            username: username
+          ) : null
         },
         6,
         13,
         const <int>[],
         const <Object>[prefix32.tomReflector],
-        null,
+        null
       ),
       r.NonGenericClassMirrorImpl<prefix6.LoginResult>(
         r'LoginResult',
@@ -536,61 +454,41 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         const prefix32.TomReflector(),
         const <int>[44, 45, 46, 47, 48, 49, 50, 51, 52, 191, 210],
         const <int>[
-          191,
-          192,
-          193,
-          194,
-          195,
-          196,
-          197,
-          198,
-          199,
-          200,
-          201,
-          202,
-          203,
-          204,
-          205,
-          206,
-          207,
-          208,
-          209,
+          191, 192, 193, 194, 195, 196, 197, 198, 199, 200, 201, 202, 203, 204,
+          205, 206, 207, 208, 209
         ],
         const <int>[],
         17,
         {},
         {},
         {
-          r'': (bool b) =>
-              ({
-                user,
-                authToken = '',
-                authzToken = '',
-                expiresAt,
-                requires2FA = false,
-                twoFactorType = '',
-                requires2FAEnrolment = false,
-                availableTwoFactorMethods,
-                twoFactorEnrolmentSkippable = false,
-              }) => b
-              ? prefix6.LoginResult(
-                  authToken: authToken,
-                  authzToken: authzToken,
-                  availableTwoFactorMethods: availableTwoFactorMethods,
-                  expiresAt: expiresAt,
-                  requires2FA: requires2FA,
-                  requires2FAEnrolment: requires2FAEnrolment,
-                  twoFactorEnrolmentSkippable: twoFactorEnrolmentSkippable,
-                  twoFactorType: twoFactorType,
-                  user: user,
-                )
-              : null,
+          r'': (bool b) => ({
+            user,
+            authToken = '',
+            authzToken = '',
+            expiresAt,
+            requires2FA = false,
+            twoFactorType = '',
+            requires2FAEnrolment = false,
+            availableTwoFactorMethods,
+            twoFactorEnrolmentSkippable = false
+          }) => b ? prefix6.LoginResult(
+            authToken: authToken,
+            authzToken: authzToken,
+            availableTwoFactorMethods: availableTwoFactorMethods,
+            expiresAt: expiresAt,
+            requires2FA: requires2FA,
+            requires2FAEnrolment: requires2FAEnrolment,
+            twoFactorEnrolmentSkippable: twoFactorEnrolmentSkippable,
+            twoFactorType: twoFactorType,
+            user: user
+          ) : null
         },
         6,
         14,
         const <int>[],
         const <Object>[prefix32.tomReflector],
-        null,
+        null
       ),
       r.NonGenericClassMirrorImpl<prefix7.ResourceBundleDto>(
         r'ResourceBundleDto',
@@ -605,14 +503,13 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         {},
         {},
         {
-          r'': (bool b) =>
-              ([texts]) => b ? prefix7.ResourceBundleDto(texts) : null,
+          r'': (bool b) => ([texts]) => b ? prefix7.ResourceBundleDto(texts) : null
         },
         7,
         15,
         const <int>[],
         const <Object>[prefix32.tomReflector],
-        null,
+        null
       ),
       r.NonGenericClassMirrorImpl<prefix8.ShareRequest>(
         r'ShareRequest',
@@ -627,27 +524,24 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         {},
         {},
         {
-          r'': (bool b) =>
-              ({
-                resourceType = '',
-                resourceId = '',
-                granteeUserId = '',
-                projectRole = prefix9.ProjectRole.viewer,
-              }) => b
-              ? prefix8.ShareRequest(
-                  granteeUserId: granteeUserId,
-                  projectRole: projectRole,
-                  resourceId: resourceId,
-                  resourceType: resourceType,
-                )
-              : null,
+          r'': (bool b) => ({
+            resourceType = '',
+            resourceId = '',
+            granteeUserId = '',
+            projectRole = prefix9.ProjectRole.viewer
+          }) => b ? prefix8.ShareRequest(
+            granteeUserId: granteeUserId,
+            projectRole: projectRole,
+            resourceId: resourceId,
+            resourceType: resourceType
+          ) : null
         },
         8,
         16,
         const <int>[],
         const <Object>[prefix32.tomReflector],
-        null,
-      ),
+        null
+      )
     ],
     <m.DeclarationMirror>[
       r.VariableMirrorImpl(
@@ -659,7 +553,7 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         17,
         17,
         const <int>[],
-        const [],
+        const []
       ),
       r.VariableMirrorImpl(
         r'body',
@@ -670,7 +564,7 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         17,
         17,
         const <int>[],
-        const [],
+        const []
       ),
       r.VariableMirrorImpl(
         r'id',
@@ -681,7 +575,7 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         17,
         17,
         const <int>[],
-        const [],
+        const []
       ),
       r.VariableMirrorImpl(
         r'title',
@@ -692,7 +586,7 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         17,
         17,
         const <int>[],
-        const [],
+        const []
       ),
       r.VariableMirrorImpl(
         r'done',
@@ -703,7 +597,7 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         18,
         18,
         const <int>[],
-        const [],
+        const []
       ),
       r.VariableMirrorImpl(
         r'username',
@@ -714,7 +608,7 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         17,
         17,
         const <int>[],
-        const [],
+        const []
       ),
       r.VariableMirrorImpl(
         r'password',
@@ -725,7 +619,7 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         17,
         17,
         const <int>[],
-        const [],
+        const []
       ),
       r.VariableMirrorImpl(
         r'displayName',
@@ -736,7 +630,7 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         17,
         17,
         const <int>[],
-        const [],
+        const []
       ),
       r.VariableMirrorImpl(
         r'email',
@@ -747,7 +641,7 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         17,
         17,
         const <int>[],
-        const [],
+        const []
       ),
       r.VariableMirrorImpl(
         r'key',
@@ -758,7 +652,7 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         17,
         17,
         const <int>[],
-        const [],
+        const []
       ),
       r.VariableMirrorImpl(
         r'name',
@@ -769,7 +663,7 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         17,
         17,
         const <int>[],
-        const [],
+        const []
       ),
       r.VariableMirrorImpl(
         r'id',
@@ -780,7 +674,7 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         17,
         17,
         const <int>[],
-        const [],
+        const []
       ),
       r.VariableMirrorImpl(
         r'name',
@@ -791,7 +685,7 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         17,
         17,
         const <int>[],
-        const [],
+        const []
       ),
       r.VariableMirrorImpl(
         r'memberUserIds',
@@ -802,7 +696,7 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         19,
         20,
         const <int>[17],
-        const [],
+        const []
       ),
       r.VariableMirrorImpl(
         r'userId',
@@ -813,7 +707,7 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         17,
         17,
         const <int>[],
-        const [],
+        const []
       ),
       r.VariableMirrorImpl(
         r'roleKey',
@@ -824,7 +718,7 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         17,
         17,
         const <int>[],
-        const [],
+        const []
       ),
       r.VariableMirrorImpl(
         r'groupId',
@@ -835,7 +729,7 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         17,
         17,
         const <int>[],
-        const [],
+        const []
       ),
       r.VariableMirrorImpl(
         r'id',
@@ -846,7 +740,7 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         17,
         17,
         const <int>[],
-        const [],
+        const []
       ),
       r.VariableMirrorImpl(
         r'slot',
@@ -857,7 +751,7 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         17,
         17,
         const <int>[],
-        const [],
+        const []
       ),
       r.VariableMirrorImpl(
         r'key',
@@ -868,7 +762,7 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         17,
         17,
         const <int>[],
-        const [],
+        const []
       ),
       r.VariableMirrorImpl(
         r'mediaType',
@@ -879,7 +773,7 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         17,
         17,
         const <int>[],
-        const [],
+        const []
       ),
       r.VariableMirrorImpl(
         r'byteCount',
@@ -890,7 +784,7 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         21,
         21,
         const <int>[],
-        const [],
+        const []
       ),
       r.VariableMirrorImpl(
         r'fileName',
@@ -901,7 +795,7 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         17,
         17,
         const <int>[],
-        const [],
+        const []
       ),
       r.VariableMirrorImpl(
         r'storedAt',
@@ -912,7 +806,7 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         17,
         17,
         const <int>[],
-        const [],
+        const []
       ),
       r.VariableMirrorImpl(
         r'digest',
@@ -923,7 +817,7 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         17,
         17,
         const <int>[],
-        const [],
+        const []
       ),
       r.VariableMirrorImpl(
         r'resourceKey',
@@ -934,7 +828,7 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         17,
         17,
         const <int>[],
-        const [],
+        const []
       ),
       r.VariableMirrorImpl(
         r'access',
@@ -945,7 +839,7 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         17,
         17,
         const <int>[],
-        const [],
+        const []
       ),
       r.VariableMirrorImpl(
         r'matrix',
@@ -956,7 +850,7 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         22,
         23,
         const <int>[17, 24],
-        const [],
+        const []
       ),
       r.VariableMirrorImpl(
         r'username',
@@ -967,7 +861,7 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         17,
         17,
         const <int>[],
-        const [],
+        const []
       ),
       r.VariableMirrorImpl(
         r'password',
@@ -978,7 +872,7 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         17,
         17,
         const <int>[],
-        const [],
+        const []
       ),
       r.VariableMirrorImpl(
         r'app',
@@ -989,7 +883,7 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         17,
         17,
         const <int>[],
-        const [],
+        const []
       ),
       r.VariableMirrorImpl(
         r'org',
@@ -1000,7 +894,7 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         17,
         17,
         const <int>[],
-        const [],
+        const []
       ),
       r.VariableMirrorImpl(
         r'code',
@@ -1011,7 +905,7 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         17,
         17,
         const <int>[],
-        const [],
+        const []
       ),
       r.VariableMirrorImpl(
         r'challengeToken',
@@ -1022,7 +916,7 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         17,
         17,
         const <int>[],
-        const [],
+        const []
       ),
       r.VariableMirrorImpl(
         r'type',
@@ -1033,7 +927,7 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         17,
         17,
         const <int>[],
-        const [],
+        const []
       ),
       r.VariableMirrorImpl(
         r'code',
@@ -1044,7 +938,7 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         17,
         17,
         const <int>[],
-        const [],
+        const []
       ),
       r.VariableMirrorImpl(
         r'enrolmentToken',
@@ -1055,7 +949,7 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         17,
         17,
         const <int>[],
-        const [],
+        const []
       ),
       r.VariableMirrorImpl(
         r'id',
@@ -1066,7 +960,7 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         17,
         17,
         const <int>[],
-        const [],
+        const []
       ),
       r.VariableMirrorImpl(
         r'username',
@@ -1077,7 +971,7 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         17,
         17,
         const <int>[],
-        const [],
+        const []
       ),
       r.VariableMirrorImpl(
         r'displayName',
@@ -1088,7 +982,7 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         17,
         17,
         const <int>[],
-        const [],
+        const []
       ),
       r.VariableMirrorImpl(
         r'email',
@@ -1099,7 +993,7 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         17,
         17,
         const <int>[],
-        const [],
+        const []
       ),
       r.VariableMirrorImpl(
         r'status',
@@ -1110,7 +1004,7 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         17,
         17,
         const <int>[],
-        const [],
+        const []
       ),
       r.VariableMirrorImpl(
         r'language',
@@ -1121,7 +1015,7 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         17,
         17,
         const <int>[],
-        const [],
+        const []
       ),
       r.VariableMirrorImpl(
         r'country',
@@ -1132,7 +1026,7 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         17,
         17,
         const <int>[],
-        const [],
+        const []
       ),
       r.VariableMirrorImpl(
         r'user',
@@ -1143,7 +1037,7 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         13,
         13,
         const <int>[],
-        const [],
+        const []
       ),
       r.VariableMirrorImpl(
         r'authToken',
@@ -1154,7 +1048,7 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         17,
         17,
         const <int>[],
-        const [],
+        const []
       ),
       r.VariableMirrorImpl(
         r'authzToken',
@@ -1165,7 +1059,7 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         17,
         17,
         const <int>[],
-        const [],
+        const []
       ),
       r.VariableMirrorImpl(
         r'expiresAt',
@@ -1176,7 +1070,7 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         25,
         25,
         const <int>[],
-        const [],
+        const []
       ),
       r.VariableMirrorImpl(
         r'requires2FA',
@@ -1187,7 +1081,7 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         18,
         18,
         const <int>[],
-        const [],
+        const []
       ),
       r.VariableMirrorImpl(
         r'twoFactorType',
@@ -1198,7 +1092,7 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         17,
         17,
         const <int>[],
-        const [],
+        const []
       ),
       r.VariableMirrorImpl(
         r'requires2FAEnrolment',
@@ -1209,7 +1103,7 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         18,
         18,
         const <int>[],
-        const [],
+        const []
       ),
       r.VariableMirrorImpl(
         r'availableTwoFactorMethods',
@@ -1220,7 +1114,7 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         26,
         27,
         const <int>[28],
-        const [],
+        const []
       ),
       r.VariableMirrorImpl(
         r'twoFactorEnrolmentSkippable',
@@ -1231,7 +1125,7 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         18,
         18,
         const <int>[],
-        const [],
+        const []
       ),
       r.VariableMirrorImpl(
         r'texts',
@@ -1242,7 +1136,7 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         22,
         23,
         const <int>[17, 24],
-        const [],
+        const []
       ),
       r.VariableMirrorImpl(
         r'resourceType',
@@ -1253,7 +1147,7 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         17,
         17,
         const <int>[],
-        const [],
+        const []
       ),
       r.VariableMirrorImpl(
         r'resourceId',
@@ -1264,7 +1158,7 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         17,
         17,
         const <int>[],
-        const [],
+        const []
       ),
       r.VariableMirrorImpl(
         r'granteeUserId',
@@ -1275,7 +1169,7 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         17,
         17,
         const <int>[],
-        const [],
+        const []
       ),
       r.VariableMirrorImpl(
         r'projectRole',
@@ -1286,7 +1180,7 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         17,
         17,
         const <int>[],
-        const [],
+        const []
       ),
       r.MethodMirrorImpl(
         r'toString',
@@ -1298,7 +1192,7 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         const <int>[],
         const <int>[],
         const prefix32.TomReflector(),
-        const <Object>[override],
+        const <Object>[override]
       ),
       r.ImplicitGetterMirrorImpl(const prefix32.TomReflector(), 0, 59),
       r.ImplicitGetterMirrorImpl(const prefix32.TomReflector(), 1, 60),
@@ -1314,7 +1208,7 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         const <int>[],
         const <int>[0, 1],
         const prefix32.TomReflector(),
-        const [],
+        const []
       ),
       r.MethodMirrorImpl(
         r'toString',
@@ -1326,7 +1220,7 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         const <int>[],
         const <int>[],
         const prefix32.TomReflector(),
-        const <Object>[override],
+        const <Object>[override]
       ),
       r.ImplicitGetterMirrorImpl(const prefix32.TomReflector(), 2, 65),
       r.ImplicitGetterMirrorImpl(const prefix32.TomReflector(), 3, 66),
@@ -1344,7 +1238,7 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         const <int>[],
         const <int>[4, 5, 6],
         const prefix32.TomReflector(),
-        const [],
+        const []
       ),
       r.MethodMirrorImpl(
         r'toString',
@@ -1356,7 +1250,7 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         const <int>[],
         const <int>[],
         const prefix32.TomReflector(),
-        const <Object>[override],
+        const <Object>[override]
       ),
       r.ImplicitGetterMirrorImpl(const prefix32.TomReflector(), 5, 73),
       r.ImplicitGetterMirrorImpl(const prefix32.TomReflector(), 6, 74),
@@ -1376,7 +1270,7 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         const <int>[],
         const <int>[10, 11, 12, 13],
         const prefix32.TomReflector(),
-        const [],
+        const []
       ),
       r.MethodMirrorImpl(
         r'toString',
@@ -1388,7 +1282,7 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         const <int>[],
         const <int>[],
         const prefix32.TomReflector(),
-        const <Object>[override],
+        const <Object>[override]
       ),
       r.ImplicitGetterMirrorImpl(const prefix32.TomReflector(), 9, 83),
       r.ImplicitGetterMirrorImpl(const prefix32.TomReflector(), 10, 84),
@@ -1404,7 +1298,7 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         const <int>[],
         const <int>[18, 19],
         const prefix32.TomReflector(),
-        const [],
+        const []
       ),
       r.MethodMirrorImpl(
         r'toString',
@@ -1416,7 +1310,7 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         const <int>[],
         const <int>[],
         const prefix32.TomReflector(),
-        const <Object>[override],
+        const <Object>[override]
       ),
       r.ImplicitGetterMirrorImpl(const prefix32.TomReflector(), 11, 89),
       r.ImplicitGetterMirrorImpl(const prefix32.TomReflector(), 12, 90),
@@ -1434,7 +1328,7 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         const <int>[],
         const <int>[22, 23, 24],
         const prefix32.TomReflector(),
-        const [],
+        const []
       ),
       r.MethodMirrorImpl(
         r'toString',
@@ -1446,7 +1340,7 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         const <int>[],
         const <int>[],
         const prefix32.TomReflector(),
-        const <Object>[override],
+        const <Object>[override]
       ),
       r.ImplicitGetterMirrorImpl(const prefix32.TomReflector(), 14, 97),
       r.ImplicitGetterMirrorImpl(const prefix32.TomReflector(), 15, 98),
@@ -1464,7 +1358,7 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         const <int>[],
         const <int>[28, 29, 30],
         const prefix32.TomReflector(),
-        const [],
+        const []
       ),
       r.MethodMirrorImpl(
         r'toString',
@@ -1476,7 +1370,7 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         const <int>[],
         const <int>[],
         const prefix32.TomReflector(),
-        const <Object>[override],
+        const <Object>[override]
       ),
       r.ImplicitGetterMirrorImpl(const prefix32.TomReflector(), 17, 105),
       r.ImplicitSetterMirrorImpl(const prefix32.TomReflector(), 17, 106),
@@ -1490,7 +1384,7 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         const <int>[],
         const <int>[34],
         const prefix32.TomReflector(),
-        const [],
+        const []
       ),
       r.MethodMirrorImpl(
         r'slotOf',
@@ -1502,7 +1396,7 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         const <int>[],
         const <int>[36, 37, 38],
         const prefix32.TomReflector(),
-        const [],
+        const []
       ),
       r.MethodMirrorImpl(
         r'toMetadata',
@@ -1514,7 +1408,7 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         const <int>[],
         const <int>[],
         const prefix32.TomReflector(),
-        const [],
+        const []
       ),
       r.MethodMirrorImpl(
         r'toString',
@@ -1526,7 +1420,7 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         const <int>[],
         const <int>[],
         const prefix32.TomReflector(),
-        const <Object>[override],
+        const <Object>[override]
       ),
       r.ImplicitGetterMirrorImpl(const prefix32.TomReflector(), 18, 111),
       r.ImplicitGetterMirrorImpl(const prefix32.TomReflector(), 19, 112),
@@ -1545,7 +1439,7 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         const <int>[],
         const <int>[],
         const prefix32.TomReflector(),
-        const [],
+        const []
       ),
       r.MethodMirrorImpl(
         r'hasFile',
@@ -1557,7 +1451,7 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         const <int>[],
         const <int>[],
         const prefix32.TomReflector(),
-        const [],
+        const []
       ),
       r.ImplicitSetterMirrorImpl(const prefix32.TomReflector(), 18, 120),
       r.ImplicitSetterMirrorImpl(const prefix32.TomReflector(), 19, 121),
@@ -1576,7 +1470,7 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         const <int>[],
         const <int>[39, 40, 41, 42, 43, 44, 45],
         const prefix32.TomReflector(),
-        const [],
+        const []
       ),
       r.MethodMirrorImpl(
         r'fromMetadata',
@@ -1588,7 +1482,7 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         const <int>[],
         const <int>[46, 47],
         const prefix32.TomReflector(),
-        const [],
+        const []
       ),
       r.MethodMirrorImpl(
         r'parseAccess',
@@ -1600,7 +1494,7 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         const <int>[],
         const <int>[55, 56],
         const prefix32.TomReflector(),
-        const [],
+        const []
       ),
       r.MethodMirrorImpl(
         r'toString',
@@ -1612,7 +1506,7 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         const <int>[],
         const <int>[],
         const prefix32.TomReflector(),
-        const <Object>[override],
+        const <Object>[override]
       ),
       r.ImplicitGetterMirrorImpl(const prefix32.TomReflector(), 25, 131),
       r.ImplicitGetterMirrorImpl(const prefix32.TomReflector(), 26, 132),
@@ -1626,7 +1520,7 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         const <int>[],
         const <int>[],
         const prefix32.TomReflector(),
-        const [],
+        const []
       ),
       r.ImplicitSetterMirrorImpl(const prefix32.TomReflector(), 25, 134),
       r.ImplicitSetterMirrorImpl(const prefix32.TomReflector(), 26, 135),
@@ -1640,7 +1534,7 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         const <int>[],
         const <int>[61],
         const prefix32.TomReflector(),
-        const [],
+        const []
       ),
       r.MethodMirrorImpl(
         r'',
@@ -1652,7 +1546,7 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         const <int>[],
         const <int>[57, 58],
         const prefix32.TomReflector(),
-        const [],
+        const []
       ),
       r.MethodMirrorImpl(
         r'accessFor',
@@ -1664,7 +1558,7 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         const <int>[],
         const <int>[62, 63],
         const prefix32.TomReflector(),
-        const [],
+        const []
       ),
       r.MethodMirrorImpl(
         r'gradeMapFor',
@@ -1676,7 +1570,7 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         const <int>[17, 31],
         const <int>[64],
         const prefix32.TomReflector(),
-        const [],
+        const []
       ),
       r.MethodMirrorImpl(
         r'gradesFor',
@@ -1688,7 +1582,7 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         const <int>[8],
         const <int>[65],
         const prefix32.TomReflector(),
-        const [],
+        const []
       ),
       r.MethodMirrorImpl(
         r'withAccess',
@@ -1700,7 +1594,7 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         const <int>[],
         const <int>[66, 67, 68],
         const prefix32.TomReflector(),
-        const [],
+        const []
       ),
       r.MethodMirrorImpl(
         r'toString',
@@ -1712,7 +1606,7 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         const <int>[],
         const <int>[],
         const prefix32.TomReflector(),
-        const <Object>[override],
+        const <Object>[override]
       ),
       r.ImplicitGetterMirrorImpl(const prefix32.TomReflector(), 27, 143),
       r.MethodMirrorImpl(
@@ -1725,7 +1619,7 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         const <int>[17],
         const <int>[],
         const prefix32.TomReflector(),
-        const [],
+        const []
       ),
       r.ImplicitSetterMirrorImpl(const prefix32.TomReflector(), 27, 145),
       r.MethodMirrorImpl(
@@ -1738,7 +1632,7 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         const <int>[],
         const <int>[69],
         const prefix32.TomReflector(),
-        const [],
+        const []
       ),
       r.MethodMirrorImpl(
         r'fromGrades',
@@ -1750,7 +1644,7 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         const <int>[],
         const <int>[70],
         const prefix32.TomReflector(),
-        const [],
+        const []
       ),
       r.MethodMirrorImpl(
         r'toString',
@@ -1762,7 +1656,7 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         const <int>[],
         const <int>[],
         const prefix32.TomReflector(),
-        const <Object>[override],
+        const <Object>[override]
       ),
       r.ImplicitGetterMirrorImpl(const prefix32.TomReflector(), 28, 149),
       r.ImplicitGetterMirrorImpl(const prefix32.TomReflector(), 29, 150),
@@ -1782,7 +1676,7 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         const <int>[],
         const <int>[72, 73, 74, 75],
         const prefix32.TomReflector(),
-        const [],
+        const []
       ),
       r.MethodMirrorImpl(
         r'toString',
@@ -1794,7 +1688,7 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         const <int>[],
         const <int>[],
         const prefix32.TomReflector(),
-        const <Object>[override],
+        const <Object>[override]
       ),
       r.ImplicitGetterMirrorImpl(const prefix32.TomReflector(), 32, 159),
       r.ImplicitGetterMirrorImpl(const prefix32.TomReflector(), 33, 160),
@@ -1810,7 +1704,7 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         const <int>[],
         const <int>[80, 81],
         const prefix32.TomReflector(),
-        const [],
+        const []
       ),
       r.MethodMirrorImpl(
         r'toString',
@@ -1822,7 +1716,7 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         const <int>[],
         const <int>[],
         const prefix32.TomReflector(),
-        const <Object>[override],
+        const <Object>[override]
       ),
       r.ImplicitGetterMirrorImpl(const prefix32.TomReflector(), 34, 165),
       r.ImplicitGetterMirrorImpl(const prefix32.TomReflector(), 35, 166),
@@ -1840,7 +1734,7 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         const <int>[],
         const <int>[84, 85, 86],
         const prefix32.TomReflector(),
-        const [],
+        const []
       ),
       r.MethodMirrorImpl(
         r'toString',
@@ -1852,7 +1746,7 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         const <int>[],
         const <int>[],
         const prefix32.TomReflector(),
-        const <Object>[override],
+        const <Object>[override]
       ),
       r.ImplicitGetterMirrorImpl(const prefix32.TomReflector(), 37, 173),
       r.ImplicitGetterMirrorImpl(const prefix32.TomReflector(), 38, 174),
@@ -1871,7 +1765,7 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         const <int>[],
         const <int>[],
         const prefix32.TomReflector(),
-        const [],
+        const []
       ),
       r.MethodMirrorImpl(
         r'statusValue',
@@ -1883,7 +1777,7 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         const <int>[],
         const <int>[],
         const prefix32.TomReflector(),
-        const [],
+        const []
       ),
       r.ImplicitSetterMirrorImpl(const prefix32.TomReflector(), 37, 182),
       r.ImplicitSetterMirrorImpl(const prefix32.TomReflector(), 38, 183),
@@ -1902,7 +1796,7 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         const <int>[],
         const <int>[104],
         const prefix32.TomReflector(),
-        const [],
+        const []
       ),
       r.MethodMirrorImpl(
         r'',
@@ -1914,7 +1808,7 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         const <int>[],
         const <int>[90, 91, 92, 93, 94, 95, 96],
         const prefix32.TomReflector(),
-        const [],
+        const []
       ),
       r.MethodMirrorImpl(
         r'toString',
@@ -1926,7 +1820,7 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         const <int>[],
         const <int>[],
         const prefix32.TomReflector(),
-        const <Object>[override],
+        const <Object>[override]
       ),
       r.ImplicitGetterMirrorImpl(const prefix32.TomReflector(), 44, 192),
       r.ImplicitGetterMirrorImpl(const prefix32.TomReflector(), 45, 193),
@@ -1956,7 +1850,7 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         const <int>[],
         const <int>[105, 106, 107, 108, 109, 110, 111, 112, 113],
         const prefix32.TomReflector(),
-        const [],
+        const []
       ),
       r.MethodMirrorImpl(
         r'toString',
@@ -1968,7 +1862,7 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         const <int>[],
         const <int>[],
         const prefix32.TomReflector(),
-        const <Object>[override],
+        const <Object>[override]
       ),
       r.ImplicitGetterMirrorImpl(const prefix32.TomReflector(), 53, 212),
       r.ImplicitSetterMirrorImpl(const prefix32.TomReflector(), 53, 213),
@@ -1982,7 +1876,7 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         const <int>[],
         const <int>[123],
         const prefix32.TomReflector(),
-        const [],
+        const []
       ),
       r.MethodMirrorImpl(
         r'toString',
@@ -1994,7 +1888,7 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         const <int>[],
         const <int>[],
         const prefix32.TomReflector(),
-        const <Object>[override],
+        const <Object>[override]
       ),
       r.ImplicitGetterMirrorImpl(const prefix32.TomReflector(), 54, 216),
       r.ImplicitGetterMirrorImpl(const prefix32.TomReflector(), 55, 217),
@@ -2010,7 +1904,7 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         const <int>[],
         const <int>[],
         const prefix32.TomReflector(),
-        const [],
+        const []
       ),
       r.ImplicitSetterMirrorImpl(const prefix32.TomReflector(), 54, 221),
       r.ImplicitSetterMirrorImpl(const prefix32.TomReflector(), 55, 222),
@@ -2026,7 +1920,7 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         const <int>[],
         const <int>[133],
         const prefix32.TomReflector(),
-        const [],
+        const []
       ),
       r.MethodMirrorImpl(
         r'',
@@ -2038,8 +1932,8 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         const <int>[],
         const <int>[125, 126, 127, 128],
         const prefix32.TomReflector(),
-        const [],
-      ),
+        const []
+      )
     ],
     <m.ParameterMirror>[
       r.ParameterMirrorImpl(
@@ -2053,7 +1947,7 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         const <int>[],
         const [],
         '',
-        #id,
+        #id
       ),
       r.ParameterMirrorImpl(
         r'body',
@@ -2066,7 +1960,7 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         const <int>[],
         const [],
         '',
-        #body,
+        #body
       ),
       r.ParameterMirrorImpl(
         r'value',
@@ -2079,7 +1973,7 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         const <int>[],
         const [],
         null,
-        null,
+        null
       ),
       r.ParameterMirrorImpl(
         r'value',
@@ -2092,7 +1986,7 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         const <int>[],
         const [],
         null,
-        null,
+        null
       ),
       r.ParameterMirrorImpl(
         r'id',
@@ -2105,7 +1999,7 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         const <int>[],
         const [],
         '',
-        #id,
+        #id
       ),
       r.ParameterMirrorImpl(
         r'title',
@@ -2118,7 +2012,7 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         const <int>[],
         const [],
         '',
-        #title,
+        #title
       ),
       r.ParameterMirrorImpl(
         r'done',
@@ -2131,7 +2025,7 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         const <int>[],
         const [],
         false,
-        #done,
+        #done
       ),
       r.ParameterMirrorImpl(
         r'value',
@@ -2144,7 +2038,7 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         const <int>[],
         const [],
         null,
-        null,
+        null
       ),
       r.ParameterMirrorImpl(
         r'value',
@@ -2157,7 +2051,7 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         const <int>[],
         const [],
         null,
-        null,
+        null
       ),
       r.ParameterMirrorImpl(
         r'value',
@@ -2170,7 +2064,7 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         const <int>[],
         const [],
         null,
-        null,
+        null
       ),
       r.ParameterMirrorImpl(
         r'username',
@@ -2183,7 +2077,7 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         const <int>[],
         const [],
         '',
-        #username,
+        #username
       ),
       r.ParameterMirrorImpl(
         r'password',
@@ -2196,7 +2090,7 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         const <int>[],
         const [],
         '',
-        #password,
+        #password
       ),
       r.ParameterMirrorImpl(
         r'displayName',
@@ -2209,7 +2103,7 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         const <int>[],
         const [],
         '',
-        #displayName,
+        #displayName
       ),
       r.ParameterMirrorImpl(
         r'email',
@@ -2222,7 +2116,7 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         const <int>[],
         const [],
         '',
-        #email,
+        #email
       ),
       r.ParameterMirrorImpl(
         r'value',
@@ -2235,7 +2129,7 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         const <int>[],
         const [],
         null,
-        null,
+        null
       ),
       r.ParameterMirrorImpl(
         r'value',
@@ -2248,7 +2142,7 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         const <int>[],
         const [],
         null,
-        null,
+        null
       ),
       r.ParameterMirrorImpl(
         r'value',
@@ -2261,7 +2155,7 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         const <int>[],
         const [],
         null,
-        null,
+        null
       ),
       r.ParameterMirrorImpl(
         r'value',
@@ -2274,7 +2168,7 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         const <int>[],
         const [],
         null,
-        null,
+        null
       ),
       r.ParameterMirrorImpl(
         r'key',
@@ -2287,7 +2181,7 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         const <int>[],
         const [],
         '',
-        #key,
+        #key
       ),
       r.ParameterMirrorImpl(
         r'name',
@@ -2300,7 +2194,7 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         const <int>[],
         const [],
         '',
-        #name,
+        #name
       ),
       r.ParameterMirrorImpl(
         r'value',
@@ -2313,7 +2207,7 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         const <int>[],
         const [],
         null,
-        null,
+        null
       ),
       r.ParameterMirrorImpl(
         r'value',
@@ -2326,7 +2220,7 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         const <int>[],
         const [],
         null,
-        null,
+        null
       ),
       r.ParameterMirrorImpl(
         r'id',
@@ -2339,7 +2233,7 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         const <int>[],
         const [],
         '',
-        #id,
+        #id
       ),
       r.ParameterMirrorImpl(
         r'name',
@@ -2352,7 +2246,7 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         const <int>[],
         const [],
         '',
-        #name,
+        #name
       ),
       r.ParameterMirrorImpl(
         r'memberUserIds',
@@ -2365,7 +2259,7 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         const <int>[17],
         const [],
         null,
-        #memberUserIds,
+        #memberUserIds
       ),
       r.ParameterMirrorImpl(
         r'value',
@@ -2378,7 +2272,7 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         const <int>[],
         const [],
         null,
-        null,
+        null
       ),
       r.ParameterMirrorImpl(
         r'value',
@@ -2391,7 +2285,7 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         const <int>[],
         const [],
         null,
-        null,
+        null
       ),
       r.ParameterMirrorImpl(
         r'value',
@@ -2404,7 +2298,7 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         const <int>[17],
         const [],
         null,
-        null,
+        null
       ),
       r.ParameterMirrorImpl(
         r'userId',
@@ -2417,7 +2311,7 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         const <int>[],
         const [],
         '',
-        #userId,
+        #userId
       ),
       r.ParameterMirrorImpl(
         r'roleKey',
@@ -2430,7 +2324,7 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         const <int>[],
         const [],
         '',
-        #roleKey,
+        #roleKey
       ),
       r.ParameterMirrorImpl(
         r'groupId',
@@ -2443,7 +2337,7 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         const <int>[],
         const [],
         '',
-        #groupId,
+        #groupId
       ),
       r.ParameterMirrorImpl(
         r'value',
@@ -2456,7 +2350,7 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         const <int>[],
         const [],
         null,
-        null,
+        null
       ),
       r.ParameterMirrorImpl(
         r'value',
@@ -2469,7 +2363,7 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         const <int>[],
         const [],
         null,
-        null,
+        null
       ),
       r.ParameterMirrorImpl(
         r'value',
@@ -2482,7 +2376,7 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         const <int>[],
         const [],
         null,
-        null,
+        null
       ),
       r.ParameterMirrorImpl(
         r'id',
@@ -2495,7 +2389,7 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         const <int>[],
         const [],
         '',
-        #id,
+        #id
       ),
       r.ParameterMirrorImpl(
         r'value',
@@ -2508,7 +2402,7 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         const <int>[],
         const [],
         null,
-        null,
+        null
       ),
       r.ParameterMirrorImpl(
         r'table',
@@ -2521,7 +2415,7 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         const <int>[],
         const [],
         null,
-        null,
+        null
       ),
       r.ParameterMirrorImpl(
         r'id',
@@ -2534,7 +2428,7 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         const <int>[],
         const [],
         null,
-        null,
+        null
       ),
       r.ParameterMirrorImpl(
         r'column',
@@ -2547,7 +2441,7 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         const <int>[],
         const [],
         null,
-        null,
+        null
       ),
       r.ParameterMirrorImpl(
         r'slot',
@@ -2560,7 +2454,7 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         const <int>[],
         const [],
         '',
-        #slot,
+        #slot
       ),
       r.ParameterMirrorImpl(
         r'key',
@@ -2573,7 +2467,7 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         const <int>[],
         const [],
         '',
-        #key,
+        #key
       ),
       r.ParameterMirrorImpl(
         r'mediaType',
@@ -2586,7 +2480,7 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         const <int>[],
         const [],
         '',
-        #mediaType,
+        #mediaType
       ),
       r.ParameterMirrorImpl(
         r'byteCount',
@@ -2599,7 +2493,7 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         const <int>[],
         const [],
         0,
-        #byteCount,
+        #byteCount
       ),
       r.ParameterMirrorImpl(
         r'fileName',
@@ -2612,7 +2506,7 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         const <int>[],
         const [],
         '',
-        #fileName,
+        #fileName
       ),
       r.ParameterMirrorImpl(
         r'storedAt',
@@ -2625,7 +2519,7 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         const <int>[],
         const [],
         '',
-        #storedAt,
+        #storedAt
       ),
       r.ParameterMirrorImpl(
         r'digest',
@@ -2638,7 +2532,7 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         const <int>[],
         const [],
         '',
-        #digest,
+        #digest
       ),
       r.ParameterMirrorImpl(
         r'slot',
@@ -2651,7 +2545,7 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         const <int>[],
         const [],
         null,
-        null,
+        null
       ),
       r.ParameterMirrorImpl(
         r'metadata',
@@ -2664,7 +2558,7 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         const <int>[],
         const [],
         null,
-        null,
+        null
       ),
       r.ParameterMirrorImpl(
         r'value',
@@ -2677,7 +2571,7 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         const <int>[],
         const [],
         null,
-        null,
+        null
       ),
       r.ParameterMirrorImpl(
         r'value',
@@ -2690,7 +2584,7 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         const <int>[],
         const [],
         null,
-        null,
+        null
       ),
       r.ParameterMirrorImpl(
         r'value',
@@ -2703,7 +2597,7 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         const <int>[],
         const [],
         null,
-        null,
+        null
       ),
       r.ParameterMirrorImpl(
         r'value',
@@ -2716,7 +2610,7 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         const <int>[],
         const [],
         null,
-        null,
+        null
       ),
       r.ParameterMirrorImpl(
         r'value',
@@ -2729,7 +2623,7 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         const <int>[],
         const [],
         null,
-        null,
+        null
       ),
       r.ParameterMirrorImpl(
         r'value',
@@ -2742,7 +2636,7 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         const <int>[],
         const [],
         null,
-        null,
+        null
       ),
       r.ParameterMirrorImpl(
         r'value',
@@ -2755,7 +2649,7 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         const <int>[],
         const [],
         null,
-        null,
+        null
       ),
       r.ParameterMirrorImpl(
         r'token',
@@ -2768,7 +2662,7 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         const <int>[],
         const [],
         null,
-        null,
+        null
       ),
       r.ParameterMirrorImpl(
         r'orElse',
@@ -2781,7 +2675,7 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         const <int>[],
         const [],
         prefix33.TomAuthState.none,
-        #orElse,
+        #orElse
       ),
       r.ParameterMirrorImpl(
         r'resourceKey',
@@ -2794,7 +2688,7 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         const <int>[],
         const [],
         '',
-        #resourceKey,
+        #resourceKey
       ),
       r.ParameterMirrorImpl(
         r'access',
@@ -2807,7 +2701,7 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         const <int>[],
         const [],
         prefix33.TomAuthState.none,
-        #access,
+        #access
       ),
       r.ParameterMirrorImpl(
         r'value',
@@ -2820,7 +2714,7 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         const <int>[],
         const [],
         null,
-        null,
+        null
       ),
       r.ParameterMirrorImpl(
         r'value',
@@ -2833,7 +2727,7 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         const <int>[],
         const [],
         null,
-        null,
+        null
       ),
       r.ParameterMirrorImpl(
         r'value',
@@ -2846,7 +2740,7 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         const <int>[],
         const [],
         null,
-        null,
+        null
       ),
       r.ParameterMirrorImpl(
         r'role',
@@ -2859,7 +2753,7 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         const <int>[],
         const [],
         null,
-        null,
+        null
       ),
       r.ParameterMirrorImpl(
         r'resourceKey',
@@ -2872,7 +2766,7 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         const <int>[],
         const [],
         null,
-        null,
+        null
       ),
       r.ParameterMirrorImpl(
         r'role',
@@ -2885,7 +2779,7 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         const <int>[],
         const [],
         null,
-        null,
+        null
       ),
       r.ParameterMirrorImpl(
         r'role',
@@ -2898,7 +2792,7 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         const <int>[],
         const [],
         null,
-        null,
+        null
       ),
       r.ParameterMirrorImpl(
         r'role',
@@ -2911,7 +2805,7 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         const <int>[],
         const [],
         null,
-        null,
+        null
       ),
       r.ParameterMirrorImpl(
         r'resourceKey',
@@ -2924,7 +2818,7 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         const <int>[],
         const [],
         null,
-        null,
+        null
       ),
       r.ParameterMirrorImpl(
         r'access',
@@ -2937,7 +2831,7 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         const <int>[],
         const [],
         null,
-        null,
+        null
       ),
       r.ParameterMirrorImpl(
         r'grades',
@@ -2950,7 +2844,7 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         const <int>[17, 33],
         const [],
         null,
-        null,
+        null
       ),
       r.ParameterMirrorImpl(
         r'gradesByRole',
@@ -2963,7 +2857,7 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         const <int>[17, 35],
         const [],
         null,
-        null,
+        null
       ),
       r.ParameterMirrorImpl(
         r'value',
@@ -2976,7 +2870,7 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         const <int>[17, 24],
         const [],
         null,
-        null,
+        null
       ),
       r.ParameterMirrorImpl(
         r'username',
@@ -2989,7 +2883,7 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         const <int>[],
         const [],
         '',
-        #username,
+        #username
       ),
       r.ParameterMirrorImpl(
         r'password',
@@ -3002,7 +2896,7 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         const <int>[],
         const [],
         '',
-        #password,
+        #password
       ),
       r.ParameterMirrorImpl(
         r'app',
@@ -3015,7 +2909,7 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         const <int>[],
         const [],
         '',
-        #app,
+        #app
       ),
       r.ParameterMirrorImpl(
         r'org',
@@ -3028,7 +2922,7 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         const <int>[],
         const [],
         '',
-        #org,
+        #org
       ),
       r.ParameterMirrorImpl(
         r'value',
@@ -3041,7 +2935,7 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         const <int>[],
         const [],
         null,
-        null,
+        null
       ),
       r.ParameterMirrorImpl(
         r'value',
@@ -3054,7 +2948,7 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         const <int>[],
         const [],
         null,
-        null,
+        null
       ),
       r.ParameterMirrorImpl(
         r'value',
@@ -3067,7 +2961,7 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         const <int>[],
         const [],
         null,
-        null,
+        null
       ),
       r.ParameterMirrorImpl(
         r'value',
@@ -3080,7 +2974,7 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         const <int>[],
         const [],
         null,
-        null,
+        null
       ),
       r.ParameterMirrorImpl(
         r'code',
@@ -3093,7 +2987,7 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         const <int>[],
         const [],
         '',
-        #code,
+        #code
       ),
       r.ParameterMirrorImpl(
         r'challengeToken',
@@ -3106,7 +3000,7 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         const <int>[],
         const [],
         '',
-        #challengeToken,
+        #challengeToken
       ),
       r.ParameterMirrorImpl(
         r'value',
@@ -3119,7 +3013,7 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         const <int>[],
         const [],
         null,
-        null,
+        null
       ),
       r.ParameterMirrorImpl(
         r'value',
@@ -3132,7 +3026,7 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         const <int>[],
         const [],
         null,
-        null,
+        null
       ),
       r.ParameterMirrorImpl(
         r'type',
@@ -3145,7 +3039,7 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         const <int>[],
         const [],
         '',
-        #type,
+        #type
       ),
       r.ParameterMirrorImpl(
         r'code',
@@ -3158,7 +3052,7 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         const <int>[],
         const [],
         '',
-        #code,
+        #code
       ),
       r.ParameterMirrorImpl(
         r'enrolmentToken',
@@ -3171,7 +3065,7 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         const <int>[],
         const [],
         '',
-        #enrolmentToken,
+        #enrolmentToken
       ),
       r.ParameterMirrorImpl(
         r'value',
@@ -3184,7 +3078,7 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         const <int>[],
         const [],
         null,
-        null,
+        null
       ),
       r.ParameterMirrorImpl(
         r'value',
@@ -3197,7 +3091,7 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         const <int>[],
         const [],
         null,
-        null,
+        null
       ),
       r.ParameterMirrorImpl(
         r'value',
@@ -3210,7 +3104,7 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         const <int>[],
         const [],
         null,
-        null,
+        null
       ),
       r.ParameterMirrorImpl(
         r'id',
@@ -3223,7 +3117,7 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         const <int>[],
         const [],
         '',
-        #id,
+        #id
       ),
       r.ParameterMirrorImpl(
         r'username',
@@ -3236,7 +3130,7 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         const <int>[],
         const [],
         '',
-        #username,
+        #username
       ),
       r.ParameterMirrorImpl(
         r'displayName',
@@ -3249,7 +3143,7 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         const <int>[],
         const [],
         '',
-        #displayName,
+        #displayName
       ),
       r.ParameterMirrorImpl(
         r'email',
@@ -3262,7 +3156,7 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         const <int>[],
         const [],
         '',
-        #email,
+        #email
       ),
       r.ParameterMirrorImpl(
         r'status',
@@ -3275,7 +3169,7 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         const <int>[],
         const [],
         null,
-        #status,
+        #status
       ),
       r.ParameterMirrorImpl(
         r'language',
@@ -3288,7 +3182,7 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         const <int>[],
         const [],
         '',
-        #language,
+        #language
       ),
       r.ParameterMirrorImpl(
         r'country',
@@ -3301,7 +3195,7 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         const <int>[],
         const [],
         '',
-        #country,
+        #country
       ),
       r.ParameterMirrorImpl(
         r'value',
@@ -3314,7 +3208,7 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         const <int>[],
         const [],
         null,
-        null,
+        null
       ),
       r.ParameterMirrorImpl(
         r'value',
@@ -3327,7 +3221,7 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         const <int>[],
         const [],
         null,
-        null,
+        null
       ),
       r.ParameterMirrorImpl(
         r'value',
@@ -3340,7 +3234,7 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         const <int>[],
         const [],
         null,
-        null,
+        null
       ),
       r.ParameterMirrorImpl(
         r'value',
@@ -3353,7 +3247,7 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         const <int>[],
         const [],
         null,
-        null,
+        null
       ),
       r.ParameterMirrorImpl(
         r'value',
@@ -3366,7 +3260,7 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         const <int>[],
         const [],
         null,
-        null,
+        null
       ),
       r.ParameterMirrorImpl(
         r'value',
@@ -3379,7 +3273,7 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         const <int>[],
         const [],
         null,
-        null,
+        null
       ),
       r.ParameterMirrorImpl(
         r'value',
@@ -3392,7 +3286,7 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         const <int>[],
         const [],
         null,
-        null,
+        null
       ),
       r.ParameterMirrorImpl(
         r'value',
@@ -3405,7 +3299,7 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         const <int>[],
         const [],
         null,
-        null,
+        null
       ),
       r.ParameterMirrorImpl(
         r'user',
@@ -3418,7 +3312,7 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         const <int>[],
         const [],
         null,
-        #user,
+        #user
       ),
       r.ParameterMirrorImpl(
         r'authToken',
@@ -3431,7 +3325,7 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         const <int>[],
         const [],
         '',
-        #authToken,
+        #authToken
       ),
       r.ParameterMirrorImpl(
         r'authzToken',
@@ -3444,7 +3338,7 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         const <int>[],
         const [],
         '',
-        #authzToken,
+        #authzToken
       ),
       r.ParameterMirrorImpl(
         r'expiresAt',
@@ -3457,7 +3351,7 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         const <int>[],
         const [],
         null,
-        #expiresAt,
+        #expiresAt
       ),
       r.ParameterMirrorImpl(
         r'requires2FA',
@@ -3470,7 +3364,7 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         const <int>[],
         const [],
         false,
-        #requires2FA,
+        #requires2FA
       ),
       r.ParameterMirrorImpl(
         r'twoFactorType',
@@ -3483,7 +3377,7 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         const <int>[],
         const [],
         '',
-        #twoFactorType,
+        #twoFactorType
       ),
       r.ParameterMirrorImpl(
         r'requires2FAEnrolment',
@@ -3496,7 +3390,7 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         const <int>[],
         const [],
         false,
-        #requires2FAEnrolment,
+        #requires2FAEnrolment
       ),
       r.ParameterMirrorImpl(
         r'availableTwoFactorMethods',
@@ -3509,7 +3403,7 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         const <int>[28],
         const [],
         null,
-        #availableTwoFactorMethods,
+        #availableTwoFactorMethods
       ),
       r.ParameterMirrorImpl(
         r'twoFactorEnrolmentSkippable',
@@ -3522,7 +3416,7 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         const <int>[],
         const [],
         false,
-        #twoFactorEnrolmentSkippable,
+        #twoFactorEnrolmentSkippable
       ),
       r.ParameterMirrorImpl(
         r'value',
@@ -3535,7 +3429,7 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         const <int>[],
         const [],
         null,
-        null,
+        null
       ),
       r.ParameterMirrorImpl(
         r'value',
@@ -3548,7 +3442,7 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         const <int>[],
         const [],
         null,
-        null,
+        null
       ),
       r.ParameterMirrorImpl(
         r'value',
@@ -3561,7 +3455,7 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         const <int>[],
         const [],
         null,
-        null,
+        null
       ),
       r.ParameterMirrorImpl(
         r'value',
@@ -3574,7 +3468,7 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         const <int>[],
         const [],
         null,
-        null,
+        null
       ),
       r.ParameterMirrorImpl(
         r'value',
@@ -3587,7 +3481,7 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         const <int>[],
         const [],
         null,
-        null,
+        null
       ),
       r.ParameterMirrorImpl(
         r'value',
@@ -3600,7 +3494,7 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         const <int>[],
         const [],
         null,
-        null,
+        null
       ),
       r.ParameterMirrorImpl(
         r'value',
@@ -3613,7 +3507,7 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         const <int>[],
         const [],
         null,
-        null,
+        null
       ),
       r.ParameterMirrorImpl(
         r'value',
@@ -3626,7 +3520,7 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         const <int>[28],
         const [],
         null,
-        null,
+        null
       ),
       r.ParameterMirrorImpl(
         r'value',
@@ -3639,7 +3533,7 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         const <int>[],
         const [],
         null,
-        null,
+        null
       ),
       r.ParameterMirrorImpl(
         r'texts',
@@ -3652,7 +3546,7 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         const <int>[17, 24],
         const [],
         null,
-        null,
+        null
       ),
       r.ParameterMirrorImpl(
         r'value',
@@ -3665,7 +3559,7 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         const <int>[17, 24],
         const [],
         null,
-        null,
+        null
       ),
       r.ParameterMirrorImpl(
         r'resourceType',
@@ -3678,7 +3572,7 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         const <int>[],
         const [],
         '',
-        #resourceType,
+        #resourceType
       ),
       r.ParameterMirrorImpl(
         r'resourceId',
@@ -3691,7 +3585,7 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         const <int>[],
         const [],
         '',
-        #resourceId,
+        #resourceId
       ),
       r.ParameterMirrorImpl(
         r'granteeUserId',
@@ -3704,7 +3598,7 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         const <int>[],
         const [],
         '',
-        #granteeUserId,
+        #granteeUserId
       ),
       r.ParameterMirrorImpl(
         r'projectRole',
@@ -3717,7 +3611,7 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         const <int>[],
         const [],
         prefix9.ProjectRole.viewer,
-        #projectRole,
+        #projectRole
       ),
       r.ParameterMirrorImpl(
         r'value',
@@ -3730,7 +3624,7 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         const <int>[],
         const [],
         null,
-        null,
+        null
       ),
       r.ParameterMirrorImpl(
         r'value',
@@ -3743,7 +3637,7 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         const <int>[],
         const [],
         null,
-        null,
+        null
       ),
       r.ParameterMirrorImpl(
         r'value',
@@ -3756,7 +3650,7 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         const <int>[],
         const [],
         null,
-        null,
+        null
       ),
       r.ParameterMirrorImpl(
         r'value',
@@ -3769,7 +3663,7 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         const <int>[],
         const [],
         null,
-        null,
+        null
       ),
       r.ParameterMirrorImpl(
         r'value',
@@ -3782,8 +3676,8 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         const <int>[],
         const [],
         null,
-        null,
-      ),
+        null
+      )
     ],
     <Type>[
       prefix0.AddCommentRequest,
@@ -3836,7 +3730,7 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
       const m.TypeValue<List<prefix26.Tom2FAMethodDescriptor>>().type,
       List,
       const m.TypeValue<Map<String, Object?>>().type,
-      Map,
+      Map
     ],
     17,
     {
@@ -3890,18 +3784,15 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
       r'expiresAt': (dynamic instance) => instance.expiresAt,
       r'requires2FA': (dynamic instance) => instance.requires2FA,
       r'twoFactorType': (dynamic instance) => instance.twoFactorType,
-      r'requires2FAEnrolment': (dynamic instance) =>
-          instance.requires2FAEnrolment,
-      r'availableTwoFactorMethods': (dynamic instance) =>
-          instance.availableTwoFactorMethods,
-      r'twoFactorEnrolmentSkippable': (dynamic instance) =>
-          instance.twoFactorEnrolmentSkippable,
+      r'requires2FAEnrolment': (dynamic instance) => instance.requires2FAEnrolment,
+      r'availableTwoFactorMethods': (dynamic instance) => instance.availableTwoFactorMethods,
+      r'twoFactorEnrolmentSkippable': (dynamic instance) => instance.twoFactorEnrolmentSkippable,
       r'texts': (dynamic instance) => instance.texts,
       r'resourceType': (dynamic instance) => instance.resourceType,
       r'resourceId': (dynamic instance) => instance.resourceId,
       r'granteeUserId': (dynamic instance) => instance.granteeUserId,
       r'projectRole': (dynamic instance) => instance.projectRole,
-      r'projectRoleValue': (dynamic instance) => instance.projectRoleValue,
+      r'projectRoleValue': (dynamic instance) => instance.projectRoleValue
     },
     {
       r'id=': (dynamic instance, value) => instance.id = value,
@@ -3910,13 +3801,11 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
       r'done=': (dynamic instance, value) => instance.done = value,
       r'username=': (dynamic instance, value) => instance.username = value,
       r'password=': (dynamic instance, value) => instance.password = value,
-      r'displayName=': (dynamic instance, value) =>
-          instance.displayName = value,
+      r'displayName=': (dynamic instance, value) => instance.displayName = value,
       r'email=': (dynamic instance, value) => instance.email = value,
       r'key=': (dynamic instance, value) => instance.key = value,
       r'name=': (dynamic instance, value) => instance.name = value,
-      r'memberUserIds=': (dynamic instance, value) =>
-          instance.memberUserIds = value,
+      r'memberUserIds=': (dynamic instance, value) => instance.memberUserIds = value,
       r'userId=': (dynamic instance, value) => instance.userId = value,
       r'roleKey=': (dynamic instance, value) => instance.roleKey = value,
       r'groupId=': (dynamic instance, value) => instance.groupId = value,
@@ -3926,62 +3815,48 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
       r'fileName=': (dynamic instance, value) => instance.fileName = value,
       r'storedAt=': (dynamic instance, value) => instance.storedAt = value,
       r'digest=': (dynamic instance, value) => instance.digest = value,
-      r'resourceKey=': (dynamic instance, value) =>
-          instance.resourceKey = value,
+      r'resourceKey=': (dynamic instance, value) => instance.resourceKey = value,
       r'access=': (dynamic instance, value) => instance.access = value,
-      r'accessState=': (dynamic instance, value) =>
-          instance.accessState = value,
+      r'accessState=': (dynamic instance, value) => instance.accessState = value,
       r'matrix=': (dynamic instance, value) => instance.matrix = value,
       r'app=': (dynamic instance, value) => instance.app = value,
       r'org=': (dynamic instance, value) => instance.org = value,
       r'code=': (dynamic instance, value) => instance.code = value,
-      r'challengeToken=': (dynamic instance, value) =>
-          instance.challengeToken = value,
+      r'challengeToken=': (dynamic instance, value) => instance.challengeToken = value,
       r'type=': (dynamic instance, value) => instance.type = value,
-      r'enrolmentToken=': (dynamic instance, value) =>
-          instance.enrolmentToken = value,
+      r'enrolmentToken=': (dynamic instance, value) => instance.enrolmentToken = value,
       r'status=': (dynamic instance, value) => instance.status = value,
       r'language=': (dynamic instance, value) => instance.language = value,
       r'country=': (dynamic instance, value) => instance.country = value,
-      r'statusValue=': (dynamic instance, value) =>
-          instance.statusValue = value,
+      r'statusValue=': (dynamic instance, value) => instance.statusValue = value,
       r'user=': (dynamic instance, value) => instance.user = value,
       r'authToken=': (dynamic instance, value) => instance.authToken = value,
       r'authzToken=': (dynamic instance, value) => instance.authzToken = value,
       r'expiresAt=': (dynamic instance, value) => instance.expiresAt = value,
-      r'requires2FA=': (dynamic instance, value) =>
-          instance.requires2FA = value,
-      r'twoFactorType=': (dynamic instance, value) =>
-          instance.twoFactorType = value,
-      r'requires2FAEnrolment=': (dynamic instance, value) =>
-          instance.requires2FAEnrolment = value,
-      r'availableTwoFactorMethods=': (dynamic instance, value) =>
-          instance.availableTwoFactorMethods = value,
-      r'twoFactorEnrolmentSkippable=': (dynamic instance, value) =>
-          instance.twoFactorEnrolmentSkippable = value,
+      r'requires2FA=': (dynamic instance, value) => instance.requires2FA = value,
+      r'twoFactorType=': (dynamic instance, value) => instance.twoFactorType = value,
+      r'requires2FAEnrolment=': (dynamic instance, value) => instance.requires2FAEnrolment = value,
+      r'availableTwoFactorMethods=': (dynamic instance, value) => instance.availableTwoFactorMethods = value,
+      r'twoFactorEnrolmentSkippable=': (dynamic instance, value) => instance.twoFactorEnrolmentSkippable = value,
       r'texts=': (dynamic instance, value) => instance.texts = value,
-      r'resourceType=': (dynamic instance, value) =>
-          instance.resourceType = value,
+      r'resourceType=': (dynamic instance, value) => instance.resourceType = value,
       r'resourceId=': (dynamic instance, value) => instance.resourceId = value,
-      r'granteeUserId=': (dynamic instance, value) =>
-          instance.granteeUserId = value,
-      r'projectRole=': (dynamic instance, value) =>
-          instance.projectRole = value,
-      r'projectRoleValue=': (dynamic instance, value) =>
-          instance.projectRoleValue = value,
+      r'granteeUserId=': (dynamic instance, value) => instance.granteeUserId = value,
+      r'projectRole=': (dynamic instance, value) => instance.projectRole = value,
+      r'projectRoleValue=': (dynamic instance, value) => instance.projectRoleValue = value
     },
     <m.LibraryMirror>[
       r.LibraryMirrorImpl(
         r'',
         Uri.parse(
-          'package:advanced_todo_contracts/src/add_child_requests.dart',
+          'package:advanced_todo_contracts/src/add_child_requests.dart'
         ),
         const prefix32.TomReflector(),
         const <int>[],
         {},
         {},
         const [],
-        null,
+        null
       ),
       r.LibraryMirrorImpl(
         r'',
@@ -3991,7 +3866,7 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         {},
         {},
         const [],
-        null,
+        null
       ),
       r.LibraryMirrorImpl(
         r'',
@@ -4001,19 +3876,19 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         {},
         {},
         const [],
-        null,
+        null
       ),
       r.LibraryMirrorImpl(
         r'',
         Uri.parse(
-          'package:advanced_todo_contracts/src/file_descriptor_dto.dart',
+          'package:advanced_todo_contracts/src/file_descriptor_dto.dart'
         ),
         const prefix32.TomReflector(),
         const <int>[],
         {},
         {},
         const [],
-        null,
+        null
       ),
       r.LibraryMirrorImpl(
         r'',
@@ -4023,7 +3898,7 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         {},
         {},
         const [],
-        null,
+        null
       ),
       r.LibraryMirrorImpl(
         r'',
@@ -4033,7 +3908,7 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         {},
         {},
         const [],
-        null,
+        null
       ),
       r.LibraryMirrorImpl(
         r'',
@@ -4043,19 +3918,19 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         {},
         {},
         const [],
-        null,
+        null
       ),
       r.LibraryMirrorImpl(
         r'',
         Uri.parse(
-          'package:advanced_todo_contracts/src/resource_bundle_dto.dart',
+          'package:advanced_todo_contracts/src/resource_bundle_dto.dart'
         ),
         const prefix32.TomReflector(),
         const <int>[],
         {},
         {},
         const [],
-        null,
+        null
       ),
       r.LibraryMirrorImpl(
         r'',
@@ -4065,26 +3940,17 @@ final reflectionSegment = <r.Reflection, r.ReflectorData>{
         {},
         {},
         const [],
-        null,
-      ),
+        null
+      )
     ],
     [],
     externalTypes: <Type>[
-      Object,
-      String,
-      bool,
-      List,
-      int,
-      Map,
-      DateTime,
-      prefix28.TomFileMetadata,
-      prefix33.TomAuthState,
-      Iterable,
-      prefix9.UserStatus,
-      prefix9.ProjectRole,
-    ],
-  ),
+      Object, String, bool, List, int, Map, DateTime, prefix28.TomFileMetadata,
+      prefix33.TomAuthState, Iterable, prefix9.UserStatus, prefix9.ProjectRole
+    ]
+  )
 };
+
 
 /// The segment's share of the member-symbol map.
 final Map<Symbol, String>? reflectionSegmentMemberSymbols = null;

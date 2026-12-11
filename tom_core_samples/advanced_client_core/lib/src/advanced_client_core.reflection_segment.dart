@@ -7,17 +7,14 @@
 // segment: reflectionSegmentName)`; it never initializes reflection itself.
 // Its fingerprint is in advanced_client_core.reflection_segment.manifest.yaml beside it.
 import 'dart:core';
-
 import 'package:advanced_todo_contracts/src/add_child_requests.dart' as prefix0;
 import 'package:advanced_todo_contracts/src/admin_dtos.dart' as prefix1;
 import 'package:advanced_todo_contracts/src/entity_id_request.dart' as prefix2;
-import 'package:advanced_todo_contracts/src/file_descriptor_dto.dart'
-    as prefix3;
+import 'package:advanced_todo_contracts/src/file_descriptor_dto.dart' as prefix3;
 import 'package:advanced_todo_contracts/src/graded_field_dto.dart' as prefix4;
 import 'package:advanced_todo_contracts/src/grant_matrix_dto.dart' as prefix5;
 import 'package:advanced_todo_contracts/src/login_dtos.dart' as prefix6;
-import 'package:advanced_todo_contracts/src/resource_bundle_dto.dart'
-    as prefix7;
+import 'package:advanced_todo_contracts/src/resource_bundle_dto.dart' as prefix7;
 import 'package:advanced_todo_contracts/src/share_request.dart' as prefix8;
 import 'package:advanced_todo_domain/src/project.dart' as prefix9;
 import 'package:advanced_todo_domain/src/share.dart' as prefix10;
@@ -27,34 +24,20 @@ import 'package:advanced_todo_domain/src/todo_item.dart' as prefix13;
 import 'package:advanced_todo_domain/src/todo_list.dart' as prefix14;
 import 'package:advanced_todo_domain/src/user.dart' as prefix15;
 import 'package:advanced_todo_domain/src/workspace.dart' as prefix16;
-import 'package:tom_core_kernel/src/tombase/beanlocator/bean_locator.dart'
-    as prefix17;
-import 'package:tom_core_kernel/src/tombase/logging/remote_logoutput.dart'
-    as prefix18;
-import 'package:tom_core_kernel/src/tombase/logging/remote_logserver.dart'
-    as prefix19;
-import 'package:tom_core_kernel/src/tombase/offline/sync_contract.dart'
-    as prefix20;
-import 'package:tom_core_kernel/src/tombase/preferences/user_preferences_contract.dart'
-    as prefix21;
-import 'package:tom_core_kernel/src/tombase/security/audit_reports_contract.dart'
-    as prefix22;
-import 'package:tom_core_kernel/src/tombase/security/authentication_authorization.dart'
-    as prefix23;
-import 'package:tom_core_kernel/src/tombase/security/oauth_contract.dart'
-    as prefix24;
-import 'package:tom_core_kernel/src/tombase/security/two_factor.dart'
-    as prefix25;
-import 'package:tom_core_kernel/src/tombase/settings/settings_client_authorization.dart'
-    as prefix26;
-import 'package:tom_core_kernel_base/src/tombase/observable/tom_observable.dart'
-    as prefix27;
-import 'package:tom_core_kernel_base/src/tombase/observable/tom_observable_enum.dart'
-    as prefix28;
-import 'package:tom_core_kernel_base/src/tombase/observable/tom_observable_objects.dart'
-    as prefix29;
-import 'package:tom_core_kernel_base/src/tombase/reflection/reflection.dart'
-    as prefix30;
+import 'package:tom_core_kernel/src/tombase/beanlocator/bean_locator.dart' as prefix17;
+import 'package:tom_core_kernel/src/tombase/logging/remote_logoutput.dart' as prefix18;
+import 'package:tom_core_kernel/src/tombase/logging/remote_logserver.dart' as prefix19;
+import 'package:tom_core_kernel/src/tombase/offline/sync_contract.dart' as prefix20;
+import 'package:tom_core_kernel/src/tombase/preferences/user_preferences_contract.dart' as prefix21;
+import 'package:tom_core_kernel/src/tombase/security/audit_reports_contract.dart' as prefix22;
+import 'package:tom_core_kernel/src/tombase/security/authentication_authorization.dart' as prefix23;
+import 'package:tom_core_kernel/src/tombase/security/oauth_contract.dart' as prefix24;
+import 'package:tom_core_kernel/src/tombase/security/two_factor.dart' as prefix25;
+import 'package:tom_core_kernel/src/tombase/settings/settings_client_authorization.dart' as prefix26;
+import 'package:tom_core_kernel_base/src/tombase/observable/tom_observable.dart' as prefix27;
+import 'package:tom_core_kernel_base/src/tombase/observable/tom_observable_enum.dart' as prefix28;
+import 'package:tom_core_kernel_base/src/tombase/observable/tom_observable_objects.dart' as prefix29;
+import 'package:tom_core_kernel_base/src/tombase/reflection/reflection.dart' as prefix30;
 
 // ignore_for_file: camel_case_types
 // ignore_for_file: implementation_imports
@@ -73,6 +56,7 @@ import 'package:tom_reflection/tom_reflection.dart' as r show Reflection;
 const reflectionSegmentName = 'advanced_client_core';
 
 final reflectionSegment = <r.Reflection, r.ReflectorData>{};
+
 
 /// The segment's share of the member-symbol map.
 final Map<Symbol, String>? reflectionSegmentMemberSymbols = null;

@@ -289,15 +289,23 @@ def check(package: str, binary: str, regenerate: bool = False) -> Result:
     log = LOG_DIR / f"{package.replace('/', '__')}.log"
     started = time.monotonic()
     output = ""
+    generation_failed = False
     if regenerate:
         run = subprocess.run([binary], cwd=REPO_ROOT / package,
                              capture_output=True, text=True)
+        generation_failed = run.returncode != 0
         output = run.stdout + run.stderr + "\n--- check ---\n"
     run = subprocess.run([binary, "--check"], cwd=REPO_ROOT / package,
                          capture_output=True, text=True)
-    output += run.stdout + run.stderr
+    checked = run.stdout + run.stderr
+    output += checked
     log.write_text(output, encoding="utf-8")
-    result = classify(package, run.returncode, output)
+    # The verdict is the check's: a generation run's output is no verdict (it
+    # may name files it is about to rewrite), but a generation run that failed
+    # leaves the package unregenerated.
+    result = classify(package, run.returncode, checked)
+    if generation_failed and result.verdict == "FRESH":
+        result = Result(package, "FAILED", 0)
     result.seconds = round(time.monotonic() - started, 1)
     result.log = str(log.relative_to(REPO_ROOT))
     return result

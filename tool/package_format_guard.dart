@@ -29,11 +29,12 @@ import 'dart:io';
 
 /// The suffixes of machine-written files. The same list as
 /// `tool/check_dart_format.py`, so the guards and the gate agree on what is
-/// generated. A generator that emits unformatted code is the generator's
-/// defect, and failing a package's suite for it would point at the wrong
-/// package.
+/// generated. A generated file's layout is its generator's: the reflection
+/// generator lays out its seeds and segments itself, without `dart format`,
+/// and failing a package's suite for that would point at the wrong package.
 const List<String> generatedSuffixes = [
   '.reflection.dart',
+  '.reflection_segment.dart',
   '.versioner.dart',
   '.g.dart',
   '.freezed.dart',

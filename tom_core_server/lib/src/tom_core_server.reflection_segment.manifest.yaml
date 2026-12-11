@@ -4,7 +4,7 @@
 formatVersion: 1
 package: 'tom_core_server'
 segment: 'lib/src/tom_core_server.reflection_segment.dart'
-generatorVersion: '1.13.3'
+generatorVersion: '1.17.0'
 runtimeVersion: '1.2.0'
 sourcesHash: '1a0ca9c136ddd5c08c71ca5db6458d3c202763e27e6b3d0ee3c06b1715a19ee8'
 foreignDeclarationsHash: '5abd4ccaec7d0755275ccbaec1b084e92041bfe7e567383124ebdfccedc0b893'
