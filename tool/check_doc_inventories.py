@@ -743,9 +743,9 @@ def layout_rows(text: str, package: Path):
 
     - a trailing comment glued to the name with no space, `main.dart# the boot
       entrypoint`, which reads as a file called `main.dart#`;
-    - a *listing* row that names several files at once, `build.yaml,
-      reflection_generation.sh, pubspec.yaml`, whose first word reads as a file
-      called `build.yaml,`.
+    - a *listing* row that names several files at once, `buildkit.yaml,
+      analysis_options.yaml, pubspec.yaml`, whose first word reads as a file
+      called `buildkit.yaml,`.
 
     The comment is cut off; the listing row is dropped entirely rather than split.
     A listing is a row about a folder's leftovers, so it has no single file for a

@@ -44,9 +44,3 @@ dev_dependencies:
   # against the file that declares them, which is path joining and
   # normalisation, not string concatenation.
   path: ^1.9.0
-  build_runner: ^2.10.4
-  build: ^4.0.3
-  # 1.3.1 is the floor: earlier versions emit a bare type name for a
-  # `TypeLiteral` annotation argument (`@TomComponent(TomDevicePreferences)`),
-  # which is an undefined name in the generated library and fails to compile.
-  tom_reflection_generator: ">=1.13.3"

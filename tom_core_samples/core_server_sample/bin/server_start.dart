@@ -29,12 +29,12 @@
 /// The `.env` is read by this boot as well as by Docker Compose — see
 /// [_environment] — so the two halves of that workflow cannot drift apart.
 ///
-/// This file is also the reflection-generation root (`build.yaml`): the
+/// This file is also the reflection-generation root (`buildkit.yaml`): the
 /// generator follows its import graph to discover every `@tomReflector`
 /// type — the endpoint service, the persistence records, this config class, and
 /// (transitively, through the `tom_core_server` barrel) the MariaDB driver,
 /// migration adaptor, and `TomResourceGrant`. Regenerate with
-/// `./reflection_generation.sh` after changing any reflected shape.
+/// `buildkit :reflectiongenerator` after changing any reflected shape.
 library;
 
 import 'dart:io';

@@ -111,7 +111,7 @@ import 'package:tom_core_server/tom_core_server.dart';
 ```
 
 **SDK:** Dart `^3.10.0`. Modules that use reflection (persistence entities,
-endpoint services) require `dart run build_runner build` to generate
+endpoint services) require `buildkit :reflectiongenerator` to generate
 `*.reflection.dart`. The relational layer targets two databases:
 **MariaDB/MySQL** via `mysql_client` and **PostgreSQL 15+** via `postgres`. Both
 drivers share one driver-neutral base, and the framework's own tables are
@@ -598,9 +598,9 @@ application that publishes or subscribes imports it itself. See the
   column was added to a reflection root without regenerating, and
   `test/examples_test.dart` fails when an example stops being verified. They need
   no separate invocation: a normal test run is the gate, which is the point —
-  `dart analyze` cannot see any of these. The one check too slow to run that way
-  is `tool/check_reflection_current.sh`, which regenerates and compares
-  exactly (about half a minute).
+  `dart analyze` cannot see any of these. The one check not run that way is
+  `buildkit :reflectiongenerator --check`, which regenerates in memory and
+  compares exactly; it needs the shared `reflectiongenerator` binary.
 - **Mutation sweep:** `testkit :mutations` breaks one recorded behaviour at a
   time in `lib/` and reports whether the tests that name it noticed. A green
   test that *names* a behaviour is not the same as one that pins it, and

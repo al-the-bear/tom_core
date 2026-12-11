@@ -82,7 +82,7 @@ import 'package:tom_core_flutter/tom_core_flutter.dart';
 ```
 
 **SDK:** Dart `^3.10.4` with the Flutter SDK. Modules that use reflection
-(security adaptors) require `dart run build_runner build` to generate
+(security adaptors) require `buildkit :reflectiongenerator` to generate
 `*.reflection.dart`.
 
 ## Features

@@ -60,7 +60,7 @@ says which of the ten carry an `example/`, and why.
     enforced on the file endpoint rather than in the item payload.
 - A **test-only** reflection seed (`test/run_all_tests.dart` →
   `test/run_all_tests.reflection.dart`); regenerate with
-  `./reflection_generation.sh`. The domain is a library and ships no runtime seed
+  `buildkit :reflectiongenerator`. The domain is a library and ships no runtime seed
   (G-REFL-1/2): its own tests call `initializeReflection()` from this seed, while
   runtime consumers (servers/clients) build and call their own combined seed
   before constructing any entity.

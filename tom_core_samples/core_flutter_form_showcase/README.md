@@ -687,14 +687,18 @@ field on `CompanyProfile`/`OrderItem`, or add/remove a `@tomReflector` form in
 the seed:
 
 ```bash
-./reflection_generation.sh
+buildkit :reflectiongenerator
 ```
 
-The script runs `dart run tom_reflection_generator` flag-free — the generator
-scans the current project only (framework default scan `.`, non-recursive) and
-reads `build.yaml`'s `generate_for` to emit the seed. (Passing a `build`
-positional argument is wrong — it is treated as a target filter and matches
-nothing.)
+It runs the shared `reflectiongenerator` binary from the binaries layer
+flag-free (running `reflectiongenerator` in the package directly does the same)
+— the generator scans the current project only (framework default scan `.`,
+non-recursive) and reads `generate_for` from the `tom_reflection_generator:`
+section of `buildkit.yaml` to emit the seed. (Passing a `build` positional
+argument is wrong — it is treated as a target filter and matches nothing.) An
+output whose code is unchanged is not rewritten;
+`buildkit :reflectiongenerator --check` regenerates in memory and fails, naming
+the file, when the committed seed is stale, and writes nothing.
 
 ---
 

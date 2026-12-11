@@ -83,7 +83,7 @@ void main() {
 ```
 
 > **Needs your package's generated reflection.** The `main.reflection.dart`
-> import is a file `dart run build_runner build` writes in *your* package, so
+> import is a file `buildkit :reflectiongenerator` writes in *your* package, so
 > this is a program to build rather than one to paste into an empty file and
 > run. Its first line is the one that is easy to leave out and impossible to
 > work around: `initializeRouter` reads the annotations through class mirrors,

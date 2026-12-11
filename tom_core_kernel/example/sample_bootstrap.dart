@@ -20,7 +20,7 @@
 /// `sample_preamble.dart`, and must not call both.
 ///
 /// This file is the only place that names `run_all_samples.reflection.dart`.
-/// That file is generated (`dart run build_runner build`), it is one large
+/// That file is generated (`buildkit :reflectiongenerator`), it is one large
 /// registry for the whole `samples/` tree, and importing it costs roughly three
 /// seconds of compile time per entry point — which is why samples that do not
 /// need it do not pay for it, and why the preamble lives in its own

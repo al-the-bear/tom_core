@@ -101,7 +101,7 @@ Future<void> main() async {
 ```
 
 > **This is the deployment sequence, and it opens a real socket.**
-> `main.reflection.dart` is written by `dart run build_runner build` in *your*
+> `main.reflection.dart` is written by `buildkit :reflectiongenerator` in *your*
 > package, the datasource in step 2 connects, and `principal` stands for the
 > `TomPrincipal` a server would have authenticated — so it is a sequence to
 > build into an application rather than a program to paste and run. The three

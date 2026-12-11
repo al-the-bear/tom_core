@@ -112,7 +112,8 @@ mechanism annotated and unregistered, and finds out at the chooser. The server
 is different: its `@Tom2FAAdaptor` is genuinely enumerated by reflection, so the
 annotation exists exactly where something reads it. The suite holds the
 sentence above to the code: one insertion site into the catalog, no reflection
-anywhere in the module, and no generated mirrors for it in `build.yaml` — the
+anywhere in the module, and no generated mirrors for it under the
+`generate_for` roots of `buildkit.yaml` — the
 last being what a scan would need and the half nobody would think to check.
 
 Registration is a **start-up** call. The registry is not sealed and the flow

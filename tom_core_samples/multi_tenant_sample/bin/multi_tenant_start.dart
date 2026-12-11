@@ -9,8 +9,8 @@
 /// ```
 ///
 /// It expects a fresh database; `tool/run_integration.sh` gives it one per
-/// engine. This file is also the reflection root (`build.yaml`); regenerate
-/// with `./reflection_generation.sh` after changing a reflected shape.
+/// engine. This file is also the reflection root (`buildkit.yaml`); regenerate
+/// with `buildkit :reflectiongenerator` after changing a reflected shape.
 library;
 
 import 'dart:io';

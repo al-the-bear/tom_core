@@ -241,9 +241,10 @@ Anchors: generator `tom_reflection_generator/bin/tom_reflection_generator.dart`,
   through a single `test/run_all_tests.dart` that generates
   `run_all_test.reflection.dart`; every test imports that one seed. Do not
   scatter `reflection_entry.dart` seeds through library `lib/` folders.
-- **G-REFL-3** — The reflection generator runs from `buildkit.yaml` /
-  `build.yaml` configuration **with no extra flags**; regeneration scripts invoke
-  it flag-free.
+- **G-REFL-3** — The reflection generator runs from the
+  `tom_reflection_generator:` section of `buildkit.yaml` **with no extra
+  flags**; `buildkit :reflectiongenerator` invokes it flag-free, and
+  `buildkit :reflectiongenerator --check` verifies the committed outputs.
 - **G-REFL-4** — Regenerate a seed **only when a reflected signature changes**
   (member added/removed/renamed/retyped, class added/removed). Never regenerate
   as routine hygiene.

@@ -4,7 +4,7 @@
 /// editable forms — that is the whole point of `tom_flutter_ui`'s `TomForm<T>`.
 /// So unlike the sibling `core_flutter_ui_showcase` (a pure widget gallery that
 /// needs no reflection), this sample carries `@tomReflector`-annotated entities
-/// and a `build_runner` codegen step.
+/// and a reflection codegen step (`buildkit :reflectiongenerator`).
 ///
 /// The entities are deliberately *flat* (no nested `TomClass`) and *kernel-only*
 /// (every field is a `TomString` from `tom_core_kernel`), so each entity itself

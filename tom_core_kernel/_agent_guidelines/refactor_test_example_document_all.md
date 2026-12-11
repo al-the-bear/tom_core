@@ -420,7 +420,8 @@ Iterate through these steps in order. Each step states its **done** condition.
 15. **Whole-package QA.** ✅ **Done (OT1, 2026-07-15).** `dart analyze` clean +
     `testkit :test` 1636/1636 green (serial). Run `dart analyze` (zero warnings)
     and `testkit :test` (all green). Confirm reflection is initialized for
-    examples/tests and that `build.yaml` lists every file needing generation.
+    examples/tests and that the `generate_for` list of the `tom_reflection_generator:`
+    section in `buildkit.yaml` names every file needing generation.
     *Done when analyzer and test suite are both clean.*
 16. **Final review.** *(RCE2 — after the per-module passes.)* Re-read each module
     doc and `api.dart`; confirm docs only describe features that exist and cover
@@ -446,8 +447,9 @@ behavior; you may add private members/methods):
 3. Create comprehensive tests per
    [`dart/unit_tests.md`](../../../../_agent_guidelines/dart/unit_tests.md). Scale the
    count to the surface area so every important aspect is covered.
-4. Make examples and tests run. Add files to `build.yaml` for the reflection
-   generator as needed; import and initialize reflection. Fix any bugs found.
+4. Make examples and tests run. Add files to `generate_for` in the
+   `tom_reflection_generator:` section of `buildkit.yaml` as needed and run
+   `buildkit :reflectiongenerator`; import and initialize reflection. Fix any bugs found.
 5. Create the module documentation file per
    [`documentation_guidelines.md`](../../../../../../../../_agent_guidelines/documentation_guidelines.md),
    named after the folder (e.g. `doc/http_connection.md`). Length scales with

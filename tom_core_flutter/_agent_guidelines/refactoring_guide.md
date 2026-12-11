@@ -219,14 +219,14 @@ private additions allowed):
 - **Flutter widget testing:** use `flutter_test` and `WidgetTester`; mock
   platform channels; test both Android and iOS behaviors where applicable.
 - **Reflection:** import and initialize reflection in examples/tests; only
-  regenerate on signature changes. This package has **no**
-  `reflection_generation.sh` (nine sibling packages under `tom_ai/core` carry
-  one) — regenerate with `dart run tom_reflection_generator` from the package
-  root, which takes ~6 minutes. `build.yaml` restricts generation to three
-  roots, which is why the companions sit beside them rather than under `lib/`:
-  `test/security_test.reflection.dart`, `test/preferences_test.reflection.dart`
-  and `example/reflection_seed.reflection.dart`.
-  > Regenerating today rewrites all three (~400 k lines) because an upstream
+  regenerate on signature changes. Regenerate with `buildkit :reflectiongenerator`
+  from the package root; `buildkit :reflectiongenerator --check` reports a stale
+  companion without writing. The `tom_reflection_generator:` section of
+  `buildkit.yaml` restricts generation (`generate_for`) to two roots, which is
+  why the companions sit beside them rather than under `lib/`:
+  `test/preferences_test.reflection.dart` and
+  `example/reflection_seed.reflection.dart`.
+  > Regenerating today rewrites both (~400 k lines) because an upstream
   > Flutter import dropped out and every `prefixNN` alias shifts. The
   > checked-in companions are the ones the green suite was measured against, so
   > do not commit a regeneration as a side effect of unrelated work.

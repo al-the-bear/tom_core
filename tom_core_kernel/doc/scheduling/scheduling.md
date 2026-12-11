@@ -1525,10 +1525,11 @@ Two alert rules cover most of what an operator wants:
 | [shutdown_cleanup](../shutdown_cleanup/shutdown_cleanup.md) | module | `scheduler.dart` | `TomClosable`, implemented by `TomScheduler` |
 
 The two reflection rows are the ones that cost something. Declaring a job by
-annotation means the declaring package needs a **`build_runner` step**:
+annotation means the declaring package needs a **reflection generation step**:
 `tomReflector` answers from generated reflection data, so a package with
-`@TomScheduledJob` classes takes `tom_reflection_generator` as a dev dependency
-and runs `dart run build_runner build` before the scan can see anything. This
+`@TomScheduledJob` classes names its entry points under `generate_for` in the
+`tom_reflection_generator:` section of its `buildkit.yaml` and runs
+`buildkit :reflectiongenerator` before the scan can see anything. This
 package does exactly that for its own samples
 ([`example/run_all_samples.reflection.dart`](../../example/run_all_samples.reflection.dart)).
 Hand-written `TomJobDefinition`s need none of it — the build step is the price

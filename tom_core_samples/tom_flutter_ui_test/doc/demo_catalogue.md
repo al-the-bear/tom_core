@@ -28,8 +28,8 @@ There is **one** Flutter entry point (`lib/main.dart`); individual demos are not
 separately runnable — they are reached by navigating inside the running app.
 
 Unlike the sibling `tom_flutter_form_test`, this app has **no reflection /
-codegen step and no asset bundle** (no `reflection_generation.sh`, no
-`.reflection.dart`, no `assets/`). All resources are registered in Dart by
+codegen step and no asset bundle** (no `tom_reflection_generator:` section in
+`buildkit.yaml`, no `.reflection.dart`, no `assets/`). All resources are registered in Dart by
 `initializeDemoResources()` (see `lib/demo_resources.dart`) before the first
 frame — so a plain `flutter run` is all that is needed:
 

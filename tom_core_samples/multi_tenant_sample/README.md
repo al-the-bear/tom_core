@@ -99,10 +99,12 @@ program expects a fresh database; `down -v` gives it one.
 
 ## Reflection
 
-`bin/multi_tenant_start.dart` is the reflection root (`build.yaml`); its seed
+`bin/multi_tenant_start.dart` is the reflection root (`generate_for` in the
+`tom_reflection_generator:` section of `buildkit.yaml`); its seed
 `bin/multi_tenant_start.reflection.dart` is tracked. Regenerate with
-`./reflection_generation.sh` after changing an entity, and check it with
-`./reflection_generation.sh --check`.
+`buildkit :reflectiongenerator` after changing an entity, and check it with
+`buildkit :reflectiongenerator --check`, which fails, naming the file, when the
+seed is stale and writes nothing.
 
 ## See also
 

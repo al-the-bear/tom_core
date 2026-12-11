@@ -1814,7 +1814,7 @@ server nor a socket — the annotations, the default error handler's `Response`,
 both form decoders on requests built in-process, and the file-slot registry. The
 file-slot step needs generated reflection, which comes from
 `example/example_reflection.dart`, the example suite's single reflection root
-(regenerate with `./reflection_generation.sh`); its entities are declared in
+(regenerate with `buildkit :reflectiongenerator`); its entities are declared in
 `example/endpoints/endpoints_entities.dart`. Every step checks its own result,
 and `test/examples_test.dart` runs it.
 

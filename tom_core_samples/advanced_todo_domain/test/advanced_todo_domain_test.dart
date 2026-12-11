@@ -398,7 +398,7 @@ void main() {
             declared,
             reason:
                 '$file.dart and the reflection seed disagree - regenerate it '
-                'with ./reflection_generation.sh',
+                'with buildkit :reflectiongenerator',
           );
         },
       );

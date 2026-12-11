@@ -35,13 +35,6 @@ dev_dependencies:
     sdk: flutter
   flutter_lints: ^6.0.0
 
-  # Reflection codegen for lib/reflection_seed.dart; regenerate with
-  # ./reflection_generation.sh when a reflected shape changes.
-  build: ^4.0.3
-  build_runner: ^2.10.4
-  # Hosted, lower bound only: pub takes the analyzer-10 line (1.8.x) while
-  # the Flutter SDK holds analyzer below 14, and 1.9+ once it moves.
-  tom_reflection_generator: ">=1.13.3"
 
 flutter:
   uses-material-design: true

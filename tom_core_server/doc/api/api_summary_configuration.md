@@ -140,7 +140,7 @@ the constructor.
 - **Extends:** none (abstract base)
 - **Annotations:** `@tomReflector` — the generated reflection data the
   constructor reads the subclass's fields from. A subclass that skips
-  `build_runner` has no fields to fill.
+  `buildkit :reflectiongenerator` has no fields to fill.
 
 #### Constructors
 

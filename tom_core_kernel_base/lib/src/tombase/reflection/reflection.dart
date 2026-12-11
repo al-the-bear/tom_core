@@ -115,6 +115,7 @@ class TomRecommendedField {
 /// }
 /// ```
 ///
-/// After running `dart run build_runner build`, the class will be available
+/// Once the reflection code is generated (`reflectiongenerator`, or
+/// `buildkit :reflectiongenerator` in a Tom workspace), the class is available
 /// for reflection operations.
 const TomReflector tomReflector = TomReflector();

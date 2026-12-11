@@ -298,8 +298,8 @@ context, so adding a bag — or quietly giving the challenge context an
 as a second-factor adaptor for a runtime to enumerate: an annotation nothing
 reads is not inert, because a reader who finds one reasonably concludes that
 annotating a class does something. Three assertions hold that: one insertion site into the catalog, no
-reflection anywhere in the module's sources, and no generated mirrors for it in
-`build.yaml`, which is what a scan would need.
+reflection anywhere in the module's sources, and no generated mirrors for it
+under the `generate_for` roots of `buildkit.yaml`, which is what a scan would need.
 
 
 

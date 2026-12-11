@@ -469,14 +469,19 @@ Regenerate it only when a reflected **signature changes** (a form field added or
 renamed, or a bound entity's shape changes):
 
 ```bash
-./reflection_generation.sh
+buildkit :reflectiongenerator
 ```
 
-The script runs `dart run tom_reflection_generator` flag-free over
-`lib/reflection_seed.dart` (configured in `build.yaml`); the generator scans the
+It runs the shared `reflectiongenerator` binary from the binaries layer
+flag-free over `lib/reflection_seed.dart` (configured under `generate_for` in the
+`tom_reflection_generator:` section of `buildkit.yaml`); running
+`reflectiongenerator` in the package directly does the same. The generator scans the
 current project only (framework default scan `.`, non-recursive). The generated file is
 large because reflecting a form necessarily reflects its field types — the same
-trade-off the verified `tom_flutter_form_test` accepts.
+trade-off the verified `tom_flutter_form_test` accepts. An output whose code is
+unchanged is not rewritten, and `buildkit :reflectiongenerator --check`
+regenerates in memory and fails, naming the file, when the committed seed is
+stale; it writes nothing.
 
 ---
 

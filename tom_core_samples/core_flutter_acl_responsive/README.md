@@ -469,8 +469,8 @@ anatomy. One chain, two axes, one width.
 
 ```
 core_flutter_acl_responsive/
-├─ README.md · pubspec.yaml · analysis_options.yaml · build.yaml · .gitignore
-├─ reflection_generation.sh         # regenerates the reflection seed (§13)
+├─ README.md · pubspec.yaml · analysis_options.yaml · .gitignore
+├─ buildkit.yaml                    # tom_reflection_generator: the reflection seed (§13)
 ├─ lib/
 │  ├─ main.dart                     # initializeReflection → runApp(ResponsiveApp)
 │  ├─ showcase_app.dart             # MaterialApp shell + group index
@@ -526,7 +526,8 @@ Regenerate it only when a reflected **signature changes** (a field added/removed
 on an entity or form, or a new `@tomReflector` type seeded):
 
 ```bash
-./reflection_generation.sh          # dart run tom_reflection_generator (flag-free)
+buildkit :reflectiongenerator       # the shared reflectiongenerator binary (flag-free)
+buildkit :reflectiongenerator --check   # fails, naming the file, when the seed is stale
 ```
 
 The seed file (`reflection_seed.dart`) is the single source of truth for *what*

@@ -191,7 +191,7 @@ dart run                       # or: dart run example/run_all_examples.dart
 
 # Flutter samples (UI showcases, client)
 cd tom_core_samples/<sample>
-./reflection_generation.sh     # regenerate reflection if the model changed
+buildkit :reflectiongenerator  # regenerate reflection if the model changed
 flutter create --empty --platforms=macos .   # once per machine; or linux, windows, web
 flutter run                    # pick a device when prompted
 ```
@@ -227,12 +227,12 @@ entrypoint imports its own seed, and each domain package's tests and examples
 import the one rooted at its `test/run_all_tests.dart`. No library barrel
 exports a seed — a consumer installs its own, so two would collide on
 `initializeReflection`. And they are not pinned to a generator version, because
-a pinned seed is one that no run of `./reflection_generation.sh` reproduces — a
+a pinned seed is one that no run of `buildkit :reflectiongenerator` reproduces — a
 consumer who regenerates then sees a diff indistinguishable from a real model
 change.
 
-**What a segment is.** A package opted in with `reflection_segment: true` in its
-`build.yaml` has its own classes' reflection data in
+**What a segment is.** A package opted in with `reflection_segment: true` in the
+`tom_reflection_generator:` section of its `buildkit.yaml` has its own classes' reflection data in
 `lib/src/<package>.reflection_segment.dart`, with a manifest beside it (its
 fingerprint: the generator version, a hash of the package's sources, the
 declarations of other packages it depends on). A seed is **linked** against the
@@ -250,16 +250,16 @@ fails; the check that sees it is the generator's own:
 
 ```bash
 cd tom_core_samples/<sample>
-./reflection_generation.sh --check   # exits non-zero, naming the file, when stale
+buildkit :reflectiongenerator --check   # exits non-zero, naming the file, when stale; writes nothing
 ```
 
 A seed's check also reports a stale segment of a package it reaches (by its
 path), and a seed's run regenerates such a segment in place before linking
-against it. With `TOM_REFLECTION_GENERATOR` set to a compiled generator the
-script runs that instead of `dart run` — the sweep below does this, with the
-binary it builds under `tom_ai/core/.dart_tool/reflection_generator/`; by hand,
-`TOM_REFLECTION_GENERATOR=<binary> ./reflection_generation.sh`. The output is
-the same either way.
+against it. `buildkit :reflectiongenerator` runs the shared `reflectiongenerator`
+binary from the binaries layer with the package's `tom_reflection_generator:`
+section (`generate_for`, the seed entry points); running `reflectiongenerator`
+in the package directly does the same. An output whose code is unchanged is not
+rewritten.
 
 Run it after a model change, after a framework change the sample reaches, and
 before committing a regenerated seed. When it fails: regenerate, run the
@@ -296,7 +296,7 @@ exits non-zero unless all are fresh.
   (a type, a public member, a constructor or signature parameter).
 
 It closes with the `--regenerate` command for exactly those packages. A change
-to a `build.yaml`, a pubspec or the generator is not read: run the full sweep
+to a `buildkit.yaml`'s `tom_reflection_generator:` section, a pubspec or the generator is not read: run the full sweep
 after one. `--status` is the cheap question — it reads the last full sweep
 recorded on this machine and names the framework packages and samples whose
 content has changed since.

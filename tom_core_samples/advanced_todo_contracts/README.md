@@ -213,7 +213,7 @@ taken once for all eighteen in [the suite map](../README.md).
 
 Reflection is needed only to run this package's own round-trip tests and its
 DTO example, so the single seed lives under `test/` and is not exported: `test/run_all_tests.dart` → `test/run_all_tests.reflection.dart`
-(regenerate with `./reflection_generation.sh`). The package ships no runtime seed
+(regenerate with `buildkit :reflectiongenerator`). The package ships no runtime seed
 (G-REFL-1/2); the servers and clients reflect these DTOs through their own
 combined seed.
 

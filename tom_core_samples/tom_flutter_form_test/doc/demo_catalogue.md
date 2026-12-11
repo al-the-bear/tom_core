@@ -31,7 +31,7 @@ running app.
    reflection metadata:
 
    ```bash
-   ./reflection_generation.sh
+   buildkit :reflectiongenerator
    ```
 
 2. Launch the app from the project root:

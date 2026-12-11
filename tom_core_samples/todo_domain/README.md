@@ -214,24 +214,27 @@ If you add a field or an entity, regenerate the reflection:
 
 ```bash
 cd tom_core_samples/todo_domain
-./reflection_generation.sh        # runs: dart run tom_reflection_generator
+buildkit :reflectiongenerator     # runs the shared reflectiongenerator binary
 ```
 
 The seed is committed and must stay what the generator emits today — a rule the
 whole suite shares, stated once in
 [the samples map](../README.md#reflection-seeds). It can go stale without a
 model change here, because it also mirrors the kernel types the entities reach;
-`./reflection_generation.sh --check` reports that, and a stale seed still
+`buildkit :reflectiongenerator --check` reports that (it regenerates in memory,
+names the stale file and writes nothing), and a stale seed still
 analyzes and still passes the suite.
 
-The script runs the generator **flag-free** — it scans the current project only
-(the framework default is scan `.`, non-recursive) and reads `build.yaml`'s
-`generate_for`. Do not add a `build` positional argument: the generator reads it
+`buildkit :reflectiongenerator` runs the generator **flag-free** (running
+`reflectiongenerator` in the package directly does the same) — it scans the
+current project only (the framework default is scan `.`, non-recursive) and
+reads `generate_for` from the `tom_reflection_generator:` section of
+`buildkit.yaml`. An output whose code is unchanged is not rewritten. Do not add a `build` positional argument: the generator reads it
 as a target filter, matches nothing, and exits with `Target not found: build`
 having written no output.
 
 The generator's entrypoint is `test/run_all_tests.dart` (configured in
-`build.yaml`); the generator only processes files that expose a `main()`, so
+`buildkit.yaml`); the generator only processes files that expose a `main()`, so
 that file exists solely to give it one — its `main()` touches each reflected
 type, and the generator follows the import graph from there to discover every
 `@tomReflector` class, rewriting `test/run_all_tests.reflection.dart`. It is
@@ -245,8 +248,7 @@ shared workspace `analysis_options.yaml`.
 ```
 todo_domain/
   pubspec.yaml                     pure-Dart package; depends on tom_core_kernel
-  build.yaml                       reflection generator config (target: test/run_all_tests.dart)
-  reflection_generation.sh         one-command reflection rebuild
+  buildkit.yaml                    tom_reflection_generator: config (generate_for: test/run_all_tests.dart)
   analysis_options.yaml            includes the shared workspace options
   lib/
     todo_domain.dart               public barrel: entities + wire DTOs (no reflection seed)

@@ -86,7 +86,7 @@ The barrel re-exports [`tom_basics`](../../basics/tom_basics/README.md),
 [`tom_crypto`](../../basics/tom_crypto/README.md) and
 [`tom_reflection`](../../reflection/tom_reflection/README.md), so one import
 covers the common surface. **SDK:** Dart `^3.10.0`. Modules that use reflection
-require a `dart run build_runner build` to generate `*.reflection.dart`.
+require a `buildkit :reflectiongenerator` run to generate `*.reflection.dart`.
 
 ## Features
 
@@ -205,7 +205,7 @@ so anything listed below is executed on every run.
 Run the whole set:
 
 ```bash
-dart run build_runner build      # generate reflection (once / on signature change)
+buildkit :reflectiongenerator    # generate reflection (once / on signature change)
 dart run --enable-asserts example/run_all_samples.dart
 ```
 

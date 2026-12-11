@@ -5,7 +5,7 @@
 ///
 /// To generate the reflection code, run:
 /// ```bash
-/// dart run build_runner build
+/// buildkit :reflectiongenerator
 /// ```
 ///
 /// Then run this file:

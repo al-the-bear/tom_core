@@ -3,3 +3,21 @@
 
 project_id: TCFLUFO
 natures: [tom-framework, tom-flutter]
+
+# A `TomForm` is a `TomClass`, and `TomClass` discovers its members through
+# reflection — so the `forms/list/` tests cannot construct a form
+# without a generated mirror. `test/support/list_form_fixtures.dart` is the
+# single seed that supplies one.
+#
+# `generate_for` names only that seed on purpose: reflecting a form also
+# reflects its field types, so a seed rooted in the form code would mirror the
+# entire widget library.
+tom_reflection_generator:
+  generate_for:
+    - test/support/list_form_fixtures.dart
+  # The package's reflection segment: the reflection data of its own
+  # classes, in lib/src/<package>.reflection_segment.dart with its
+  # manifest. Every seed that reaches this package links against it
+  # and holds only the classes no segment holds
+  # (tom_reflection_generator 1.12.0).
+  reflection_segment: true

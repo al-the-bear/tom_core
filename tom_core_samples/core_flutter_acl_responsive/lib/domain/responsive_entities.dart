@@ -4,7 +4,7 @@
 /// then re-flows / re-styles / swaps the family of those forms as the viewport
 /// changes — so, like `core_flutter_form_showcase` (and unlike the pure widget
 /// gallery `core_flutter_ui_showcase`), this sample carries `@tomReflector`
-/// entities and a `build_runner` codegen step.
+/// entities and a reflection codegen step (`buildkit :reflectiongenerator`).
 ///
 /// Two flat entities, mirroring the verified `tom_flutter_form_test` baselines
 /// so the snippets stay faithful to a working source:

@@ -139,7 +139,7 @@ here is public, mutable and non-`final`, and neither class declares a `fromJson`
 constructor or a `toJson` method — there is no hand-written serialization in the
 module at all. Adding a field to either class is therefore the whole of
 extending the wire contract; the [Dependencies](#dependencies) section covers
-the `build_runner` step that makes it take effect.
+the reflection generation step that makes it take effect.
 
 The fields stay mutable on the **client** too, where a result is an answer the
 server gave, and that is a decision rather than an oversight. The authorization
@@ -687,9 +687,9 @@ throws a `FormatException` (on a server, wrapped as
 
 `settings_client_authorization.dart` imports reflection and nothing else. It
 declares two annotated data classes: no transport, no storage, no validation. A
-package that consumes these DTOs therefore needs a **`build_runner` step** — `tom_reflection_generator`
-as a dev dependency and `dart run build_runner build` — or the classes will
-serialize to nothing.
+package that consumes these DTOs therefore needs a **reflection generation step** — a
+`tom_reflection_generator:` section in its `buildkit.yaml` and a
+`buildkit :reflectiongenerator` run — or the classes will serialize to nothing.
 
 ### What this module does *not* depend on
 

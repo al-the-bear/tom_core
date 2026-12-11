@@ -313,7 +313,8 @@ python3 tool/sweep_reflection_seeds.py --status         # the last sweep, and wh
 
 Each seed gets a verdict — `FRESH`, `STALE` (naming the file), `FAILED` or
 `NOT MEASURED`, the last for a run that checked nothing — and a package with a
-tracked seed but no `reflection_generation.sh` is reported as uncheckable. A
+tracked seed but no `tom_reflection_generator:` section in its `buildkit.yaml`
+is reported as uncheckable. A
 full sweep records its result on this machine
 (`tool/ztmp/reflection_sweep/last_run.json`) together with a content digest of
 every input — each framework package's `lib/`, and each sample minus its seeds
@@ -329,7 +330,7 @@ one.
 | ---- | ------------ |
 | [`tool/check_gates.py`](tool/check_gates.py) | Runs every gate below, and every gate's `--self-test`, and holds each to its recorded fault count |
 | [`tool/run_suites.py`](tool/run_suites.py) | Runs every package suite and the gate suite, with a per-suite verdict and one exit status |
-| [`tool/sweep_reflection_seeds.py`](tool/sweep_reflection_seeds.py) | Runs every sample's `reflection_generation.sh --check` and reports each seed FRESH, STALE, FAILED or NOT MEASURED; `--status` names what changed since the last sweep |
+| [`tool/sweep_reflection_seeds.py`](tool/sweep_reflection_seeds.py) | Runs `buildkit :reflectiongenerator --check` in every sample and reports each seed FRESH, STALE, FAILED or NOT MEASURED; `--status` names what changed since the last sweep |
 | [`tool/fill_api_reference.py`](tool/fill_api_reference.py) | Writes into a package's `doc/api/` what `check_api_reference.py` finds missing — Source lists, function tables, index rows, member rows and whole summaries — from the source and its dartdoc; it keeps what a person wrote |
 | [`tool/gate_report.py`](tool/gate_report.py) | The contract a gate implements: prints the machine-readable fault total and derives the exit status from it |
 | [`tool/dart_sdk.py`](tool/dart_sdk.py) | Finds the `dart` the gates need when the shell's PATH has none — PATH, the SDKs' own environment variables, `flutter` on PATH, then conventional install locations — so the gate runner can put it on every gate's PATH |
@@ -928,7 +929,7 @@ rather than given a preamble the reader cannot see.
 
 The marker is a claim the gate holds the page to. Of 29 fences carrying both an
 import and a `main` — and so *looking* whole — 22 were: three import a file
-`build_runner` generates and four stand in an application they invent, and those
+the reflection generator writes and four stand in an application they invent, and those
 stay unmarked. One was neither, and is the reason the rule exists:
 `logging.md`'s multi-isolate sample passed `args` to `startIsolatedLogging` from
 a `main()` that declared none, so a reader copying it got an undefined name.
@@ -2073,7 +2074,7 @@ which is what makes the check possible without changing them. Only `error`
 severity counts: a warning or an info in generated code is the generator's
 style, and faulting on it would recreate the noise the exclusion suppresses.
 
-This is the cheap half of the question. `reflection_generation.sh --check`
+This is the cheap half of the question. `buildkit :reflectiongenerator --check`
 answers the stronger one — is this file what the generator would emit today —
 in about ninety seconds per package against four here, so it belongs before a
 release rather than in a gate pass. An artifact can pass this gate and still be

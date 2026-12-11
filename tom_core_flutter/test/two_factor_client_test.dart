@@ -1483,8 +1483,10 @@ void main() {
         }
       }
 
+      // The reflection generator's targets: the `tom_reflection_generator:`
+      // section of buildkit.yaml.
       expect(
-        File('build.yaml').readAsStringSync(),
+        File('buildkit.yaml').readAsStringSync(),
         isNot(contains('security')),
         reason:
             'the reflection generator now produces mirrors for a security '

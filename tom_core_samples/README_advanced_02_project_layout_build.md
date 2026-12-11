@@ -96,7 +96,8 @@ prevents an accidental `dart pub publish`.
 ## Reflection generation
 
 Seven of the ten packages reflect types; each has **exactly one reflection entry
-point** and a `build.yaml` that emits a sibling `<entry>.reflection.dart`. Only
+point**, named under `generate_for` in the `tom_reflection_generator:` section
+of its `buildkit.yaml`, from which the generator emits a sibling `<entry>.reflection.dart`. Only
 real entry-points (the servers' `bin/` and the clients' `lib/`) ship a **runtime**
 seed; the two **libraries** carry a seed only for their own tests, rooted under
 `test/` (G-REFL-1/2):
@@ -130,24 +131,27 @@ follow the same rule from the other direction — they bootstrap through the
 server's own `bin/` seed, not a library seed, since the domain library ships no
 seed of its own.)
 
-**Regenerate only on signature changes.** Each package ships a
-`reflection_generation.sh` that runs the generator flag-free:
+**Regenerate only on signature changes.** Each package runs the generator
+flag-free through buildkit:
 
 ```sh
 # from the package root, e.g. advanced_todo_domain/
-./reflection_generation.sh
-# → dart run tom_reflection_generator
+buildkit :reflectiongenerator
+# → the shared reflectiongenerator binary from the binaries layer
 ```
+
+Running `reflectiongenerator` in the package directly does the same. An output
+whose code is unchanged is not rewritten.
 
 The invocation is **flag-free**: the generator's framework default scans the
 current project only (scan `.`, non-recursive), so it needs no workspace registry
 and no scan flag — it works standalone from the package root. The two Flutter
-clients are no exception: their scripts pass no flags either, and their headers
-warn *against* `--no-cache`, because on a Flutter package it forces a full live
+clients are no exception: they are generated with no flags either, and never
+with `--no-cache`, because on a Flutter package it forces a full live
 analysis of the entire Flutter closure under the analyzer and takes 20+ minutes.
 They run with the summary cache **enabled** — the fast path. The escape hatch,
-if a cache is ever suspected of being stale, is `--rebuild-cache`, which the
-scripts forward through `"$@"`. A regen is required **only when a reflected
+if a cache is ever suspected of being stale, is the generator's
+`--rebuild-cache`. A regen is required **only when a reflected
 type's signature changes** — a field/method/annotation added, removed, or
 retyped on a `@tomReflector`/`@tomService` type, or a new reflected type added
 to a seed. Editing *bodies* or non-reflected code needs no regen. The
@@ -155,21 +159,17 @@ to a seed. Editing *bodies* or non-reflected code needs no regen. The
 them, never hand-edit, and take them as a complete set from one generator run
 (never hand-merge them).
 
-## Running build_runner
+## Checking the generated reflection
 
-The reflection script above is the supported path and is preferred. If you build
-through `build_runner` directly instead (the two reflecting libraries declare
-`build_runner` + `tom_reflection_generator` as dev-deps), run it from the package
-root:
+To verify that the committed outputs match the current sources, run from the
+package root:
 
 ```sh
-dart run build_runner build --delete-conflicting-outputs
+buildkit :reflectiongenerator --check
 ```
 
-Either path produces the same `<entry>.reflection.dart`. Use
-`reflection_generation.sh` unless you have a reason to drive `build_runner`
-yourself — it encodes the correct flag-free invocation and target, and forwards
-`--rebuild-cache` on the rare occasion you need it.
+It regenerates in memory and fails, naming the file, when a committed
+`*.reflection.dart`, segment or manifest is stale; it writes nothing.
 
 ## Local run: env, Docker compose, flutter run
 
@@ -266,7 +266,7 @@ which is what the servers authenticate against.
 
 ## Primary sources
 
-- The nine `pubspec.yaml` files; each package's `build.yaml`, `reflection_generation.sh`, and reflection entry/seed.
+- The nine `pubspec.yaml` files; each package's `buildkit.yaml` (its `tom_reflection_generator:` section) and reflection entry/seed.
 - [`README_advanced_sample.md`](README_advanced_sample.md) — the Repository-layout tree and the [Run the whole thing](README_advanced_sample.md#run-the-whole-thing) quickstart.
 
 ---

@@ -42,7 +42,7 @@ any claim fails, and prints every node's testimony when it does.
 | `cluster_node.dart` | invoked | One node. Started twice per scenario with a different `--node` and `--scenario`; reports what it observed as JSON lines on stdout. |
 | `cluster_verify.dart` | invoked | The judge. Reads every node's log *and* the database, and turns the pair into the four assertions. |
 | `cluster_support.dart` | imported | Connection coordinates, the fenced-resource table, and the event record the halves communicate through. |
-| `cluster_reflection.dart` | imported | The demo's own reflected row type — `executeQuery<T>` resolves `T` through the reflector, so a demo without generated reflection throws at its first query. Captured by the example suite's shared root, `example/example_reflection.dart`; regenerate with `./reflection_generation.sh`. |
+| `cluster_reflection.dart` | imported | The demo's own reflected row type — `executeQuery<T>` resolves `T` through the reflector, so a demo without generated reflection throws at its first query. Captured by the example suite's shared root, `example/example_reflection.dart`; regenerate with `buildkit :reflectiongenerator`. |
 
 **`run_cluster_demo.sh` invokes the three marked *invoked*.** The other two are
 imported by them, and imported is not optional — a stale

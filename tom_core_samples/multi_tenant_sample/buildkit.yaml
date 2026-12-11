@@ -2,3 +2,12 @@
 # buildkit configuration of multi_tenant_sample
 
 project_id: TCSMLTEN
+
+tom_reflection_generator:
+  generate_for:
+    # The program is the reflection root: through its imports the
+    # generator reaches the sample's entities and, through the
+    # tom_core_server barrel, the drivers, migration adaptors and the
+    # framework's own reflected types. Emits
+    # bin/multi_tenant_start.reflection.dart.
+    - bin/multi_tenant_start.dart

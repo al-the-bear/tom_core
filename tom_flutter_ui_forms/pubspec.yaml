@@ -39,12 +39,6 @@ dev_dependencies:
   flutter_test:
     sdk: flutter
   flutter_lints: ^6.0.0
-  # Reflection for the test tree only. `TomForm` is a `TomClass`, whose member
-  # discovery goes through reflection, so the `forms/list/` tests need a
-  # generated mirror for their fixtures — see `build.yaml`.
-  build_runner: ^2.10.4
-  build: ^4.0.3
-  tom_reflection_generator: ">=1.13.3"
   # The layering and supply-chain tests walk files and the resolved package
   # graph on disk. Test-tree only; nothing in `lib/` uses it.
   path: ^1.9.0

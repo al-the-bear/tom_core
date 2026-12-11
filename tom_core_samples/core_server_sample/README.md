@@ -323,8 +323,7 @@ core_server_sample/
 │   └── config-resources_dev.yaml        # DEV title; CORS for local web clients
 ├── docker-compose.yaml                  # bundled MariaDB
 ├── .env.example                         # copy to .env; read by compose and the boot
-├── build.yaml                           # reflection generate_for: bin/server_start.dart
-└── reflection_generation.sh
+└── buildkit.yaml                        # tom_reflection_generator: generate_for bin/server_start.dart
 ```
 
 The `bin/server_start.dart` entrypoint boots `TomServer` and doubles as the
@@ -652,7 +651,8 @@ undashed form.
 The reflected types must be discovered so the persistence layer can map records
 to SQL and the endpoint pipeline can instantiate the service. The
 reflection-generation root is the live-boot entrypoint itself,
-`bin/server_start.dart` (configured in `build.yaml`): the generator follows its
+`bin/server_start.dart` (configured under `generate_for` in the
+`tom_reflection_generator:` section of `buildkit.yaml`): the generator follows its
 import graph to capture the config class, the endpoint service, the persistence
 records, and — transitively through the `tom_core_server` barrel — the MariaDB
 driver, the migration adaptor, and `TomResourceGrant`.
@@ -662,7 +662,7 @@ fields, the config class, an endpoint signature) — from the package root
 ([§7](#7-running-the-database-free-core)):
 
 ```sh
-./reflection_generation.sh   # dart run tom_reflection_generator (flag-free)
+buildkit :reflectiongenerator   # the shared reflectiongenerator binary (flag-free)
 ```
 
 The generated `bin/server_start.reflection.dart` is committed and imported by
@@ -680,7 +680,7 @@ new generator release, moves it with no change in this package — and nothing i
 Verify it instead of trusting it:
 
 ```sh
-./reflection_generation.sh --check   # fails, naming the file, when it is stale
+buildkit :reflectiongenerator --check   # fails, naming the file, when it is stale; writes nothing
 ```
 
 After a framework change, run the check; if it fails, regenerate, run the live

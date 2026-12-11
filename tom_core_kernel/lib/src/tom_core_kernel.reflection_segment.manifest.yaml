@@ -4,9 +4,9 @@
 formatVersion: 1
 package: 'tom_core_kernel'
 segment: 'lib/src/tom_core_kernel.reflection_segment.dart'
-generatorVersion: '1.13.3'
+generatorVersion: '1.14.2'
 runtimeVersion: '1.2.0'
-sourcesHash: 'bf2c82b97ab9f941e0a9cbe19bac254971bbd31224bee92fe2f5867018406e5b'
+sourcesHash: '386b8acc23e3a352780af99af24ec9ce7933d58dcf088c54e45745a0407321ab'
 foreignDeclarationsHash: '0cb7cd9aa04e7195efa4b8ea65677dc1b74e68e47ec65232386932e501e7bcc4'
 foreignDeclarations:
   'constant dart:core#override': 'e0dee0a13fbfc247471ded0bdbc68388b1fe429f70be5bfc9ae9469dad8fcb52'

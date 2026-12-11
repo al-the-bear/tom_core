@@ -70,8 +70,8 @@ Flutter web, where `dart:mirrors` is unavailable.
   - [3. Annotate All Related Classes](#3-annotate-all-related-classes)
   - [4. Handle Nullable Fields Carefully](#4-handle-nullable-fields-carefully)
 - [Build Configuration](#build-configuration)
-  - [build.yaml](#buildyaml)
-  - [Running the Builder](#running-the-builder)
+  - [buildkit.yaml](#buildkityaml)
+  - [Running the Generator](#running-the-generator)
   - [Generated Files](#generated-files)
 - [Type Resolution](#type-resolution)
   - [Get List Element Type](#get-list-element-type)
@@ -104,8 +104,8 @@ The reflection system consists of three main components:
 
 - **No per-model serialization code**: unlike `json_serializable`, there is no
   `toJson`/`fromJson` to write, no `part` directive to add to each model, and
-  nothing to keep in step when a field is added or renamed. A `build_runner`
-  step *is* required (see [Build Configuration](#build-configuration)), but it
+  nothing to keep in step when a field is added or renamed. A generation
+  step (`buildkit :reflectiongenerator`) *is* required (see [Build Configuration](#build-configuration)), but it
   produces one `.reflection.dart` per **entry point** you list, covering every
   annotated class reachable from it, rather than one artifact per model. In this
   package a single generated file covers all fifteen sample sources that declare
@@ -1585,43 +1585,46 @@ class Person {
 
 ## Build Configuration
 
-### build.yaml
+### buildkit.yaml
 
-Configure the reflection builder in your `build.yaml`:
+Configure the reflection generator in the `tom_reflection_generator:` section of
+your package's `buildkit.yaml`:
 
 ```yaml
-targets:
-  $default:
-    builders:
-      tom_reflection_generator:reflection_generator:
-        generate_for:
-          # Entry points, not every annotated source: each one becomes a
-          # reflection domain covering the classes reachable from it.
-          - test/reflection_test.dart
-          - example/run_all_samples.dart
-        options:
-          formatted: true
+tom_reflection_generator:
+  generate_for:
+    # Entry points, not every annotated source: each one becomes a
+    # reflection domain covering the classes reachable from it.
+    - test/reflection_test.dart
+    - example/run_all_samples.dart
+  # Only in a package that carries a reflection segment of its own classes.
+  reflection_segment: true
 ```
 
 List **entry points**, not globs. Discovery walks every annotated class in a
 domain and aborts the whole pass on the first interface it cannot resolve, so
 fixtures that are deliberately ambiguous or deliberately excluded need domains
-of their own — which is why this package's own `build.yaml` names each test
+of their own — which is why this package's own `buildkit.yaml` names each test
 file individually rather than matching `test/**_test.dart`.
 
-### Running the Builder
+### Running the Generator
 
-Generate reflection code with:
-
-```bash
-dart run build_runner build
-```
-
-Or for continuous generation during development:
+Generate reflection code in the package with:
 
 ```bash
-dart run build_runner watch
+buildkit :reflectiongenerator
 ```
+
+It runs the shared `reflectiongenerator` binary (running `reflectiongenerator`
+in the package does the same); an output whose code is unchanged is not
+rewritten. To verify that the committed `*.reflection.dart` files, segment and
+manifest are current without writing anything:
+
+```bash
+buildkit :reflectiongenerator --check
+```
+
+The check regenerates in memory and fails, naming the file, when one is stale.
 
 ### Generated Files
 

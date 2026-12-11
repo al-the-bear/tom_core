@@ -30,12 +30,6 @@ dev_dependencies:
   flutter_test:
     sdk: flutter
   flutter_lints: ^6.0.0
-  # Reflection for the test tree only. A `TomClass` discovers its members
-  # through kernel reflection, so the `observing/` tests need a generated
-  # mirror for their fixture — see `build.yaml`.
-  build_runner: ^2.10.4
-  build: ^4.0.3
-  tom_reflection_generator: ">=1.13.3"
   # `example_instructions_test.dart` resolves paths on disk. Test-tree only;
   # nothing in `lib/` uses it.
   path: ^1.9.0

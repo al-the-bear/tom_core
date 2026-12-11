@@ -17,7 +17,7 @@
 /// TodoStatus { String get text => … }` label tables: the strings the user
 /// sees are the ones the server sent.
 ///
-/// NOTE: Run `dart run build_runner build` before executing this example.
+/// NOTE: Run `buildkit :reflectiongenerator` before executing this example.
 ///
 /// To run this file on its own:
 /// ```bash

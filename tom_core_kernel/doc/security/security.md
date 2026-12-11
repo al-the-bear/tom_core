@@ -2018,5 +2018,5 @@ through* this one, which is the shape a spurious dependency takes here:
 
 Note the shape of the reflection row: it reaches the most files of any row, and
 it is the only one with a build-time cost. `tomReflector` answers from generated
-data, so a package that serializes these DTOs needs `tom_reflection_generator`
-as a dev dependency and a `dart run build_runner build`.
+data, so a package that serializes these DTOs needs a `tom_reflection_generator:`
+section in its `buildkit.yaml` and a `buildkit :reflectiongenerator` run.

@@ -2,3 +2,7 @@
 # buildkit configuration of tom_flutter_form_test
 
 project_id: TCSFLUFR
+
+tom_reflection_generator:
+  generate_for:
+    - lib/main.dart

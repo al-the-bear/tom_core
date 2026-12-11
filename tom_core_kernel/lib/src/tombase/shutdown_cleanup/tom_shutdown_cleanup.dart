@@ -209,8 +209,8 @@ class TomCloseAdaptorException extends TomException {
 ///
 /// - The target method must have no required parameters
 /// - The target's class must be annotated with `@tomReflector` **and** its
-///   generated reflection data must have been initialized, which means a
-///   `build_runner` step in the package that declares the class
+///   generated reflection data must have been initialized, which means the
+///   reflection generator runs in the package that declares the class
 /// - Consequently the adaptor cannot wrap a type you do not own: `dart:io`'s
 ///   `HttpClient`, or any class from a package you cannot annotate, is out of
 ///   reach no matter what methods it declares. Wrap such an object in a small

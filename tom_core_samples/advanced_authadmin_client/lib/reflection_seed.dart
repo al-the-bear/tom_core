@@ -1,6 +1,6 @@
 /// Reflection seed for `advanced_authadmin_client` — the single entry point the
 /// reflection generator reads to decide what to emit into
-/// `reflection_seed.reflection.dart` (see `build.yaml`).
+/// `reflection_seed.reflection.dart` (see `buildkit.yaml`).
 ///
 /// What needs reflecting, and why: a `TomForm` is itself a `TomClass`, and
 /// `bind`/`save` enumerate a form's fields through kernel reflection — so both

@@ -3,3 +3,10 @@
 
 project_id: TCMSGBS
 natures: [tom-framework]
+
+# Reflection generator configuration for the typed-payload tests and the
+# example: a payload class crosses the bus through the kernel's reflection.
+tom_reflection_generator:
+  generate_for:
+    - test/codec_test.dart
+    - example/message_bus_example.dart

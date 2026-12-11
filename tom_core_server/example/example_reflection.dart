@@ -33,7 +33,7 @@
 /// packages' segments, which it registers). A second root would hold those a
 /// second time, about 0.4 MB. Naming the demos' types here instead keeps that
 /// cost paid once, and is why a new example that needs reflection should add
-/// its type to the list below rather than a second root to `build.yaml`.
+/// its type to the list below rather than a second root to `buildkit.yaml`.
 library;
 
 import 'package:tom_core_server/tom_core_server.dart';

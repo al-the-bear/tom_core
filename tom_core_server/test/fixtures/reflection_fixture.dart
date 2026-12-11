@@ -5,7 +5,7 @@
 /// health route) all construct `ClassMirror`/`InstanceMirror` — which throws
 /// "Reflection has not been initialized" until [initializeReflection] has been
 /// called. This file is the reflection *root*: the generator
-/// (`reflection_generation.sh` → `test/fixtures/reflection_fixture.reflection.dart`)
+/// (`buildkit :reflectiongenerator` → `test/fixtures/reflection_fixture.reflection.dart`)
 /// follows its import graph and emits an `initializeReflection()` that captures
 /// these fixture types (and the transitively-reached server barrel). A test that
 /// wants the reflected pipeline calls that generated function in `setUpAll`.

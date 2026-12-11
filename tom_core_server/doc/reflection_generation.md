@@ -27,8 +27,9 @@ know that is to have been told.
 
 ## The Two Roots and the Segment
 
-`build.yaml` configures two reflection roots and the package's reflection
-segment, and each produces committed output:
+The `tom_reflection_generator:` section of `buildkit.yaml` configures two
+reflection roots (`generate_for`) and the package's reflection segment
+(`reflection_segment: true`), and each produces committed output:
 
 | Configured | Output | Holds | Consumed by |
 | ---------- | ------ | ----- | ----------- |
@@ -57,18 +58,18 @@ is what the currency test holds the generated file against.
 From the package root:
 
 ```bash
-./reflection_generation.sh
+buildkit :reflectiongenerator
 ```
 
-The script runs flag-free: the generator scans the current project only, so no
-`--nested` and no workspace registry are needed. It resolves the SDK from
-`$DART` or from `dart` on `PATH`, and fails with the remedy in the message
-rather than a bare missing-path error, because the fleet's hosts install Dart in
-different places.
+It runs the shared `reflectiongenerator` binary from the binaries layer on this
+package; running `reflectiongenerator` in the package root does the same. The
+generator scans the current project only, so no workspace registry is needed.
+An output whose code is unchanged is not rewritten.
 
-A run takes **about half a minute** against the whole package graph: the
-segment and both seeds. That cost is why the exact currency check is a script
-rather than a test — see below.
+A run resolves the whole package graph — the segment and both seeds — a few
+seconds with the analyzer summaries cached, longer on a cold cache. It needs
+the shared generator binary, which is why the exact currency check is a command
+run by hand rather than a test — see below.
 
 Without generated metadata, mirror construction throws *"Reflection has not been
 initialized"*.
@@ -127,22 +128,12 @@ generated. Run it twice. The second run is clean.
 The exact check is the generator's own, comparing without writing:
 
 ```bash
-./reflection_generation.sh --check
+buildkit :reflectiongenerator --check
 ```
 
-It names each stale file — a seed, the segment or its manifest — and exits
-non-zero. `tool/check_reflection_current.sh` asks the same by regenerating and
-comparing with git:
-
-```bash
-tool/check_reflection_current.sh
-```
-
-Exit `0` means the committed metadata is byte-identical to a fresh generation.
-Exit `1` means it is stale, and the script prints the diffstat and then **reverts
-the regenerated files**, so a failing check is never mistaken for the fix. Exit
-`2` means the generated files already had uncommitted changes, so a difference
-could not be attributed to staleness — commit or stash first.
+It regenerates in memory, compares with the committed files and writes nothing.
+It names each stale file — a seed, the segment or its manifest — and fails; a
+clean exit means the committed metadata matches a fresh generation.
 
 Run it before publishing, and after any change to a reflected root.
 
@@ -157,7 +148,7 @@ segment), and that the seed registers the segment.
 
 It cannot prove the generated file is *current* — only that it is not missing the
 things most recently added. That is a deliberate trade, because the two things it
-checks are the two a person adds by hand, and forgetting the slow script
+checks are the two a person adds by hand, and forgetting the slow regeneration
 after adding them is the failure that actually occurs. A missing class fails at
 the mirror lookup with "Reflection has not been initialized"; a missing column is
 worse, because the entity still reflects and the failure surfaces as a null
@@ -179,7 +170,7 @@ deliberately carrying no `@tomReflector`.
 2. If it is a new example type, add it to `exampleReflectedTypes` in
    `example/example_reflection.dart` — the root captures its import graph, and a
    type reached by nothing is captured by nothing.
-3. Run `./reflection_generation.sh`.
+3. Run `buildkit :reflectiongenerator`.
 4. Commit what the run changed: a change in `lib/` moves the segment and its
    manifest, a change to a root's own sources that root's seed.
 
@@ -216,8 +207,7 @@ nothing would be said.
 
 | Check | What it settles |
 | ----- | --------------- |
-| `./reflection_generation.sh --check` | Exactly, without writing: the seeds, the segment and its manifest match what the generator emits |
-| `tool/check_reflection_current.sh` | Exactly, by regenerating: the committed files match a fresh generation |
+| `buildkit :reflectiongenerator --check` | Exactly, by regenerating in memory and without writing: the seeds, the segment and its manifest match what the generator emits |
 | `test/reflection_currency_test.dart` | Fast: every reflected class and column in `lib/`, the fixture and the example roots appears in a seed or the segment, each seed registers the segment, and no class annotation has come loose from its class |
 | `../tool/check_reflection_artifacts.py` | Every name a committed artifact writes still resolves |
-| `./reflection_generation.sh` run twice | The second run is clean — generation is deterministic |
+| `buildkit :reflectiongenerator` run twice | The second run is clean — generation is deterministic |

@@ -10,7 +10,7 @@
 ///
 /// Reflection is needed here only to run the package's own tests and examples,
 /// so the single seed lives in `test/`: the reflection generator treats this
-/// file as its root (see `build.yaml`), follows the import graph from `main()`,
+/// file as its root (see `buildkit.yaml`), follows the import graph from `main()`,
 /// and emits `run_all_tests.reflection.dart` next to it.
 ///
 /// The `main()` merely *touches* each reflected type so the imports are retained

@@ -46,13 +46,13 @@ Iterate in order. Each step states its **done** condition.
    comments where non-obvious.
 
    Regenerate reflection when a reflected signature changes — **or when
-   `./reflection_generation.sh --check` says the committed mirror no longer
+   `buildkit :reflectiongenerator --check` says the committed mirror no longer
    matches its source.** The second case is not hypothetical: a generator fix
    changes what the same sources produce, and the mirror in git is the one
    `initializeReflection()` registers. `--check` is the exact gate (four to
-   eleven minutes, it regenerates and compares); `test/reflection_currency_test.dart`
+   eleven minutes, it regenerates in memory and compares, writing nothing); `test/reflection_currency_test.dart`
    is the fast one that runs in the suite and catches the mistake people
-   actually make — a class or state field added and the slow script forgotten.
+   actually make — a class or state field added and the slow regeneration forgotten.
 
    Read the generator's closing line when you do regenerate. A run that ends
    `N SEVERE diagnostic(s) … the generated mirror is incomplete` wrote a file

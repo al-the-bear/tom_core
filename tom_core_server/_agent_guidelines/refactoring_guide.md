@@ -110,7 +110,8 @@ Iterate in order. Each step states its **done** condition.
 17. **Whole-package QA.** ✅ **Done (OT3, 2026-07-15).** `dart analyze` clean +
     `testkit :test` 422/422 green. Run `dart analyze` (zero warnings) and
     `testkit :test` (all green). Confirm reflection is initialized and
-    `build.yaml` lists every file needing generation. *Done when analyzer and
+    the `generate_for` list of the `tom_reflection_generator:` section in
+    `buildkit.yaml` names every file needing generation. *Done when analyzer and
     tests are clean.*
 18. **Final review.** ✅ **Done (OT3, 2026-07-15).** Module docs re-read; README
     accuracy pass done (CHANGELOG 1.1.0 §Documentation); CHANGELOG updated.

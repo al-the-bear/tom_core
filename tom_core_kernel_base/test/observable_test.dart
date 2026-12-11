@@ -1,7 +1,7 @@
 /// Comprehensive tests for the observable functionality in tom_observable.dart
 /// and tom_observable_objects.dart
 ///
-/// Run: `dart run build_runner build` before executing these tests.
+/// Run `buildkit :reflectiongenerator` after changing a reflected class.
 library;
 
 import 'dart:convert';

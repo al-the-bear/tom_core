@@ -3,3 +3,14 @@
 
 project_id: TCFLUUI
 natures: [tom-framework, tom-flutter]
+
+# A `TomClass` discovers its members through kernel reflection, so the
+# `observing/` tests cannot construct one without a generated mirror.
+# `test/support/observing_fixtures.dart` is the single seed that supplies one.
+#
+# `generate_for` names only that seed on purpose: reflecting a widget also
+# reflects what it names, so a seed rooted in the widget code would mirror the
+# entire widget library.
+tom_reflection_generator:
+  generate_for:
+    - test/support/observing_fixtures.dart

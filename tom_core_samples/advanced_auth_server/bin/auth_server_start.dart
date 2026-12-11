@@ -1,5 +1,5 @@
 /// Live-boot entrypoint for the advanced auth server, and the reflection root
-/// for the package (see `build.yaml`).
+/// for the package (see `buildkit.yaml`).
 ///
 /// This is the smallest single-isolate `TomServer` boot that serves the auth +
 /// admin surfaces against the bundled Docker MariaDB. It follows the
@@ -41,12 +41,12 @@
 /// and the directory it resolved against. Only the per-environment overlays
 /// may be missing.
 ///
-/// This file is also the reflection-generation root (`build.yaml`): the
+/// This file is also the reflection-generation root (`buildkit.yaml`): the
 /// generator follows its import graph to discover every `@tomReflector` /
 /// `@tomComponent` type — this config class, the auth + admin API service
 /// implementations, the auth_db records, and (transitively, through the
 /// `tom_core_server` barrel) the MariaDB driver, migration adaptor, and
-/// `TomResourceGrant`. Regenerate with `./reflection_generation.sh` after
+/// `TomResourceGrant`. Regenerate with `buildkit :reflectiongenerator` after
 /// changing any reflected shape.
 library;
 

@@ -1,5 +1,5 @@
 /// Live-boot entrypoint for the advanced app server, and the reflection root for
-/// the package (see `build.yaml`).
+/// the package (see `buildkit.yaml`).
 ///
 /// The smallest single-isolate `TomServer` boot that serves the secured todo
 /// board against the bundled Docker MariaDB. It follows the same sequence as the
@@ -61,12 +61,12 @@
 /// and the directory it resolved against. Only the per-environment overlays
 /// may be missing.
 ///
-/// This file is also the reflection-generation root (`build.yaml`): the generator
+/// This file is also the reflection-generation root (`buildkit.yaml`): the generator
 /// follows its import graph to discover every `@tomReflector` / `@tomComponent`
 /// type — this config class, the `AppApiService` implementation, the `app_db`
 /// records, and (transitively, through the `tom_core_server` barrel) the MariaDB
 /// driver, migration adaptor, and `TomResourceGrant`. Regenerate with
-/// `./reflection_generation.sh` after changing any reflected shape.
+/// `buildkit :reflectiongenerator` after changing any reflected shape.
 library;
 
 import 'dart:io';

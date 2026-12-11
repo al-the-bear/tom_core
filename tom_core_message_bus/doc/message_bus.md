@@ -271,7 +271,7 @@ await bus.subscribe<OrderPlaced>(
 await bus.publish('orders', OrderPlaced()..orderId = 'o-1');
 ```
 
-The class needs its reflection generated (`dart run build_runner build`) and
+The class needs its reflection generated (`buildkit :reflectiongenerator`) and
 initialised before the first publish. A type with a wire shape of its own
 supplies a codec, on the publish and on the subscription:
 
@@ -617,7 +617,7 @@ and handling a consumer span continuing it; MB-M7 a message keeps its JSON
 form, not the published object; MB-M8 the message survives its JSON form.
 
 `test/codec_test.dart` covers the reflection codec, with a payload class whose
-reflection `build.yaml` generates: MB-R1 a reflectable payload is published as
+reflection `buildkit :reflectiongenerator` generates: MB-R1 a reflectable payload is published as
 JSON and decoded back; MB-R2 JSON values pass through unchanged; MB-R3 JSON
 that is not the type is undecodable.
 

@@ -7,7 +7,7 @@
 ///
 /// `tom_flutter_ui` had none, which is the mechanical reason the whole
 /// `forms/list/` submodule went untested. This file is the seed: the generator
-/// reads it (see `build.yaml`) and emits `list_form_fixtures.reflection.dart`,
+/// reads it (see `buildkit.yaml`) and emits `list_form_fixtures.reflection.dart`,
 /// which every list test initialises from.
 ///
 /// The domain is deliberately tiny — an order of line items, shipping to an

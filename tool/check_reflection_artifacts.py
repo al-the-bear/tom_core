@@ -20,13 +20,13 @@ naming it, and `dart analyze lib test` stayed clean while every test file in the
 package failed to load with `Member not found`. The sample looked healthy right
 up to the moment its tests were run.
 
-**Why analysis and not regeneration.** `reflection_generation.sh --check`
+**Why analysis and not regeneration.** `buildkit :reflectiongenerator --check`
 answers a stronger question — is this file what the generator would emit today
-— and answers it in a few seconds per package with the generator compiled,
-about forty seconds for the repository (`tool/sweep_reflection_seeds.py`), and
-five minutes through `dart run`. That is the right check to run before a
-release and after a change it names, and the wrong one to run on every gate
-pass, which must not depend on a compiled generator being built. This one asks the weaker question that covers
+— and answers it in a few seconds per package with the shared
+`reflectiongenerator` binary (`tool/sweep_reflection_seeds.py` runs it over the
+repository). That is the right check to run before a release and after a change
+it names, and the wrong one to run on every gate pass, which must not depend on
+the generator binary being installed. This one asks the weaker question that covers
 the failure above: does every name the artifact writes still resolve. It costs
 about four seconds per package because the analyzer is already the tool for it,
 and an explicitly named file is analyzed whether or not the options exclude it.
@@ -248,8 +248,9 @@ def main(argv: list[str]) -> int:
     print(f"artifacts with an error  : {len(faults)}")
     if faults:
         print(
-            "\nAn artifact is generated: regenerate it with the package's "
-            "reflection_generation.sh and commit the result. Do not edit it."
+            "\nAn artifact is generated: regenerate it with "
+            "`buildkit :reflectiongenerator` in its package and commit the "
+            "result. Do not edit it."
         )
     return report_faults(len(faults))
 

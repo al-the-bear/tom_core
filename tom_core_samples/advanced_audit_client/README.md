@@ -64,7 +64,7 @@ offline mode needs nothing more; to reach the live servers, add
 | `lib/main.dart` | The bootstrap, and the choice between the live and the in-memory backend (`TEST_MODE`). |
 | `lib/app.dart` | The screens: sign-in; **Ask** — actor, target, action, outcome, a window (last day, week or month, or all time) and the writers to read as chips, the answer as a list with each record's writer and chain position; **Save as question** — name, recipients, a schedule (not scheduled, daily, Mondays, the first of the month, all at 06:00 UTC) and a format; **Saved questions** — tap to answer one now, deliver one at the next pass, delete one. |
 | `lib/backend.dart` | `AuditBackend`, the seam: `LiveAuditBackend` over `AuthClient` and `AuditReportsClient`, and `InMemoryAuditBackend` over a fixed trail of two writers. |
-| `lib/reflection_seed.dart` | The reflection root for the wire DTOs; regenerate with `./reflection_generation.sh`. |
+| `lib/reflection_seed.dart` | The reflection root for the wire DTOs; regenerate with `buildkit :reflectiongenerator`. |
 
 ## Against the live servers
 
@@ -109,4 +109,3 @@ runs.
 | `advanced_client_core` | `AuthClient`, `AuthorizedHttp`, `HttpJsonTransport`, `AdvancedClientConfig` and `AuditReportsClient` |
 | `advanced_todo_contracts` | The login DTOs |
 | `flutter_test`, `flutter_lints` | The widget suite and analysis (dev) |
-| `build`, `build_runner`, `tom_reflection_generator` | The reflection seed (dev) |

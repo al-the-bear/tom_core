@@ -12,7 +12,7 @@
 /// keep its sub-form instances in sync when an outer form discards its changes
 /// and restores the bind-time snapshot.
 ///
-/// NOTE: Run `dart run build_runner build` before executing this example.
+/// NOTE: Run `buildkit :reflectiongenerator` before executing this example.
 ///
 /// To run this file on its own:
 /// ```bash

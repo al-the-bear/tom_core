@@ -99,7 +99,7 @@ the credentials), folds them into a wire `LoginRequest`, and calls
 inline (keyed `login-error`) without leaving the page; success lets the shell
 swap to the board. The app's reflected graph (domain entities + the
 credentials/form) is captured by `lib/reflection_seed.dart` — regenerate with
-`./reflection_generation.sh` only when a reflected signature changes.
+`buildkit :reflectiongenerator` only when a reflected signature changes.
 
 **Two phases, one screen.** When the account owes a second factor the login
 returns `requires2FA` (challenge) or `requires2FAEnrolment` (offer) with an
@@ -199,8 +199,8 @@ patching their lists locally, so what the screen shows is what the server
 stored — including the id and ordering it assigned.
 
 `TodoItemForm` is a reflected `TomClass`, so it is captured by
-`lib/reflection_seed.dart` — regenerate with `./reflection_generation.sh` only
-when a reflected signature changes.
+`lib/reflection_seed.dart` — regenerate with `buildkit :reflectiongenerator`
+only when a reflected signature changes.
 
 ## The attachment
 

@@ -137,7 +137,7 @@ Wraps an object that has a close/dispose method but does not implement the Tom
 interfaces, resolving that method through the global `tomReflector`.
 
 Read the reflector requirement before reaching for this. The target's class
-must carry `@tomReflector` and must have been through `build_runner`, which
+must carry `@tomReflector` and must have been through `buildkit :reflectiongenerator`, which
 makes the adaptor a tool for **your own** classes — usually ones already
 annotated for something else — and rules out the case its name suggests. A
 type you do not own cannot be annotated, so `HttpClient` and anything else
@@ -702,7 +702,7 @@ tomShutdownCleanup.addClosable(TomCloseAdaptor(store, config.teardownMethod));
 - A failure's stack trace is cut to its top ten frames, enough to identify the failing `close()`/`dispose()` but not to follow a deep call chain
 - Cleanup executes only once per instance — every later call or signal is handed the same shutdown, and nothing resets it; a restarted subsystem uses a new instance
 - On some platforms, certain signals may not be available
-- `TomCloseAdaptor` requires the target's class to carry `@tomReflector` and to have been through `build_runner`, so it cannot wrap a type from outside your own build no matter what methods that type declares; an unreflectable target raises a `TomReflectorException` from the constructor
+- `TomCloseAdaptor` requires the target's class to carry `@tomReflector` and to have been through `buildkit :reflectiongenerator`, so it cannot wrap a type from outside your own build no matter what methods that type declares; an unreflectable target raises a `TomReflectorException` from the constructor
 
 ---
 
@@ -720,7 +720,7 @@ tomShutdownCleanup.addClosable(TomCloseAdaptor(store, config.teardownMethod));
 
 The reflection rows are the ones that cost something: `tomReflector` answers
 from generated reflection data, so a package registering objects through
-`TomCloseAdaptor` needs a **`build_runner` step**. Objects that implement
+`TomCloseAdaptor` needs a **reflection generation step** (`buildkit :reflectiongenerator`). Objects that implement
 [`TomClosable` or `TomDisposable`](#interfaces) directly need none of it — the build step is the price of the adaptor, not of the module.
 
 Note what is *not* here. The module logs nothing itself — its shutdown

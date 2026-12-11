@@ -1,5 +1,5 @@
 /// Live-boot entrypoint for the advanced ops server, and the reflection root
-/// for the package (see `build.yaml`).
+/// for the package (see `buildkit.yaml`).
 ///
 /// ## What is different from the other two servers
 ///

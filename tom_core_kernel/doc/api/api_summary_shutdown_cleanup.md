@@ -83,7 +83,7 @@ is called automatically by `TomShutdownCleanup`.
 Adaptor that wraps objects with `close`/`dispose` methods to implement
 `TomClosable`, using the global `tomReflector` to find and invoke the method.
 The target method must have no required parameters, and the target's class must
-carry `@tomReflector` and have been through `build_runner` — so the adaptor
+carry `@tomReflector` and have been through `buildkit :reflectiongenerator` — so the adaptor
 applies to classes in your own build, not to types from outside it. Wrap a type
 you do not own in a class of your own implementing `TomClosable` instead.
 

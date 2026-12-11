@@ -85,7 +85,7 @@ Future<void> main() async {
 ```
 
 > **Needs your package's generated reflection and a live database.**
-> `main.reflection.dart` is written by `dart run build_runner build` in *your*
+> `main.reflection.dart` is written by `buildkit :reflectiongenerator` in *your*
 > package, and step 2 opens a real socket — so this is a sequence to build into
 > an application rather than a program to paste and run. It is shown whole
 > because the first step fails at a place that does not point at it: a missing

@@ -3,7 +3,7 @@
 /// `TomObserving` is held to rebuild when a field of a `TomClass` changes, and
 /// a `TomClass` discovers its members through reflection: constructing one
 /// without a generated mirror throws *"Reflection has not been initialized"*.
-/// The generator reads this file (see `build.yaml`) and emits
+/// The generator reads this file (see `buildkit.yaml`) and emits
 /// `observing_fixtures.reflection.dart`, which the tests initialise from.
 ///
 /// The class is deliberately plain — two `TomString` fields and no form — so

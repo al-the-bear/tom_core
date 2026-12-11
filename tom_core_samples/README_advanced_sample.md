@@ -36,7 +36,7 @@ bottom; each links to the next.
 | --- | --- | --- |
 | 00 | [Introduction & how to read this guide](README_advanced_00_introduction.md) | What the sample is and is *not*; who it is for; the ten packages at a glance; reading order; conventions. |
 | 01 | [Full-stack architecture](README_advanced_01_architecture.md) | Two HTTP servers / two databases / two clients; layering; dependency arrows; the shared JWT key; the request + grant-propagation loop. |
-| 02 | [Project layout, packages & build](README_advanced_02_project_layout_build.md) | The nine pubspecs and their wiring; `publish_to: none`; build order; reflection generation; running build_runner; local run. |
+| 02 | [Project layout, packages & build](README_advanced_02_project_layout_build.md) | The nine pubspecs and their wiring; `publish_to: none`; build order; reflection generation and its check; local run. |
 | 03 | [Domain model & reflection](README_advanced_03_domain_reflection.md) | The reflected `TomClass` entities; `@tomReflector`; the single reflection seed; enums; scope + `tomId`/`formId` addressing resolved by convention (no key catalogue). |
 | 04 | [Wire contracts & DTOs](README_advanced_04_wire_contracts_dtos.md) | The contracts package: DTOs, the typed service interfaces, the api registry, the domain↔wire boundary. |
 | 05 | [Persistence & the two databases](README_advanced_05_persistence_database.md) | Persistence mapping; CRUD repositories; the two-database design; datasources config; the schema vs sample-data migration split. |
@@ -385,11 +385,11 @@ After changing anything a reflector sees — a field, a method, or a parameter
 
 ```sh
 cd tom_core_samples/todo_domain
-./reflection_generation.sh --check
+buildkit :reflectiongenerator --check
 ```
 
-It exits non-zero and names any generated file that has drifted, without
-modifying it. The remedy is to drop `--check` and commit the result.
+It regenerates in memory and exits non-zero, naming any generated file,
+segment or manifest that has drifted; it writes nothing. The remedy is to run `buildkit :reflectiongenerator` and commit the result.
 
 This matters more than it looks. Widening `TodoFieldMatrixDto.parseState` from
 `String?` to `Object?` changed a type index in `todo_domain`'s seed and another
