@@ -1,5 +1,5 @@
 import 'package:test/test.dart';
-import 'package:tom_core_kernel/tom_core_kernel.dart';
+import 'package:tom_core_kernel_base/tom_core_kernel_base.dart';
 
 /// Tests for UI authorization from an application's assembled authorization
 /// file: the catalogue, the policy, the resolution rules of the workspace

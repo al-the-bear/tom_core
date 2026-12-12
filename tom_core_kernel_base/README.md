@@ -1,6 +1,6 @@
 # tom_core_kernel_base
 
-Published on pub.dev as [`tom_core_kernel_base` 1.0.0](https://pub.dev/packages/tom_core_kernel_base).
+Published on pub.dev as [`tom_core_kernel_base` 1.2.0](https://pub.dev/packages/tom_core_kernel_base).
 
 > **Attribution.** The Tom Framework is developed by Peter Nicolai Alexis Kyaw.
 > These packages are BSD-3-Clause licensed and published on pub.dev.
@@ -38,7 +38,9 @@ and nothing else:
 - **The authorization model** — `TomAuthState`, `TomAuthorizable`,
   `TomAuthorization`, `TomAuthorizationGroup`, `TomAuthorizationAdapter`,
   `TomAuthorizer`, `TomUIStateController`, with the access controls and
-  principals they evaluate.
+  principals they evaluate, and the authorization catalogue an application's
+  authorization file is read into (`TomCatalogueAuthorization` with its
+  adapter and exception, `TomUiElementNames`, `TomAuthTags`).
 - **The file-transfer contract** — the transfer value types and the
   `TomFileTransferClient` interface (the HTTP implementation stays in the
   kernel).
@@ -55,7 +57,7 @@ declared once, here.
 
 ```yaml
 dependencies:
-  tom_core_kernel_base: ^1.0.0
+  tom_core_kernel_base: ^1.2.0
 ```
 
 ```dart

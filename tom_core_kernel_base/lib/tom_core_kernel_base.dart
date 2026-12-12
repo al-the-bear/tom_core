@@ -43,6 +43,7 @@ export 'src/tombase/resources/tom_text_template.dart';
 export 'src/tombase/resources/tom_texts.dart';
 export 'src/tombase/scope_ids/scope_ids.dart';
 export 'src/tombase/security/access_controls.dart';
+export 'src/tombase/security/catalogue_authorization.dart';
 export 'src/tombase/security/item_permissions.dart';
 export 'src/tombase/security/resource_role_authorization.dart';
 export 'src/tombase/security/server_principal.dart';

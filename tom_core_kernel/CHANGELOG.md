@@ -1,4 +1,13 @@
-## Unreleased
+## 1.15.2
+
+### Changed
+
+- **The authorization catalogue moved to `tom_core_kernel_base`** (1.2.0):
+  `security/catalogue_authorization.dart` (`TomCatalogueAuthorization`,
+  `TomCatalogueAuthorizationAdapter`, `TomCatalogueAuthorizationException`,
+  `TomAuthTags`, `TomUiElementNames`, ...). The kernel re-exports it and keeps
+  a forwarding library at the old URI, so imports and generated reflection
+  files compile unchanged.
 
 ### Added — the reflection segment
 

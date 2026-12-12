@@ -1,4 +1,15 @@
-## Unreleased
+## 1.2.0
+
+### Added
+
+- **The authorization catalogue**, moved from `tom_core_kernel` (1.15.2
+  re-exports it and keeps a forwarding library at the old URI):
+  `TomCatalogueAuthorization` with `TomCatalogueAuthorizationAdapter` and
+  `TomCatalogueAuthorizationException`, the catalogue nodes, fallbacks, path
+  patterns and grades, `TomAuthTags` and `TomUiElementNames`
+  (`security/catalogue_authorization.dart`). It imports nothing the base
+  lacks, so a package that grades its widgets from an authorization file no
+  longer needs the full kernel.
 
 ### Added — the reflection segment
 
