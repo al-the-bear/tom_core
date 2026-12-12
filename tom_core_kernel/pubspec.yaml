@@ -59,6 +59,8 @@ dependencies:
 dev_dependencies:
   lints: ^6.0.0
   test: ^1.28.0
+  # test/import_convention_test.dart walks the package's sources.
+  path: ^1.9.0
   # `TomStandalonePlatformUtils`, which the samples' preamble installs so every
   # framework log line carries an isolate identity instead of a bare "-". Named
   # here rather than reached through `tom_core_server`: the samples need one
