@@ -4,8 +4,8 @@
 formatVersion: 1
 package: 'advanced_client_core'
 segment: 'lib/src/advanced_client_core.reflection_segment.dart'
-generatorVersion: '1.17.0'
-runtimeVersion: '1.2.0'
+generatorVersion: '1.18.0'
+runtimeVersion: '1.2.1'
 sourcesHash: '9d8ac6b264f12df0bbbfa591c79f02029649f644b6f65a827ccaef1fdaf3b0ac'
 foreignDeclarationsHash: 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855'
 foreignDeclarations: {}

@@ -4,8 +4,8 @@
 formatVersion: 1
 package: 'advanced_todo_domain'
 segment: 'lib/src/advanced_todo_domain.reflection_segment.dart'
-generatorVersion: '1.17.0'
-runtimeVersion: '1.2.0'
+generatorVersion: '1.18.0'
+runtimeVersion: '1.2.1'
 sourcesHash: '0d7d4aa5b8ee1f4d74d5900c40352c09d1b3358e681e9476ccaeb66e9f582347'
 foreignDeclarationsHash: '593766aaef95de412bf0136a923264dbf0c9d7eff404cbd733a7eff717671323'
 foreignDeclarations:
