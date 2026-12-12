@@ -180,20 +180,23 @@ void main() {
       },
     );
 
-    test('STORAGE-LFS-04-B: content that merely begins with the version line is '
-        'delivered [0918]', () async {
-      final h = gitHub();
-      addTearDown(h.storage.close);
-      // A section about LFS, quoting the format. The strict parse is what
-      // saves it: the trailing prose is not a `key value` line.
-      final content = '$pointer\nand that is what a pointer looks like.\n';
-      h.server.commitFiles('al-the-bear/docs', {'a.webwork.kdbx': content});
+    test(
+      'STORAGE-LFS-04-B: content that merely begins with the version line is '
+      'delivered [0918]',
+      () async {
+        final h = gitHub();
+        addTearDown(h.storage.close);
+        // A section about LFS, quoting the format. The strict parse is what
+        // saves it: the trailing prose is not a `key value` line.
+        final content = '$pointer\nand that is what a pointer looks like.\n';
+        h.server.commitFiles('al-the-bear/docs', {'a.webwork.kdbx': content});
 
-      final read = await h.storage.readBytes(
-        'github:al-the-bear/docs/a.webwork.kdbx',
-      );
-      expect(utf8.decode(read), content);
-    });
+        final read = await h.storage.readBytes(
+          'github:al-the-bear/docs/a.webwork.kdbx',
+        );
+        expect(utf8.decode(read), content);
+      },
+    );
 
     test(
       'STORAGE-LFS-05: the local filesystem backend refuses the same bytes, with its '
