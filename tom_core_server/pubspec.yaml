@@ -24,6 +24,12 @@ environment:
 dependencies:
   tom_core_kernel:
     path: ../tom_core_kernel
+  # The reflection segment imports the libraries of the types it mirrors
+  # (observables, the reflector, the authorization model, the HTTP error
+  # and MIME types, the time zones) from tom_core_kernel_base, which
+  # tom_core_kernel re-exports; pub publish refuses an undeclared import.
+  tom_core_kernel_base:
+    path: ../tom_core_kernel_base
   # AWS Signature Version 4 (the S3 store) and the Google service-account
   # credential (the push transport); re-exported from the barrel.
   tom_core_cloud_credentials:
@@ -61,6 +67,10 @@ dependencies:
   # hand-written code reaches them through the kernel barrel. Major 4, the
   # major tom_crypto 1.4.0 is built on: one pointycastle in the graph.
   pointycastle: ^4.0.0
+  # The reflection segment imports tom_crypto's JWT library (the
+  # configuration and token types the server's entities and endpoints name);
+  # the kernel re-exports it.
+  tom_crypto: ^1.6.1
   # Needed by the generated reflection output, and by
   # authentication/jwt_signing.dart, which imports it under a prefix. The names
   # this package's own code uses — SecretKey, JWT — are re-exported by

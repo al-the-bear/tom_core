@@ -13,6 +13,11 @@ environment:
 dependencies:
   tom_core_kernel:
     path: ../../tom_core_kernel
+  # The reflection segment imports the libraries of the types it mirrors
+  # (observables, the reflector) from tom_core_kernel_base, which
+  # tom_core_kernel re-exports; pub publish refuses an undeclared import.
+  tom_core_kernel_base:
+    path: ../../tom_core_kernel_base
   tom_reflection: ">=1.1.0"
 
 dev_dependencies:

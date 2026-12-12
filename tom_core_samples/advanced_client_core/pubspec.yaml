@@ -13,6 +13,11 @@ environment:
 dependencies:
   tom_core_kernel:
     path: ../../tom_core_kernel
+  # The reflection segment imports the libraries of the types it mirrors
+  # (observables, the reflector) from tom_core_kernel_base, which
+  # tom_core_kernel re-exports; pub publish refuses an undeclared import.
+  tom_core_kernel_base:
+    path: ../../tom_core_kernel_base
   advanced_todo_contracts:
     path: ../advanced_todo_contracts
   # The reflected domain entities (Workspace/Project/TodoList/TodoItem/
@@ -26,6 +31,9 @@ dependencies:
   # seam (src/http/). `package:http` is `dart:io` natively and `fetch` in a
   # browser, which is what lets the client core run on the web.
   http: ^1.6.0
+  # The reflection segment imports tom_reflection's mirrors and generated
+  # support library directly.
+  tom_reflection: ">=1.1.0"
 
 dev_dependencies:
   lints: ^6.0.0
