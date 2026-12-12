@@ -4,7 +4,7 @@
 formatVersion: 1
 package: 'advanced_todo_contracts'
 segment: 'lib/src/advanced_todo_contracts.reflection_segment.dart'
-generatorVersion: '1.18.0'
+generatorVersion: '1.19.0'
 runtimeVersion: '1.2.1'
 sourcesHash: '7203be78949a2fcc9130284072d0ceab0880cbd704b6cca1db34e087b4e4c116'
 foreignDeclarationsHash: '1f4481a6287cf6b9f39781719651158e5cf277f390f11c4180483f5d3cf8ccfb'
