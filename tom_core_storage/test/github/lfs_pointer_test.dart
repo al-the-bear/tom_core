@@ -180,7 +180,7 @@ void main() {
       },
     );
 
-    test('STORAGE-LFS-04b: content that merely begins with the version line is '
+    test('STORAGE-LFS-04-B: content that merely begins with the version line is '
         'delivered [0918]', () async {
       final h = gitHub();
       addTearDown(h.storage.close);
