@@ -22,7 +22,9 @@ import 'dart:async';
 import 'dart:math';
 
 import 'package:matcher/expect.dart';
-import 'package:test_api/scaffolding.dart';
+// `show`: test_api 0.7.16 exports a `fail` of its own beside matcher's.
+import 'package:test_api/scaffolding.dart'
+    show group, markTestSkipped, setUp, tearDown, test;
 import 'package:tom_core_kernel/tom_core_kernel.dart';
 
 import 'tom_core_message_bus.dart';

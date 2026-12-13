@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.1.2
+
+### Fixed
+
+- **`conformance.dart` compiles with test_api 0.7.16.** That release exports a
+  `fail` of its own beside matcher's, and the suite imported both libraries
+  whole (`ambiguous_import`); it now takes only `group`, `markTestSkipped`,
+  `setUp`, `tearDown` and `test` from test_api. Found by the published
+  dependents check (`_bin/publishing/dependents_check.py`).
+
 ## 0.1.1
 
 ### Added
