@@ -643,7 +643,7 @@ packages:
       path: "../../tom_core_message_bus"
       relative: true
     source: path
-    version: "0.1.1"
+    version: "0.1.2"
   tom_core_secrets:
     dependency: transitive
     description:
