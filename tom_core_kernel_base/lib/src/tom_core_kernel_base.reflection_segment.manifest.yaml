@@ -5,7 +5,7 @@ formatVersion: 1
 package: 'tom_core_kernel_base'
 segment: 'lib/src/tom_core_kernel_base.reflection_segment.dart'
 generatorVersion: '2.1.0'
-runtimeVersion: '1.2.1'
+runtimeVersion: '1.2.0'
 sourcesHash: '58771ea0d6ad289c7630bb776a2ab12de5a5adad67780ef08db59d9b376254a7'
 foreignDeclarationsHash: '3426d49903d8c10869b54a72538103c24c77074b4f3fb532b92888cceced78f3'
 foreignDeclarations:
