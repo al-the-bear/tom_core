@@ -72,11 +72,11 @@ def package_dir(name: str) -> Path:
     for root in ROOTS:
         if (root / name / "pubspec.yaml").is_file():
             return root / name
+    if (REPO_ROOT / SAMPLES / name / "pubspec.yaml").is_file():
+        return REPO_ROOT / SAMPLES / name
     for root in ROOTS:
         if (root / name).exists():
             return root / name
-    if (REPO_ROOT / SAMPLES / name / "pubspec.yaml").is_file():
-        return REPO_ROOT / SAMPLES / name
     return REPO_ROOT / name
 
 
