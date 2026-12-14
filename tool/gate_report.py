@@ -37,6 +37,9 @@ the day it lands rather than from the day someone remembers to register it.
 
 from __future__ import annotations
 
+import sys
+from pathlib import Path
+
 #: The sentinel. Uppercase and hyphenated so it cannot collide with a summary
 #: label, and so a person scanning console output can see it is a contract.
 FAULT_LINE = "GATE-FAULTS"
@@ -55,3 +58,23 @@ def report_faults(faults: int) -> int:
         raise ValueError(f"a fault count cannot be negative: {faults}")
     print(f"{FAULT_LINE}: {faults}")
     return 1 if faults else 0
+
+
+def _write_text_lf(self, data, encoding=None, errors=None, newline=None):
+    """`Path.write_text` that writes `\n` line ends, as the repository keeps.
+
+    Windows' text mode writes `\r\n`, so a self-test that perturbs a document
+    and restores it with `write_text(original)` would leave the checkout with a
+    CRLF copy of an LF file -- modified as far as git is concerned, and a
+    document the next scanner misreads. `newline` keeps its meaning when given.
+    """
+    with open(self, "w", encoding=encoding, errors=errors,
+              newline="\n" if newline is None else newline) as out:
+        return out.write(data)
+
+
+# Every gate imports this module; on Windows its text writes keep LF. Patched
+# rather than passed `newline=` at each call, because `write_text` takes no
+# `newline` before Python 3.10 and the gates run on older interpreters too.
+if sys.platform == "win32":
+    Path.write_text = _write_text_lf
