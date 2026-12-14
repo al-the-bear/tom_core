@@ -18,6 +18,12 @@ import 'fixtures/fake_s3_server.dart';
 import 'fixtures/reflection_fixture.dart';
 import 'fixtures/reflection_fixture.reflection.dart';
 
+/// [path] with `/` between segments on every platform, as the documents and
+/// the expectations name files; `dart:io` writes `\` on Windows.
+extension on FileSystemEntity {
+  String get posixPath => path.replaceAll(r'\', '/');
+}
+
 Matcher _throwsKey(String key) =>
     throwsA(isA<TomStorageException>().having((e) => e.key, 'key', key));
 
@@ -46,8 +52,8 @@ final _backends = [
     Future<Set<String>> keys() async => {
       await for (final entity in root.list(recursive: true))
         if (entity is File &&
-            !entity.path.contains(TomBlobStore.auxiliaryMarker))
-          entity.path.substring(root.path.length + 1),
+            !entity.posixPath.contains(TomBlobStore.auxiliaryMarker))
+          entity.posixPath.substring(root.path.length + 1),
     };
     return (TomDirectoryBlobStore(root) as TomBlobStore, keys);
   }),

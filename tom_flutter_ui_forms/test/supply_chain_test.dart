@@ -107,7 +107,12 @@ void main() {
     // sets FLUTTER_ROOT; its `dart` resolves the Flutter SDK's packages.
     final flutterRoot = Platform.environment['FLUTTER_ROOT'];
     final dart = flutterRoot == null ? 'dart' : '$flutterRoot/bin/dart';
-    final result = await Process.run(dart, ['pub', 'deps', '--json']);
+    // A shell on Windows, where the Flutter SDK's `bin/dart` is `dart.bat`.
+    final result = await Process.run(dart, [
+      'pub',
+      'deps',
+      '--json',
+    ], runInShell: Platform.isWindows);
     expect(result.exitCode, 0, reason: '${result.stderr}');
     final json = jsonDecode(result.stdout as String) as Map<String, dynamic>;
     final byName = {

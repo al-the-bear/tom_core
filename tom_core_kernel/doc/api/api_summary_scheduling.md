@@ -1166,7 +1166,8 @@ TomScheduler({
 })
 ```
 
-`ownerId` defaults to a per-process unique string, `clock` to `DateTime.now`,
+`ownerId` defaults to the construction time plus a random suffix, unique per
+scheduler (two of one process included), `clock` to `DateTime.now`,
 `onAlert` to a sink that logs at a severity matching the alert kind, and
 `leaseRenewInterval` to a third of `leaseTtl`.
 

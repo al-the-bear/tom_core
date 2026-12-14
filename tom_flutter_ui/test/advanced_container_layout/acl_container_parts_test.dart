@@ -19,6 +19,12 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 
+/// [path] with `/` between segments on every platform, as the documents and
+/// the expectations name files; `dart:io` writes `\` on Windows.
+extension on FileSystemEntity {
+  String get posixPath => path.replaceAll(r'\', '/');
+}
+
 const _dir = 'lib/src/advanced_container_layout';
 const _library = '$_dir/acl_container.dart';
 
@@ -76,10 +82,10 @@ void main() {
     // method family the way the container is.
     final offenders = <String>[];
     for (final file in Directory(_dir).listSync().whereType<File>()) {
-      if (!file.path.endsWith('.dart')) continue;
+      if (!file.posixPath.endsWith('.dart')) continue;
       final length = file.readAsLinesSync().length;
       if (length > _maxLines) {
-        offenders.add('${file.path}: $length lines');
+        offenders.add('${file.posixPath}: $length lines');
       }
     }
     expect(
@@ -114,7 +120,7 @@ void main() {
     final onDisk = Directory(_dir)
         .listSync()
         .whereType<File>()
-        .map((f) => f.path)
+        .map((f) => f.posixPath)
         .where((p) => p.endsWith('.dart'))
         .where((p) => !p.endsWith('advanced_container_layout.dart'))
         .toSet();

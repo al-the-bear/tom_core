@@ -277,9 +277,16 @@ class TomLocalFileSystemStorage extends TomStorage {
     }
   }
 
-  /// Moves each file of [before] strictly past the time it had then, where
-  /// the write still left it at or before it — a clock that stepped back.
-  /// Setting a time is only exact to the second, so the step is one second.
+  /// Moves each file of [before] one millisecond past the time it had then,
+  /// where the write still left it at or before it.
+  ///
+  /// That happens routinely on Linux, not only when the clock steps back: the
+  /// kernel stamps a file from its coarse clock, which trails the clock
+  /// [_clockPast] reads by up to a tick (measured on a Linux host: every write
+  /// stamped up to 1.2 ms before the clock read just ahead of it). The step is
+  /// the smallest that makes the time differ, because the next commit waits
+  /// until the clock is past it: a larger step would turn every such write
+  /// into a wait that long.
   static void _advancePast(Map<String, DateTime> before) {
     for (final MapEntry(key: path, value: previous) in before.entries) {
       final file = File(path);
@@ -287,7 +294,7 @@ class TomLocalFileSystemStorage extends TomStorage {
       if (file.statSync().modified.isAfter(previous)) continue;
       file.setLastModifiedSync(
         DateTime.fromMillisecondsSinceEpoch(
-          (previous.millisecondsSinceEpoch ~/ 1000 + 1) * 1000,
+          previous.millisecondsSinceEpoch + 1,
         ),
       );
     }

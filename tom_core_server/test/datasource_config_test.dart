@@ -10,6 +10,12 @@ import 'package:tom_core_server/tom_core_server.dart';
 import 'fixtures/reflection_fixture.dart';
 import 'fixtures/reflection_fixture.reflection.dart';
 
+/// [path] with `/` between segments on every platform, as the documents and
+/// the expectations name files; `dart:io` writes `\` on Windows.
+extension on FileSystemEntity {
+  String get posixPath => path.replaceAll(r'\', '/');
+}
+
 /// The keys `TomDataSourceInfo` reads itself, before any driver exists.
 ///
 /// `type` selects the driver and `delegateTo` turns the entry into an alias
@@ -139,7 +145,7 @@ List<_ConfigBlock> _shippedConfigBlocks() {
   for (final root in ['lib', 'doc', 'example', 'test']) {
     for (final entry in Directory(root).listSync(recursive: true)) {
       if (entry is! File) continue;
-      final path = entry.path;
+      final path = entry.posixPath;
       if (path.endsWith('.reflection.dart')) continue;
       if (!path.endsWith('.dart') &&
           !path.endsWith('.md') &&

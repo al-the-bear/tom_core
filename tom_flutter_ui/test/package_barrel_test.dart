@@ -4,6 +4,12 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'support/export_surface.dart';
 
+/// [path] with `/` between segments on every platform, as the documents and
+/// the expectations name files; `dart:io` writes `\` on Windows.
+extension on FileSystemEntity {
+  String get posixPath => path.replaceAll(r'\', '/');
+}
+
 /// `lib/tom_flutter_ui.dart` promises that "everything is exported from this
 /// one library". Nothing used to hold it to that.
 ///
@@ -67,8 +73,8 @@ void main() {
             (d) => !d
                 .listSync(recursive: true)
                 .whereType<File>()
-                .where((f) => f.path.endsWith('.dart'))
-                .every((f) => isForwardingLibrary(f.path)),
+                .where((f) => f.posixPath.endsWith('.dart'))
+                .every((f) => isForwardingLibrary(f.posixPath)),
           )
           .map((d) => d.uri.pathSegments.where((s) => s.isNotEmpty).last)
           .toSet();
@@ -140,8 +146,8 @@ void main() {
         .map(Directory.new)
         .expand((d) => d.listSync(recursive: true))
         .whereType<File>()
-        .where((f) => f.path.endsWith('.dart'))
-        .where((f) => !f.path.endsWith('.reflection.dart'));
+        .where((f) => f.posixPath.endsWith('.dart'))
+        .where((f) => !f.posixPath.endsWith('.reflection.dart'));
 
     /// A *directive* naming `lib/src`, not the mere mention of one.
     ///
@@ -177,7 +183,7 @@ void main() {
 
       final offenders =
           sources
-              .map((f) => f.path)
+              .map((f) => f.posixPath)
               .where((p) => !exempt.containsKey(p))
               .where((p) => srcDirective.hasMatch(File(p).readAsStringSync()))
               .toList()

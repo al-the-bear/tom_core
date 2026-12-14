@@ -31,14 +31,20 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 
+/// [path] with `/` between segments on every platform, as the documents and
+/// the expectations name files; `dart:io` writes `\` on Windows.
+extension on FileSystemEntity {
+  String get posixPath => path.replaceAll(r'\', '/');
+}
+
 const _module = 'lib/src/custom';
 
 /// Every `.dart` file under [dir], generated output aside.
 List<File> _sources(String dir) => Directory(dir)
     .listSync(recursive: true)
     .whereType<File>()
-    .where((f) => f.path.endsWith('.dart'))
-    .where((f) => !f.path.endsWith('.reflection.dart'))
+    .where((f) => f.posixPath.endsWith('.dart'))
+    .where((f) => !f.posixPath.endsWith('.reflection.dart'))
     .toList();
 
 /// The `import`/`export` targets of [file], as written.
@@ -63,11 +69,11 @@ void main() {
     final offenders = <String>[];
 
     for (final file in _sources('lib')) {
-      if (file.path.startsWith(_module)) continue;
-      if (file.path == barrel) continue;
+      if (file.posixPath.startsWith(_module)) continue;
+      if (file.posixPath == barrel) continue;
       for (final target in _directives(file)) {
         if (target.contains('custom/')) {
-          offenders.add('${file.path} → $target');
+          offenders.add('${file.posixPath} → $target');
         }
       }
     }
@@ -105,7 +111,7 @@ void main() {
             ? target.substring(3)
             : 'custom/$target';
         if (!allowed.any(reaches.startsWith)) {
-          offenders.add('${file.path} → $target');
+          offenders.add('${file.posixPath} → $target');
         }
       }
     }

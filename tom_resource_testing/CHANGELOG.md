@@ -29,6 +29,12 @@
 - `TextElementKind.alsoReadWithoutComponent`: a kind whose elements are also
   read with `TomCtr` requires of every element only the table's alternatives.
 
+### Fixed
+
+- **Findings and allow-list entries name files with `/` on Windows too.** A
+  listed file reads `<root>/lib\x.dart` there, so a finding named
+  `lib\x.dart` and an `AllowedLiteral` for `lib/x.dart` never matched.
+
 ## 0.7.1
 
 ### Changed

@@ -9,6 +9,12 @@ library;
 
 import 'dart:io';
 
+/// [path] with `/` between segments on every platform, as the documents and
+/// the expectations name files; `dart:io` writes `\` on Windows.
+extension on FileSystemEntity {
+  String get posixPath => path.replaceAll(r'\', '/');
+}
+
 /// The package the moved code lives in, as a sibling folder of this one.
 const String formsPackage = '../tom_flutter_ui_forms';
 
@@ -29,8 +35,8 @@ List<String> libSources() {
     final lib = Directory('$root/lib');
     if (!lib.existsSync()) continue;
     for (final file in lib.listSync(recursive: true).whereType<File>()) {
-      if (!file.path.endsWith('.dart')) continue;
-      paths.add(file.path.substring(root.length + 1));
+      if (!file.posixPath.endsWith('.dart')) continue;
+      paths.add(file.posixPath.substring(root.length + 1));
     }
   }
   return paths.toList()..sort();

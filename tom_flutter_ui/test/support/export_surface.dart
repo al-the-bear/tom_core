@@ -17,6 +17,12 @@ library;
 
 import 'dart:io';
 
+/// [path] with `/` between segments on every platform, as the documents and
+/// the expectations name files; `dart:io` writes `\` on Windows.
+extension on FileSystemEntity {
+  String get posixPath => path.replaceAll(r'\', '/');
+}
+
 /// Every Dart source file under `lib/`, as repo-relative paths.
 ///
 /// Walked rather than listed: a file added tomorrow is covered without anyone
@@ -43,7 +49,7 @@ List<String> _dartFilesUnder(String root) => Directory(root).existsSync()
     ? (Directory(root)
           .listSync(recursive: true)
           .whereType<File>()
-          .map((f) => f.path)
+          .map((f) => f.posixPath)
           .where((p) => p.endsWith('.dart'))
           .toList()
         ..sort())

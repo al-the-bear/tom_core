@@ -63,7 +63,15 @@ def package_dir(name: str) -> Path:
     """The directory of the package (or root-level folder) [name], in
     whichever root holds it -- at its top level, or, for a sample or demo app,
     in the core's `tom_core_samples/`; under the core when nothing does, so a
-    gate that reports a missing package names the place it looked first."""
+    gate that reports a missing package names the place it looked first.
+
+    A folder holding a `pubspec.yaml` wins over one that merely exists: a
+    package moved to the other root can leave its old folder behind with
+    ignored files in it (a `pubspec.lock`, `.dart_tool/`), and resolving the
+    name to that leftover would make every gate measure an empty package."""
+    for root in ROOTS:
+        if (root / name / "pubspec.yaml").is_file():
+            return root / name
     for root in ROOTS:
         if (root / name).exists():
             return root / name

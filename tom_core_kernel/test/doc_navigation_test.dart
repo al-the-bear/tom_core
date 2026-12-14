@@ -218,12 +218,14 @@ List<String> _anchorList(List<_Heading> headings) {
   ];
 }
 
-/// Every Markdown page under `doc/`, sorted by path.
+/// Every Markdown page under `doc/`, sorted by path, its path written with
+/// `/` on every platform, as the exclusions and the failure messages name it.
 List<File> _pages() =>
     Directory('doc')
         .listSync(recursive: true)
         .whereType<File>()
         .where((file) => file.path.endsWith('.md'))
+        .map((file) => File(file.path.replaceAll(Platform.pathSeparator, '/')))
         .toList()
       ..sort((a, b) => a.path.compareTo(b.path));
 

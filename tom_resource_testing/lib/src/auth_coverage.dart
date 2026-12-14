@@ -438,8 +438,14 @@ class _AuthCheck {
     return segments.sublist(0, segments.length - 1).join('.');
   }
 
+  /// [path] relative to the package root, with `/` between segments on
+  /// every platform: findings and allow-list entries name files that way, and
+  /// a listed file reads `<root>/lib\x.dart` on Windows.
   String _relative(String path) {
     final prefix = '$root/';
-    return path.startsWith(prefix) ? path.substring(prefix.length) : path;
+    final relative = path.startsWith(prefix)
+        ? path.substring(prefix.length)
+        : path;
+    return relative.replaceAll(r'\', '/');
   }
 }

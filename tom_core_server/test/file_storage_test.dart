@@ -44,6 +44,12 @@ import 'fixtures/posix_permissions.dart';
 import 'fixtures/reflection_fixture.dart';
 import 'fixtures/reflection_fixture.reflection.dart';
 
+/// [path] with `/` between segments on every platform, as the documents and
+/// the expectations name files; `dart:io` writes `\` on Windows.
+extension on FileSystemEntity {
+  String get posixPath => path.replaceAll(r'\', '/');
+}
+
 /// A stream that delivers [chunks] and then fails with [error].
 ///
 /// Both halves of a transfer that breaks partway: an upload whose source dies
@@ -1088,7 +1094,9 @@ void main() {
         // Nothing staged survives under the root, whatever the failure was.
         final leftovers = root
             .listSync(recursive: true)
-            .where((e) => e.path.contains(TomDirectoryBlobStore.partialSuffix));
+            .where(
+              (e) => e.posixPath.contains(TomDirectoryBlobStore.partialSuffix),
+            );
         expect(leftovers, isEmpty);
       });
     });
@@ -2486,8 +2494,8 @@ void main() {
       test('reading a file the filesystem refuses is a read failure', () async {
         final file = File('${root.path}/locked.bin')
           ..writeAsStringSync('secret');
-        Process.runSync('chmod', ['000', file.path]);
-        addTearDown(() => Process.runSync('chmod', ['600', file.path]));
+        Process.runSync('chmod', ['000', file.posixPath]);
+        addTearDown(() => Process.runSync('chmod', ['600', file.posixPath]));
 
         await expectLater(
           store.getBytes('locked.bin'),
@@ -4190,15 +4198,15 @@ fileStores:
       final offenders = <String>[];
       for (final root in const ['lib', 'test']) {
         for (final entry in Directory(root).listSync(recursive: true)) {
-          if (entry is! File || !entry.path.endsWith('.dart')) continue;
-          if (entry.path.endsWith(declaringFile)) continue;
-          if (entry.path.endsWith(requestCacheFile)) continue;
+          if (entry is! File || !entry.posixPath.endsWith('.dart')) continue;
+          if (entry.posixPath.endsWith(declaringFile)) continue;
+          if (entry.posixPath.endsWith(requestCacheFile)) continue;
           final lines = entry.readAsLinesSync();
           for (var i = 0; i < lines.length; i++) {
             if (lines[i].trimLeft().startsWith('//')) continue;
             for (final entry2 in patterns.entries) {
               if (entry2.value.hasMatch(lines[i])) {
-                offenders.add('${entry.path}:${i + 1} — ${entry2.key}');
+                offenders.add('${entry.posixPath}:${i + 1} — ${entry2.key}');
               }
             }
           }
@@ -4234,7 +4242,7 @@ fileStores:
       final offenders = <String>[];
       final module = Directory('lib/src/tomserver/file_storage');
       for (final entry in module.listSync(recursive: true)) {
-        if (entry is! File || !entry.path.endsWith('.dart')) continue;
+        if (entry is! File || !entry.posixPath.endsWith('.dart')) continue;
         final lines = entry.readAsLinesSync();
         for (var i = 0; i < lines.length; i++) {
           final line = lines[i];
@@ -4243,7 +4251,7 @@ fileStores:
             continue; // the one declaration each is allowed
           }
           if (RegExp(r'\b256 \* 1024\b|\b8 \* 1024 \* 1024\b').hasMatch(line)) {
-            offenders.add('${entry.path}:${i + 1} — ${line.trim()}');
+            offenders.add('${entry.posixPath}:${i + 1} — ${line.trim()}');
           }
         }
       }

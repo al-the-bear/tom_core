@@ -99,6 +99,10 @@ class TomScheduler implements TomClosable {
   /// Identifies this scheduler in [TomJobRun.claimedBy].
   final String ownerId;
 
+  /// The source of the default [ownerId]'s suffix: secure, so schedulers built
+  /// in the same instant by different isolates do not draw the same one.
+  static final Random _ownerSuffixRandom = Random.secure();
+
   /// The clock. Injectable so tests can move time without waiting.
   final DateTime Function() clock;
 
@@ -230,12 +234,13 @@ class TomScheduler implements TomClosable {
 
   /// Creates a scheduler.
   ///
-  /// [ownerId] defaults to a value derived from the process start time, which
-  /// is enough to tell one scheduler's leases from another's in the store.
-  /// **In a cluster it must be distinct per node**, and the default satisfies
-  /// that only by luck — two nodes started in the same microsecond would
-  /// collide. Set it explicitly to something stable and unique, such as the
-  /// host name plus the process id.
+  /// [ownerId] defaults to the construction time plus a random suffix, so two
+  /// schedulers never share it — not two nodes started together, and not two
+  /// schedulers of one process built in one clock reading, which on Windows
+  /// is coarse. A shared id is one holder to a lease lock, and both would run
+  /// a job that must run once. In a cluster, set it explicitly to something
+  /// stable and readable, such as the host name plus the process id: the
+  /// default tells holders apart but names nobody.
   ///
   /// [leaseRenewInterval] defaults to a third of [leaseTtl], which leaves room
   /// for two renewals to fail before the lease lapses.
@@ -255,7 +260,9 @@ class TomScheduler implements TomClosable {
     this.leaseTtl = const Duration(minutes: 1),
     Duration? leaseRenewInterval,
   }) : ownerId =
-           ownerId ?? 'scheduler-${DateTime.now().microsecondsSinceEpoch}',
+           ownerId ??
+           'scheduler-${DateTime.now().microsecondsSinceEpoch}-'
+               '${_ownerSuffixRandom.nextInt(1 << 32).toRadixString(36)}',
        clock = clock ?? DateTime.now,
        onAlert = onAlert ?? _logAlert,
        random = random ?? Random(),

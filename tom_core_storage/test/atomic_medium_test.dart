@@ -36,12 +36,17 @@ void main() {
   });
   tearDown(() => dir.deleteSync(recursive: true));
 
-  /// Every file actually on disk, temps included — what `listFiles` hides.
+  /// Every file actually on disk, temps included — what `listFiles` hides —
+  /// with `/` between segments on every platform, as the medium names them.
   List<String> onDisk() =>
       dir
           .listSync(recursive: true)
           .whereType<File>()
-          .map((f) => f.path.substring(dir.path.length + 1))
+          .map(
+            (f) => f.path
+                .substring(dir.path.length + 1)
+                .replaceAll(Platform.pathSeparator, '/'),
+          )
           .toList()
         ..sort();
 

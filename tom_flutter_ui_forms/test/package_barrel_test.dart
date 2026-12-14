@@ -2,6 +2,12 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 
+/// [path] with `/` between segments on every platform, as the documents and
+/// the expectations name files; `dart:io` writes `\` on Windows.
+extension on FileSystemEntity {
+  String get posixPath => path.replaceAll(r'\', '/');
+}
+
 /// The tests and examples of this package reach it the way a consumer does:
 /// through `package:tom_flutter_ui_forms/tom_flutter_ui_forms.dart`.
 ///
@@ -53,15 +59,15 @@ void main() {
         .map(Directory.new)
         .expand((d) => d.listSync(recursive: true))
         .whereType<File>()
-        .where((f) => f.path.endsWith('.dart'))
-        .where((f) => !f.path.endsWith('.reflection.dart'));
+        .where((f) => f.posixPath.endsWith('.dart'))
+        .where((f) => !f.posixPath.endsWith('.reflection.dart'));
 
     test('no test or example file reaches past the barrel', () {
       final sources = scannedSources().toList();
       expect(sources, isNotEmpty);
       final offenders =
           sources
-              .map((f) => f.path)
+              .map((f) => f.posixPath)
               .where((p) => !exempt.containsKey(p))
               .where((p) => srcDirective.hasMatch(File(p).readAsStringSync()))
               .toList()

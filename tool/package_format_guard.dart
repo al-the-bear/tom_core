@@ -91,15 +91,24 @@ class PackageFormatSweep {
   /// The formatter's report on the authored files, or `null` when every one of
   /// them survives `dart format` unchanged.
   Future<String?> unformatted() async {
-    final result = await Process.run(dartExecutable(), [
-      'format',
-      '--output=none',
-      '--set-exit-if-changed',
-      ...authored,
-    ]);
-    if (result.exitCode == 0) return null;
+    final dart = dartExecutable();
+    // A shell only for the last-resort `dart` on Windows, which is
+    // `dart.bat` there and needs one; a shell would otherwise cap the command
+    // line at cmd.exe's 8191 characters.
+    final shell = Platform.isWindows && !dart.toLowerCase().endsWith('.exe');
+    final reports = <String>[];
+    for (final files in _commandLineChunks(authored)) {
+      final result = await Process.run(dart, [
+        'format',
+        '--output=none',
+        '--set-exit-if-changed',
+        ...files,
+      ], runInShell: shell);
+      if (result.exitCode != 0) reports.add('${result.stdout}${result.stderr}');
+    }
+    if (reports.isEmpty) return null;
     return 'these files are not formatted; run `dart format .`\n'
-        '${result.stdout}${result.stderr}';
+        '${reports.join()}';
   }
 
   /// Why the walk cannot be trusted to have read the package, or nothing.
@@ -129,6 +138,28 @@ class PackageFormatSweep {
     if (authored.any(isGenerated))
       'generated files reached the format check despite the exclusion',
   ];
+}
+
+/// [files] in runs whose command line stays within what Windows starts:
+/// 32767 characters for a program, 8191 through cmd.exe, so 6000 leaves room
+/// for the executable and the options. One run elsewhere, where the limits
+/// are far larger.
+List<List<String>> _commandLineChunks(List<String> files) {
+  if (!Platform.isWindows) return [files];
+  final chunks = <List<String>>[];
+  var chunk = <String>[];
+  var length = 0;
+  for (final file in files) {
+    if (chunk.isNotEmpty && length + file.length + 1 > 6000) {
+      chunks.add(chunk);
+      chunk = <String>[];
+      length = 0;
+    }
+    chunk.add(file);
+    length += file.length + 1;
+  }
+  if (chunk.isNotEmpty) chunks.add(chunk);
+  return chunks;
 }
 
 /// The `dart` that ships with the SDK running this suite.
@@ -166,7 +197,10 @@ String dartExecutable() {
   for (final root in roots) {
     if (root.isEmpty) continue;
     final dart = File(
-      [root, 'bin', 'cache', 'dart-sdk', 'bin', 'dart'].join(separator),
+      [
+        root, 'bin', 'cache', 'dart-sdk', 'bin', //
+        Platform.isWindows ? 'dart.exe' : 'dart',
+      ].join(separator),
     );
     if (dart.existsSync()) return dart.path;
   }
@@ -197,10 +231,12 @@ List<String> _packageDartFiles() {
   }
 
   walk(Directory('.'));
-  files.sort();
   final prefix = '.${Platform.pathSeparator}';
+  // With `/` on every platform: the landmarks and the generated-file patterns
+  // are written that way, and `dart format` takes them so on Windows too.
   return [
     for (final path in files)
-      path.startsWith(prefix) ? path.substring(prefix.length) : path,
-  ];
+      (path.startsWith(prefix) ? path.substring(prefix.length) : path)
+          .replaceAll(Platform.pathSeparator, '/'),
+  ]..sort();
 }

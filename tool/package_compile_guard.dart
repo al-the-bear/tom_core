@@ -148,7 +148,13 @@ class PackageCompileCheck {
     final dart = dartExecutable();
     final ProcessResult result;
     try {
-      result = Process.runSync(dart, ['analyze', '--format=machine', ...paths]);
+      // A shell only for the `dart.bat` fallback `dartExecutable` may name on
+      // Windows.
+      result = Process.runSync(
+        dart,
+        ['analyze', '--format=machine', ...paths],
+        runInShell: Platform.isWindows && !dart.toLowerCase().endsWith('.exe'),
+      );
     } on ProcessException catch (e) {
       // Thrown rather than skipped: a skip would stop the package being
       // checked on precisely the machine where nobody notices, and a Dart

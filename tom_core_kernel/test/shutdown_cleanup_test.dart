@@ -2146,7 +2146,9 @@ void main() {
       // this file relies on it: _newCleanup registers dispose as a teardown,
       // which runs even for the tests that already disposed deliberately.
       final cleanup = _newCleanup();
-      cleanup.addSignal(ProcessSignal.sigterm);
+      // Windows cannot watch SIGTERM (watching it throws there); the default
+      // SIGINT and SIGHUP watchers still leave subscriptions to cancel twice.
+      if (!Platform.isWindows) cleanup.addSignal(ProcessSignal.sigterm);
 
       await cleanup.cancelAll();
       await expectLater(cleanup.cancelAll(), completes);

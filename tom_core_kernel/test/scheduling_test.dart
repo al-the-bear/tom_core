@@ -306,6 +306,24 @@ Directory makeTempDir() {
 }
 
 void main() {
+  group('the default owner id', () {
+    test('two schedulers built at once never share it', () {
+      // Two schedulers of one process — two bus relays over one lease lock,
+      // say — are told apart by it: a shared id is one holder to the lock, and
+      // both would run a job that must run once. Built in a tight loop, many
+      // fall into one clock reading, which on Windows is coarse.
+      final ids = {
+        for (var i = 0; i < 2000; i++)
+          TomScheduler(
+            store: TomMemoryJobStore(),
+            dispatcher: const TomInlineJobDispatcher(),
+            onAlert: (_) {},
+          ).ownerId,
+      };
+      expect(ids, hasLength(2000));
+    });
+  });
+
   group('a tenant held by the gate', () {
     tearDown(() => TomScheduler.tenantGate = null);
 

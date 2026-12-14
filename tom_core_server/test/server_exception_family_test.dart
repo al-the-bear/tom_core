@@ -41,6 +41,12 @@ import 'package:test/test.dart';
 // same class.
 import 'package:tom_core_server/tom_core_server.dart';
 
+/// [path] with `/` between segments on every platform, as the documents and
+/// the expectations name files; `dart:io` writes `\` on Windows.
+extension on FileSystemEntity {
+  String get posixPath => path.replaceAll(r'\', '/');
+}
+
 /// Root of the package's own source. Every rule below reads it from disk, so
 /// the suite must run from the package directory (as `dart test` does).
 const _sourceRoot = 'lib/src/tomserver';
@@ -84,14 +90,14 @@ List<_Declaration> _scanDeclarations() {
   final files = Directory(_sourceRoot)
       .listSync(recursive: true)
       .whereType<File>()
-      .where((f) => f.path.endsWith('.dart'))
-      .where((f) => !f.path.endsWith('.reflection.dart'));
+      .where((f) => f.posixPath.endsWith('.dart'))
+      .where((f) => !f.posixPath.endsWith('.reflection.dart'));
 
   for (final file in files) {
     final source = file.readAsStringSync();
     for (final match in _classPattern.allMatches(source)) {
       declarations.add(
-        _Declaration(match.group(1)!, match.group(2), file.path),
+        _Declaration(match.group(1)!, match.group(2), file.posixPath),
       );
     }
   }
@@ -225,8 +231,8 @@ void main() {
         in Directory(_sourceRoot)
             .listSync(recursive: true)
             .whereType<File>()
-            .where((f) => f.path.endsWith('.dart'))
-            .where((f) => !f.path.endsWith('.reflection.dart'))) {
+            .where((f) => f.posixPath.endsWith('.dart'))
+            .where((f) => !f.posixPath.endsWith('.reflection.dart'))) {
       final source = file.readAsStringSync();
       for (final match in RegExp(
         r'throw TomServerException\(\s*',
@@ -234,7 +240,7 @@ void main() {
         final key = RegExp(
           r'''["']([a-z][a-z0-9_.]*)["']''',
         ).matchAsPrefix(source.substring(match.end));
-        directRaises[file.path] = key?.group(1) ?? '<no literal key>';
+        directRaises[file.posixPath] = key?.group(1) ?? '<no literal key>';
       }
     }
 
@@ -442,8 +448,8 @@ void main() {
         in Directory(_sourceRoot)
             .listSync(recursive: true)
             .whereType<File>()
-            .where((f) => f.path.endsWith('.dart'))
-            .where((f) => !f.path.endsWith('.reflection.dart'))) {
+            .where((f) => f.posixPath.endsWith('.dart'))
+            .where((f) => !f.posixPath.endsWith('.reflection.dart'))) {
       final source = file.readAsStringSync();
       final chunks = source.split('throw TomLoginException(');
       for (final chunk in chunks.skip(1)) {
@@ -456,7 +462,7 @@ void main() {
         classifications.add((
           key: key?.group(1) ?? '<no literal key>',
           reason: reason?.group(1) ?? '<none>',
-          file: file.path,
+          file: file.posixPath,
         ));
       }
     }
@@ -572,8 +578,8 @@ void main() {
         in Directory(_sourceRoot)
             .listSync(recursive: true)
             .whereType<File>()
-            .where((f) => f.path.endsWith('.dart'))
-            .where((f) => !f.path.endsWith('.reflection.dart'))) {
+            .where((f) => f.posixPath.endsWith('.dart'))
+            .where((f) => !f.posixPath.endsWith('.reflection.dart'))) {
       for (final line in file.readAsLinesSync()) {
         final code = line.trim();
         if (code.startsWith('//')) continue;
@@ -585,7 +591,7 @@ void main() {
         final bare = code.replaceAll(',', '').replaceAll('{', '').trim();
         if (bare == 'String defaultUserMessage') continue;
         if (bare == 'defaultUserMessage') continue;
-        readers.add(file.path.substring(_sourceRoot.length + 1));
+        readers.add(file.posixPath.substring(_sourceRoot.length + 1));
       }
     }
 
@@ -774,9 +780,9 @@ Map<String, String> _readSources() => {
       in Directory(_sourceRoot)
           .listSync(recursive: true)
           .whereType<File>()
-          .where((f) => f.path.endsWith('.dart'))
-          .where((f) => !f.path.endsWith('.reflection.dart')))
-    file.path: file.readAsStringSync(),
+          .where((f) => f.posixPath.endsWith('.dart'))
+          .where((f) => !f.posixPath.endsWith('.reflection.dart')))
+    file.posixPath: file.readAsStringSync(),
 };
 
 /// How a raise site was judged.

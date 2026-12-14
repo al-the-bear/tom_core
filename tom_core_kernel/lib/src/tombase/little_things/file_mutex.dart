@@ -322,14 +322,34 @@ _GuardReading? _read(File guard) {
 /// guard of another writer's. Deleting it would let a third writer in beside
 /// that one, so it is left alone.
 ///
-/// A failure here is swallowed deliberately: the body has already run, and
-/// throwing would report the *work* as failed when only the cleanup was. The
-/// staleness recovery in [_attempt] is what covers a guard that outlives its
-/// holder, whether through a crash or through this.
+/// On Windows a file cannot be deleted while another process or isolate has
+/// it open, and every waiter opens the guard to read its token: a delete that
+/// meets such a read fails. The read lasts microseconds, so the release tries
+/// again for a short while ([_releaseAttempts]) instead of leaving a live-looking
+/// guard that every waiter would then wait out until it is stale.
+///
+/// A failure after that is swallowed deliberately: the body has already run,
+/// and throwing would report the *work* as failed when only the cleanup was.
+/// The staleness recovery in [_attempt] is what covers a guard that outlives
+/// its holder, whether through a crash or through this.
 void _release(File lockFile, String token) {
-  try {
-    if (lockFile.readAsStringSync().trim() == token) lockFile.deleteSync();
-  } catch (_) {
-    // Gone already, or left behind; the next acquirer breaks it once stale.
+  for (var attempt = 1; ; attempt++) {
+    try {
+      if (lockFile.readAsStringSync().trim() == token) lockFile.deleteSync();
+      return;
+    } on FileSystemException {
+      if (!Platform.isWindows ||
+          attempt >= _releaseAttempts ||
+          !lockFile.existsSync()) {
+        return; // gone already, or left behind until it is stale
+      }
+      sleep(_retryInterval);
+    } catch (_) {
+      return;
+    }
   }
 }
+
+/// How often [_release] tries to delete its guard on Windows before leaving it
+/// to the staleness recovery: 250 attempts, half a second at [_retryInterval].
+const int _releaseAttempts = 250;

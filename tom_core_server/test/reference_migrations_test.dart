@@ -31,6 +31,12 @@ import 'dart:io';
 import 'package:test/test.dart';
 import 'package:tom_core_server/tom_core_server.dart';
 
+/// [path] with `/` between segments on every platform, as the documents and
+/// the expectations name files; `dart:io` writes `\` on Windows.
+extension on FileSystemEntity {
+  String get posixPath => path.replaceAll(r'\', '/');
+}
+
 /// A reference migration whose DDL is owned by an entity's `createTableSql`.
 ///
 /// [version] and [description] are the two halves the orchestrator parses out
@@ -263,13 +269,13 @@ Set<String> _shippedMigrations() => Directory('example')
     .whereType<Directory>()
     .expand(
       (module) => [
-        Directory('${module.path}/migrations/$_system'),
-        Directory('${module.path}/migrations/$_tenant'),
+        Directory('${module.posixPath}/migrations/$_system'),
+        Directory('${module.posixPath}/migrations/$_tenant'),
       ],
     )
     .where((chain) => chain.existsSync())
     .expand((chain) => chain.listSync().whereType<File>())
-    .map((file) => file.path)
+    .map((file) => file.posixPath)
     .where((path) => path.endsWith('.sql'))
     .toSet();
 

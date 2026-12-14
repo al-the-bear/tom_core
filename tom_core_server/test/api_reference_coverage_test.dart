@@ -361,6 +361,12 @@ import 'dart:io';
 
 import 'package:test/test.dart';
 
+/// [path] with `/` between segments on every platform, as the documents and
+/// the expectations name files; `dart:io` writes `\` on Windows.
+extension on FileSystemEntity {
+  String get posixPath => path.replaceAll(r'\', '/');
+}
+
 /// Module directory names under `lib/src/tomserver/`, sorted.
 ///
 /// This is the anchor set: it is the code, so it cannot itself be out of date.
@@ -1552,8 +1558,8 @@ List<(String, String)> _publicOwners() {
           .whereType<File>()
           .where(
             (file) =>
-                file.path.endsWith('.dart') &&
-                !file.path.endsWith('.reflection.dart'),
+                file.posixPath.endsWith('.dart') &&
+                !file.posixPath.endsWith('.reflection.dart'),
           )
           .toList()
         ..sort((a, b) => a.path.compareTo(b.path));
@@ -1561,7 +1567,7 @@ List<(String, String)> _publicOwners() {
     for (final line in file.readAsLinesSync()) {
       final name = _ownerDeclaration.firstMatch(line)?.group(1);
       if (name != null && !name.startsWith('_')) {
-        owners.add((file.path, name));
+        owners.add((file.posixPath, name));
       }
     }
   }
@@ -2283,7 +2289,7 @@ Map<String, _Declaration> _parseDeclarations(String root) {
   final sources = directory
       .listSync(recursive: true)
       .whereType<File>()
-      .where((entry) => entry.path.endsWith('.dart'));
+      .where((entry) => entry.posixPath.endsWith('.dart'));
 
   for (final file in sources) {
     // The two blankers in the order they have to run: triple-quoted strings
@@ -2387,7 +2393,7 @@ Map<String, _Declaration> _parseDeclarations(String root) {
         final name = declared.group(1)!;
         current = declarations.putIfAbsent(
           name,
-          () => _Declaration(name, file.path),
+          () => _Declaration(name, file.posixPath),
         );
         constructorHeader = _constructorHeader(name);
         current.isAbstract = line.startsWith('abstract ');
@@ -3288,7 +3294,7 @@ typedef _RelationshipClaim = ({
 List<_RelationshipClaim> _relationshipClaims() => Directory('doc/api')
     .listSync()
     .whereType<File>()
-    .where((entry) => entry.path.endsWith('.md'))
+    .where((entry) => entry.posixPath.endsWith('.md'))
     .expand(
       (file) => _relationshipClaimsOf(
         file.uri.pathSegments.last,
@@ -3408,7 +3414,7 @@ bool _cannotBeAbstract(String line, String type) {
 List<_ListedMember> _listedMembers() => Directory('doc')
     .listSync()
     .whereType<File>()
-    .where((entry) => entry.path.endsWith('.md'))
+    .where((entry) => entry.posixPath.endsWith('.md'))
     .expand(
       (file) =>
           _listedMembersOf(file.uri.pathSegments.last, file.readAsLinesSync()),
@@ -3710,7 +3716,7 @@ final Set<String> _packageVocabulary = {
   ])
     if (Directory(root).existsSync())
       for (final file in Directory(root).listSync(recursive: true))
-        if (file is File && file.path.endsWith('.dart'))
+        if (file is File && file.posixPath.endsWith('.dart'))
           ..._identifier
               .allMatches(
                 _withoutBlockComments(
@@ -3888,12 +3894,12 @@ List<(String, List<String>)> _citingSurfaces() => [
   for (final directory in const ['doc/api', 'lib', 'test', 'example'])
     for (final entry in Directory(directory).listSync(recursive: true))
       if (entry is File &&
-          entry.path != _selfExcludedSuite &&
-          !entry.path.endsWith('.reflection.dart'))
-        if (entry.path.endsWith('.md'))
-          (entry.path, entry.readAsLinesSync())
-        else if (entry.path.endsWith('.dart'))
-          (entry.path, _commentLinesOf(entry.readAsLinesSync())),
+          entry.posixPath != _selfExcludedSuite &&
+          !entry.posixPath.endsWith('.reflection.dart'))
+        if (entry.posixPath.endsWith('.md'))
+          (entry.posixPath, entry.readAsLinesSync())
+        else if (entry.posixPath.endsWith('.dart'))
+          (entry.posixPath, _commentLinesOf(entry.readAsLinesSync())),
 ]..sort((a, b) => a.$1.compareTo(b.$1));
 
 /// [lines] with every non-comment line blanked, so line numbers still line up.
@@ -3911,9 +3917,9 @@ List<String> _commentLinesOf(List<String> lines) => [
 /// one nothing reads, which is the state every rotted pointer was already in.
 Map<String, String> _siblingPackages() => {
   for (final entry in Directory('..').listSync())
-    if (entry is Directory) entry.path.split('/').last: entry.path,
+    if (entry is Directory) entry.posixPath.split('/').last: entry.posixPath,
   for (final entry in Directory('../tom_core_samples').listSync())
-    if (entry is Directory) entry.path.split('/').last: entry.path,
+    if (entry is Directory) entry.posixPath.split('/').last: entry.posixPath,
 };
 
 /// A test suite or tool script a guide names, and where it names it.
@@ -3989,7 +3995,7 @@ File? _resolveArtifact(String path, String context) {
     final directory = Directory(root);
     if (!directory.existsSync()) continue;
     for (final entry in directory.listSync(recursive: true)) {
-      if (entry is File && entry.path.endsWith('/$basename')) return entry;
+      if (entry is File && entry.posixPath.endsWith('/$basename')) return entry;
     }
   }
   final siblings = _siblingPackages();
@@ -4108,8 +4114,8 @@ final List<File> _everySuiteCache = [
     if (root.existsSync())
       for (final entry in root.listSync(recursive: true))
         if (entry is File &&
-            entry.path.endsWith('_test.dart') &&
-            !entry.path.endsWith('.reflection.dart'))
+            entry.posixPath.endsWith('_test.dart') &&
+            !entry.posixPath.endsWith('.reflection.dart'))
           entry,
 ];
 
@@ -4261,7 +4267,7 @@ List<(String, List<String>)> _guides() =>
     Directory('doc')
         .listSync()
         .whereType<File>()
-        .where((entry) => entry.path.endsWith('.md'))
+        .where((entry) => entry.posixPath.endsWith('.md'))
         .map((file) => (file.uri.pathSegments.last, file.readAsLinesSync()))
         .toList()
       ..sort((a, b) => a.$1.compareTo(b.$1));
@@ -4279,8 +4285,9 @@ List<String> _exampleArtifacts(String module) {
   return [
     for (final entry in directory.listSync(recursive: true))
       if (entry is File &&
-          (entry.path.endsWith('.dart') || entry.path.endsWith('.sh')))
-        entry.path,
+          (entry.posixPath.endsWith('.dart') ||
+              entry.posixPath.endsWith('.sh')))
+        entry.posixPath,
   ]..sort();
 }
 
@@ -6624,7 +6631,7 @@ class After {}
       final written = Directory('doc/api')
           .listSync()
           .whereType<File>()
-          .where((entry) => entry.path.endsWith('.md'))
+          .where((entry) => entry.posixPath.endsWith('.md'))
           .expand((file) => file.readAsLinesSync())
           .where(
             (line) =>
@@ -8946,7 +8953,7 @@ class After {}
 
     List<String> moduleFiles() => [
       for (final entity in Directory(moduleDirectory).listSync())
-        entity.path.split('/').last,
+        entity.posixPath.split('/').last,
     ];
 
     test(
@@ -9279,9 +9286,9 @@ class After {}
       final all = [
         for (final entry in Directory('test').listSync(recursive: true))
           if (entry is File &&
-              entry.path.endsWith('.dart') &&
-              !entry.path.endsWith('.reflection.dart'))
-            entry.path,
+              entry.posixPath.endsWith('.dart') &&
+              !entry.posixPath.endsWith('.reflection.dart'))
+            entry.posixPath,
       ];
       expect(all.length - _testSources().length, 1);
       expect(_testSources(), isNot(contains(_selfExcludedSuite)));
@@ -9467,7 +9474,7 @@ class After {}
 /// Every Dart source under `lib/`, as paths from the package root.
 List<String> _libSources() => [
   for (final entry in Directory('lib').listSync(recursive: true))
-    if (entry is File && entry.path.endsWith('.dart')) entry.path,
+    if (entry is File && entry.posixPath.endsWith('.dart')) entry.posixPath,
 ]..sort();
 
 /// Every Dart file under `example/`.
@@ -9480,7 +9487,7 @@ List<String> _libSources() => [
 /// name what would lift it is a skip nobody removes.
 List<String> _exampleSources() => [
   for (final entry in Directory('example').listSync(recursive: true))
-    if (entry is File && entry.path.endsWith('.dart')) entry.path,
+    if (entry is File && entry.posixPath.endsWith('.dart')) entry.posixPath,
 ]..sort();
 
 /// Every Dart file under `test/`, generated artifacts excluded.
@@ -9502,10 +9509,10 @@ const String _selfExcludedSuite = 'test/api_reference_coverage_test.dart';
 List<String> _testSources() => [
   for (final entry in Directory('test').listSync(recursive: true))
     if (entry is File &&
-        entry.path.endsWith('.dart') &&
-        !entry.path.endsWith('.reflection.dart') &&
-        entry.path != _selfExcludedSuite)
-      entry.path,
+        entry.posixPath.endsWith('.dart') &&
+        !entry.posixPath.endsWith('.reflection.dart') &&
+        entry.posixPath != _selfExcludedSuite)
+      entry.posixPath,
 ]..sort();
 
 /// One paragraph of comment or prose, with the line it starts on.
@@ -9589,12 +9596,12 @@ List<String> _handWrittenDocuments() => [
     ...Directory(directory)
         .listSync()
         .whereType<File>()
-        .map((entry) => entry.path)
+        .map((entry) => entry.posixPath)
         .where((path) => path.endsWith('.md')),
   ...Directory('lib/src/tomserver')
       .listSync()
       .whereType<Directory>()
-      .map((entry) => '${entry.path}/readme.md')
+      .map((entry) => '${entry.posixPath}/readme.md')
       .where((path) => File(path).existsSync()),
   // An example's readme is shipped hand-written text like any other, and
   // leaving it out is not a neutral omission: `example/scheduling/cluster`
@@ -9603,7 +9610,7 @@ List<String> _handWrittenDocuments() => [
   ...Directory('example')
       .listSync(recursive: true)
       .whereType<File>()
-      .map((entry) => entry.path)
+      .map((entry) => entry.posixPath)
       .where((path) => path.endsWith('.md')),
 ]..sort();
 

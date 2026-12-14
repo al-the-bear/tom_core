@@ -981,9 +981,15 @@ class _Check {
     return RegExp(r'^(import|export|part(\s+of)?)$').hasMatch(head);
   }
 
+  /// [path] relative to the package root, with `/` between segments on
+  /// every platform: findings and allow-list entries name files that way, and
+  /// a listed file reads `<root>/lib\x.dart` on Windows.
   String _relative(String path) {
     final prefix = '$root/';
-    return path.startsWith(prefix) ? path.substring(prefix.length) : path;
+    final relative = path.startsWith(prefix)
+        ? path.substring(prefix.length)
+        : path;
+    return relative.replaceAll(r'\', '/');
   }
 
   // --- uses against the file -----------------------------------------------

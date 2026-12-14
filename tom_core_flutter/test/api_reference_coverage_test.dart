@@ -91,7 +91,8 @@ List<_Module> _modules() {
         entry
             .listSync()
             .whereType<File>()
-            .map((file) => file.path)
+            // `/` on every platform, as the barrel's export paths are written.
+            .map((file) => file.path.replaceAll(Platform.pathSeparator, '/'))
             .where((path) => path.endsWith('.dart'))
             .where((path) => !path.endsWith('.reflection.dart'))
             .where(reachable.contains)

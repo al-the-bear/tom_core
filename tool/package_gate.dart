@@ -61,13 +61,24 @@ String packagePath() {
 
 /// The launchers that start Python 3, in the order they are tried.
 ///
-/// `python3` everywhere except Windows, where the standard entry point is the
-/// `py` launcher. Both are tried rather than branched on [Platform] so that a
-/// machine with only one of them works without this file knowing which.
-const List<List<String>> pythonLaunchers = [
-  ['python3'],
-  ['py', '-3'],
-];
+/// `python3` first everywhere except Windows, where the standard entry point
+/// is the `py` launcher and `python3` is usually the Microsoft Store stub: an
+/// executable that starts, prints how to install Python and exits 9009, so it
+/// is tried last there. Both are tried so that a machine with only one of them
+/// works without this file knowing which.
+List<List<String>> get pythonLaunchers => Platform.isWindows
+    ? const [
+        ['py', '-3'],
+        ['python3'],
+      ]
+    : const [
+        ['python3'],
+        ['py', '-3'],
+      ];
+
+/// The exit code of the Windows Store's `python3` stub, which runs instead of
+/// Python when none is installed under that name.
+const int _windowsStoreStubExit = 9009;
 
 /// Runs a Python script under `tool/` from the repository root.
 ///
@@ -79,10 +90,17 @@ ProcessResult runPython(List<String> arguments) {
   final failures = <String>[];
   for (final launcher in pythonLaunchers) {
     try {
-      return Process.runSync(launcher.first, [
+      final result = Process.runSync(launcher.first, [
         ...launcher.skip(1),
         ...arguments,
       ], workingDirectory: repositoryRoot().path);
+      if (Platform.isWindows && result.exitCode == _windowsStoreStubExit) {
+        failures.add(
+          '${launcher.join(' ')}: the Windows Store stub, not Python',
+        );
+        continue;
+      }
+      return result;
     } on ProcessException catch (e) {
       failures.add('${launcher.join(' ')}: ${e.message}');
     }
@@ -114,8 +132,9 @@ class PackageGateResult {
 PackageGateResult runPackageGate(String gate) {
   final result = runPython(['tool/$gate.py', packagePath()]);
   final output = '${result.stdout}${result.stderr}';
+  // `\r?`: Python on Windows ends its lines with CRLF.
   final count = RegExp(
-    r'^GATE-FAULTS: (\d+)$',
+    r'^GATE-FAULTS: (\d+)\r?$',
     multiLine: true,
   ).firstMatch(output)?.group(1);
   return PackageGateResult._(count == null ? null : int.parse(count), output);
