@@ -799,7 +799,11 @@ def write_scratch(package: Path, cases: list[tuple[str, str]]) -> None:
     (scratch / "analysis_options.yaml").write_text(
         ANALYSIS_OPTIONS, encoding="utf-8")
     for name, source in cases:
-        (samples / f"{name}.dart").write_text(source, encoding="utf-8")
+        # `\n` on every platform: the analyzer's offsets are read back into
+        # this text (`_located_source`), and Windows would write `\r\n`.
+        with open(samples / f"{name}.dart", "w", encoding="utf-8",
+                  newline="\n") as out:
+            out.write(source)
 
 
 def run_dart(scratch: Path, *args: str) -> subprocess.CompletedProcess:
@@ -954,7 +958,8 @@ def _located_source(diagnostic: dict) -> tuple[str, int, int] | None:
     if path is None or start is None:
         return None
     try:
-        source = Path(path).read_text(encoding="utf-8")
+        with open(path, encoding="utf-8", newline="") as sample:
+            source = sample.read()
     except OSError:
         return None
     start = min(start, len(source))

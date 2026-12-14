@@ -268,8 +268,9 @@ def audit(subtree: str | None) -> tuple[list[str], dict[str, int]]:
                 # had stopped finding declarations would fail the landmarks, not
                 # slip past one module at a time.
                 continue
-            where = gate_scope.rel(document)
-            counted[str(where)] = len(declared)
+            # `/` on every platform: the landmarks name the documents that way.
+            where = gate_scope.rel(document).as_posix()
+            counted[where] = len(declared)
             named = named_in(overview.group(1))
             for missing in sorted(declared - named):
                 faults.append(f"MISSING  {where}  {missing}")

@@ -147,6 +147,10 @@ def fault_count(output: str) -> int | None:
 #: refuse to run without `dart`; finding it once here is what makes the
 #: documented command measure them from a plain shell.
 GATE_ENV, ADDED_DART = environment_with_dart()
+# UTF-8 for every gate's files and output, on Windows too, where Python's
+# default is the ANSI code page and a gate reading a document with an em dash
+# crashes on it (Python's UTF-8 mode, PEP 540).
+GATE_ENV["PYTHONUTF8"] = "1"
 
 #: Whether any `dart` resolves in the environment the gates run in. When none
 #: does, every gate that needs one fails for that single reason, and the run
@@ -194,6 +198,8 @@ def run_gate(script: Path, timeout: float = GATE_TIMEOUT_SECONDS,
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,
         text=True,
+        encoding="utf-8",
+        errors="replace",
         env=GATE_ENV,
         start_new_session=sys.platform != "win32",
         creationflags=(subprocess.CREATE_NEW_PROCESS_GROUP
@@ -488,7 +494,9 @@ def self_test() -> int:
         "subprocess.run(['no-such-executable-for-check-gates'])\n")), {})
     if crashing["status"] != "crashed":
         failures.append(f"a crashing gate was judged {crashing['status']!r}")
-    if "No such file or directory" not in (crashing.get("message") or ""):
+    # The exception's name, not the OS's text: Windows words it in the
+    # system's language ("[WinError 2] Das System kann ...").
+    if "FileNotFoundError" not in (crashing.get("message") or ""):
         failures.append("the crash message drops the exception that explains "
                         "it")
     if "report_faults" in (crashing.get("message") or ""):
@@ -594,7 +602,8 @@ def main(argv: list[str]) -> int:
             print(f"{result.get('seconds') or 0:7.1f}s  {result['name']}")
         print()
     if ADDED_DART is not None:
-        print(f"dart was not on PATH; gates ran with {ADDED_DART}\n")
+        print(f"gates ran with the dart in {ADDED_DART} (not on PATH, or "
+              f"only as dart.bat)\n")
     if not DART_FOUND:
         print("dart could not be found -- not on PATH, not under DART_SDK or "
               "FLUTTER_ROOT, and not in any conventional install location "

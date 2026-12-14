@@ -23,21 +23,24 @@ Future<void> main(List<String> args) async {
     stderr.writeln('usage: check_api_signatures <package> <doc-dir>');
     exit(2);
   }
+  // The analyzer takes absolute, normalized paths only: the platform's
+  // separator throughout (`\` on Windows) and no trailing one.
+  final separator = Platform.pathSeparator;
   final package = Directory(
     args[0],
-  ).absolute.uri.normalizePath().toFilePath().replaceAll(RegExp(r'/$'), '');
+  ).absolute.uri.normalizePath().toFilePath().replaceAll(RegExp(r'[/\\]$'), '');
   final docDir = Directory(
     Directory(args[1]).absolute.uri.normalizePath().toFilePath(),
   );
-  final name = package.split(Platform.pathSeparator).last;
-  final barrel = '$package/lib/$name.dart';
+  final name = package.split(separator).last;
+  final barrel = '$package${separator}lib$separator$name.dart';
 
   final collection = AnalysisContextCollection(includedPaths: [package]);
   final context = collection.contextFor(barrel);
   // Every public library, the main barrel first: a package may export API
   // from more than one (tom_core_kernel_io, tom_core_agentic's agent_sdk).
   final libraries =
-      Directory('$package/lib')
+      Directory('$package${separator}lib')
           .listSync()
           .whereType<File>()
           .map((f) => f.path)
@@ -71,9 +74,12 @@ Future<void> main(List<String> args) async {
           .toList()
         ..sort((a, b) => a.path.compareTo(b.path));
   for (final document in documents) {
-    final shown = document.path.startsWith('$package/')
-        ? document.path.substring(package.length + 1)
-        : document.path;
+    // Reported with `/`, as the documents name each other.
+    final shown =
+        (document.path.startsWith('$package$separator')
+                ? document.path.substring(package.length + 1)
+                : document.path)
+            .replaceAll(separator, '/');
     for (final fence in fences(document.readAsStringSync())) {
       checkFence(shown, fence, lookUp, tally);
     }

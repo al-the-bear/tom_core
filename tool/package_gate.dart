@@ -7,10 +7,11 @@
 /// a rule is stated once — in the checker — and its failure still lands in the
 /// suite of the package that broke it.
 ///
-/// This file imports nothing but `dart:io`, so a plain Dart suite and a Flutter
-/// suite can both import it by relative path.
+/// This file imports nothing but `dart:io` and `dart:convert`, so a plain Dart
+/// suite and a Flutter suite can both import it by relative path.
 library;
 
+import 'dart:convert';
 import 'dart:io';
 
 /// The repository whose `tool/` holds the gates, `tom_ai/core`, found from the
@@ -90,10 +91,16 @@ ProcessResult runPython(List<String> arguments) {
   final failures = <String>[];
   for (final launcher in pythonLaunchers) {
     try {
-      final result = Process.runSync(launcher.first, [
-        ...launcher.skip(1),
-        ...arguments,
-      ], workingDirectory: repositoryRoot().path);
+      // Python's UTF-8 mode: on Windows its default is the ANSI code page,
+      // and a checker reading a document with an em dash crashes on it.
+      final result = Process.runSync(
+        launcher.first,
+        [...launcher.skip(1), ...arguments],
+        workingDirectory: repositoryRoot().path,
+        environment: const {'PYTHONUTF8': '1'},
+        stdoutEncoding: utf8,
+        stderrEncoding: utf8,
+      );
       if (Platform.isWindows && result.exitCode == _windowsStoreStubExit) {
         failures.add(
           '${launcher.join(' ')}: the Windows Store stub, not Python',

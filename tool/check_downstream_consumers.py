@@ -76,6 +76,10 @@ def consumers() -> tuple[list[Path], list[str]]:
 
 
 def run(command: list[str], cwd: Path) -> subprocess.CompletedProcess:
+    # On Windows `flutter` is `flutter.bat`, which CreateProcess does not find
+    # by its bare name; shutil.which does (PATHEXT), and the full path starts.
+    if sys.platform == "win32":
+        command = [shutil.which(command[0]) or command[0], *command[1:]]
     return subprocess.run(command, cwd=cwd, capture_output=True, text=True)
 
 

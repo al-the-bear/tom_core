@@ -72,10 +72,11 @@ def tracked_files() -> list[Path]:
 def packages_in_scope(files: list[Path]) -> list[Path]:
     """Runnable Flutter packages that track no platform folder."""
     found: list[Path] = []
-    names = [str(f) for f in files]
+    # With `/` on every platform, the separator the prefix below is built with.
+    names = [f.as_posix() for f in files]
     for package in (f for f in files if f.name == "pubspec.yaml"):
         root = package.parent
-        prefix = f"{root}/"
+        prefix = f"{root.as_posix()}/"
         if not re.search(r"^\s*sdk:\s*flutter\s*$", package.read_text(), re.M):
             continue
         if not (root / "lib" / "main.dart").is_file():
@@ -104,7 +105,7 @@ def fenced_lines(text: str) -> list[tuple[int, str]]:
 
 
 def check(root: Path) -> list[str]:
-    name = gate_scope.rel(root)
+    name = gate_scope.rel(root).as_posix()
     text = (root / "README.md").read_text(encoding="utf-8")
     faults: list[str] = []
 

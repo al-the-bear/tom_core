@@ -140,7 +140,7 @@ def scan(output: Path, allowed: set[str]) -> tuple[list[str], int, int]:
                     continue
                 text = TAG.sub("", link.group(2)).strip()
                 where = page.relative_to(output)
-                found.add(f"{where}: [{text}] -> {target}")
+                found.add(f"{where.as_posix()}: [{text}] -> {target}")
     return sorted(found), blocks, links
 
 

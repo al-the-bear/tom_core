@@ -86,19 +86,48 @@ def dart_bin_directory() -> Path | None:
     return None
 
 
+def windows_exe_directory(directory: Path) -> Path | None:
+    """On Windows, the directory of the SDK's `dart.exe` behind [directory].
+
+    Flutter's `bin/` holds `dart.bat`, which Python's subprocess cannot start
+    as `dart` (CreateProcess looks for `dart.exe` only), so a gate running
+    `["dart", ...]` there fails with FileNotFoundError. The Dart SDK the batch
+    file runs sits in `bin/cache/dart-sdk/bin`, with `dart.exe` in it.
+    """
+    if (directory / "dart.exe").is_file():
+        return directory
+    cached = directory / "cache" / "dart-sdk" / "bin"
+    return cached if (cached / "dart.exe").is_file() else None
+
+
 def environment_with_dart() -> tuple[dict[str, str], Path | None]:
     """A copy of this process's environment with `dart`'s directory on PATH.
 
     Returns the environment and the directory that was added, or the
     environment unchanged and None when `dart` was already resolvable or could
     not be found -- the caller tells those apart with [dart_bin_directory].
+
+    On Windows the directory added is the one holding `dart.exe` (see
+    [windows_exe_directory]), also when `dart.bat` was already on PATH.
     """
     env = dict(os.environ)
-    if shutil.which("dart"):
+    on_path = shutil.which("dart")
+    if on_path and not (sys.platform == "win32"
+                        and not on_path.lower().endswith(".exe")):
         return env, None
-    found = dart_bin_directory()
+    found = Path(on_path).resolve().parent if on_path else dart_bin_directory()
     if found is None:
         return env, None
+    if sys.platform == "win32":
+        found = windows_exe_directory(found) or found
+        # Flutter's dart.bat sets FLUTTER_ROOT before it runs the SDK's
+        # dart.exe; `dart doc` and `dart analyze` of a Flutter package need it,
+        # so it is set here when that dart.exe sits inside a Flutter checkout
+        # (<flutter>/bin/cache/dart-sdk/bin).
+        flutter = found.parents[3] if len(found.parents) > 3 else None
+        if (flutter is not None and not env.get("FLUTTER_ROOT")
+                and (flutter / "bin" / "flutter.bat").is_file()):
+            env["FLUTTER_ROOT"] = str(flutter)
     env["PATH"] = str(found) + os.pathsep + env.get("PATH", "")
     return env, found
 

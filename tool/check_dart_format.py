@@ -58,6 +58,7 @@ for is precisely how the first drift accumulated.
 
 from __future__ import annotations
 
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -134,18 +135,40 @@ def unformatted(files: list[Path], fix: bool = False) -> list[str]:
         mine = [f for f in files if gate_scope.root_of(f) == root]
         if not mine:
             continue
-        relative = [str(gate_scope.rel(f)) for f in mine]
-        result = subprocess.run(
-            ["dart", *args, *relative],
-            capture_output=True,
-            text=True,
-            cwd=root,
-        )
-        for line in result.stdout.splitlines():
-            for prefix in ("Changed ", "Formatted "):
-                if line.startswith(prefix) and line.rstrip().endswith(".dart"):
-                    touched.append(line[len(prefix) :].strip())
+        relative = [gate_scope.rel(f).as_posix() for f in mine]
+        for chunk in command_line_chunks(relative):
+            result = subprocess.run(
+                ["dart", *args, *chunk],
+                capture_output=True,
+                text=True,
+                cwd=root,
+            )
+            for line in result.stdout.splitlines():
+                for prefix in ("Changed ", "Formatted "):
+                    if line.startswith(prefix) and line.rstrip().endswith(".dart"):
+                        # `/` on every platform, as the paths went in.
+                        touched.append(line[len(prefix) :].strip().replace("\\", "/"))
     return sorted(touched)
+
+
+def command_line_chunks(paths: list[str], limit: int = 30000) -> list[list[str]]:
+    """[paths] in runs whose command line stays under [limit] characters.
+
+    Windows refuses a command line over 32767 characters (WinError 206), and a
+    whole repository's Dart files exceed it; elsewhere the limit is far higher,
+    and one run is what it always was.
+    """
+    if sys.platform != "win32":
+        return [paths]
+    chunks: list[list[str]] = [[]]
+    length = 0
+    for path in paths:
+        if chunks[-1] and length + len(path) + 1 > limit:
+            chunks.append([])
+            length = 0
+        chunks[-1].append(path)
+        length += len(path) + 1
+    return chunks
 
 
 # -----------------------------------------------------------------------------
@@ -197,7 +220,7 @@ def self_test() -> int:
 
 
 def main(argv: list[str]) -> int:
-    if subprocess.run(["which", "dart"], capture_output=True).returncode != 0:
+    if shutil.which("dart") is None:
         print("dart is not on PATH, so no file can be checked", file=sys.stderr)
         return 2
 

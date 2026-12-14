@@ -66,7 +66,13 @@ void main() {
 /// to remember `dart format` keeps the reproducibility a property of the
 /// generator rather than of the procedure.
 void _format(String flutterSdk, File file) {
-  final result = Process.runSync('$flutterSdk/bin/dart', ['format', file.path]);
+  // `dart.bat` on Windows, which only a shell starts.
+  final result = Platform.isWindows
+      ? Process.runSync('$flutterSdk\\bin\\dart.bat', [
+          'format',
+          file.path,
+        ], runInShell: true)
+      : Process.runSync('$flutterSdk/bin/dart', ['format', file.path]);
   if (result.exitCode != 0) {
     print('Error: dart format failed on ${file.path}');
     print(result.stderr);
@@ -75,15 +81,23 @@ void _format(String flutterSdk, File file) {
 }
 
 String? _findFlutterSdk() {
-  // Try 'which flutter' approach
-  final result = Process.runSync('which', ['flutter']);
-  if (result.exitCode == 0) {
-    final flutterBin = (result.stdout as String).trim();
-    // flutter binary is at <sdk>/bin/flutter
-    final sdkDir = File(flutterBin).parent.parent;
-    if (sdkDir.existsSync()) {
-      return sdkDir.path;
+  // The `flutter` on PATH, at <sdk>/bin/flutter: `which` finds it, or `where`
+  // on Windows, which has no `which` and lists every match, one per line.
+  try {
+    final result = Process.runSync(Platform.isWindows ? 'where' : 'which', [
+      'flutter',
+    ]);
+    if (result.exitCode == 0) {
+      final flutterBin = (result.stdout as String).trim().split(
+        RegExp(r'\r?\n'),
+      )[0];
+      final sdkDir = File(flutterBin).parent.parent;
+      if (sdkDir.existsSync()) {
+        return sdkDir.path;
+      }
     }
+  } on ProcessException {
+    // No lookup command on this machine; FLUTTER_ROOT below may still say.
   }
 
   // Try FLUTTER_ROOT environment variable
