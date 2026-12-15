@@ -4,9 +4,9 @@
 formatVersion: 1
 package: 'tom_flutter_ui_forms'
 segment: 'lib/src/tom_flutter_ui_forms.reflection_segment.dart'
-generatorVersion: '1.19.0'
+generatorVersion: '2.1.0'
 runtimeVersion: '1.2.1'
-sourcesHash: '7e69e35faae8bcc97f5fce009668f9cb9c04aa30ed57aba0489e654ee118fea8'
+sourcesHash: '1e5cbae5ba7415dc73e7e5c635b01fa8fbce55d75c99c841a63f875957ffa263'
 foreignDeclarationsHash: 'f2b7546eae5b4f783189216135a7700095bb07d9b7850be23aa8a6b3effe2b3c'
 foreignDeclarations:
   'constant dart:core#override': 'e0dee0a13fbfc247471ded0bdbc68388b1fe429f70be5bfc9ae9469dad8fcb52'

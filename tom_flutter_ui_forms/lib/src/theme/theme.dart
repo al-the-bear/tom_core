@@ -11,6 +11,8 @@
 /// - [TomTheme] — the theme object, reached through [TomThemeScope].
 /// - [TomStateStyle] — how a withheld state is painted.
 /// - [TomButtonVariants] — the semantic button roles.
+/// - [TomThemeResources] — a whole theme (`ThemeData`, `ColorScheme`,
+///   `TextTheme`, [TomTheme]) built from a JSON resource and its overlays.
 ///
 /// Prose: `doc/theme.md`.
 library;
@@ -18,3 +20,4 @@ library;
 export 'tom_state_style.dart';
 export 'tom_style_variants.dart';
 export 'tom_theme.dart';
+export 'tom_theme_resources.dart';

@@ -4,7 +4,7 @@ The public surface of `lib/src/theme/`, as its barrel exports it.
 
 ## Overview
 
-Sources: `lib/src/theme/theme.dart`, `lib/src/theme/tom_state_style.dart`, `lib/src/theme/tom_style_variants.dart`, `lib/src/theme/tom_theme.dart`.
+Sources: `lib/src/theme/theme.dart`, `lib/src/theme/tom_state_style.dart`, `lib/src/theme/tom_style_variants.dart`, `lib/src/theme/tom_theme.dart`, `lib/src/theme/tom_theme_resources.dart`.
 
 ## Classes
 
@@ -60,6 +60,33 @@ Tom-specific theme extensions that layer on top of Flutter's [ThemeData].
 | `disabledStyle` | `final TomStateStyle disabledStyle` | Treatment for `TomAuthState.disabled` — visible, but not available. |
 | `readonlyStyle` | `final TomStateStyle readonlyStyle` | Treatment for `TomAuthState.read` — visible, but not editable. |
 
+### TomThemeResources
+
+**Kind:** `class`
+
+An application's theme as a resource: the values a `ThemeData`, its `ColorScheme`, its `TextTheme` and a [TomTheme] are built from, kept in a JSON file instead of code, so they can be changed (and overlaid per user or tenant) without a new build.
+
+#### Properties and Methods
+
+| Member | Declaration | Description |
+| ------ | ----------- | ----------- |
+| `color` | `Color? color(Brightness brightness, String path)` | The colour at [path], or `null` when it is missing or no colour. |
+| `colorScheme` | `ColorScheme colorScheme( Brightness brightness, {Color fallbackSeed = Colors.blue})` | The colour scheme for [brightness]: from `colorScheme.seed` (else [fallbackSeed]) as `ColorScheme.fromSeed` makes it, with every role the resource names replaced. |
+| `colors` | `List<Color>? colors(Brightness brightness, String path)` | The list of colours at [path], or `null` when it is missing, empty or holds anything but colours. |
+| `deepMerge` | `static Map<String, dynamic> deepMerge( Map<String, dynamic> base, Map<String, dynamic> overlay)` | [base] with [overlay] laid over it (see [overlaidWith]); neither is changed. |
+| `empty` | `static const empty = TomThemeResources({})` | An empty theme: every lookup answers `null`, every builder its default. |
+| `fromJson` | `factory TomThemeResources.fromJson(String source)` | A theme over the JSON text [source]. |
+| `number` | `double? number(Brightness brightness, String path)` | The number at [path] as a `double`, or `null`. |
+| `overlaidWith` | `TomThemeResources overlaidWith(Map<String, dynamic>? overlay)` | This theme with [overlay] laid over it: maps are merged key by key, any other value of [overlay] replaces the one here. |
+| `parseColor` | `static Color? parseColor(Object? raw)` | The colour [raw] names (see the class documentation), or `null`. |
+| `parseTextStyle` | `static TextStyle? parseTextStyle(Map<String, dynamic>? map)` | The text style [map] describes, its colours resolved as [parseColor] does, or `null` when it describes none. |
+| `resources` | `final Map<String, dynamic> resources` | The resource's sections, as decoded. |
+| `textStyle` | `TextStyle? textStyle(Brightness brightness, String path)` | The text style at [path], or `null`. |
+| `textTheme` | `TextTheme textTheme(Brightness brightness, TextTheme base)` | [base] with each `textTheme.<role>` the resource names merged into its role. |
+| `themeData` | `ThemeData themeData( Brightness brightness, {Color fallbackSeed = Colors.blue})` | The `ThemeData` for [brightness]: [colorScheme], its `visualDensity` and [textTheme] over Material's typography. |
+| `tomTheme` | `TomTheme tomTheme(Brightness brightness)` | The [TomTheme] for [brightness]: `tomTheme.readonly` and `tomTheme.disabled`, each falling back to the framework's default. |
+| `value` | `Object? value(Brightness brightness, String path)` | The value at the dotted [path] for [brightness]: its section first, then `shared`; `null` when neither holds it. |
+
 ### TomThemeScope
 
 **Kind:** `class`
@@ -77,7 +104,7 @@ Provides a [TomTheme] to descendant widgets.
 | `of` | `static TomTheme of(BuildContext context)` | Returns the nearest [TomTheme], or [TomTheme.defaultTheme] if none. |
 | `readonlyStyleOf` | `static TomStateStyle readonlyStyleOf(BuildContext context)` | Returns the nearest `read` treatment, or [TomStateStyle.readonly]. |
 | `theme` | `final TomTheme theme` | The theme for this scope. |
-| `updateShouldNotify` | `bool updateShouldNotify(TomThemeScope oldWidget)` |  |
+| `updateShouldNotify` | `bool updateShouldNotify(TomThemeScope oldWidget)` | Whether dependents rebuild: the theme changed by value. |
 
 ## Global Functions and Constants
 

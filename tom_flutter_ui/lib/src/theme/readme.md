@@ -22,6 +22,7 @@ describes them and the theme carries one instance per state.
 | `TomThemeScope` | Inherited widget delivering a `TomTheme` to its `child`. `TomThemeScope.readonlyStyleOf(context)` / `disabledStyleOf(context)` are the lookups the widget layer actually calls — they fall back to the framework defaults, so a subtree with no scope above it still styles correctly; `TomThemeScope.applyAuthState(context, state, content)` combines the lookup and the mapping |
 | `TomStateStyle` | The treatment of one withheld state (opacity within `0.0`..`1.0`, pointer absorption, overlay, optional builder). `TomStateStyle.readonly` and `TomStateStyle.disabled` are the framework defaults — `AbsorbPointer` plus 0.6 and 0.38 opacity respectively |
 | `TomButtonVariants` | Semantic button `ButtonStyle` set from a `ColorScheme` |
+| `TomThemeResources` | A whole theme as a JSON resource: `themeData`, `colorScheme`, `textTheme` and `tomTheme` built from its `light` / `dark` sections (and `shared`), the application's own values read with `color` / `colors` / `number` / `textStyle`, an override file laid over it with `overlaidWith`. `TomThemeResources.empty`, `TomThemeResources.deepMerge`, `TomThemeResources.parseColor` and `TomThemeResources.parseTextStyle` are its statics |
 
 ## Quick start
 

@@ -1,3 +1,11 @@
+## 1.19.0
+
+### Added
+
+- `TomThemeResources` (from `tom_flutter_ui_forms` 1.1.0, re-exported): a whole
+  theme — `ThemeData`, `ColorScheme`, `TextTheme`, `TomTheme` — built from a JSON
+  resource and the overrides laid over it. `doc/theme.md` describes it.
+
 ## 1.18.0
 
 ### Changed

@@ -1,4 +1,15 @@
-## Unreleased
+## 1.1.0
+
+### Added — the theme as a resource
+
+- `TomThemeResources` (module `theme`): an application's theme kept as a JSON
+  resource, one section per brightness and a `shared` one. It builds the
+  `ColorScheme` (`colorScheme.seed` and any role), the `TextTheme`
+  (`textTheme.<role>`), the `ThemeData` (with `visualDensity`) and the
+  `TomTheme` (`tomTheme.readonly` / `.disabled`); the application's own values
+  are read with `color`, `colors`, `number` and `textStyle` (which also reads
+  `fontFamily` and `fontFamilyFallback`); `overlaidWith` lays an override file
+  over it. Colours resolve without an installed colour adapter.
 
 ### Added — the reflection segment
 

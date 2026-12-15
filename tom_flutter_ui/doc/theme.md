@@ -13,12 +13,17 @@ concept of:
 2. **Semantic button variants** — primary / secondary / auxiliary / destructive
    styles derived from the ambient `ColorScheme`.
 
+It also builds Flutter's own theme from a resource: `TomThemeResources` reads
+the values of a `ThemeData` from a JSON file, so an application's colours,
+text styles and spacing can be changed, and overlaid, without a new build.
+
 ## Table of Contents
 
 - [Overview](#overview)
 - [`TomStateStyle` — withheld-state treatment](#tomstatestyle--withheld-state-treatment)
 - [`TomTheme` & `TomThemeScope` — delivery](#tomtheme--tomthemescope--delivery)
 - [`TomButtonVariants` — semantic button styles](#tombuttonvariants--semantic-button-styles)
+- [`TomThemeResources` — the theme as a resource](#tomthemeresources--the-theme-as-a-resource)
 - [How it connects to `widget_base`](#how-it-connects-to-widget_base)
 - [Dependencies](#dependencies)
 
@@ -26,15 +31,16 @@ concept of:
 
 ## Overview
 
-Four types, and each has its own section below: `TomStateStyle` describes the
+Five types, and each has its own section below: `TomStateStyle` describes the
 treatment of one withheld state, `TomTheme` carries one style per withheld
-state, `TomThemeScope` delivers a theme to a subtree, and `TomButtonVariants`
-derives semantic `ButtonStyle`s from a `ColorScheme`.
+state, `TomThemeScope` delivers a theme to a subtree, `TomButtonVariants`
+derives semantic `ButtonStyle`s from a `ColorScheme`, and `TomThemeResources`
+builds a `ThemeData` and a `TomTheme` from a JSON resource.
 
 The symbol table for the module is
 [`lib/src/theme/readme.md`](../lib/src/theme/readme.md), which names every
 public type and every public static and is held to that by
-`test/module_readme_inventory_test.dart`. At four types the module is below the
+`test/module_readme_inventory_test.dart`. At five types the module is below the
 threshold at which a module earns a summary under `doc/api/` — see
 [`doc/api/api_summary_index.md`](api/api_summary_index.md) — so the readme is
 the mirror, and this page is the explanation rather than a second copy of it.
@@ -182,6 +188,58 @@ per frame for a value that could not have differed from the last one. Reading
 the same variant twice returns the identical object. The instance itself is
 still cheap and short-lived: `of(context)` builds a new one on each call, so
 hold it in a local if a `build` needs several variants.
+
+## `TomThemeResources` — the theme as a resource
+
+`TomThemeResources` holds an application's theme as a JSON resource, one
+section per brightness and an optional `shared` section both read:
+
+```json
+{
+  "shared": { "visualDensity": "compact", "spacing": { "m": 12 } },
+  "light": {
+    "colorScheme": { "seed": "#FF2E6B5A", "error": "#FFB3261E" },
+    "textTheme": { "bodyMedium": { "fontSize": 13 } },
+    "tomTheme": { "readonly": { "opacity": 0.6 } }
+  },
+  "dark": { "colorScheme": { "seed": "#FF2E6B5A" } }
+}
+```
+
+A value is found by a dotted path in the brightness's section, then in
+`shared`; a missing value answers `null`, so the caller keeps its default.
+
+| Builder | Reads | Builds |
+| ------- | ----- | ------ |
+| `colorScheme(brightness, fallbackSeed:)` | `colorScheme.seed`, any `ColorScheme` role (`primary`, `surface`, `outlineVariant`, ...) | `ColorScheme.fromSeed` with the named roles replaced |
+| `textTheme(brightness, base)` | `textTheme.<role>`, a text style map | `base` with each named role merged |
+| `themeData(brightness, fallbackSeed:)` | the above and `visualDensity` | the `ThemeData`; the application adds its component themes with `copyWith` |
+| `tomTheme(brightness)` | `tomTheme.readonly` / `tomTheme.disabled` (`opacity`, `absorbPointers`, `colorOverlay`) | the `TomTheme`, each field falling back to the framework default |
+
+Everything else in the resource is the application's own (palettes, radii,
+spacing), read with `color`, `colors`, `number` and `textStyle`. Colours are
+`#RRGGBB` / `#AARRGGBB` (alpha leads), `rgb(...)`, an `int`, or a colour name,
+resolved through the installed `TomUIColors.adapter`, else a
+`TomAllColorsAdapter`, so a theme reads before any adapter is installed.
+
+`overlaidWith(overlay)` lays an override file over the shipped resource: maps
+merge key by key, any other value replaces the shipped one. An application
+reads its theme file at start, overlays a user's or tenant's file when there
+is one, and builds its `ThemeData` and `TomThemeScope` from the result:
+
+```dart
+Widget themedApp(String shipped, Map<String, dynamic>? overrides, Widget home) {
+  final theme = TomThemeResources.fromJson(shipped).overlaidWith(overrides);
+  return TomThemeScope(
+    theme: theme.tomTheme(Brightness.light),
+    child: MaterialApp(
+      theme: theme.themeData(Brightness.light),
+      darkTheme: theme.themeData(Brightness.dark),
+      home: home,
+    ),
+  );
+}
+```
 
 ## How it connects to `widget_base`
 
