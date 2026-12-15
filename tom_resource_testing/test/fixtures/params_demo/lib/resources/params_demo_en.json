@@ -1,0 +1,13 @@
+{
+  "params_demo": {
+    "people": {
+      "namesMessage": {
+        "text": "%{for name in ${names}}${name}%{if !${nameLast}}, %{endif}%{endfor}"
+      },
+      "countMessage": {
+        "one": "${count} person in ${group}",
+        "other": "${count} people in ${group}"
+      }
+    }
+  }
+}

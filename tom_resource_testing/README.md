@@ -130,7 +130,7 @@ TomAuthorization.adapter = PackageAuth.load('my_package').adapterFor(
 | `unusedEntry` | an element of the file no code uses |
 | `noSuffix` | an entry with texts whose name ends in no type suffix (`nameText`, `saveButton`, ...) |
 | `disallowedKey`, `missingRequiredKey` | a key the element's kind does not allow, or a required one it lacks (the keys its components read in tom_flutter_ui's text-key catalogue, plus the guideline's own: see below); for a form element, a key its class does not read |
-| `placeholders` | the parameters a call passes and the text's `${name}` parameters differ (Tom Core's text language); a raw text is never compared |
+| `placeholders` | the parameters a call passes and the parameters the text reads differ (Tom Core's text language: a loop's own variables, `%{for item in ${items}}` with `${item}` and `${itemLast}`, are none); a raw text is never compared |
 | `literal`, `unusedAllowance` | a user-visible string literal left in `lib/`; an allow-list entry that matches nothing |
 | `language` | another language's file lacks a text, has one the reference lacks, or differs in its placeholders (extra plural forms `zero`, `two`, `few` are allowed); or carries a setting, which is not translated |
 | `shape` | the file breaks the guideline's shape: the top level is not the package name alone, a dotted key, `null`, a list |
@@ -193,7 +193,14 @@ the reference file carries it.
 **Ids** are found where a `TextIdCarrier` says: `tomId: '<id>'` and
 `TomCtr.resolvePath('<id>', ...)` always (`TextIdCarrier.standard`), plus the
 carriers a package family adds for its own text reference type, e.g.
-`TextIdCarrier.call(r'\bForgeText', includesKey: true, paramsArgument: 'params')`.
+`TextIdCarrier.call(r'\bForgeText', includesKey: true, paramsArgument: 'params')`;
+`implicitParams` names the parameters such a call passes beside its map
+(`TomTexts.count` passes `count`:
+`TextIdCarrier.call(r'\btexts\.count', paramsArgument: 'params', implicitParams: {'count'})`).
+A `tomId` on a wrapper that reads no text (the catalogue lists no key for it:
+`TomSegmentedButton`, `TomCheckbox`, `TomSwitch`, `TomDialog`) names an element
+without texts of its own: it needs no entry, and is still declared for
+authorization when it is interactive.
 
 **User-visible literals** are told by a heuristic (two words with a space
 between, or one capitalised word); literals that are arguments of log,

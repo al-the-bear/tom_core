@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.8.1
+
+### Changed
+
+- **A text's parameters are what the template reads:** the loop variables of
+  `%{for item in ${items}}` (`item`, `itemIndex`, `itemFirst`, `itemLast`)
+  are no longer reported as parameters a call does not pass
+  (`TomTextTemplate.parameterNames`).
+- **A wrapper that reads no text needs no entry:** a `tomId` on
+  `TomSegmentedButton`, `TomCheckbox`, `TomSwitch`, `TomDialog` (a wrapper the
+  catalogue lists without keys) is no `missingId`; the authorization check
+  still asks for its declaration.
+
+### Added
+
+- `TextIdCarrier.call(..., implicitParams: {...})`: parameters a call passes
+  beside its map (`TomTexts.count` passes `count`).
+
 ## 0.8.0
 
 ### Changed

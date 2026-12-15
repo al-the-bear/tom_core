@@ -86,6 +86,50 @@ void main() {
     );
   });
 
+  test('a text\'s loop variables are no parameters, a count call passes '
+      '`count` itself, and a wrapper that reads no text needs no entry', () {
+    final report = checkTextCoverage(
+      'params_demo',
+      packageRoot: 'test/fixtures/params_demo',
+      carriers: const [
+        TextIdCarrier.call(
+          r'\bMsg',
+          includesKey: true,
+          paramsArgument: 'params',
+        ),
+        TextIdCarrier.call(
+          r'\bCount',
+          paramsArgument: 'params',
+          implicitParams: {'count'},
+        ),
+      ],
+    );
+    expect(report.findings, isEmpty, reason: '$report');
+  });
+
+  test('without its implicit parameter a count call misses `count`', () {
+    final report = checkTextCoverage(
+      'params_demo',
+      packageRoot: 'test/fixtures/params_demo',
+      carriers: const [
+        TextIdCarrier.call(
+          r'\bMsg',
+          includesKey: true,
+          paramsArgument: 'params',
+        ),
+        TextIdCarrier.call(r'\bCount', paramsArgument: 'params'),
+      ],
+    );
+    expect(
+      [
+        for (final finding in report.findings)
+          '${finding.kind.name} ${finding.id}',
+      ],
+      ['placeholders people.countMessage'],
+      reason: '$report',
+    );
+  });
+
   group('a package breaking every rule', () {
     late TextCoverageReport report;
     setUpAll(() => report = _broken());

@@ -22,7 +22,8 @@ class TextIdCarrier {
   const TextIdCarrier.namedArgument(this.name)
     : callPattern = null,
       includesKey = false,
-      paramsArgument = null;
+      paramsArgument = null,
+      implicitParams = const {};
 
   /// A call whose name (the code just before its `(`) matches [pattern]
   /// directly before the `(`: `r'\bForgeText'` finds `ForgeText('...')` but
@@ -33,11 +34,13 @@ class TextIdCarrier {
   /// keys (`actions.saveAction.label`); with [paramsArgument] the call's
   /// named argument of that name is a map literal whose keys are the text's
   /// parameters (`params: {'name': ...}`), checked against the text's
-  /// `${name}` parameters.
+  /// `${name}` parameters. [implicitParams] are parameters the call passes
+  /// beside that map (`TomTexts.count` passes `count`).
   const TextIdCarrier.call(
     String pattern, {
     this.includesKey = false,
     this.paramsArgument,
+    this.implicitParams = const {},
   }) : callPattern = pattern,
        name = null;
 
@@ -52,6 +55,9 @@ class TextIdCarrier {
 
   /// The named argument holding the parameters, or null.
   final String? paramsArgument;
+
+  /// The parameters the call passes beside [paramsArgument]'s map.
+  final Set<String> implicitParams;
 
   /// `tomId: '...'`: every `tom_flutter_ui` widget.
   static const tomId = TextIdCarrier.namedArgument('tomId');
@@ -377,6 +383,7 @@ class _Use {
     this.params, {
     this.formClasses = const {},
     this.via,
+    this.textless = false,
   });
 
   final String id;
@@ -393,6 +400,12 @@ class _Use {
 
   /// How the code names it, when it is no carrier (`TomFormStringInput(`).
   final String? via;
+
+  /// Whether a wrapper that reads no text names it (`TomSegmentedButton`,
+  /// `TomCheckbox`, `TomDialog`): an element the guideline's table does not
+  /// list has no texts of its own, so it needs no entry (it is still declared
+  /// for authorization when it is interactive).
+  final bool textless;
 
   String get naming => via ?? '$carrier';
 }
@@ -719,18 +732,23 @@ class _Check {
         final call = found.carrier == TextIdCarrier.tomId
             ? source.enclosingCall(literal.start)
             : null;
+        final params = found.carrier.paramsArgument == null
+            ? null
+            : _params(source, found.match, found.carrier.paramsArgument!);
         uses.add(
           _Use(
             literal.value,
             relative,
             literal.line,
             found.carrier,
-            found.carrier.paramsArgument == null
+            params == null
                 ? null
-                : _params(source, found.match, found.carrier.paramsArgument!),
+                : {...params, ...found.carrier.implicitParams},
             formClasses: call != null && catalogue.formFieldKeys(call) != null
                 ? {call}
                 : const {},
+            textless:
+                call != null && catalogue.wrapperKeys(call)?.isEmpty == true,
           ),
         );
       }
@@ -1021,6 +1039,7 @@ class _Check {
       } else {
         element = elements[use.id];
       }
+      if (element == null && use.textless) continue;
       if (element == null) {
         _add(
           TextCoverageKind.missingId,
@@ -1172,9 +1191,19 @@ class _Check {
 
   /// The parameters [text] reads; none for a raw text (`@raw:`), which is
   /// shown as written (`@@raw:` is a normal text).
-  Set<String> _placeholders(String text) => TomTextTemplate.isRawText(text)
-      ? const {}
-      : {for (final match in _placeholder.allMatches(text)) match.group(1)!};
+  Set<String> _placeholders(String text) {
+    if (TomTextTemplate.isRawText(text)) return const {};
+    try {
+      // Why: the template knows its loop variables (`%{for item in ...}`
+      // adds `item`, `itemIndex`, `itemFirst`, `itemLast`), which are no
+      // parameters a call passes.
+      return TomTextTemplate.parse(text).parameterNames;
+    } on Object {
+      return {
+        for (final match in _placeholder.allMatches(text)) match.group(1)!,
+      };
+    }
+  }
 
   // --- the other languages -------------------------------------------------
 
