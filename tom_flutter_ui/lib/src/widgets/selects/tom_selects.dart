@@ -105,8 +105,13 @@ class TomDropdownButton<T> extends TomSelectBase {
         iconEnabledColor ?? TomCtr.color(basePath, 'iconEnabledColor');
     _resolvedIconSize =
         iconSize ?? TomCtr.doubleVal(basePath, 'iconSize') ?? 24.0;
+    // Flutter's own default (`DropdownButton`, `DropdownButtonFormField`):
+    // without it each item lays out at its intrinsic height, and a dropdown
+    // in a tight slot overflows.
     _resolvedItemHeight =
-        itemHeight ?? TomCtr.doubleVal(basePath, 'itemHeight');
+        itemHeight ??
+        TomCtr.doubleVal(basePath, 'itemHeight') ??
+        kMinInteractiveDimension;
     _resolvedFocusColor = focusColor ?? TomCtr.color(basePath, 'focusColor');
     _resolvedDropdownColor =
         dropdownColor ?? TomCtr.color(basePath, 'dropdownColor');
@@ -628,8 +633,13 @@ class TomDropdownButtonFormField<T> extends TomSelectBase {
         iconEnabledColor ?? TomCtr.color(basePath, 'iconEnabledColor');
     _resolvedIconSize =
         iconSize ?? TomCtr.doubleVal(basePath, 'iconSize') ?? 24.0;
+    // Flutter's own default (`DropdownButton`, `DropdownButtonFormField`):
+    // without it each item lays out at its intrinsic height, and a dropdown
+    // in a tight slot overflows.
     _resolvedItemHeight =
-        itemHeight ?? TomCtr.doubleVal(basePath, 'itemHeight');
+        itemHeight ??
+        TomCtr.doubleVal(basePath, 'itemHeight') ??
+        kMinInteractiveDimension;
     _resolvedFocusColor = focusColor ?? TomCtr.color(basePath, 'focusColor');
     _resolvedDropdownColor =
         dropdownColor ?? TomCtr.color(basePath, 'dropdownColor');

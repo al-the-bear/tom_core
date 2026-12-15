@@ -1,3 +1,15 @@
+## 1.20.0
+
+### Changed
+
+- `TomDropdownButton` and `TomDropdownButtonFormField` give their items
+  Flutter's default height, `kMinInteractiveDimension`, when neither the
+  argument nor the resource `itemHeight` sets one. Before, they passed
+  null, so each item laid out at its intrinsic height and a dropdown in a
+  tight slot (a dense `ListTile`'s 40-px trailing) overflowed by 8 px; they
+  now lay out like `DropdownButton` with the same arguments
+  (`test/widgets/dropdown_item_height_test.dart`).
+
 ## 1.19.0
 
 ### Added

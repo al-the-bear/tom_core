@@ -2653,7 +2653,7 @@ Tom wrapper for [DropdownButton].
 | `iconSize` | `final double? iconSize` |  |
 | `isDense` | `final bool isDense` |  |
 | `isExpanded` | `final bool isExpanded` |  |
-| `itemHeight` | `final double? itemHeight` |  |
+| `itemHeight` | `final double? itemHeight` | The items' height: the argument, else the resource `itemHeight`, else `kMinInteractiveDimension` (Flutter's default) |
 | `items` | `final List<DropdownMenuItem<T>>? items` |  |
 | `menuMaxHeight` | `final double? menuMaxHeight` |  |
 | `onChanged` | `final ValueChanged<T?>? onChanged` |  |
@@ -2692,7 +2692,7 @@ Tom wrapper for [DropdownButtonFormField].
 | `iconSize` | `final double? iconSize` |  |
 | `isDense` | `final bool isDense` |  |
 | `isExpanded` | `final bool isExpanded` |  |
-| `itemHeight` | `final double? itemHeight` |  |
+| `itemHeight` | `final double? itemHeight` | The items' height: the argument, else the resource `itemHeight`, else `kMinInteractiveDimension` (Flutter's default) |
 | `items` | `final List<DropdownMenuItem<T>>? items` |  |
 | `menuMaxHeight` | `final double? menuMaxHeight` |  |
 | `onChanged` | `final ValueChanged<T?>? onChanged` |  |
