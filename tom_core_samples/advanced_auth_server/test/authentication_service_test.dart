@@ -9,6 +9,8 @@
 /// returning a principal.
 library;
 
+import 'dart:typed_data';
+
 import 'package:advanced_auth_server/advanced_auth_server.dart';
 import 'package:advanced_todo_domain/advanced_todo_domain.dart';
 import 'package:tom_core_server/tom_core_server.dart';
@@ -109,6 +111,69 @@ void main() {
         expect(info.principal.aci.resourceRoles, isEmpty);
       },
     );
+
+    group('a hash made by an older tom_crypto', () {
+      /// A row whose hash tom_crypto 1.6 made: Argon2i, no encoding segment,
+      /// the password taken as the low 8 bits of each UTF-16 code unit.
+      UserRecord legacyUser(String password) {
+        const spec = 'Argon2;2i,13,1,1024,1,32';
+        final salt = TomPasswordHasher.generateSalt(16);
+        final derivator = TomPasswordHasher.buildKeyDerivator(spec, salt);
+        final out = Uint8List(derivator.keySize);
+        derivator.deriveKey(Uint8List.fromList(password.codeUnits), 0, out, 0);
+        return UserRecord()
+          ..id = 2
+          ..username = 'grace'
+          ..status = UserStatus.active.name
+          ..passwordHash = '$salt\$${TomPasswordHasher.toHexString(out)}'
+          ..hashType = spec;
+      }
+
+      test('is rehashed with the current default on sign-in', () async {
+        final grace = legacyUser('pass\u0100word');
+        final store = _storeWith(extraUsers: [grace]);
+        final service = AdvancedAuthenticationService(store);
+
+        final info = await service.authenticateUser(
+          _login('grace', 'pass\u0100word'),
+        );
+
+        expect(info.principal.username, 'grace');
+        expect(store.savedPasswordHashes, [grace]);
+        expect(grace.hashType, TomPasswordHasher.globalSettingDefaultHashSpec);
+        expect(TomPasswordHasher.needsRehash(grace.hashType!), isFalse);
+        // The new hash takes every character in full: the password that
+        // collided with it under the old encoding no longer signs in.
+        await expectLater(
+          service.authenticateUser(_login('grace', 'pass\u0200word')),
+          throwsA(isA<TomLoginException>()),
+        );
+        await service.authenticateUser(_login('grace', 'pass\u0100word'));
+        expect(store.savedPasswordHashes, hasLength(1));
+      });
+
+      test('is left alone when the password is wrong', () async {
+        final grace = legacyUser('right');
+        final spec = grace.hashType;
+        final store = _storeWith(extraUsers: [grace]);
+        await expectLater(
+          AdvancedAuthenticationService(
+            store,
+          ).authenticateUser(_login('grace', 'wrong')),
+          throwsA(isA<TomLoginException>()),
+        );
+        expect(store.savedPasswordHashes, isEmpty);
+        expect(grace.hashType, spec);
+      });
+    });
+
+    test('a current hash is not rewritten on sign-in', () async {
+      final store = _storeWith();
+      await AdvancedAuthenticationService(
+        store,
+      ).authenticateUser(_login('ada', 's3cret'));
+      expect(store.savedPasswordHashes, isEmpty);
+    });
 
     test('rejects the wrong password with a TomLoginException', () async {
       final service = AdvancedAuthenticationService(_storeWith());

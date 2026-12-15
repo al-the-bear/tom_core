@@ -89,6 +89,8 @@ per-principal-per-resource role resolution.
 - [Enums](#enums)
   - [TomLoginFailure](#tomloginfailure)
   - [TomWebAuthnUserVerification](#tomwebauthnuserverification)
+  - [TomWebAuthnResidentKey](#tomwebauthnresidentkey)
+  - [TomWebAuthnMediation](#tomwebauthnmediation)
   - [TomAuthState](#tomauthstate)
   - [AuthGroupMode](#authgroupmode)
   - [TomAuthorizerStrategy](#tomauthorizerstrategy)
@@ -1918,14 +1920,18 @@ const TomWebAuthnCreationOptions({
   int timeoutMs = 120000,
   TomWebAuthnUserVerification userVerification = TomWebAuthnUserVerification.preferred,
   List<String> excludeCredentialIds = const [],
+  TomWebAuthnResidentKey residentKey = TomWebAuthnResidentKey.preferred,
 })
 ```
+
+`residentKey` says whether the credential must be discoverable; a passkey for a
+sign-in without a username is made with `TomWebAuthnResidentKey.required`.
 
 #### Methods
 
 | Method | Signature | Description |
 | ------ | --------- | ----------- |
-| `toJson` | `Map<String, Object?> toJson()` | The `PublicKeyCredentialCreationOptionsJSON` form, attestation `none`. |
+| `toJson` | `Map<String, Object?> toJson()` | The `PublicKeyCredentialCreationOptionsJSON` form, attestation `none`; `authenticatorSelection` carries `residentKey` and, for browsers that predate it, `requireResidentKey`. |
 | `fromJson` | `static TomWebAuthnCreationOptions? fromJson(Object? json)` | Reads it back; `null` when a required field is missing. |
 
 ### TomWebAuthnRequestOptions
@@ -1941,14 +1947,27 @@ const TomWebAuthnRequestOptions({
   List<String> allowCredentialIds = const [],
   int timeoutMs = 120000,
   TomWebAuthnUserVerification userVerification = TomWebAuthnUserVerification.preferred,
+  TomWebAuthnMediation mediation = TomWebAuthnMediation.optional,
 })
 ```
+
+An empty `allowCredentialIds` asks for any discoverable passkey of the relying
+party — a sign-in without a username. `mediation` is not a member of the
+public-key options but of the `navigator.credentials.get` call around them; it
+travels here so the server can ask for conditional UI, and a client binding
+moves it to its place.
+
+#### Static Properties
+
+| Property | Type | Description |
+| -------- | ---- | ----------- |
+| `mediationKey` | `String` | `'mediation'` — the key `toJson` writes a non-default `mediation` under. |
 
 #### Methods
 
 | Method | Signature | Description |
 | ------ | --------- | ----------- |
-| `toJson` | `Map<String, Object?> toJson()` | The `PublicKeyCredentialRequestOptionsJSON` form. |
+| `toJson` | `Map<String, Object?> toJson()` | The `PublicKeyCredentialRequestOptionsJSON` form, plus `mediationKey` when `mediation` is not `optional`. |
 | `fromJson` | `static TomWebAuthnRequestOptions? fromJson(Object? json)` | Reads it back; `null` when a required field is missing. |
 
 ### TomWebAuthnRegistrationResponse
@@ -2403,6 +2422,33 @@ WebAuthn's JSON forms use.
 | `required` | The authenticator must verify the user (PIN or biometric); the server refuses an answer without the user-verified flag. |
 | `preferred` | Verify when the authenticator can; presence alone is accepted. |
 | `discouraged` | Presence only. |
+
+### TomWebAuthnResidentKey
+
+Whether the authenticator keeps the credential itself, so it can be found
+without the server naming it — a discoverable credential. Serialised by its
+`name`.
+
+#### Values
+
+| Value | Meaning |
+| ----- | ------- |
+| `required` | Must be discoverable; an authenticator that cannot store one refuses. |
+| `preferred` | Discoverable when the authenticator can (the default). |
+| `discouraged` | Found only through the id the server sends. |
+
+### TomWebAuthnMediation
+
+How the browser presents a sign-in request — the `mediation` member of
+`navigator.credentials.get`'s options.
+
+#### Values
+
+| Value | Meaning |
+| ----- | ------- |
+| `optional` | The browser shows its prompt (the default). |
+| `conditional` | No prompt: the passkeys are offered in the autofill of an input marked `autocomplete="username webauthn"`. |
+| `required` | The user must take part, even where the browser could answer silently. |
 
 ### TomAuthState
 

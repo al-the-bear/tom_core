@@ -18,6 +18,13 @@ external _Credentials? get _credentials;
 @JS('PublicKeyCredential')
 external JSAny? get _publicKeyCredential;
 
+@JS('PublicKeyCredential')
+external _PublicKeyCredentialClass? get _publicKeyCredentialClass;
+
+extension type _PublicKeyCredentialClass._(JSObject _) implements JSObject {
+  external JSPromise<JSBoolean> isConditionalMediationAvailable();
+}
+
 extension type _Credentials._(JSObject _) implements JSObject {
   external JSPromise<_PublicKeyCredential?> create(JSObject options);
   external JSPromise<_PublicKeyCredential?> get(JSObject options);
@@ -42,6 +49,20 @@ class _BrowserWebAuthn extends TomWebAuthnPlatform {
 
   @override
   bool get isAvailable => _credentials != null && _publicKeyCredential != null;
+
+  @override
+  Future<bool> get isConditionalMediationAvailable async {
+    if (!isAvailable) return false;
+    try {
+      final probe = _publicKeyCredentialClass;
+      if (probe == null || !probe.has('isConditionalMediationAvailable')) {
+        return false;
+      }
+      return (await probe.isConditionalMediationAvailable().toDart).toDart;
+    } on Object {
+      return false;
+    }
+  }
 
   @override
   Future<TomWebAuthnRegistrationResponse> create(
@@ -94,11 +115,13 @@ class _BrowserWebAuthn extends TomWebAuthnPlatform {
       'allowCredentials'.toJS,
       [for (final id in options.allowCredentialIds) _descriptor(id)].toJS,
     );
-    final credential = await _call(
-      () => _credentials!.get(
-        JSObject()..setProperty('publicKey'.toJS, publicKey),
-      ),
-    );
+    // Mediation belongs to the get call, not to the public-key options.
+    publicKey.delete(TomWebAuthnRequestOptions.mediationKey.toJS);
+    final request = JSObject()..setProperty('publicKey'.toJS, publicKey);
+    if (options.mediation != TomWebAuthnMediation.optional) {
+      request.setProperty('mediation'.toJS, options.mediation.name.toJS);
+    }
+    final credential = await _call(() => _credentials!.get(request));
     final response = credential.response;
     final authData = response.authenticatorData;
     final signature = response.signature;

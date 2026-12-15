@@ -1,3 +1,34 @@
+## 1.16.0
+
+### Added
+
+- **Passkeys that sign in without a username.** `TomWebAuthnResidentKey`
+  (`required`, `preferred`, `discouraged`) and
+  `TomWebAuthnCreationOptions.residentKey` (default `preferred`), written as
+  `authenticatorSelection.residentKey` and, for browsers that predate it,
+  `requireResidentKey`. `TomWebAuthnMediation` (`optional`, `conditional`,
+  `required`) and `TomWebAuthnRequestOptions.mediation` (default `optional`),
+  written under `TomWebAuthnRequestOptions.mediationKey` when not the default:
+  conditional mediation offers the passkeys in a username field's autofill. A
+  client binding moves it onto the `navigator.credentials.get` call.
+
+### Changed
+
+- **tom_crypto ^1.7.0** (re-exported): passwords are hashed as the UTF-8 bytes
+  of their NFKC form, so characters above U+00FF no longer collide; Argon2id is
+  the default; hashes are compared in constant time;
+  `TomPasswordHasher.needsRehash` and `verifyAndRehash` replace an out-of-date
+  hash at sign-in. Hashes made by tom_crypto 1.6 and earlier still verify.
+
+### Fixed
+
+- **`TomScheduler`'s default `ownerId` is unique per scheduler**: the
+  construction time plus a random suffix. Two schedulers built in one clock
+  reading (coarse on Windows) shared it, and so held one lease lock together.
+- **`TomFileMutex` releases its guard on Windows**: the delete is retried for a
+  short while when a waiter is reading the guard at that moment, instead of
+  leaving a live-looking guard every waiter then waited out.
+
 ## 1.15.2
 
 ### Changed

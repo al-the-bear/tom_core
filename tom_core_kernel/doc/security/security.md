@@ -125,6 +125,7 @@ The security module provides a comprehensive authentication and authorization sy
 | `TomWebAuthnCreationOptions` / `TomWebAuthnRequestOptions` | classes | The passkey options a server issues, in their W3C JSON form. |
 | `TomWebAuthnRegistrationResponse` / `TomWebAuthnAuthenticationResponse` | classes | What a passkey authenticator returned, and its `toSubmission()` encoding through the second factor's `String` seam. |
 | `TomWebAuthnUserVerification` / `TomWebAuthnAlgorithms` / `TomBase64Url` | enum / classes | User-verification requirement, the COSE algorithm ids, and the unpadded base64url codec. |
+| `TomWebAuthnResidentKey` / `TomWebAuthnMediation` | enums | Whether a passkey must be discoverable, and how the browser presents a sign-in — `conditional` offers the passkeys in a username field's autofill, for a sign-in without a username. |
 | `TomAccessControlHandler` | typedef | Function signature for custom access control handlers. |
 | `TomClientContext` | class | The language, country and timezone a principal carries when nothing better is known. |
 | `TomClientLimitsProvider` | abstract class | The source of a client's limits: what its subscription currently grants. |

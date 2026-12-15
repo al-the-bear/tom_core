@@ -1,3 +1,18 @@
+## 1.6.0
+
+### Added
+
+- `TomWebAuthnPlatform.isConditionalMediationAvailable`: whether the target
+  offers passkeys in a field's autofill; the web binding asks
+  `PublicKeyCredential.isConditionalMediationAvailable()`.
+- The web binding passes `TomWebAuthnRequestOptions.mediation` on the
+  `navigator.credentials.get` call, so a request for conditional mediation
+  reaches the browser.
+
+### Changed
+
+- tom_core_kernel ^1.16.0.
+
 ## 1.5.0
 
 ### Changed

@@ -1,4 +1,45 @@
-## Unreleased
+## 1.14.0
+
+### Added — authentication hardening
+
+- **TOTP codes are single use** (RFC 6238 §5.2). `TomTotpStepStore` records
+  the time step each account last signed in with, and `TomTotp2FAService`
+  accepts a code only for a later step: the same code is refused the second
+  time within its window, and an older code once a newer one signed in. The
+  code that confirms an enrolment is spent the same way.
+  `TomMemoryTotpStepStore` is the per-process default; a cluster installs a
+  store its nodes share. A test suite that signs one user in with the same code
+  in several tests clears `TomMemoryTotpStepStore.shared` between them.
+- **Recovery codes**: `TomRecoveryCodes.regenerate` makes a set of ten codes,
+  stores their SHA-256 hashes as the user's `recovery_code` enrolment and
+  returns the codes once; `consume` accepts each once; `remaining` counts them.
+  `TomAuthenticationServer.authenticateRecoveryCode` answers a pending challenge
+  for any mechanism with one, under the attempt counting of
+  `authenticatePass2`.
+- **Passkey sign-in without a username**: `TomPasskeySignIn` registers
+  discoverable passkeys (required resident key, required user verification)
+  and issues request options naming no credential, with conditional mediation;
+  `TomAuthenticationServer.beginPasskeySignIn` / `authenticatePasskey`;
+  `TomPasskeyAuthenticationService` (wrapping the deployment's service, as
+  `TomOAuthAuthenticationService` does) spends the challenge
+  (`TomPasskeyChallengeStore`, `TomMemoryPasskeyChallengeStore`), finds the
+  credential through `Tom2FAEnrolmentLookup` (implemented by both shipped
+  enrolment stores, answering a `Tom2FALocatedEnrolment`), verifies it with
+  user verification and asks the deployment's `TomExternalIdentityDirectory`
+  for the account. `TomAuthenticationInfo.secondFactorSatisfied` completes such
+  a login without a challenge. Refusals: `login.error.passkey.invalid`,
+  `.not-configured`, `.no-lookup`, `.credential-not-supported`.
+- `TomWebAuthn2FAService.beginRegistration` / `confirmRegistration` (the
+  enrolment with its requirements as parameters), `enrolmentIdOf`,
+  `newChallenge`, `signCountOf`, and the `usernameKey` / `signInKey` entries a
+  credential now stores. `TomWebAuthnSoftwareAuthenticator` keeps its
+  `userHandle` and reports whether it is `discoverable`.
+
+### Changed
+
+- tom_core_kernel ^1.16.0 and tom_crypto ^1.7.0.
+
+### Added — the reflection segment
 
 ### Added — the reflection segment
 

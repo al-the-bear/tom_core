@@ -72,6 +72,35 @@ enum TomWebAuthnUserVerification {
   discouraged,
 }
 
+/// Whether the authenticator keeps the credential itself, so it can be found
+/// without the server naming it — a *discoverable* credential (a passkey in
+/// the full sense), which is what a sign-in without a username needs.
+enum TomWebAuthnResidentKey {
+  /// Must be discoverable; an authenticator that cannot store one refuses.
+  required,
+
+  /// Discoverable when the authenticator can.
+  preferred,
+
+  /// Server-side credential: found only through the id the server sends.
+  discouraged,
+}
+
+/// How the browser presents a sign-in request — the `mediation` member of
+/// `navigator.credentials.get`'s options (Credential Management Level 1).
+enum TomWebAuthnMediation {
+  /// The browser shows its prompt (the default).
+  optional,
+
+  /// Conditional UI: no prompt; the passkeys are offered in the autofill of an
+  /// input marked `autocomplete="username webauthn"`, so a page can ask for a
+  /// passkey sign-in the moment it loads without interrupting anyone.
+  conditional,
+
+  /// The user must take part, even where the browser could answer silently.
+  required,
+}
+
 /// The options a client passes to `navigator.credentials.create` to make a
 /// passkey.
 class TomWebAuthnCreationOptions {
@@ -106,6 +135,10 @@ class TomWebAuthnCreationOptions {
   /// refuses to make a second credential for the same account.
   final List<String> excludeCredentialIds;
 
+  /// Whether the credential must be discoverable. A passkey for a sign-in
+  /// without a username is made with [TomWebAuthnResidentKey.required].
+  final TomWebAuthnResidentKey residentKey;
+
   /// Creates the options.
   const TomWebAuthnCreationOptions({
     required this.rpId,
@@ -121,6 +154,7 @@ class TomWebAuthnCreationOptions {
     this.timeoutMs = 120000,
     this.userVerification = TomWebAuthnUserVerification.preferred,
     this.excludeCredentialIds = const [],
+    this.residentKey = TomWebAuthnResidentKey.preferred,
   });
 
   /// The `PublicKeyCredentialCreationOptionsJSON` form.
@@ -139,7 +173,9 @@ class TomWebAuthnCreationOptions {
       for (final id in excludeCredentialIds) {'type': 'public-key', 'id': id},
     ],
     'authenticatorSelection': {
-      'residentKey': 'preferred',
+      'residentKey': residentKey.name,
+      // The Level 1 member, for browsers that predate residentKey.
+      'requireResidentKey': residentKey == TomWebAuthnResidentKey.required,
       'userVerification': userVerification.name,
     },
     'attestation': 'none',
@@ -172,7 +208,18 @@ class TomWebAuthnCreationOptions {
         selection is Map ? selection['userVerification'] : null,
       ),
       excludeCredentialIds: _credentialIds(json['excludeCredentials']),
+      residentKey: _residentKey(selection is Map ? selection : null),
     );
+  }
+
+  static TomWebAuthnResidentKey _residentKey(Map<Object?, Object?>? selection) {
+    final named = selection?['residentKey'];
+    for (final value in TomWebAuthnResidentKey.values) {
+      if (value.name == named) return value;
+    }
+    return selection?['requireResidentKey'] == true
+        ? TomWebAuthnResidentKey.required
+        : TomWebAuthnResidentKey.preferred;
   }
 }
 
@@ -185,7 +232,9 @@ class TomWebAuthnRequestOptions {
   /// The relying party id.
   final String rpId;
 
-  /// The credential ids, base64url, this user may answer with.
+  /// The credential ids, base64url, this user may answer with. Empty for a
+  /// sign-in without a username: the authenticator offers every discoverable
+  /// credential it holds for [rpId].
   final List<String> allowCredentialIds;
 
   /// How long the platform may wait for the user, in milliseconds.
@@ -194,6 +243,12 @@ class TomWebAuthnRequestOptions {
   /// The user-verification requirement.
   final TomWebAuthnUserVerification userVerification;
 
+  /// How the browser presents the request. Not a member of the public-key
+  /// options themselves but of the `navigator.credentials.get` call around
+  /// them; it travels here so the server that issues a challenge can ask for
+  /// conditional UI, and a client binding moves it to its place.
+  final TomWebAuthnMediation mediation;
+
   /// Creates the options.
   const TomWebAuthnRequestOptions({
     required this.challenge,
@@ -201,9 +256,11 @@ class TomWebAuthnRequestOptions {
     this.allowCredentialIds = const [],
     this.timeoutMs = 120000,
     this.userVerification = TomWebAuthnUserVerification.preferred,
+    this.mediation = TomWebAuthnMediation.optional,
   });
 
-  /// The `PublicKeyCredentialRequestOptionsJSON` form.
+  /// The `PublicKeyCredentialRequestOptionsJSON` form, plus [mediationKey]
+  /// when [mediation] is not the default.
   Map<String, Object?> toJson() => {
     'challenge': challenge,
     'rpId': rpId,
@@ -212,7 +269,13 @@ class TomWebAuthnRequestOptions {
     ],
     'timeout': timeoutMs,
     'userVerification': userVerification.name,
+    if (mediation != TomWebAuthnMediation.optional)
+      mediationKey: mediation.name,
   };
+
+  /// The key [mediation] is written under in [toJson]; a client binding takes
+  /// it out of the public-key options and onto the `get` call.
+  static const String mediationKey = 'mediation';
 
   /// Reads the form [toJson] writes; `null` when a required field is missing.
   static TomWebAuthnRequestOptions? fromJson(Object? json) {
@@ -226,6 +289,10 @@ class TomWebAuthnRequestOptions {
       allowCredentialIds: _credentialIds(json['allowCredentials']),
       timeoutMs: _int(json['timeout'], 120000),
       userVerification: _verification(json['userVerification']),
+      mediation: TomWebAuthnMediation.values.firstWhere(
+        (value) => value.name == json[mediationKey],
+        orElse: () => TomWebAuthnMediation.optional,
+      ),
     );
   }
 }

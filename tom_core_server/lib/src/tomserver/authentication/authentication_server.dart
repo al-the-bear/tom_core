@@ -6,10 +6,12 @@ import '../little_things/server_exception.dart';
 import '../preferences/user_preferences_service.dart';
 import 'jwt_keys.dart';
 import 'sign_in_organization.dart';
+import 'passkey_sign_in.dart';
 import 'two_factor.dart';
 import 'two_factor_attempts.dart';
 import 'two_factor_enrolment.dart';
 import 'two_factor_policy.dart';
+import 'two_factor_recovery_codes.dart';
 
 /// Marks a class as an authentication adaptor and constrains which login flows
 /// it participates in.
@@ -132,8 +134,18 @@ class TomAuthenticationInfo {
   /// The principal's access-control definition (groups and roles).
   TomAccessControlDefinition acd;
 
+  /// Whether the credential that produced this login already proved a second
+  /// factor, so the login completes without a challenge — a passkey verified
+  /// with user verification is something held *and* something known or
+  /// biometric. Only a service that verified such a credential sets it.
+  bool secondFactorSatisfied;
+
   /// Pairs an authenticated [principal] with its access-control definition.
-  TomAuthenticationInfo(this.principal, this.acd);
+  TomAuthenticationInfo(
+    this.principal,
+    this.acd, {
+    this.secondFactorSatisfied = false,
+  });
 }
 
 /// A no-op [TomAuthenticationService] that authenticates any non-`"GUEST"` user.
@@ -279,7 +291,58 @@ class TomAuthenticationServer {
   Future<TomAuthenticationResult> authenticatePass2(
     TomAuthenticationMessage m, {
     TomClientJwtToken? challengeToken,
-  }) async {
+  }) => _answerChallenge(m, challengeToken, (challenge, context, token) async {
+    final adaptor = Tom2FARegistry.lookup(challenge.type);
+    if (adaptor == null) {
+      throw TomLoginException(
+        'login.error.2fa.unsupported-mechanism',
+        'No adaptor is registered for two-factor mechanism '
+            '"${challenge.type}"',
+        reason: TomLoginFailure.providerError,
+      );
+    }
+    return adaptor.verifySubmission(
+      context,
+      Tom2FASubmission(
+        submitted: m.password,
+        challenge: challenge.withConsumedAttempt(),
+        verificationData: _verificationDataOf(token),
+      ),
+    );
+  });
+
+  /// Answers a pending two-factor challenge with one of the user's recovery
+  /// codes ([TomRecoveryCodes]) instead of the challenged factor — the way in
+  /// for a user whose phone or security key is lost.
+  ///
+  /// Everything but the check is [authenticatePass2]'s: the code travels in
+  /// [TomAuthenticationMessage.password], the challenge in the interim token
+  /// ([challengeToken] for tests), each token is answerable once, a wrong code
+  /// spends an attempt and re-issues the token, and an accepted one completes
+  /// the login. A code that signs in is used up.
+  Future<TomAuthenticationResult> authenticateRecoveryCode(
+    TomAuthenticationMessage m, {
+    TomClientJwtToken? challengeToken,
+  }) => _answerChallenge(
+    m,
+    challengeToken,
+    (_, context, _) => TomRecoveryCodes.consume(context, m.password),
+  );
+
+  /// The checks every answer to a pending challenge passes — a challenge is
+  /// presented, has not lapsed, has attempts left, and this token has not been
+  /// answered before — then [verify], then the outcome: tokens, a retry token,
+  /// or exhaustion.
+  Future<TomAuthenticationResult> _answerChallenge(
+    TomAuthenticationMessage m,
+    TomClientJwtToken? challengeToken,
+    Future<bool> Function(
+      Tom2FAChallenge challenge,
+      Tom2FAContext context,
+      TomClientJwtToken token,
+    )
+    verify,
+  ) async {
     try {
       final token = challengeToken ?? getFromCurrentZone<TomClientJwtToken>();
       if (token == null) {
@@ -343,28 +406,9 @@ class TomAuthenticationServer {
         );
       }
 
-      final adaptor = Tom2FARegistry.lookup(challenge.type);
-      if (adaptor == null) {
-        throw TomLoginException(
-          'login.error.2fa.unsupported-mechanism',
-          'No adaptor is registered for two-factor mechanism '
-              '"${challenge.type}"',
-          reason: TomLoginFailure.providerError,
-        );
-      }
-
       final context = _contextFor(principal, m);
-
       final consumed = challenge.withConsumedAttempt();
-      final verification = _verificationDataOf(token);
-      final accepted = await adaptor.verifySubmission(
-        context,
-        Tom2FASubmission(
-          submitted: m.password,
-          challenge: consumed,
-          verificationData: verification,
-        ),
-      );
+      final accepted = await verify(challenge, context, token);
 
       if (accepted) {
         return await _issueTokens(principal, null, m, twoFactorSatisfied: true);
@@ -385,7 +429,7 @@ class TomAuthenticationServer {
         null,
         m,
         challenge: consumed,
-        twoFactorVerification: verification,
+        twoFactorVerification: _verificationDataOf(token),
       );
       retry.error = 'login.error.2fa.invalid-code';
       retry.loginFailureReason = TomLoginFailure.secondFactorInvalid;
@@ -504,6 +548,27 @@ class TomAuthenticationServer {
     }
   }
 
+  /// The request options of a passkey sign-in without a username
+  /// ([TomPasskeySignIn.beginSignIn]): a fresh challenge, user verification
+  /// required, conditional mediation. The browser's answer goes to
+  /// [authenticatePasskey].
+  Future<TomWebAuthnRequestOptions> beginPasskeySignIn() =>
+      TomPasskeySignIn.beginSignIn();
+
+  /// Signs in with a passkey's answer to [beginPasskeySignIn]'s options.
+  ///
+  /// The answer travels in [TomAuthenticationMessage.password] in its
+  /// submission form ([TomWebAuthnAuthenticationResponse.toSubmission]), and
+  /// the username is not needed: the passkey names its account. It is handed
+  /// to the configured service as a [TomPasskeyCredential] through
+  /// [authenticateExternal], so a deployment that signs in with passkeys
+  /// installs a [TomPasskeyAuthenticationService]. A passkey verified with
+  /// user verification completes the login without a second-factor
+  /// challenge.
+  Future<TomAuthenticationResult> authenticatePasskey(
+    TomAuthenticationMessage m,
+  ) => authenticateExternal(m, TomPasskeyCredential(m.password));
+
   /// Everything that happens *after* a credential has been verified: the 2FA
   /// policy decision, the challenge-or-enrolment branch, and token issuance.
   ///
@@ -523,6 +588,14 @@ class TomAuthenticationServer {
     // The organization first: the 2FA policy and every right below are the
     // settled organization's.
     final authInfo = await _settleOrganization(resolved);
+    if (resolved.secondFactorSatisfied) {
+      return _issueTokens(
+        authInfo.principal,
+        authInfo.acd,
+        m,
+        twoFactorSatisfied: true,
+      );
+    }
     final context = _contextFor(authInfo.principal, m);
     final decision = await Tom2FAPolicy.resolve().decideFor(context);
     if (decision.isSatisfiedWithoutFactor) {

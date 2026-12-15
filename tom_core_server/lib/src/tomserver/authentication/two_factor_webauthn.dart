@@ -50,6 +50,7 @@ import 'package:tom_core_kernel/tom_core_kernel.dart';
 
 import '../little_things/server_exception.dart';
 import 'two_factor.dart';
+import 'passkey_sign_in.dart';
 import 'two_factor_enrolment.dart';
 
 // =============================================================================
@@ -81,6 +82,15 @@ class TomWebAuthn2FAService
 
   /// The user handle the credential was made for, base64url.
   static const String userHandleKey = 'userHandle';
+
+  /// The username of the account the credential was registered for — what a
+  /// sign-in without a username finds the account by.
+  static const String usernameKey = 'username';
+
+  /// `true` for a credential registered as discoverable with user
+  /// verification ([TomPasskeySignIn.beginRegistration]): one that may sign in
+  /// without a username and without a further factor.
+  static const String signInKey = 'signIn';
 
   /// The relying party id — the registrable domain passkeys are bound to, such
   /// as `example.com`. Empty means the mechanism is not offered.
@@ -147,7 +157,7 @@ class TomWebAuthn2FAService
         reason: TomLoginFailure.secondFactorRequired,
       );
     }
-    final challenge = _newChallenge();
+    final challenge = newChallenge();
     final options = TomWebAuthnRequestOptions(
       challenge: challenge,
       rpId: globalSettingRelyingPartyId,
@@ -223,10 +233,39 @@ class TomWebAuthn2FAService
   // ---------------------------------------------------------------------------
 
   @override
-  Future<Tom2FAEnrolmentOffer> beginEnrolment(Tom2FAContext context) async {
-    final challenge = _newChallenge();
+  Future<Tom2FAEnrolmentOffer> beginEnrolment(Tom2FAContext context) =>
+      beginRegistration(
+        context,
+        residentKey: TomWebAuthnResidentKey.preferred,
+        userVerification: globalSettingUserVerification,
+      );
+
+  @override
+  Future<Tom2FAEnrolment> confirmEnrolment(
+    Tom2FAContext context,
+    Tom2FAEnrolmentOffer offer,
+    String submitted,
+  ) => confirmRegistration(
+    context,
+    offer,
+    submitted,
+    userVerification: globalSettingUserVerification,
+  );
+
+  /// The creation options for a new credential of [context]'s principal, as an
+  /// enrolment offer — the second factor's with the configured requirements,
+  /// a sign-in passkey's ([TomPasskeySignIn.beginRegistration]) with a
+  /// required resident key and user verification.
+  static Future<Tom2FAEnrolmentOffer> beginRegistration(
+    Tom2FAContext context, {
+    required TomWebAuthnResidentKey residentKey,
+    required TomWebAuthnUserVerification userVerification,
+  }) async {
+    final challenge = newChallenge();
     final existing = await _credentialsOf(context);
     final principal = context.principal;
+    final fullName = '${principal.user.firstname} ${principal.user.lastname}'
+        .trim();
     final options = TomWebAuthnCreationOptions(
       rpId: globalSettingRelyingPartyId,
       rpName: globalSettingRelyingPartyName.isNotEmpty
@@ -236,15 +275,11 @@ class TomWebAuthn2FAService
                 : globalSettingRelyingPartyId),
       userId: userHandleOf(context),
       userName: principal.username,
-      userDisplayName:
-          '${principal.user.firstname} ${principal.user.lastname}'
-              .trim()
-              .isEmpty
-          ? principal.username
-          : '${principal.user.firstname} ${principal.user.lastname}'.trim(),
+      userDisplayName: fullName.isEmpty ? principal.username : fullName,
       challenge: challenge,
       timeoutMs: globalSettingEnrolmentValidity.inMilliseconds,
-      userVerification: globalSettingUserVerification,
+      userVerification: userVerification,
+      residentKey: residentKey,
       excludeCredentialIds: [
         for (final credential in existing)
           credential.secretData[credentialIdKey] as String,
@@ -259,12 +294,16 @@ class TomWebAuthn2FAService
     );
   }
 
-  @override
-  Future<Tom2FAEnrolment> confirmEnrolment(
+  /// Verifies the authenticator's answer to [offer] and returns the enrolment
+  /// to store. [signIn] marks a credential registered for a sign-in without a
+  /// username ([signInKey]); it is only set with user verification required.
+  static Future<Tom2FAEnrolment> confirmRegistration(
     Tom2FAContext context,
     Tom2FAEnrolmentOffer offer,
-    String submitted,
-  ) async {
+    String submitted, {
+    required TomWebAuthnUserVerification userVerification,
+    bool signIn = false,
+  }) async {
     final challenge = offer.enrolmentData[challengeKey];
     if (challenge is! String || challenge.isEmpty) {
       throw TomLoginException(
@@ -281,7 +320,7 @@ class TomWebAuthn2FAService
             expectedChallenge: challenge,
             rpId: globalSettingRelyingPartyId,
             allowedOrigins: allowedOrigins,
-            userVerification: globalSettingUserVerification,
+            userVerification: userVerification,
           );
     if (registered == null) {
       throw TomLoginException(
@@ -294,15 +333,22 @@ class TomWebAuthn2FAService
       type: mechanismType,
       // One enrolment per credential, so a user may hold a passkey on each
       // device; the id keeps re-registering one credential an upsert.
-      enrolmentId: '$mechanismType:${registered.credentialId}',
+      enrolmentId: enrolmentIdOf(registered.credentialId),
       secretData: {
         credentialIdKey: registered.credentialId,
         publicKeyKey: registered.publicKey,
         signCountKey: registered.signCount,
         userHandleKey: userHandleOf(context),
+        usernameKey: context.principal.username,
+        if (signIn && userVerification == TomWebAuthnUserVerification.required)
+          signInKey: true,
       },
     );
   }
+
+  /// The enrolment id a credential is stored under.
+  static String enrolmentIdOf(String credentialId) =>
+      '$mechanismType:$credentialId';
 
   /// The opaque user handle a credential is made for: SHA-256 of the
   /// principal key, base64url. Stable per user, and never a name, as the
@@ -314,7 +360,9 @@ class TomWebAuthn2FAService
         .bytes,
   );
 
-  Future<List<Tom2FAEnrolment>> _credentialsOf(Tom2FAContext context) async {
+  static Future<List<Tom2FAEnrolment>> _credentialsOf(
+    Tom2FAContext context,
+  ) async {
     final store = Tom2FAEnrolmentStore.resolve();
     if (store == null) return const [];
     return [
@@ -326,8 +374,13 @@ class TomWebAuthn2FAService
     ];
   }
 
-  static String _newChallenge() =>
+  /// A fresh 32-byte challenge, base64url, from the framework's CSPRNG.
+  static String newChallenge() =>
       TomBase64Url.encode(RsaKeyHelper.getSecureRandom().nextBytes(32));
+
+  /// The stored signature counter of [enrolment].
+  static int signCountOf(Tom2FAEnrolment enrolment) =>
+      _int(enrolment.secretData[signCountKey]);
 
   static int _int(Object? value) =>
       value is int ? value : int.tryParse('$value') ?? 0;

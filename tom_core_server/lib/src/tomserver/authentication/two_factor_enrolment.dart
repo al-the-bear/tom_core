@@ -587,6 +587,31 @@ abstract class Tom2FAEnrolmentStore {
       context.principal.qualifiedId;
 }
 
+/// A [Tom2FAEnrolment] together with the principal it belongs to.
+class Tom2FALocatedEnrolment {
+  /// The principal's storage key ([Tom2FAEnrolmentStore.principalKeyOf]).
+  final String principalKey;
+
+  /// The enrolment.
+  final Tom2FAEnrolment enrolment;
+
+  /// Pairs an enrolment with its principal.
+  const Tom2FALocatedEnrolment(this.principalKey, this.enrolment);
+}
+
+/// What a [Tom2FAEnrolmentStore] implements when it can find an enrolment by
+/// its id alone, without knowing whose it is.
+///
+/// A passkey sign-in without a username needs exactly that: the browser hands
+/// back a credential id, and the account is whatever account holds it. A
+/// separate interface rather than a member of [Tom2FAEnrolmentStore], so a
+/// deployment's own store is not broken by a question it never had to answer;
+/// both shipped stores implement it.
+abstract class Tom2FAEnrolmentLookup {
+  /// The enrolment with [enrolmentId] and its principal, or `null`.
+  Future<Tom2FALocatedEnrolment?> findByEnrolmentId(String enrolmentId);
+}
+
 /// What a mechanism implements when a user can *set it up* — the third
 /// question, asked only of the mechanisms that have an answer.
 ///
@@ -650,7 +675,8 @@ abstract class Tom2FAEnrolmentSupport {
 /// Not a cache in front of anything and not durable: everything it holds is
 /// lost with the process. That is the point — a test that must assert on the
 /// login flow's branches should not need MariaDB to do it.
-class TomMemory2FAEnrolmentStore implements Tom2FAEnrolmentStore {
+class TomMemory2FAEnrolmentStore
+    implements Tom2FAEnrolmentStore, Tom2FAEnrolmentLookup {
   final Map<String, Map<String, Tom2FAEnrolment>> _byPrincipal = {};
 
   /// Creates an empty store.
@@ -674,6 +700,17 @@ class TomMemory2FAEnrolmentStore implements Tom2FAEnrolmentStore {
   Future<void> remove(Tom2FAContext context, String enrolmentId) async {
     final principal = Tom2FAEnrolmentStore.principalKeyOf(context);
     _byPrincipal[principal]?.remove(enrolmentId);
+  }
+
+  @override
+  Future<Tom2FALocatedEnrolment?> findByEnrolmentId(String enrolmentId) async {
+    for (final MapEntry(key: principal, value: enrolments)
+        in _byPrincipal.entries) {
+      final enrolment = enrolments[enrolmentId];
+      if (enrolment != null)
+        return Tom2FALocatedEnrolment(principal, enrolment);
+    }
+    return null;
   }
 
   /// Drops everything, so one test's enrolments cannot reach the next.
@@ -837,7 +874,8 @@ class TomUserTwoFactorEnrolmentRepository
 /// them decoupled should not have to fork the store to get it. Unset, it
 /// follows [TomJwtConfiguration.defaultSignConfiguration] at *call* time, so
 /// installing production keys after boot is obeyed.
-class TomPersistent2FAEnrolmentStore implements Tom2FAEnrolmentStore {
+class TomPersistent2FAEnrolmentStore
+    implements Tom2FAEnrolmentStore, Tom2FAEnrolmentLookup {
   /// The repository the store reads and writes enrolment rows through.
   final TomSqlDatasourceRepository<TomUserTwoFactorEnrolment, int> repository;
 
@@ -892,6 +930,17 @@ class TomPersistent2FAEnrolmentStore implements Tom2FAEnrolmentStore {
         'enrolmentId': enrolmentId,
       },
     );
+  }
+
+  @override
+  Future<Tom2FALocatedEnrolment?> findByEnrolmentId(String enrolmentId) async {
+    final rows = await repository.findByQuerySentence(
+      'FIND BY enrolment_id = :enrolmentId',
+      {'enrolmentId': enrolmentId},
+    );
+    if (rows.isEmpty) return null;
+    final row = rows.first;
+    return Tom2FALocatedEnrolment(row.principalId, _toEnrolment(row));
   }
 
   Future<TomUserTwoFactorEnrolment?> _rowFor(

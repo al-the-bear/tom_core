@@ -61,7 +61,7 @@ chooses. See
 
 ## Class Hierarchy
 
-```
+```text
 Tom2FAFlowController              (abstract — implemented by the application)
 
 StatefulWidget
@@ -422,13 +422,14 @@ target. On the web the default reaches `navigator.credentials` through
 | Property | Type | Description |
 | -------- | ---- | ----------- |
 | `isAvailable` | `bool` | *(abstract)* Whether this target can make and use passkeys. The flow registers the passkey mechanism only when it is `true`. |
+| `isConditionalMediationAvailable` | `Future<bool>` | Whether this target offers passkeys in a field's autofill — the conditional UI a `TomWebAuthnMediation.conditional` request asks for; a sign-in page that gets `false` shows a passkey button instead. `false` unless a binding knows better; the web binding asks `PublicKeyCredential.isConditionalMediationAvailable()`. |
 
 #### Methods
 
 | Method | Signature | Description |
 | ------ | --------- | ----------- |
 | `create` | `Future<TomWebAuthnRegistrationResponse> create(TomWebAuthnCreationOptions options)` | *(abstract)* Asks the authenticator to make a passkey. Throws `TomWebAuthnPlatformException` when the user cancels or the authenticator refuses. |
-| `get` | `Future<TomWebAuthnAuthenticationResponse> get(TomWebAuthnRequestOptions options)` | *(abstract)* Asks the authenticator to sign a challenge, with the same failure. |
+| `get` | `Future<TomWebAuthnAuthenticationResponse> get(TomWebAuthnRequestOptions options)` | *(abstract)* Asks the authenticator to sign a challenge, with the same failure. The web binding passes the options' `mediation` on the `navigator.credentials.get` call, beside the public-key options. |
 
 ### TomUnavailableWebAuthnPlatform
 

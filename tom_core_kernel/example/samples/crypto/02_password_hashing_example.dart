@@ -111,7 +111,7 @@ class HashSpecificationExample {
     keyLength = params[5];
 
     assert(algorithm == 'Argon2', 'Algorithm should be Argon2');
-    assert(variant == '2i', 'Variant should be 2i (Argon2i)');
+    assert(variant == '2id', 'Variant should be 2id (Argon2id)');
     assert(version == '13', 'Version should be 13 (v1.3)');
     assert(int.parse(iterations!) > 0, 'Iterations should be positive');
     assert(int.parse(memory!) > 0, 'Memory should be positive');

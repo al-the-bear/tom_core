@@ -453,6 +453,8 @@ declarations are omitted.
 | `TomBase64Url` | abstract final class | Unpadded base64url, the encoding every WebAuthn field uses. |
 | `TomWebAuthnAlgorithms` | abstract final class | The COSE algorithm ids a passkey may be created with. |
 | `TomWebAuthnUserVerification` | enum | What a passkey must prove about the user. |
+| `TomWebAuthnResidentKey` | enum | Whether a passkey must be discoverable. |
+| `TomWebAuthnMediation` | enum | How the browser presents a sign-in request: its prompt, or conditional autofill. |
 | `TomWebAuthnCreationOptions` | class | The options to make a passkey, in their W3C JSON form. |
 | `TomWebAuthnRequestOptions` | class | The options to sign in with a passkey, in their W3C JSON form. |
 | `TomWebAuthnRegistrationResponse` | class | What an authenticator returned when it made a passkey. |

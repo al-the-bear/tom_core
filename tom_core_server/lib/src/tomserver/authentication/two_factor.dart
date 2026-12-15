@@ -37,6 +37,7 @@ import 'package:tom_core_kernel/tom_core_kernel.dart';
 
 import '../little_things/server_exception.dart';
 import 'two_factor_enrolment.dart';
+import 'two_factor_totp_steps.dart';
 
 // =============================================================================
 // ANNOTATION
@@ -591,6 +592,13 @@ typedef TomTotpSecretResolver =
 /// [Tom2FAChallengeSpec.verificationData] — it re-resolves the secret on pass 2,
 /// so the secret never travels at all.
 ///
+/// ## Each code once
+///
+/// A code is accepted only for a time step above the last one the account
+/// signed in with, which [TomTotpStepStore] records (RFC 6238 §5.2): the same
+/// code is refused the second time within its window, and so is an older code
+/// the window would still accept.
+///
 /// ## Enrolment
 ///
 /// The adaptor also implements [Tom2FAEnrolmentSupport], so the framework can
@@ -719,7 +727,26 @@ class TomTotp2FAService implements Tom2FAService, Tom2FAEnrolmentSupport {
   ) async {
     final secret = await _resolveSecret(context);
     if (secret == null) return false;
-    return _matchesWithinWindow(secret, submission.submitted);
+    final step = _matchingStep(secret, submission.submitted);
+    if (step == null) return false;
+    // Single use (RFC 6238 §5.2): the code is accepted only for a time step
+    // above the last one this account signed in with.
+    return _claimStep(context, step);
+  }
+
+  /// Records [step] as used by [context]'s principal; `false` when it, or a
+  /// later step, was used already.
+  static Future<bool> _claimStep(Tom2FAContext context, int step) {
+    final period = globalSettingPeriod.inSeconds;
+    final leavesWindow = DateTime.fromMillisecondsSinceEpoch(
+      (step + 1 + globalSettingWindowSteps) * period * 1000,
+      isUtc: true,
+    );
+    return TomTotpStepStore.resolve().claim(
+      Tom2FAEnrolmentStore.principalKeyOf(context),
+      step,
+      leavesWindow,
+    );
   }
 
   /// The base32 secret for the user being challenged, or `null` when this user
@@ -793,7 +820,10 @@ class TomTotp2FAService implements Tom2FAService, Tom2FAEnrolmentSupport {
       );
     }
 
-    if (!_matchesWithinWindow(secret, submitted)) {
+    final step = _matchingStep(secret, submitted);
+    // The confirming code is spent like a sign-in code, so it cannot be
+    // presented again as the second factor of the next login.
+    if (step == null || !await _claimStep(context, step)) {
       // Throwing rather than returning a nullable enrolment: the only value this
       // method can return is a *confirmed* one, so a caller cannot accidentally
       // store an unconfirmed secret by forgetting a null check.
@@ -881,8 +911,8 @@ class TomTotp2FAService implements Tom2FAService, Tom2FAEnrolmentSupport {
     period: globalSettingPeriod,
   );
 
-  /// Whether [submitted] is the code for [secret] at any time step within
-  /// [globalSettingWindowSteps] of now.
+  /// The time step, within [globalSettingWindowSteps] of now, whose code for
+  /// [secret] is [submitted]; `null` when there is none.
   ///
   /// The one place a submitted code is judged. Verification and enrolment
   /// confirmation both come here, expressed through [expectedCode], so the two
@@ -891,14 +921,17 @@ class TomTotp2FAService implements Tom2FAService, Tom2FAEnrolmentSupport {
   /// of an account they just successfully set up. The tolerated skew is shared
   /// for the same reason — a phone's clock is exactly as wrong at enrolment as
   /// it is at the next login.
-  static bool _matchesWithinWindow(String secret, String submitted) {
+  ///
+  /// It answers the step rather than a yes, because a code is single use: the
+  /// caller records the step in [TomTotpStepStore].
+  static int? _matchingStep(String secret, String submitted) {
     final code = submitted.trim();
     // Checked before any HMAC: a submission of the wrong width can never match,
     // and rejecting it here keeps a malformed input from costing a hash.
-    if (code.length != globalSettingDigits) return false;
+    if (code.length != globalSettingDigits) return null;
     // [TomTotp.counterFor] throws on a non-positive period, and a misconfigured
     // adaptor should fail every code rather than every request.
-    if (globalSettingPeriod.inSeconds <= 0) return false;
+    if (globalSettingPeriod.inSeconds <= 0) return null;
 
     final now = DateTime.now();
     for (
@@ -906,15 +939,15 @@ class TomTotp2FAService implements Tom2FAService, Tom2FAEnrolmentSupport {
       offset <= globalSettingWindowSteps;
       offset++
     ) {
-      final expected = expectedCode(
-        secret,
-        at: now.add(globalSettingPeriod * offset),
-      );
+      final at = now.add(globalSettingPeriod * offset);
+      final expected = expectedCode(secret, at: at);
       // Empty means the secret was undecodable; no submission should match it.
-      if (expected.isEmpty) return false;
-      if (_constantTimeEquals(expected, code)) return true;
+      if (expected.isEmpty) return null;
+      if (_constantTimeEquals(expected, code)) {
+        return TomTotp.counterFor(at: at, period: globalSettingPeriod);
+      }
     }
-    return false;
+    return null;
   }
 
   /// Compares two codes without leaking, through timing, how much of the

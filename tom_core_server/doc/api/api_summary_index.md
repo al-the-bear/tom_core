@@ -105,7 +105,7 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | ---- | ---- | ----------- |
 | `TomAuditQuestion` | class | A saved question. |
 | `TomAuditQuestionFilter` | class | What a question asks: the record fields it narrows to and the window. |
-| `TomAuditQuestionRow` | class |  |
+| `TomAuditQuestionRow` | class | A row of the saved-question table. |
 | `TomAuditQuestionStore` | abstract class | The saved questions. |
 | `TomAuditReportDelivery` | class | What one delivery did. |
 | `TomAuditReportException` | class | Raised when a question cannot be read, saved, found or answered; [key] names which (`audit_reports.question.invalid`, `audit_reports.question.not_found`, …). |
@@ -116,7 +116,7 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | `TomAuditView` | class | Answers a question across the writers of a trail. |
 | `TomAuditViewEntry` | class | One record of a view's answer, with the writer whose chain holds it. |
 | `TomAuditViewResult` | class | A view's answer. |
-| `TomAuditWriterRow` | class |  |
+| `TomAuditWriterRow` | class | The row `SELECT DISTINCT writer` answers. |
 | `TomMemoryAuditQuestionStore` | class | [TomAuditQuestionStore] in memory. |
 | `TomMemoryAuditTrailSource` | class | [TomAuditTrailSource] over in-memory sinks, one per writer — for tests and a single process. |
 | `TomSqlAuditQuestionStore` | class | [TomAuditQuestionStore] over the `tom_audit_question` table. |
@@ -147,6 +147,16 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | `TomWebAuthnRegisteredCredential` | class | A credential a registration verified. |
 | `TomWebAuthnVerifiedAssertion` | class | An assertion that verified, with its new counter. |
 | `TomWebAuthnSoftwareAuthenticator` | class | A passkey authenticator in software, for tests and bring-up only. |
+| `TomTotpStepStore` | abstract class | Records the TOTP time step each account last signed in with, so a code is single use. |
+| `TomMemoryTotpStepStore` | class | The default step store — a map in this process. |
+| `TomRecoveryCodes` | abstract final class | Makes, checks and spends a user's recovery codes: hashed, single use, regenerated as a set. |
+| `Tom2FAEnrolmentLookup` | abstract class | What an enrolment store implements to find an enrolment by its id alone. |
+| `Tom2FALocatedEnrolment` | class | An enrolment together with the principal it belongs to. |
+| `TomPasskeySignIn` | abstract final class | Passkeys as a sign-in of their own: discoverable registration, request options without a username. |
+| `TomPasskeyCredential` | class | A passkey's answer as the credential of a login. |
+| `TomPasskeyChallengeStore` | abstract class | The passkey sign-in challenges issued and not yet spent. |
+| `TomMemoryPasskeyChallengeStore` | class | The default passkey challenge store — a map in this process. |
+| `TomPasskeyAuthenticationService` | class | Signs in with a passkey without a username; hands every other credential to its delegate. |
 | `Tom2FAPolicy` | abstract class | Decides, per login, whether a second factor is owed and which mechanisms may satisfy it. |
 | `Tom2FARequirement` | enum | How strongly a factor is owed: `disabled`, `optional`, `required`. |
 | `Tom2FADecision` | class | One policy verdict: requirement, permitted mechanisms, grace logins left. |
@@ -1300,6 +1310,7 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | `Tom2FAContext` | Authentication |
 | `Tom2FADecision` | Authentication |
 | `Tom2FAEnrolment` | Authentication |
+| `Tom2FAEnrolmentLookup` | Authentication |
 | `Tom2FAEnrolmentOffer` | Authentication |
 | `Tom2FAEnrolmentState` | Authentication |
 | `Tom2FAEnrolmentStore` | Authentication |
@@ -1307,6 +1318,7 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | `Tom2FAException` | Authentication |
 | `Tom2FAGraceAccounting` | Authentication |
 | `Tom2FAGraceStore` | Authentication |
+| `Tom2FALocatedEnrolment` | Authentication |
 | `Tom2FAMemoryAttemptStore` | Authentication |
 | `Tom2FAMemorySendLimiter` | Authentication |
 | `Tom2FAPolicy` | Authentication |
@@ -1721,12 +1733,14 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | `TomMemoryInvalidationLog` | Cache |
 | `TomMemoryMessageTransport` | Messaging |
 | `TomMemoryOAuthTokenStore` | Authentication |
+| `TomMemoryPasskeyChallengeStore` | Authentication |
 | `TomMemoryRateLimiter` | Rate Limiting |
 | `TomMemorySagaStore` | Transactions |
 | `TomMemoryScimStore` | Authentication |
 | `TomMemorySubjectKeyStore` | Privacy |
 | `TomMemorySuppressionList` | Messaging |
 | `TomMemoryTenantRegistry` | Tenancy |
+| `TomMemoryTotpStepStore` | Authentication |
 | `TomMessage` | Messaging |
 | `TomMessageBody` | Messaging |
 | `TomMessageChannel` | Messaging |
@@ -1805,6 +1819,10 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | `tomOtlpMetricsJson` | Metrics |
 | `tomOutboxJobName` | Messaging |
 | `TomPageRequest` | Object Persistence |
+| `TomPasskeyAuthenticationService` | Authentication |
+| `TomPasskeyChallengeStore` | Authentication |
+| `TomPasskeyCredential` | Authentication |
+| `TomPasskeySignIn` | Authentication |
 | `TomPdfRenderer` | Export |
 | `TomPermanentDeliveryException` | Messaging |
 | `TomPersistent2FAEnrolmentStore` | Authentication |
@@ -1857,6 +1875,7 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | `tomReasonPhrase` | Little Things |
 | `TomRecipient` | Messaging |
 | `TomRecipientKind` | Messaging |
+| `TomRecoveryCodes` | Authentication |
 | `TomRecoveryReport` | Transactions |
 | `TomRedirect` | Endpoints |
 | `tomReencryptionJobName` | Object Persistence |
@@ -2105,6 +2124,7 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | `TomTlsConnectionInfo` | Server |
 | `TomTotp2FAService` | Authentication |
 | `TomTotpSecretResolver` | Authentication |
+| `TomTotpStepStore` | Authentication |
 | `TomTracingException` | Tracing |
 | `TomTransaction` | Transactions |
 | `TomTransactional` | Endpoints |

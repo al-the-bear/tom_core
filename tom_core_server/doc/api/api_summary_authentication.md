@@ -42,11 +42,16 @@ they are held to.
   - [Tom2FAAttempt](#tom2faattempt)
   - [Tom2FAAttemptStore](#tom2faattemptstore)
   - [Tom2FAMemoryAttemptStore](#tom2famemoryattemptstore)
+  - [TomTotpStepStore](#tomtotpstepstore)
+  - [TomMemoryTotpStepStore](#tommemorytotpstepstore)
+  - [TomRecoveryCodes](#tomrecoverycodes)
   - [Tom2FASend](#tom2fasend)
   - [Tom2FASendLimiter](#tom2fasendlimiter)
   - [Tom2FAMemorySendLimiter](#tom2famemorysendlimiter)
   - [Tom2FAEnrolmentStore](#tom2faenrolmentstore)
   - [TomMemory2FAEnrolmentStore](#tommemory2faenrolmentstore)
+  - [Tom2FAEnrolmentLookup](#tom2faenrolmentlookup)
+  - [Tom2FALocatedEnrolment](#tom2falocatedenrolment)
   - [TomUserTwoFactorEnrolment](#tomusertwofactorenrolment)
   - [TomUserTwoFactorEnrolmentRepository](#tomusertwofactorenrolmentrepository)
   - [TomPersistent2FAEnrolmentStore](#tompersistent2faenrolmentstore)
@@ -60,6 +65,11 @@ they are held to.
   - [TomWebAuthnRegisteredCredential](#tomwebauthnregisteredcredential)
   - [TomWebAuthnVerifiedAssertion](#tomwebauthnverifiedassertion)
   - [TomWebAuthnSoftwareAuthenticator](#tomwebauthnsoftwareauthenticator)
+  - [TomPasskeySignIn](#tompasskeysignin)
+  - [TomPasskeyCredential](#tompasskeycredential)
+  - [TomPasskeyChallengeStore](#tompasskeychallengestore)
+  - [TomMemoryPasskeyChallengeStore](#tommemorypasskeychallengestore)
+  - [TomPasskeyAuthenticationService](#tompasskeyauthenticationservice)
   - [TomAuthenticationInfo](#tomauthenticationinfo)
   - [TomDummyAuthenticationService](#tomdummyauthenticationservice)
   - [TomAuthenticationServer](#tomauthenticationserver)
@@ -173,10 +183,13 @@ Sources: `lib/src/tomserver/authentication/authentication_server.dart`,
 `lib/src/tomserver/authentication/two_factor_policy.dart`,
 `lib/src/tomserver/authentication/two_factor_enrolment.dart`,
 `lib/src/tomserver/authentication/two_factor_attempts.dart`,
+`lib/src/tomserver/authentication/two_factor_totp_steps.dart`,
+`lib/src/tomserver/authentication/two_factor_recovery_codes.dart`,
 `lib/src/tomserver/authentication/two_factor_send_limit.dart`,
 `lib/src/tomserver/authentication/two_factor_delivered_code.dart`,
 `lib/src/tomserver/authentication/two_factor_webauthn.dart`,
 `lib/src/tomserver/authentication/webauthn_software_authenticator.dart`,
+`lib/src/tomserver/authentication/passkey_sign_in.dart`,
 `lib/src/tomserver/authentication/server_self_login.dart`,
 `lib/src/tomserver/authentication/sign_in_organization.dart`,
 `lib/src/tomserver/authentication/oauth_provider.dart`,
@@ -261,7 +274,26 @@ token as a `Tom2FAEnrolmentState` — offered types and attempt counter public,
 the offer's server-only `enrolmentData` encrypted — so the round trip is as
 stateless as the challenge one, and nothing is written until a confirmation
 succeeds. `TomMemory2FAEnrolmentStore` and `TomPersistent2FAEnrolmentStore`
-(over `TomUserTwoFactorEnrolment`, secrets encrypted at rest) ship.
+(over `TomUserTwoFactorEnrolment`, secrets encrypted at rest) ship; both also
+implement `Tom2FAEnrolmentLookup`, which finds an enrolment by its id alone as a
+`Tom2FALocatedEnrolment` — what a passkey sign-in without a username needs.
+
+A TOTP code is single use: `TomTotpStepStore` records the time step each account
+last signed in with (`TomMemoryTotpStepStore` by default, per process), and a
+code is accepted only for a step above it (RFC 6238 §5.2). `TomRecoveryCodes`
+makes, checks and spends a user's recovery codes — hashed, single use,
+regenerated as a set — which answer a pending challenge for any mechanism
+through `TomAuthenticationServer.authenticateRecoveryCode`.
+
+Passkeys also sign in on their own (`TomPasskeySignIn`): a passkey registered
+with a required resident key and user verification is discoverable, so
+`beginPasskeySignIn` names no credential and asks for conditional mediation, and
+`authenticatePasskey` hands the answer as a `TomPasskeyCredential` to a
+`TomPasskeyAuthenticationService`, which spends the challenge
+(`TomPasskeyChallengeStore`), finds the credential, verifies it with user
+verification required and asks the deployment's `TomExternalIdentityDirectory`
+for the account. The login completes without a second-factor challenge
+(`TomAuthenticationInfo.secondFactorSatisfied`).
 
 Four mechanisms ship. `TomWebAuthn2FAService` (passkeys) verifies a signature
 by a key that never leaves the user's authenticator, against the origin the
@@ -443,6 +475,20 @@ TomWebAuthnRegisteredCredential     (value)
 TomWebAuthnVerifiedAssertion        (value)
 TomWebAuthnSoftwareAuthenticator    (test double)
 
+TomTotpStepStore  (abstract)
+    └── TomMemoryTotpStepStore  (implements, per-process, the default)
+
+TomRecoveryCodes  (abstract final, static)
+
+TomPasskeySignIn  (abstract final, static)
+TomPasskeyCredential  (value, the credential of a passkey login)
+
+TomPasskeyChallengeStore  (abstract)
+    └── TomMemoryPasskeyChallengeStore  (implements, per-process, the default)
+
+TomAuthenticationService  (abstract)
+    └── TomPasskeyAuthenticationService  (implements, wraps a delegate)
+
 Tom2FAPolicy  (abstract)
     ├── TomPrincipalFlag2FAPolicy  (implements, const, the default)
     └── TomRole2FAPolicy           (implements)
@@ -450,8 +496,11 @@ Tom2FAPolicy  (abstract)
 Tom2FAGraceAccounting  (abstract, second interface on a policy that counts grace)
 
 Tom2FAEnrolmentStore  (abstract)
-    ├── TomMemory2FAEnrolmentStore      (implements)
-    └── TomPersistent2FAEnrolmentStore  (implements)
+    ├── TomMemory2FAEnrolmentStore      (implements, + Tom2FAEnrolmentLookup)
+    └── TomPersistent2FAEnrolmentStore  (implements, + Tom2FAEnrolmentLookup)
+
+Tom2FAEnrolmentLookup  (abstract, second interface on a store)
+Tom2FALocatedEnrolment  (value)
 
 TomSqlDatasourceRepository<TomUserTwoFactorEnrolment, int>
     └── TomUserTwoFactorEnrolmentRepository  (extends)
@@ -1315,6 +1364,92 @@ Tom2FAMemoryAttemptStore()
 | `spend` | `Future<bool> spend(Tom2FAAttempt attempt)` | *(override)* Prunes lapsed records, then records the fingerprint if it is new. |
 | `clear` | `void clear()` | Discards every record. Test-support only. |
 
+### TomTotpStepStore
+
+Records the TOTP time step each account last signed in with, so a code is single
+use (RFC 6238 §5.2): a code is accepted only for a step above the recorded one,
+which refuses the same code a second time within its window and any older code
+the window would still accept. Resolved like `Tom2FAAttemptStore` — `resolve()`
+is never null and falls back to `TomMemoryTotpStepStore.shared`; a cluster
+installs a store its nodes share.
+
+- **Abstract**
+
+#### Static Methods
+
+| Method | Signature | Description |
+| ------ | --------- | ----------- |
+| `resolve` | `static TomTotpStepStore resolve()` | The installed bean, or `TomMemoryTotpStepStore.shared`. |
+
+#### Methods
+
+| Method | Signature | Description |
+| ------ | --------- | ----------- |
+| `claim` | `Future<bool> claim(String account, int step, DateTime notAfter)` | Records `step` as used by `account` (the principal key) and answers whether it was above every step that account used before. One call, so two requests racing with one code cannot both be first — a shared store makes it a conditional update. `notAfter` is when the step leaves the window; a store may drop the record then. |
+
+### TomMemoryTotpStepStore
+
+The default step store: a map in this process. **Per process**: on several
+nodes a replayed code can still sign in once on each other node within its
+window. Records are pruned once their step has left the window.
+
+- **Implements:** `TomTotpStepStore`
+
+#### Constructors
+
+```dart
+TomMemoryTotpStepStore()
+```
+
+#### Static Members
+
+| Member | Type | Description |
+| ------ | ---- | ----------- |
+| `shared` | `TomMemoryTotpStepStore` | The process-wide instance `TomTotpStepStore.resolve()` falls back to. |
+
+#### Properties
+
+| Property | Type | Description |
+| -------- | ---- | ----------- |
+| `size` | `int` | *(getter)* How many accounts are held. Test support. |
+
+#### Methods
+
+| Method | Signature | Description |
+| ------ | --------- | ----------- |
+| `claim` | `Future<bool> claim(String account, int step, DateTime notAfter)` | *(override)* Prunes lapsed records, then accepts `step` only above the account's last. |
+| `clear` | `void clear()` | Discards every record. Test support only. |
+
+### TomRecoveryCodes
+
+Recovery codes: one-time codes shown once when made, the way back into an
+account whose second factor is lost. Only their SHA-256 hashes are stored, as
+one enrolment of type `recovery_code` in the user's `Tom2FAEnrolmentStore`
+(each code carries 80 random bits, so a fast hash is the right one). A code that
+signs in is removed; `regenerate` replaces the whole set. A code answers a
+pending challenge for any mechanism through
+`TomAuthenticationServer.authenticateRecoveryCode`; the recovery enrolment is
+never the factor a login is challenged for. Not constructible.
+
+#### Static Properties
+
+| Property | Type | Description |
+| -------- | ---- | ----------- |
+| `mechanismType` | `String` | `'recovery_code'` — the enrolment type of the set. |
+| `enrolmentId` | `String` | `'recovery_code'` — one set per user, so a regeneration replaces it. |
+| `codeHashesKey` | `String` | `'codeHashes'` — the hash list in `Tom2FAEnrolment.secretData`. |
+| `globalSettingCount` | `int` | How many codes a set holds. Defaults to `10`. |
+
+#### Static Methods
+
+| Method | Signature | Description |
+| ------ | --------- | ----------- |
+| `regenerate` | `static Future<List<String>> regenerate(Tom2FAContext context)` | Makes `globalSettingCount` codes (`ABCD-EFGH-IJKL-MNOP`, base32, from the framework's CSPRNG), stores their hashes in place of any earlier set and returns the codes — the only time they exist in plain text. `login.error.2fa.no-enrolment-store` without a store. |
+| `remaining` | `static Future<int> remaining(Tom2FAContext context)` | How many unused codes the principal holds; `0` without a set or a store. |
+| `consume` | `static Future<bool> consume(Tom2FAContext context, String submitted)` | Whether `submitted` is one of the principal's unused codes; a match is removed, so it never works again. Case, spaces and hyphens do not matter. Serialised per account in this process, so two presentations of one code sign in once. |
+| `hash` | `static String hash(String code)` | SHA-256, hex, of `normalise(code)` — what a code is stored as. |
+| `normalise` | `static String normalise(String code)` | Upper case, without spaces and hyphens. |
+
 ### Tom2FASend
 
 One request to send a delivered code, as a send limiter is told about it: the
@@ -1445,13 +1580,46 @@ Enrolments in a map, for tests and single-process development. Everything is
 lost on restart, which is the right behaviour for a store whose purpose is to be
 predictable rather than durable.
 
-- **Implements:** `Tom2FAEnrolmentStore`
+- **Implements:** `Tom2FAEnrolmentStore`, `Tom2FAEnrolmentLookup`
 
 #### Methods
 
 | Method | Signature | Description |
 | ------ | --------- | ----------- |
+| `findByEnrolmentId` | `Future<Tom2FALocatedEnrolment?> findByEnrolmentId(String enrolmentId)` | *(override)* The enrolment with that id, whoever holds it. |
 | `clear` | `void clear()` | Drops every enrolment. For tests. |
+
+### Tom2FAEnrolmentLookup
+
+What an enrolment store implements when it can find an enrolment by its id
+alone, without knowing whose it is — what a passkey sign-in without a username
+needs. A separate interface, so a deployment's own store is not broken by a
+question it never had to answer; both shipped stores implement it.
+
+- **Abstract**
+
+#### Methods
+
+| Method | Signature | Description |
+| ------ | --------- | ----------- |
+| `findByEnrolmentId` | `Future<Tom2FALocatedEnrolment?> findByEnrolmentId(String enrolmentId)` | The enrolment with `enrolmentId` and the principal it belongs to, or `null`. |
+
+### Tom2FALocatedEnrolment
+
+An enrolment together with the principal it belongs to.
+
+#### Constructors
+
+```dart
+const Tom2FALocatedEnrolment(String principalKey, Tom2FAEnrolment enrolment)
+```
+
+#### Properties
+
+| Property | Type | Description |
+| -------- | ---- | ----------- |
+| `principalKey` | `String` | The principal's storage key (`Tom2FAEnrolmentStore.principalKeyOf`). |
+| `enrolment` | `Tom2FAEnrolment` | The enrolment. |
 
 ### TomUserTwoFactorEnrolment
 
@@ -1505,7 +1673,7 @@ of `{}`. A row that cannot be decrypted — written under a key since rotated aw
 *this factor cannot answer a challenge*, and throwing would fail the whole
 login, including the user's other, perfectly good factors.
 
-- **Implements:** `Tom2FAEnrolmentStore`
+- **Implements:** `Tom2FAEnrolmentStore`, `Tom2FAEnrolmentLookup`
 
 #### Constructors
 
@@ -1525,6 +1693,12 @@ after boot are obeyed)*
 | Property | Type | Description |
 | -------- | ---- | ----------- |
 | `repository` | `TomSqlDatasourceRepository<TomUserTwoFactorEnrolment, int>` | Where rows are read and written. |
+
+#### Methods
+
+| Method | Signature | Description |
+| ------ | --------- | ----------- |
+| `findByEnrolmentId` | `Future<Tom2FALocatedEnrolment?> findByEnrolmentId(String enrolmentId)` | *(override)* The row with that `enrolment_id`, decrypted, with its `principal_id`. |
 
 ### TomTotpSecretResolver
 
@@ -1567,7 +1741,7 @@ user has typed back a code derived from that very secret.
 TomTotp2FAService()
 ```
 
-*(no-argument, so the registry can reflect it into life)*
+No-argument, so the registry can reflect it into life.
 
 #### Static Properties
 
@@ -1598,9 +1772,9 @@ TomTotp2FAService()
 | Method | Signature | Description |
 | ------ | --------- | ----------- |
 | `issueChallenge` | `Future<Tom2FAChallengeSpec> issueChallenge(Tom2FAContext context)` | *(override)* Resolves the secret — throwing `TomLoginException('login.error.2fa.not-enrolled')` when there is none — and returns a spec whose `clientData` names the code shape (`digits`, `periodSeconds`) so a UI can size its input field. |
-| `verifySubmission` | `Future<bool> verifySubmission(Tom2FAContext context, Tom2FASubmission submission)` | *(override)* Re-resolves the secret and compares the trimmed submission against the codes in the skew window, in constant time. Rejects a submission of the wrong width before hashing. |
+| `verifySubmission` | `Future<bool> verifySubmission(Tom2FAContext context, Tom2FASubmission submission)` | *(override)* Re-resolves the secret and compares the trimmed submission against the codes in the skew window, in constant time, then claims the matching time step in `TomTotpStepStore`: a code is accepted only for a step above the last one the account signed in with, so it is refused the second time. Rejects a submission of the wrong width before hashing. |
 | `beginEnrolment` | `Future<Tom2FAEnrolmentOffer> beginEnrolment(Tom2FAContext context)` | *(override)* Generates a secret and offers it as `clientData` — the base32 string plus the `otpauth://` URI under `clientDataUriKey` — with the secret also held in the offer's server-only `enrolmentData`. |
-| `confirmEnrolment` | `Future<Tom2FAEnrolment> confirmEnrolment(Tom2FAContext context, Tom2FAEnrolmentOffer offer, String submitted)` | *(override)* Checks `submitted` against the offered secret and yields the enrolment to store, filed under `enrolmentId: mechanismType` so re-enrolling replaces the old authenticator instead of accumulating one per attempt. Throws `TomLoginException` otherwise. |
+| `confirmEnrolment` | `Future<Tom2FAEnrolment> confirmEnrolment(Tom2FAContext context, Tom2FAEnrolmentOffer offer, String submitted)` | *(override)* Checks `submitted` against the offered secret and yields the enrolment to store, filed under `enrolmentId: mechanismType` so re-enrolling replaces the old authenticator instead of accumulating one per attempt. The confirming code's step is claimed like a sign-in's, so it cannot answer the next login. Throws `TomLoginException` otherwise. |
 | `generateSecret` | `static String generateSecret()` | A fresh base32 secret of `globalSettingSecretBytes` bytes from the framework's CSPRNG. |
 | `provisioningUri` | `static String provisioningUri(String secret, Tom2FAContext context)` | The `otpauth://totp/...` URI an authenticator app scans, carrying this verifier's own digits and period. |
 | `issuerFor` | `static String issuerFor(Tom2FAContext context)` | `globalSettingIssuer`, or the application being logged into when it is empty. |
@@ -1701,7 +1875,7 @@ confirmed `'email'` enrolment, falling back to `TomUser.email`.
 TomEmailCode2FAService()
 ```
 
-*(no-argument, so the registry can reflect it into life)*
+No-argument, so the registry can reflect it into life.
 
 #### Static Properties
 
@@ -1760,7 +1934,7 @@ reach the same handset.
 TomSmsCode2FAService()
 ```
 
-*(no-argument, so the registry can reflect it into life)*
+No-argument, so the registry can reflect it into life.
 
 #### Static Properties
 
@@ -1816,7 +1990,7 @@ requested as `none` and not verified.
 TomWebAuthn2FAService()
 ```
 
-*(no-argument, so the registry can reflect it into life)*
+No-argument, so the registry can reflect it into life.
 
 #### Static Properties
 
@@ -1826,6 +2000,8 @@ TomWebAuthn2FAService()
 | `optionsKey` | `String` | `'publicKey'` — the `clientData` key the options travel under. |
 | `challengeKey` | `String` | `'challenge'` — where the issued challenge is kept in the encrypted half. |
 | `credentialIdKey` / `publicKeyKey` / `signCountKey` / `userHandleKey` | `String` | The keys of an enrolment's `secretData`. |
+| `usernameKey` | `String` | `'username'` — the account the credential was registered for, what a sign-in without a username finds it by. |
+| `signInKey` | `String` | `'signIn'` — `true` on a credential registered for sign-in ([`TomPasskeySignIn`](#tompasskeysignin)): discoverable, with user verification. |
 | `globalSettingRelyingPartyId` | `String` | The registrable domain passkeys are bound to. Empty (the default) keeps the mechanism out of the registry. |
 | `globalSettingRelyingPartyName` | `String` | The RP display name; the context's application when empty. |
 | `globalSettingAllowedOrigins` | `Set<String>` | The origins a ceremony may run on; empty means `https://<RP id>`. |
@@ -1852,6 +2028,11 @@ TomWebAuthn2FAService()
 | `beginEnrolment` | `Future<Tom2FAEnrolmentOffer> beginEnrolment(Tom2FAContext context)` | *(override)* Creation options, excluding the user's existing credentials. |
 | `confirmEnrolment` | `Future<Tom2FAEnrolment> confirmEnrolment(Tom2FAContext context, Tom2FAEnrolmentOffer offer, String submitted)` | *(override)* Verifies the registration; `login.error.2fa.webauthn-registration-invalid` on any failed check, `login.error.2fa.enrolment-offer-invalid` for an offer with no challenge. |
 | `userHandleOf` | `static String userHandleOf(Tom2FAContext context)` | The opaque user handle: SHA-256 of the principal key, base64url. |
+| `beginRegistration` | `static Future<Tom2FAEnrolmentOffer> beginRegistration(Tom2FAContext context, {required TomWebAuthnResidentKey residentKey, required TomWebAuthnUserVerification userVerification})` | The creation options of a new credential as an enrolment offer — `beginEnrolment` with `preferred` and the configured verification, `TomPasskeySignIn.beginRegistration` with both required. |
+| `confirmRegistration` | `static Future<Tom2FAEnrolment> confirmRegistration(Tom2FAContext context, Tom2FAEnrolmentOffer offer, String submitted, {required TomWebAuthnUserVerification userVerification, bool signIn = false})` | Verifies the registration and returns the enrolment, with the username; `signIn` marks it for sign-in (only with user verification required). |
+| `enrolmentIdOf` | `static String enrolmentIdOf(String credentialId)` | `'webauthn:<credential id>'`, the enrolment id a credential is stored under. |
+| `newChallenge` | `static String newChallenge()` | A fresh 32-byte challenge, base64url, from the framework's CSPRNG. |
+| `signCountOf` | `static int signCountOf(Tom2FAEnrolment enrolment)` | The stored signature counter. |
 
 ### TomWebAuthnVerifier
 
@@ -1917,6 +2098,8 @@ factory TomWebAuthnSoftwareAuthenticator({
 | `countsSignatures` | `bool` | Whether the counter moves; synced passkeys report `0`. |
 | `credentialId` | `Uint8List` | The credential id (final). |
 | `signCount` | `int` | The signature counter. |
+| `userHandle` | `String?` | The user handle the credential was made for; set by `create`, returned by `get`. |
+| `discoverable` | `bool` | Whether `create` made it with a resident key other than `discouraged`, so a request naming no credential would find it. |
 | `id` | `String` | The credential id, base64url. |
 
 #### Methods
@@ -1924,7 +2107,135 @@ factory TomWebAuthnSoftwareAuthenticator({
 | Method | Signature | Description |
 | ------ | --------- | ----------- |
 | `create` | `TomWebAuthnRegistrationResponse create(TomWebAuthnCreationOptions options)` | Answers a creation request. |
-| `get` | `TomWebAuthnAuthenticationResponse get(TomWebAuthnRequestOptions options, {String? userHandle})` | Signs a request. |
+| `get` | `TomWebAuthnAuthenticationResponse get(TomWebAuthnRequestOptions options, {String? userHandle})` | Signs a request, returning the stored user handle unless `userHandle` overrides it. Signs whatever it is asked, named or not, so a suite can show what the server does with it. |
+
+### TomPasskeySignIn
+
+Passkeys as a sign-in of their own: registers discoverable passkeys with user
+verification and issues the request options of a sign-in without a username.
+Not constructible.
+
+#### Static Properties
+
+| Property | Type | Description |
+| -------- | ---- | ----------- |
+| `globalSettingChallengeValidity` | `Duration` | How long a sign-in challenge stays answerable. Defaults to 5 minutes. |
+
+#### Static Methods
+
+| Method | Signature | Description |
+| ------ | --------- | ----------- |
+| `beginSignIn` | `static Future<TomWebAuthnRequestOptions> beginSignIn({TomWebAuthnMediation mediation = TomWebAuthnMediation.conditional})` | A fresh challenge, recorded in the `TomPasskeyChallengeStore`; no allowed credentials; user verification required; conditional mediation by default. `login.error.passkey.not-configured` without a relying party id. |
+| `beginRegistration` | `static Future<Tom2FAEnrolmentOffer> beginRegistration(Tom2FAContext context)` | Creation options for a signed-in principal with a required resident key and required user verification. |
+| `confirmRegistration` | `static Future<Tom2FAEnrolment> confirmRegistration(Tom2FAContext context, Tom2FAEnrolmentOffer offer, String submitted)` | Verifies the answer, user-verified flag included, and stores the passkey (marked `signInKey`) in the principal's `Tom2FAEnrolmentStore`; it also answers a passkey second factor. `login.error.2fa.webauthn-registration-invalid`, `login.error.2fa.no-enrolment-store`. |
+
+### TomPasskeyCredential
+
+A passkey's answer to a sign-in request as the credential of a login
+(`TomAuthenticationData.key`).
+
+#### Constructors
+
+```dart
+const TomPasskeyCredential(String submission)
+```
+
+#### Properties
+
+| Property | Type | Description |
+| -------- | ---- | ----------- |
+| `submission` | `String` | The browser's answer in its submission form (`TomWebAuthnAuthenticationResponse.toSubmission`). |
+
+### TomPasskeyChallengeStore
+
+The sign-in challenges issued and not yet spent: a sign-in without a username
+has no interim token to carry its challenge, so the server remembers it and
+spends it once. `resolve()` falls back to `TomMemoryPasskeyChallengeStore.shared`.
+
+- **Abstract**
+
+#### Static Methods
+
+| Method | Signature | Description |
+| ------ | --------- | ----------- |
+| `resolve` | `static TomPasskeyChallengeStore resolve()` | The installed bean, or the process-wide default. |
+
+#### Methods
+
+| Method | Signature | Description |
+| ------ | --------- | ----------- |
+| `issue` | `Future<void> issue(String challenge, DateTime notAfter)` | Records `challenge` as answerable until `notAfter`. |
+| `spend` | `Future<bool> spend(String challenge)` | Removes `challenge` and answers whether it was issued and still answerable — one call, so two answers cannot both be first. |
+
+### TomMemoryPasskeyChallengeStore
+
+The default challenge store: a map in this process, pruned of lapsed
+challenges. **Per process.**
+
+- **Implements:** `TomPasskeyChallengeStore`
+
+#### Constructors
+
+```dart
+TomMemoryPasskeyChallengeStore()
+```
+
+#### Static Members
+
+| Member | Type | Description |
+| ------ | ---- | ----------- |
+| `shared` | `TomMemoryPasskeyChallengeStore` | The instance `TomPasskeyChallengeStore.resolve()` falls back to. |
+
+#### Properties
+
+| Property | Type | Description |
+| -------- | ---- | ----------- |
+| `size` | `int` | *(getter)* How many challenges are held. Test support. |
+
+#### Methods
+
+| Method | Signature | Description |
+| ------ | --------- | ----------- |
+| `issue` | `Future<void> issue(String challenge, DateTime notAfter)` | *(override)* |
+| `spend` | `Future<bool> spend(String challenge)` | *(override)* |
+| `clear` | `void clear()` | Discards every challenge. Test support only. |
+
+### TomPasskeyAuthenticationService
+
+A `TomAuthenticationService` that signs in with a `TomPasskeyCredential` and
+hands every other credential to `delegate` — installed wrapping the
+deployment's own service, as `TomOAuthAuthenticationService` is. It spends the
+challenge the browser signed, finds the credential by its id
+(`Tom2FAEnrolmentLookup`), requires a credential marked for sign-in whose user
+handle the answer names, verifies the assertion with user verification
+required, asks `directory` for the account under the registered username and
+refuses an account that is not the one that registered the passkey. It writes
+the new counter back and sets `secondFactorSatisfied`. Every refusal is
+`login.error.passkey.invalid`.
+
+- **Implements:** `TomAuthenticationService`
+
+#### Constructors
+
+```dart
+const TomPasskeyAuthenticationService({
+  required TomExternalIdentityDirectory directory,
+  TomAuthenticationService? delegate,
+})
+```
+
+#### Properties
+
+| Property | Type | Description |
+| -------- | ---- | ----------- |
+| `directory` | `TomExternalIdentityDirectory` | The deployment's account lookup. |
+| `delegate` | `TomAuthenticationService?` | The service for every other credential; `null` makes passkeys the only way in (`login.error.passkey.credential-not-supported`). |
+
+#### Methods
+
+| Method | Signature | Description |
+| ------ | --------- | ----------- |
+| `authenticateUser` | `Future<TomAuthenticationInfo> authenticateUser(TomAuthenticationData authData)` | *(override)* |
 
 ### TomAuthenticationInfo
 
@@ -1934,7 +2245,11 @@ pairs the authenticated principal with its access-control definition.
 #### Constructors
 
 ```dart
-TomAuthenticationInfo(TomPrincipal principal, TomAccessControlDefinition acd)
+TomAuthenticationInfo(
+  TomPrincipal principal,
+  TomAccessControlDefinition acd, {
+  bool secondFactorSatisfied = false,
+})
 ```
 
 #### Properties
@@ -1943,6 +2258,7 @@ TomAuthenticationInfo(TomPrincipal principal, TomAccessControlDefinition acd)
 | -------- | ---- | ----------- |
 | `principal` | `TomPrincipal` | The authenticated principal (identity, locale, and user record). |
 | `acd` | `TomAccessControlDefinition` | The principal's access-control definition (groups and roles). |
+| `secondFactorSatisfied` | `bool` | Whether the credential already proved a second factor (a passkey verified with user verification), so the login completes without a challenge. Only a service that verified such a credential sets it. |
 
 ### TomDummyAuthenticationService
 
@@ -1998,7 +2314,7 @@ organization within a session.
 TomAuthenticationServer()
 ```
 
-*(implicit default constructor)*
+The implicit default constructor.
 
 #### Methods
 
@@ -2009,6 +2325,9 @@ TomAuthenticationServer()
 | `authenticatePass2` | `Future<TomAuthenticationResult> authenticatePass2(TomAuthenticationMessage m, {TomClientJwtToken? challengeToken})` | Second pass: answers the challenge issued by pass 1. The submitted factor travels in `m.password`; the challenge is recovered from the interim token the client presents as its bearer (`challengeToken` overrides that lookup, defaulting to the request zone's token). Returns the completed token pair, a re-issued interim token with `login.error.2fa.invalid-code`, or a failed result carrying `login.error.2fa.attempts-exhausted` / `.expired` / `.no-challenge` / `.unsupported-mechanism`. |
 | `authenticateUser` | `Future<TomAuthenticationResult> authenticateUser(TomAuthenticationMessage m, bool guestLogin)` | Runs a login: builds `TomAuthenticationData`, delegates to the guest or user service per `guestLogin`, and encodes the principal into the authentication/authorization JWTs of the result. What follows a verified credential is the policy's to decide and not the principal's: the server asks `Tom2FAPolicy.resolve().decideFor(context)` once, and a decision that `isSatisfiedWithoutFactor` completes the login here. Otherwise it challenges the user's primary enrolled mechanism among those the decision permits — or offers enrolment instead, when a `Tom2FAEnrolmentStore` is installed and the user has none — and returns an interim token either way. Fails on `login.error.2fa.unsupported-mechanism` when no mechanism the decision permits has an adaptor in `Tom2FARegistry`. The default policy `TomPrincipalFlag2FAPolicy` reads `requires2FA` and `twoFactorType` off the principal, so a deployment that installs none keeps the pre-policy behaviour; one that installs `TomRole2FAPolicy` gets a second factor for principals whose `requires2FA` is false. |
 | `authenticateExternal` | `Future<TomAuthenticationResult> authenticateExternal(TomAuthenticationMessage m, Object credential)` | Authenticates a login whose credential was established by an external identity provider, and completes it exactly as a password login does. `credential` travels in `TomAuthenticationData.key` — the slot a password would occupy — and is verified by `globalSettingUserAuthenticationService`, which a deployment offering external identity wraps in a `TomOAuthAuthenticationService`. Adds no second way to authenticate: the 2FA policy, the enrolment offer, the stored-timezone resolution and the claim set all come from the same continuation `authenticateUser` reaches, so this method raises no error keys of its own. |
+| `authenticateRecoveryCode` | `Future<TomAuthenticationResult> authenticateRecoveryCode(TomAuthenticationMessage m, {TomClientJwtToken? challengeToken})` | Answers a pending challenge with a recovery code (`TomRecoveryCodes`) instead of the challenged factor, the code in `m.password`. Everything else is `authenticatePass2`'s — one answer per token, a wrong code spends an attempt and re-issues the token, an accepted code completes the login and is used up. |
+| `beginPasskeySignIn` | `Future<TomWebAuthnRequestOptions> beginPasskeySignIn()` | `TomPasskeySignIn.beginSignIn`: the request options of a passkey sign-in without a username. |
+| `authenticatePasskey` | `Future<TomAuthenticationResult> authenticatePasskey(TomAuthenticationMessage m)` | Signs in with the passkey's answer (in `m.password`, submission form), handed as a `TomPasskeyCredential` through `authenticateExternal`; no username needed. A passkey verified with user verification completes without a challenge. |
 | `beginTwoFactorEnrolment` | `Future<TomAuthenticationResult> beginTwoFactorEnrolment(TomAuthenticationMessage m, {TomClientJwtToken? enrolmentToken})` | Enrolment pass 1: begins setting up the mechanism the user chose. The mechanism key travels in `m.password`; the offer is recovered from the interim token the client presents as its bearer (`enrolmentToken` overrides that lookup for tests running without a request zone). Returns an interim token whose public claims carry the mechanism's `Tom2FAEnrolmentOffer.clientData` — for TOTP the secret and the `otpauth://` URI to scan — and whose encrypted section carries the whole offer. Refuses a mechanism absent from the offer this token was issued with, failing on `login.error.2fa.enrolment-not-offered` or `.unsupported-mechanism`. |
 | `completeTwoFactorEnrolment` | `Future<TomAuthenticationResult> completeTwoFactorEnrolment(TomAuthenticationMessage m, {TomClientJwtToken? enrolmentToken})` | Enrolment pass 2: confirms the offer and completes the login. The typed confirmation travels in `m.password`. On success the factor is written to the `Tom2FAEnrolmentStore` and the full token pair is issued immediately, with no further challenge. A wrong code stores nothing and re-issues the same offer with one attempt spent, exactly as `authenticatePass2` does, until `Tom2FAEnrolmentOffer.attemptsAllowed` is exhausted. Fails on `login.error.2fa.enrolment-offer-invalid` / `.enrolment-expired` / `.enrolment-attempts-exhausted` / `.unsupported-mechanism` / `.enrolment-unavailable`. |
 | `skipTwoFactorEnrolment` | `Future<TomAuthenticationResult> skipTwoFactorEnrolment(TomAuthenticationMessage m, {TomClientJwtToken? enrolmentToken})` | Declines a skippable enrolment offer and completes the login with no factor. A pass of its own rather than a flag on `completeTwoFactorEnrolment`, because "I set up a factor" and "I chose not to" are different events with different consequences — only the second spends a grace login. Refuses unless the presented token, which this server signed, says the offer was skippable; fails on `login.error.2fa.enrolment-required` or `.no-enrolment`. |

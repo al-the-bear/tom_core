@@ -60,6 +60,66 @@ void main() {
       expect(back.toJson(), options.toJson());
     });
 
+    test('the resident key round-trips, with requireResidentKey for '
+        'browsers that predate it', () {
+      for (final residentKey in TomWebAuthnResidentKey.values) {
+        final options = TomWebAuthnCreationOptions(
+          rpId: 'example.com',
+          rpName: 'Acme',
+          userId: 'dXNlcg',
+          userName: 'alice',
+          userDisplayName: 'Alice',
+          challenge: 'Y2hhbGxlbmdl',
+          residentKey: residentKey,
+        );
+        final selection = options.toJson()['authenticatorSelection']! as Map;
+        expect(selection['residentKey'], residentKey.name);
+        expect(
+          selection['requireResidentKey'],
+          residentKey == TomWebAuthnResidentKey.required,
+        );
+        expect(
+          TomWebAuthnCreationOptions.fromJson(options.toJson())!.residentKey,
+          residentKey,
+        );
+      }
+      // The default stays preferred, and a Level-1 form is read.
+      expect(
+        TomWebAuthnCreationOptions.fromJson({
+          'rp': {'id': 'example.com'},
+          'user': {'id': 'dXNlcg'},
+          'challenge': 'Y2hhbGxlbmdl',
+          'authenticatorSelection': {'requireResidentKey': true},
+        })!.residentKey,
+        TomWebAuthnResidentKey.required,
+      );
+    });
+
+    test('mediation travels beside the public-key options, only when set', () {
+      const plain = TomWebAuthnRequestOptions(
+        challenge: 'Y2hhbGxlbmdl',
+        rpId: 'example.com',
+      );
+      expect(plain.mediation, TomWebAuthnMediation.optional);
+      expect(
+        plain.toJson().containsKey(TomWebAuthnRequestOptions.mediationKey),
+        isFalse,
+      );
+      const conditional = TomWebAuthnRequestOptions(
+        challenge: 'Y2hhbGxlbmdl',
+        rpId: 'example.com',
+        mediation: TomWebAuthnMediation.conditional,
+      );
+      expect(
+        conditional.toJson()[TomWebAuthnRequestOptions.mediationKey],
+        'conditional',
+      );
+      expect(
+        TomWebAuthnRequestOptions.fromJson(conditional.toJson())!.mediation,
+        TomWebAuthnMediation.conditional,
+      );
+    });
+
     test('options missing a required field read as null', () {
       expect(TomWebAuthnCreationOptions.fromJson({'rp': {}}), isNull);
       expect(TomWebAuthnRequestOptions.fromJson({'rpId': 'x'}), isNull);

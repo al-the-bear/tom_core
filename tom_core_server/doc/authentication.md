@@ -40,6 +40,9 @@ access rules as a user.
   - [Mechanisms that need something installed](#mechanisms-that-need-something-installed)
   - [Codes delivered by email or SMS](#codes-delivered-by-email-or-sms)
   - [Passkeys (WebAuthn)](#passkeys-webauthn)
+  - [Passkey sign-in without a username](#passkey-sign-in-without-a-username)
+  - [TOTP codes are single use](#totp-codes-are-single-use)
+  - [Recovery codes](#recovery-codes)
   - [How a mechanism names itself](#how-a-mechanism-names-itself)
   - [Writing your own mechanism](#writing-your-own-mechanism)
   - [Outcomes](#outcomes)
@@ -177,6 +180,16 @@ access rules as a user.
 | `TomWebAuthn2FAService` | class | Passkeys: a credential made by an authenticator and verified by its signature, registered as `@Tom2FAAdaptor('webauthn')` |
 | `TomWebAuthnVerifier` / `TomWebAuthnRegisteredCredential` / `TomWebAuthnVerifiedAssertion` | abstract final class / classes | The WebAuthn ceremony checks as pure functions, and what each yields |
 | `TomWebAuthnSoftwareAuthenticator` | class | A passkey authenticator in software, for tests and bring-up **only** |
+| `TomTotpStepStore` | abstract class | Records the TOTP time step each account last signed in with, so a code is single use |
+| `TomMemoryTotpStepStore` | class | The default step store — a map in this process |
+| `TomRecoveryCodes` | abstract final class | Makes, checks and spends a user's recovery codes: hashed, single use, regenerated as a set |
+| `Tom2FAEnrolmentLookup` | abstract class | What an enrolment store implements to find an enrolment by its id alone |
+| `Tom2FALocatedEnrolment` | class | An enrolment together with the principal it belongs to |
+| `TomPasskeySignIn` | abstract final class | Passkeys as a sign-in of their own: discoverable registration, request options without a username |
+| `TomPasskeyCredential` | class | A passkey's answer as the credential of a login |
+| `TomPasskeyChallengeStore` | abstract class | The passkey sign-in challenges issued and not yet spent |
+| `TomMemoryPasskeyChallengeStore` | class | The default passkey challenge store — a map in this process |
+| `TomPasskeyAuthenticationService` | class | Signs in with a passkey without a username; hands every other credential to its delegate |
 | `Tom2FAPolicy` | abstract class | Decides per login whether a second factor is owed and which mechanisms may answer for it |
 | `Tom2FARequirement` | enum | `disabled` / `optional` / `required` — what a policy concluded |
 | `Tom2FADecision` | class | One policy answer: the requirement, the permitted mechanisms, and any grace logins |
@@ -1628,6 +1641,84 @@ signatures in memory, so a suite drives the whole mechanism without a browser.
 Its private key lives in the process and its "user verification" is a flag: it
 proves nothing about anyone, and is for tests and bring-up only.
 
+### Passkey sign-in without a username
+
+A passkey can carry the whole sign-in, not only the second factor. Two things
+make that safe: the passkey is **discoverable** (made with a required resident
+key, so the authenticator finds it without the server naming it), and it is used
+with **user verification required** — the device and its PIN or biometric, two
+factors in one answer. `TomPasskeySignIn` registers such passkeys and issues the
+request options; `TomPasskeyAuthenticationService` verifies the answer.
+
+```dart
+// Once, at start-up: passkeys in front of the password service.
+TomAuthenticationServer.globalSettingUserAuthenticationService =
+    TomPasskeyAuthenticationService(directory: myAccounts, delegate: myPasswords);
+
+// A signed-in user registers a sign-in passkey.
+final offer = await TomPasskeySignIn.beginRegistration(context);
+// ... the browser answers offer.clientData['publicKey'] with create() ...
+await TomPasskeySignIn.confirmRegistration(context, offer, answer);
+
+// The sign-in page, before anyone typed anything.
+final options = await TomAuthenticationServer().beginPasskeySignIn();
+// ... the browser answers options with get(), offering the passkeys in the
+// username field's autofill (conditional mediation) ...
+final result = await TomAuthenticationServer().authenticatePasskey(
+  TomAuthenticationMessage()..password = answer,
+);
+```
+
+**What the request options say.** No allowed credentials — the authenticator
+offers every discoverable passkey it holds for the relying party; user
+verification required; and `mediation: conditional`, which the kernel's
+`TomWebAuthnRequestOptions` carries beside the public-key options and
+`tom_core_flutter`'s web binding passes on the `navigator.credentials.get` call.
+`TomWebAuthnPlatform.isConditionalMediationAvailable` tells a page whether the
+browser offers that autofill; one that does not shows a passkey button.
+
+**What the service checks**, beyond everything the second factor checks:
+
+- the challenge the browser signed was issued by `beginPasskeySignIn` and is
+  spent now (`TomPasskeyChallengeStore`, a map in this process by default), so
+  an answer works once;
+- the credential, found by its id through the enrolment store's
+  `Tom2FAEnrolmentLookup`, was registered for sign-in, and the answer names its
+  user handle;
+- the user-verified flag is set;
+- the account the deployment's `TomExternalIdentityDirectory` answers for the
+  registered username is the account that registered the passkey, so a username
+  given to someone else does not inherit it.
+
+Every refusal is `login.error.passkey.invalid`, whichever check failed. The
+login completes without a second-factor challenge
+(`TomAuthenticationInfo.secondFactorSatisfied`). A sign-in passkey is stored as
+an ordinary `webauthn` enrolment, so it also answers a passkey second factor.
+
+### TOTP codes are single use
+
+A TOTP code is valid for its time step, and the verifier accepts the steps
+either side of now as well. Without a record of what was used, one code would
+sign in as often as it is presented for about a minute and a half. RFC 6238
+§5.2 forbids that, and `TomTotpStepStore` records the step each account last
+signed in with: a code is accepted only for a later step. The same code is
+refused the second time, and so is an older code of the window once a newer one
+signed in. The code that confirms an enrolment is spent the same way.
+`TomMemoryTotpStepStore` is the per-process default; a cluster installs a store
+its nodes share.
+
+### Recovery codes
+
+`TomRecoveryCodes.regenerate(context)` makes a set of ten codes
+(`ABCD-EFGH-IJKL-MNOP`, 80 random bits each), stores their SHA-256 hashes as the
+user's `recovery_code` enrolment in place of any earlier set, and returns the
+codes — the only time they exist in plain text. A user whose phone or security
+key is lost answers the pending challenge with one through
+`TomAuthenticationServer.authenticateRecoveryCode`: the same token checks and
+attempt counting as the challenged factor, and the code is removed when it signs
+in. Case, spaces and hyphens do not matter. The recovery set is never the factor
+a login is challenged for.
+
 ### How a mechanism names itself
 
 A user choosing between second factors reads words: *Authenticator app*,
@@ -1837,6 +1928,16 @@ The enrolment passes add their own, all of them from
 | `login.error.2fa.enrolment-attempts-exhausted` | The confirmation was wrong once too often | None — restart at pass 1 |
 | `login.error.2fa.enrolment-already-answered` | This offer token has been answered before | None; the answer that spent it already returned the token to continue with |
 | `login.error.2fa.enrolment-required` | A skip was attempted on an offer the server did not mark skippable | None |
+
+Recovery codes and passkey sign-in add these:
+
+| Key | Meaning | Token returned |
+| --- | ------- | -------------- |
+| `login.error.2fa.no-enrolment-store` | Recovery codes or a sign-in passkey were to be stored, and no `Tom2FAEnrolmentStore` is installed | None |
+| `login.error.passkey.invalid` | A passkey sign-in was refused — an unknown or spent challenge, a credential not registered for sign-in, another user handle, no user verification, a signature that does not verify, or an account that is not the one that registered it. One key for all, so the answer does not tell which check failed | None |
+| `login.error.passkey.not-configured` | A passkey sign-in or sign-in registration was begun with no relying party id | None |
+| `login.error.passkey.no-lookup` | The installed enrolment store cannot find an enrolment by its id (`Tom2FAEnrolmentLookup`) | None |
+| `login.error.passkey.credential-not-supported` | A `TomPasskeyAuthenticationService` without a delegate was handed a credential that is not a passkey | None |
 
 A wrong code is an ordinary outcome and yields a failed
 `TomAuthenticationResult`. A *mis-wired deployment* is a `Tom2FAException`
@@ -2580,7 +2681,7 @@ a migration is what a DBA applies and must remain readable, and
 `test/framework_schema_test.dart` fails if the two disagree. Three decisions in
 the shape are worth stating outright:
 
-* **The PKCE verifier is stored as written, not encrypted.** It is a
+- **The PKCE verifier is stored as written, not encrypted.** It is a
   single-use, ten-minute nonce whose only job is to prove that the party
   redeeming the code is the party that began the flow, and it is useless
   without the authorization code — which the store never sees. Encrypting it
@@ -2588,7 +2689,7 @@ the shape are worth stating outright:
   protecting the first, guarding nothing that outlives the request pair. The
   deployment owes this table ordinary database access control; it is not
   public.
-* **Expiry is a predicate, not a job.** Every statement carries
+- **Expiry is a predicate, not a job.** Every statement carries
   `expires_at > :now`, so a row becomes invisible the instant it expires whether
   or not anything has swept it — correctness does not depend on the cleanup
   running. A throttled sweep on write then deletes what is already invisible, so
@@ -2597,12 +2698,12 @@ the shape are worth stating outright:
   size. The sweep prunes by calling `purgeExpired` — the same entry point a
   deployment drives from a job of its own — so the predicate is written once and
   the two prunes cannot come to disagree about what "expired" means.
-* **A flow completes only in its tenant.** A record names the tenant of the
+- **A flow completes only in its tenant.** A record names the tenant of the
   request that began the flow (`tenant`, `''` for none), and every read and
   the completion carry `tenant = :tenant` with the tenant in context — the
   memory store applies the same rule. A callback that reaches another tenant
   finds nothing and spends nothing. The table itself stays deployment-wide.
-* **Completion is one statement.** `consume` is a single `DELETE … RETURNING`,
+- **Completion is one statement.** `consume` is a single `DELETE … RETURNING`,
   so two nodes racing the same callback cannot both see the row: the database
   picks a winner and the loser is handed nothing. A read followed by a delete
   would open precisely the window that lets one state be spent twice.
@@ -3069,31 +3170,31 @@ this one.
 
 ### Security notes
 
-* **The OpenID Connect nonce.** Whenever the scopes include `openid`, the
+- **The OpenID Connect nonce.** Whenever the scopes include `openid`, the
   authorization request carries a fresh `nonce`, stored with the pending record,
   and the `id_token` must carry it back (OIDC Core §3.1.3.7) or the login fails
   with `oauth.flow.nonce_mismatch`. `state` protects the redirect; the nonce binds
   the token to this flow rather than to any flow at this client.
-* **`email_verified`.** Linking an identity to an *existing* account by its
+- **`email_verified`.** Linking an identity to an *existing* account by its
   asserted address is refused with `login.error.oauth.unverified-email` when the
   provider states `email_verified: false`: linking on it would hand the account
   to whoever typed that address into the provider's sign-up form. An absent claim
   is not `false` — SAML identity providers and Entra ID send none, and their
   directories are the organisation's own.
-* **The signature profile.** Exactly what identity providers use and nothing
+- **The signature profile.** Exactly what identity providers use and nothing
   wider: exclusive canonicalization, RSA PKCS#1 v1.5 with SHA-256 or SHA-512, one
   reference to the signed element's `ID`, the enveloped-signature transform, a
   SHA-256 or SHA-512 digest. SHA-1 is refused for the signature and the digest.
-* **`KeyInfo` is ignored.** A signature verifies against the identity provider's
+- **`KeyInfo` is ignored.** A signature verifies against the identity provider's
   certificates as configured, never against a key the document encloses —
   otherwise anyone could sign a response with their own key and attach it.
-* **Signature wrapping.** A signature is checked on the element it is a direct
+- **Signature wrapping.** A signature is checked on the element it is a direct
   child of; its one reference must name that element's `ID`, which must be unique
   in the document; and the assertion is read only from the element that was
   verified, never found by searching the document. Moving a validly signed
   assertion aside and planting an unsigned one where a careless reader looks
   therefore fails.
-* **No document type declarations.** A response or a metadata document that
+- **No document type declarations.** A response or a metadata document that
   declares one is refused before it is parsed — the vector for entity expansion,
   and never part of SAML.
 
@@ -4365,24 +4466,24 @@ and `TomSessionCookieException` both refusals. See
 
 | Dependency | Kind | Imported by | For |
 | ---------- | ---- | ----------- | --- |
-| `dart:async` | dart | `server_self_login.dart`, `two_factor.dart` | `Future`, `FutureOr`, and the `Timer` the server principal's renewal is scheduled on |
-| `dart:convert` | dart | 23 of 38 files | `base64`, `base64Url`, `json`, `jsonDecode`, `jsonEncode`, `utf8` |
+| `dart:async` | dart | `server_self_login.dart`, `two_factor.dart`, `two_factor_recovery_codes.dart` | `Future`, `FutureOr`, the `Timer` the server principal's renewal is scheduled on, and the `Completer` that serialises a recovery code's spend per account |
+| `dart:convert` | dart | 25 of 41 files | `base64`, `base64Url`, `json`, `jsonDecode`, `jsonEncode`, `utf8` |
 | `dart:io` | dart | `jwt_keys.dart`, `saml_flow.dart`, `saml_provider.dart` | `File`, reading the configured key and certificate files; `ZLibCodec`, deflating a SAML `AuthnRequest` for the redirect binding |
 | `dart:math` | dart | `api_keys.dart`, `jwt_signing.dart`, `oauth_flow.dart`, `session_cookie.dart`, `two_factor_send_limit.dart`, `webauthn_software_authenticator.dart` | `Random`, `exp`, and `pow` / `min` for the send pace's doubling interval; `Random.secure` for the unusable signing key a verify-only server holds, for an API key's id and secret, and for a session's CSRF token |
 | `dart:typed_data` | dart | `saml_xml_signature.dart`, `two_factor_delivered_code.dart`, `two_factor_webauthn.dart`, `webauthn_software_authenticator.dart` | `Uint8List`, `ByteData`, `BytesBuilder` |
-| `crypto` | package | 10 of 38 files | `sha256` and `sha512`, for the JWK thumbprint a key id is, the API-key secret digest, the SCIM bearer-secret digests, the PKCE code challenge, the SAML handoff-code digest and XML Signature digests, the interim-token fingerprint an attempt store keys on, the delivered-code digest, and the WebAuthn RP id hash, client-data hash and user handle |
+| `crypto` | package | 11 of 41 files | `sha256` and `sha512`, for the JWK thumbprint a key id is, the API-key secret digest, the recovery-code digest, the SCIM bearer-secret digests, the PKCE code challenge, the SAML handoff-code digest and XML Signature digests, the interim-token fingerprint an attempt store keys on, the delivered-code digest, and the WebAuthn RP id hash, client-data hash and user handle |
 | `dart_jsonwebtoken` | package | `jwt_keys.dart`, `jwt_signing.dart`, `saml_provider.dart` | `jwt.JWT.verify`, `jwt.JWTAlgorithm`, `jwt.RSAPrivateKey` / `jwt.RSAPublicKey`, `jwt.ECPrivateKey` / `jwt.ECPublicKey`, `jwt.SecretKey`, and `toJWK` for the published set |
 | `http` | package | `oauth_flow.dart` | `http.dart`, `http.get`, `http.post` |
 | `pointycastle` | package | `jwt_keys.dart`, `saml_provider.dart`, `saml_xml_signature.dart`, `two_factor_webauthn.dart`, `webauthn_software_authenticator.dart` | RSA PKCS#1 v1.5 signing and verification for XML Signature, ECDSA P-256 and RSA PKCS#1 v1.5 signature verification for passkeys, and the software authenticator's key generation and signing; deriving a signing key's public half |
 | `shelf` | package | `jwks_endpoint.dart`, `saml_endpoints.dart`, `scim_endpoints.dart`, `session_cookie.dart` | `Request` and `Response` — the SCIM endpoints read the raw request and answer in `application/scim+json`; `Response`, which the JSON Web Key Set and SAML metadata endpoints answer with directly to set their content type — and, for the key set, its cache header; the session cookie reads a request's `Cookie` header and adds `Set-Cookie` to a response |
-| `tom_core_kernel` | package | 32 of 38 files | `TomPrincipal`, `TomAccessControlDefinition`, `TomBearerAuthentication`, `TomServerJwtToken`, the 2FA wire types `Tom2FAChallenge` / `Tom2FAClaims` / `Tom2FAPendingEnrolment` / `Tom2FAEnrolmentClaims`, the `Tom2FAMethodDescriptor` every adaptor describes itself with, the `TomTotp` derivation primitives, `TomServerPrincipal` (the holder server self-login installs into), the wire types `TomAuthenticationMessage` / `TomAuthenticationResult`, and `TomResilientClient` (the OAuth transport's client). The 2FA types live there and not here because the server writes them and the client reads them |
+| `tom_core_kernel` | package | 35 of 41 files | `TomPrincipal`, `TomAccessControlDefinition`, `TomBearerAuthentication`, `TomServerJwtToken`, the 2FA wire types `Tom2FAChallenge` / `Tom2FAClaims` / `Tom2FAPendingEnrolment` / `Tom2FAEnrolmentClaims`, the `Tom2FAMethodDescriptor` every adaptor describes itself with, the `TomTotp` derivation primitives, `TomServerPrincipal` (the holder server self-login installs into), the wire types `TomAuthenticationMessage` / `TomAuthenticationResult`, and `TomResilientClient` (the OAuth transport's client). The 2FA types live there and not here because the server writes them and the client reads them |
 | `xml` | package | `saml_flow.dart`, `saml_provider.dart`, `saml_xml_signature.dart` | `XmlDocument`, `XmlElement`, parsing SAML responses and metadata, and the node walk exclusive canonicalization is written over |
 | [audit](audit.md) | module | `authentication_server.dart` | `TomAuditTrail.recordAction`, `TomAuditAction` and `TomAuditOutcome` — the record of a switch of the sign-in organization (`session.organizationSwitched`) |
 | [cache](cache.md) | module | `api_keys.dart`, `scim_service.dart` | `TomCacheInvalidator.revokePrincipal`, the default revocation a SCIM deprovisioning change calls; `TomCache` and `TomCacheManager` for the node's API-key lookup cache, and `TomCacheInvalidator.invalidateCacheEntry`, which drops a revoked or rotated key from it |
 | [configuration](configuration.md) | module | `jwt_signing.dart`, `oauth_provider.dart`, `saml_provider.dart`, `scim_endpoints.dart`, `server_self_login.dart`, `sql_oauth_state_store.dart` | `TomBaseServerConfiguration` supplies the JWT fields `installJwtSigning` reads and the service-account fields `TomServiceCredential.fromConfiguration` reads; `isDevelopmentOrTestRuntime` decides whether the sample-key fallback is permitted |
-| [datasources](datasources.md) | module | 8 of 38 files | `TomPrimaryReads` (on the external-identity link and token and the second-factor enrolment, whose reads stay on the primary; `oauth_identity.dart`, `oauth_tokens.dart`, `two_factor_enrolment.dart`), `TomDataSource`, `TomDataSourceInfo`, `TomFrameworkTable` (the single declaration of `tom_oauth_state`, `tom_scim_resource`, `tom_service_account` and `tom_api_key`), `TomSchemaProvisioning` and `sqlInstant` / `parseSqlInstant` |
+| [datasources](datasources.md) | module | 8 of 41 files | `TomPrimaryReads` (on the external-identity link and token and the second-factor enrolment, whose reads stay on the primary; `oauth_identity.dart`, `oauth_tokens.dart`, `two_factor_enrolment.dart`), `TomDataSource`, `TomDataSourceInfo`, `TomFrameworkTable` (the single declaration of `tom_oauth_state`, `tom_scim_resource`, `tom_service_account` and `tom_api_key`), `TomSchemaProvisioning` and `sqlInstant` / `parseSqlInstant` |
 | [endpoints](endpoints.md) | module | `jwks_endpoint.dart`, `oauth_endpoints.dart`, `saml_endpoints.dart`, `scim_endpoints.dart`, `session_cookie.dart` | `TomScimApi` declares its seventeen routes with `@TomEndpoint` and `@TomPublicAccess`; `TomSamlService` binds the identity provider's form post as a `TomMultipartForm` and answers it with a `TomRedirect`; `TomOAuthServer` implements the kernel's `tomOAuthApi` through `@TomApiImplementation`, and `registerFrameworkApis()` registers the contract; `TomJwksService` declares its route with `@TomEndpoint` and `@TomPublicAccess`; the CSRF check admits an origin `TomCors` admits |
-| [little_things](little_things.md) | module | 19 of 38 files | `TomServerException`, the base of `TomLoginException`, `Tom2FAException`, `TomServerSelfLoginException`, `TomOAuthException`, `TomSamlException`, `TomScimException`, `TomSigningKeyException`, `TomJwtKeyException`, `TomApiKeyException` and `TomSessionCookieException` |
+| [little_things](little_things.md) | module | 21 of 41 files | `TomServerException`, the base of `TomLoginException`, `Tom2FAException`, `TomServerSelfLoginException`, `TomOAuthException`, `TomSamlException`, `TomScimException`, `TomSigningKeyException`, `TomJwtKeyException`, `TomApiKeyException` and `TomSessionCookieException` |
 | [messaging](messaging.md) | module | `two_factor_delivered_code.dart` | `TomEmailService` and `TomSmsService` deliver the one-time codes, through `TomTemplatedMessageService.deliverNow` rather than the outbox. A deployment that registers neither can still run TOTP |
 | [object_persistence](object_persistence.md) | module | `oauth_identity.dart`, `oauth_tokens.dart`, `sql_api_key_store.dart`, `sql_oauth_state_store.dart`, `sql_scim_store.dart`, `two_factor_enrolment.dart` | `TomExternalIdentityLink` and `TomUserTwoFactorEnrolment` are ordinary entities over `TomSqlDatasourceRepository`. Neither table is created by the framework; each entity carries its own `createTableSql` for a deployment's migration to run |
 | [preferences](preferences.md) | module | `authentication_server.dart` | `TomUserPreferences` |

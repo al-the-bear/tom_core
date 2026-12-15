@@ -176,6 +176,25 @@ void main() async {
       expect(await rawRows(), hasLength(2));
     });
 
+    test('an enrolment is found by its id alone, with its principal', () async {
+      await store.store(
+        _context(7),
+        Tom2FAEnrolment(
+          type: 'webauthn',
+          enrolmentId: 'webauthn:cred-7',
+          secretData: const {'username': 'user7'},
+        ),
+      );
+      await store.store(
+        _context(8),
+        Tom2FAEnrolment(type: 'totp', enrolmentId: 'totp'),
+      );
+      final located = await store.findByEnrolmentId('webauthn:cred-7');
+      expect(located!.principalKey, _context(7).principal.qualifiedId);
+      expect(located.enrolment.secretData['username'], 'user7');
+      expect(await store.findByEnrolmentId('webauthn:unknown'), isNull);
+    });
+
     test('a principal with nothing stored reads back empty', () async {
       expect(await store.enrolmentsFor(_context(99)), isEmpty);
     });

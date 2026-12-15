@@ -39,6 +39,10 @@ abstract class AuthUserStore {
   /// Returns the names of the groups the user with [userId] belongs to. Empty
   /// when the user is in no group.
   Future<List<String>> groupNamesForUser(int userId);
+
+  /// Saves [record]'s password columns after a sign-in rehashed them
+  /// ([verifyUserPasswordAndRehash]).
+  Future<void> savePasswordHash(UserRecord record);
 }
 
 /// Authenticates a login against `auth_db` and builds the authenticated
@@ -101,13 +105,17 @@ class AdvancedAuthenticationService implements TomAuthenticationService {
     }
 
     final password = authData.key?.toString() ?? '';
-    if (!verifyUserPassword(record, password)) {
+    final check = verifyUserPasswordAndRehash(record, password);
+    if (!check.verified) {
       throw TomLoginException(
         'error.invalid-user-or-password',
         'Invalid user or password',
         reason: TomLoginFailure.accountProblem,
       );
     }
+    // A hash made with older parameters or the old password encoding is
+    // replaced now, while the plaintext is at hand.
+    if (check.rehashed) await store.savePasswordHash(record);
 
     final roleKeys = await store.roleKeysForUser(record.id!);
     final groupNames = await store.groupNamesForUser(record.id!);
@@ -245,6 +253,11 @@ class RepositoryAuthUserStore implements AuthUserStore {
     }
     return names;
   }
+
+  @override
+  Future<void> savePasswordHash(UserRecord record) async {
+    await userRepository.save(record);
+  }
 }
 
 /// A seeded, database-free [AuthUserStore] for tests (and local scaffolding).
@@ -282,4 +295,14 @@ class InMemoryAuthUserStore implements AuthUserStore {
   @override
   Future<List<String>> groupNamesForUser(int userId) async =>
       _groupNamesByUserId[userId] ?? const [];
+
+  /// The records [savePasswordHash] was asked to save, in order.
+  final List<UserRecord> savedPasswordHashes = [];
+
+  @override
+  Future<void> savePasswordHash(UserRecord record) async {
+    // The seeded row is the same object, already updated; recorded so a test
+    // can see the save was asked for.
+    savedPasswordHashes.add(record);
+  }
 }

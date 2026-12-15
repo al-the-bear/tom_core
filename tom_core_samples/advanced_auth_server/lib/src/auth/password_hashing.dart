@@ -59,9 +59,31 @@ UserRecord applyPassword(UserRecord record, String plaintext) {
 /// Verifies [plaintext] against [record]'s stored credentials. A user with no
 /// stored hash (e.g. a freshly seeded row) can never authenticate, so this
 /// returns `false` rather than throwing when either column is absent.
-bool verifyUserPassword(UserRecord record, String plaintext) {
+bool verifyUserPassword(UserRecord record, String plaintext) =>
+    verifyUserPasswordAndRehash(record, plaintext).verified;
+
+/// Verifies [plaintext] against [record]'s stored credentials and, when it
+/// matches a hash made with anything but the kernel's current default — older
+/// Argon2 parameters, or tom_crypto 1.6's code-unit encoding — writes a fresh
+/// hash onto [record]'s columns.
+///
+/// Returns whether the password matched and whether [record] was rehashed; the
+/// caller saves a rehashed record. Sign-in is the one moment the plaintext is
+/// at hand, so this is how old hashes are replaced without a password reset.
+({bool verified, bool rehashed}) verifyUserPasswordAndRehash(
+  UserRecord record,
+  String plaintext,
+) {
   final hash = record.passwordHash;
   final hashType = record.hashType;
-  if (hash == null || hashType == null) return false;
-  return verifyPassword(plaintext, hash: hash, hashType: hashType);
+  if (hash == null || hashType == null) {
+    return (verified: false, rehashed: false);
+  }
+  final result = TomPasswordHasher.verifyAndRehash(plaintext, hash, hashType);
+  if (!result.verified) return (verified: false, rehashed: false);
+  if (!result.needsRehash) return (verified: true, rehashed: false);
+  record
+    ..passwordHash = result.newHash
+    ..hashType = result.newHashSpec;
+  return (verified: true, rehashed: true);
 }

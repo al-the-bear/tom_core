@@ -488,7 +488,7 @@ packages:
       path: "../../tom_core_kernel"
       relative: true
     source: path
-    version: "1.15.2"
+    version: "1.16.0"
   tom_core_kernel_base:
     dependency: transitive
     description:
@@ -500,24 +500,24 @@ packages:
     dependency: transitive
     description:
       name: tom_crypto
-      sha256: ef96ccefb641bc64a0cd767b641c34aae156bee92fedc058ca970d7bd575a0e2
+      sha256: "8a49fb0b6d3dd94c79aba043c9a186ae2bacbc9c9d4d51bcdc57fda509b40461"
       url: "https://pub.dev"
     source: hosted
-    version: "1.6.2"
+    version: "1.7.0"
   tom_flutter_ui:
     dependency: "direct main"
     description:
       path: "../../tom_flutter_ui"
       relative: true
     source: path
-    version: "1.18.0"
+    version: "1.20.0"
   tom_flutter_ui_forms:
     dependency: transitive
     description:
       path: "../../tom_flutter_ui_forms"
       relative: true
     source: path
-    version: "1.0.1"
+    version: "1.1.0"
   tom_reflection:
     dependency: transitive
     description:
@@ -541,6 +541,14 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "1.4.0"
+  unorm_dart:
+    dependency: transitive
+    description:
+      name: unorm_dart
+      sha256: aed23e9145c2998dfeafc2a0aa6d8d4a44e97427a826db80b587a2d6688f69a8
+      url: "https://pub.dev"
+    source: hosted
+    version: "0.3.4"
   uuid:
     dependency: transitive
     description:

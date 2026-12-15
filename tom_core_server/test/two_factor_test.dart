@@ -1158,6 +1158,7 @@ void main() {
       // No enrolment store installed unless a test installs one — these tests
       // are about the adaptor's own policy, and the store is a separate seam.
       TomBean.resetBeanContext();
+      TomMemoryTotpStepStore.shared.clear();
       savedResolver = TomTotp2FAService.globalSettingSecretResolver;
       savedWindow = TomTotp2FAService.globalSettingWindowSteps;
       TomTotp2FAService.globalSettingSecretResolver = (_) => _rfcSecretBase32;
@@ -1420,6 +1421,86 @@ void main() {
         isFalse,
       );
     });
+
+    // ------------------------------------------------------------------
+    // Each code once (RFC 6238 §5.2)
+    // ------------------------------------------------------------------
+
+    test('refuses a code the second time within its window', () async {
+      final adaptor = TomTotp2FAService();
+      final code = currentCode();
+      expect(
+        await adaptor.verifySubmission(context(), submission(code)),
+        isTrue,
+      );
+      expect(
+        await adaptor.verifySubmission(context(), submission(code)),
+        isFalse,
+      );
+    });
+
+    test(
+      'refuses an older code of the window once a newer one signed in',
+      () async {
+        TomTotp2FAService.globalSettingWindowSteps = 1;
+        final adaptor = TomTotp2FAService();
+        expect(
+          await adaptor.verifySubmission(context(), submission(currentCode())),
+          isTrue,
+        );
+        expect(
+          await adaptor.verifySubmission(
+            context(),
+            submission(currentCode(stepsOff: -1)),
+          ),
+          isFalse,
+        );
+        // A later step is still accepted: the phone's next code works.
+        expect(
+          await adaptor.verifySubmission(
+            context(),
+            submission(currentCode(stepsOff: 1)),
+          ),
+          isTrue,
+        );
+      },
+    );
+
+    test('records the step per account: another account may use it', () async {
+      final adaptor = TomTotp2FAService();
+      final bob = Tom2FAContext(principal: _principalWithId(42));
+      expect(
+        await adaptor.verifySubmission(context(), submission(currentCode())),
+        isTrue,
+      );
+      expect(
+        await adaptor.verifySubmission(bob, submission(currentCode())),
+        isTrue,
+      );
+    });
+
+    test('a refused replay records nothing for a wrong code', () async {
+      final adaptor = TomTotp2FAService();
+      expect(
+        await adaptor.verifySubmission(context(), submission('000000')),
+        isFalse,
+      );
+      expect(TomMemoryTotpStepStore.shared.size, 0);
+    });
+
+    test('asks the installed TomTotpStepStore', () async {
+      final store = _RefusingTotpStepStore();
+      TomBean.withType<TomTotpStepStore>(store);
+      expect(
+        await TomTotp2FAService().verifySubmission(
+          context(),
+          submission(currentCode()),
+        ),
+        isFalse,
+      );
+      expect(store.claims, hasLength(1));
+      expect(store.claims.single.$1, context().principal.qualifiedId);
+    });
   });
 
   // ===========================================================================
@@ -1440,6 +1521,7 @@ void main() {
 
     setUp(() {
       TomBean.resetBeanContext();
+      TomMemoryTotpStepStore.shared.clear();
       savedIssuer = TomTotp2FAService.globalSettingIssuer;
       savedSecretBytes = TomTotp2FAService.globalSettingSecretBytes;
       savedWindow = TomTotp2FAService.globalSettingWindowSteps;
@@ -1508,11 +1590,16 @@ void main() {
         await store.store(context(), enrolment);
         TomBean.withType<Tom2FAEnrolmentStore>(store);
 
+        // The next time step's code: the confirming code itself is spent, so
+        // it cannot be presented again as this login's second factor.
         expect(
           await adaptor.verifySubmission(
             context(),
             Tom2FASubmission(
-              submitted: TomTotp2FAService.expectedCode(secret),
+              submitted: TomTotp2FAService.expectedCode(
+                secret,
+                at: DateTime.now().add(TomTotp2FAService.globalSettingPeriod),
+              ),
               challenge: Tom2FAChallenge(
                 type: TomTotp2FAService.mechanismType,
                 expiresAt: DateTime.now().toUtc().add(
@@ -1714,6 +1801,31 @@ void main() {
     // ------------------------------------------------------------------
     // Carrying the offer between the two calls
     // ------------------------------------------------------------------
+
+    test('the confirming code cannot sign in afterwards', () async {
+      final adaptor = TomTotp2FAService();
+      final offer = await adaptor.beginEnrolment(context());
+      final secret = offeredSecret(offer);
+      final code = TomTotp2FAService.expectedCode(secret);
+      final enrolment = await adaptor.confirmEnrolment(context(), offer, code);
+      final store = TomMemory2FAEnrolmentStore();
+      await store.store(context(), enrolment);
+      TomBean.withType<Tom2FAEnrolmentStore>(store);
+
+      expect(
+        await adaptor.verifySubmission(
+          context(),
+          Tom2FASubmission(
+            submitted: code,
+            challenge: Tom2FAChallenge(
+              type: TomTotp2FAService.mechanismType,
+              expiresAt: DateTime.now().toUtc().add(const Duration(minutes: 5)),
+            ),
+          ),
+        ),
+        isFalse,
+      );
+    });
 
     test('an offer survives the claim round trip and still confirms', () async {
       final adaptor = TomTotp2FAService();
@@ -2643,6 +2755,191 @@ void main() {
   /// the same token*, one to drive the UI and one to authorise the enrolment
   /// passes. They must therefore agree on what each claim means, which is why
   /// both read booleans through [Tom2FAClaims.isTrue].
+  group('TomRecoveryCodes', () {
+    Tom2FAContext contextFor(int id) =>
+        Tom2FAContext(principal: _principalWithId(id));
+    late TomMemory2FAEnrolmentStore store;
+    late int savedCount;
+
+    setUp(() {
+      TomBean.resetBeanContext();
+      store = TomMemory2FAEnrolmentStore();
+      TomBean.withType<Tom2FAEnrolmentStore>(store);
+      savedCount = TomRecoveryCodes.globalSettingCount;
+    });
+
+    tearDown(() {
+      TomBean.resetBeanContext();
+      TomRecoveryCodes.globalSettingCount = savedCount;
+    });
+
+    test('regenerate makes a set of distinct 80-bit codes', () async {
+      final codes = await TomRecoveryCodes.regenerate(contextFor(1));
+      expect(codes, hasLength(10));
+      expect(codes.toSet(), hasLength(10));
+      for (final code in codes) {
+        expect(code, matches(RegExp(r'^[A-Z2-7]{4}(-[A-Z2-7]{4}){3}$')));
+      }
+      expect(await TomRecoveryCodes.remaining(contextFor(1)), 10);
+    });
+
+    test('only their hashes are stored', () async {
+      final codes = await TomRecoveryCodes.regenerate(contextFor(1));
+      final enrolment = (await store.enrolmentsFor(contextFor(1))).single;
+      expect(enrolment.type, TomRecoveryCodes.mechanismType);
+      expect(enrolment.isPrimary, isFalse);
+      final stored = enrolment.secretData[TomRecoveryCodes.codeHashesKey];
+      expect(stored, [for (final c in codes) TomRecoveryCodes.hash(c)]);
+      expect('$stored', isNot(contains(codes.first)));
+    });
+
+    test('a code works once', () async {
+      final codes = await TomRecoveryCodes.regenerate(contextFor(1));
+      expect(await TomRecoveryCodes.consume(contextFor(1), codes[3]), isTrue);
+      expect(await TomRecoveryCodes.consume(contextFor(1), codes[3]), isFalse);
+      expect(await TomRecoveryCodes.remaining(contextFor(1)), 9);
+      // The others still work.
+      expect(await TomRecoveryCodes.consume(contextFor(1), codes[4]), isTrue);
+    });
+
+    test(
+      'a code is read as typed: case, spaces and hyphens do not matter',
+      () async {
+        final codes = await TomRecoveryCodes.regenerate(contextFor(1));
+        final typed = codes.first.toLowerCase().replaceAll('-', ' ');
+        expect(await TomRecoveryCodes.consume(contextFor(1), typed), isTrue);
+      },
+    );
+
+    test('regenerating replaces the whole set', () async {
+      final old = await TomRecoveryCodes.regenerate(contextFor(1));
+      final fresh = await TomRecoveryCodes.regenerate(contextFor(1));
+      expect(await TomRecoveryCodes.consume(contextFor(1), old.first), isFalse);
+      expect(
+        await TomRecoveryCodes.consume(contextFor(1), fresh.first),
+        isTrue,
+      );
+      expect(await TomRecoveryCodes.remaining(contextFor(1)), 9);
+    });
+
+    test("a code is the account's own", () async {
+      final codes = await TomRecoveryCodes.regenerate(contextFor(1));
+      expect(
+        await TomRecoveryCodes.consume(contextFor(2), codes.first),
+        isFalse,
+      );
+    });
+
+    test('two presentations of one code at once sign in once', () async {
+      final codes = await TomRecoveryCodes.regenerate(contextFor(1));
+      final results = await Future.wait([
+        for (var i = 0; i < 5; i++)
+          TomRecoveryCodes.consume(contextFor(1), codes.first),
+      ]);
+      expect(results.where((r) => r), hasLength(1));
+    });
+
+    test('without a store nothing is made and nothing signs in', () async {
+      TomBean.resetBeanContext();
+      await expectLater(
+        TomRecoveryCodes.regenerate(contextFor(1)),
+        throwsA(
+          isA<TomLoginException>().having(
+            (e) => e.key,
+            'key',
+            'login.error.2fa.no-enrolment-store',
+          ),
+        ),
+      );
+      expect(await TomRecoveryCodes.consume(contextFor(1), 'AAAA'), isFalse);
+    });
+
+    group('answering a pending challenge', () {
+      final server = TomAuthenticationServer();
+      late TomAuthenticationService savedUserService;
+      late bool savedProtectionDefault;
+
+      setUp(() async {
+        savedUserService =
+            TomAuthenticationServer.globalSettingUserAuthenticationService;
+        savedProtectionDefault =
+            TomResourceKeyProtection.globalSettingProtectionDefault;
+        TomResourceKeyProtection.globalSettingProtectionDefault = false;
+        Tom2FARegistry.reset();
+        Tom2FARegistry.register('fake', _FakeAdaptor());
+        TomAuthenticationServer.globalSettingUserAuthenticationService =
+            _StubAuthService(requires2FA: true, twoFactorType: 'fake');
+      });
+
+      tearDown(() {
+        TomAuthenticationServer.globalSettingUserAuthenticationService =
+            savedUserService;
+        TomResourceKeyProtection.globalSettingProtectionDefault =
+            savedProtectionDefault;
+        Tom2FARegistry.reset();
+      });
+
+      /// Pass 1, and a recovery set for the principal it challenges.
+      ///
+      /// Pass 1 runs without a store, so the user is challenged for the fake
+      /// factor rather than offered enrolment; the store holding the codes is
+      /// installed after it.
+      Future<(TomClientJwtToken, List<String>)> challenged() async {
+        TomBean.resetBeanContext();
+        final pass1 = await server.authenticatePass1(_message());
+        expect(pass1.error, isEmpty);
+        TomBean.withType<Tom2FAEnrolmentStore>(store);
+        final token = TomClientJwtToken(pass1.authorizationToken);
+        final principal =
+            TomBearerAuthentication.convertTokenPayloadToPrincipal(token);
+        final context = Tom2FAContext(principal: principal);
+        final codes = await TomRecoveryCodes.remaining(context) == 0
+            ? await TomRecoveryCodes.regenerate(context)
+            : const <String>[];
+        return (token, codes);
+      }
+
+      test('a recovery code completes the login, once', () async {
+        final (token, codes) = await challenged();
+        final done = await server.authenticateRecoveryCode(
+          _message(password: codes.first),
+          challengeToken: token,
+        );
+        expect(done.error, isEmpty);
+        expect(done.requires2FA, isFalse);
+        expect(done.authenticationToken, isNotEmpty);
+
+        // The same code on a fresh challenge is refused.
+        final (again, _) = await challenged();
+        final refused = await server.authenticateRecoveryCode(
+          _message(password: codes.first),
+          challengeToken: again,
+        );
+        expect(refused.error, 'login.error.2fa.invalid-code');
+      });
+
+      test(
+        'a wrong code spends an attempt and hands back a retry token',
+        () async {
+          final (token, codes) = await challenged();
+          final wrong = await server.authenticateRecoveryCode(
+            _message(password: 'AAAA-AAAA-AAAA-AAAA'),
+            challengeToken: token,
+          );
+          expect(wrong.error, 'login.error.2fa.invalid-code');
+          final retry = TomClientJwtToken(wrong.authorizationToken);
+          expect(Tom2FAChallenge.fromClaims(retry.payload)!.attempt, 1);
+
+          final done = await server.authenticateRecoveryCode(
+            _message(password: codes[1]),
+            challengeToken: retry,
+          );
+          expect(done.error, isEmpty);
+        },
+      );
+    });
+  });
+
   group('an interim token can be answered once', () {
     // The brute-force hole the attempt counter alone does not close. The count
     // travels inside the token, so a stateless server cannot tell a replay of
@@ -2824,6 +3121,34 @@ void main() {
         expect(replay.error, 'login.error.2fa.invalid-code');
       },
     );
+  });
+
+  group('TomMemoryTotpStepStore', () {
+    final later = DateTime.now().toUtc().add(const Duration(minutes: 2));
+
+    test('accepts a step only above the last one claimed', () async {
+      final store = TomMemoryTotpStepStore();
+      expect(await store.claim('t:1', 100, later), isTrue);
+      expect(await store.claim('t:1', 100, later), isFalse);
+      expect(await store.claim('t:1', 99, later), isFalse);
+      expect(await store.claim('t:1', 101, later), isTrue);
+    });
+
+    test('drops a record once its step has left the window', () async {
+      final store = TomMemoryTotpStepStore();
+      final past = DateTime.now().toUtc().subtract(const Duration(seconds: 1));
+      expect(await store.claim('t:1', 100, past), isTrue);
+      expect(await store.claim('t:2', 100, later), isTrue);
+      expect(store.size, 1);
+    });
+
+    test('resolves to the shared default when none is installed', () {
+      TomBean.resetBeanContext();
+      expect(
+        identical(TomTotpStepStore.resolve(), TomMemoryTotpStepStore.shared),
+        isTrue,
+      );
+    });
   });
 
   group('Tom2FAMemoryAttemptStore', () {
@@ -4012,4 +4337,15 @@ class _CountingGraceStore implements Tom2FAGraceStore {
 
   @override
   Future<void> recordConsumed(Tom2FAContext context) async {}
+}
+
+/// A step store that refuses every claim and records what it was asked.
+class _RefusingTotpStepStore implements TomTotpStepStore {
+  final List<(String, int)> claims = [];
+
+  @override
+  Future<bool> claim(String account, int step, DateTime notAfter) async {
+    claims.add((account, step));
+    return false;
+  }
 }

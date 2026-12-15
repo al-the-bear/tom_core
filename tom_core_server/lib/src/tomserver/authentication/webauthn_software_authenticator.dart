@@ -35,6 +35,14 @@ class TomWebAuthnSoftwareAuthenticator {
   /// The signature counter.
   int signCount = 0;
 
+  /// The user handle the credential was made for, base64url; set by [create].
+  String? userHandle;
+
+  /// Whether the credential is discoverable: made with a resident key other
+  /// than [TomWebAuthnResidentKey.discouraged], so a request that names no
+  /// credential finds it. Set by [create].
+  bool discoverable = false;
+
   final pc.ECPrivateKey _private;
   final pc.ECPublicKey _public;
 
@@ -83,6 +91,8 @@ class TomWebAuthnSoftwareAuthenticator {
 
   /// Answers a creation request.
   TomWebAuthnRegistrationResponse create(TomWebAuthnCreationOptions options) {
+    userHandle = options.userId;
+    discoverable = options.residentKey != TomWebAuthnResidentKey.discouraged;
     final clientData = _clientData('webauthn.create', options.challenge);
     final authData = BytesBuilder()
       ..add(_rpIdHash(options.rpId))
@@ -107,6 +117,13 @@ class TomWebAuthnSoftwareAuthenticator {
   }
 
   /// Answers a request, signing it with this credential.
+  ///
+  /// Returns the user handle the credential was made for, as a platform
+  /// authenticator does; [userHandle] overrides it (a test of a forged one).
+  /// It signs whatever it is asked, named or not, so a suite can show what the
+  /// server does with an answer a real authenticator would not have given;
+  /// [discoverable] says whether a request naming no credential would have
+  /// found this one.
   TomWebAuthnAuthenticationResponse get(
     TomWebAuthnRequestOptions options, {
     String? userHandle,
@@ -132,7 +149,7 @@ class TomWebAuthnSoftwareAuthenticator {
       clientDataJson: TomBase64Url.encode(clientData),
       authenticatorData: TomBase64Url.encode(authData),
       signature: TomBase64Url.encode(_der(signature.r, signature.s)),
-      userHandle: userHandle,
+      userHandle: userHandle ?? this.userHandle,
     );
   }
 

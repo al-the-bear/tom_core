@@ -114,6 +114,9 @@ void main() {
       TomTotp2FAService.mechanismType,
       TomTotp2FAService(),
     );
+    // Each test signs dave in afresh; a code is single use per account, so the
+    // record of the steps an earlier test used is cleared.
+    TomMemoryTotpStepStore.shared.clear();
     TomBearerAuthentication.clearTokens();
   });
 

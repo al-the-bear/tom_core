@@ -30,6 +30,12 @@ abstract class TomWebAuthnPlatform {
   /// Whether this target can make and use passkeys at all.
   bool get isAvailable;
 
+  /// Whether this target offers passkeys in a field's autofill — the
+  /// conditional UI a [TomWebAuthnMediation.conditional] request asks for. A
+  /// sign-in page that gets `false` shows a "Sign in with a passkey" button
+  /// instead. `false` unless a binding knows better.
+  Future<bool> get isConditionalMediationAvailable => Future.value(false);
+
   /// Asks the authenticator to make a passkey.
   ///
   /// Throws [TomWebAuthnPlatformException] when the user cancels, the
