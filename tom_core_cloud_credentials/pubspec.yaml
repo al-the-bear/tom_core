@@ -5,6 +5,10 @@ description: >-
   Framework, without the server.
 version: 1.1.0
 repository: https://github.com/al-the-bear/tom_core
+# The signer's tests use AWS's published SigV4 example key
+# (wJalrXUtnFEMI/K7MDENG+bPxRfiCYEXAMPLEKEY), no secret.
+false_secrets:
+  - /test/aws_v4_signer_test.dart
 
 environment:
   sdk: ^3.10.0
