@@ -389,14 +389,11 @@ void main() {
       },
     );
 
-    test(
-      'a stranger sees no descriptors (visibility is decided once)',
-      () async {
-        // The descriptors are derived from the already-filtered item listing, so
-        // an invisible item cannot leak its attachment metadata.
-        expect(await service.listAttachments(dave, 1), isEmpty);
-      },
-    );
+    test('a stranger sees no descriptors (visibility is decided once)', () async {
+      // The descriptors are derived from the already-filtered item listing, so
+      // an invisible item cannot leak its attachment metadata.
+      expect(await service.listAttachments(dave, 1), isEmpty);
+    });
 
     test('a shared user sees the attachments of the shared project', () async {
       // bob is shared `editor` on project 1, so list 1's items — and therefore

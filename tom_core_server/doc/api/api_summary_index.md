@@ -157,6 +157,7 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | `TomPasskeyChallengeStore` | abstract class | The passkey sign-in challenges issued and not yet spent. |
 | `TomMemoryPasskeyChallengeStore` | class | The default passkey challenge store — a map in this process. |
 | `TomPasskeyAuthenticationService` | class | Signs in with a passkey without a username; hands every other credential to its delegate. |
+| `TomPasswordPepperConfiguration` | abstract final class | Installs the password pepper keys from the configuration (`passwordPeppers`, `passwordPepperVersion`). |
 | `Tom2FAPolicy` | abstract class | Decides, per login, whether a second factor is owed and which mechanisms may satisfy it. |
 | `Tom2FARequirement` | enum | How strongly a factor is owed: `disabled`, `optional`, `required`. |
 | `Tom2FADecision` | class | One policy verdict: requirement, permitted mechanisms, grace logins left. |
@@ -1823,6 +1824,7 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | `TomPasskeyChallengeStore` | Authentication |
 | `TomPasskeyCredential` | Authentication |
 | `TomPasskeySignIn` | Authentication |
+| `TomPasswordPepperConfiguration` | Authentication |
 | `TomPdfRenderer` | Export |
 | `TomPermanentDeliveryException` | Messaging |
 | `TomPersistent2FAEnrolmentStore` | Authentication |

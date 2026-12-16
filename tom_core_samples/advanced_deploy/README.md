@@ -19,12 +19,18 @@ cluster, where its integration suites run against them.
 
 ## The image
 
-The build stage compiles the server ahead of time (`dart compile exe`), with
-its committed reflection seed compiled in. The runtime stage is `scratch`
-holding:
+The build stage compiles the server ahead of time with `dart build cli`, with
+its committed reflection seed compiled in. `dart build cli` and not
+`dart compile exe`, because the auth and app servers use tom_core_native_crypto,
+whose build hooks bundle libsodium (compiled from source, so the build stage
+installs `build-essential`) and BoringSSL (downloaded prebuilt), and
+`dart compile exe` refuses packages with build hooks. The runtime stage is
+`scratch` holding:
 
-- the executable;
-- the Dart image's `/runtime` (the C library, the resolver and the CA bundle);
+- the executable, as `/app/bin/server`, and the native libraries beside it in
+  `/app/lib/`, where it loads them from;
+- the Dart image's `/runtime` (the C library, the resolver and the CA bundle),
+  which is all the native libraries link against;
 - the package's `assets/`, `database_migrations/` and `openapi/`, which the
   boot reads relative to its working directory `/app`.
 

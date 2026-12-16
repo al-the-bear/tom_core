@@ -163,9 +163,8 @@ class ResourceRoleResolver {
             ? null
             : _Ref(AppResourceTypes.project, projectId);
       case AppResourceTypes.project:
-        final workspaceId = (await containment.findProject(
-          ref.id,
-        ))?.workspaceId;
+        final workspaceId = (await containment.findProject(ref.id))
+            ?.workspaceId;
         return workspaceId == null
             ? null
             : _Ref(AppResourceTypes.workspace, workspaceId);

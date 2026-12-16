@@ -1,3 +1,14 @@
+## 1.16.1
+
+### Changed
+
+- **tom_crypto ^1.8.1** (re-exported): `TomPasswordHasher.globalSettingArgon2Engine`
+  and `TomJws.globalSettingSigner`, the seams through which a server computes
+  Argon2id, RS256 and ES256 natively (package `tom_core_native_crypto`);
+  versioned password peppers (`TomPasswordPeppers`); the default Argon2id spec
+  `Argon2;2id,13,2,65536,1,32;utf8-nfkc` (one lane). Stored hashes keep
+  verifying and are rehashed at the next sign-in.
+
 ## 1.16.0
 
 ### Added

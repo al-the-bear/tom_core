@@ -1,5 +1,32 @@
 ## 1.15.0
 
+### Added
+
+- **Password peppers from the configuration**: `passwordPeppers` (version →
+  key, each typically a `secret:` reference) and `passwordPepperVersion`,
+  installed into tom_crypto's `TomPasswordPeppers` by `TomServer.start()`
+  (`TomPasswordPepperConfiguration.installFromConfiguration`) unless the
+  application installed its own. Every hash records its pepper version and is
+  rehashed under the current one at the next sign-in, so rotating the key
+  invalidates no stored password. Malformed configurations are refused:
+  `configuration.password_peppers.incomplete`, `.not_a_map`,
+  `.invalid_version`, `.key_too_short`, `.unknown_version`.
+- **Native token verification**: `verifyBearerToken` verifies the signature
+  through tom_crypto's `TomJws.verifySignature` when a native signer is
+  installed (package `tom_core_native_crypto`: RS256 and ES256 through
+  BoringSSL) and checks the issuer and audience as `JWT.verify` does; without
+  one, or for HS256, everything is verified in Dart as before. Tokens are
+  minted through the same signer (tom_crypto 1.8).
+- `TomServer.start()` logs whether password hashing and RS256/ES256 signing
+  run natively or in pure Dart.
+
+### Changed
+
+- tom_crypto ^1.8.1 (native seams, versioned peppers, the one-lane Argon2id
+  default of 64 MiB, two passes) and tom_core_kernel ^1.16.1.
+
+## 1.15.0
+
 ### Added — S3 for shared state
 
 - `TomS3BlobStore` takes a `credentialsSource` (asked before every request,

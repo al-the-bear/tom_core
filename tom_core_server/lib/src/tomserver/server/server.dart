@@ -8,6 +8,7 @@ import 'package:shelf_router/shelf_router.dart';
 import 'package:tom_core_kernel/tom_core_kernel.dart';
 import '../authentication/api_keys.dart';
 import '../authentication/jwt_signing.dart';
+import '../authentication/password_peppers.dart';
 import '../authentication/server_self_login.dart';
 import '../authentication/session_cookie.dart';
 import '../little_things/server_exception.dart';
@@ -841,6 +842,13 @@ class TomServer {
         ? null
         : configuration.openApiDocument;
 
+    // Password pepper keys, when the configuration names them and the
+    // application did not install its own (TomPasswordPeppers).
+    if (TomPasswordPeppers.currentVersion == null) {
+      TomPasswordPepperConfiguration.installFromConfiguration();
+    }
+    _logCryptoImplementation();
+
     // Rate limits, when the configuration names any and the application did
     // not install its own.
     if (TomRateLimits.current == null) {
@@ -1298,6 +1306,20 @@ class TomServer {
   /// when [TomBaseServerConfiguration.otlpEndpoint] names none. Started by
   /// [start], and closed — with a final push — by the process shutdown.
   TomOtlpMetricsExporter? metricsExporter;
+
+  /// Says once at start whether passwords and tokens are computed natively:
+  /// a server that forgot `TomNativeCrypto.install()` (package
+  /// tom_core_native_crypto) still works, at the pure-Dart cost, and this line
+  /// is where an operator sees it.
+  void _logCryptoImplementation() {
+    final argon2 = TomPasswordHasher.globalSettingArgon2Engine == null
+        ? 'pure Dart'
+        : 'native';
+    final signing = TomJws.globalSettingSigner == null ? 'pure Dart' : 'native';
+    tomLog.info(
+      'Password hashing: $argon2; RS256/ES256 token signing: $signing.',
+    );
+  }
 
   void _startMetricsExport() {
     if (configuration.otlpEndpoint.isEmpty || metricsExporter != null) return;

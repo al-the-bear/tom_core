@@ -78,9 +78,8 @@ void main() {
         for (final file in Directory(
           _authSchemaDir,
         ).listSync().whereType<File>())
-          ..._createTableStatements(
-            file.readAsStringSync(),
-          ).keys.where((t) => t.startsWith('tom_')),
+          ..._createTableStatements(file.readAsStringSync()).keys
+              .where((t) => t.startsWith('tom_')),
       };
       expect(created, {
         ..._entityPins.map((p) => p.table),

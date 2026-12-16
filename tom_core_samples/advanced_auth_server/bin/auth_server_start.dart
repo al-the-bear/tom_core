@@ -53,6 +53,7 @@ library;
 import 'dart:io';
 
 import 'package:shelf/shelf.dart';
+import 'package:tom_core_native_crypto/tom_core_native_crypto.dart';
 import 'package:tom_core_server/tom_core_server.dart';
 
 // Imported for its reflection side effects and its production wiring: the barrel
@@ -401,6 +402,12 @@ Future<void> main(List<String> args) async {
   registerProjectRoleVocabulary();
   initializeRuntime(args);
   await initializeServerResources();
+
+  // Argon2id through libsodium and RS256 token signing and verification
+  // through BoringSSL, behind tom_crypto (tom_core_native_crypto). Before
+  // anything hashes a password or touches a token; TomServer.start() logs
+  // which implementation is in use.
+  await TomNativeCrypto.install();
 
   final configuration = AuthServerConfiguration(args);
 

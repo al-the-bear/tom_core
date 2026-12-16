@@ -227,6 +227,23 @@ TomJwtConfiguration installJwtSigning(
 
 final Random _random = Random.secure();
 
+/// Why the payload of [token] fails the issuer and audience checks
+/// `JWT.verify` makes, in its words; `null` when it passes. For a token whose
+/// signature a native signer verified.
+String? _claimsRefusal(String token, String issuer, String? audience) {
+  final payload = jwt.JWT.decode(token).payload;
+  if (payload is! Map) return 'invalid payload';
+  if (payload['iss'] != issuer) return 'invalid issuer';
+  if (audience != null) {
+    final aud = payload['aud'];
+    final matches = aud is String
+        ? aud == audience
+        : aud is List && aud.contains(audience);
+    if (!matches) return 'invalid audience';
+  }
+  return null;
+}
+
 /// The decoded header of [token]; throws a [FormatException] when it has
 /// none that decodes to a JSON object.
 Map<String, Object?> _headerOf(String token) {
@@ -363,17 +380,36 @@ TomClientJwtToken? verifyBearerToken(String token, {bool decrypt = true}) {
       return null;
     }
     final audience = signing.audience;
-    jwt.JWT.verify(
+    // A native signer installed (tom_core_native_crypto) verifies RS256 and
+    // ES256 signatures; the claims are then checked here exactly as
+    // dart_jsonwebtoken checks them. Without one, or for HS256,
+    // dart_jsonwebtoken verifies everything in Dart.
+    final native = TomJws.verifySignature(
       token,
       key.verificationKey,
-      // See "What is checked": the window belongs to the layer that can act on
-      // it, and dropping an expired token here would take the credentials a
-      // renewal endpoint needs with it.
-      checkExpiresIn: false,
-      checkNotBefore: false,
-      issuer: signing.issuer,
-      audience: audience == null ? null : jwt.Audience.one(audience),
+      signing.algorithm.algorithm,
     );
+    if (native == null) {
+      jwt.JWT.verify(
+        token,
+        key.verificationKey,
+        // See "What is checked": the window belongs to the layer that can act
+        // on it, and dropping an expired token here would take the
+        // credentials a renewal endpoint needs with it.
+        checkExpiresIn: false,
+        checkNotBefore: false,
+        issuer: signing.issuer,
+        audience: audience == null ? null : jwt.Audience.one(audience),
+      );
+    } else {
+      final refused = native
+          ? _claimsRefusal(token, signing.issuer, audience)
+          : 'invalid signature';
+      if (refused != null) {
+        tomLog.warn('Rejected a bearer token: $refused');
+        return null;
+      }
+    }
   } on jwt.JWTException catch (e) {
     tomLog.warn('Rejected a bearer token: ${_reasonWithoutTheToken(e)}');
     return null;

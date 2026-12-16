@@ -97,20 +97,17 @@ void main() {
       },
     );
 
-    test(
-      'the login does not fold effective per-resource roles into the token',
-      () async {
-        // The bearer token is opaque and never read for enforcement; the app
-        // server re-resolves grants/shares live from auth_db and the client reads
-        // its roles from /resource-roles. So the login leaves aci.resourceRoles
-        // empty rather than baking a claim that could only go stale.
-        final service = AdvancedAuthenticationService(_storeWith());
+    test('the login does not fold effective per-resource roles into the token', () async {
+      // The bearer token is opaque and never read for enforcement; the app
+      // server re-resolves grants/shares live from auth_db and the client reads
+      // its roles from /resource-roles. So the login leaves aci.resourceRoles
+      // empty rather than baking a claim that could only go stale.
+      final service = AdvancedAuthenticationService(_storeWith());
 
-        final info = await service.authenticateUser(_login('ada', 's3cret'));
+      final info = await service.authenticateUser(_login('ada', 's3cret'));
 
-        expect(info.principal.aci.resourceRoles, isEmpty);
-      },
-    );
+      expect(info.principal.aci.resourceRoles, isEmpty);
+    });
 
     group('a hash made by an older tom_crypto', () {
       /// A row whose hash tom_crypto 1.6 made: Argon2i, no encoding segment,
@@ -157,9 +154,8 @@ void main() {
         final spec = grace.hashType;
         final store = _storeWith(extraUsers: [grace]);
         await expectLater(
-          AdvancedAuthenticationService(
-            store,
-          ).authenticateUser(_login('grace', 'wrong')),
+          AdvancedAuthenticationService(store)
+              .authenticateUser(_login('grace', 'wrong')),
           throwsA(isA<TomLoginException>()),
         );
         expect(store.savedPasswordHashes, isEmpty);
@@ -169,9 +165,8 @@ void main() {
 
     test('a current hash is not rewritten on sign-in', () async {
       final store = _storeWith();
-      await AdvancedAuthenticationService(
-        store,
-      ).authenticateUser(_login('ada', 's3cret'));
+      await AdvancedAuthenticationService(store)
+          .authenticateUser(_login('ada', 's3cret'));
       expect(store.savedPasswordHashes, isEmpty);
     });
 

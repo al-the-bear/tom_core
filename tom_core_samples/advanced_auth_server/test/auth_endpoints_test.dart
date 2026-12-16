@@ -114,29 +114,24 @@ void main() {
   });
 
   group('AuthTokenService — /auth/me echoes the issued principal', () {
-    test(
-      'the auth token decodes back to the login user (the /auth/me path)',
-      () async {
-        final service = _service();
-        final result = await service.login(_login('ada', 's3cret'));
+    test('the auth token decodes back to the login user (the /auth/me path)', () async {
+      final service = _service();
+      final result = await service.login(_login('ada', 's3cret'));
 
-        // `/auth/me` resolves the principal from the bearer token and projects it
-        // with the same `userDtoOf`; replay that exact path over the issued pair.
-        TomBearerAuthentication.setTokens(result.authToken, result.authzToken);
-        final echoed = service.userDtoOf(
-          TomBearerAuthentication.getPrincipal(),
-        );
+      // `/auth/me` resolves the principal from the bearer token and projects it
+      // with the same `userDtoOf`; replay that exact path over the issued pair.
+      TomBearerAuthentication.setTokens(result.authToken, result.authzToken);
+      final echoed = service.userDtoOf(TomBearerAuthentication.getPrincipal());
 
-        // Reflection-first DTOs carry no value `==`; compare the projected fields.
-        expect(echoed.id, result.user.id);
-        expect(echoed.username, result.user.username);
-        expect(echoed.displayName, result.user.displayName);
-        expect(echoed.email, result.user.email);
-        expect(echoed.statusValue, result.user.statusValue);
-        expect(echoed.username, 'ada');
-        expect(echoed.id, '1');
-      },
-    );
+      // Reflection-first DTOs carry no value `==`; compare the projected fields.
+      expect(echoed.id, result.user.id);
+      expect(echoed.username, result.user.username);
+      expect(echoed.displayName, result.user.displayName);
+      expect(echoed.email, result.user.email);
+      expect(echoed.statusValue, result.user.statusValue);
+      expect(echoed.username, 'ada');
+      expect(echoed.id, '1');
+    });
   });
 
   group('AuthTokenService — the stored language travels in the token', () {

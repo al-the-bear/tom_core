@@ -43,6 +43,8 @@ access rules as a user.
   - [Passkey sign-in without a username](#passkey-sign-in-without-a-username)
   - [TOTP codes are single use](#totp-codes-are-single-use)
   - [Recovery codes](#recovery-codes)
+  - [Password peppers](#password-peppers)
+  - [Native password hashing and token signing](#native-password-hashing-and-token-signing)
   - [How a mechanism names itself](#how-a-mechanism-names-itself)
   - [Writing your own mechanism](#writing-your-own-mechanism)
   - [Outcomes](#outcomes)
@@ -190,6 +192,7 @@ access rules as a user.
 | `TomPasskeyChallengeStore` | abstract class | The passkey sign-in challenges issued and not yet spent |
 | `TomMemoryPasskeyChallengeStore` | class | The default passkey challenge store — a map in this process |
 | `TomPasskeyAuthenticationService` | class | Signs in with a passkey without a username; hands every other credential to its delegate |
+| `TomPasswordPepperConfiguration` | abstract final class | Installs the password pepper keys from the configuration (`passwordPeppers`, `passwordPepperVersion`) |
 | `Tom2FAPolicy` | abstract class | Decides per login whether a second factor is owed and which mechanisms may answer for it |
 | `Tom2FARequirement` | enum | `disabled` / `optional` / `required` — what a policy concluded |
 | `Tom2FADecision` | class | One policy answer: the requirement, the permitted mechanisms, and any grace logins |
@@ -1718,6 +1721,65 @@ key is lost answers the pending challenge with one through
 attempt counting as the challenged factor, and the code is removed when it signs
 in. Case, spaces and hyphens do not matter. The recovery set is never the factor
 a login is challenged for.
+
+### Password peppers
+
+tom_crypto's `TomPasswordPeppers` mixes a secret key into every password
+before Argon2 (HMAC-SHA256 of the password under the key), and every hash
+records the version of the key it was made with (`…;utf8-nfkc;pepper=2`). A
+stolen table of hashes cannot be guessed against without the key, which the
+database never holds. `TomServer.start()` installs the keys from two
+configuration keys, unless the application installed its own:
+
+```yaml
+passwordPeppers:
+  1: secret:vault:secret/data/tom/peppers#v1
+  2: secret:vault:secret/data/tom/peppers#v2
+passwordPepperVersion: 2
+```
+
+Each value's UTF-8 bytes are the key — at least 16 of them — and a value is
+usually a `secret:` reference that tom_core_secrets resolves like every other
+secret of the configuration. Rotating the key means adding a version and
+making it current: a hash made under an older version keeps verifying under
+its own key, and `TomPasswordHasher.verifyAndRehash` hashes it again under the
+current one at the next sign-in, so no stored password is invalidated. A
+version can be removed once no stored hash names it; a hash naming a version
+whose key is gone fails with tom_crypto's
+`password.error.unknown_pepper_version` instead of reading as a wrong
+password. `TomPasswordPepperConfiguration.installFromConfiguration` refuses a
+malformed configuration at start:
+
+| Key | Raised when |
+| --- | ----------- |
+| `configuration.password_peppers.incomplete` | `passwordPeppers` without `passwordPepperVersion`, or the other way round |
+| `configuration.password_peppers.not_a_map` | `passwordPeppers` is not a map of versions to keys |
+| `configuration.password_peppers.invalid_version` | A version in `passwordPeppers` is not a whole number |
+| `configuration.password_peppers.key_too_short` | A key has fewer than 16 bytes |
+| `configuration.password_peppers.unknown_version` | `passwordPepperVersion` names a version `passwordPeppers` has no key for |
+
+### Native password hashing and token signing
+
+Argon2 (pointycastle) and RS256/ES256 (dart_jsonwebtoken) run in pure Dart
+unless a server installs native implementations behind tom_crypto's seams —
+`TomPasswordHasher.globalSettingArgon2Engine` and `TomJws.globalSettingSigner`.
+Package `tom_core_native_crypto` installs libsodium's Argon2id and BoringSSL's
+RS256/ES256 with one call, `await TomNativeCrypto.install()` at the start of
+`main`.
+
+Measured on an Apple Silicon core: a password verification at tom_crypto's
+default (64 MiB, two passes, one lane) takes about 60 ms natively against
+about 600 ms in Dart; an RS256 signature with a 3072-bit key 1.5 ms against
+5.2 ms; an ES256 signature 0.044 ms against 4.5 ms. Tokens are minted through
+the signer (`TomServerJwtToken.getJWT` signs through `TomJws.algorithm`), and
+`verifyBearerToken` asks `TomJws.verifySignature` first: when the signer
+verifies the signature, the server checks the issuer and the audience as
+`JWT.verify` checks them; when it declines (HS256, another algorithm), `JWT.verify`
+checks everything in Dart. Hashes and tokens are the same either way.
+`TomServer.start()` logs which implementation is in use
+(`Password hashing: native; RS256/ES256 token signing: native.`). The native
+libraries ship through build hooks, so such a server is built with
+`dart build cli`; tom_core_server itself has no native dependency.
 
 ### How a mechanism names itself
 
@@ -4467,23 +4529,24 @@ and `TomSessionCookieException` both refusals. See
 | Dependency | Kind | Imported by | For |
 | ---------- | ---- | ----------- | --- |
 | `dart:async` | dart | `server_self_login.dart`, `two_factor.dart`, `two_factor_recovery_codes.dart` | `Future`, `FutureOr`, the `Timer` the server principal's renewal is scheduled on, and the `Completer` that serialises a recovery code's spend per account |
-| `dart:convert` | dart | 25 of 41 files | `base64`, `base64Url`, `json`, `jsonDecode`, `jsonEncode`, `utf8` |
+| `dart:convert` | dart | 26 of 42 files | `base64`, `base64Url`, `json`, `jsonDecode`, `jsonEncode`, `utf8` |
 | `dart:io` | dart | `jwt_keys.dart`, `saml_flow.dart`, `saml_provider.dart` | `File`, reading the configured key and certificate files; `ZLibCodec`, deflating a SAML `AuthnRequest` for the redirect binding |
 | `dart:math` | dart | `api_keys.dart`, `jwt_signing.dart`, `oauth_flow.dart`, `session_cookie.dart`, `two_factor_send_limit.dart`, `webauthn_software_authenticator.dart` | `Random`, `exp`, and `pow` / `min` for the send pace's doubling interval; `Random.secure` for the unusable signing key a verify-only server holds, for an API key's id and secret, and for a session's CSRF token |
 | `dart:typed_data` | dart | `saml_xml_signature.dart`, `two_factor_delivered_code.dart`, `two_factor_webauthn.dart`, `webauthn_software_authenticator.dart` | `Uint8List`, `ByteData`, `BytesBuilder` |
-| `crypto` | package | 11 of 41 files | `sha256` and `sha512`, for the JWK thumbprint a key id is, the API-key secret digest, the recovery-code digest, the SCIM bearer-secret digests, the PKCE code challenge, the SAML handoff-code digest and XML Signature digests, the interim-token fingerprint an attempt store keys on, the delivered-code digest, and the WebAuthn RP id hash, client-data hash and user handle |
+| `crypto` | package | 11 of 42 files | `sha256` and `sha512`, for the JWK thumbprint a key id is, the API-key secret digest, the recovery-code digest, the SCIM bearer-secret digests, the PKCE code challenge, the SAML handoff-code digest and XML Signature digests, the interim-token fingerprint an attempt store keys on, the delivered-code digest, and the WebAuthn RP id hash, client-data hash and user handle |
 | `dart_jsonwebtoken` | package | `jwt_keys.dart`, `jwt_signing.dart`, `saml_provider.dart` | `jwt.JWT.verify`, `jwt.JWTAlgorithm`, `jwt.RSAPrivateKey` / `jwt.RSAPublicKey`, `jwt.ECPrivateKey` / `jwt.ECPublicKey`, `jwt.SecretKey`, and `toJWK` for the published set |
 | `http` | package | `oauth_flow.dart` | `http.dart`, `http.get`, `http.post` |
 | `pointycastle` | package | `jwt_keys.dart`, `saml_provider.dart`, `saml_xml_signature.dart`, `two_factor_webauthn.dart`, `webauthn_software_authenticator.dart` | RSA PKCS#1 v1.5 signing and verification for XML Signature, ECDSA P-256 and RSA PKCS#1 v1.5 signature verification for passkeys, and the software authenticator's key generation and signing; deriving a signing key's public half |
 | `shelf` | package | `jwks_endpoint.dart`, `saml_endpoints.dart`, `scim_endpoints.dart`, `session_cookie.dart` | `Request` and `Response` — the SCIM endpoints read the raw request and answer in `application/scim+json`; `Response`, which the JSON Web Key Set and SAML metadata endpoints answer with directly to set their content type — and, for the key set, its cache header; the session cookie reads a request's `Cookie` header and adds `Set-Cookie` to a response |
-| `tom_core_kernel` | package | 35 of 41 files | `TomPrincipal`, `TomAccessControlDefinition`, `TomBearerAuthentication`, `TomServerJwtToken`, the 2FA wire types `Tom2FAChallenge` / `Tom2FAClaims` / `Tom2FAPendingEnrolment` / `Tom2FAEnrolmentClaims`, the `Tom2FAMethodDescriptor` every adaptor describes itself with, the `TomTotp` derivation primitives, `TomServerPrincipal` (the holder server self-login installs into), the wire types `TomAuthenticationMessage` / `TomAuthenticationResult`, and `TomResilientClient` (the OAuth transport's client). The 2FA types live there and not here because the server writes them and the client reads them |
+| `tom_core_kernel` | package | 36 of 42 files | `TomPrincipal`, `TomAccessControlDefinition`, `TomBearerAuthentication`, `TomServerJwtToken`, the 2FA wire types `Tom2FAChallenge` / `Tom2FAClaims` / `Tom2FAPendingEnrolment` / `Tom2FAEnrolmentClaims`, the `Tom2FAMethodDescriptor` every adaptor describes itself with, the `TomTotp` derivation primitives, `TomServerPrincipal` (the holder server self-login installs into), the wire types `TomAuthenticationMessage` / `TomAuthenticationResult`, and `TomResilientClient` (the OAuth transport's client). The 2FA types live there and not here because the server writes them and the client reads them |
+| `tom_core_secrets` | package | `password_peppers.dart` | `TomSecrets.substitute`, which resolves the `secret:` references among the pepper keys |
 | `xml` | package | `saml_flow.dart`, `saml_provider.dart`, `saml_xml_signature.dart` | `XmlDocument`, `XmlElement`, parsing SAML responses and metadata, and the node walk exclusive canonicalization is written over |
 | [audit](audit.md) | module | `authentication_server.dart` | `TomAuditTrail.recordAction`, `TomAuditAction` and `TomAuditOutcome` — the record of a switch of the sign-in organization (`session.organizationSwitched`) |
 | [cache](cache.md) | module | `api_keys.dart`, `scim_service.dart` | `TomCacheInvalidator.revokePrincipal`, the default revocation a SCIM deprovisioning change calls; `TomCache` and `TomCacheManager` for the node's API-key lookup cache, and `TomCacheInvalidator.invalidateCacheEntry`, which drops a revoked or rotated key from it |
-| [configuration](configuration.md) | module | `jwt_signing.dart`, `oauth_provider.dart`, `saml_provider.dart`, `scim_endpoints.dart`, `server_self_login.dart`, `sql_oauth_state_store.dart` | `TomBaseServerConfiguration` supplies the JWT fields `installJwtSigning` reads and the service-account fields `TomServiceCredential.fromConfiguration` reads; `isDevelopmentOrTestRuntime` decides whether the sample-key fallback is permitted |
-| [datasources](datasources.md) | module | 8 of 41 files | `TomPrimaryReads` (on the external-identity link and token and the second-factor enrolment, whose reads stay on the primary; `oauth_identity.dart`, `oauth_tokens.dart`, `two_factor_enrolment.dart`), `TomDataSource`, `TomDataSourceInfo`, `TomFrameworkTable` (the single declaration of `tom_oauth_state`, `tom_scim_resource`, `tom_service_account` and `tom_api_key`), `TomSchemaProvisioning` and `sqlInstant` / `parseSqlInstant` |
+| [configuration](configuration.md) | module | 7 of 42 files | `TomBaseServerConfiguration` supplies the JWT fields `installJwtSigning` reads and the service-account fields `TomServiceCredential.fromConfiguration` reads; `isDevelopmentOrTestRuntime` decides whether the sample-key fallback is permitted; `TomServerConfigResourceProvider` and `TomConfigurationException` serve `TomPasswordPepperConfiguration` |
+| [datasources](datasources.md) | module | 8 of 42 files | `TomPrimaryReads` (on the external-identity link and token and the second-factor enrolment, whose reads stay on the primary; `oauth_identity.dart`, `oauth_tokens.dart`, `two_factor_enrolment.dart`), `TomDataSource`, `TomDataSourceInfo`, `TomFrameworkTable` (the single declaration of `tom_oauth_state`, `tom_scim_resource`, `tom_service_account` and `tom_api_key`), `TomSchemaProvisioning` and `sqlInstant` / `parseSqlInstant` |
 | [endpoints](endpoints.md) | module | `jwks_endpoint.dart`, `oauth_endpoints.dart`, `saml_endpoints.dart`, `scim_endpoints.dart`, `session_cookie.dart` | `TomScimApi` declares its seventeen routes with `@TomEndpoint` and `@TomPublicAccess`; `TomSamlService` binds the identity provider's form post as a `TomMultipartForm` and answers it with a `TomRedirect`; `TomOAuthServer` implements the kernel's `tomOAuthApi` through `@TomApiImplementation`, and `registerFrameworkApis()` registers the contract; `TomJwksService` declares its route with `@TomEndpoint` and `@TomPublicAccess`; the CSRF check admits an origin `TomCors` admits |
-| [little_things](little_things.md) | module | 21 of 41 files | `TomServerException`, the base of `TomLoginException`, `Tom2FAException`, `TomServerSelfLoginException`, `TomOAuthException`, `TomSamlException`, `TomScimException`, `TomSigningKeyException`, `TomJwtKeyException`, `TomApiKeyException` and `TomSessionCookieException` |
+| [little_things](little_things.md) | module | 21 of 42 files | `TomServerException`, the base of `TomLoginException`, `Tom2FAException`, `TomServerSelfLoginException`, `TomOAuthException`, `TomSamlException`, `TomScimException`, `TomSigningKeyException`, `TomJwtKeyException`, `TomApiKeyException` and `TomSessionCookieException` |
 | [messaging](messaging.md) | module | `two_factor_delivered_code.dart` | `TomEmailService` and `TomSmsService` deliver the one-time codes, through `TomTemplatedMessageService.deliverNow` rather than the outbox. A deployment that registers neither can still run TOTP |
 | [object_persistence](object_persistence.md) | module | `oauth_identity.dart`, `oauth_tokens.dart`, `sql_api_key_store.dart`, `sql_oauth_state_store.dart`, `sql_scim_store.dart`, `two_factor_enrolment.dart` | `TomExternalIdentityLink` and `TomUserTwoFactorEnrolment` are ordinary entities over `TomSqlDatasourceRepository`. Neither table is created by the framework; each entity carries its own `createTableSql` for a deployment's migration to run |
 | [preferences](preferences.md) | module | `authentication_server.dart` | `TomUserPreferences` |

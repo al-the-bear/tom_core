@@ -70,6 +70,7 @@ they are held to.
   - [TomPasskeyChallengeStore](#tompasskeychallengestore)
   - [TomMemoryPasskeyChallengeStore](#tommemorypasskeychallengestore)
   - [TomPasskeyAuthenticationService](#tompasskeyauthenticationservice)
+  - [TomPasswordPepperConfiguration](#tompasswordpepperconfiguration)
   - [TomAuthenticationInfo](#tomauthenticationinfo)
   - [TomDummyAuthenticationService](#tomdummyauthenticationservice)
   - [TomAuthenticationServer](#tomauthenticationserver)
@@ -190,6 +191,7 @@ Sources: `lib/src/tomserver/authentication/authentication_server.dart`,
 `lib/src/tomserver/authentication/two_factor_webauthn.dart`,
 `lib/src/tomserver/authentication/webauthn_software_authenticator.dart`,
 `lib/src/tomserver/authentication/passkey_sign_in.dart`,
+`lib/src/tomserver/authentication/password_peppers.dart`,
 `lib/src/tomserver/authentication/server_self_login.dart`,
 `lib/src/tomserver/authentication/sign_in_organization.dart`,
 `lib/src/tomserver/authentication/oauth_provider.dart`,
@@ -488,6 +490,8 @@ TomPasskeyChallengeStore  (abstract)
 
 TomAuthenticationService  (abstract)
     └── TomPasskeyAuthenticationService  (implements, wraps a delegate)
+
+TomPasswordPepperConfiguration  (abstract final, static)
 
 Tom2FAPolicy  (abstract)
     ├── TomPrincipalFlag2FAPolicy  (implements, const, the default)
@@ -2236,6 +2240,29 @@ const TomPasskeyAuthenticationService({
 | Method | Signature | Description |
 | ------ | --------- | ----------- |
 | `authenticateUser` | `Future<TomAuthenticationInfo> authenticateUser(TomAuthenticationData authData)` | *(override)* |
+
+### TomPasswordPepperConfiguration
+
+Installs tom_crypto's `TomPasswordPeppers` from the server configuration:
+`passwordPeppers` (a map of version → key text, each typically a
+`secret:<provider>:<path>` reference that tom_core_secrets resolves) and
+`passwordPepperVersion` (the version new hashes are made with). The UTF-8
+bytes of a value are the key. `TomServer.start()` calls it when the
+application installed no peppers of its own. Not constructible.
+
+#### Static Properties
+
+| Property | Type | Description |
+| -------- | ---- | ----------- |
+| `peppersKey` | `String` | `'passwordPeppers'`. |
+| `versionKey` | `String` | `'passwordPepperVersion'`. |
+| `minimumKeyBytes` | `int` | `16` — the fewest bytes a pepper key may have. |
+
+#### Static Methods
+
+| Method | Signature | Description |
+| ------ | --------- | ----------- |
+| `installFromConfiguration` | `static bool installFromConfiguration([TomServerConfigResourceProvider? config])` | Reads both keys (from the server configuration by default) and installs them; answers whether anything was installed — configuring neither installs nothing. Throws `TomConfigurationException` `configuration.password_peppers.incomplete` (one key without the other), `.not_a_map`, `.invalid_version` (a version that is not a whole number), `.key_too_short`, `.unknown_version` (a current version with no key). |
 
 ### TomAuthenticationInfo
 
@@ -5263,7 +5290,7 @@ TomSessionCookieException(
 | `installJwtSigning(TomBaseServerConfiguration configuration)` | `TomJwtConfiguration` | Builds this process's token signing from the configuration and installs it — as `TomJwtSigning.current` and as `TomJwtConfiguration.defaultSignConfiguration` — returning the latter. Reads `jwtAlgorithm` (RS256 when unset), the signing key (`jwtSigningKeyFile` for RS256/ES256, `jwtSharedSecretKey` for HS256), the retired keys in `jwtVerificationKeyFiles`, `jwtIssuer` (`tom` when unset), `jwtAudience` (none when unset), and the payload-encryption pair `jwtRsaPrivKey` / `jwtRsaPubKey`. Verification key files without a signing key make a verify-only server. Key material left unset falls back to the bundled sample keys — the RSA pair for RS256, the passphrase for HS256 — with a warning under a development or test environment or in development mode (`TOM_DEV_MODE=TRUE`), and is refused with `TomSigningKeyException` anywhere else, including a boot that never declared an environment. ES256 has no sample key and is refused unconfigured in every environment. A boot calls it once, after the runtime environment is selected and before anything mints or verifies a token. |
 | `readPemFile(String path, TomJwtAlgorithm algorithm)` | `String` | Reads the PEM at `path`; a file that cannot be read raises `jwt.keys.unreadable_key_file` naming it. |
 | `tom2FATokenFingerprint(String tokenString)` | `String` | The SHA-256 of an encoded interim token, which is what a `Tom2FAAttemptStore` keys on. The digest and not the token: a store is a thing a deployment points at shared infrastructure, and an attempt log holding usable bearer credentials would be a worse hazard than the one it closes. Two byte-identical tokens have one fingerprint, which is the right reading — they are the same token, and the second presentation is the replay this refuses. |
-| `verifyBearerToken(String token, {bool decrypt = true})` | `TomClientJwtToken?` | Verifies `token` against `TomJwtSigning.current` and returns it decoded, or `null` when it is not a token this deployment issued. The `alg` header must be the configured algorithm — never taken from the token, so an RS256 public key cannot be presented as an HMAC secret; the `kid` must name a key this deployment holds (the signing key or a retired key still verifying; HS256 has one key and no ids); the signature must verify against that key; `iss` must be the configured issuer, and `aud` the configured audience when one is configured. Called from `extractAuthentication`, the single inbound path a client-supplied token enters by; unconditional, with no opt-out. Never throws — every rejection is `null` plus a warning naming the reason and never the token, so a forged token buys anonymous access rather than a distinguishable error. The validity window is deliberately **not** checked (`checkExpiresIn: false` / `checkNotBefore: false`): an expired token must still reach the request zone for a refresh endpoint to use, and expiry is answered by `tomDefaultAuthenticationMiddleware`, which drops the principal and keeps the credentials. |
+| `verifyBearerToken(String token, {bool decrypt = true})` | `TomClientJwtToken?` | Verifies `token` against `TomJwtSigning.current` and returns it decoded, or `null` when it is not a token this deployment issued. The `alg` header must be the configured algorithm — never taken from the token, so an RS256 public key cannot be presented as an HMAC secret; the `kid` must name a key this deployment holds (the signing key or a retired key still verifying; HS256 has one key and no ids); the signature must verify against that key — through tom_crypto's `TomJws.verifySignature` when a native signer is installed (tom_core_native_crypto: RS256 and ES256 through BoringSSL), else in Dart; `iss` must be the configured issuer, and `aud` the configured audience when one is configured, checked as `JWT.verify` checks them on either path. Called from `extractAuthentication`, the single inbound path a client-supplied token enters by; unconditional, with no opt-out. Never throws — every rejection is `null` plus a warning naming the reason and never the token, so a forged token buys anonymous access rather than a distinguishable error. The validity window is deliberately **not** checked (`checkExpiresIn: false` / `checkNotBefore: false`): an expired token must still reach the request zone for a refresh endpoint to use, and expiry is answered by `tomDefaultAuthenticationMiddleware`, which drops the principal and keeps the credentials. |
 
 `installJwtSigning` and `verifyBearerToken` live in
 `authentication/jwt_signing.dart`, with `TomSigningKeyException` beside them —

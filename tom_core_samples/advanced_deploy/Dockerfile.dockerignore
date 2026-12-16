@@ -2,6 +2,10 @@
 # the packages the advanced servers resolve by path are admitted back.
 *
 !core/tom_core_kernel
+!core/tom_core_kernel_base
+!core/tom_core_cloud_credentials
+!core/tom_core_message_bus
+!core/tom_core_secrets
 !core/tom_core_server
 !core/tom_core_samples/advanced_todo_contracts
 !core/tom_core_samples/advanced_todo_domain
@@ -10,6 +14,7 @@
 !core/tom_core_samples/advanced_ops_server
 !reflection/tom_reflection_generator
 !core_extension/tom_core_openapi
+!core_extension/tom_core_native_crypto
 
 # Inside them: no build state, no machine-local resolution, no tests,
 # examples or documents — the image is built from what a clone holds.

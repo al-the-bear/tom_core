@@ -257,32 +257,27 @@ void main() {
       },
     );
 
-    test(
-      'a commenter PUT to status succeeds but to title is rejected',
-      () async {
-        // The grant matrix gives a commenter `full` on status yet only `read` on
-        // title — field granularity within a single role.
-        final statusStore = seededWriteStore();
-        await writeServiceOver(
-          statusStore,
-        ).updateItem(erin, 1, itemPayload()..statusValue = TodoStatus.done);
-        expect(persistedItem(statusStore).status, TodoStatus.done.name);
+    test('a commenter PUT to status succeeds but to title is rejected', () async {
+      // The grant matrix gives a commenter `full` on status yet only `read` on
+      // title — field granularity within a single role.
+      final statusStore = seededWriteStore();
+      await writeServiceOver(statusStore)
+          .updateItem(erin, 1, itemPayload()..statusValue = TodoStatus.done);
+      expect(persistedItem(statusStore).status, TodoStatus.done.name);
 
-        final titleStore = seededWriteStore();
-        await expectLater(
-          () => writeServiceOver(
-            titleStore,
-          ).updateItem(erin, 1, itemPayload()..title.set('No')),
-          throwsA(isA<TomEndpointHandlerException>()),
-        );
-      },
-    );
+      final titleStore = seededWriteStore();
+      await expectLater(
+        () =>
+            writeServiceOver(titleStore)
+                .updateItem(erin, 1, itemPayload()..title.set('No')),
+        throwsA(isA<TomEndpointHandlerException>()),
+      );
+    });
 
     test('the owner may write every field, including estimate', () async {
       final store = seededWriteStore();
-      final result = await writeServiceOver(
-        store,
-      ).updateItem(alice, 1, itemPayload()..estimateHours.set(12.0));
+      final result = await writeServiceOver(store)
+          .updateItem(alice, 1, itemPayload()..estimateHours.set(12.0));
       expect(result.estimateHours.get(), 12.0);
       expect(persistedItem(store).estimateHours, 12.0);
     });
@@ -290,9 +285,9 @@ void main() {
     test('a stranger PUT is denied (closed/safe, not found)', () async {
       final store = seededWriteStore();
       await expectLater(
-        () => writeServiceOver(
-          store,
-        ).updateItem(dave, 1, itemPayload()..title.set('x')),
+        () =>
+            writeServiceOver(store)
+                .updateItem(dave, 1, itemPayload()..title.set('x')),
         throwsA(isA<TomEndpointHandlerException>()),
       );
       expect(persistedItem(store).title, 'Original title');
@@ -339,18 +334,17 @@ void main() {
 
     test('an editor may comment', () async {
       final store = seededWriteStore();
-      await writeServiceOver(
-        store,
-      ).addComment(bob, 1, TodoComment()..body.set('Done'));
+      await writeServiceOver(store)
+          .addComment(bob, 1, TodoComment()..body.set('Done'));
       expect(store.comments, hasLength(1));
     });
 
     test('a viewer may not comment', () async {
       final store = seededWriteStore();
       await expectLater(
-        () => writeServiceOver(
-          store,
-        ).addComment(carol, 1, TodoComment()..body.set('Nope')),
+        () =>
+            writeServiceOver(store)
+                .addComment(carol, 1, TodoComment()..body.set('Nope')),
         throwsA(isA<TomEndpointHandlerException>()),
       );
       expect(store.comments, isEmpty);
@@ -417,9 +411,9 @@ void main() {
       // above) but a checklist entry is an edit to the item's scope.
       final store = seededWriteStore();
       await expectLater(
-        () => writeServiceOver(
-          store,
-        ).addSubtask(erin, 1, Subtask()..title.set('Nope')),
+        () =>
+            writeServiceOver(store)
+                .addSubtask(erin, 1, Subtask()..title.set('Nope')),
         throwsA(isA<TomEndpointHandlerException>()),
       );
       expect(store.subtasks, isEmpty);
@@ -428,9 +422,9 @@ void main() {
     test('a viewer may not add a subtask', () async {
       final store = seededWriteStore();
       await expectLater(
-        () => writeServiceOver(
-          store,
-        ).addSubtask(carol, 1, Subtask()..title.set('Nope')),
+        () =>
+            writeServiceOver(store)
+                .addSubtask(carol, 1, Subtask()..title.set('Nope')),
         throwsA(isA<TomEndpointHandlerException>()),
       );
       expect(store.subtasks, isEmpty);
@@ -485,39 +479,36 @@ void main() {
     test('a viewer may not toggle done', () async {
       final store = storeWithSubtask();
       await expectLater(
-        () => writeServiceOver(
-          store,
-        ).updateSubtask(carol, 5, Subtask()..done.set(true)),
+        () =>
+            writeServiceOver(store)
+                .updateSubtask(carol, 5, Subtask()..done.set(true)),
         throwsA(isA<TomEndpointHandlerException>()),
       );
       expect(store.subtasks.single.done, isFalse);
     });
 
-    test(
-      'the parent link is not writable — a subtask cannot be moved',
-      () async {
-        // The gate was resolved from the *stored* parent, so honouring a payload
-        // `itemId` would let an editor of item 1 attach a row to an item they
-        // hold nothing on.
-        final store = storeWithSubtask();
-        final saved = await writeServiceOver(store).updateSubtask(
-          bob,
-          5,
-          Subtask()
-            ..itemId.set('999')
-            ..title.set('Draft the schema'),
-        );
-        expect(saved.itemId.get(), '1');
-        expect(store.subtasks.single.itemId, 1);
-      },
-    );
+    test('the parent link is not writable — a subtask cannot be moved', () async {
+      // The gate was resolved from the *stored* parent, so honouring a payload
+      // `itemId` would let an editor of item 1 attach a row to an item they
+      // hold nothing on.
+      final store = storeWithSubtask();
+      final saved = await writeServiceOver(store).updateSubtask(
+        bob,
+        5,
+        Subtask()
+          ..itemId.set('999')
+          ..title.set('Draft the schema'),
+      );
+      expect(saved.itemId.get(), '1');
+      expect(store.subtasks.single.itemId, 1);
+    });
 
     test('an unknown subtask is reported missing, not forbidden', () async {
       final store = storeWithSubtask();
       await expectLater(
-        () => writeServiceOver(
-          store,
-        ).updateSubtask(bob, 404, Subtask()..done.set(true)),
+        () =>
+            writeServiceOver(store)
+                .updateSubtask(bob, 404, Subtask()..done.set(true)),
         throwsA(
           isA<TomException>().having(
             (e) => e.key,
@@ -598,9 +589,9 @@ void main() {
       // payload is refused before any role check or write.
       final store = seededWriteStore();
       await expectLater(
-        () => writeServiceOver(
-          store,
-        ).createItem(alice, TodoItem()..title.set('Orphan')),
+        () =>
+            writeServiceOver(store)
+                .createItem(alice, TodoItem()..title.set('Orphan')),
         throwsA(
           isA<TomException>().having((e) => e.key, 'key', 'app.item.invalid'),
         ),
@@ -662,9 +653,9 @@ void main() {
         // nothing to gate on and is refused before any write.
         final store = seededWriteStore();
         await expectLater(
-          () => writeServiceOver(
-            store,
-          ).createProject(alice, Project()..name.set('Homeless')),
+          () =>
+              writeServiceOver(store)
+                  .createProject(alice, Project()..name.set('Homeless')),
           throwsA(
             isA<TomException>().having(
               (e) => e.key,
@@ -677,24 +668,21 @@ void main() {
       },
     );
 
-    test(
-      'a project-only editor may not create a sibling workspace project',
-      () async {
-        // bob is shared `editor` on project 1, but holds no role on workspace 1,
-        // so he cannot create a new project there.
-        final store = seededWriteStore();
-        await expectLater(
-          () => writeServiceOver(store).createProject(
-            bob,
-            Project()
-              ..workspaceId.set('1')
-              ..name.set('Sneaky'),
-          ),
-          throwsA(isA<TomEndpointHandlerException>()),
-        );
-        expect(store.projects, isEmpty);
-      },
-    );
+    test('a project-only editor may not create a sibling workspace project', () async {
+      // bob is shared `editor` on project 1, but holds no role on workspace 1,
+      // so he cannot create a new project there.
+      final store = seededWriteStore();
+      await expectLater(
+        () => writeServiceOver(store).createProject(
+          bob,
+          Project()
+            ..workspaceId.set('1')
+            ..name.set('Sneaky'),
+        ),
+        throwsA(isA<TomEndpointHandlerException>()),
+      );
+      expect(store.projects, isEmpty);
+    });
   });
 
   group('createWorkspace ownership (scoped-entity create)', () {
@@ -708,9 +696,8 @@ void main() {
     // integration script), so these tests assert the creator↔owner wiring.
     test('persists the workspace with the creator as its owner', () async {
       final store = seededWriteStore();
-      final created = await writeServiceOver(
-        store,
-      ).createWorkspace(dave, Workspace()..name.set('Dave\'s space'));
+      final created = await writeServiceOver(store)
+          .createWorkspace(dave, Workspace()..name.set('Dave\'s space'));
 
       expect(created.name.get(), 'Dave\'s space');
       expect(created.id.get(), isNotEmpty); // surrogate key assigned

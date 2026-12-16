@@ -8,11 +8,16 @@ version: 0.1.0
 publish_to: none
 
 environment:
-  sdk: ^3.10.0
+  # tom_core_native_crypto (boring 0.6) needs Dart 3.13.3.
+  sdk: ^3.13.3
 
 dependencies:
   tom_core_server:
     path: ../../tom_core_server
+  # Native Argon2id (libsodium) and RS256 (BoringSSL) behind tom_crypto; the
+  # build hooks that ship them make `dart build cli` the way to compile.
+  tom_core_native_crypto:
+    path: ../../../core_extension/tom_core_native_crypto
   tom_core_kernel:
     path: ../../tom_core_kernel
   advanced_todo_contracts:

@@ -1,9 +1,11 @@
 # syntax=docker/dockerfile:1.4
 #
 # Production image of one advanced-sample server: an AOT-compiled executable
-# on a scratch base holding only the Dart runtime's shared libraries, the
-# certificate bundle, and the package's assets/, database_migrations/ and
-# openapi/ — the files the boot reads relative to its working directory.
+# with the native libraries its build hooks bundle (libsodium and BoringSSL,
+# for the auth and app servers' tom_core_native_crypto), on a scratch base
+# holding only the Dart runtime's shared libraries, the certificate bundle,
+# and the package's assets/, database_migrations/ and openapi/ — the files the
+# boot reads relative to its working directory.
 #
 # One Dockerfile builds all three servers; the build arguments name the
 # package and its entry point:
@@ -15,30 +17,43 @@
 #
 # The build context is the `tom_ai` directory, because the servers depend on
 # their framework by path (tom_core_kernel, tom_core_server, the reflection
-# generator, tom_core_openapi). Dockerfile.dockerignore beside this file admits
+# generator, tom_core_openapi, tom_core_native_crypto). Dockerfile.dockerignore beside this file admits
 # only those packages, so the context stays small.
 #
 # The reflection seed (`bin/*.reflection.dart`) is committed and compiled in;
 # nothing is generated during the build.
 
-ARG DART_VERSION=3.12
+# tom_core_native_crypto's BoringSSL binding (boring 0.6) needs Dart 3.13.3.
+ARG DART_VERSION=3.13
 
 FROM dart:${DART_VERSION} AS build
 ARG PACKAGE
 ARG ENTRY
+# libsodium is compiled from its bundled source by the sodium package's build
+# hook (configure and make); BoringSSL is downloaded prebuilt by boring's.
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends build-essential \
+ && rm -rf /var/lib/apt/lists/*
 WORKDIR /src
 COPY . .
 WORKDIR /src/core/tom_core_samples/${PACKAGE}
 RUN dart pub get
-RUN mkdir -p /out/app \
- && dart compile exe "${ENTRY}" -o /out/app/server \
+# `dart build cli`, not `dart compile exe`: the latter refuses packages with
+# build hooks. The bundle is bin/<entry name> beside lib/ with the native
+# libraries, which the executable loads from ../lib; it is copied whole and
+# the executable renamed to the one name the entry point names.
+RUN dart build cli -t "${ENTRY}" -o /out/build \
+ && mkdir -p /out/app \
+ && cp -r /out/build/bundle/. /out/app/ \
+ && mv "/out/app/bin/$(basename "${ENTRY}" .dart)" /out/app/bin/server \
  && cp -r assets database_migrations /out/app/ \
  && if [ -d openapi ]; then cp -r openapi /out/app/; fi \
  && mkdir -p /out/app/data
 
 FROM scratch
 # The Dart image's /runtime holds what an AOT executable needs from the
-# system: the C library, the resolver and the CA bundle.
+# system: the C library, the resolver and the CA bundle. The bundled libsodium
+# and BoringSSL link against the C library alone.
 COPY --from=build /runtime/ /
 # Owned by the unprivileged user the container runs as, so a server that
 # writes (the ops server's mail and anchor directories) can do so under
@@ -46,4 +61,4 @@ COPY --from=build /runtime/ /
 COPY --from=build --chown=65532:65532 /out/app /app
 WORKDIR /app
 USER 65532:65532
-ENTRYPOINT ["/app/server"]
+ENTRYPOINT ["/app/bin/server"]

@@ -50,6 +50,7 @@ export 'src/tomserver/authentication/oauth_provider.dart';
 export 'src/tomserver/authentication/oauth_state_sql.dart';
 export 'src/tomserver/authentication/oauth_tokens.dart';
 export 'src/tomserver/authentication/passkey_sign_in.dart';
+export 'src/tomserver/authentication/password_peppers.dart';
 export 'src/tomserver/authentication/saml_endpoints.dart';
 export 'src/tomserver/authentication/saml_flow.dart';
 export 'src/tomserver/authentication/saml_provider.dart';

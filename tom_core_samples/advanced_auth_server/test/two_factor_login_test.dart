@@ -325,9 +325,8 @@ void main() {
       'attempts are exhausted, and the last refusal offers no retry token',
       () async {
         final service = _service();
-        var token = (await service.login(
-          _login('dave', 'dave-pass'),
-        )).authzToken;
+        var token = (await service.login(_login('dave', 'dave-pass')))
+            .authzToken;
 
         final failures = <TomLoginException>[];
         for (

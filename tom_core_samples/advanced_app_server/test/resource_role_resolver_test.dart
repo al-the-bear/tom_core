@@ -168,30 +168,27 @@ void main() {
       },
     );
 
-    test(
-      'a share on a project covers its lists and items (descendants)',
-      () async {
-        final resolver = buildResolver();
-        // The share targets project 1; the resolver walks the item's ancestry up
-        // to that project and grants the shared role.
-        expect(
-          await resolver.resolveRole(
-            userId: bob,
-            resourceType: AppResourceTypes.item,
-            resourceId: 1,
-          ),
-          ProjectRole.editor,
-        );
-        expect(
-          await resolver.resolveRole(
-            userId: carol,
-            resourceType: AppResourceTypes.list,
-            resourceId: 2,
-          ),
-          ProjectRole.viewer,
-        );
-      },
-    );
+    test('a share on a project covers its lists and items (descendants)', () async {
+      final resolver = buildResolver();
+      // The share targets project 1; the resolver walks the item's ancestry up
+      // to that project and grants the shared role.
+      expect(
+        await resolver.resolveRole(
+          userId: bob,
+          resourceType: AppResourceTypes.item,
+          resourceId: 1,
+        ),
+        ProjectRole.editor,
+      );
+      expect(
+        await resolver.resolveRole(
+          userId: carol,
+          resourceType: AppResourceTypes.list,
+          resourceId: 2,
+        ),
+        ProjectRole.viewer,
+      );
+    });
 
     test('a share does not flow upward to an ancestor', () async {
       // A share on item 1 only — it must NOT grant access to the parent project.

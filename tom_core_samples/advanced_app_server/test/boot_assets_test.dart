@@ -142,12 +142,10 @@ void main() {
       // root every hierarchy contains — has none. Add `config-resources_prod.
       // yaml` and this test says so.
       expect(
-        File(
-          'assets/config-resources_${environmentProd.env}.yaml',
-        ).existsSync(),
+        File('assets/config-resources_${environmentProd.env}.yaml')
+            .existsSync(),
         isFalse,
-        reason:
-            'the boot loads overlays optionally because this one does not exist',
+        reason: 'the boot loads overlays optionally because this one does not exist',
       );
     });
 

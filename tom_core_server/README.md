@@ -1,6 +1,6 @@
 # tom_core_server
 
-Published on pub.dev as [`tom_core_server` 1.14.0](https://pub.dev/packages/tom_core_server).
+Published on pub.dev as [`tom_core_server` 1.15.0](https://pub.dev/packages/tom_core_server).
 
 > **Attribution.** The Tom Framework is developed by Peter Nicolai Alexis Kyaw.
 > These packages are BSD-3-Clause licensed and published on pub.dev.
@@ -99,7 +99,7 @@ Add it from pub.dev:
 
 ```yaml
 dependencies:
-  tom_core_server: ^1.14.0
+  tom_core_server: ^1.15.0
 ```
 
 Then import the single barrel — it re-exports `tom_core_kernel`,

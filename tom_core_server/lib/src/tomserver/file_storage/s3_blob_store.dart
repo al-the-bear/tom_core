@@ -85,6 +85,8 @@ class TomS3BlobStore extends TomBlobStore {
        _client = client ?? TomResilientClient(http.Client()),
        _ownsClient = client == null {
     if ((credentials == null) == (credentialsSource == null)) {
+      // throws-outside-family: programmer error — the constructor takes
+      // exactly one of credentials and credentialsSource.
       throw ArgumentError(
         'TomS3BlobStore needs either credentials or a credentialsSource',
       );
@@ -608,6 +610,8 @@ class TomS3BlobStore extends TomBlobStore {
     String mediaType = TomStoredBlob.defaultMediaType,
   }) async {
     if ((ifMatch == null) == !ifAbsent) {
+      // throws-outside-family: programmer error — a conditional write names
+      // exactly one condition.
       throw ArgumentError('putConditional needs ifMatch or ifAbsent');
     }
     TomBlobStore.validateKey(key);
