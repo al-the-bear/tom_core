@@ -54,15 +54,15 @@ literals by rule).
 
 ```yaml
 dev_dependencies:
-  tom_text_testing:
-    path: ../../core/tom_text_testing # relative to the package
+  tom_resource_testing:
+    path: ../../core/tom_resource_testing # relative to the package; not on pub.dev
 ```
 
 `test/i18n_coverage_test.dart`, one test:
 
 ```dart
 import 'package:test/test.dart'; // flutter_test in a Flutter package
-import 'package:tom_text_testing/tom_text_testing.dart';
+import 'package:tom_resource_testing/tom_resource_testing.dart';
 
 void main() {
   test('texts and code agree', () => expectTextCoverage('my_package'));
