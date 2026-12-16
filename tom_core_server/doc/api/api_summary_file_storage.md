@@ -19,6 +19,7 @@ named registry that selects one from configuration.
   - [TomBlobManifestRow](#tomblobmanifestrow)
   - [TomBlobChunkRow](#tomblobchunkrow)
   - [TomS3BlobStore](#toms3blobstore)
+  - [TomConditionalObjectStore](#tomconditionalobjectstore)
   - [TomBlobStoreBackend](#tomblobstorebackend)
   - [The four built-in backends](#the-four-built-in-backends)
   - [TomBlobStoreBackendFactory](#tomblobstorebackendfactory)
@@ -44,6 +45,7 @@ Source: `lib/src/tomserver/file_storage/blob_store.dart`,
 `lib/src/tomserver/file_storage/database_blob_store.dart`,
 `lib/src/tomserver/file_storage/database_blob_sql.dart`,
 `lib/src/tomserver/file_storage/s3_blob_store.dart`,
+`lib/src/tomserver/file_storage/conditional_object_store.dart`,
 `lib/src/tomserver/file_storage/blob_store_backends.dart`,
 `lib/src/tomserver/file_storage/blob_store_registry.dart`,
 `lib/src/tomserver/file_storage/blob_ledger.dart`,
@@ -148,6 +150,9 @@ TomBlobStore  (abstract)
     ├── TomDatabaseBlobStore
     ├── TomS3BlobStore
     └── TomDeduplicatingBlobStore
+
+TomConditionalObjectStore  (interface)
+    implemented by TomMemoryBlobStore, TomS3BlobStore
 
 TomBlobLedger  (abstract)
     ├── TomMemoryBlobLedger
@@ -437,6 +442,7 @@ the only backend that can accidentally share a buffer with a caller, in either
 direction — so it is the only one that copies on purpose, in both.
 
 - **Extends:** `TomBlobStore`
+- **Implements:** `TomConditionalObjectStore`
 
 #### Constructors
 
@@ -458,6 +464,8 @@ TomMemoryBlobStore()
 | ------ | --------- | ----------- |
 | `textOf` | `String textOf(String key)` | The stored bytes for `key` decoded as UTF-8 text (malformed input allowed), for tests that assert on content. Validates the key like the contract's own methods do — so a test that mistypes one is told it mistyped one — and throws `storage.blob.not_found` when the key holds nothing. |
 | `clear` | `void clear()` | Forgets everything, for a test that reuses one store across cases. |
+| `getVersioned` | `Future<({Uint8List bytes, String etag})?> getVersioned(String key)` | *(TomConditionalObjectStore)* The blob, copied, with its version — a fresh one after every write of the key; `null` when absent. |
+| `putConditional` | `Future<String> putConditional(String key, List<int> bytes, {String? ifMatch, bool ifAbsent = false, String mediaType})` | *(TomConditionalObjectStore)* Writes only while the key is at version `ifMatch` or absent (`ifAbsent`; exactly one, else `ArgumentError`); answers the new version. A lost race is `storage.memory.precondition_failed`. |
 | `doPut` | `Future<TomStoredBlob> doPut({required String key, required Stream<List<int>> bytes, String mediaType = TomStoredBlob.defaultMediaType, String? fileName})` | *(override)* Drains the stream fully before either map is touched, so a stream that throws half way leaves no half-written blob. Copies each chunk as it arrives rather than retaining it, so a producer reusing one scratch buffer stores what it streamed. |
 | `doGet` | `Stream<List<int>> doGet(String key)` | *(override)* Yields the buffered bytes as one chunk, copied so the reader owns it; throws `storage.blob.not_found` when absent. |
 | `doGetRange` | `Stream<List<int>> doGetRange(String key, TomBlobRange range)` | *(override)* A `sublist`, copied like a whole read. The inherited default would read the whole blob and discard the prefix; here the whole blob is already a list. |
@@ -657,6 +665,7 @@ size rather than by the object size, and a failure aborts the upload so a
 half-sent object never becomes readable.
 
 - **Extends:** `TomBlobStore`
+- **Implements:** `TomConditionalObjectStore`
 
 #### Constructors
 
@@ -742,13 +751,36 @@ render it unawares.
 | `doDescribe` | `Future<TomStoredBlob?> doDescribe(String key)` | *(override)* A signed `HEAD`, mapping `content-type`, `content-length`, `last-modified` and `x-amz-meta-filename` into the descriptor; `null` on `404`. |
 | `doDelete` | `Future<bool> doDelete(String key)` | *(override)* Probes with `doExists` first, because S3 answers `204` to a delete whether or not the object was there, then sends the signed `DELETE`. The two calls make the answer a recent observation rather than a fact — see `TomBlobStore.delete`. There is nothing to close the window with: `DeleteObject` takes no `If-Match`, and a versioned bucket's delete marker answers which version went rather than whether anything was there. |
 | `doCopy` | `Future<TomStoredBlob> doCopy(String fromKey, String toKey)` | *(override)* `CopyObject` — a signed `PUT` at the destination naming the source in `x-amz-copy-source`, with no body, so the object never leaves the store. The header value is `/<bucket>/<prefixed key>` with each segment URI-encoded, since it carries a path and a character legal in a key but reserved in a path would otherwise name a different object; the bucket is always in it whatever `pathStyle` puts in the URL, because the header is addressed against the service rather than the request's host. The returned descriptor is the source's under the new key: S3's copy response carries no size, so re-describing would be a second round trip for what is already known. `doMove` is not overridden — S3 has no rename, so the inherited copy-then-delete is the right one. |
-| `getVersioned` | `Future<({Uint8List bytes, String etag})?> getVersioned(String key)` | The object with its `ETag`, `null` when it does not exist: the read half of a conditional update. |
-| `putConditional` | `Future<String> putConditional(String key, List<int> bytes, {String? ifMatch, bool ifAbsent = false, String mediaType})` | A single signed `PUT` with `If-Match: <ifMatch>` or `If-None-Match: *` (exactly one, else `ArgumentError`); answers the new `ETag`. A store that refuses the precondition (`412`, or `409` for a concurrent conditional write) is `storage.s3.precondition_failed`, so of two writers starting from the same `ETag` only one wins. Amazon S3, MinIO and Google Cloud Storage's XML API honour both headers. |
+| `getVersioned` | `Future<({Uint8List bytes, String etag})?> getVersioned(String key)` | *(TomConditionalObjectStore)* The object with its `ETag`, `null` when it does not exist: the read half of a conditional update. |
+| `putConditional` | `Future<String> putConditional(String key, List<int> bytes, {String? ifMatch, bool ifAbsent = false, String mediaType})` | *(TomConditionalObjectStore)* A single signed `PUT` with `If-Match: <ifMatch>` or `If-None-Match: *` (exactly one, else `ArgumentError`); answers the new `ETag`. A store that refuses the precondition (`412`, or `409` for a concurrent conditional write) is `storage.s3.precondition_failed`, so of two writers starting from the same `ETag` only one wins. Amazon S3, MinIO and Google Cloud Storage's XML API honour both headers. |
 | `listKeys` | `Future<List<String>> listKeys(String prefix)` | Every key at or below `prefix` as a path segment (paginated `ListObjectsV2`; `a/b` lists `a/b` and `a/b/...`, never `a/bc`; no trailing `/`), with `keyPrefix` removed. |
 | `bucketVersioning` | `Future<String?> bucketVersioning()` | The bucket's versioning status (`Enabled`, `Suspended`), `null` when it was never switched on. |
 | `checkBucket` | `Future<void> checkBucket()` | Asks for the bucket's location: `storage.s3.no_such_bucket` (404), `storage.s3.access_denied` (403), else `storage.s3.request_failed`. Meant for a start-up check that names what is wrong. |
 | `close` | `Future<void> close()` | *(override)* Closes the HTTP client, but only the one this store created. |
 | `toString` | `String toString()` | *(override)* Renders `TomS3BlobStore(<bucket> at <endpoint>)`. |
+
+### TomConditionalObjectStore
+
+An object store that reads an object with its version and writes it only if it
+is still that version — the compare-and-swap that shared state over object
+storage is updated with (the clock setting of `TomObjectClockSettingStore`, for
+one). Implemented by `TomS3BlobStore` (the object's `ETag`) and
+`TomMemoryBlobStore` (a version per write).
+
+- **Kind:** abstract interface class
+
+#### Methods
+
+| Method | Signature | Description |
+| ------ | --------- | ----------- |
+| `getVersioned` | `Future<({Uint8List bytes, String etag})?> getVersioned(String key)` | The object with its version, `null` when it does not exist. |
+| `putConditional` | `Future<String> putConditional(String key, List<int> bytes, {String? ifMatch, bool ifAbsent = false, String mediaType})` | Writes only while the object is at version `ifMatch`, or absent (`ifAbsent`); answers the new version. A lost race is a `TomStorageException` whose key ends in `.precondition_failed`. |
+
+#### Static Methods
+
+| Method | Signature | Description |
+| ------ | --------- | ----------- |
+| `isLostRace` | `static bool isLostRace(Object error)` | Whether `error` is a write that lost to another writer's. |
 
 ### TomBlobStoreBackend
 

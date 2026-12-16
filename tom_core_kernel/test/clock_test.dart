@@ -28,6 +28,29 @@ class _Boom extends TomCommand {
   Future<Object?> execute() async => throw StateError('boom');
 }
 
+/// A store that writes only asynchronously, as object storage does.
+class _AsyncOnlyStore extends TomClockSettingStore {
+  TomClockSetting? stored;
+  int writes = 0;
+
+  @override
+  TomClockSetting? read() => stored;
+
+  @override
+  TomClockSetting? update(
+    TomClockSetting? Function(TomClockSetting? current) change,
+  ) => throw TomClockException.asynchronousStore('a test store');
+
+  @override
+  Future<TomClockSetting?> updateAsync(
+    TomClockSetting? Function(TomClockSetting? current) change,
+  ) async {
+    await Future<void>.delayed(Duration.zero);
+    writes++;
+    return stored = change(stored);
+  }
+}
+
 final _t0 = DateTime.utc(2030, 3, 1, 8);
 
 void main() {
@@ -208,6 +231,58 @@ void main() {
         ),
       );
     });
+  });
+
+  group('the asynchronous operations', () {
+    test(
+      'CLK-15: setAsync, advanceAsync, freezeAsync, resumeAsync and '
+      'resetAsync work on a synchronous store as their synchronous twins',
+      () async {
+        await clock.setAsync(DateTime.utc(2031), frozen: true);
+        expect(clock.now(), DateTime.utc(2031));
+        await clock.advanceAsync(const Duration(hours: 2));
+        expect(clock.now(), DateTime.utc(2031, 1, 1, 2));
+        await clock.resumeAsync();
+        actual.time = actual.time.add(const Duration(seconds: 3));
+        expect(clock.now(), DateTime.utc(2031, 1, 1, 2, 0, 3));
+        await clock.freezeAsync();
+        expect(clock.setting!.frozen, isTrue);
+        await clock.resetAsync();
+        expect(clock.now(), actual.time);
+      },
+    );
+
+    test(
+      'CLK-16: a store that writes only asynchronously is changed through '
+      'the async operations; the synchronous ones say why they cannot',
+      () async {
+        final store = _AsyncOnlyStore();
+        final asyncClock = TomControllableClock(
+          store: store,
+          enabled: true,
+          actual: actual,
+          refreshEvery: Duration.zero,
+        );
+        expect(
+          () => asyncClock.set(DateTime.utc(2031)),
+          throwsA(
+            isA<TomClockException>().having(
+              (e) => e.key,
+              'key',
+              'clock.error.asynchronous_store',
+            ),
+          ),
+        );
+        await asyncClock.setAsync(DateTime.utc(2031), frozen: true);
+        await asyncClock.advanceAsync(const Duration(days: 1));
+        expect(asyncClock.now(), DateTime.utc(2031, 1, 2));
+        expect(store.writes, 2);
+        expect(
+          () => asyncClock.advanceAsync(const Duration(seconds: -1)),
+          throwsA(isA<TomClockException>()),
+        );
+      },
+    );
   });
 
   group('TomFileClockSettingStore', () {

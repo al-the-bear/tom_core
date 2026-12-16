@@ -44,9 +44,10 @@ import 'package:tom_core_cloud_credentials/tom_core_cloud_credentials.dart';
 import 'package:tom_core_kernel/tom_core_kernel.dart';
 
 import 'blob_store.dart';
+import 'conditional_object_store.dart';
 
 /// A blob store over an S3-compatible object store.
-class TomS3BlobStore extends TomBlobStore {
+class TomS3BlobStore extends TomBlobStore implements TomConditionalObjectStore {
   /// Creates a store for [bucket] at [endpoint].
   ///
   /// [endpoint] is the service root without the bucket — `https://s3.eu-central-1
@@ -583,6 +584,7 @@ class TomS3BlobStore extends TomBlobStore {
 
   /// The bytes of [key] with its `ETag`, or `null` when there is no object
   /// at [key]: what [putConditional] compares against.
+  @override
   Future<({Uint8List bytes, String etag})?> getVersioned(String key) async {
     final response = await _send(
       method: 'GET',
@@ -602,6 +604,7 @@ class TomS3BlobStore extends TomBlobStore {
   /// `409 ConditionalRequestConflict` while another conditional write is in
   /// flight). Meant for small objects (an index, a manifest): the body is
   /// sent whole.
+  @override
   Future<String> putConditional(
     String key,
     List<int> bytes, {

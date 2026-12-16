@@ -1,3 +1,28 @@
+## 1.19.0
+
+### Added
+
+- **The clock setting in object storage**: the configuration key
+  `testClockObject` (`<store>:<key>`, or `<key>` in the default blob store)
+  keeps the test clock's setting in one object of object storage instead of the
+  clock file, for the nodes of a test installation that share no volume.
+  `TomServerClock.install` puts the clock over `TomObjectClockSettingStore`
+  (`TomServerClock.objectStore`): reads answer the setting read last, refreshed
+  in the background at most once a second; the clock is changed through its
+  `setAsync`, `advanceAsync`, `freezeAsync`, `resumeAsync` and `resetAsync`,
+  each a conditional put retried on a lost race, so two nodes advancing at once
+  both advance. Without test support the object is looked for once a minute and
+  reported as a clock file is. A blob store that cannot write conditionally is
+  refused with `storage.clock_object.not_conditional`.
+- **`TomConditionalObjectStore`**: `getVersioned` and `putConditional` as an
+  interface, implemented by `TomS3BlobStore` and now by `TomMemoryBlobStore`
+  (a version per write; a lost race is `storage.memory.precondition_failed`).
+  `isLostRace` tells a lost race of either from another failure.
+
+### Fixed
+
+- `TomMemoryBlobStore.clear` also forgets the versions it handed out.
+
 ## 1.18.0
 
 ### Added

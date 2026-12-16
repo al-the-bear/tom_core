@@ -1,3 +1,13 @@
+## 1.19.0
+
+### Added
+
+- **Asynchronous clock changes**: `TomControllableClock.setAsync`,
+  `advanceAsync`, `freezeAsync`, `resumeAsync` and `resetAsync` write through
+  `TomClockSettingStore.updateAsync`, which by default calls `update`. A store
+  that writes only asynchronously — a setting kept in object storage — refuses
+  the synchronous changes with `clock.error.asynchronous_store`.
+
 ## 1.18.1
 
 ### Changed

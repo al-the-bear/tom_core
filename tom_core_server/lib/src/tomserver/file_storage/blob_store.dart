@@ -66,6 +66,7 @@ import 'package:crypto/crypto.dart';
 import 'package:tom_core_kernel/tom_core_kernel.dart';
 
 import '../little_things/server_exception.dart';
+import 'conditional_object_store.dart';
 
 /// The base error for every file-storage failure.
 ///
@@ -1030,12 +1031,20 @@ abstract class TomBlobStore {
 /// what [get] yields is the reader's own, and what [put] is streamed is copied
 /// before the next chunk is asked for. [TomBlobStore] requires both of every
 /// backend; they are noted here because here they are a choice.
-class TomMemoryBlobStore extends TomBlobStore {
+class TomMemoryBlobStore extends TomBlobStore
+    implements TomConditionalObjectStore {
   /// Creates an empty in-memory store.
   TomMemoryBlobStore();
 
   final Map<String, Uint8List> _content = {};
   final Map<String, TomStoredBlob> _descriptors = {};
+
+  /// Each held key's version, new on every write — what [getVersioned]
+  /// answers and [putConditional] compares against.
+  final Map<String, String> _etags = {};
+  int _generation = 0;
+
+  String _newEtag(String key) => _etags[key] = '"${++_generation}"';
 
   /// The keys currently held, in insertion order.
   Iterable<String> get keys => _content.keys;
@@ -1057,6 +1066,7 @@ class TomMemoryBlobStore extends TomBlobStore {
   void clear() {
     _content.clear();
     _descriptors.clear();
+    _etags.clear();
   }
 
   @override
@@ -1091,6 +1101,7 @@ class TomMemoryBlobStore extends TomBlobStore {
     );
     _content[key] = content;
     _descriptors[key] = descriptor;
+    _newEtag(key);
     return descriptor;
   }
 
@@ -1141,7 +1152,53 @@ class TomMemoryBlobStore extends TomBlobStore {
     );
     _content[toKey] = copied;
     _descriptors[toKey] = descriptor;
+    _newEtag(toKey);
     return descriptor;
+  }
+
+  /// The bytes of [key] with its version, or `null` when there is none.
+  @override
+  Future<({Uint8List bytes, String etag})?> getVersioned(String key) async {
+    final bytes = _content[TomBlobStore.validateKey(key)];
+    if (bytes == null) return null;
+    return (bytes: Uint8List.fromList(bytes), etag: _etags[key]!);
+  }
+
+  /// Writes [bytes] at [key] only if it is still the version [ifMatch]
+  /// names, or with [ifAbsent] only if there is none; the loser of a race
+  /// gets `storage.memory.precondition_failed`, as S3's `412`.
+  @override
+  Future<String> putConditional(
+    String key,
+    List<int> bytes, {
+    String? ifMatch,
+    bool ifAbsent = false,
+    String mediaType = TomStoredBlob.defaultMediaType,
+  }) async {
+    if ((ifMatch == null) == !ifAbsent) {
+      // throws-outside-family: programmer error — a conditional write names
+      // exactly one condition.
+      throw ArgumentError('putConditional needs ifMatch or ifAbsent');
+    }
+    TomBlobStore.validateKey(key);
+    final present = _content.containsKey(key);
+    if (ifAbsent ? present : (!present || _etags[key] != ifMatch)) {
+      throw TomStorageException(
+        'storage.memory.precondition_failed',
+        'The object changed since it was read.',
+        parameters: {'key': key},
+      );
+    }
+    final content = Uint8List.fromList(bytes);
+    _content[key] = content;
+    _descriptors[key] = TomStoredBlob(
+      key: key,
+      mediaType: mediaType,
+      byteCount: content.length,
+      storedAt: tomNow(),
+      digest: TomBlobDigest.of(content),
+    );
+    return _newEtag(key);
   }
 
   @override

@@ -19,9 +19,9 @@ the store only where the installation enables test support. The clock file,
 | ---- | -------------- |
 | `TomControllableClock` | A `TomClock` that can be set (frozen or running), advanced, frozen, resumed and reset; never back between resets; the actual time where test support is off, reporting a stored setting to `onIgnoredSetting` once |
 | `TomClockSetting` | What the clock was set to: the time it answered (`at`), the actual time then (`setAt`), and whether it stands still (`frozen`); JSON for the clock file |
-| `TomClockSettingStore` | Where the setting is kept: `read`, and `update` as one step |
+| `TomClockSettingStore` | Where the setting is kept: `read`, and `update` / `updateAsync` as one step |
 | `TomMemoryClockSettingStore` | The setting in this isolate |
-| `TomClockException` | `clock.error.not_enabled`, `clock.error.backwards`, `clock.error.malformed_setting` |
+| `TomClockException` | `clock.error.not_enabled`, `clock.error.backwards`, `clock.error.asynchronous_store`, `clock.error.malformed_setting` |
 | `TomFileClockSettingStore` | The clock file, shared by the nodes of a test installation (`tom_core_kernel_io.dart`) |
 
 ## Quick start

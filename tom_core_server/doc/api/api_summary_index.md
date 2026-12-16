@@ -613,6 +613,7 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | `TomDirectoryBlobStore` | class | Blob store over a local directory tree. |
 | `TomDatabaseBlobStore` | class | Blob store over a manifest and chunk table pair. |
 | `TomS3BlobStore` | class | Blob store over an S3-compatible object store. |
+| `TomConditionalObjectStore` | abstract interface class | An object read with its version and written only while it is still that version; implemented by the S3 and memory stores. |
 | `TomBlobStoreInfo` | class | The process-wide registry of named, configured stores. |
 | `TomBlobStoreBackend` | abstract class | One backend: its settings as fields, and the store they build. |
 | `TomMemoryBlobStoreBackend` / `TomDirectoryBlobStoreBackend` / `TomDatabaseBlobStoreBackend` / `TomS3BlobStoreBackend` | class | The four built-in backends, registered as `memory`, `directory`, `database` and `s3`. |
@@ -1027,7 +1028,8 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | `TomMutualTlsException` | class | The `mutualTls` settings cannot be applied, or a path that requires a client certificate was reached without one (extends `TomServerException`). |
 | `noopHandler` | function | A handler returning a fixed status. |
 | `TomGracefulShutdown` | class | What the server does between SIGTERM and exiting: readiness off, new requests refused, work in flight finished, leases released, pools closed. |
-| `TomServerClock` | abstract final class | The framework's clock in a server: a `TomControllableClock` over the clock file, honoured only with `testSupport`; the alert and audit entry for a clock file found without it. |
+| `TomServerClock` | abstract final class | The framework's clock in a server: a `TomControllableClock` over the clock file or a clock object in object storage, honoured only with `testSupport`; the alert and audit entry for a clock setting found without it. |
+| `TomObjectClockSettingStore` | class | The clock setting in one object of object storage, written by conditional puts. |
 | `tomProbePaths` | constant | `health` and `ready`, the paths a draining server keeps answering. |
 
 ### Sync (`lib/src/tomserver/sync/`)
@@ -1475,6 +1477,7 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | `TomColumnWriteDecision` | Object Persistence |
 | `TomComponentReference` | Endpoints |
 | `TomCompositeKey` | Object Persistence |
+| `TomConditionalObjectStore` | File Storage |
 | `TomConfig` | Configuration |
 | `TomConfigurationException` | Configuration |
 | `TomConnectionFactory` | Datasources |
@@ -1809,6 +1812,7 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | `TomOAuthTokenGrant` | Authentication |
 | `TomOAuthTokenStore` | Authentication |
 | `TomOAuthTokenTransport` | Authentication |
+| `TomObjectClockSettingStore` | Server |
 | `TomOpenApiServer` | Endpoints |
 | `TomOpenApiService` | Endpoints |
 | `TomOperator` | Datasources |

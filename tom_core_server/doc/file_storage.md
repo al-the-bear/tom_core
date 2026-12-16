@@ -82,6 +82,7 @@ without the second; the second is built entirely on the first.
 | `defaultBlobManifestTable` / `defaultBlobChunkTable` | const String | The default names of those two tables — `tom_blob` and `tom_blob_chunk` |
 | `TomBlobManifestRow` / `TomBlobChunkRow` | class | The reflected row types the database backend's result mapper materialises |
 | `TomS3BlobStore` | class | Any S3-compatible object store, single-PUT or multipart |
+| `TomConditionalObjectStore` | abstract interface class | A store that reads an object with its version and writes it only if it is still that version — `TomS3BlobStore` and `TomMemoryBlobStore` |
 | `TomBlobStoreInfo` | class | The configured stores, by name, with a default |
 | `TomBlobStoreBackend` | abstract class | A backend: its settings as fields, and the store they build |
 | `TomMemoryBlobStoreBackend` / `TomDirectoryBlobStoreBackend` / `TomDatabaseBlobStoreBackend` / `TomS3BlobStoreBackend` | class | The four built-in backends — `memory`, `directory`, `database`, `s3` |
@@ -600,6 +601,13 @@ It is also the only backend that copies deliberately, in both directions — see
 [Who Owns a Chunk](#who-owns-a-chunk). The others store their bytes somewhere
 else and get the same property for nothing.
 
+Like the S3 store it writes conditionally (`TomConditionalObjectStore`, see
+[Shared state](#s3)): `getVersioned` answers a blob with a version that every
+write of the key changes, and `putConditional` writes only while the key is
+still at the version named (`ifMatch`) or absent (`ifAbsent`); a lost race is
+`storage.memory.precondition_failed`. A test of shared state over object
+storage runs on it.
+
 ### Directory
 
 `TomDirectoryBlobStore` maps the key onto a path under a root directory. Two
@@ -770,7 +778,10 @@ the completing request must name (`storage.s3.part_without_etag`).
 answers an object with its `ETag`, and `putConditional` writes it only when
 it is still that one (`If-Match`) or does not exist yet (`If-None-Match: *`);
 a lost race is `storage.s3.precondition_failed`, so of two processes updating
-one object from the same read only one wins. `checkBucket` names what stops a
+one object from the same read only one wins. The two operations are the
+interface `TomConditionalObjectStore`, which the memory store implements too;
+`TomConditionalObjectStore.isLostRace(error)` tells a lost race of either
+store from any other failure. `checkBucket` names what stops a
 store before its first request: a missing bucket
 (`storage.s3.no_such_bucket`) or credentials the bucket refuses
 (`storage.s3.access_denied`); `bucketVersioning` reads whether the bucket
@@ -1737,12 +1748,12 @@ results the same way.
 | `dart:async` | dart | `blob_store.dart`, `blob_store_backends.dart`, `database_blob_store.dart`, `deduplicating_blob_store.dart`, `directory_blob_store.dart`, `s3_blob_store.dart` | `Future`, `FutureOr`, `Stream`, `runZoned` for `runAs` |
 | `dart:convert` | dart | `blob_store.dart`, `database_blob_store.dart`, `directory_blob_store.dart`, `s3_blob_store.dart` | `base64`, `jsonDecode`, `jsonEncode`, `utf8` |
 | `dart:io` | dart | `blob_store_backends.dart`, `directory_blob_store.dart` | `File` / `Directory` for the directory backend |
-| `dart:typed_data` | dart | `blob_store.dart`, `s3_blob_store.dart` | `Uint8List` |
+| `dart:typed_data` | dart | `blob_store.dart`, `conditional_object_store.dart`, `s3_blob_store.dart` | `Uint8List` |
 | `crypto` | package | `blob_store.dart`, `s3_blob_store.dart` | the chunked SHA-256 behind `TomBlobDigest`; the SHA-256 of a signed S3 body; the MD5 S3 requires on a `DeleteObjects` body |
 | `http` | package | `s3_blob_store.dart` | the S3 backend's transport (injectable, so it is mockable) |
 | `path` | package | `directory_blob_store.dart` | key-to-path joining in the directory backend |
 | `tom_core_cloud_credentials` | package | `blob_store_backends.dart`, `s3_blob_store.dart` | `TomAwsV4Signer` and `TomAwsCredentials`, which sign every S3 request |
-| `tom_core_kernel` | package | 8 of 11 files | `TomServerException` by way of `TomStorageException`, `tomLog`, and the `TomAuthState` grades the C-4 gate reads; `@tomReflector` and `tomReflectionInfo`, through which a backend's settings are checked against its fields and bound onto them; `TomResilientClient`, the S3 store's default client; `TomPrincipal`, the default owner of a deduplicating store's write; `TomJobDefinition` and `TomCommand` for the reclaim job; `tomNow` / `tomSystemNow`, the clocks its time reads go through |
+| `tom_core_kernel` | package | 8 of 12 files | `TomServerException` by way of `TomStorageException`, `tomLog`, and the `TomAuthState` grades the C-4 gate reads; `@tomReflector` and `tomReflectionInfo`, through which a backend's settings are checked against its fields and bound onto them; `TomResilientClient`, the S3 store's default client; `TomPrincipal`, the default owner of a deduplicating store's write; `TomJobDefinition` and `TomCommand` for the reclaim job; `tomNow` / `tomSystemNow`, the clocks its time reads go through |
 | `uuid` | package | `database_blob_store.dart`, `deduplicating_blob_store.dart` | key generation, the database backend's upload ids, and a deduplicating store's staging and content keys |
 | [datasources](datasources.md) | module | `blob_ledger_sql.dart`, `database_blob_sql.dart`, `database_blob_store.dart` | `TomDataSource` for the database backend and the SQL ledger; `TomFrameworkTable` and `sqlInstant` for their tables |
 | [little_things](little_things.md) | module | `blob_store.dart` | `TomServerException` |

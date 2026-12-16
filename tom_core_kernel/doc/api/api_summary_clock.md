@@ -87,6 +87,11 @@ TomControllableClock({
 | `freeze` | `TomClockSetting freeze()` | Stops at the time it answers now. |
 | `resume` | `TomClockSetting resume()` | Runs on from the time it answers now. |
 | `reset` | `void reset()` | Removes the setting: the actual time again. |
+| `setAsync` | `Future<TomClockSetting> setAsync(DateTime at, {bool frozen = false})` | `set` through the store's `updateAsync`. |
+| `advanceAsync` | `Future<TomClockSetting> advanceAsync(Duration by)` | `advance` through the store's `updateAsync`. |
+| `freezeAsync` | `Future<TomClockSetting> freezeAsync()` | `freeze` through the store's `updateAsync`. |
+| `resumeAsync` | `Future<TomClockSetting> resumeAsync()` | `resume` through the store's `updateAsync`. |
+| `resetAsync` | `Future<void> resetAsync()` | `reset` through the store's `updateAsync`. |
 
 ### TomClockSetting
 
@@ -123,8 +128,8 @@ anything `toJson` did not write.
 
 ### TomClockSettingStore
 
-Where a `TomControllableClock` keeps its setting. Both operations are
-synchronous.
+Where a `TomControllableClock` keeps its setting. `read` and `update` are
+synchronous; `updateAsync` may wait.
 
 - **Extended by:** `TomMemoryClockSettingStore`, `TomFileClockSettingStore`
 
@@ -133,7 +138,8 @@ synchronous.
 | Method | Signature | Description |
 | ------ | --------- | ----------- |
 | `read` | `TomClockSetting? read()` | The setting stored, or `null`. |
-| `update` | `TomClockSetting? update(TomClockSetting? Function(TomClockSetting? current) change)` | Replaces the setting by what `change` makes of it (`null` removes it), as one step; returns what was stored. |
+| `update` | `TomClockSetting? update(TomClockSetting? Function(TomClockSetting? current) change)` | Replaces the setting by what `change` makes of it (`null` removes it), as one step; returns what was stored. A store that writes only asynchronously throws `clock.error.asynchronous_store`. |
+| `updateAsync` | `Future<TomClockSetting?> updateAsync(TomClockSetting? Function(TomClockSetting? current) change)` | The same, possibly waiting; by default `update`. |
 
 ### TomMemoryClockSettingStore
 
@@ -170,7 +176,8 @@ TomFileClockSettingStore(String path)
 ### TomClockException
 
 A failure of a `TomControllableClock`: `clock.error.not_enabled`,
-`clock.error.backwards`, `clock.error.malformed_setting`.
+`clock.error.backwards`, `clock.error.asynchronous_store`,
+`clock.error.malformed_setting`.
 
 - **Extends:** `TomException`
 
@@ -183,7 +190,13 @@ TomClockException(
   Map<String, Object?>? parameters,
   Object? rootException,
 })
+
+TomClockException.asynchronousStore(String store)
 ```
+
+`asynchronousStore` is `clock.error.asynchronous_store`, what a store that
+writes only asynchronously throws from `update`; `store` names where the
+setting is kept.
 
 ## Global Functions and Constants
 

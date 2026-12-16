@@ -18,6 +18,7 @@ service.
   - [TomEndpointCredentials](#tomendpointcredentials)
   - [TomGracefulShutdown](#tomgracefulshutdown)
   - [TomServerClock](#tomserverclock)
+  - [TomObjectClockSettingStore](#tomobjectclocksettingstore)
   - [TomRequestIdPolicy](#tomrequestidpolicy)
   - [TomRequestIdException](#tomrequestidexception)
   - [TomSecurityHeaders](#tomsecurityheaders)
@@ -37,7 +38,8 @@ Sources: `lib/src/tomserver/server/server.dart`,
 `lib/src/tomserver/server/request_ids.dart`,
 `lib/src/tomserver/server/security_headers.dart`,
 `lib/src/tomserver/server/mutual_tls.dart`,
-`lib/src/tomserver/server/server_clock.dart`.
+`lib/src/tomserver/server/server_clock.dart`,
+`lib/src/tomserver/server/object_clock_setting_store.dart`.
 
 `TomServer` is built from a `TomBaseServerConfiguration`. Its `start` method
 first applies the `httpClient` configuration key to the framework's outgoing
@@ -133,6 +135,7 @@ TomServer                (standalone)
 TomEndpointCredentials   (abstract final, statics only)
 TomGracefulShutdown      (standalone)
 TomServerClock           (abstract final, statics only)
+TomObjectClockSettingStore (extends TomClockSettingStore, kernel)
 TomRequestIdPolicy       (final, standalone)
 TomSecurityHeaders       (final, standalone)
 TomMutualTls             (final, standalone)
@@ -308,8 +311,51 @@ the application installed a clock of its own.
 
 | Method | Signature | Description |
 | ------ | --------- | ----------- |
-| `install` | `static TomControllableClock install(TomBaseServerConfiguration configuration)` | Builds a `TomControllableClock` over the clock file `testClockFile`, enabled by `testSupport`, installs it as `TomClock.current` and returns it. |
-| `reportIgnoredSetting` | `static void reportIgnoredSetting(TomClockSetting setting, String path)` | The operations alert (an error in the log, the counter `tom_test_clock_ignored`) and the audit entry (a failed `execute` on `auditTarget` by the system, written after the time read) for a clock file found where test support is off. |
+| `install` | `static TomControllableClock install(TomBaseServerConfiguration configuration)` | Builds a `TomControllableClock` over the clock file `testClockFile` — or over the object `testClockObject` names (`objectStore`, its copy refreshed every second with test support and every minute without) — enabled by `testSupport`, installs it as `TomClock.current` and returns it. |
+| `objectStore` | `static TomObjectClockSettingStore objectStore(String testClockObject, {Duration refreshEvery = const Duration(seconds: 1)})` | The store over `<store>:<key>` (the blob store registered as `<store>`) or `<key>` in the default store, looked up at first use; a store that is no `TomConditionalObjectStore` throws `storage.clock_object.not_conditional`. |
+| `reportIgnoredSetting` | `static void reportIgnoredSetting(TomClockSetting setting, String path)` | The operations alert (an error in the log, the counter `tom_test_clock_ignored`) and the audit entry (a failed `execute` on `auditTarget` by the system, written after the time read) for a clock setting — the file or the object at `path` — found where test support is off. |
+
+### TomObjectClockSettingStore
+
+The clock setting in one object of object storage, for a test installation
+whose nodes share no volume. `read` answers the setting read last and, once it
+is older than `refreshEvery`, reads the object again in the background; writes
+go only through `updateAsync`, a compare-and-swap with `putConditional` retried
+on a lost race, so two nodes advancing at once both advance. A reset writes
+`{"cleared": true}`.
+
+- **Extends:** `TomClockSettingStore` (tom_core_kernel)
+
+#### Constructors
+
+```dart
+TomObjectClockSettingStore({
+  required TomConditionalObjectStore Function() objects,
+  required String key,
+  Duration refreshEvery = const Duration(seconds: 1),
+  int maxAttempts = 20,
+  TomClock? actual,
+})
+```
+
+#### Properties
+
+| Property | Type | Description |
+| -------- | ---- | ----------- |
+| `key` | `String` | The object's key. |
+| `refreshEvery` | `Duration` | How old the setting read last may be before a `read` reads again. |
+| `maxAttempts` | `int` | How many times a write that lost to another writer is tried again. |
+| `actual` | `TomClock` | The actual time, for `refreshEvery` (default `TomClock.system`). |
+| `objects` | `TomConditionalObjectStore` | The object store, resolved at first use. |
+
+#### Methods
+
+| Method | Signature | Description |
+| ------ | --------- | ----------- |
+| `read` | `TomClockSetting? read()` | *(override)* The setting read last; starts a background `refresh` when it is older than `refreshEvery`. |
+| `refresh` | `Future<void> refresh()` | Reads the object now; a failure is logged once and keeps the setting read last. |
+| `update` | `TomClockSetting? update(...)` | *(override)* Throws `clock.error.asynchronous_store`. |
+| `updateAsync` | `Future<TomClockSetting?> updateAsync(TomClockSetting? Function(TomClockSetting? current) change)` | *(override)* Reads the object with its version, applies `change`, writes it back conditionally; retries a lost race up to `maxAttempts` times. |
 
 ### TomRequestIdPolicy
 

@@ -108,10 +108,20 @@ abstract class TomClockSettingStore {
   /// Replaces the stored setting by what [change] makes of it — `null`
   /// removes it — as one step: a second writer of the same store waits.
   ///
-  /// Returns what was stored.
+  /// Returns what was stored. A store that can only write asynchronously
+  /// (object storage) throws [TomClockException] `clock.error.asynchronous_store`
+  /// here; the clock's `...Async` methods write through [updateAsync].
   TomClockSetting? update(
     TomClockSetting? Function(TomClockSetting? current) change,
   );
+
+  /// [update], for a store that writes asynchronously: replaces the setting
+  /// by what [change] makes of it as one step — [change] may be called again
+  /// when another writer won — and completes with what was stored. A
+  /// synchronous store answers [update]'s result.
+  Future<TomClockSetting?> updateAsync(
+    TomClockSetting? Function(TomClockSetting? current) change,
+  ) async => update(change);
 }
 
 /// A [TomClockSettingStore] in memory: the setting of this isolate's clock.
@@ -137,7 +147,9 @@ class TomMemoryClockSettingStore extends TomClockSettingStore {
 /// - `clock.error.backwards` — a setting earlier than the time the clock
 ///   answers, or a negative advance;
 /// - `clock.error.malformed_setting` — a stored setting that is not one the
-///   clock writes.
+///   clock writes;
+/// - `clock.error.asynchronous_store` — a synchronous change through a store
+///   that writes only asynchronously; use the clock's `...Async` methods.
 class TomClockException extends TomException {
   /// A clock failure under [key].
   TomClockException(
@@ -146,6 +158,19 @@ class TomClockException extends TomException {
     super.parameters,
     super.rootException,
   });
+
+  /// `clock.error.asynchronous_store`: a synchronous change through a store
+  /// that writes only asynchronously — what such a store's
+  /// [TomClockSettingStore.update] throws.
+  /// [store] names where the setting is kept, for the message.
+  TomClockException.asynchronousStore(String store)
+    : this(
+        'clock.error.asynchronous_store',
+        'The clock setting is kept in $store, which is written '
+            'asynchronously: use the clock\'s setAsync, advanceAsync, '
+            'freezeAsync, resumeAsync and resetAsync.',
+        parameters: {'store': store},
+      );
 }
 
 /// A clock a test installation can set, freeze and advance; the actual time
@@ -251,30 +276,86 @@ class TomControllableClock extends TomClock {
   /// and [at] is before the time it answers, and `clock.error.not_enabled`
   /// when the installation does not enable test support.
   TomClockSetting set(DateTime at, {bool frozen = false}) =>
-      _change('set', (current, real) {
-        // The first setting after a reset may name any time — a test starts
-        // its clock at the fixture's date; from then on the clock only moves
-        // forward until the next reset.
-        final before = current?.timeAt(real);
-        if (before != null && at.isBefore(before)) {
-          throw TomClockException(
-            'clock.error.backwards',
-            'The clock answers ${before.toIso8601String()}; it does not move '
-                'back to ${at.toUtc().toIso8601String()} before a reset.',
-            parameters: {
-              'now': before.toIso8601String(),
-              'requested': at.toUtc().toIso8601String(),
-            },
-          );
-        }
-        return TomClockSetting(at: at, setAt: real, frozen: frozen);
-      });
+      _change('set', _setTo(at, frozen));
+
+  /// [set], through a store that writes asynchronously too (object storage):
+  /// completes once the setting is stored. On a synchronous store it is [set].
+  Future<TomClockSetting> setAsync(DateTime at, {bool frozen = false}) =>
+      _changeAsync('set', _setTo(at, frozen));
 
   /// Moves the clock forward by [by], frozen or running as it was; an
   /// unset clock is set running from the actual time plus [by].
   ///
   /// Throws [TomClockException] `clock.error.backwards` for a negative [by].
-  TomClockSetting advance(Duration by) {
+  TomClockSetting advance(Duration by) => _change('advance', _advancedBy(by));
+
+  /// [advance], completing once the setting is stored. On a store several
+  /// nodes write, two advances at once both apply.
+  Future<TomClockSetting> advanceAsync(Duration by) =>
+      _changeAsync('advance', _advancedBy(by));
+
+  /// Stops the clock at the time it answers now.
+  TomClockSetting freeze() => _change('freeze', _frozen(true));
+
+  /// [freeze], completing once the setting is stored.
+  Future<TomClockSetting> freezeAsync() =>
+      _changeAsync('freeze', _frozen(true));
+
+  /// Lets a frozen clock run on from the time it answers now.
+  TomClockSetting resume() => _change('resume', _frozen(false));
+
+  /// [resume], completing once the setting is stored.
+  Future<TomClockSetting> resumeAsync() =>
+      _changeAsync('resume', _frozen(false));
+
+  /// Removes the setting: the clock answers the actual time again, which may
+  /// be earlier than the time it answered — the one move back there is.
+  void reset() {
+    _requireEnabled('reset');
+    store.update((_) => null);
+    _afterReset();
+  }
+
+  /// [reset], completing once the store holds no setting.
+  Future<void> resetAsync() async {
+    _requireEnabled('reset');
+    await store.updateAsync((_) => null);
+    _afterReset();
+  }
+
+  void _afterReset() {
+    _setting = null;
+    _readAt = actual.now();
+    _floor = null;
+  }
+
+  /// The change [set] makes.
+  TomClockSetting Function(TomClockSetting?, DateTime) _setTo(
+    DateTime at,
+    bool frozen,
+  ) => (current, real) {
+    // The first setting after a reset may name any time — a test starts its
+    // clock at the fixture's date; from then on the clock only moves forward
+    // until the next reset.
+    final before = current?.timeAt(real);
+    if (before != null && at.isBefore(before)) {
+      throw TomClockException(
+        'clock.error.backwards',
+        'The clock answers ${before.toIso8601String()}; it does not move '
+            'back to ${at.toUtc().toIso8601String()} before a reset.',
+        parameters: {
+          'now': before.toIso8601String(),
+          'requested': at.toUtc().toIso8601String(),
+        },
+      );
+    }
+    return TomClockSetting(at: at, setAt: real, frozen: frozen);
+  };
+
+  /// The change [advance] makes; refuses a negative [by] at once.
+  TomClockSetting Function(TomClockSetting?, DateTime) _advancedBy(
+    Duration by,
+  ) {
     if (by.isNegative) {
       throw TomClockException(
         'clock.error.backwards',
@@ -282,55 +363,48 @@ class TomControllableClock extends TomClock {
         parameters: {'by': '$by'},
       );
     }
-    return _change('advance', (current, real) {
+    return (current, real) {
       final from = current?.timeAt(real) ?? real;
       return TomClockSetting(
         at: from.add(by),
         setAt: real,
         frozen: current?.frozen ?? false,
       );
-    });
+    };
   }
 
-  /// Stops the clock at the time it answers now.
-  TomClockSetting freeze() => _change(
-    'freeze',
-    (current, real) => TomClockSetting(
-      at: current?.timeAt(real) ?? real,
-      setAt: real,
-      frozen: true,
-    ),
-  );
-
-  /// Lets a frozen clock run on from the time it answers now.
-  TomClockSetting resume() => _change(
-    'resume',
-    (current, real) => TomClockSetting(
-      at: current?.timeAt(real) ?? real,
-      setAt: real,
-      frozen: false,
-    ),
-  );
-
-  /// Removes the setting: the clock answers the actual time again, which may
-  /// be earlier than the time it answered — the one move back there is.
-  void reset() {
-    _requireEnabled('reset');
-    store.update((_) => null);
-    _setting = null;
-    _readAt = actual.now();
-    _floor = null;
-  }
+  /// The change [freeze] (`true`) or [resume] (`false`) makes.
+  TomClockSetting Function(TomClockSetting?, DateTime) _frozen(bool frozen) =>
+      (current, real) => TomClockSetting(
+        at: current?.timeAt(real) ?? real,
+        setAt: real,
+        frozen: frozen,
+      );
 
   TomClockSetting _change(
     String operation,
     TomClockSetting Function(TomClockSetting? current, DateTime real) change,
   ) {
     _requireEnabled(operation);
-    final real = actual.now();
-    final written = store.update((current) => change(current, real))!;
+    final written = store.update((current) => change(current, actual.now()))!;
     _setting = written;
-    _readAt = real;
+    _readAt = actual.now();
+    return written;
+  }
+
+  Future<TomClockSetting> _changeAsync(
+    String operation,
+    TomClockSetting Function(TomClockSetting? current, DateTime real) change,
+  ) async {
+    _requireEnabled(operation);
+    // Each attempt reads the actual time anew: a store that retries a write
+    // it lost to another node applies the change to that node's setting, at
+    // the time of the retry.
+    final written = (await store.updateAsync(
+      (current) => change(current, actual.now()),
+    ))!;
+    _setting = written;
+    _readAt = actual.now();
     return written;
   }
 

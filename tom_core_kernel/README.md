@@ -1,6 +1,6 @@
 # tom_core_kernel
 
-Published on pub.dev as [`tom_core_kernel` 1.18.1](https://pub.dev/packages/tom_core_kernel).
+Published on pub.dev as [`tom_core_kernel` 1.19.0](https://pub.dev/packages/tom_core_kernel).
 
 > **Attribution.** The Tom Framework is developed by Peter Nicolai Alexis Kyaw.
 > These packages are BSD-3-Clause licensed and published on pub.dev.
@@ -64,7 +64,7 @@ Add it from pub.dev:
 
 ```yaml
 dependencies:
-  tom_core_kernel: ^1.18.1
+  tom_core_kernel: ^1.19.0
 ```
 
 Then import the single barrel:
@@ -164,7 +164,7 @@ handle declared so far so a missing binding fails at start-up.
 | `isolate_pooling` | `TomWorker`, `TomWorkerPool`, `TomExecutor`, `TomCommand` | Worker-pool execution across isolates |
 | `metrics` | `TomMetricRegistry`, `TomCounter`, `TomGauge`, `TomHistogram`, `TomMetrics.registry`, `tomPrometheusText` | Per-isolate counters, gauges, histograms and observed gauges; one snapshot rendered as Prometheus text and read by the server's OTLP exporter |
 | `scheduling` | `TomScheduler`, `TomJobDefinition`, `TomSchedule` (cron / calendar / interval / once / event), `TomJobStore`, `TomLeaseLock` | Durable, leased job scheduling with retry and catch-up policies, job priorities, pausing, and checkpoints a run resumes from |
-| `clock` | `TomControllableClock`, `TomClockSetting`, `TomClockSettingStore`; `TomFileClockSettingStore` (io) | The clock a test installation sets, freezes and advances — honoured only where test support is enabled, shared by the nodes through a clock file. Every framework read of the time goes through tom_basics' `TomClock.current`; real time passing through `TomClock.system` |
+| `clock` | `TomControllableClock`, `TomClockSetting`, `TomClockSettingStore`; `TomFileClockSettingStore` (io) | The clock a test installation sets, freezes and advances — honoured only where test support is enabled, shared by the nodes through a clock file or, with tom_core_server, an object in object storage. Every framework read of the time goes through tom_basics' `TomClock.current`; real time passing through `TomClock.system` |
 | `json` | map-merge, pretty-print helpers | JSON tree merge/serialization utilities |
 | `resources` | `TomTextResourceProvider`, `TomConfigResourceProvider`, `TomTexts`, `TomTextTemplate`, `TomTextFunctions`, `TomResourceContext` | Text and configuration resource resolution; the text language (`${name}` parameters, `@{key}` imports, functions, conditions, count texts); texts read under a scope outside widgets; the resource context |
 | `settings` | `TomGetSettingsMessage`, `TomGetSettingsResult`, `TomFeatureFlags`, `TomRuleFlagProvider`, `TomFeatureFlagsClient` | The client-settings exchange, and feature flags: rules by tenant, role and stable percentage, read through an OpenFeature-shaped provider, and the `/feature-flags` API a client fetches its evaluated flags from |
@@ -461,7 +461,7 @@ the common dependency of the server and Flutter layers. See the
 
 ## Status
 
-- **Version:** 1.18.1
+- **Version:** 1.19.0
 - **Tests:** run with `testkit :test` or `dart test`. No count is given: a
   count is a claim nothing checks, and every added test would be a README edit
   nobody makes. The version above is checked, because a wrong one is the claim

@@ -1033,11 +1033,11 @@ utj3flRQDLaDAl91lySpAjUp9aM8
   ///
   /// Every build has the same software; this switch is what makes an
   /// installation a test installation. With it, the framework's clock follows
-  /// the clock file [testClockFile], so tests can set, freeze and advance the
-  /// time (`TomServerClock`); an application's own test-support operations
-  /// read the same switch. Without it the clock answers the actual time and
-  /// a clock file found at [testClockFile] raises an operations alert and an
-  /// audit entry.
+  /// the clock file [testClockFile] (or the object [testClockObject]), so
+  /// tests can set, freeze and advance the time (`TomServerClock`); an
+  /// application's own test-support operations read the same switch. Without
+  /// it the clock answers the actual time, and a setting found there raises
+  /// an operations alert and an audit entry.
   ///
   /// Environment name: `TEST_SUPPORT`.
   bool testSupport = false;
@@ -1048,6 +1048,15 @@ utj3flRQDLaDAl91lySpAjUp9aM8
   ///
   /// Environment name: `TEST_CLOCK_FILE`.
   String testClockFile = "tom_test_clock.json";
+
+  /// The object of the installation's object storage the framework's clock
+  /// reads its setting from where [testSupport] is on, instead of
+  /// [testClockFile] — for nodes that share no volume: `<store>:<key>`, a
+  /// blob store registered under `<store>` that writes conditionally (`s3`,
+  /// `memory`), or `<key>` alone in the default store. Empty: the clock file.
+  ///
+  /// Environment name: `TEST_CLOCK_OBJECT`.
+  String testClockObject = "";
 
   /// Whether [TomServer.start] answers Prometheus scrapes at [metricsPath].
   ///

@@ -1302,13 +1302,16 @@ set, freeze and advance the time.
 | ------- | ---- | ------- | --------------- |
 | `testSupport` | `bool` | `false` | Whether this installation enables test support — the test environment profile's switch, and nowhere else on. The clock honours the clock file only with it, and an application's own test-support operations read the same switch. Environment name `TEST_SUPPORT`. |
 | `testClockFile` | `String` | `tom_test_clock.json` | The clock file, relative to the working directory unless absolute. Every node of a test installation must read the same file: put it on a volume they share. Environment name `TEST_CLOCK_FILE`. |
+| `testClockObject` | `String` | `""` | Instead of the file, the clock setting as an object in object storage, for nodes that share no volume: `<store>:<key>` — the blob store registered as `<store>` (`TomBlobStoreInfo`) — or `<key>` in the default store. The store must write conditionally (`s3`, `memory`), else `storage.clock_object.not_conditional` at the first time read. Environment name `TEST_CLOCK_OBJECT`. |
 
 `TomServer.start` installs `TomServerClock`'s clock unless the application
 installed one of its own: a `TomControllableClock` over the clock file
-(`TomFileClockSettingStore`), enabled by `testSupport`, which a test-support
-operation sets and advances (`TomClock.current` is that clock). Without test
-support the clock answers the actual time, and a clock file found there is an
-operations alert — an error in the log and the counter
+(`TomFileClockSettingStore`), or over the object `testClockObject` names
+(`TomObjectClockSettingStore`), enabled by `testSupport`, which a test-support
+operation sets and advances (`TomClock.current` is that clock; over object
+storage through its `setAsync`, `advanceAsync`, … methods). Without test
+support the clock answers the actual time, and a clock setting found there — the
+file, or the object — is an operations alert — an error in the log and the counter
 `tom_test_clock_ignored_total` — and an audit entry, a failed `execute` on
 `test-clock` by the system. The clock is described in tom_core_kernel's
 `doc/clock/clock.md`.
@@ -1316,6 +1319,13 @@ operations alert — an error in the log and the counter
 ```yaml
 testSupport: true
 testClockFile: /shared/tom_test_clock.json
+```
+
+Nodes without a shared volume keep the setting in object storage:
+
+```yaml
+testSupport: true
+testClockObject: clock:test/tom_test_clock.json   # the blob store registered as `clock`
 ```
 
 ## Source Precedence

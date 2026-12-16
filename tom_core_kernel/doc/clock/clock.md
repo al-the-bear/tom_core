@@ -30,7 +30,7 @@ setting only where the installation enables test support.
 | ---- | ---- | ------- |
 | `TomControllableClock` | class | A `TomClock` that can be set, advanced, frozen, resumed and reset; the actual time where test support is off. |
 | `TomClockSetting` | class | What the clock was set to: `at`, `setAt`, `frozen`. |
-| `TomClockSettingStore` | abstract class | Where the setting is kept: `read` and `update`. |
+| `TomClockSettingStore` | abstract class | Where the setting is kept: `read`, `update` and `updateAsync`. |
 | `TomMemoryClockSettingStore` | class | The setting in this isolate. |
 | `TomClockException` | class | Raised when the clock may not be set, would move back, or reads a setting it did not write. |
 | `TomFileClockSettingStore` | class | The clock file (`tom_core_kernel_io.dart`). |
@@ -109,6 +109,12 @@ passed since `setAt` for a running one.
 Each write goes to the store at once and is what this clock answers from then
 on; another clock over the same store sees it at its next read.
 
+Each change has an asynchronous form — `setAsync`, `advanceAsync`,
+`freezeAsync`, `resumeAsync`, `resetAsync` — which writes through the store's
+`updateAsync`. Over a store that writes synchronously (in memory, the clock
+file) both forms do the same; a store that can only write asynchronously
+refuses the synchronous ones (`clock.error.asynchronous_store`).
+
 ### Never back between resets
 
 Once set, a setting earlier than the time the clock answers is refused
@@ -130,9 +136,13 @@ per setting, so an alert raised there is raised once. tom_core_server's
 
 ## Where the setting is kept
 
-`TomClockSettingStore` has two operations, both synchronous because a time read
+`TomClockSettingStore` has two synchronous operations, because a time read
 cannot wait: `read()` returns the setting or `null`, and `update(change)`
 replaces it by what `change` makes of the current one, as one step.
+`updateAsync(change)` does the same and may wait; by default it calls `update`.
+A store over a remote service — tom_core_server's object store
+`TomObjectClockSettingStore` — answers `read()` from the setting it last read,
+refreshes that in the background, and writes only through `updateAsync`.
 
 A clock reads its store at most once per `refreshEvery` (one second by
 default); a write on the clock itself takes effect at once.
@@ -185,6 +195,7 @@ lease before it runs it.
 | --- | ----------- |
 | `clock.error.not_enabled` | A clock whose installation does not enable test support is set, advanced, frozen, resumed or reset. |
 | `clock.error.backwards` | A setting before the time the clock answers, or a negative advance. |
+| `clock.error.asynchronous_store` | A synchronous `set`, `advance`, `freeze`, `resume` or `reset` on a clock whose store writes only asynchronously; use the `...Async` form. |
 | `clock.error.malformed_setting` | A stored setting that is not one a `TomControllableClock` writes. A time read does not throw it: the clock keeps the setting it last read and logs a warning. |
 
 ## Dependencies
