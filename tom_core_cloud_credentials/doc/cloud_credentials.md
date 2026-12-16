@@ -78,6 +78,18 @@ final credential = TomGoogleServiceAccountCredential.fromJson(
 final token = await credential.token(); // cached until 5 minutes before expiry
 ```
 
+A workload running in Google Cloud (a Compute Engine instance, a GKE
+workload identity, Cloud Run) needs no key file:
+`TomGoogleMetadataCredential` asks the metadata server for the token of the
+service account it runs as, with the `Metadata-Flavor: Google` header, and
+caches it until a minute before it expires. `GCE_METADATA_HOST` names
+another metadata server (an emulator, a test).
+
+```dart
+final metadata = TomGoogleMetadataCredential(environment: Platform.environment);
+final token = await metadata.token(); // or metadata.source as a token source
+```
+
 The token is cached until five minutes before the expiry the token endpoint
 states, so a request never presents one in the last moments of its life.
 `invalidate()` discards it when a service rejects it. The token request runs

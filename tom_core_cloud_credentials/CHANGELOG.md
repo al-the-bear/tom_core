@@ -1,3 +1,12 @@
+## 1.2.0
+
+### Added
+
+- `TomGoogleMetadataCredential`: the access token of the service account
+  the process runs as in Google Cloud, from the metadata server
+  (`GCE_METADATA_HOST` names another), cached until a minute before it
+  expires. Failures are `cloud_credentials.gcp_metadata.*`.
+
 ## 1.1.0
 
 ### Added

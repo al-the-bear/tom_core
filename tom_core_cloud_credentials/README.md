@@ -31,7 +31,9 @@ nothing else:
   `TomAwsRoleCredentials`, an ECS task's or an EC2 instance's).
 - **Google** — `TomGoogleServiceAccountCredential` mints an OAuth 2.0 access
   token from a service-account key (the JWT-bearer grant), for any API's scope,
-  cached until five minutes before it expires.
+  cached until five minutes before it expires; `TomGoogleMetadataCredential`
+  takes the token of the service account the workload runs as from the
+  metadata server, with no key file.
 - `TomCloudCredentialException` — what a credential raises when it cannot
   supply one, transient or permanent.
 

@@ -13,6 +13,7 @@ Version 4 and Google service-account access tokens. The guide is
   - [TomAwsCredentialsSource](#tomawscredentialssource)
   - [TomAwsRoleCredentials](#tomawsrolecredentials)
   - [TomAwsV4Signer](#tomawsv4signer)
+  - [TomGoogleMetadataCredential](#tomgooglemetadatacredential)
   - [TomGoogleServiceAccountCredential](#tomgoogleserviceaccountcredential)
   - [TomCloudCredentialException](#tomcloudcredentialexception)
 - [Global Functions and Constants](#global-functions-and-constants)
@@ -39,6 +40,7 @@ when it cannot supply one, transient or permanent.
 TomAwsCredentials
 TomAwsCredentialsSource  (typedef)
 TomAwsV4Signer
+TomGoogleMetadataCredential
 TomGoogleServiceAccountCredential
 TomException  (kernel)
     └── TomCloudCredentialException
@@ -149,6 +151,23 @@ const TomAwsV4Signer({
 | ------ | --------- | ----------- |
 | `signedHeaders` | `Map<String, String> signedHeaders({required String method, required Uri uri, required Map<String, String> headers, required String payloadHash, DateTime? now})` | The headers to send with a signed request: the caller's own headers plus `host`, `x-amz-date`, `x-amz-content-sha256`, the optional `x-amz-security-token`, and `authorization`. `now` is injectable so a test can assert against a published vector; it defaults to the current UTC time. |
 | `signingKey` | `List<int> signingKey(String dateStamp)` | The date-scoped signing key for `dateStamp` (`YYYYMMDD`), derived by HMAC-ing date, region, service and terminator in turn so a leaked key is scoped to one day, region and service. |
+
+### TomGoogleMetadataCredential
+
+The access token of the service account the process runs as in Google
+Cloud (a Compute Engine instance, a GKE workload identity, Cloud Run), from
+the metadata server (`metadata.google.internal`, or the host
+`GCE_METADATA_HOST` names), with the `Metadata-Flavor: Google` header and
+no key file. Cached until `renewBefore` (one minute) before it expires.
+
+| Member | Description |
+| --- | --- |
+| `TomGoogleMetadataCredential({serviceAccount, environment, httpClient, clock})` | The token of `serviceAccount` (default `default`) from the metadata server the environment names, else `defaultMetadataHost`. |
+| `token()` | `Future<String>`: the cached token, or fetched again; throws `TomCloudCredentialException` (`cloud_credentials.gcp_metadata.unreachable`, `.refused`, `.malformed`). |
+| `source` | This as a token source, `Future<String> Function()`. |
+| `host` | The metadata server's host. |
+| `defaultMetadataHost`, `renewBefore` | static: `metadata.google.internal`, one minute. |
+| `close()` | Releases the HTTP client it made. |
 
 ### TomGoogleServiceAccountCredential
 
