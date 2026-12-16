@@ -36,6 +36,7 @@ library;
 
 import 'dart:async';
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
 import 'package:http/http.dart' as http;
@@ -60,18 +61,34 @@ class TomS3BlobStore extends TomBlobStore {
   /// [partSize] is the multipart part size and the upload buffer bound,
   /// defaulting to [defaultPartSize]. S3 requires every part except the last to
   /// be at least [minimumPartSize], so values below that are rejected.
+  ///
+  /// [credentials] are a fixed key pair; [credentialsSource] (instead of
+  /// them) supplies the credentials before every request, so a store can run
+  /// for long under a role's temporary credentials (`TomAwsRoleCredentials`).
   TomS3BlobStore({
     required this.endpoint,
     required this.bucket,
     required this.region,
-    required TomAwsCredentials credentials,
+    TomAwsCredentials? credentials,
+    TomAwsCredentialsSource? credentialsSource,
     this.pathStyle = true,
     this.partSize = defaultPartSize,
     this.keyPrefix,
     http.Client? client,
-  }) : signer = TomAwsV4Signer(credentials: credentials, region: region),
+  }) : signer = TomAwsV4Signer(
+         credentials:
+             credentials ??
+             const TomAwsCredentials(accessKeyId: '', secretAccessKey: ''),
+         region: region,
+       ),
+       _source = credentialsSource,
        _client = client ?? TomResilientClient(http.Client()),
        _ownsClient = client == null {
+    if ((credentials == null) == (credentialsSource == null)) {
+      throw ArgumentError(
+        'TomS3BlobStore needs either credentials or a credentialsSource',
+      );
+    }
     if (partSize < minimumPartSize) {
       throw TomStorageException(
         'storage.s3.part_size_too_small',
@@ -112,8 +129,12 @@ class TomS3BlobStore extends TomBlobStore {
   /// chose, and the half that is wrong for every key rather than for one.
   final String? keyPrefix;
 
-  /// The request signer.
+  /// The request signer of fixed [TomS3BlobStore.new] credentials; with a
+  /// credentials source every request is signed by a signer of the
+  /// credentials it supplies.
   final TomAwsV4Signer signer;
+
+  final TomAwsCredentialsSource? _source;
 
   final http.Client _client;
   final bool _ownsClient;
@@ -302,7 +323,7 @@ class TomS3BlobStore extends TomBlobStore {
     };
     final request = http.Request('GET', uri)
       ..headers.addAll(
-        _requestHeaders(
+        await _requestHeaders(
           method: 'GET',
           uri: uri,
           headers: headers,
@@ -556,6 +577,151 @@ class TomS3BlobStore extends TomBlobStore {
     return true;
   }
 
+  // ── Conditional writes and the bucket ──────────────────────────────────
+
+  /// The bytes of [key] with its `ETag`, or `null` when there is no object
+  /// at [key]: what [putConditional] compares against.
+  Future<({Uint8List bytes, String etag})?> getVersioned(String key) async {
+    final response = await _send(
+      method: 'GET',
+      operation: 'getVersioned',
+      key: key,
+      uri: _objectUri(key, const {}),
+      allowNotFound: true,
+    );
+    if (response.statusCode == 404) return null;
+    return (bytes: response.bodyBytes, etag: response.headers['etag'] ?? '');
+  }
+
+  /// Writes [bytes] at [key] in one `PUT` only if the object is still the
+  /// one [ifMatch] names (its `ETag`), or with [ifAbsent] only if there is
+  /// none; answers the new `ETag`. Two writers racing on one key cannot both
+  /// win: the loser gets `storage.s3.precondition_failed` (S3's `412`, or
+  /// `409 ConditionalRequestConflict` while another conditional write is in
+  /// flight). Meant for small objects (an index, a manifest): the body is
+  /// sent whole.
+  Future<String> putConditional(
+    String key,
+    List<int> bytes, {
+    String? ifMatch,
+    bool ifAbsent = false,
+    String mediaType = TomStoredBlob.defaultMediaType,
+  }) async {
+    if ((ifMatch == null) == !ifAbsent) {
+      throw ArgumentError('putConditional needs ifMatch or ifAbsent');
+    }
+    TomBlobStore.validateKey(key);
+    final uri = _objectUri(key, const {});
+    final payload = List<int>.of(bytes);
+    final request = http.Request('PUT', uri)
+      ..headers.addAll(
+        await _requestHeaders(
+          method: 'PUT',
+          uri: uri,
+          headers: {
+            'content-type': mediaType,
+            if (ifMatch != null) 'if-match': ifMatch,
+            if (ifAbsent) 'if-none-match': '*',
+          },
+          payloadHash: TomAwsV4Signer.hashPayload(payload),
+        ),
+      )
+      ..bodyBytes = payload;
+    final response = await http.Response.fromStream(
+      await _client.send(request),
+    );
+    if (response.statusCode == 412 || response.statusCode == 409) {
+      throw TomStorageException(
+        'storage.s3.precondition_failed',
+        'The object changed since it was read.',
+        parameters: {'key': key, 'status': response.statusCode},
+      );
+    }
+    if (response.statusCode >= 300) {
+      throw _failure(
+        'putConditional',
+        key,
+        uri,
+        response.statusCode,
+        response.body,
+      );
+    }
+    return response.headers['etag'] ?? '';
+  }
+
+  /// Every key under [prefix] (a key prefix of the caller's, without
+  /// [keyPrefix]), in the order the object store lists them.
+  Future<List<String>> listKeys(String prefix) async {
+    final keys = <String>[];
+    String? token;
+    do {
+      final listed = await _listUnder(prefix, token);
+      keys.addAll(listed.keys);
+      token = listed.next;
+    } while (token != null);
+    final strip = keyPrefix == null ? 0 : keyPrefix!.length + 1;
+    return [for (final k in keys) k.substring(strip)];
+  }
+
+  /// The bucket's versioning: `Enabled`, `Suspended`, or `null` when it was
+  /// never turned on.
+  Future<String?> bucketVersioning() async {
+    final response = await _send(
+      method: 'GET',
+      operation: 'bucketVersioning',
+      key: '',
+      uri: _bucketUri(const {'versioning': ''}),
+    );
+    return _element(response.body, 'Status');
+  }
+
+  /// Checks the bucket is there and the credentials may use it, with a
+  /// failure that says which: `storage.s3.no_such_bucket` (404),
+  /// `storage.s3.access_denied` (403, wrong credentials or no permission),
+  /// else `storage.s3.request_failed`.
+  Future<void> checkBucket() async {
+    final uri = _bucketUri(const {'location': ''});
+    final request = http.Request('GET', uri)
+      ..headers.addAll(
+        await _requestHeaders(
+          method: 'GET',
+          uri: uri,
+          headers: const {},
+          payloadHash: TomAwsV4Signer.emptyPayloadHash,
+        ),
+      );
+    final response = await http.Response.fromStream(
+      await _client.send(request),
+    );
+    if (response.statusCode == 404) {
+      throw TomStorageException(
+        'storage.s3.no_such_bucket',
+        'The bucket does not exist at the object store.',
+        parameters: {'bucket': bucket, 'endpoint': '$endpoint'},
+      );
+    }
+    if (response.statusCode == 403) {
+      throw TomStorageException(
+        'storage.s3.access_denied',
+        'The object store refused the credentials for this bucket.',
+        parameters: {
+          'bucket': bucket,
+          'endpoint': '$endpoint',
+          'code': _element(response.body, 'Code') ?? '',
+        },
+      );
+    }
+    if (response.statusCode >= 300) {
+      throw _failure(
+        'checkBucket',
+        '',
+        uri,
+        response.statusCode,
+        response.body,
+      );
+    }
+  }
+
   @override
   Future<void> close() async {
     if (_ownsClient) _client.close();
@@ -650,7 +816,7 @@ class TomS3BlobStore extends TomBlobStore {
     final payload = body ?? const <int>[];
     final request = http.Request(method, uri)
       ..headers.addAll(
-        _requestHeaders(
+        await _requestHeaders(
           method: method,
           uri: uri,
           headers: headers,
@@ -673,13 +839,17 @@ class TomS3BlobStore extends TomBlobStore {
   /// `host` is signed (the canonical request requires it) but not set here: the
   /// HTTP client derives the identical value from the URI, and dart:io rejects
   /// some attempts to override it.
-  Map<String, String> _requestHeaders({
+  Future<Map<String, String>> _requestHeaders({
     required String method,
     required Uri uri,
     required Map<String, String> headers,
     required String payloadHash,
-  }) {
-    final signed = signer.signedHeaders(
+  }) async {
+    final source = _source;
+    final current = source == null
+        ? signer
+        : TomAwsV4Signer(credentials: await source(), region: region);
+    final signed = current.signedHeaders(
       method: method,
       uri: uri,
       headers: headers,

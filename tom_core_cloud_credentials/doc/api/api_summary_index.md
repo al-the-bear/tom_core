@@ -23,6 +23,7 @@ declarations are omitted.
 | ---- | ---- | ----------- |
 | `TomAwsCredentials` | class | An AWS key pair, optionally with a session token. |
 | `TomAwsCredentialsSource` | typedef | Supplies the credentials for each request. |
+| `TomAwsRoleCredentials` | class | The credentials of the AWS role this process runs under (an ECS task's or an EC2 instance's), cached until shortly before they expire. |
 | `TomAwsV4Signer` | class | Signs a request with AWS Signature Version 4. |
 | `TomGoogleServiceAccountCredential` | class | A Google OAuth 2.0 access token minted from a service-account key. |
 | `TomCloudCredentialException` | class | A credential could not be read or obtained; transient or permanent (extends `TomException`). |

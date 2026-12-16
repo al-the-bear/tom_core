@@ -665,7 +665,8 @@ TomS3BlobStore({
   required Uri endpoint,
   required String bucket,
   required String region,
-  required TomAwsCredentials credentials,
+  TomAwsCredentials? credentials,
+  TomAwsCredentialsSource? credentialsSource,
   bool pathStyle = true,
   int partSize = defaultPartSize,
   String? keyPrefix,
@@ -673,6 +674,9 @@ TomS3BlobStore({
 })
 ```
 
+Exactly one of `credentials` (fixed keys) and `credentialsSource` (asked
+before every request, e.g. `TomAwsRoleCredentials.source` for the role a
+process runs under in AWS) is given; anything else is an `ArgumentError`.
 Throws `storage.s3.part_size_too_small` when `partSize` is below
 `minimumPartSize`, and `storage.blob.invalid_key_prefix` when `keyPrefix` is not
 a usable namespace — the prefix is joined *after* the per-call key check and the
@@ -738,6 +742,11 @@ render it unawares.
 | `doDescribe` | `Future<TomStoredBlob?> doDescribe(String key)` | *(override)* A signed `HEAD`, mapping `content-type`, `content-length`, `last-modified` and `x-amz-meta-filename` into the descriptor; `null` on `404`. |
 | `doDelete` | `Future<bool> doDelete(String key)` | *(override)* Probes with `doExists` first, because S3 answers `204` to a delete whether or not the object was there, then sends the signed `DELETE`. The two calls make the answer a recent observation rather than a fact — see `TomBlobStore.delete`. There is nothing to close the window with: `DeleteObject` takes no `If-Match`, and a versioned bucket's delete marker answers which version went rather than whether anything was there. |
 | `doCopy` | `Future<TomStoredBlob> doCopy(String fromKey, String toKey)` | *(override)* `CopyObject` — a signed `PUT` at the destination naming the source in `x-amz-copy-source`, with no body, so the object never leaves the store. The header value is `/<bucket>/<prefixed key>` with each segment URI-encoded, since it carries a path and a character legal in a key but reserved in a path would otherwise name a different object; the bucket is always in it whatever `pathStyle` puts in the URL, because the header is addressed against the service rather than the request's host. The returned descriptor is the source's under the new key: S3's copy response carries no size, so re-describing would be a second round trip for what is already known. `doMove` is not overridden — S3 has no rename, so the inherited copy-then-delete is the right one. |
+| `getVersioned` | `Future<({Uint8List bytes, String etag})?> getVersioned(String key)` | The object with its `ETag`, `null` when it does not exist: the read half of a conditional update. |
+| `putConditional` | `Future<String> putConditional(String key, List<int> bytes, {String? ifMatch, bool ifAbsent = false, String mediaType})` | A single signed `PUT` with `If-Match: <ifMatch>` or `If-None-Match: *` (exactly one, else `ArgumentError`); answers the new `ETag`. A store that refuses the precondition (`412`, or `409` for a concurrent conditional write) is `storage.s3.precondition_failed`, so of two writers starting from the same `ETag` only one wins. Amazon S3, MinIO and Google Cloud Storage's XML API honour both headers. |
+| `listKeys` | `Future<List<String>> listKeys(String prefix)` | Every key under `prefix` (paginated `ListObjectsV2`), with `keyPrefix` removed. |
+| `bucketVersioning` | `Future<String?> bucketVersioning()` | The bucket's versioning status (`Enabled`, `Suspended`), `null` when it was never switched on. |
+| `checkBucket` | `Future<void> checkBucket()` | Asks for the bucket's location: `storage.s3.no_such_bucket` (404), `storage.s3.access_denied` (403), else `storage.s3.request_failed`. Meant for a start-up check that names what is wrong. |
 | `close` | `Future<void> close()` | *(override)* Closes the HTTP client, but only the one this store created. |
 | `toString` | `String toString()` | *(override)* Renders `TomS3BlobStore(<bucket> at <endpoint>)`. |
 

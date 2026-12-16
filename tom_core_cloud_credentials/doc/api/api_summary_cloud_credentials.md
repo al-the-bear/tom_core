@@ -11,6 +11,7 @@ Version 4 and Google service-account access tokens. The guide is
 - [Classes](#classes)
   - [TomAwsCredentials](#tomawscredentials)
   - [TomAwsCredentialsSource](#tomawscredentialssource)
+  - [TomAwsRoleCredentials](#tomawsrolecredentials)
   - [TomAwsV4Signer](#tomawsv4signer)
   - [TomGoogleServiceAccountCredential](#tomgoogleserviceaccountcredential)
   - [TomCloudCredentialException](#tomcloudcredentialexception)
@@ -74,12 +75,30 @@ Supplies the credentials an AWS request is signed with. Called for every
 request, so a source can hand out refreshed temporary credentials — an instance
 or task role's, cached by the source until shortly before they expire. Used by
 `tom_core_secrets_providers`' `TomAwsSecretsProvider` and `tom_core_message_bus_aws`'
-`TomAwsMessageBus`; `tom_core_server`'s `TomS3BlobStore` takes a fixed
-`TomAwsCredentials` instead.
+`TomAwsMessageBus`, and by `tom_core_server`'s `TomS3BlobStore` when given a
+`credentialsSource`.
 
 ```dart
 typedef TomAwsCredentialsSource = Future<TomAwsCredentials> Function();
 ```
+
+### TomAwsRoleCredentials
+
+The credentials of the AWS role the process runs under: an ECS task's (the
+container credential endpoint named by `AWS_CONTAINER_CREDENTIALS_RELATIVE_URI`
+or `AWS_CONTAINER_CREDENTIALS_FULL_URI`, with
+`AWS_CONTAINER_AUTHORIZATION_TOKEN` when set) or an EC2 instance's (IMDSv2:
+a session token, the role's name, its credentials). Cached until
+`renewBefore` (five minutes) before they expire.
+
+| Member | Description |
+| --- | --- |
+| `TomAwsRoleCredentials({environment, client, metadataEndpoint, containerEndpoint, clock})` | Credentials from the container endpoint when `environment` names one, else from the instance metadata service. |
+| `current()` | `Future<TomAwsCredentials>`: the cached credentials, or fetched again; throws `TomCloudCredentialException` (`cloud_credentials.aws_role.unreachable`, `.refused`, `.no_role`, `.malformed`). |
+| `source` | This as a `TomAwsCredentialsSource`. |
+| `inContainer(environment)` | static: whether the environment names a container endpoint. |
+| `defaultMetadataEndpoint`, `defaultContainerEndpoint`, `renewBefore` | static: `http://169.254.169.254`, `http://169.254.170.2`, five minutes. |
+| `close()` | Releases the HTTP client it made. |
 
 ### TomAwsV4Signer
 

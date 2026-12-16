@@ -1,3 +1,13 @@
+## 1.1.0
+
+### Added
+
+- `TomAwsRoleCredentials`: the credentials of the AWS role the process runs
+  under, from an ECS task's container credential endpoint or an EC2
+  instance's metadata service (IMDSv2), cached until five minutes before
+  they expire; a `TomAwsCredentialsSource` through `source`. Failures are
+  `cloud_credentials.aws_role.*`.
+
 ## 1.0.0
 
 ### Added

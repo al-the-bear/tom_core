@@ -27,7 +27,8 @@ nothing else:
 
 - **AWS** — `TomAwsV4Signer` signs a request with Signature Version 4 from
   `TomAwsCredentials`, which a `TomAwsCredentialsSource` supplies per request
-  (static keys, or a role's refreshed temporary credentials).
+  (static keys, or a role's refreshed temporary credentials:
+  `TomAwsRoleCredentials`, an ECS task's or an EC2 instance's).
 - **Google** — `TomGoogleServiceAccountCredential` mints an OAuth 2.0 access
   token from a service-account key (the JWT-bearer grant), for any API's scope,
   cached until five minutes before it expires.

@@ -52,7 +52,15 @@ A client that runs for long takes a `TomAwsCredentialsSource` instead of a
 fixed pair: a function called for every request, so it can hand out an
 instance or task role's temporary credentials and refresh them before they
 expire. The message-bus adapter and the secrets provider build a signer per
-request from what the source answers.
+request from what the source answers. `TomAwsRoleCredentials` is such a
+source for a process that runs in AWS: an ECS task's credentials from the
+container endpoint, or an EC2 instance's through IMDSv2, cached until five
+minutes before they expire:
+
+```dart
+final role = TomAwsRoleCredentials(environment: Platform.environment);
+final credentials = await role.current(); // or role.source as a source
+```
 
 ## A Google access token
 

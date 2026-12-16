@@ -1,3 +1,16 @@
+## 1.15.0
+
+### Added — S3 for shared state
+
+- `TomS3BlobStore` takes a `credentialsSource` (asked before every request,
+  e.g. `TomAwsRoleCredentials.source` of `tom_core_cloud_credentials` 1.1.0)
+  in place of fixed `credentials`.
+- Conditional writes: `getVersioned` answers an object with its `ETag`,
+  `putConditional` writes with `If-Match` or `If-None-Match: *` and refuses a
+  lost race as `storage.s3.precondition_failed`.
+- `listKeys`, `bucketVersioning` and `checkBucket` (`storage.s3.no_such_bucket`,
+  `storage.s3.access_denied`) for start-up checks.
+
 ## 1.14.0
 
 ### Added — authentication hardening

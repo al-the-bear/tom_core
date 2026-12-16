@@ -23,6 +23,7 @@
 /// > and carries no promise about API maturity.
 library;
 
+export 'src/aws_role_credentials.dart';
 export 'src/aws_v4_signer.dart';
 export 'src/cloud_credential_exception.dart';
 export 'src/google_service_account_credential.dart';

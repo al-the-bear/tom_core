@@ -766,6 +766,19 @@ its own key: an initiation that returns no upload id
 (`storage.s3.no_upload_id`), and a part acknowledged without an `ETag`, which
 the completing request must name (`storage.s3.part_without_etag`).
 
+**Shared state: conditional writes and start-up checks.** `getVersioned`
+answers an object with its `ETag`, and `putConditional` writes it only when
+it is still that one (`If-Match`) or does not exist yet (`If-None-Match: *`);
+a lost race is `storage.s3.precondition_failed`, so of two processes updating
+one object from the same read only one wins. `checkBucket` names what stops a
+store before its first request: a missing bucket
+(`storage.s3.no_such_bucket`) or credentials the bucket refuses
+(`storage.s3.access_denied`); `bucketVersioning` reads whether the bucket
+keeps old versions, and `listKeys` lists the keys under a prefix. The
+credentials are fixed (`credentials`) or asked before every request
+(`credentialsSource`, e.g. `TomAwsRoleCredentials.source` of
+`tom_core_cloud_credentials` for the role a process runs under in AWS).
+
 **`delete`'s boolean is best-effort here, and exact everywhere else.** The
 contract says `delete` answers whether anything was there. A filesystem, a map
 and a manifest row answer that in the same operation that removes the blob, so
@@ -1723,7 +1736,7 @@ results the same way.
 | `dart:async` | dart | `blob_store.dart`, `blob_store_backends.dart`, `database_blob_store.dart`, `deduplicating_blob_store.dart`, `directory_blob_store.dart`, `s3_blob_store.dart` | `Future`, `FutureOr`, `Stream`, `runZoned` for `runAs` |
 | `dart:convert` | dart | `blob_store.dart`, `database_blob_store.dart`, `directory_blob_store.dart`, `s3_blob_store.dart` | `base64`, `jsonDecode`, `jsonEncode`, `utf8` |
 | `dart:io` | dart | `blob_store_backends.dart`, `directory_blob_store.dart` | `File` / `Directory` for the directory backend |
-| `dart:typed_data` | dart | `blob_store.dart` | `Uint8List` |
+| `dart:typed_data` | dart | `blob_store.dart`, `s3_blob_store.dart` | `Uint8List` |
 | `crypto` | package | `blob_store.dart`, `s3_blob_store.dart` | the chunked SHA-256 behind `TomBlobDigest`; the SHA-256 of a signed S3 body; the MD5 S3 requires on a `DeleteObjects` body |
 | `http` | package | `s3_blob_store.dart` | the S3 backend's transport (injectable, so it is mockable) |
 | `path` | package | `directory_blob_store.dart` | key-to-path joining in the directory backend |
