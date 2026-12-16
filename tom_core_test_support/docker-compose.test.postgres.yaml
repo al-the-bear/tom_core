@@ -1,0 +1,24 @@
+# Ephemeral PostgreSQL for suites that use TomTestDatabase with
+# TOM_TEST_DB_ENGINE=postgresql.
+#
+# Host port 5439, user postgres, password "password" — TomTestDatabase's
+# defaults for PostgreSQL. Prepared transactions are allowed, for suites of
+# two-phase transactions.
+#
+#   docker compose -f docker-compose.test.postgres.yaml up -d
+#   TOM_TEST_DB_ENGINE=postgresql dart test --tags db
+#   docker compose -f docker-compose.test.postgres.yaml down -v
+name: tom-core-test-support-postgres
+services:
+  db:
+    image: ${TOM_TEST_DB_IMAGE:-postgres:15}
+    command: ["postgres", "-c", "max_prepared_transactions=20"]
+    ports:
+      - "${TOM_TEST_DB_PORT:-5439}:5432"
+    environment:
+      POSTGRES_PASSWORD: "${TOM_TEST_DB_PASSWORD:-password}"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 20

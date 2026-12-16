@@ -1,5 +1,6 @@
 import 'package:test/test.dart';
 import 'package:tom_core_server/tom_core_server.dart';
+import 'package:tom_core_test_support/tom_core_test_support.dart';
 
 import 'fixtures/localized_texts.dart';
 
@@ -21,15 +22,6 @@ import 'fixtures/localized_texts.dart';
 // FIXTURES
 // =============================================================================
 
-/// A clock that only moves when a test moves it.
-class _FakeClock {
-  DateTime now;
-
-  _FakeClock(this.now);
-
-  DateTime call() => now;
-}
-
 void main() {
   // ===========================================================================
   // EMAIL SERVICE
@@ -41,7 +33,7 @@ void main() {
     late TomEmailService service;
 
     setUp(() {
-      final clock = _FakeClock(DateTime.utc(2026, 8, 2, 10));
+      final clock = TomTestClock(DateTime.utc(2026, 8, 2, 10));
       transport = TomMemoryMessageTransport();
       outbox = TomMessageOutbox(
         router: TomMessageRouter([transport]),

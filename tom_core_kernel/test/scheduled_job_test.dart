@@ -14,6 +14,7 @@ import 'dart:async';
 
 import 'package:test/test.dart';
 import 'package:tom_core_kernel/tom_core_kernel.dart';
+import 'package:tom_core_test_support/tom_core_test_support.dart';
 
 import 'contracts/scheduling_contract.dart';
 import 'scheduled_job_test.reflection.dart';
@@ -229,14 +230,15 @@ const List<String> wellFormedNames = [
 ];
 
 /// A clock parked well away from any of the suite's fire times.
-FakeClock idleClock() => FakeClock(DateTime.utc(2026, 3, 1, 1));
+TomTestClock idleClock() => TomTestClock(DateTime.utc(2026, 3, 1, 1));
 
-TomScheduler schedulerOver(TomJobStore store, FakeClock clock) => TomScheduler(
-  store: store,
-  dispatcher: const TomInlineJobDispatcher(),
-  clock: clock.call,
-  ownerId: 'discovery-test',
-);
+TomScheduler schedulerOver(TomJobStore store, TomTestClock clock) =>
+    TomScheduler(
+      store: store,
+      dispatcher: const TomInlineJobDispatcher(),
+      clock: clock.call,
+      ownerId: 'discovery-test',
+    );
 
 void main() {
   setUpAll(initializeReflection);
@@ -501,7 +503,7 @@ void main() {
 
     test('a hand-written definition and a discovered one coexist', () async {
       final store = TomMemoryJobStore();
-      final clock = FakeClock(DateTime.utc(2026, 3, 1, 2, 59));
+      final clock = TomTestClock(DateTime.utc(2026, 3, 1, 2, 59));
       final scheduler = schedulerOver(store, clock);
       addTearDown(scheduler.close);
 
@@ -565,7 +567,7 @@ void main() {
     // =========================================================================
     test('a discovered job runs with no start-up wiring', () async {
       final store = TomMemoryJobStore();
-      final clock = FakeClock(DateTime.utc(2026, 3, 1, 2, 59));
+      final clock = TomTestClock(DateTime.utc(2026, 3, 1, 2, 59));
       final scheduler = schedulerOver(store, clock);
       addTearDown(scheduler.close);
 
@@ -594,7 +596,7 @@ void main() {
     });
 
     test('a plain TomCommand job runs too', () async {
-      final clock = FakeClock(DateTime.utc(2026, 3, 1, 0, 59));
+      final clock = TomTestClock(DateTime.utc(2026, 3, 1, 0, 59));
       final scheduler = schedulerOver(TomMemoryJobStore(), clock);
       addTearDown(scheduler.close);
 
@@ -613,7 +615,7 @@ void main() {
       () async {
         final events = StreamController<Object?>();
         addTearDown(events.close);
-        final clock = FakeClock(DateTime.utc(2026, 3, 1));
+        final clock = TomTestClock(DateTime.utc(2026, 3, 1));
         final scheduler = schedulerOver(TomMemoryJobStore(), clock);
         addTearDown(scheduler.close);
 

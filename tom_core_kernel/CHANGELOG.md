@@ -1,3 +1,14 @@
+## 1.18.1
+
+### Changed
+
+- **`TomControllableClock.set`: the first setting after a reset may name any
+  time**, a date before the actual one too — a test starts its clock at the
+  fixture's date. Once set, the clock still does not move back until the next
+  reset.
+- The suites take their test clock and recording HTTP client from
+  tom_core_test_support (a development dependency).
+
 ## 1.18.0
 
 ### Added

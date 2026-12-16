@@ -1,0 +1,28 @@
+name: tom_core_test_support
+description: >-
+  Test doubles for suites of Tom Framework kernel and server code: the
+  controllable test clock, the per-suite test database on MariaDB or
+  PostgreSQL, the recording HTTP client, a TOTP helper at the clock's time,
+  and the framework's in-memory doubles under one import. Taken as a
+  development dependency only.
+version: 0.1.0
+repository: https://github.com/al-the-bear/tom_core
+
+environment:
+  sdk: ^3.10.0
+
+dependencies:
+  http: ^1.6.0
+  # The PostgreSQL face of the test database: creating and dropping a suite's
+  # database happens on the server's maintenance database, outside any
+  # TomDataSource.
+  postgres: ^3.5.20
+  # `addTearDown`, which drops what a suite created when its group ends.
+  test: ^1.28.0
+  tom_core_kernel:
+    path: ../tom_core_kernel
+  tom_core_server:
+    path: ../tom_core_server
+
+dev_dependencies:
+  lints: ^6.0.0

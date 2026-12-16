@@ -48,21 +48,7 @@ library;
 
 import 'package:test/test.dart';
 import 'package:tom_core_kernel/tom_core_kernel.dart';
-
-/// A clock the test moves by hand.
-///
-/// Lease expiry is absolute-time arithmetic, so every lock implementation —
-/// including the relational one, which computes `now` in Dart and stores the
-/// resulting instant — can be driven by this without waiting on wall time.
-class FakeClock {
-  DateTime now;
-
-  FakeClock(this.now);
-
-  DateTime call() => now;
-
-  void advance(Duration by) => now = now.add(by);
-}
+import 'package:tom_core_test_support/tom_core_test_support.dart';
 
 /// Builds a fresh, empty store for one test.
 typedef TomJobStoreFactory = Future<TomJobStore> Function();
@@ -1233,11 +1219,11 @@ void runTomJobStoreContract(String variant, TomJobStoreFactory create) {
 /// it, driven by the supplied clock.
 void runTomLeaseLockContract(String variant, TomLeaseLockFactory create) {
   group('$variant (TomLeaseLock contract)', () {
-    late FakeClock clock;
+    late TomTestClock clock;
     late TomLeaseLock lock;
 
     setUp(() async {
-      clock = FakeClock(DateTime.utc(2026, 5, 1, 12));
+      clock = TomTestClock(DateTime.utc(2026, 5, 1, 12));
       lock = await create(clock.call);
       addTearDown(lock.close);
     });
@@ -1271,7 +1257,7 @@ void runTomLeaseLockContract(String variant, TomLeaseLockFactory create) {
       final info = await lock.inspect('r');
       expect(info.isHeld, isTrue);
       expect(info.lease!.owner, 'node-a');
-      expect(info.lease!.expiresAt, clock.now.add(const Duration(minutes: 1)));
+      expect(info.lease!.expiresAt, clock.time.add(const Duration(minutes: 1)));
       // Inspecting must not disturb the lease.
       expect(
         await lock.acquire('r', 'node-b', const Duration(minutes: 1)),
@@ -1361,7 +1347,7 @@ void runTomLeaseLockContract(String variant, TomLeaseLockFactory create) {
       final renewed = await lock.renew(lease!, const Duration(minutes: 1));
 
       expect(renewed, isNotNull);
-      expect(renewed!.expiresAt, clock.now.add(const Duration(minutes: 1)));
+      expect(renewed!.expiresAt, clock.time.add(const Duration(minutes: 1)));
       expect(
         renewed.token,
         lease.token,

@@ -82,7 +82,7 @@ TomControllableClock({
 | Method | Signature | Description |
 | ------ | --------- | ----------- |
 | `now` | `DateTime now()` | *(override)* The setting's time, or the actual time; UTC; never back between resets. |
-| `set` | `TomClockSetting set(DateTime at, {bool frozen = false})` | Sets the clock to `at`, frozen or running. Throws `clock.error.backwards` before the time it answers, `clock.error.not_enabled` without test support. |
+| `set` | `TomClockSetting set(DateTime at, {bool frozen = false})` | Sets the clock to `at`, frozen or running. The first setting after a reset may name any time; once set, `clock.error.backwards` before the time it answers. `clock.error.not_enabled` without test support. |
 | `advance` | `TomClockSetting advance(Duration by)` | Forward by `by`, frozen or running as it was. Throws `clock.error.backwards` for a negative `by`. |
 | `freeze` | `TomClockSetting freeze()` | Stops at the time it answers now. |
 | `resume` | `TomClockSetting resume()` | Runs on from the time it answers now. |

@@ -8,8 +8,9 @@
 /// Anywhere else it answers the actual time, and a setting found in its store
 /// is reported to [TomControllableClock.onIgnoredSetting] instead.
 ///
-/// Between resets the clock never moves back: a setting earlier than the time
-/// the clock answers is refused, and so is a negative advance.
+/// Between resets the clock never moves back: once set, a setting earlier than
+/// the time the clock answers is refused, and so is a negative advance. The
+/// first setting after a reset may name any time.
 ///
 /// The store decides who shares the clock. [TomMemoryClockSettingStore] keeps
 /// the setting in this isolate; `TomFileClockSettingStore`
@@ -242,13 +243,20 @@ class TomControllableClock extends TomClock {
   /// Sets the clock to [at] — standing still there when [frozen], running on
   /// from there otherwise.
   ///
-  /// Throws [TomClockException] `clock.error.backwards` when [at] is before
-  /// the time the clock answers, and `clock.error.not_enabled` when the
-  /// installation does not enable test support.
+  /// The first setting after a reset (or of a new clock) may name any time,
+  /// earlier than the actual one too; once set, the clock does not move back
+  /// until the next [reset].
+  ///
+  /// Throws [TomClockException] `clock.error.backwards` when the clock is set
+  /// and [at] is before the time it answers, and `clock.error.not_enabled`
+  /// when the installation does not enable test support.
   TomClockSetting set(DateTime at, {bool frozen = false}) =>
       _change('set', (current, real) {
-        final before = current?.timeAt(real) ?? real;
-        if (at.isBefore(before)) {
+        // The first setting after a reset may name any time — a test starts
+        // its clock at the fixture's date; from then on the clock only moves
+        // forward until the next reset.
+        final before = current?.timeAt(real);
+        if (before != null && at.isBefore(before)) {
           throw TomClockException(
             'clock.error.backwards',
             'The clock answers ${before.toIso8601String()}; it does not move '

@@ -27,6 +27,7 @@ import 'dart:io';
 
 import 'package:test/test.dart';
 import 'package:tom_core_server/tom_core_server.dart';
+import 'package:tom_core_test_support/tom_core_test_support.dart';
 
 // The port contracts, defined once in the package that owns the abstractions.
 // A relative import across package boundaries is unusual; the alternatives were
@@ -452,10 +453,10 @@ void main() async {
 
     group('the lease lock arbitrates', () {
       late TomSqlLeaseLock lock;
-      final clock = FakeClock(DateTime.utc(2026, 5, 1, 12));
+      final clock = TomTestClock(DateTime.utc(2026, 5, 1, 12));
 
       setUp(() async {
-        clock.now = DateTime.utc(2026, 5, 1, 12);
+        clock.time = DateTime.utc(2026, 5, 1, 12);
         lock = TomSqlLeaseLock(dsi.datasource, clock: clock.call);
         await lock.deleteAll();
       });
@@ -718,7 +719,7 @@ void main() async {
 
       test('a scheduler over the SQL store claims by priority, honours a '
           'pause, and retries from the checkpoint', () async {
-        final clock = FakeClock(DateTime.utc(2026, 5, 1, 12));
+        final clock = TomTestClock(DateTime.utc(2026, 5, 1, 12));
         final order = <String>[];
         final seen = <Object?>[];
         final scheduler = TomScheduler(
@@ -746,7 +747,7 @@ void main() async {
         await scheduler.pauseJob('held');
 
         await scheduler.tick(); // plans 2026-05-02T00:00Z for the two live jobs
-        clock.now = DateTime.utc(2026, 5, 2, 0, 1);
+        clock.time = DateTime.utc(2026, 5, 2, 0, 1);
         for (var pass = 0; pass < 4; pass++) {
           await scheduler.tick();
           await scheduler.drain();

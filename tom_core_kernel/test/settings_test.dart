@@ -1,9 +1,9 @@
 import 'package:test/test.dart';
 
 import 'package:tom_core_kernel/tom_core_kernel.dart';
+import 'package:tom_core_test_support/tom_core_test_support.dart';
 
 import 'settings_test.reflection.dart';
-import 'support/recording_client.dart';
 
 // =============================================================================
 // TomGetSettingsMessage Tests
@@ -1319,18 +1319,19 @@ void main() {
     /// client that answers [body] with [statusCode].
     (
       TomServerEndpoint<TomGetSettingsMessage, TomGetSettingsResult>,
-      RecordingClient,
+      TomRecordingHttpClient,
     )
     documentedEndpoint(String body, {int statusCode = 200}) {
-      final client = RecordingClient(
-        (request) async => jsonResponse(request, body, statusCode: statusCode),
+      final client = TomRecordingHttpClient(
+        (request) async =>
+            tomJsonResponse(request, body, statusCode: statusCode),
       );
       final endpoint =
           TomServerEndpoint<TomGetSettingsMessage, TomGetSettingsResult>(
             TomServerChannel(
               'api.example.com',
               443,
-              clientFactory: RecordingClientFactory(client),
+              clientFactory: TomRecordingHttpClientFactory(client),
             ),
             TomServerCallSpecs(
               'POST',

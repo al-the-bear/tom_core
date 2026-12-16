@@ -5,6 +5,7 @@ import 'package:http/http.dart'
     show BaseClient, BaseRequest, Request, StreamedResponse;
 import 'package:test/test.dart';
 import 'package:tom_core_server/tom_core_server.dart';
+import 'package:tom_core_test_support/tom_core_test_support.dart';
 
 /// The second implementation of [TomMessageTransport], and therefore the first
 /// test of whether that contract is an abstraction at all.
@@ -63,17 +64,6 @@ StreamedResponse _answer(String body, {int status = 200}) {
     status,
     contentLength: bytes.length,
   );
-}
-
-/// A clock that only moves when a test moves it.
-class _FakeClock {
-  DateTime now;
-
-  _FakeClock(this.now);
-
-  DateTime call() => now;
-
-  void advance(Duration by) => now = now.add(by);
 }
 
 TomSmsGatewaySettings _settings({
@@ -845,11 +835,11 @@ void main() {
   });
 
   group('an SMS on the outbox', () {
-    late _FakeClock clock;
+    late TomTestClock clock;
     late TomMessageOutbox outbox;
 
     TomMessageOutbox outboxOver(TomMessageTransport transport) {
-      clock = _FakeClock(DateTime.utc(2026, 8, 2, 10));
+      clock = TomTestClock(DateTime.utc(2026, 8, 2, 10));
       return TomMessageOutbox(
         router: TomMessageRouter([transport]),
         clock: clock.call,
@@ -906,7 +896,7 @@ void main() {
         (_) async => _answer('{"sid":"SM1","status":"queued"}'),
       );
       final mail = TomMemoryMessageTransport();
-      clock = _FakeClock(DateTime.utc(2026, 8, 2, 10));
+      clock = TomTestClock(DateTime.utc(2026, 8, 2, 10));
       final shared = TomMessageOutbox(
         router: TomMessageRouter([mail, t.transport]),
         clock: clock.call,

@@ -35,5 +35,9 @@ dependencies:
   tom_reflection: ">=1.1.0"
 
 dev_dependencies:
+  # The test doubles: the test clock, the recording HTTP client, the test
+  # database. A development dependency only.
+  tom_core_test_support:
+    path: ../../tom_core_test_support
   lints: ^6.0.0
   test: ^1.28.0

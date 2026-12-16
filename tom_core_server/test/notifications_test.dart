@@ -9,6 +9,7 @@ import 'dart:convert';
 import 'package:shelf/shelf.dart';
 import 'package:test/test.dart';
 import 'package:tom_core_server/tom_core_server.dart';
+import 'package:tom_core_test_support/tom_core_test_support.dart';
 
 import 'fixtures/reflection_fixture.dart';
 import 'fixtures/reflection_fixture.reflection.dart';
@@ -27,12 +28,6 @@ class _MapSource extends TomNotificationPreferenceSource {
 
   void set(TomPrincipal principal, String key, String value) =>
       (values[principal.qualifiedId] ??= {})[key] = value;
-}
-
-class _Clock {
-  DateTime now;
-  _Clock(this.now);
-  DateTime call() => now;
 }
 
 /// A lease lock some other node always holds.
@@ -378,7 +373,7 @@ void main() {
     final ada = _principal('ada');
     final ben = _principal('ben');
     final cleo = _principal('cleo');
-    late _Clock clock;
+    late TomTestClock clock;
     late Map<TomMessageChannel, TomMemoryMessageTransport> transports;
     late TomMessageOutbox outbox;
     late _MapSource source;
@@ -401,7 +396,7 @@ void main() {
     );
 
     setUp(() {
-      clock = _Clock(DateTime.utc(2026, 7, 1, 10));
+      clock = TomTestClock(DateTime.utc(2026, 7, 1, 10));
       transports = {
         for (final channel in [_email, _sms, _push, _webhook])
           channel: TomMemoryMessageTransport(channel: channel),
@@ -533,7 +528,7 @@ void main() {
     test('holds a non-urgent notification through quiet hours, and lets an '
         'urgent one through', () async {
       // 23:30 in Berlin.
-      clock.now = DateTime.utc(2026, 7, 1, 21, 30);
+      clock.time = DateTime.utc(2026, 7, 1, 21, 30);
       for (final p in [ada]) {
         source.set(
           p,
@@ -571,7 +566,7 @@ void main() {
       await outbox.tick();
       expect(sent(_email).map((m) => m.subject), ['Security alert']);
 
-      clock.now = DateTime.utc(2026, 7, 2, 5);
+      clock.time = DateTime.utc(2026, 7, 2, 5);
       await outbox.tick();
       expect(sent(_email).map((m) => m.subject), [
         'Security alert',
@@ -687,7 +682,7 @@ void main() {
     final ada = _principal('ada');
     final ben = _principal('ben');
     final berlin = TomTimezone.fromName('Europe/Berlin')!;
-    late _Clock clock;
+    late TomTestClock clock;
     late TomMemoryMessageTransport email;
     late TomMemoryMessageTransport hooks;
     late TomMessageOutbox outbox;
@@ -709,7 +704,7 @@ void main() {
 
     setUp(() {
       // 12:20 in Berlin.
-      clock = _Clock(DateTime.utc(2026, 7, 1, 10, 20));
+      clock = TomTestClock(DateTime.utc(2026, 7, 1, 10, 20));
       email = TomMemoryMessageTransport();
       hooks = TomMemoryMessageTransport(channel: _webhook);
       outbox = TomMessageOutbox(
@@ -826,7 +821,7 @@ void main() {
 
     test('a digest is due at the end of the hour or at the digest time, and '
         'never inside quiet hours', () {
-      final now = clock.now; // 12:20 Berlin, UTC+2
+      final now = clock.time; // 12:20 Berlin, UTC+2
       TomNotificationChoice choice(
         TomNotificationCadence cadence, {
         int minute = TomNotificationChoice.defaultDigestMinute,
@@ -875,7 +870,7 @@ void main() {
       final first = await dispatcher.dispatch(
         task('t1', 'Write notes', [ada, ben]),
       );
-      clock.now = clock.now.add(const Duration(minutes: 10));
+      clock.time = clock.time.add(const Duration(minutes: 10));
       await dispatcher.dispatch(task('t2', 'Review budget', [ada]));
       await tickAll();
 
@@ -889,7 +884,7 @@ void main() {
         'ben@example.com',
       ]);
 
-      clock.now = DateTime.utc(2026, 7, 1, 11);
+      clock.time = DateTime.utc(2026, 7, 1, 11);
       await tickAll();
       final digest = email.sent.last;
       expect(digest.recipients.single.address, 'ada@example.com');
@@ -918,7 +913,7 @@ void main() {
         again.deliveries.single.outcome,
         TomNotificationDeliveryOutcome.alreadyQueued,
       );
-      clock.now = DateTime.utc(2026, 7, 2, 6);
+      clock.time = DateTime.utc(2026, 7, 2, 6);
       await tickAll();
       expect(email.sent.single.subject, '1 updates for ada');
     });
@@ -951,7 +946,7 @@ void main() {
         messageId: 'm-t4',
       );
       expect(ok, isTrue);
-      clock.now = dueAt;
+      clock.time = dueAt;
       await tickAll();
       expect(email.count, 1);
       await digests.add(
@@ -1034,7 +1029,7 @@ void main() {
           ),
         );
       }
-      clock.now = DateTime.utc(2026, 7, 1, 11);
+      clock.time = DateTime.utc(2026, 7, 1, 11);
       await tickAll();
       final body = jsonDecode(hooks.sent.single.bodies.single.content) as Map;
       expect(body['digest'], isTrue);

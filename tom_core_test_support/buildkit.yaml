@@ -1,0 +1,16 @@
+# yaml-language-server: $schema=../../../../../../../.tom/json-schema/buildkit/buildkit.schema.json
+# buildkit configuration of tom_core_test_support
+
+project_id: TCTEST
+natures: [tom-framework]
+description: >-
+  Test doubles for kernel and server suites: the test clock, the per-suite
+  test database, the recording HTTP client, a TOTP helper and the framework's
+  in-memory doubles
+
+tom_reflection_generator:
+  generate_for:
+    # The database suite registers a data source; its driver is found by
+    # reflection, so the suite initializes this root's seed.
+    - test/reflection_root.dart
+  reflection_segment: false

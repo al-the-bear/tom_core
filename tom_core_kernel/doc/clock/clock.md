@@ -111,8 +111,10 @@ on; another clock over the same store sees it at its next read.
 
 ### Never back between resets
 
-A setting earlier than the time the clock answers is refused
-(`clock.error.backwards`), and so is a negative advance. A running setting does
+Once set, a setting earlier than the time the clock answers is refused
+(`clock.error.backwards`), and so is a negative advance. The first setting after
+a reset — or of a new clock — may name any time, a past fixture date too: it
+starts the clock there. A running setting does
 not go back either when the actual time is corrected backwards: the clock holds
 the latest time it answered. `reset` is the one move back there is.
 

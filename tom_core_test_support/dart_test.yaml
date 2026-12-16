@@ -1,0 +1,4 @@
+# The database suite creates and drops its own schemas; it skips itself when
+# no server answers (docker-compose.test.yaml starts one on port 3309).
+tags:
+  db:

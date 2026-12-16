@@ -3,9 +3,9 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:tom_core_kernel/tom_core_kernel.dart';
+import 'package:tom_core_test_support/tom_core_test_support.dart';
 
 import 'security_test.reflection.dart';
-import 'support/recording_client.dart';
 
 // =============================================================================
 // Test Helper Classes
@@ -4896,8 +4896,8 @@ void main() {
       'begin authorization answers a provider URI and a state handle',
       () async {
         final begin = tomOAuthApi[tomOAuthBeginEndpointId];
-        final client = RecordingClient(
-          (request) async => jsonResponse(
+        final client = TomRecordingHttpClient(
+          (request) async => tomJsonResponse(
             request,
             r'{"authorizationUri":"https://accounts.example.com/o/auth?client_id=x",'
             r'"state":"st-42"}',
@@ -4911,7 +4911,7 @@ void main() {
               TomServerChannel(
                 'api.example.com',
                 443,
-                clientFactory: RecordingClientFactory(client),
+                clientFactory: TomRecordingHttpClientFactory(client),
               ),
               TomServerCallSpecs(
                 begin.method.name.toUpperCase(),

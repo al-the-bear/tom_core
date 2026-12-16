@@ -13,10 +13,10 @@ import 'package:http/http.dart'
         RequestAbortedException;
 import 'package:test/test.dart';
 import 'package:tom_core_kernel/tom_core_kernel.dart';
+import 'package:tom_core_test_support/tom_core_test_support.dart';
 
 import 'http_connection_test.reflection.dart';
 import 'support/module_sources.dart';
-import 'support/recording_client.dart';
 
 // ============================================================================
 // Reflected DTOs for the TomServerEndpoint.send tests
@@ -4501,9 +4501,9 @@ void main() {
 
     test('a record reaches the URL the documentation wires', () async {
       final sent = Completer<void>();
-      final client = RecordingClient(
+      final client = TomRecordingHttpClient(
         (request) async =>
-            jsonResponse(request, '{"hasError":false,"errorMessage":""}'),
+            tomJsonResponse(request, '{"hasError":false,"errorMessage":""}'),
       )..onSend = () => sent.complete();
 
       // Built exactly as `TomRemoteLogOutput`'s dartdoc shows it.
@@ -4512,7 +4512,7 @@ void main() {
             TomServerChannel(
               'logs.example.com',
               443,
-              clientFactory: RecordingClientFactory(client),
+              clientFactory: TomRecordingHttpClientFactory(client),
             ),
             TomServerCallSpecs(
               'POST',

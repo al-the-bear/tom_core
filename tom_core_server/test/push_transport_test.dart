@@ -8,6 +8,7 @@ import 'package:http/http.dart'
 import 'package:http2/transport.dart' as h2;
 import 'package:test/test.dart';
 import 'package:tom_core_server/tom_core_server.dart';
+import 'package:tom_core_test_support/tom_core_test_support.dart';
 
 /// The push channel: a configurable protocol, the FCM and APNs protocols built
 /// on it, their credentials, and the transport that classifies every answer.
@@ -118,17 +119,6 @@ class _CountingCredential extends TomPushCredential {
 
   @override
   void invalidate() => _token = null;
-}
-
-/// A clock that only moves when a test moves it.
-class _FakeClock {
-  DateTime now;
-
-  _FakeClock(this.now);
-
-  DateTime call() => now;
-
-  void advance(Duration by) => now = now.add(by);
 }
 
 TomPushSubmission _submission({
@@ -417,7 +407,7 @@ void main() {
 
   group('TomApnsProviderToken', () {
     test('signs an ES256 token with the team and key ids', () async {
-      final clock = _FakeClock(DateTime.utc(2026, 10, 7, 12));
+      final clock = TomTestClock(DateTime.utc(2026, 10, 7, 12));
       final credential = TomApnsProviderToken(
         teamId: 'TEAM123456',
         keyId: 'KEY1234567',
@@ -429,11 +419,14 @@ void main() {
       expect(verified.header!['alg'], 'ES256');
       expect(verified.header!['kid'], 'KEY1234567');
       expect(verified.payload['iss'], 'TEAM123456');
-      expect(verified.payload['iat'], clock.now.millisecondsSinceEpoch ~/ 1000);
+      expect(
+        verified.payload['iat'],
+        clock.time.millisecondsSinceEpoch ~/ 1000,
+      );
     });
 
     test('reuses a token for its lifetime, then mints anew', () async {
-      final clock = _FakeClock(DateTime.utc(2026, 10, 7, 12));
+      final clock = TomTestClock(DateTime.utc(2026, 10, 7, 12));
       final credential = TomApnsProviderToken(
         teamId: 'T',
         keyId: 'K',
@@ -448,7 +441,7 @@ void main() {
     });
 
     test('invalidate forces a fresh token', () async {
-      final clock = _FakeClock(DateTime.utc(2026, 10, 7, 12));
+      final clock = TomTestClock(DateTime.utc(2026, 10, 7, 12));
       final credential = TomApnsProviderToken(
         teamId: 'T',
         keyId: 'K',
@@ -484,7 +477,7 @@ void main() {
         });
 
     test('exchanges a signed assertion and caches the token', () async {
-      final clock = _FakeClock(DateTime.utc(2026, 10, 7, 12));
+      final clock = TomTestClock(DateTime.utc(2026, 10, 7, 12));
       final exchange = _ScriptedExchange(
         (_) => _json(200, {'access_token': 'ya29.a', 'expires_in': 3599}),
       );

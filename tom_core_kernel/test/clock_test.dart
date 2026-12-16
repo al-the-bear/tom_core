@@ -105,6 +105,19 @@ void main() {
       expect(clock.now(), _t0.add(const Duration(minutes: 1)));
     });
 
+    test('CLK-05b: the first setting after a reset may name a time before '
+        'the actual one; after that, not', () {
+      clock.set(DateTime.utc(2020, 1, 1), frozen: true);
+      expect(clock.now(), DateTime.utc(2020, 1, 1));
+      expect(
+        () => clock.set(DateTime.utc(2019, 12, 31)),
+        throwsA(isA<TomClockException>()),
+      );
+      clock.reset();
+      clock.set(DateTime.utc(2019, 12, 31));
+      expect(clock.now(), DateTime.utc(2019, 12, 31));
+    });
+
     test('CLK-06: a running setting does not go back when the actual time is '
         'corrected backwards', () {
       clock.set(_t0.add(const Duration(hours: 1)));

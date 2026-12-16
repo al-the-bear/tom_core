@@ -29,14 +29,15 @@
 /// files one at a time, for an unrelated reason `dart_test.yaml` states: two
 /// suites change the process-wide working directory.) The data source *name* is unchanged — only the schema
 /// behind it moves — so no suite had to change to be isolated.
+///
+/// The suite database itself — the coordinates, the per-suite name, creating
+/// and dropping it, the reachability probe — is tom_core_test_support's
+/// [TomTestDatabase], read under `TOM_CORE_SERVER_TEST_DB_*`; this file adds
+/// the server suites' fixture tables and the helpers only they use.
 library;
 
-import 'dart:io';
-import 'dart:math';
-
-import 'package:postgres/postgres.dart' as pg;
-import 'package:test/test.dart' show addTearDown;
 import 'package:tom_core_server/tom_core_server.dart';
+import 'package:tom_core_test_support/tom_core_test_support.dart';
 
 /// Connection coordinates and schema helpers for the shared test database.
 ///
@@ -54,20 +55,23 @@ class TestDatabase {
   /// repository resolves its data source by that name.
   static const String datasourceName = 'tom_core_server_test';
 
-  static String _env(String key, String fallback) =>
-      Platform.environment[key]?.trim().isNotEmpty == true
-      ? Platform.environment[key]!.trim()
-      : fallback;
+  /// This suite's database — tom_core_test_support's [TomTestDatabase], its
+  /// coordinates read from `TOM_CORE_SERVER_TEST_DB_*` with the defaults of
+  /// `docker-compose.test.yaml` (MariaDB on 3309) and
+  /// `docker-compose.test.postgres.yaml` (PostgreSQL on 5439).
+  static final TomTestDatabase suite = TomTestDatabase(
+    datasourceName: datasourceName,
+    envPrefix: 'TOM_CORE_SERVER_TEST_DB',
+  );
 
   /// The database the suites run against (`TOM_CORE_SERVER_TEST_DB_ENGINE`):
-  /// `mariadb` (the default, `docker-compose.test.yaml`) or `postgresql`
-  /// (`docker-compose.test.postgres.yaml`). The same suites run against both;
-  /// `tool/run_db_tests.sh` and `tool/run_db_tests_postgres.sh` start the one
-  /// each needs.
-  static String get engine => _env('TOM_CORE_SERVER_TEST_DB_ENGINE', 'mariadb');
+  /// `mariadb` (the default) or `postgresql`. The same suites run against
+  /// both; `tool/run_db_tests.sh` and `tool/run_db_tests_postgres.sh` start
+  /// the one each needs.
+  static String get engine => suite.engine;
 
   /// Whether the suites run against PostgreSQL.
-  static bool get isPostgres => engine == 'postgresql';
+  static bool get isPostgres => suite.isPostgres;
 
   /// Why a test of a MariaDB-only behaviour does not run here, or `null` on
   /// MariaDB — for the `skip:` of a test that exercises the MariaDB client's
@@ -100,273 +104,71 @@ class TestDatabase {
 
   /// Why the two-phase (XA) suites cannot run against this server, or `null`
   /// when they can.
-  ///
-  /// PostgreSQL allows no prepared transaction until `max_prepared_transactions`
-  /// is raised from its default of `0` — the bundled compose file raises it —
-  /// and with `0` every `PREPARE TRANSACTION` fails. A server configured that
-  /// way is a reason to skip, said as such, rather than a failure.
-  static Future<String?> twoPhaseSkipReason() async {
-    if (!isPostgres) return null;
-    String? reason;
-    await _withPostgresServer((connection) async {
-      final result = await connection.execute('SHOW max_prepared_transactions');
-      if ('${result.first.first}' == '0') {
-        reason =
-            'the PostgreSQL server allows no prepared transactions '
-            '(max_prepared_transactions = 0); start it with '
-            'docker-compose.test.postgres.yaml';
-      }
-    });
-    return reason;
-  }
+  static Future<String?> twoPhaseSkipReason() => suite.twoPhaseSkipReason();
 
   /// Database host (`TOM_CORE_SERVER_TEST_DB_HOST`, default `127.0.0.1`).
-  static String get host => _env('TOM_CORE_SERVER_TEST_DB_HOST', '127.0.0.1');
+  static String get host => suite.host;
 
-  /// Database port (`TOM_CORE_SERVER_TEST_DB_PORT`, default `3309`).
-  ///
-  /// `5439` when the engine is PostgreSQL.
-  static int get port => int.parse(
-    _env('TOM_CORE_SERVER_TEST_DB_PORT', isPostgres ? '5439' : '3309'),
-  );
+  /// Database port (`TOM_CORE_SERVER_TEST_DB_PORT`, default `3309`, `5439`
+  /// for PostgreSQL).
+  static int get port => suite.port;
 
-  /// Connection user (`TOM_CORE_SERVER_TEST_DB_USER`, default `root`).
-  ///
-  /// `postgres` when the engine is PostgreSQL.
-  static String get username =>
-      _env('TOM_CORE_SERVER_TEST_DB_USER', isPostgres ? 'postgres' : 'root');
+  /// Connection user (`TOM_CORE_SERVER_TEST_DB_USER`, default `root`,
+  /// `postgres` for PostgreSQL).
+  static String get username => suite.username;
 
   /// Connection password (`TOM_CORE_SERVER_TEST_DB_PASSWORD`, default
   /// `password`).
-  static String get password =>
-      _env('TOM_CORE_SERVER_TEST_DB_PASSWORD', 'password');
+  static String get password => suite.password;
 
   /// The prefix every suite database is named from
   /// (`TOM_CORE_SERVER_TEST_DB_NAME`, default `tom_core_server_test`).
-  ///
-  /// No suite writes to a database of this name; it need not exist.
-  static String get baseDatabaseName =>
-      _env('TOM_CORE_SERVER_TEST_DB_NAME', 'tom_core_server_test');
+  static String get baseDatabaseName => suite.baseDatabaseName;
 
-  /// This suite's own database: `<base>_<minutes since epoch>_<6 hex digits>`.
-  ///
-  /// A static field is per isolate, and `dart test` gives every suite file an
-  /// isolate, so each file sees one stable name for its whole run and no two
-  /// files — nor two runs — share one. The timestamp is what lets a later run
-  /// recognise, and sweep, a database a killed run never dropped
-  /// ([staleAfter]).
-  static final String databaseName =
-      '${baseDatabaseName}_${DateTime.now().millisecondsSinceEpoch ~/ 60000}_'
-      '${Random().nextInt(1 << 24).toRadixString(16).padLeft(6, '0')}';
+  /// This suite's own database: `<base>_<minutes since epoch>_<6 hex digits>`
+  /// — per isolate, so no two suite files nor two runs share one.
+  static String get databaseName => suite.databaseName;
 
   /// How old a suite database has to be before provisioning drops it as the
-  /// leftover of a run that was killed before its teardown ran.
-  ///
-  /// Far longer than any run, so a sweep never reaches a live suite's database.
-  static const Duration staleAfter = Duration(hours: 12);
+  /// leftover of a killed run.
+  static Duration get staleAfter => suite.staleAfter;
 
-  /// The datasource configuration map for [datasourceName], in the shape
-  /// [TomDataSourceInfo.initializeDatasourceInfo] consumes.
-  static Map<String, dynamic> get datasourceConfig => <String, dynamic>{
-    datasourceName: <String, dynamic>{
-      'type': isPostgres ? 'postgresql' : 'mariadb',
-      'username': username,
-      'password': password,
-      'host': host,
-      'port': port,
-      'databaseName': databaseName,
-      if (isPostgres) 'sslMode': 'disable',
-    },
-  };
+  /// The datasource configuration map for [datasourceName].
+  static Map<String, dynamic> get datasourceConfig => suite.datasourceConfig;
 
   /// Whether a server is listening on [host]:[port].
-  ///
-  /// A short TCP-connect probe (not a full MariaDB handshake): it answers the
-  /// only question a suite needs before it decides to `skip:` — *is there
-  /// anything to test against*. When it returns `false` the DB groups are
-  /// skipped so the default run stays green; when it returns `true` the actual
-  /// connect in [register] surfaces any real misconfiguration as a failure, as
-  /// it should.
-  static Future<bool> isReachable() async {
-    try {
-      final socket = await Socket.connect(
-        host,
-        port,
-        timeout: const Duration(seconds: 2),
-      );
-      socket.destroy();
-      return true;
-    } on SocketException {
-      return false;
-    } on Exception {
-      return false;
-    }
-  }
+  static Future<bool> isReachable() => suite.isReachable();
 
-  /// Registers [datasourceName] and opens its connection.
-  ///
-  /// Provisions this suite's database first ([provision]), so call it from a
-  /// `setUpAll`: the database is dropped when that group ends. Requires
-  /// reflection to be initialised first (the driver is discovered by scanning
-  /// `@TomDatasourceDriver` metadata), so call `initializeReflection()` before
-  /// this. Returns the live [TomDataSourceInfo].
-  static Future<TomDataSourceInfo> register() async {
-    await provision();
-    await TomDataSourceInfo.initializeDatasourceInfo(datasourceConfig);
-    return TomDataSourceInfo.getDataSourceInfo(datasourceName)!;
-  }
+  /// Provisions this suite's database, registers [datasourceName] over it and
+  /// opens its connection. Call from a `setUpAll` after
+  /// `initializeReflection()`; the database is dropped when that group ends.
+  static Future<TomDataSourceInfo> register() => suite.register();
 
   /// Creates this suite's database, and drops it when the enclosing group
-  /// ends.
-  ///
-  /// Call from a `setUpAll` — [register] does — so the `addTearDown` it makes
-  /// is scoped to the group. A suite that builds its own data source config
-  /// from [databaseName] instead of calling [register] calls this directly.
-  /// Also sweeps suite databases older than [staleAfter], once per isolate.
-  static Future<void> provision() async {
-    if (isPostgres) {
-      await _withPostgresServer((connection) async {
-        _swept ??= _sweepStalePostgresDatabases(connection);
-        await _swept;
-        await connection.execute('CREATE DATABASE "$databaseName"');
-      });
-      addTearDown(
-        () => _withPostgresServer(
-          (connection) => connection.execute(
-            'DROP DATABASE IF EXISTS "$databaseName" WITH (FORCE)',
-          ),
-        ),
-      );
-      return;
-    }
-    await _withServerConnection((connection) async {
-      _swept ??= _sweepStaleDatabases(connection);
-      await _swept;
-      await connection.execute('CREATE DATABASE IF NOT EXISTS `$databaseName`');
-    });
-    addTearDown(
-      () => _withServerConnection((connection) async {
-        await connection.execute('DROP DATABASE IF EXISTS `$databaseName`');
-      }),
-    );
-  }
-
-  static Future<void>? _swept;
-
-  /// The suite-database name shape a sweep recognises, and the cut-off before
-  /// which one is stale.
-  static (RegExp, int) _staleShape() => (
-    RegExp('^${RegExp.escape(baseDatabaseName)}_(\\d+)_[0-9a-f]{6}\$'),
-    DateTime.now().subtract(staleAfter).millisecondsSinceEpoch ~/ 60000,
-  );
-
-  /// Drops every suite database named from [baseDatabaseName] whose timestamp
-  /// is older than [staleAfter]. Names that do not have the suite shape — the
-  /// base database itself, or anything else sharing its prefix — are left
-  /// alone.
-  static Future<void> _sweepStaleDatabases(MySQLConnection connection) async {
-    final (shape, cutoff) = _staleShape();
-    final result = await connection.execute('SHOW DATABASES');
-    for (final row in result.rows) {
-      final name = row.colAt(0);
-      final match = name == null ? null : shape.firstMatch(name);
-      if (match == null || int.parse(match.group(1)!) >= cutoff) continue;
-      await connection.execute('DROP DATABASE IF EXISTS `$name`');
-    }
-  }
-
-  /// The PostgreSQL face of [_sweepStaleDatabases].
-  static Future<void> _sweepStalePostgresDatabases(
-    pg.Connection connection,
-  ) async {
-    final (shape, cutoff) = _staleShape();
-    final result = await connection.execute('SELECT datname FROM pg_database');
-    for (final row in result) {
-      final name = row.first as String;
-      final match = shape.firstMatch(name);
-      if (match == null || int.parse(match.group(1)!) >= cutoff) continue;
-      await connection.execute('DROP DATABASE IF EXISTS "$name" WITH (FORCE)');
-    }
-  }
-
-  /// Runs [action] on a short-lived connection bound to no database —
-  /// creating and dropping a suite database needs a connection that is not
-  /// inside it.
-  static Future<void> _withServerConnection(
-    Future<void> Function(MySQLConnection connection) action,
-  ) async {
-    final connection = await MySQLConnection.createConnection(
-      host: host,
-      port: port,
-      userName: username,
-      password: password,
-    );
-    await connection.connect();
-    try {
-      await action(connection);
-    } finally {
-      await connection.close();
-    }
-  }
-
-  /// The PostgreSQL face of [_withServerConnection], on the server's
-  /// maintenance database.
-  static Future<void> _withPostgresServer(
-    Future<void> Function(pg.Connection connection) action,
-  ) async {
-    final connection = await pg.Connection.open(
-      pg.Endpoint(
-        host: host,
-        port: port,
-        database: 'postgres',
-        username: username,
-        password: password,
-      ),
-      settings: const pg.ConnectionSettings(sslMode: pg.SslMode.disable),
-    );
-    try {
-      await action(connection);
-    } finally {
-      await connection.close();
-    }
-  }
+  /// ends — for a suite that builds its own data source config from
+  /// [databaseName] instead of calling [register].
+  static Future<void> provision() => suite.provision();
 
   /// Creates the database [name] beside the suite's own, through
   /// [datasource] — for a test of tenants isolated by database.
   static Future<void> createDatabase(TomDataSource datasource, String name) =>
-      datasource.executeCommand(
-        isPostgres
-            ? 'CREATE DATABASE "$name"'
-            : 'CREATE DATABASE IF NOT EXISTS `$name`',
-      );
+      suite.createDatabase(datasource, name);
 
   /// Drops the database [name] [createDatabase] made.
   static Future<void> dropDatabase(TomDataSource datasource, String name) =>
-      datasource.executeCommand(
-        isPostgres
-            ? 'DROP DATABASE IF EXISTS "$name" WITH (FORCE)'
-            : 'DROP DATABASE IF EXISTS `$name`',
-      );
+      suite.dropDatabase(datasource, name);
 
-  /// Drops the tenant schema [name] — a database on MariaDB, where the two are
-  /// one thing, and a schema inside the suite's database on PostgreSQL.
+  /// Drops the tenant schema [name] — a database on MariaDB, a schema inside
+  /// the suite's database on PostgreSQL.
   static Future<void> dropSchema(TomDataSource datasource, String name) =>
-      datasource.executeCommand(
-        isPostgres
-            ? 'DROP SCHEMA IF EXISTS "$name" CASCADE'
-            : 'DROP DATABASE IF EXISTS `$name`',
-      );
+      suite.dropSchema(datasource, name);
 
-  /// Runs [sql] — written in the framework's canonical DDL, MariaDB's spelling
-  /// — on [datasource], as the statements its database runs to the same
-  /// effect (`TomStandardSqlDialect.translateCanonical`). Every DDL statement a
+  /// Runs [sql] — the framework's canonical DDL — on [datasource], as the
+  /// statements its database runs to the same effect. Every DDL statement a
   /// suite issues goes through here, so one fixture declaration serves both
   /// databases.
-  static Future<void> execute(TomDataSource datasource, String sql) async {
-    for (final statement in datasource.sqlDialect.translateCanonical(sql)) {
-      await datasource.executeCommand(statement);
-    }
-  }
+  static Future<void> execute(TomDataSource datasource, String sql) =>
+      TomTestDatabase.execute(datasource, sql);
 
   /// The fixture entity's table DDL, matching [FixtureTaskRecord]'s
   /// `@TomDbColumn` mappings (an AUTO_INCREMENT surrogate key, a text column, an

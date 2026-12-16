@@ -20,11 +20,12 @@ import 'package:tom_core_kernel/tom_core_kernel_io.dart';
 // implementation detail of the atomic write, but the durability tests have to
 // plant a file at exactly that path to prove the write survives a failure.
 import 'package:tom_core_kernel/src/tombase/little_things/atomic_file.dart';
+import 'package:tom_core_test_support/tom_core_test_support.dart';
 
 // The port contracts — every behaviour required of a TomJobStore or a
 // TomLeaseLock — live in their own file so a second package can run them
 // against a second implementation. `tom_core_server` imports the same file for
-// its relational pair. FakeClock comes from there too, so both suites drive
+// its relational pair. TomTestClock comes from there too, so both suites drive
 // time identically.
 import 'contracts/scheduling_contract.dart';
 
@@ -129,7 +130,7 @@ class IsolateCheckpointCommand extends TomCommand {
 /// Builds a scheduler wired to [store] with everything deterministic.
 TomScheduler schedulerFor(
   TomJobStore store,
-  FakeClock clock, {
+  TomTestClock clock, {
   TomJobDispatcher? dispatcher,
   List<TomJobAlert>? alerts,
   Duration leaseTimeout = const Duration(minutes: 15),
@@ -330,7 +331,7 @@ void main() {
 
     test('its runs stay pending while the gate holds it, and run once it '
         'lets them through; a run of no tenant is never held', () async {
-      final clock = FakeClock(DateTime.utc(2026, 3, 1, 10));
+      final clock = TomTestClock(DateTime.utc(2026, 3, 1, 10));
       final store = TomMemoryJobStore();
       final events = makeEventSource();
       final ran = <String>[];
@@ -355,8 +356,8 @@ void main() {
           TomJobRun(
             id: id,
             jobName: 'job',
-            scheduledFor: clock.now.add(Duration(minutes: id.length)),
-            runAt: clock.now,
+            scheduledFor: clock.time.add(Duration(minutes: id.length)),
+            runAt: clock.time,
             tenant: tenant,
           ),
         );
@@ -393,7 +394,7 @@ void main() {
 
     test('is planned once per tenant the resolver answers, each run in its '
         'tenant; with system also once outside any tenant', () async {
-      final clock = FakeClock(DateTime.utc(2026, 3, 1, 10, 30));
+      final clock = TomTestClock(DateTime.utc(2026, 3, 1, 10, 30));
       final store = TomMemoryJobStore();
       final ran = <String>[];
       final asked = <List<String>>[];
@@ -429,7 +430,7 @@ void main() {
 
     test('a tenant answered later starts with its next window, and a tenant '
         'left out misses its windows until it is answered again', () async {
-      final clock = FakeClock(DateTime.utc(2026, 3, 1, 10, 30));
+      final clock = TomTestClock(DateTime.utc(2026, 3, 1, 10, 30));
       final store = TomMemoryJobStore();
       final alerts = <TomJobAlert>[];
       var tenants = ['acme'];
@@ -476,7 +477,7 @@ void main() {
     });
 
     test('without a resolver it is planned once, outside any tenant', () async {
-      final clock = FakeClock(DateTime.utc(2026, 3, 1, 10, 30));
+      final clock = TomTestClock(DateTime.utc(2026, 3, 1, 10, 30));
       final store = TomMemoryJobStore();
       final scheduler = schedulerFor(store, clock);
       scheduler.register(perTenant([]));
@@ -1518,7 +1519,7 @@ void main() {
           // shared store stops the second node from running the window again
           // after the first has completed it.
           final dir = makeTempDir();
-          final clock = FakeClock(DateTime.utc(2026, 3, 1, 10));
+          final clock = TomTestClock(DateTime.utc(2026, 3, 1, 10));
           final lock = TomFileLeaseLock('${dir.path}/locks', clock: clock.call);
           final dispatcher = RecordingDispatcher();
           final nodes = [
@@ -2158,12 +2159,12 @@ void main() {
   // ===========================================================================
 
   group('TomScheduler', () {
-    late FakeClock clock;
+    late TomTestClock clock;
     late TomMemoryJobStore store;
     late List<TomJobAlert> alerts;
 
     setUp(() {
-      clock = FakeClock(DateTime.utc(2026, 3, 1, 10, 0));
+      clock = TomTestClock(DateTime.utc(2026, 3, 1, 10, 0));
       store = TomMemoryJobStore();
       alerts = [];
     });
@@ -2480,7 +2481,7 @@ void main() {
             completedAt: DateTime.utc(2026, 3, 1),
           ),
         );
-        clock.now = DateTime.utc(2026, 3, 5, 10);
+        clock.time = DateTime.utc(2026, 3, 5, 10);
       }
 
       test('skip enqueues no catch-up and alerts with the count', () async {
@@ -2511,7 +2512,7 @@ void main() {
         await scheduler.tick();
 
         final catchUp = (await store.all())
-            .where((r) => r.id != 'seed' && r.scheduledFor.isBefore(clock.now))
+            .where((r) => r.id != 'seed' && r.scheduledFor.isBefore(clock.time))
             .toList();
         expect(catchUp.map((r) => r.scheduledFor), [DateTime.utc(2026, 3, 5)]);
       });
@@ -2544,7 +2545,7 @@ void main() {
         final catchUp =
             (await store.all())
                 .where(
-                  (r) => r.id != 'seed' && r.scheduledFor.isBefore(clock.now),
+                  (r) => r.id != 'seed' && r.scheduledFor.isBefore(clock.time),
                 )
                 .map((r) => r.scheduledFor)
                 .toList()
@@ -2571,7 +2572,8 @@ void main() {
           final catchUp =
               (await store.all())
                   .where(
-                    (r) => r.id != 'seed' && r.scheduledFor.isBefore(clock.now),
+                    (r) =>
+                        r.id != 'seed' && r.scheduledFor.isBefore(clock.time),
                   )
                   .map((r) => r.scheduledFor)
                   .toList()
@@ -2647,7 +2649,7 @@ void main() {
             DateTime.utc(2026, 3, 1, 11),
           );
 
-          clock.now = DateTime.utc(2026, 3, 1, 11);
+          clock.time = DateTime.utc(2026, 3, 1, 11);
           await scheduler.tick();
           await settle();
           expect(dispatcher.dispatched, hasLength(1));
@@ -2668,7 +2670,7 @@ void main() {
           'under every missed-window policy', () async {
         for (final policy in TomMissedWindowPolicy.values) {
           final outageStore = TomMemoryJobStore();
-          final outageClock = FakeClock(DateTime.utc(2026, 3, 1, 10));
+          final outageClock = TomTestClock(DateTime.utc(2026, 3, 1, 10));
           final job = TomJobDefinition(
             name: 'deadline',
             schedule: TomOnceSchedule(DateTime.utc(2026, 3, 1, 11)),
@@ -2686,7 +2688,7 @@ void main() {
           // state, so the policy — which governs windows the schedule would
           // *produce* after the last record — never gets a say: the run is
           // already planned and merely late.
-          outageClock.now = DateTime.utc(2026, 3, 4, 9);
+          outageClock.time = DateTime.utc(2026, 3, 4, 9);
           final after = schedulerFor(outageStore, outageClock);
           addTearDown(after.close);
           after.register(job);
@@ -2710,7 +2712,7 @@ void main() {
 
       test('a deadline first registered after its instant plans nothing and '
           'says so', () async {
-        clock.now = DateTime.utc(2026, 3, 4, 9);
+        clock.time = DateTime.utc(2026, 3, 4, 9);
         final scheduler = schedulerFor(store, clock, alerts: alerts);
         addTearDown(scheduler.close);
         scheduler.register(deadlineJob());
@@ -2729,7 +2731,7 @@ void main() {
       });
 
       test('the never-fires alert is raised once, not once per tick', () async {
-        clock.now = DateTime.utc(2026, 3, 4, 9);
+        clock.time = DateTime.utc(2026, 3, 4, 9);
         final scheduler = schedulerFor(store, clock, alerts: alerts);
         addTearDown(scheduler.close);
         scheduler.register(deadlineJob());
@@ -2744,7 +2746,7 @@ void main() {
       });
 
       test('re-registering the job lets it report again', () async {
-        clock.now = DateTime.utc(2026, 3, 4, 9);
+        clock.time = DateTime.utc(2026, 3, 4, 9);
         final scheduler = schedulerFor(store, clock, alerts: alerts);
         addTearDown(scheduler.close);
         scheduler.register(deadlineJob());
@@ -2790,7 +2792,7 @@ void main() {
         await scheduler.tick(); // plans 2026-03-02T00:00Z
         expect(dispatcher.dispatched, isEmpty);
 
-        clock.now = DateTime.utc(2026, 3, 2, 0, 1);
+        clock.time = DateTime.utc(2026, 3, 2, 0, 1);
         await scheduler.tick();
         await pumpEventQueue();
 
@@ -2815,7 +2817,7 @@ void main() {
         );
 
         await scheduler.tick();
-        clock.now = DateTime.utc(2026, 3, 2, 0, 1);
+        clock.time = DateTime.utc(2026, 3, 2, 0, 1);
         await scheduler.tick();
         await pumpEventQueue();
 
@@ -2829,8 +2831,8 @@ void main() {
           TomJobRun(
             id: 'orphan',
             jobName: 'someone-elses-job',
-            scheduledFor: clock.now,
-            runAt: clock.now,
+            scheduledFor: clock.time,
+            runAt: clock.time,
           ),
         );
         final scheduler = schedulerFor(store, clock, alerts: alerts);
@@ -2842,7 +2844,7 @@ void main() {
       });
 
       test('maxRunsPerTick bounds how much one pass claims', () async {
-        final clockNow = clock.now;
+        final clockNow = clock.time;
         for (var i = 0; i < 5; i++) {
           await store.enqueue(
             TomJobRun(
@@ -2895,7 +2897,7 @@ void main() {
         scheduler.register(dailyJob());
 
         await scheduler.tick(); // plans the next window
-        clock.now = DateTime.utc(2026, 3, 2, 0, 1);
+        clock.time = DateTime.utc(2026, 3, 2, 0, 1);
         await scheduler.tick(); // dispatches it, without waiting
 
         expect(
@@ -2933,7 +2935,7 @@ void main() {
         scheduler.register(dailyJob());
 
         await scheduler.tick();
-        clock.now = DateTime.utc(2026, 3, 2, 0, 1);
+        clock.time = DateTime.utc(2026, 3, 2, 0, 1);
         await scheduler.tick();
         await scheduler.drain();
 
@@ -2973,7 +2975,7 @@ void main() {
         addTearDown(scheduler.close);
         scheduler.register(dailyJob(allowOverlap: true));
 
-        final past = clock.now.subtract(const Duration(hours: 1));
+        final past = clock.time.subtract(const Duration(hours: 1));
         for (final id in ['a', 'b']) {
           await store.enqueue(
             TomJobRun(
@@ -3020,7 +3022,7 @@ void main() {
           addTearDown(scheduler.close);
           scheduler.register(dailyJob());
 
-          final past = clock.now.subtract(const Duration(hours: 1));
+          final past = clock.time.subtract(const Duration(hours: 1));
           await store.enqueue(
             TomJobRun(
               id: 'a',
@@ -3068,7 +3070,7 @@ void main() {
         addTearDown(scheduler.close);
         scheduler.register(dailyJob(allowOverlap: true));
 
-        final past = clock.now.subtract(const Duration(hours: 1));
+        final past = clock.time.subtract(const Duration(hours: 1));
         await store.enqueue(
           TomJobRun(id: 'a', jobName: 'daily', scheduledFor: past, runAt: past),
         );
@@ -3104,7 +3106,7 @@ void main() {
           ),
         );
 
-        final past = clock.now.subtract(const Duration(hours: 1));
+        final past = clock.time.subtract(const Duration(hours: 1));
         await store.enqueue(
           TomJobRun(id: 'a', jobName: 'daily', scheduledFor: past, runAt: past),
         );
@@ -3115,7 +3117,7 @@ void main() {
         final run = (await store.all()).firstWhere((r) => r.id == 'a');
         expect(run.state, TomJobRunState.pending);
         expect(run.attempt, 2);
-        expect(run.runAt, clock.now.add(const Duration(minutes: 2)));
+        expect(run.runAt, clock.time.add(const Duration(minutes: 2)));
         expect(run.lastError, contains('boom'));
       });
 
@@ -3134,7 +3136,7 @@ void main() {
           ),
         );
 
-        final past = clock.now.subtract(const Duration(hours: 1));
+        final past = clock.time.subtract(const Duration(hours: 1));
         await store.enqueue(
           TomJobRun(id: 'a', jobName: 'daily', scheduledFor: past, runAt: past),
         );
@@ -3144,14 +3146,14 @@ void main() {
         final firstRetryAt = (await store.all())
             .firstWhere((r) => r.id == 'a')
             .runAt;
-        expect(firstRetryAt, clock.now.add(const Duration(minutes: 2)));
+        expect(firstRetryAt, clock.time.add(const Duration(minutes: 2)));
 
-        clock.now = firstRetryAt;
+        clock.time = firstRetryAt;
         await scheduler.tick();
         await pumpEventQueue();
         final run = (await store.all()).firstWhere((r) => r.id == 'a');
         expect(run.attempt, 3);
-        expect(run.runAt, clock.now.add(const Duration(minutes: 4)));
+        expect(run.runAt, clock.time.add(const Duration(minutes: 4)));
       });
 
       test('a run fails terminally once attempts are exhausted', () async {
@@ -3168,7 +3170,7 @@ void main() {
           ),
         );
 
-        final past = clock.now.subtract(const Duration(hours: 1));
+        final past = clock.time.subtract(const Duration(hours: 1));
         await store.enqueue(
           TomJobRun(id: 'a', jobName: 'daily', scheduledFor: past, runAt: past),
         );
@@ -3199,7 +3201,7 @@ void main() {
           dailyJob(body: (_) => BoomCommand(), retry: TomRetryPolicy.none),
         );
 
-        final past = clock.now.subtract(const Duration(hours: 1));
+        final past = clock.time.subtract(const Duration(hours: 1));
         await store.enqueue(
           TomJobRun(id: 'a', jobName: 'daily', scheduledFor: past, runAt: past),
         );
@@ -3224,7 +3226,7 @@ void main() {
             ),
           );
 
-          final past = clock.now.subtract(const Duration(hours: 1));
+          final past = clock.time.subtract(const Duration(hours: 1));
           await store.enqueue(
             TomJobRun(
               id: 'a',
@@ -3259,7 +3261,7 @@ void main() {
             ),
           );
 
-          final past = clock.now.subtract(const Duration(hours: 1));
+          final past = clock.time.subtract(const Duration(hours: 1));
           await store.enqueue(
             TomJobRun(
               id: 'a',
@@ -3300,7 +3302,7 @@ void main() {
           ),
         );
 
-        final past = clock.now.subtract(const Duration(hours: 1));
+        final past = clock.time.subtract(const Duration(hours: 1));
         await store.enqueue(
           TomJobRun(id: 'a', jobName: 'daily', scheduledFor: past, runAt: past),
         );
@@ -3330,7 +3332,7 @@ void main() {
             ),
           );
 
-          final past = clock.now.subtract(const Duration(hours: 1));
+          final past = clock.time.subtract(const Duration(hours: 1));
           await store.enqueue(
             TomJobRun(
               id: 'a',
@@ -3398,7 +3400,7 @@ void main() {
               retry: retryAtOnce,
             ),
           );
-          final past = clock.now.subtract(const Duration(hours: 1));
+          final past = clock.time.subtract(const Duration(hours: 1));
           await store.enqueue(
             TomJobRun(
               id: 'a',
@@ -3449,7 +3451,7 @@ void main() {
               retry: retryAtOnce,
             ),
           );
-          final past = clock.now.subtract(const Duration(hours: 1));
+          final past = clock.time.subtract(const Duration(hours: 1));
           await store.enqueue(
             TomJobRun(
               id: 'a',
@@ -3505,7 +3507,7 @@ void main() {
               retry: retryAtOnce,
             ),
           );
-          final past = clock.now.subtract(const Duration(hours: 1));
+          final past = clock.time.subtract(const Duration(hours: 1));
           await store.enqueue(
             TomJobRun(
               id: 'a',
@@ -3532,7 +3534,7 @@ void main() {
         addTearDown(scheduler.close);
         scheduler.register(dailyJob());
 
-        final past = clock.now.subtract(const Duration(hours: 1));
+        final past = clock.time.subtract(const Duration(hours: 1));
         await store.enqueue(
           TomJobRun(id: 'a', jobName: 'daily', scheduledFor: past, runAt: past),
         );
@@ -3555,7 +3557,7 @@ void main() {
         addTearDown(scheduler.close);
         scheduler.register(dailyJob());
 
-        final past = clock.now.subtract(const Duration(hours: 1));
+        final past = clock.time.subtract(const Duration(hours: 1));
         await store.enqueue(
           TomJobRun(
             id: 'a',
@@ -3602,7 +3604,7 @@ void main() {
           );
           addTearDown(scheduler.close);
           scheduler.register(dailyJob(timeout: const Duration(hours: 1)));
-          final past = clock.now.subtract(const Duration(hours: 1));
+          final past = clock.time.subtract(const Duration(hours: 1));
           await store.enqueue(
             TomJobRun(
               id: 'a',
@@ -3616,7 +3618,7 @@ void main() {
           // Five lease timeouts pass on the scheduler's clock while the body
           // works; renewals land in between.
           for (var i = 0; i < 5; i++) {
-            clock.now = clock.now.add(const Duration(minutes: 1));
+            clock.time = clock.time.add(const Duration(minutes: 1));
             await Future<void>.delayed(const Duration(milliseconds: 40));
             await scheduler.tick();
           }
@@ -3654,11 +3656,11 @@ void main() {
           TomJobRun(
             id: 'a',
             jobName: 'daily',
-            scheduledFor: clock.now,
-            runAt: clock.now,
+            scheduledFor: clock.time,
+            runAt: clock.time,
             state: TomJobRunState.running,
             claimedBy: 'another-live-scheduler',
-            claimedAt: clock.now,
+            claimedAt: clock.time,
           ),
         );
 
@@ -3676,7 +3678,7 @@ void main() {
 
       /// A run left `running` by a node that died, optionally mid-execution.
       Future<void> seedAbandoned({required bool started}) async {
-        final past = clock.now.subtract(const Duration(hours: 1));
+        final past = clock.time.subtract(const Duration(hours: 1));
         await store.enqueue(
           TomJobRun(
             id: 'a',
@@ -3806,8 +3808,8 @@ void main() {
             TomJobRun(
               id: 'seed-$name',
               jobName: name,
-              scheduledFor: clock.now.subtract(const Duration(days: 3)),
-              runAt: clock.now.subtract(const Duration(days: 3)),
+              scheduledFor: clock.time.subtract(const Duration(days: 3)),
+              runAt: clock.time.subtract(const Duration(days: 3)),
               state: TomJobRunState.succeeded,
             ),
           );
@@ -3820,7 +3822,8 @@ void main() {
       List<TomJobRun> catchUpRuns(List<TomJobRun> all) => all
           .where(
             (r) =>
-                !r.id.startsWith('seed-') && !r.scheduledFor.isAfter(clock.now),
+                !r.id.startsWith('seed-') &&
+                !r.scheduledFor.isAfter(clock.time),
           )
           .toList();
 
@@ -3898,7 +3901,7 @@ void main() {
         await scheduler.tick();
 
         expect(
-          (await store.all()).where((r) => r.scheduledFor.isAfter(clock.now)),
+          (await store.all()).where((r) => r.scheduledFor.isAfter(clock.time)),
           hasLength(1),
           reason: 'look-ahead is skipped only when the backlog was clipped',
         );
@@ -4109,7 +4112,7 @@ void main() {
           {'routine': 0, 'urgent': 10},
         );
 
-        clock.now = DateTime.utc(2026, 3, 2, 0, 1);
+        clock.time = DateTime.utc(2026, 3, 2, 0, 1);
         await scheduler.tick();
         await scheduler.drain();
         await scheduler.tick();
@@ -4126,9 +4129,9 @@ void main() {
         await scheduler.tick(); // plans 2026-03-02T00:00Z
 
         await scheduler.pauseJob('daily');
-        expect(await scheduler.pausedJobs(), {'daily': clock.now});
+        expect(await scheduler.pausedJobs(), {'daily': clock.time});
 
-        clock.now = DateTime.utc(2026, 3, 4, 1);
+        clock.time = DateTime.utc(2026, 3, 4, 1);
         await scheduler.tick();
         await scheduler.drain();
         final whilePaused = await store.all();
@@ -4187,10 +4190,10 @@ void main() {
           job('import', body: (run) => _CheckpointingCommand(seen, failAt: 1)),
         );
         await scheduler.tick();
-        clock.now = DateTime.utc(2026, 3, 2, 0, 1);
+        clock.time = DateTime.utc(2026, 3, 2, 0, 1);
         await scheduler.tick();
         await scheduler.drain();
-        clock.now = clock.now.add(const Duration(hours: 1));
+        clock.time = clock.time.add(const Duration(hours: 1));
         await scheduler.tick();
         await scheduler.drain();
 
@@ -4219,7 +4222,7 @@ void main() {
             body: (run) => _CheckpointingCommand(seen),
           ),
         );
-        final past = clock.now.subtract(const Duration(hours: 1));
+        final past = clock.time.subtract(const Duration(hours: 1));
         await store.enqueue(
           TomJobRun(
             id: 'interrupted',
@@ -4257,7 +4260,7 @@ void main() {
           ),
         );
         await scheduler.tick();
-        clock.now = DateTime.utc(2026, 3, 2, 0, 1);
+        clock.time = DateTime.utc(2026, 3, 2, 0, 1);
         await scheduler.tick();
         await scheduler.drain();
         expect(
@@ -4284,7 +4287,7 @@ void main() {
           job('import', body: (_) => _CatchingSaveCommand(failures)),
         );
         await scheduler.tick();
-        clock.now = DateTime.utc(2026, 3, 2, 0, 1);
+        clock.time = DateTime.utc(2026, 3, 2, 0, 1);
         await scheduler.tick();
         await scheduler.drain();
 
@@ -4390,7 +4393,7 @@ void main() {
           DateTime.utc(2026, 3, 2),
         );
 
-        clock.now = DateTime.utc(2026, 3, 2, 0, 1);
+        clock.time = DateTime.utc(2026, 3, 2, 0, 1);
         await firstScheduler.tick();
         await pumpEventQueue();
         expect(
@@ -4402,7 +4405,7 @@ void main() {
         await firstScheduler.close(); // process exits holding the lease
 
         // --- Second process: same file, later clock.
-        clock.now = DateTime.utc(2026, 3, 2, 0, 30);
+        clock.time = DateTime.utc(2026, 3, 2, 0, 30);
         final secondStore = TomFileJobStore(path);
         final restored = (await secondStore.all()).firstWhere(
           (r) => r.scheduledFor == DateTime.utc(2026, 3, 2),
@@ -4455,7 +4458,7 @@ void main() {
       final pool = await TomWorkerPool.withSize(1, SchedulingWorkerContext());
       addTearDown(pool.close);
 
-      final clock = FakeClock(DateTime.utc(2026, 3, 1, 10));
+      final clock = TomTestClock(DateTime.utc(2026, 3, 1, 10));
       final store = TomMemoryJobStore();
       final scheduler = TomScheduler(
         store: store,
@@ -4476,7 +4479,7 @@ void main() {
       );
 
       await scheduler.tick(); // plans 2026-03-02T00:00Z
-      clock.now = DateTime.utc(2026, 3, 2, 0, 1);
+      clock.time = DateTime.utc(2026, 3, 2, 0, 1);
       await scheduler.tick();
 
       // The body runs in another isolate, so wait for the file rather than the
@@ -4512,7 +4515,7 @@ void main() {
         'scheduler', () async {
       final pool = await TomWorkerPool.withSize(1, SchedulingWorkerContext());
       addTearDown(pool.close);
-      final clock = FakeClock(DateTime.utc(2026, 3, 1, 10));
+      final clock = TomTestClock(DateTime.utc(2026, 3, 1, 10));
       final store = TomMemoryJobStore();
       final scheduler = TomScheduler(
         store: store,
@@ -4532,7 +4535,7 @@ void main() {
       );
 
       await scheduler.tick();
-      clock.now = DateTime.utc(2026, 3, 2, 0, 1);
+      clock.time = DateTime.utc(2026, 3, 2, 0, 1);
       await scheduler.tick();
       await scheduler.drain();
 
@@ -4706,12 +4709,12 @@ void main() {
     // The scheduler is the one production caller of `forget`, and the one
     // place both kinds of name meet: the lease key is `run:<id>` for a job
     // that allows overlap and `job:<name>` for one that does not.
-    late FakeClock clock;
+    late TomTestClock clock;
     late TomMemoryJobStore store;
     late TomMemoryLeaseLock lock;
 
     setUp(() {
-      clock = FakeClock(DateTime.utc(2026, 3, 1, 10));
+      clock = TomTestClock(DateTime.utc(2026, 3, 1, 10));
       store = TomMemoryJobStore();
       lock = TomMemoryLeaseLock(clock: clock.call);
     });
@@ -4723,7 +4726,7 @@ void main() {
     ) async {
       // Due now whatever its window, so the pass takes it.
       await store.enqueue(
-        TomJobRun(id: id, jobName: 'job', scheduledFor: at, runAt: clock.now),
+        TomJobRun(id: id, jobName: 'job', scheduledFor: at, runAt: clock.time),
       );
       await scheduler.tick();
       await scheduler.drain();
@@ -4738,7 +4741,7 @@ void main() {
           jobNamed('job', TomCronSchedule('0 0 * * *'), allowOverlap: true),
         );
 
-        await runWindow(scheduler, 'w1', clock.now);
+        await runWindow(scheduler, 'w1', clock.time);
 
         // `run:<id>` is never taken again, so its record is dead weight.
         expect((await lock.inspect('run:w1')).lease, isNull);
@@ -4761,12 +4764,12 @@ void main() {
         ),
       );
 
-      await runWindow(scheduler, 'w1', clock.now);
+      await runWindow(scheduler, 'w1', clock.time);
       expect((await lock.inspect('job:job')).wasReleased, isTrue);
       await runWindow(
         scheduler,
         'w2',
-        clock.now.add(const Duration(minutes: 1)),
+        clock.time.add(const Duration(minutes: 1)),
       );
 
       expect(tokens, hasLength(2));
@@ -4777,7 +4780,7 @@ void main() {
   group('TomFileLeaseLock (durability and process sharing)', () {
     test('a lease survives the object that created it', () async {
       final dir = makeTempDir();
-      final clock = FakeClock(DateTime.utc(2026, 5, 1, 12));
+      final clock = TomTestClock(DateTime.utc(2026, 5, 1, 12));
 
       final first = TomFileLeaseLock('${dir.path}/leases', clock: clock.call);
       await first.acquire('r', 'node-a', const Duration(minutes: 5));
@@ -4795,7 +4798,7 @@ void main() {
     test('a holder that dies without releasing is taken over once its lease '
         'lapses', () async {
       final dir = makeTempDir();
-      final clock = FakeClock(DateTime.utc(2026, 5, 1, 12));
+      final clock = TomTestClock(DateTime.utc(2026, 5, 1, 12));
 
       // "Death" is simply never releasing and never renewing.
       final dead = TomFileLeaseLock('${dir.path}/leases', clock: clock.call);
@@ -4972,13 +4975,13 @@ void main() {
   });
 
   group('TomScheduler cluster coordination', () {
-    late FakeClock clock;
+    late TomTestClock clock;
     late TomMemoryJobStore store;
     late TomMemoryLeaseLock lock;
     final start = DateTime.utc(2026, 5, 1, 12);
 
     setUp(() {
-      clock = FakeClock(start);
+      clock = TomTestClock(start);
       store = TomMemoryJobStore();
       lock = TomMemoryLeaseLock(clock: clock.call);
     });
@@ -5019,7 +5022,7 @@ void main() {
       for (final node in nodes) {
         await node.tick();
       }
-      clock.now = DateTime.utc(2026, 5, 2, 3);
+      clock.time = DateTime.utc(2026, 5, 2, 3);
       await Future.wait(nodes.map((n) => n.tick()));
       await settle();
 
@@ -5123,7 +5126,7 @@ void main() {
       // its very next tick.
       final runs = await store.all();
       expect(runs.where((r) => r.claimedBy != null), isEmpty);
-      final due = runs.singleWhere((r) => !r.runAt.isAfter(clock.now));
+      final due = runs.singleWhere((r) => !r.runAt.isAfter(clock.time));
       expect(due.state, TomJobRunState.pending);
       expect(
         due.attempt,

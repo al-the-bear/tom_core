@@ -23,6 +23,7 @@ import 'package:http/http.dart'
     show BaseClient, BaseRequest, Request, StreamedResponse;
 import 'package:test/test.dart';
 import 'package:tom_core_server/tom_core_server.dart';
+import 'package:tom_core_test_support/tom_core_test_support.dart';
 
 // =============================================================================
 // FIXTURES
@@ -57,17 +58,6 @@ class _FakeEndpointFactory implements TomHttpClientAbstractFactory {
 
   @override
   _FakeEndpoint getClient() => _client;
-}
-
-/// A clock that only moves when a test moves it.
-class _FakeClock {
-  DateTime now;
-
-  _FakeClock(this.now);
-
-  DateTime call() => now;
-
-  void advance(Duration by) => now = now.add(by);
 }
 
 StreamedResponse _answer(String body, {int status = 200}) {
@@ -365,10 +355,10 @@ void main() {
     // makes one judgement and the outbox acts on it — a transport with its own
     // retry loop would make the configured policy a lie.
 
-    late _FakeClock clock;
+    late TomTestClock clock;
 
     TomMessageOutbox outboxOver(TomMessageTransport transport) {
-      clock = _FakeClock(DateTime.utc(2026, 9, 15, 10));
+      clock = TomTestClock(DateTime.utc(2026, 9, 15, 10));
       return TomMessageOutbox(
         router: TomMessageRouter([transport]),
         clock: clock.call,
@@ -421,7 +411,7 @@ void main() {
       // Three channels now, one delivery mechanism.
       final t = _transport((_) async => _answer('ok'));
       final mail = TomMemoryMessageTransport();
-      clock = _FakeClock(DateTime.utc(2026, 9, 15, 10));
+      clock = TomTestClock(DateTime.utc(2026, 9, 15, 10));
       final shared = TomMessageOutbox(
         router: TomMessageRouter([mail, t.transport]),
         clock: clock.call,

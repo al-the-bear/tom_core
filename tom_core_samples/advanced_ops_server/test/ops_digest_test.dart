@@ -27,6 +27,7 @@ import 'package:advanced_ops_server/advanced_ops_server.dart';
 import 'package:advanced_todo_domain/advanced_todo_domain.dart';
 import 'package:test/test.dart';
 import 'package:tom_core_server/tom_core_server.dart';
+import 'package:tom_core_test_support/tom_core_test_support.dart';
 
 /// A summary with an address, so it is queued rather than skipped.
 OpsDigestSummary _summary(
@@ -74,12 +75,12 @@ void main() {
   });
 
   group('the pass hands messages to a queue, never to a transport', () {
-    late _FakeClock clock;
+    late TomTestClock clock;
     late TomMemoryMessageTransport transport;
     late TomMessageOutbox outbox;
 
     setUp(() {
-      clock = _FakeClock(DateTime.utc(2026, 8, 2, 6));
+      clock = TomTestClock(DateTime.utc(2026, 8, 2, 6));
       transport = TomMemoryMessageTransport();
       outbox = TomMessageOutbox(
         router: TomMessageRouter([transport]),
@@ -706,18 +707,4 @@ class _FakeAudience implements OpsDigestAudience {
     calls++;
     return summaries;
   }
-}
-
-/// A clock the test moves, so a backoff is a line of code rather than a wait.
-class _FakeClock {
-  _FakeClock(this.now);
-
-  /// The current instant.
-  DateTime now;
-
-  /// Usable as the outbox's `clock` argument.
-  DateTime call() => now;
-
-  /// Moves time forward past a backoff.
-  void advance(Duration by) => now = now.add(by);
 }

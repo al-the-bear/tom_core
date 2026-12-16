@@ -1,16 +1,9 @@
 import 'package:test/test.dart';
 import 'package:tom_core_server/tom_core_server.dart';
+import 'package:tom_core_test_support/tom_core_test_support.dart';
 
 /// The templating layer above the push transport — the email and SMS rule on a
 /// third channel, with its own `title` and `body` sub-keys.
-
-class _FakeClock {
-  DateTime now;
-
-  _FakeClock(this.now);
-
-  DateTime call() => now;
-}
 
 TomLocalizedTextResources _texts() => TomLocalizedTextResources(
   defaultLocale: TomTextLocale('en'),
@@ -41,7 +34,7 @@ void main() {
     transport = TomMemoryMessageTransport(channel: TomMessageChannel.push);
     outbox = TomMessageOutbox(
       router: TomMessageRouter([transport]),
-      clock: _FakeClock(DateTime.utc(2026, 10, 7, 10)).call,
+      clock: TomTestClock(DateTime.utc(2026, 10, 7, 10)).call,
     );
     addTearDown(outbox.close);
     service = TomPushService(outbox: outbox, texts: _texts());

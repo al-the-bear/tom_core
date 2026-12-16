@@ -6,6 +6,7 @@ import 'dart:typed_data';
 
 import 'package:test/test.dart';
 import 'package:tom_core_server/tom_core_server.dart';
+import 'package:tom_core_test_support/tom_core_test_support.dart';
 
 /// Messaging-substrate tests, verified without a mail server.
 ///
@@ -49,17 +50,6 @@ List<String> _captureLog() {
   tomLog.logOutput = captured;
   addTearDown(() => tomLog.logOutput = previousOutput);
   return captured.lines;
-}
-
-/// A clock that only moves when a test moves it.
-class _FakeClock {
-  DateTime now;
-
-  _FakeClock(this.now);
-
-  DateTime call() => now;
-
-  void advance(Duration by) => now = now.add(by);
 }
 
 /// A scripted SMTP server.
@@ -1550,12 +1540,12 @@ void main() {
   // ===========================================================================
 
   group('TomMessageOutbox (queueing)', () {
-    late _FakeClock clock;
+    late TomTestClock clock;
     late TomMemoryMessageTransport transport;
     late TomMessageOutbox outbox;
 
     setUp(() {
-      clock = _FakeClock(DateTime.utc(2026, 7, 28, 10));
+      clock = TomTestClock(DateTime.utc(2026, 7, 28, 10));
       transport = TomMemoryMessageTransport();
       outbox = TomMessageOutbox(
         router: TomMessageRouter([transport]),
@@ -1644,16 +1634,16 @@ void main() {
     test('notBefore holds a message until that instant', () async {
       await outbox.send(
         _mail(id: 'later'),
-        notBefore: clock.now.add(const Duration(hours: 1)),
+        notBefore: clock.time.add(const Duration(hours: 1)),
       );
       // An instant already past is the same as none.
       await outbox.send(
         _mail(id: 'now'),
-        notBefore: clock.now.subtract(const Duration(hours: 1)),
+        notBefore: clock.time.subtract(const Duration(hours: 1)),
       );
       await outbox.tick();
       expect(transport.sent.map((m) => m.id), ['now']);
-      clock.now = clock.now.add(const Duration(hours: 1));
+      clock.time = clock.time.add(const Duration(hours: 1));
       await outbox.tick();
       expect(transport.sent.map((m) => m.id), ['now', 'later']);
     });
@@ -1697,13 +1687,13 @@ void main() {
   });
 
   group('TomMessageOutbox (retry rides the job queue)', () {
-    late _FakeClock clock;
+    late TomTestClock clock;
     late TomMemoryMessageTransport transport;
     late List<TomJobAlert> alerts;
     late TomMessageOutbox outbox;
 
     setUp(() {
-      clock = _FakeClock(DateTime.utc(2026, 7, 28, 10));
+      clock = TomTestClock(DateTime.utc(2026, 7, 28, 10));
       transport = TomMemoryMessageTransport();
       alerts = [];
       outbox = TomMessageOutbox(
@@ -1812,7 +1802,7 @@ void main() {
       () async {
         // Nothing makes a malformed run parse, and retrying it holds a slot a
         // deliverable message could use.
-        final now = clock.now;
+        final now = clock.time;
         await outbox.store.enqueue(
           TomJobRun(
             id: 'bad',
@@ -1837,7 +1827,7 @@ void main() {
         clock.advance(const Duration(hours: 1));
         await outbox.send(_mail(id: 'waiting'));
 
-        final purged = await outbox.purgeFinished(clock.now);
+        final purged = await outbox.purgeFinished(clock.time);
         expect(purged, 1);
         expect(
           (await outbox.store.all()).single.id,

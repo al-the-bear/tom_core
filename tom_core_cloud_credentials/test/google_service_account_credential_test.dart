@@ -14,6 +14,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:test/test.dart';
 import 'package:tom_core_cloud_credentials/tom_core_cloud_credentials.dart';
+import 'package:tom_core_test_support/tom_core_test_support.dart';
 
 // Throwaway keys generated for this suite and used nowhere else. The armour is
 // split so a secret scanner reading the source does not mistake them for a
@@ -63,15 +64,6 @@ const String _rsaPublicPem =
     '-----END '
     'PUBLIC KEY-----\n';
 
-/// A [TomPushExchange] whose every answer is scripted.
-
-class _FakeClock {
-  _FakeClock(this._now);
-  DateTime _now;
-  DateTime call() => _now;
-  void advance(Duration by) => _now = _now.add(by);
-}
-
 /// A token endpoint answering each request with [answer], recording them.
 class _TokenEndpoint {
   _TokenEndpoint(this.answer);
@@ -104,7 +96,7 @@ Matcher _credentialKey(String key, {required bool transient}) => throwsA(
 void main() {
   group('TomGoogleServiceAccountCredential', () {
     test('exchanges a signed assertion and caches the token', () async {
-      final clock = _FakeClock(DateTime.utc(2026, 10, 7, 12));
+      final clock = TomTestClock(DateTime.utc(2026, 10, 7, 12));
       final endpoint = _TokenEndpoint(
         (_) => _json(200, {'access_token': 'ya29.a', 'expires_in': 3599}),
       );

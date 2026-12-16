@@ -1,5 +1,6 @@
 import 'package:test/test.dart';
 import 'package:tom_core_server/tom_core_server.dart';
+import 'package:tom_core_test_support/tom_core_test_support.dart';
 
 /// The templating layer above the SMS transport.
 ///
@@ -13,14 +14,6 @@ import 'package:tom_core_server/tom_core_server.dart';
 // =============================================================================
 // FIXTURES
 // =============================================================================
-
-class _FakeClock {
-  DateTime now;
-
-  _FakeClock(this.now);
-
-  DateTime call() => now;
-}
 
 /// A two-locale bundle set, deliberately partially translated.
 TomLocalizedTextResources _texts() => TomLocalizedTextResources(
@@ -67,7 +60,7 @@ void main() {
   late TomSmsService service;
 
   setUp(() {
-    final clock = _FakeClock(DateTime.utc(2026, 8, 2, 10));
+    final clock = TomTestClock(DateTime.utc(2026, 8, 2, 10));
     transport = TomMemoryMessageTransport(channel: TomMessageChannel.sms);
     outbox = TomMessageOutbox(
       router: TomMessageRouter([transport]),

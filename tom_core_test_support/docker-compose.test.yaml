@@ -1,0 +1,23 @@
+# Ephemeral MariaDB for suites that use TomTestDatabase.
+#
+# Host port 3309, user root, password "password" — the defaults
+# TomTestDatabase reads when no TOM_TEST_DB_* variable is set (a suite that
+# names another environment prefix reads <prefix>_HOST, _PORT, _USER,
+# _PASSWORD). Without a server answering, the database suites skip themselves.
+#
+#   docker compose -f docker-compose.test.yaml up -d
+#   dart test --tags db
+#   docker compose -f docker-compose.test.yaml down -v
+name: tom-core-test-support-mariadb
+services:
+  db:
+    image: ${TOM_TEST_DB_IMAGE:-mariadb:11}
+    ports:
+      - "${TOM_TEST_DB_PORT:-3309}:3306"
+    environment:
+      MARIADB_ROOT_PASSWORD: "${TOM_TEST_DB_PASSWORD:-password}"
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 5s
+      timeout: 5s
+      retries: 20

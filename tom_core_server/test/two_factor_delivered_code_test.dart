@@ -18,19 +18,12 @@ library;
 
 import 'package:test/test.dart';
 import 'package:tom_core_server/tom_core_server.dart';
+import 'package:tom_core_test_support/tom_core_test_support.dart';
 import 'fixtures/jwt_test_keys.dart';
 
 // =============================================================================
 // FIXTURES
 // =============================================================================
-
-class _FakeClock {
-  DateTime now;
-
-  _FakeClock(this.now);
-
-  DateTime call() => now;
-}
 
 /// Templates for both channels, in the shape the adaptors' default keys name.
 ///
@@ -307,7 +300,7 @@ void main() {
 
     setUp(() {
       TomBean.resetBeanContext();
-      final clock = _FakeClock(DateTime.utc(2026, 8, 2, 10));
+      final clock = TomTestClock(DateTime.utc(2026, 8, 2, 10));
       mail = TomMemoryMessageTransport(channel: TomMessageChannel.email);
       sms = TomMemoryMessageTransport(channel: TomMessageChannel.sms);
       outbox = TomMessageOutbox(
@@ -654,7 +647,7 @@ void main() {
 
     setUp(() {
       TomBean.resetBeanContext();
-      final clock = _FakeClock(DateTime.utc(2026, 8, 2, 10));
+      final clock = TomTestClock(DateTime.utc(2026, 8, 2, 10));
       mail = TomMemoryMessageTransport(channel: TomMessageChannel.email);
       outbox = TomMessageOutbox(
         router: TomMessageRouter([mail]),
@@ -860,7 +853,7 @@ void main() {
 
     setUp(() {
       TomBean.resetBeanContext();
-      final clock = _FakeClock(DateTime.utc(2026, 8, 2, 10));
+      final clock = TomTestClock(DateTime.utc(2026, 8, 2, 10));
       mail = TomMemoryMessageTransport(channel: TomMessageChannel.email);
       sms = TomMemoryMessageTransport(channel: TomMessageChannel.sms);
       outbox = TomMessageOutbox(
@@ -969,7 +962,7 @@ void main() {
       Tom2FARegistry.reset();
       Tom2FARegistry.register('email', TomEmailCode2FAService());
 
-      final clock = _FakeClock(DateTime.utc(2026, 8, 2, 10));
+      final clock = TomTestClock(DateTime.utc(2026, 8, 2, 10));
       mail = TomMemoryMessageTransport(channel: TomMessageChannel.email);
       outbox = TomMessageOutbox(
         router: TomMessageRouter([mail]),

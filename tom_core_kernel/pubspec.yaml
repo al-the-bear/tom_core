@@ -1,6 +1,6 @@
 name: tom_core_kernel
 description: Core kernel library for the TOM framework containing base modules.
-version: 1.18.0
+version: 1.18.1
 repository: https://github.com/al-the-bear/tom_core
 
 # Private keys published on purpose, which pub's secret scan would otherwise
@@ -57,6 +57,10 @@ dependencies:
   yaml: ^3.1.2
 
 dev_dependencies:
+  # The test doubles: the test clock, the recording HTTP client, the test
+  # database. A development dependency only.
+  tom_core_test_support:
+    path: ../tom_core_test_support
   lints: ^6.0.0
   test: ^1.28.0
   # test/import_convention_test.dart walks the package's sources.

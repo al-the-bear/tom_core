@@ -3,9 +3,9 @@ import 'dart:convert';
 import 'package:test/test.dart';
 
 import 'package:tom_core_kernel/tom_core_kernel.dart';
+import 'package:tom_core_test_support/tom_core_test_support.dart';
 
 import 'preferences_test.reflection.dart';
-import 'support/recording_client.dart';
 
 // =============================================================================
 // Helpers
@@ -2641,21 +2641,21 @@ void main() {
 /// four times in the settings and security modules.
 void _wireTests() {
   group('the preferences contract over a stubbed client', () {
-    (TomServerEndpoint<T, R>, RecordingClient)
+    (TomServerEndpoint<T, R>, TomRecordingHttpClient)
     endpointFor<T extends Object, R extends Object>(
       TomApiEndpoint endpoint,
       String body, {
       Map<String, Object?> args = const {},
     }) {
-      final client = RecordingClient(
-        (request) async => jsonResponse(request, body),
+      final client = TomRecordingHttpClient(
+        (request) async => tomJsonResponse(request, body),
       );
       return (
         TomServerEndpoint<T, R>(
           TomServerChannel(
             'api.example.com',
             443,
-            clientFactory: RecordingClientFactory(client),
+            clientFactory: TomRecordingHttpClientFactory(client),
           ),
           TomServerCallSpecs(
             endpoint.method.name.toUpperCase(),
