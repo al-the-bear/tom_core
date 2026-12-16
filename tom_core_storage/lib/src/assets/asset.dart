@@ -15,20 +15,47 @@ typedef TomAssetType = ({String extension, String kind});
 
 /// The asset types a store accepts, by MIME type.
 ///
-/// Closed on purpose. The extension is part of a stored file's name and the
-/// kind selects how the asset is used, so an unknown MIME type has no answer
-/// for either — it is refused at the door rather than stored under a guess.
+/// [byMime] names the types an application renders, each with its extension
+/// and kind. Every other MIME type is refused at the door rather than stored
+/// under a guess — unless the registry files them as [otherKind]: then any
+/// MIME type is accepted as that kind, stored with [otherExtension], for an
+/// application that keeps files of any type (an attachment) beside the ones
+/// it renders.
 class TomAssetTypes {
   final Map<String, TomAssetType> byMime;
 
-  const TomAssetTypes(this.byMime);
+  /// The kind a MIME type [byMime] does not name is filed as; null refuses
+  /// such a type.
+  final String? otherKind;
+
+  /// The extension an asset of [otherKind] is stored with: one for every
+  /// MIME type, since the type is in the asset's metadata, not its file name.
+  final String otherExtension;
+
+  const TomAssetTypes(
+    this.byMime, {
+    this.otherKind,
+    this.otherExtension = 'bin',
+  });
 
   /// The type of [mime], or null when this registry does not accept it.
-  TomAssetType? operator [](String mime) => byMime[mime];
+  TomAssetType? operator [](String mime) =>
+      byMime[mime] ??
+      switch (otherKind) {
+        final kind? => (extension: otherExtension, kind: kind),
+        null => null,
+      };
 
   /// Whether [kind] is one of the kinds this registry files.
-  bool hasKind(Object? kind) => byMime.values.any((type) => type.kind == kind);
+  bool hasKind(Object? kind) =>
+      (otherKind != null && kind == otherKind) ||
+      byMime.values.any((type) => type.kind == kind);
 }
+
+/// The MIME type a retired asset of a registry's other kind comes back with
+/// from a container that kept only its bytes (see
+/// [TomAssetBundleLayout.historical]).
+const tomAssetUnknownMime = 'application/octet-stream';
 
 /// A stored asset's bytes disagree with the id they are filed under.
 ///

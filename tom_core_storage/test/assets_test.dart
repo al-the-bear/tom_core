@@ -286,4 +286,61 @@ void main() {
       },
     );
   });
+
+  group('ASSETS-OTHER a registry that files every other type as one kind', () {
+    const withFiles = TomAssetTypes({
+      'text/plain': (extension: 'txt', kind: 'text'),
+    }, otherKind: 'file');
+    const layout = TomAssetBundleLayout(types: withFiles);
+
+    test('ASSETS-OTHER-1: a type the table does not name is accepted as the '
+        'other kind, stored with the other extension; without one it is '
+        'refused', () {
+      expect(withFiles['application/pdf'], (extension: 'bin', kind: 'file'));
+      expect(withFiles['text/plain'], (extension: 'txt', kind: 'text'));
+      expect(withFiles.hasKind('file'), isTrue);
+      expect(types.hasKind('file'), isFalse);
+      expect(types['application/pdf'], isNull);
+
+      final store = TomAssetStore(types: withFiles);
+      final pdf = store.ingest(
+        bytesOf('%PDF'),
+        mime: 'application/pdf',
+        ceiling: unlimited,
+      );
+      expect(pdf.kind, 'file');
+      expect(pdf.extension, 'bin');
+      expect(pdf.metadata(), {
+        'mime': 'application/pdf',
+        'kind': 'file',
+        'bytes': 4,
+      });
+    });
+
+    test('ASSETS-OTHER-2: it is saved, loaded with its MIME type, retired and '
+        'revived from the history folder', () async {
+      final medium = TomMemoryBundleMedium();
+      final store = TomAssetStore(types: withFiles);
+      final pdf = store.ingest(
+        bytesOf('%PDF'),
+        mime: 'application/pdf',
+        ceiling: unlimited,
+      );
+      final map = await layout.save(store, [pdf.id], medium);
+      expect(map[pdf.id]!['file'], 'assets/${pdf.id}.bin');
+
+      final loaded = TomAssetStore(types: withFiles);
+      layout.load(loaded, map, medium);
+      expect(loaded.assets[pdf.id]!.mime, 'application/pdf');
+      expect(await loaded.assets[pdf.id]!.bytes(), bytesOf('%PDF'));
+
+      await layout.save(loaded, const [], medium, previous: map);
+      expect(await medium.exists('.history/.assets/${pdf.id}.bin'), isTrue);
+      final back = await loaded.resolve(pdf.id);
+      expect(back, isA<TomAssetHistorical>());
+      final asset = (back as TomAssetHistorical).asset;
+      expect(asset.mime, tomAssetUnknownMime);
+      expect(await asset.bytes(), bytesOf('%PDF'));
+    });
+  });
 }

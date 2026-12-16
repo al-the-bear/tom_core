@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.6
+
+- `TomAssetTypes.otherKind` and `otherExtension`: a registry may file every
+  MIME type it does not name as one kind (an attachment's file), stored as
+  `<id>.<otherExtension>`; `TomAssetBundleLayout.historical` brings such an
+  asset back as `tomAssetUnknownMime`, since its file name names no type.
+
 ## 0.1.5
 
 - A single-file save to GitHub no longer reads the tree after the write when

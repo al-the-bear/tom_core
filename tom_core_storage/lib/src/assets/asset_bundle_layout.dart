@@ -156,7 +156,9 @@ class TomAssetBundleLayout {
   ///
   /// The file name is all the metadata there is — the manifest entry that
   /// named the file is gone with the asset — so the MIME type comes back from
-  /// the extension. The bytes are still verified against the id.
+  /// the extension; an asset of the registry's other kind, whose extension
+  /// names no type, comes back as [tomAssetUnknownMime]. The bytes are still
+  /// verified against the id.
   Future<TomAsset?> historical(TomBundleMedium medium, String id) async {
     for (final entry in types.byMime.entries) {
       final path = '$historyDir/$id.${entry.value.extension}';
@@ -168,6 +170,18 @@ class TomAssetBundleLayout {
         types: types,
         where: path,
       );
+    }
+    if (types.otherKind != null) {
+      final path = '$historyDir/$id.${types.otherExtension}';
+      if (await medium.exists(path)) {
+        return TomAsset.verified(
+          id: id,
+          mime: tomAssetUnknownMime,
+          bytes: await medium.readBytes(path),
+          types: types,
+          where: path,
+        );
+      }
     }
     return null;
   }

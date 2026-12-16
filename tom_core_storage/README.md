@@ -61,7 +61,7 @@ Dart SDK `^3.10.0`. No Flutter dependency.
 | `TomChangeset` | One commit's writes and deletes; `singleFile` for a container that is one file. |
 | `TomBundleMedium` | A keyed file store with atomic writes; `TomMemoryBundleMedium`, `TomReadOnlyBundleMedium`, `TomRecordingBundleMedium`. |
 | `TomStorageCache` | A device-local cache over any storage, with a quota and optional sealing. |
-| `TomAssetStore` | A content-addressed asset store over the asset types an application accepts (`TomAssetTypes`): ingest under a size ceiling, live / historical / missing resolution, revive after an undo, copy between stores. |
+| `TomAssetStore` | A content-addressed asset store over the asset types an application accepts (`TomAssetTypes`; with `otherKind`, every MIME type it does not name is filed as that kind under `otherExtension`): ingest under a size ceiling, live / historical / missing resolution, revive after an undo, copy between stores. |
 | `TomAssetBundleLayout` | Assets in a medium: `assets/<id>.<ext>`, an append-only history folder, and the metadata map a manifest carries. |
 | `TomCommitJournal` | A durable queue of undelivered commits; `TomMemoryCommitJournal`, `TomMediumCommitJournal`. |
 | `TomObjectCeiling` | The largest object a commit may carry: the tighter of a configured and a backend limit. |
