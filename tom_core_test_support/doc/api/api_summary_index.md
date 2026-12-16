@@ -22,7 +22,7 @@ declarations are omitted.
 | Type | Kind | Description |
 | ---- | ---- | ----------- |
 | `TomTestClock` | class | The framework's controllable clock with test support on, set and frozen at the test's time; callable; `install()` as the framework clock. |
-| `TomTestDatabase` | class | A database of the suite's own on MariaDB or PostgreSQL, from the environment, skipped when no server answers, with tenant schemas. |
+| `TomTestDatabase` | class | A database of the suite's own on MariaDB, PostgreSQL or SQLite, from the environment, skipped when no server answers, with tenant schemas. |
 | `TomRecordingHttpClient` | class | An HTTP client answering from the test and keeping every request. |
 | `TomRecordingHttpClientFactory` | class | Hands framework code the one recording client. |
 | `tomJsonResponse` | function | A response carrying a body and a status code. |

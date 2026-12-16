@@ -2937,6 +2937,22 @@ class FixtureSettingsDatasource extends MariaDbDatasource {
   }
 }
 
+/// A data source of one schema, as a SQLite file is: its dialect is
+/// [SqliteSqlDialect] (`supportsSchemas` `false`), and it binds without
+/// connecting, so the tenancy's refusal of schema and database isolation over
+/// it is asserted without a database or the SQLite driver.
+@tomReflector
+@TomDatasourceDriver('fixture_single_schema')
+class FixtureSingleSchemaDatasource extends MariaDbDatasource {
+  final SqliteSqlDialect _dialect = SqliteSqlDialect();
+
+  @override
+  TomStandardSqlDialect get sqlDialect => _dialect;
+
+  @override
+  Future<void> initialize(Map<String, dynamic> settings) async {}
+}
+
 /// A reflected entity whose two temporal columns are the halves a timestamp
 /// splits into: a `DATE` and a `TIME`.
 ///

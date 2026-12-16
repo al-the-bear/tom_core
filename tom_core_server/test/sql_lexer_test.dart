@@ -295,6 +295,43 @@ void main() {
     });
   });
 
+  group('SQLite trigger blocks', () {
+    test('a trigger body is one statement, its semicolons inside', () {
+      const script =
+          '-- header\n'
+          'CREATE TRIGGER IF NOT EXISTS t_guard BEFORE UPDATE ON t '
+          "FOR EACH ROW BEGIN SELECT RAISE(ABORT, 'no; never'); "
+          'UPDATE u SET n = 1; END;\n'
+          'CREATE INDEX ix ON t (a);\n'
+          'CREATE TEMP TRIGGER x AFTER INSERT ON t BEGIN DELETE FROM u; end';
+      expect(TomSqlLexer.splitStatements(script, triggerBlocks: true), [
+        '-- header\n'
+            'CREATE TRIGGER IF NOT EXISTS t_guard BEFORE UPDATE ON t '
+            "FOR EACH ROW BEGIN SELECT RAISE(ABORT, 'no; never'); "
+            'UPDATE u SET n = 1; END',
+        'CREATE INDEX ix ON t (a)',
+        'CREATE TEMP TRIGGER x AFTER INSERT ON t BEGIN DELETE FROM u; end',
+      ]);
+    });
+
+    test('off, a trigger body is split as any other text; a plain BEGIN is '
+        'no trigger', () {
+      expect(
+        TomSqlLexer.splitStatements(
+          'CREATE TRIGGER g BEFORE DELETE ON t BEGIN SELECT 1; END',
+        ),
+        ['CREATE TRIGGER g BEFORE DELETE ON t BEGIN SELECT 1', 'END'],
+      );
+      expect(
+        TomSqlLexer.splitStatements(
+          'BEGIN; SELECT 1; COMMIT',
+          triggerBlocks: true,
+        ),
+        ['BEGIN', 'SELECT 1', 'COMMIT'],
+      );
+    });
+  });
+
   group('PostgreSQL dollar quoting', () {
     test('a function body is one statement, its semicolons inside', () {
       expect(

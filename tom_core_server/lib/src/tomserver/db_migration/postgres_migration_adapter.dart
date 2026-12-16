@@ -1,9 +1,6 @@
 import 'package:tom_core_kernel/tom_core_kernel.dart';
 
-import '../datasources/datasource_initialization.dart';
-import '../datasources/sql_lexer.dart';
 import '../little_things/server_exception.dart';
-import '../transactions/transaction_manager.dart';
 import 'db_migration.dart';
 import 'sql_migration_adaptor.dart';
 
@@ -25,12 +22,9 @@ class PostgresMigrationException extends TomSqlMigrationException {
 /// see [TomSqlMigrationAdaptor] for the history, checksum and rebinding rules
 /// every SQL adaptor shares.
 ///
-/// **PostgreSQL rolls DDL back, and this adaptor relies on it.** A migration's
-/// statements and the row recording it run in one transaction: a script that
-/// fails part-way is undone entirely, nothing is recorded, and the next run
-/// applies it again from the start. That is the difference from the MariaDB
-/// adaptor, which has to record a failed script and refuse the schema until a
-/// person repairs it, because MariaDB leaves the statements that ran in place.
+/// **PostgreSQL rolls DDL back, and this adaptor relies on it**
+/// ([TomTransactionalSqlMigrationAdaptor]): a script that fails part-way is
+/// undone entirely, nothing is recorded, and the next run applies it again.
 ///
 /// The one kind of statement this cannot cover is one PostgreSQL refuses inside
 /// a transaction — `CREATE INDEX CONCURRENTLY`, `CREATE DATABASE`, `VACUUM`.
@@ -39,7 +33,7 @@ class PostgresMigrationException extends TomSqlMigrationException {
 /// chain.
 @TomDbMigrationAdaptor("postgresql", alsoServes: ["postgresql_xa"])
 @tomReflector
-class PostgresMigrationAdaptor extends TomSqlMigrationAdaptor {
+class PostgresMigrationAdaptor extends TomTransactionalSqlMigrationAdaptor {
   @override
   String get adaptorLabel => "PostgresMigrationAdaptor";
 
@@ -82,75 +76,4 @@ CREATE TABLE IF NOT EXISTS ${schemaName}_versioning (
   executionTimeMs INTEGER NOT NULL DEFAULT 0,
   success SMALLINT NOT NULL DEFAULT 0
 )''';
-
-  @override
-  Future<void> applyScript(
-    TomDataSourceInfo dsi,
-    String schemaName,
-    int version,
-    String description,
-    String sql,
-  ) async {
-    try {
-      await TomTransactionManager.runInTransaction((_) async {
-        final timer = Stopwatch()..start();
-        for (final statement in TomSqlLexer.splitStatements(
-          sql,
-          backslashEscapes: false,
-          dollarQuotes: true,
-        )) {
-          await dsi.datasource.executeCommand(statement);
-        }
-        await recordMigration(
-          dsi,
-          schemaName,
-          version,
-          description,
-          sql,
-          success: true,
-          elapsedMs: (timer..stop()).elapsedMilliseconds,
-        );
-      });
-    } catch (error) {
-      throw migrationException(
-        "$applyKeyPrefix.apply_migration.failed",
-        "Failed to apply migration $version, $description — rolled back, "
-            "nothing was applied: $error",
-        autoLog: true,
-        rootException: error,
-      );
-    }
-  }
-
-  /// The down script and the deletion of the record run in one transaction,
-  /// so a failed down script leaves the migration applied and recorded.
-  @override
-  Future<void> revertScript(
-    TomDataSourceInfo dsi,
-    String schemaName,
-    int version,
-    String description,
-    String downSql,
-  ) async {
-    try {
-      await TomTransactionManager.runInTransaction((_) async {
-        for (final statement in TomSqlLexer.splitStatements(
-          downSql,
-          backslashEscapes: false,
-          dollarQuotes: true,
-        )) {
-          await dsi.datasource.executeCommand(statement);
-        }
-        await forgetMigration(dsi, schemaName, version);
-      });
-    } catch (error) {
-      throw migrationException(
-        "$applyKeyPrefix.rollback_migration.failed",
-        "Failed to roll back migration $version, $description — rolled "
-            "back, nothing was undone: $error",
-        autoLog: true,
-        rootException: error,
-      );
-    }
-  }
 }

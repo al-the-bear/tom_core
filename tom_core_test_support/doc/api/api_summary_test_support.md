@@ -71,8 +71,9 @@ are `TomControllableClock`'s.
 
 ### TomTestDatabase
 
-A database for one suite on MariaDB or PostgreSQL, created by the suite and
-dropped when the group that created it ends.
+A database for one suite on MariaDB, PostgreSQL or SQLite, created by the suite
+and dropped when the group that created it ends. On SQLite it is a file of the
+system's temporary directory, needing no server.
 
 #### Constructors
 
@@ -85,6 +86,7 @@ TomTestDatabase({
   int defaultMariaDbPort = 3309,
   int defaultPostgresPort = 5439,
   Duration staleAfter = const Duration(hours: 12),
+  String defaultEngine = 'mariadb',
 })
 ```
 
@@ -98,8 +100,11 @@ TomTestDatabase({
 | `defaultMariaDbPort` | `int` | What an unset `<prefix>_PORT` falls back to on MariaDB. |
 | `defaultPostgresPort` | `int` | What an unset `<prefix>_PORT` falls back to on PostgreSQL. |
 | `staleAfter` | `Duration` | How old a leftover suite database has to be before `provision` drops it. |
-| `engine` | `String` | *(getter)* `mariadb` or `postgresql` (`<prefix>_ENGINE`). |
+| `defaultEngine` | `String` | What an unset `<prefix>_ENGINE` falls back to: `mariadb`, or `sqlite` for a suite that runs on SQLite without being told. |
+| `engine` | `String` | *(getter)* `mariadb`, `postgresql` or `sqlite` (`<prefix>_ENGINE`, default `defaultEngine`). |
 | `isPostgres` | `bool` | *(getter)* Whether the database is PostgreSQL. |
+| `isSqlite` | `bool` | *(getter)* Whether the database is a SQLite file. |
+| `sqliteFile` | `String` | The suite's database file on SQLite: `databaseName.sqlite` in the system's temporary directory. |
 | `host` | `String` | *(getter)* `<prefix>_HOST`. |
 | `port` | `int` | *(getter)* `<prefix>_PORT`. |
 | `username` | `String` | *(getter)* `<prefix>_USER`, `root` or `postgres`. |
@@ -112,12 +117,12 @@ TomTestDatabase({
 
 | Method | Signature | Description |
 | ------ | --------- | ----------- |
-| `isReachable` | `Future<bool> isReachable()` | Whether anything listens at `host`:`port` (a two-second TCP probe). |
+| `isReachable` | `Future<bool> isReachable()` | Whether anything listens at `host`:`port` (a two-second TCP probe); always `true` on SQLite. |
 | `skipReason` | `Future<String?> skipReason()` | `null` when a server answers; otherwise which server was looked for and how to start one. |
-| `twoPhaseSkipReason` | `Future<String?> twoPhaseSkipReason()` | Why two-phase suites cannot run (PostgreSQL without prepared transactions), or `null`. |
+| `twoPhaseSkipReason` | `Future<String?> twoPhaseSkipReason()` | Why two-phase suites cannot run (PostgreSQL without prepared transactions, SQLite), or `null`. |
 | `register` | `Future<TomDataSourceInfo> register()` | Provisions the database, registers `datasourceName` over it, opens the connection. |
-| `provision` | `Future<void> provision()` | Creates the database, drops it (with its tenant schemas) when the group ends; sweeps stale ones. |
-| `tenantSchemaName` | `String tenantSchemaName(String tenant)` | `<databaseName>_t_<tenant>` on MariaDB, `t_<tenant>` on PostgreSQL. |
+| `provision` | `Future<void> provision()` | Creates the database, drops it (with its tenant schemas) when the group ends; sweeps stale ones. On SQLite the driver creates the file; it and its journal files are removed when the group ends. |
+| `tenantSchemaName` | `String tenantSchemaName(String tenant)` | `<databaseName>_t_<tenant>` on MariaDB, `t_<tenant>` on PostgreSQL; on SQLite, which has one schema per file, `UnsupportedError` — as `dropSchema`, `createDatabase` and `dropDatabase`. |
 | `createTenantSchema` | `Future<String> createTenantSchema(TomDataSource datasource, String tenant)` | Creates the tenant's schema, dropped with the suite's database; returns its name. |
 | `dropSchema` | `Future<void> dropSchema(TomDataSource datasource, String name)` | Drops a schema. |
 | `createDatabase` | `Future<void> createDatabase(TomDataSource datasource, String name)` | Creates a database beside the suite's. |

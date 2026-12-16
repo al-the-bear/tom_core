@@ -1,3 +1,18 @@
+## 0.2.0
+
+### Added
+
+- **SQLite in `TomTestDatabase`**: the engine `sqlite` (`<prefix>_ENGINE`, or
+  `defaultEngine: 'sqlite'`) needs no server — the suite's database is the file
+  `sqliteFile` in the system's temporary directory, removed with its journal
+  files when the group ends; tenant schemas and databases are not available
+  there (`UnsupportedError`), and `twoPhaseSkipReason` says SQLite has no
+  two-phase commit.
+
+### Fixed
+
+- The example no longer carries a type check that was always true.
+
 ## 0.1.0
 
 ### Added

@@ -191,12 +191,10 @@ abstract final class TomTenantTables {
   /// Whether [datasource]'s schema holds [table].
   static Future<bool> exists(TomSqlDatasource datasource, String table) async {
     final result = await datasource.executeResult(
-      'SELECT COUNT(*) AS n FROM information_schema.tables '
-      'WHERE table_schema = ${datasource.sqlDialect.currentSchema} '
-      'AND LOWER(table_name) = :table',
+      datasource.sqlDialect.tableExistsQuery,
       {'table': table.toLowerCase()},
     );
-    return int.parse(result.rows.single.text('n')!) > 0;
+    return int.parse(result.rows.single.text('count')!) > 0;
   }
 
   /// The columns of [table] in [datasource]'s schema, in their order.
@@ -204,14 +202,8 @@ abstract final class TomTenantTables {
     TomSqlDatasource datasource,
     String table,
   ) async {
-    final type = datasource.sqlDialect is PostgresSqlDialect
-        ? 'udt_name'
-        : 'data_type';
     final result = await datasource.executeResult(
-      'SELECT column_name AS name, $type AS type '
-      'FROM information_schema.columns '
-      'WHERE table_schema = ${datasource.sqlDialect.currentSchema} '
-      'AND LOWER(table_name) = :table ORDER BY ordinal_position',
+      datasource.sqlDialect.columnTypesQuery,
       {'table': table.toLowerCase()},
     );
     return [

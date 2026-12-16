@@ -115,8 +115,50 @@ void main() {
       },
     );
 
+    test('TR-12: attributes are replaced as a whole and kept through status '
+        'and version changes', () async {
+      final registry = TomMemoryTenantRegistry();
+      final at = DateTime.utc(2026, 12, 16, 9);
+      await registry.put(
+        TomTenantRecord(
+          id: 'acme',
+          status: TomTenantStatus.active,
+          createdAt: at,
+          updatedAt: at,
+          attributes: const {'displayName': 'Acme', 'realms': 2},
+        ),
+      );
+      final later = at.add(const Duration(hours: 1));
+      final updated = await registry.setAttributes('acme', {
+        'realms': 3,
+      }, at: later);
+      expect(updated.attributes, {'realms': 3});
+      expect(updated.updatedAt, later);
+      await registry.setStatus('acme', TomTenantStatus.suspended, at: later);
+      await registry.setMigrated('acme', 'main/app', 4, at: later);
+      expect((await registry.find('acme'))!.attributes, {'realms': 3});
+      expect(
+        () => registry.setAttributes('nobody', const {}, at: later),
+        throwsA(
+          isA<TomTenancyException>().having(
+            (e) => e.key,
+            'key',
+            'tenancy.registry.unknown_tenant',
+          ),
+        ),
+      );
+    });
+
     test('TR-2: a status is stored by its wire name and read back from it', () {
       expect(TomTenantStatus.migrationFailed.wireName, 'migration-failed');
+      expect(TomTenantStatus.purged.wireName, 'purged');
+      expect(
+        [
+          for (final s in TomTenantStatus.values)
+            if (s.isGone) s,
+        ],
+        [TomTenantStatus.removed, TomTenantStatus.purged],
+      );
       for (final status in TomTenantStatus.values) {
         expect(TomTenantStatus.parse(status.wireName), status);
       }

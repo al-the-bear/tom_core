@@ -955,6 +955,7 @@ abstract class TomSqlDatasource implements TomDataSource {
       command,
       backslashEscapes: sqlDialect.backslashEscapes,
       dollarQuotes: sqlDialect.dollarQuotes,
+      triggerBlocks: sqlDialect.triggerBlocks,
     );
     if (statements.length <= 1) return;
     throw datasourceException(

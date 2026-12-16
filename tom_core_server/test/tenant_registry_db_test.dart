@@ -43,8 +43,8 @@ void main() async {
       await TomSqlTenantRegistry.named(name).deleteAll();
     });
 
-    test('TRD-1: every field survives the round trip, and status and versions '
-        'change in place', () async {
+    test('TRD-1: every field survives the round trip, attributes included, '
+        'and status, versions and attributes change in place', () async {
       final registry = TomSqlTenantRegistry.named(name);
       final created = DateTime.utc(2026, 11, 10, 9, 30, 15, 123, 456);
       await registry.put(
@@ -60,6 +60,14 @@ void main() async {
           status: TomTenantStatus.provisioning,
           createdAt: created,
           updatedAt: created,
+          attributes: {
+            'displayName': 'Initech',
+            'policy': {
+              'realms': 3,
+              'storage': ['s3'],
+              'trial': false,
+            },
+          },
         ),
       );
       final read = (await registry.find('initech'))!;
@@ -73,6 +81,14 @@ void main() async {
       });
       expect(read.status, TomTenantStatus.provisioning);
       expect(read.createdAt, created);
+      expect(read.attributes, {
+        'displayName': 'Initech',
+        'policy': {
+          'realms': 3,
+          'storage': ['s3'],
+          'trial': false,
+        },
+      });
 
       final later = created.add(const Duration(minutes: 5));
       await registry.setStatus(
@@ -88,6 +104,12 @@ void main() async {
       expect(changed.migrated, {'$name/app': 2});
       expect(changed.createdAt, created);
       expect(changed.updatedAt, later);
+      expect(changed.attributes['displayName'], 'Initech');
+      await registry.setAttributes('initech', {'realms': 4}, at: later);
+      await registry.setStatus('initech', TomTenantStatus.purged, at: later);
+      final purged = (await registry.find('initech'))!;
+      expect(purged.status, TomTenantStatus.purged);
+      expect(purged.attributes, {'realms': 4});
       expect((await registry.all()).map((r) => r.id), ['initech']);
     });
 

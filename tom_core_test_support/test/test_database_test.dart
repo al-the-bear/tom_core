@@ -69,6 +69,25 @@ Future<void> main() async {
       expect(db.tenantSchemaName('acme'), '${db.databaseName}_t_acme');
       expect(() => db.tenantSchemaName('a-b'), throwsArgumentError);
     });
+
+    test('TD-07: on SQLite the suite database is a file of its own, always '
+        'there, removed when the group ends; it has one schema', () async {
+      final db = TomTestDatabase(
+        datasourceName: 'lite',
+        envPrefix: 'TOM_CORE_TEST_SUPPORT_UNSET',
+        defaultEngine: 'sqlite',
+      );
+      expect(db.isSqlite, isTrue);
+      expect(db.sqliteFile, endsWith('${db.databaseName}.sqlite'));
+      expect(db.datasourceConfig['lite'], {
+        'type': 'sqlite',
+        'databaseName': db.sqliteFile,
+      });
+      expect(await db.isReachable(), isTrue);
+      expect(await db.skipReason(), isNull);
+      expect(await db.twoPhaseSkipReason(), isNotNull);
+      expect(() => db.tenantSchemaName('acme'), throwsUnsupportedError);
+    });
   });
 
   group('TomTestDatabase on a server', tags: 'db', () {

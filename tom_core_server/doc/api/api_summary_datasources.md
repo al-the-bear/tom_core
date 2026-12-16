@@ -32,6 +32,8 @@ module builds its query DSL and repositories on top of this layer.
     - [TomStandardSqlDialect](#tomstandardsqldialect)
     - [MariadbSqlDialect](#mariadbsqldialect)
     - [PostgresSqlDialect](#postgressqldialect)
+    - [SqliteSqlDialect](#sqlitesqldialect)
+    - [TomCanonicalDdl](#tomcanonicalddl)
   - [Persistence Metadata](#persistence-metadata)
     - [TomTypePersistenceInfo](#tomtypepersistenceinfo)
     - [TomTypedPersistenceBase](#tomtypedpersistencebase)
@@ -101,7 +103,8 @@ module builds its query DSL and repositories on top of this layer.
 
 ## Overview
 
-Source: `lib/src/tomserver/datasources/connection_pool.dart`,
+Source: `lib/src/tomserver/datasources/canonical_ddl.dart`,
+`lib/src/tomserver/datasources/connection_pool.dart`,
 `lib/src/tomserver/datasources/datasource_initialization.dart`,
 `lib/src/tomserver/datasources/framework_table.dart`,
 `lib/src/tomserver/datasources/mariadb_datasource.dart`,
@@ -116,6 +119,7 @@ Source: `lib/src/tomserver/datasources/connection_pool.dart`,
 `lib/src/tomserver/datasources/sql_instant.dart`,
 `lib/src/tomserver/datasources/sql_lexer.dart`,
 `lib/src/tomserver/datasources/sql_placeholder_scan.dart`,
+`lib/src/tomserver/datasources/sqlite_sql_dialect.dart`,
 `lib/src/tomserver/datasources/table_qualification.dart`,
 `lib/src/tomserver/datasources/types_operator.dart`.
 
@@ -169,7 +173,7 @@ reasoning behind both.
 
 ## Class Hierarchy
 
-```
+```text
 TomObject<T>  (kernel)
     └── TomDbType<T>
             ├── TomDbInt
@@ -184,7 +188,10 @@ TomOperator<R>
 
 TomStandardSqlDialect
     ├── MariadbSqlDialect
-    └── PostgresSqlDialect
+    ├── PostgresSqlDialect
+    └── SqliteSqlDialect
+
+TomCanonicalDdl  (abstract final, statics only)
 
 TomDatasourceDriver  (annotation)
 
@@ -472,12 +479,18 @@ fragment.
 | Property | Type | Description |
 | -------- | ---- | ----------- |
 | `likeEscapeCharacter` | `String` | *(getter)* The character that turns the next `%` or `_` in a `LIKE` pattern into itself, named in the `ESCAPE` clause `like` and `notLike` render. A dialect whose escape character differs overrides this alone; `escapeLikePattern` and the rendered clause both read it from here. Defaults to `\`. |
+| `autoIncrementOnlyAsKey` | `bool` | *(getter)* Whether only the primary key numbers itself (SQLite's `INTEGER PRIMARY KEY AUTOINCREMENT`): a framework table whose key is its one auto-increment column then declares it in its column line and leaves `PRIMARY KEY (…)` out, and another auto-increment column is `NOT NULL DEFAULT 0`, numbered by `rowNumbering`. `false` here. |
 | `declaresIndexesInline` | `bool` | *(getter)* Whether a `CREATE TABLE` body may declare a non-unique index inline (`KEY name (columns)`). `true` here; where it is `false`, `createIndex` renders one statement per index after the table. |
 | `backslashEscapes` | `bool` | *(getter)* Whether a backslash escapes the next character inside a string literal — `true` here (MariaDB's default mode); a statement splitter needs the database's rule. |
 | `dollarQuotes` | `bool` | *(getter)* Whether `$$ … $$` and `$tag$ … $tag$` are string literals — PostgreSQL's dollar quoting; `false` here. A statement splitter has to know. |
+| `triggerBlocks` | `bool` | *(getter)* Whether a `CREATE TRIGGER … BEGIN … END` holds statements of its own whose semicolons do not end it — SQLite's trigger syntax; a statement splitter has to know. `false` here. |
+| `supportsSchemas` | `bool` | *(getter)* Whether the database holds more than one schema or database beside the connection's — what schema and database isolation and a tenant type's own shared schema need. `true` here; SQLite's one file holds one, and the tenancy refuses such tenants over it (`tenancy.config.isolation_unsupported`). |
 | `schemaSetting` | `String` | *(getter)* The data-source setting that points a connection at a schema — `databaseName` here, where a schema and a database are one thing. A schema-isolated tenant's data source is its base data source with this one setting changed. |
 | `currentSchema` | `SqlString` | *(getter)* The expression naming the schema the connection works in — `DATABASE()` here — for a catalogue query about "this" schema. |
 | `tableColumnsQuery` | `SqlString` | *(getter)* A query answering, for the table bound as `:table` in `currentSchema`, one row per column in declaration order: `column_name`, `column_type` (with its length — `varchar(191)`, `tinyint(1)`), `is_nullable` (`YES` / `NO`) and `column_key` (`PRI` for a primary-key column). What the live framework-schema check compares a framework table against. |
+| `tableExistsQuery` | `SqlString` | *(getter)* A query answering, as `count`, whether a table named like `:table` (compared in lower case) exists in `currentSchema` — what a store asks before reading a table that may not exist yet (the migration history, a tenant table). `information_schema.tables` here. |
+| `columnTypesQuery` | `SqlString` | *(getter)* A query answering, for the table bound as `:table`, its columns in order as `name` and `type` (the type's name without its length) — what a tenant's move and backup compare tables by. `information_schema.columns`' `data_type` here. |
+| `guardTriggersQuery` | `SqlString` | *(getter)* A query answering the triggers on `:table` that run at `:timing` (`BEFORE`) as `trigger_name` and `event_manipulation` — what the audit trail's write-once probe looks for guards with. `information_schema.TRIGGERS` here. |
 
 ##### Methods
 
@@ -578,6 +591,7 @@ a conflicting write differently overrides the method that renders it.
 | `columnDefinition` | `SqlString columnDefinition({required String name, required String type, required bool nullable, String? defaultValue, bool autoIncrement = false, int nameWidth = 0, int typeWidth = 0})` | One column's line in a `CREATE TABLE` body — name, `columnType(type)`, `NULL` / `NOT NULL`, the `DEFAULT`, then `AUTO_INCREMENT` — with the name and type padded to `nameWidth` and `typeWidth` so a reader can scan the types in a column. |
 | `keyDefinition` | `SqlString keyDefinition(String name, List<String> columns, {required bool unique})` | An inline key's line in a `CREATE TABLE` body: `UNIQUE KEY name (…)` or `KEY name (…)`. |
 | `createIndex` | `SqlString createIndex(String name, String table, List<String> columns)` | `CREATE INDEX IF NOT EXISTS name ON table (…)` — the statement for an index the body cannot declare (`declaresIndexesInline` is `false`). |
+| `rowNumbering` | `List<SqlString> rowNumbering(String table, String column)` | Where `autoIncrementOnlyAsKey`: the statements numbering `column` of `table` — an auto-increment column that is not the key — after the `CREATE TABLE`. None here. |
 | `insertInto` | `SqlString insertInto(String table, Map<String, String> values, {bool ignoreConflict = false})` | A row-writing statement into `table`: the columns of `values` with the SQL text that supplies each — a `:bind` or a literal. A row whose key already exists raises the database's duplicate-key error, unless `ignoreConflict` asks for the stored row to be kept and the write to change nothing (`INSERT IGNORE` here). |
 | `replaceInto` | `List<SqlString> replaceInto(String table, Map<String, String> values, {required List<String> primaryKey, List<List<String>> uniqueKeys = const []})` | The statements writing a row over every row it supersedes — the one with its `primaryKey`, and any colliding with it on one of `uniqueKeys` — run in order, in one transaction when there is more than one. One `REPLACE INTO` here. A database without `REPLACE` deletes the superseded rows first: a key freed by a statement is free to the next statement of the same transaction, and to nothing earlier. |
 | `upsert` | `SqlString upsert(String table, Map<String, String> values, {required List<String> conflictKey, required List<String> updateColumns, String? keyColumn})` | One statement that inserts a row into `table` or, when a row with the same `conflictKey` values exists, overwrites that row's `updateColumns` with the values `values` supplies — an insert-or-update with no read before it, so two writers racing for the same key cannot both insert. With `keyColumn` the statement reports that column of the row it wrote, inserted or updated, as its generated id. `INSERT … ON DUPLICATE KEY UPDATE c = VALUES(c), …, key = LAST_INSERT_ID(key)` here; `ON DUPLICATE KEY UPDATE` reacts to a collision on *any* unique key, so a table whose only unique keys are its primary key and `conflictKey` behaves as on a database that names the key. |
@@ -651,6 +665,7 @@ PostgresSqlDialect()
 | `declaresIndexesInline` | `bool` | *(override)* `false`: PostgreSQL declares no index inside `CREATE TABLE`, only uniqueness. |
 | `schemaSetting` | `String` | *(override)* `schema` — the `PostgresDatasource` setting that sets the session's `search_path`. |
 | `currentSchema` | `SqlString` | *(override)* `current_schema()`. |
+| `columnTypesQuery` | `SqlString` | *(override)* The type by its catalogue name (`udt_name`, as `varchar` or `timestamp`), which a move compares across PostgreSQL schemas. |
 | `tableColumnsQuery` | `SqlString` | *(override)* The catalogue's answer in MariaDB's column shape: `format_type` for the type with its length (`character varying(191)`, `timestamp(6) without time zone`), and `PRI` for a column of the primary key. |
 
 ##### Methods
@@ -689,6 +704,115 @@ What `translateCanonical` rewrites:
 
 Backtick quoting is removed throughout, and the name then folds to lower case
 exactly as every unquoted reference to it does.
+
+#### SqliteSqlDialect
+
+The SQL dialect for SQLite (3.35 and later). Nothing looks it up: the SQLite
+driver — `SqliteDatasource` in the package `tom_core_datasource_sqlite`, kept
+out of this package because the native library it bundles would ride along in
+every server — returns an instance. It lives here so the reference migrations
+are generated in SQLite's words (`migrations_sqlite`) and the dialect is tested
+without the driver.
+
+The canonical types are kept as declared (SQLite reads a type only for its
+affinity), so the catalogue answers the same names; an `ENUM` becomes a
+`VARCHAR(255)` with a `CHECK`. An auto-increment primary key is the row id
+(`INTEGER PRIMARY KEY AUTOINCREMENT`); another auto-increment column is
+`NOT NULL DEFAULT 0` and numbered from the row id by a trigger. A database file
+holds one schema, so a second schema or database is refused.
+
+- **Extends:** `TomStandardSqlDialect`
+
+##### Constructors
+
+```dart
+SqliteSqlDialect()
+```
+
+##### Properties
+
+| Property | Type | Description |
+| -------- | ---- | ----------- |
+| `backslashEscapes` | `bool` | *(override)* `false`: a backslash in a literal is itself. |
+| `triggerBlocks` | `bool` | *(override)* `true`. |
+| `autoIncrementOnlyAsKey` | `bool` | *(override)* `true`. |
+| `declaresIndexesInline` | `bool` | *(override)* `false`: SQLite declares no index inside `CREATE TABLE`, only uniqueness. |
+| `supportsSchemas` | `bool` | *(override)* `false`: one schema per database file. |
+| `schemaSetting` | `String` | *(override)* Throws `error.datasource.sqlite.no_schemas`. |
+| `currentSchema` | `SqlString` | *(override)* `'main'`. |
+| `tableExistsQuery` | `SqlString` | *(override)* Through `sqlite_master`. |
+| `tableColumnsQuery` | `SqlString` | *(override)* `pragma_table_info` in MariaDB's column shape: the declared type in lower case, a key column `PRI` and not nullable. |
+| `columnTypesQuery` | `SqlString` | *(override)* `pragma_table_info`: the declared type's name in lower case, without its arguments. |
+| `guardTriggersQuery` | `SqlString` | *(override)* The table's triggers from `sqlite_master`, their timing and event read from their statements. |
+
+##### Methods
+
+| Method | Signature | Description |
+| ------ | --------- | ----------- |
+| `text` | `SqlString text(String text)` | *(override)* Single quotes doubled, a backslash as itself. |
+| `boolOp` | `SqlString boolOp(bool value)` | *(override)* `1` or `0`. |
+| `typeFamily` | `TomSqlTypeFamily typeFamily(String sqlType)` | *(override)* `TINYINT(1)` is a truth value, as on MariaDB; else the standard families. |
+| `columnType` | `String columnType(String canonicalType)` | *(override)* The canonical type, but an `ENUM` as `VARCHAR(255)`. |
+| `columnDefinition` | `SqlString columnDefinition({required String name, required String type, required bool nullable, String? defaultValue, bool autoIncrement = false, int nameWidth = 0, int typeWidth = 0})` | *(override)* An auto-increment column as `INTEGER PRIMARY KEY AUTOINCREMENT`; any other as declared. |
+| `keyDefinition` | `SqlString keyDefinition(String name, List<String> columns, {required bool unique})` | *(override)* `CONSTRAINT name UNIQUE (…)`. |
+| `rowNumbering` | `List<SqlString> rowNumbering(String table, String column)` | *(override)* An `AFTER INSERT` trigger setting `column` to the row id where it is `0`. |
+| `insertInto` | `SqlString insertInto(String table, Map<String, String> values, {bool ignoreConflict = false})` | *(override)* `INSERT OR IGNORE` for an ignored conflict. |
+| `replaceInto` | `List<SqlString> replaceInto(String table, Map<String, String> values, {required List<String> primaryKey, List<List<String>> uniqueKeys = const []})` | *(override)* One `INSERT OR REPLACE`, which supersedes a row on its key or any unique key, as MariaDB's `REPLACE` does. |
+| `upsert` | `SqlString upsert(String table, Map<String, String> values, {required List<String> conflictKey, required List<String> updateColumns, String? keyColumn})` | *(override)* `INSERT … ON CONFLICT (…) DO UPDATE SET c = excluded.c` (`DO NOTHING` without columns), with `RETURNING key` when asked. |
+| `incrementCounter` | `SqlString incrementCounter(String table, Map<String, String> values, String counter, {required List<String> conflictKey})` | *(override)* `ON CONFLICT … DO UPDATE SET counter = table.counter + 1 RETURNING counter`. |
+| `returningKey` | `SqlString returningKey(String insert, String keyColumn)` | *(override)* `insert RETURNING keyColumn`. |
+| `createSchema` | `SqlString createSchema(String name)` | *(override)* Throws `error.datasource.sqlite.no_schemas`. |
+| `dropSchema` | `SqlString dropSchema(String name)` | *(override)* Throws `error.datasource.sqlite.no_schemas`. |
+| `dropDatabase` | `SqlString dropDatabase(String name)` | *(override)* Throws `error.datasource.sqlite.no_schemas`. |
+| `rejectingTrigger` | `List<SqlString> rejectingTrigger({required String name, required String table, required String event, required String message})` | *(override)* `CREATE TRIGGER … BEGIN SELECT RAISE(ABORT, 'message'); END`. |
+| `quoteIdentifier` | `SqlString quoteIdentifier(String identifier)` | *(override)* `"identifier"`, embedded quotes doubled. |
+| `translateCanonical` | `List<SqlString> translateCanonical(String statement)` | *(override)* The canonical statement in SQLite's words: a `CREATE TABLE` with its key, numbered columns, `ENUM`s and indexes, an `ALTER TABLE … ADD`, the refusing trigger, `TRUNCATE` as `DELETE FROM`; a `MODIFY` is refused with `error.datasource.sqlite.no_modify`. |
+
+##### Static Methods
+
+| Method | Signature | Description |
+| ------ | --------- | ----------- |
+| `noSchemas` | `static TomSqlDatasourceException noSchemas(String operation)` | The refusal of a second schema or database, `error.datasource.sqlite.no_schemas`. |
+
+#### TomCanonicalDdl
+
+The pieces of a canonical DDL statement — MariaDB's spelling — a dialect's
+`translateCanonical` takes apart, shared by the PostgreSQL and SQLite
+translations so the two cannot read one statement differently: the leading
+comment lines, the statement shapes they rewrite, a `CREATE TABLE` body split
+into its items, an index's columns and name.
+
+- **Modifiers:** `abstract final` — statics only.
+
+##### Static Properties
+
+| Property | Type | Description |
+| -------- | ---- | ----------- |
+| `signalTrigger` | `RegExp` | MariaDB's always-refusing `CREATE TRIGGER … SIGNAL SQLSTATE` guard; groups name, event, table, message. |
+| `createTable` | `RegExp` | `CREATE TABLE [IF NOT EXISTS] <table> (`. |
+| `alterAdd` | `RegExp` | `ALTER TABLE <table> ADD [COLUMN]` and the space after it. |
+| `alterModify` | `RegExp` | `ALTER TABLE <table> MODIFY [COLUMN]` and the space after it. |
+| `truncate` | `RegExp` | `TRUNCATE [TABLE] <table>`. |
+| `tableConstraint` | `RegExp` | A table-level constraint (`PRIMARY KEY`, `FOREIGN KEY`, `CHECK`, `CONSTRAINT`), matched as a keyword. |
+| `inlineKey` | `RegExp` | An inline key of a `CREATE TABLE` body: its kind, name and column list. |
+| `primaryKey` | `RegExp` | `PRIMARY KEY (<columns>)`. |
+| `columnType` | `RegExp` | A column definition's leading type with its arguments and type attributes. |
+| `autoIncrement` | `RegExp` | `AUTO_INCREMENT`, as a word. |
+| `mariaDbOnlyAttributes` | `RegExp` | A column's comment, character set, collation, `ON UPDATE CURRENT_TIMESTAMP`. |
+| `binaryCollation` | `RegExp` | A binary collation (`COLLATE utf8mb4_bin`). |
+
+##### Static Methods
+
+| Method | Signature | Description |
+| ------ | --------- | ----------- |
+| `splitLeadingComments` | `static ({String comments, String body}) splitLeadingComments(String statement)` | The leading comment lines — a migration's header — and the statement after them. |
+| `withComments` | `static List<String> withComments(String comments, List<String> translated)` | `translated` with the comments put back on its first statement. |
+| `normalized` | `static String normalized(String statement)` | The statement trimmed, its closing `;` and every backtick removed. |
+| `keyColumns` | `static List<String> keyColumns(String list)` | An index's columns, prefix lengths and orderings dropped. |
+| `indexName` | `static String indexName(String table, String name)` | An index name prefixed with its table unless it names it — an index name is schema-wide in PostgreSQL and SQLite. |
+| `unbacktick` | `static String unbacktick(String sql)` | The text without backtick quoting. |
+| `matching` | `static int matching(String sql, int open)` | The index of the parenthesis closing the one at `open`, skipping quoted text. |
+| `splitTopLevel` | `static List<String> splitTopLevel(String body)` | The text split at the commas outside parentheses and quotes. |
 
 ### Persistence Metadata
 
@@ -1133,6 +1257,7 @@ TomDataSourceInfo(String name, Map<String, dynamic> settings)
 | `name` | `String` | The registry key / logical name of this data source. |
 | `type` | `String` | The driver type, resolved from `settings` during `initialize`. |
 | `settings` | `Map<String, dynamic>` | The raw configuration for this data source. |
+| `hasDatasource` | `bool` | *(getter)* Whether the entry has opened its data source — `datasource` answers it — as an entry registered by `initialize` has and a bare one has not. |
 | `isOperational` | `bool` | Whether the underlying data source exists and reports operational. |
 | `datasource` | `TomDataSource` | The live data source, or throws if it has not been initialised. |
 
@@ -2013,7 +2138,7 @@ implements what MariaDB actually does under the default `sql_mode`
 | `endOfComment` | `static int endOfComment(String sql, int startIndex)` | The index of the last character of the comment starting at `startIndex`; a line comment ends before its newline, a block comment at its `*/`. |
 | `commentOpensAt` | `static bool commentOpensAt(String sql, int index)` | Whether a comment opens at `index` — `--`, `#` or `/*`. Only meaningful outside a quoted run. |
 | `endOfDollarQuote` | `static int? endOfDollarQuote(String sql, int openIndex)` | The index of the last character of the PostgreSQL dollar-quoted string opening at `openIndex` — its closing tag's last `$`, or the end of the input when unclosed — or `null` when none opens there: a `$` inside an identifier (`a$b`) or a positional parameter (`$1`). |
-| `splitStatements` | `static List<String> splitStatements(String sql, {bool backslashEscapes = true, bool dollarQuotes = false})` | Splits `sql` into its statements on unquoted, uncommented semicolons, trimmed, dropping whitespace-only fragments; `backslashEscapes` is the database's literal rule (`false` for PostgreSQL, where `'C:\'` is a whole literal). **Comments are preserved** — `/*!40101 … */` is executable, version-gated SQL, so dropping it would silently remove a statement. With `dollarQuotes` (PostgreSQL) a dollar-quoted string — `$$ … $$`, `$tag$ … $tag$` — is one run, so a function body's semicolons do not end its statement. |
+| `splitStatements` | `static List<String> splitStatements(String sql, {bool backslashEscapes = true, bool dollarQuotes = false, bool triggerBlocks = false})` | Splits `sql` into its statements on unquoted, uncommented semicolons, trimmed, dropping whitespace-only fragments; `backslashEscapes` is the database's literal rule (`false` for PostgreSQL, where `'C:\'` is a whole literal). **Comments are preserved** — `/*!40101 … */` is executable, version-gated SQL, so dropping it would silently remove a statement. With `dollarQuotes` (PostgreSQL) a dollar-quoted string — `$$ … $$`, `$tag$ … $tag$` — is one run, so a function body's semicolons do not end its statement. With `triggerBlocks` (SQLite) a `CREATE TRIGGER … BEGIN … END` is one statement, its body's semicolons inside. |
 
 ### Table Qualification
 
@@ -2177,7 +2302,7 @@ because a descriptor is built once at start-up, where the alternative is a
 | `replaceStatements` | `List<String> replaceStatements(TomStandardSqlDialect dialect, Map<String, String> values, {String? table})` | The statements writing a row over every row it supersedes — the one with its primary key, and any colliding on one of this table's unique keys — in `dialect`'s database (`TomStandardSqlDialect.replaceInto`). `table` is the table as the statements address it, `name` by default. Throws `ArgumentError` on an unknown column. |
 | `replaceRow` | `Future<void> replaceRow(TomDataSource datasource, Map<String, String> values, Map<String, dynamic> params, {String? table})` | Writes a row over every row it supersedes, in `datasource`: one statement on MariaDB; a `DELETE` and an `INSERT` run in one transaction where the database has no `REPLACE`. `values` names the SQL text per column as for `insertRow`; `params` binds it. `table` names the table as the statement addresses it — a schema-qualified name (`TomSqlDatasource.qualify`) when `datasource` is not the one the table lives in — and defaults to `name`. |
 | `createStatements` | `List<String> createStatements(TomStandardSqlDialect dialect)` | The statements building this table in `dialect`'s database: the `CREATE TABLE IF NOT EXISTS`, then — where the database cannot declare an index inside the table — one `CREATE INDEX IF NOT EXISTS` per index. `IF NOT EXISTS` because every store calls it on first use and a second process must not fail on a table the first one created. |
-| `create` | `Future<void> create(TomDataSource datasource)` | Creates this table in `datasource` if it does not exist, running `createStatements` in the data source's own dialect. |
+| `create` | `Future<void> create(TomDataSource datasource)` | Creates this table in `datasource` if it does not exist, running `createStatements` in the data source's own dialect, then adds the declared columns an existing table lacks — so a store that creates its own table gains a column a later release declares. A missing column an existing row cannot fill (not nullable, no default) is refused with `error.datasource.framework_table.missing_column`. |
 | `placedInfo` | `TomDataSourceInfo placedInfo(TomDataSourceInfo held)` | Where a store of this table reaches it in the current zone — the one placement rule every framework store follows. The system data source of `held` (`systemInfoOf`) for a `system` table, never routed; `TomDataSourceInfo.route` of it for a `tenant` table — the tenant in context's schema or database, or the system data source with no tenant. |
 | `placed` | `TomDataSource placed(TomDataSource held)` | `placedInfo` for a store holding a data source object: found by its registered name; one registered under no name is used as it is. |
 | `systemOf` | `static TomDataSource systemOf(TomDataSource held)` | The system data source of `held`: itself, or the base `<name>` of a tenant pool `<name>@…`. A system store applies it once, when it is built. |

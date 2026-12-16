@@ -8,8 +8,8 @@ import 'package:postgres/postgres.dart' as pg;
 import 'package:test/test.dart' show addTearDown;
 import 'package:tom_core_server/tom_core_server.dart';
 
-/// A database for one test suite, on MariaDB or PostgreSQL, created by the
-/// suite and dropped when the group that created it ends.
+/// A database for one test suite, on MariaDB, PostgreSQL or SQLite, created
+/// by the suite and dropped when the group that created it ends.
 ///
 /// `dart test` runs every test file in an isolate of its own, and a suite that
 /// shares a database with another — two sessions, or a run and a developer's
@@ -26,6 +26,12 @@ import 'package:tom_core_server/tom_core_server.dart';
 /// the package's `docker-compose.test.yaml` (MariaDB on `127.0.0.1:3309`,
 /// `root` / `password`) and `docker-compose.test.postgres.yaml` (PostgreSQL on
 /// `5439`, `postgres` / `password`).
+///
+/// **SQLite** (`<prefix>_ENGINE=sqlite`) needs no server: the suite's
+/// database is the file [sqliteFile], in the system's temporary directory,
+/// removed when the group ends, and the suite registers the SQLite driver of
+/// `tom_core_datasource_sqlite` by importing it. One file holds one schema, so
+/// tenant schemas and databases are not available there.
 ///
 /// **When there is none.** [skipReason] answers why the suite cannot run —
 /// nothing listening there — or `null`; pass it to the group's `skip:` so a
@@ -63,7 +69,12 @@ class TomTestDatabase {
     this.defaultMariaDbPort = 3309,
     this.defaultPostgresPort = 5439,
     this.staleAfter = const Duration(hours: 12),
+    this.defaultEngine = 'mariadb',
   }) : _baseName = baseName;
+
+  /// The engine an unset `<prefix>_ENGINE` falls back to: `mariadb`, or
+  /// `sqlite` for a suite that runs on SQLite without being told.
+  final String defaultEngine;
 
   /// The host an unset `<prefix>_HOST` falls back to.
   final String defaultHost;
@@ -92,11 +103,21 @@ class TomTestDatabase {
     return value == null || value.isEmpty ? fallback : value;
   }
 
-  /// `mariadb` (the default) or `postgresql` (`<prefix>_ENGINE`).
-  String get engine => _env('ENGINE', 'mariadb');
+  /// `mariadb`, `postgresql` or `sqlite` (`<prefix>_ENGINE`, default
+  /// [defaultEngine]).
+  String get engine => _env('ENGINE', defaultEngine);
 
   /// Whether the database is PostgreSQL.
   bool get isPostgres => engine == 'postgresql';
+
+  /// Whether the database is a SQLite file.
+  bool get isSqlite => engine == 'sqlite';
+
+  /// The suite's database file on SQLite: [databaseName]`.sqlite` in the
+  /// system's temporary directory.
+  late final String sqliteFile =
+      '${Directory.systemTemp.path}${Platform.pathSeparator}'
+      '$databaseName.sqlite';
 
   /// The host (`<prefix>_HOST`, default [defaultHost]).
   String get host => _env('HOST', defaultHost);
@@ -129,20 +150,23 @@ class TomTestDatabase {
   /// The configuration map for [datasourceName], as
   /// `TomDataSourceInfo.initializeDatasourceInfo` takes it.
   Map<String, dynamic> get datasourceConfig => <String, dynamic>{
-    datasourceName: <String, dynamic>{
-      'type': isPostgres ? 'postgresql' : 'mariadb',
-      'username': username,
-      'password': password,
-      'host': host,
-      'port': port,
-      'databaseName': databaseName,
-      if (isPostgres) 'sslMode': 'disable',
-    },
+    datasourceName: isSqlite
+        ? <String, dynamic>{'type': 'sqlite', 'databaseName': sqliteFile}
+        : <String, dynamic>{
+            'type': isPostgres ? 'postgresql' : 'mariadb',
+            'username': username,
+            'password': password,
+            'host': host,
+            'port': port,
+            'databaseName': databaseName,
+            if (isPostgres) 'sslMode': 'disable',
+          },
   };
 
   /// Whether anything listens at [host]:[port] — a two-second TCP probe, the
   /// one question a suite asks before it decides to skip.
   Future<bool> isReachable() async {
+    if (isSqlite) return true;
     try {
       final socket = await Socket.connect(
         host,
@@ -174,6 +198,7 @@ class TomTestDatabase {
   /// PostgreSQL with `max_prepared_transactions = 0` allows no prepared
   /// transaction.
   Future<String?> twoPhaseSkipReason() async {
+    if (isSqlite) return 'SQLite has no two-phase commit';
     if (!isPostgres) return null;
     String? reason;
     await _withPostgresServer((connection) async {
@@ -202,6 +227,16 @@ class TomTestDatabase {
   /// [createTenantSchema] made — when the enclosing group ends. Sweeps suite
   /// databases older than [staleAfter], once per instance.
   Future<void> provision() async {
+    if (isSqlite) {
+      addTearDown(() async {
+        // The database file and the journal files WAL mode keeps beside it.
+        for (final suffix in const ['', '-wal', '-shm']) {
+          final file = File('$sqliteFile$suffix');
+          if (file.existsSync()) await file.delete();
+        }
+      });
+      return;
+    }
     if (isPostgres) {
       await _withPostgresServer((connection) async {
         _swept ??= _sweepStalePostgres(connection);
@@ -241,6 +276,7 @@ class TomTestDatabase {
   /// `<databaseName>_t_<tenant>` on MariaDB, `t_<tenant>` inside the suite's
   /// database on PostgreSQL. [tenant] is letters, digits and `_`.
   String tenantSchemaName(String tenant) {
+    _refuseOnSqlite('a tenant schema');
     if (!RegExp(r'^[A-Za-z0-9_]+$').hasMatch(tenant)) {
       throw ArgumentError.value(
         tenant,
@@ -271,6 +307,7 @@ class TomTestDatabase {
   /// Drops the schema [name] — a database on MariaDB, a schema inside the
   /// suite's database on PostgreSQL.
   Future<void> dropSchema(TomDataSource datasource, String name) async {
+    _refuseOnSqlite('a schema');
     await datasource.executeCommand(
       isPostgres
           ? 'DROP SCHEMA IF EXISTS "$name" CASCADE'
@@ -281,20 +318,33 @@ class TomTestDatabase {
 
   /// Creates the database [name] beside the suite's — for tenants isolated
   /// by database. Not dropped by the suite: [dropDatabase] does that.
-  Future<void> createDatabase(TomDataSource datasource, String name) =>
-      datasource.executeCommand(
-        isPostgres
-            ? 'CREATE DATABASE "$name"'
-            : 'CREATE DATABASE IF NOT EXISTS `$name`',
-      );
+  Future<void> createDatabase(TomDataSource datasource, String name) {
+    _refuseOnSqlite('another database');
+    return datasource.executeCommand(
+      isPostgres
+          ? 'CREATE DATABASE "$name"'
+          : 'CREATE DATABASE IF NOT EXISTS `$name`',
+    );
+  }
 
   /// Drops the database [name] [createDatabase] made.
-  Future<void> dropDatabase(TomDataSource datasource, String name) =>
-      datasource.executeCommand(
-        isPostgres
-            ? 'DROP DATABASE IF EXISTS "$name" WITH (FORCE)'
-            : 'DROP DATABASE IF EXISTS `$name`',
-      );
+  Future<void> dropDatabase(TomDataSource datasource, String name) {
+    _refuseOnSqlite('another database');
+    return datasource.executeCommand(
+      isPostgres
+          ? 'DROP DATABASE IF EXISTS "$name" WITH (FORCE)'
+          : 'DROP DATABASE IF EXISTS `$name`',
+    );
+  }
+
+  /// Refuses [what] on SQLite, whose file holds one schema.
+  void _refuseOnSqlite(String what) {
+    if (!isSqlite) return;
+    throw UnsupportedError(
+      'A SQLite suite database is one file with one schema; $what is not '
+      'available on it.',
+    );
+  }
 
   /// Runs [sql] — written in the framework's canonical DDL, MariaDB's
   /// spelling — on [datasource], as the statements its database runs to the

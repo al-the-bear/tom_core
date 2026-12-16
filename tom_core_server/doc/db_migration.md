@@ -38,7 +38,7 @@ with a down script beside it can be [rolled back](#rolling-migrations-back).
 - [The SQL Adaptors](#the-sql-adaptors)
   - [The outcome row is written with bound parameters](#the-outcome-row-is-written-with-bound-parameters)
   - [A failed script: recorded on MariaDB, rolled back on PostgreSQL](#a-failed-script-recorded-on-mariadb-rolled-back-on-postgresql)
-  - [Reference migrations for PostgreSQL](#reference-migrations-for-postgresql)
+  - [Reference migrations for PostgreSQL and SQLite](#reference-migrations-for-postgresql-and-sqlite)
 - [Idempotency and Stability](#idempotency-and-stability)
   - [A recorded failure stops the next run](#a-recorded-failure-stops-the-next-run)
   - [The checksum has to outlive the process that wrote it](#the-checksum-has-to-outlive-the-process-that-wrote-it)
@@ -97,7 +97,9 @@ them run against a live server.
 | `TomMigrationFileName` | class | A migration file name parsed into version, description and environment tags |
 | `TomSqlMigrationAdaptor` | abstract class | Everything a SQL migrator does that does not depend on the database: the versioning history, checksum stability, rebinding per schema, the migration lock, the repair of a failed record and the checks of a rollback |
 | `MariadbMigrationAdaptor` | class | The MariaDB migrator, for `mariadb` and `mariadb_xa` |
+| `TomTransactionalSqlMigrationAdaptor` | abstract class | A SQL migrator for a database that rolls DDL back: a script and its version row in one transaction, the script split by the data source's dialect |
 | `PostgresMigrationAdaptor` | class | The PostgreSQL migrator, for `postgresql` and `postgresql_xa` — a script and its version row in one transaction |
+| `SqliteMigrationAdaptor` | class | The SQLite migrator, for `sqlite` (the driver is `tom_core_datasource_sqlite`'s) — a script and its version row in one transaction |
 | `TomDbVersion` | class | One row of a `<schema>_versioning` table |
 | `TomMigrationRun` | class | One target of a `migrateAll` call — `system`, `shared:<type>` or `tenant:<id>` — with its state, tenants, start, end and error (`TomDbMigrations.runs`) |
 | `TomMigrationRunState` | enum | `notRun`, `running`, `succeeded` or `failed` — what the framework readiness check reads |
@@ -109,7 +111,7 @@ them run against a live server.
 | `TomChainVersion` | typedef | A chain's highest version and the lowest code version a schema at it serves |
 | `TomDbMigrationException` | class | Orchestration / discovery / parsing failures |
 | `TomSqlMigrationException` | class | SQL migration failures, whichever adaptor raised them |
-| `MariadbMigrationException` / `PostgresMigrationException` | class | Its MariaDB and PostgreSQL subtypes |
+| `MariadbMigrationException` / `PostgresMigrationException` / `SqliteMigrationException` | class | Its MariaDB, PostgreSQL and SQLite subtypes |
 
 ### The convergence checks
 
@@ -886,7 +888,7 @@ a cause by hand.
 
 ## The SQL Adaptors
 
-Two adaptors ship, one per database, and everything they have in common lives
+Three adaptors ship, one per database, and everything they have in common lives
 once in `TomSqlMigrationAdaptor`: the versioning table and its history, the
 checksum, the rebinding, and the refusal of a history that records a failure.
 What differs is the versioning table's DDL (`versioningTableDdl`), how a
@@ -896,6 +898,12 @@ script runs (`applyScript`) and how a down script runs (`revertScript`):
 | ------ | ------- | ------------- | --------------- | -------------------- |
 | `mariadb`, `mariadb_xa` | `MariadbMigrationAdaptor` | statement by statement | its statements so far stay applied, and it is recorded with `success = 0` | its statements so far stay done, and the migration stays recorded |
 | `postgresql`, `postgresql_xa` | `PostgresMigrationAdaptor` | statement by statement, with the version row, inside one transaction | rolled back entirely, and nothing is recorded | rolled back entirely; the migration stays applied and recorded |
+| `sqlite` | `SqliteMigrationAdaptor` | statement by statement — a trigger's `BEGIN … END` body as one — with the version row, inside one transaction | rolled back entirely, and nothing is recorded | rolled back entirely; the migration stays applied and recorded |
+
+The PostgreSQL and SQLite adaptors share how they run a script:
+`TomTransactionalSqlMigrationAdaptor` runs it and its version row in one
+transaction and splits it by the data source's own dialect (its literal rule,
+dollar quotes and trigger blocks).
 
 The two-phase types (`mariadb_xa`, `postgresql_xa`; see
 [datasources.md](datasources.md)) migrate through the adaptor of their database:
@@ -904,7 +912,8 @@ transaction.
 
 Each raises its keys under its own prefixes, so a key names the database it came
 from — `mariadb_migration.` / `mariadb_migration_adapter.` for MariaDB,
-`postgres_migration.` / `postgres_migration_adapter.` for PostgreSQL. Below,
+`postgres_migration.` / `postgres_migration_adapter.` for PostgreSQL,
+`sqlite_migration.` / `sqlite_migration_adapter.` for SQLite. Below,
 `<apply>` stands for the first of each pair and `<initialize>` for the second.
 
 Each keeps a `<schema>_versioning` table per schema:
@@ -926,7 +935,9 @@ table by hand. The PostgreSQL table is the same, column for column, in
 PostgreSQL's words (`installedRank` an identity, `script` a `TEXT`, `success` a
 `SMALLINT`); its camel-case column names fold to lower case and read back under
 the same names, because PostgreSQL results are matched without regard to
-case.
+case. The SQLite table is the same again: `installedRank` the row id
+(`INTEGER PRIMARY KEY AUTOINCREMENT`), and `installedBy` empty — a SQLite file
+has no database user.
 
 `initializeMigration` binds the instance to one `(data source, schema)` pair,
 creates that pair's table if absent and loads its applied versions (mapped onto
@@ -1021,7 +1032,7 @@ inside a transaction — `CREATE INDEX CONCURRENTLY`, `CREATE DATABASE`,
 statement. Such a statement belongs outside the migration chain, as a separate
 single-statement operation.
 
-### Reference migrations for PostgreSQL
+### Reference migrations for PostgreSQL and SQLite
 
 Every module that owns framework tables ships its reference migrations under
 `example/<module>/migrations/`, in two trees by the tables' kind
@@ -1033,25 +1044,29 @@ Every module that owns framework tables ships its reference migrations under
 | `tenant/default/main/` | the module's tenant tables | where each tenant's data lives — every tenant type's tree holds them |
 
 Both are written in the framework's canonical DDL — MariaDB's spelling, which
-is also what the convergence guard reads. Beside them sits their PostgreSQL
-form, `example/<module>/migrations_postgresql/`, at the same relative paths
-and under the same file names: the canonical script put through
-`PostgresSqlDialect.translateCanonicalScript` (see
+is also what the convergence guard reads. Beside them sit their PostgreSQL and
+SQLite forms, `example/<module>/migrations_postgresql/` and
+`example/<module>/migrations_sqlite/`, at the same relative paths and under the
+same file names: the canonical script put through the database's
+`translateCanonicalScript` (`PostgresSqlDialect`, `SqliteSqlDialect`; see
 [datasources.md](datasources.md#one-declaration-every-database)) under a
-three-line header naming the file it came from. A PostgreSQL deployment copies
-that tree the way a MariaDB one copies the other.
+three-line header naming the file it came from. A PostgreSQL or SQLite
+deployment copies its tree the way a MariaDB one copies the canonical one.
 
-The PostgreSQL files are **generated, never edited**: change the canonical file
-and regenerate them all.
+The generated files are **never edited**: change the canonical file and
+regenerate them all.
 
 ```bash
-dart run tool/generate_postgres_migrations.dart
+dart run tool/generate_reference_migrations.dart
 ```
 
-`test/postgres_migrations_test.dart` requires every canonical reference
-migration to have a PostgreSQL form and each form to be exactly what the
-generator writes for its source, so a canonical migration changed without
-regenerating fails the suite rather than a PostgreSQL deployment.
+`test/generated_migrations_test.dart` requires every canonical reference
+migration to have a PostgreSQL and a SQLite form and each form to be exactly
+what the generator writes for its source, so a canonical migration changed
+without regenerating fails the suite rather than a deployment. A canonical
+`ALTER TABLE … MODIFY` has no SQLite form (SQLite changes no column in place)
+and is refused when the tree is generated
+(`error.datasource.sqlite.no_modify`).
 
 ## Idempotency and Stability
 
@@ -1873,9 +1888,12 @@ the command line names and refusing malformed requests and a target below
 `-1`; and a two-phase data source (`mariadb_xa` / `postgresql_xa`) migrating and
 rolling back through the adaptor of its database.
 
-`test/postgres_migrations_test.dart` holds the generated PostgreSQL reference
-migrations to the generator's output for their canonical sources — see
-[Reference migrations for PostgreSQL](#reference-migrations-for-postgresql).
+`test/generated_migrations_test.dart` holds the generated PostgreSQL and SQLite
+reference migrations to the generator's output for their canonical sources —
+see [Reference migrations for PostgreSQL and SQLite](#reference-migrations-for-postgresql-and-sqlite).
+The SQLite trees are applied to a SQLite file, and the tables they build
+checked against the framework's declarations, by the suite of the package
+[tom_core_datasource_sqlite](../../../core_extension/tom_core_datasource_sqlite/doc/sqlite_datasource.md#verification).
 
 `test/db_migration_db_test.dart` is what only a real server can substantiate, on
 whichever database the DB suites run against:
@@ -1946,12 +1964,14 @@ here it cannot drift silently.
   rollback of applied migrations with their down scripts, and its command-line
   form (`--rollback-migrations`).
 - **`TomSqlMigrationAdaptor`**, **`MariadbMigrationAdaptor`**,
-  **`PostgresMigrationAdaptor`** and **`TomDbVersion`** — the database-neutral
-  SQL migrator, its MariaDB (`mariadb`, `mariadb_xa`) and PostgreSQL
-  (`postgresql`, `postgresql_xa`) implementations, and the versioning-row type.
+  **`TomTransactionalSqlMigrationAdaptor`**, **`PostgresMigrationAdaptor`**,
+  **`SqliteMigrationAdaptor`** and **`TomDbVersion`** — the database-neutral
+  SQL migrator, its MariaDB (`mariadb`, `mariadb_xa`), PostgreSQL
+  (`postgresql`, `postgresql_xa`) and SQLite (`sqlite`) implementations — the
+  latter two on the transactional base — and the versioning-row type.
 - **`TomDbMigrationException` / `TomSqlMigrationException` /
-  `MariadbMigrationException` / `PostgresMigrationException`** — the error
-  types.
+  `MariadbMigrationException` / `PostgresMigrationException` /
+  `SqliteMigrationException`** — the error types.
 - **`TomSchemaConvergenceCheck`** — the application-entity guard, plus
   `TomSchemaModel` / `TomSchemaDdlReader`, the model and the DDL parser both
   guards share.
@@ -2020,17 +2040,17 @@ here it cannot drift silently.
 | `crypto` | package | `sql_migration_adaptor.dart` | `sha256`, for the checksum that pins a migration's SQL to the row recording it |
 | `meta` | package | `sql_migration_adaptor.dart` | `@protected` on the members an adaptor supplies or calls |
 | `path` | package | `db_migration.dart`, `schema_convergence.dart` | migration-file name parsing |
-| `tom_core_kernel` | package | `db_migration.dart`, `framework_convergence.dart`, `mariadb_migration_adapter.dart`, `postgres_migration_adapter.dart`, `sql_migration_adaptor.dart`, `schema_convergence.dart` | `tomReflector` (adaptor discovery, row mapping), `tomLog` |
+| `tom_core_kernel` | package | 7 of 12 files | `tomReflector` (adaptor discovery, row mapping), `tomLog` |
 | [audit](audit.md) | module | `framework_convergence.dart` | `auditTrailTable`, `defaultAuditTrailTable` |
 | [audit_reports](audit_reports.md) | module | `framework_convergence.dart` | `auditQuestionTable`, `defaultAuditQuestionTable` |
 | [authentication](authentication.md) | module | `framework_convergence.dart` | `defaultApiKeyTable`, `defaultOAuthStateTable`, `defaultScimResourceTable`, `defaultServiceAccountTable`, `apiKeyTable`, `oauthStateTable`, `scimResourceTable`, `serviceAccountTable` |
 | [cache](cache.md) | module | `framework_convergence.dart` | `defaultInvalidationTable`, `invalidationTable` |
 | [cmdline](cmdline.md) | module | `db_migration.dart` | `TomArgs.parseArgsToMap`, reading `--repair-migration`, `--repair-action` and `--rollback-migrations` |
-| [datasources](datasources.md) | module | 9 of 11 files | `TomDataSourceInfo` (named data sources) and its `executeCommand` / `executeQuery`; `TomSqlLexer`, the statement splitter and quote scanner; the connected data source's dialect, which `verifyLive` classifies and queries the catalogue with; `TomSqlDatasource.withSessionLock`, which holds the migration lock |
+| [datasources](datasources.md) | module | 8 of 12 files | `TomDataSourceInfo` (named data sources) and its `executeCommand` / `executeQuery`; `TomSqlLexer`, the statement splitter and quote scanner; the connected data source's dialect, which `verifyLive` classifies and queries the catalogue with; `TomSqlDatasource.withSessionLock`, which holds the migration lock |
 | [endpoints](endpoints.md) | module | `framework_convergence.dart` | `defaultIdempotencyTable`, `idempotencyTable` |
 | [export](export.md) | module | `framework_convergence.dart` | `defaultExportRegisterTable`, `exportRegisterTable` |
 | [file_storage](file_storage.md) | module | `framework_convergence.dart` | `blobChunkTable`, `blobContentTable`, `blobLedgerTable`, `blobManifestTable`, `defaultBlobChunkTable`, `defaultBlobContentTable`, `defaultBlobLedgerTable`, `defaultBlobManifestTable` |
-| [little_things](little_things.md) | module | `db_migration.dart`, `mariadb_migration_adapter.dart`, `postgres_migration_adapter.dart`, `sql_migration_adaptor.dart` | `TomServerException` |
+| [little_things](little_things.md) | module | `db_migration.dart`, `mariadb_migration_adapter.dart`, `postgres_migration_adapter.dart`, `sql_migration_adaptor.dart`, `sqlite_migration_adapter.dart` | `TomServerException` |
 | [messaging](messaging.md) | module | `framework_convergence.dart` | `defaultDeliveryReportTable`, `deliveryReportTable`, `defaultSuppressionTable`, `suppressionTable`, `defaultInboxTable`, `inboxTable` |
 | [object_persistence](object_persistence.md) | module | `framework_convergence.dart`, `sql_migration_adaptor.dart`, `schema_convergence.dart` | `TomDbTable` / `TomDbColumn` on `TomDbVersion`; `defaultEncryptionKeyTable` and `encryptionKeyTable`, the data-key table of field-level encryption; `TomAnnotationAnalyzer.isTenantTable` and `findTable`, which `verifyTree` reads an entity's classification and table with |
 | [privacy](privacy.md) | module | `framework_convergence.dart` | `defaultSubjectKeyTable`, `subjectKeyTable` |
@@ -2038,4 +2058,4 @@ here it cannot drift silently.
 | [scheduling](scheduling.md) | module | `framework_convergence.dart` | `defaultJobRunTable`, `defaultLeaseTable`, `defaultSchedulerNodeTable`, `defaultJobPauseTable`, `defaultJobRunArchiveTable`, `jobRunTable`, `leaseTable`, `schedulerNodeTable`, `jobPauseTable`, `jobRunArchiveTable` |
 | [sync](sync.md) | module | `framework_convergence.dart` | `defaultSyncChangeTable`, `defaultSyncSequenceTable`, `syncChangeTable`, `syncSequenceTable` |
 | [tenancy](tenancy.md) | module | `db_migration.dart`, `framework_convergence.dart` | `TomTenancy` (the installed tenancy whose tenants `migrateAll` migrates: `tenants`, `types`, `isolationOf`, `datasourcesOf`, `runFor`, `setStatus`, `statusOf`, `unknownTenant`), `TomTenant`, `TomTenantIsolation`, `TomTenantType` (`migrations`, `treeUnder`), `TomTenantStatus`, `TomTenantRegistry` (`withMigrationLock`, `setMigrated`); `defaultTenantTable`, `tenantTable` |
-| [transactions](transactions.md) | module | `framework_convergence.dart`, `postgres_migration_adapter.dart` | `defaultSagaTable` and `sagaTable`, `defaultDecisionTable` and `decisionTable`; `TomTransactionManager.runInTransaction`, which runs a PostgreSQL script and its version row — or a down script and the deletion of its record — as one transaction |
+| [transactions](transactions.md) | module | `framework_convergence.dart`, `sql_migration_adaptor.dart` | `defaultSagaTable` and `sagaTable`, `defaultDecisionTable` and `decisionTable`; `TomTransactionManager.runInTransaction`, which runs a PostgreSQL or SQLite script and its version row — or a down script and the deletion of its record — as one transaction |

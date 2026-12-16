@@ -282,7 +282,7 @@ Throws `tenancy.config.not_a_map`, `tenancy.config.unknown_isolation`,
 | `reset` | `static Future<void> reset()` | Removes the installed configuration, stops its refresh, uninstalls the router, and closes and unregisters the data sources it opened. |
 | `unknownTenant` | `static TomTenancyException unknownTenant(String tenantId)` | The `tenancy.tenant.unknown` exception for work in a tenant the deployment does not have (`clientThrow: true`). |
 | `tenantForWork` | `static String tenantForWork(String what)` | The tenant work on a tenant table (`what` names it) runs as: the tenant in context; with none, `implicitTenant` when no tenancy is installed, and `tenancy.context.missing` when one is. |
-| `addTenant` | `Future<TomMigrationRun?> addTenant(TomTenant tenant)` | Onboarding in one call, without a restart. Refuses, before anything is recorded, a tenant of an unknown type or a model its type does not allow, and one the registry holds — not removed — under another type (`tenancy.type.change`). Records `tenant` as `provisioning` in the registry, provisions its schema or database, migrates it by its type's tree (`migrateTenant`: `migrating`, then `active`) and serves it; answers the run, or `null` when the type has no tree. A failed provisioning leaves it `provisioning`, with the error as its status detail, and unserved; a failed migration leaves it `migration-failed` — refused and not routed — and throws `tenancy.tenant.migration_failed`. A removed tenant whose data was not purged is added back over its old schema or database. |
+| `addTenant` | `Future<TomMigrationRun?> addTenant(TomTenant tenant, {Map<String, Object?>? attributes})` | Onboarding in one call, without a restart. Refuses, before anything is recorded, a tenant of an unknown type or a model its type does not allow, a tenant other than a shared one of the type `default` over a data source of one schema (`tenancy.config.isolation_unsupported`: SQLite), and one the registry holds — not removed — under another type (`tenancy.type.change`). `attributes` are the application's own fields of the tenant (`TomTenantRecord.attributes`); without them a tenant added back keeps those its record holds. Records `tenant` as `provisioning` in the registry, provisions its schema or database, migrates it by its type's tree (`migrateTenant`: `migrating`, then `active`) and serves it; answers the run, or `null` when the type has no tree. A failed provisioning leaves it `provisioning`, with the error as its status detail, and unserved; a failed migration leaves it `migration-failed` — refused and not routed — and throws `tenancy.tenant.migration_failed`. A removed tenant whose data was not purged is added back over its old schema or database; a purged tenant whose record was kept is added as a new one. |
 | `migrateTenant` | `Future<TomMigrationRun?> migrateTenant(String tenantId)` | Migrates the served tenant by its type's tree (`TomDbMigrations.migrateTenant`): `migrating`, then `active`, or `migration-failed` with the error, which throws `tenancy.tenant.migration_failed` (a tree refused before it ran throws its own key, the tenant `migration-failed` as well). Answers the run, or `null` when there is nothing to apply — the tenant then `active` unless suspended. The retry of a tenant whose migration failed. |
 | `restoreTenant` | `Future<TomMigrationRun?> restoreTenant(String tenantId)` | Serves a removed tenant again over the schema or database it left — `addTenant` with its registry row. Throws `tenancy.tenant.unknown` for a tenant the registry does not hold and `tenancy.tenant.not_removed` for one that is not removed. |
 | `removedTenantIds` | `Future<List<String>> removedTenantIds()` | The removed tenants whose data is kept until `purgeTenant` drops it — every registry row with the status `removed`, by id. |
@@ -293,12 +293,14 @@ Throws `tenancy.config.not_a_map`, `tenancy.config.unknown_isolation`,
 | `setStatus` | `Future<void> setStatus(String tenantId, TomTenantStatus status, {String? detail})` | Records the tenant's `status` with `detail` (cleared when `null`) in the registry, then serves it accordingly on this node — how `TomDbMigrations.migrateAll` moves a tenant through `migrating` to `active` or `migration-failed`, and what `suspendTenant` / `resumeTenant` call. Throws `tenancy.tenant.unknown` for an unknown id. |
 | `suspendTenant` | `Future<void> suspendTenant(String tenantId)` | Records the tenant as `suspended`, then refuses its requests (`tenancy.tenant.suspended`, 403) and holds its queued runs (`servesWork`); data and routes stay. Throws `tenancy.tenant.unknown` for an unknown id. |
 | `resumeTenant` | `Future<void> resumeTenant(String tenantId)` | Records the tenant as `active` and serves it again; its held runs are claimed from the next tick. Throws `tenancy.tenant.unknown` for an unknown id. |
+| `attributesOf` | `Future<Map<String, Object?>> attributesOf(String tenantId)` | The application's own fields of the tenant (`TomTenantRecord.attributes`), read from the registry — of a removed or purged tenant too while its record is kept. Throws `tenancy.tenant.unknown`. |
+| `setAttributes` | `Future<TomTenantRecord> setAttributes(String tenantId, Map<String, Object?> attributes)` | Replaces the tenant's attributes — JSON values — in the registry, where every node reads them; answers the updated record. Throws `tenancy.tenant.unknown`. |
 | `statusOf` | `TomTenantStatus? statusOf(String tenantId)` | The registry status of a served tenant, or `null` for one the deployment does not have. |
 | `servesWork` | `bool servesWork(String tenantId)` | Whether the tenant's queued work runs now on this node — the scheduler's `TomScheduler.tenantGate` while this tenancy is installed: a served, `active` tenant's runs do; a suspended one's, a migration-failed one's and those of a tenant this node does not serve are held. |
 | `activeTenantsOf` | `List<String> activeTenantsOf(List<String> types)` | The served, `active` tenants whose type is one of `types` (every type when empty), in id order — what a job planned per tenant (`TomJobDefinition.tenants`) is planned for, as the scheduler's `TomScheduler.tenantsFor` while this tenancy is installed. |
 | `refreshFromRegistry` | `Future<TomTenantRegistryRefresh> refreshFromRegistry()` | Re-reads `registry` and brings this node's routing level with it: tenants another node added are provisioned and served, removed ones unrouted, changed statuses applied; a tenant that cannot be provisioned here is in the result's `failed`. |
 | `removeTenant` | `Future<TomTenant> removeTenant(String tenantId, {Iterable<TomJobStore> jobStores = const []})` | Records the tenant as `removed` in the registry, then withdraws it from the running deployment: its requests and work are refused as `tenancy.tenant.unknown`, its routes dropped, the data sources opened for it closed (their pools with them), and its queued runs cancelled in the job stores of the started schedulers and `jobStores` (`TomJobStore.cancelTenantRuns`). Its data stays for `purgeAfter`. Returns the tenant. Throws `tenancy.tenant.unknown` for an unknown id. |
-| `purgeTenant` | `Future<TomTenantPurgeReport> purgeTenant(String tenantId, {bool force = false, Iterable<TomTenantData> stores = const [], Iterable<TomJobStore> jobStores = const []})` | Deletes a removed tenant's data for good once `purgeAfter` has passed since its removal (or at once with `force`): a `schema` tenant's schema is dropped on each routed data source (`dropSchema`), a `database` tenant's database when the tenancy opened it on the base data source's server (`dropDatabase`; one named by reference, or on another server, is kept and reported), a `shared` tenant's rows are deleted from every tenant table of its type's shared schema — the application's and `frameworkTenantTables`; its system-table records go through `stores` and the job stores (`TomTenantData.purgeTenant`), and its registry row is deleted. The audit trail is kept; the personal values it sealed for the tenant's subjects become unreadable with their subject keys. Throws `tenancy.tenant.unknown`, `tenancy.purge.not_removed` or `tenancy.purge.retention`. |
+| `purgeTenant` | `Future<TomTenantPurgeReport> purgeTenant(String tenantId, {bool force = false, bool keepRecord = false, Iterable<TomTenantData> stores = const [], Iterable<TomJobStore> jobStores = const []})` | Deletes a removed tenant's data for good once `purgeAfter` has passed since its removal (or at once with `force`): a `schema` tenant's schema is dropped on each routed data source (`dropSchema`), a `database` tenant's database when the tenancy opened it on the base data source's server (`dropDatabase`; one named by reference, or on another server, is kept and reported), a `shared` tenant's rows are deleted from every tenant table of its type's shared schema — the application's and `frameworkTenantTables`; its system-table records go through `stores` and the job stores (`TomTenantData.purgeTenant`), and its registry row is deleted — or, with `keepRecord`, kept with the status `purged` and its attributes, for an application that answers for a tenant whose data is gone (unknown to routing; `addTenant` adds the id again as a new tenant). The audit trail is kept; the personal values it sealed for the tenant's subjects become unreadable with their subject keys. Throws `tenancy.tenant.unknown`, `tenancy.purge.not_removed` or `tenancy.purge.retention`. |
 | `moveTenant` | `Future<TomTenantMoveReport> moveTenant(String tenantId, {TomTenantIsolation? isolation, String? type, String? schema, Map<String, Object>? datasources, bool keepSource = false})` | Moves a served tenant to another isolation, type, schema or data sources: suspends it; provisions and migrates the target by the target type's tree; refuses a target lacking a table or column the tenant has rows in (`tenancy.move.target_rejects`) or holding its rows (`tenancy.move.target_not_empty`); copies each table's rows of the tenant in one transaction per data source — one `INSERT … SELECT` on one server, the backup's text form to another — comparing counts (`tenancy.move.count_mismatch`); switches the registry row and the route; removes the source data as a purge would unless `keepSource`; migrates again and resumes it if it was active. System-table rows stay. Also refuses `tenancy.move.nothing_to_move`, `tenancy.move.same_place`, `tenancy.move.not_movable` and the type refusals. |
 | `exportTenant` | `Future<TomTenantBackup> exportTenant(String tenantId)` | The tenant's rows in every tenant table present in its placement, on every routed data source, as text: a backup to keep or restore elsewhere. |
 | `importTenant` | `Future<Map<String, int>> importTenant(TomTenantBackup backup, {bool replace = false})` | Restores a backup into its tenant's placement, one transaction per data source: refuses a missing table or column (`tenancy.import.target_rejects`) and existing rows of the tenant unless `replace` (`tenancy.import.not_empty`); compares counts (`tenancy.import.count_mismatch`). Answers the rows by `<datasource>/<table>`. |
@@ -524,6 +526,7 @@ The durable list of the deployment's tenants.
 | `put` | `Future<void> put(TomTenantRecord record)` | Writes `record`, replacing the tenant's row. |
 | `delete` | `Future<void> delete(String id)` | Deletes the tenant's row — what `TomTenancy.purgeTenant` does last. |
 | `setStatus` | `Future<TomTenantRecord> setStatus(String id, TomTenantStatus status, {String? detail, required DateTime at})` | Sets the tenant's status with `detail` (cleared when `null`) at `at`; answers the updated record. Throws `tenancy.registry.unknown_tenant`. |
+| `setAttributes` | `Future<TomTenantRecord> setAttributes(String id, Map<String, Object?> attributes, {required DateTime at})` | Replaces the tenant's `TomTenantRecord.attributes`. Throws `tenancy.registry.unknown_tenant`. |
 | `setMigrated` | `Future<TomTenantRecord> setMigrated(String id, String target, int version, {required DateTime at})` | Records `version` as the highest migration of the tenant's type tree applied to the data source `target` — what `TomDbMigrations.migrateAll` writes after a tenant's target succeeded. Throws `tenancy.registry.unknown_tenant`. |
 | `withMigrationLock` | `Future<R> withMigrationLock<R>(String target, Future<R> Function() body)` | Runs `body` holding the registry's migration lock of `target` (`shared:<type>` or `tenant:<id>`), so two migrations of one target never run at once. This one serialises within the process. |
 | `unknownTenant` | `static TomTenancyException unknownTenant(String id)` | The `tenancy.registry.unknown_tenant` exception. |
@@ -617,8 +620,14 @@ const TomTenantRecord({
   Map<String, int> migrated = const {},
   required DateTime createdAt,
   required DateTime updatedAt,
+  Map<String, Object?> attributes = const {},
 })
-factory TomTenantRecord.of(TomTenant tenant, TomTenantStatus status, DateTime at)
+factory TomTenantRecord.of(
+  TomTenant tenant,
+  TomTenantStatus status,
+  DateTime at, {
+  Map<String, Object?> attributes = const {},
+})
 ```
 
 #### Properties
@@ -631,13 +640,14 @@ factory TomTenantRecord.of(TomTenant tenant, TomTenantStatus status, DateTime at
 | `statusDetail` | `String?` | What the last status change said — the error of a failed step (final). |
 | `migrated` | `Map<String, int>` | The migration version applied per `<datasource>/<schema>` (final). |
 | `createdAt`, `updatedAt` | `DateTime` | When it was first recorded and last changed (final). |
+| `attributes` | `Map<String, Object?>` | The application's own fields of the tenant — a display name, a plan, its quotas — as a JSON object, kept on its record; the framework reads none of them (final). |
 | `passwordKey` | `static const String` | `'password'` — the setting a data source's password is under. |
 
 #### Methods
 
 | Method | Signature | Description |
 | ------ | --------- | ----------- |
-| `copyWith` | `TomTenantRecord copyWith({TomTenantStatus? status, String? statusDetail, bool clearDetail = false, Map<String, int>? migrated, DateTime? updatedAt})` | The record with those fields replaced. |
+| `copyWith` | `TomTenantRecord copyWith({TomTenantStatus? status, String? statusDetail, bool clearDetail = false, Map<String, int>? migrated, DateTime? updatedAt, Map<String, Object?>? attributes})` | The record with those fields replaced. |
 | `copyWithCreated` | `TomTenantRecord copyWithCreated(DateTime? createdAt)` | The record created at `createdAt` when one is given. |
 | `toTenant` | `TomTenant toTenant({TomTenant? configured})` | The tenant it describes; a data source's `password` comes from `configured`, the same tenant as configured. |
 | `storableDatasources` | `static Map<String, Object> storableDatasources(Map<String, Object> datasources)` | `datasources` without a `password` that is not a `secret:` reference. |
@@ -678,8 +688,8 @@ What `TomTenancy.refreshFromRegistry` changed on a node.
 
 One row of the tenant registry table, as the data source's mapper reads it
 (`@tomReflector`): `id`, `type`, `name`, `isolation`, `schemaName`,
-`datasources` and `migrated` (JSON), `status`, `statusDetail`, `createdAt`,
-`updatedAt`.
+`datasources`, `migrated` and `attributes` (JSON), `status`, `statusDetail`,
+`createdAt`, `updatedAt`.
 
 - **Extends:** none
 
@@ -1014,10 +1024,12 @@ Where a tenant is in its lifecycle; only `active` is served.
 | `suspended` | `suspended` | Kept, but refused (403). |
 | `migrationFailed` | `migration-failed` | A migration of it failed (503); not routed until it is migrated again. |
 | `removed` | `removed` | Gone from the deployment; not routed; its data kept until it is purged. |
+| `purged` | `purged` | Its data deleted, its record kept (`TomTenancy.purgeTenant(keepRecord: true)`); not routed. |
 
 | Member | Signature | Description |
 | ------ | --------- | ----------- |
 | `wireName` | `final String wireName` | The name stored in the registry. |
+| `isGone` | `bool get isGone` | Whether a tenant in this status is gone from the deployment — `removed` or `purged` — and so neither served nor routed. |
 | `parse` | `static TomTenantStatus parse(String raw)` | The status stored as `raw`; throws `tenancy.registry.unknown_status`. |
 
 ## Global Functions and Constants

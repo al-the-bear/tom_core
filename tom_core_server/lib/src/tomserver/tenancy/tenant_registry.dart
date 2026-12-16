@@ -28,7 +28,9 @@ import 'tenant_registry_sql.dart';
 /// `tenancy.tenant.suspended` (403) and its queued work held, [provisioning]
 /// and [migrating] as `tenancy.tenant.unavailable` (503), [migrationFailed]
 /// as `tenancy.tenant.migration_failed` (503) and not routed, and a [removed]
-/// tenant is unknown, its queued work cancelled.
+/// tenant is unknown, its queued work cancelled. A [purged] tenant is unknown
+/// as well: its data is gone, and only its record is kept, for an application
+/// that has to answer for it.
 enum TomTenantStatus {
   /// Its schema or database is being created.
   provisioning('provisioning'),
@@ -46,12 +48,20 @@ enum TomTenantStatus {
   migrationFailed('migration-failed'),
 
   /// Gone from the deployment; its data is left where it was.
-  removed('removed');
+  removed('removed'),
+
+  /// Purged: its data deleted, its record kept
+  /// (`TomTenancy.purgeTenant(keepRecord: true)`).
+  purged('purged');
 
   const TomTenantStatus(this.wireName);
 
   /// The name stored in the registry.
   final String wireName;
+
+  /// Whether a tenant in this status is gone from the deployment — [removed]
+  /// or [purged] — and so neither served nor routed.
+  bool get isGone => this == removed || this == purged;
 
   /// The status stored as [raw]; throws `tenancy.registry.unknown_status`.
   static TomTenantStatus parse(String raw) {
@@ -81,6 +91,7 @@ class TomTenantRecord {
     this.migrated = const {},
     required this.createdAt,
     required this.updatedAt,
+    this.attributes = const {},
   });
 
   /// The record of [tenant] in [status] at [at]: its data-source settings
@@ -88,8 +99,9 @@ class TomTenantRecord {
   factory TomTenantRecord.of(
     TomTenant tenant,
     TomTenantStatus status,
-    DateTime at,
-  ) => TomTenantRecord(
+    DateTime at, {
+    Map<String, Object?> attributes = const {},
+  }) => TomTenantRecord(
     id: tenant.id,
     type: tenant.type,
     name: tenant.name,
@@ -99,6 +111,7 @@ class TomTenantRecord {
     status: status,
     createdAt: at,
     updatedAt: at,
+    attributes: attributes,
   );
 
   /// The tenant's id.
@@ -135,6 +148,12 @@ class TomTenantRecord {
   /// When it was last changed.
   final DateTime updatedAt;
 
+  /// The application's own fields of the tenant — a display name, a plan, its
+  /// quotas — as a JSON object: values are JSON (strings, numbers, booleans,
+  /// lists and maps of them, `null`). Kept on the tenant's record, so they
+  /// live and go with it; the framework reads none of them.
+  final Map<String, Object?> attributes;
+
   /// This record with the given fields replaced.
   TomTenantRecord copyWith({
     TomTenantStatus? status,
@@ -142,6 +161,7 @@ class TomTenantRecord {
     bool clearDetail = false,
     Map<String, int>? migrated,
     DateTime? updatedAt,
+    Map<String, Object?>? attributes,
   }) => TomTenantRecord(
     id: id,
     type: type,
@@ -154,6 +174,7 @@ class TomTenantRecord {
     migrated: migrated ?? this.migrated,
     createdAt: createdAt,
     updatedAt: updatedAt ?? this.updatedAt,
+    attributes: attributes ?? this.attributes,
   );
 
   /// This record, created at [createdAt] when one is given — the first
@@ -172,6 +193,7 @@ class TomTenantRecord {
           migrated: migrated,
           createdAt: createdAt,
           updatedAt: updatedAt,
+          attributes: attributes,
         );
 
   /// The tenant this record describes. A data source whose settings the
@@ -315,6 +337,23 @@ abstract class TomTenantRegistry {
     return updated;
   }
 
+  /// Replaces the [TomTenantRecord.attributes] of tenant [id] with
+  /// [attributes], at [at]; answers the updated record.
+  Future<TomTenantRecord> setAttributes(
+    String id,
+    Map<String, Object?> attributes, {
+    required DateTime at,
+  }) async {
+    final record = await find(id);
+    if (record == null) throw unknownTenant(id);
+    final updated = record.copyWith(
+      attributes: Map.unmodifiable(attributes),
+      updatedAt: at,
+    );
+    await put(updated);
+    return updated;
+  }
+
   /// Records that [version] is the highest migration of the tenant's type tree
   /// applied to data source [target] for tenant [id], at [at]; answers the
   /// updated record.
@@ -443,6 +482,7 @@ class TomSqlTenantRegistry extends TomTenantRegistry {
     'migrated': ':migrated',
     'created_at': ':createdAt',
     'updated_at': ':updatedAt',
+    'attributes': ':attributes',
   };
 
   /// The data source the table lives in.
@@ -506,6 +546,9 @@ class TomSqlTenantRegistry extends TomTenantRegistry {
       'migrated': record.migrated.isEmpty ? null : jsonEncode(record.migrated),
       'createdAt': sqlInstant(record.createdAt),
       'updatedAt': sqlInstant(record.updatedAt),
+      'attributes': record.attributes.isEmpty
+          ? null
+          : jsonEncode(record.attributes),
     });
   }
 
@@ -554,6 +597,13 @@ class TomSqlTenantRegistry extends TomTenantRegistry {
         : (jsonDecode(row.migrated!) as Map).map(
             (key, value) => MapEntry('$key', (value as num).toInt()),
           );
+    final attributes = row.attributes == null
+        ? const <String, Object?>{}
+        : Map<String, Object?>.unmodifiable(
+            (jsonDecode(row.attributes!) as Map).map(
+              (key, value) => MapEntry('$key', value as Object?),
+            ),
+          );
     return TomTenantRecord(
       id: row.id,
       type: row.type,
@@ -568,6 +618,7 @@ class TomSqlTenantRegistry extends TomTenantRegistry {
       migrated: migrated,
       createdAt: parseSqlInstant(row.createdAt),
       updatedAt: parseSqlInstant(row.updatedAt),
+      attributes: attributes,
     );
   }
 }
@@ -623,4 +674,8 @@ class TomTenantRow {
   /// When it was last changed.
   @TomDbColumn(columnName: "updated_at")
   String updatedAt = "";
+
+  /// The application's own fields of the tenant, as JSON.
+  @TomDbColumn(columnName: "attributes")
+  String? attributes;
 }

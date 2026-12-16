@@ -168,11 +168,15 @@ class TomSqlLexer {
   /// `TomStandardSqlDialect.backslashEscapes`. [dollarQuotes] reads
   /// PostgreSQL's dollar-quoted strings (`$$ … $$`, `$tag$ … $tag$`) as one
   /// run, so a function body's semicolons do not end its `CREATE FUNCTION`;
-  /// the dialect's `TomStandardSqlDialect.dollarQuotes`.
+  /// the dialect's `TomStandardSqlDialect.dollarQuotes`. [triggerBlocks]
+  /// reads a `CREATE TRIGGER … BEGIN … END` as one statement, so the
+  /// semicolons ending the statements of its body do not end it — SQLite's
+  /// trigger syntax; the dialect's `TomStandardSqlDialect.triggerBlocks`.
   static List<String> splitStatements(
     String sql, {
     bool backslashEscapes = true,
     bool dollarQuotes = false,
+    bool triggerBlocks = false,
   }) {
     final statements = <String>[];
     final buffer = StringBuffer();
@@ -200,6 +204,10 @@ class TomSqlLexer {
         continue;
       }
       if (ch == ';') {
+        if (triggerBlocks && _insideTriggerBody(buffer.toString())) {
+          buffer.write(ch);
+          continue;
+        }
         final statement = buffer.toString().trim();
         if (statement.isNotEmpty) statements.add(statement);
         buffer.clear();
@@ -210,5 +218,27 @@ class TomSqlLexer {
     final tail = buffer.toString().trim();
     if (tail.isNotEmpty) statements.add(tail);
     return statements;
+  }
+
+  static final RegExp _leadingComments = RegExp(
+    r'^(?:\s+|--[^\n]*(?:\n|$)|#[^\n]*(?:\n|$)|/\*[\s\S]*?\*/)*',
+  );
+
+  static final RegExp _createTrigger = RegExp(
+    r'^CREATE\s+(?:TEMP\s+|TEMPORARY\s+)?TRIGGER\b',
+    caseSensitive: false,
+  );
+
+  static final RegExp _blockBegin = RegExp(r'\bBEGIN\b', caseSensitive: false);
+
+  static final RegExp _blockEnd = RegExp(r'\bEND\s*$', caseSensitive: false);
+
+  /// Whether [statement] — the text so far, up to a semicolon — is a
+  /// `CREATE TRIGGER` whose `BEGIN … END` body has opened and not yet closed.
+  static bool _insideTriggerBody(String statement) {
+    final body = statement.replaceFirst(_leadingComments, '');
+    if (!_createTrigger.hasMatch(body)) return false;
+    if (!_blockBegin.hasMatch(body)) return false;
+    return !_blockEnd.hasMatch(body.trimRight());
   }
 }

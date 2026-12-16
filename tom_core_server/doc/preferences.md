@@ -227,7 +227,7 @@ The DDL ships as the framework migration
 from `TomUserPreference.createTableSql` so the two cannot drift —
 `test/reference_migrations_test.dart` fails if they do. Its PostgreSQL form,
 generated from it, is `migrations_postgresql/tenant/default/main/[1]-create_tom_user_preference.sql`
-(see [db_migration.md](db_migration.md#reference-migrations-for-postgresql)). The filename is
+(see [db_migration.md](db_migration.md#reference-migrations-for-postgresql-and-sqlite)). The filename is
 **untagged**, so it applies in every environment — a preference table that
 existed only in production would fail every test that touched it, and one that
 existed only in test would fail in production.

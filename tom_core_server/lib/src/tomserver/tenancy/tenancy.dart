@@ -73,6 +73,7 @@ import 'tenant_type.dart';
 /// | `tenancy.config.unknown_isolation` | An isolation model other than `shared`, `schema` or `database`. |
 /// | `tenancy.config.unknown_resolver` | A tenant resolution other than `host`, `path` or `header`. |
 /// | `tenancy.config.schema_unsupported` | Schema isolation over a data source whose settings name no `databaseName`. |
+/// | `tenancy.config.isolation_unsupported` | A tenant other than a shared tenant of the type `default` over a data source of one schema — SQLite (`TomStandardSqlDialect.supportsSchemas`). |
 /// | `tenancy.config.invalid_schema` | A schema name that is not a plain identifier of at most 64 characters. |
 /// | `tenancy.config.missing_datasource` | Database isolation without a data source for a routed name. |
 /// | `tenancy.config.unknown_datasource` | A routed or referenced data source that is not registered. |
@@ -583,7 +584,7 @@ class TomTenancy {
       }
       final differences = {
         ...record.differencesFrom(configured),
-        if (record.status == TomTenantStatus.removed)
+        if (record.status.isGone)
           'status': ('configured', record.status.wireName),
       };
       if (differences.isNotEmpty) {
@@ -599,7 +600,7 @@ class TomTenancy {
     tenants.clear();
     _statuses.clear();
     for (final record in records.values) {
-      if (record.status == TomTenantStatus.removed) continue;
+      if (record.status.isGone) continue;
       tenants[record.id] = record.toTenant(configured: _configured[record.id]);
       _statuses[record.id] = record.status;
     }
@@ -635,7 +636,7 @@ class TomTenancy {
     final records = {for (final r in await registry.all()) r.id: r};
     for (final record in records.values) {
       final local = tenants[record.id];
-      if (record.status == TomTenantStatus.removed) {
+      if (record.status.isGone) {
         if (local == null) continue;
         await _unroute(record.id);
         removed.add(record.id);
@@ -709,11 +710,21 @@ class TomTenancy {
   /// isolation its type does not allow, and a tenant the registry holds — not
   /// removed — under another type (`tenancy.type.change`): a type is not
   /// changed in place. A removed tenant whose data was not purged is added
-  /// back over its old schema or database ([restoreTenant]).
-  Future<TomMigrationRun?> addTenant(TomTenant tenant) async {
+  /// back over its old schema or database ([restoreTenant]); a purged tenant
+  /// whose record was kept (`purgeTenant(keepRecord: true)`) is added as a
+  /// new one.
+  ///
+  /// [attributes] are the application's own fields of the tenant
+  /// ([TomTenantRecord.attributes]); without them a tenant added back keeps
+  /// the ones its record holds.
+  Future<TomMigrationRun?> addTenant(
+    TomTenant tenant, {
+    Map<String, Object?>? attributes,
+  }) async {
     validateTenant(tenant);
     final now = _clock().toUtc();
-    final existing = await registry.find(tenant.id);
+    final found = await registry.find(tenant.id);
+    final existing = found?.status == TomTenantStatus.purged ? null : found;
     if (existing != null &&
         existing.status != TomTenantStatus.removed &&
         existing.type != tenant.type) {
@@ -733,6 +744,9 @@ class TomTenancy {
         tenant,
         TomTenantStatus.provisioning,
         now,
+        attributes: Map.unmodifiable(
+          attributes ?? existing?.attributes ?? const {},
+        ),
       ).copyWithCreated(existing?.createdAt),
     );
     try {
@@ -895,6 +909,30 @@ class TomTenancy {
   /// Throws `tenancy.tenant.unknown` for a tenant the deployment does not have.
   Future<void> resumeTenant(String tenantId) =>
       setStatus(tenantId, TomTenantStatus.active);
+
+  /// The application's own fields of the tenant [tenantId]
+  /// ([TomTenantRecord.attributes]), read from the [registry] — of a removed
+  /// or purged tenant too, as long as its record is kept.
+  ///
+  /// Throws `tenancy.tenant.unknown` for a tenant the registry does not hold.
+  Future<Map<String, Object?>> attributesOf(String tenantId) async {
+    final record = await registry.find(tenantId);
+    if (record == null) throw unknownTenant(tenantId);
+    return record.attributes;
+  }
+
+  /// Replaces the application's own fields of the tenant [tenantId] with
+  /// [attributes] — JSON values — in the [registry]; every node reads them
+  /// from there. Answers the updated record.
+  ///
+  /// Throws `tenancy.tenant.unknown` for a tenant the registry does not hold.
+  Future<TomTenantRecord> setAttributes(
+    String tenantId,
+    Map<String, Object?> attributes,
+  ) async {
+    if (await registry.find(tenantId) == null) throw unknownTenant(tenantId);
+    return registry.setAttributes(tenantId, attributes, at: _clock().toUtc());
+  }
 
   /// Sets the served tenant [tenantId]'s status to [status], with [detail]
   /// (cleared when `null`): recorded in the [registry] first, then served
@@ -1077,7 +1115,11 @@ class TomTenancy {
   /// - its records in system tables are deleted through [stores] and the job
   ///   stores — the started schedulers' and [jobStores] — each
   ///   [TomTenantData.purgeTenant];
-  /// - its registry row is deleted.
+  /// - its registry row is deleted — or, with [keepRecord], kept with the
+  ///   status `purged` and its [TomTenantRecord.attributes], for an
+  ///   application that answers for a tenant whose data is gone. A purged
+  ///   tenant is unknown to routing as a removed one is; [addTenant] adds its
+  ///   id again as a new tenant.
   ///
   /// The audit trail is kept: its hash chain is not rewritten. The personal
   ///   values it sealed for the tenant's data subjects become unreadable,
@@ -1089,6 +1131,7 @@ class TomTenancy {
   Future<TomTenantPurgeReport> purgeTenant(
     String tenantId, {
     bool force = false,
+    bool keepRecord = false,
     Iterable<TomTenantData> stores = const [],
     Iterable<TomJobStore> jobStores = const [],
   }) async {
@@ -1127,7 +1170,11 @@ class TomTenancy {
       deleted['${store.runtimeType}'] =
           (deleted['${store.runtimeType}'] ?? 0) + count;
     }
-    await registry.delete(tenantId);
+    if (keepRecord) {
+      await registry.setStatus(tenantId, TomTenantStatus.purged, at: now);
+    } else {
+      await registry.delete(tenantId);
+    }
     final report = TomTenantPurgeReport(
       tenantId,
       dropped: dropped,
@@ -1403,6 +1450,7 @@ class TomTenancy {
         to,
         TomTenantStatus.suspended,
         now,
+        attributes: existing?.attributes ?? const {},
       ).copyWithCreated(existing?.createdAt),
     );
     await _closePools(temporary);
@@ -1704,9 +1752,7 @@ class TomTenancy {
     final tables = tenantTableColumns(name);
     for (final MapEntry(key: table, value: column) in tables.entries) {
       final exists = await datasource.executeQuery<TomCountResult>(
-        'SELECT COUNT(*) AS count FROM information_schema.tables '
-        'WHERE table_schema = ${datasource.sqlDialect.currentSchema} '
-        'AND LOWER(table_name) = :table',
+        datasource.sqlDialect.tableExistsQuery,
         {'table': table.toLowerCase()},
       );
       if (exists.single.count == 0) continue;
@@ -1779,7 +1825,9 @@ class TomTenancy {
 
   /// Throws unless [tenant] can be served: its type is declared
   /// (`tenancy.type.unknown`) and allows its isolation
-  /// (`tenancy.type.isolation_not_allowed`).
+  /// (`tenancy.type.isolation_not_allowed`), and — other than a shared tenant
+  /// of the type `default` — its data sources hold more than one schema
+  /// (`tenancy.config.isolation_unsupported`: SQLite holds one).
   void validateTenant(TomTenant tenant) {
     final type = typeOf(tenant);
     final isolation = isolationOf(tenant);
@@ -1788,6 +1836,33 @@ class TomTenancy {
         type.name,
         isolation,
         "tenant '${tenant.id}''s",
+      );
+    }
+    if (isolation == TomTenantIsolation.shared &&
+        type.name == TomTenant.defaultType) {
+      return;
+    }
+    // A data source not registered or not opened yet is reported by
+    // provisioning, by name.
+    for (final name in datasourcesOf(type)) {
+      final base = TomDataSourceInfo.getBaseDataSourceInfo(name);
+      if (base == null ||
+          !base.hasDatasource ||
+          base.datasource.sqlDialect.supportsSchemas) {
+        continue;
+      }
+      throw TomTenancyException(
+        'tenancy.config.isolation_unsupported',
+        "The data source '$name' holds one schema "
+            "(${base.datasource.runtimeType}), so it serves shared tenants of "
+            "the type '${TomTenant.defaultType}' only; tenant '${tenant.id}' "
+            "is ${isolation.name}-isolated of the type '${type.name}'.",
+        parameters: {
+          'tenant': tenant.id,
+          'datasource': name,
+          'isolation': isolation.name,
+          'type': type.name,
+        },
       );
     }
   }
@@ -1932,7 +2007,8 @@ class TomTenancy {
         );
       case TomTenantStatus.provisioning ||
           TomTenantStatus.migrating ||
-          TomTenantStatus.removed:
+          TomTenantStatus.removed ||
+          TomTenantStatus.purged:
         return const TomTenantResolution.rejected(
           503,
           'tenancy.tenant.unavailable',

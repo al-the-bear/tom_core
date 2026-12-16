@@ -1,7 +1,8 @@
 /// The tenant lifecycle without a database: onboarding in one call, the
 /// suspended tenant's work held, removal cancelling queued work, restoring a
 /// removed tenant, purging after the retention period, a tenant whose
-/// migration failed refused and not routed, and the tenant pool settings.
+/// migration failed refused and not routed, a tenant's attributes, a purged
+/// tenant's kept record, and the tenant pool settings.
 ///
 /// The tenants are `database`-isolated onto data sources registered by name,
 /// so nothing is opened; `tenant_lifecycle_db_test.dart` runs the lifecycle
@@ -249,6 +250,128 @@ void main() {
     expect(await tenancy.migrateTenant('acme'), isNull);
     expect(tenancy.statusOf('acme'), TomTenantStatus.active);
     expect(refusal(tenancy, 'acme'), isNull);
+  });
+
+  test('LC-10: a tenant\'s attributes are kept on its record: given at '
+      'onboarding, replaced, kept through removal and restore', () async {
+    final tenancy = await install();
+    await tenancy.addTenant(
+      tenant('umbrella'),
+      attributes: {
+        'displayName': 'Umbrella Corp',
+        'policy': {
+          'realms': 3,
+          'storage': ['s3', 'directory'],
+        },
+      },
+    );
+    expect(await tenancy.attributesOf('umbrella'), {
+      'displayName': 'Umbrella Corp',
+      'policy': {
+        'realms': 3,
+        'storage': ['s3', 'directory'],
+      },
+    });
+    expect(await tenancy.attributesOf('acme'), isEmpty);
+
+    now = now.add(const Duration(minutes: 5));
+    final updated = await tenancy.setAttributes('umbrella', {'realms': 5});
+    expect(updated.attributes, {'realms': 5});
+    expect(updated.updatedAt, now);
+    expect((await registry.find('umbrella'))!.attributes, {'realms': 5});
+
+    await tenancy.setStatus('umbrella', TomTenantStatus.suspended);
+    expect((await registry.find('umbrella'))!.attributes, {'realms': 5});
+    await tenancy.removeTenant('umbrella');
+    await tenancy.restoreTenant('umbrella');
+    expect(await tenancy.attributesOf('umbrella'), {'realms': 5});
+
+    await expectLater(
+      tenancy.setAttributes('nobody', const {}),
+      _throwsKey('tenancy.tenant.unknown'),
+    );
+    await expectLater(
+      tenancy.attributesOf('nobody'),
+      _throwsKey('tenancy.tenant.unknown'),
+    );
+  });
+
+  test('LC-11: purgeTenant(keepRecord: true) keeps the record as purged — '
+      'unknown to routing, its attributes readable — and the id can be '
+      'added again as a new tenant', () async {
+    final tenancy = await install(ids: ['acme', 'globex']);
+    await tenancy.setAttributes('acme', {'displayName': 'Acme'});
+    await tenancy.removeTenant('acme');
+    final report = await tenancy.purgeTenant(
+      'acme',
+      force: true,
+      keepRecord: true,
+    );
+    expect(report.tenant, 'acme');
+    final record = (await registry.find('acme'))!;
+    expect(record.status, TomTenantStatus.purged);
+    expect(record.status.isGone, isTrue);
+    expect(record.attributes, {'displayName': 'Acme'});
+    expect(await tenancy.attributesOf('acme'), {'displayName': 'Acme'});
+    expect(refusal(tenancy, 'acme'), 'tenancy.tenant.unknown');
+    expect(await tenancy.removedTenantIds(), isEmpty);
+    await expectLater(
+      tenancy.restoreTenant('acme'),
+      _throwsKey('tenancy.tenant.not_removed'),
+    );
+    await expectLater(
+      tenancy.purgeTenant('acme', force: true),
+      _throwsKey('tenancy.purge.not_removed'),
+    );
+
+    // Another node reading the registry does not serve it either.
+    final refresh = await tenancy.refreshFromRegistry();
+    expect(refresh.added, isNot(contains('acme')));
+    expect(tenancy.tenants.containsKey('acme'), isFalse);
+
+    // Added again, it is a new tenant: a new record, no old attributes.
+    now = now.add(const Duration(days: 1));
+    await tenancy.addTenant(tenant('acme'));
+    final again = (await registry.find('acme'))!;
+    expect(again.status, TomTenantStatus.active);
+    expect(again.attributes, isEmpty);
+    expect(again.createdAt, now);
+    expect(refusal(tenancy, 'acme'), isNull);
+  });
+
+  test('LC-12: over a data source of one schema only shared tenants of the '
+      'type default are served; any other is refused before it is '
+      'recorded', () async {
+    await TomDataSourceInfo.initializeDatasourceInfo({
+      'single': {'type': 'fixture_single_schema'},
+    });
+    final tenancy = TomTenancy(
+      tenants: const [],
+      datasources: {'single'},
+      registry: registry,
+      clock: () => now,
+    );
+    await TomTenancy.install(tenancy);
+    for (final isolation in [
+      TomTenantIsolation.schema,
+      TomTenantIsolation.database,
+    ]) {
+      await expectLater(
+        tenancy.addTenant(
+          TomTenant(
+            'initech',
+            isolation: isolation,
+            datasources: const {'single': 'single'},
+          ),
+        ),
+        _throwsKey('tenancy.config.isolation_unsupported'),
+      );
+    }
+    expect(await registry.all(), isEmpty, reason: 'nothing was recorded');
+    await tenancy.addTenant(
+      TomTenant('acme', isolation: TomTenantIsolation.shared),
+    );
+    expect(tenancy.statusOf('acme'), TomTenantStatus.active);
   });
 
   group('the tenant pools', () {

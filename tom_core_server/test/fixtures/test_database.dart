@@ -65,40 +65,55 @@ class TestDatabase {
   );
 
   /// The database the suites run against (`TOM_CORE_SERVER_TEST_DB_ENGINE`):
-  /// `mariadb` (the default) or `postgresql`. The same suites run against
-  /// both; `tool/run_db_tests.sh` and `tool/run_db_tests_postgres.sh` start
-  /// the one each needs.
+  /// `mariadb` (the default), `postgresql` or `sqlite`. The same suites run
+  /// against MariaDB and PostgreSQL; `tool/run_db_tests.sh` and
+  /// `tool/run_db_tests_postgres.sh` start the one each needs. SQLite's driver
+  /// is tom_core_datasource_sqlite's, whose suite runs the scenarios that
+  /// apply to one database file — this package does not depend on it — and
+  /// the helpers below answer for it as they do for the others.
   static String get engine => suite.engine;
 
   /// Whether the suites run against PostgreSQL.
   static bool get isPostgres => suite.isPostgres;
 
+  /// Whether the suites run against a SQLite file.
+  static bool get isSqlite => suite.isSqlite;
+
   /// Why a test of a MariaDB-only behaviour does not run here, or `null` on
   /// MariaDB — for the `skip:` of a test that exercises the MariaDB client's
   /// own protocol rather than anything the framework does on every database.
   static String? onlyOnMariaDb(String why) =>
-      isPostgres ? 'MariaDB only — $why' : null;
+      engine == 'mariadb' ? null : 'MariaDB only — $why';
 
   /// The directory a module keeps its reference migrations in for this
-  /// engine: `migrations` (the canonical, MariaDB form) or
-  /// `migrations_postgresql` (generated from it by
-  /// `tool/generate_postgres_migrations.dart`).
-  static String get referenceMigrations =>
-      isPostgres ? 'migrations_postgresql' : 'migrations';
+  /// engine: `migrations` (the canonical, MariaDB form), or
+  /// `migrations_postgresql` / `migrations_sqlite` (generated from it by
+  /// `tool/generate_reference_migrations.dart`).
+  static String get referenceMigrations => isPostgres
+      ? 'migrations_postgresql'
+      : isSqlite
+      ? 'migrations_sqlite'
+      : 'migrations';
 
   /// A new migration adaptor for this engine.
-  static TomSqlMigrationAdaptor migrationAdaptor() =>
-      isPostgres ? PostgresMigrationAdaptor() : MariadbMigrationAdaptor();
+  static TomSqlMigrationAdaptor migrationAdaptor() => isPostgres
+      ? PostgresMigrationAdaptor()
+      : isSqlite
+      ? SqliteMigrationAdaptor()
+      : MariadbMigrationAdaptor();
 
   /// The full key this engine's migration adaptor raises for [suffix] —
   /// `initialize.…` under its initialize prefix, anything else under its
   /// apply prefix.
   static String migrationKey(String suffix) {
+    final engine = isPostgres
+        ? 'postgres'
+        : isSqlite
+        ? 'sqlite'
+        : 'mariadb';
     final prefix = suffix.startsWith('initialize.')
-        ? (isPostgres
-              ? 'postgres_migration_adapter'
-              : 'mariadb_migration_adapter')
-        : (isPostgres ? 'postgres_migration' : 'mariadb_migration');
+        ? '${engine}_migration_adapter'
+        : '${engine}_migration';
     return '$prefix.$suffix';
   }
 

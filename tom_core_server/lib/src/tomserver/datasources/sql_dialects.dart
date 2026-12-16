@@ -585,6 +585,18 @@ class TomStandardSqlDialect {
     return buffer.toString();
   }
 
+  /// Whether only the primary key can number itself — SQLite's
+  /// `INTEGER PRIMARY KEY AUTOINCREMENT`. Then a `CREATE TABLE` whose primary
+  /// key is its one auto-increment column declares it so and leaves the
+  /// separate `PRIMARY KEY (…)` clause out, and an auto-increment column that
+  /// is not the primary key is numbered by [rowNumbering].
+  bool get autoIncrementOnlyAsKey => false;
+
+  /// Where [autoIncrementOnlyAsKey]: the statements numbering [column] of
+  /// [table] — an auto-increment column that is not the primary key — after
+  /// the `CREATE TABLE`, which declares the column `NOT NULL DEFAULT 0`.
+  List<SqlString> rowNumbering(String table, String column) => const [];
+
   /// Whether a `CREATE TABLE` body may declare a non-unique index inline
   /// (`KEY name (columns)`). Where it may not, [createIndex] renders one
   /// statement per index after the table.
@@ -706,6 +718,11 @@ class TomStandardSqlDialect {
   /// end the statement. A statement splitter has to know.
   bool get dollarQuotes => false;
 
+  /// Whether a `CREATE TRIGGER … BEGIN … END` holds statements of its own,
+  /// each ending in a semicolon that does not end the trigger — SQLite's
+  /// trigger syntax. A statement splitter has to know.
+  bool get triggerBlocks => false;
+
   /// [statement], written in the framework's canonical DDL — MariaDB's
   /// spelling: `AUTO_INCREMENT`, `DATETIME(6)`, inline `KEY`s, table options —
   /// as the statements this database runs to the same effect.
@@ -723,6 +740,12 @@ class TomStandardSqlDialect {
     for (final statement in TomSqlLexer.splitStatements(script))
       for (final translated in translateCanonical(statement)) '$translated;',
   ].join('\n\n');
+
+  /// Whether this database holds more than one schema or database beside the
+  /// connection's — what schema and database isolation and a tenant type's
+  /// own shared schema need. SQLite's one file has one; a tenancy over it
+  /// serves shared tenants of the type `default` only.
+  bool get supportsSchemas => true;
 
   /// The statement creating schema [name] if it does not exist — a database,
   /// in MariaDB, where a schema and a database are one thing.
@@ -767,6 +790,41 @@ class TomStandardSqlDialect {
       'FROM information_schema.COLUMNS '
       'WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = :table '
       'ORDER BY ORDINAL_POSITION';
+
+  /// A query answering, as `count`, whether a table named like `:table`
+  /// (compared in lower case) exists in [currentSchema]: `1` or `0`.
+  ///
+  /// What a store asks before it reads a table that may not have been created
+  /// yet — the migration history, a tenant table.
+  SqlString get tableExistsQuery =>
+      'SELECT COUNT(*) AS count FROM information_schema.tables '
+      'WHERE table_schema = $currentSchema '
+      'AND LOWER(table_name) = :table';
+
+  /// A query answering, for the table bound as `:table` (compared in lower
+  /// case) in [currentSchema], one row per column in declaration order:
+  /// `name` and `type` — the type's name without its length (`varchar`,
+  /// `bigint`).
+  ///
+  /// What a tenant's move and backup compare a table's columns by.
+  SqlString get columnTypesQuery =>
+      'SELECT column_name AS name, data_type AS type '
+      'FROM information_schema.columns '
+      'WHERE table_schema = $currentSchema '
+      'AND LOWER(table_name) = :table ORDER BY ordinal_position';
+
+  /// A query answering the triggers on the table bound as `:table` in
+  /// [currentSchema] that run at the time bound as `:timing` (`BEFORE`), one
+  /// row each: `trigger_name` and `event_manipulation` (`INSERT`, `UPDATE` or
+  /// `DELETE`).
+  ///
+  /// What the audit trail's write-once probe looks for guards with.
+  SqlString get guardTriggersQuery =>
+      'SELECT TRIGGER_NAME AS trigger_name, '
+      'EVENT_MANIPULATION AS event_manipulation '
+      'FROM information_schema.TRIGGERS '
+      'WHERE EVENT_OBJECT_SCHEMA = $currentSchema '
+      'AND EVENT_OBJECT_TABLE = :table AND ACTION_TIMING = :timing';
 
   /// The statements installing trigger [name], which refuses every [event]
   /// (`UPDATE` or `DELETE`) on [table] with [message] — a guard a deployment

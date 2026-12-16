@@ -1,3 +1,48 @@
+## 1.20.0
+
+### Added
+
+- **SQLite's dialect and migrations**: `SqliteSqlDialect` — the canonical
+  types kept but for `ENUM`, an auto-increment primary key as
+  `INTEGER PRIMARY KEY AUTOINCREMENT`, another auto-increment column numbered
+  from the row id by a trigger, `INSERT OR REPLACE` / `INSERT OR IGNORE`,
+  `ON CONFLICT … DO UPDATE … RETURNING`, the catalogue through `sqlite_master`
+  and `pragma_table_info`, `translateCanonical` for the reference migrations
+  (`ALTER TABLE … MODIFY` refused with `error.datasource.sqlite.no_modify`), a
+  second schema or database refused with `error.datasource.sqlite.no_schemas`.
+  `SqliteMigrationAdaptor` (`sqlite`). Each module's reference migrations in
+  SQLite's words, `example/<module>/migrations_sqlite/`, generated with the
+  PostgreSQL ones by `tool/generate_reference_migrations.dart` (formerly
+  `generate_postgres_migrations.dart`). The driver, `SqliteDatasource`, is the
+  new package `tom_core_datasource_sqlite`, because `sqlite3` bundles SQLite
+  through a build hook that `dart compile exe` refuses.
+- **Dialect hooks** every database answers: `tableExistsQuery`,
+  `columnTypesQuery` and `guardTriggersQuery` (the catalogue questions the
+  migration history, a tenant's move and purge, and the audit trail's
+  write-once probe ask, no longer written as `information_schema` queries in
+  the stores), `supportsSchemas`, `triggerBlocks` (and
+  `TomSqlLexer.splitStatements(triggerBlocks:)`), `autoIncrementOnlyAsKey`
+  and `rowNumbering`. `TomCanonicalDdl` holds the reading of the canonical DDL
+  the PostgreSQL and SQLite translations share.
+- **`TomTransactionalSqlMigrationAdaptor`**: the PostgreSQL and SQLite
+  adaptors' shared base — a script and its version row in one transaction,
+  split by the data source's dialect.
+- **Tenant attributes**: `TomTenantRecord.attributes`, the application's own
+  fields of a tenant as a JSON object, kept by both registries (the
+  `attributes` column of `tom_tenant`, added by the reference migration
+  `[2]-add_tom_tenant_attributes.sql`) and by `TomTenancy`:
+  `addTenant(…, attributes:)`, `setAttributes`, `attributesOf`,
+  `TomTenantRegistry.setAttributes`.
+- **A purged tenant's record kept**: `purgeTenant(keepRecord: true)` keeps the
+  registry row with the new status `TomTenantStatus.purged` (`isGone` answers
+  `removed` and `purged`); `addTenant` adds its id again as a new tenant.
+- **A database of one schema** serves shared tenants of the type `default`
+  only: any other tenant is refused before anything is recorded
+  (`tenancy.config.isolation_unsupported`).
+- `TomFrameworkTable.create` adds the declared columns an existing table lacks
+  (`error.datasource.framework_table.missing_column` for one an existing row
+  cannot fill). `TomDataSourceInfo.hasDatasource`.
+
 ## 1.19.0
 
 ### Added

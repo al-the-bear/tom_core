@@ -394,6 +394,8 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | `TomStandardSqlDialect` | class | Standard-SQL dialect. |
 | `MariadbSqlDialect` | class | MariaDB dialect. |
 | `PostgresSqlDialect` | class | PostgreSQL dialect: canonical DDL translated, truth values, `ON CONFLICT`, `RETURNING`. |
+| `SqliteSqlDialect` | class | SQLite dialect: canonical DDL translated (the row id as key, numbered columns), `INSERT OR REPLACE`, `ON CONFLICT`, `RETURNING`, the catalogue through `sqlite_master`; one schema. The driver is `tom_core_datasource_sqlite`'s. |
+| `TomCanonicalDdl` | abstract final class | The reading of the canonical DDL the PostgreSQL and SQLite translations share. |
 | `TomQuery` / `TomGeneratedQuery` | abstract class | Query base types. |
 | `TomSelect` / `TomLiteralSelect` / `TomCount` / `TomDelete` / `TomUpdate` | class | Concrete queries; `TomUpdate` is what a repository renders a soft delete and a restore as. |
 | `TomTypePersistenceInfo` | class | Type persistence metadata. |
@@ -469,7 +471,9 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | `TomMigrationScript` | class | One migration's up and down scripts, as a rollback reads them. |
 | `TomSqlMigrationAdaptor` | abstract class | The database-neutral SQL migrator: versioning history, checksums, rebinding, the migration lock, repair and rollback. |
 | `MariadbMigrationAdaptor` | class | MariaDB migration adaptor (`mariadb`, `mariadb_xa`). |
+| `TomTransactionalSqlMigrationAdaptor` | abstract class | A SQL migrator for a database that rolls DDL back: a script and its version row in one transaction, split by the data source's dialect. |
 | `PostgresMigrationAdaptor` | class | PostgreSQL migration adaptor (`postgresql`, `postgresql_xa`); a script and its version row in one transaction. |
+| `SqliteMigrationAdaptor` | class | SQLite migration adaptor (`sqlite`); a script and its version row in one transaction. |
 | `TomMigrationFileName` | class | Parses/validates migration file names. |
 | `TomDbVersion` | class | A schema version. |
 | `TomMigrationRun` | class | One target of a `migrateAll` call — system, shared schema or tenant — and where it stands (`TomDbMigrations.runs`). |
@@ -503,6 +507,7 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | `TomSqlMigrationException` | class | SQL migration error (extends `TomServerException`). |
 | `MariadbMigrationException` | class | MariaDB migration error (extends `TomSqlMigrationException`). |
 | `PostgresMigrationException` | class | PostgreSQL migration error (extends `TomSqlMigrationException`). |
+| `SqliteMigrationException` | class | SQLite migration error (extends `TomSqlMigrationException`). |
 
 ### Endpoints (`lib/src/tomserver/endpoints/`)
 
@@ -1293,6 +1298,9 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | `sqlDate` | Datasources |
 | `sqlFailureCauses` | Datasources |
 | `sqlInstant` | Datasources |
+| `SqliteMigrationAdaptor` | Database Migration |
+| `SqliteMigrationException` | Database Migration |
+| `SqliteSqlDialect` | Datasources |
 | `SqlPlaceholderScan` | Datasources |
 | `SqlString` | Datasources |
 | `sqlTimeOfDay` | Datasources |
@@ -1465,6 +1473,7 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | `TomCacheRemoveMessage` | Cache |
 | `TomCacheRetrieveMessage` | Cache |
 | `TomCacheStoreMessage` | Cache |
+| `TomCanonicalDdl` | Datasources |
 | `TomChainVersion` | Database Migration |
 | `TomChartType` | Export |
 | `TomClassScanResult` | Endpoints |
@@ -2136,6 +2145,7 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | `TomTracingException` | Tracing |
 | `TomTransaction` | Transactions |
 | `TomTransactional` | Endpoints |
+| `TomTransactionalSqlMigrationAdaptor` | Database Migration |
 | `TomTransactionDecisionLog` | Transactions |
 | `TomTransactionException` | Transactions |
 | `TomTransactionManager` | Transactions |

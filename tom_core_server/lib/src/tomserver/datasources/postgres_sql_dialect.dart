@@ -1,3 +1,4 @@
+import 'canonical_ddl.dart';
 import 'sql_dialects.dart';
 import 'types_operator.dart';
 
@@ -252,6 +253,15 @@ class PostgresSqlDialect extends TomStandardSqlDialect {
   @override
   SqlString get currentSchema => 'current_schema()';
 
+  /// The type by its catalogue name (`udt_name`, as `varchar` or `timestamp`), which a
+  /// move compares across PostgreSQL schemas.
+  @override
+  SqlString get columnTypesQuery =>
+      'SELECT column_name AS name, udt_name AS type '
+      'FROM information_schema.columns '
+      'WHERE table_schema = $currentSchema '
+      'AND LOWER(table_name) = :table ORDER BY ordinal_position';
+
   /// The catalogue's answer in MariaDB's column shape: `format_type` for the
   /// type with its length (`character varying(191)`, `timestamp(6) without
   /// time zone`), and `PRI` for a column of the primary key.
@@ -324,25 +334,14 @@ class PostgresSqlDialect extends TomStandardSqlDialect {
     // Leading comment lines — a migration's header — are set aside, the
     // statement translated, and the comments put back on the first statement
     // it became.
-    final lines = statement.trim().split('\n');
-    var body = 0;
-    while (body < lines.length &&
-        (lines[body].trim().isEmpty ||
-            lines[body].trimLeft().startsWith('--'))) {
-      body++;
-    }
-    final comments = lines.sublist(0, body).join('\n').trimRight();
-    final translated = _translateStatement(lines.sublist(body).join('\n'));
-    if (comments.isEmpty || translated.isEmpty) return translated;
-    return ['$comments\n${translated.first}', ...translated.skip(1)];
+    final (:comments, :body) = TomCanonicalDdl.splitLeadingComments(statement);
+    return TomCanonicalDdl.withComments(comments, _translateStatement(body));
   }
 
   List<SqlString> _translateStatement(String statement) {
-    final sql = _unbacktick(
-      statement.trim().replaceFirst(RegExp(r';\s*$'), ''),
-    );
+    final sql = TomCanonicalDdl.normalized(statement);
     if (sql.isEmpty) return const [];
-    final trigger = _signalTrigger.firstMatch(sql);
+    final trigger = TomCanonicalDdl.signalTrigger.firstMatch(sql);
     if (trigger != null) {
       return rejectingTrigger(
         name: trigger.group(1)!,
@@ -351,15 +350,15 @@ class PostgresSqlDialect extends TomStandardSqlDialect {
         message: trigger.group(4)!.replaceAll("''", "'"),
       );
     }
-    final create = _createTable.firstMatch(sql);
+    final create = TomCanonicalDdl.createTable.firstMatch(sql);
     if (create != null) return _translateCreate(sql, create);
-    final add = _alterAdd.firstMatch(sql);
+    final add = TomCanonicalDdl.alterAdd.firstMatch(sql);
     if (add != null) {
       return [
         '${add.group(1)}${_columnLine(sql.substring(add.end).trim()).$1}',
       ];
     }
-    final modify = _alterModify.firstMatch(sql);
+    final modify = TomCanonicalDdl.alterModify.firstMatch(sql);
     if (modify != null) {
       final (line, _) = _columnLine(sql.substring(modify.end).trim());
       final column = RegExp(r'^\S+').firstMatch(line)![0]!;
@@ -378,65 +377,33 @@ class PostgresSqlDialect extends TomStandardSqlDialect {
             '$column::$type, ALTER COLUMN $column $nullability',
       ];
     }
-    final truncate = _truncate.firstMatch(sql);
+    final truncate = TomCanonicalDdl.truncate.firstMatch(sql);
     if (truncate != null) {
       return ['TRUNCATE TABLE ${truncate.group(1)} RESTART IDENTITY'];
     }
     return [sql];
   }
 
-  /// MariaDB's always-refusing trigger: `CREATE TRIGGER … BEFORE <event> ON
-  /// <table> FOR EACH ROW SIGNAL SQLSTATE '…' SET MESSAGE_TEXT = '<message>'`.
-  static final RegExp _signalTrigger = RegExp(
-    r"^CREATE\s+TRIGGER\s+(?:IF\s+NOT\s+EXISTS\s+)?(\w+)\s+BEFORE\s+(\w+)\s+ON\s+([\w.]+)\s+FOR\s+EACH\s+ROW\s+SIGNAL\s+SQLSTATE\s+'\w+'\s+SET\s+MESSAGE_TEXT\s*=\s*'((?:[^']|'')*)'\s*$",
-    caseSensitive: false,
-  );
-
-  static final RegExp _createTable = RegExp(
-    r'^CREATE\s+TABLE\s+(IF\s+NOT\s+EXISTS\s+)?([\w.]+)\s*\(',
-    caseSensitive: false,
-  );
-
-  static final RegExp _alterAdd = RegExp(
-    r'^(ALTER\s+TABLE\s+[\w.]+\s+ADD\s+(?:COLUMN\s+)?)',
-    caseSensitive: false,
-  );
-
-  /// A table-level constraint rather than a column — matched as a keyword, so
-  /// a column called `checkin_at` is not taken for a `CHECK`.
-  static final RegExp _tableConstraint = RegExp(
-    r'^(PRIMARY\s+KEY|FOREIGN\s+KEY|CHECK|CONSTRAINT)\b(?!_)',
-    caseSensitive: false,
-  );
-
-  static final RegExp _alterModify = RegExp(
-    r'^(ALTER\s+TABLE\s+[\w.]+)\s+MODIFY\s+(?:COLUMN\s+)?',
-    caseSensitive: false,
-  );
-
-  static final RegExp _truncate = RegExp(
-    r'^TRUNCATE\s+(?:TABLE\s+)?([\w.]+)$',
-    caseSensitive: false,
-  );
-
   List<String> _translateCreate(String sql, RegExpMatch create) {
     final ifNotExists = create.group(1) == null ? '' : 'IF NOT EXISTS ';
     final table = create.group(2)!;
     final open = create.end - 1;
-    final close = _matching(sql, open);
+    final close = TomCanonicalDdl.matching(sql, open);
     final lines = <String>[];
     final indexes = <String>[];
-    for (final item in _splitTopLevel(sql.substring(open + 1, close))) {
-      final key = RegExp(
-        r'^(UNIQUE\s+(?:KEY|INDEX)|UNIQUE|KEY|INDEX|FULLTEXT\s+(?:KEY|INDEX))\s+(\w+)?\s*\((.*)\)\s*$',
-        caseSensitive: false,
-      ).firstMatch(item);
-      if (_tableConstraint.hasMatch(item)) {
+    for (final item in TomCanonicalDdl.splitTopLevel(
+      sql.substring(open + 1, close),
+    )) {
+      final key = TomCanonicalDdl.inlineKey.firstMatch(item);
+      if (TomCanonicalDdl.tableConstraint.hasMatch(item)) {
         lines.add(item);
       } else if (key != null) {
         final kind = key.group(1)!.toUpperCase();
-        final columns = _keyColumns(key.group(3)!);
-        final name = _indexName(table, key.group(2) ?? columns.join('_'));
+        final columns = TomCanonicalDdl.keyColumns(key.group(3)!);
+        final name = TomCanonicalDdl.indexName(
+          table,
+          key.group(2) ?? columns.join('_'),
+        );
         if (kind.startsWith('UNIQUE')) {
           lines.add(keyDefinition(name, columns, unique: true));
         } else {
@@ -460,33 +427,21 @@ class PostgresSqlDialect extends TomStandardSqlDialect {
   (String, bool) _columnLine(String item) {
     final name = RegExp(r'^\S+').firstMatch(item)![0]!;
     var rest = item.substring(name.length).trim();
-    final type = RegExp(
-      r'^(\w+)(\s*\([^)]*\))?(\s+(?:UNSIGNED|ZEROFILL|PRECISION))*',
-      caseSensitive: false,
-    ).firstMatch(rest)!;
+    final type = TomCanonicalDdl.columnType.firstMatch(rest)!;
     final declared =
         '${type.group(1)}${type.group(2)?.replaceAll(' ', '') ?? ''}';
     rest = rest.substring(type.end);
-    final identity = RegExp(
-      r'\bAUTO_INCREMENT\b',
-      caseSensitive: false,
-    ).hasMatch(rest);
+    final identity = TomCanonicalDdl.autoIncrement.hasMatch(rest);
     // A binary collation is how the canonical DDL asks for case-sensitive
     // identity and code-unit order; PostgreSQL's equivalent is the C
     // collation. Any other collation is MariaDB's own and is dropped.
     rest = rest.replaceAll(
-      RegExp(r'\bCOLLATE\s+\w*_bin\b', caseSensitive: false),
+      TomCanonicalDdl.binaryCollation,
       '\u0000BINARY_COLLATION\u0000',
     );
     rest = rest
-        .replaceAll(RegExp(r'\bAUTO_INCREMENT\b', caseSensitive: false), '')
-        .replaceAll(
-          RegExp(
-            r"\bCOMMENT\s+'(?:[^']|'')*'|\bCHARACTER\s+SET\s+\w+|\bCHARSET\s+\w+|\bCOLLATE\s+\w+|\bON\s+UPDATE\s+CURRENT_TIMESTAMP(\(\d*\))?",
-            caseSensitive: false,
-          ),
-          '',
-        );
+        .replaceAll(TomCanonicalDdl.autoIncrement, '')
+        .replaceAll(TomCanonicalDdl.mariaDbOnlyAttributes, '');
     final translated = columnType(declared);
     if (translated == 'SMALLINT') {
       rest = rest
@@ -516,79 +471,5 @@ class PostgresSqlDialect extends TomStandardSqlDialect {
       if (enumValues.isNotEmpty) 'CHECK ($name IN (${enumValues.join(', ')}))',
     ].join(' ');
     return (line, identity);
-  }
-
-  static String _indexName(String table, String name) {
-    final bare = table.split('.').last;
-    return name.toLowerCase().contains(bare.toLowerCase())
-        ? name
-        : '${bare}_$name';
-  }
-
-  static List<String> _keyColumns(String list) => [
-    for (final c in list.split(','))
-      // A MariaDB prefix length — `name(64)` — has no PostgreSQL form; the
-      // whole column is indexed.
-      c
-          .trim()
-          .replaceFirst(RegExp(r'\(\d+\)$'), '')
-          .split(RegExp(r'\s+'))
-          .first,
-  ];
-
-  static String _unbacktick(String sql) => sql.replaceAll('`', '');
-
-  /// The index of the parenthesis closing the one at [open], skipping quoted
-  /// text.
-  static int _matching(String sql, int open) {
-    var depth = 0;
-    String? quote;
-    for (var i = open; i < sql.length; i++) {
-      final c = sql[i];
-      if (quote != null) {
-        if (c == quote) quote = null;
-        continue;
-      }
-      if (c == "'" || c == '"') {
-        quote = c;
-      } else if (c == '(') {
-        depth++;
-      } else if (c == ')') {
-        depth--;
-        if (depth == 0) return i;
-      }
-    }
-    return sql.length - 1;
-  }
-
-  /// [body] split at the commas outside parentheses and quotes.
-  static List<String> _splitTopLevel(String body) {
-    final items = <String>[];
-    var depth = 0;
-    String? quote;
-    var start = 0;
-    for (var i = 0; i < body.length; i++) {
-      final c = body[i];
-      if (quote != null) {
-        if (c == quote) quote = null;
-        continue;
-      }
-      if (c == "'" || c == '"') {
-        quote = c;
-      } else if (c == '(') {
-        depth++;
-      } else if (c == ')') {
-        depth--;
-      } else if (c == ',' && depth == 0) {
-        items.add(body.substring(start, i).trim());
-        start = i + 1;
-      }
-    }
-    final last = body.substring(start).trim();
-    if (last.isNotEmpty) items.add(last);
-    return [
-      for (final item in items)
-        if (item.isNotEmpty) item,
-    ];
   }
 }

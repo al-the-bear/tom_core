@@ -203,5 +203,54 @@ void main() async {
         await TestDatabase.dropSchedulingTables(dsi);
       }
     });
+
+    test('a table created before a column was added gains a nullable one, '
+        'and refuses one an existing row cannot fill', () async {
+      const table = 'fixture_grown';
+      await dsi.datasource.executeCommand('DROP TABLE IF EXISTS $table');
+      await TestDatabase.execute(
+        dsi.datasource,
+        'CREATE TABLE $table (id VARCHAR(32) NOT NULL, PRIMARY KEY (id))',
+      );
+      try {
+        final grown = TomFrameworkTable(
+          name: table,
+          origin: 'test',
+          kind: TomTableKind.system,
+          columns: const [
+            TomFrameworkColumn('id', 'VARCHAR(32)'),
+            TomFrameworkColumn('note', 'TEXT', nullable: true),
+          ],
+          primaryKey: const ['id'],
+        );
+        await grown.create(dsi.datasource);
+        final report = await check.verifyLive(dsi.datasource, [grown]);
+        expect(report.converged, isTrue, reason: report.describe());
+
+        final unfillable = TomFrameworkTable(
+          name: table,
+          origin: 'test',
+          kind: TomTableKind.system,
+          columns: const [
+            TomFrameworkColumn('id', 'VARCHAR(32)'),
+            TomFrameworkColumn('note', 'TEXT', nullable: true),
+            TomFrameworkColumn('owner', 'VARCHAR(64)'),
+          ],
+          primaryKey: const ['id'],
+        );
+        await expectLater(
+          unfillable.create(dsi.datasource),
+          throwsA(
+            isA<TomServerException>().having(
+              (e) => e.key,
+              'key',
+              'error.datasource.framework_table.missing_column',
+            ),
+          ),
+        );
+      } finally {
+        await dsi.datasource.executeCommand('DROP TABLE IF EXISTS $table');
+      }
+    });
   }, skip: skip);
 }

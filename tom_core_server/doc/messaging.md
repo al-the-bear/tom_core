@@ -1373,7 +1373,7 @@ instead and passes `createSchema: false`:
   in the framework's canonical DDL;
 - `example/messaging/migrations_postgresql/tenant/default/main/[1]-create_tom_message_inbox.sql`,
   its generated PostgreSQL form (see
-  [db_migration.md](db_migration.md#reference-migrations-for-postgresql)).
+  [db_migration.md](db_migration.md#reference-migrations-for-postgresql-and-sqlite)).
 
 An inbox over a renamed table ships no migration of its own:
 `inboxTableDdl(name)` returns the `CREATE TABLE` for the name passed to the

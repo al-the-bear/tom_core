@@ -1,0 +1,13 @@
+-- Reference migration for the tenant registry (`TomSqlTenantRegistry`).
+--
+-- Adds `attributes` to `tom_tenant`: the application's own fields of a tenant
+-- (`TomTenantRecord.attributes`, `TomTenancy.setAttributes`) as a JSON object,
+-- kept on the tenant's registry row so they live and go with it. Kept in sync
+-- with `tenantTable()` in `lib/src/tomserver/tenancy/tenant_registry_sql.dart`;
+-- `test/framework_schema_test.dart` replays this chain and compares the schema
+-- it builds against the descriptor.
+--
+-- A registry that creates its own table (`createSchema: true`) adds the column
+-- itself; apply this file where the application's database user may not run
+-- DDL.
+ALTER TABLE tom_tenant ADD COLUMN attributes TEXT NULL;

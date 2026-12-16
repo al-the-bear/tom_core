@@ -8,7 +8,6 @@
 /// ```
 library;
 
-import 'package:http/http.dart' as http;
 import 'package:tom_core_kernel/tom_core_kernel.dart';
 import 'package:tom_core_test_support/tom_core_test_support.dart';
 
@@ -35,7 +34,6 @@ Future<void> main() async {
     final response = await client.get(Uri.parse('http://example/ping'));
     print('answered ${response.statusCode} to ${client.lastRequest!.url}');
     _check(client.requests.length == 1, 'one request recorded');
-    _check(client is http.BaseClient, 'a package:http client');
 
     // The framework's in-memory doubles, from the same import.
     final transport = TomMemoryMessageTransport();

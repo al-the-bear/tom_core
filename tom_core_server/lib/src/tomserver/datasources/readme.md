@@ -4,9 +4,10 @@
 > These packages are BSD-3-Clause licensed and internal (`publish_to: none`).
 
 The SQL datasource layer: a database-neutral `TomDataSource` contract plus two
-SQL drivers — MariaDB/MySQL and PostgreSQL 15+ — a typed SQL-dialect renderer,
+SQL drivers — MariaDB/MySQL and PostgreSQL 15+, and the dialect of a third,
+SQLite, whose driver is a package of its own — a typed SQL-dialect renderer,
 and typed query objects. `TomStandardSqlDialect` (specialised by
-`MariadbSqlDialect` and `PostgresSqlDialect`) renders `TomSelect` / `TomCount` /
+`MariadbSqlDialect`, `PostgresSqlDialect` and `SqliteSqlDialect`) renders `TomSelect` / `TomCount` /
 `TomDelete` / `TomUpdate`, the `TomDbType` column family and the framework's own canonical
 DDL into SQL strings. `TomSqlDatasource` is everything a SQL driver does that
 does not depend on the database: it draws connections from a
@@ -24,6 +25,8 @@ one convention. `MariaDbDatasource` and `PostgresDatasource` supply the wire;
 | `TomSqlRow` · `TomSqlResult` · `TomSqlResultValues` · `TomSqlLink` | What a driver hands the shared mapper: a result whose every column reads as text in one convention, and the pooled connection it ran on. `tomSqlBindValue` / `tomSqlBindParams` marshal bind values the same way for every driver; `tomSqlBranchId` names a two-phase branch. |
 | `MariaDbDatasource` | MariaDB/MySQL driver (`"mariadb"`); `withDriverConnection` hands a body the `mysql_client` connection a statement would use. A statement that binds nothing and answers no rows is not prepared but run over the text protocol, since `mysql_client` never returns from the `PREPARE` of a statement with neither parameters nor result columns; a parameterless read keeps the prepared, binary path. |
 | `PostgresDatasource` · `PostgresSqlDialect` | PostgreSQL 15+ driver (`"postgresql"`) and its dialect: `schema` (the `search_path`) and `sslMode` settings, sessions in UTC, `$n` placeholders, generated keys read back through `RETURNING`. `PostgresXADatasource` (`"postgresql_xa"`) is the two-phase variant over `PREPARE TRANSACTION`. Failures are `PostgresDatasourceException` / `PostgresConnectionLostException`. |
+| `SqliteSqlDialect` | The SQLite dialect: the canonical types kept, an auto-increment key as the row id and another auto-increment column numbered by a trigger, `INSERT OR REPLACE` / `INSERT OR IGNORE`, `ON CONFLICT … DO UPDATE … RETURNING`, the catalogue through `sqlite_master` and `pragma_table_info`, a trigger body one statement (`triggerBlocks`); one schema (`supportsSchemas` `false`; a second refused with `error.datasource.sqlite.no_schemas`). Its driver, `SqliteDatasource` (`"sqlite"`), is the package `tom_core_datasource_sqlite`'s, which bundles the native library this package does not carry. |
+| `TomCanonicalDdl` | The reading of the canonical DDL — leading comments, the statement shapes, a `CREATE TABLE` body's items, an index's columns and name — the PostgreSQL and SQLite translations share. |
 | `TomConnectionPool<C>` · `TomConnectionPoolSettings` · `TomConnectionFactory<C>` | The driver-neutral bounded pool: lends a connection per caller up to `maxSize`, makes callers wait in line up to `acquireTimeout`, and retires idle and old connections lazily, on use. `TomConnectionPoolException` reports a closed pool, a wait that timed out, or unusable settings. |
 | `MariaDbXADatasource` | XA (two-phase-commit) variant of the MariaDB driver. |
 | `TomSqlTwoPhaseRecovery` · `tomSqlOwnsBranch` · `tomSqlBranchOpenedAt` | How the two-phase drivers recover: `MariaDbXADatasource` and `PostgresXADatasource` mix in `TomSqlTwoPhaseRecovery`, answering the branch they prepared for a transaction (which the coordinator records before its commit phase) and listing and resolving their database's prepared branches — `XA RECOVER` / `XA COMMIT` / `XA ROLLBACK`, `pg_prepared_xacts` / `COMMIT PREPARED` / `ROLLBACK PREPARED`. A branch is recognised by the data source coordinates its id names (`tomSqlOwnsBranch`) and dated by the time it carries (`tomSqlBranchOpenedAt`); an id of other characters is refused with `error.datasource.invalid_branch_id` before it reaches a statement. A driver of its own supplies the four statements. |

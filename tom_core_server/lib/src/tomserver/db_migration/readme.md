@@ -13,10 +13,11 @@ a migration root of scripts — the system tree per data source and schema, a tr
 `TomDbVersion` row (version, description, checksum, who/when, duration, success)
 so re-runs are idempotent and edited scripts are caught by checksum.
 `TomSqlMigrationAdaptor` is that history, written once for every SQL database;
-`MariadbMigrationAdaptor` (MariaDB/MySQL) and `PostgresMigrationAdaptor`
-(PostgreSQL) differ only in how a script runs — statement by statement with a
-failure recorded on MariaDB, which does not roll DDL back, and in one
-transaction with the version row on PostgreSQL, which does. Every run takes the
+`MariadbMigrationAdaptor` (MariaDB/MySQL), `PostgresMigrationAdaptor`
+(PostgreSQL) and `SqliteMigrationAdaptor` (SQLite) differ only in how a script
+runs — statement by statement with a failure recorded on MariaDB, which does
+not roll DDL back, and in one transaction with the version row on PostgreSQL
+and SQLite, which do (`TomTransactionalSqlMigrationAdaptor`). Every run takes the
 database's **migration lock**, so replicas starting together apply each script
 once; a failed record is **repaired** — removed or marked resolved — by an
 operator, from code or with `--repair-migration` / `--repair-action`. A
@@ -47,14 +48,16 @@ optimisation: a check that needs a live server cannot gate code generation.
 | `TomMigrationFileName` | A parsed migration file name: `version`, `description`, and an optional environment tag. |
 | `TomSqlMigrationAdaptor` | The database-neutral SQL `TomDbMigrator`: the `<schema>_versioning` history, checksum stability (`checksumOf`), rebinding per schema, the refusal of a history that records a failed script and its repair, the checks of a rollback, and the migration lock — the data source's session lock named `migrationLockName(databaseName)`, waited for up to `lockWait`. |
 | `MariadbMigrationAdaptor` | The MariaDB/MySQL migrator, registered for the `"mariadb"` and `"mariadb_xa"` types. Records a failed script with `success = 0`; a failed down script leaves what it ran done and the migration recorded. |
+| `TomTransactionalSqlMigrationAdaptor` | The base of the migrators of databases that roll DDL back: a script and its version row — or a down script and the deletion of its record — in one transaction, the script split by the data source's dialect. |
 | `PostgresMigrationAdaptor` | The PostgreSQL migrator, registered for the `"postgresql"` and `"postgresql_xa"` types. Runs a script and its version row — or a down script and the deletion of its record — in one transaction, so a failure leaves nothing behind. |
+| `SqliteMigrationAdaptor` | The SQLite migrator, registered for the `"sqlite"` type (the driver is `tom_core_datasource_sqlite`'s): a script and its version row in one transaction, a trigger body one statement. Its reference migrations are each module's `migrations_sqlite` tree. |
 | `TomDbVersion` | One row of a `<schema>_versioning` table — the record of a single applied (or attempted) migration. |
 | `TomMigrationRun` · `TomMigrationRunState` · `TomMigrationTargetKind` · `TomMigrationResult` | One target of a `TomDbMigrations.migrateAll` call — the system schema, a type's shared schema or one tenant's own — with its state, tenants and error; the result lists every target. `TomDbMigrations.runs` keeps the last call's: the framework readiness check on `GET /ready` answers not ready while the system schema's is `running` or `failed`, and lists the others. |
 | `TomMemoryDbMigrator` | A migrator that records what it applies instead of running SQL — for tests and examples of the orchestration. |
 | `TomSchemaVersionCheck` · `TomSchemaSkew` · `TomChainVersion` | The schema version guard: how the system schema (`checkSystemSchema`, `guardSystemSchema`, refused at start behind the code or ahead incompatibly) or a tenant's schema (`TomTenancy.checkSchemaVersions`, refused per request) stands against the code's versions. A migration marked `-- tom:expand` only adds, so an older release still serves a schema ahead by such migrations — expand, then contract a release later. |
 | `TomDbMigrationException` | Thrown when a migration cannot be discovered, parsed or applied. |
 | `TomSqlMigrationException` | The SQL migrators' failure type, including a changed description or checksum on an already-applied version. |
-| `MariadbMigrationException` · `PostgresMigrationException` | Its two subtypes; their keys are prefixed `mariadb_migration…` and `postgres_migration…`. |
+| `MariadbMigrationException` · `PostgresMigrationException` · `SqliteMigrationException` | Its three subtypes; their keys are prefixed `mariadb_migration…`, `postgres_migration…` and `sqlite_migration…`. |
 
 ### The convergence checks
 

@@ -20,9 +20,10 @@ const String defaultTenantTable = 'tom_tenant';
 ///    (`TomTenantContext.idPattern`).
 ///  * the table is the deployment's: it lives in the system schema, the base
 ///    data source's own schema, and is never routed.
-///  * `datasources` and `migrated` are JSON text — a map of routed data-source
-///    name to a registered name or settings, and a map of migration target
-///    (`<datasource>/<schema>`) to the version applied.
+///  * `datasources`, `migrated` and `attributes` are JSON text — a map of
+///    routed data-source name to a registered name or settings, a map of
+///    migration target (`<datasource>/<schema>`) to the version applied, and
+///    the application's own fields of the tenant.
 ///  * `status` is indexed for listing the tenants a node serves.
 ///  * instants are `DATETIME(6)` and always written in UTC — see `sqlInstant` in
 ///    `datasources/sql_instant.dart`.
@@ -42,6 +43,7 @@ TomFrameworkTable tenantTable(String table) => TomFrameworkTable(
     TomFrameworkColumn('migrated', 'TEXT', nullable: true),
     TomFrameworkColumn('created_at', 'DATETIME(6)'),
     TomFrameworkColumn('updated_at', 'DATETIME(6)'),
+    TomFrameworkColumn('attributes', 'TEXT', nullable: true),
   ],
   primaryKey: const ['id'],
   keys: const [

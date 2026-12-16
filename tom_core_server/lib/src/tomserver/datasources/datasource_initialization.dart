@@ -326,6 +326,10 @@ class TomDataSourceInfo {
   Map<String, dynamic> settings;
   TomDataSource? _datasource;
 
+  /// Whether the entry has opened its data source — [datasource] answers it —
+  /// as an entry registered by [initialize] has and a bare one has not.
+  bool get hasDatasource => _datasource != null;
+
   /// Whether the underlying data source exists and reports operational.
   bool get isOperational => _datasource != null && _datasource!.isOperational();
 

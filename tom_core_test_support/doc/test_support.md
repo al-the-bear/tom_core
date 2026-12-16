@@ -10,6 +10,7 @@ application's suites take the same ones.
 - [The test clock](#the-test-clock)
 - [The test database](#the-test-database)
   - [Where the server is](#where-the-server-is)
+  - [SQLite](#sqlite)
   - [Tenant schemas](#tenant-schemas)
 - [The recording HTTP client](#the-recording-http-client)
 - [Second-factor codes](#second-factor-codes)
@@ -22,7 +23,7 @@ application's suites take the same ones.
 | Type | Kind | Purpose |
 | ---- | ---- | ------- |
 | `TomTestClock` | class | The framework's controllable clock, ready for a test. |
-| `TomTestDatabase` | class | A database of the suite's own on MariaDB or PostgreSQL. |
+| `TomTestDatabase` | class | A database of the suite's own on MariaDB, PostgreSQL or SQLite. |
 | `TomRecordingHttpClient` | class | An HTTP client answering from the test, keeping every request. |
 | `TomRecordingHttpClientFactory` | class | Hands framework code the one recording client. |
 | `tomJsonResponse` | function | The response a handler answers with. |
@@ -98,7 +99,7 @@ The coordinates are read from the environment under `envPrefix` (default
 
 | Variable | Default |
 | -------- | ------- |
-| `<prefix>_ENGINE` | `mariadb` (or `postgresql`) |
+| `<prefix>_ENGINE` | `defaultEngine` — `mariadb` unless the suite says otherwise (or `postgresql`, `sqlite`) |
 | `<prefix>_HOST` | `127.0.0.1` (`defaultHost`) |
 | `<prefix>_PORT` | `3309` for MariaDB, `5439` for PostgreSQL (`defaultMariaDbPort`, `defaultPostgresPort`) |
 | `<prefix>_USER` | `root`, or `postgres` |
@@ -109,6 +110,18 @@ The defaults are those of the package's `docker-compose.test.yaml` (MariaDB)
 and `docker-compose.test.postgres.yaml` (PostgreSQL, prepared transactions
 allowed). tom_core_server's own suites read `TOM_CORE_SERVER_TEST_DB_*`, with
 the same defaults.
+
+### SQLite
+
+With the engine `sqlite` the suite's database is the file `sqliteFile` —
+`<databaseName>.sqlite` in the system's temporary directory — which the driver
+creates when `register` opens it, and which is removed with its journal files
+when the group ends. No server is looked for: `skipReason()` answers `null`.
+The SQLite driver is the package `tom_core_datasource_sqlite`'s; a suite on
+SQLite imports it, so its reflection seed holds the driver. One file holds one
+schema, so tenant schemas and databases are not available
+(`UnsupportedError`), and `twoPhaseSkipReason()` says SQLite has no two-phase
+commit. A suite that always runs on SQLite passes `defaultEngine: 'sqlite'`.
 
 ### Tenant schemas
 
@@ -182,7 +195,8 @@ the clock's time and the neighbouring steps (TT-01, TT-02).
 (HC-01, HC-02). `test/doubles_test.dart` holds the re-exports to the
 framework's own classes (DB-01, DB-02). `test/test_database_test.dart` covers
 the coordinates, the database names, the skip reason and the tenant schema
-names without a server (TD-01 to TD-04), and with one (tagged `db`, skipped
+names without a server (TD-01 to TD-04), SQLite's file, configuration and
+refusals (TD-07), and with one (tagged `db`, skipped
 when none answers) the suite's database with two tenant schemas and that they
 are gone when the group ended (TD-05, TD-06). `test/not_in_production_test.dart`
 holds every package of tom_core and tom_core_extensions to taking the package

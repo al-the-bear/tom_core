@@ -22,6 +22,7 @@ This guide is the server half.
 - [Tenant and Organization](#tenant-and-organization)
 - [Three Isolation Models](#three-isolation-models)
   - [The model is chosen per tenant](#the-model-is-chosen-per-tenant)
+  - [A database of one schema: SQLite](#a-database-of-one-schema-sqlite)
   - [How a data source is routed](#how-a-data-source-is-routed)
 - [Configuration](#configuration)
   - [A schema on each database](#a-schema-on-each-database)
@@ -31,6 +32,7 @@ This guide is the server half.
 - [The Tenant Registry](#the-tenant-registry)
   - [Configuration is a seed](#configuration-is-a-seed)
   - [A tenant's status](#a-tenants-status)
+  - [A tenant's own fields: attributes](#a-tenants-own-fields-attributes)
   - [A cluster reads one registry](#a-cluster-reads-one-registry)
 - [Starting a Multi-Tenant Server](#starting-a-multi-tenant-server)
   - [Per-tenant migrations](#per-tenant-migrations)
@@ -230,6 +232,20 @@ tenant's own `isolation` overrides it. Most tenants can share one schema while
 the one with a data-residency requirement gets a database of its own in its own
 region, in one deployment and behind one code path. `isolationOf(tenant)` answers
 which model a tenant actually runs under.
+
+### A database of one schema: SQLite
+
+A SQLite file holds one schema — its dialect answers `supportsSchemas`
+`false` — so a tenancy over it serves **shared tenants of the type `default`**:
+their rows side by side in the one schema, kept apart by the tenant column,
+purged by deleting a tenant's rows from every tenant table. Any other tenant —
+schema- or database-isolated, or of a type with a shared schema of its own —
+needs a second schema, and is refused before anything is recorded for it, at
+`install` and at `addTenant` alike: `tenancy.config.isolation_unsupported`,
+naming the tenant, the data source, the isolation and the type. The registry,
+attributes, suspending, removing and purging work as on the other databases.
+The driver is the package `tom_core_datasource_sqlite`'s
+([datasources.md](datasources.md#sqlite)).
 
 ### How a data source is routed
 
@@ -461,16 +477,20 @@ configured deployment it is `TomSqlTenantRegistry`, the framework table
 source, never routed, so it is read and written unrouted also inside a tenant.
 One row per tenant holds its id, type, name, isolation, schema, data sources,
 status (with the detail of the last change), the migration version applied per
-`<datasource>/<schema>`, and when it was created and last changed. A tenancy
+`<datasource>/<schema>`, when it was created and last changed, and the
+application's own fields of the tenant (`attributes`). A tenancy
 built in code without a registry keeps an in-memory one
 (`TomMemoryTenantRegistry`), which is what tests and a single-process tool
 want.
 
 The store creates its table on first use; a deployment whose database user may
 not run DDL applies the reference migration
-`example/tenancy/migrations/system/main/tomcore/[1]-create_tom_tenant.sql` (or
-`migrations_postgresql/`) to the system schema and configures
-`registry: {createSchema: false}`.
+`example/tenancy/migrations/system/main/tomcore/` — `[1]-create_tom_tenant.sql`
+and `[2]-add_tom_tenant_attributes.sql` (or their `migrations_postgresql/` and
+`migrations_sqlite/` forms) — to the system schema and configures
+`registry: {createSchema: false}`. A store that creates its table adds the
+`attributes` column to a table an earlier release created
+([datasources.md](datasources.md#creating-a-stores-tables-once)).
 
 ### Configuration is a seed
 
@@ -499,6 +519,7 @@ which the row does hold.
 | `suspended` | no | `403`, `tenancy.tenant.suspended` |
 | `migration-failed` | no, and not routed | `503`, `tenancy.tenant.migration_failed` |
 | `removed` | not routed at all | `404`, `tenancy.tenant.unknown` |
+| `purged` | not routed at all; its data deleted, its record kept | `404`, `tenancy.tenant.unknown` |
 
 `addTenant`, `suspendTenant`, `resumeTenant` and `removeTenant` write the
 tenant's new status into the registry **before** they change this node's
@@ -510,6 +531,29 @@ a schema behind the node's type tree is refused with `503`,
 `503`, `tenancy.tenant.schema_ahead` — judged on each node at install, on every
 refresh and after `migrateAll` (`checkSchemaVersions`, `schemaCheckOf(id)`); see
 [db_migration.md](db_migration.md#a-tenant-behind-or-ahead).
+
+### A tenant's own fields: attributes
+
+An application keeps fields of its own on a tenant — a display name, a plan,
+its quotas — in the tenant's record rather than in a table beside it, so they
+live and go with the tenant: `TomTenantRecord.attributes`, a JSON object, which
+the framework stores and never reads.
+
+```dart
+await tenancy.addTenant(
+  TomTenant('umbrella', isolation: TomTenantIsolation.shared),
+  attributes: {'displayName': 'Umbrella Corp', 'realms': 3},
+);
+await tenancy.setAttributes('umbrella', {'displayName': 'Umbrella', 'realms': 5});
+final fields = await tenancy.attributesOf('umbrella');
+```
+
+`addTenant(…, attributes:)` gives them at onboarding — without them, a tenant
+added back keeps those its record holds — `setAttributes` replaces them as a
+whole in the registry, where every node reads them, and `attributesOf` reads
+them, of a removed or purged tenant too while its record is kept. A move keeps
+them; the registries (`TomTenantRegistry.setAttributes`) store them as the JSON
+text of the `attributes` column.
 
 ### A cluster reads one registry
 
@@ -1141,10 +1185,19 @@ registry does not hold (`tenancy.tenant.unknown`), one not removed
 | rows in its type's shared schema (`shared` isolation) | deleted from every tenant table there — the application's `@TomTenantTable` entities, by their tenant column, and the framework's tenant tables, by `tenant` |
 | records in system tables | deleted by every store it is handed (`stores`, each a `TomTenantData`: the blob store, service accounts and API keys, delivery reports, the suppression list, OAuth sign-in state, saved audit questions) and by the job stores — the started schedulers' and `jobStores` — its queued and finished runs |
 | audit trail | **kept**: its hash chain is not rewritten. The personal values it sealed for the tenant's data subjects become unreadable, because their subject keys were in the tenant's own tables, dropped or deleted above |
-| registry row | deleted |
+| registry row | deleted — or, with `keepRecord: true`, kept with the status `purged` |
 
 It answers a `TomTenantPurgeReport`: what was `dropped`, what was `kept` and
 why, and the rows `deleted` per table and store.
+
+**Keeping the record.** An application that has to answer for a tenant whose
+data is gone — a client asking for a deleted account is told it was purged, not
+that it never existed — purges with `keepRecord: true`. The registry row stays
+with the status `purged` and its attributes: unknown to routing as a removed
+tenant is, readable through `attributesOf`, left out of `removedTenantIds`, not
+restorable (`tenancy.tenant.not_removed`) and not purged again
+(`tenancy.purge.not_removed`). `addTenant` adds its id again as a new tenant —
+a new record, without the old attributes.
 
 ## Moving a Tenant
 
@@ -1309,6 +1362,7 @@ and an import.
 | `tenancy.config.unknown_isolation` | `TomTenantIsolation.parse` | An isolation model other than `shared`, `schema` or `database`. |
 | `tenancy.config.unknown_resolver` | `TomTenancy.fromConfiguration` | A tenant resolution other than `host`, `path` or `header`. |
 | `tenancy.config.schema_unsupported` | provisioning | Schema isolation over a data source whose settings name no `databaseName`. |
+| `tenancy.config.isolation_unsupported` | `install`, `addTenant`, a move | A tenant other than a shared one of the type `default` over a data source of one schema (SQLite) — before anything is recorded. |
 | `tenancy.config.invalid_schema` | provisioning | A schema name that is not a plain identifier of at most 64 characters. |
 | `tenancy.config.missing_datasource` | provisioning | Database isolation without a data source for a routed name. |
 | `tenancy.config.unknown_datasource` | provisioning | A routed or referenced data source that is not registered. |
@@ -1375,7 +1429,9 @@ each refused contradiction with its key; it also holds
 package declares. `test/tenant_lifecycle_test.dart` and
 `test/tenant_lifecycle_db_test.dart` (tagged `db`) cover onboarding,
 suspension, removal, restoring and purging, the latter on MariaDB and
-PostgreSQL.
+PostgreSQL; the former also a tenant's attributes given, replaced and kept
+through removal and restore (LC-10) and a purge that keeps the record as
+`purged`, unknown to routing, its id added again as a new tenant (LC-11).
 
 `test/schema_version_guard_test.dart` covers the per-tenant [version
 guard](db_migration.md#a-tenant-behind-or-ahead): a tenant never migrated is
@@ -1405,9 +1461,12 @@ the conflict reported, a removed tenant not served; `addTenant`,
 routing, and the request answers for each status; a second node's additions,
 suspensions and removals reaching the first at its refresh, and the periodic
 refresh; the `registry` configuration, and a registry over an unregistered data
-source refused. `test/tenant_registry_db_test.dart`,
+source refused; the status names with `purged` and `isGone` (TR-2) and
+attributes replaced and kept through status and version changes (TR-12).
+`test/tenant_registry_db_test.dart`,
 tagged `db`, runs the SQL store on MariaDB and PostgreSQL: every field's round
-trip, and two nodes over one registry table, a schema-isolated tenant added on
+trip, attributes and the `purged` status included, and two nodes over one
+registry table, a schema-isolated tenant added on
 one provisioned, routed and dropped by the other.
 
 `test/tenant_table_test.dart` covers the classification without a database:

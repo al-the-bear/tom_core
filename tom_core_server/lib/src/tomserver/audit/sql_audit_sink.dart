@@ -68,7 +68,8 @@ import 'sql_audit_sql.dart';
 ///
 ///  * a **privilege** probe — an `UPDATE`/`DELETE` restricted to no rows, which
 ///    still fails at permission-check time when the grant is missing; and
-///  * a **trigger** probe of `information_schema.TRIGGERS`, because a
+///  * a **trigger** probe of the catalogue's triggers (the dialect's
+///    `guardTriggersQuery`; `information_schema.TRIGGERS`), because a
 ///    zero-row statement matches nothing and therefore fires no `FOR EACH ROW`
 ///    trigger. A trigger-protected table looks perfectly mutable to the
 ///    privilege probe alone.
@@ -647,11 +648,7 @@ class TomSqlAuditSink implements TomAuditSink {
   /// intercept.
   Future<Map<String, String>> _guardTriggers() async {
     final rows = await datasource.executeQuery<TomAuditTriggerRow>(
-      'SELECT TRIGGER_NAME AS trigger_name, '
-      'EVENT_MANIPULATION AS event_manipulation '
-      'FROM information_schema.TRIGGERS '
-      'WHERE EVENT_OBJECT_SCHEMA = ${datasource.sqlDialect.currentSchema} '
-      'AND EVENT_OBJECT_TABLE = :table AND ACTION_TIMING = :timing',
+      datasource.sqlDialect.guardTriggersQuery,
       {'table': table, 'timing': 'BEFORE'},
     );
     return {for (final row in rows) row.eventManipulation: row.triggerName};
@@ -819,7 +816,8 @@ class TomAuditSeqRow {
   int? seq;
 }
 
-/// One `information_schema.TRIGGERS` row, as the write-once probe reads it.
+/// One guard-trigger row (`TomStandardSqlDialect.guardTriggersQuery`), as the
+/// write-once probe reads it.
 @tomReflector
 @TomDbTable(
   datasource: "irrelevant",

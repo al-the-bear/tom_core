@@ -4,10 +4,12 @@ Versioned, file-driven schema migrations. A directory tree describes the
 migrations for each data source and schema; the orchestrator (`TomDbMigrations`)
 walks it and applies each script through a database-specific migrator
 (`TomDbMigrator`), which records what it applied so re-runs are idempotent and
-edits to past migrations are detected. Two SQL implementations are provided,
-both on one database-neutral base (`TomSqlMigrationAdaptor`): MariaDB
-(`MariadbMigrationAdaptor`, for `mariadb` and `mariadb_xa`) and PostgreSQL
-(`PostgresMigrationAdaptor`, for `postgresql` and `postgresql_xa`). A migration
+edits to past migrations are detected. Three SQL implementations are provided,
+all on one database-neutral base (`TomSqlMigrationAdaptor`): MariaDB
+(`MariadbMigrationAdaptor`, for `mariadb` and `mariadb_xa`), PostgreSQL
+(`PostgresMigrationAdaptor`, for `postgresql` and `postgresql_xa`) and SQLite
+(`SqliteMigrationAdaptor`, for `sqlite`), the latter two on the transactional
+base `TomTransactionalSqlMigrationAdaptor`. A migration
 with a down script beside it can be rolled back.
 
 ## Table of Contents
@@ -27,7 +29,9 @@ with a down script beside it can be rolled back.
   - [TomMigrationFileName](#tommigrationfilename)
   - [TomSqlMigrationAdaptor](#tomsqlmigrationadaptor)
   - [MariadbMigrationAdaptor](#mariadbmigrationadaptor)
+  - [TomTransactionalSqlMigrationAdaptor](#tomtransactionalsqlmigrationadaptor)
   - [PostgresMigrationAdaptor](#postgresmigrationadaptor)
+  - [SqliteMigrationAdaptor](#sqlitemigrationadaptor)
   - [TomDbVersion](#tomdbversion)
   - [TomSchemaColumn](#tomschemacolumn)
   - [TomSchemaTable](#tomschematable)
@@ -48,6 +52,7 @@ with a down script beside it can be rolled back.
     - [TomSqlMigrationException](#tomsqlmigrationexception)
     - [MariadbMigrationException](#mariadbmigrationexception)
     - [PostgresMigrationException](#postgresmigrationexception)
+    - [SqliteMigrationException](#sqlitemigrationexception)
 - [Enums](#enums)
   - [TomMigrationRunState](#tommigrationrunstate)
   - [TomMigrationTargetKind](#tommigrationtargetkind)
@@ -70,7 +75,8 @@ Sources: `lib/src/tomserver/db_migration/db_migration.dart`,
 `lib/src/tomserver/db_migration/schema_ddl_reader.dart`,
 `lib/src/tomserver/db_migration/schema_model.dart`,
 `lib/src/tomserver/db_migration/schema_versions.dart`,
-`lib/src/tomserver/db_migration/sql_migration_adaptor.dart`. The SQL lexer both the
+`lib/src/tomserver/db_migration/sql_migration_adaptor.dart`,
+`lib/src/tomserver/db_migration/sqlite_migration_adapter.dart`. The SQL lexer both the
 applier and the reader are written on, `TomSqlLexer`, is documented with the
 [datasources](api_summary_datasources.md#tomsqllexer) module, where it lives.
 
@@ -114,9 +120,11 @@ records a failed script. The two adaptors differ in how a script — up or
 down — runs.
 `MariadbMigrationAdaptor` runs it statement by statement and records a failure
 (`success = 0`), because MariaDB does not roll DDL back;
-`PostgresMigrationAdaptor` runs the script and its version row in one
-transaction, so a failure is rolled back completely and nothing is recorded; a
-down script and the deletion of its record are one transaction the same way.
+`PostgresMigrationAdaptor` and `SqliteMigrationAdaptor`
+(`TomTransactionalSqlMigrationAdaptor`) run the script and its version row in
+one transaction, so a failure is rolled back completely and nothing is
+recorded; a down script and the deletion of its record are one transaction the
+same way.
 The checksum is a content digest (`TomSqlMigrationAdaptor.checksumOf`), because it
 is written by one process and read back by every later one; a stored value that
 is not such a digest (`isWellFormedChecksum`) is reported as unreadable rather
@@ -153,11 +161,13 @@ directly, and refuse directly. Only `migrateAll`, `migrateDataSource`,
 
 ## Class Hierarchy
 
-```
+```text
 TomDbMigrator  (abstract)
     └── TomSqlMigrationAdaptor  (implements)
             ├── MariadbMigrationAdaptor
-            └── PostgresMigrationAdaptor
+            └── TomTransactionalSqlMigrationAdaptor
+                    ├── PostgresMigrationAdaptor
+                    └── SqliteMigrationAdaptor
 
 TomDbMigrator  (abstract)
     └── TomMemoryDbMigrator  (implements; in memory, for tests)
@@ -483,7 +493,7 @@ const TomDbMigrationAdaptor(String type, {List<String> alsoServes = const []})
 | Property | Type | Description |
 | -------- | ---- | ----------- |
 | `type` | `String` | The data-source type this migrator serves (matches `TomDataSourceInfo.type`). |
-| `alsoServes` | `List<String>` | Further data-source types this migrator serves — `["mariadb_xa"]` on `MariadbMigrationAdaptor`, `["postgresql_xa"]` on `PostgresMigrationAdaptor`. |
+| `alsoServes` | `List<String>` | Further data-source types this migrator serves — `["mariadb_xa"]` on `MariadbMigrationAdaptor`, `["postgresql_xa"]` on `PostgresMigrationAdaptor`, none on `SqliteMigrationAdaptor`. |
 
 ### TomMigrationScript
 
@@ -643,19 +653,37 @@ MariadbMigrationAdaptor()
 | `applyScript` | `Future<void> applyScript(TomDataSourceInfo dsi, String schemaName, int version, String description, String sql)` | *(override)* Runs each statement of `sql` (`TomSqlLexer.splitStatements`), times it, and records the outcome — `success = 0` for a script that raised, with the time spent before the failure — before throwing `mariadb_migration.apply_migration.failed`. |
 | `revertScript` | `Future<void> revertScript(TomDataSourceInfo dsi, String schemaName, int version, String description, String downSql)` | *(override)* Runs each statement of `downSql`, then deletes the record. MariaDB does not roll DDL back, so a down script that fails part-way leaves the statements it ran done and the migration recorded — the schema is between the two versions, as after a failed migration — and throws `mariadb_migration.rollback_migration.failed`. |
 
+### TomTransactionalSqlMigrationAdaptor
+
+A `TomSqlMigrationAdaptor` for a database that rolls DDL back — PostgreSQL,
+SQLite — and relies on it: a migration's statements and the row recording it
+run in one transaction, so a script that fails part-way is undone entirely,
+nothing is recorded, and the next run applies it again from the start; a
+rollback's down script and the deletion of its record are one transaction the
+same way. A script is split by the data source's own dialect — its literal
+rule, dollar quotes and trigger blocks — so a function or trigger body is sent
+whole.
+
+- **Extends:** `TomSqlMigrationAdaptor`
+
+#### Methods
+
+| Method | Signature | Description |
+| ------ | --------- | ----------- |
+| `statementsOf` | `List<String> statementsOf(TomDataSourceInfo dsi, String sql)` | *(protected)* The statements of `sql` as the data source's database reads them (`TomSqlLexer.splitStatements` with its dialect's `backslashEscapes`, `dollarQuotes` and `triggerBlocks`). |
+| `applyScript` | `Future<void> applyScript(TomDataSourceInfo dsi, String schemaName, int version, String description, String sql)` | *(override)* Runs each statement of `sql` and `recordMigration` inside one `TomTransactionManager.runInTransaction`; any failure rolls all of it back and is thrown as `<applyKeyPrefix>.apply_migration.failed`. |
+| `revertScript` | `Future<void> revertScript(TomDataSourceInfo dsi, String schemaName, int version, String description, String downSql)` | *(override)* Runs each statement of `downSql` and the deletion of the record inside one `TomTransactionManager.runInTransaction`; a failure undoes nothing — the migration stays applied and recorded — and is thrown as `<applyKeyPrefix>.rollback_migration.failed`. |
+
 ### PostgresMigrationAdaptor
 
 The PostgreSQL `TomDbMigrator` (registered for the `"postgresql"` and
-`"postgresql_xa"` types).
-**PostgreSQL rolls DDL back, and this adaptor relies on it:** a migration's
-statements and the row recording it run in one transaction, so a script that
-fails part-way is undone entirely, nothing is recorded, and the next run applies
-it again from the start. A statement PostgreSQL refuses inside a transaction —
-`CREATE INDEX CONCURRENTLY`, `CREATE DATABASE`, `VACUUM` — fails such a script
-with the server's own message; it belongs in a separate, single-statement
-operation outside the migration chain.
+`"postgresql_xa"` types). **PostgreSQL rolls DDL back, and this adaptor relies
+on it** (`TomTransactionalSqlMigrationAdaptor`). A statement PostgreSQL refuses
+inside a transaction — `CREATE INDEX CONCURRENTLY`, `CREATE DATABASE`,
+`VACUUM` — fails such a script with the server's own message; it belongs in a
+separate, single-statement operation outside the migration chain.
 
-- **Extends:** `TomSqlMigrationAdaptor`
+- **Extends:** `TomTransactionalSqlMigrationAdaptor`
 
 #### Constructors
 
@@ -677,8 +705,38 @@ PostgresMigrationAdaptor()
 | ------ | --------- | ----------- |
 | `migrationException` | `TomServerException migrationException(String key, String message, {Map<String, dynamic>? parameters, Object? rootException, bool autoLog = false})` | *(override)* A `PostgresMigrationException`. |
 | `versioningTableDdl` | `String versioningTableDdl(String schemaName)` | *(override)* The versioning table, column for column the MariaDB one, in PostgreSQL's words: `installedRank INTEGER GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY`, `script TEXT`, `installedBy VARCHAR(63)`, `success SMALLINT`. The camel-case column names fold to lower case and read back under the same names, because PostgreSQL results are matched without regard to case. |
-| `applyScript` | `Future<void> applyScript(TomDataSourceInfo dsi, String schemaName, int version, String description, String sql)` | *(override)* Runs each statement of `sql` and `recordMigration` inside one `TomTransactionManager.runInTransaction`; any failure rolls all of it back and is thrown as `postgres_migration.apply_migration.failed`. |
-| `revertScript` | `Future<void> revertScript(TomDataSourceInfo dsi, String schemaName, int version, String description, String downSql)` | *(override)* Runs each statement of `downSql` and the deletion of the record inside one `TomTransactionManager.runInTransaction`; a failure undoes nothing — the migration stays applied and recorded — and is thrown as `postgres_migration.rollback_migration.failed`. |
+
+### SqliteMigrationAdaptor
+
+The SQLite `TomDbMigrator` (registered for the `"sqlite"` type, the driver
+`SqliteDatasource` of the package `tom_core_datasource_sqlite`). **SQLite rolls
+DDL back, and this adaptor relies on it** (`TomTransactionalSqlMigrationAdaptor`);
+a script is split as SQLite reads it, a trigger's `BEGIN … END` body as one
+statement. The reference migrations in SQLite's words are each module's
+`migrations_sqlite` tree.
+
+- **Extends:** `TomTransactionalSqlMigrationAdaptor`
+
+#### Constructors
+
+```dart
+SqliteMigrationAdaptor()
+```
+
+#### Properties
+
+| Property | Type | Description |
+| -------- | ---- | ----------- |
+| `adaptorLabel` | `String` | *(override)* `SqliteMigrationAdaptor`. |
+| `applyKeyPrefix` | `String` | *(override)* `sqlite_migration`. |
+| `initializeKeyPrefix` | `String` | *(override)* `sqlite_migration_adapter`. |
+
+#### Methods
+
+| Method | Signature | Description |
+| ------ | --------- | ----------- |
+| `migrationException` | `TomServerException migrationException(String key, String message, {Map<String, dynamic>? parameters, Object? rootException, bool autoLog = false})` | *(override)* A `SqliteMigrationException`. |
+| `versioningTableDdl` | `String versioningTableDdl(String schemaName)` | *(override)* The versioning table, column for column the MariaDB one, in SQLite's words: `installedRank INTEGER PRIMARY KEY AUTOINCREMENT`, `installedBy` defaulting to `''` — a SQLite file has no database user. |
 
 ### TomDbVersion
 
@@ -1195,7 +1253,7 @@ script, …).
 
 - **Extends:** `TomServerException`
 
-#### Constructors
+##### Constructors
 
 ```dart
 TomDbMigrationException(
@@ -1216,7 +1274,7 @@ script, a failed migration script, or a rollback refused or failed. Each adaptor
 
 - **Extends:** `TomServerException`
 
-#### Constructors
+##### Constructors
 
 ```dart
 TomSqlMigrationException(
@@ -1236,7 +1294,7 @@ Thrown for MariaDB migration failures; its keys are prefixed
 
 - **Extends:** `TomSqlMigrationException`
 
-#### Constructors
+##### Constructors
 
 ```dart
 MariadbMigrationException(
@@ -1256,10 +1314,30 @@ Thrown for PostgreSQL migration failures; its keys are prefixed
 
 - **Extends:** `TomSqlMigrationException`
 
-#### Constructors
+##### Constructors
 
 ```dart
 PostgresMigrationException(
+  String key,
+  String defaultUserMessage, {
+  Map<String, Object?>? parameters,
+  StackTrace? stack,
+  Object? rootException,
+  bool autoLog = false,
+})
+```
+
+#### SqliteMigrationException
+
+Thrown for SQLite migration failures; its keys are prefixed
+`sqlite_migration.` and `sqlite_migration_adapter.`.
+
+- **Extends:** `TomSqlMigrationException`
+
+##### Constructors
+
+```dart
+SqliteMigrationException(
   String key,
   String defaultUserMessage, {
   Map<String, Object?>? parameters,

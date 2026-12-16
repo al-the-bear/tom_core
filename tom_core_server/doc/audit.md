@@ -511,7 +511,7 @@ Four design points are worth stating outright:
 Reference migrations live in `example/audit/migrations/system/main/tomcore/`, and their
 PostgreSQL form, generated from them, in
 `example/audit/migrations_postgresql/system/main/tomcore/` (see
-[db_migration.md](db_migration.md#reference-migrations-for-postgresql)). The
+[db_migration.md](db_migration.md#reference-migrations-for-postgresql-and-sqlite)). The
 table itself is declared **once**, as the `auditTrailTable(name)` descriptor in
 `sql_audit_sql.dart`: the `CREATE TABLE` the sink issues (`create`, in the
 connected database's words), its entry `INSERT` and

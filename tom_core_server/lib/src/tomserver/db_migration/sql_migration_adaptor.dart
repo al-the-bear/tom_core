@@ -9,6 +9,8 @@ import '../object_persistence/crud_repository.dart';
 import '../object_persistence/persistence_annotations.dart';
 import '../datasources/datasource_initialization.dart';
 import '../datasources/sql_datasource.dart';
+import '../datasources/sql_lexer.dart';
+import '../transactions/transaction_manager.dart';
 import 'db_migration.dart';
 
 /// Thrown for SQL migration failures (versioning-table creation, version
@@ -241,9 +243,7 @@ abstract class TomSqlMigrationAdaptor implements TomDbMigrator {
     final table = '${schemaName}_versioning';
     final datasource = dsi.datasource;
     final exists = await datasource.executeQuery<TomCountResult>(
-      'SELECT COUNT(*) AS count FROM information_schema.tables '
-      'WHERE table_schema = ${datasource.sqlDialect.currentSchema} '
-      'AND LOWER(table_name) = :table',
+      datasource.sqlDialect.tableExistsQuery,
       {'table': table.toLowerCase()},
     );
     if (exists.single.count == 0) return const {};
@@ -631,6 +631,96 @@ SELECT installedRank, version, description, checksum, installedBy, installedOn, 
       },
       autoLog: true,
     );
+  }
+}
+
+/// A [TomSqlMigrationAdaptor] for a database that rolls DDL back —
+/// PostgreSQL, SQLite — and relies on it.
+///
+/// A migration's statements and the row recording it run in one transaction:
+/// a script that fails part-way is undone entirely, nothing is recorded, and
+/// the next run applies it again from the start. That is the difference from
+/// the MariaDB adaptor, which has to record a failed script and refuse the
+/// schema until a person repairs it, because MariaDB leaves the statements
+/// that ran in place. A rollback's down script and the deletion of its record
+/// are one transaction the same way.
+///
+/// A script is split by the data source's own dialect — its literal rule,
+/// dollar quotes and trigger blocks — so a function or trigger body is sent
+/// whole.
+abstract class TomTransactionalSqlMigrationAdaptor
+    extends TomSqlMigrationAdaptor {
+  /// The statements of [sql] as [dsi]'s database reads them.
+  @protected
+  List<String> statementsOf(TomDataSourceInfo dsi, String sql) {
+    final dialect = dsi.datasource.sqlDialect;
+    return TomSqlLexer.splitStatements(
+      sql,
+      backslashEscapes: dialect.backslashEscapes,
+      dollarQuotes: dialect.dollarQuotes,
+      triggerBlocks: dialect.triggerBlocks,
+    );
+  }
+
+  @override
+  Future<void> applyScript(
+    TomDataSourceInfo dsi,
+    String schemaName,
+    int version,
+    String description,
+    String sql,
+  ) async {
+    try {
+      await TomTransactionManager.runInTransaction((_) async {
+        final timer = Stopwatch()..start();
+        for (final statement in statementsOf(dsi, sql)) {
+          await dsi.datasource.executeCommand(statement);
+        }
+        await recordMigration(
+          dsi,
+          schemaName,
+          version,
+          description,
+          sql,
+          success: true,
+          elapsedMs: (timer..stop()).elapsedMilliseconds,
+        );
+      });
+    } catch (error) {
+      throw migrationException(
+        "$applyKeyPrefix.apply_migration.failed",
+        "Failed to apply migration $version, $description — rolled back, "
+            "nothing was applied: $error",
+        autoLog: true,
+        rootException: error,
+      );
+    }
+  }
+
+  @override
+  Future<void> revertScript(
+    TomDataSourceInfo dsi,
+    String schemaName,
+    int version,
+    String description,
+    String downSql,
+  ) async {
+    try {
+      await TomTransactionManager.runInTransaction((_) async {
+        for (final statement in statementsOf(dsi, downSql)) {
+          await dsi.datasource.executeCommand(statement);
+        }
+        await forgetMigration(dsi, schemaName, version);
+      });
+    } catch (error) {
+      throw migrationException(
+        "$applyKeyPrefix.rollback_migration.failed",
+        "Failed to roll back migration $version, $description — rolled "
+            "back, nothing was undone: $error",
+        autoLog: true,
+        rootException: error,
+      );
+    }
   }
 }
 

@@ -212,6 +212,9 @@ final Map<String, String> _guardedElsewhere = {
   _migration('tenancy', _system, '[1]-create_tom_tenant.sql'):
       'descriptor table — framework_schema_test.dart converges the chain '
       'against tenantTable',
+  _migration('tenancy', _system, '[2]-add_tom_tenant_attributes.sql'):
+      'descriptor table — framework_schema_test.dart converges the chain, '
+      'this column included, against tenantTable',
   _migration('cache', _system, '[1]-create_tom_cache_invalidation.sql'):
       'descriptor table — framework_schema_test.dart converges the chain '
       'against invalidationTable',

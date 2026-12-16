@@ -447,9 +447,34 @@ class TomFrameworkTable {
         .map((c) => dialect.columnType(c.type).length)
         .reduce((a, b) => a > b ? a : b);
     final inline = dialect.declaresIndexesInline;
+    // A database where only the primary key numbers itself (SQLite) declares
+    // a numbering primary key in its column line, and numbers any other
+    // auto-increment column after the table.
+    final onlyAsKey = dialect.autoIncrementOnlyAsKey;
+    final keyedByColumn =
+        onlyAsKey &&
+        primaryKey.length == 1 &&
+        columns.any((c) => c.autoIncrement && c.name == primaryKey.single);
+    final numbered = [
+      if (onlyAsKey)
+        for (final c in columns)
+          if (c.autoIncrement && !(keyedByColumn && c.name == primaryKey[0]))
+            c.name,
+    ];
     final lines = <String>[
-      for (final column in columns) column.ddlIn(dialect, nameWidth, typeWidth),
-      if (primaryKey.isNotEmpty) 'PRIMARY KEY (${primaryKey.join(', ')})',
+      for (final column in columns)
+        numbered.contains(column.name)
+            ? dialect.columnDefinition(
+                name: column.name,
+                type: column.type,
+                nullable: false,
+                defaultValue: '0',
+                nameWidth: nameWidth,
+                typeWidth: typeWidth,
+              )
+            : column.ddlIn(dialect, nameWidth, typeWidth),
+      if (primaryKey.isNotEmpty && !keyedByColumn)
+        'PRIMARY KEY (${primaryKey.join(', ')})',
       for (final key in keys)
         if (key.unique || inline)
           dialect.keyDefinition(
@@ -466,14 +491,50 @@ class TomFrameworkTable {
         for (final key in keys)
           if (!key.unique)
             dialect.createIndex(key.nameOn(name), name, key.columns),
+      for (final column in numbered) ...dialect.rowNumbering(name, column),
     ];
   }
 
   /// Creates this table in [datasource] if it does not exist, in the
-  /// datasource's own dialect.
+  /// datasource's own dialect, and adds the declared columns an existing one
+  /// lacks.
+  ///
+  /// The second step is what lets a store that creates its own table gain a
+  /// column in a later release: `CREATE TABLE IF NOT EXISTS` leaves a table
+  /// created by an earlier one as it was. A column added later is nullable or
+  /// has a default — a column an existing row could not fill is refused with
+  /// `error.datasource.framework_table.missing_column`, and belongs in a
+  /// migration. The reference migrations add the same columns for a
+  /// deployment whose user may not run DDL.
   Future<void> create(TomDataSource datasource) async {
     for (final statement in createStatements(datasource.sqlDialect)) {
       await datasource.executeCommand(statement);
+    }
+    if (datasource is TomSqlDatasource) await _addMissingColumns(datasource);
+  }
+
+  Future<void> _addMissingColumns(TomSqlDatasource datasource) async {
+    final dialect = datasource.sqlDialect;
+    final result = await datasource.executeResult(dialect.tableColumnsQuery, {
+      'table': name,
+    });
+    final present = {
+      for (final row in result.rows)
+        if (row.text('column_name') case final column?) column.toLowerCase(),
+    };
+    for (final column in columns) {
+      if (present.contains(column.name.toLowerCase())) continue;
+      if (!column.nullable && column.defaultValue == null) {
+        throw TomSqlDatasourceException(
+          'error.datasource.framework_table.missing_column',
+          'The table $name lacks the column ${column.name}, which an existing '
+              'row cannot fill: it is added by a migration.',
+          parameters: {'table': name, 'column': column.name},
+        );
+      }
+      await datasource.executeCommand(
+        'ALTER TABLE $name ADD COLUMN ${column.ddlIn(dialect, 0, 0)}',
+      );
     }
   }
 
