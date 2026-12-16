@@ -34,6 +34,7 @@ import '../metrics/metrics_middleware.dart';
 import '../metrics/otlp_exporter.dart';
 import '../tracing/otel_tracer.dart';
 import '../authorization/authorization_cache.dart';
+import '../ratelimit/address_guard.dart';
 import '../ratelimit/rate_limit.dart';
 import '../db_migration/db_migration.dart';
 import '../db_migration/migration_run.dart';
@@ -858,8 +859,8 @@ class TomServer {
     }
     _logCryptoImplementation();
 
-    // Rate limits, when the configuration names any and the application did
-    // not install its own.
+    // Rate limits, address filters and blocks, when the configuration names
+    // any and the application did not install its own.
     if (TomRateLimits.current == null) {
       final limits = TomRateLimits.fromConfiguration();
       if (limits != null) TomRateLimits.install(limits);
@@ -914,7 +915,12 @@ class TomServer {
     // anything else sees it — see `metrics_middleware.dart` for why — and every
     // other request is measured around everything, so its status is the one
     // the client received.
+    //
+    // The address guard is outside everything: a request from a denied or
+    // blocked address is refused before it is drained, measured, logged or
+    // authenticated, and costs the server as little as it can.
     final handler = Pipeline()
+        .addMiddleware(tomAddressGuardMiddleware())
         .addMiddleware(gracefulShutdown.middleware())
         .addMiddleware(tomRequestLogInfoMiddleware())
         .addMiddleware(

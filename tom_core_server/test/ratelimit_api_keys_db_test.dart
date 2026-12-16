@@ -28,6 +28,7 @@ void main() async {
     datasource = (await TestDatabase.register()).datasource;
     for (final table in [
       defaultRateLimitTable,
+      defaultAddressBlockTable,
       defaultApiKeyTable,
       defaultServiceAccountTable,
     ]) {
@@ -40,6 +41,57 @@ void main() async {
     TomApiKeys.reset();
     await TestDatabase.reset();
   });
+
+  group('TomSqlAddressBlockStore', () {
+    setUp(() async => TomSqlAddressBlockStore(datasource).deleteAll());
+
+    test('a block survives a restart, escalates there, and is lifted on any '
+        'node', () async {
+      var now = DateTime.utc(2030, 3, 4, 5, 6, 7, 8, 9);
+      TomAddressBlocks node() => TomAddressBlocks(
+        store: TomSqlAddressBlockStore(datasource),
+        clock: () => now,
+        cacheFor: Duration.zero,
+      );
+      final first = await node().block('2001:db8::9', rule: 'burst');
+      expect(first.count, 1);
+
+      // A restart: a new store and new blocks over the same table.
+      final restarted = node();
+      expect(await restarted.blockedUntil('2001:db8::9'), first.until);
+      final kept = (await restarted.list()).single;
+      expect(kept.address, '2001:db8::9');
+      expect(kept.count, 1);
+      expect(kept.rule, 'burst');
+      expect(kept.blockedAt, now, reason: 'instants to the microsecond');
+
+      now = first.until;
+      expect(await restarted.blockedUntil('2001:db8::9'), isNull);
+      final second = await restarted.block('2001:db8::9', rule: 'burst');
+      expect(second.count, 2);
+      expect(second.until.difference(now), const Duration(hours: 48));
+
+      final other = node();
+      expect(await other.lift('2001:db8::9'), isTrue);
+      expect(await restarted.blockedUntil('2001:db8::9'), isNull);
+      expect(await other.list(), isEmpty);
+    });
+
+    test('expire removes the records that no longer count', () async {
+      var now = DateTime.utc(2030, 3, 4);
+      final blocks = TomAddressBlocks(
+        store: TomSqlAddressBlockStore(datasource),
+        clock: () => now,
+        cacheFor: Duration.zero,
+      );
+      await blocks.block('198.51.100.1');
+      now = now.add(const Duration(days: 30));
+      await blocks.block('198.51.100.2');
+      now = now.add(const Duration(days: 70));
+      expect(await blocks.expire(), 1, reason: 'the 100-day-old one');
+      expect((await blocks.list()).single.address, '198.51.100.2');
+    });
+  }, skip: skipReason);
 
   group('TomSqlRateLimiter', () {
     final rule = TomRateLimitRule(

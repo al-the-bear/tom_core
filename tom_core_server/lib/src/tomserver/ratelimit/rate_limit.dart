@@ -29,6 +29,14 @@
 /// N nodes behind a load balancer a caller gets up to N times the configured
 /// limit. A deployment that needs one global limit installs
 /// `TomSqlRateLimiter`, which counts in a table every node shares.
+///
+/// ## Before anything else: the address
+///
+/// [tomAddressGuardMiddleware] is the outermost layer of a server's pipeline.
+/// It refuses a request from an address the [TomAddressFilters] deny, or from
+/// one [TomAddressBlocks] blocked for exceeding an `address` rule — before the
+/// request is authenticated, logged or measured. A block escalates: 24 hours,
+/// 48 hours, a week, then twice the one before.
 library;
 
 import 'dart:io';
@@ -42,6 +50,9 @@ import '../configuration/base_server_configuration.dart';
 import '../datasources/datasource_initialization.dart';
 import '../little_things/server_exception.dart';
 import '../little_things/error_response.dart';
+import 'address_blocks.dart';
+import 'address_ranges.dart';
+import 'sql_address_block_store.dart';
 import 'sql_rate_limiter.dart';
 
 /// A failure of rate limiting or its configuration, keyed
@@ -286,15 +297,19 @@ abstract final class TomClientAddress {
 
   /// The client address of [request], or `null` when it cannot be told.
   ///
-  /// The socket's peer, unless that peer is one of [trustedProxies]: then the
-  /// `X-Forwarded-For` chain is read from the right, skipping trusted proxies,
-  /// and the first address no trusted proxy appended is the client. The header
-  /// is never believed from an untrusted peer — anyone can send one, and a
-  /// limit keyed by a header the caller writes is no limit.
-  static String? of(Request request, {Set<String> trustedProxies = const {}}) {
+  /// The socket's peer, unless that peer lies in one of [trustedProxies]: then
+  /// the `X-Forwarded-For` chain is read from the right, skipping addresses in
+  /// a trusted range, and the first address no trusted proxy appended is the
+  /// client. The header is never believed from an untrusted peer — anyone can
+  /// send one, and a limit keyed by a header the caller writes is no limit.
+  static String? of(
+    Request request, {
+    List<TomCidrRange> trustedProxies = const [],
+  }) {
     final info = request.context[connectionInfoKey];
     final peer = info is HttpConnectionInfo ? info.remoteAddress.address : null;
-    if (peer == null || !trustedProxies.contains(peer)) return peer;
+    bool trusted(String address) => tomAddressInRanges(address, trustedProxies);
+    if (peer == null || !trusted(peer)) return peer;
     final forwarded = request.headers['x-forwarded-for'];
     if (forwarded == null) return peer;
     final chain = forwarded
@@ -303,7 +318,7 @@ abstract final class TomClientAddress {
         .where((a) => a.isNotEmpty)
         .toList();
     for (final address in chain.reversed) {
-      if (!trustedProxies.contains(address)) return address;
+      if (!trusted(address)) return address;
     }
     return chain.isEmpty ? peer : chain.first;
   }
@@ -320,16 +335,26 @@ class TomRateLimits {
   /// What counts the requests.
   final TomRateLimiter limiter;
 
-  /// The proxies whose `X-Forwarded-For` is believed (see
-  /// [TomClientAddress.of]).
-  final Set<String> trustedProxies;
+  /// The address ranges of the proxies whose `X-Forwarded-For` is believed
+  /// (see [TomClientAddress.of]).
+  final List<TomCidrRange> trustedProxies;
+
+  /// The deny and allow lists [tomAddressGuardMiddleware] applies; `null` for
+  /// none.
+  final TomAddressFilters? addressFilters;
+
+  /// The escalating blocks of addresses that exceed an `address` rule; `null`
+  /// when an exceeded rule only answers `429`.
+  final TomAddressBlocks? blocks;
 
   /// Limits applying [rules], counted by [limiter] (in this process by
-  /// default).
+  /// default), with the optional [addressFilters] and [blocks].
   TomRateLimits({
-    required this.rules,
+    this.rules = const [],
     TomRateLimiter? limiter,
-    this.trustedProxies = const {},
+    this.trustedProxies = const [],
+    this.addressFilters,
+    this.blocks,
   }) : limiter = limiter ?? TomMemoryRateLimiter() {
     final names = <String>{};
     for (final rule in rules) {
@@ -361,11 +386,22 @@ class TomRateLimits {
   /// ```yaml
   /// rateLimits:
   ///   limiter: memory            # or: sql (with datasource:)
-  ///   trustedProxies: [10.0.0.2]
+  ///   trustedProxies: [10.0.0.0/8]
   ///   rules:
   ///     - { name: users, per: principal, limit: 100, windowSeconds: 60 }
   ///     - { name: keys, per: apiKey, limit: 600, windowSeconds: 60 }
   ///     - { name: anonymous, per: address, limit: 60, windowSeconds: 60 }
+  ///   addressFilters:            # optional
+  ///     deny: [203.0.113.0/24]
+  ///     allow: []                # when set, only these ranges are served
+  ///     response: forbidden      # or close
+  ///   blocks:                    # optional; blocks need address rules
+  ///     durationsHours: [24, 48, 168]
+  ///     rememberDays: 90
+  ///     maximumDays: 365
+  ///     response: close          # or forbidden
+  ///     store: memory            # or sql (datasource: default the limiter's)
+  ///     cacheSeconds: 5
   /// ```
   static TomRateLimits? fromConfiguration([
     TomServerConfigResourceProvider? config,
@@ -421,18 +457,9 @@ class TomRateLimits {
       case 'memory':
         limiter = TomMemoryRateLimiter();
       case 'sql':
-        final name = raw['datasource'];
-        final info = name == null
-            ? null
-            : TomDataSourceInfo.getBaseDataSourceInfo('$name');
-        if (info == null) {
-          throw TomRateLimitException(
-            'rate_limit.config.missing_datasource',
-            "The 'sql' rate limiter needs a registered 'datasource'.",
-            parameters: {'datasource': '$name'},
-          );
-        }
-        limiter = TomSqlRateLimiter(info.datasource);
+        limiter = TomSqlRateLimiter(
+          _datasourceOf(raw['datasource'], "The 'sql' rate limiter"),
+        );
       default:
         throw TomRateLimitException(
           'rate_limit.config.unknown_limiter',
@@ -440,13 +467,46 @@ class TomRateLimits {
           parameters: {'limiter': limiterType},
         );
     }
+    final filters = raw['addressFilters'];
+    final blocks = raw['blocks'];
     return TomRateLimits(
       rules: rules,
       limiter: limiter,
-      trustedProxies: {
-        for (final p in (raw['trustedProxies'] as List?) ?? const []) '$p',
-      },
+      trustedProxies: TomCidrRange.parseAll(
+        raw['trustedProxies'],
+        '$configurationKey.trustedProxies',
+      ),
+      addressFilters: filters == null
+          ? null
+          : TomAddressFilters.fromSettings(filters),
+      blocks: blocks == null
+          ? null
+          : TomAddressBlocks.fromSettings(
+              blocks,
+              defaultStore: limiterType,
+              openSqlStore: (name) => TomSqlAddressBlockStore(
+                _datasourceOf(
+                  name ?? raw['datasource'],
+                  "The 'sql' address block store",
+                ),
+              ),
+            ),
     );
+  }
+
+  /// The registered data source [name], or the refusal naming [user].
+  static TomDataSource _datasourceOf(Object? name, String user) {
+    final info = name == null
+        ? null
+        : TomDataSourceInfo.getBaseDataSourceInfo('$name');
+    if (info == null) {
+      throw TomRateLimitException(
+        'rate_limit.config.missing_datasource',
+        "$user needs a registered 'datasource'.",
+        parameters: {'datasource': '$name'},
+      );
+    }
+    return info.datasource;
   }
 
   /// The counter key of [request] under [rule], or `null` when the rule does
@@ -486,13 +546,38 @@ class TomRateLimits {
       final bucket = bucketOf(rule, request);
       if (bucket == null) continue;
       final decision = await limiter.hit(bucket, rule);
-      if (!decision.allowed) return (decision, rule);
+      if (!decision.allowed) {
+        if (rule.scope == TomRateLimitScope.address) {
+          await _blockAddressOf(request, rule);
+        }
+        return (decision, rule);
+      }
       if (tightest == null || decision.remaining < tightest.remaining) {
         tightest = decision;
         tightestRule = rule;
       }
     }
     return (tightest, tightestRule);
+  }
+
+  /// Blocks the address [request] came from for exceeding [rule], when
+  /// [blocks] are configured.
+  ///
+  /// A store that cannot be written does not turn the `429` into a failure:
+  /// the request is refused all the same, and the failure is logged.
+  Future<void> _blockAddressOf(Request request, TomRateLimitRule rule) async {
+    final blocks = this.blocks;
+    if (blocks == null) return;
+    final address = TomClientAddress.of(
+      request,
+      trustedProxies: trustedProxies,
+    );
+    if (address == null || TomAddressBlocks.keyOf(address) == null) return;
+    try {
+      await blocks.block(address, rule: rule.name);
+    } on TomException catch (e) {
+      tomLog.warn("Blocking an address for rule '${rule.name}' failed: $e");
+    }
   }
 
   /// The `RateLimit-*` headers describing [decision].

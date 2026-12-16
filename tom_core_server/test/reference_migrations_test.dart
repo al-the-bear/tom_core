@@ -258,6 +258,9 @@ final Map<String, String> _guardedElsewhere = {
   _migration('ratelimit', _system, '[1]-create_tom_rate_limit.sql'):
       'descriptor table — framework_schema_test.dart converges the system '
       'tree against rateLimitTable',
+  _migration('ratelimit', _system, '[2]-create_tom_rate_limit_block.sql'):
+      'descriptor table — framework_schema_test.dart converges the system '
+      'tree against addressBlockTable',
   _migration('export', _system, '[1]-create_tom_export.sql'):
       'descriptor table — framework_schema_test.dart converges the chain, and '
       'export_register_test.dart compares the file to exportRegisterTableDdl',

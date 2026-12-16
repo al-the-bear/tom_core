@@ -157,7 +157,7 @@ is recorded and nothing is recovered — see
 [`doc/configuration.md`](../../../../doc/configuration.md#transaction-recovery).
 
 **Graceful shutdown.** `start` puts the shutdown gate outermost in the
-pipeline and registers `TomServer.gracefulShutdown` for SIGTERM and SIGINT: on
+pipeline but for the address guard and registers `TomServer.gracefulShutdown` for SIGTERM and SIGINT: on
 either signal `/ready` turns to `503`, the listener closes, a new request is
 refused with `503` and `Connection: close`, the requests and scheduled runs in
 flight get `shutdownGracePeriodSeconds` to finish, the outboxes and schedulers

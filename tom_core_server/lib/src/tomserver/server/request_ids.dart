@@ -28,6 +28,7 @@ import 'package:shelf/shelf.dart';
 import 'package:tom_core_kernel/tom_core_kernel.dart';
 
 import '../little_things/server_exception.dart';
+import '../ratelimit/address_ranges.dart';
 import '../ratelimit/rate_limit.dart';
 
 /// The header a server echoes the request id in by default, so a caller can
@@ -52,16 +53,16 @@ final class TomRequestIdPolicy {
   /// A policy believing [header] from the socket peers in [trustedProxies].
   const TomRequestIdPolicy({
     this.header = tomRequestIdHeader,
-    this.trustedProxies = const {},
+    this.trustedProxies = const [],
   });
 
   /// The request-id header: echoed on every response, and believed from a
   /// trusted proxy.
   final String header;
 
-  /// The addresses of the proxies whose request-id header is believed — the
-  /// socket peer, compared as its address text (`10.0.0.2`, `::1`).
-  final Set<String> trustedProxies;
+  /// The address ranges of the proxies whose request-id header is believed —
+  /// the socket peer lying in one of them (`10.0.0.2`, `10.0.0.0/8`, `::1`).
+  final List<TomCidrRange> trustedProxies;
 
   /// The configuration key holding the settings — see [configure].
   static const String configurationKey = 'requestIds';
@@ -74,7 +75,7 @@ final class TomRequestIdPolicy {
   /// ```yaml
   /// requestIds:
   ///   header: X-Request-Id       # optional; the default
-  ///   trustedProxies: [10.0.0.2] # optional; none by default
+  ///   trustedProxies: [10.0.0.0/8] # optional; none by default
   /// ```
   ///
   /// Throws `server.request_ids.config.invalid` for a value of the wrong
@@ -105,19 +106,21 @@ final class TomRequestIdPolicy {
     }
     final proxies = config['trustedProxies'] ?? const [];
     if (proxies is! List) {
-      invalid("The request-id 'trustedProxies' must be a list of addresses.");
+      invalid(
+        "The request-id 'trustedProxies' must be a list of address ranges.",
+      );
     }
-    final trusted = <String>{};
+    final trusted = <TomCidrRange>[];
     for (final proxy in proxies) {
-      final address = InternetAddress.tryParse('$proxy');
-      if (address == null) {
+      try {
+        trusted.add(TomCidrRange.parse('$proxy'));
+      } on TomAddressRangeException {
         invalid(
-          "'$proxy' in the request-id 'trustedProxies' is not an "
-          'IP address.',
+          "'$proxy' in the request-id 'trustedProxies' is not an IP "
+          'address or address range.',
           {'address': '$proxy'},
         );
       }
-      trusted.add(address.address);
     }
     current = TomRequestIdPolicy(header: header, trustedProxies: trusted);
   }
@@ -130,7 +133,7 @@ final class TomRequestIdPolicy {
       final peer = info is HttpConnectionInfo
           ? info.remoteAddress.address
           : null;
-      if (peer != null && trustedProxies.contains(peer)) {
+      if (peer != null && tomAddressInRanges(peer, trustedProxies)) {
         final id = TomRequestId.tryOf(supplied.trim());
         if (id != null) return id;
       }

@@ -661,10 +661,13 @@ Every bearer token is secret-bearing and written as a `${...}` placeholder. See
 [authentication.md](authentication.md#enabling-scim).
 
 **Rate limits are configured in the tree.** `rateLimits` — `limiter` (`memory`
-or `sql`), `datasource`, `trustedProxies` and the `rules` list (`name`, `per`,
-`limit`, `windowSeconds`, `paths`, `anonymousOnly`) — is read by
-`TomRateLimits.fromConfiguration`, which `TomServer.start` calls when no limits
-were installed in code. Without the key nothing is limited. See
+or `sql`), `datasource`, `trustedProxies` (address ranges), the `rules` list
+(`name`, `per`, `limit`, `windowSeconds`, `paths`, `anonymousOnly`), the
+`addressFilters` (`deny`, `allow`, `response`) and the escalating `blocks`
+(`durationsHours`, `rememberDays`, `maximumDays`, `response`, `store`,
+`datasource`, `cacheSeconds`) — is read by `TomRateLimits.fromConfiguration`,
+which `TomServer.start` calls when no limits were installed in code. Without the
+key nothing is limited, filtered or blocked. See
 [ratelimit.md](ratelimit.md#configuration).
 
 ### JWT Signing Keys
@@ -1008,7 +1011,7 @@ id.
 | Key | Type | Default | What it decides |
 | --- | ---- | ------- | --------------- |
 | `header` | `String` | `X-Request-Id` | The request-id header: echoed on every response, believed from a trusted proxy. Letters, digits and `-`. |
-| `trustedProxies` | `List<String>` | none | The IP addresses of the proxies — a gateway, a load balancer — whose request-id header is believed, compared with the socket peer's address. A header from any other peer is ignored: whoever sends it could otherwise choose the id their requests are logged and audited under. |
+| `trustedProxies` | `List<String>` | none | The address ranges (CIDR, `10.0.0.0/8`, `2001:db8::/32`; a bare address is a range of one) of the proxies — a gateway, a load balancer — whose request-id header is believed, compared with the socket peer's address. A header from any other peer is ignored: whoever sends it could otherwise choose the id their requests are logged and audited under. |
 
 ```yaml
 # assets/config-resources_default.yaml
@@ -1019,7 +1022,7 @@ requestIds:
 
 **A value of the wrong shape stops the start.** `requestIds` that is not a map,
 an unknown key, a `header` that is not a header name or an entry of
-`trustedProxies` that is not an IP address throws a `TomRequestIdException`
+`trustedProxies` that is not an IP address or range throws a `TomRequestIdException`
 keyed `server.request_ids.config.invalid` before anything is applied. A request
 id the trusted proxy sends that is not a valid id (8 to 128 characters of ASCII
 letters, digits and `._:-`) is ignored per request, never refused.

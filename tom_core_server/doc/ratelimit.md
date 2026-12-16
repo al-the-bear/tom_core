@@ -5,7 +5,9 @@ counted per signed-in user, per API key or per client address, and answered with
 `429 Too Many Requests` and a `Retry-After` once a caller is over. The module
 says which requests a rule counts, where the counts live — in this process, or
 in a table every node shares — and what a refused and an admitted response
-carry.
+carry. Before any of that, it decides whether an address is served at all: deny
+and allow lists of address ranges, and escalating blocks of the addresses that
+exceed a limit.
 
 **Nothing is limited until a deployment says so.** A framework cannot know an
 application's traffic, so no rule ships enabled: a server without a `rateLimits`
@@ -31,6 +33,12 @@ authentication module: see
   - [Per node](#per-node)
   - [Shared across the cluster](#shared-across-the-cluster)
 - [The Client Address](#the-client-address)
+- [Address Filters and Blocks](#address-filters-and-blocks)
+  - [Address ranges](#address-ranges)
+  - [The filters](#the-filters)
+  - [Escalating blocks](#escalating-blocks)
+  - [Where blocks live](#where-blocks-live)
+  - [Listing and lifting blocks](#listing-and-lifting-blocks)
 - [Responses](#responses)
 - [Where It Sits in the Pipeline](#where-it-sits-in-the-pipeline)
 - [Starting Values](#starting-values)
@@ -55,6 +63,19 @@ authentication module: see
 | `TomSqlRateLimiter` | class | The shared limiter: sliding-window counters in a table every node writes |
 | `TomRateLimitRow` | class | One counter row, as `TomSqlRateLimiter` reads it back; reflected (`@tomReflector`) |
 | `TomClientAddress` | abstract final class | The address a request came from — the socket peer, or `X-Forwarded-For` behind a trusted proxy. Statics only |
+| `TomCidrRange` | final class | An address range in CIDR notation, IPv4 or IPv6, for the filters and the trusted proxies |
+| `TomAddressFilters` | final class | The deny and allow lists checked before anything else |
+| `TomAddressRefusal` · `TomAddressRefusalReason` | enums | How an address refusal is answered (`close`, `forbidden`), and why it was made (`denied`, `notAllowed`, `blocked`) |
+| `TomAddressBlocks` | class | Escalating blocks of the addresses that exceed an `address` rule: `block`, `blockedUntil`, `list`, `lift`, `expire` |
+| `TomAddressBlockPolicy` | final class | How long blocks last: 24 hours, 48 hours, a week, then twice the one before |
+| `TomAddressBlock` | final class | One address's block record |
+| `TomAddressBlockStore` · `TomMemoryAddressBlockStore` · `TomSqlAddressBlockStore` | abstract class / class / class | Where blocks are kept: this process, or the shared `tom_rate_limit_block` table |
+| `TomAddressBlockRow` | class | One block row, as `TomSqlAddressBlockStore` reads it back; reflected (`@tomReflector`) |
+| `TomAddressRangeException` | class | A range or address setting that cannot be used (`rate_limit.address.*`, `rate_limit.blocks.*`) |
+| `tomAddressGuardMiddleware` | function | The outermost middleware of `TomServer`: refuses a denied or blocked address before anything else |
+| `tomAddressInRanges` | function | Whether an address lies in any of a list of ranges |
+| `addressBlockTable` · `defaultAddressBlockTable` | function / const String | The `tom_rate_limit_block` declaration and its default name |
+| `tomRateLimitBlocksMetric` · `tomRateLimitBlockLiftsMetric` · `tomRateLimitAddressRefusalsMetric` | const Strings | The counters of blocks taken, blocks lifted and requests refused by their address |
 | `TomRateLimitException` | class | A rate-limit configuration that cannot be used, and the refusal a `429` carries |
 | `tomRateLimitMiddleware` | function | The rate-limiting middleware `TomServer` installs inside the authentication middleware |
 | `rateLimitTable` | function | The `tom_rate_limit` declaration, from which the limiter's DDL derives |
@@ -62,9 +83,13 @@ authentication module: see
 | `tomRateLimitRefusalsMetric` | const String | `'tom_rate_limit_refusals'` — the counter of refused requests, by rule and tenant |
 | `tomNoTenantLabel` | const String | `'none'` — the `tenant` label outside any tenant |
 
-The module is two files: `rate_limit.dart` holds the rules, the decision
+The module is six files: `rate_limit.dart` holds the rules, the decision
 arithmetic, the in-process limiter, the client address, the installed limits and
-the middleware; `sql_rate_limiter.dart` holds the shared limiter and its table.
+the rate-limiting middleware; `sql_rate_limiter.dart` holds the shared limiter
+and its table; `address_ranges.dart` the ranges and the filters;
+`address_blocks.dart` the blocks, their policy and settings, the in-process
+store and the address metrics; `sql_address_block_store.dart` the shared block
+store and its table; and `address_guard.dart` the address guard.
 
 ## Configuration
 
@@ -77,7 +102,7 @@ limits were installed before it:
 rateLimits:
   limiter: memory              # memory (the default) or sql
   datasource: main             # with limiter: sql — a registered data source
-  trustedProxies: [10.0.0.2]   # whose X-Forwarded-For is believed
+  trustedProxies: [10.0.0.0/8] # whose X-Forwarded-For is believed
   rules:
     - { name: users,     per: principal, limit: 100, windowSeconds: 60 }
     - { name: keys,      per: apiKey,    limit: 600, windowSeconds: 60 }
@@ -88,13 +113,25 @@ rateLimits:
       windowSeconds: 60
       paths: [/auth/]
       anonymousOnly: true
+  addressFilters:              # optional
+    deny: [203.0.113.0/24]
+    allow: []                  # when set, only these ranges are served
+    response: forbidden        # or close
+  blocks:                      # optional
+    durationsHours: [24, 48, 168]
+    rememberDays: 90
+    maximumDays: 365
+    response: close            # or forbidden
+    store: sql                 # memory or sql; default: the limiter's
+    datasource: main           # default: the limiter's
+    cacheSeconds: 5
 ```
 
 | Key | Default | Meaning |
 | --- | ------- | ------- |
 | `limiter` | `memory` | `memory` counts in this process; `sql` counts in the `tom_rate_limit` table of `datasource`. |
 | `datasource` | — | With `limiter: sql`, the registered data source the counter table lives in. |
-| `trustedProxies` | none | The addresses whose `X-Forwarded-For` header is read — see [The Client Address](#the-client-address). |
+| `trustedProxies` | none | The address ranges (CIDR; a bare address is a range of one) whose `X-Forwarded-For` header is read — see [The Client Address](#the-client-address). |
 | `rules` | none | The rules, each applied to every request it covers. |
 | `rules[].name` | the `per` value | The rule's name: part of every counter key, and named in a refusal. Unique. |
 | `rules[].per` | — | The scope: `principal`, `apiKey` (also `api-key` / `api_key`) or `address`. |
@@ -102,10 +139,21 @@ rateLimits:
 | `rules[].windowSeconds` | — | The window, in seconds; a positive whole number. |
 | `rules[].paths` | every path | Path prefixes the rule applies to. |
 | `rules[].anonymousOnly` | `true` | For an `address` rule: count only requests with no authenticated principal. |
+| `addressFilters.deny` | none | Address ranges refused before anything else. |
+| `addressFilters.allow` | none | When set, only addresses in these ranges are served. Deny beats allow. |
+| `addressFilters.response` | `forbidden` | `forbidden` answers `403`; `close` closes the connection without an answer. |
+| `blocks` | absent: no blocks | Present (even empty), a refusal by an `address` rule blocks the address. |
+| `blocks.durationsHours` | `[24, 48, 168]` | How long the first, second, third ... block lasts; each further block lasts twice the one before. |
+| `blocks.rememberDays` | `90` | How long a block counts towards the next one's length. |
+| `blocks.maximumDays` | `365` | The longest a block lasts. |
+| `blocks.response` | `close` | How a blocked address's request is answered. |
+| `blocks.store` | the `limiter` | `memory` keeps blocks in this process; `sql` in the `tom_rate_limit_block` table of `blocks.datasource`. |
+| `blocks.datasource` | `datasource` | With `store: sql`, the registered data source the block table lives in. |
+| `blocks.cacheSeconds` | `5` | How long a node believes what the block store answered about an address. |
 
-An absent `rateLimits` key reads as `null` — no limits — and `TomServer.start`
-installs nothing. A present key with no `rules` installs limits that count
-nothing.
+An absent `rateLimits` key reads as `null` — no limits, filters or blocks — and
+`TomServer.start` installs nothing. A present key with no `rules` installs limits
+that count nothing; its `addressFilters` still apply.
 
 ### Rules in code
 
@@ -129,7 +177,11 @@ TomRateLimits.install(
       ),
     ],
     limiter: TomSqlRateLimiter(datasource),   // omit for the in-process default
-    trustedProxies: const {'10.0.0.2'},
+    trustedProxies: [TomCidrRange.parse('10.0.0.0/8')],
+    addressFilters: TomAddressFilters(
+      deny: [TomCidrRange.parse('203.0.113.0/24')],
+    ),
+    blocks: TomAddressBlocks(store: TomSqlAddressBlockStore(datasource)),
   ),
 );
 ```
@@ -226,10 +278,11 @@ node shares, so a limit is one limit across the cluster:
 
 The primary key is `(bucket, window_index)`, with a second key on
 `(rule, window_index)`. A request is counted with one statement, the data
-source dialect's `incrementCounter` — on MariaDB `INSERT … VALUES (…,
-LAST_INSERT_ID(1)) ON DUPLICATE KEY UPDATE hits = LAST_INSERT_ID(hits + 1)`, on
-PostgreSQL `INSERT … ON CONFLICT (bucket, window_index) DO UPDATE SET hits =
-<table>.hits + 1 RETURNING hits` — atomic on the server, which hands back
+source dialect's `incrementCounter` — on MariaDB
+`INSERT … VALUES (…, LAST_INSERT_ID(1)) ON DUPLICATE KEY UPDATE hits = LAST_INSERT_ID(hits + 1)`,
+on PostgreSQL
+`INSERT … ON CONFLICT (bucket, window_index) DO UPDATE SET hits = <table>.hits + 1 RETURNING hits`
+— atomic on the server, which hands back
 *this* request's place in the count as the statement's generated id. Reading the count
 with a second statement would be wrong under concurrency: every request of a
 burst would see the burst's final total and nearly all of it would be refused.
@@ -259,14 +312,15 @@ scope does.
 ## The Client Address
 
 `TomClientAddress.of(request, trustedProxies:)` is the address an `address`
-rule counts by: the socket's peer, as shelf's adapter records it under
-`TomClientAddress.connectionInfoKey`.
+rule counts by, and the one the filters and blocks judge: the socket's peer, as
+shelf's adapter records it under `TomClientAddress.connectionInfoKey`.
 
 Behind a reverse proxy or a load balancer every request's peer is the proxy, so
-the client is in `X-Forwarded-For`. The header is read **only when the peer is
-one of `trustedProxies`**, and then from the right: each trusted proxy appends
-the address it received from, so the first address from the right that no
-trusted proxy appended is the client. The header is never believed from an
+the client is in `X-Forwarded-For`. The header is read **only when the peer lies
+in one of the `trustedProxies` ranges**, and then from the right: each trusted
+proxy appends the address it received from, so the first address from the right
+that lies in no trusted range is the client. A load balancer whose nodes come
+and go is trusted by its subnet (`10.0.0.0/24`) rather than by each address. The header is never believed from an
 untrusted peer — anyone can send one, and a limit keyed by a header the caller
 writes is no limit. A request whose address cannot be told — no connection
 information — is not counted by an address rule.
@@ -278,6 +332,124 @@ information — is not counted by an address rule.
 | `10.0.0.2`, trusted | `1.2.3.4, 198.51.100.4` | `198.51.100.4` — the leftmost entry is whatever the client wrote |
 | `10.0.0.2`, trusted | `198.51.100.4, 10.0.0.3`, with `10.0.0.3` trusted | `198.51.100.4` |
 | `10.0.0.2`, trusted | none | `10.0.0.2` |
+
+The request-id policy trusts its proxies the same way: `requestIds.trustedProxies`
+is a list of ranges too — see [server.md](server.md).
+
+## Address Filters and Blocks
+
+`tomAddressGuardMiddleware` is the **outermost** layer of a `TomServer`'s
+pipeline. It judges the client address before the request is drained,
+measured, logged or authenticated, so a refused request costs the server as
+little as it can — the protection a public server needs against a flood. It is a
+no-op while the installed limits have neither `addressFilters` nor `blocks`.
+
+### Address ranges
+
+`TomCidrRange.parse` reads an address range in CIDR notation, IPv4 or IPv6:
+`10.0.0.0/8`, `2001:db8::/32`, `198.51.100.7/32`, or a bare address — the range
+of that one address. A prefix length need not fall on a byte boundary
+(`10.0.0.8/29` is eight addresses), `/0` is every address of its family, and an
+IPv4 address mapped into IPv6 (`::ffff:192.0.2.1`, how a dual-stack socket
+reports an IPv4 peer) lies in the IPv4 ranges its IPv4 address lies in. Text that
+is no range is refused with `rate_limit.address.invalid_range` when the
+configuration is read, so a mistyped range stops the start.
+
+### The filters
+
+`TomAddressFilters` holds a `deny` list and an `allow` list:
+
+- an address in a `deny` range is refused (reason `denied`);
+- when `allow` is not empty, an address in no `allow` range is refused
+  (`notAllowed`) — an address that cannot be told or parsed included, since an
+  allow list admits only what it can place;
+- **deny beats allow**: an address in both is refused, so an allow list of a
+  whole network can carry exceptions.
+
+A refusal is answered as `response` says: `forbidden` (the default) answers
+`403` with the error envelope of `rate_limit.address.refused` (`clientThrow:
+true`), naming neither the list nor the range; `close` takes the connection over
+and closes it without a byte, so nothing tells the caller a server is there. A
+request that cannot be taken over — one not served from a socket — is answered
+`403` instead.
+
+### Escalating blocks
+
+With `blocks` configured, a request an `address` rule refuses blocks its
+address. The refusing request itself is answered `429` as always; from then on
+the guard refuses the address before anything else sees it. Rules of the other
+scopes never block: a signed-in user or a key is limited, not shut out.
+
+| Block | Lasts (defaults) |
+| ----- | ---------------- |
+| 1st | 24 hours |
+| 2nd | 48 hours |
+| 3rd | 7 days |
+| 4th | 14 days |
+| each further | twice the one before, at most `maximumDays` (365) |
+
+A block counts towards the next one's length while it is no older than
+`rememberDays` (90): an address that stayed quiet longer starts again at the
+first. An address blocked already keeps its block — a second refusal in the same
+burst does not escalate it. `TomAddressBlockPolicy.durationOf` is the
+arithmetic. Each block taken is logged at warn level and counted in
+`tom_rate_limit_blocks` by rule.
+
+A blocked address is answered as `blocks.response` says — by default `close`,
+the connection closed without an answer. For an `address` rule that should be
+able to block, set `anonymousOnly: false`: with the default, a signed-in
+caller's requests are not counted by the rule and never block their address.
+
+Addresses are keyed by their canonical text (`TomAddressBlocks.keyOf`):
+`2001:0db8:0:0::9` and `2001:db8::9` are one record, and an IPv4 address mapped into
+IPv6 is its IPv4 address. Text that is no address is never blocked.
+
+### Where blocks live
+
+`TomMemoryAddressBlockStore`, the default, keeps the blocks in this process —
+they end with it. `TomSqlAddressBlockStore` keeps them in the
+`tom_rate_limit_block` table of a data source every node reads, so **a restart
+lifts no block** and a block taken on one node holds on all of them:
+
+| Column | Type | Meaning |
+| ------ | ---- | ------- |
+| `address` | `VARCHAR(64)` | The address, its canonical text; the primary key |
+| `block_count` | `INT` | Which block of the escalation this is |
+| `blocked_until` | `DATETIME(6)` | When the block ends |
+| `blocked_at` | `DATETIME(6)` | When it began; keyed, for expiry |
+| `rule` | `VARCHAR(64)` | The rule exceeded; `NULL` for an operator's block |
+
+A node believes what the store answered about an address for `cacheSeconds`
+(5 by default), so the guard costs no database read per request from an address
+it has just judged; a block taken or lifted on another node reaches it within
+that time. At most `TomAddressBlocks.cacheLimit` (10,000) addresses are
+remembered; past it the memory starts again, so a flood of addresses cannot grow
+it. The store creates its table on first use unless `createSchema` is `false`;
+`example/ratelimit/migrations/system/main/tomcore/[2]-create_tom_rate_limit_block.sql`
+is the reference migration, in PostgreSQL's and SQLite's form beside it.
+
+Records that no longer hold and no longer count towards a next block are removed
+by `TomAddressBlocks.expire`, which every hundredth block also runs. A block
+store that cannot be read lets the request through with a warning — a database
+outage must not take every caller down with it — and one that cannot be written
+leaves the `429` as it is and logs the failure.
+
+### Listing and lifting blocks
+
+An operator reads and lifts blocks through the installed limits:
+
+```dart
+final blocks = TomRateLimits.current!.blocks!;
+for (final block in await blocks.list(activeOnly: true)) {
+  print('${block.address}: block ${block.count} until ${block.until}');
+}
+await blocks.lift('198.51.100.9');     // served again; its next block is the first
+await blocks.block('203.0.113.66');    // an operator's block: rule null
+```
+
+`lift` answers whether a block was in force and counts it in
+`tom_rate_limit_block_lifts`; it removes the record, so the address's next block
+starts the escalation again.
 
 ## Responses
 
@@ -310,7 +482,10 @@ before it is refused. A request no rule counted carries none.
 
 ## Where It Sits in the Pipeline
 
-`TomServer.start` installs `tomRateLimitMiddleware()` directly **inside the
+`TomServer.start` installs two middlewares. `tomAddressGuardMiddleware()` is the
+outermost layer, before the shutdown gate, the metrics, the access log and
+authentication — see [Address Filters and Blocks](#address-filters-and-blocks).
+`tomRateLimitMiddleware()` sits directly **inside the
 authentication middleware**, where the request's principal and the API key it
 authenticated with are in the zone — a limit keyed per user or per key has
 nothing to key by before authentication. See
@@ -327,7 +502,11 @@ the caller's credential, and counted in the `tom_rate_limit_refusals` counter
 (`tomRateLimitRefusalsMetric`) labelled with the rule's name and the request's
 tenant — `none` (`tomNoTenantLabel`) outside any. The counter is not labelled by
 caller: a user, a key or an address is an unbounded dimension, and the log line
-is where an operator finds who was refused. See
+is where an operator finds who was refused. The guard counts the requests it
+refuses in `tom_rate_limit_address_refusals` (`tomRateLimitAddressRefusalsMetric`)
+labelled with the `reason` — `denied`, `notAllowed` or `blocked` — and the
+blocks in `tom_rate_limit_blocks` (by rule) and `tom_rate_limit_block_lifts`;
+it does not log each refusal, since a flood would flood the log too. See
 [metrics.md](metrics.md#caches-and-rate-limits).
 
 A limiter that cannot count — the shared table unreachable — throws, and the
@@ -363,9 +542,17 @@ codes belong to the authentication module — see
 | `rate_limit.config.duplicate_rule` | `TomRateLimits` | Two rules with one name — a name keys the counters. |
 | `rate_limit.config.unknown_scope` | `TomRateLimitScope.parse` | A `per` other than `principal`, `apiKey` or `address`. |
 | `rate_limit.config.unknown_limiter` | `fromConfiguration` | A `limiter` other than `memory` or `sql`. |
-| `rate_limit.config.missing_datasource` | `fromConfiguration` | `limiter: sql` without a registered `datasource`. |
+| `rate_limit.config.missing_datasource` | `fromConfiguration` | `limiter: sql`, or `blocks.store: sql`, without a registered `datasource`. |
+| `rate_limit.address.refused` | `tomAddressGuardMiddleware` | A request refused by its address; the body of the `403` (`clientThrow: true`). |
+| `rate_limit.address.invalid_range` | `TomCidrRange.parse`, `parseAll` | Text that is no address range, or range settings that are not a list. |
+| `rate_limit.address.invalid_filters` | `TomAddressFilters.fromSettings` | `addressFilters` not a map, or an unknown setting. |
+| `rate_limit.address.invalid_response` | `TomAddressRefusal.parse` | A `response` other than `close` or `forbidden`. |
+| `rate_limit.blocks.invalid_policy` | `TomAddressBlockPolicy` | No positive duration, a duration or maximum that is not positive, or a negative memory. |
+| `rate_limit.blocks.invalid_settings` | `TomAddressBlocks.fromSettings` | `blocks` not a map, an unknown setting, a `durationsHours` that is not a non-empty list, a number that is not a whole number of zero or more, or a `store` other than `memory` or `sql`. |
+| `rate_limit.blocks.invalid_address` | `TomAddressBlocks.block` | Text that is no address. |
 
-`TomRateLimitException` extends `TomServerException`. The configuration keys are
+`TomRateLimitException` and `TomAddressRangeException` extend
+`TomServerException`. The configuration keys are
 raised when the server starts, so a misconfigured limit stops the start rather
 than the first request.
 
@@ -380,6 +567,10 @@ than the first request.
   <!-- unpinned: absence — no fail-open mode is offered -->
 - **Nothing is limited by default.** Limits are deployment configuration.
   <!-- pinned: test/ratelimit_test.dart › are absent without the key: nothing is limited by default -->
+- **Only `address` rules block.** A principal or an API key over its limit is
+  answered `429` and never blocked; blocking is the answer to an address, which
+  a caller cannot change at will once a deployment trusts no forwarded header.
+  <!-- unpinned: decision — a signed-in caller is limited, not shut out -->
 - **No quota or billing period.** A rule is a rate over a sliding window of
   seconds to minutes; a monthly allowance per customer is application logic.
   <!-- unpinned: absence — quotas are not rate limits -->
@@ -399,9 +590,26 @@ from the right behind trusted proxies; and the middleware — a `429` with
 API key apart from the address rule, a refused key counted by its address, no
 limits installed, and a principal rule keyed by tenant and name.
 
+`test/ratelimit_address_test.dart` covers the address side without a database:
+`TomCidrRange` for IPv4 and IPv6 — a network and its edges, a mask off a byte
+boundary, `/0`, `/32`, `/128` and a bare address, an IPv4 address mapped into
+IPv6, and text that is no range; the filters — a deny range, allow ranges, deny
+beating allow, and their settings; trusted proxies as ranges, IPv4 and IPv6;
+the block policy's escalation and maximum; `TomAddressBlocks` — the escalation
+sequence, a block in force not escalating, the memory, canonical keys, listing,
+lifting and expiry with their metrics, and a node believing its cache; the
+`blocks` and `addressFilters` configuration and its refusals; the guard refusing
+a denied and a blocked address before an authentication middleware sees it, a
+`429` turning into a block that ends, and a closed connection; and a running
+`TomServer` whose authentication never sees a refused request, answered `403` or
+closed.
+
 `test/ratelimit_api_keys_db_test.dart`, tagged `db`, runs `TomSqlRateLimiter`
 against the database the DB suites run against — MariaDB or PostgreSQL: two nodes counting into one limit, concurrent requests each
-counted once, and a new window admitting again weighted by the previous one.
+counted once, and a new window admitting again weighted by the previous one; and
+`TomSqlAddressBlockStore` — a block surviving a restart, escalating there and
+lifted from another node, and expiry removing the records that no longer
+count.
 `tool/run_db_tests.sh` (MariaDB) or `tool/run_db_tests_postgres.sh`
 (PostgreSQL) starts a database for it.
 
@@ -433,21 +641,37 @@ runs it.
   where the counts live; `TomSqlRateLimiter` over `rateLimitTable` and
   `TomRateLimitRow`.
 - **`TomClientAddress`** — the address an `address` rule counts by.
+- **`TomCidrRange`**, **`TomAddressFilters`**, **`TomAddressRefusal`**,
+  **`TomAddressRefusalReason`** — address ranges (`parse`, `parseAll`,
+  `contains`, `containsText`, `tomAddressInRanges`) and the deny and allow
+  lists (`fromSettings`, `refusalOf`).
+- **`TomAddressBlocks`**, **`TomAddressBlockPolicy`**, **`TomAddressBlock`**,
+  **`TomAddressBlockStore`**, **`TomMemoryAddressBlockStore`**,
+  **`TomSqlAddressBlockStore`** — the escalating blocks (`block`,
+  `blockedUntil`, `list`, `lift`, `expire`, `keyOf`), their policy
+  (`durationOf`) and where they live, over `addressBlockTable` and
+  `TomAddressBlockRow`.
+- **`tomAddressGuardMiddleware`** — the outermost middleware `TomServer`
+  installs; counts each refusal in `tomRateLimitAddressRefusalsMetric`, each
+  block in `tomRateLimitBlocksMetric` and each lift in
+  `tomRateLimitBlockLiftsMetric`.
 - **`tomRateLimitMiddleware`** — the middleware `TomServer` installs; counts
   each refusal in `tomRateLimitRefusalsMetric`, labelled with `tomNoTenantLabel`
   outside any tenant.
-- **`TomRateLimitException`** — every refusal this module raises.
+- **`TomRateLimitException`** and **`TomAddressRangeException`** — every
+  refusal this module raises.
 
 ## Dependencies
 
 | Dependency | Kind | Imported by | For |
 | ---------- | ---- | ----------- | --- |
-| `dart:io` | dart | `rate_limit.dart` | `HttpConnectionInfo`, the socket peer shelf's adapter records |
-| `dart:math` | dart | `rate_limit.dart` | `max`, for the remaining count and the whole-second headers |
-| `shelf` | package | `rate_limit.dart` | `Request`, `Response` and `Middleware` |
-| `tom_core_kernel` | package | every file | `getFromCurrentZone`, `TomPrincipal`, `tomLog` and `tomReflector` |
+| `dart:io` | dart | `address_blocks.dart`, `address_ranges.dart`, `rate_limit.dart` | `HttpConnectionInfo`, the socket peer shelf's adapter records, and `InternetAddress`, which parses an address and its raw bytes |
+| `dart:math` | dart | `address_blocks.dart`, `rate_limit.dart` | `max`, for the remaining count, the whole-second headers and a block's place in the policy |
+| `dart:typed_data` | dart | `address_ranges.dart` | `Uint8List`, a range's network bytes |
+| `shelf` | package | `address_guard.dart`, `rate_limit.dart` | `Request`, `Response` and `Middleware` |
+| `tom_core_kernel` | package | `address_blocks.dart`, `address_guard.dart`, `rate_limit.dart`, `sql_address_block_store.dart`, `sql_rate_limiter.dart` | `getFromCurrentZone`, `TomPrincipal`, `tomLog`, `TomMetrics`, `tomNow` and `tomReflector` |
 | [authentication](authentication.md) | module | `rate_limit.dart` | `TomApiKeyIdentity`, the key a request authenticated with |
 | [configuration](configuration.md) | module | `rate_limit.dart` | `TomServerConfigResourceProvider`, which `fromConfiguration` reads the `rateLimits` key from |
-| [datasources](datasources.md) | module | every file | `TomDataSourceInfo` (the `datasource` a configured `sql` limiter names), and `TomDataSource`, `TomFrameworkTable`, `TomSchemaProvisioning` and `TomLiteralSelect` for the shared counter table |
-| [little_things](little_things.md) | module | `rate_limit.dart` | `TomServerException`, the base of `TomRateLimitException`, and `tomErrorResponse`, which answers a `429` with the envelope or a problem document |
-| [object_persistence](object_persistence.md) | module | `sql_rate_limiter.dart` | `TomDbTable` and `TomDbColumn`, mapping `TomRateLimitRow` |
+| [datasources](datasources.md) | module | `rate_limit.dart`, `sql_address_block_store.dart`, `sql_rate_limiter.dart` | `TomDataSourceInfo` (the `datasource` a configured `sql` limiter or block store names), `TomDataSource`, `TomFrameworkTable`, `TomSchemaProvisioning` and `TomLiteralSelect` for the shared tables, and `sqlInstant` / `parseSqlInstant` for the block times |
+| [little_things](little_things.md) | module | `address_guard.dart`, `address_ranges.dart`, `rate_limit.dart` | `TomServerException`, the base of `TomRateLimitException` and `TomAddressRangeException`, and `tomErrorResponse`, which answers a `429` or `403` with the envelope or a problem document |
+| [object_persistence](object_persistence.md) | module | `sql_address_block_store.dart`, `sql_rate_limiter.dart` | `TomDbTable` and `TomDbColumn`, mapping `TomRateLimitRow` and `TomAddressBlockRow` |

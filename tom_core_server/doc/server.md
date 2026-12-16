@@ -217,28 +217,36 @@ and the login flow itself.
 `start()` composes a shelf `Pipeline` in front of the endpoint `Router`, in this
 order:
 
-1. **Shutdown gate** — `TomServer.gracefulShutdown.middleware()`, the outermost
-   layer: it counts the requests in flight, which is what the shutdown waits
+1. **Address guard** — `tomAddressGuardMiddleware()`, the outermost layer: a
+   request from an address the installed `TomRateLimits.addressFilters` deny,
+   or one its `blocks` hold blocked for exceeding an `address` rule, is refused
+   here — `403`, or the connection closed without an answer — before it is
+   drained, measured, logged or authenticated. A no-op while no filters or
+   blocks are installed. See
+   [ratelimit.md](ratelimit.md#address-filters-and-blocks).
+2. **Shutdown gate** — `TomServer.gracefulShutdown.middleware()`, directly
+   inside the address guard: it counts the requests in flight, which is what the shutdown waits
    for, and once the shutdown is draining answers every new request `503` with
    `Connection: close` and `Retry-After: 1`, before anything below sees it. The
-   probe paths (`tomProbePaths`) are passed through. Outermost, so every
+   probe paths (`tomProbePaths`) are passed through. Outside everything but
+   the address guard, so every
    request the server does any work for is counted — a metrics scrape included
    — and a refused one costs nothing below: it is not logged, counted in the
    request metrics or authenticated. See [Graceful Shutdown](#graceful-shutdown).
-2. **`tomRequestLogInfoMiddleware`** — seeds a new `TomRequestLogInfo` into
+3. **`tomRequestLogInfoMiddleware`** — seeds a new `TomRequestLogInfo` into
    each request's context under `TomRequestLogInfo.contextName`. One instance
    per request, because the record is mutated per request: the logging
    middleware marks it logged and the endpoint pipeline sets whether it should
    be. `contextSetupMiddleware` is not used for it — the entries it seeds are
    the same objects for every request.
-3. **Metrics endpoint** — `tomMetricsEndpointMiddleware`, present when the
+4. **Metrics endpoint** — `tomMetricsEndpointMiddleware`, present when the
    `metricsEndpoint` configuration key is on: answers a Prometheus scrape of
    `metricsPath` (default `/metrics`), checking the `metricsToken` bearer token
    when one is set, and passes every other request on. A scrape is answered
    here, before anything below sees it — it is infrastructure like a probe, so
    it is not counted, logged, authenticated or rate-limited. See
    [metrics.md](metrics.md).
-4. **Request context** — `tomRequestContextMiddleware`, which continues the
+5. **Request context** — `tomRequestContextMiddleware`, which continues the
    caller's W3C trace from its `traceparent` header (or starts one), takes the
    request's `TomRequestId` from `TomRequestIdPolicy.current`, and runs
    everything below in a zone carrying both. With a tracer installed it also
@@ -247,17 +255,17 @@ order:
    writes for the request carries the same `request_id`, `trace_id` and
    `span_id`. A metrics scrape is answered above it and gets no ids. See
    [Correlation Ids and Structured Logs](#correlation-ids-and-structured-logs).
-5. **Security headers** — `tomSecurityHeadersMiddleware`, adding the headers
+6. **Security headers** — `tomSecurityHeadersMiddleware`, adding the headers
    `TomSecurityHeaders.current` describes to every response that does not set
    them itself. Outside both error layers, so an error response carries them
    too. See [Security headers](#security-headers).
-6. **Request metrics** — `tomRequestMetricsMiddleware`, recording
+7. **Request metrics** — `tomRequestMetricsMiddleware`, recording
    `tom_http_server_requests` and `tom_http_server_request_duration_seconds`
    for every request, labelled by the route pattern the endpoint pipeline
    writes into `TomRequestLogInfo.route` (`unmatched` when no endpoint matched,
    which includes a request refused before routing). It sits outside both error
    layers, so a request is counted with the status the client received.
-7. **Logging middleware** — `loggingMiddleware` (defaults to
+8. **Logging middleware** — `loggingMiddleware` (defaults to
    `tomLoggingMiddleware`), which emits one line per served request:
 
    ```text
@@ -270,22 +278,22 @@ order:
    the requested URI carries a port, but that only separates them while they are
    separate ports on one host. A deployment that configures no `appId` sees the
    line without the prefix.
-8. **Outer error handler** — catches errors from the authentication phase using
+9. **Outer error handler** — catches errors from the authentication phase using
    the `authenticationErrorHandler`.
-9. **Authentication middleware** — the configuration's `authenticationMiddleware`
-   or `tomDefaultAuthenticationMiddleware`, which also reads a browser
-   session's cookie (and refuses a cookie-authenticated request that fails the
-   CSRF check with `403`) and a calling service's client certificate (refusing
-   a path only services may call with `401` without one).
-10. **Rate-limiting middleware** — `tomRateLimitMiddleware()`, directly inside
+10. **Authentication middleware** — the configuration's `authenticationMiddleware`
+    or `tomDefaultAuthenticationMiddleware`, which also reads a browser
+    session's cookie (and refuses a cookie-authenticated request that fails the
+    CSRF check with `403`) and a calling service's client certificate (refusing
+    a path only services may call with `401` without one).
+11. **Rate-limiting middleware** — `tomRateLimitMiddleware()`, directly inside
     authentication, where the request's principal and the API key it
     authenticated with are in the zone. A no-op while no limits are installed;
     otherwise a request over a limit is answered `429` here, before any handler
     runs. `start()` installs the limits the `rateLimits` configuration key
     describes when no limits were installed before it. See
     [ratelimit.md](ratelimit.md).
-11. **Inner error handler** — catches errors from handling using `errorHandler`.
-12. **Router** — optionally wrapped in a `Cascade` with the configuration's
+12. **Inner error handler** — catches errors from handling using `errorHandler`.
+13. **Router** — optionally wrapped in a `Cascade` with the configuration's
     `preExecutionHandler` / `postExecutionHandler`.
 
 The pipeline is bound to a TLS socket unless `noSsl` is set; with mutual TLS
@@ -857,7 +865,7 @@ the shutdown, in this order:
 3. **Stop accepting.** The listener closes, so no new connection is accepted.
    A request arriving on a connection kept alive from before is answered `503`
    with `Connection: close` and `Retry-After: 1` by the shutdown gate, the
-   outermost layer of [the pipeline](#the-pipeline); a client or proxy retries
+   outermost layer of [the pipeline](#the-pipeline) after the address guard; a client or proxy retries
    it elsewhere. The probe paths (`tomProbePaths`: `health`, `ready`) still
    pass, so on such a connection the orchestrator sees a live, unready process.
 4. **Drain.** Every started scheduler (`TomScheduler.started`) — the message
@@ -1162,6 +1170,10 @@ through `tomDefaultAuthenticationMiddleware` and `tomRateLimitMiddleware`
 stacked as `start()` stacks them: an API key authenticating its request and
 counted per key, a refused key proceeding anonymous and counted by its address,
 and no limits installed leaving every response unannotated.
+`test/ratelimit_address_test.dart`, in the group `a running TomServer`, starts a
+`TomServer` and shows the address guard outside authentication: a denied
+address answered `403` or its connection closed, and an admitted one served,
+with the authentication middleware never seeing a refused request.
 
 `test/graceful_shutdown_test.dart` covers the graceful shutdown. Its group
 `SIGTERM to a server process` starts `test/fixtures/graceful_shutdown_server.dart`

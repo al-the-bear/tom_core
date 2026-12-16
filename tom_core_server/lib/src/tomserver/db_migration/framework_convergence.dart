@@ -59,6 +59,7 @@ import '../object_persistence/annotation_analyzer.dart';
 import '../object_persistence/field_encryption_sql.dart';
 import '../object_persistence/persistence_annotations.dart';
 import '../privacy/subject_keys_sql.dart';
+import '../ratelimit/sql_address_block_store.dart';
 import '../ratelimit/sql_rate_limiter.dart';
 import '../sync/sync_sql.dart';
 import '../tenancy/tenant_registry_sql.dart';
@@ -117,6 +118,7 @@ List<TomFrameworkTable> frameworkOwnedTables({
   String serviceAccount = defaultServiceAccountTable,
   String apiKey = defaultApiKeyTable,
   String rateLimit = defaultRateLimitTable,
+  String addressBlock = defaultAddressBlockTable,
 }) => [
   jobRunTable(jobRun),
   leaseTable(lease),
@@ -147,6 +149,7 @@ List<TomFrameworkTable> frameworkOwnedTables({
   serviceAccountTable(serviceAccount),
   apiKeyTable(apiKey),
   rateLimitTable(rateLimit),
+  addressBlockTable(addressBlock),
 ];
 
 /// The framework's system tables ([TomTableKind.system]), at their default

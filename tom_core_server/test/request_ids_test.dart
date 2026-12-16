@@ -132,7 +132,9 @@ void main() {
 
   group('a request-id header', () {
     const supplied = 'gateway-7f3a9c21';
-    final trusting = TomRequestIdPolicy(trustedProxies: {'10.0.0.2'});
+    final trusting = TomRequestIdPolicy(
+      trustedProxies: [TomCidrRange.parse('10.0.0.0/30')],
+    );
 
     test('is believed from a trusted proxy', () async {
       final (response, id, _) = await serve(
@@ -144,6 +146,30 @@ void main() {
       );
       expect(id, supplied);
       expect(response.headers[tomRequestIdHeader], supplied);
+    });
+
+    test('is believed from any peer of a trusted range', () async {
+      for (final peer in ['10.0.0.0', '10.0.0.3']) {
+        final (_, id, _) = await serve(
+          _request(
+            headers: {
+              tomRequestIdHeader: supplied,
+              'traceparent': _traceparent,
+            },
+            peer: peer,
+          ),
+          policy: trusting,
+        );
+        expect(id, supplied, reason: peer);
+      }
+      final (_, outside, _) = await serve(
+        _request(
+          headers: {tomRequestIdHeader: supplied, 'traceparent': _traceparent},
+          peer: '10.0.0.4',
+        ),
+        policy: trusting,
+      );
+      expect(outside, _traceId, reason: 'just outside the /30');
     });
 
     test('is ignored from anyone else', () async {
@@ -179,7 +205,10 @@ void main() {
         'header': 'X-Correlation-Id',
         'trustedProxies': ['10.0.0.2', '::1'],
       });
-      expect(TomRequestIdPolicy.current.trustedProxies, {'10.0.0.2', '::1'});
+      expect(TomRequestIdPolicy.current.trustedProxies.map((r) => r.text), [
+        '10.0.0.2',
+        '::1',
+      ]);
       final (response, id, _) = await serve(
         _request(headers: {'x-correlation-id': supplied}, peer: '::1'),
       );
@@ -207,6 +236,9 @@ void main() {
         {
           'trustedProxies': ['10.0.0.300'],
         },
+        {
+          'trustedProxies': ['10.0.0.0/33'],
+        },
         {'trustedProxy': <String>[]},
       ]) {
         expect(
@@ -226,7 +258,12 @@ void main() {
           },
         }),
       );
-      expect(TomRequestIdPolicy.current.trustedProxies, {'10.0.0.9'});
+      expect(
+        TomRequestIdPolicy.current.trustedProxies.single.containsText(
+          '10.0.0.9',
+        ),
+        isTrue,
+      );
       expect(TomRequestIdPolicy.current.header, tomRequestIdHeader);
     });
   });

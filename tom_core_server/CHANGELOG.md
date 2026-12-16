@@ -1,3 +1,37 @@
+## 1.21.0
+
+### Added
+
+- **Address filters**: `TomAddressFilters` — deny and allow lists of address
+  ranges (`TomCidrRange`, CIDR, IPv4 and IPv6; a bare address is a range of
+  one), deny beating allow, under `rateLimits.addressFilters` (`deny`,
+  `allow`, `response`). `tomAddressGuardMiddleware`, the outermost layer of a
+  `TomServer`'s pipeline, refuses a denied address before it is drained,
+  measured, logged or authenticated — `403` with `rate_limit.address.refused`,
+  or the connection closed without an answer (`TomAddressRefusal`).
+- **Escalating address blocks**: with `rateLimits.blocks`, an address an
+  `address` rule refuses is blocked — 24 hours, 48 hours, a week, then twice
+  the one before, at most a year, a block counting towards the next for 90
+  days (`TomAddressBlockPolicy`; `durationsHours`, `rememberDays`,
+  `maximumDays`). `TomAddressBlocks` (`block`, `blockedUntil`, `list`, `lift`,
+  `expire`) over a `TomAddressBlockStore`: `TomMemoryAddressBlockStore`, or
+  `TomSqlAddressBlockStore` in the new system table `tom_rate_limit_block`
+  (`addressBlockTable`, reference migration
+  `ratelimit/.../[2]-create_tom_rate_limit_block.sql` in its three forms), so
+  a restart lifts no block. A node believes what the store answered for
+  `cacheSeconds` (5).
+- **Metrics**: `tom_rate_limit_address_refusals` (by `reason`),
+  `tom_rate_limit_blocks` (by `rule`) and `tom_rate_limit_block_lifts`.
+
+### Changed
+
+- **Trusted proxies are address ranges**: `TomRateLimits.trustedProxies`,
+  `TomClientAddress.of(trustedProxies:)` and `TomRequestIdPolicy.trustedProxies`
+  take a `List<TomCidrRange>` instead of a `Set<String>`; the configuration's
+  `trustedProxies` entries are CIDR ranges (a bare address still reads as
+  itself).
+- `TomRateLimits.rules` defaults to none, for limits that only filter or block.
+
 ## 1.20.0
 
 ### Added

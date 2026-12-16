@@ -237,7 +237,7 @@ void main() {
       expect(limits.rules[1].limit, 600);
       expect(limits.rules[1].pathPrefixes, ['/api']);
       expect(limits.rules[2].anonymousOnly, isFalse);
-      expect(limits.trustedProxies, {'10.0.0.2'});
+      expect(limits.trustedProxies.map((r) => r.text), ['10.0.0.2']);
       expect(limits.limiter, isA<TomMemoryRateLimiter>());
     });
 
@@ -307,7 +307,10 @@ void main() {
             '10.0.0.2',
             headers: {'x-forwarded-for': '6.6.6.6, 198.51.100.9, 10.0.0.3'},
           ),
-          trustedProxies: {'10.0.0.2', '10.0.0.3'},
+          trustedProxies: [
+            TomCidrRange.parse('10.0.0.2'),
+            TomCidrRange.parse('10.0.0.3'),
+          ],
         ),
         // 6.6.6.6 is whatever the client claimed; 198.51.100.9 is the first
         // address a trusted proxy recorded.

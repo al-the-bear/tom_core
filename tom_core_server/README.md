@@ -1,6 +1,6 @@
 # tom_core_server
 
-Published on pub.dev as [`tom_core_server` 1.20.0](https://pub.dev/packages/tom_core_server).
+Published on pub.dev as [`tom_core_server` 1.21.0](https://pub.dev/packages/tom_core_server).
 
 > **Attribution.** The Tom Framework is developed by Peter Nicolai Alexis Kyaw.
 > These packages are BSD-3-Clause licensed and published on pub.dev.
@@ -80,7 +80,9 @@ observable state, security, resources) and adds everything a service needs:
   [`multi_tenant_sample`](../tom_core_samples/multi_tenant_sample/README.md);
 - **service accounts with scoped API keys** — issued once, stored as a hash,
   rotated and revoked on every node — and **request rate limits** per user, per
-  API key or per client address, off until a deployment configures them;
+  API key or per client address, with **address filters** (CIDR deny and allow
+  lists) and **escalating address blocks** kept across restarts, all off until
+  a deployment configures them;
 - **metrics** recorded by every module — requests by route pattern, SQL
   statements and connection pools, cache lookups, rate-limit refusals and the
   scheduler's jobs — read by a **Prometheus scrape** answered ahead of
@@ -99,7 +101,7 @@ Add it from pub.dev:
 
 ```yaml
 dependencies:
-  tom_core_server: ^1.20.0
+  tom_core_server: ^1.21.0
 ```
 
 Then import the single barrel — it re-exports `tom_core_kernel` (its
@@ -189,7 +191,7 @@ added.
 | `authorization` | `TomAuthorizationCache`, `TomResourceGrant`, `TomGradedAccessControlInformation`, `TomPrincipalResourceGrant`, `TomPrincipalDelegation`, `TomDelegationResolver`, `TomResourceDataScope` | Isolate-backed authorization cache; graded per-key grants that add the middle states the kernel's granted/denied list cannot express; per-principal-per-resource roles; delegation of those roles by explicit share, out-of-office window, or revocable hand-over; and the row scope that filters an entity's rows by those grants — `read` to list, `full` to write — with no application-side resolver |
 | `item_authorization` | `TomItemAuthority`, `TomItemAuthorizationClient`, `TomItemAuthorityScopeSource` | Item authorizations kept by an external authority such as Tom UAM, for an application that keeps none of its own: checks and accessible-item lists asked through a transport-neutral port and cached until the authority's webhook or change feed names their item or subject; the user's share, change and revoke carried with the user's token; and the `resource` row scope fed from the same answers, so a list shows what the user owns and what was shared with them |
 | `tenancy` | `TomTenancy`, `TomTenant`, `TomTenantIsolation`, `TomTenantHostResolver`, `TomTenantHeaderResolver` | Multi-tenancy. A **tenant** is an isolation boundary — not an organization, which is a business unit inside a tenant. Each tenant's data lives in the shared database, a schema of its own or a database of its own, chosen per tenant and reached through one data-source routing seam; a request's tenant is its token's `tenant` claim, or before login its host or a header; `@TomTenantTable` entities are routed, filtered and checked per tenant, every other entity is a system table in the system schema. Tenant types carry migration trees of their own; the registry `tom_tenant` is the list of tenants every node reads; the start installs and checks the configured tenancy (`TomTenancyStartup`); tenants are onboarded, suspended, removed, restored, purged, moved (`moveTenant`) and backed up (`exportTenant` / `importTenant`) at runtime |
-| `ratelimit` | `TomRateLimits`, `TomRateLimitRule`, `TomRateLimitScope`, `TomMemoryRateLimiter`, `TomSqlRateLimiter`, `tomRateLimitMiddleware` | Request rate limits per signed-in user, per API key or per client address, as sliding-window counters kept per node or in a table every node shares; a request over a limit is answered `429` with `Retry-After`, an admitted one carries `RateLimit-*` headers. Nothing is limited until a deployment configures `rateLimits`; behind a proxy the client address is read from `X-Forwarded-For` only from a trusted proxy |
+| `ratelimit` | `TomRateLimits`, `TomRateLimitRule`, `TomRateLimitScope`, `TomMemoryRateLimiter`, `TomSqlRateLimiter`, `tomRateLimitMiddleware`, `TomCidrRange`, `TomAddressFilters`, `TomAddressBlocks`, `TomSqlAddressBlockStore`, `tomAddressGuardMiddleware` | Request rate limits per signed-in user, per API key or per client address, as sliding-window counters kept per node or in a table every node shares; a request over a limit is answered `429` with `Retry-After`, an admitted one carries `RateLimit-*` headers. Before anything else, CIDR deny and allow lists refuse an address, and an address over an `address` rule is blocked — 24 hours, 48, a week, then twice the one before — in a store a restart does not empty. Nothing is limited, filtered or blocked until a deployment configures `rateLimits`; behind a proxy the client address is read from `X-Forwarded-For` only from a trusted proxy range |
 | `metrics` | `tomRequestMetricsMiddleware`, `tomMetricsEndpointMiddleware`, `TomOtlpHttpTransport`, `TomOtlpMetricsExporter` | The series every module records into the kernel's `TomMetrics.registry` — requests by method, route pattern and status, SQL statements and pool usage per data source (and per tenant pool), cache hits and misses, rate-limit refusals, and the scheduler's job lag, duration, outcomes and backlog — exposed as a Prometheus scrape at `/metrics`, answered before authentication with a bearer token of its own, and pushed cumulatively to an OTLP/HTTP collector, once more on shutdown. Both are off until `metricsEndpoint` / `otlpEndpoint` are configured |
 | `tracing` | `TomOtelTracer`, `TomUntracedClient`, `TomInMemorySpanExporter`, `TomTracingException` | The OpenTelemetry tracer behind the kernel's `TomTracing` seam: the server span of every request (`<METHOD> <route>`), and the spans of SQL statements (the statement as written, never a bound value), transactions, outgoing HTTP calls, job runs and the outbox's send and delivery, carried across services in `traceparent` and through the outbox in the message's headers, sampled parent-first and exported over OTLP/HTTP to the metrics' `otlpEndpoint`. Off until `tracing` is configured, and no span is made while it is off |
 | `audit` | `TomAuditTrail`, `TomAudited`, `TomAuditRecord`, `TomAuditSink`, `TomSqlAuditSink`, `TomAuditAnchor`, `TomAuditAnchorStore`, `TomAuditAnchorPublisher` | Attributable, tamper-evident trail written at the endpoint and repository chokepoints, stored in memory, in append-only files, or in a table whose write-once guarantee is the grant it is served with — and anchors, published outside the server, that turn a wholesale rewrite or a truncation from invisible into provable |
@@ -486,7 +488,9 @@ print(issued.value); // tomk.<keyId>.<secret> — stored nowhere
 
 Rate limits are off until configured; a `rateLimits` block counts requests per
 user, per API key or per anonymous address and answers `429` with
-`Retry-After` (see [`doc/ratelimit.md`](doc/ratelimit.md)).
+`Retry-After`, refuses the address ranges it denies, and blocks an address that
+keeps exceeding its limit, longer each time (see
+[`doc/ratelimit.md`](doc/ratelimit.md)).
 
 Every call the framework makes to another service — an identity provider, the
 object store, the OTLP receiver, a webhook or gateway, a secret store — runs
@@ -508,7 +512,7 @@ See [`doc/authentication.md`](doc/authentication.md).
 ```text
                        TomServer (shelf host)
                             │
-         middleware: shutdown gate · context · metrics · request-id · auth · rate limits · logging · JSON errors
+         middleware: address guard · shutdown gate · context · metrics · request-id · auth · rate limits · logging · JSON errors
                             │
                     TomEndpointRouting
                             │
@@ -570,7 +574,7 @@ application that publishes or subscribes imports it itself. See the
 
 ## Status
 
-- **Version:** 1.20.0
+- **Version:** 1.21.0
 - **Tests:** run with `testkit :test` or `dart test`. Part of the suite is
   tagged `db` and skips unless a live database is reachable. The same suites
   run against both databases: `tool/run_db_tests.sh` brings up a throwaway

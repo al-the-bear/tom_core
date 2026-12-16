@@ -84,7 +84,8 @@ class TomGracefulShutdown {
   bool get isShuttingDown => _shutdown != null;
 
   /// A [Middleware] counting the requests in flight and refusing new ones
-  /// while draining — the outermost layer of the server's pipeline.
+  /// while draining — the outermost layer of the server's pipeline after the
+  /// address guard.
   ///
   /// A refused request is answered `503` with `Connection: close` and
   /// `Retry-After: 1`, which a client or proxy retries elsewhere. The probe

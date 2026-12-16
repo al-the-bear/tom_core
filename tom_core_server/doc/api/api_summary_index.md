@@ -975,6 +975,25 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | `defaultRateLimitTable` | constant | `tom_rate_limit`. |
 | `tomRateLimitRefusalsMetric` | constant | `tom_rate_limit_refusals` — the counter of refused requests by `rule` and `tenant`. |
 | `tomNoTenantLabel` | constant | `none` — the `tenant` label outside any tenant. |
+| `TomCidrRange` | final class | An address range in CIDR notation, IPv4 or IPv6, for the filters and the trusted proxies. |
+| `TomAddressFilters` | final class | The deny and allow lists checked before anything else; deny beats allow. |
+| `TomAddressRefusal` | enum | How an address refusal is answered: `close` or `forbidden`. |
+| `TomAddressRefusalReason` | enum | Why a request was refused by its address: `denied`, `notAllowed`, `blocked`. |
+| `TomAddressRangeException` | class | A range or address setting that cannot be used (extends `TomServerException`). |
+| `TomAddressBlocks` | class | Escalating blocks of the addresses that exceed an `address` rule; `list`, `lift`. |
+| `TomAddressBlockPolicy` | final class | How long blocks last: 24 hours, 48, a week, then twice the one before. |
+| `TomAddressBlock` | final class | One address's block record. |
+| `TomAddressBlockStore` | abstract class | Where block records are kept. |
+| `TomMemoryAddressBlockStore` | class | The blocks in this process. |
+| `TomSqlAddressBlockStore` | class | The blocks in `tom_rate_limit_block`, shared by every node and kept across a restart. |
+| `TomAddressBlockRow` | class | One block row, as the shared store reads it back. |
+| `tomAddressGuardMiddleware` | function | The outermost middleware of `TomServer`: refuses a denied or blocked address. |
+| `tomAddressInRanges` | top-level function | Whether an address lies in any of a list of ranges. |
+| `addressBlockTable` | top-level function | The `tom_rate_limit_block` declaration. |
+| `defaultAddressBlockTable` | constant | `tom_rate_limit_block`. |
+| `tomRateLimitAddressRefusalsMetric` | constant | `tom_rate_limit_address_refusals` — requests refused by their address, by `reason`. |
+| `tomRateLimitBlocksMetric` | constant | `tom_rate_limit_blocks` — addresses blocked, by `rule`. |
+| `tomRateLimitBlockLiftsMetric` | constant | `tom_rate_limit_block_lifts` — blocks lifted before they ended. |
 
 ### Resources (`lib/src/tomserver/resources/`)
 
@@ -1137,6 +1156,7 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 
 | Type | Module |
 | ---- | ------ |
+| `addressBlockTable` | Rate Limiting |
 | `And` | Object Persistence |
 | `apiKeyTable` | Authentication |
 | `applyExternalRoles` | Authentication |
@@ -1172,6 +1192,7 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | `DbCol` | Object Persistence |
 | `decisionTable` | Transactions |
 | `decisionTableDdl` | Transactions |
+| `defaultAddressBlockTable` | Rate Limiting |
 | `defaultApiKeyTable` | Authentication |
 | `defaultAuditTrailTable` | Audit |
 | `defaultBlobChunkTable` | File Storage |
@@ -1343,6 +1364,17 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | `Tom2FASubmission` | Authentication |
 | `tom2FATokenFingerprint` | Authentication |
 | `TomAccessibleItemsPage` | Item Authorization |
+| `TomAddressBlock` | Rate Limiting |
+| `TomAddressBlockPolicy` | Rate Limiting |
+| `TomAddressBlockRow` | Rate Limiting |
+| `TomAddressBlocks` | Rate Limiting |
+| `TomAddressBlockStore` | Rate Limiting |
+| `TomAddressFilters` | Rate Limiting |
+| `tomAddressGuardMiddleware` | Rate Limiting |
+| `tomAddressInRanges` | Rate Limiting |
+| `TomAddressRangeException` | Rate Limiting |
+| `TomAddressRefusal` | Rate Limiting |
+| `TomAddressRefusalReason` | Rate Limiting |
 | `TomAesGcm` | Object Persistence |
 | `TomAesKeyEncryptionKey` | Object Persistence |
 | `TomAggregate` | Object Persistence |
@@ -1476,6 +1508,7 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | `TomCanonicalDdl` | Datasources |
 | `TomChainVersion` | Database Migration |
 | `TomChartType` | Export |
+| `TomCidrRange` | Rate Limiting |
 | `TomClassScanResult` | Endpoints |
 | `TomClientAddress` | Rate Limiting |
 | `TomColumnAuthorization` | Object Persistence |
@@ -1727,6 +1760,7 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | `TomLoginException` | Authentication |
 | `TomMemory2FAEnrolmentStore` | Authentication |
 | `TomMemory2FAGraceStore` | Authentication |
+| `TomMemoryAddressBlockStore` | Rate Limiting |
 | `TomMemoryApiKeyStore` | Authentication |
 | `TomMemoryAuditAnchorStore` | Audit |
 | `TomMemoryAuditQuestionStore` | Audit Reports |
@@ -1879,6 +1913,9 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | `TomQuerySentenceCompiler` | Object Persistence |
 | `TomQuerySyntaxException` | Object Persistence |
 | `TomQuietHours` | Notifications |
+| `tomRateLimitAddressRefusalsMetric` | Rate Limiting |
+| `tomRateLimitBlockLiftsMetric` | Rate Limiting |
+| `tomRateLimitBlocksMetric` | Rate Limiting |
 | `TomRateLimitDecision` | Rate Limiting |
 | `TomRateLimiter` | Rate Limiting |
 | `TomRateLimitException` | Rate Limiting |
@@ -2027,6 +2064,7 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | `TomSoftDelete` | Object Persistence |
 | `TomSortDirection` | Object Persistence |
 | `TomSortField` | Object Persistence |
+| `TomSqlAddressBlockStore` | Rate Limiting |
 | `TomSqlApiKeyStore` | Authentication |
 | `TomSqlAuditQuestionStore` | Audit Reports |
 | `TomSqlAuditSink` | Audit |

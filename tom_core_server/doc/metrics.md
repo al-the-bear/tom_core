@@ -111,6 +111,9 @@ transaction holds it. See [datasources.md](datasources.md#the-connection-pool).
 | ------ | -------- | ---------- | ------ | ----------- |
 | `tom_cache_lookups` | `tomCacheLookupsMetric` | counter | `cache`, `result` | `TomCache` reads (`fromNameCache`, `fromTypeCache`). `result` is `hit`, `miss` or `expired` — an entry found past its deletion time, which reads as a miss. The hit rate is `hit` over the sum of the three. A read a worker isolate forwards is counted once, by the isolate that holds the cache. |
 | `tom_rate_limit_refusals` | `tomRateLimitRefusalsMetric` | counter | `rule`, `tenant` | `tomRateLimitMiddleware`, for every request a rule refused. `tenant` is the request's tenant, or `tomNoTenantLabel` (`none`) outside any. |
+| `tom_rate_limit_address_refusals` | `tomRateLimitAddressRefusalsMetric` | counter | `reason` | `tomAddressGuardMiddleware`, for every request refused by its address before anything else: `reason` is `denied`, `notAllowed` or `blocked`. |
+| `tom_rate_limit_blocks` | `tomRateLimitBlocksMetric` | counter | `rule` | `TomAddressBlocks.block`, for every address blocked: `rule` is the `address` rule it exceeded, or `operator` for a block an operator took. |
+| `tom_rate_limit_block_lifts` | `tomRateLimitBlockLiftsMetric` | counter | none | `TomAddressBlocks.lift`, for every block lifted while it was in force. |
 
 See [cache.md](cache.md) and [ratelimit.md](ratelimit.md).
 

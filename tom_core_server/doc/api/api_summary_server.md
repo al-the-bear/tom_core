@@ -57,7 +57,7 @@ the deployment in as
 itself — `TomServerSelfLogin.loginAndInstall`, which installs the
 `TomServerPrincipal` that caps every user's grants, and which aborts the start
 with no socket bound when a configured credential is refused — initialises the endpoint `Router` (via `TomEndpointRouting`), composes a
-shelf `Pipeline` — the shutdown gate (`TomGracefulShutdown.middleware`),
+shelf `Pipeline` — the address guard (`tomAddressGuardMiddleware`, the ratelimit module's), the shutdown gate (`TomGracefulShutdown.middleware`),
 `tomRequestLogInfoMiddleware` (seeds a new
 `TomRequestLogInfo` per request), the metrics module's
 `tomMetricsEndpointMiddleware` (when `metricsEndpoint` is on) and
@@ -375,7 +375,7 @@ anyone: it carries no authority, and its format leaves nothing to inject.
 ```dart
 const TomRequestIdPolicy({
   String header = tomRequestIdHeader,
-  Set<String> trustedProxies = const {},
+  List<TomCidrRange> trustedProxies = const [],
 })
 ```
 
@@ -384,7 +384,7 @@ const TomRequestIdPolicy({
 | Property | Type | Description |
 | -------- | ---- | ----------- |
 | `header` | `String` | The request-id header: echoed on every response, and believed from a trusted proxy (final). |
-| `trustedProxies` | `Set<String>` | The addresses of the proxies whose request-id header is believed — the socket peer, compared as its address text (`10.0.0.2`, `::1`) (final). |
+| `trustedProxies` | `List<TomCidrRange>` | The address ranges of the proxies whose request-id header is believed — the socket peer lying in one of them (`10.0.0.2`, `10.0.0.0/8`, `::1`) (final). |
 
 #### Static Properties
 
@@ -397,13 +397,13 @@ const TomRequestIdPolicy({
 
 | Method | Signature | Description |
 | ------ | --------- | ----------- |
-| `configure` | `static void configure(Object? config)` | Sets `current` from the `requestIds` map — `header` (optional, default `X-Request-Id`; letters, digits and `-`) and `trustedProxies` (optional, a list of IP addresses; none by default). Throws `server.request_ids.config.invalid` for a value that is not a map, an unknown key, a `header` that is not a header name or an entry that is not an IP address, before anything is applied. |
+| `configure` | `static void configure(Object? config)` | Sets `current` from the `requestIds` map — `header` (optional, default `X-Request-Id`; letters, digits and `-`) and `trustedProxies` (optional, a list of IP addresses or CIDR ranges; none by default). Throws `server.request_ids.config.invalid` for a value that is not a map, an unknown key, a `header` that is not a header name or an entry that is not an IP address or range, before anything is applied. |
 
 #### Methods
 
 | Method | Signature | Description |
 | ------ | --------- | ----------- |
-| `resolve` | `TomRequestId resolve(Request request, TomTraceContext trace)` | The id `request` runs under, given the `trace` it is served in: the trimmed `header` value when the socket peer (`TomClientAddress.connectionInfoKey`) is one of `trustedProxies` and `TomRequestId.tryOf` accepts it, else `TomRequestId.of(trace.traceId)`. |
+| `resolve` | `TomRequestId resolve(Request request, TomTraceContext trace)` | The id `request` runs under, given the `trace` it is served in: the trimmed `header` value when the socket peer (`TomClientAddress.connectionInfoKey`) lies in one of `trustedProxies` and `TomRequestId.tryOf` accepts it, else `TomRequestId.of(trace.traceId)`. |
 
 ### TomRequestIdException
 
