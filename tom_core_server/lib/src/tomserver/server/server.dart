@@ -8,6 +8,7 @@ import 'package:shelf_router/shelf_router.dart';
 import 'package:tom_core_kernel/tom_core_kernel.dart';
 import 'package:tom_core_kernel/tom_core_kernel_io.dart';
 import '../authentication/api_keys.dart';
+import '../authentication/key_signed_requests.dart';
 import '../authentication/jwt_signing.dart';
 import '../authentication/password_peppers.dart';
 import '../authentication/server_self_login.dart';
@@ -498,6 +499,28 @@ Middleware tomDefaultAuthenticationMiddleware(
           }
         }
       }
+      // A request signed with a device key (TomKeySignedRequests), read only
+      // when installed and nothing else authenticated the request. Its body
+      // is read for the signature and handed on as read.
+      String? signedTenant;
+      final signedRequests = TomKeySignedRequests.current;
+      if (signedRequests != null &&
+          outcome == TomCredentialOutcome.noCredentials &&
+          !fromCookie &&
+          apiKey == null &&
+          request.headers.containsKey(TomKeySignedRequests.header)) {
+        final body = await request.read().fold<List<int>>(
+          <int>[],
+          (all, chunk) => all..addAll(chunk),
+        );
+        request = request.change(body: body);
+        newRequest = newRequest.change(body: body);
+        final key = await signedRequests.authenticate(request, body);
+        if (key != null) {
+          principal = key.tenantedPrincipal;
+          signedTenant = principal.tenant;
+        }
+      }
       // Mutual TLS: a listed client certificate names a service principal. It
       // is the request's principal when nothing else authenticated it, and
       // the only one accepted on a path reserved for services.
@@ -528,7 +551,7 @@ Middleware tomDefaultAuthenticationMiddleware(
       final tenancy = TomTenancy.current;
       String? tenant;
       if (tenancy != null) {
-        final claim = clientToken?.payload?['tenant'];
+        final claim = clientToken?.payload?['tenant'] ?? signedTenant;
         final resolution = tenancy.resolveRequest(
           request,
           claim: claim is String ? claim : null,

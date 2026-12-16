@@ -70,6 +70,17 @@ they are held to.
   - [TomPasskeyChallengeStore](#tompasskeychallengestore)
   - [TomMemoryPasskeyChallengeStore](#tommemorypasskeychallengestore)
   - [TomPasskeyAuthenticationService](#tompasskeyauthenticationservice)
+  - [TomDeviceKey](#tomdevicekey)
+  - [TomDeviceKeyDirectory](#tomdevicekeydirectory)
+  - [TomMemoryDeviceKeyDirectory](#tommemorydevicekeydirectory)
+  - [TomKeyChallengeStore](#tomkeychallengestore)
+  - [TomMemoryKeyChallengeStore](#tommemorykeychallengestore)
+  - [TomSqlKeyChallengeStore](#tomsqlkeychallengestore)
+  - [TomKeyChallengeCredential](#tomkeychallengecredential)
+  - [TomKeyChallenge](#tomkeychallenge)
+  - [TomKeyChallengeAuthentication](#tomkeychallengeauthentication)
+  - [TomKeyChallengeAuthenticationService](#tomkeychallengeauthenticationservice)
+  - [TomKeySignedRequests](#tomkeysignedrequests)
   - [TomPasswordPepperConfiguration](#tompasswordpepperconfiguration)
   - [TomAuthenticationInfo](#tomauthenticationinfo)
   - [TomDummyAuthenticationService](#tomdummyauthenticationservice)
@@ -191,6 +202,9 @@ Sources: `lib/src/tomserver/authentication/authentication_server.dart`,
 `lib/src/tomserver/authentication/two_factor_webauthn.dart`,
 `lib/src/tomserver/authentication/webauthn_software_authenticator.dart`,
 `lib/src/tomserver/authentication/passkey_sign_in.dart`,
+`lib/src/tomserver/authentication/key_challenge_sign_in.dart`,
+`lib/src/tomserver/authentication/key_challenge_sql.dart`,
+`lib/src/tomserver/authentication/key_signed_requests.dart`,
 `lib/src/tomserver/authentication/password_peppers.dart`,
 `lib/src/tomserver/authentication/server_self_login.dart`,
 `lib/src/tomserver/authentication/sign_in_organization.dart`,
@@ -297,6 +311,18 @@ verification required and asks the deployment's `TomExternalIdentityDirectory`
 for the account. The login completes without a second-factor challenge
 (`TomAuthenticationInfo.secondFactorSatisfied`).
 
+Devices sign in with their own keys (`TomKeyChallengeAuthentication`):
+`beginKeyChallenge` issues a single-use challenge for a key id, recorded in a
+`TomKeyChallengeStore` (in memory, or `TomSqlKeyChallengeStore` over
+`tom_key_challenge`); the device signs it and `authenticateKeyChallenge` hands
+the `TomKeyChallengeCredential` to a `TomKeyChallengeAuthenticationService`,
+which spends the challenge, asks the application's `TomDeviceKeyDirectory` for
+the `TomDeviceKey`, refuses an unknown or revoked one, verifies the signature
+with tom_crypto's `TomSignatures` (Ed25519 built in; ML-DSA-65 and the
+composite from package `tom_core_pqc`) and completes the login with the key's
+tenant. `TomKeySignedRequests`, off until installed, accepts a request signed
+with such a key instead of a session.
+
 Four mechanisms ship. `TomWebAuthn2FAService` (passkeys) verifies a signature
 by a key that never leaves the user's authenticator, against the origin the
 browser reports — see its entry below. `TomTotp2FAService` (RFC 6238
@@ -323,7 +349,7 @@ deployment skips this silently; a configured one that fails raises
 
 Every token is signed and verified through `TomJwtSigning.current`, which
 `installJwtSigning` builds from the server configuration at boot: the
-`TomJwtAlgorithm` (RS256 by default, ES256 or HS256), the `TomJwtSigningKey`
+`TomJwtAlgorithm` (RS256 by default, ES256, EdDSA or HS256), the `TomJwtSigningKey`
 tokens are signed with, every `TomJwtKey` a token may be verified with, and the
 issuer and audience every token carries. An asymmetric key's id (`kid`) is the
 RFC 7638 thumbprint of its public JWK, so every server derives the same id from
@@ -490,6 +516,19 @@ TomPasskeyChallengeStore  (abstract)
 
 TomAuthenticationService  (abstract)
     └── TomPasskeyAuthenticationService  (implements, wraps a delegate)
+
+TomDeviceKey  (value, a key the application's directory answers)
+TomDeviceKeyDirectory  (abstract, the application's)
+    └── TomMemoryDeviceKeyDirectory  (implements, a map)
+TomKeyChallengeStore  (abstract)
+    ├── TomMemoryKeyChallengeStore  (implements, per-process, the default)
+    └── TomSqlKeyChallengeStore     (implements, over tom_key_challenge)
+TomKeyChallengeCredential  (value, the credential of a device-key login)
+TomKeyChallenge  (value, an issued challenge)
+TomKeyChallengeAuthentication  (abstract final, static)
+TomAuthenticationService  (abstract)
+    └── TomKeyChallengeAuthenticationService  (implements, wraps a delegate)
+TomKeySignedRequests  (installed process-wide)
 
 TomPasswordPepperConfiguration  (abstract final, static)
 
@@ -2241,6 +2280,318 @@ const TomPasskeyAuthenticationService({
 | ------ | --------- | ----------- |
 | `authenticateUser` | `Future<TomAuthenticationInfo> authenticateUser(TomAuthenticationData authData)` | *(override)* |
 
+### TomDeviceKey
+
+One device key, as the application's `TomDeviceKeyDirectory` answers it.
+
+#### Constructors
+
+```dart
+TomDeviceKey({
+  required String keyId,
+  required Uint8List publicKey,
+  required String algorithm,
+  required TomPrincipal principal,
+  TomAccessControlDefinition? acd,
+  String? tenant,
+  bool revoked = false,
+})
+```
+
+#### Properties
+
+| Property | Type | Description |
+| -------- | ---- | ----------- |
+| `keyId` | `String` | The key's id, as the device names it (final). |
+| `publicKey` | `Uint8List` | The public key, raw, in the algorithm's encoding (final). |
+| `algorithm` | `String` | The algorithm's name in tom_crypto's `TomSignatures`, e.g. `ed25519` (final). |
+| `principal` | `TomPrincipal` | Who the key signs in as; an authenticated principal (final). |
+| `acd` | `TomAccessControlDefinition` | The principal's access-control definition; empty when not given (final). |
+| `tenant` | `String?` | The tenant the principal belongs to (final). |
+| `revoked` | `bool` | Whether the key is revoked: known, never accepted (final). |
+| `tenantedPrincipal` | `TomPrincipal` | *(getter)* `principal` with `tenant` set when it names none. |
+
+#### Methods
+
+| Method | Signature | Description |
+| ------ | --------- | ----------- |
+| `toString` | `String toString()` | *(override)* |
+
+### TomDeviceKeyDirectory
+
+Which device keys exist; implemented by the application.
+
+- **Abstract**
+
+#### Methods
+
+| Method | Signature | Description |
+| ------ | --------- | ----------- |
+| `lookup` | `Future<TomDeviceKey?> lookup(String keyId)` | The key with id `keyId`, or `null`. |
+
+### TomMemoryDeviceKeyDirectory
+
+A `TomDeviceKeyDirectory` over a map, for tests and small deployments.
+
+- **Implements:** `TomDeviceKeyDirectory`
+
+#### Methods
+
+| Method | Signature | Description |
+| ------ | --------- | ----------- |
+| `add` | `void add(TomDeviceKey key)` | Adds or replaces `key`. |
+| `remove` | `void remove(String keyId)` | Removes the key with id `keyId`. |
+| `lookup` | `Future<TomDeviceKey?> lookup(String keyId)` | *(override)* |
+
+### TomKeyChallengeStore
+
+The challenges issued and not yet spent, and the nonces of signed requests
+already seen. `resolve()` falls back to `TomMemoryKeyChallengeStore.shared`; a
+cluster installs `TomSqlKeyChallengeStore` as a bean.
+
+- **Abstract**
+
+#### Static Methods
+
+| Method | Signature | Description |
+| ------ | --------- | ----------- |
+| `resolve` | `static TomKeyChallengeStore resolve()` | The installed bean, or the process-wide default. |
+
+#### Methods
+
+| Method | Signature | Description |
+| ------ | --------- | ----------- |
+| `issue` | `Future<void> issue(String challenge, String keyId, DateTime notAfter)` | Records `challenge` as issued for `keyId`, answerable until `notAfter`. |
+| `spend` | `Future<bool> spend(String challenge, String keyId)` | Removes `challenge` and answers whether it was issued for `keyId` and is still answerable — one call, so two answers cannot both be first. |
+| `claimNonce` | `Future<bool> claimNonce(String nonce, String keyId, DateTime notAfter)` | Records `nonce` as seen for `keyId` until `notAfter`; whether it was new. |
+
+### TomMemoryKeyChallengeStore
+
+The default challenge store: maps in this process, pruned of lapsed entries.
+**Per process.**
+
+- **Implements:** `TomKeyChallengeStore`
+
+#### Static Members
+
+| Member | Type | Description |
+| ------ | ---- | ----------- |
+| `shared` | `TomMemoryKeyChallengeStore` | The instance `TomKeyChallengeStore.resolve()` falls back to. |
+
+#### Properties
+
+| Property | Type | Description |
+| -------- | ---- | ----------- |
+| `size` | `int` | *(getter)* How many challenges and nonces are held. Test support. |
+
+#### Methods
+
+| Method | Signature | Description |
+| ------ | --------- | ----------- |
+| `issue` | `Future<void> issue(String challenge, String keyId, DateTime notAfter)` | *(override)* |
+| `spend` | `Future<bool> spend(String challenge, String keyId)` | *(override)* |
+| `claimNonce` | `Future<bool> claimNonce(String nonce, String keyId, DateTime notAfter)` | *(override)* |
+| `clear` | `void clear()` | Discards everything. Test support. |
+
+### TomSqlKeyChallengeStore
+
+The shared challenge store: one row per challenge and per nonce in the system
+table `tom_key_challenge`, so a challenge issued by one node is spent on
+another and a nonce seen by one is refused by all. A challenge is spent by one
+`DELETE`; a nonce is claimed by an insert that ignores a conflict, and a lapsed
+one again by one conditional `UPDATE`. Every hundredth write sweeps the lapsed
+rows.
+
+- **Implements:** `TomKeyChallengeStore`
+
+#### Constructors
+
+```dart
+TomSqlKeyChallengeStore(
+  TomDataSource datasource, {
+  String table = defaultKeyChallengeTable,
+  bool createSchema = true,
+})
+```
+
+#### Properties
+
+| Property | Type | Description |
+| -------- | ---- | ----------- |
+| `datasource` | `TomDataSource` | The data source the challenges live in — its system data source (final). |
+| `table` | `String` | The challenge table's name (final). |
+| `createSchema` | `bool` | Whether the store creates its table on first use (final). |
+
+#### Methods
+
+| Method | Signature | Description |
+| ------ | --------- | ----------- |
+| `ensureSchema` | `Future<void> ensureSchema()` | Creates the table when `createSchema` asks for it; once per store. |
+| `issue` | `Future<void> issue(String challenge, String keyId, DateTime notAfter)` | *(override)* |
+| `spend` | `Future<bool> spend(String challenge, String keyId)` | *(override)* |
+| `claimNonce` | `Future<bool> claimNonce(String nonce, String keyId, DateTime notAfter)` | *(override)* |
+| `expire` | `Future<int> expire()` | Deletes the lapsed challenges and nonces; answers how many. |
+| `deleteAll` | `Future<void> deleteAll()` | Deletes every row. Test support. |
+
+### TomKeyChallengeCredential
+
+A device's answer to a challenge, as the credential of a login
+(`TomAuthenticationData.key`).
+
+#### Constructors
+
+```dart
+const TomKeyChallengeCredential({
+  required String keyId,
+  required String challenge,
+  required String signature,
+})
+```
+
+#### Properties
+
+| Property | Type | Description |
+| -------- | ---- | ----------- |
+| `keyId` | `String` | The key's id (final). |
+| `challenge` | `String` | The challenge the device answers (final). |
+| `signature` | `String` | The signature, base64url (final). |
+
+#### Methods
+
+| Method | Signature | Description |
+| ------ | --------- | ----------- |
+| `toSubmission` | `String toSubmission()` | The answer as one JSON text, what a client sends in `TomAuthenticationMessage.password`. |
+| `fromSubmission` | `static TomKeyChallengeCredential? fromSubmission(String? submission)` | The answer in `submission`, or `null` when it is not one. |
+| `toString` | `String toString()` | *(override)* Names the key only. |
+
+### TomKeyChallenge
+
+A challenge issued for a key.
+
+#### Constructors
+
+```dart
+const TomKeyChallenge({
+  required String keyId,
+  required String challenge,
+  required DateTime expiresAt,
+})
+```
+
+#### Properties
+
+| Property | Type | Description |
+| -------- | ---- | ----------- |
+| `keyId` | `String` | The key the challenge is for (final). |
+| `challenge` | `String` | The challenge, base64url (final). |
+| `expiresAt` | `DateTime` | When it stops being answerable (final). |
+| `message` | `Uint8List` | *(getter)* The bytes the device signs (`TomKeyChallengeAuthentication.messageOf`). |
+
+#### Methods
+
+| Method | Signature | Description |
+| ------ | --------- | ----------- |
+| `toJson` | `Map<String, Object?> toJson()` | `keyId`, `challenge` and `expiresAt` (ISO 8601, UTC), for a client. |
+
+### TomKeyChallengeAuthentication
+
+Issues device-key challenges and verifies the answers. Not constructible.
+
+#### Static Properties
+
+| Property | Type | Description |
+| -------- | ---- | ----------- |
+| `globalSettingChallengeValidity` | `Duration` | How long a challenge stays answerable. Defaults to 2 minutes. |
+| `challengeLabel` | `String` | `'tom-key-challenge-v1'` — the domain label of the signed text. |
+| `maxKeyIdLength` | `int` | `191` — the longest key id accepted. |
+
+#### Static Methods
+
+| Method | Signature | Description |
+| ------ | --------- | ----------- |
+| `beginChallenge` | `static Future<TomKeyChallenge> beginChallenge(String keyId)` | A fresh 32-byte challenge for `keyId`, recorded in the `TomKeyChallengeStore`; issued for any key id. `login.error.device-key.invalid-key-id` for an empty or overlong one. |
+| `messageOf` | `static Uint8List messageOf(String keyId, String challenge)` | `tom-key-challenge-v1\n<keyId>\n<challenge>`, UTF-8 — what the device signs. |
+| `verify` | `static Future<TomDeviceKey> verify(TomKeyChallengeCredential credential, TomDeviceKeyDirectory directory)` | The key the answer is signed with, verified: the challenge spent, the key known and not revoked, the signature valid under its algorithm. `login.error.device-key.invalid` for every refusal. |
+| `decodeBase64Url` | `static Uint8List? decodeBase64Url(String text)` | `text` decoded as base64url, padded or not; `null` when it is not. |
+| `refused` | `static TomLoginException refused(String why)` | The one refusal, `login.error.device-key.invalid`, with `why` logged. |
+
+### TomKeyChallengeAuthenticationService
+
+A `TomAuthenticationService` that signs in with a `TomKeyChallengeCredential`
+and hands every other credential to `delegate`.
+
+- **Implements:** `TomAuthenticationService`
+
+#### Constructors
+
+```dart
+const TomKeyChallengeAuthenticationService({
+  required TomDeviceKeyDirectory directory,
+  TomAuthenticationService? delegate,
+  bool satisfiesSecondFactor = false,
+})
+```
+
+#### Properties
+
+| Property | Type | Description |
+| -------- | ---- | ----------- |
+| `directory` | `TomDeviceKeyDirectory` | The application's device keys (final). |
+| `delegate` | `TomAuthenticationService?` | The service for every other credential; `null` makes device keys the only way in (final). |
+| `satisfiesSecondFactor` | `bool` | Whether a verified device key also satisfies the second factor; `false`: the 2FA policy decides (final). |
+
+#### Methods
+
+| Method | Signature | Description |
+| ------ | --------- | ----------- |
+| `authenticateUser` | `Future<TomAuthenticationInfo> authenticateUser(TomAuthenticationData authData)` | *(override)* Verifies a device key's answer (`TomKeyChallengeAuthentication.verify`) and answers its principal, in its tenant; any other credential goes to `delegate`, or is refused with `login.error.device-key.credential-not-supported`. |
+
+### TomKeySignedRequests
+
+Requests signed with a device key, for clients without a session; read by
+`tomDefaultAuthenticationMiddleware` for a request with no other credential,
+once installed.
+
+#### Constructors
+
+```dart
+TomKeySignedRequests({
+  required TomDeviceKeyDirectory directory,
+  Duration maxSkew = const Duration(minutes: 5),
+})
+```
+
+#### Static Members
+
+| Member | Type | Description |
+| ------ | ---- | ----------- |
+| `header` | `String` | `'x-tom-key-signature'` — the request header carrying the signature. |
+| `requestLabel` | `String` | `'tom-key-request-v1'` — the domain label of the signed text. |
+| `current` | `TomKeySignedRequests?` | *(getter)* The installed check, or `null`: signed requests are not read. |
+
+#### Properties
+
+| Property | Type | Description |
+| -------- | ---- | ----------- |
+| `directory` | `TomDeviceKeyDirectory` | The application's device keys (final). |
+| `maxSkew` | `Duration` | How far a request's time may be from the server's, either way (final). |
+
+#### Static Methods
+
+| Method | Signature | Description |
+| ------ | --------- | ----------- |
+| `install` | `static void install(TomKeySignedRequests check)` | Installs `check`. |
+| `reset` | `static void reset()` | Removes the installed check. |
+| `messageOf` | `static Uint8List messageOf({required String keyId, required String method, required String pathAndQuery, required String time, required String nonce, required List<int> body})` | The text a client signs: the domain label, the key id, the method upper case, the path with its query, the time, the nonce and the base64url SHA-256 of the body, one per line. |
+| `headerOf` | `static String headerOf({required String keyId, required String time, required String nonce, required String signature})` | `keyId=…;time=…;nonce=…;signature=…`. |
+| `pathAndQueryOf` | `static String pathAndQueryOf(Request request)` | The path with its query of `request`, as the client signed it. |
+
+#### Methods
+
+| Method | Signature | Description |
+| ------ | --------- | ----------- |
+| `authenticate` | `Future<TomDeviceKey?> authenticate(Request request, List<int> body)` | The key that signed `request`, or `null` when it carries no signature or the signature is refused — malformed, outside the time window, unknown or revoked key, not verifying, or a nonce used before (logged). |
+
 ### TomPasswordPepperConfiguration
 
 Installs tom_crypto's `TomPasswordPeppers` from the server configuration:
@@ -2354,6 +2705,8 @@ The implicit default constructor.
 | `authenticateExternal` | `Future<TomAuthenticationResult> authenticateExternal(TomAuthenticationMessage m, Object credential)` | Authenticates a login whose credential was established by an external identity provider, and completes it exactly as a password login does. `credential` travels in `TomAuthenticationData.key` — the slot a password would occupy — and is verified by `globalSettingUserAuthenticationService`, which a deployment offering external identity wraps in a `TomOAuthAuthenticationService`. Adds no second way to authenticate: the 2FA policy, the enrolment offer, the stored-timezone resolution and the claim set all come from the same continuation `authenticateUser` reaches, so this method raises no error keys of its own. |
 | `authenticateRecoveryCode` | `Future<TomAuthenticationResult> authenticateRecoveryCode(TomAuthenticationMessage m, {TomClientJwtToken? challengeToken})` | Answers a pending challenge with a recovery code (`TomRecoveryCodes`) instead of the challenged factor, the code in `m.password`. Everything else is `authenticatePass2`'s — one answer per token, a wrong code spends an attempt and re-issues the token, an accepted code completes the login and is used up. |
 | `beginPasskeySignIn` | `Future<TomWebAuthnRequestOptions> beginPasskeySignIn()` | `TomPasskeySignIn.beginSignIn`: the request options of a passkey sign-in without a username. |
+| `beginKeyChallenge` | `Future<TomKeyChallenge> beginKeyChallenge(String keyId)` | `TomKeyChallengeAuthentication.beginChallenge`: a single-use challenge for the device key `keyId`. |
+| `authenticateKeyChallenge` | `Future<TomAuthenticationResult> authenticateKeyChallenge(TomAuthenticationMessage m)` | Signs in with a device's answer (in `m.password`, `TomKeyChallengeCredential.toSubmission`), handed through `authenticateExternal`; a malformed answer is `login.error.device-key.invalid`. |
 | `authenticatePasskey` | `Future<TomAuthenticationResult> authenticatePasskey(TomAuthenticationMessage m)` | Signs in with the passkey's answer (in `m.password`, submission form), handed as a `TomPasskeyCredential` through `authenticateExternal`; no username needed. A passkey verified with user verification completes without a challenge. |
 | `beginTwoFactorEnrolment` | `Future<TomAuthenticationResult> beginTwoFactorEnrolment(TomAuthenticationMessage m, {TomClientJwtToken? enrolmentToken})` | Enrolment pass 1: begins setting up the mechanism the user chose. The mechanism key travels in `m.password`; the offer is recovered from the interim token the client presents as its bearer (`enrolmentToken` overrides that lookup for tests running without a request zone). Returns an interim token whose public claims carry the mechanism's `Tom2FAEnrolmentOffer.clientData` — for TOTP the secret and the `otpauth://` URI to scan — and whose encrypted section carries the whole offer. Refuses a mechanism absent from the offer this token was issued with, failing on `login.error.2fa.enrolment-not-offered` or `.unsupported-mechanism`. |
 | `completeTwoFactorEnrolment` | `Future<TomAuthenticationResult> completeTwoFactorEnrolment(TomAuthenticationMessage m, {TomClientJwtToken? enrolmentToken})` | Enrolment pass 2: confirms the offer and completes the login. The typed confirmation travels in `m.password`. On success the factor is written to the `Tom2FAEnrolmentStore` and the full token pair is issued immediately, with no further challenge. A wrong code stores nothing and re-issues the same offer with one attempt spent, exactly as `authenticatePass2` does, until `Tom2FAEnrolmentOffer.attemptsAllowed` is exhausted. Fails on `login.error.2fa.enrolment-offer-invalid` / `.enrolment-expired` / `.enrolment-attempts-exhausted` / `.unsupported-mechanism` / `.enrolment-unavailable`. |
@@ -4032,13 +4385,14 @@ The token signing algorithms a deployment may configure.
 | ----- | ------- |
 | `rs256` | RSA PKCS#1 v1.5 with SHA-256 — the default, verified by every JWT library and gateway. |
 | `es256` | ECDSA over P-256 with SHA-256 — smaller keys and signatures. |
+| `eddsa` | EdDSA over Ed25519 (RFC 8037) — the smallest keys and signatures, deterministic; published as an `OKP` key. |
 | `hs256` | HMAC with SHA-256 — one shared secret signs and verifies; for a single service, and never published. |
 
 #### Properties
 
 | Property | Type | Description |
 | -------- | ---- | ----------- |
-| `jwtName` | `String` | The name in a token's `alg` header: `RS256`, `ES256`, `HS256`. |
+| `jwtName` | `String` | The name in a token's `alg` header: `RS256`, `ES256`, `EdDSA`, `HS256`. |
 | `isAsymmetric` | `bool` | Whether signing and verifying use different keys. |
 | `algorithm` | `jwt.JWTAlgorithm` | The `dart_jsonwebtoken` algorithm. |
 
@@ -4046,7 +4400,7 @@ The token signing algorithms a deployment may configure.
 
 | Method | Signature | Description |
 | ------ | --------- | ----------- |
-| `parse` | `static TomJwtAlgorithm parse(String name)` | The algorithm named `name` (`RS256`, `ES256`, `HS256`; any case). Throws `jwt.keys.unknown_algorithm` for any other name. |
+| `parse` | `static TomJwtAlgorithm parse(String name)` | The algorithm named `name` (`RS256`, `ES256`, `EdDSA`, `HS256`; any case). Throws `jwt.keys.unknown_algorithm` for any other name. |
 
 ### TomJwtKey
 
@@ -4087,12 +4441,14 @@ A signing key and the public key it publishes.
 ```dart
 factory TomJwtSigningKey.privatePem(String pem, TomJwtAlgorithm algorithm, {String source = 'PEM'})
 factory TomJwtSigningKey.rsa(jwt.RSAPrivateKey private)
+factory TomJwtSigningKey.ed25519(jwt.EdDSAPrivateKey private)
 ```
 
 `privatePem` reads a PKCS#8 private key — RSA for RS256, EC on the named curve
-P-256 for ES256 — derives its public half, and throws
+P-256 for ES256, Ed25519 for EdDSA — derives its public half, and throws
 `jwt.keys.unreadable_key_file`, naming `source`, when `pem` holds no key of the
-algorithm's kind. `rsa` wraps an RSA private key already parsed.
+algorithm's kind. `rsa` wraps an RSA private key already parsed, `ed25519` an
+Ed25519 one.
 
 #### Properties
 
@@ -5274,6 +5630,8 @@ TomSessionCookieException(
 | Name | Type | Description |
 | ---- | ---- | ----------- |
 | `defaultOAuthStateTable` | `String` | `'tom_oauth_state'` — the pending-authorization table's default name |
+| `defaultKeyChallengeTable` | `String` | `'tom_key_challenge'` — the device-key challenge table's default name |
+| `keyChallengeTable(String table)` | `TomFrameworkTable` | The challenge table's declaration — `kind` (`VARCHAR(16)`), `key_id` and `token` (`VARCHAR(191)`), `not_after` (`DATETIME(6)`), primary key `(kind, key_id, token)` and a key on `not_after` |
 | `oauthStateTable(String table)` | `TomFrameworkTable` | The table's single column declaration; everything else — the DDL, the `SELECT` column lists, the `INSERT` — is derived from it |
 | `oauthStateTableDdl(String table)` | `String` | That declaration rendered as `CREATE TABLE IF NOT EXISTS`, for a start-up sequence that provisions without the store |
 | `defaultScimResourceTable` | `String` | `'tom_scim_resource'` — the SCIM resource table's default name |

@@ -6,6 +6,7 @@ import '../little_things/server_exception.dart';
 import '../preferences/user_preferences_service.dart';
 import 'jwt_keys.dart';
 import 'sign_in_organization.dart';
+import 'key_challenge_sign_in.dart';
 import 'passkey_sign_in.dart';
 import 'two_factor.dart';
 import 'two_factor_attempts.dart';
@@ -568,6 +569,34 @@ class TomAuthenticationServer {
   Future<TomAuthenticationResult> authenticatePasskey(
     TomAuthenticationMessage m,
   ) => authenticateExternal(m, TomPasskeyCredential(m.password));
+
+  /// A fresh single-use challenge for the device key [keyId]
+  /// ([TomKeyChallengeAuthentication.beginChallenge]). The device signs
+  /// [TomKeyChallenge.message] and answers through [authenticateKeyChallenge].
+  Future<TomKeyChallenge> beginKeyChallenge(String keyId) =>
+      TomKeyChallengeAuthentication.beginChallenge(keyId);
+
+  /// Signs in with a device's answer to [beginKeyChallenge].
+  ///
+  /// The answer travels in [TomAuthenticationMessage.password] in its
+  /// submission form ([TomKeyChallengeCredential.toSubmission]); the username
+  /// is not needed, the key names its principal. It is handed to the configured
+  /// service as a [TomKeyChallengeCredential] through [authenticateExternal],
+  /// so a deployment that signs devices in installs a
+  /// [TomKeyChallengeAuthenticationService]. A malformed answer is refused
+  /// with `login.error.device-key.invalid`.
+  Future<TomAuthenticationResult> authenticateKeyChallenge(
+    TomAuthenticationMessage m,
+  ) async {
+    final credential = TomKeyChallengeCredential.fromSubmission(m.password);
+    if (credential == null) {
+      return _failedResult(
+        TomKeyChallengeAuthentication.refused('the answer is malformed'),
+        StackTrace.current,
+      );
+    }
+    return authenticateExternal(m, credential);
+  }
 
   /// Everything that happens *after* a credential has been verified: the 2FA
   /// policy decision, the challenge-or-enrolment branch, and token issuance.

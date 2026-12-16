@@ -1,12 +1,14 @@
 /// Asymmetric token signing, key rotation, and the published key set.
 ///
 /// The key files under `test/fixtures/jwt/` were generated with openssl for
-/// this suite: two RSA keys (a rotation needs two) and one P-256 key. They sign
+/// this suite: two RSA keys (a rotation needs two), one P-256 key and one
+/// Ed25519 key. They sign
 /// nothing outside these tests.
 library;
 
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:dart_jsonwebtoken/dart_jsonwebtoken.dart' as jwt;
 import 'package:jose/jose.dart' as jose;
@@ -58,6 +60,7 @@ void main() {
       for (final (name, algorithm) in [
         ('rsa_a', TomJwtAlgorithm.rs256),
         ('ec', TomJwtAlgorithm.es256),
+        ('ed25519', TomJwtAlgorithm.eddsa),
       ]) {
         final signing = TomJwtSigningKey.privatePem(
           _pem('${name}_private.pem'),
@@ -129,6 +132,8 @@ void main() {
         ),
       );
       expect(TomJwtAlgorithm.parse('es256'), TomJwtAlgorithm.es256);
+      expect(TomJwtAlgorithm.parse('eddsa'), TomJwtAlgorithm.eddsa);
+      expect(TomJwtAlgorithm.parse('EdDSA'), TomJwtAlgorithm.eddsa);
     });
   });
 
@@ -152,6 +157,46 @@ void main() {
       final token = _mint();
       expect(jwt.JWT.decode(token).header?['alg'], 'ES256');
       expect(verifyBearerToken(token), isNotNull);
+    });
+
+    test('EdDSA signs and verifies; a changed token is refused', () {
+      installJwtSigning(
+        _JwtConfig()
+          ..jwtAlgorithm = 'EdDSA'
+          ..jwtSigningKeyFile = _file('ed25519_private.pem'),
+      );
+      final token = _mint();
+      final header = jwt.JWT.decode(token).header!;
+      expect(header['alg'], 'EdDSA');
+      expect(header['kid'], TomJwtSigning.current.signingKeyId);
+      expect(verifyBearerToken(token)?.payload?['username'], 'alice');
+      final parts = token.split('.');
+      final forged =
+          '${parts[0]}.${base64Url.encode(utf8.encode('{"username":"mallory"}')).replaceAll('=', '')}.${parts[2]}';
+      expect(verifyBearerToken(forged), isNull);
+    });
+
+    test('an EdDSA key verifies with only its public half', () {
+      installJwtSigning(
+        _JwtConfig()
+          ..jwtAlgorithm = 'EdDSA'
+          ..jwtSigningKeyFile = _file('ed25519_private.pem'),
+      );
+      final token = _mint();
+      installJwtSigning(
+        _JwtConfig()
+          ..jwtAlgorithm = 'EdDSA'
+          ..jwtVerificationKeyFiles = _file('ed25519_public.pem'),
+      );
+      expect(TomJwtSigning.current.canSign, isFalse);
+      expect(verifyBearerToken(token), isNotNull);
+    });
+
+    test('EdDSA with no key file is refused even in development', () {
+      expect(
+        () => installJwtSigning(_JwtConfig()..jwtAlgorithm = 'EdDSA'),
+        throwsA(isA<TomSigningKeyException>()),
+      );
     });
 
     test('ES256 with no key file is refused even in development', () {
@@ -338,6 +383,43 @@ void main() {
       expect(key['use'], 'sig');
       expect(key['kid'], TomJwtSigning.current.signingKeyId);
       expect(key.containsKey('d'), isFalse, reason: 'never the private part');
+    });
+
+    test('an EdDSA deployment publishes its OKP key', () async {
+      installJwtSigning(
+        _JwtConfig()
+          ..jwtAlgorithm = 'EdDSA'
+          ..jwtSigningKeyFile = _file('ed25519_private.pem'),
+      );
+      final set =
+          jsonDecode(await (await TomJwksServer().jwks()).readAsString())
+              as Map;
+      final key = (set['keys'] as List).single as Map;
+      expect(key['kty'], 'OKP');
+      expect(key['crv'], 'Ed25519');
+      expect(key['alg'], 'EdDSA');
+      expect(key['x'], isA<String>());
+      expect(key.containsKey('d'), isFalse, reason: 'never the private part');
+      expect(
+        key['kid'],
+        TomJwtKey.thumbprint({'crv': 'Ed25519', 'kty': 'OKP', 'x': key['x']}),
+        reason: 'the RFC 7638 thumbprint of an OKP key',
+      );
+      expect(key['kid'], TomJwtSigning.current.signingKeyId);
+
+      // The published key alone verifies a token's signature, as RFC 8037
+      // defines it: Ed25519 over the token's signing input. (package:jose,
+      // which the next test uses, reads no OKP keys.)
+      final parts = _mint().split('.');
+      expect(
+        await TomSignatures.verify(
+          TomSignatures.ed25519,
+          base64Url.decode(base64Url.normalize(key['x'] as String)),
+          Uint8List.fromList(utf8.encode('${parts[0]}.${parts[1]}')),
+          base64Url.decode(base64Url.normalize(parts[2])),
+        ),
+        isTrue,
+      );
     });
 
     test('an HS256 deployment publishes nothing', () async {

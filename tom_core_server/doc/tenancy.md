@@ -940,6 +940,7 @@ built at start-up serves every tenant. A data source registered under no name
 | `tom_delivery_report` | `TomSqlDeliveryReportStore` | system | a nullable `tenant` column |
 | `tom_message_suppression` | `TomSqlSuppressionList` | system | a nullable `tenant` column |
 | `tom_oauth_state` | `TomSqlOAuthStateStore` | system | a `tenant` column; every read and the completion name the tenant in context |
+| `tom_key_challenge` | `TomSqlKeyChallengeStore` | system | none — a challenge belongs to a key, and the key's directory answers its tenant |
 | `tom_rate_limit` | `TomSqlRateLimiter` | system | none — a `principal` rule's counter key already names the tenant |
 | `tom_rate_limit_block` | `TomSqlAddressBlockStore` | system | none — a blocked address is blocked for every tenant |
 | `tom_service_account`, `tom_api_key` | `TomSqlApiKeyStore` | system | a nullable `tenant` column on the account, carried onto the principal its keys authenticate |

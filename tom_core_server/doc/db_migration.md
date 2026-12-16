@@ -1541,7 +1541,7 @@ entry.
 The framework's tables — `tom_job_run`, `tom_lease`, `tom_scheduler_node`,
 `tom_job_pause`, `tom_job_run_archive`,
 `tom_blob`, `tom_blob_chunk`, `tom_blob_ledger`, `tom_blob_content`,
-`tom_audit_trail`, `tom_audit_question`, `tom_oauth_state`,
+`tom_audit_trail`, `tom_audit_question`, `tom_oauth_state`, `tom_key_challenge`,
 `tom_service_account`, `tom_api_key`, `tom_rate_limit`,
 `tom_rate_limit_block`, `tom_scim_resource`, `tom_delivery_report`, `tom_message_suppression`,
 `tom_message_inbox`,

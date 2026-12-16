@@ -1,7 +1,8 @@
 /// The keys a deployment signs and verifies its tokens with.
 ///
 /// A token is signed with one key and verified with whichever key its `kid`
-/// header names. Asymmetric signing (RS256 by default, ES256 selectable)
+/// header names. Asymmetric signing (RS256 by default, ES256 and EdDSA
+/// selectable)
 /// separates the two: the signing key stays on the server that issues tokens,
 /// and the public half verifies them anywhere — on another Tom server, in an
 /// API gateway, in any JWT library that reads the JSON Web Key Set this
@@ -56,6 +57,10 @@ enum TomJwtAlgorithm {
   /// ECDSA over P-256 with SHA-256 — smaller keys and signatures.
   es256('ES256', true),
 
+  /// EdDSA over Ed25519 (RFC 8037) — the smallest keys and signatures, and
+  /// deterministic; published as an `OKP` key.
+  eddsa('EdDSA', true),
+
   /// HMAC with SHA-256 — one shared secret signs and verifies; for a single
   /// service, and never published.
   hs256('HS256', false);
@@ -71,17 +76,19 @@ enum TomJwtAlgorithm {
   /// The `dart_jsonwebtoken` algorithm.
   jwt.JWTAlgorithm get algorithm => jwt.JWTAlgorithm.fromName(jwtName);
 
-  /// The algorithm named [name] (`RS256`, `ES256`, `HS256`; any case).
+  /// The algorithm named [name] (`RS256`, `ES256`, `EdDSA`, `HS256`; any
+  /// case).
   ///
   /// Throws `jwt.keys.unknown_algorithm` for any other name.
   static TomJwtAlgorithm parse(String name) {
     final wanted = name.trim().toUpperCase();
     for (final algorithm in values) {
-      if (algorithm.jwtName == wanted) return algorithm;
+      if (algorithm.jwtName.toUpperCase() == wanted) return algorithm;
     }
     throw TomJwtKeyException(
       'jwt.keys.unknown_algorithm',
-      'jwtAlgorithm "$name" is not supported; use RS256, ES256 or HS256.',
+      'jwtAlgorithm "$name" is not supported; use RS256, ES256, EdDSA or '
+          'HS256.',
       parameters: {'algorithm': name},
     );
   }
@@ -122,6 +129,7 @@ class TomJwtKey {
       key = switch (algorithm) {
         TomJwtAlgorithm.rs256 => jwt.RSAPublicKey(pem),
         TomJwtAlgorithm.es256 => jwt.ECPublicKey(pem),
+        TomJwtAlgorithm.eddsa => jwt.EdDSAPublicKey.fromPEM(pem),
         // throws-outside-family: programmer error — caught just below and
         // reported as the keyed `jwt.keys.unreadable_key_file`.
         TomJwtAlgorithm.hs256 => throw ArgumentError('HS256 has no public key'),
@@ -138,9 +146,16 @@ class TomJwtKey {
 
   factory TomJwtKey._public(jwt.JWTKey publicKey, TomJwtAlgorithm algorithm) {
     final full = publicKey.toJWK();
-    final required = algorithm == TomJwtAlgorithm.rs256
-        ? {'e': full['e'], 'kty': 'RSA', 'n': full['n']}
-        : {'crv': full['crv'], 'kty': 'EC', 'x': full['x'], 'y': full['y']};
+    // The RFC 7638 required members of each key type.
+    final required = switch (algorithm) {
+      TomJwtAlgorithm.rs256 => {'e': full['e'], 'kty': 'RSA', 'n': full['n']},
+      TomJwtAlgorithm.eddsa => {
+        'crv': full['crv'],
+        'kty': 'OKP',
+        'x': full['x'],
+      },
+      _ => {'crv': full['crv'], 'kty': 'EC', 'x': full['x'], 'y': full['y']},
+    };
     final keyId = thumbprint(required);
     return TomJwtKey._(keyId, algorithm, publicKey, {
       ...required,
@@ -192,6 +207,8 @@ class TomJwtSigningKey {
             private,
             TomJwtKey._public(public, algorithm),
           );
+        case TomJwtAlgorithm.eddsa:
+          return TomJwtSigningKey.ed25519(jwt.EdDSAPrivateKey.fromPEM(pem));
         case TomJwtAlgorithm.hs256:
           // throws-outside-family: programmer error — caught just below and
           // reported as the keyed `jwt.keys.unreadable_key_file`.
@@ -213,6 +230,16 @@ class TomJwtSigningKey {
     return TomJwtSigningKey._(
       private,
       TomJwtKey._public(public, TomJwtAlgorithm.rs256),
+    );
+  }
+
+  /// The Ed25519 [private] key, signing EdDSA.
+  factory TomJwtSigningKey.ed25519(jwt.EdDSAPrivateKey private) {
+    final x = private.toJWK()['x'] as String;
+    final public = jwt.EdDSAPublicKey(base64Url.decode(base64Url.normalize(x)));
+    return TomJwtSigningKey._(
+      private,
+      TomJwtKey._public(public, TomJwtAlgorithm.eddsa),
     );
   }
 

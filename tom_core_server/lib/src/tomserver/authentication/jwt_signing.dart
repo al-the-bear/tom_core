@@ -72,8 +72,9 @@ String? _configured(String? value) {
 ///
 /// ## What is read
 ///
-/// - **The algorithm**, `jwtAlgorithm`: RS256 when unset, ES256 or HS256.
-/// - **The signing key.** RS256/ES256 read the private key from the PEM file
+/// - **The algorithm**, `jwtAlgorithm`: RS256 when unset, ES256, EdDSA
+///   (Ed25519) or HS256.
+/// - **The signing key.** RS256/ES256/EdDSA read the private key from the PEM file
 ///   at `jwtSigningKeyFile`; its id (`kid`) is the RFC 7638 thumbprint of its
 ///   public key, so every server derives the same id from the same key. HS256
 ///   signs with `jwtSharedSecretKey`.
@@ -94,8 +95,8 @@ String? _configured(String? value) {
 /// sample key and is `isDummy`. In a development or test environment, or in
 /// development mode ([TomDevMode]), that is a warning; anywhere else it is a
 /// [TomSigningKeyException] naming the unset fields, and nothing is
-/// installed. ES256 has no sample key, so an unconfigured ES256 server is
-/// refused in every environment.
+/// installed. ES256 and EdDSA have no sample key, so an unconfigured ES256 or
+/// EdDSA server is refused in every environment.
 ///
 /// ## Where this belongs in a boot
 ///
@@ -162,8 +163,9 @@ TomJwtConfiguration installJwtSigning(
       );
     } else if (retired.isEmpty) {
       unconfigured.add('jwtSigningKeyFile');
-      if (algorithm == TomJwtAlgorithm.es256) {
-        // No sample EC key ships, so there is nothing to fall back to.
+      if (algorithm != TomJwtAlgorithm.rs256) {
+        // No sample EC or Ed25519 key ships, so there is nothing to fall back
+        // to.
         throw TomSigningKeyException(unconfigured);
       }
       signing = TomJwtSigningKey.rsa(

@@ -696,7 +696,7 @@ unconfigured ES256 server is refused everywhere.
 | `jwtRsaPubKey` | `JWT_RSA_PUB_KEY` | `String?` | PEM of the RSA public key that encrypts the access-control payload carried inside a token, under every algorithm. Deployment-specific but not secret. |
 | `jwtRsaPrivKey` | `JWT_RSA_PRIV_KEY` | `String?` | PEM of its private counterpart, which decrypts that payload. Held by the issuer and every server reading its tokens. **Secret-bearing** — supplied out of band, never authored. |
 | `jwtSharedSecretKey` | `JWT_SHARED_SECRET_KEY` | `String?` | Passphrase of the HMAC key that signs and verifies tokens under `HS256`, and read under no other algorithm. **Secret-bearing** — whoever holds it can mint a token this deployment accepts. |
-| `jwtAlgorithm` | `JWT_ALGORITHM` | `String?` | The signing algorithm: `RS256` when unset, `ES256` or `HS256`. Anything else is refused with `jwt.keys.unknown_algorithm`. |
+| `jwtAlgorithm` | `JWT_ALGORITHM` | `String?` | The signing algorithm: `RS256` when unset, `ES256`, `EdDSA` or `HS256`. Anything else is refused with `jwt.keys.unknown_algorithm`. |
 | `jwtSigningKeyFile` | `JWT_SIGNING_KEY_FILE` | `String?` | Path of the PEM file (PKCS#8) holding the private key RS256 or ES256 tokens are signed with. The file is **secret-bearing**; the path is not. A verify-only server leaves it unset. |
 | `jwtVerificationKeyFiles` | `JWT_VERIFICATION_KEY_FILES` | `String?` | Comma-separated paths of PEM files (SPKI) holding public keys that still verify tokens: on the issuing server, the keys it rotated away from; on a verify-only server, the issuer's current and retired keys. |
 | `jwtIssuer` | `JWT_ISSUER` | `String?` | The `iss` every issued token carries and every verified token must carry; `tom` when unset. |

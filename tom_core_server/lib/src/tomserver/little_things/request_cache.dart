@@ -67,7 +67,8 @@ abstract final class TomRequestCache {
 
   /// The framework's bookkeeping tables, at their default names: the job
   /// queue and its locks, the blob store, the audit trail and its saved
-  /// questions, the outbox's inbox, delivery reports and suppression list,
+  /// questions, the OAuth state and the device-key challenges, the outbox's
+  /// inbox, delivery reports and suppression list,
   /// idempotency keys, sagas, keys, the export register, the sync change
   /// log, the tenant registry, service accounts and API keys, the rate
   /// limiter's counters and the address blocks. No lookup the cache keeps reads them, so a write
@@ -87,6 +88,7 @@ abstract final class TomRequestCache {
     'tom_audit_trail',
     'tom_audit_question',
     'tom_oauth_state',
+    'tom_key_challenge',
     'tom_delivery_report',
     'tom_message_suppression',
     'tom_cache_invalidation',

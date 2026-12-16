@@ -1,3 +1,31 @@
+## 1.22.0
+
+### Added
+
+- **Sign-in with a device's own key**: `TomAuthenticationServer.beginKeyChallenge`
+  issues a single-use challenge for a key id (`TomKeyChallengeAuthentication`,
+  two minutes by default), the device signs `tom-key-challenge-v1\n<keyId>\n<challenge>`
+  and answers through `authenticateKeyChallenge` (`TomKeyChallengeCredential`).
+  `TomKeyChallengeAuthenticationService` spends the challenge, refuses an
+  unknown or revoked key, verifies the signature with the key's algorithm
+  (tom_crypto 1.10.0's `TomSignatures`: Ed25519 built in; ML-DSA-65 and the
+  composite ML-DSA-65 + Ed25519 from the new package `tom_core_pqc`) and
+  completes the login with the key's tenant as the token's claim. The
+  application implements `TomDeviceKeyDirectory` (`TomDeviceKey`;
+  `TomMemoryDeviceKeyDirectory` for tests). Keys `login.error.device-key.*`.
+- **Challenges in memory or SQL**: `TomKeyChallengeStore`,
+  `TomMemoryKeyChallengeStore` and `TomSqlKeyChallengeStore` over the new
+  system table `tom_key_challenge` (`keyChallengeTable`, reference migration
+  `authentication/.../[4]-create_tom_key_challenge.sql` in three forms).
+- **Requests signed with a device key**, off until installed:
+  `TomKeySignedRequests` — the `X-Tom-Key-Signature` header over the method,
+  path and query, body hash, time and nonce, accepted within `maxSkew` and once
+  per nonce, read by `tomDefaultAuthenticationMiddleware` for a request with no
+  other credential.
+- **EdDSA (Ed25519) tokens**: `TomJwtAlgorithm.eddsa` (`jwtAlgorithm: EdDSA`),
+  Ed25519 PEM keys (`TomJwtSigningKey.ed25519`), published in the JSON Web Key
+  Set as `OKP` keys with their RFC 7638 thumbprint as `kid`.
+
 ## 1.21.0
 
 ### Added

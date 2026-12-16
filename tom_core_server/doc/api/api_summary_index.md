@@ -157,6 +157,19 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | `TomPasskeyChallengeStore` | abstract class | The passkey sign-in challenges issued and not yet spent. |
 | `TomMemoryPasskeyChallengeStore` | class | The default passkey challenge store — a map in this process. |
 | `TomPasskeyAuthenticationService` | class | Signs in with a passkey without a username; hands every other credential to its delegate. |
+| `TomKeyChallengeAuthentication` | abstract final class | Issues device-key challenges and verifies the answers. |
+| `TomKeyChallengeAuthenticationService` | class | Signs a device in by its own key; hands every other credential to its delegate. |
+| `TomKeyChallengeCredential` | class | A device's answer to a challenge, the credential of a device-key login. |
+| `TomKeyChallenge` | class | A challenge issued for a device key. |
+| `TomDeviceKey` | class | One device key, as the application's directory answers it. |
+| `TomDeviceKeyDirectory` | abstract class | Which device keys exist; implemented by the application. |
+| `TomMemoryDeviceKeyDirectory` | class | A device-key directory over a map. |
+| `TomKeyChallengeStore` | abstract class | The device-key challenges issued and the nonces of signed requests seen. |
+| `TomMemoryKeyChallengeStore` | class | The default challenge store — maps in this process. |
+| `TomSqlKeyChallengeStore` | class | The challenges and nonces in `tom_key_challenge`, shared by every node. |
+| `TomKeySignedRequests` | class | Requests signed with a device key, for clients without a session. |
+| `keyChallengeTable` | top-level function | The `tom_key_challenge` declaration. |
+| `defaultKeyChallengeTable` | constant | `tom_key_challenge`. |
 | `TomPasswordPepperConfiguration` | abstract final class | Installs the password pepper keys from the configuration (`passwordPeppers`, `passwordPepperVersion`). |
 | `Tom2FAPolicy` | abstract class | Decides, per login, whether a second factor is owed and which mechanisms may satisfy it. |
 | `Tom2FARequirement` | enum | How strongly a factor is owed: `disabled`, `optional`, `required`. |
@@ -1209,6 +1222,7 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | `defaultJobPauseTable` | Scheduling |
 | `defaultJobRunArchiveTable` | Scheduling |
 | `defaultJobRunTable` | Scheduling |
+| `defaultKeyChallengeTable` | Authentication |
 | `defaultLeaseTable` | Scheduling |
 | `defaultNodeFailureSlack` | Scheduling |
 | `defaultOAuthStateTable` | Authentication |
@@ -1261,6 +1275,7 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | `jobRunArchiveTableDdl` | Scheduling |
 | `jobRunTable` | Scheduling |
 | `jobRunTableDdl` | Scheduling |
+| `keyChallengeTable` | Authentication |
 | `leaseTable` | Scheduling |
 | `leaseTableDdl` | Scheduling |
 | `Like` | Object Persistence |
@@ -1597,6 +1612,8 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | `TomDeliveryReportService` | Messaging |
 | `TomDeliveryReportStore` | Messaging |
 | `TomDeliveryState` | Messaging |
+| `TomDeviceKey` | Authentication |
+| `TomDeviceKeyDirectory` | Authentication |
 | `TomDirectoryBlobStore` | File Storage |
 | `TomDirectoryBlobStoreBackend` | File Storage |
 | `TomDirectoryExportStore` | Export |
@@ -1752,6 +1769,12 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | `TomJwtKeyException` | Authentication |
 | `TomJwtSigning` | Authentication |
 | `TomJwtSigningKey` | Authentication |
+| `TomKeyChallenge` | Authentication |
+| `TomKeyChallengeAuthentication` | Authentication |
+| `TomKeyChallengeAuthenticationService` | Authentication |
+| `TomKeyChallengeCredential` | Authentication |
+| `TomKeyChallengeStore` | Authentication |
+| `TomKeySignedRequests` | Authentication |
 | `TomLeaseRow` | Scheduling |
 | `TomLiteralSelect` | Datasources |
 | `TomLocalInvalidationChannel` | Cache |
@@ -1773,12 +1796,14 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | `TomMemoryDbMigrator` | Database Migration |
 | `TomMemoryDecisionLog` | Transactions |
 | `TomMemoryDeliveryReportStore` | Messaging |
+| `TomMemoryDeviceKeyDirectory` | Authentication |
 | `TomMemoryExportRegister` | Export |
 | `TomMemoryExportStore` | Export |
 | `TomMemoryExternalIdentityStore` | Authentication |
 | `TomMemoryIdempotencyStore` | Endpoints |
 | `TomMemoryInbox` | Messaging |
 | `TomMemoryInvalidationLog` | Cache |
+| `TomMemoryKeyChallengeStore` | Authentication |
 | `TomMemoryMessageTransport` | Messaging |
 | `TomMemoryOAuthTokenStore` | Authentication |
 | `TomMemoryPasskeyChallengeStore` | Authentication |
@@ -2088,6 +2113,7 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | `TomSqlInbox` | Messaging |
 | `TomSqlInvalidationChannel` | Cache |
 | `TomSqlJobStore` | Scheduling |
+| `TomSqlKeyChallengeStore` | Authentication |
 | `TomSqlLeaseLock` | Scheduling |
 | `TomSqlLexer` | Datasources |
 | `TomSqlLink` | Datasources |

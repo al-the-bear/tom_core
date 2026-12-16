@@ -41,6 +41,8 @@ access rules as a user.
   - [Codes delivered by email or SMS](#codes-delivered-by-email-or-sms)
   - [Passkeys (WebAuthn)](#passkeys-webauthn)
   - [Passkey sign-in without a username](#passkey-sign-in-without-a-username)
+  - [Sign-in with a device's own key](#sign-in-with-a-devices-own-key)
+  - [Requests signed with a device's key](#requests-signed-with-a-devices-key)
   - [TOTP codes are single use](#totp-codes-are-single-use)
   - [Recovery codes](#recovery-codes)
   - [Password peppers](#password-peppers)
@@ -192,6 +194,13 @@ access rules as a user.
 | `TomPasskeyChallengeStore` | abstract class | The passkey sign-in challenges issued and not yet spent |
 | `TomMemoryPasskeyChallengeStore` | class | The default passkey challenge store — a map in this process |
 | `TomPasskeyAuthenticationService` | class | Signs in with a passkey without a username; hands every other credential to its delegate |
+| `TomKeyChallengeAuthentication` | abstract final class | Issues device-key challenges (`beginChallenge`, `messageOf`) and verifies the answers (`verify`). Statics only |
+| `TomKeyChallengeAuthenticationService` | class | Signs a device in by its own key; hands every other credential to its delegate |
+| `TomKeyChallengeCredential` · `TomKeyChallenge` | class / class | A device's answer to a challenge, and an issued challenge |
+| `TomDeviceKeyDirectory` · `TomDeviceKey` · `TomMemoryDeviceKeyDirectory` | abstract class / class / class | Which device keys exist — implemented by the application — one key, and a directory over a map |
+| `TomKeyChallengeStore` · `TomMemoryKeyChallengeStore` · `TomSqlKeyChallengeStore` | abstract class / class / class | The challenges issued and the nonces of signed requests seen: in this process, or in `tom_key_challenge` |
+| `keyChallengeTable` · `defaultKeyChallengeTable` | function / const String | The `tom_key_challenge` declaration and its default name |
+| `TomKeySignedRequests` | class | Requests signed with a device key, for clients without a session; off until installed |
 | `TomPasswordPepperConfiguration` | abstract final class | Installs the password pepper keys from the configuration (`passwordPeppers`, `passwordPepperVersion`) |
 | `Tom2FAPolicy` | abstract class | Decides per login whether a second factor is owed and which mechanisms may answer for it |
 | `Tom2FARequirement` | enum | `disabled` / `optional` / `required` — what a policy concluded |
@@ -579,12 +588,13 @@ the fields below off the `TomBaseServerConfiguration`, installs the result as
 `TomJwtSigning.current` and as `TomJwtConfiguration.defaultSignConfiguration`,
 and returns the latter.
 
-**Three algorithms** are configurable, by `jwtAlgorithm`:
+**Four algorithms** are configurable, by `jwtAlgorithm`:
 
 | Algorithm | Signs with | Verifies with | Published |
 | --------- | ---------- | ------------- | --------- |
 | `RS256` (the default) | The RSA private key in `jwtSigningKeyFile` | Its public half, and every key in `jwtVerificationKeyFiles` | Yes, as a JSON Web Key Set |
 | `ES256` | The EC (P-256) private key in `jwtSigningKeyFile` | Its public half, and every key in `jwtVerificationKeyFiles` | Yes, as a JSON Web Key Set |
+| `EdDSA` | The Ed25519 private key in `jwtSigningKeyFile` (RFC 8037) | Its public half, and every key in `jwtVerificationKeyFiles` | Yes, as an `OKP` key in the JSON Web Key Set |
 | `HS256` | The secret `jwtSharedSecretKey` | The same secret | Never |
 
 The asymmetric algorithms separate the two halves: the private key stays on the
@@ -595,8 +605,8 @@ mint a token, so it is never published.
 
 | Field | Environment spelling | Role |
 | ----- | -------------------- | ---- |
-| `jwtAlgorithm` | `JWT_ALGORITHM` | `RS256` (when unset), `ES256` or `HS256`, in any case. Anything else is refused with `jwt.keys.unknown_algorithm` |
-| `jwtSigningKeyFile` | `JWT_SIGNING_KEY_FILE` | Path of the PEM file holding the private key RS256 or ES256 tokens are signed with |
+| `jwtAlgorithm` | `JWT_ALGORITHM` | `RS256` (when unset), `ES256`, `EdDSA` or `HS256`, in any case. Anything else is refused with `jwt.keys.unknown_algorithm` |
+| `jwtSigningKeyFile` | `JWT_SIGNING_KEY_FILE` | Path of the PEM file holding the private key RS256, ES256 or EdDSA tokens are signed with |
 | `jwtVerificationKeyFiles` | `JWT_VERIFICATION_KEY_FILES` | Comma-separated paths of PEM files holding public keys that still verify: retired keys on the issuing server, the issuer's keys on a verify-only server |
 | `jwtIssuer` | `JWT_ISSUER` | The `iss` every issued token carries and every verified token must carry; `tom` when unset |
 | `jwtAudience` | `JWT_AUDIENCE` | The `aud` every issued token carries and every verified token must carry; none when unset |
@@ -622,7 +632,16 @@ openssl pkey -in jwt_signing.pem -pubout -out jwt_signing.pub.pem
 openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-256 \
   -pkeyopt ec_param_enc:named_curve -out jwt_signing.pem
 openssl pkey -in jwt_signing.pem -pubout -out jwt_signing.pub.pem
+
+# EdDSA — an Ed25519 key (OpenSSL 1.1.1 or later; LibreSSL cannot make one)
+openssl genpkey -algorithm ed25519 -out jwt_signing.pem
+openssl pkey -in jwt_signing.pem -pubout -out jwt_signing.pub.pem
 ```
+
+EdDSA keys and signatures are the smallest (32 and 64 bytes), and an EdDSA
+signature is deterministic. It is computed in pure Dart (dart_jsonwebtoken's
+Ed25519), so it needs no native library; `tom_core_native_crypto`'s signer
+leaves it to Dart.
 
 A file that cannot be read, or holds no key of the configured algorithm's kind,
 stops the boot with `jwt.keys.unreadable_key_file`, naming the file.
@@ -644,9 +663,9 @@ pair. That fallback is a scaffolding convenience and is treated as one:
   a sample key, so its `isDummy` is true. tom_crypto applies the same rule
   itself, so code that signs with tom_crypto directly, without the server, is
   refused the sample keys too.
-- **ES256 has no fallback.** No sample EC key ships, so an ES256 server without
-  a `jwtSigningKeyFile` (and without verification keys) is refused in every
-  environment.
+- **ES256 and EdDSA have no fallback.** No sample EC or Ed25519 key ships, so
+  an ES256 or EdDSA server without a `jwtSigningKeyFile` (and without
+  verification keys) is refused in every environment.
 
 Two servers trust each other's tokens when the verifier holds the issuer's
 public key — in `jwtVerificationKeyFiles`, or under HS256 the same
@@ -661,7 +680,8 @@ merge and for how the `SCREAMING_SNAKE_CASE` spellings above reach the fields.
 Every token signed with an asymmetric key carries a `kid` header naming the key,
 and the id is not configured: it is the **RFC 7638 JWK thumbprint** of the
 public key — the base64url SHA-256 of its required members (`e`, `kty`, `n` for
-RSA; `crv`, `kty`, `x`, `y` for EC) in lexicographic order. A private key and its
+RSA; `crv`, `kty`, `x`, `y` for EC; `crv`, `kty`, `x` for an Ed25519 `OKP` key)
+in lexicographic order. A private key and its
 public half yield the same id, and every server derives the same id from the
 same key without being told it, so the issuer's `kid` and the verifier's key
 list agree by construction. `TomJwtKey.thumbprint` computes it.
@@ -693,6 +713,12 @@ still verifying. Each entry carries `kty`, its key members, `kid`, `use: sig` an
   ]
 }
 ```
+
+An EdDSA deployment publishes its key as RFC 8037 defines it:
+`{"crv": "Ed25519", "kty": "OKP", "x": "…", "kid": "…", "use": "sig", "alg": "EdDSA"}`.
+Not every JWT library reads `OKP` keys (`package:jose` does not); a verifier
+outside the framework checks the library before an EdDSA deployment counts on
+it.
 
 ### Rotating the signing key
 
@@ -813,7 +839,7 @@ All raised at boot or on issue, never by a request, and all `clientThrow: false`
 | Key | Exception | Raised when |
 | --- | --------- | ----------- |
 | `jwt.signing.key.unconfigured` | `TomSigningKeyException` | Key material would fall back to the bundled sample keys outside a development or test environment, or an ES256 server has no key. `parameters`: `fields` |
-| `jwt.keys.unknown_algorithm` | `TomJwtKeyException` | `jwtAlgorithm` names no supported algorithm. `parameters`: `algorithm` |
+| `jwt.keys.unknown_algorithm` | `TomJwtKeyException` | `jwtAlgorithm` names no supported algorithm (`RS256`, `ES256`, `EdDSA`, `HS256`). `parameters`: `algorithm` |
 | `jwt.keys.unreadable_key_file` | `TomJwtKeyException` | A configured key file cannot be read or holds no key of the configured algorithm's kind. `parameters`: `source`, `algorithm` |
 | `jwt.keys.verify_only` | `TomJwtKeyException` | A token was to be issued by a server configured with verification keys only |
 
@@ -1698,6 +1724,137 @@ login completes without a second-factor challenge
 (`TomAuthenticationInfo.secondFactorSatisfied`). A sign-in passkey is stored as
 an ordinary `webauthn` enrolment, so it also answers a passkey second factor.
 
+### Sign-in with a device's own key
+
+A device — an app installation, a command-line client, a server of another
+party — can sign in with a key pair it made itself and never hands out: the
+server issues a single-use challenge, the device signs it, and the server
+verifies the signature with the public key the **application** says the device
+holds. No password and no username. The application decides which keys exist,
+by implementing `TomDeviceKeyDirectory`:
+
+```dart
+class MyDeviceKeys implements TomDeviceKeyDirectory {
+  @override
+  Future<TomDeviceKey?> lookup(String keyId) async {
+    final device = await devices.find(keyId);     // the application's own list
+    if (device == null) return null;
+    return TomDeviceKey(
+      keyId: keyId,
+      publicKey: device.publicKey,                // raw, in the algorithm's encoding
+      algorithm: device.algorithm,                // e.g. TomSignatures.ed25519
+      principal: device.principal,                // an authenticated principal
+      acd: device.accessControl,
+      tenant: device.tenant,                      // the token's tenant claim
+      revoked: device.revoked,
+    );
+  }
+}
+
+// Once, at start-up: device keys in front of the password service.
+TomAuthenticationServer.globalSettingUserAuthenticationService =
+    TomKeyChallengeAuthenticationService(
+      directory: MyDeviceKeys(),
+      delegate: myPasswords,
+    );
+```
+
+**The ceremony.**
+
+1. The device asks `TomAuthenticationServer.beginKeyChallenge(keyId)`
+   (`TomKeyChallengeAuthentication.beginChallenge`): 32 random bytes, base64url,
+   answerable for `TomKeyChallengeAuthentication.globalSettingChallengeValidity`
+   (two minutes) and recorded for that key id. A challenge is issued for any key
+   id, so asking tells nobody which keys exist; an empty key id, or one longer
+   than 191 characters, is refused with `login.error.device-key.invalid-key-id`.
+2. The device signs `TomKeyChallenge.message` —
+   `tom-key-challenge-v1\n<keyId>\n<challenge>`, UTF-8
+   (`TomKeyChallengeAuthentication.messageOf`) — so a signature made for anything
+   else, or for another key, never answers.
+3. It sends `{"keyId", "challenge", "signature"}` (`TomKeyChallengeCredential`,
+   the signature base64url) as the password of
+   `TomAuthenticationServer.authenticateKeyChallenge`.
+
+**What the service checks**, in this order: the challenge is spent — it was
+issued, for this key id, and has not lapsed or been answered; the directory knows
+the key and it is not revoked; the signature verifies under the key's algorithm
+(`TomSignatures`). Every refusal is `login.error.device-key.invalid`, whichever
+check failed; the reason goes to the log. The login then completes as every
+login does (`_completeLogin`): the principal's tenant is the key's, written into
+the token's `tenant` claim, and a login inside another tenant is refused with
+`login.error.tenant-mismatch`. The 2FA policy decides whether a second factor is
+owed, as for a password; `satisfiesSecondFactor: true` makes the device key
+complete the login on its own. Any other credential goes to `delegate`; without
+one it is refused with `login.error.device-key.credential-not-supported`.
+
+**Algorithms.** Whatever tom_crypto's `TomSignatures` has registered:
+
+| Name | Provided by |
+| ---- | ----------- |
+| `ed25519` | built in, pure Dart |
+| `ml-dsa-65` | package `tom_core_pqc` (`TomPqcSignatures.install()`) |
+| `ml-dsa-65-ed25519` | package `tom_core_pqc`; the composite of RFC 10073, both halves must verify |
+
+ML-DSA-65 comes from `tom_pqc`, which compiles C code through a build hook; a
+package with a build hook makes a program unbuildable with `dart compile exe`,
+so the post-quantum algorithms are a package of their own, and a server that
+accepts them is built with `dart build cli`. An application may register an
+algorithm of its own (`TomSignatures.register`). A key whose algorithm is not
+registered never verifies.
+
+**Where challenges live.** `TomKeyChallengeStore`: by default a map in this
+process (`TomMemoryKeyChallengeStore`). On several nodes the answer must reach
+the node that issued its challenge, unless the deployment installs
+`TomSqlKeyChallengeStore` as a bean
+(`TomBean.withType<TomKeyChallengeStore>(TomSqlKeyChallengeStore(datasource))`),
+which keeps the challenges — and the nonces of signed requests — in the system
+table `tom_key_challenge`, spent by one `DELETE` so two answers racing on one
+challenge cannot both win. Its reference migration is
+`example/authentication/migrations/system/main/tomcore/[4]-create_tom_key_challenge.sql`.
+
+| Column | Type | Meaning |
+| ------ | ---- | ------- |
+| `kind` | `VARCHAR(16)` | `challenge` or `nonce` |
+| `key_id` | `VARCHAR(191)` | The key it belongs to |
+| `token` | `VARCHAR(191)` | The challenge or the nonce |
+| `not_after` | `DATETIME(6)` | When it lapses; keyed, for the sweep every hundredth write runs |
+
+The primary key is `(kind, key_id, token)`.
+
+### Requests signed with a device's key
+
+A client without a session can sign every request instead. This is **off until
+installed**:
+
+```dart
+TomKeySignedRequests.install(
+  TomKeySignedRequests(directory: MyDeviceKeys()),  // maxSkew: 5 minutes
+);
+```
+
+Then `tomDefaultAuthenticationMiddleware` reads the `X-Tom-Key-Signature`
+header of a request that presents no other credential — no bearer token, no
+session cookie, no API key:
+
+```text
+X-Tom-Key-Signature: keyId=<id>;time=<ISO 8601>;nonce=<up to 128 chars>;signature=<base64url>
+```
+
+The signature is over `TomKeySignedRequests.messageOf`: the lines
+`tom-key-request-v1`, the key id, the method in upper case, the path with its
+query as sent, the time as in the header, the nonce, and the base64url SHA-256
+of the body. A request is accepted when the key is known and not revoked, the
+signature verifies, the time is within `maxSkew` of the server's, and the nonce
+has not been used by that key within the window (`TomKeyChallengeStore.claimNonce`)
+— so a captured request cannot be sent again, and a changed body, path, query or
+method does not verify. It then runs as the key's principal, in the key's tenant
+(the tenant tenancy resolution reads, as a token's claim). The body is read for
+the signature and handed on as read.
+
+A refused signature leaves the request **unauthenticated**, with the reason in
+the log, as a refused API key does; what it may then reach is the access
+control's decision.
+
 ### TOTP codes are single use
 
 A TOTP code is valid for its time step, and the verifier accepts the steps
@@ -2000,6 +2157,9 @@ Recovery codes and passkey sign-in add these:
 | `login.error.passkey.not-configured` | A passkey sign-in or sign-in registration was begun with no relying party id | None |
 | `login.error.passkey.no-lookup` | The installed enrolment store cannot find an enrolment by its id (`Tom2FAEnrolmentLookup`) | None |
 | `login.error.passkey.credential-not-supported` | A `TomPasskeyAuthenticationService` without a delegate was handed a credential that is not a passkey | None |
+| `login.error.device-key.invalid` | A device-key sign-in was refused — a malformed answer, a challenge that is unknown, lapsed, used or another key's, an unknown or revoked key, an algorithm that is not registered, or a signature that does not verify. One key for all, so the answer does not tell which check failed | None |
+| `login.error.device-key.invalid-key-id` | A challenge was asked for an empty key id or one longer than 191 characters | None |
+| `login.error.device-key.credential-not-supported` | A `TomKeyChallengeAuthenticationService` without a delegate was handed a credential that is not a device key's answer | None |
 
 A wrong code is an ordinary outcome and yields a failed
 `TomAuthenticationResult`. A *mis-wired deployment* is a `Tom2FAException`
@@ -4529,24 +4689,24 @@ and `TomSessionCookieException` both refusals. See
 | Dependency | Kind | Imported by | For |
 | ---------- | ---- | ----------- | --- |
 | `dart:async` | dart | `server_self_login.dart`, `two_factor.dart`, `two_factor_recovery_codes.dart` | `Future`, `FutureOr`, the `Timer` the server principal's renewal is scheduled on, and the `Completer` that serialises a recovery code's spend per account |
-| `dart:convert` | dart | 26 of 42 files | `base64`, `base64Url`, `json`, `jsonDecode`, `jsonEncode`, `utf8` |
+| `dart:convert` | dart | 28 of 45 files | `base64`, `base64Url`, `json`, `jsonDecode`, `jsonEncode`, `utf8` |
 | `dart:io` | dart | `jwt_keys.dart`, `saml_flow.dart`, `saml_provider.dart` | `File`, reading the configured key and certificate files; `ZLibCodec`, deflating a SAML `AuthnRequest` for the redirect binding |
-| `dart:math` | dart | `api_keys.dart`, `jwt_signing.dart`, `oauth_flow.dart`, `session_cookie.dart`, `two_factor_send_limit.dart`, `webauthn_software_authenticator.dart` | `Random`, `exp`, and `pow` / `min` for the send pace's doubling interval; `Random.secure` for the unusable signing key a verify-only server holds, for an API key's id and secret, and for a session's CSRF token |
-| `dart:typed_data` | dart | `saml_xml_signature.dart`, `two_factor_delivered_code.dart`, `two_factor_webauthn.dart`, `webauthn_software_authenticator.dart` | `Uint8List`, `ByteData`, `BytesBuilder` |
-| `crypto` | package | 11 of 42 files | `sha256` and `sha512`, for the JWK thumbprint a key id is, the API-key secret digest, the recovery-code digest, the SCIM bearer-secret digests, the PKCE code challenge, the SAML handoff-code digest and XML Signature digests, the interim-token fingerprint an attempt store keys on, the delivered-code digest, and the WebAuthn RP id hash, client-data hash and user handle |
-| `dart_jsonwebtoken` | package | `jwt_keys.dart`, `jwt_signing.dart`, `saml_provider.dart` | `jwt.JWT.verify`, `jwt.JWTAlgorithm`, `jwt.RSAPrivateKey` / `jwt.RSAPublicKey`, `jwt.ECPrivateKey` / `jwt.ECPublicKey`, `jwt.SecretKey`, and `toJWK` for the published set |
+| `dart:math` | dart | 7 of 45 files | `Random`, `exp`, and `pow` / `min` for the send pace's doubling interval; `Random.secure` for the unusable signing key a verify-only server holds, for an API key's id and secret, for a device-key challenge, and for a session's CSRF token |
+| `dart:typed_data` | dart | `key_challenge_sign_in.dart`, `key_signed_requests.dart`, `saml_xml_signature.dart`, `two_factor_delivered_code.dart`, `two_factor_webauthn.dart`, `webauthn_software_authenticator.dart` | `Uint8List`, `ByteData`, `BytesBuilder` |
+| `crypto` | package | 12 of 45 files | `sha256` and `sha512`, for the JWK thumbprint a key id is, the body digest a key-signed request signs, the API-key secret digest, the recovery-code digest, the SCIM bearer-secret digests, the PKCE code challenge, the SAML handoff-code digest and XML Signature digests, the interim-token fingerprint an attempt store keys on, the delivered-code digest, and the WebAuthn RP id hash, client-data hash and user handle |
+| `dart_jsonwebtoken` | package | `jwt_keys.dart`, `jwt_signing.dart`, `saml_provider.dart` | `jwt.JWT.verify`, `jwt.JWTAlgorithm`, `jwt.RSAPrivateKey` / `jwt.RSAPublicKey`, `jwt.ECPrivateKey` / `jwt.ECPublicKey`, `jwt.EdDSAPrivateKey` / `jwt.EdDSAPublicKey`, `jwt.SecretKey`, and `toJWK` for the published set |
 | `http` | package | `oauth_flow.dart` | `http.dart`, `http.get`, `http.post` |
 | `pointycastle` | package | `jwt_keys.dart`, `saml_provider.dart`, `saml_xml_signature.dart`, `two_factor_webauthn.dart`, `webauthn_software_authenticator.dart` | RSA PKCS#1 v1.5 signing and verification for XML Signature, ECDSA P-256 and RSA PKCS#1 v1.5 signature verification for passkeys, and the software authenticator's key generation and signing; deriving a signing key's public half |
-| `shelf` | package | `jwks_endpoint.dart`, `saml_endpoints.dart`, `scim_endpoints.dart`, `session_cookie.dart` | `Request` and `Response` — the SCIM endpoints read the raw request and answer in `application/scim+json`; `Response`, which the JSON Web Key Set and SAML metadata endpoints answer with directly to set their content type — and, for the key set, its cache header; the session cookie reads a request's `Cookie` header and adds `Set-Cookie` to a response |
-| `tom_core_kernel` | package | 36 of 42 files | `TomPrincipal`, `TomAccessControlDefinition`, `TomBearerAuthentication`, `TomServerJwtToken`, the 2FA wire types `Tom2FAChallenge` / `Tom2FAClaims` / `Tom2FAPendingEnrolment` / `Tom2FAEnrolmentClaims`, the `Tom2FAMethodDescriptor` every adaptor describes itself with, the `TomTotp` derivation primitives, `TomServerPrincipal` (the holder server self-login installs into), the wire types `TomAuthenticationMessage` / `TomAuthenticationResult`, and `TomResilientClient` (the OAuth transport's client). The 2FA types live there and not here because the server writes them and the client reads them |
+| `shelf` | package | `jwks_endpoint.dart`, `key_signed_requests.dart`, `saml_endpoints.dart`, `scim_endpoints.dart`, `session_cookie.dart` | `Request` and `Response` — the SCIM endpoints read the raw request and answer in `application/scim+json`; `Response`, which the JSON Web Key Set and SAML metadata endpoints answer with directly to set their content type — and, for the key set, its cache header; the session cookie reads a request's `Cookie` header and adds `Set-Cookie` to a response; a key-signed request's header and path are read from the `Request` |
+| `tom_core_kernel` | package | 39 of 45 files | `TomPrincipal`, `TomAccessControlDefinition`, `TomBearerAuthentication`, `TomServerJwtToken`, the 2FA wire types `Tom2FAChallenge` / `Tom2FAClaims` / `Tom2FAPendingEnrolment` / `Tom2FAEnrolmentClaims`, the `Tom2FAMethodDescriptor` every adaptor describes itself with, the `TomTotp` derivation primitives, `TomServerPrincipal` (the holder server self-login installs into), the wire types `TomAuthenticationMessage` / `TomAuthenticationResult`, `TomResilientClient` (the OAuth transport's client), and tom_crypto's `TomSignatures`, re-exported, which verifies a device key's signature. The 2FA types live there and not here because the server writes them and the client reads them |
 | `tom_core_secrets` | package | `password_peppers.dart` | `TomSecrets.substitute`, which resolves the `secret:` references among the pepper keys |
 | `xml` | package | `saml_flow.dart`, `saml_provider.dart`, `saml_xml_signature.dart` | `XmlDocument`, `XmlElement`, parsing SAML responses and metadata, and the node walk exclusive canonicalization is written over |
 | [audit](audit.md) | module | `authentication_server.dart` | `TomAuditTrail.recordAction`, `TomAuditAction` and `TomAuditOutcome` — the record of a switch of the sign-in organization (`session.organizationSwitched`) |
 | [cache](cache.md) | module | `api_keys.dart`, `scim_service.dart` | `TomCacheInvalidator.revokePrincipal`, the default revocation a SCIM deprovisioning change calls; `TomCache` and `TomCacheManager` for the node's API-key lookup cache, and `TomCacheInvalidator.invalidateCacheEntry`, which drops a revoked or rotated key from it |
-| [configuration](configuration.md) | module | 7 of 42 files | `TomBaseServerConfiguration` supplies the JWT fields `installJwtSigning` reads and the service-account fields `TomServiceCredential.fromConfiguration` reads; `isDevelopmentOrTestRuntime` decides whether the sample-key fallback is permitted; `TomServerConfigResourceProvider` and `TomConfigurationException` serve `TomPasswordPepperConfiguration` |
-| [datasources](datasources.md) | module | 8 of 42 files | `TomPrimaryReads` (on the external-identity link and token and the second-factor enrolment, whose reads stay on the primary; `oauth_identity.dart`, `oauth_tokens.dart`, `two_factor_enrolment.dart`), `TomDataSource`, `TomDataSourceInfo`, `TomFrameworkTable` (the single declaration of `tom_oauth_state`, `tom_scim_resource`, `tom_service_account` and `tom_api_key`), `TomSchemaProvisioning` and `sqlInstant` / `parseSqlInstant` |
+| [configuration](configuration.md) | module | 7 of 45 files | `TomBaseServerConfiguration` supplies the JWT fields `installJwtSigning` reads and the service-account fields `TomServiceCredential.fromConfiguration` reads; `isDevelopmentOrTestRuntime` decides whether the sample-key fallback is permitted; `TomServerConfigResourceProvider` and `TomConfigurationException` serve `TomPasswordPepperConfiguration` |
+| [datasources](datasources.md) | module | 9 of 45 files | `TomPrimaryReads` (on the external-identity link and token and the second-factor enrolment, whose reads stay on the primary; `oauth_identity.dart`, `oauth_tokens.dart`, `two_factor_enrolment.dart`), `TomDataSource`, `TomDataSourceInfo`, `TomFrameworkTable` (the single declaration of `tom_oauth_state`, `tom_scim_resource`, `tom_service_account`, `tom_api_key` and `tom_key_challenge`), `TomSchemaProvisioning` and `sqlInstant` / `parseSqlInstant` |
 | [endpoints](endpoints.md) | module | `jwks_endpoint.dart`, `oauth_endpoints.dart`, `saml_endpoints.dart`, `scim_endpoints.dart`, `session_cookie.dart` | `TomScimApi` declares its seventeen routes with `@TomEndpoint` and `@TomPublicAccess`; `TomSamlService` binds the identity provider's form post as a `TomMultipartForm` and answers it with a `TomRedirect`; `TomOAuthServer` implements the kernel's `tomOAuthApi` through `@TomApiImplementation`, and `registerFrameworkApis()` registers the contract; `TomJwksService` declares its route with `@TomEndpoint` and `@TomPublicAccess`; the CSRF check admits an origin `TomCors` admits |
-| [little_things](little_things.md) | module | 21 of 42 files | `TomServerException`, the base of `TomLoginException`, `Tom2FAException`, `TomServerSelfLoginException`, `TomOAuthException`, `TomSamlException`, `TomScimException`, `TomSigningKeyException`, `TomJwtKeyException`, `TomApiKeyException` and `TomSessionCookieException` |
+| [little_things](little_things.md) | module | 22 of 45 files | `TomServerException`, the base of `TomLoginException`, `Tom2FAException`, `TomServerSelfLoginException`, `TomOAuthException`, `TomSamlException`, `TomScimException`, `TomSigningKeyException`, `TomJwtKeyException`, `TomApiKeyException` and `TomSessionCookieException` |
 | [messaging](messaging.md) | module | `two_factor_delivered_code.dart` | `TomEmailService` and `TomSmsService` deliver the one-time codes, through `TomTemplatedMessageService.deliverNow` rather than the outbox. A deployment that registers neither can still run TOTP |
 | [object_persistence](object_persistence.md) | module | `oauth_identity.dart`, `oauth_tokens.dart`, `sql_api_key_store.dart`, `sql_oauth_state_store.dart`, `sql_scim_store.dart`, `two_factor_enrolment.dart` | `TomExternalIdentityLink` and `TomUserTwoFactorEnrolment` are ordinary entities over `TomSqlDatasourceRepository`. Neither table is created by the framework; each entity carries its own `createTableSql` for a deployment's migration to run |
 | [preferences](preferences.md) | module | `authentication_server.dart` | `TomUserPreferences` |
