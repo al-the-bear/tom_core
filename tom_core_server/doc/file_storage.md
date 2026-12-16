@@ -774,7 +774,8 @@ one object from the same read only one wins. `checkBucket` names what stops a
 store before its first request: a missing bucket
 (`storage.s3.no_such_bucket`) or credentials the bucket refuses
 (`storage.s3.access_denied`); `bucketVersioning` reads whether the bucket
-keeps old versions, and `listKeys` lists the keys under a prefix. The
+keeps old versions, and `listKeys` lists the keys at or below a prefix taken
+as a path segment, as `deletePrefix` takes it. The
 credentials are fixed (`credentials`) or asked before every request
 (`credentialsSource`, e.g. `TomAwsRoleCredentials.source` of
 `tom_core_cloud_credentials` for the role a process runs under in AWS).
