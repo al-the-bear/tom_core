@@ -392,7 +392,7 @@ class TomMetricObservation {
 class TomMetricRegistry {
   /// An empty registry. [clock] is injectable for tests.
   TomMetricRegistry({DateTime Function()? clock})
-    : _clock = clock ?? DateTime.now {
+    : _clock = clock ?? tomSystemNow {
     _startTime = _clock();
   }
 

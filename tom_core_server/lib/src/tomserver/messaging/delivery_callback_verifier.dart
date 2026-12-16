@@ -6,6 +6,7 @@ library;
 import 'dart:convert';
 
 import 'package:crypto/crypto.dart';
+import 'package:tom_core_kernel/tom_core_kernel.dart';
 
 import 'message.dart';
 
@@ -280,7 +281,7 @@ class TomVonageCallbackVerifier extends TomDeliveryCallbackVerifier {
     this.maxAge = const Duration(minutes: 5),
     DateTime Function()? clock,
   }) : _signatureSecret = signatureSecret,
-       _clock = clock ?? DateTime.now {
+       _clock = clock ?? tomSystemNow {
     if (_signatureSecret.isEmpty) {
       throw TomMessagingException(
         'messaging.delivery_report.empty_secret',

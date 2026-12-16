@@ -9,6 +9,7 @@
 /// returns a string.
 library;
 
+import 'package:tom_core_kernel/tom_core_kernel.dart';
 import 'package:uuid/uuid.dart';
 
 import '../file_storage/blob_store.dart';
@@ -61,7 +62,7 @@ class TomFileReferenceKeys {
     // mostly a UUID nobody chose. Checked here rather than on the annotation
     // because that is a `const` constructor and cannot refuse a value.
     TomBlobStore.validateKeyPrefix(reference.keyPrefix);
-    final stamp = now ?? DateTime.now();
+    final stamp = now ?? tomNow();
     final month = stamp.month.toString().padLeft(2, '0');
     final segments = <String>[
       if (reference.keyPrefix.isNotEmpty) reference.keyPrefix,

@@ -68,7 +68,7 @@ class TomBusRelay implements TomClosable {
       bus: bus,
       store: queue,
       jobName: jobName,
-      clock: clock ?? DateTime.now,
+      clock: clock ?? tomNow,
       scheduler: TomScheduler(
         store: queue,
         dispatcher: const TomInlineJobDispatcher(),

@@ -17,6 +17,7 @@ service.
   - [TomServer](#tomserver)
   - [TomEndpointCredentials](#tomendpointcredentials)
   - [TomGracefulShutdown](#tomgracefulshutdown)
+  - [TomServerClock](#tomserverclock)
   - [TomRequestIdPolicy](#tomrequestidpolicy)
   - [TomRequestIdException](#tomrequestidexception)
   - [TomSecurityHeaders](#tomsecurityheaders)
@@ -35,7 +36,8 @@ Sources: `lib/src/tomserver/server/server.dart`,
 `lib/src/tomserver/server/graceful_shutdown.dart`,
 `lib/src/tomserver/server/request_ids.dart`,
 `lib/src/tomserver/server/security_headers.dart`,
-`lib/src/tomserver/server/mutual_tls.dart`.
+`lib/src/tomserver/server/mutual_tls.dart`,
+`lib/src/tomserver/server/server_clock.dart`.
 
 `TomServer` is built from a `TomBaseServerConfiguration`. Its `start` method
 first applies the `httpClient` configuration key to the framework's outgoing
@@ -130,6 +132,7 @@ TomRequestLogInfo        (standalone)
 TomServer                (standalone)
 TomEndpointCredentials   (abstract final, statics only)
 TomGracefulShutdown      (standalone)
+TomServerClock           (abstract final, statics only)
 TomRequestIdPolicy       (final, standalone)
 TomSecurityHeaders       (final, standalone)
 TomMutualTls             (final, standalone)
@@ -287,6 +290,26 @@ TomGracefulShutdown({
 | ------ | --------- | ----------- |
 | `middleware` | `Middleware middleware()` | Counts the requests in flight and, while draining, answers every request but the probe paths (`tomProbePaths`) with `503 shutting down`, `Connection: close` and `Retry-After: 1`, which a client or proxy retries elsewhere. `TomServer.start` installs it as the outermost layer of the pipeline. |
 | `shutdown` | `Future<void> shutdown()` | Runs the shutdown once; a second call is handed the first one's future. Completes when the pools are closed. What is unfinished at the deadline is logged as a warning and not waited for. |
+
+### TomServerClock
+
+The framework's clock in a server. `TomServer.start()` calls `install` unless
+the application installed a clock of its own.
+
+- **Extends:** none (abstract final class, statics only)
+
+#### Static Properties
+
+| Property | Type | Description |
+| -------- | ---- | ----------- |
+| `auditTarget` | `String` | `test-clock` — the audit target of an entry about the clock file. |
+
+#### Static Methods
+
+| Method | Signature | Description |
+| ------ | --------- | ----------- |
+| `install` | `static TomControllableClock install(TomBaseServerConfiguration configuration)` | Builds a `TomControllableClock` over the clock file `testClockFile`, enabled by `testSupport`, installs it as `TomClock.current` and returns it. |
+| `reportIgnoredSetting` | `static void reportIgnoredSetting(TomClockSetting setting, String path)` | The operations alert (an error in the log, the counter `tom_test_clock_ignored`) and the audit entry (a failed `execute` on `auditTarget` by the system, written after the time read) for a clock file found where test support is off. |
 
 ### TomRequestIdPolicy
 

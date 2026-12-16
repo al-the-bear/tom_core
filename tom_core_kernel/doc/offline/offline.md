@@ -611,6 +611,7 @@ Every failure is a `TomOfflineException` (extends `TomException`).
 | `dart:async` | dart | `local_repository.dart`, `local_store.dart`, `memory_sync_server.dart`, `sync_engine.dart`, `sync_protocol.dart` | `Completer`, `Zone` and `runZoned` for the in-memory engine's serialised, joinable transactions; `FutureOr` in `TomConflictResolver` |
 | `dart:convert` | dart | `http_sync_transport.dart`, `local_store.dart`, `sync_engine.dart` | `jsonEncode` / `jsonDecode`, how the in-memory engine stores documents, how the sync engine compares a queued change with the one it pushed, and the HTTP transport's bodies; `utf8` to read an answer |
 | `http` | package | `http_sync_transport.dart` | `Client` and `Response`, the HTTP transport's requests |
+| `tom_basics` | package | `local_repository.dart` | `tomNow`, the framework clock that stamps a queued change's time |
 | [http_connection](../http_connection/http_connection.md) | module | `http_sync_transport.dart`, `sync_contract.dart` | `TomApi`, `TomApiEndpoint` and `tomRemoteApis`, the sync API's declaration and registration; `TomHttpMethod`; `TomResilientClient`, the transport's default client |
 | [json](../json/json.md) | module | `sync_contract.dart` | `TomJsonSerializable`, which the API's bodies implement |
 | [little_things](../little_things/little_things.md) | module | `local_store.dart` | `TomException`, the base of `TomOfflineException` |

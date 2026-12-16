@@ -555,7 +555,7 @@ class TomServerSelfLogin {
     Duration? lead,
   }) {
     final delay =
-        expiresAt.difference(now ?? DateTime.now().toUtc()) -
+        expiresAt.difference(now ?? tomNow()) -
         (lead ?? globalSettingRenewalLead);
     return delay < minimumRenewalDelay ? minimumRenewalDelay : delay;
   }

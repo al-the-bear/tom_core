@@ -28,6 +28,8 @@ library;
 
 import 'dart:async';
 
+import 'package:tom_basics/tom_basics.dart';
+
 import 'trace_context.dart';
 
 /// What a span's work is to the trace — the OpenTelemetry span kinds.
@@ -298,7 +300,7 @@ class TomRecordedSpan implements TomSpan {
   String? errorDescription;
 
   /// When it started.
-  final DateTime started = DateTime.now();
+  final DateTime started = tomSystemNow();
 
   /// When it ended, or `null` while it runs.
   DateTime? ended;
@@ -324,7 +326,7 @@ class TomRecordedSpan implements TomSpan {
   @override
   void end() {
     if (ended != null) return;
-    ended = DateTime.now();
+    ended = tomSystemNow();
     _tracer._ended(this);
   }
 

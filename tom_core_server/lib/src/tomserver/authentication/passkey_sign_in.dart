@@ -120,7 +120,7 @@ class TomMemoryPasskeyChallengeStore implements TomPasskeyChallengeStore {
   void clear() => _issued.clear();
 
   void _pruneLapsed() {
-    final now = DateTime.now().toUtc();
+    final now = tomNow();
     _issued.removeWhere((_, notAfter) => !now.isBefore(notAfter));
   }
 }
@@ -150,7 +150,7 @@ abstract final class TomPasskeySignIn {
     final challenge = TomWebAuthn2FAService.newChallenge();
     await TomPasskeyChallengeStore.resolve().issue(
       challenge,
-      DateTime.now().toUtc().add(globalSettingChallengeValidity),
+      tomNow().add(globalSettingChallengeValidity),
     );
     return TomWebAuthnRequestOptions(
       challenge: challenge,

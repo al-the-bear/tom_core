@@ -164,7 +164,7 @@ class TomPreferenceDefaults {
       valueType: TomUserPreferenceCodec.typeNameOf(value, key),
       valueJson: TomUserPreferenceCodec.encodeValue(value, key),
       precedence: precedence,
-      updatedAt: DateTime.now().toUtc(),
+      updatedAt: tomNow(),
     );
     final saved = await repository.saveByKey(
       row,

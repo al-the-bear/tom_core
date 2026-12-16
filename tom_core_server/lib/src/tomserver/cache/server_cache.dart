@@ -525,7 +525,7 @@ class TomCache {
     return Zone.root.createPeriodicTimer(
       Duration(seconds: deletionIntervalSeconds!),
       (Timer t) {
-        var now = DateTime.now();
+        var now = tomNow();
         List<String> entriesToDelete = [];
         for (var entry in _cache.entries) {
           if (entry.value.deletionTime != null &&
@@ -660,7 +660,7 @@ class TomCache {
         // An entry with no deletionTime never expires ("cache forever"); one
         // with a deletionTime is dropped once that instant has passed.
         if (entry.deletionTime != null &&
-            !entry.deletionTime!.isAfter(DateTime.now())) {
+            !entry.deletionTime!.isAfter(tomNow())) {
           cache.removeEntry(key);
           _countLookup(cacheName, 'expired');
           return null;
@@ -783,7 +783,7 @@ class TomCache {
         var deleteAt =
             deletionTime ??
             (cache.deleteEntriesAfterSeconds != null
-                ? DateTime.now().add(
+                ? tomNow().add(
                     Duration(seconds: cache.deleteEntriesAfterSeconds!),
                   )
                 : null);

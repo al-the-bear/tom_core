@@ -138,7 +138,7 @@ abstract class TomInbox {
 /// stand behind a durable broker.
 class TomMemoryInbox extends TomInbox {
   /// An empty inbox reading [clock] for the processing time.
-  TomMemoryInbox({DateTime Function()? clock}) : _clock = clock ?? DateTime.now;
+  TomMemoryInbox({DateTime Function()? clock}) : _clock = clock ?? tomNow;
 
   final DateTime Function() _clock;
   final Map<String, DateTime> _processed = {};
@@ -200,7 +200,7 @@ class TomSqlInbox extends TomInbox {
     this.table = defaultInboxTable,
     this.createSchema = true,
     DateTime Function()? clock,
-  }) : _clock = clock ?? DateTime.now;
+  }) : _clock = clock ?? tomNow;
 
   /// The data source the store was built over; [placedDatasource] is where the
   /// inbox and the consumer's work meet for the tenant in context.

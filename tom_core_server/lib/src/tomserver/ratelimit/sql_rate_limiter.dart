@@ -51,7 +51,7 @@ class TomSqlRateLimiter implements TomRateLimiter {
     this.createSchema = true,
     DateTime Function()? clock,
   }) : datasource = TomFrameworkTable.systemOf(datasource),
-       _clock = clock ?? DateTime.now;
+       _clock = clock ?? tomNow;
 
   /// The data source the counters live in.
   final TomDataSource datasource;

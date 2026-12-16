@@ -1,4 +1,5 @@
 import 'package:timezone/timezone.dart' as tz;
+import 'package:tom_basics/tom_basics.dart';
 
 import 'timezones.dart';
 
@@ -369,7 +370,7 @@ class TomTimezoned extends DateTime {
   /// print(now.timezone.timezone); // 'Europe/London'
   /// ```
   factory TomTimezoned.now([TomTimezone? timezone]) {
-    DateTime nowUtc = DateTime.now().toUtc();
+    DateTime nowUtc = tomNow();
     return TomTimezoned._fromUtc(
       year: nowUtc.year,
       month: nowUtc.month,

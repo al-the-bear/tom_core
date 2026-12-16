@@ -767,7 +767,7 @@ abstract class TomSqlDatasource implements TomDataSource {
   }
 
   void _replicaFailed(int i, Object error) {
-    _replicaDownUntil[i] = DateTime.now().add(
+    _replicaDownUntil[i] = tomSystemNow().add(
       Duration(milliseconds: replicaRetryMs),
     );
     tomLog.warn(
@@ -787,7 +787,7 @@ abstract class TomSqlDatasource implements TomDataSource {
   /// the primary for [replicaStickinessMs].
   void _noteWrite() {
     if (_replicaSources.isEmpty) return;
-    final now = DateTime.now();
+    final now = tomSystemNow();
     if (_lastWrites.length > 10000) {
       final horizon = now.subtract(Duration(milliseconds: replicaStickinessMs));
       _lastWrites.removeWhere((_, at) => at.isBefore(horizon));
@@ -799,7 +799,7 @@ abstract class TomSqlDatasource implements TomDataSource {
   bool _wroteRecently() {
     final at = _lastWrites[_writerKey()];
     return at != null &&
-        DateTime.now().difference(at).inMilliseconds < replicaStickinessMs;
+        tomSystemNow().difference(at).inMilliseconds < replicaStickinessMs;
   }
 
   /// The replica [statement] runs on, or `null` for the primary — see
@@ -825,7 +825,7 @@ abstract class TomSqlDatasource implements TomDataSource {
       final chosen = _transactionReplica[transaction];
       if (chosen != null) return chosen;
     }
-    final now = DateTime.now();
+    final now = tomSystemNow();
     for (var tried = 0; tried < _replicaSources.length; tried++) {
       final i = _nextReplica++ % _replicaSources.length;
       final down = _replicaDownUntil[i];
@@ -892,9 +892,9 @@ abstract class TomSqlDatasource implements TomDataSource {
     if (held.contains(key)) return body();
     final link = await _openLinkRecorded();
     try {
-      final deadline = DateTime.now().add(wait);
+      final deadline = tomSystemNow().add(wait);
       while (!await tryLockOn(link, name)) {
-        if (!DateTime.now().isBefore(deadline)) {
+        if (!tomSystemNow().isBefore(deadline)) {
           throw datasourceException(
             "error.datasource.session_lock_timeout",
             "$driverLabel: the session lock '$name' on "
@@ -2548,7 +2548,7 @@ String tomSqlBranchId({
   required int counter,
   required int maxBytes,
 }) {
-  final time = DateTime.now().microsecondsSinceEpoch.toRadixString(36);
+  final time = tomSystemNow().microsecondsSinceEpoch.toRadixString(36);
   final tail = '_${processTag}_${time}_${counter.toRadixString(36)}';
   final head = '$databaseName@$host:$port'.replaceAll(
     RegExp(r'[^A-Za-z0-9_.@:-]'),

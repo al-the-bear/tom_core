@@ -84,7 +84,7 @@ class TomNotificationDigests implements TomClosable {
       jobName: jobName,
       lock: lock,
       owner: owner ?? 'digests-${const UuidV4().generate()}',
-      clock: clock ?? DateTime.now,
+      clock: clock ?? tomNow,
       scheduler: TomScheduler(
         store: runs,
         dispatcher: const TomInlineJobDispatcher(),

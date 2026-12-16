@@ -21,6 +21,11 @@
    "measured": "2026-10-07",
    "note": "Zero. The first run judged 86 past-tense claims whose subject is a backticked Tom* symbol, inside the What changed sections of 49 *_changes.md documents, against the 864 Tom* identifiers present at 3bdb9f0. It found 8 naming a symbol the baseline did not have -- descriptions of intermediate states, which the completion contract forbids in part 3: the preferences document's all() and clear narratives, two replay-store rows of the logging table (moved into part 1 as current guarantees), TomLoginException 'moved' (it is new), and two endpoints sentences. All were restated; the next one is a failure. The rule decides only claims about symbols that did not exist at all; prose narrating an intermediate state of a symbol that did exist is out of its reach."
   },
+  "check_clock_reads": {
+   "faults": 0,
+   "measured": "2026-12-16",
+   "note": "2026-12-16 tomuamgthree4: new gate at 0. Every read of the current time in lib/ of tom_core_kernel_base, tom_core_kernel and tom_core_server goes through tom_basics' TomClock (tomNow, or tomSystemNow for real time passing); 88 direct reads in the server, 21 in the kernel, 3 in the base and 35 DateTime.now tear-offs were routed."
+  },
   "check_comments_read_as_is": {
    "faults": 0,
    "measured": "2026-10-07",

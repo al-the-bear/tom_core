@@ -206,7 +206,7 @@ class TomRemoteLogServer {
         TomLogger.ERROR,
         'Refused remote log record: $reason',
         _sanitize(_streamName(m)),
-        DateTime.now(),
+        tomNow().toLocal(),
         'TomRemoteLogServer.receive',
       );
     } catch (_) {

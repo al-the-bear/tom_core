@@ -259,7 +259,7 @@ class TomNotification {
   }) : id = id ?? const UuidV4().generate(),
        parameters = Map.unmodifiable(parameters),
        recipients = List.unmodifiable(recipients),
-       createdAt = createdAt ?? DateTime.now().toUtc();
+       createdAt = createdAt ?? tomNow();
 
   @override
   String toString() => 'TomNotification(${type.name} $id)';

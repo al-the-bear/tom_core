@@ -371,6 +371,7 @@ one.
 | [`tool/check_open_ends.py`](tool/check_open_ends.py) | Finds completion documents with no `### What is still open` section, or an empty one |
 | [`tool/check_open_ends_ledger.py`](tool/check_open_ends_ledger.py) | Holds each open-ends section to the quest todos still open on its unit |
 | [`tool/check_open_lists.py`](tool/check_open_lists.py) | Holds every item of an open-ends section to the todo it names: an open item to an unfinished one, a closed item to a finished one |
+| [`tool/check_clock_reads.py`](tool/check_clock_reads.py) | Holds every read of the current time in the kernel, kernel base and server `lib/` to tom_basics' `TomClock`: no `DateTime.now` or `TZDateTime.now` of their own |
 | [`tool/check_readme_status.py`](tool/check_readme_status.py) | Holds a package README's `## Status` version to its `pubspec.yaml`, and forbids a test count |
 | [`tool/check_doc_class_inventories.py`](tool/check_doc_class_inventories.py) | Holds a document's marked class inventory to the directory it inventories, in both directions |
 | [`tool/check_sample_account_rosters.py`](tool/check_sample_account_rosters.py) | Holds every marked enumeration of the advanced sample's demo accounts to the seed it describes, and reserves "seeded live accounts" for the `auth_db` rows |
@@ -2356,6 +2357,26 @@ assessing the item against the code — closing it, or filing the todo that
 tracks it — rather than by attaching whichever id is nearest. An open end
 written as a paragraph rather than an item is invisible to the gate, as it is
 to a reader wanting to check it; the rule is to write it as an item.
+
+```bash
+python3 tool/check_clock_reads.py             # the report
+python3 tool/check_clock_reads.py --self-test # plant each kind of read, require detection
+```
+
+Holds every read of the current time in `lib/` of tom_core_kernel_base,
+tom_core_kernel and tom_core_server to the clock. A test installation sets,
+freezes and advances the framework's clock (tom_basics' `TomClock.current`,
+tom_core_kernel's `TomControllableClock`), and every token expiry, lockout
+window, cache lifetime and scheduled window has to move with it; one read of
+the operating system's time that bypasses the clock is a place where the test
+and the framework disagree about what time it is, and nothing fails until a
+test depends on exactly that place. So these packages read the time only
+through `TomClock.current` (`tomNow`) or, for real time passing, `TomClock.system`
+(`tomSystemNow`), both of which are tom_basics'.
+
+`CLOCK` is a line that calls or tears off `DateTime.now`, or calls package
+timezone's `TZDateTime.now`. Comment lines and generated `*.reflection.dart`
+files are not read.
 
 ```bash
 python3 tool/check_suite_figures.py             # the report

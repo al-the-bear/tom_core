@@ -302,7 +302,7 @@ class TomSubjectKeys {
     List<TomKeyEncryptionKey>? keys,
     DateTime Function()? clock,
   }) : _keys = keys == null ? null : List.unmodifiable(keys),
-       _clock = clock ?? DateTime.now;
+       _clock = clock ?? tomNow;
 
   /// Where the wrapped keys are kept.
   final TomSubjectKeyStore store;

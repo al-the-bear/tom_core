@@ -129,10 +129,7 @@ class TomSqlInvalidationChannel
       'SELECT ${_rows.columnList} FROM $table '
       "WHERE kind = 'principal' AND raised_at >= :cutoff AND id <= :last "
       'ORDER BY id',
-      {
-        'cutoff': DateTime.now().toUtc().subtract(retention),
-        'last': _lastSeenId,
-      },
+      {'cutoff': tomSystemNow().subtract(retention), 'last': _lastSeenId},
     );
     for (final row in inForce) {
       await deliver(row.toInvalidation());
@@ -177,7 +174,7 @@ class TomSqlInvalidationChannel
   }
 
   Future<void> _pruneIfDue() async {
-    final now = DateTime.now().toUtc();
+    final now = tomSystemNow();
     final last = _lastPruned;
     if (last != null && now.difference(last) < retention ~/ 24) return;
     _lastPruned = now;
@@ -199,7 +196,7 @@ class TomSqlInvalidationChannel
     final rows = await datasource.executeQuery<TomCacheInvalidationRow>(
       'SELECT ${_rows.columnList} FROM $table '
       "WHERE kind = 'principal' AND raised_at >= :cutoff ORDER BY id",
-      {'cutoff': DateTime.now().toUtc().subtract(retention)},
+      {'cutoff': tomSystemNow().subtract(retention)},
     );
     return [for (final row in rows) row.toInvalidation()];
   }

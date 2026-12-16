@@ -973,7 +973,7 @@ placeholder.
 | `intl` | package | `tom_text_formats.dart` | the locale data of the `number`, `currency`, `percent`, `date`, `time` and `dateTime` functions |
 | `meta` | package | `tom_resource_context.dart`, `tom_resource_provider.dart`, `tom_text_functions.dart`, `tom_text_template.dart` | `@visibleForTesting` only; no runtime behaviour |
 | `timezone` | package | `tom_text_formats.dart` | `TZDateTime`, the value `zone` and `now` answer: an instant shown in a zone |
-| `tom_basics` | package | `tom_resource_provider.dart` | `tomLog`, for the one warning the resolvers emit — a key held in both shapes; see [A literal dotted key](#a-literal-dotted-key-and-the-same-key-in-both-shapes) |
+| `tom_basics` | package | `tom_resource_provider.dart`, `tom_text_functions.dart` | `tomLog`, for the one warning the resolvers emit — a key held in both shapes; see [A literal dotted key](#a-literal-dotted-key-and-the-same-key-in-both-shapes); `tomNow` / `tomSystemNow`, the clocks its time reads go through |
 | `yaml` | package | `tom_resource_source.dart` | reading a source's YAML files (`forge_app.yaml`, `@tree:address.yaml`) |
 | [json](../json/json.md) | module | `tom_resource_hierarchy.dart`, `tom_resource_provider.dart` | `lookupObjectInTree`, the tree walk behind every dotted-path lookup; `mergeMapsOneSided` and `deepCopyJsonTree` (with its cycle check), which a hierarchy merges and copies its trees with |
 | [little_things](../little_things/little_things.md) | module | `tom_resource_provider.dart`, `tom_text_template.dart` | `TomException`, the base of `TomResourceException` |

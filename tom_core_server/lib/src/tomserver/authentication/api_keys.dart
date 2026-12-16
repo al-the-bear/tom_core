@@ -308,7 +308,7 @@ class TomApiKeys {
   /// A key service over [store]; [clock] and [random] are injectable for
   /// tests.
   TomApiKeys({required this.store, DateTime Function()? clock, Random? random})
-    : _clock = clock ?? DateTime.now,
+    : _clock = clock ?? tomNow,
       _random = random ?? Random.secure();
 
   static TomApiKeys? _current;

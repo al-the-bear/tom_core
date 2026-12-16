@@ -37,6 +37,7 @@ import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
+import 'package:tom_basics/tom_basics.dart';
 
 import '../little_things/exception_base.dart';
 import '../reflection/reflection.dart';
@@ -341,8 +342,7 @@ class Tom2FAChallenge {
   ///
   /// [now] may be in either zone: `isBefore` compares instants, not wall
   /// clocks, so no normalisation is needed on either side.
-  bool isExpired([DateTime? now]) =>
-      !(now ?? DateTime.now()).isBefore(expiresAt);
+  bool isExpired([DateTime? now]) => !(now ?? tomNow()).isBefore(expiresAt);
 
   /// How many attempts are still available. Never negative.
   int get attemptsRemaining {
@@ -543,7 +543,7 @@ class Tom2FAPendingEnrolment {
   bool isExpired([DateTime? now]) {
     final deadline = expiresAt;
     if (deadline == null) return hasOffer;
-    return !(now ?? DateTime.now()).isBefore(deadline);
+    return !(now ?? tomNow()).isBefore(deadline);
   }
 
   /// How many confirmation attempts are still available. Never negative.
@@ -694,8 +694,7 @@ class TomTotp {
         'must be at least one second',
       );
     }
-    final seconds =
-        (at ?? DateTime.now()).toUtc().millisecondsSinceEpoch ~/ 1000;
+    final seconds = (at ?? tomNow()).toUtc().millisecondsSinceEpoch ~/ 1000;
     return seconds ~/ step;
   }
 

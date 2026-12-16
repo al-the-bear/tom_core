@@ -88,7 +88,7 @@ class TomAuditReports {
     TomLocalizedTextResources? texts,
     DateTime Function()? clock,
   }) : _texts = texts,
-       _clock = clock ?? DateTime.now;
+       _clock = clock ?? tomNow;
 
   /// The installed service, or `null`.
   static TomAuditReports? resolve() {

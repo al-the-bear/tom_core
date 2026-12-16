@@ -16,6 +16,8 @@ library;
 import 'dart:async';
 import 'dart:collection';
 
+import 'package:tom_core_kernel/tom_core_kernel.dart';
+
 import '../little_things/server_exception.dart';
 
 /// Thrown when the pool cannot hand out a connection: it is closed, every
@@ -161,7 +163,7 @@ class TomConnectionPool<C extends Object> {
     this.factory, {
     this.settings = const TomConnectionPoolSettings(),
     DateTime Function()? clock,
-  }) : _clock = clock ?? DateTime.now {
+  }) : _clock = clock ?? tomSystemNow {
     settings.validate();
   }
 

@@ -310,7 +310,7 @@ class TomAuditTrail {
     await record(
       TomAuditRecord(
         id: newAuditRecordId(),
-        timestamp: DateTime.now(),
+        timestamp: tomNow(),
         actor: TomAuditActor.fromCurrentZone(),
         action: action,
         target: target,
@@ -380,7 +380,7 @@ class TomAuditTrail {
     await record(
       TomAuditRecord(
         id: newAuditRecordId(),
-        timestamp: DateTime.now(),
+        timestamp: tomNow(),
         actor: actor ?? TomAuditActor.fromCurrentZone(),
         action: action,
         target: target,
@@ -458,7 +458,7 @@ class TomAuditRecordIdGenerator {
   /// without waiting for either.
   final int Function() clock;
 
-  static int _systemMicros() => DateTime.now().toUtc().microsecondsSinceEpoch;
+  static int _systemMicros() => tomSystemNow().microsecondsSinceEpoch;
 
   int _micros = 0;
   int _counter = 0;

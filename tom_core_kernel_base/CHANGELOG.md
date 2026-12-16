@@ -1,3 +1,13 @@
+## 1.3.0
+
+### Changed
+
+- **Every read of the current time goes through tom_basics' `TomClock`**
+  (tom_basics ^3.7.0): `TomZonedDateTime.now` and the other "now" values, the
+  zone offset in effect, a transferred file's `storedAt`, and the text
+  language's `now` read `TomClock.current`, so a test installation that moves
+  its clock moves them.
+
 ## 1.2.0
 
 ### Added

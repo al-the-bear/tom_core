@@ -364,7 +364,7 @@ class TomSqlOAuthStateStore implements TomOAuthStateStore, TomTenantData {
     await purgeExpired(now);
   }
 
-  DateTime _now() => DateTime.now().toUtc();
+  DateTime _now() => tomNow();
 
   /// [pending] as the bind map [_writeColumns] names.
   Map<String, dynamic> _bindOf(TomOAuthAuthorizationState pending) => {

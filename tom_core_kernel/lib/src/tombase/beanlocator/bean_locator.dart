@@ -462,6 +462,7 @@ class TomBean<T> {
     final result = TomBean<B>();
     result._bean = bean;
     _tomBeansByType[B] = bean;
+    _adoptClock(B, bean);
     return result;
   }
 
@@ -489,7 +490,33 @@ class TomBean<T> {
     final result = TomBean<Object>();
     result._bean = bean;
     _tomBeansByType[type] = bean;
+    _adoptClock(type, bean);
     return result;
+  }
+
+  /// The clock the bean context installed as `TomClock.current`, so that
+  /// [resetBeanContext] takes back only a clock it put there.
+  static TomClock? _boundClock;
+
+  /// Installs a bean registered under `TomClock` as the framework's clock:
+  /// the bean locator is how a clock is resolved, and `TomClock.current` is
+  /// where every time read finds it.
+  static void _adoptClock(Type type, Object bean) {
+    if (type != TomClock || bean is! TomClock) return;
+    TomClock.current = bean;
+    _boundClock = bean;
+  }
+
+  /// After a discovery pass: a `TomClock` component becomes the framework's
+  /// clock; without one, the clock in use is bound under `TomClock`, so
+  /// `TomBean<TomClock>()` resolves the system clock by default.
+  static void _bindClock() {
+    final bound = _tomBeansByType[TomClock];
+    if (bound is TomClock) {
+      _adoptClock(TomClock, bound);
+    } else {
+      _tomBeansByType[TomClock] = TomClock.current;
+    }
   }
 
   /// Throws when [type] already has a bean — the guard [TomBean.withType] and
@@ -572,6 +599,8 @@ class TomBean<T> {
   /// tests, where a bean registered by one test would otherwise still be
   /// present in the next. Call this between such units to isolate them.
   static void resetBeanContext() {
+    if (identical(TomClock.current, _boundClock)) TomClock.reset();
+    _boundClock = null;
     _tomBeansByType.clear();
     _tomBeansByName.clear();
     _tomBeanList.clear();
@@ -896,6 +925,7 @@ void initializeBeanContext() {
   }
 
   _discoverAndInstantiateBeans();
+  TomBean._bindClock();
   validateBeanReferences();
   TomBean._initialized = true;
 }

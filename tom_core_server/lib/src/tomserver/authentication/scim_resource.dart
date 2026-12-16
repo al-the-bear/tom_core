@@ -235,7 +235,7 @@ class TomMemoryScimStore implements TomScimStore {
 
   Map<String, TomScimResource> get _resources => _partition.resources;
 
-  DateTime _now() => DateTime.now().toUtc();
+  DateTime _now() => tomNow();
 
   @override
   Future<TomScimResource> create(

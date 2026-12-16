@@ -675,7 +675,7 @@ class TomDbVersion {
 
   /// When the migration was applied.
   @TomDbColumn(columnName: "installedOn")
-  DateTime installedOn = DateTime.now();
+  DateTime installedOn = tomNow();
 
   /// How long the script took to run, in milliseconds, as measured by
   /// [TomSqlMigrationAdaptor.applyMigration].

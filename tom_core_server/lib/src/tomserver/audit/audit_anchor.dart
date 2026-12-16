@@ -119,7 +119,7 @@ class TomAuditAnchor {
     writer: writer,
     entryCount: sink.entryCount,
     headHash: sink.headHash,
-    createdAt: at ?? DateTime.now().toUtc(),
+    createdAt: at ?? tomNow(),
   );
 
   /// Whether this anchor carries a signature.

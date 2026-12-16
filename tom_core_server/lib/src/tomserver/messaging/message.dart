@@ -40,6 +40,7 @@ library;
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:tom_core_kernel/tom_core_kernel.dart';
 import 'package:uuid/v4.dart';
 
 import '../little_things/server_exception.dart';
@@ -429,7 +430,7 @@ class TomMessage {
   }) : id = id ?? const UuidV4().generate(),
        headers = Map.unmodifiable(headers ?? const {}),
        metadata = Map.unmodifiable(metadata ?? const {}),
-       createdAt = createdAt ?? DateTime.now() {
+       createdAt = createdAt ?? tomNow() {
     if (recipients.isEmpty) {
       throw TomMessagingException(
         'messaging.message.unaddressed',

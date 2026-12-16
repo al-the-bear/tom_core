@@ -158,7 +158,7 @@ class Tom2FAMemoryAttemptStore implements Tom2FAAttemptStore {
   void clear() => _answered.clear();
 
   void _pruneLapsed() {
-    final now = DateTime.now().toUtc();
+    final now = tomNow();
     _answered.removeWhere((_, notAfter) => !now.isBefore(notAfter));
   }
 }

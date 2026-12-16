@@ -119,7 +119,7 @@ class TomOAuthTokenGrant {
     DateTime? expiresAt,
     DateTime? obtainedAt,
   }) : expiresAt = expiresAt?.toUtc(),
-       obtainedAt = (obtainedAt ?? DateTime.now()).toUtc();
+       obtainedAt = (obtainedAt ?? tomSystemNow()).toUtc();
 
   /// Whether the grant can mint a fresh access token by itself.
   bool get hasRefreshToken =>
@@ -140,7 +140,7 @@ class TomOAuthTokenGrant {
   bool expiresWithin(Duration margin, [DateTime? now]) {
     final deadline = expiresAt;
     if (deadline == null) return false;
-    return !(now ?? DateTime.now()).toUtc().add(margin).isBefore(deadline);
+    return !(now ?? tomSystemNow()).toUtc().add(margin).isBefore(deadline);
   }
 
   /// Reads a grant from a provider's token-endpoint [response].
@@ -155,7 +155,7 @@ class TomOAuthTokenGrant {
     TomOAuthTokenGrant? previous,
     DateTime? now,
   }) {
-    final issuedAt = (now ?? DateTime.now()).toUtc();
+    final issuedAt = (now ?? tomSystemNow()).toUtc();
     final lifetime = _secondsOf(response['expires_in']);
     return TomOAuthTokenGrant(
       accessToken: _stringOf(response['access_token']),
@@ -204,8 +204,8 @@ class TomOAuthTokenGrant {
       scope: _nullableStringOf(json['scope']) ?? '',
       expiresAt: expiresAt is String ? DateTime.tryParse(expiresAt) : null,
       obtainedAt: obtainedAt is String
-          ? (DateTime.tryParse(obtainedAt) ?? DateTime.now())
-          : DateTime.now(),
+          ? (DateTime.tryParse(obtainedAt) ?? tomSystemNow())
+          : tomSystemNow(),
     );
   }
 

@@ -103,7 +103,9 @@ class TomScheduler implements TomClosable {
   /// in the same instant by different isolates do not draw the same one.
   static final Random _ownerSuffixRandom = Random.secure();
 
-  /// The clock. Injectable so tests can move time without waiting.
+  /// The clock: what time it is for planning and dispatching. Defaults to
+  /// `TomClock.current`, read anew each time, so a clock installed while the
+  /// scheduler runs is followed; a test may still pass its own.
   final DateTime Function() clock;
 
   /// Where alerts go. Defaults to the framework log.
@@ -187,6 +189,12 @@ class TomScheduler implements TomClosable {
   /// after the run is finished and its entry gone.
   final Map<String, ({String overlap, Future<void> finished})> _inFlight = {};
 
+  /// The run ids each [runDue] in progress collects, in dispatch order.
+  final List<List<String>> _dispatchLogs = [];
+
+  /// Completes when the pass in progress — see [_ticking] — has finished.
+  Future<void> _passFinished = Future<void>.value();
+
   /// Bodies still executing after their attempt timed out: run id to the job
   /// and the heartbeat keeping the run's lease alive.
   ///
@@ -261,9 +269,9 @@ class TomScheduler implements TomClosable {
     Duration? leaseRenewInterval,
   }) : ownerId =
            ownerId ??
-           'scheduler-${DateTime.now().microsecondsSinceEpoch}-'
+           'scheduler-${tomSystemNow().microsecondsSinceEpoch}-'
                '${_ownerSuffixRandom.nextInt(1 << 32).toRadixString(36)}',
-       clock = clock ?? DateTime.now,
+       clock = clock ?? tomNow,
        onAlert = onAlert ?? _logAlert,
        random = random ?? Random(),
        leaseRenewInterval =
@@ -698,9 +706,54 @@ class TomScheduler implements TomClosable {
   /// of a fast one. To wait for them, follow it with [drain].
   Future<void> tick() async {
     if (_closed || _ticking) return;
-    _ticking = true;
+    await _pass(clock());
+  }
+
+  /// Plans and dispatches every job due up to the clock's time, and returns
+  /// once they have run — each run dispatched, as the store records it after
+  /// its attempt: [TomJobRun.state] `succeeded`, `failed`, or `pending` with
+  /// [TomJobRun.lastError] for a retry not yet due, and [TomJobRun.attempt].
+  ///
+  /// The call a test installation makes after moving its clock: where [tick]
+  /// starts the due work and [drain] waits for it without saying what ran,
+  /// this repeats pass and drain at the time read when it was called — so a
+  /// retry that falls due, or a run a finished one leaves claimable, runs too —
+  /// until a pass dispatches nothing more. A pass the periodic timer is
+  /// running is waited for first, and what it dispatches is reported too.
+  ///
+  /// On several nodes, each run still executes once: a node claims a run in
+  /// the store and takes its lease from [lock] before it runs it, so a node
+  /// calling this after another has run the jobs finds nothing left due.
+  Future<List<TomJobRun>> runDue() async {
+    if (_closed) return const [];
+    final now = clock();
+    final dispatched = <String>[];
+    _dispatchLogs.add(dispatched);
     try {
-      final now = clock();
+      while (true) {
+        while (_ticking) {
+          await _passFinished;
+        }
+        final before = dispatched.length;
+        await _pass(now);
+        await drain();
+        if (dispatched.length == before || _closed) break;
+      }
+    } finally {
+      _dispatchLogs.remove(dispatched);
+    }
+    return [
+      for (final id in dispatched.toSet())
+        if (await store.findRun(id) case final run?) run,
+    ];
+  }
+
+  /// One pass at [now]: recover, plan, dispatch.
+  Future<void> _pass(DateTime now) async {
+    _ticking = true;
+    final finished = Completer<void>();
+    _passFinished = finished.future;
+    try {
       _catchUpBudget = maxCatchUpPerTick;
       await _recoverAbandoned(now);
       final paused = await store.pausedJobs();
@@ -713,6 +766,7 @@ class TomScheduler implements TomClosable {
       await _dispatchDue(now);
     } finally {
       _ticking = false;
+      finished.complete();
     }
   }
 
@@ -1059,6 +1113,9 @@ class TomScheduler implements TomClosable {
       }
       final attempt = Completer<void>();
       _inFlight[run.id] = (overlap: _overlapKey(run), finished: attempt.future);
+      for (final log in _dispatchLogs) {
+        log.add(run.id);
+      }
       // Not awaited: a tick starts runs, it does not wait them out. A slow job
       // must not hold up the next window of a fast one — and because the
       // periodic timer re-arms before calling `tick`, awaiting here would also

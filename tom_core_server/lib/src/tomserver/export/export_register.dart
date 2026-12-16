@@ -236,7 +236,7 @@ class TomExportRetention {
   /// whose bytes are gone — which the next purge deletes again, harmlessly —
   /// and never bytes nobody can find.
   Future<int> purge({DateTime? now}) async {
-    final cutoff = (now ?? DateTime.now()).toUtc().subtract(maxAge);
+    final cutoff = (now ?? tomNow()).toUtc().subtract(maxAge);
     var purged = 0;
     while (true) {
       final batch = await register.storedBefore(cutoff, limit: batchSize);

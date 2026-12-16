@@ -1,7 +1,7 @@
 # Tom Core Kernel API Reference: Index
 
 Per-module API summaries for `tom_core_kernel` — the foundational layer of Tom
-Core. The package barrel (`lib/tom_core_kernel.dart`) exports the nineteen
+Core. The package barrel (`lib/tom_core_kernel.dart`) exports the twenty
 modules documented here and re-exports `tom_basics`, `tom_crypto`, and
 `tom_reflection` (see those packages' docs for their APIs — notably the runtime
 and platform-detection types, which live in `tom_basics`).
@@ -16,6 +16,7 @@ declarations are omitted.
 | Module | Summary | What it provides |
 | ------ | ------- | ---------------- |
 | Bean Locator | [api_summary_beanlocator.md](api_summary_beanlocator.md) | Component annotation and typed bean lookup/dependency injection. |
+| Clock | [api_summary_clock.md](api_summary_clock.md) | The clock a test installation controls: set, frozen, advanced and reset, honoured only with test support, shared by nodes through a clock file. |
 | Context | [api_summary_context.md](api_summary_context.md) | Zone-scoped typed execution context and ambient providers, the zone-carried tenant, W3C trace context and request id, and the tracing seam that records spans. |
 | HTTP Connection | [api_summary_http_connection.md](api_summary_http_connection.md) | Server call model, remote APIs/endpoints, headers, MIME types, auth-retry, client factories, and the timeout, retry, circuit-breaker and bulkhead policies of outgoing calls. |
 | Isolate Pooling | [api_summary_isolate_pooling.md](api_summary_isolate_pooling.md) | Worker/executor/command model and isolate worker pool. |
@@ -48,6 +49,17 @@ declarations are omitted.
 | `tomComponent` | const | Default `TomComponent` annotation instance. |
 | `initializeBeanContext` | function | Initializes the bean registry. |
 | `validateBeanReferences` | function | Resolves every pending handle so that wiring errors surface at startup. |
+
+### Clock (`lib/src/tombase/clock/`)
+
+| Type | Kind | Description |
+| ---- | ---- | ----------- |
+| `TomControllableClock` | class | A `TomClock` that can be set, advanced, frozen, resumed and reset; the actual time without test support. |
+| `TomClockSetting` | class | What the clock was set to: `at`, `setAt`, `frozen`. |
+| `TomClockSettingStore` | abstract class | Where the setting is kept. |
+| `TomMemoryClockSettingStore` | class | The setting in this isolate. |
+| `TomFileClockSettingStore` | class | The clock file (`tom_core_kernel_io.dart`). |
+| `TomClockException` | class | `clock.error.not_enabled`, `clock.error.backwards`, `clock.error.malformed_setting`. |
 
 ### Context (`lib/src/tombase/context/`)
 

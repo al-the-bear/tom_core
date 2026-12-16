@@ -35,6 +35,8 @@
 /// the same memory-plus-SQL pair every other store in the framework has.
 library;
 
+import 'package:tom_core_kernel/tom_core_kernel.dart';
+
 import 'message.dart';
 import 'message_transport.dart';
 import 'suppression_list.dart';
@@ -113,7 +115,7 @@ class TomDeliveryReport {
     this.detail,
     this.providerCode,
     this.recipient,
-  }) : at = at ?? DateTime.now().toUtc();
+  }) : at = at ?? tomNow();
 
   /// Encodes this report as JSON-native values.
   Map<String, Object?> toJson() => {

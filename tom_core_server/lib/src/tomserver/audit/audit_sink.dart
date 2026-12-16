@@ -666,7 +666,7 @@ class TomFileAuditSink implements TomAuditSink {
     this.maxFiles = 512,
     this.filePrefix = 'audit',
     DateTime Function()? clock,
-  }) : clock = clock ?? DateTime.now {
+  }) : clock = clock ?? tomNow {
     if (!directory.existsSync()) {
       directory.createSync(recursive: true);
     }

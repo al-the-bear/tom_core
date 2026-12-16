@@ -10,6 +10,7 @@ library;
 import 'dart:convert';
 
 import 'package:meta/meta.dart';
+import 'package:tom_basics/tom_basics.dart';
 
 import 'tom_resource_provider.dart';
 import 'tom_text_formats.dart';
@@ -138,7 +139,7 @@ abstract final class TomTextFunctions {
   /// Restores the built-in functions and forgets every other one.
   @visibleForTesting
   static void reset() {
-    clock = DateTime.now;
+    clock = tomNow;
     _functions
       ..clear()
       ..addAll(_builtIns());
@@ -161,7 +162,7 @@ abstract final class TomTextFunctions {
 
   /// Where `now` reads the current time from; `DateTime.now` unless an
   /// application or a test sets another clock.
-  static DateTime Function() clock = DateTime.now;
+  static DateTime Function() clock = tomNow;
 
   static Map<String, _Entry> _builtIns() => {
     // --- Text ---------------------------------------------------------

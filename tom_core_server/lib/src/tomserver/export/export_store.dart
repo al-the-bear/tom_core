@@ -38,6 +38,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:path/path.dart' as p;
+import 'package:tom_core_kernel/tom_core_kernel.dart';
 
 import '../file_storage/blob_store.dart';
 import 'tabular_result.dart';
@@ -481,7 +482,7 @@ class TomDirectoryExportStore extends TomExportStore {
       key: key,
       mediaType: mediaType,
       byteCount: written,
-      storedAt: DateTime.now(),
+      storedAt: tomNow(),
       location: file.absolute.uri,
     );
   }
@@ -616,7 +617,7 @@ class TomMemoryExportStore extends TomExportStore {
       key: key,
       mediaType: mediaType,
       byteCount: buffer.length,
-      storedAt: DateTime.now(),
+      storedAt: tomNow(),
     );
     _content[key] = buffer;
     _descriptors[key] = descriptor;

@@ -1125,5 +1125,6 @@ than a `!`.
 | `dart:async` | dart | every file | `Future`, and `runZoned` for `TomTraceContext.run`, `TomTracing.within` and `TomTracing.untraced` |
 | `dart:collection` | dart | `execution_context.dart` | `UnmodifiableMapView`, the read-only view `contextMap` hands out |
 | `dart:math` | dart | `request_id.dart`, `trace_context.dart` | `Random.secure`, the source of new trace and span ids and of a new request id's UUID |
+| `tom_basics` | package | `tracing.dart` | `tomSystemNow`, the real time a recorded span starts and ends at |
 | [little_things](../little_things/little_things.md) | module | `execution_context.dart`, `tenant_context.dart` | `getFromCurrentZone`, the zone lookup the context installs itself for, and `TomException`, the base of `TomTenantException` |
 | [security](../security/security.md) | module | `execution_context.dart` | `TomPrincipal` for authenticated user context |

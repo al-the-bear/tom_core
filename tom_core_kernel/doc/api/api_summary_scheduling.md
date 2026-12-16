@@ -1211,7 +1211,7 @@ the interval is defaulted from it.
 | `tickInterval` | `Duration` | Nominal gap between passes. Positive. |
 | `leaseTimeout` | `Duration` | After which an **unrenewed** claim counts as abandoned. A running attempt renews its claim every `leaseRenewInterval`, with or without a lock, so this is how long a dead node's run waits to be recovered — independent of any job's `timeout`. Positive, and above `leaseRenewInterval`. |
 | `ownerId` | `String` | This scheduler's identity in the store and the lock. |
-| `clock` | `DateTime Function()` | Injectable time source. |
+| `clock` | `DateTime Function()` | Time source; `TomClock.current` (`tomNow`) unless one is passed, read anew each time. |
 | `onAlert` | `TomJobAlertSink` | Where alerts go. |
 | `random` | `Random` | Jitter source. |
 | `maxRunsPerTick` | `int` | Cap on runs dispatched per pass. At least 1. |
@@ -1240,6 +1240,7 @@ the interval is defaulted from it.
 | `close` | `Future<void> close()` | *(override)* Shutdown: removes the scheduler from `started`, stops, cancels subscriptions, closes the dispatcher, and releases held leases so peers can take the work at once instead of waiting out `leaseTtl`; completes once the releases have landed. A release that fails is logged and left to expire. Cancels the backlog observations `start` registered. |
 | `tick` | `Future<void> tick()` | One complete pass — recover, plan, claim, dispatch. Safe to call directly (this is what tests drive); overlapping calls are collapsed rather than re-entered. Awaiting it awaits the pass, not the runs it started — for that, follow with `drain`. |
 | `drain` | `Future<void> drain()` | Completes once every run in flight has finished and written its outcome to the store — success, scheduled retry, or terminal failure. The affordance a test asserting an effect, or a shutdown emptying its queue, needs; `stop()` then `await drain()` quiesces the scheduler. A body that outlived its timeout is not waited for — its attempt finished at the timeout, and it may never settle — see `overrunningCount`. |
+| `runDue` | `Future<List<TomJobRun>> runDue()` | Plans and dispatches every job due up to the clock's time (read once) and returns when they have run: each run dispatched, as the store records it after its attempt (`state`, `attempt`, `lastError`). Repeats pass and drain until a pass dispatches nothing more; waits for a pass the timer is running. The call a test installation makes after moving its clock. On several nodes over one store and lock each run executes once. |
 
 #### Metrics
 

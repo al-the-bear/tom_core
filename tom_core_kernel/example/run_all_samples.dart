@@ -38,6 +38,7 @@ import 'sample_bootstrap.dart';
 
 // Import all sample runners
 import 'samples/beanlocator/00_run_all_examples.dart' as beanlocator;
+import 'samples/clock/00_run_all_examples.dart' as clock;
 import 'samples/context/00_run_all_examples.dart' as context;
 import 'samples/crypto/00_run_all_examples.dart' as crypto;
 import 'samples/http_connection/00_run_all_examples.dart' as http_connection;
@@ -81,140 +82,147 @@ Future<void> main() async {
     beanlocator.run();
     samplesRun++;
 
-    // 2. Context samples
+    // 2. Clock samples
+    print('\n${'═' * 70}');
+    print('CLOCK SAMPLES');
+    print('═' * 70);
+    await clock.run();
+    samplesRun++;
+
+    // 3. Context samples
     print('\n${'═' * 70}');
     print('CONTEXT SAMPLES');
     print('═' * 70);
     await context.run();
     samplesRun++;
 
-    // 3. Crypto samples
+    // 4. Crypto samples
     print('\n${'═' * 70}');
     print('CRYPTO SAMPLES');
     print('═' * 70);
     crypto.run();
     samplesRun++;
 
-    // 4. HTTP Connection samples
+    // 5. HTTP Connection samples
     print('\n${'═' * 70}');
     print('HTTP CONNECTION SAMPLES');
     print('═' * 70);
     await http_connection.run();
     samplesRun++;
 
-    // 5. Isolate Pooling samples
+    // 6. Isolate Pooling samples
     print('\n${'═' * 70}');
     print('ISOLATE POOLING SAMPLES');
     print('═' * 70);
     await isolate_pooling.run();
     samplesRun++;
 
-    // 6. JSON samples
+    // 7. JSON samples
     print('\n${'═' * 70}');
     print('JSON SAMPLES');
     print('═' * 70);
     json.run();
     samplesRun++;
 
-    // 7. Little Things samples
+    // 8. Little Things samples
     print('\n${'═' * 70}');
     print('LITTLE THINGS SAMPLES');
     print('═' * 70);
     await little_things.run();
     samplesRun++;
 
-    // 8. Logging samples
+    // 9. Logging samples
     print('\n${'═' * 70}');
     print('LOGGING SAMPLES');
     print('═' * 70);
     await logging.run();
     samplesRun++;
 
-    // 9. Metrics samples
+    // 10. Metrics samples
     print('\n${'═' * 70}');
     print('METRICS SAMPLES');
     print('═' * 70);
     await metrics.run();
     samplesRun++;
 
-    // 10. Observable samples
+    // 11. Observable samples
     print('\n${'═' * 70}');
     print('OBSERVABLE SAMPLES');
     print('═' * 70);
     await observable.run();
     samplesRun++;
 
-    // 11. Offline samples
+    // 12. Offline samples
     print('\n${'═' * 70}');
     print('OFFLINE SAMPLES');
     print('═' * 70);
     await offline.run();
     samplesRun++;
 
-    // 12. Preferences samples
+    // 13. Preferences samples
     print('\n${'═' * 70}');
     print('PREFERENCES SAMPLES');
     print('═' * 70);
     preferences.run();
     samplesRun++;
 
-    // 13. Reflection samples
+    // 14. Reflection samples
     print('\n${'═' * 70}');
     print('REFLECTION SAMPLES');
     print('═' * 70);
     await reflection.run();
     samplesRun++;
 
-    // 14. Resources samples
+    // 15. Resources samples
     print('\n${'═' * 70}');
     print('RESOURCES SAMPLES');
     print('═' * 70);
     await resources.run();
     samplesRun++;
 
-    // 15. Runtime samples
+    // 16. Runtime samples
     print('\n${'═' * 70}');
     print('RUNTIME SAMPLES');
     print('═' * 70);
     runtime.run();
     samplesRun++;
 
-    // 16. Scheduling samples
+    // 17. Scheduling samples
     print('\n${'═' * 70}');
     print('SCHEDULING SAMPLES');
     print('═' * 70);
     await scheduling.run();
     samplesRun++;
 
-    // 17. Scope IDs samples
+    // 18. Scope IDs samples
     print('\n${'═' * 70}');
     print('SCOPE IDS SAMPLES');
     print('═' * 70);
     scope_ids.run();
     samplesRun++;
 
-    // 18. Security samples
+    // 19. Security samples
     print('\n${'═' * 70}');
     print('SECURITY SAMPLES');
     print('═' * 70);
     await security.run();
     samplesRun++;
 
-    // 19. Settings samples
+    // 20. Settings samples
     print('\n${'═' * 70}');
     print('SETTINGS SAMPLES');
     print('═' * 70);
     await settings.run();
     samplesRun++;
 
-    // 20. Shutdown Cleanup samples
+    // 21. Shutdown Cleanup samples
     print('\n${'═' * 70}');
     print('SHUTDOWN CLEANUP SAMPLES');
     print('═' * 70);
     await shutdown_cleanup.run();
     samplesRun++;
 
-    // 21. Timezoned samples
+    // 22. Timezoned samples
     print('\n${'═' * 70}');
     print('TIMEZONED SAMPLES');
     print('═' * 70);

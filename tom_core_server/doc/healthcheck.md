@@ -705,7 +705,7 @@ step of both checks its own result, and `test/examples_test.dart` runs them.
 | ---------- | ---- | ----------- | --- |
 | `dart:async` | dart | every file | `TimeoutException`, the one `Future.timeout` throws, caught to turn a hung analyzer — or a data source that does not answer `SELECT 1` — into a verdict; `Completer`, behind `TomHealthCheck.cancelled` |
 | `shelf` | package | `health_check.dart` | `Response`, because the status code is part of the answer and a `String` has nowhere to put it |
-| `tom_core_kernel` | package | `health_check.dart` | `tomReflector` (reflection), `tomComponent` (the bean locator's component annotation), `TomPublicAccess` (an access control), `TomHeader` (the `Content-Type` name), and `TomHttpMethod` / `TomMimeType` (the HTTP vocabulary the endpoint annotation is written in) |
+| `tom_core_kernel` | package | `framework_readiness.dart`, `health_check.dart` | `tomReflector` (reflection), `tomComponent` (the bean locator's component annotation), `TomPublicAccess` (an access control), `TomHeader` (the `Content-Type` name), and `TomHttpMethod` / `TomMimeType` (the HTTP vocabulary the endpoint annotation is written in); `tomNow` / `tomSystemNow`, the clocks its time reads go through |
 | [datasources](datasources.md) | module | `framework_readiness.dart` | `TomDataSourceInfo` (the registered data sources and whether each is operational) and `TomSqlDatasource` (the `SELECT 1`) |
 | [db_migration](db_migration.md) | module | `framework_readiness.dart` | `TomDbMigrations.runs`, `TomMigrationRunState`, `TomMigrationTargetKind` |
 | [endpoints](endpoints.md) | module | `health_check.dart` | `tomService` and `TomEndpoint`, the two annotations by which the endpoints pipeline discovers the route |

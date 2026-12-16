@@ -263,7 +263,7 @@ class TomPersistentExternalIdentityStore implements TomExternalIdentityStore {
     row.subject = identity.subject;
     row.localUsername = localUsername;
     row.displayName = identity.displayName;
-    row.linkedAt ??= DateTime.now().toUtc();
+    row.linkedAt ??= tomNow();
     await repository.save(row);
   }
 
@@ -271,7 +271,7 @@ class TomPersistentExternalIdentityStore implements TomExternalIdentityStore {
   Future<void> recordLogin(TomExternalIdentity identity) async {
     final row = await _rowFor(identity);
     if (row == null) return;
-    row.lastLoginAt = DateTime.now().toUtc();
+    row.lastLoginAt = tomNow();
     await repository.save(row);
   }
 
@@ -351,14 +351,13 @@ class TomMemoryExternalIdentityStore implements TomExternalIdentityStore {
     row.subject = identity.subject;
     row.localUsername = localUsername;
     row.displayName = identity.displayName;
-    row.linkedAt ??= DateTime.now().toUtc();
+    row.linkedAt ??= tomNow();
     _links[key] = row;
   }
 
   @override
   Future<void> recordLogin(TomExternalIdentity identity) async {
-    _links[_keyOf(identity.issuer, identity.subject)]?.lastLoginAt =
-        DateTime.now().toUtc();
+    _links[_keyOf(identity.issuer, identity.subject)]?.lastLoginAt = tomNow();
   }
 
   /// Snapshots, as the contract requires, and here they cost a copy: these

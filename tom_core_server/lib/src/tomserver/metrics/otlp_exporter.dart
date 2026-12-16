@@ -148,7 +148,7 @@ class TomOtlpMetricsExporter implements TomClosable {
     this.interval = const Duration(seconds: 60),
     DateTime Function()? clock,
   }) : registry = registry ?? TomMetrics.registry,
-       _clock = clock ?? DateTime.now;
+       _clock = clock ?? tomSystemNow;
 
   /// Where the snapshots go.
   final TomOtlpHttpTransport transport;

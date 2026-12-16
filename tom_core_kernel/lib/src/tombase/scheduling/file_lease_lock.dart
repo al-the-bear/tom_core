@@ -8,6 +8,8 @@ library;
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:tom_basics/tom_basics.dart';
+
 import 'lease_lock.dart';
 import 'lease_record.dart';
 import 'schedule.dart';
@@ -72,7 +74,7 @@ class TomFileLeaseLock extends TomLeaseLock {
   /// Creates a lock over [path], creating the directory if it is missing.
   TomFileLeaseLock(String path, {DateTime Function()? clock})
     : directory = Directory(path),
-      clock = clock ?? DateTime.now {
+      clock = clock ?? tomSystemNow {
     directory.createSync(recursive: true);
   }
 
@@ -255,7 +257,7 @@ class TomFileLeaseLock extends TomLeaseLock {
   /// instant with a real one and get an arbitrary answer.
   bool _isAbandoned(File file, Duration ttl) {
     try {
-      return DateTime.now().difference(file.lastModifiedSync()) > ttl;
+      return tomSystemNow().difference(file.lastModifiedSync()) > ttl;
     } on FileSystemException {
       // It vanished under us — let the exclusive create decide.
       return true;

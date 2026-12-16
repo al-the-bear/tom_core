@@ -176,7 +176,7 @@ class TomSqlDecisionLog implements TomTransactionDecisionLog {
   @override
   Future<void> recordCommit(String transactionId, List<String> branches) async {
     final ds = await _datasource();
-    final at = sqlInstant(DateTime.now().toUtc());
+    final at = sqlInstant(tomSystemNow());
     await ds.executeCommand(
       'INSERT INTO $table (transaction_id, branch_id, decided_at) VALUES '
       '${[for (var i = 0; i < branches.length; i++) '(:tx, :b$i, :at)'].join(', ')}',
@@ -310,7 +310,7 @@ abstract final class TomTransactionRecovery {
         ? const <String, Set<String>>{}
         : await decisionLog.decisions();
     final decided = {for (final branches in decisions.values) ...branches};
-    final at = now ?? DateTime.now().toUtc();
+    final at = now ?? tomSystemNow();
     final scanned = [
       ...?sources,
       if (sources == null)

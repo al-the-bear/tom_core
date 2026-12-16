@@ -206,7 +206,7 @@ class TomAuthorizationCache implements TomDisposable {
   /// passed. Collected first and removed after, because removing while
   /// iterating [_cache] would invalidate the iteration.
   void _evictExpired() {
-    final DateTime now = DateTime.now();
+    final DateTime now = tomNow();
     _revokedAt.removeWhere((_, at) => now.difference(at) > revocationRetention);
     final List<String> entriesToDelete = [
       for (final entry in _cache.entries)
@@ -332,7 +332,7 @@ class TomAuthorizationCache implements TomDisposable {
       TomAuthorizationCacheEntry? entry =
           _current._cache[authenticationToken.tokenString];
       if (entry != null) {
-        if (entry.deletionTime.isAfter(DateTime.now())) {
+        if (entry.deletionTime.isAfter(tomNow())) {
           tomLog.trace(
             "Found authorization principal for ${limited(authenticationToken.tokenString, 100)}",
           );

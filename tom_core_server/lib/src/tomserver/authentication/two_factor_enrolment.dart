@@ -120,7 +120,7 @@ class Tom2FAEnrolment {
     DateTime? enrolledAt,
     this.isPrimary = false,
     Map<String, Object?> secretData = const {},
-  }) : enrolledAt = (enrolledAt ?? DateTime.now()).toUtc(),
+  }) : enrolledAt = (enrolledAt ?? tomNow()).toUtc(),
        secretData = Map.unmodifiable(secretData);
 
   /// This enrolment with selected fields replaced.
@@ -344,7 +344,7 @@ class Tom2FAEnrolmentState {
   bool isExpired([DateTime? now]) {
     final deadline = expiresAt;
     if (deadline == null) return hasOffer;
-    return !(now ?? DateTime.now().toUtc()).toUtc().isBefore(deadline);
+    return !(now ?? tomNow()).toUtc().isBefore(deadline);
   }
 
   /// How many confirmation attempts remain. Never negative.
@@ -379,7 +379,7 @@ class Tom2FAEnrolmentState {
     skippable: skippable,
     skipSpendsGrace: skipSpendsGrace,
     offer: chosen,
-    expiresAt: (now ?? DateTime.now()).toUtc().add(chosen.validity),
+    expiresAt: (now ?? tomNow()).toUtc().add(chosen.validity),
   );
 
   /// Projects this state onto the interim token's **public** claims (see

@@ -745,7 +745,7 @@ abstract class TomSqlDatasourceRepository<T extends Object, K>
         'history_by, ${names.join(', ')}) VALUES (:__tomhistory_action, '
         ':__tomhistory_at, :__tomhistory_by, '
         '${[for (final c in columns) ':${c.declaredName}'].join(', ')})';
-    final at = DateTime.now().toUtc();
+    final at = tomNow();
     final by = getFromCurrentZone<TomPrincipal>()?.id;
     for (final row in rows) {
       await datasourceInfo.datasource.executeCommand(sql, {
@@ -820,7 +820,7 @@ abstract class TomSqlDatasourceRepository<T extends Object, K>
             ...alsoSet,
           },
         ),
-        {...params, ...alsoBind, deletedAtParameter: DateTime.now().toUtc()},
+        {...params, ...alsoBind, deletedAtParameter: tomNow()},
       );
     } else {
       final doomed = await _rowsAboutToBeDeleted(where, params);

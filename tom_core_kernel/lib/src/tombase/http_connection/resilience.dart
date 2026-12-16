@@ -47,6 +47,7 @@ import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:http/http.dart';
+import 'package:tom_basics/tom_basics.dart';
 
 import '../context/trace_context.dart';
 import '../context/tracing.dart';
@@ -318,7 +319,7 @@ enum TomCircuitState {
 class TomCircuitBreaker {
   /// A closed breaker under [policy].
   TomCircuitBreaker(this.policy, {DateTime Function()? clock})
-    : _clock = clock ?? DateTime.now;
+    : _clock = clock ?? tomSystemNow;
 
   /// The thresholds this breaker applies.
   TomCircuitBreakerPolicy policy;
@@ -437,7 +438,7 @@ abstract final class TomHttpResilience {
 
   /// The clock circuit breakers read. Replaceable for tests, before the first
   /// call to a destination.
-  static DateTime Function() clock = DateTime.now;
+  static DateTime Function() clock = tomSystemNow;
 
   /// The policy of every destination without one of its own.
   static TomHttpResiliencePolicy get defaults => _defaults;
@@ -556,7 +557,7 @@ abstract final class TomHttpResilience {
     _bulkheads.clear();
     _circuitObservation?.cancel();
     _circuitObservation = null;
-    clock = DateTime.now;
+    clock = tomSystemNow;
   }
 
   static void _observeCircuits() {

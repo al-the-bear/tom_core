@@ -299,7 +299,7 @@ class TomOAuthMemoryStateStore implements TomOAuthStateStore {
   TomOAuthMemoryStateStore({
     this.timeToLive = const Duration(minutes: 10),
     DateTime Function()? clock,
-  }) : clock = clock ?? DateTime.now;
+  }) : clock = clock ?? tomNow;
 
   @override
   Future<void> store(TomOAuthAuthorizationState pending) async {
@@ -649,7 +649,7 @@ class TomOAuthFlow {
         providerId: provider.id,
         pkce: pkce,
         nonce: nonce,
-        createdAt: DateTime.now().toUtc(),
+        createdAt: tomNow(),
         client: request.client,
         application: request.application,
         process: request.process,
@@ -1145,7 +1145,7 @@ class TomOAuthFlow {
     TomOAuthProviderConfig provider,
     Map<String, Object?> claims,
   ) {
-    final now = DateTime.now().toUtc();
+    final now = tomSystemNow();
     final skew = provider.clockSkew;
 
     final expiresAt = _numericDate(provider, claims, 'exp');

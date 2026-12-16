@@ -105,7 +105,7 @@ class TomDeliveryReceipt {
     this.detail,
     this.rejectedRecipients = const [],
     this.tenant,
-  }) : at = at ?? DateTime.now();
+  }) : at = at ?? tomNow();
 
   /// This receipt for [tenant].
   TomDeliveryReceipt forTenant(String? tenant) => TomDeliveryReceipt(

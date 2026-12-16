@@ -256,7 +256,7 @@ class TomTenancy {
        tenants = {for (final tenant in tenants) tenant.id: tenant},
        _configured = {for (final tenant in tenants) tenant.id: tenant},
        registry = registry ?? TomMemoryTenantRegistry(),
-       _clock = clock ?? DateTime.now;
+       _clock = clock ?? tomNow;
 
   /// The configuration path of the tenancy settings.
   static const String configurationKey = 'tenancy';

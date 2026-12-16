@@ -656,7 +656,7 @@ class TomSagaOrchestrator implements TomClosable {
       jobStore: queue,
       jobPrefix: jobPrefix,
       sweepInterval: sweepInterval,
-      clock: clock ?? DateTime.now,
+      clock: clock ?? tomNow,
       scheduler: TomScheduler(
         store: queue,
         dispatcher: const TomInlineJobDispatcher(),

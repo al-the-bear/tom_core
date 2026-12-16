@@ -50,6 +50,8 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:tom_basics/tom_basics.dart';
+
 import '../little_things/exception_base.dart';
 import 'mimetypes.dart';
 
@@ -494,7 +496,7 @@ class TomMemoryFileTransferClient extends TomFileTransferClient {
       mediaType: source.mediaType,
       byteCount: stored.length,
       fileName: source.fileName,
-      storedAt: DateTime.now(),
+      storedAt: tomNow(),
     );
     _bytes[slot] = stored;
     _metadata[slot] = metadata;

@@ -4,7 +4,7 @@ description: >-
   resources and their text language, scopes, the authorization model, the
   file-transfer contract and the exception base, without the kernel's token
   handling, HTTP client or dart:io. tom_core_kernel re-exports it.
-version: 1.2.0
+version: 1.3.0
 repository: https://github.com/al-the-bear/tom_core
 
 environment:
@@ -17,7 +17,7 @@ dependencies:
   # value types and the JSON converter are built on.
   tom_reflection: ^1.1.0
   # Logging, the exception base's TomBaseException, platform utilities.
-  tom_basics: ^3.5.0
+  tom_basics: ^3.7.0
   # `@nonVirtual` on the access-control evaluation entry points.
   meta: ^1.9.0
   # The exception base's stack-trace rendering.

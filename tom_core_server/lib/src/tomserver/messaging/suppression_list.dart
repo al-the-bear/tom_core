@@ -73,7 +73,7 @@ class TomSuppressedAddress {
     this.detail,
     this.tenant,
   }) : address = TomSuppressionList.normalize(channel, address),
-       suppressedAt = (suppressedAt ?? DateTime.now()).toUtc();
+       suppressedAt = (suppressedAt ?? tomNow()).toUtc();
 
   /// The entry a failure report on [correlation] adds for [address].
   factory TomSuppressedAddress.fromReport(

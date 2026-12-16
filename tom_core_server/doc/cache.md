@@ -1226,7 +1226,7 @@ drift quietly while nobody is reading.
 | `dart:isolate` | dart | `server_cache.dart` | `Isolate` |
 | `dart:math` | dart | `cache_invalidation.dart` | `Random.secure`, for the per-process `nodeId` |
 | `crypto` | package | `item_authorization_changes.dart` | `Hmac` and `sha256`, for the webhook signature |
-| `tom_core_kernel` | package | `cache_invalidation.dart`, `item_authorization_changes.dart`, `server_cache.dart`, `sql_invalidation_channel.dart` | `TomWorker`, `TomCommand`, `TomTenantContext`, and the logging helpers |
+| `tom_core_kernel` | package | `bus_invalidation_channel.dart`, `cache_invalidation.dart`, `item_authorization_changes.dart`, `server_cache.dart`, `sql_invalidation_channel.dart` | `TomWorker`, `TomCommand`, `TomTenantContext`, and the logging helpers; `tomNow` / `tomSystemNow`, the clocks its time reads go through |
 | `tom_core_message_bus` | package | `bus_invalidation_channel.dart` | `TomMessageBus` and `TomBusSubscription`, which the bus channel publishes and subscribes through |
 | [authorization](authorization.md) | module | `bus_invalidation_channel.dart`, `cache_invalidation.dart`, `sql_invalidation_channel.dart` | `TomAuthorizationCache` — `revokeLocally`, which a principal invalidation applies, and `revocationRetention`, the default retention of the SQL channel and of `TomMemoryInvalidationLog` |
 | [datasources](datasources.md) | module | `invalidation_sql.dart`, `sql_invalidation_channel.dart` | `TomFrameworkTable` (the log's declaration), `TomDataSource` and `TomDataSourceInfo` (named data sources), `parseSqlInstant` |

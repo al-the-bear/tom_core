@@ -44,6 +44,7 @@ and serves to clients.
 - [Privacy](#privacy)
 - [Migrations at Start](#migrations-at-start)
 - [Transaction Recovery](#transaction-recovery)
+- [Test Support and the Clock](#test-support-and-the-clock)
 - [Source Precedence](#source-precedence)
   - [A `SCREAMING_SNAKE_CASE` variable names a `lowerCamelCase` field](#a-screaming_snake_case-variable-names-a-lowercamelcase-field)
 - [Secret References](#secret-references)
@@ -1289,6 +1290,33 @@ are safe — a branch both list is resolved by one and reported as failed by the
 other. The decision log and the minimum age are per isolate. `transactions` is
 not a field of the configuration base, so the startup warning about
 [unknown keys](#unknown-keys-in-the-configuration-resources) names it.
+
+## Test Support and the Clock
+
+Every build has the same software; one setting makes an installation a test
+installation. With it, the framework's clock — `TomClock.current`, which every
+read of "what time is it" goes through — follows a clock file, so a test can
+set, freeze and advance the time.
+
+| Setting | Type | Default | What it decides |
+| ------- | ---- | ------- | --------------- |
+| `testSupport` | `bool` | `false` | Whether this installation enables test support — the test environment profile's switch, and nowhere else on. The clock honours the clock file only with it, and an application's own test-support operations read the same switch. Environment name `TEST_SUPPORT`. |
+| `testClockFile` | `String` | `tom_test_clock.json` | The clock file, relative to the working directory unless absolute. Every node of a test installation must read the same file: put it on a volume they share. Environment name `TEST_CLOCK_FILE`. |
+
+`TomServer.start` installs `TomServerClock`'s clock unless the application
+installed one of its own: a `TomControllableClock` over the clock file
+(`TomFileClockSettingStore`), enabled by `testSupport`, which a test-support
+operation sets and advances (`TomClock.current` is that clock). Without test
+support the clock answers the actual time, and a clock file found there is an
+operations alert — an error in the log and the counter
+`tom_test_clock_ignored_total` — and an audit entry, a failed `execute` on
+`test-clock` by the system. The clock is described in tom_core_kernel's
+`doc/clock/clock.md`.
+
+```yaml
+testSupport: true
+testClockFile: /shared/tom_test_clock.json
+```
 
 ## Source Precedence
 

@@ -529,7 +529,7 @@ abstract final class TomIdempotency {
   static Duration inProgressTimeout = const Duration(minutes: 5);
 
   /// The clock. Replaceable for tests.
-  static DateTime Function() clock = DateTime.now;
+  static DateTime Function() clock = tomNow;
 
   /// Applies an `idempotency` configuration map:
   ///
@@ -587,7 +587,7 @@ abstract final class TomIdempotency {
     store = TomMemoryIdempotencyStore();
     defaultRetention = const Duration(hours: 24);
     inProgressTimeout = const Duration(minutes: 5);
-    clock = DateTime.now;
+    clock = tomNow;
   }
 
   /// The statuses that say the request did not run, and are never stored.

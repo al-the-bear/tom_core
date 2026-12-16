@@ -1027,6 +1027,7 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | `TomMutualTlsException` | class | The `mutualTls` settings cannot be applied, or a path that requires a client certificate was reached without one (extends `TomServerException`). |
 | `noopHandler` | function | A handler returning a fixed status. |
 | `TomGracefulShutdown` | class | What the server does between SIGTERM and exiting: readiness off, new requests refused, work in flight finished, leases released, pools closed. |
+| `TomServerClock` | abstract final class | The framework's clock in a server: a `TomControllableClock` over the clock file, honoured only with `testSupport`; the alert and audit entry for a clock file found without it. |
 | `tomProbePaths` | constant | `health` and `ready`, the paths a draining server keeps answering. |
 
 ### Sync (`lib/src/tomserver/sync/`)
@@ -1969,6 +1970,7 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | `tomSecurityHeadersMiddleware` | Server |
 | `TomSelect` | Datasources |
 | `TomServer` | Server |
+| `TomServerClock` | Server |
 | `TomServerConfigResourceProvider` | Configuration |
 | `TomServerException` | Little Things |
 | `TomServerSelfLogin` | Authentication |

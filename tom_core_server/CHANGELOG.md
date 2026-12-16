@@ -1,3 +1,29 @@
+## 1.18.0
+
+### Added
+
+- **Test support and the clock file**: the configuration keys `testSupport`
+  (off by default; the switch of a test installation, which an application's
+  own test-support operations read too) and `testClockFile`
+  (`tom_test_clock.json`). `TomServer.start()` installs `TomServerClock`'s
+  `TomControllableClock` over the clock file as `TomClock.current` unless the
+  application installed a clock: with test support the clock follows the
+  file, which every node of the installation reads; without it the clock
+  answers the actual time, and a clock file found there is an operations
+  alert (an error in the log, the counter `tom_test_clock_ignored_total`) and
+  an audit entry (a failed `execute` on `test-clock` by the system).
+
+### Changed
+
+- **Every read of the current time goes through tom_basics' `TomClock`**:
+  token issue and expiry, sessions and refresh tokens, second-factor codes and
+  the attempt store, lockout and rate-limit windows, cache lifetimes,
+  idempotency records, audit time stamps, messages, notifications, exports,
+  blobs and migrations read `TomClock.current`; real time passing — pool and
+  replica timing, waits, leases, the graceful shutdown's deadline, invalidation
+  housekeeping, transaction recovery's ages, and tokens and callbacks of outside
+  providers — reads `TomClock.system`. tom_core_kernel ^1.18.0.
+
 ## 1.17.0
 
 ### Changed

@@ -227,7 +227,7 @@ class TomBlobOrphanSweep {
     this.reclaim = true,
     this.allowScopedRun = false,
     DateTime Function()? clock,
-  }) : _clock = clock ?? DateTime.now,
+  }) : _clock = clock ?? tomNow,
        sources = List.unmodifiable(sources),
        prefixes = List.unmodifiable([
          for (final prefix in prefixes) TomBlobStore.validateKey(prefix),

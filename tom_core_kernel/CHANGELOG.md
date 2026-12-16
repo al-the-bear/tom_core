@@ -1,3 +1,34 @@
+## 1.18.0
+
+### Added
+
+- **The `clock` module: `TomControllableClock`**, the clock a test
+  installation sets (frozen or running), advances, freezes, resumes and
+  resets; never back between resets. It answers the actual time unless its
+  `TomClockSettingStore` holds a `TomClockSetting`, and honours the store only
+  where the installation enables test support (`enabled`); anywhere else it
+  answers the actual time, refuses to be changed (`clock.error.not_enabled`)
+  and reports a stored setting to `onIgnoredSetting` once.
+  `TomMemoryClockSettingStore` keeps the setting in the isolate;
+  `TomFileClockSettingStore` (`tom_core_kernel_io.dart`) in a clock file the
+  nodes of a test installation share, read at most once a second.
+- **`TomScheduler.runDue()`**: plans and dispatches every job due up to the
+  clock's time and returns when they have run, with each run and its outcome.
+  On several nodes over one store and lease lock each run executes once.
+- A clock registered under `TomClock` in the bean locator becomes
+  `TomClock.current`; a discovery pass without one binds the clock in use, so
+  `TomBean<TomClock>()` resolves the system clock by default.
+
+### Changed
+
+- **Every read of the current time goes through tom_basics' `TomClock`**
+  (tom_basics ^3.7.0, tom_crypto ^1.9.0): what time it is — token expiry,
+  second-factor codes, log time stamps, the scheduler's default clock, the
+  device repository's change times — reads `TomClock.current`; real time
+  passing — leases, file locks, waits, spans, metrics, circuit breakers —
+  reads `TomClock.system`. `tool/check_clock_reads.py` holds kernel, base and
+  server `lib/` to it.
+
 ## 1.17.0
 
 ### Changed

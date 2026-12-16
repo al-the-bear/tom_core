@@ -62,6 +62,8 @@ library;
 import 'dart:io';
 import 'dart:math';
 
+import 'package:tom_basics/tom_basics.dart';
+
 import 'atomic_file.dart';
 
 // =============================================================================
@@ -119,7 +121,7 @@ T tomWithFileLock<T>(
   void Function(String warning)? onBrokenLock,
 }) {
   final token = _newToken();
-  final deadline = DateTime.now().add(timeout);
+  final deadline = tomSystemNow().add(timeout);
   while (!_attempt(lockFile, token, staleAfter, onBrokenLock)) {
     _failIfPast(deadline, lockFile, timeout);
     sleep(_retryInterval);
@@ -150,7 +152,7 @@ Future<T> tomWithFileLockAsync<T>(
   void Function(String warning)? onBrokenLock,
 }) async {
   final token = _newToken();
-  final deadline = DateTime.now().add(timeout);
+  final deadline = tomSystemNow().add(timeout);
   while (!_attempt(lockFile, token, staleAfter, onBrokenLock)) {
     _failIfPast(deadline, lockFile, timeout);
     await Future<void>.delayed(_retryInterval);
@@ -172,7 +174,7 @@ String _newToken() =>
 
 /// Throws the timeout failure once [deadline] has passed.
 void _failIfPast(DateTime deadline, File lockFile, Duration timeout) {
-  if (!DateTime.now().isAfter(deadline)) return;
+  if (!tomSystemNow().isAfter(deadline)) return;
   throw FileSystemException(
     'Could not acquire the lock on ${lockFile.path} within '
     '${timeout.inSeconds}s — another writer is holding it and is not '
@@ -244,7 +246,7 @@ bool _breakIfAbandoned(
   final _GuardReading? seen = _read(lockFile);
   // Released while we looked at it — retry, the guard is free.
   if (seen == null) return true;
-  if (DateTime.now().difference(seen.modified) < staleAfter) return false;
+  if (tomSystemNow().difference(seen.modified) < staleAfter) return false;
 
   final breakGuard = File(_breakPath(lockFile.path));
   try {
@@ -254,7 +256,7 @@ bool _breakIfAbandoned(
     // whose breaker died, since it would otherwise block every waiter.
     final turn = _read(breakGuard);
     if (turn != null &&
-        DateTime.now().difference(turn.modified) >= staleAfter) {
+        tomSystemNow().difference(turn.modified) >= staleAfter) {
       try {
         breakGuard.deleteSync();
       } on FileSystemException {
@@ -269,7 +271,7 @@ bool _breakIfAbandoned(
     if (now == null) return true;
     // Fresh: the breaker before us broke it and the path was taken again.
     // Wait for that holder like everyone else.
-    if (DateTime.now().difference(now.modified) < staleAfter) return false;
+    if (tomSystemNow().difference(now.modified) < staleAfter) return false;
     try {
       lockFile.deleteSync();
     } on FileSystemException {
@@ -285,7 +287,7 @@ bool _breakIfAbandoned(
   onBrokenLock?.call(
     'Broke an abandoned lock on ${lockFile.path} held by '
     '${seen.token.isEmpty ? 'unknown' : seen.token} for '
-    '${DateTime.now().difference(seen.modified).inSeconds}s. That writer died '
+    '${tomSystemNow().difference(seen.modified).inSeconds}s. That writer died '
     'inside a mutation, so its last change may not have been written.',
   );
   return true;

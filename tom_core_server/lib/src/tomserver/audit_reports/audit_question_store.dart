@@ -112,7 +112,7 @@ class TomSqlAuditQuestionStore extends TomAuditQuestionStore {
     this.createSchema = true,
     DateTime Function()? clock,
   }) : datasource = TomFrameworkTable.systemOf(datasource),
-       _clock = clock ?? DateTime.now;
+       _clock = clock ?? tomNow;
 
   /// A store over the registered data source [datasourceName]; refuses
   /// (`audit_reports.store.unknown_datasource`) a name the registry does not

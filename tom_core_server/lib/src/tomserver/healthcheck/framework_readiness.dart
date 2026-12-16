@@ -27,6 +27,8 @@ library;
 
 import 'dart:async';
 
+import 'package:tom_core_kernel/tom_core_kernel.dart';
+
 import '../datasources/datasource_initialization.dart';
 import '../datasources/sql_datasource.dart';
 import '../db_migration/db_migration.dart';
@@ -83,7 +85,7 @@ class TomFrameworkReadinessAnalyzer extends TomHealthAnalyzer {
     this.dataSourceTimeout = const Duration(seconds: 2),
     this.maxOutboxWait,
     DateTime Function()? clock,
-  }) : _clock = clock ?? DateTime.now;
+  }) : _clock = clock ?? tomSystemNow;
 
   /// How long an SQL data source may take to answer `SELECT 1`.
   final Duration dataSourceTimeout;

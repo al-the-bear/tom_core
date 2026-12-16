@@ -156,7 +156,7 @@ class TomItemAuthorizationWebhook {
     this.tolerance = defaultTolerance,
     DateTime Function()? clock,
   }) : secrets = List.unmodifiable(secrets),
-       _clock = clock ?? DateTime.now {
+       _clock = clock ?? tomNow {
     if (secrets.isEmpty || secrets.length > 2) {
       // throws-outside-family: programmer error — a receiver is configured
       // with its subscription's one secret, or two during a rotation.

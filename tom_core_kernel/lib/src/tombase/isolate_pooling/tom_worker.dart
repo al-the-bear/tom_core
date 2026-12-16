@@ -2000,7 +2000,7 @@ class TomWorkerPool implements TomCommandDispatcher {
   /// losing one per command must not be allowed to keep going because the
   /// deaths are spread over a long enough run.
   bool _recordRespawn() {
-    final now = DateTime.now();
+    final now = tomSystemNow();
     _respawns.removeWhere((at) => now.difference(at) > _respawnWindow);
     if (_respawns.length >= _respawnLimit) return false;
     _respawns.add(now);

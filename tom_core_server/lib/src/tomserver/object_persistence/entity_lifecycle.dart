@@ -186,7 +186,7 @@ class TomEntityChange {
     DateTime? at,
     String? principalId,
     String? tenant,
-  }) : at = at ?? DateTime.now().toUtc(),
+  }) : at = at ?? tomNow(),
        principalId = principalId ?? getFromCurrentZone<TomPrincipal>()?.id,
        tenant = tenant ?? TomTenantContext.currentId;
 

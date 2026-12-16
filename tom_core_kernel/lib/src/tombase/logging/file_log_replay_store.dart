@@ -290,7 +290,7 @@ class TomFileLogReplayStore implements TomLogReplayStore {
         // lines is one a reader cannot grep for.
         message.replaceAll(RegExp(r'\s+'), ' ').trim(),
         TomPlatformUtils.current.getIsolateName(),
-        DateTime.now(),
+        tomNow().toLocal(),
         null,
       );
     } catch (error) {

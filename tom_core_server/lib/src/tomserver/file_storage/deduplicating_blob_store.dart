@@ -55,7 +55,7 @@ class TomDeduplicatingBlobStore extends TomBlobStore {
   }) : ownerOf = ownerOf ?? principalOwner,
        contentPrefix = TomBlobStore.validateKey(contentPrefix),
        stagingPrefix = TomBlobStore.validateKey(stagingPrefix),
-       _clock = clock ?? DateTime.now {
+       _clock = clock ?? tomNow {
     if (tomBlobKeyUnder(this.contentPrefix, this.stagingPrefix) ||
         tomBlobKeyUnder(this.stagingPrefix, this.contentPrefix)) {
       // throws-outside-family: programmer error — staging inside the content

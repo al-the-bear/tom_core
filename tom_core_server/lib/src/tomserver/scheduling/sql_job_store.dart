@@ -874,7 +874,7 @@ class TomSqlJobStore implements TomJobStore, TomTenantData {
       final moved = await datasource.executeCommand(
         'INSERT INTO $archive ($columns, archived_at) '
         'SELECT $columns, :archivedAt FROM $table WHERE $finished',
-        {...params, 'archivedAt': sqlInstant(now ?? DateTime.now().toUtc())},
+        {...params, 'archivedAt': sqlInstant(now ?? tomNow())},
       );
       if (moved == BigInt.zero) return 0;
       final removed = await datasource.executeCommand(

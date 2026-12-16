@@ -1988,6 +1988,7 @@ disappears a few seconds after login, with nothing in the logs.
 | `dart:typed_data` | dart | `two_factor.dart`, `webauthn.dart` | `Uint8List` |
 | `crypto` | package | `two_factor.dart` | `Hmac`/`sha1`, the TOTP primitive |
 | `meta` | package | `access_controls.dart` | `@nonVirtual` only; no runtime behaviour |
+| `tom_basics` | package | `bearer_authentication.dart`, `two_factor.dart` | `tomNow`, the framework clock a token's expiry and a second-factor code's time step and deadline are read against |
 | `tom_crypto` | package | `bearer_authentication.dart` | `TomClientJwtToken`, the parsed form of both bearer tokens |
 | [context](../context/context.md) | module | `user_principal_aci.dart` | `TomTenantContext.qualify` — `TomPrincipal.qualifiedId`, the principal id qualified by its tenant |
 | [http_connection](../http_connection/http_connection.md) | module | `audit_reports_contract.dart`, `oauth_contract.dart` | `TomApi` / `TomApiEndpoint` and `TomHttpMethod`, for the external-identity and audit-report contracts |

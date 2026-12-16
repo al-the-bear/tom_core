@@ -74,7 +74,7 @@ class TomCacheInvalidation {
     TomInvalidationKind.principal,
     username,
     null,
-    (at ?? DateTime.now()).toUtc(),
+    (at ?? tomNow()).toUtc(),
     origin ?? TomCacheInvalidator.nodeId,
   );
 
@@ -88,7 +88,7 @@ class TomCacheInvalidation {
     TomInvalidationKind.cacheEntry,
     cacheName,
     key,
-    (at ?? DateTime.now()).toUtc(),
+    (at ?? tomNow()).toUtc(),
     origin ?? TomCacheInvalidator.nodeId,
   );
 
@@ -103,7 +103,7 @@ class TomCacheInvalidation {
     TomInvalidationKind.cache,
     cacheName,
     tenant,
-    (at ?? DateTime.now()).toUtc(),
+    (at ?? tomNow()).toUtc(),
     origin ?? TomCacheInvalidator.nodeId,
   );
 
@@ -120,7 +120,7 @@ class TomCacheInvalidation {
     TomInvalidationKind.item,
     item,
     subject,
-    (at ?? DateTime.now()).toUtc(),
+    (at ?? tomNow()).toUtc(),
     origin ?? TomCacheInvalidator.nodeId,
   );
 

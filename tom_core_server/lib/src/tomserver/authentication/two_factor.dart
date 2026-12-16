@@ -933,7 +933,7 @@ class TomTotp2FAService implements Tom2FAService, Tom2FAEnrolmentSupport {
     // adaptor should fail every code rather than every request.
     if (globalSettingPeriod.inSeconds <= 0) return null;
 
-    final now = DateTime.now();
+    final now = tomNow();
     for (
       var offset = -globalSettingWindowSteps;
       offset <= globalSettingWindowSteps;

@@ -63,6 +63,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
+import 'package:tom_core_kernel/tom_core_kernel.dart';
 
 import '../little_things/server_exception.dart';
 
@@ -1084,7 +1085,7 @@ class TomMemoryBlobStore extends TomBlobStore {
       key: key,
       mediaType: mediaType,
       byteCount: content.length,
-      storedAt: DateTime.now(),
+      storedAt: tomNow(),
       digest: TomBlobDigest.of(content),
       fileName: fileName,
     );
@@ -1132,7 +1133,7 @@ class TomMemoryBlobStore extends TomBlobStore {
       key: toKey,
       mediaType: source.mediaType,
       byteCount: copied.length,
-      storedAt: DateTime.now(),
+      storedAt: tomNow(),
       // The same bytes, so the same hash — and carried rather than recomputed,
       // which is the point of a copy that does not read the blob.
       digest: source.digest,

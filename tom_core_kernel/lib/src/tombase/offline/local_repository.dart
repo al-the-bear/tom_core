@@ -4,6 +4,8 @@ library;
 
 import 'dart:async';
 
+import 'package:tom_basics/tom_basics.dart';
+
 import 'local_store.dart';
 import 'sync_protocol.dart';
 
@@ -27,7 +29,7 @@ class TomOfflineStore {
 
   /// Keeps the device's data in [engine].
   TomOfflineStore(this.engine, {DateTime Function()? clock})
-    : _clock = clock ?? DateTime.now;
+    : _clock = clock ?? tomNow;
 
   /// Refuses (`offline.collection.reserved`) a collection name the framework
   /// keeps for itself.

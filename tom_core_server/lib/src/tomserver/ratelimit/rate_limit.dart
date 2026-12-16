@@ -222,8 +222,7 @@ abstract class TomRateLimiter {
 /// the configured limit; install a `TomSqlRateLimiter` for one shared limit.
 class TomMemoryRateLimiter implements TomRateLimiter {
   /// A limiter whose idea of the present is [clock].
-  TomMemoryRateLimiter({DateTime Function()? clock})
-    : _clock = clock ?? DateTime.now;
+  TomMemoryRateLimiter({DateTime Function()? clock}) : _clock = clock ?? tomNow;
 
   final DateTime Function() _clock;
   final Map<String, _Counter> _counters = {};

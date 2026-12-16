@@ -94,7 +94,7 @@ class TomDatabaseBlobStore extends TomBlobStore implements TomTenantData {
     this.createSchema = true,
     DateTime Function()? clock,
   }) : datasource = TomFrameworkTable.systemOf(datasource),
-       clock = clock ?? DateTime.now {
+       clock = clock ?? tomNow {
     if (chunkSize <= 0) {
       throw TomStorageException(
         'storage.database.chunk_size_not_positive',

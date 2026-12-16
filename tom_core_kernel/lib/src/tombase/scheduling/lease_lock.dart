@@ -75,6 +75,8 @@
 /// relational queue, over this same contract.
 library;
 
+import 'package:tom_basics/tom_basics.dart';
+
 import 'lease_record.dart';
 
 // =============================================================================
@@ -344,7 +346,7 @@ class TomMemoryLeaseLock extends TomLeaseLock {
 
   /// Creates an in-memory lock.
   TomMemoryLeaseLock({DateTime Function()? clock})
-    : clock = clock ?? DateTime.now;
+    : clock = clock ?? tomSystemNow;
 
   @override
   Future<TomLease?> acquire(String resource, String owner, Duration ttl) async {

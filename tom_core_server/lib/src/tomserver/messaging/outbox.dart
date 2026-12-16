@@ -161,7 +161,7 @@ class TomMessageOutbox implements TomClosable {
       store: queue,
       reportStore: reportStore,
       jobName: jobName,
-      clock: clock ?? DateTime.now,
+      clock: clock ?? tomNow,
       scheduler: TomScheduler(
         store: queue,
         dispatcher: const TomInlineJobDispatcher(),

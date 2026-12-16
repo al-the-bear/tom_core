@@ -46,6 +46,7 @@ library;
 // IMPORTS
 // =============================================================================
 
+import 'package:tom_basics/tom_basics.dart';
 import 'package:tom_crypto/tom_crypto.dart';
 
 import '../little_things/exception_base.dart';
@@ -333,7 +334,7 @@ class TomBearerAuthentication {
       }
     }
 
-    if (!(now ?? DateTime.now()).toUtc().isBefore(expiry)) {
+    if (!(now ?? tomNow()).toUtc().isBefore(expiry)) {
       throw TomTokenLifetimeException(
         'security.token.expired',
         'The token has expired',

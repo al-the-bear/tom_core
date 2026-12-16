@@ -646,7 +646,7 @@ class TomAuthenticationServer {
       type: type,
       hint: spec.hint,
       attemptsAllowed: spec.attemptsAllowed,
-      expiresAt: DateTime.now().toUtc().add(spec.validity),
+      expiresAt: tomNow().add(spec.validity),
       clientData: spec.clientData,
     );
     return _issueTokens(
@@ -908,7 +908,7 @@ class TomAuthenticationServer {
           // and the check above has already refused it. The fallback records a
           // lapsed attempt — pruned at once, and about a request that is
           // refused either way — rather than inventing a window.
-          notAfter: state.expiresAt ?? DateTime.now().toUtc(),
+          notAfter: state.expiresAt ?? tomNow(),
         ),
       );
       if (!fresh) {

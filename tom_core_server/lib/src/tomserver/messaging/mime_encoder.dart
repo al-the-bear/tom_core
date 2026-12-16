@@ -30,6 +30,8 @@ library;
 import 'dart:convert';
 import 'dart:math';
 
+import 'package:tom_core_kernel/tom_core_kernel.dart';
+
 import 'message.dart';
 
 /// The line ending every mail protocol requires. A bare `\n` is accepted by
@@ -51,7 +53,7 @@ class TomMimeEncoder {
   /// Creates an encoder.
   TomMimeEncoder({Random? random, DateTime Function()? clock})
     : _random = random ?? Random(),
-      _clock = clock ?? DateTime.now;
+      _clock = clock ?? tomNow;
 
   /// Renders [message] as a complete RFC 5322 document.
   String encode(TomMessage message) {

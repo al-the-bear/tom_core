@@ -133,7 +133,7 @@ class TomGracefulShutdown {
     for (final scheduler in schedulers) {
       scheduler.stop();
     }
-    final deadline = DateTime.now().add(gracePeriod);
+    final deadline = tomSystemNow().add(gracePeriod);
     final finished = await _within(
       deadline,
       Future.wait([
@@ -184,7 +184,7 @@ class TomGracefulShutdown {
     DateTime deadline,
   ) async {
     while (server.connectionsInfo().total > 0) {
-      if (!DateTime.now().isBefore(deadline)) return false;
+      if (!tomSystemNow().isBefore(deadline)) return false;
       await Future<void>.delayed(const Duration(milliseconds: 20));
     }
     return true;
@@ -192,7 +192,7 @@ class TomGracefulShutdown {
 
   /// Whether [work] finishes before [deadline].
   static Future<bool> _within(DateTime deadline, Future<void> work) async {
-    final left = deadline.difference(DateTime.now());
+    final left = deadline.difference(tomSystemNow());
     if (left <= Duration.zero) return false;
     try {
       await work.timeout(left);

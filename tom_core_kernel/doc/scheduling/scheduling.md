@@ -762,6 +762,28 @@ actually needs. `tick()` then `drain()` is a completed pass; `stop()` then
 `drain()` quiesces the scheduler. In that order — draining one that is still
 ticking races the timer for what "idle" means.
 
+`runDue()` is the two together, and says what ran. It plans and dispatches
+every job due up to the clock's time — read once, when it is called — and
+returns when they have run, with each run as the store records it after its
+attempt: `state` `succeeded`, `failed`, or `pending` with `lastError` for a
+retry not yet due. It repeats pass and drain until a pass dispatches nothing
+more, so a retry that falls due by then runs too, and it waits for a pass the
+timer is running before its own. It is the call a test installation makes
+after moving its clock ([clock](../clock/clock.md)): the scheduler's default
+`clock` is `TomClock.current`, read anew each time, so a `TomControllableClock`
+installed while the scheduler runs is followed.
+
+```dart
+clock.advance(const Duration(days: 1));
+for (final run in await scheduler.runDue()) {
+  print('${run.jobName} ${run.scheduledFor}: ${run.state.name}');
+}
+```
+
+On several nodes over one job store and one lease lock, each run executes once
+whichever nodes call `runDue`: a node claims a run in the store and takes its
+lease before it runs it, and a node calling after another finds nothing left.
+
 A process shutting down does not need to have kept every scheduler it built.
 `TomScheduler.started` lists the schedulers of the isolate that were started
 and not yet closed: `start()` adds one, `close()` removes it, and `stop()`
@@ -1515,7 +1537,7 @@ Two alert rules cover most of what an operator wants:
 | `dart:io` | dart | `file_job_store.dart`, `file_lease_lock.dart` | `TomFileJobStore` and `TomFileLeaseLock` only — which is why those two files are exported by `tom_core_kernel_io.dart` and the rest of the module by the platform-neutral barrel |
 | `dart:isolate` | dart | `job_run_context.dart`, `scheduler.dart` | `SendPort` and `ReceivePort`, the channel a checkpoint save travels through |
 | `dart:math` | dart | `job_definition.dart`, `file_job_store.dart`, `scheduler.dart` | `Random` and `pow`; in `file_job_store.dart`, the random part of `TomFileJobStore`'s mutex owner |
-| `tom_basics` | package | `file_job_store.dart`, `scheduler.dart` | `tomLog`, the default `onAlert` sink |
+| `tom_basics` | package | `file_job_store.dart`, `file_lease_lock.dart`, `lease_lock.dart`, `scheduler.dart` | `tomLog`, the default `onAlert` sink; `tomNow` / `tomSystemNow`, the clocks its time reads go through |
 | `tom_reflection` | package | `scheduled_job.dart` | `ClassMirror`, which appears in `TomScheduledJobs.discover`'s own signature. The whole of [Declaring a Job](#declaring-a-job) rests on it |
 | [context](../context/context.md) | module | `job_run_context.dart`, `scheduler.dart` | `TomTenantContext` and `TomTenantEvent` — a run's body runs inside its tenant; `TomRequestId.runRoot`, under which every attempt runs as the root span `job <jobName>` |
 | [isolate_pooling](../isolate_pooling/isolate_pooling.md) | module | `job_definition.dart`, `job_run_context.dart`, `scheduled_job.dart`, `scheduler.dart` | `TomCommand`, which *is* the job body type and what `TomJobRunCommand` extends; `TomWorkerPool` for `TomWorkerPoolJobDispatcher`; `TomTenantScopedCommand`, which re-enters a run's tenant when its body executes |

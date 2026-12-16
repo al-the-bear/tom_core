@@ -453,7 +453,7 @@ class TomApnsProviderToken extends TomPushCredential {
     required String privateKeyPem,
     this.lifetime = const Duration(minutes: 50),
     DateTime Function()? now,
-  }) : now = now ?? DateTime.now,
+  }) : now = now ?? tomSystemNow,
        _key = _parseKey(
          () => jwt.ECPrivateKey(privateKeyPem),
          'APNs provider key',

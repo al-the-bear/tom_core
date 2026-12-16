@@ -344,7 +344,7 @@ class TomUserPreferences {
       valueJson: valueJson,
       // The server's clock, not the caller's: when a preference was written is
       // the server's answer (which is why the write DTO carries no timestamp).
-      updatedAt: DateTime.now().toUtc(),
+      updatedAt: tomNow(),
     );
     final saved = await repository.saveByKey(
       row,

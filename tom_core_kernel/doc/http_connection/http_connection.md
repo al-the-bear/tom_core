@@ -1512,7 +1512,7 @@ TomApiEndpoint<PublicData, void>(
 | `dart:typed_data` | dart | `file_transfer.dart`, `resilience.dart`, `server_connection.dart` | `Uint8List` |
 | `http` | package | `http_file_transfer.dart`, `resilience.dart`, `server_connection.dart` | `Client`, `Request`, `Response`, `StreamedResponse` — the transport every call and file transfer goes over; `BaseClient` and `AbortableRequest` for `TomResilientClient` |
 | `meta` | package | `remote_context.dart` | `@visibleForTesting` only; no runtime behaviour |
-| `tom_basics` | package | `remote_context.dart`, `server_connection.dart` | `TomPlatformUtils.current.httpClient()`, which is how a channel obtains a platform-appropriate client |
+| `tom_basics` | package | `file_transfer.dart`, `remote_context.dart`, `resilience.dart`, `server_connection.dart` | `TomPlatformUtils.current.httpClient()`, which is how a channel obtains a platform-appropriate client; `tomNow` / `tomSystemNow`, the clocks its time reads go through |
 | [beanlocator](../beanlocator/beanlocator.md) | module | `auth_retry.dart` | `TomBean` for resolving the active `TomAuthRetryPolicy` |
 | [context](../context/context.md) | module | `resilience.dart` | `TomTraceContext`, whose child span every outgoing call carries, and `TomTracing` / `TomSpanKind`, the client span of each call |
 | [little_things](../little_things/little_things.md) | module | 7 of 11 files | `TomException`, the base class for error handling |

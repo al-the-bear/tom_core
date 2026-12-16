@@ -447,6 +447,11 @@ void main() {
         isA<EnvNarrowedConcreteService>(),
       );
     });
+
+    test('binds the clock in use under TomClock: the system clock by '
+        'default', () {
+      expect(TomBean<TomClock>().get(), same(TomClock.system));
+    });
   });
 
   // ==========================================================================

@@ -29,6 +29,7 @@ import 'graceful_shutdown.dart';
 import 'mutual_tls.dart';
 import 'request_ids.dart';
 import 'security_headers.dart';
+import 'server_clock.dart';
 import '../metrics/metrics_middleware.dart';
 import '../metrics/otlp_exporter.dart';
 import '../tracing/otel_tracer.dart';
@@ -843,6 +844,13 @@ class TomServer {
         ? null
         : configuration.openApiDocument;
 
+    // The framework's clock: a clock file honoured only where the
+    // configuration enables test support (TomServerClock), unless the
+    // application installed a clock of its own.
+    if (identical(TomClock.current, TomClock.system)) {
+      TomServerClock.install(configuration);
+    }
+
     // Password pepper keys, when the configuration names them and the
     // application did not install its own (TomPasswordPeppers).
     if (TomPasswordPeppers.currentVersion == null) {
@@ -992,7 +1000,7 @@ class TomServer {
     }
 
     tomLog.info(
-      'Server listening on port ${server.port} ${server.address} ${securityContext != null ? "SSL" : "no SSL"} at ${DateTime.now()}',
+      'Server listening on port ${server.port} ${server.address} ${securityContext != null ? "SSL" : "no SSL"} at ${tomNow().toLocal()}',
     );
     _hookShutdown(server);
     return server;

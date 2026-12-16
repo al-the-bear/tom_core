@@ -148,7 +148,7 @@ class TomNotificationDispatcher {
     this.renderer = const TomTemplatedNotificationRenderer(),
     this.digests,
     DateTime Function()? clock,
-  }) : _clock = clock ?? DateTime.now;
+  }) : _clock = clock ?? tomNow;
 
   /// The installed dispatcher, or `null`.
   static TomNotificationDispatcher? resolve() {

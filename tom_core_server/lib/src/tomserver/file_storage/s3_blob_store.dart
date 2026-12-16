@@ -40,8 +40,8 @@ import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
 import 'package:http/http.dart' as http;
-import 'package:tom_core_kernel/tom_core_kernel.dart' show TomResilientClient;
 import 'package:tom_core_cloud_credentials/tom_core_cloud_credentials.dart';
+import 'package:tom_core_kernel/tom_core_kernel.dart';
 
 import 'blob_store.dart';
 
@@ -288,7 +288,7 @@ class TomS3BlobStore extends TomBlobStore {
       key: key,
       mediaType: mediaType,
       byteCount: byteCount,
-      storedAt: DateTime.now(),
+      storedAt: tomNow(),
       digest: digest.close(),
       fileName: fileName,
       location: _objectUri(key, const {}),
@@ -397,7 +397,7 @@ class TomS3BlobStore extends TomBlobStore {
       key: toKey,
       mediaType: described.mediaType,
       byteCount: described.byteCount,
-      storedAt: DateTime.now().toUtc(),
+      storedAt: tomNow(),
       // `CopyObject` without a metadata directive copies the source's user
       // metadata, so the digest header travels with the bytes — and it is the
       // same bytes, so it is still true.
@@ -946,11 +946,11 @@ class TomS3BlobStore extends TomBlobStore {
   /// Parses an HTTP-date `Last-Modified`, falling back to now when the header
   /// is absent or unparsable — a missing timestamp is not worth failing a read.
   static DateTime _lastModified(String? header) {
-    if (header == null) return DateTime.now();
+    if (header == null) return tomNow();
     try {
       return parseHttpDate(header);
     } on FormatException {
-      return DateTime.now();
+      return tomNow();
     }
   }
 

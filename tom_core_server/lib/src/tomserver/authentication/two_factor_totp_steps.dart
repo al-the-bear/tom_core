@@ -84,7 +84,7 @@ class TomMemoryTotpStepStore implements TomTotpStepStore {
   void clear() => _lastStep.clear();
 
   void _pruneLapsed() {
-    final now = DateTime.now().toUtc();
+    final now = tomNow();
     _lastStep.removeWhere((_, record) => !now.isBefore(record.$2));
   }
 }

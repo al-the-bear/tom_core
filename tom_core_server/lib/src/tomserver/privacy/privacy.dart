@@ -480,7 +480,7 @@ abstract final class TomPrivacy {
     Iterable<TomRetentionPolicy>? policies,
     DateTime? now,
   }) => TomDataScope.runUnscoped(() async {
-    final at = (now ?? DateTime.now()).toUtc();
+    final at = (now ?? tomNow()).toUtc();
     final results = <TomRetentionCount>[];
     for (final policy in policies ?? TomRetentionPolicy.declared()) {
       if (!_inPlace(policy.entity)) continue;

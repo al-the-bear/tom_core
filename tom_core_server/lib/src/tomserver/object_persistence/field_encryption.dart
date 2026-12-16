@@ -517,7 +517,7 @@ class TomFieldKeyring {
     this.refreshInterval = const Duration(minutes: 5),
     DateTime Function()? clock,
   }) : keys = List.unmodifiable(keys),
-       _clock = clock ?? DateTime.now {
+       _clock = clock ?? tomNow {
     if (this.keys.isEmpty) {
       throw TomFieldEncryptionException(
         'field_encryption.invalid_kek',

@@ -102,7 +102,7 @@ class TomRemoteLogMessage {
   String sender = "";
 
   /// ISO 8601 formatted timestamp of when the log was created.
-  String timeStamp = DateTime.now().toIso8601String();
+  String timeStamp = tomNow().toLocal().toIso8601String();
 
   /// The logger's configured level (as bit pattern).
   int loggerLevel = 0;
@@ -735,7 +735,7 @@ class TomRemoteLogOutput extends TomLogOutput {
         "WARN  ",
         "Could not send log message to remote server ($cause)",
         TomPlatformUtils.current.getIsolateName(),
-        DateTime.now(),
+        tomNow().toLocal(),
         origin,
       );
       try {
@@ -760,7 +760,7 @@ class TomRemoteLogOutput extends TomLogOutput {
           "WARN  ",
           "Exception occurred when trying to log problematic message locally: $error",
           TomPlatformUtils.current.getIsolateName(),
-          DateTime.now(),
+          tomNow().toLocal(),
           origin,
         );
       }

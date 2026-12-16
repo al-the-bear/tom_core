@@ -237,6 +237,7 @@ export 'src/tomserver/server/mutual_tls.dart';
 export 'src/tomserver/server/request_ids.dart';
 export 'src/tomserver/server/security_headers.dart';
 export 'src/tomserver/server/server.dart';
+export 'src/tomserver/server/server_clock.dart';
 export 'src/tomserver/sync/sync.dart';
 export 'src/tomserver/sync/sync_endpoint.dart';
 export 'src/tomserver/sync/sync_sql.dart';

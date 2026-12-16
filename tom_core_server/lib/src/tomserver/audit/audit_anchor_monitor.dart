@@ -269,7 +269,7 @@ class TomAuditAnchorMonitor {
     }
     final report = TomAuditAnchorReport(
       checks: checks,
-      checkedAt: DateTime.now().toUtc(),
+      checkedAt: tomNow(),
       storeDescription: store.description,
       storeIsIndependent: store.independentOfServer,
     );

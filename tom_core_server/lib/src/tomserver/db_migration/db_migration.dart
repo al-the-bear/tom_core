@@ -1021,7 +1021,7 @@ class TomDbMigrations {
       } catch (error) {
         failure = error;
       }
-      final at = DateTime.now().toUtc();
+      final at = tomNow();
       for (final id in target.tenants) {
         if (failure != null) {
           await tenancy!.setStatus(
@@ -1083,7 +1083,7 @@ class TomDbMigrations {
     kind,
     TomMigrationRunState.running,
     tenants: tenants,
-    startedAt: DateTime.now(),
+    startedAt: tomNow(),
   );
 
   static TomMigrationRun _finish(TomMigrationRun run, Object? error) =>
@@ -1091,7 +1091,7 @@ class TomDbMigrations {
         error == null
             ? TomMigrationRunState.succeeded
             : TomMigrationRunState.failed,
-        at: DateTime.now(),
+        at: tomNow(),
         error: error == null ? null : '$error',
       );
 
@@ -1750,10 +1750,10 @@ class TomDbMigrations {
     Duration poll = const Duration(seconds: 2),
     TomDbMigrator Function(TomDataSourceInfo dsInfo)? migrators,
   }) async {
-    final deadline = DateTime.now().add(wait);
+    final deadline = tomSystemNow().add(wait);
     var check = await checkSystemSchema(root, migrators: migrators);
     while (check.skew == TomSchemaSkew.behind &&
-        DateTime.now().isBefore(deadline)) {
+        tomSystemNow().isBefore(deadline)) {
       tomLog.info('Waiting for the system schema: ${check.detail}');
       await Future<void>.delayed(poll);
       check = await checkSystemSchema(root, migrators: migrators);

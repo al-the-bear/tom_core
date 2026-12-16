@@ -1,9 +1,10 @@
 /// Tom Core Kernel — the platform-neutral foundation of the Tom stack.
 ///
-/// Eighteen modules that assume no server, no Flutter and no database:
+/// Modules that assume no server, no Flutter and no database:
 /// dependency lookup, the execution context and its zone values, observables,
 /// the security model — principals, grants and the access-control meet —
-/// resources, settings and preferences, scheduling, metrics, reflection,
+/// resources, settings and preferences, scheduling and the clock a test
+/// installation controls, metrics, reflection,
 /// logging, JSON, timezone-aware instants and shutdown coordination. `tom_core_server` and
 /// `tom_flutter_ui` are built on it and neither is needed to use it.
 ///
@@ -38,6 +39,7 @@ library;
 export 'package:tom_basics/tom_basics.dart';
 export 'package:tom_crypto/tom_crypto.dart';
 export 'src/tombase/beanlocator/bean_locator.dart';
+export 'src/tombase/clock/controllable_clock.dart';
 export 'src/tombase/context/execution_context.dart';
 export 'src/tombase/context/request_id.dart';
 export 'src/tombase/context/tenant_context.dart';

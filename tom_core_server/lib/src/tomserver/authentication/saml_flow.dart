@@ -52,7 +52,7 @@ class TomSamlFlow {
     required this.providers,
     required this.stateStore,
     DateTime Function()? clock,
-  }) : _clock = clock ?? (() => DateTime.now().toUtc());
+  }) : _clock = clock ?? (() => tomSystemNow());
 
   /// The configured SAML identity providers.
   final TomSamlProviders providers;

@@ -23,6 +23,9 @@
 /// - [tomWithFileLock] and [tomWithFileLockAsync] — the cross-isolate,
 ///   cross-process guard the file-backed stores use (see
 ///   `doc/little_things/little_things.md`, "Guarding a file against a second writer").
+/// - [TomFileClockSettingStore] — the clock file a [TomControllableClock]
+///   reads, shared by the nodes of a test installation (see
+///   `doc/clock/clock.md`).
 /// - [TomFileResourceSource] — a `TomResourceHierarchy` reading `<stem>.json`
 ///   or `.yaml` files from a directory (see `doc/resources/resources.md`).
 ///
@@ -38,6 +41,9 @@ export 'src/tombase/little_things/file_mutex.dart'
 
 export 'src/tombase/resources/tom_file_resource_source.dart'
     show TomFileResourceSource;
+
+export 'src/tombase/clock/file_clock_setting_store.dart'
+    show TomFileClockSettingStore;
 
 export 'src/tombase/logging/file_log_replay_store.dart'
     show TomFileLogReplayStore;

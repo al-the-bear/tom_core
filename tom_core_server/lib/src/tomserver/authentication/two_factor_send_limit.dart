@@ -142,7 +142,7 @@ class Tom2FAMemorySendLimiter implements Tom2FASendLimiter {
   /// The clock is injectable because the pace is measured in seconds to days,
   /// and a test that slept through a thirty-day ceiling would not be a test.
   Tom2FAMemorySendLimiter({DateTime Function()? clock})
-    : _clock = clock ?? DateTime.now;
+    : _clock = clock ?? tomNow;
 
   /// The process-wide instance [Tom2FASendLimiter.resolve] falls back to.
   static final Tom2FAMemorySendLimiter shared = Tom2FAMemorySendLimiter();

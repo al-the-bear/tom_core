@@ -128,7 +128,7 @@ class TomSqlScimStore implements TomScimStore {
     Map<String, Object?> document,
   ) async {
     await ensureSchema();
-    final now = sqlInstant(DateTime.now().toUtc());
+    final now = sqlInstant(tomNow());
     final rows = await datasource.executeQuery<TomScimResourceRow>(
       '${_resources.insertRow(datasource.sqlDialect, const {'resource_type': ':type', 'name_key': ':nameKey', 'external_id': ':externalId', 'document': ':document', 'tenant': ':tenant', 'created_at': ':now', 'last_modified': ':now', 'version': '1'})} RETURNING ${_resources.columnList}',
       _bind(type, document)..['now'] = now,
@@ -193,7 +193,7 @@ class TomSqlScimStore implements TomScimStore {
       'WHERE id = :id AND resource_type = :type AND tenant = :tenant',
       _bind(type, document)
         ..['id'] = key
-        ..['now'] = sqlInstant(DateTime.now().toUtc()),
+        ..['now'] = sqlInstant(tomNow()),
     );
     return affected == BigInt.zero ? null : read(type, id);
   }
@@ -225,8 +225,8 @@ class TomSqlScimStore implements TomScimStore {
       id: '',
       type: type,
       document: document,
-      created: DateTime.now(),
-      lastModified: DateTime.now(),
+      created: tomNow(),
+      lastModified: tomNow(),
       version: 0,
     );
     return {

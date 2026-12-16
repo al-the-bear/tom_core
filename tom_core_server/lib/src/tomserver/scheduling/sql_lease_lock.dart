@@ -74,7 +74,7 @@ class TomSqlLeaseLock extends TomLeaseLock {
     this.createSchema = true,
     DateTime Function()? clock,
   }) : datasource = TomFrameworkTable.systemOf(datasource),
-       clock = clock ?? DateTime.now;
+       clock = clock ?? tomSystemNow;
 
   /// Creates a lock over the registered data source named [datasourceName].
   ///

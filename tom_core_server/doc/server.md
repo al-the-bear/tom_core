@@ -41,6 +41,7 @@ authenticates a calling service; see
   - [What it waits for](#what-it-waits-for)
   - [Configuration](#configuration)
   - [Kubernetes](#kubernetes)
+- [The Clock](#the-clock)
 - [Verification](#verification)
 - [Not Yet Implemented](#not-yet-implemented)
   - [What this module does not do at all](#what-this-module-does-not-do-at-all)
@@ -76,6 +77,7 @@ authenticates a calling service; see
 | `tomLoggingMiddleware` | function | Emits the one-shot access-log line, prefixed with the application id |
 | `extractAuthentication` | function | Reads bearer credentials from a request |
 | `noopHandler` | function | A handler that always returns a fixed status code |
+| `TomServerClock` | abstract final class | The framework's clock in a server: a `TomControllableClock` over the clock file, honoured only with `testSupport`; the alert and audit entry for a clock file found without it |
 
 ## Starting a Server
 
@@ -995,6 +997,30 @@ Run the server as the container's main process (`exec` in an entrypoint
 script, not a shell that forwards nothing), so SIGTERM reaches the Dart
 process at all.
 
+## The Clock
+
+Every read of "what time is it" in the framework goes through tom_basics'
+`TomClock.current`. `start()` installs `TomServerClock.install(configuration)`
+there unless the application installed a clock of its own: a
+`TomControllableClock` over the clock file `testClockFile`
+(`TomFileClockSettingStore`), enabled by `testSupport`.
+
+- **With test support** — the test environment profile — the clock answers what
+  the clock file sets. A test-support operation sets, freezes and advances it
+  through `TomClock.current` (the clock `install` returned), on any node: every
+  node reads the same file, on a volume they share, at most a second late. Then
+  `TomScheduler.runDue()` runs the jobs the move made due, each once on the
+  cluster. `start()` logs that the clock follows the file.
+- **Without it**, the clock answers the actual time and cannot be changed. It
+  still looks for the clock file once a minute, and a file it finds is an
+  operations alert — `Operations alert: …` at `error` in the log, and the
+  counter `tom_test_clock_ignored_total` — and an audit entry: a failed
+  `execute` on `test-clock` (`TomServerClock.auditTarget`), keyed by the file's
+  path, by the system. Each file is reported once.
+
+The settings are in [configuration.md](configuration.md#test-support-and-the-clock);
+the clock itself in tom_core_kernel's `doc/clock/clock.md`.
+
 ## Verification
 
 Three suites cover this module, a fourth covers its endpoint-owned
@@ -1062,6 +1088,12 @@ replacing the default console output, an application's own output kept, `text`
 changing nothing and an unknown value refused. The group `a started server`
 binds a socket and reads the `X-Request-Id` and `traceparent` response headers
 off a real response.
+
+`test/server_clock_test.dart` covers the clock: a token's expiry, a
+second-factor attempt's pruning and a rate-limit lockout moving with a
+`TomControllableClock` (SCLK-01 to SCLK-03), `TomServerClock` following the
+clock file with test support (SCLK-04), and ignoring it without — the actual
+time, one audit entry and the counter (SCLK-05).
 
 `test/request_ids_test.dart` covers the request-id rule. The group
 `an incoming traceparent` finds the caller's trace id as the request id on both
@@ -1202,17 +1234,18 @@ and an application that needs one builds it today rather than waiting:
 
 | Dependency | Kind | Imported by | For |
 | ---------- | ---- | ----------- | --- |
-| `dart:async` | dart | `graceful_shutdown.dart`, `mutual_tls.dart`, `server.dart` | `Future`, `FutureOr`, `unawaited`, `runZonedGuarded` (the mutual-TLS listener's asynchronous errors), and the `Completer` and `TimeoutException` the shutdown waits with |
+| `dart:async` | dart | `graceful_shutdown.dart`, `mutual_tls.dart`, `server.dart`, `server_clock.dart` | `Future`, `FutureOr`, `unawaited`, `runZonedGuarded` (the mutual-TLS listener's asynchronous errors), and the `Completer` and `TimeoutException` the shutdown waits with |
 | `dart:convert` | dart | `mutual_tls.dart`, `server.dart` | `json`, `jsonEncode`, `utf8`, `base64` (a PEM certificate's body) |
 | `dart:io` | dart | `graceful_shutdown.dart`, `mutual_tls.dart`, `request_ids.dart`, `server.dart` | `HttpServer` (and `HttpServer.bindSecure`, asking for a client certificate), `HttpRequest`, `InternetAddress` (also a trusted proxy's address), `SecurityContext`, `X509Certificate`, `HttpClient`, `ProcessSignal` (SIGTERM, SIGINT), `HttpHeaders`, `HttpConnectionInfo` (the peer a request-id header came from, and the connection `TomTlsConnectionInfo` stands in for) |
 | `crypto` | package | `mutual_tls.dart` | `sha256`, a client certificate's fingerprint |
 | `http` | package | `mutual_tls.dart` | `http.Client` and `IOClient`, the outgoing client presenting this service's certificate |
-| `shelf` | package | every file | the HTTP pipeline, `Request`/`Response`/`Handler`/ `Middleware`/`Router`/`Cascade`, and `serve` / `serveRequests` |
+| `shelf` | package | `graceful_shutdown.dart`, `mutual_tls.dart`, `request_ids.dart`, `security_headers.dart`, `server.dart` | the HTTP pipeline, `Request`/`Response`/`Handler`/ `Middleware`/`Router`/`Cascade`, and `serve` / `serveRequests` |
 | `shelf_router` | package | `server.dart` | the HTTP pipeline, `Request`/`Response`/`Handler`/ `Middleware`/`Router`/`Cascade`, and `serve` |
-| `tom_core_kernel` | package | `graceful_shutdown.dart`, `mutual_tls.dart`, `request_ids.dart`, `server.dart` | `TomPrincipal`, `TomClientJwtToken`, `TomBearerAuthentication`, `TomExecutionContext`/`tomExecutionContext`, `TomZoneValues`, `tomLog`, `tomPrintStackTrace`, `TomException`, `TomTraceContext` and `TomRequestId` (the request's trace and request id), `TomTracing`, `TomSpan` and `TomSpanKind` (the request's server span), `TomLogContext`, `TomJsonLogOutput` / `TomConsoleLogOutput` (`logFormat`), `tomShutdownCleanup` (the signals the graceful shutdown runs on; from `tom_core_kernel_io.dart`, which `server.dart` imports beside the barrel and the package barrel re-exports), `TomScheduler.started` (the schedulers it drains) and `TomHttpResilience` / `TomHttpResilienceException` (`configureHttpClients`), `TomHttpClientFactory`, `TomHttpClientAbstractFactory` and `TomResilientClient` (the mutual-TLS client), `TomUser` and `TomAccessControlInformation` (a service principal) |
+| `tom_core_kernel` | package | `graceful_shutdown.dart`, `mutual_tls.dart`, `request_ids.dart`, `server.dart`, `server_clock.dart` | `TomPrincipal`, `TomClientJwtToken`, `TomBearerAuthentication`, `TomExecutionContext`/`tomExecutionContext`, `TomZoneValues`, `tomLog`, `tomPrintStackTrace`, `TomException`, `TomTraceContext` and `TomRequestId` (the request's trace and request id), `TomTracing`, `TomSpan` and `TomSpanKind` (the request's server span), `TomLogContext`, `TomJsonLogOutput` / `TomConsoleLogOutput` (`logFormat`), `tomShutdownCleanup` (the signals the graceful shutdown runs on; from `tom_core_kernel_io.dart`, which `server.dart` imports beside the barrel and the package barrel re-exports), `TomScheduler.started` (the schedulers it drains), `TomClock`, `TomControllableClock`, `TomFileClockSettingStore` and `TomMetrics.registry` (the clock `server_clock.dart` installs, its file and its counter) and `TomHttpResilience` / `TomHttpResilienceException` (`configureHttpClients`), `TomHttpClientFactory`, `TomHttpClientAbstractFactory` and `TomResilientClient` (the mutual-TLS client), `TomUser` and `TomAccessControlInformation` (a service principal) |
+| [audit](audit.md) | module | `server_clock.dart` | `TomAuditTrail.recordAction`, `TomAuditAction`, `TomAuditOutcome` and `TomAuditActor.system` — the audit entry for an ignored clock file |
 | [authentication](authentication.md) | module | `server.dart` | `TomServerSelfLogin`, `TomServerSelfLoginException`, `TomApiKeys` and `TomApiKeyIdentity` (a service account's API key), `TomSessionCookie` and `TomSessionCookieException` (a browser session's cookie and its CSRF check) |
 | [authorization](authorization.md) | module | `server.dart` | `TomAuthorizationCache` (principal resolution) |
-| [configuration](configuration.md) | module | `server.dart` | `TomBaseServerConfiguration`; `TomFeatureFlagsServer` (`configureFeatureFlags` applies the `featureFlags` key) |
+| [configuration](configuration.md) | module | `server.dart`, `server_clock.dart` | `TomBaseServerConfiguration` (its `testSupport` and `testClockFile` settle the clock); `TomFeatureFlagsServer` (`configureFeatureFlags` applies the `featureFlags` key) |
 | [datasources](datasources.md) | module | `graceful_shutdown.dart` | `TomDataSourceInfo.closeAll`, the graceful shutdown's last step |
 | [db_migration](db_migration.md) | module | `server.dart` | `TomDbMigrations.migrateOnStart` and `configurationKey` (`migrateOnStart` applies the `migrations` key), `TomMigrationResult` |
 | [endpoints](endpoints.md) | module | `server.dart` | `TomEndpointRouting` (router initialisation), `TomOpenApiServer` (the OpenAPI document path, set from `openApiDocument`), `TomIdempotency` (`configureIdempotency` applies the `idempotency` key), `TomCors` (`configureSecurity` applies the `cors` key) |

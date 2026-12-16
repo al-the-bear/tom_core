@@ -6,6 +6,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:path/path.dart' as p;
+import 'package:tom_core_kernel/tom_core_kernel.dart';
 
 import 'blob_store.dart';
 
@@ -140,7 +141,7 @@ class TomDirectoryBlobStore extends TomBlobStore {
         key: key,
         mediaType: mediaType,
         byteCount: written,
-        storedAt: DateTime.now(),
+        storedAt: tomNow(),
         digest: digest.close(),
         fileName: fileName,
         location: file.absolute.uri,

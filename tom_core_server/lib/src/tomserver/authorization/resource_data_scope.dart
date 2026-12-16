@@ -68,7 +68,7 @@ class TomResourceDataScope implements TomResourceScopeSource {
     this.delegationResolver, {
     DateTime Function()? now,
     String Function(TomPrincipal)? principalId,
-  }) : now = now ?? DateTime.now,
+  }) : now = now ?? tomNow,
        principalId = principalId ?? _defaultPrincipalId;
 
   static String _defaultPrincipalId(TomPrincipal principal) =>

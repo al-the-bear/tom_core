@@ -236,7 +236,7 @@ class TomTimezone {
   /// print(newYork!.timezoneOffsetMin); // -300 (EST) or -240 (EDT)
   /// ```
   int get timezoneOffsetMin {
-    final now = tz.TZDateTime.now(location);
+    final now = tz.TZDateTime.from(tomNow(), location);
     return now.timeZoneOffset.inMinutes;
   }
 
@@ -774,7 +774,7 @@ class TomTimezone {
   ///
   /// Equivalent to calling `getUtcOffsetOn(DateTime.now())`.
   int getCurrentUtcOffset() {
-    return getUtcOffsetOn(DateTime.now());
+    return getUtcOffsetOn(tomNow());
   }
 
   /// Returns the current UTC offset string for this timezone.
@@ -811,7 +811,7 @@ class TomTimezone {
   /// print('Tokyo time: ${tokyoNow.hour}:${tokyoNow.minute}');
   /// ```
   DateTime now() {
-    return tz.TZDateTime.now(location);
+    return tz.TZDateTime.from(tomNow(), location);
   }
 
   /// Reads [dt] as a wall-clock reading in [inTimezone] and re-renders it in

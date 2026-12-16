@@ -1028,6 +1028,27 @@ utj3flRQDLaDAl91lySpAjUp9aM8
   /// Environment name: `OPEN_API_DOCUMENT`.
   String openApiDocument = "";
 
+  /// Whether this installation enables test support — the test environment
+  /// profile's switch, and nowhere else on.
+  ///
+  /// Every build has the same software; this switch is what makes an
+  /// installation a test installation. With it, the framework's clock follows
+  /// the clock file [testClockFile], so tests can set, freeze and advance the
+  /// time (`TomServerClock`); an application's own test-support operations
+  /// read the same switch. Without it the clock answers the actual time and
+  /// a clock file found at [testClockFile] raises an operations alert and an
+  /// audit entry.
+  ///
+  /// Environment name: `TEST_SUPPORT`.
+  bool testSupport = false;
+
+  /// The clock file the framework's clock reads where [testSupport] is on —
+  /// relative to the working directory unless absolute. Every node of a test
+  /// installation must read the same file: put it on a volume they share.
+  ///
+  /// Environment name: `TEST_CLOCK_FILE`.
+  String testClockFile = "tom_test_clock.json";
+
   /// Whether [TomServer.start] answers Prometheus scrapes at [metricsPath].
   ///
   /// Off by default: the series are recorded either way, and what reads them

@@ -4,6 +4,7 @@ library;
 
 import 'dart:async';
 
+import 'package:tom_core_kernel/tom_core_kernel.dart';
 import 'package:tom_core_message_bus/tom_core_message_bus.dart';
 
 import '../authorization/authorization_cache.dart';
@@ -31,7 +32,7 @@ class TomMemoryInvalidationLog implements TomInvalidationLog {
   /// ([TomAuthorizationCache.revocationRetention] by default).
   TomMemoryInvalidationLog({Duration? retention, DateTime Function()? clock})
     : retention = retention ?? TomAuthorizationCache.revocationRetention,
-      _clock = clock ?? DateTime.now;
+      _clock = clock ?? tomSystemNow;
 
   /// How long a revocation is kept.
   final Duration retention;
