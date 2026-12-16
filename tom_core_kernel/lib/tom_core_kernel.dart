@@ -7,13 +7,29 @@
 /// logging, JSON, timezone-aware instants and shutdown coordination. `tom_core_server` and
 /// `tom_flutter_ui` are built on it and neither is needed to use it.
 ///
-/// Everything is exported from this one library — including the `tom_basics`
-/// and `tom_crypto` surfaces it re-exports — so a single import reaches all of
-/// it:
+/// Everything platform-neutral is exported from this one library — including
+/// the `tom_basics` and `tom_crypto` surfaces it re-exports — so a single
+/// import reaches all of it:
 ///
 /// ```dart
 /// import 'package:tom_core_kernel/tom_core_kernel.dart';
 /// ```
+///
+/// The library compiles for the web: nothing it reaches imports `dart:io`
+/// (`test/web_barrel_test.dart` holds it to that). What needs a filesystem or
+/// operating-system signals — the file-backed job store, lease lock and log
+/// replay store, the signal-driven shutdown coordinator, the file guard and
+/// the file resource source — is in `tom_core_kernel_io.dart`, which native
+/// code imports beside this one.
+///
+/// On a platform with `dart:io` this library also exports
+/// `tom_core_kernel_io.dart`, through a conditional export whose web branch is
+/// empty: released `tom_core_server` versions name `tomShutdownCleanup`
+/// through this library alone, and pub combines them with every 1.x kernel.
+/// On the web those names are therefore undefined — a compile error rather
+/// than an `UnsupportedError` in the browser. The conditional export goes at
+/// the kernel's next major; native code imports `tom_core_kernel_io.dart`
+/// explicitly so that removing it changes nothing.
 ///
 /// Each module has a guide under `doc/` and runnable samples under
 /// `example/samples/`; `example/run_all_samples.dart` runs them all.
@@ -48,7 +64,6 @@ export 'src/tombase/little_things/formatting.dart';
 export 'src/tombase/logging/json_logoutput.dart';
 export 'src/tombase/logging/logging_isolate.dart';
 export 'src/tombase/logging/remote_logoutput.dart';
-export 'src/tombase/logging/file_log_replay_store.dart';
 export 'src/tombase/logging/remote_logserver.dart';
 export 'src/tombase/metrics/metrics.dart';
 export 'src/tombase/metrics/prometheus_text.dart';
@@ -97,6 +112,9 @@ export 'src/tombase/settings/settings_client_authorization.dart';
 export 'src/tombase/shutdown_cleanup/tom_shutdown_cleanup.dart';
 export 'src/tombase/observable/tom_observable_objects.dart';
 export 'src/tombase/observable/tom_observable.dart';
+// Native only: the web branch is the empty stub (see the library comment).
+export 'src/tombase/native_only_stub.dart'
+    if (dart.library.io) 'tom_core_kernel_io.dart';
 export 'src/tombase/observable/tom_observable_enum.dart';
 export 'src/tombase/reflection/reflection.dart';
 export 'src/tombase/reflection/reflection_info.dart';

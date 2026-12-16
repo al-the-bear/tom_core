@@ -18,7 +18,12 @@ reflection-based adaptor for objects lacking explicit interfaces.
 
 ## Overview
 
-Source: `lib/src/tombase/shutdown_cleanup/tom_shutdown_cleanup.dart`.
+Sources: `lib/src/tombase/shutdown_cleanup/tom_shutdown_cleanup.dart` (`TomDisposable`,
+`TomClosable`, `TomCloseAdaptor`, `TomCloseAdaptorException`; exported by the
+barrel) and `lib/src/tombase/shutdown_cleanup/tom_shutdown_cleanup_io.dart`
+(`TomShutdownCleanup`, `tomShutdownCleanup`, `TomSignalHandler`,
+`TomShutdownUnregister`; exported by the `tom_core_kernel_io` library, because
+they watch operating-system signals through `dart:io`).
 
 This module coordinates graceful process termination. `TomShutdownCleanup` listens
 for SIGHUP and SIGINT (and any additional signals added via `addSignal`) and, on

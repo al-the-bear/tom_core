@@ -15,6 +15,7 @@ import 'dart:math';
 
 import 'package:test/test.dart';
 import 'package:tom_core_kernel/tom_core_kernel.dart';
+import 'package:tom_core_kernel/tom_core_kernel_io.dart';
 // Internal, deliberately not exported: the staging-file name is an
 // implementation detail of the atomic write, but the durability tests have to
 // plant a file at exactly that path to prove the write survives a failure.

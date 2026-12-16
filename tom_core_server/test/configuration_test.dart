@@ -4,7 +4,6 @@ import 'dart:io';
 // a dozen tests below name a provider `p`, and a local shadowing the prefix
 // reads as a mistake even where it compiles.
 import 'package:path/path.dart' as paths;
-import 'package:tom_core_kernel/tom_core_kernel_io.dart';
 import 'package:tom_core_server/tom_core_server.dart';
 import 'package:test/test.dart';
 

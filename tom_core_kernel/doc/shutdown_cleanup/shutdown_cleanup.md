@@ -45,9 +45,17 @@ The shutdown cleanup module provides a comprehensive system for managing gracefu
 | `TomDisposable` | abstract class | `dispose()` contract. |
 | `TomClosable` | abstract class | `close()` contract. |
 | `TomCloseAdaptor` | class | Adapts a `@tomReflector` class's close-style method to `TomClosable`. |
-| `TomSignalHandler` | typedef | `void Function(ProcessSignal)`. |
+| `TomSignalHandler` | typedef | `FutureOr<void> Function(ProcessSignal)`. |
 | `TomCloseAdaptorException` | class | Raised by the `TomCloseAdaptor` constructor when the target has no method the adaptor can call. |
 | `TomShutdownUnregister` | typedef | Takes back one registration made on a `TomShutdownCleanup`. |
+
+`TomDisposable`, `TomClosable`, `TomCloseAdaptor` and `TomCloseAdaptorException`
+are exported by the platform-neutral barrel `tom_core_kernel.dart`: a component
+that also runs on the web declares through them what it holds to release.
+`TomShutdownCleanup`, the global `tomShutdownCleanup`, `TomSignalHandler` and
+`TomShutdownUnregister` watch operating-system signals, which only a native
+process has, and are exported by `tom_core_kernel_io.dart`; native code imports
+it beside the barrel (`tom_core_server` re-exports it).
 
 When a process receives termination signals (like SIGHUP or SIGINT from Ctrl+C), the shutdown cleanup system:
 
@@ -76,6 +84,7 @@ registered resource is already covered.
 
 ```dart
 import 'package:tom_core_kernel/tom_core_kernel.dart';
+import 'package:tom_core_kernel/tom_core_kernel_io.dart';
 
 void main() {
   // Register resources for cleanup
@@ -702,6 +711,7 @@ tomShutdownCleanup.addClosable(TomCloseAdaptor(store, config.teardownMethod));
 - A failure's stack trace is cut to its top ten frames, enough to identify the failing `close()`/`dispose()` but not to follow a deep call chain
 - Cleanup executes only once per instance — every later call or signal is handed the same shutdown, and nothing resets it; a restarted subsystem uses a new instance
 - On some platforms, certain signals may not be available
+- The coordinator is native-only: a web client imports the contracts from the barrel and has no `TomShutdownCleanup` — a browser tab sends no signal to watch
 - `TomCloseAdaptor` requires the target's class to carry `@tomReflector` and to have been through `buildkit :reflectiongenerator`, so it cannot wrap a type from outside your own build no matter what methods that type declares; an unreflectable target raises a `TomReflectorException` from the constructor
 
 ---
@@ -710,13 +720,13 @@ tomShutdownCleanup.addClosable(TomCloseAdaptor(store, config.teardownMethod));
 
 | Dependency | Kind | Imported by | For |
 | ---------- | ---- | ----------- | --- |
-| `dart:async` | dart | every file | `FutureOr`, the return type of the three contracts; `Timer` and `Completer`, which bound a phase by `phaseTimeout`; `StreamSubscription`, held per registered signal so the handlers can be cancelled |
-| `dart:io` | dart | every file | `ProcessSignal` — the whole signal-handling half of the module, and what makes it native-only |
-| `tom_reflection` | package | every file | `ClassMirror`, walked up the supertype chain by the adaptor — `ClassMirror.declarations` holds only a type's *own* members, so an inherited `close` needs the walk |
-| [little_things](../little_things/little_things.md) | module | every file | `tomGetStackTrace`, which formats and depth-limits the trace attached to a failed cleanup's diagnostic, and `TomException`, the base of `TomCloseAdaptorException` |
-| [reflection](../reflection/reflection.md) | module | every file | The global `tomReflector`, which is how `TomCloseAdaptor` finds a `close`/`dispose` method on an object that implements neither interface |
+| `dart:async` | dart | `tom_shutdown_cleanup.dart`, `tom_shutdown_cleanup_io.dart` | `FutureOr`, the return type of the three contracts; `Timer` and `Completer`, which bound a phase by `phaseTimeout`; `StreamSubscription`, held per registered signal so the handlers can be cancelled |
+| `dart:io` | dart | `tom_shutdown_cleanup_io.dart` | `ProcessSignal` and `exit` — the whole signal-handling half of the module, and why that half is exported by `tom_core_kernel_io.dart` rather than the barrel |
+| `tom_reflection` | package | `tom_shutdown_cleanup.dart` | `ClassMirror`, walked up the supertype chain by the adaptor — `ClassMirror.declarations` holds only a type's *own* members, so an inherited `close` needs the walk |
+| [little_things](../little_things/little_things.md) | module | `tom_shutdown_cleanup.dart`, `tom_shutdown_cleanup_io.dart` | `tomGetStackTrace` (`tom_shutdown_cleanup_io.dart`), which formats and depth-limits the trace attached to a failed cleanup's diagnostic, and `TomException` (`tom_shutdown_cleanup.dart`), the base of `TomCloseAdaptorException` |
+| [reflection](../reflection/reflection.md) | module | `tom_shutdown_cleanup.dart` | The global `tomReflector`, which is how `TomCloseAdaptor` finds a `close`/`dispose` method on an object that implements neither interface |
 
-`tom_shutdown_cleanup.dart` is the module's only source file. Its imports:
+The module has two source files: `tom_shutdown_cleanup.dart` (the contracts and the adaptor) and `tom_shutdown_cleanup_io.dart` (the coordinator). Their imports:
 
 The reflection rows are the ones that cost something: `tomReflector` answers
 from generated reflection data, so a package registering objects through

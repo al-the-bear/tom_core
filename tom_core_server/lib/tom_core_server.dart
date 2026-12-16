@@ -260,6 +260,10 @@ export 'package:mysql_client/mysql_client.dart';
 // reason about that answer must be able to name the type.
 export 'package:mysql_client/exception.dart';
 export 'package:tom_core_kernel/tom_core_kernel.dart';
+// A server runs natively, so it takes the kernel's dart:io part too: the
+// file-backed job store, lease lock and log replay store, the signal-driven
+// shutdown coordinator, the file guard and the file resource source.
+export 'package:tom_core_kernel/tom_core_kernel_io.dart';
 // AWS Signature Version 4 and the Google service-account credential, which
 // the S3 store and the push transport build on.
 export 'package:tom_core_cloud_credentials/tom_core_cloud_credentials.dart';

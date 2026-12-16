@@ -35,7 +35,7 @@ Sources:
 
 - `lib/src/tombase/logging/logging_isolate.dart`
 - `lib/src/tombase/logging/remote_logoutput.dart`
-- `lib/src/tombase/logging/file_log_replay_store.dart`
+- `lib/src/tombase/logging/file_log_replay_store.dart` (exported by the `tom_core_kernel_io` library)
 - `lib/src/tombase/logging/remote_logserver.dart`
 - `lib/src/tombase/logging/json_logoutput.dart`
 

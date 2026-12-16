@@ -35,6 +35,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:tom_core_kernel/tom_core_kernel.dart';
+import 'package:tom_core_kernel/tom_core_kernel_io.dart';
 
 import 'scheduling_support.dart';
 

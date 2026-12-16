@@ -49,7 +49,7 @@ tenant's runs.
 | ---- | -------------- |
 | `TomJobStore` | Durable storage for job runs; the queue the scheduler works from. `enqueue` adds a run or replaces the one recorded under its id. `findWindow` answers the windowed run of a job, tenant and window; `findRun(id)` answers the run under an id in any state, which a component enqueueing runs under ids of its own — the messaging outbox — asks before enqueueing. |
 | `TomMemoryJobStore` | Keeps everything in memory and nothing across restarts. For tests and single-shot processes. |
-| `TomFileJobStore` | Keeps the queue in a JSON file that survives a restart. Several stores over one file share one queue: every operation holds a file mutex and re-reads the file, so a claim is atomic between processes and isolates. |
+| `TomFileJobStore` | Keeps the queue in a JSON file that survives a restart. Several stores over one file share one queue: every operation holds a file mutex and re-reads the file, so a claim is atomic between processes and isolates. Exported by `tom_core_kernel_io.dart` (`dart:io`). |
 | `TomJobRun` | One attempt-carrying occurrence of a job: its window, attempt count, state, claim, tenant, priority and checkpoint. `windowed` (default `true`) says whether it realises a window — one run per job, tenant and `scheduledFor` — or, `false`, is a run a component enqueued under an id of its own, which takes no window. |
 | `TomJobRunState` | The lifecycle of a single `TomJobRun`. |
 | `TomJobClaim` | A ticket proving one particular claim of a run was won — the fencing token a displaced node fails to present. |
@@ -75,7 +75,7 @@ tenant's runs.
 | ---- | -------------- |
 | `TomLeaseLock` | A lease-based distributed lock, so one window runs on one node. |
 | `TomMemoryLeaseLock` | Confined to one process. |
-| `TomFileLeaseLock` | Coordinates separate processes through a shared file. |
+| `TomFileLeaseLock` | Coordinates separate processes through a shared file. Exported by `tom_core_kernel_io.dart` (`dart:io`). |
 | `TomLease` | A granted, time-bounded claim on a named resource. |
 | `TomLeaseInfo` | What a lock currently knows about a resource — who holds it, and until when. |
 | `TomOneShotResource` | A resource name that is never acquired again — the only kind `forget` accepts, so a recurring job name cannot have its fencing tokens reset by accident. |
@@ -111,6 +111,7 @@ registration, so start-up carries nothing job-specific:
 
 ```dart complete
 import 'package:tom_core_kernel/tom_core_kernel.dart';
+import 'package:tom_core_kernel/tom_core_kernel_io.dart';
 
 @tomReflector
 @TomScheduledJob(

@@ -1,3 +1,13 @@
+## 1.17.0
+
+### Changed
+
+- tom_core_kernel ^1.17.0. The barrel re-exports `tom_core_kernel_io.dart`
+  (the file-backed job store, lease lock and log replay store, the
+  signal-driven `tomShutdownCleanup`, the file guard and the file resource
+  source), so a server still reaches all of it through
+  `package:tom_core_server/tom_core_server.dart`.
+
 ## 1.16.0
 
 ### Added

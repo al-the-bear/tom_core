@@ -80,13 +80,13 @@ fails*, and *which node in a cluster actually runs a given occurrence*.
 | `TomJobRunState` | enum | `pending`, `running`, `succeeded`, `failed`. |
 | `TomJobStore` | abstract class | The persistence contract the tick loop is written in. |
 | `TomMemoryJobStore` | class | A `TomJobStore` that keeps everything in memory and nothing across restarts. |
-| `TomFileJobStore` | class | A `TomJobStore` that mirrors the queue to a JSON file on every mutation. |
+| `TomFileJobStore` | class | A `TomJobStore` that mirrors the queue to a JSON file on every mutation. Exported by `tom_core_kernel_io.dart` (`dart:io`). |
 | `TomJobBacklog` | class | One job's due, unclaimed runs — how many, and since when the oldest has been due — as `TomJobStore.backlog` answers them. |
 | `TomLease` | class | A time-limited claim carrying a monotonic fencing `token`. |
 | `TomLeaseInfo` | class | A resource's lock state, including "the holder vanished". |
 | `TomLeaseLock` | abstract class | The mutual-exclusion contract. |
 | `TomMemoryLeaseLock` | class | A `TomLeaseLock` confined to one process. |
-| `TomFileLeaseLock` | class | A `TomLeaseLock` that coordinates **separate processes** through a shared directory. |
+| `TomFileLeaseLock` | class | A `TomLeaseLock` that coordinates **separate processes** through a shared directory. Exported by `tom_core_kernel_io.dart` (`dart:io`). |
 | `TomScheduler` | class | The tick loop: recover, plan, claim, lease, dispatch, retry (implements `TomClosable`). |
 | `TomScheduleException` | class | Thrown when a schedule expression cannot be parsed or is self-contradictory. |
 | `TomScheduledJobException` | class | Raised when an annotated job cannot be turned into a `TomJobDefinition`. |
@@ -1511,15 +1511,15 @@ Two alert rules cover most of what an operator wants:
 | Dependency | Kind | Imported by | For |
 | ---------- | ---- | ----------- | --- |
 | `dart:async` | dart | `job_definition.dart`, `job_run_context.dart`, `scheduler.dart` | `Completer`, `Future`, `StreamSubscription`, `Timer`, `unawaited`; `Zone` and `runZoned`, which carry a body's `TomJobRunContext` |
-| `dart:convert` | dart | `job_store.dart`, `lease_lock.dart` | `base64Url`, `jsonDecode`, `jsonEncode`, `utf8` |
-| `dart:io` | dart | `job_store.dart`, `lease_lock.dart` | `TomFileJobStore` and `TomFileLeaseLock` only |
+| `dart:convert` | dart | `job_store.dart`, `file_job_store.dart`, `file_lease_lock.dart` | `base64Url`, `jsonDecode`, `jsonEncode`, `utf8` |
+| `dart:io` | dart | `file_job_store.dart`, `file_lease_lock.dart` | `TomFileJobStore` and `TomFileLeaseLock` only — which is why those two files are exported by `tom_core_kernel_io.dart` and the rest of the module by the platform-neutral barrel |
 | `dart:isolate` | dart | `job_run_context.dart`, `scheduler.dart` | `SendPort` and `ReceivePort`, the channel a checkpoint save travels through |
-| `dart:math` | dart | `job_definition.dart`, `job_store.dart`, `scheduler.dart` | `Random` and `pow`; in `job_store.dart`, the random part of `TomFileJobStore`'s mutex owner |
-| `tom_basics` | package | `job_store.dart`, `scheduler.dart` | `tomLog`, the default `onAlert` sink |
+| `dart:math` | dart | `job_definition.dart`, `file_job_store.dart`, `scheduler.dart` | `Random` and `pow`; in `file_job_store.dart`, the random part of `TomFileJobStore`'s mutex owner |
+| `tom_basics` | package | `file_job_store.dart`, `scheduler.dart` | `tomLog`, the default `onAlert` sink |
 | `tom_reflection` | package | `scheduled_job.dart` | `ClassMirror`, which appears in `TomScheduledJobs.discover`'s own signature. The whole of [Declaring a Job](#declaring-a-job) rests on it |
 | [context](../context/context.md) | module | `job_run_context.dart`, `scheduler.dart` | `TomTenantContext` and `TomTenantEvent` — a run's body runs inside its tenant; `TomRequestId.runRoot`, under which every attempt runs as the root span `job <jobName>` |
 | [isolate_pooling](../isolate_pooling/isolate_pooling.md) | module | `job_definition.dart`, `job_run_context.dart`, `scheduled_job.dart`, `scheduler.dart` | `TomCommand`, which *is* the job body type and what `TomJobRunCommand` extends; `TomWorkerPool` for `TomWorkerPoolJobDispatcher`; `TomTenantScopedCommand`, which re-enters a run's tenant when its body executes |
-| [little_things](../little_things/little_things.md) | module | `job_store.dart`, `schedule.dart`, `scheduled_job.dart`, `scheduler.dart` | `TomException`, base of `TomScheduleException` and `TomScheduledJobException`, whose key a refused checkpoint save carries back to the body; `tomWriteFileAtomically` for `TomFileJobStore` |
+| [little_things](../little_things/little_things.md) | module | `file_job_store.dart`, `schedule.dart`, `scheduled_job.dart`, `scheduler.dart` | `TomException`, base of `TomScheduleException` and `TomScheduledJobException`, whose key a refused checkpoint save carries back to the body; `tomWriteFileAtomically` for `TomFileJobStore` |
 | [metrics](../metrics/metrics.md) | module | `scheduler.dart` | `TomMetrics.registry` and its instruments — the `tom_job_*` series of [Metrics](#metrics) |
 | [reflection](../reflection/reflection.md) | module | `scheduled_job.dart` | The global `tomReflector` and the `@tomReflector` annotation — the only query the scan has |
 | [shutdown_cleanup](../shutdown_cleanup/shutdown_cleanup.md) | module | `scheduler.dart` | `TomClosable`, implemented by `TomScheduler` |

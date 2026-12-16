@@ -60,7 +60,11 @@ run, and a tick loop that plans, claims, dispatches and retries.
 Sources: `lib/src/tombase/scheduling/schedule.dart`,
 `lib/src/tombase/scheduling/job_definition.dart`, `lib/src/tombase/scheduling/scheduled_job.dart`, `lib/src/tombase/scheduling/job_run_context.dart`,
 `lib/src/tombase/scheduling/job_store.dart`,
-`lib/src/tombase/scheduling/lease_lock.dart`, `lib/src/tombase/scheduling/scheduler.dart`.
+`lib/src/tombase/scheduling/lease_lock.dart`, `lib/src/tombase/scheduling/scheduler.dart`;
+`lib/src/tombase/scheduling/file_job_store.dart` and
+`lib/src/tombase/scheduling/file_lease_lock.dart` (`TomFileJobStore`,
+`TomFileLeaseLock`), which import `dart:io` and are exported by the
+`tom_core_kernel_io` library rather than the barrel.
 
 The module separates four concerns that are usually tangled together:
 

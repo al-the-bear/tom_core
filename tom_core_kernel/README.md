@@ -1,6 +1,6 @@
 # tom_core_kernel
 
-Published on pub.dev as [`tom_core_kernel` 1.16.1](https://pub.dev/packages/tom_core_kernel).
+Published on pub.dev as [`tom_core_kernel` 1.17.0](https://pub.dev/packages/tom_core_kernel).
 
 > **Attribution.** The Tom Framework is developed by Peter Nicolai Alexis Kyaw.
 > These packages are BSD-3-Clause licensed and published on pub.dev.
@@ -64,7 +64,7 @@ Add it from pub.dev:
 
 ```yaml
 dependencies:
-  tom_core_kernel: ^1.16.1
+  tom_core_kernel: ^1.17.0
 ```
 
 Then import the single barrel:
@@ -73,14 +73,35 @@ Then import the single barrel:
 import 'package:tom_core_kernel/tom_core_kernel.dart';
 ```
 
-The barrel is platform-neutral and compiles for the web. What needs a
-filesystem — the cross-isolate, cross-process file guard (`tomWithFileLock`,
-`tomWithFileLockAsync`) — is in a second entry library that only native code may
-import:
+The barrel is platform-neutral and compiles for the web (`dart compile js` and
+`dart compile wasm`): nothing it reaches imports `dart:io`, which
+`test/web_barrel_test.dart` checks. What needs a filesystem or operating-system
+signals is in a second entry library that only native code — desktop, mobile,
+server — may import, beside the barrel:
 
 ```dart
 import 'package:tom_core_kernel/tom_core_kernel_io.dart';
 ```
+
+| Class | Contract in the barrel | What it adds |
+| ----- | ---------------------- | ------------ |
+| `TomFileJobStore` | `TomJobStore` | The scheduler's job queue mirrored to a JSON file, shared by processes |
+| `TomFileLeaseLock` | `TomLeaseLock` | Leases shared by processes through a directory |
+| `TomFileLogReplayStore` | `TomLogReplayStore` | The remote log output's replay buffer on a file |
+| `TomShutdownCleanup`, `tomShutdownCleanup` | `TomClosable`, `TomDisposable` | Releases what is registered when the process receives SIGHUP, SIGINT or SIGTERM |
+| `tomWithFileLock`, `tomWithFileLockAsync` | — | A guard file excluding every other task, isolate and process |
+| `TomFileResourceSource` | `TomResourceSource` | Resource files read from a directory |
+
+Web code is written against the contracts; native code passes the file-backed
+implementation in. `tom_core_server` re-exports this library, so a server takes
+all of it through its own barrel.
+
+On a platform with `dart:io` the barrel also exports `tom_core_kernel_io.dart`,
+through a conditional export whose web branch is empty: released
+`tom_core_server` versions take `tomShutdownCleanup` from the barrel alone. On
+the web a native-only name is therefore a compile error, not an
+`UnsupportedError` in the browser. The conditional export goes at the kernel's
+next major; import `tom_core_kernel_io.dart` explicitly in native code.
 
 The barrel re-exports [`tom_basics`](../../basics/tom_basics/README.md),
 [`tom_crypto`](../../basics/tom_crypto/README.md) and
@@ -148,7 +169,7 @@ handle declared so far so a missing binding fails at start-up.
 | `settings` | `TomGetSettingsMessage`, `TomGetSettingsResult`, `TomFeatureFlags`, `TomRuleFlagProvider`, `TomFeatureFlagsClient` | The client-settings exchange, and feature flags: rules by tenant, role and stable percentage, read through an OpenFeature-shaped provider, and the `/feature-flags` API a client fetches its evaluated flags from |
 | `offline` | `TomLocalStoreEngine`, `TomLocalRepository`, `TomOfflineStore`, `TomSyncEngine`, `TomSyncTransport`, `TomMemorySyncServer`, `TomHttpSyncTransport`, `tomSyncApi` | Server entities cached on the device: a repository whose every write is queued with its base version, and a sync that pushes under optimistic locking, hands conflicts to the application's resolver and pulls by the server's change sequence. The device database is the application's, behind `TomLocalStoreEngine`. `tomSyncApi` declares the protocol as `POST /sync/push` and `POST /sync/pull`, which `tom_core_server`'s `sync` module serves and `TomHttpSyncTransport` calls |
 | `preferences` | `TomUserPreferenceKeys`, `TomUserPreferenceDto`, `TomUserPreferenceCodec`, `tomUserPreferencesApi` | The contract both preference stores bind to: well-known keys, wire DTOs, the value codec, and the `/preferences` API |
-| `shutdown_cleanup` | `TomShutdownCleanup`, `TomDisposable`, `TomClosable` | Ordered shutdown / cleanup hooks |
+| `shutdown_cleanup` | `TomDisposable`, `TomClosable`, `TomCloseAdaptor`; `TomShutdownCleanup` (io) | Ordered shutdown / cleanup hooks; the signal-driven coordinator in `tom_core_kernel_io.dart` |
 | `timezoned` | `DateTimestamp`, timezone tables | Timezone-aware date/time |
 | `http_connection` | server connection, endpoints, headers, `TomResilientClient`, `TomHttpResilience` | HTTP connection helpers; timeout, retries, circuit breaker and bulkhead per destination for every outgoing call |
 | `little_things` | zone helpers, formatting, `TomException` | Small cross-cutting utilities |
@@ -359,8 +380,10 @@ start-up check that every declared handle can be resolved.
 
 ### Ordered shutdown
 
-`TomShutdownCleanup` registers `TomDisposable` / `TomClosable` resources and
-tears them down in a deterministic order on process exit.
+`TomShutdownCleanup` (from `tom_core_kernel_io.dart`) registers
+`TomDisposable` / `TomClosable` resources and tears them down in a
+deterministic order on process exit. The two interfaces are in the barrel, so a
+component that also runs on the web declares what it holds to release.
 
 ## Architecture
 
@@ -392,7 +415,7 @@ are largely independent.
 | `TomBean<T>` / `TomComponent` | Lazily resolved bean handle / the discovery annotation |
 | `TomWorker` / `TomWorkerPool` | Isolate worker-pool execution |
 | `TomTextResourceProvider` | Text resource resolution |
-| `TomShutdownCleanup` | Ordered teardown registry |
+| `TomShutdownCleanup` | Ordered teardown registry (`tom_core_kernel_io.dart`) |
 
 ## Ecosystem
 
@@ -437,7 +460,7 @@ the common dependency of the server and Flutter layers. See the
 
 ## Status
 
-- **Version:** 1.16.1
+- **Version:** 1.17.0
 - **Tests:** run with `testkit :test` or `dart test`. No count is given: a
   count is a claim nothing checks, and every added test would be a README edit
   nobody makes. The version above is checked, because a wrong one is the claim

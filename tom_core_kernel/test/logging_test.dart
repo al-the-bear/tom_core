@@ -6,6 +6,7 @@ import 'dart:isolate';
 import 'package:test/test.dart';
 
 import 'package:tom_core_kernel/tom_core_kernel.dart';
+import 'package:tom_core_kernel/tom_core_kernel_io.dart';
 
 void main() {
   // =========================================================================

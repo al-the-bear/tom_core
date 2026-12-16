@@ -198,7 +198,7 @@ declarations are omitted.
 | `TomRemoteLogMessage` | class | Remote log request message. |
 | `TomRemoteLogResult` | class | Remote log response. |
 | `TomLoggingContext` | class | Context for remote logging. |
-| `TomFileLogReplayStore` | class | A `TomLogReplayStore` that persists buffered records to a JSON file. |
+| `TomFileLogReplayStore` | class | A `TomLogReplayStore` that persists buffered records to a JSON file (`tom_core_kernel_io.dart`). |
 | `TomInMemoryLogReplayStore` | class | In-memory `TomLogReplayStore` — the zero-config default. |
 | `TomLogReplayStore` | abstract class | Pluggable backend for `TomRemoteLogOutput`'s replay queue. |
 | `TomLogFieldProvider` | typedef | Computes one context field of a structured log line from the current zone. |
@@ -376,11 +376,11 @@ declarations are omitted.
 | `TomJobRun` | class | One row per schedule *window* — the idempotence key across restarts and cluster nodes. |
 | `TomJobRunState` | enum | `pending`, `running`, `succeeded`, `failed`. |
 | `TomJobStore` | abstract class | The persistence contract the tick loop is written in. |
-| `TomMemoryJobStore`, `TomFileJobStore` | class | In-process store, and its JSON-file-backed durable subclass. |
+| `TomMemoryJobStore`, `TomFileJobStore` | class | In-process store, and its JSON-file-backed durable subclass (`tom_core_kernel_io.dart`). |
 | `TomLease` | class | A time-limited claim carrying a monotonic fencing `token`. |
 | `TomLeaseInfo` | class | A resource's lock state, including "the holder vanished". |
 | `TomLeaseLock` | abstract class | The mutual-exclusion contract. |
-| `TomMemoryLeaseLock`, `TomFileLeaseLock` | class | In-isolate lock, and a cross-process lock over a shared directory. |
+| `TomMemoryLeaseLock`, `TomFileLeaseLock` | class | In-isolate lock, and a cross-process lock over a shared directory (`tom_core_kernel_io.dart`). |
 | `TomScheduler` | class | The tick loop: recover, plan, claim, lease, dispatch, retry (implements `TomClosable`). |
 | `TomScheduleException`, `TomScheduledJobException` | class | Misconfiguration, raised eagerly at construction / scan time. |
 | `TomJobClaim` | class | A ticket proving that one particular claim of `run` was won. |
@@ -508,14 +508,14 @@ declarations are omitted.
 
 | Type | Kind | Description |
 | ---- | ---- | ----------- |
-| `TomShutdownCleanup` | class | Coordinates ordered shutdown on process signals. |
+| `TomShutdownCleanup` | class | Coordinates ordered shutdown on process signals (`tom_core_kernel_io.dart`). |
 | `TomDisposable` | abstract class | `dispose()` contract. |
 | `TomClosable` | abstract class | `close()` contract. |
 | `TomCloseAdaptor` | class | Adapts a `@tomReflector` class's close-style method to `TomClosable`. |
-| `TomSignalHandler` | typedef | `void Function(ProcessSignal)`. |
-| `tomShutdownCleanup` | final | Shared shutdown coordinator. |
+| `TomSignalHandler` | typedef | `FutureOr<void> Function(ProcessSignal)` (`tom_core_kernel_io.dart`). |
+| `tomShutdownCleanup` | final | Shared shutdown coordinator (`tom_core_kernel_io.dart`). |
 | `TomCloseAdaptorException` | class | Raised by the `TomCloseAdaptor` constructor when the target has no method the adaptor can call. |
-| `TomShutdownUnregister` | typedef | Takes back one registration made on a `TomShutdownCleanup`. |
+| `TomShutdownUnregister` | typedef | Takes back one registration made on a `TomShutdownCleanup` (`tom_core_kernel_io.dart`). |
 
 ### Timezoned (`lib/src/tombase/timezoned/`)
 

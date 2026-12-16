@@ -29,7 +29,6 @@ library;
 
 import 'dart:io';
 
-import 'package:tom_core_kernel/tom_core_kernel_io.dart';
 import 'package:tom_core_server/tom_core_server.dart';
 
 import '../_support/check.dart';

@@ -1,3 +1,28 @@
+## 1.17.0
+
+### Changed
+
+- **The barrel compiles for the web without reaching `dart:io`.**
+  `TomFileJobStore`, `TomFileLeaseLock`, `TomFileLogReplayStore` and the
+  signal-driven shutdown coordinator (`TomShutdownCleanup`,
+  `tomShutdownCleanup`, `TomSignalHandler`, `TomShutdownUnregister`) are
+  exported by `tom_core_kernel_io.dart`, beside the file guard and the file
+  resource source. Their contracts — `TomJobStore`, `TomMemoryJobStore`,
+  `TomLeaseLock`, `TomMemoryLeaseLock`, `TomLogReplayStore`, `TomClosable`,
+  `TomDisposable`, `TomCloseAdaptor` — stay in the barrel. Import
+  `package:tom_core_kernel/tom_core_kernel_io.dart` in native code that uses
+  the file-backed classes.
+- On a platform with `dart:io` the barrel still exports
+  `tom_core_kernel_io.dart`, conditionally, so released `tom_core_server`
+  versions keep compiling; on the web its branch is empty, and a native-only
+  name is a compile error instead of an `UnsupportedError` at run time. The
+  conditional export goes at the next major.
+
+### Added
+
+- `test/web_barrel_test.dart`: fails when anything the barrel reaches imports
+  `dart:io`.
+
 ## 1.16.1
 
 ### Changed

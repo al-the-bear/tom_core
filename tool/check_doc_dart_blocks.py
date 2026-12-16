@@ -520,6 +520,10 @@ def is_declaration(chunk: str) -> bool:
 #: The package whose barrel a sample may use beside its own package's.
 KERNEL = "tom_core_kernel"
 
+#: The kernel's native-only entry library (file-backed stores, the shutdown
+#: coordinator); the barrel compiles for the web without it.
+KERNEL_IO = "package:tom_core_kernel/tom_core_kernel_io.dart"
+
 #: The library a Flutter package's samples are written against.
 FLUTTER_MATERIAL = "package:flutter/material.dart"
 
@@ -550,6 +554,14 @@ def context_packages(package: Path) -> list[str]:
         ]
     if package.name != KERNEL and depends_on(package, KERNEL):
         names.append(KERNEL)
+    if (package.name == KERNEL or KERNEL in names) and not depends_on(
+        package, "flutter"
+    ):
+        # The kernel's dart:io part. The kernel documents its file-backed
+        # classes and native code imports this library beside the barrel; a
+        # Flutter package may run on the web, so its samples see the barrel
+        # alone and a native-only name in them stays a finding.
+        names.append(KERNEL_IO)
     if depends_on(package, "flutter"):
         # A widget sample builds `Text`, `Column`, `Colors` without importing
         # them, exactly as it leaves out `dart:async`; a Flutter package's

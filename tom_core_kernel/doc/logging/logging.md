@@ -56,7 +56,7 @@ A flexible, configurable logging framework for Dart applications with support fo
 | `TomRemoteLogMessage` | class | Remote log request message. |
 | `TomRemoteLogResult` | class | Remote log response. |
 | `TomLoggingContext` | class | Context for remote logging. |
-| `TomFileLogReplayStore` | class | A `TomLogReplayStore` that persists buffered records to a JSON file. |
+| `TomFileLogReplayStore` | class | A `TomLogReplayStore` that persists buffered records to a JSON file. Exported by `tom_core_kernel_io.dart` (`dart:io`). |
 | `TomInMemoryLogReplayStore` | class | In-memory `TomLogReplayStore` — the zero-config default. |
 | `TomLogReplayStore` | abstract class | Pluggable backend for `TomRemoteLogOutput`'s replay queue. |
 | `TomJsonLogOutput` | class | Log output writing one JSON object per line. |
@@ -493,7 +493,8 @@ TomRemoteLogOutput.globalSettingReplayStore =
 ```
 
 `TomFileLogReplayStore` mirrors the queue to a JSON file on every mutation and
-requires `dart:io`, so it is not available on the web. Implement
+requires `dart:io`, so it is not available on the web; it is exported by
+`tom_core_kernel_io.dart`, which native code imports beside the barrel. Implement
 `TomLogReplayStore` yourself to back the queue with anything else that preserves
 arrival order.
 
@@ -943,7 +944,7 @@ logging/
 ├── json_logoutput.dart         # Structured JSON lines + context fields
 ├── logging_isolate.dart        # Multi-isolate support
 ├── remote_logoutput.dart       # Remote logging client + replay queue
-├── file_log_replay_store.dart  # Durable, file-backed replay store
+├── file_log_replay_store.dart  # Durable, file-backed replay store (tom_core_kernel_io.dart)
 ├── remote_logserver.dart       # Remote logging server
 └── readme.md                   # Module overview
 ```
