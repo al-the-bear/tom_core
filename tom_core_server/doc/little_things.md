@@ -537,8 +537,8 @@ the framework's own bookkeeping tables (`bookkeepingTables`: the job queue and
 its locks, the blob store, the audit trail, the OAuth state and the device-key
 challenges, the inbox and delivery reports,
 idempotency keys, sagas, keys, the export register, the sync change log, the
-tenant registry, service accounts and API keys, the rate limiter's counters and
-the address blocks —
+tenant registry, service accounts and API keys, the rate limiter's counters,
+the address blocks and the quorum's proposals —
 the tables `frameworkOwnedTables` lists, at their default names) leaves the cache
 as it is: no cached lookup reads them, and an upload's blob rows would
 otherwise empty it in the middle of the request. Across requests nothing is kept, so a

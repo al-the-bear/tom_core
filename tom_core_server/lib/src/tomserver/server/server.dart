@@ -8,6 +8,8 @@ import 'package:shelf_router/shelf_router.dart';
 import 'package:tom_core_kernel/tom_core_kernel.dart';
 import 'package:tom_core_kernel/tom_core_kernel_io.dart';
 import '../authentication/api_keys.dart';
+import '../authorization/quorum.dart';
+import '../authorization/quorum_configuration.dart';
 import '../authentication/key_signed_requests.dart';
 import '../authentication/jwt_signing.dart';
 import '../authentication/password_peppers.dart';
@@ -889,6 +891,13 @@ class TomServer {
       if (limits != null) TomRateLimits.install(limits);
     }
 
+    // The M-of-N quorum, when the configuration names one and the application
+    // did not install its own.
+    if (TomQuorum.current == null) {
+      final quorum = TomQuorumConfiguration.fromConfiguration();
+      if (quorum != null) TomQuorum.install(quorum);
+    }
+
     _startMetricsExport();
     _configureLogging();
     if (configuration.frameworkReadiness &&
@@ -901,6 +910,18 @@ class TomServer {
 
     // setup cascade if pre- or postExecutionHandler are present
     Handler routerHandler = router!.call;
+
+    // A proposal its quorum approved runs through the router, as its
+    // requester; the endpoint pipeline expects the request's log record.
+    final quorumRouter = router!;
+    TomQuorum.globalSettingExecutor = (request) async => quorumRouter.call(
+      request.change(
+        context: {
+          ...request.context,
+          TomRequestLogInfo.contextName: TomRequestLogInfo(),
+        },
+      ),
+    );
 
     if (configuration.preExecutionHandler != null ||
         configuration.postExecutionHandler != null) {

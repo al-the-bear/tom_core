@@ -24,6 +24,14 @@ every entity carrying a `resource_key` column is filtered — on reads *and* on
 writes — by the resource keys the current principal holds a grant on, with no
 application-side resolver involved.
 
+`TomQuorum` puts chosen operations under an M-of-N quorum of approvers — public
+keys (Ed25519, ML-DSA-65 or the composite) or users who sign in. A request to
+such an operation is stored as a proposal and answered `202`; the approvers
+sign its digest (`/quorum/proposals/<id>/sign`, or signatures made offline
+uploaded), and the M-th valid signature runs it once, as its requester.
+Changing the approvers is itself a proposal the current set approves. Proposals
+live in memory or in `tom_quorum_proposal`, and every step is audited.
+
 ## Key types
 
 | Type | Responsibility |
@@ -38,6 +46,11 @@ application-side resolver involved.
 | `PrincipalDelegationStore` · `RepositoryPrincipalDelegationStore` · `InMemoryPrincipalDelegationStore` | The delegation read seam, taking the instant (`activeDelegationsForDelegate(delegateId, at)`) so only live rows are read: the repository store tests `revoked` and both window bounds in SQL, the in-memory store applies `isActiveAt`. |
 | `TomResourceGrant` · `TomAuthStateCodec` · `TomGradedAccessControlInformation` | The graded `(role, resourceKey)` record, its stored representation, and the resolved graded view over the kernel's binary fallback. |
 | `TomResourceDataScope` | Installs the grant-driven `resource` row scope: `read` or wider admits a row to queries, `full` alone admits a write. |
+| `TomQuorum` · `TomQuorumPolicy` · `TomQuorumRule` · `TomQuorumRequesterResolver` | The quorum: which requests it holds (method and route, or permission), how long a proposal lives, how another node finds its requester; `holdIfRequired` is the endpoint pipeline's hook. |
+| `TomQuorumApprover` · `TomQuorumApproverSet` | An approver (a key or a username) and the set with its threshold M. |
+| `TomQuorumProposal` · `TomQuorumSignature` · `TomQuorumStatus` · `TomQuorumProposalKind` | A held request with its canonical body, digest, signatures and outcome. |
+| `TomQuorumStore` · `TomMemoryQuorumStore` · `TomSqlQuorumStore` · `TomQuorumProposalRow` · `quorumProposalTable` · `defaultQuorumProposalTable` | Where proposals and the approver set in force live. |
+| `TomQuorumService` · `TomQuorumServer` · `TomQuorumConfiguration` · `TomQuorumException` | The `/quorum` endpoints, the `quorum` configuration key, and a refused step. |
 
 ## Quick start
 
@@ -110,7 +123,9 @@ fragment above installs. `test/authorization_test.dart` covers the module, with
 scope — `test/resource_data_scope_db_test.dart` adds what only a live database
 (MariaDB or PostgreSQL) can answer. `test/examples_test.dart` runs both examples and
 `test/readme_quick_start_test.dart` holds the fragment above to admitting that
-it is one. Revocation is covered by `test/cache_invalidation_test.dart`.
+it is one. Revocation is covered by `test/cache_invalidation_test.dart`, quorum approval
+by `test/quorum_test.dart` and, across nodes on a live database,
+`test/quorum_db_test.dart`.
 
 ---
 

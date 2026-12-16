@@ -1,3 +1,30 @@
+## 1.23.0
+
+### Added
+
+- **Quorum approval of admin requests**: `TomQuorum` puts operations under an
+  M-of-N quorum. A `TomQuorumPolicy` names them (`TomQuorumRule`: methods and
+  route pattern or prefix, or the endpoint's permission) and the approvers
+  (`TomQuorumApproverSet` of `TomQuorumApprover`s: an Ed25519, ML-DSA-65 or
+  composite public key, or a username that signs in). The endpoint pipeline
+  holds such a request after its access check as a `TomQuorumProposal`
+  (canonical body, digest, requester, expiry) and answers `202` with its id;
+  approvers sign `tom-quorum-approval-v1\n<digest>`, and the M-th valid
+  signature runs the request once, as its requester, through
+  `TomQuorum.globalSettingExecutor` (the server's router). Expiry, withdrawal
+  by the requester and rejection end a proposal; changing the approver set is
+  itself a proposal the set in force approves. Every step is audited under
+  `quorum.proposal`. Keys `quorum.*`.
+- **Endpoints** `/quorum/proposals` (list, read, `sign`, `signatures` for
+  approvals made offline, `reject`, `withdraw`) and `/quorum/approvers`
+  (`TomQuorumService`, `TomQuorumServer`).
+- **Proposals in memory or SQL**: `TomMemoryQuorumStore` and
+  `TomSqlQuorumStore` over the new system table `tom_quorum_proposal`
+  (`quorumProposalTable`, reference migration
+  `authorization/.../[1]-create_tom_quorum_proposal.sql` in three forms).
+- **The `quorum` configuration key** (`TomQuorumConfiguration`), installed by
+  `TomServer.start`.
+
 ## 1.22.0
 
 ### Added

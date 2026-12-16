@@ -41,6 +41,7 @@ import 'package:tom_core_kernel/tom_core_kernel.dart';
 import '../audit/sql_audit_sql.dart';
 import '../audit_reports/audit_question_sql.dart';
 import '../authentication/key_challenge_sql.dart';
+import '../authorization/quorum_sql.dart';
 import '../authentication/oauth_state_sql.dart';
 import '../authentication/scim_sql.dart';
 import '../authentication/sql_api_key_store.dart';
@@ -103,6 +104,7 @@ List<TomFrameworkTable> frameworkOwnedTables({
   String auditQuestion = defaultAuditQuestionTable,
   String oauthState = defaultOAuthStateTable,
   String keyChallenge = defaultKeyChallengeTable,
+  String quorumProposal = defaultQuorumProposalTable,
   String deliveryReport = defaultDeliveryReportTable,
   String suppression = defaultSuppressionTable,
   String invalidation = defaultInvalidationTable,
@@ -135,6 +137,7 @@ List<TomFrameworkTable> frameworkOwnedTables({
   auditQuestionTable(auditQuestion),
   oauthStateTable(oauthState),
   keyChallengeTable(keyChallenge),
+  quorumProposalTable(quorumProposal),
   deliveryReportTable(deliveryReport),
   suppressionTable(suppression),
   invalidationTable(invalidation),

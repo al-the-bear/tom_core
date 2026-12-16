@@ -40,6 +40,7 @@ and serves to clients.
 - [Browser and Transport Security](#browser-and-transport-security)
 - [Request Ids](#request-ids)
 - [Idempotency Keys](#idempotency-keys)
+- [Quorum Approval](#quorum-approval)
 - [Field-Level Encryption](#field-level-encryption)
 - [Privacy](#privacy)
 - [Migrations at Start](#migrations-at-start)
@@ -1076,6 +1077,43 @@ the router is built. A deployment that installs a store of its own assigns
 settings are per isolate. `idempotency` is not a field of the configuration
 base, so the startup warning about
 [unknown keys](#unknown-keys-in-the-configuration-resources) names it.
+
+## Quorum Approval
+
+The `quorum` key puts chosen operations under an M-of-N quorum of approvers
+(see [authorization.md](authorization.md#quorum-approval)). Like `idempotency`
+it is a nested map read through `TomServerConfigResourceProvider`, not a field
+of the configuration base: `TomServer.start` builds the quorum with
+`TomQuorumConfiguration.fromConfiguration` and installs it, unless a quorum is
+installed already. Without the key nothing is held.
+
+| Key | Type | Default | What it decides |
+| --- | ---- | ------- | --------------- |
+| `threshold` | `int` | required | How many approvers must sign (M). |
+| `approvers` | list | required | Each `{id, publicKey (base64), algorithm}` — `ed25519`, `ml-dsa-65`, `ml-dsa-65-ed25519` (the last two with `tom_core_pqc` installed) — or `{id, username}` for a user who approves by signing in. These are the approvers until a quorum records another set. |
+| `rules` | list | none | Each `{methods, path}` (a route pattern, or a prefix ending in `*`) or `{permission}`: the requests held. |
+| `lifetimeHours` | `int` | `168` | How long a proposal waits for its signatures. |
+| `store` | `String` | `memory` | `memory`, or `sql` for `tom_quorum_proposal` in `datasource`, so every node sees every proposal. |
+| `datasource` | `String` | none | The registered data source of the `sql` store. |
+
+```yaml
+quorum:
+  threshold: 2
+  approvers:
+    - { id: ops-1, publicKey: <base64>, algorithm: ed25519 }
+    - { id: cto, username: cto }
+  rules:
+    - { methods: [DELETE], path: /admin/tenants/<id> }
+  store: sql
+  datasource: main
+```
+
+**A value of the wrong shape stops the start**: `quorum.config.invalid` for a
+value that is not a map, an unknown store or an `sql` store without a
+registered data source, `quorum.config.invalid_rule` for a rule naming neither
+path nor permission, `quorum.approvers.invalid` for an approver set that cannot
+be. `quorum` is not a field of the configuration base, so the startup warning
+about [unknown keys](#unknown-keys-in-the-configuration-resources) names it.
 
 ## Field-Level Encryption
 

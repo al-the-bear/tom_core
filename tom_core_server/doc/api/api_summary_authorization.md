@@ -30,6 +30,23 @@ those roles (C-6), and the row scope that turns both into a `WHERE` clause.
   - [RepositoryPrincipalResourceGrantStore](#repositoryprincipalresourcegrantstore)
   - [InMemoryPrincipalResourceGrantStore](#inmemoryprincipalresourcegrantstore)
   - [TomResourceDataScope](#tomresourcedatascope)
+  - [TomQuorumException](#tomquorumexception)
+  - [TomQuorumApprover](#tomquorumapprover)
+  - [TomQuorumApproverSet](#tomquorumapproverset)
+  - [TomQuorumRule](#tomquorumrule)
+  - [TomQuorumPolicy](#tomquorumpolicy)
+  - [TomQuorumStatus](#tomquorumstatus)
+  - [TomQuorumProposalKind](#tomquorumproposalkind)
+  - [TomQuorumSignature](#tomquorumsignature)
+  - [TomQuorumProposal](#tomquorumproposal)
+  - [TomQuorumStore](#tomquorumstore)
+  - [TomMemoryQuorumStore](#tommemoryquorumstore)
+  - [TomQuorum](#tomquorum)
+  - [TomSqlQuorumStore](#tomsqlquorumstore)
+  - [TomQuorumProposalRow](#tomquorumproposalrow)
+  - [TomQuorumService](#tomquorumservice)
+  - [TomQuorumServer](#tomquorumserver)
+  - [TomQuorumConfiguration](#tomquorumconfiguration)
 - [Global Functions and Constants](#global-functions-and-constants)
 
 ## Overview
@@ -38,6 +55,12 @@ Sources: `lib/src/tomserver/authorization/authorization_cache.dart`,
 `lib/src/tomserver/authorization/graded_authorization.dart`,
 `lib/src/tomserver/authorization/principal_delegation.dart`,
 `lib/src/tomserver/authorization/principal_resource_grant.dart`,
+`lib/src/tomserver/authorization/quorum.dart`,
+`lib/src/tomserver/authorization/quorum_configuration.dart`,
+`lib/src/tomserver/authorization/quorum_endpoints.dart`,
+`lib/src/tomserver/authorization/quorum_policy.dart`,
+`lib/src/tomserver/authorization/quorum_proposal.dart`,
+`lib/src/tomserver/authorization/quorum_sql.dart`,
 `lib/src/tomserver/authorization/resource_data_scope.dart`.
 
 `authorization_cache.dart` caches the `TomPrincipal` resolved for an
@@ -73,9 +96,19 @@ filtered by the keys the caller holds a grant on — readable at
 `TomAuthState.read` or wider, writable only at `TomAuthState.full`. While no
 source is installed the scope denies every row.
 
+`quorum.dart` puts chosen operations under an M-of-N quorum, over the policy
+and approvers of `quorum_policy.dart` and the proposals and store seam of
+`quorum_proposal.dart`: the endpoint
+pipeline asks `TomQuorum.holdIfRequired` after the access check, a request a
+`TomQuorumRule` names is stored as a `TomQuorumProposal` and answered `202`,
+approvers sign its digest, and the M-th valid signature runs it once as its
+requester. `quorum_sql.dart` keeps proposals in `tom_quorum_proposal`,
+`quorum_endpoints.dart` serves `/quorum`, and `quorum_configuration.dart` reads
+the `quorum` configuration key.
+
 ## Class Hierarchy
 
-```
+```text
 TomServerException  (little_things)
     └── TomAuthorizationCacheException
 
@@ -93,14 +126,29 @@ PrincipalResourceGrantStore  (abstract)
 TomResourceScopeSource  (object_persistence, abstract)
     └── TomResourceDataScope                   (implements)
 
+TomServerException  (little_things)
+    └── TomQuorumException
+
+TomQuorumStore  (abstract)
+    ├── TomMemoryQuorumStore                   (implements)
+    └── TomSqlQuorumStore                      (implements)
+
+TomQuorumService  (abstract, @tomService)
+    └── TomQuorumServer                        (implements, @tomComponent)
+
 Standalone: TomAuthorizationCacheEntry, TomAuthorizationCache,
 TomAuthorizationCacheStoreMessage, TomAuthorizationCacheRetrieveMessage,
 TomAuthStateCodec, TomResourceGrant (@tomReflector),
 TomGradedAccessControlInformation, TomPrincipalDelegation (@tomReflector),
 TomDelegationResolver, TomPrincipalResourceGrant (@tomReflector),
-TomPrincipalResourceRoleResolver
+TomPrincipalResourceRoleResolver, TomQuorum, TomQuorumPolicy, TomQuorumRule,
+TomQuorumApprover, TomQuorumApproverSet, TomQuorumSignature,
+TomQuorumProposal, TomQuorumProposalRow (@tomReflector),
+TomQuorumConfiguration
 
-Enum: TomDelegationMode
+Enums: TomDelegationMode, TomQuorumStatus, TomQuorumProposalKind
+
+Typedef: TomQuorumRequesterResolver
 ```
 
 ## Classes
@@ -697,6 +745,370 @@ An unregistered role grades as nothing and therefore grants nothing: a typo in a
 grant row closes a door rather than opening one. Role grades come from the
 kernel's `TomResourceRoleRegistry`.
 
+### TomQuorumException
+
+A refused quorum step. A client error (`clientThrow: true`); the `/quorum`
+endpoints answer it with `status` and `{"error": key, "message": ...}`. The
+keys are listed in `doc/authorization.md` (Quorum failure keys).
+
+- **Extends:** `TomServerException`
+
+#### Constructors
+
+```dart
+TomQuorumException(String key, String defaultUserMessage, {int status = 409, Map<String, Object?>? parameters})
+```
+
+#### Properties
+
+| Property | Type | Description |
+| -------- | ---- | ----------- |
+| `status` | `int` | The HTTP status the endpoints answer it with. |
+
+### TomQuorumApprover
+
+One approver: a public key with its algorithm (a `TomSignatures` name:
+`ed25519`, `ml-dsa-65`, `ml-dsa-65-ed25519`), or a username that approves by
+signing in.
+
+#### Constructors
+
+```dart
+TomQuorumApprover({required String id, Uint8List? publicKey, String? algorithm, String? username})
+factory TomQuorumApprover.fromJson(Object? json)
+```
+
+Throws `quorum.approvers.invalid` for an empty id, neither key nor username, a
+key without its algorithm, or (from JSON) a key that is not base64.
+
+#### Properties
+
+| Property | Type | Description |
+| -------- | ---- | ----------- |
+| `id` | `String` | Its id in signatures. |
+| `publicKey` | `Uint8List?` | Its public key. |
+| `algorithm` | `String?` | The key's signature algorithm. |
+| `username` | `String?` | The user who approves by signing in. |
+
+#### Methods
+
+| Method | Signature | Description |
+| ------ | --------- | ----------- |
+| `toJson` | `Map<String, Object?> toJson()` | `id`, `publicKey` (base64), `algorithm`, `username`. |
+
+### TomQuorumApproverSet
+
+`M` of `N`: `threshold` of `approvers`.
+
+#### Constructors
+
+```dart
+TomQuorumApproverSet(List<TomQuorumApprover> approvers, int threshold)
+factory TomQuorumApproverSet.fromJson(Object? json)
+```
+
+Throws `quorum.approvers.invalid` unless the ids are unique and
+`1 <= threshold <= approvers.length`.
+
+#### Properties
+
+| Property | Type | Description |
+| -------- | ---- | ----------- |
+| `approvers` | `List<TomQuorumApprover>` | The approvers. |
+| `threshold` | `int` | How many must approve. |
+
+#### Methods
+
+| Method | Signature | Description |
+| ------ | --------- | ----------- |
+| `byId` | `TomQuorumApprover? byId(String id)` | The approver with [id], or `null`. |
+| `toJson` | `Map<String, Object?> toJson()` | `threshold` and `approvers`. |
+
+### TomQuorumRule
+
+The requests one rule holds: `methods` (empty: every method) and `path` (the
+endpoint's route pattern, or a prefix ending in `*`), or `permission` (the
+endpoint's resource key or automatic keys).
+
+#### Constructors
+
+```dart
+TomQuorumRule({Set<String> methods = const {}, String? path, String? permission})
+```
+
+Throws `quorum.config.invalid_rule` (500) when it names neither path nor
+permission.
+
+#### Properties
+
+| Property | Type | Description |
+| -------- | ---- | ----------- |
+| `methods` | `Set<String>` | The methods, upper case; empty for every method. |
+| `path` | `String?` | The route pattern or prefix. |
+| `permission` | `String?` | The permission. |
+
+#### Methods
+
+| Method | Signature | Description |
+| ------ | --------- | ----------- |
+| `matches` | `bool matches(String method, String route, Iterable<String> permissions)` | Whether it holds a request of [method] to [route] protected by [permissions]. |
+
+### TomQuorumPolicy
+
+Which operations need a quorum, the approvers at first start, and how long a
+proposal waits.
+
+```dart
+typedef TomQuorumRequesterResolver = Future<TomPrincipal?> Function(String username, String? tenant);
+```
+
+#### Constructors
+
+```dart
+TomQuorumPolicy({required List<TomQuorumRule> rules, required TomQuorumApproverSet approvers, Duration proposalLifetime = const Duration(days: 7), TomQuorumRequesterResolver? resolveRequester})
+```
+
+#### Properties
+
+| Property | Type | Description |
+| -------- | ---- | ----------- |
+| `rules` | `List<TomQuorumRule>` | The operations under the quorum. |
+| `approvers` | `TomQuorumApproverSet` | The approvers until a quorum records another set. |
+| `proposalLifetime` | `Duration` | How long a proposal waits for its signatures. |
+| `resolveRequester` | `TomQuorumRequesterResolver?` | Finds the requester of a proposal held by another node. |
+
+#### Methods
+
+| Method | Signature | Description |
+| ------ | --------- | ----------- |
+| `ruleFor` | `TomQuorumRule? ruleFor(String method, String route, Iterable<String> permissions)` | The first rule that holds the request, or `null`. |
+
+### TomQuorumStatus
+
+`pending`, `executing`, `executed`, `failed`, `expired`, `withdrawn`,
+`rejected`; `isOpen` is true for `pending` alone.
+
+### TomQuorumProposalKind
+
+`request` (runs a held request) or `approvers` (replaces the approver set with
+the one in its body).
+
+### TomQuorumSignature
+
+One approval or rejection.
+
+#### Constructors
+
+```dart
+const TomQuorumSignature({required String approverId, required DateTime at, String? signature, bool rejects = false})
+factory TomQuorumSignature.fromJson(Map json)
+```
+
+#### Properties
+
+| Property | Type | Description |
+| -------- | ---- | ----------- |
+| `approverId` | `String` | Who signed. |
+| `signature` | `String?` | The base64 signature; `null` for a signed-in username approver. |
+| `at` | `DateTime` | When. |
+| `rejects` | `bool` | Whether it is a rejection. |
+
+#### Methods
+
+| Method | Signature | Description |
+| ------ | --------- | ----------- |
+| `toJson` | `Map<String, Object?> toJson()` | Its JSON form. |
+
+### TomQuorumProposal
+
+A held request or approver change, immutable; `copyWith` raises `version`.
+
+#### Constructors
+
+```dart
+TomQuorumProposal({required String id, required TomQuorumProposalKind kind, required String method, required String uri, required String contentType, required Uint8List body, required String requester, required DateTime createdAt, required DateTime expiresAt, String? requesterTenant, TomQuorumStatus status = TomQuorumStatus.pending, List<TomQuorumSignature> signatures = const [], int version = 0, int? resultStatus, String? resultBody, TomPrincipal? requesterPrincipal})
+factory TomQuorumProposal.fromJson(Map json)
+```
+
+#### Static Properties
+
+| Property | Type | Description |
+| -------- | ---- | ----------- |
+| `approvalLabel` | `static const String` | `tom-quorum-approval-v1`, the first line of the approval message. |
+| `rejectionLabel` | `static const String` | `tom-quorum-rejection-v1`, the first line of the rejection message. |
+
+#### Properties
+
+| Property | Type | Description |
+| -------- | ---- | ----------- |
+| `id` · `kind` · `method` · `uri` · `contentType` · `body` | as declared | What it runs: the method, the URI with its query, the content type and the canonical body. |
+| `requester` · `requesterTenant` | `String` · `String?` | Who asked, in which tenant. |
+| `createdAt` · `expiresAt` | `DateTime` | When it was made and when it lapses. |
+| `status` · `signatures` · `version` | `TomQuorumStatus` · `List<TomQuorumSignature>` · `int` | Where it stands, the signatures so far, the version writes are conditional on. |
+| `resultStatus` · `resultBody` | `int?` · `String?` | The run's answer (the body cut at 4,096 characters). |
+| `requesterPrincipal` | `TomPrincipal?` | The requester's principal, in the process that held it only; never stored. |
+| `digest` | `String` | The base64url SHA-256 over its id, kind, method, URI, content type, body hash, requester and expiry. |
+| `approvalMessage` · `rejectionMessage` | `Uint8List` | What an approver signs: the label, a newline and the digest. |
+
+#### Static Methods
+
+| Method | Signature | Description |
+| ------ | --------- | ----------- |
+| `digestOf` | `static String digestOf({required String id, required TomQuorumProposalKind kind, required String method, required String uri, required String contentType, required List<int> body, required String requester, required DateTime expiresAt})` | The digest of those values. |
+| `canonicalBody` | `static Uint8List canonicalBody(String contentType, List<int> body)` | A JSON body with its keys sorted and no whitespace; any other body as it is. |
+
+#### Methods
+
+| Method | Signature | Description |
+| ------ | --------- | ----------- |
+| `approvalsUnder` · `rejectionsUnder` | `Set<String> approvalsUnder(TomQuorumApproverSet set)` | The ids of the approvers of [set] that approved (rejected). |
+| `copyWith` | `TomQuorumProposal copyWith({TomQuorumStatus? status, List<TomQuorumSignature>? signatures, int? resultStatus, String? resultBody})` | The proposal changed, its version raised. |
+| `toJson` | `Map<String, Object?> toJson()` | Its JSON form, without the principal. |
+
+### TomQuorumStore
+
+Where proposals and the approver set in force live.
+
+| Method | Signature | Description |
+| ------ | --------- | ----------- |
+| `insert` | `Future<void> insert(TomQuorumProposal proposal)` | Stores a new proposal. |
+| `find` | `Future<TomQuorumProposal?> find(String id)` | The proposal, or `null`. |
+| `list` | `Future<List<TomQuorumProposal>> list({TomQuorumStatus? status})` | The proposals, newest first. |
+| `replace` | `Future<bool> replace(TomQuorumProposal proposal, int expectedVersion)` | Writes [proposal] when the stored one is still at [expectedVersion]; `false` otherwise. |
+| `approvers` | `Future<TomQuorumApproverSet?> approvers()` | The set a quorum recorded, or `null`. |
+| `setApprovers` | `Future<void> setApprovers(TomQuorumApproverSet set)` | Records the set. |
+
+### TomMemoryQuorumStore
+
+- **Implements:** `TomQuorumStore`
+
+Proposals in this process.
+
+### TomQuorum
+
+The quorum.
+
+#### Constructors
+
+```dart
+TomQuorum({required TomQuorumPolicy policy, TomQuorumStore? store, Future<Response> Function(Request request)? executor, DateTime Function()? clock})
+```
+
+`store` defaults to a `TomMemoryQuorumStore`, `executor` to
+`globalSettingExecutor`, `clock` to `tomNow`.
+
+#### Static Properties
+
+| Property | Type | Description |
+| -------- | ---- | ----------- |
+| `approvedContextKey` | `static const String` | `tom.quorum.approved`: the request-context key of an approved request's run, which is not held again. |
+| `auditTarget` | `static const String` | `quorum.proposal`, the audit target of every step. |
+| `globalSettingExecutor` | `static Future<Response> Function(Request)?` | What runs an approved request; `TomServer.start` sets it to its router. |
+| `current` | `static TomQuorum?` | The installed quorum; `null` holds nothing. |
+
+#### Static Methods
+
+| Method | Signature | Description |
+| ------ | --------- | ----------- |
+| `install` | `static void install(TomQuorum quorum)` | Installs it. |
+| `reset` | `static void reset()` | Removes it. |
+| `acceptedResponse` | `static Response acceptedResponse(TomQuorumProposal proposal, TomQuorumApproverSet approvers)` | The `202`: `proposalId`, `status`, `digest`, `expiresAt`, `threshold`, `approvers`, and `Location: /quorum/proposals/<id>`. |
+
+#### Properties
+
+| Property | Type | Description |
+| -------- | ---- | ----------- |
+| `policy` | `TomQuorumPolicy` | The policy. |
+| `store` | `TomQuorumStore` | Where proposals live. |
+| `executor` | `Future<Response> Function(Request)?` | What runs an approved request. |
+
+#### Methods
+
+| Method | Signature | Description |
+| ------ | --------- | ----------- |
+| `currentApprovers` | `Future<TomQuorumApproverSet> currentApprovers()` | The store's set, else the policy's. |
+| `holdIfRequired` | `Future<Response?> holdIfRequired(Request request, {required String route, Iterable<String> permissions = const []})` | The `202` holding [request], or `null` when no rule holds it or it is an approved run. |
+| `propose` | `Future<TomQuorumProposal> propose({required TomQuorumProposalKind kind, required String method, required String uri, required String contentType, required List<int> body})` | Records and audits a proposal by the principal in the zone. |
+| `proposeApprovers` | `Future<TomQuorumProposal> proposeApprovers(TomQuorumApproverSet set)` | Proposes replacing the approver set. |
+| `proposal` | `Future<TomQuorumProposal> proposal(String id)` | The proposal, `expired` once lapsed; `quorum.proposal.unknown` (404). |
+| `proposals` | `Future<List<TomQuorumProposal>> proposals({TomQuorumStatus? status})` | The proposals, newest first. |
+| `sign` | `Future<TomQuorumProposal> sign(String id, String approverId, {String? signature})` | Adds an approval; the one meeting the threshold runs the proposal once. |
+| `reject` | `Future<TomQuorumProposal> reject(String id, String approverId, {String? signature})` | Adds a rejection; rejected once the threshold cannot be met. |
+| `withdraw` | `Future<TomQuorumProposal> withdraw(String id)` | Withdrawn by its requester; `quorum.withdraw.not_requester` (403) for anyone else. |
+
+### TomSqlQuorumStore
+
+- **Implements:** `TomQuorumStore`
+
+Proposals and the approver set in `tom_quorum_proposal` of a shared data
+source; every write to a proposal is conditional on its version.
+
+#### Constructors
+
+```dart
+TomSqlQuorumStore(TomDataSource datasource, {String table = defaultQuorumProposalTable, bool createSchema = true})
+```
+
+#### Static Properties
+
+| Property | Type | Description |
+| -------- | ---- | ----------- |
+| `approverSetId` | `static const String` | `approver-set`, the id of the row holding the approver set. |
+
+#### Properties
+
+| Property | Type | Description |
+| -------- | ---- | ----------- |
+| `datasource` | `TomDataSource` | The system data source of the one given. |
+| `table` | `String` | The table's name. |
+| `createSchema` | `bool` | Whether it creates its table on first use. |
+
+#### Methods
+
+| Method | Signature | Description |
+| ------ | --------- | ----------- |
+| `ensureSchema` | `Future<void> ensureSchema()` | Creates the table when `createSchema` asks for it; once per store. |
+| `deleteAll` | `Future<void> deleteAll()` | Deletes every row. Test support. |
+
+### TomQuorumProposalRow
+
+One row as the data source maps it: `id`, `document` (`@tomReflector`).
+
+### TomQuorumService
+
+The `/quorum` endpoints (`@tomService`): `listProposals` (`GET
+/quorum/proposals`), `getProposal` (`GET /quorum/proposals/<id>`), `sign`,
+`uploadSignatures`, `reject` (`POST /quorum/proposals/<id>/sign`, `/signatures`,
+`/reject`; public), `withdraw` (`POST /quorum/proposals/<id>/withdraw`),
+`approvers` (`GET /quorum/approvers`) and `proposeApprovers` (`PUT
+/quorum/approvers`, answered `202`). All but the three public ones need a
+signed-in principal.
+
+### TomQuorumServer
+
+- **Implements:** `TomQuorumService` (`@tomComponent`)
+
+Answers from `TomQuorum.current`: `404 quorum.not_installed` without one, a
+`TomQuorumException` with its status and key, a body that is no JSON object
+`400 quorum.request.malformed`.
+
+### TomQuorumConfiguration
+
+#### Static Properties
+
+| Property | Type | Description |
+| -------- | ---- | ----------- |
+| `configurationKey` | `static const String` | `quorum`. |
+
+#### Static Methods
+
+| Method | Signature | Description |
+| ------ | --------- | ----------- |
+| `fromConfiguration` | `static TomQuorum? fromConfiguration([TomServerConfigResourceProvider? config])` | The quorum the `quorum` key describes (`threshold`, `approvers`, `rules`, `lifetimeHours`, `store`, `datasource`), or `null` without it; `quorum.config.invalid` (500) for the wrong shape. |
+
 ## Global Functions and Constants
 
-None — this module exposes no top-level functions or constants.
+| Name | Signature | Description |
+| ---- | --------- | ----------- |
+| `defaultQuorumProposalTable` | `const String defaultQuorumProposalTable = 'tom_quorum_proposal'` | The proposal table's default name. |
+| `quorumProposalTable` | `TomFrameworkTable quorumProposalTable(String table)` | The table's declaration: `id`, `kind`, `status`, `requester`, `created_at`, `expires_at`, `version`, `document`; a system table. |

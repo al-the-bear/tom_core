@@ -15,7 +15,7 @@ documented here.
 | Audit | [api_summary_audit.md](api_summary_audit.md) | Attributable, tamper-evident records: the hash-chained trail, its sinks, and signed anchors. |
 | Audit Reports | [api_summary_audit_reports.md](api_summary_audit_reports.md) | Questions asked of the audit trail across its writers, saved questions, their scheduled deliveries, and the `/audit-reports` API. |
 | Authentication | [api_summary_authentication.md](api_summary_authentication.md) | Login and two-factor services, adaptors, the policy deciding who owes a factor, enrolment and its stores, the authentication server, the server's own self-login, and external identity: the OAuth / OpenID Connect handshake and SAML 2.0 single sign-on, their pending-authorization stores, role mapping, and the linking table; and user provisioning over SCIM 2.0 — the service, its stores and endpoints, and the directory that resolves single sign-on to provisioned accounts; service accounts with their API keys and stores; and browser sessions held in an `HttpOnly` cookie, with the CSRF check they are held to. |
-| Authorization | [api_summary_authorization.md](api_summary_authorization.md) | Authorization cache, graded access, principal delegation and resource grants. |
+| Authorization | [api_summary_authorization.md](api_summary_authorization.md) | Authorization cache, graded access, principal delegation and resource grants, and M-of-N quorum approval: its policy, approvers, proposals, stores, endpoints and configuration. |
 | Cache | [api_summary_cache.md](api_summary_cache.md) | Isolate-backed server cache, its command messages, cross-node invalidation and item-authorization answers. |
 | Command Line | [api_summary_cmdline.md](api_summary_cmdline.md) | CLI argument parsing (`TomArgs`) and `.env` file loading (`TomEnvFile`). |
 | Configuration | [api_summary_configuration.md](api_summary_configuration.md) | Server config provider, typed config values, YAML resources, secret references substituted (the secrets port is `tom_core_secrets`), and the configured feature flags with their endpoint. |
@@ -335,6 +335,20 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | `PrincipalResourceGrantStore` | abstract class | Resource-grant store contract. |
 | `RepositoryPrincipalResourceGrantStore` | class | Repository-backed grant store. |
 | `InMemoryPrincipalResourceGrantStore` | class | In-memory grant store. |
+| `TomQuorum` | class | Holds a request under an M-of-N quorum as a proposal and runs it once when the M-th approver signs. |
+| `TomQuorumPolicy` / `TomQuorumRule` | class | Which operations need a quorum, the first approvers, a proposal's lifetime. |
+| `TomQuorumRequesterResolver` | typedef | Finds the requester of a proposal another node held. |
+| `TomQuorumApprover` / `TomQuorumApproverSet` | class | An approver (a key or a username) and M of N. |
+| `TomQuorumProposal` / `TomQuorumSignature` | class | A held request with its digest and signatures; one approval or rejection. |
+| `TomQuorumStatus` / `TomQuorumProposalKind` | enum | Where a proposal stands; whether it runs a request or changes the approvers. |
+| `TomQuorumStore` | abstract class | Where proposals and the approver set live. |
+| `TomMemoryQuorumStore` / `TomSqlQuorumStore` | class | In this process, or in `tom_quorum_proposal`. |
+| `TomQuorumProposalRow` | class | One `tom_quorum_proposal` row, as the SQL store reads it back. |
+| `quorumProposalTable` | top-level function | The table's declaration. |
+| `defaultQuorumProposalTable` | constant | `tom_quorum_proposal`. |
+| `TomQuorumService` / `TomQuorumServer` | abstract class / class | The `/quorum` endpoints. |
+| `TomQuorumConfiguration` | abstract final class | Reads the `quorum` configuration key. |
+| `TomQuorumException` | class | A refused quorum step (extends `TomServerException`). |
 
 ### Cache (`lib/src/tomserver/cache/`)
 
@@ -1226,6 +1240,7 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | `defaultLeaseTable` | Scheduling |
 | `defaultNodeFailureSlack` | Scheduling |
 | `defaultOAuthStateTable` | Authentication |
+| `defaultQuorumProposalTable` | Authorization |
 | `defaultRateLimitTable` | Rate Limiting |
 | `defaultSagaTable` | Transactions |
 | `defaultSchedulerNodeTable` | Scheduling |
@@ -1314,6 +1329,7 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | `PostgresXADatasource` | Datasources |
 | `PrincipalDelegationStore` | Authorization |
 | `PrincipalResourceGrantStore` | Authorization |
+| `quorumProposalTable` | Authorization |
 | `rateLimitTable` | Rate Limiting |
 | `readPemFile` | Authentication |
 | `Regexp` | Object Persistence |
@@ -1807,6 +1823,7 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | `TomMemoryMessageTransport` | Messaging |
 | `TomMemoryOAuthTokenStore` | Authentication |
 | `TomMemoryPasskeyChallengeStore` | Authentication |
+| `TomMemoryQuorumStore` | Authorization |
 | `TomMemoryRateLimiter` | Rate Limiting |
 | `TomMemorySagaStore` | Transactions |
 | `TomMemoryScimStore` | Authentication |
@@ -1938,6 +1955,22 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | `TomQuerySentenceCompiler` | Object Persistence |
 | `TomQuerySyntaxException` | Object Persistence |
 | `TomQuietHours` | Notifications |
+| `TomQuorum` | Authorization |
+| `TomQuorumApprover` | Authorization |
+| `TomQuorumApproverSet` | Authorization |
+| `TomQuorumConfiguration` | Authorization |
+| `TomQuorumException` | Authorization |
+| `TomQuorumPolicy` | Authorization |
+| `TomQuorumProposal` | Authorization |
+| `TomQuorumProposalKind` | Authorization |
+| `TomQuorumProposalRow` | Authorization |
+| `TomQuorumRequesterResolver` | Authorization |
+| `TomQuorumRule` | Authorization |
+| `TomQuorumServer` | Authorization |
+| `TomQuorumService` | Authorization |
+| `TomQuorumSignature` | Authorization |
+| `TomQuorumStatus` | Authorization |
+| `TomQuorumStore` | Authorization |
 | `tomRateLimitAddressRefusalsMetric` | Rate Limiting |
 | `tomRateLimitBlockLiftsMetric` | Rate Limiting |
 | `tomRateLimitBlocksMetric` | Rate Limiting |
@@ -2122,6 +2155,7 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | `TomSqlOAuthStateStore` | Authentication |
 | `tomSqlOwnsBranch` | Datasources |
 | `TomSqlPreparedStatement` | Datasources |
+| `TomSqlQuorumStore` | Authorization |
 | `TomSqlRateLimiter` | Rate Limiting |
 | `TomSqlResult` | Datasources |
 | `TomSqlResultValues` | Datasources |

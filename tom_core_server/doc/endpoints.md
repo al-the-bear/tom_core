@@ -22,6 +22,7 @@ method, and converts the result (or any error) into a `Response`.
   - [A Denial Answers 404, and Says Nothing Else](#a-denial-answers-404-and-says-nothing-else)
   - [Which control to annotate with](#which-control-to-annotate-with)
   - [Automatic endpoint protection](#automatic-endpoint-protection)
+  - [Operations under a quorum](#operations-under-a-quorum)
 - [CORS](#cors)
   - [Which origins may read a response](#which-origins-may-read-a-response)
   - [An endpoint's own origins](#an-endpoints-own-origins)
@@ -696,6 +697,18 @@ Note the polarity of the revocation. Every key a principal holds is a *grant*,
 the principal has been issued, not a negation of a test. Holding the container
 key grants every member of it **unless** the matching `-<container>.<member>` is
 also held.
+
+### Operations under a quorum
+
+After the access check passes, the handler asks the installed `TomQuorum`
+(`authorization` module) whether the request needs an M-of-N quorum. A rule
+names an endpoint by its route pattern or by a permission — its
+`TomResourceKeyAccess` key, or either of its automatic keys
+(`quorumPermissions`). A request the quorum holds is answered `202` with the
+proposal and not run; it runs through the router once its approvers have
+signed, marked with `TomQuorum.approvedContextKey` so it is not held again. A
+request the access check refuses is never held. See
+[authorization.md](authorization.md#quorum-approval).
 
 ## CORS
 
@@ -1898,6 +1911,7 @@ record — checking each answer; `test/examples_test.dart` runs it too.
 | `tom_core_kernel` | package | 8 of 10 files | `tomReflector` and the mirror types (annotation discovery, parameter binding, result conversion), `TomHttpMethod`, `TomMimeType`, `TomHeader`, `TomPrincipal`, `TomClientJwtToken`, `TomAccessControl`, `TomResourceKeyProtection`, `TomComponent`, `TomBean`, `tomRemoteApis` / `TomApi` / `TomApiEndpoint`, `TomExecutionContext`, `TomTenantContext` (the tenant an idempotency key is scoped to), `TomRequestId` (the request id the pipeline logs; `TomRequestId.runChild` for each message `serve` reads), `tomLog` |
 | `web_socket_channel` | package | `endpoint_pipeline.dart`, `web_socket_endpoint.dart` | the handshake upgrade and the channel a socket handler talks through |
 | [audit](audit.md) | module | `endpoint_pipeline.dart` | `TomAuditAction`, `TomAuditOutcome`, `TomAuditTrail`, `TomAudited` |
+| [authorization](authorization.md) | module | `endpoint_pipeline.dart` | `TomQuorum`, asked after the access check whether a request is held for its quorum |
 | [datasources](datasources.md) | module | `endpoint_pipeline.dart`, `idempotency.dart`, `idempotency_sql.dart` | `TomReplicaRouting` (a `GET` or `HEAD` request runs as read-only work), `TomFrameworkTable` / `TomFrameworkColumn` / `TomFrameworkKey` (the table's declaration), `TomDataSourceInfo` (the store's data source, resolved by name per call), `TomSchemaProvisioning`, `sqlInstant` / `parseSqlInstant` |
 | [file_storage](file_storage.md) | module | `file_endpoint.dart` | `TomBlobRange`, `TomStorageException`, `TomStoredBlob` |
 | [little_things](little_things.md) | module | 8 of 10 files | `TomServerException`, `tomErrorEnvelope`, and `tomErrorResponse` / `tomProblemJsonContextKey` — the error response in the format the request asks for |

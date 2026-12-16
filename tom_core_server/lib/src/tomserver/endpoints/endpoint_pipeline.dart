@@ -9,6 +9,7 @@ import 'package:tom_core_kernel/tom_core_kernel.dart';
 import 'package:web_socket_channel/web_socket_channel.dart';
 
 import '../audit/audit_record.dart';
+import '../authorization/quorum.dart';
 import '../datasources/read_replicas.dart';
 import '../audit/audit_trail.dart';
 import '../little_things/error_response.dart';
@@ -1104,6 +1105,19 @@ class TomEndpointHandler {
       return accessDeniedResponse();
     }
 
+    // An operation under an M-of-N quorum is held as a proposal and answered
+    // 202 — after the access check, so only a caller who may make the request
+    // can propose it; its approved run passes here again, marked, and runs.
+    final quorum = TomQuorum.current;
+    if (quorum != null) {
+      final held = await quorum.holdIfRequired(
+        req,
+        route: metadata.endpoint.uri,
+        permissions: quorumPermissions,
+      );
+      if (held != null) return held;
+    }
+
     final List<Object> positionalArguments = await bindParameters(req);
 
     String callName = method.simpleName;
@@ -1606,6 +1620,15 @@ class TomEndpointHandler {
     }
     final typeName = (interface ?? implementation).simpleName;
     return (typeName, "$typeName.$methodName");
+  }
+
+  /// The permissions a quorum rule may name this endpoint by: the resource key
+  /// its access control checks (`TomResourceKeyAccess`) and the two keys of
+  /// [automaticProtectionKeys].
+  List<String> get quorumPermissions {
+    final access = metadata.access;
+    final (container, member) = automaticProtectionKeys;
+    return [if (access is TomResourceKeyAccess) access.key, container, member];
   }
 
   /// Second-chance access check via resource-key protection, over the pair of

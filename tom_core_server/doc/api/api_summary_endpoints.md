@@ -595,6 +595,7 @@ TomEndpointHandler({
 | `declaresNoResult` | `late final bool` | Whether the endpoint's declaration promises the caller no result, so that the response body is empty whatever the invocation completes with. Read off the annotated declaration (`metadata.methodMirror`) rather than the implementation's mirror, which may narrow `Future<void>` to something that carries a value. |
 | `shouldLogRequests` | `bool` | *(getter)* Whether this route logs. `TomEndpoint.logRequests` is three-state and `null` — the value for an endpoint that says nothing — defers to `globalSettingLogRequestsDefault`. Every logging decision in the pipeline reads this rather than the annotation, because reading the annotation collapses the third state into `false` and leaves the global setting governing nothing. |
 | `automaticProtectionKeys` | `(String container, String member)` | *(getter)* The resource-key pair an endpoint without an explicit key is protected under. Keyed on `interface` when the method is routed through one and on the contract's `implementation` when it is not; non-nullable, because there is no unprotectable endpoint. |
+| `quorumPermissions` | `List<String>` | *(getter)* The permissions a quorum rule may name this endpoint by: its `TomResourceKeyAccess` key when it has one, then the two keys of `automaticProtectionKeys`. |
 | `globalSettingLogRequestsDefault` | `static bool` | Whether requests are logged when an endpoint does not specify `logRequests`. |
 | `debugPrintContext` | `static bool` | When true, logs the request context for each call (debugging aid). |
 | `debugPrintAuthentication` | `static bool` | When true, logs the resolved principal/token for each call (debugging aid). |
@@ -613,6 +614,7 @@ TomEndpointHandler({
 | `shouldLogRequests` | `bool get shouldLogRequests` | Whether this endpoint's requests are logged: the `logRequests` annotation when it states one, otherwise `globalSettingLogRequestsDefault`. Every log statement in the pipeline reads this rather than the annotation, so a `null` annotation reaches the global default. |
 | `checkAccess` | `bool checkAccess(TomPrincipal? principal)` | Decides whether `principal` may call this endpoint from its resolved access control, falling back to the global protection default. |
 | `automaticProtectionKeys` | `(String container, String member) get automaticProtectionKeys` | The pair of resource keys this endpoint is automatically protected under: the API id/interface name granting all of it, and the `<container>.<member>` key granting this one endpoint. |
+| `quorumPermissions` | `List<String> get quorumPermissions` | The permissions a quorum rule may name this endpoint by: its `TomResourceKeyAccess` key when it has one, then `automaticProtectionKeys`' container and member. |
 | `checkAutomaticAccess` | `bool checkAutomaticAccess(bool accessCheck)` | Second-chance access check over `automaticProtectionKeys`; returns the possibly-upgraded decision. Returns `accessCheck` unchanged while resource keys are not enforced (`TomResourceKeyProtection.globalSettingProtectionDefault` off), since every key would read as held. |
 
 ### TomEndpointRouteKey

@@ -23,6 +23,12 @@ row scope.
   - [Resolution is live](#resolution-is-live)
   - [Two guards worth knowing](#two-guards-worth-knowing)
   - [When an external authority keeps the grants](#when-an-external-authority-keeps-the-grants)
+- [Quorum Approval](#quorum-approval)
+  - [What is held](#what-is-held)
+  - [Signing a proposal](#signing-a-proposal)
+  - [Changing the approvers](#changing-the-approvers)
+  - [Configuration and storage](#configuration-and-storage)
+  - [Quorum failure keys](#quorum-failure-keys)
 - [Not Yet Implemented](#not-yet-implemented)
 - [Verification](#verification)
 - [Core Components](#core-components)
@@ -55,6 +61,16 @@ row scope.
 | `TomAuthStateCodec` | class | Round-trips a `TomAuthState` to and from its stored column value |
 | `TomGradedAccessControlInformation` | class | The graded view of a principal's keys, with the legacy binary list as fallback |
 | `TomResourceDataScope` | class | Installs the grant-driven `resource` row scope over a `TomDelegationResolver` |
+| `TomQuorum` | class | Holds a request under an M-of-N quorum as a proposal, takes the approvers' signatures and runs it once, as its requester, when the M-th arrives |
+| `TomQuorumPolicy` · `TomQuorumRule` · `TomQuorumRequesterResolver` | class / class / typedef | Which operations need a quorum (method and route, or permission), the approvers at first start, a proposal's lifetime, and how a node finds the requester of a proposal another node held |
+| `TomQuorumApprover` · `TomQuorumApproverSet` | class / class | One approver — a public key (Ed25519, ML-DSA-65 or the composite) or a username that signs in — and the approvers with their threshold M |
+| `TomQuorumProposal` · `TomQuorumSignature` · `TomQuorumStatus` · `TomQuorumProposalKind` | class / class / enum / enum | A held request (canonical body, digest, requester, expiry, signatures, outcome), one approval or rejection, where it stands, and whether it runs a request or changes the approvers |
+| `TomQuorumStore` · `TomMemoryQuorumStore` · `TomSqlQuorumStore` | abstract class / class / class | Where proposals and the approver set in force live: in this process, or in `tom_quorum_proposal` |
+| `TomQuorumProposalRow` | class | One `tom_quorum_proposal` row as the data source maps it |
+| `quorumProposalTable` · `defaultQuorumProposalTable` | function / const String | The `tom_quorum_proposal` declaration and its default name |
+| `TomQuorumService` · `TomQuorumServer` | abstract class / class | The `/quorum` endpoints: the proposals, signing, uploading offline signatures, rejecting, withdrawing, the approver set and its change |
+| `TomQuorumConfiguration` | abstract final class | Builds the quorum the configuration's `quorum` key describes |
+| `TomQuorumException` | class | A refused quorum step, with its HTTP status |
 
 ## The Principal Cache
 
@@ -516,6 +532,170 @@ the lists, and drops them when the authority reports a change. The pattern —
 ask, cache, drop on the authority's report, age out what no report reached — and
 its limits are in [item_authorization.md](item_authorization.md#the-external-authority-pattern).
 
+## Quorum Approval
+
+Some operations should not run on one person's word: deleting a tenant,
+rotating a signing key, changing who may approve. `TomQuorum` puts such an
+operation under an M-of-N quorum. A request to it is not run; it is stored as a
+**proposal** and answered `202 Accepted`, and it runs — once, as the person who
+asked for it — when M of the N approvers have signed it.
+
+```dart
+final quorum = TomQuorum(
+  policy: TomQuorumPolicy(
+    rules: [
+      TomQuorumRule(methods: {'DELETE'}, path: '/admin/tenants/<id>'),
+      TomQuorumRule(permission: 'admin.keys'),
+    ],
+    approvers: TomQuorumApproverSet([
+      TomQuorumApprover(id: 'ops-1', publicKey: ops1Key, algorithm: 'ed25519'),
+      TomQuorumApprover(id: 'ops-2', publicKey: ops2Key, algorithm: 'ml-dsa-65'),
+      TomQuorumApprover(id: 'cto', username: 'cto'),
+    ], 2),
+  ),
+  store: TomSqlQuorumStore(datasource),
+);
+TomQuorum.install(quorum);
+```
+
+`TomServer.start` installs the quorum the configuration's `quorum` key
+describes (below) unless one is installed already, and sets
+`TomQuorum.globalSettingExecutor` to its own router, which is what runs an
+approved request.
+
+### What is held
+
+The endpoint pipeline asks the installed quorum after the endpoint's access
+check: a request that may not reach the endpoint is refused, and is never
+held. A `TomQuorumRule` names the requests it holds by
+
+- `methods` (empty: every method) and `path` — the endpoint's route pattern as
+  declared (`/admin/users/<id>`), or a prefix ending in `*` (`/admin/*`); or
+- `permission` — the endpoint's `@TomResourceKeyAccess` key, or one of its
+  automatic resource keys (its container and its member).
+
+A rule must name a path or a permission (`quorum.config.invalid_rule`).
+
+A held request becomes a `TomQuorumProposal`: its method, its URI with the
+query, its content type, its body — a JSON body kept canonical, keys sorted and
+no whitespace, so what the approvers read is what runs — the requester and
+their tenant, when it was made and when it expires (`proposalLifetime`, seven
+days by default). Its **digest** is the base64url SHA-256 over all of these and
+its id; the `202` answer carries the id, the digest, the threshold and the
+approvers, and `Location: /quorum/proposals/<id>`.
+
+A request replayed for an approved proposal carries
+`TomQuorum.approvedContextKey` in its context and is not held again.
+
+### Signing a proposal
+
+An approver approves by signing the proposal's **approval message**, the UTF-8
+text `tom-quorum-approval-v1`, a newline and the digest; a rejection signs
+`tom-quorum-rejection-v1`, a newline and the digest. Signatures are verified
+with tom_crypto's `TomSignatures` registry: Ed25519 is built in, and a server
+that installs `tom_core_pqc` verifies ML-DSA-65 and the composite ML-DSA-65 +
+Ed25519 too. A **username approver** carries no key: it approves by calling
+the sign endpoint signed in as that user.
+
+| Endpoint | Access | Does |
+| --- | --- | --- |
+| `GET /quorum/proposals` (`?status=pending`) | signed in | The proposals, newest first |
+| `GET /quorum/proposals/<id>` | signed in | One proposal: what it runs, its digest, the signatures so far, its outcome |
+| `POST /quorum/proposals/<id>/sign` | public | One approval, `{"approverId", "signature"}` (base64) |
+| `POST /quorum/proposals/<id>/signatures` | public | Approvals made offline, `{"signatures": [...]}`, added in order |
+| `POST /quorum/proposals/<id>/reject` | public | One rejection |
+| `POST /quorum/proposals/<id>/withdraw` | signed in | Withdrawn by its requester |
+| `GET /quorum/approvers` | signed in | The approver set in force |
+| `PUT /quorum/approvers` | signed in | Proposes a new approver set |
+
+Signing is public because a key approver's signature is its own authority: a
+signature made on an offline device can be uploaded by anyone.
+
+A signature is refused — and the refusal audited — when it comes from no
+approver of the set in force (`quorum.signature.not_an_approver`), when that
+approver signed already (`quorum.signature.duplicate`), or when it does not
+verify over this proposal's message under that approver's key
+(`quorum.signature.invalid`: another proposal's digest, a rejection used as an
+approval, another approver's key).
+
+**Exactly once.** Every write to a proposal is conditional on the version it
+was read at, so two signatures arriving together on two nodes are applied one
+after the other. The signature that meets the threshold claims the proposal as
+`executing` before anything runs; the other finds it no longer pending
+(`quorum.proposal.not_pending`). The request then runs through the executor in
+the requester's zone — their principal, their tenant, a transaction scope —
+and the proposal records `executed` or `failed` with the answer's status and
+body (cut at 4,096 characters). The requester's principal is kept with a
+proposal in the process that held it; another node finds it through the
+policy's `resolveRequester` (`quorum.requester.unresolved` without one).
+
+A proposal ends without running when it **expires** (`quorum.proposal.expired`
+on any later step), when its requester **withdraws** it (anyone else:
+`quorum.withdraw.not_requester`), or when enough approvers **reject** it that
+the threshold can no longer be met.
+
+### Changing the approvers
+
+`PUT /quorum/approvers` (or `TomQuorum.proposeApprovers`) does not change the
+approvers: it proposes the change, and the **set in force** approves it with
+its own threshold. Only then does the new set count; signatures of approvers
+it adds count from the next proposal on. The set in force is the store's
+(`TomQuorumStore.approvers`), else the policy's.
+
+Every step — held, signed, refused, rejected, withdrawn, run — is recorded in
+the audit trail under the target `quorum.proposal` with the proposal's id as
+its key: `create` when held, `update` per signature, rejection or withdrawal
+(`denied` for a refused signature), `execute` for the run, its actor the
+requester.
+
+### Configuration and storage
+
+```yaml
+quorum:
+  threshold: 2
+  approvers:
+    - { id: ops-1, publicKey: <base64>, algorithm: ed25519 }
+    - { id: ops-2, publicKey: <base64>, algorithm: ml-dsa-65-ed25519 }
+    - { id: cto, username: cto }
+  rules:
+    - { methods: [DELETE], path: /admin/tenants/<id> }
+    - { permission: admin.keys }
+  lifetimeHours: 168        # default 7 days
+  store: sql                # or memory, the default
+  datasource: main          # with store: sql
+```
+
+`TomMemoryQuorumStore` keeps proposals in this process. `TomSqlQuorumStore`
+keeps them in the system table `tom_quorum_proposal` of a shared data source —
+the proposal as JSON in `document`, its status, requester and expiry as
+columns, and one row of kind `approver_set` holding the set a quorum recorded —
+so a request held on one node is signed and run on another, and a restart loses
+no proposal. The framework's reference migration is
+`example/authorization/migrations/system/main/tomcore/[1]-create_tom_quorum_proposal.sql`.
+
+### Quorum failure keys
+
+`TomQuorumException` is a client error; the endpoints answer it with its status
+and `{"error": <key>, "message": ...}`.
+
+| Key | Status | Meaning |
+| --- | --- | --- |
+| `quorum.proposal.unknown` | 404 | No proposal has that id. |
+| `quorum.proposal.expired` | 409 | The proposal's lifetime has passed. |
+| `quorum.proposal.not_pending` | 409 | It is executing, executed, failed, withdrawn or rejected. |
+| `quorum.signature.not_an_approver` | 403 | The approver id is not in the set in force. |
+| `quorum.signature.duplicate` | 409 | That approver has signed this proposal already. |
+| `quorum.signature.invalid` | 403 | The signature does not verify over this proposal's message under that approver's key, or a username approver is not the signed-in user. |
+| `quorum.signature.malformed` | 400 | The uploaded signatures are not a list of objects. |
+| `quorum.request.malformed` | 400 | The request body is not a JSON object. |
+| `quorum.withdraw.not_requester` | 403 | Only the requester withdraws a proposal. |
+| `quorum.approvers.invalid` | 422 | An approver set that cannot be: no approvers, a threshold outside 1..N, an id twice, an approver with neither key nor username, a key without its algorithm, a key that is not base64. |
+| `quorum.executor.missing` | 500 | Nothing is set to run an approved request; recorded as the failed proposal's result. |
+| `quorum.requester.unresolved` | 500 | The requester of a proposal held on another node cannot be found; recorded as the failed proposal's result. |
+| `quorum.not_installed` | 404 | The endpoints were called without an installed quorum. |
+| `quorum.config.invalid` | 500 | The `quorum` configuration key has the wrong shape. |
+| `quorum.config.invalid_rule` | 500 | A rule names neither path nor permission. |
+
 ## Not Yet Implemented
 
 - **An entry's lifetime has one-second resolution.** `exp` is encoded in whole
@@ -566,6 +746,18 @@ dart run example/authorization/authorization_example.dart
 dart run example/authorization/resource_data_scope_example.dart
 ```
 
+Quorum approval is covered by `test/quorum_test.dart` — holding and rule
+matching, the canonical body and its digest, M-1 signatures not running the
+request and the M-th running it once as its requester, two racing final
+signatures running it once, the refused signatures (a non-approver, a
+duplicate, another digest, a rejection used as approval, another approver's
+key), username approvers, expiry, withdrawal, rejection, the approver change
+under the quorum, the audit records, a real endpoint held by the pipeline and
+run after its quorum, the `/quorum` endpoints and the configuration — and by
+`test/quorum_db_test.dart` on MariaDB or PostgreSQL: a request held on one node
+and signed on two, run once; expiry across nodes; an approver change every node
+judges by.
+
 Both examples check every step through the package's throwing `check` helper
 and are run by `test/examples_test.dart`. The second runs connection-free by
 printing the predicate the repository would AND into its `WHERE`, which is the
@@ -607,6 +799,16 @@ whole of what the scope contributes.
 - **`TomResourceGrant` + `TomAuthStateCodec` +
   `TomGradedAccessControlInformation`** — the graded `(role, resourceKey)`
   record, its stored representation, and the resolved graded view.
+- **`TomQuorum`** — `holdIfRequired` (the pipeline's hook), `propose`,
+  `proposeApprovers`, `proposal`, `proposals`, `sign`, `reject`, `withdraw`,
+  `currentApprovers`; `install` / `reset` / `current`, `globalSettingExecutor`
+  and `acceptedResponse`. Its policy (`TomQuorumPolicy`, `TomQuorumRule`), its
+  approvers (`TomQuorumApprover`, `TomQuorumApproverSet`), its proposals
+  (`TomQuorumProposal`, `TomQuorumSignature`, `TomQuorumStatus`,
+  `TomQuorumProposalKind`), its stores (`TomMemoryQuorumStore`,
+  `TomSqlQuorumStore` over `quorumProposalTable`), its endpoints
+  (`TomQuorumService`, `TomQuorumServer`) and its configuration
+  (`TomQuorumConfiguration`) — see [Quorum Approval](#quorum-approval).
 - **`TomResourceDataScope`** — the `TomResourceScopeSource` behind the built-in
   `resource` row scope: `install` / `uninstall` / `isInstalled`, the
   `readableResourceKeys` / `writableResourceKeys` thresholds.
@@ -615,9 +817,18 @@ whole of what the scope contributes.
 
 | Dependency | Kind | Imported by | For |
 | ---------- | ---- | ----------- | --- |
-| `dart:async` | dart | `authorization_cache.dart`, `resource_data_scope.dart` | `Future`, `Timer`, `Zone` |
-| `tom_core_kernel` | package | every file | `TomPrincipal`, `TomClientJwtToken`, `TomWorker`, `TomExecutor`, `TomException`, `TomAuthState`, `TomResourceRoleRegistry`, `TomAccessControlInformation`, `tomReflector`, and the logging helpers |
-| [datasources](datasources.md) | module | `graded_authorization.dart`, `principal_delegation.dart`, `principal_resource_grant.dart` | `TomDbType` and `TomDbString`, which the access-level codec converts between and its column declares as `columnType:`; `TomPrimaryReads`, which keeps the reads of grants and delegations on the primary |
-| [little_things](little_things.md) | module | `authorization_cache.dart`, `principal_delegation.dart`, `principal_resource_grant.dart` | `TomServerException`; `TomRequestCache`, which keeps the grant and delegation reads for a request |
-| [object_persistence](object_persistence.md) | module | `graded_authorization.dart`, `principal_delegation.dart`, `principal_resource_grant.dart`, `resource_data_scope.dart` | the mapping annotations (including `@TomDbScope`), `TomSqlDatasourceRepository` for the record stores, and the `TomResourceScopeSource` hook / `TomDataScope.runUnscoped` bypass the row scope plugs into |
+| `dart:async` | dart | `authorization_cache.dart`, `quorum.dart`, `quorum_policy.dart`, `quorum_proposal.dart`, `resource_data_scope.dart` | `Future`, `Timer`, `Zone` |
+| `dart:convert` | dart | `quorum.dart`, `quorum_endpoints.dart`, `quorum_policy.dart`, `quorum_proposal.dart`, `quorum_sql.dart` | JSON and base64 of proposals, signatures and rows |
+| `dart:math` | dart | `quorum.dart` | `Random.secure` for proposal ids |
+| `dart:typed_data` | dart | `quorum.dart`, `quorum_policy.dart`, `quorum_proposal.dart` | `Uint8List` bodies and keys |
+| `crypto` | package | `quorum_proposal.dart` | SHA-256 of a proposal's digest |
+| `shelf` | package | `quorum.dart`, `quorum_endpoints.dart` | `Request` and `Response` of held and approved requests |
+| `tom_core_kernel` | package | 10 of 11 files | `TomPrincipal`, `TomClientJwtToken`, `TomWorker`, `TomExecutor`, `TomException`, `TomAuthState`, `TomResourceRoleRegistry`, `TomAccessControlInformation`, `TomSignatures`, `TomTenantContext`, `tomReflector`, and the logging helpers |
+| [audit](audit.md) | module | `quorum.dart` | `TomAuditTrail` and its records, for every quorum step |
+| [configuration](configuration.md) | module | `quorum_configuration.dart` | `TomServerConfigResourceProvider`, read for the `quorum` key |
+| [datasources](datasources.md) | module | `graded_authorization.dart`, `principal_delegation.dart`, `principal_resource_grant.dart`, `quorum_configuration.dart`, `quorum_sql.dart` | `TomDbType` and `TomDbString`, which the access-level codec converts between and its column declares as `columnType:`; `TomPrimaryReads`, which keeps the reads of grants and delegations on the primary; `TomDataSourceInfo`, `TomFrameworkTable` and `sqlInstant` for the quorum's table |
+| [endpoints](endpoints.md) | module | `quorum_endpoints.dart` | the endpoint and access annotations of `TomQuorumService` |
+| [little_things](little_things.md) | module | `authorization_cache.dart`, `principal_delegation.dart`, `principal_resource_grant.dart`, `quorum_policy.dart` | `TomServerException`; `TomRequestCache`, which keeps the grant and delegation reads for a request |
+| [object_persistence](object_persistence.md) | module | `graded_authorization.dart`, `principal_delegation.dart`, `principal_resource_grant.dart`, `quorum_sql.dart`, `resource_data_scope.dart` | the mapping annotations (including `@TomDbScope`), `TomSqlDatasourceRepository` for the record stores, and the `TomResourceScopeSource` hook / `TomDataScope.runUnscoped` bypass the row scope plugs into |
 | [privacy](privacy.md) | module | `principal_delegation.dart`, `principal_resource_grant.dart` | `TomDataSubject`, which declares the principal columns of `TomPrincipalResourceGrant` and `TomPrincipalDelegation` to erasure and export |
+| [transactions](transactions.md) | module | `quorum.dart` | `TomTransactionManager.runInTransactionScope`, around an approved request's run |
