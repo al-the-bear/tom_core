@@ -32,6 +32,7 @@ library;
 import 'package:tom_core_server/tom_core_server.dart';
 import 'package:test/test.dart';
 
+import 'fixtures/jwt_test_keys.dart';
 import 'fixtures/reflection_fixture.reflection.dart';
 import 'fixtures/test_database.dart';
 
@@ -81,6 +82,8 @@ void main() async {
     late TomPersistentOAuthTokenStore store;
 
     setUpAll(() async {
+      // The store encrypts with the installed JWT configuration.
+      installTestJwtConfiguration();
       initializeReflection();
       dsi = await TestDatabase.register();
       // Both entities declare `datasource: 'main'`, the name a deployment

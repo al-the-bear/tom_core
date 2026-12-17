@@ -456,7 +456,10 @@ void main() async {
       final clock = TomTestClock(DateTime.utc(2026, 5, 1, 12));
 
       setUp(() async {
-        clock.time = DateTime.utc(2026, 5, 1, 12);
+        // The clock never moves back before a reset, and the tests advance it.
+        clock
+          ..reset()
+          ..time = DateTime.utc(2026, 5, 1, 12);
         lock = TomSqlLeaseLock(dsi.datasource, clock: clock.call);
         await lock.deleteAll();
       });
