@@ -1,9 +1,9 @@
 name: tom_core_cloud_credentials
 description: >-
-  What a request to a cloud provider is signed or authorized with: AWS
-  Signature Version 4 and Google service-account access tokens, for the Tom
-  Framework, without the server.
-version: 1.2.0
+  Cloud credentials for the Tom Framework: AWS Signature Version 4, Google
+  access tokens, and verification of other parties' AWS, Google, Azure and
+  Kubernetes workload identities.
+version: 1.3.0
 repository: https://github.com/al-the-bear/tom_core
 # The signer's tests use AWS's published SigV4 example key
 # (wJalrXUtnFEMI/K7MDENG+bPxRfiCYEXAMPLEKEY), no secret.
@@ -20,6 +20,9 @@ dependencies:
   dart_jsonwebtoken: ^3.1.1
   # The token request.
   http: ^1.6.0
+  # RS256 and ES256 of identity tokens, the RSA signature of an EC2 instance
+  # identity document.
+  pointycastle: ^4.0.0
   # The exception base and the resilient HTTP client the token request runs
   # under.
   tom_core_kernel:

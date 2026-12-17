@@ -44,6 +44,7 @@ access rules as a user.
   - [Sign-in with a device's own key](#sign-in-with-a-devices-own-key)
   - [Requests signed with a device's key](#requests-signed-with-a-devices-key)
   - [An application's own credentials](#an-applications-own-credentials)
+  - [Workloads admitted by their cloud identity](#workloads-admitted-by-their-cloud-identity)
   - [TOTP codes are single use](#totp-codes-are-single-use)
   - [Recovery codes](#recovery-codes)
   - [Password peppers](#password-peppers)
@@ -205,6 +206,11 @@ access rules as a user.
 | `TomRequestAuthenticator` · `TomRequestAuthenticators` | abstract class / abstract final class | An application's own credentials, resolved before the handler; installed in order |
 | `TomRequestBody` | final class | A request's body, read once on demand and handed on to the handler |
 | `TomRequestAuthentication` · `TomRequestAuthenticated` · `TomRequestAuthenticationRefused` | sealed class / final class / final class | What an authenticator answers: a principal, or a refusal with status and body |
+| `TomWorkloadIdentityAuthentication` | class | Admits workloads by their verified cloud identity through a policy; caches results; a request authenticator for `Authorization: Workload` |
+| `TomWorkloadIdentityAuthenticationService` | class | Signs a workload in by its cloud identity; hands every other credential to its delegate |
+| `TomWorkloadIdentityCredential` | class | A workload's proof: its platform and the proof text |
+| `TomWorkloadIdentityPolicy` · `TomWorkloadIdentityRules` · `TomWorkloadIdentityRule` | abstract class / class / class | Which identities are admitted, as which principal, in which tenant |
+| `TomWorkloadAdmission` · `TomWorkloadAdmitted` | class / class | What an identity is admitted as, and the identity with its admission |
 | `TomPasswordPepperConfiguration` | abstract final class | Installs the password pepper keys from the configuration (`passwordPeppers`, `passwordPepperVersion`) |
 | `Tom2FAPolicy` | abstract class | Decides per login whether a second factor is owed and which mechanisms may answer for it |
 | `Tom2FARequirement` | enum | `disabled` / `optional` / `required` — what a policy concluded |
@@ -1931,6 +1937,95 @@ Endpoints then declare their access as for any principal —
 authenticator gave; a request that stays unauthenticated, or holds another
 role, meets that check (a bare `404`).
 
+### Workloads admitted by their cloud identity
+
+A machine or service running in a cloud signs in, or authenticates each
+request, by the identity its platform gives it — an AWS IAM principal or EC2
+instance, a Google service account, an Azure managed identity, a Kubernetes
+service account. Nothing is handed out to it: the platform vouches, and the
+application maps the identity it vouches for to a principal and a tenant
+(`workload_identity_sign_in.dart`).
+
+```dart
+final workloads = TomWorkloadIdentityAuthentication(
+  verifiers: [
+    TomAwsCallerIdentityVerifier(serverId: 'vault.example.com'),
+    TomKubernetesTokenVerifier(
+      issuer: 'https://oidc.cluster.example.com',
+      audiences: {'vault.example.com'},
+      namespaces: {'tsm'},
+    ),
+  ],
+  policy: const TomWorkloadIdentityRules([
+    TomWorkloadIdentityRule(
+      platform: TomWorkloadPlatform.aws,
+      account: '123456789012',
+      principal: 'arn:aws:sts::123456789012:assumed-role/tsm-*',
+      username: 'aws-{attribute:roleName}',
+      roles: ['gateway'],
+      tenant: 'acme',
+    ),
+    TomWorkloadIdentityRule(
+      platform: TomWorkloadPlatform.kubernetes,
+      account: 'tsm',
+      username: 'k8s-{attribute:serviceAccount}',
+      roles: ['workload'],
+      tenant: 'acme',
+    ),
+  ]),
+);
+TomRequestAuthenticators.install([workloads]);            // per request
+TomAuthenticationServer.globalSettingUserAuthenticationService =
+    TomWorkloadIdentityAuthenticationService(
+      authentication: workloads,
+      delegate: myPasswords,
+    );                                                    // as a login
+```
+
+**The proofs** are checked by `tom_core_cloud_credentials`' verifiers, one per
+platform, each answering a `TomWorkloadIdentity` (platform, account,
+principal, attributes, until when, single use): AWS's signed
+`GetCallerIdentity` request (`TomAwsCallerIdentityVerifier`, the caller's
+proof made by `TomAwsIdentityProof.create`) or instance identity document
+(`TomAwsInstanceIdentityVerifier`), Google identity tokens
+(`TomGcpIdentityTokenVerifier`), Azure managed-identity tokens
+(`TomAzureManagedIdentityVerifier`), Kubernetes service-account tokens by the
+cluster's issuer or the TokenReview API (`TomKubernetesTokenVerifier`). Their
+checks — audience, issuer, account, namespace, expiry, replay, the server a
+signed request names — are that package's guide.
+
+**The policy decides.** A `TomWorkloadIdentityPolicy` answers a
+`TomWorkloadAdmission` — the principal, its access control and its tenant — or
+nothing. `TomWorkloadIdentityRules` asks its `TomWorkloadIdentityRule`s in
+order: the platform; account and principal patterns (`*`, a prefix ending in
+`*`, or exact); attribute patterns; the username (`{account}`, `{principal}`,
+`{attribute:<name>}`, by default the identity's key
+`<platform>:<account>:<principal>`); the roles; the tenant.
+
+**Results are cached** by the proof's SHA-256 until the identity's
+verification lapses — at most `maxCacheFor` (fifteen minutes), for at most
+`maxCacheEntries` proofs — so a token presented on every request is verified
+once. A single-use proof, AWS's signed request, is never cached: its verifier
+refuses it the second time. `clearCache()` forgets them when the policy
+changes.
+
+**Per request**, `Authorization: Workload <platform> <proof>` runs as the
+admitted principal in its tenant; a refused proof is answered 401 with
+`WWW-Authenticate: Workload`, a platform that could not be asked 503.
+
+**As a login**, `TomAuthenticationServer.authenticateWorkloadIdentity` takes
+the proof as the message's password
+(`TomWorkloadIdentityCredential.toSubmission()`, `{"platform", "proof"}`); the
+login completes as every login does, the tenant in the token's claim, and the
+proof satisfies the second factor (`satisfiesSecondFactor`) — a workload has
+none to give. Every other credential goes to `delegate`.
+
+**One refusal.** A proof that does not verify and an identity the policy does
+not admit are both `login.error.workload-identity.invalid`, so the answer does
+not tell which; the reason goes to the log.
+`login.error.workload-identity.unavailable` means STS, a key set or the
+TokenReview API could not be asked: the same proof may pass later.
+
 ### TOTP codes are single use
 
 A TOTP code is valid for its time step, and the verifier accepts the steps
@@ -2236,6 +2331,9 @@ Recovery codes and passkey sign-in add these:
 | `login.error.device-key.invalid` | A device-key sign-in was refused — a malformed answer, a challenge that is unknown, lapsed, used or another key's, an unknown or revoked key, an algorithm that is not registered, or a signature that does not verify. One key for all, so the answer does not tell which check failed | None |
 | `login.error.device-key.invalid-key-id` | A challenge was asked for an empty key id or one longer than 191 characters | None |
 | `login.error.device-key.credential-not-supported` | A `TomKeyChallengeAuthenticationService` without a delegate was handed a credential that is not a device key's answer | None |
+| `login.error.workload-identity.invalid` | A workload's proof was refused, or its identity is not admitted by the policy — a malformed submission, no verifier for the platform, a proof that does not verify, or a policy that admits nobody for it. One key for all | None |
+| `login.error.workload-identity.unavailable` | A workload's proof could not be checked: STS, a key set or the TokenReview API could not be reached | None |
+| `login.error.workload-identity.credential-not-supported` | A `TomWorkloadIdentityAuthenticationService` without a delegate was handed a credential that is not a workload's proof | None |
 
 A wrong code is an ordinary outcome and yields a failed
 `TomAuthenticationResult`. A *mis-wired deployment* is a `Tom2FAException`
@@ -4765,24 +4863,26 @@ and `TomSessionCookieException` both refusals. See
 | Dependency | Kind | Imported by | For |
 | ---------- | ---- | ----------- | --- |
 | `dart:async` | dart | `server_self_login.dart`, `two_factor.dart`, `two_factor_recovery_codes.dart` | `Future`, `FutureOr`, the `Timer` the server principal's renewal is scheduled on, and the `Completer` that serialises a recovery code's spend per account |
-| `dart:convert` | dart | 29 of 46 files | `base64`, `base64Url`, `json`, `jsonDecode`, `jsonEncode`, `utf8` |
+| `dart:collection` | dart | `workload_identity_sign_in.dart` | `LinkedHashMap`, the workload-identity cache in insertion order, the oldest evicted first |
+| `dart:convert` | dart | 30 of 47 files | `base64`, `base64Url`, `json`, `jsonDecode`, `jsonEncode`, `utf8` |
 | `dart:io` | dart | `jwt_keys.dart`, `saml_flow.dart`, `saml_provider.dart` | `File`, reading the configured key and certificate files; `ZLibCodec`, deflating a SAML `AuthnRequest` for the redirect binding |
-| `dart:math` | dart | 7 of 46 files | `Random`, `exp`, and `pow` / `min` for the send pace's doubling interval; `Random.secure` for the unusable signing key a verify-only server holds, for an API key's id and secret, for a device-key challenge, and for a session's CSRF token |
-| `dart:typed_data` | dart | 7 of 46 files | `Uint8List`, `ByteData`, `BytesBuilder` |
-| `crypto` | package | 12 of 46 files | `sha256` and `sha512`, for the JWK thumbprint a key id is, the body digest a key-signed request signs, the API-key secret digest, the recovery-code digest, the SCIM bearer-secret digests, the PKCE code challenge, the SAML handoff-code digest and XML Signature digests, the interim-token fingerprint an attempt store keys on, the delivered-code digest, and the WebAuthn RP id hash, client-data hash and user handle |
+| `dart:math` | dart | 7 of 47 files | `Random`, `exp`, and `pow` / `min` for the send pace's doubling interval; `Random.secure` for the unusable signing key a verify-only server holds, for an API key's id and secret, for a device-key challenge, and for a session's CSRF token |
+| `dart:typed_data` | dart | 7 of 47 files | `Uint8List`, `ByteData`, `BytesBuilder` |
+| `crypto` | package | 13 of 47 files | `sha256` and `sha512`, for the JWK thumbprint a key id is, the cache key of a workload's proof, the body digest a key-signed request signs, the API-key secret digest, the recovery-code digest, the SCIM bearer-secret digests, the PKCE code challenge, the SAML handoff-code digest and XML Signature digests, the interim-token fingerprint an attempt store keys on, the delivered-code digest, and the WebAuthn RP id hash, client-data hash and user handle |
 | `dart_jsonwebtoken` | package | `jwt_keys.dart`, `jwt_signing.dart`, `saml_provider.dart` | `jwt.JWT.verify`, `jwt.JWTAlgorithm`, `jwt.RSAPrivateKey` / `jwt.RSAPublicKey`, `jwt.ECPrivateKey` / `jwt.ECPublicKey`, `jwt.EdDSAPrivateKey` / `jwt.EdDSAPublicKey`, `jwt.SecretKey`, and `toJWK` for the published set |
 | `http` | package | `oauth_flow.dart` | `http.dart`, `http.get`, `http.post` |
 | `pointycastle` | package | `jwt_keys.dart`, `saml_provider.dart`, `saml_xml_signature.dart`, `two_factor_webauthn.dart`, `webauthn_software_authenticator.dart` | RSA PKCS#1 v1.5 signing and verification for XML Signature, ECDSA P-256 and RSA PKCS#1 v1.5 signature verification for passkeys, and the software authenticator's key generation and signing; deriving a signing key's public half |
-| `shelf` | package | `jwks_endpoint.dart`, `key_signed_requests.dart`, `request_authenticators.dart`, `saml_endpoints.dart`, `scim_endpoints.dart`, `session_cookie.dart` | `Request` and `Response` — the SCIM endpoints read the raw request and answer in `application/scim+json`; `Response`, which the JSON Web Key Set and SAML metadata endpoints answer with directly to set their content type — and, for the key set, its cache header; the session cookie reads a request's `Cookie` header and adds `Set-Cookie` to a response; a key-signed request's header and path are read from the `Request` |
-| `tom_core_kernel` | package | 40 of 46 files | `TomPrincipal`, `TomAccessControlDefinition`, `TomBearerAuthentication`, `TomServerJwtToken`, the 2FA wire types `Tom2FAChallenge` / `Tom2FAClaims` / `Tom2FAPendingEnrolment` / `Tom2FAEnrolmentClaims`, the `Tom2FAMethodDescriptor` every adaptor describes itself with, the `TomTotp` derivation primitives, `TomServerPrincipal` (the holder server self-login installs into), the wire types `TomAuthenticationMessage` / `TomAuthenticationResult`, `TomResilientClient` (the OAuth transport's client), and tom_crypto's `TomSignatures`, re-exported, which verifies a device key's signature. The 2FA types live there and not here because the server writes them and the client reads them |
+| `shelf` | package | 7 of 47 files | `Request` and `Response` (a workload's `Authorization` header is read from the `Request`) — the SCIM endpoints read the raw request and answer in `application/scim+json`; `Response`, which the JSON Web Key Set and SAML metadata endpoints answer with directly to set their content type — and, for the key set, its cache header; the session cookie reads a request's `Cookie` header and adds `Set-Cookie` to a response; a key-signed request's header and path are read from the `Request` |
+| `tom_core_cloud_credentials` | package | `workload_identity_sign_in.dart` | `TomWorkloadIdentityVerifier`, `TomWorkloadIdentity`, `TomWorkloadIdentityException`: the verified identities a workload is admitted by |
+| `tom_core_kernel` | package | 41 of 47 files | `TomPrincipal`, `TomAccessControlDefinition`, `TomBearerAuthentication`, `TomServerJwtToken`, the 2FA wire types `Tom2FAChallenge` / `Tom2FAClaims` / `Tom2FAPendingEnrolment` / `Tom2FAEnrolmentClaims`, the `Tom2FAMethodDescriptor` every adaptor describes itself with, the `TomTotp` derivation primitives, `TomServerPrincipal` (the holder server self-login installs into), the wire types `TomAuthenticationMessage` / `TomAuthenticationResult`, `TomResilientClient` (the OAuth transport's client), and tom_crypto's `TomSignatures`, re-exported, which verifies a device key's signature. The 2FA types live there and not here because the server writes them and the client reads them |
 | `tom_core_secrets` | package | `password_peppers.dart` | `TomSecrets.substitute`, which resolves the `secret:` references among the pepper keys |
 | `xml` | package | `saml_flow.dart`, `saml_provider.dart`, `saml_xml_signature.dart` | `XmlDocument`, `XmlElement`, parsing SAML responses and metadata, and the node walk exclusive canonicalization is written over |
 | [audit](audit.md) | module | `authentication_server.dart` | `TomAuditTrail.recordAction`, `TomAuditAction` and `TomAuditOutcome` — the record of a switch of the sign-in organization (`session.organizationSwitched`) |
 | [cache](cache.md) | module | `api_keys.dart`, `scim_service.dart` | `TomCacheInvalidator.revokePrincipal`, the default revocation a SCIM deprovisioning change calls; `TomCache` and `TomCacheManager` for the node's API-key lookup cache, and `TomCacheInvalidator.invalidateCacheEntry`, which drops a revoked or rotated key from it |
-| [configuration](configuration.md) | module | 7 of 46 files | `TomBaseServerConfiguration` supplies the JWT fields `installJwtSigning` reads and the service-account fields `TomServiceCredential.fromConfiguration` reads; `isDevelopmentOrTestRuntime` decides whether the sample-key fallback is permitted; `TomServerConfigResourceProvider` and `TomConfigurationException` serve `TomPasswordPepperConfiguration` |
-| [datasources](datasources.md) | module | 9 of 46 files | `TomPrimaryReads` (on the external-identity link and token and the second-factor enrolment, whose reads stay on the primary; `oauth_identity.dart`, `oauth_tokens.dart`, `two_factor_enrolment.dart`), `TomDataSource`, `TomDataSourceInfo`, `TomFrameworkTable` (the single declaration of `tom_oauth_state`, `tom_scim_resource`, `tom_service_account`, `tom_api_key` and `tom_key_challenge`), `TomSchemaProvisioning` and `sqlInstant` / `parseSqlInstant` |
+| [configuration](configuration.md) | module | 7 of 47 files | `TomBaseServerConfiguration` supplies the JWT fields `installJwtSigning` reads and the service-account fields `TomServiceCredential.fromConfiguration` reads; `isDevelopmentOrTestRuntime` decides whether the sample-key fallback is permitted; `TomServerConfigResourceProvider` and `TomConfigurationException` serve `TomPasswordPepperConfiguration` |
+| [datasources](datasources.md) | module | 9 of 47 files | `TomPrimaryReads` (on the external-identity link and token and the second-factor enrolment, whose reads stay on the primary; `oauth_identity.dart`, `oauth_tokens.dart`, `two_factor_enrolment.dart`), `TomDataSource`, `TomDataSourceInfo`, `TomFrameworkTable` (the single declaration of `tom_oauth_state`, `tom_scim_resource`, `tom_service_account`, `tom_api_key` and `tom_key_challenge`), `TomSchemaProvisioning` and `sqlInstant` / `parseSqlInstant` |
 | [endpoints](endpoints.md) | module | `jwks_endpoint.dart`, `oauth_endpoints.dart`, `saml_endpoints.dart`, `scim_endpoints.dart`, `session_cookie.dart` | `TomScimApi` declares its seventeen routes with `@TomEndpoint` and `@TomPublicAccess`; `TomSamlService` binds the identity provider's form post as a `TomMultipartForm` and answers it with a `TomRedirect`; `TomOAuthServer` implements the kernel's `tomOAuthApi` through `@TomApiImplementation`, and `registerFrameworkApis()` registers the contract; `TomJwksService` declares its route with `@TomEndpoint` and `@TomPublicAccess`; the CSRF check admits an origin `TomCors` admits |
-| [little_things](little_things.md) | module | 22 of 46 files | `TomServerException`, the base of `TomLoginException`, `Tom2FAException`, `TomServerSelfLoginException`, `TomOAuthException`, `TomSamlException`, `TomScimException`, `TomSigningKeyException`, `TomJwtKeyException`, `TomApiKeyException` and `TomSessionCookieException` |
+| [little_things](little_things.md) | module | 23 of 47 files | `TomServerException`, the base of `TomLoginException`, `Tom2FAException`, `TomServerSelfLoginException`, `TomOAuthException`, `TomSamlException`, `TomScimException`, `TomSigningKeyException`, `TomJwtKeyException`, `TomApiKeyException` and `TomSessionCookieException` |
 | [messaging](messaging.md) | module | `two_factor_delivered_code.dart` | `TomEmailService` and `TomSmsService` deliver the one-time codes, through `TomTemplatedMessageService.deliverNow` rather than the outbox. A deployment that registers neither can still run TOTP |
 | [object_persistence](object_persistence.md) | module | `oauth_identity.dart`, `oauth_tokens.dart`, `sql_api_key_store.dart`, `sql_oauth_state_store.dart`, `sql_scim_store.dart`, `two_factor_enrolment.dart` | `TomExternalIdentityLink` and `TomUserTwoFactorEnrolment` are ordinary entities over `TomSqlDatasourceRepository`. Neither table is created by the framework; each entity carries its own `createTableSql` for a deployment's migration to run |
 | [preferences](preferences.md) | module | `authentication_server.dart` | `TomUserPreferences` |

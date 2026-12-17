@@ -13,8 +13,10 @@ Published on pub.dev as [`tom_core_cloud_credentials` 1.0.0](https://pub.dev/pac
 > for production use yet.
 
 What a request to a cloud provider is signed or authorized with, for the Tom
-Framework: AWS Signature Version 4 and Google service-account access tokens,
-without [Tom Core Server](../tom_core_server/README.md).
+Framework: AWS Signature Version 4 and Google service-account access tokens —
+and the other way round, other parties' workload identities on AWS, Google,
+Azure and Kubernetes verified — without
+[Tom Core Server](../tom_core_server/README.md).
 
 ## Overview
 
@@ -37,6 +39,25 @@ nothing else:
 - `TomCloudCredentialException` — what a credential raises when it cannot
   supply one, transient or permanent.
 
+And the verifying side: what another machine or service proves about the cloud
+identity it runs as, checked into one `TomWorkloadIdentity` (platform, account,
+principal, attributes):
+
+- **AWS** — `TomAwsCallerIdentityVerifier` checks a caller's signed, unsent
+  `sts:GetCallerIdentity` request (`TomAwsIdentityProof` builds it, with the
+  server it is meant for signed in), refuses a replay and asks STS whose it is;
+  `TomAwsInstanceIdentityVerifier` checks an EC2 instance identity document's
+  PKCS#7 signature against AWS's regional certificate.
+- **Google** — `TomGcpIdentityTokenVerifier`: instance and workload identity
+  tokens against Google's key set.
+- **Azure** — `TomAzureManagedIdentityVerifier`: managed-identity tokens
+  against Entra ID's keys.
+- **Kubernetes** — `TomKubernetesTokenVerifier`: projected service-account
+  tokens by the cluster's issuer, or by the TokenReview API.
+
+`tom_core_server`'s `TomWorkloadIdentityAuthentication` admits workloads by
+these identities.
+
 `tom_core_server` depends on this package and re-exports it from its barrel,
 so a server names these types through its own import. `tom_core_message_bus_aws`,
 `tom_core_message_bus_gcp` and `tom_core_secrets_providers` take them from here.
@@ -45,7 +66,7 @@ so a server names these types through its own import. `tom_core_message_bus_aws`
 
 ```yaml
 dependencies:
-  tom_core_cloud_credentials: ^1.0.0
+  tom_core_cloud_credentials: ^1.3.0
 ```
 
 ```dart
@@ -55,22 +76,25 @@ import 'package:tom_core_cloud_credentials/tom_core_cloud_credentials.dart';
 ## Dependencies
 
 `tom_core_kernel` (the exception base and the resilient HTTP client the token
-request runs under), `http`, `crypto` (Signature Version 4's HMAC and SHA-256)
-and `dart_jsonwebtoken` (the RS256 assertion of the Google grant), and nothing
-else: no `tom_core_server`.
+request runs under), `http`, `crypto` (Signature Version 4's HMAC and SHA-256),
+`dart_jsonwebtoken` (the RS256 assertion of the Google grant) and
+`pointycastle` (the RS256 and ES256 signatures of identity tokens, the RSA
+signature of an instance identity document), and nothing else: no
+`tom_core_server`.
 
 ## Documentation
 
 - [doc/cloud_credentials.md](doc/cloud_credentials.md) — the guide: signing,
-  tokens, failures.
+  tokens, verifying workload identities, failures.
 - [doc/api/api_summary_index.md](doc/api/api_summary_index.md) — the API
   summary.
 
 ## Example
 
 [`example/cloud_credentials_example.dart`](example/cloud_credentials_example.dart)
-signs AWS's published example request and checks the signature, and shows a
-Google key file refused before it reaches the network:
+signs AWS's published example request and checks the signature, shows a
+Google key file refused before it reaches the network, and a workload's AWS
+identity proof refused by a server it was not made for:
 
 ```bash
 dart run example/cloud_credentials_example.dart
@@ -85,7 +109,10 @@ dart test
 
 The signer is held to AWS's published test vectors; the Google credential to a
 scripted token endpoint, its assertion verified against the public half of a
-throwaway key pair. No test reaches AWS or Google.
+throwaway key pair. The workload-identity verifiers run against a fake key-set
+server, a fake STS that checks Signature Version 4 with the caller's secret, a
+fake TokenReview API and recorded PKCS#7 signatures (`test/fixtures/aws_iid`).
+No test reaches AWS, Google, Azure or a cluster.
 
 ---
 

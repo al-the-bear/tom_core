@@ -13,7 +13,7 @@ declarations are omitted.
 
 | Module | Summary | What it provides |
 | ------ | ------- | ---------------- |
-| Cloud Credentials | [api_summary_cloud_credentials.md](api_summary_cloud_credentials.md) | AWS Signature Version 4 with its credentials and their source, the Google service-account access token, and the exception a credential raises. |
+| Cloud Credentials | [api_summary_cloud_credentials.md](api_summary_cloud_credentials.md) | AWS Signature Version 4 with its credentials and their source, the Google service-account access token, the exception a credential raises, and the workload-identity verifiers. |
 
 ## Modules
 
@@ -28,3 +28,16 @@ declarations are omitted.
 | `TomGoogleMetadataCredential` | class | The access token of the service account the process runs as in Google Cloud, from the metadata server, cached until shortly before it expires. |
 | `TomGoogleServiceAccountCredential` | class | A Google OAuth 2.0 access token minted from a service-account key. |
 | `TomCloudCredentialException` | class | A credential could not be read or obtained; transient or permanent (extends `TomException`). |
+| `TomWorkloadIdentity` | class | A workload's identity as verified. |
+| `TomWorkloadPlatform` | class | The platform names. |
+| `TomWorkloadIdentityVerifier` | class | Verifies one platform's proofs. |
+| `TomWorkloadIdentityException` | class | A proof refused, malformed or not checkable now. |
+| `TomWorkloadReplayGuard` · `TomMemoryWorkloadReplayGuard` | class | The single-use proofs already accepted. |
+| `TomAwsIdentityProof` | class | The caller's signed, unsent GetCallerIdentity request. |
+| `TomAwsCallerIdentityVerifier` | class | Checks it and asks STS. |
+| `TomAwsInstanceIdentityVerifier` | class | An EC2 instance identity document by its PKCS#7 signature. |
+| `TomGcpIdentityTokenVerifier` | class | Google identity tokens. |
+| `TomAzureManagedIdentityVerifier` | class | Azure managed-identity tokens. |
+| `TomKubernetesTokenVerifier` | class | Kubernetes service-account tokens. |
+| `TomJsonWebKey` · `TomJsonWebKeySet` · `TomIdentityTokenCheck` | class | Key sets and identity-token checks. |
+| `tomClaimAt` | function | A claim at a path. |

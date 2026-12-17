@@ -74,7 +74,7 @@ for all entries is this repository root.
 | --- | --- |
 | [`tom_core_kernel`](tom_core_kernel/README.md) | The platform-neutral foundation: dependency injection (bean locator), observable state, security and four-state authorization, resource resolution, logging, JSON, and runtime utilities. Reflection-aware; no UI or server-runtime dependency, so any Dart target can consume it. |
 | [`tom_core_kernel_base`](tom_core_kernel_base/README.md) | The part of the kernel a user interface takes: observables, text resources and their text language, scopes, the authorization model, the file-transfer contract and the exception base — without the kernel's token handling, HTTP client or `dart:io`. The kernel depends on and re-exports it. |
-| [`tom_core_cloud_credentials`](tom_core_cloud_credentials/README.md) | What a request to a cloud provider is signed or authorized with: AWS Signature Version 4 and Google service-account access tokens, without the server. The server depends on and re-exports it; the AWS and Google bus adapters take it directly. |
+| [`tom_core_cloud_credentials`](tom_core_cloud_credentials/README.md) | What a request to a cloud provider is signed or authorized with: AWS Signature Version 4 and Google service-account access tokens, without the server — and other parties' AWS, Google, Azure and Kubernetes workload identities verified. The server depends on and re-exports it; the AWS and Google bus adapters take it directly. |
 | [`tom_core_secrets`](tom_core_secrets/README.md) | The secrets port: secret references in configuration (`secret:<provider>:<path>[#<field>]`) and the provider interface a store implements, rotation, the key-encryption key of field encryption with the kinds a key-management package registers, and the configuration a provider reads — without the server. The server depends on and re-exports it; the stores are `tom_core_secrets_providers` (in `tom_core_extensions`) and the Tom Secrets Manager's `tom_secrets_provider`. |
 
 ### Runtimes
@@ -168,7 +168,7 @@ above link the relevant files. The most common entry points:
 ```text
 tom_core_kernel/       platform-neutral foundation (DI, state, security, …)   (foundation)
 tom_core_kernel_base/  the kernel's slim base a user interface takes          (foundation)
-tom_core_cloud_credentials/  AWS signing and Google service-account tokens    (foundation)
+tom_core_cloud_credentials/  AWS signing, Google tokens, workload identities  (foundation)
 tom_core_secrets/      secrets port: references, providers, key-encryption keys (foundation)
 tom_core_server/       backend runtime: HTTP, persistence, auth               (runtime)
 tom_core_flutter/      Flutter integration layer (re-exports the kernel)      (runtime)

@@ -1,6 +1,8 @@
 // ignore_for_file: avoid_print
-/// Signing an AWS request against the vector AWS publishes, and what a Google
-/// service-account credential refuses before it ever reaches the network.
+/// Signing an AWS request against the vector AWS publishes, what a Google
+/// service-account credential refuses before it ever reaches the network,
+/// and a workload's AWS identity proof refused by a server it was not made
+/// for, before STS is asked.
 ///
 /// Run with `dart run example/cloud_credentials_example.dart`. Every step
 /// checks its own result and the run fails when one does not hold.
@@ -63,5 +65,35 @@ Future<void> main() async {
       'the refusal is keyed and permanent',
     );
   }
+  // A workload proves its AWS identity with a signed, unsent
+  // GetCallerIdentity request naming the server it is meant for. Another
+  // server refuses it before asking STS, and so does this one once the
+  // request is older than its window.
+  final proof = TomAwsIdentityProof.create(
+    credentials: signer.credentials,
+    serverId: 'vault.example',
+    now: DateTime.utc(2026, 12, 17, 10),
+  );
+  Future<String> reason(String serverId, DateTime now) async {
+    final verifier = TomAwsCallerIdentityVerifier(
+      serverId: serverId,
+      clock: () => now,
+    );
+    try {
+      await verifier.verify(proof);
+      return 'accepted';
+    } on TomWorkloadIdentityException catch (error) {
+      return error.reason;
+    }
+  }
+
+  final otherServer = await reason(
+    'billing.example',
+    DateTime.utc(2026, 12, 17, 10),
+  );
+  final tooLate = await reason('vault.example', DateTime.utc(2026, 12, 17, 11));
+  print('another server: $otherServer, an hour later: $tooLate');
+  check(otherServer == 'server_id', 'a proof for another server is refused');
+  check(tooLate == 'expired', 'a proof outside its window is refused');
   print('all checks hold');
 }

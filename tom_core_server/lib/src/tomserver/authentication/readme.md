@@ -301,6 +301,45 @@ handler through a `TomRequestAuthenticator`
 * A scheme an authenticator reads (`readsAuthorizationScheme`) is not logged
   as a header the server cannot read.
 
+### Workloads: admitted by their cloud identity
+
+A machine or service that runs in a cloud proves the identity the platform
+gives it — an AWS IAM principal or EC2 instance, a Google service account, an
+Azure managed identity, a Kubernetes service account — and is admitted as the
+principal the application maps it to (`workload_identity_sign_in.dart`). The
+proofs are checked by `tom_core_cloud_credentials`' verifiers, one per
+platform, each answering a `TomWorkloadIdentity`.
+
+* **The policy decides.** A `TomWorkloadIdentityPolicy` answers, for a
+  verified identity, the principal, its access control and its tenant — or
+  nothing. `TomWorkloadIdentityRules` is a list of rules: platform, account and
+  principal patterns (`*`, a prefix with `*`, or exact), attribute patterns,
+  the username (`{account}`, `{principal}`, `{attribute:<name>}`), the roles
+  and the tenant; the first that matches admits.
+* **The provider verifies, maps and caches.**
+  `TomWorkloadIdentityAuthentication(verifiers: [...], policy: ...)` caches
+  each result by the proof's SHA-256 until the identity's verification lapses
+  (at most `maxCacheFor`, fifteen minutes, for at most `maxCacheEntries`
+  proofs), so a token presented on every request is verified once. A
+  single-use proof — AWS's signed `GetCallerIdentity` request — is never
+  cached: its verifier refuses it the second time.
+* **Per request.** Installed as a request authenticator
+  (`TomRequestAuthenticators.install([workloads])`), a request carrying
+  `Authorization: Workload <platform> <proof>` runs as the admitted principal
+  in its tenant; a refused proof is answered 401, a platform that could not be
+  asked 503.
+* **As a login.** With `TomWorkloadIdentityAuthenticationService` installed as
+  the user authentication service (other credentials go to its `delegate`),
+  `TomAuthenticationServer.authenticateWorkloadIdentity` signs a workload in
+  — the proof in the message's `password` as
+  `TomWorkloadIdentityCredential.toSubmission()` — and the login completes as
+  every login does, the tenant in the token's claim. The proof satisfies the
+  second factor unless `satisfiesSecondFactor` is off.
+* **One refusal.** A proof that does not verify and an identity the policy
+  does not admit are both `login.error.workload-identity.invalid` (the reason
+  goes to the log); `login.error.workload-identity.unavailable` means STS, a
+  key set or the TokenReview API could not be asked — try again.
+
 ## Key types
 
 | Type | Responsibility |
@@ -344,6 +383,7 @@ handler through a `TomRequestAuthenticator`
 | `TomKeyChallengeStore` · `TomMemoryKeyChallengeStore` · `TomSqlKeyChallengeStore` · `keyChallengeTable` · `defaultKeyChallengeTable` | The challenges issued and not yet spent, and the nonces of signed requests: per process by default, or the system table `tom_key_challenge` a cluster installs as a bean. In `key_challenge_sign_in.dart` and `key_challenge_sql.dart`. |
 | `TomKeySignedRequests` | Requests signed with a device key, for clients without a session — off until installed. The `X-Tom-Key-Signature` header carries the key id, a time, a nonce and the signature over the method, the path with its query, the body's SHA-256, the time and the nonce; accepted within `maxSkew` and once per nonce, the request runs as the key's principal in its tenant. In `key_signed_requests.dart`. |
 | `TomRequestAuthenticator` · `TomRequestAuthenticators` · `TomRequestBody` · `TomRequestAuthentication` · `TomRequestAuthenticated` · `TomRequestAuthenticationRefused` | An application's own credentials, resolved before the handler: authenticators installed in order (`install`, `reset`, `current`), asked by the default authentication middleware about a request nothing else authenticated; each answers null, a principal (its tenant the request's), or a refusal answered with its status and body. The body is read once on demand and handed on. In `request_authenticators.dart`. |
+| `TomWorkloadIdentityAuthentication` · `TomWorkloadIdentityAuthenticationService` · `TomWorkloadIdentityCredential` · `TomWorkloadIdentityPolicy` · `TomWorkloadIdentityRules` · `TomWorkloadIdentityRule` · `TomWorkloadAdmission` · `TomWorkloadAdmitted` | Workloads admitted by their cloud identity: the verifiers of `tom_core_cloud_credentials` (AWS, Google, Azure, Kubernetes) per platform, the application's policy mapping identities to principal and tenant, results cached until the verification lapses (never a single-use proof's). A request authenticator for `Authorization: Workload <platform> <proof>`, and a login through `TomAuthenticationServer.authenticateWorkloadIdentity`. Refusals are `login.error.workload-identity.invalid` / `.unavailable`. In `workload_identity_sign_in.dart`. |
 | `TomPasswordPepperConfiguration` | The password pepper keys from the configuration: `passwordPeppers` (version → key, a `secret:` reference as a rule) and `passwordPepperVersion`. `TomServer.start()` installs them into tom_crypto's `TomPasswordPeppers`; every hash records its pepper version, and rotating the key invalidates no stored password. |
 | `TomServerSelfLogin` · `TomServerSession` | Logs the *deployment* in as itself and installs the `TomServerPrincipal` that caps user grants. `TomServer.start()` calls it before binding the socket. The session carries the token's expiry, and the install schedules its own renewal against it — a cap installed once would keep capping at yesterday's entitlements. A failed renewal keeps the principal it has, because dropping it widens access. |
 | `TomServiceCredential` | The deployment's own credential and where to present it, read from the configuration; `null` when none was configured, which is what makes the whole feature opt-in. |

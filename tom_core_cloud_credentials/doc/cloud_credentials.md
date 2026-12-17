@@ -2,7 +2,8 @@
 
 What a request to a cloud provider is signed or authorized with, for the Tom
 Framework: AWS Signature Version 4 from an access key pair, and a Google OAuth
-2.0 access token from a service-account key. The member-by-member reference is
+2.0 access token from a service-account key; and other parties' workload
+identities — AWS, Google, Azure, Kubernetes — verified. The member-by-member reference is
 the [API summary](api/api_summary_cloud_credentials.md).
 
 ## Overview
@@ -14,6 +15,16 @@ the [API summary](api/api_summary_cloud_credentials.md).
 | `TomAwsCredentialsSource` | typedef | Supplies the credentials of each request: static keys, or a role's temporary credentials. |
 | `TomGoogleServiceAccountCredential` | class | A Google API access token minted from a service-account key, for any scope. |
 | `TomCloudCredentialException` | class | A credential could not be read or obtained; transient or permanent. |
+| `TomWorkloadIdentity` | class | A workload's identity as verified: platform, account, principal, attributes, until when, single use. |
+| `TomWorkloadIdentityVerifier` | abstract class | Verifies one platform's proofs into a `TomWorkloadIdentity`. |
+| `TomAwsIdentityProof` · `TomAwsCallerIdentityVerifier` | abstract final class / class | A signed, unsent `sts:GetCallerIdentity` request as proof; checked and answered by STS. |
+| `TomAwsInstanceIdentityVerifier` | class | An EC2 instance identity document, checked by its PKCS#7 signature. |
+| `TomGcpIdentityTokenVerifier` | class | Google instance and workload identity tokens. |
+| `TomAzureManagedIdentityVerifier` | class | Entra ID managed-identity tokens. |
+| `TomKubernetesTokenVerifier` | class | Projected service-account tokens, by the cluster's issuer or the TokenReview API. |
+| `TomJsonWebKeySet` · `TomJsonWebKey` · `TomIdentityTokenCheck` | class | The identity-token core: key sets, RS256 / ES256, issuer, audience and time checks. |
+| `TomWorkloadReplayGuard` · `TomMemoryWorkloadReplayGuard` | abstract class / class | The single-use proofs already accepted. |
+| `TomWorkloadIdentityException` | class | A proof refused, malformed, or not checkable now. |
 
 The users are the S3 blob store and the push transport of `tom_core_server`
 (which re-exports this package), `tom_core_message_bus_aws` (SNS and SQS),
@@ -96,6 +107,95 @@ states, so a request never presents one in the last moments of its life.
 over a `TomResilientClient` by default, under the framework's timeout, retry
 and circuit-breaker policies; a test passes its own `httpClient`.
 
+## Verifying a workload's identity
+
+The other direction: a machine or service proves to a server the cloud identity
+it runs as, and the server checks the proof — no password, no key handed out,
+the platform vouches. Each platform's verifier answers the same
+`TomWorkloadIdentity`:
+
+| Platform | `account` | `principal` | Attributes |
+| -------- | --------- | ----------- | ---------- |
+| `aws` (signed request) | account id | the caller's ARN | `arn`, `userId`; an assumed role's `roleArn`, `roleName`, `sessionName` |
+| `aws` (instance document) | `accountId` | `arn:aws:ec2:<region>:<account>:instance/<id>` | `instanceId`, `region`, `availabilityZone`, `imageId`, `instanceType`, `privateIp`, `pendingTime` |
+| `gcp` | project id | the service account's e-mail (else `sub`) | `email`, `subject`, `authorizedParty`; an instance's `projectNumber`, `zone`, `instanceId`, `instanceName` |
+| `azure` | tenant id | the object id (`oid`) | `subject`, `appId`, `resourceId` (`xms_mirid`), `subscription`, `resourceGroup`, `resourceName` |
+| `kubernetes` | namespace | `system:serviceaccount:<ns>:<name>` | `serviceAccount`, `serviceAccountUid`, `pod`, `podUid`, `node` |
+
+`expiresAt` is until when the verification counts: the token's expiry, the end
+of a signed request's window, or a configured validity. `singleUse` marks a
+proof its verification spends (the AWS signed request): a cache must verify it
+again rather than answer from memory.
+
+### AWS: the signed GetCallerIdentity request
+
+The caller signs `POST Action=GetCallerIdentity&Version=2011-06-15` to STS
+with its own credentials — any IAM principal — and sends the signed request
+instead of sending it to STS (`TomAwsIdentityProof.create`, the proof
+base64url of `{method, url, headers, body}`). The header `x-tom-server-id`,
+naming the server, is signed in. `TomAwsCallerIdentityVerifier` checks, before
+anything goes out:
+
+- the URL is one of its accepted STS `endpoints` (the only place it ever
+  sends a proof: no request goes where the caller says);
+- the body is exactly that call, signed for service `sts` in an accepted
+  region, with `host`, `x-amz-date` and `x-tom-server-id` signed;
+- the server id is its own (`server_id`), and `x-amz-date` lies within
+  `window` (five minutes) of now (`expired`);
+- the signature was not accepted before (`replayed`, through the
+  `TomWorkloadReplayGuard`; a cluster installs a shared one).
+
+Then STS decides: the request is forwarded, a forged signature is refused by
+STS (`sts_refused`), and the answer names account, ARN and user id; `accounts`
+restricts the accepted accounts.
+
+### AWS: the instance identity document
+
+`TomAwsInstanceIdentityVerifier` reads the instance's
+`/latest/dynamic/instance-identity/rsa2048` (base64, with or without PEM
+armour): a PKCS#7 SignedData embedding the document, signed RSA-2048 over
+SHA-256, with or without signed attributes. It is checked against the
+`certificates` AWS publishes per region, without calling AWS; `accounts`,
+`regions` and `maxInstanceAge` (by `pendingTime`) narrow what is accepted. The
+document is the same at every fetch and names no server: whoever saw it can
+present it, so the signed request is the stronger proof.
+
+### Identity tokens: Google, Azure, Kubernetes
+
+A token is a JWT the platform signs: `TomIdentityTokenCheck` verifies its
+signature (RS256 or ES256) with the key its `kid` names in a
+`TomJsonWebKeySet`, and its claims — `iss` one of the accepted issuers, `aud`
+holding an accepted audience, `exp` not passed and `nbf` / `iat` not in the
+future, each with `skew` (sixty seconds) forgiven. The key set is fetched from
+its URL or found through the issuer's discovery document, cached for an hour,
+and fetched again — at most every thirty seconds — when a token names a key it
+does not hold, so a rotated key is picked up.
+
+- **Google** — `TomGcpIdentityTokenVerifier`: the token a workload's metadata
+  server issues for the verifier's audience (`.../identity?audience=...&format=full`),
+  issuer `https://accounts.google.com`, Google's key set; `projects` and
+  `requireInstance` narrow it, an unverified e-mail is refused.
+- **Azure** — `TomAzureManagedIdentityVerifier`: the Entra ID access token a
+  managed identity obtains for the verifier's application id URI, issuers
+  `https://sts.windows.net/<tenant>/` and
+  `https://login.microsoftonline.com/<tenant>/v2.0` of the accepted `tenants`,
+  Entra ID's key set; a token without `xms_mirid` is no managed identity's and
+  refused unless `requireManagedIdentity` is off.
+- **Kubernetes** — `TomKubernetesTokenVerifier`: a projected
+  service-account token for the verifier's audience, by the cluster's issuer
+  and its discovered key set — or, with `.tokenReview`, by the API server's
+  TokenReview API under the verifier's own service-account token, which also
+  refuses a token whose pod was deleted. `namespaces`, `serviceAccounts` and
+  `requirePod` narrow it; a legacy secret token carries no expiry and is
+  refused.
+
+Every refusal is a `TomWorkloadIdentityException` whose `reason` says which
+check failed: `malformed`, `algorithm`, `key`, `signature`, `issuer`,
+`audience`, `expired`, `not_yet_valid`, `issued_in_future`, `account`,
+`namespace`, `service_account`, `pod`, `principal`, `instance`, `email`,
+`not_managed_identity`, `not_authenticated`, `endpoint`, `request`,
+`server_id`, `replayed`, `sts_refused`, `region`, `too_old`, `lifetime`.
+
 ## Failures
 
 A credential that cannot supply what is asked raises a
@@ -108,6 +208,9 @@ again later, or report a configuration that will keep failing.
 | `cloud_credentials.service_account.bad_key` | no | The private key is not an RSA private key in PEM form. |
 | `cloud_credentials.service_account.unavailable` | yes | The token endpoint could not be reached, or answered 408, 425, 429 or 5xx. |
 | `cloud_credentials.service_account.refused` | no | The token endpoint refused the assertion (a revoked key, a wrong account), or answered 200 without a token. |
+| `cloud_credentials.workload_identity.malformed` | no | A workload's proof cannot be read. |
+| `cloud_credentials.workload_identity.refused` | no | A workload's proof does not establish an accepted identity; `reason` names the check. |
+| `cloud_credentials.workload_identity.unavailable` | yes | STS, a key set or the TokenReview API could not be reached or answered a transient status. |
 
 A caller with its own failure vocabulary translates: `tom_core_server`'s
 `TomFcmServiceAccountCredential` turns `unavailable` into a transient
@@ -119,8 +222,10 @@ the one and not the other.
 
 | Dependency | Kind | Imported by | For |
 | ---------- | ---- | ----------- | --- |
-| `dart:convert` | dart | `aws_v4_signer.dart`, `google_service_account_credential.dart` | UTF-8 of the signed strings; the key file and the token answer as JSON |
-| `crypto` | package | `aws_v4_signer.dart` | HMAC-SHA256 and SHA-256 of Signature Version 4 |
+| `dart:convert` | dart | `aws_identity.dart`, `aws_role_credentials.dart`, `aws_v4_signer.dart`, `google_metadata_credential.dart`, `google_service_account_credential.dart`, `identity_token.dart`, `kubernetes_identity.dart` | UTF-8 of the signed strings; key files, token answers, proofs, key sets and tokens as JSON; base64 |
+| `dart:typed_data` | dart | `aws_identity.dart`, `identity_token.dart` | The bytes of signatures and DER |
+| `crypto` | package | `aws_identity.dart`, `aws_v4_signer.dart` | HMAC-SHA256 and SHA-256 of Signature Version 4; the digest an instance document's signed attributes carry |
 | `dart_jsonwebtoken` | package | `google_service_account_credential.dart` | The RS256 assertion and the RSA key it is signed with |
-| `http` | package | `google_service_account_credential.dart` | The token request |
-| `tom_core_kernel` | package | `cloud_credential_exception.dart`, `google_service_account_credential.dart` | `TomException`, the base of `TomCloudCredentialException`; `TomResilientClient`, the default HTTP client |
+| `http` | package | `aws_identity.dart`, `aws_role_credentials.dart`, `azure_identity.dart`, `gcp_identity.dart`, `google_metadata_credential.dart`, `google_service_account_credential.dart`, `identity_token.dart`, `kubernetes_identity.dart` | The token requests; STS, key sets and the TokenReview API |
+| `pointycastle` | package | `aws_identity.dart`, `identity_token.dart` | RS256 and ES256 verification; the RSA signature of an instance identity document |
+| `tom_core_kernel` | package | `aws_identity.dart`, `cloud_credential_exception.dart`, `google_service_account_credential.dart`, `identity_token.dart`, `kubernetes_identity.dart`, `workload_identity.dart` | `TomException`, the base of `TomCloudCredentialException`; `TomResilientClient`, the default HTTP client; `tomNow`, the clock |

@@ -1,7 +1,8 @@
 # Tom Core Cloud Credentials API Reference: Cloud Credentials
 
 What a request to a cloud provider is signed or authorized with: AWS Signature
-Version 4 and Google service-account access tokens. The guide is
+Version 4 and Google service-account access tokens; and other parties'
+workload identities verified. The guide is
 [cloud_credentials.md](../cloud_credentials.md).
 
 ## Table of Contents
@@ -16,13 +17,30 @@ Version 4 and Google service-account access tokens. The guide is
   - [TomGoogleMetadataCredential](#tomgooglemetadatacredential)
   - [TomGoogleServiceAccountCredential](#tomgoogleserviceaccountcredential)
   - [TomCloudCredentialException](#tomcloudcredentialexception)
+  - [TomWorkloadIdentity](#tomworkloadidentity)
+  - [TomWorkloadPlatform](#tomworkloadplatform)
+  - [TomWorkloadIdentityVerifier](#tomworkloadidentityverifier)
+  - [TomWorkloadIdentityException](#tomworkloadidentityexception)
+  - [TomWorkloadReplayGuard](#tomworkloadreplayguard)
+  - [TomAwsIdentityProof](#tomawsidentityproof)
+  - [TomAwsCallerIdentityVerifier](#tomawscalleridentityverifier)
+  - [TomAwsInstanceIdentityVerifier](#tomawsinstanceidentityverifier)
+  - [TomGcpIdentityTokenVerifier](#tomgcpidentitytokenverifier)
+  - [TomAzureManagedIdentityVerifier](#tomazuremanagedidentityverifier)
+  - [TomKubernetesTokenVerifier](#tomkubernetestokenverifier)
+  - [TomJsonWebKey](#tomjsonwebkey)
+  - [TomJsonWebKeySet](#tomjsonwebkeyset)
+  - [TomIdentityTokenCheck](#tomidentitytokencheck)
 - [Global Functions and Constants](#global-functions-and-constants)
 
 ## Overview
 
 Source: `lib/src/aws_v4_signer.dart`,
 `lib/src/google_service_account_credential.dart`,
-`lib/src/cloud_credential_exception.dart`, exported by
+`lib/src/cloud_credential_exception.dart`, `lib/src/workload_identity.dart`,
+`lib/src/identity_token.dart`, `lib/src/aws_identity.dart`,
+`lib/src/gcp_identity.dart`, `lib/src/azure_identity.dart`,
+`lib/src/kubernetes_identity.dart`, exported by
 `lib/tom_core_cloud_credentials.dart`.
 
 `TomAwsV4Signer` signs a request with Signature Version 4 from a
@@ -34,16 +52,35 @@ Google service-account key for any API's scope, cached until five minutes
 before it expires. `TomCloudCredentialException` is what a credential raises
 when it cannot supply one, transient or permanent.
 
+The verifying side checks other parties' proofs of workload identity, one
+`TomWorkloadIdentityVerifier` per platform, each answering a
+`TomWorkloadIdentity` or throwing a `TomWorkloadIdentityException`.
+
 ## Class Hierarchy
 
-```
+```text
 TomAwsCredentials
 TomAwsCredentialsSource  (typedef)
 TomAwsV4Signer
 TomGoogleMetadataCredential
 TomGoogleServiceAccountCredential
+TomWorkloadIdentity
+TomWorkloadPlatform  (constants)
+TomWorkloadIdentityVerifier  (abstract)
+    ├── TomAwsCallerIdentityVerifier
+    ├── TomAwsInstanceIdentityVerifier
+    ├── TomGcpIdentityTokenVerifier
+    ├── TomAzureManagedIdentityVerifier
+    └── TomKubernetesTokenVerifier
+TomWorkloadReplayGuard  (abstract)
+    └── TomMemoryWorkloadReplayGuard
+TomAwsIdentityProof  (static)
+TomJsonWebKey
+TomJsonWebKeySet
+TomIdentityTokenCheck
 TomException  (kernel)
     └── TomCloudCredentialException
+            └── TomWorkloadIdentityException
 ```
 
 ## Classes
@@ -267,6 +304,141 @@ TomCloudCredentialException(
 | `isTransient` | `bool` | Whether trying again can succeed (final). |
 | `statusCode` | `int?` | The HTTP status the token endpoint answered, when it answered (final). |
 
+### TomWorkloadIdentity
+
+A workload's identity as a verifier established it.
+
+| Member | Description |
+| --- | --- |
+| `TomWorkloadIdentity({platform, account, principal, expiresAt, attributes, singleUse})` | const. |
+| `platform` | `String`: one of `TomWorkloadPlatform`. |
+| `account` | `String`: the AWS account, Google project, Azure tenant or Kubernetes namespace. |
+| `principal` | `String`: who it is inside the account. |
+| `attributes` | `Map<String, String>`: what else the proof says (per verifier). |
+| `expiresAt` | `DateTime`: until when the verification counts. |
+| `singleUse` | `bool`: the proof is spent by its verification; never cache it. |
+| `key` | `<platform>:<account>:<principal>`. |
+| `toJson()` | As JSON. |
+
+### TomWorkloadPlatform
+
+Constants `aws`, `gcp`, `azure`, `kubernetes`.
+
+### TomWorkloadIdentityVerifier
+
+Abstract: `String get platform`; `Future<TomWorkloadIdentity> verify(String proof)`,
+throwing `TomWorkloadIdentityException`.
+
+### TomWorkloadIdentityException
+
+A proof refused (`cloud_credentials.workload_identity.refused`), unreadable
+(`.malformed`), or not checkable now (`.unavailable`, transient).
+
+- **Extends:** `TomCloudCredentialException`
+
+| Member | Description |
+| --- | --- |
+| `TomWorkloadIdentityException(key, defaultUserMessage, {isTransient, statusCode, parameters, rootException})` | Constructor. |
+| `TomWorkloadIdentityException.refused(platform, reason, message)` | factory: a refusal for `reason`. |
+| `TomWorkloadIdentityException.malformed(platform, message, {rootException})` | factory. |
+| `TomWorkloadIdentityException.unavailable(platform, message, {statusCode, rootException})` | factory, transient. |
+| `reason` | The check that refused it (`audience`, `expired`, `replayed`, ...). |
+
+### TomWorkloadReplayGuard
+
+Abstract: `Future<bool> claim(String proofId, DateTime notAfter)` records a
+single-use proof as spent and answers whether it was new.
+`TomMemoryWorkloadReplayGuard({clock})` keeps them in memory (`size`).
+
+### TomAwsIdentityProof
+
+Static: the caller's signed, unsent `sts:GetCallerIdentity` request as proof
+(base64url of `{method, url, headers, body}`).
+
+| Member | Description |
+| --- | --- |
+| `create({credentials, serverId, region, endpoint, now})` | `String`: the proof for `serverId`, signed in as `x-tom-server-id`. |
+| `endpointOf(region)` | `Uri`: the global endpoint for `us-east-1`, else the regional one. |
+| `serverIdHeader`, `body`, `contentType` | The constants of the request. |
+
+### TomAwsCallerIdentityVerifier
+
+Checks a proof's endpoint, call, signed headers, server id, window and
+replay, then asks STS whose it is. `singleUse` identities.
+
+| Member | Description |
+| --- | --- |
+| `TomAwsCallerIdentityVerifier({serverId, regions, endpoints, accounts, window, replayGuard, httpClient, clock})` | Regions default `us-east-1`; endpoints default to theirs; window five minutes. |
+| `serverId`, `regions`, `endpoints`, `accounts`, `window`, `replayGuard` | The settings. |
+| `verify(proof)` | The caller's identity. |
+| `assumedRoleOf(arn)` | static: `roleArn`, `roleName`, `sessionName` of an assumed role's ARN. |
+
+### TomAwsInstanceIdentityVerifier
+
+Checks an EC2 instance identity document's RSA-2048 PKCS#7 signature
+(SHA-256) against AWS's regional certificates.
+
+| Member | Description |
+| --- | --- |
+| `TomAwsInstanceIdentityVerifier({certificates, accounts, regions, maxInstanceAge, validity, clock})` | `certificates`: PEM `CERTIFICATE`s or `PUBLIC KEY`s; validity five minutes. |
+| `verify(proof)` | The instance's identity; the proof is the base64 `rsa2048`, with or without PEM armour. |
+
+### TomGcpIdentityTokenVerifier
+
+| Member | Description |
+| --- | --- |
+| `TomGcpIdentityTokenVerifier({audiences, projects, requireInstance, keys, httpClient, skew, clock})` | Google's key set by default. |
+| `check` | The `TomIdentityTokenCheck`. |
+| `googleKeySet`, `issuers` | static. |
+| `projectOfServiceAccount(email)` | static: the project of `<name>@<project>.iam.gserviceaccount.com`. |
+
+### TomAzureManagedIdentityVerifier
+
+| Member | Description |
+| --- | --- |
+| `TomAzureManagedIdentityVerifier({tenants, audiences, requireManagedIdentity, keys, httpClient, skew, clock})` | Entra ID's key set by default. |
+| `issuersOf(tenant)` | static: both issuer versions of a tenant. |
+| `resourceParts(resourceId)` | static: `subscription`, `resourceGroup`, `resourceName`. |
+| `entraKeySet` | static. |
+
+### TomKubernetesTokenVerifier
+
+| Member | Description |
+| --- | --- |
+| `TomKubernetesTokenVerifier({issuer, audiences, namespaces, serviceAccounts, requirePod, keys, httpClient, skew, clock})` | By the cluster's issuer; its discovered key set by default. |
+| `TomKubernetesTokenVerifier.tokenReview({apiServer, bearer, audiences, namespaces, serviceAccounts, requirePod, reviewValidity, httpClient, clock})` | By the TokenReview API. |
+| `userPrefix` | static: `system:serviceaccount:`. |
+
+### TomJsonWebKey
+
+| Member | Description |
+| --- | --- |
+| `fromJson(jwk)` | static: an RSA or P-256 key, `null` for any other. |
+| `TomJsonWebKey.rsa(modulus, exponent, {keyId})` | factory. |
+| `keyId`, `supports(alg)`, `verify(alg, message, signature)` | RS256, ES256. |
+
+### TomJsonWebKeySet
+
+| Member | Description |
+| --- | --- |
+| `TomJsonWebKeySet(uri, {httpClient, headers, clock, cacheFor, refetchAfter})` | Fetched from `uri`, cached an hour, fetched again at most every 30 s for an unknown key. |
+| `TomJsonWebKeySet.discover(issuer, {...})` | Through the issuer's discovery document. |
+| `TomJsonWebKeySet.fixed(keys)` | Never fetched. |
+| `keyFor(keyId, alg, {platform})` | The key, or `null`. |
+| `fetches`, `close()` | |
+
+### TomIdentityTokenCheck
+
+| Member | Description |
+| --- | --- |
+| `TomIdentityTokenCheck({platform, keys, issuers, audiences, skew, maxLifetime, clock})` | Skew sixty seconds. |
+| `verify(token)` | The verified claims. |
+| `checkClaims(claims)` | The issuer, audience and time checks. |
+| `expiryOf(claims)` | static. |
+| `algorithms` | static: `RS256`, `ES256`. |
+
 ## Global Functions and Constants
 
-None.
+| Function | Description |
+| --- | --- |
+| `tomClaimAt(claims, path)` | A claim at a path of segments (`['kubernetes.io', 'namespace']`) as text, or `null`. |

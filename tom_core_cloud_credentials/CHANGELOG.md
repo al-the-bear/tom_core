@@ -1,3 +1,35 @@
+## 1.3.0
+
+### Added
+
+- **Workload identity, the verifying side:** other parties' cloud
+  identities verified into one result, `TomWorkloadIdentity` (platform,
+  account, principal, attributes, until when, single use), by a
+  `TomWorkloadIdentityVerifier` per platform; refusals and outages are
+  `TomWorkloadIdentityException` (`cloud_credentials.workload_identity.*`,
+  the reason in `reason`).
+  - AWS: `TomAwsIdentityProof` builds a signed, unsent
+    `sts:GetCallerIdentity` request naming the server it is meant for
+    (`x-tom-server-id`, signed in); `TomAwsCallerIdentityVerifier` checks
+    endpoint, body, signed headers, server id and window, refuses a replay
+    (`TomWorkloadReplayGuard`, `TomMemoryWorkloadReplayGuard`) and asks STS
+    whose it is. `TomAwsInstanceIdentityVerifier` checks an EC2 instance
+    identity document's RSA-2048 PKCS#7 signature against AWS's regional
+    certificates.
+  - Google: `TomGcpIdentityTokenVerifier` (instance and workload identity
+    tokens, the `google.compute_engine` claims).
+  - Azure: `TomAzureManagedIdentityVerifier` (Entra ID managed-identity
+    tokens, both issuer versions per tenant, `xms_mirid`).
+  - Kubernetes: `TomKubernetesTokenVerifier` (projected service-account
+    tokens by the cluster's issuer, or `.tokenReview` by the TokenReview
+    API).
+  - The token core: `TomJsonWebKeySet` (fetched, discovered or fixed,
+    cached, fetched again for a rotated key), `TomJsonWebKey` (RS256,
+    ES256), `TomIdentityTokenCheck` (issuer, audience, `exp`, `nbf`, `iat`
+    with clock skew), `tomClaimAt`.
+- Depends on `pointycastle` (RS256, ES256, the instance document's RSA
+  signature).
+
 ## 1.2.0
 
 ### Added

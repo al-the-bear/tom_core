@@ -7,6 +7,7 @@ import '../preferences/user_preferences_service.dart';
 import 'jwt_keys.dart';
 import 'sign_in_organization.dart';
 import 'key_challenge_sign_in.dart';
+import 'workload_identity_sign_in.dart';
 import 'passkey_sign_in.dart';
 import 'two_factor.dart';
 import 'two_factor_attempts.dart';
@@ -592,6 +593,32 @@ class TomAuthenticationServer {
     if (credential == null) {
       return _failedResult(
         TomKeyChallengeAuthentication.refused('the answer is malformed'),
+        StackTrace.current,
+      );
+    }
+    return authenticateExternal(m, credential);
+  }
+
+  /// Signs a workload in by its platform identity: an AWS signed
+  /// `GetCallerIdentity` request or instance identity document, a Google or
+  /// Azure identity token, a Kubernetes service-account token.
+  ///
+  /// The proof travels in [TomAuthenticationMessage.password] in its
+  /// submission form ([TomWorkloadIdentityCredential.toSubmission]); the
+  /// username is not needed, the policy names the principal. It is handed to
+  /// the configured service as a [TomWorkloadIdentityCredential] through
+  /// [authenticateExternal], so a deployment that admits workloads installs a
+  /// [TomWorkloadIdentityAuthenticationService]. A malformed submission is
+  /// refused with `login.error.workload-identity.invalid`.
+  Future<TomAuthenticationResult> authenticateWorkloadIdentity(
+    TomAuthenticationMessage m,
+  ) async {
+    final credential = TomWorkloadIdentityCredential.fromSubmission(m.password);
+    if (credential == null) {
+      return _failedResult(
+        TomWorkloadIdentityAuthentication.refused(
+          'the submission is malformed',
+        ),
         StackTrace.current,
       );
     }

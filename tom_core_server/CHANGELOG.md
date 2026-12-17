@@ -1,3 +1,24 @@
+## 1.29.0
+
+### Added
+
+- **Workloads admitted by their cloud identity**
+  (`authentication/workload_identity_sign_in.dart`):
+  `TomWorkloadIdentityAuthentication` verifies a workload's proof with
+  `tom_core_cloud_credentials`' verifier for its platform (AWS signed
+  `GetCallerIdentity` request or instance identity document, Google and Azure
+  identity tokens, Kubernetes service-account tokens), asks the application's
+  `TomWorkloadIdentityPolicy` (`TomWorkloadIdentityRules` /
+  `TomWorkloadIdentityRule`: platform, account, principal and attribute
+  patterns → username, roles, tenant) and caches the result until the
+  verification lapses (never a single-use proof's). It authenticates requests
+  under `Authorization: Workload <platform> <proof>` (401 refused, 503
+  unavailable) and, through `TomWorkloadIdentityAuthenticationService` and
+  `TomAuthenticationServer.authenticateWorkloadIdentity`, signs workloads in.
+  Refusals: `login.error.workload-identity.invalid`, `.unavailable`,
+  `.credential-not-supported`.
+- Takes `tom_core_cloud_credentials` 1.3.0.
+
 ## 1.28.0
 
 ### Added

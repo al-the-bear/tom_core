@@ -184,6 +184,14 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | `TomRequestAuthentication` | sealed class | What an authenticator answers. |
 | `TomRequestAuthenticated` | class | Credentials verified: the principal and its tenant. |
 | `TomRequestAuthenticationRefused` | class | Credentials refused: answered with its status and body. |
+| `TomWorkloadIdentityAuthentication` | class | Admits workloads by their verified cloud identity through a policy; a request authenticator for `Authorization: Workload`. |
+| `TomWorkloadIdentityAuthenticationService` | class | Signs a workload in by its cloud identity; hands every other credential to its delegate. |
+| `TomWorkloadIdentityCredential` | class | A workload's proof: platform and proof text. |
+| `TomWorkloadIdentityPolicy` | abstract class | Which identities are admitted, as whom. |
+| `TomWorkloadIdentityRules` | class | A policy of rules, the first match admitting. |
+| `TomWorkloadIdentityRule` | class | One rule: platform, account, principal and attribute patterns; username, roles, tenant. |
+| `TomWorkloadAdmission` | class | What an identity is admitted as: principal, access control, tenant. |
+| `TomWorkloadAdmitted` | class | A verified identity with its admission. |
 | `keyChallengeTable` | top-level function | The `tom_key_challenge` declaration. |
 | `defaultKeyChallengeTable` | constant | `tom_key_challenge`. |
 | `TomPasswordPepperConfiguration` | abstract final class | Installs the password pepper keys from the configuration (`passwordPeppers`, `passwordPepperVersion`). |
@@ -2322,6 +2330,14 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | `TomWebSocketConnection` | Endpoints |
 | `TomWebSocketEndpoint` | Endpoints |
 | `TomWebSocketException` | Endpoints |
+| `TomWorkloadAdmission` | Authentication |
+| `TomWorkloadAdmitted` | Authentication |
+| `TomWorkloadIdentityAuthentication` | Authentication |
+| `TomWorkloadIdentityAuthenticationService` | Authentication |
+| `TomWorkloadIdentityCredential` | Authentication |
+| `TomWorkloadIdentityPolicy` | Authentication |
+| `TomWorkloadIdentityRule` | Authentication |
+| `TomWorkloadIdentityRules` | Authentication |
 | `TomXlsxRenderer` | Export |
 | `TomXmlDsig` | Authentication |
 | `TomXmlSignatureVerifier` | Authentication |

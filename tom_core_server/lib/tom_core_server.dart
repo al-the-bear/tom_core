@@ -86,6 +86,7 @@ export 'src/tomserver/authentication/two_factor_recovery_codes.dart';
 export 'src/tomserver/authentication/two_factor_totp_steps.dart';
 export 'src/tomserver/authentication/two_factor_webauthn.dart';
 export 'src/tomserver/authentication/webauthn_software_authenticator.dart';
+export 'src/tomserver/authentication/workload_identity_sign_in.dart';
 export 'src/tomserver/authorization/authorization_cache.dart';
 export 'src/tomserver/authorization/graded_authorization.dart';
 export 'src/tomserver/authorization/principal_delegation.dart';

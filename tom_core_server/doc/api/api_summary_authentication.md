@@ -87,6 +87,14 @@ they are held to.
   - [TomRequestAuthenticationRefused](#tomrequestauthenticationrefused)
   - [TomRequestAuthenticator](#tomrequestauthenticator)
   - [TomRequestAuthenticators](#tomrequestauthenticators)
+  - [TomWorkloadIdentityCredential](#tomworkloadidentitycredential)
+  - [TomWorkloadAdmission](#tomworkloadadmission)
+  - [TomWorkloadIdentityPolicy](#tomworkloadidentitypolicy)
+  - [TomWorkloadIdentityRule](#tomworkloadidentityrule)
+  - [TomWorkloadIdentityRules](#tomworkloadidentityrules)
+  - [TomWorkloadAdmitted](#tomworkloadadmitted)
+  - [TomWorkloadIdentityAuthentication](#tomworkloadidentityauthentication)
+  - [TomWorkloadIdentityAuthenticationService](#tomworkloadidentityauthenticationservice)
   - [TomPasswordPepperConfiguration](#tompasswordpepperconfiguration)
   - [TomAuthenticationInfo](#tomauthenticationinfo)
   - [TomDummyAuthenticationService](#tomdummyauthenticationservice)
@@ -198,6 +206,7 @@ they are held to.
 
 Sources: `lib/src/tomserver/authentication/authentication_server.dart`,
 `lib/src/tomserver/authentication/request_authenticators.dart`,
+`lib/src/tomserver/authentication/workload_identity_sign_in.dart`,
 `lib/src/tomserver/authentication/two_factor.dart`,
 `lib/src/tomserver/authentication/two_factor_policy.dart`,
 `lib/src/tomserver/authentication/two_factor_enrolment.dart`,
@@ -336,6 +345,15 @@ in order, about a request nothing else authenticated, and each answers null,
 `TomRequestAuthenticated` (the request runs as its principal, in its tenant)
 or `TomRequestAuthenticationRefused` (answered with its status and body before
 any handler). `TomRequestBody` gives them the body without consuming it.
+
+Workloads are admitted by their cloud identity
+(`TomWorkloadIdentityAuthentication`): `tom_core_cloud_credentials`' verifiers
+check an AWS, Google, Azure or Kubernetes proof, a `TomWorkloadIdentityPolicy`
+(`TomWorkloadIdentityRules`) maps the identity to a principal and tenant, and
+results are cached until the verification lapses. The provider is a request
+authenticator for `Authorization: Workload <platform> <proof>`;
+`authenticateWorkloadIdentity` signs a workload in through a
+`TomWorkloadIdentityAuthenticationService`.
 
 Four mechanisms ship. `TomWebAuthn2FAService` (passkeys) verifies a signature
 by a key that never leaves the user's authenticator, against the origin the
@@ -2737,6 +2755,130 @@ certificate). Statics only.
 | `reset` | `static void reset()` | Removes them. |
 | `readsScheme` | `static bool readsScheme(String scheme)` | Whether an installed authenticator reads an `Authorization` header of `scheme`. |
 
+### TomWorkloadIdentityCredential
+
+A workload's proof: its `platform` and the `proof` text that platform's
+verifier reads.
+
+```dart
+const TomWorkloadIdentityCredential({required String platform, required String proof})
+```
+
+| Member | Description |
+| ------ | ----------- |
+| `platform`, `proof` | `String` (final). |
+| `toSubmission()` | `String`: `{"platform", "proof"}` as JSON, the login's password. |
+| `fromSubmission(submission)` | static: the credential, or `null` when it is none. |
+
+### TomWorkloadAdmission
+
+What an identity is admitted as.
+
+```dart
+TomWorkloadAdmission({required TomPrincipal principal, TomAccessControlDefinition? acd, String? tenant})
+```
+
+| Member | Description |
+| ------ | ----------- |
+| `principal` | `TomPrincipal` (final). |
+| `acd` | `TomAccessControlDefinition` (final). |
+| `tenant` | `String?` (final). |
+| `tenantedPrincipal` | *(getter)* `principal` with `tenant` set when it names none. |
+
+### TomWorkloadIdentityPolicy
+
+The application's decision. Abstract:
+`Future<TomWorkloadAdmission?> admit(TomWorkloadIdentity identity)` — the
+admission, or `null` when it is not admitted.
+
+### TomWorkloadIdentityRule
+
+One rule of a `TomWorkloadIdentityRules` policy.
+
+```dart
+const TomWorkloadIdentityRule({
+  required String platform,
+  String account = '*',
+  String principal = '*',
+  Map<String, String> attributes = const {},
+  String? username,
+  List<String> roles = const [],
+  String? tenant,
+})
+```
+
+| Member | Description |
+| ------ | ----------- |
+| `platform`, `account`, `principal`, `attributes` | What it matches: patterns `*`, a prefix ending in `*`, or exact. |
+| `username` | The template (`{account}`, `{principal}`, `{attribute:<name>}`); `null`: the identity's key. |
+| `roles`, `tenant` | What it admits as. |
+| `matches(identity)` | `bool`. |
+| `usernameOf(identity)` | `String`. |
+
+### TomWorkloadIdentityRules
+
+- **Extends:** `TomWorkloadIdentityPolicy`
+
+`const TomWorkloadIdentityRules(List<TomWorkloadIdentityRule> rules)`: the
+first rule that matches admits, as an authenticated principal with the rule's
+roles and tenant (the identity in the user's attributes `workloadPlatform`,
+`workloadAccount`, `workloadPrincipal`).
+
+### TomWorkloadAdmitted
+
+`const TomWorkloadAdmitted(TomWorkloadIdentity identity, TomWorkloadAdmission admission)`:
+the verified identity and what it was admitted as.
+
+### TomWorkloadIdentityAuthentication
+
+The provider: verifiers by platform, the policy, the cache.
+
+- **Extends:** `TomRequestAuthenticator`
+
+```dart
+TomWorkloadIdentityAuthentication({
+  required List<TomWorkloadIdentityVerifier> verifiers,
+  required TomWorkloadIdentityPolicy policy,
+  Duration maxCacheFor = const Duration(minutes: 15),
+  int maxCacheEntries = 10000,
+  DateTime Function()? clock,
+})
+```
+
+| Member | Description |
+| ------ | ----------- |
+| `scheme` | static `'workload'`: the `Authorization` scheme. |
+| `verifiers` | `Map<String, TomWorkloadIdentityVerifier>` by platform (final). |
+| `policy`, `maxCacheFor`, `maxCacheEntries` | The settings (final). |
+| `verifications` | `int`: proofs verified, not answered from the cache. |
+| `cacheSize` | *(getter)* proofs cached. |
+| `admit(credential)` | `Future<TomWorkloadAdmitted>`: verified (or cached), admitted; throws `TomLoginException` `login.error.workload-identity.invalid` or `.unavailable`. |
+| `clearCache()` | Forgets every cached result. |
+| `refused(why)` | static: the one refusal, `why` logged. |
+| `authenticate(request, body)` | *(override)* `Workload <platform> <proof>`: the admitted principal, or refused 401 / 503; null for other schemes. |
+| `readsAuthorizationScheme(scheme)` | *(override)* `workload`. |
+
+### TomWorkloadIdentityAuthenticationService
+
+A `TomAuthenticationService` that signs workloads in with a
+`TomWorkloadIdentityCredential` and hands every other credential to
+`delegate`.
+
+- **Implements:** `TomAuthenticationService`
+
+```dart
+const TomWorkloadIdentityAuthenticationService({
+  required TomWorkloadIdentityAuthentication authentication,
+  TomAuthenticationService? delegate,
+  bool satisfiesSecondFactor = true,
+})
+```
+
+| Member | Description |
+| ------ | ----------- |
+| `authentication`, `delegate`, `satisfiesSecondFactor` | (final). |
+| `authenticateUser(authData)` | *(override)* Admits the workload and answers its principal, in its tenant; any other credential goes to `delegate`, or is refused with `login.error.workload-identity.credential-not-supported`. |
+
 ### TomPasswordPepperConfiguration
 
 Installs tom_crypto's `TomPasswordPeppers` from the server configuration:
@@ -2852,6 +2994,7 @@ The implicit default constructor.
 | `beginPasskeySignIn` | `Future<TomWebAuthnRequestOptions> beginPasskeySignIn()` | `TomPasskeySignIn.beginSignIn`: the request options of a passkey sign-in without a username. |
 | `beginKeyChallenge` | `Future<TomKeyChallenge> beginKeyChallenge(String keyId)` | `TomKeyChallengeAuthentication.beginChallenge`: a single-use challenge for the device key `keyId`. |
 | `authenticateKeyChallenge` | `Future<TomAuthenticationResult> authenticateKeyChallenge(TomAuthenticationMessage m)` | Signs in with a device's answer (in `m.password`, `TomKeyChallengeCredential.toSubmission`), handed through `authenticateExternal`; a malformed answer is `login.error.device-key.invalid`. |
+| `authenticateWorkloadIdentity` | `Future<TomAuthenticationResult> authenticateWorkloadIdentity(TomAuthenticationMessage m)` | Signs a workload in by its cloud identity (in `m.password`, `TomWorkloadIdentityCredential.toSubmission`), handed through `authenticateExternal`; a malformed submission is `login.error.workload-identity.invalid`. |
 | `authenticatePasskey` | `Future<TomAuthenticationResult> authenticatePasskey(TomAuthenticationMessage m)` | Signs in with the passkey's answer (in `m.password`, submission form), handed as a `TomPasskeyCredential` through `authenticateExternal`; no username needed. A passkey verified with user verification completes without a challenge. |
 | `beginTwoFactorEnrolment` | `Future<TomAuthenticationResult> beginTwoFactorEnrolment(TomAuthenticationMessage m, {TomClientJwtToken? enrolmentToken})` | Enrolment pass 1: begins setting up the mechanism the user chose. The mechanism key travels in `m.password`; the offer is recovered from the interim token the client presents as its bearer (`enrolmentToken` overrides that lookup for tests running without a request zone). Returns an interim token whose public claims carry the mechanism's `Tom2FAEnrolmentOffer.clientData` — for TOTP the secret and the `otpauth://` URI to scan — and whose encrypted section carries the whole offer. Refuses a mechanism absent from the offer this token was issued with, failing on `login.error.2fa.enrolment-not-offered` or `.unsupported-mechanism`. |
 | `completeTwoFactorEnrolment` | `Future<TomAuthenticationResult> completeTwoFactorEnrolment(TomAuthenticationMessage m, {TomClientJwtToken? enrolmentToken})` | Enrolment pass 2: confirms the offer and completes the login. The typed confirmation travels in `m.password`. On success the factor is written to the `Tom2FAEnrolmentStore` and the full token pair is issued immediately, with no further challenge. A wrong code stores nothing and re-issues the same offer with one attempt spent, exactly as `authenticatePass2` does, until `Tom2FAEnrolmentOffer.attemptsAllowed` is exhausted. Fails on `login.error.2fa.enrolment-offer-invalid` / `.enrolment-expired` / `.enrolment-attempts-exhausted` / `.unsupported-mechanism` / `.enrolment-unavailable`. |

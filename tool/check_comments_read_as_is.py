@@ -168,10 +168,10 @@ ID_SHAPE = re.compile(r"\b([a-z]{2,12})\d+(_[a-zäñößü]{4})?\b")
 KNOWN_STEMS = frozenset(
     """
     abc address aes api arg argon arm avc base black code col command container data db
-    dec demo ean ed element es
+    dec demo ean ec ed element es
     fade field flex form gcm gsm hs http image iso keepass layer legiondary level list map
     march material md mp
-    name names oauth operant opt pass pdf person phase pkcs prefix python row rs scope
+    name names oauth operant opt pass pdf person phase pkcs prefix python row rs rsa scope
     scores sha shade sigusr spacer sqlite step street strongpass subtitle time
     total tz ucs utf value west white win woff wrap
     """.split()
