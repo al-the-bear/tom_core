@@ -25,6 +25,7 @@ authentication module: see
 - [Configuration](#configuration)
   - [Rules in code](#rules-in-code)
 - [Scopes](#scopes)
+  - [Keyed rules](#keyed-rules)
 - [How a Request Is Counted](#how-a-request-is-counted)
   - [The sliding-window counter](#the-sliding-window-counter)
   - [Counted before it is checked](#counted-before-it-is-checked)
@@ -715,9 +716,11 @@ runs it.
 
 | Dependency | Kind | Imported by | For |
 | ---------- | ---- | ----------- | --- |
+| `dart:convert` | dart | `rate_limit.dart` | `utf8`, the bytes of a key rule's key before it is hashed |
 | `dart:io` | dart | `address_blocks.dart`, `address_ranges.dart`, `rate_limit.dart` | `HttpConnectionInfo`, the socket peer shelf's adapter records, and `InternetAddress`, which parses an address and its raw bytes |
 | `dart:math` | dart | `address_blocks.dart`, `rate_limit.dart` | `max`, for the remaining count, the whole-second headers and a block's place in the policy |
 | `dart:typed_data` | dart | `address_ranges.dart` | `Uint8List`, a range's network bytes |
+| `crypto` | package | `rate_limit.dart` | `sha256`, which a key rule's key is counted by |
 | `shelf` | package | `address_guard.dart`, `rate_limit.dart` | `Request`, `Response` and `Middleware` |
 | `tom_core_kernel` | package | `address_blocks.dart`, `address_guard.dart`, `rate_limit.dart`, `sql_address_block_store.dart`, `sql_rate_limiter.dart` | `getFromCurrentZone`, `TomPrincipal`, `tomLog`, `TomMetrics`, `tomNow` and `tomReflector` |
 | [authentication](authentication.md) | module | `rate_limit.dart` | `TomApiKeyIdentity`, the key a request authenticated with |
