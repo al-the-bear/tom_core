@@ -20,7 +20,8 @@ from `X-Forwarded-For` only when the peer lies in a trusted proxy range.
 of a server: an address in a **deny** range — or outside the **allow** ranges,
 when any are set (deny beats allow) — is refused before it is authenticated,
 logged or measured, with `403` or the connection closed without an answer. With
-**blocks** configured, an address an `address` rule refuses is blocked: 24 hours
+**blocks** configured, an address a blocking rule refuses is blocked (every
+`address` rule unless it says `blocks: false`, which only answers `429`): 24 hours
 the first time, 48 the second, a week the third, each further block twice the
 one before (all configurable). Blocks are kept in this process or in the
 `tom_rate_limit_block` table, so a restart lifts none; an operator lists and
@@ -32,7 +33,7 @@ and IPv6, and the trusted proxies are ranges too.
 | Type | Responsibility |
 | ---- | -------------- |
 | `TomRateLimits` | The rules, the limiter and the trusted proxies. `fromConfiguration` reads `rateLimits`; `install` / `reset` / `current`; `check` counts a request; `headersOf` and `tooManyRequests` are the responses. |
-| `TomRateLimitRule` · `TomRateLimitScope` | One limit — name, scope, limit, window, optional path prefixes — and what it counts by: `principal`, `apiKey` or `address`. |
+| `TomRateLimitRule` · `TomRateLimitScope` | One limit — name, scope, limit, window, optional path prefixes, whether it blocks the address (`blocks`, default for `address` rules only) — and what it counts by: `principal`, `apiKey`, `address`, or `key`, a part of the request the application names (`keyOf`, `headerKey`; counted by its SHA-256). |
 | `TomRateLimitDecision` | One counted request's outcome; `slidingWindow` is the arithmetic both limiters share. |
 | `TomRateLimiter` · `TomMemoryRateLimiter` · `TomSqlRateLimiter` | Where the counts live: this process, or the shared `tom_rate_limit` table, counted with one atomic statement per request. |
 | `TomClientAddress` | The address an `address` rule counts by, and the one the filters and blocks judge. |

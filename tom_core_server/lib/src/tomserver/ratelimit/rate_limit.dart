@@ -12,7 +12,9 @@
 /// ## How a request is counted
 ///
 /// Each rule keys a request by what its scope names — the signed-in user, the
-/// API key, or the client address — and counts it in a **sliding window**: the
+/// API key, the client address, or a part of the request the application
+/// names (a header, a token, a path segment) — and counts it in a **sliding
+/// window**: the
 /// count of the current fixed window plus the previous window's count weighted
 /// by how much of it still overlaps the sliding one. That is the standard
 /// sliding-window counter; it needs two numbers per key rather than a log of
@@ -34,14 +36,18 @@
 ///
 /// [tomAddressGuardMiddleware] is the outermost layer of a server's pipeline.
 /// It refuses a request from an address the [TomAddressFilters] deny, or from
-/// one [TomAddressBlocks] blocked for exceeding an `address` rule — before the
-/// request is authenticated, logged or measured. A block escalates: 24 hours,
-/// 48 hours, a week, then twice the one before.
+/// one [TomAddressBlocks] blocked for exceeding a blocking rule (every
+/// `address` rule unless it says `blocks: false`) — before the request is
+/// authenticated, logged or measured. A block escalates: 24 hours, 48 hours,
+/// a week, then twice the one before. A rule with `blocks: false` only
+/// answers `429`, and serves the address again when its window allows.
 library;
 
+import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
 
+import 'package:crypto/crypto.dart';
 import 'package:shelf/shelf.dart';
 import 'package:tom_core_kernel/tom_core_kernel.dart';
 
@@ -79,9 +85,17 @@ enum TomRateLimitScope {
   /// The client's address. Keyed by IP address; by default only requests with
   /// no authenticated principal are counted (see
   /// [TomRateLimitRule.anonymousOnly]).
-  address;
+  address,
 
-  /// The scope named [raw] (`principal`, `apiKey` / `api-key`, `address`).
+  /// A part of the request the application names: what
+  /// [TomRateLimitRule.keyOf] answers — an instance token, a mailbox
+  /// recipient, a path segment. A request it answers null for is not counted.
+  /// Keyed by the SHA-256 of the key, so a token never reaches a counter
+  /// table.
+  key;
+
+  /// The scope named [raw] (`principal`, `apiKey` / `api-key`, `address`,
+  /// `key`).
   static TomRateLimitScope parse(String raw) {
     final normalized = raw.replaceAll(RegExp(r'[_\-\s]'), '').toLowerCase();
     for (final value in values) {
@@ -118,7 +132,21 @@ class TomRateLimitRule {
   /// behind one address is limited per person once its people sign in.
   final bool anonymousOnly;
 
-  /// A rule. [limit] must be positive and [window] longer than zero.
+  /// Whether a refusal by this rule also blocks the requesting address
+  /// ([TomRateLimits.blocks], when configured). Default `true` for an
+  /// [TomRateLimitScope.address] rule and `false` for every other: a rule
+  /// with `blocks: false` answers `429` and serves the address again once
+  /// its window allows.
+  final bool blocks;
+
+  /// For a [TomRateLimitScope.key] rule: the key of a request — a header's
+  /// value, a token, a path segment — or null for a request the rule does
+  /// not count.
+  final String? Function(Request request)? keyOf;
+
+  /// A rule. [limit] must be positive and [window] longer than zero; a
+  /// [TomRateLimitScope.key] rule needs [keyOf]. [blocks] defaults to whether
+  /// [scope] is [TomRateLimitScope.address].
   TomRateLimitRule({
     required this.name,
     required this.scope,
@@ -126,7 +154,9 @@ class TomRateLimitRule {
     required this.window,
     this.pathPrefixes = const [],
     this.anonymousOnly = true,
-  }) {
+    bool? blocks,
+    this.keyOf,
+  }) : blocks = blocks ?? scope == TomRateLimitScope.address {
     if (limit <= 0 || window <= Duration.zero) {
       throw TomRateLimitException(
         'rate_limit.config.invalid_rule',
@@ -135,7 +165,22 @@ class TomRateLimitRule {
         parameters: {'rule': name},
       );
     }
+    if (scope == TomRateLimitScope.key && keyOf == null) {
+      throw TomRateLimitException(
+        'rate_limit.config.invalid_rule',
+        "Rate-limit rule '$name' counts per key but names no key: give it "
+            "keyOf (or 'header' in the configuration).",
+        parameters: {'rule': name},
+      );
+    }
   }
+
+  /// A [keyOf] reading the request header [name]: its value, or null when
+  /// the request has none (or an empty one).
+  static String? Function(Request request) headerKey(String name) => (request) {
+    final value = request.headers[name];
+    return value == null || value.isEmpty ? null : value;
+  };
 
   /// Whether the rule applies to a request for [path].
   bool appliesTo(String path) =>
@@ -343,8 +388,9 @@ class TomRateLimits {
   /// none.
   final TomAddressFilters? addressFilters;
 
-  /// The escalating blocks of addresses that exceed an `address` rule; `null`
-  /// when an exceeded rule only answers `429`.
+  /// The escalating blocks of addresses that exceed a blocking rule
+  /// ([TomRateLimitRule.blocks]); `null` when an exceeded rule only answers
+  /// `429`.
   final TomAddressBlocks? blocks;
 
   /// Limits applying [rules], counted by [limiter] (in this process by
@@ -391,11 +437,17 @@ class TomRateLimits {
   ///     - { name: users, per: principal, limit: 100, windowSeconds: 60 }
   ///     - { name: keys, per: apiKey, limit: 600, windowSeconds: 60 }
   ///     - { name: anonymous, per: address, limit: 60, windowSeconds: 60 }
+  ///     # refuses without blocking the address:
+  ///     - { name: pairing, per: address, limit: 20, windowSeconds: 3600,
+  ///         paths: [/v1/pair/], blocks: false }
+  ///     # counts per value of a header; a request without it is not counted:
+  ///     - { name: puts, per: key, header: x-instance-token, limit: 600,
+  ///         windowSeconds: 3600 }
   ///   addressFilters:            # optional
   ///     deny: [203.0.113.0/24]
   ///     allow: []                # when set, only these ranges are served
   ///     response: forbidden      # or close
-  ///   blocks:                    # optional; blocks need address rules
+  ///   blocks:                    # optional; blocks need blocking rules
   ///     durationsHours: [24, 48, 168]
   ///     rememberDays: 90
   ///     maximumDays: 365
@@ -438,9 +490,20 @@ class TomRateLimits {
         return parsed;
       }
 
+      final name = '${entry['name'] ?? entry['per']}';
+      final blocks = entry['blocks'];
+      if (blocks != null && blocks is! bool) {
+        throw TomRateLimitException(
+          'rate_limit.config.invalid_rule',
+          "Rate-limit rule '$name' has 'blocks: $blocks'; expected true or "
+              'false.',
+          parameters: {'rule': name, 'field': 'blocks'},
+        );
+      }
+      final header = entry['header'];
       rules.add(
         TomRateLimitRule(
-          name: '${entry['name'] ?? entry['per']}',
+          name: name,
           scope: TomRateLimitScope.parse('${entry['per']}'),
           limit: number('limit'),
           window: Duration(seconds: number('windowSeconds')),
@@ -448,6 +511,10 @@ class TomRateLimits {
             for (final p in (entry['paths'] as List?) ?? const []) '$p',
           ],
           anonymousOnly: entry['anonymousOnly'] != false,
+          blocks: blocks as bool?,
+          keyOf: header == null
+              ? null
+              : TomRateLimitRule.headerKey('$header'.toLowerCase()),
         ),
       );
     }
@@ -530,6 +597,11 @@ class TomRateLimits {
           trustedProxies: trustedProxies,
         );
         return address == null ? null : '${rule.name}|$address';
+      case TomRateLimitScope.key:
+        final key = rule.keyOf!(request);
+        return key == null
+            ? null
+            : '${rule.name}|k:${sha256.convert(utf8.encode(key))}';
     }
   }
 
@@ -547,9 +619,7 @@ class TomRateLimits {
       if (bucket == null) continue;
       final decision = await limiter.hit(bucket, rule);
       if (!decision.allowed) {
-        if (rule.scope == TomRateLimitScope.address) {
-          await _blockAddressOf(request, rule);
-        }
+        if (rule.blocks) await _blockAddressOf(request, rule);
         return (decision, rule);
       }
       if (tightest == null || decision.remaining < tightest.remaining) {

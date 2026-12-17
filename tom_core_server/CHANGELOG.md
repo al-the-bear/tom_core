@@ -1,3 +1,19 @@
+## 1.28.0
+
+### Added
+
+- **Rate-limit rules that refuse without blocking:** `TomRateLimitRule.blocks`
+  (configuration `blocks: false`). A refusal by a blocking rule blocks the
+  requesting address (with `blocks` configured); the default is `true` for an
+  `address` rule — as before — and `false` for every other scope. A rule with
+  `blocks: false` answers `429` and serves the address again once its window
+  allows.
+- **Rules keyed by a part of the request:** `TomRateLimitScope.key` with
+  `TomRateLimitRule.keyOf(Request)` (a header's value, a token, a path
+  segment; null: not counted), and `TomRateLimitRule.headerKey(name)`, which
+  the configuration builds from `per: key, header: <name>`. The key enters
+  a counter only as its SHA-256. Path prefixes apply as to every rule.
+
 ## 1.27.0
 
 ### Added

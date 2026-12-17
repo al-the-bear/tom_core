@@ -113,6 +113,17 @@ rateLimits:
       windowSeconds: 60
       paths: [/auth/]
       anonymousOnly: true
+    - name: pairing            # refuses without blocking the address
+      per: address
+      limit: 20
+      windowSeconds: 3600
+      paths: [/v1/pair/]
+      blocks: false
+    - name: puts               # per value of a header
+      per: key
+      header: x-instance-token
+      limit: 600
+      windowSeconds: 3600
   addressFilters:              # optional
     deny: [203.0.113.0/24]
     allow: []                  # when set, only these ranges are served
@@ -134,15 +145,17 @@ rateLimits:
 | `trustedProxies` | none | The address ranges (CIDR; a bare address is a range of one) whose `X-Forwarded-For` header is read — see [The Client Address](#the-client-address). |
 | `rules` | none | The rules, each applied to every request it covers. |
 | `rules[].name` | the `per` value | The rule's name: part of every counter key, and named in a refusal. Unique. |
-| `rules[].per` | — | The scope: `principal`, `apiKey` (also `api-key` / `api_key`) or `address`. |
+| `rules[].per` | — | The scope: `principal`, `apiKey` (also `api-key` / `api_key`), `address` or `key`. |
 | `rules[].limit` | — | The requests admitted per window; a positive whole number. |
 | `rules[].windowSeconds` | — | The window, in seconds; a positive whole number. |
 | `rules[].paths` | every path | Path prefixes the rule applies to. |
 | `rules[].anonymousOnly` | `true` | For an `address` rule: count only requests with no authenticated principal. |
+| `rules[].blocks` | `true` for `address`, else `false` | Whether a refusal by the rule also blocks the address (with `blocks` configured). `false` answers `429` and serves the address again once the window allows. |
+| `rules[].header` | — | For a `key` rule (required): the request header whose value is the key; a request without it is not counted. |
 | `addressFilters.deny` | none | Address ranges refused before anything else. |
 | `addressFilters.allow` | none | When set, only addresses in these ranges are served. Deny beats allow. |
 | `addressFilters.response` | `forbidden` | `forbidden` answers `403`; `close` closes the connection without an answer. |
-| `blocks` | absent: no blocks | Present (even empty), a refusal by an `address` rule blocks the address. |
+| `blocks` | absent: no blocks | Present (even empty), a refusal by a blocking rule (`rules[].blocks`) blocks the address. |
 | `blocks.durationsHours` | `[24, 48, 168]` | How long the first, second, third ... block lasts; each further block lasts twice the one before. |
 | `blocks.rememberDays` | `90` | How long a block counts towards the next one's length. |
 | `blocks.maximumDays` | `365` | The longest a block lasts. |
@@ -199,6 +212,7 @@ not name is not counted by that rule:
 | `principal` | requests by a signed-in user — a bearer token whose principal is authenticated | `<rule>\|<tenant>/<username>`, or `<rule>\|<username>` outside tenancy | anonymous requests, and requests authenticated by an API key |
 | `apiKey` | requests a service account's API key authenticated | `<rule>\|<keyId>` | every request not authenticated by a key |
 | `address` | requests by client address | `<rule>\|<address>` | with `anonymousOnly` (the default), requests with an authenticated principal; and requests whose address cannot be told |
+| `key` | requests by a part of the request the application names: `keyOf(request)` in code, a header in configuration | `<rule>\|k:<SHA-256 of the key, hex>` | requests `keyOf` answers null for (no such header) |
 
 The `principal` scope keys by tenant and username, so two tenants' `alice` are
 two callers. A service account's requests count against `apiKey` rules only:
@@ -209,6 +223,33 @@ is limited per job.
 in they share the address rule; once they sign in each is counted by the
 `principal` rule instead. Set `anonymousOnly: false` for an address rule that
 caps an address whoever is signed in.
+
+### Keyed rules
+
+A `key` rule counts by whatever the application names — an instance token in a
+header, a mailbox recipient in the path, a session id — so a limit per token or
+per recipient is a rule like the others, counted by the same limiter:
+
+```dart
+TomRateLimitRule(
+  name: 'recipient',
+  scope: TomRateLimitScope.key,
+  limit: 30,
+  window: const Duration(hours: 1),
+  pathPrefixes: const ['/v1/mailbox/'],
+  keyOf: (request) {
+    final segments = request.url.pathSegments; // v1/mailbox/<recipient>
+    return segments.length == 3 ? segments[2] : null;
+  },
+)
+```
+
+`TomRateLimitRule.headerKey('x-instance-token')` is the `keyOf` the
+configuration's `header:` builds. A request `keyOf` answers null for is not
+counted by the rule. The key enters a counter only as its SHA-256: a token is
+never written to the shared limiter's table, and every key has the same length
+(the bucket column holds 191 characters, so a rule name stays under 120).
+A key rule does not block an address unless it says `blocks: true`.
 
 ## How a Request Is Counted
 
@@ -375,10 +416,17 @@ request that cannot be taken over — one not served from a socket — is answer
 
 ### Escalating blocks
 
-With `blocks` configured, a request an `address` rule refuses blocks its
-address. The refusing request itself is answered `429` as always; from then on
-the guard refuses the address before anything else sees it. Rules of the other
-scopes never block: a signed-in user or a key is limited, not shut out.
+With `blocks` configured, a request a blocking rule refuses blocks its
+address. Every `address` rule blocks unless it says `blocks: false`; a rule of
+another scope blocks only when it says `blocks: true` — a signed-in user or a
+key is limited, not shut out. The refusing request itself is answered `429` as
+always; from then on the guard refuses the address before anything else sees
+it.
+
+A rule with `blocks: false` is a limit, not a defence: an address that makes
+more than its 20 pairing attempts an hour is answered `429` and served again
+once the window allows, while the denial-of-service windows beside it (10 a
+second, 120 a minute) still block.
 
 | Block | Lasts (defaults) |
 | ----- | ---------------- |
@@ -567,10 +615,12 @@ than the first request.
   <!-- unpinned: absence — no fail-open mode is offered -->
 - **Nothing is limited by default.** Limits are deployment configuration.
   <!-- pinned: test/ratelimit_test.dart › are absent without the key: nothing is limited by default -->
-- **Only `address` rules block.** A principal or an API key over its limit is
-  answered `429` and never blocked; blocking is the answer to an address, which
-  a caller cannot change at will once a deployment trusts no forwarded header.
-  <!-- unpinned: decision — a signed-in caller is limited, not shut out -->
+- **By default only `address` rules block.** A principal, an API key or a key
+  rule over its limit is answered `429` and not blocked unless the rule says
+  `blocks: true`; blocking is the answer to an address, which a caller cannot
+  change at will once a deployment trusts no forwarded header. An `address`
+  rule that is a limit rather than a defence says `blocks: false`.
+  <!-- pinned: test/ratelimit_keyed_rules_test.dart › RK-02: the default: an address rule blocks, a principal, API key or key rule does not -->
 - **No quota or billing period.** A rule is a rate over a sliding window of
   seconds to minutes; a monthly allowance per customer is application logic.
   <!-- unpinned: absence — quotas are not rate limits -->

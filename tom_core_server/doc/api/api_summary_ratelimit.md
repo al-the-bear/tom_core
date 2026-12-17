@@ -67,8 +67,9 @@ Before authentication, `tomAddressGuardMiddleware` — the outermost layer of a
 `TomServer` — refuses a request from an address the installed
 `TomAddressFilters` deny or `TomAddressBlocks` hold blocked, answering `403` or
 closing the connection (`TomAddressRefusal`) and counting it in
-`tom_rate_limit_address_refusals` by `TomAddressRefusalReason`. A refusal by an
-`address` rule blocks the address: the first block lasts 24 hours, the second
+`tom_rate_limit_address_refusals` by `TomAddressRefusalReason`. A refusal by a
+blocking rule (every `address` rule unless it says `blocks: false`) blocks the
+address: the first block lasts 24 hours, the second
 48, the third a week, each further one twice the one before
 (`TomAddressBlockPolicy`), kept in a `TomAddressBlockStore` —
 `TomMemoryAddressBlockStore`, or `TomSqlAddressBlockStore` over the
@@ -156,11 +157,14 @@ TomRateLimitRule({
   required Duration window,
   List<String> pathPrefixes = const [],
   bool anonymousOnly = true,
+  bool? blocks,
+  String? Function(Request request)? keyOf,
 })
 ```
 
 Throws `rate_limit.config.invalid_rule` unless `limit` is positive and `window`
-longer than zero.
+longer than zero, and for a `key` rule without `keyOf`. `blocks` defaults to
+whether `scope` is `address`.
 
 #### Properties
 
@@ -172,12 +176,20 @@ longer than zero.
 | `window` | `Duration` | The window the limit is measured over (final). |
 | `pathPrefixes` | `List<String>` | The path prefixes the rule applies to; empty for every path (final). |
 | `anonymousOnly` | `bool` | For an `address` rule: whether only requests with no authenticated principal are counted (final). |
+| `blocks` | `bool` | Whether a refusal by this rule also blocks the requesting address (when `TomRateLimits.blocks` is set); `true` by default for an `address` rule, `false` for the others. With `false` the rule answers `429` and serves the address again once its window allows (final). |
+| `keyOf` | `String? Function(Request request)?` | For a `key` rule: the request's key (a header's value, a token, a path segment), or null for a request the rule does not count (final). |
 
 #### Methods
 
 | Method | Signature | Description |
 | ------ | --------- | ----------- |
 | `appliesTo` | `bool appliesTo(String path)` | Whether the rule applies to a request for `path`: always with no `pathPrefixes`, otherwise when `path` starts with one. |
+
+#### Static Methods
+
+| Method | Signature | Description |
+| ------ | --------- | ----------- |
+| `headerKey` | `static String? Function(Request request) headerKey(String name)` | A `keyOf` reading the request header `name`: its value, or null when the request has none or an empty one. |
 
 ### TomRateLimitDecision
 
@@ -323,9 +335,9 @@ TomRateLimits({
 | ------ | --------- | ----------- |
 | `install` | `static void install(TomRateLimits limits)` | Installs `limits` for the request pipeline, replacing any installed. |
 | `reset` | `static void reset()` | Removes the installed limits. |
-| `fromConfiguration` | `static TomRateLimits? fromConfiguration([TomServerConfigResourceProvider? config])` | The limits the `rateLimits` key describes — `limiter` (`memory` or `sql` with `datasource`), `trustedProxies` (address ranges), `rules` (`name`, `per`, `limit`, `windowSeconds`, `paths`, `anonymousOnly`), `addressFilters` (`TomAddressFilters.fromSettings`) and `blocks` (`TomAddressBlocks.fromSettings`, its store the limiter's kind and data source unless the settings name others) — or `null` when the key is absent. Reads `TomServerConfigResourceProvider.getServerConfig()` unless one is passed. Throws the `rate_limit.config.*`, `rate_limit.address.*` and `rate_limit.blocks.*` keys. |
-| `bucketOf` | `String? bucketOf(TomRateLimitRule rule, Request request)` | The counter key of `request` under `rule` — `<rule>\|<tenant>/<username>` for `principal`, `<rule>\|<keyId>` for `apiKey`, `<rule>\|<address>` for `address` — or `null` when the rule does not count it. Reads the principal and `TomApiKeyIdentity` from the request zone. |
-| `check` | `Future<(TomRateLimitDecision?, TomRateLimitRule?)> check(Request request)` | Counts `request` against every rule that covers it, in order: the refusal of the first rule it exceeds, or, when none refuses, the decision with the fewest requests remaining. `(null, null)` when no rule counted it. A refusal by an `address` rule blocks the request's address when `blocks` are set; a store that cannot be written is logged and the request refused all the same. |
+| `fromConfiguration` | `static TomRateLimits? fromConfiguration([TomServerConfigResourceProvider? config])` | The limits the `rateLimits` key describes — `limiter` (`memory` or `sql` with `datasource`), `trustedProxies` (address ranges), `rules` (`name`, `per`, `limit`, `windowSeconds`, `paths`, `anonymousOnly`, `blocks`, and `header` for a `key` rule), `addressFilters` (`TomAddressFilters.fromSettings`) and `blocks` (`TomAddressBlocks.fromSettings`, its store the limiter's kind and data source unless the settings name others) — or `null` when the key is absent. Reads `TomServerConfigResourceProvider.getServerConfig()` unless one is passed. Throws the `rate_limit.config.*`, `rate_limit.address.*` and `rate_limit.blocks.*` keys. |
+| `bucketOf` | `String? bucketOf(TomRateLimitRule rule, Request request)` | The counter key of `request` under `rule` — `<rule>\|<tenant>/<username>` for `principal`, `<rule>\|<keyId>` for `apiKey`, `<rule>\|<address>` for `address`, `<rule>\|k:<SHA-256 of the key>` for `key` — or `null` when the rule does not count it. Reads the principal and `TomApiKeyIdentity` from the request zone. |
+| `check` | `Future<(TomRateLimitDecision?, TomRateLimitRule?)> check(Request request)` | Counts `request` against every rule that covers it, in order: the refusal of the first rule it exceeds, or, when none refuses, the decision with the fewest requests remaining. `(null, null)` when no rule counted it. A refusal by a rule with `blocks` (every `address` rule unless it says `blocks: false`) blocks the request's address when `blocks` are set; a store that cannot be written is logged and the request refused all the same. |
 | `headersOf` | `static Map<String, String> headersOf(TomRateLimitDecision decision)` | The `RateLimit-Limit`, `RateLimit-Remaining` and `RateLimit-Reset` headers describing `decision`; the reset in whole seconds, at least one. |
 | `tooManyRequests` | `static Response tooManyRequests(TomRateLimitDecision decision, TomRateLimitRule rule, [Request? request])` | The `429` refusing a request: `rate_limit.exceeded` (`clientThrow: true`) in the error format `request` asks for (`tomErrorResponse` — the envelope, or a problem document for an `Accept` naming `application/problem+json`), with `Retry-After` and the `RateLimit-*` headers. Without a request it is the envelope. |
 
@@ -710,6 +722,7 @@ What a rule counts requests by.
 | `principal` | The signed-in user: a bearer token whose principal is authenticated, keyed by tenant and username. A request authenticated by an API key is not counted. |
 | `apiKey` | The API key a service account presented, keyed by key id. |
 | `address` | The client's address; by default only requests with no authenticated principal (`TomRateLimitRule.anonymousOnly`). |
+| `key` | A part of the request the application names (`TomRateLimitRule.keyOf`), keyed by its SHA-256; a request it answers null for is not counted. |
 
 #### Methods
 
