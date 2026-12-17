@@ -1,6 +1,6 @@
 # tom_core_secrets
 
-Published on pub.dev as [`tom_core_secrets` 1.0.0](https://pub.dev/packages/tom_core_secrets).
+Published on pub.dev as [`tom_core_secrets` 1.1.0](https://pub.dev/packages/tom_core_secrets).
 
 > **Attribution.** The Tom Framework is developed by Peter Nicolai Alexis Kyaw.
 > These packages are BSD-3-Clause licensed and published on pub.dev.
@@ -35,21 +35,26 @@ This package holds the interface and what goes with it, on
 - **Providers** — `TomSecretsProvider` is what a store implements;
   `TomMapSecretsProvider` answers from a map, for tests and local development.
   A provider reads its own settings through `TomSecretsConfiguration`.
+- **Writing** — `TomWritableSecretsProvider` is what a store that can be
+  written implements, for synchronisation: `putSecret` (a new version, with
+  labels), `deleteSecret`, `listSecrets` by labels and prefix; every write is
+  labelled with its writer (`tom-writer`). `TomMapSecretsProvider` is one.
 - **Key-encryption keys** — `TomKeyEncryptionKey` wraps the data keys of
   `tom_core_server`'s field encryption; `TomKeyEncryptionKeyKinds` holds the
   factory a key-management service's package registers for its kind.
 
 `tom_core_server` depends on this package and re-exports it, and its
 `TomServerConfigResourceProvider` is the configuration providers read. The
-stores are `tom_core_secrets_providers` (HashiCorp Vault, AWS Secrets Manager,
-Azure Key Vault, in `tom_core_extensions`) and the Tom Secrets Manager's
+stores are `tom_core_secrets_providers` (HashiCorp Vault, AWS Secrets Manager
+and Parameter Store, Azure Key Vault, Google Cloud Secret Manager, Kubernetes
+Secrets, in `tom_core_extensions`) and the Tom Secrets Manager's
 `tom_secrets_provider`.
 
 ## Installation
 
 ```yaml
 dependencies:
-  tom_core_secrets: ^1.0.0
+  tom_core_secrets: ^1.1.0
 ```
 
 ```dart
@@ -97,8 +102,8 @@ cd tom_core_secrets
 dart test
 ```
 
-References, payloads, resolving, rotation, the key kinds, the configuration and
-the example, against an in-memory provider. No test reaches a secret store.
+References, payloads, resolving, rotation, writing, the key kinds, the
+configuration and the example, against an in-memory provider. No test reaches a secret store.
 
 ---
 

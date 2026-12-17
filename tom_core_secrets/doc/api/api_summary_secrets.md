@@ -16,6 +16,9 @@ configuration a provider reads its own settings from. The guide is
   - [TomSecretPayload](#tomsecretpayload)
   - [TomSecretsProvider](#tomsecretsprovider)
   - [TomMapSecretsProvider](#tommapsecretsprovider)
+  - [TomWritableSecretsProvider](#tomwritablesecretsprovider)
+  - [TomSecretWritten](#tomsecretwritten)
+  - [TomSecretListing](#tomsecretlisting)
   - [TomSecretSubscription](#tomsecretsubscription)
   - [TomSecretsRefresh](#tomsecretsrefresh)
   - [TomSecrets](#tomsecrets)
@@ -27,7 +30,8 @@ configuration a provider reads its own settings from. The guide is
 ## Overview
 
 Source: `lib/src/secrets.dart`, `lib/src/key_encryption_key.dart`,
-`lib/src/secrets_configuration.dart`, exported by `lib/tom_core_secrets.dart`.
+`lib/src/secrets_configuration.dart`, `lib/src/writable_secrets.dart`, exported
+by `lib/tom_core_secrets.dart`.
 
 `TomSecrets` resolves configuration values written as
 `secret:<provider>:<path>[#<field>]` through the `TomSecretsProvider` registered
@@ -36,7 +40,8 @@ configuration sources before it builds its configuration, and `substitute`
 puts each secret in place of its reference, so a secret has the precedence of
 the source it was written in. `TomSecretReference` parses a reference,
 `TomSecretPayload` is what a provider read, `TomMapSecretsProvider` answers
-from a map, `watch` / `refresh` / `startRefresh` carry rotation
+from a map (and can be written), `watch` / `refresh` / `startRefresh` carry
+rotation
 (`TomSecretSubscription`, `TomSecretsRefresh`), and every failure is a
 `TomSecretsException`.
 
@@ -54,7 +59,10 @@ TomException  (tom_core_kernel_base)
 
 TomSecrets  (abstract final)
 TomSecretsProvider  (abstract)
-    └── TomMapSecretsProvider  (implements)
+    └── TomWritableSecretsProvider  (abstract, implements)
+            └── TomMapSecretsProvider  (implements)
+TomSecretWritten
+TomSecretListing
 TomSecretReference
 TomSecretPayload
 TomSecretSubscription
@@ -217,14 +225,15 @@ abstract class TomSecretsProvider {
 ### TomMapSecretsProvider
 
 A provider over a map — for tests, and for local development where a
-deployment's secrets come from a file nobody commits.
+deployment's secrets come from a file nobody commits. Writable: it keeps
+labels per path and numbers versions from 1.
 
-- **Implements:** `TomSecretsProvider`
+- **Implements:** `TomWritableSecretsProvider`
 
 #### Constructors
 
 ```dart
-TomMapSecretsProvider(this.name, Map<String, Object> secrets)
+TomMapSecretsProvider(this.name, Map<String, Object> secrets, {this.writer = 'tom'})
 ```
 
 `secrets` is copied.
@@ -234,14 +243,45 @@ TomMapSecretsProvider(this.name, Map<String, Object> secrets)
 | Property | Type | Description |
 | -------- | ---- | ----------- |
 | `name` | `String` | The provider name references use. |
+| `writer` | `String` | Who it writes as. |
 | `secrets` | `Map<String, Object>` | The secrets, by path — a `String` or a map of members. Change them to simulate a rotation. |
+| `labels` | `Map<String, Map<String, String>>` | The labels of each written path. |
 
 #### Methods
 
 | Method | Signature | Description |
 | ------ | --------- | ----------- |
-| `fetch` | `Future<TomSecretPayload> fetch(TomSecretReference reference)` | The entry at the reference's path; `secrets.fetch.not_found` when there is none. |
+| `fetch` | `Future<TomSecretPayload> fetch(TomSecretReference reference)` | The entry at the reference's path, with its version once written; `secrets.fetch.not_found` when there is none. |
+| `putSecret` | `Future<TomSecretWritten> putSecret(String path, Object value, {Map<String, String> labels = const {}})` | Stores a `String` or `Map<String, String>`; the next version. |
+| `deleteSecret` | `Future<bool> deleteSecret(String path)` | Removes it; whether there was one. |
+| `listSecrets` | `Future<List<TomSecretListing>> listSecrets({Map<String, String> labels = const {}, String prefix = ''})` | By labels and prefix, sorted by path. |
 | `close` | `Future<void> close()` | Does nothing. |
+
+### TomWritableSecretsProvider
+
+A secret store that can be written — for synchronisation.
+
+- **Implements:** `TomSecretsProvider`
+
+| Member | Signature | Description |
+| ------ | --------- | ----------- |
+| `writerLabel` | `static const String writerLabel = 'tom-writer'` | The label every write carries. |
+| `writer` | `String get writer` | Who this provider writes as. |
+| `putSecret` | `Future<TomSecretWritten> putSecret(String path, Object value, {Map<String, String> labels = const {}})` | The new current version (a `String` or `Map<String, String>`), the secret created when there is none, its labels `labels` plus the writer's. |
+| `deleteSecret` | `Future<bool> deleteSecret(String path)` | Deletes it with every version; whether there was one. |
+| `listSecrets` | `Future<List<TomSecretListing>> listSecrets({Map<String, String> labels = const {}, String prefix = ''})` | The secrets whose labels hold every entry of `labels` and whose path starts with `prefix`. |
+
+Failures: `secrets.write.denied`, `.invalid`, `.unsupported`, `.not_found`,
+`.conflict`, `.failed`.
+
+### TomSecretWritten
+
+`const TomSecretWritten(String path, {String? version})` — what a write did.
+
+### TomSecretListing
+
+`const TomSecretListing({required String path, Map<String, String> labels = const {}, String? version, DateTime? updated})`
+— a secret as a listing answers it; `writer` is its `tom-writer` label.
 
 ### TomSecretSubscription
 
@@ -419,6 +459,11 @@ abstract interface class TomSecretsConfiguration {
 | `get` | `Object? get(String key)` | The value of `key`. Gate on `exists` first: what an unknown key answers is the implementation's (the server's answers the key itself, `from`'s `null`). |
 
 ## Global Functions and Constants
+
+| Function | Signature | Description |
+| -------- | --------- | ----------- |
+| `tomWriterLabels` | `Map<String, String> tomWriterLabels(Map<String, String> labels, String writer)` | `labels` with the writer label set to `writer`. |
+| `tomLabelsMatch` | `bool tomLabelsMatch(Map<String, String> labels, Map<String, String> wanted)` | Whether `labels` holds every entry of `wanted`. |
 
 | Typedef | Definition | Source |
 | ------- | ---------- | ------ |

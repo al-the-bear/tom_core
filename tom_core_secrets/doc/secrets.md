@@ -14,7 +14,10 @@ configuration uses it — sources, precedence, boot order — is
 | ---- | ---- | ------- |
 | `TomSecrets` | abstract final class | The registered providers and the secrets resolved through them: `load`, `resolve`, `current`, `substitute`; `refresh`, `watch` and `startRefresh` for rotation |
 | `TomSecretsProvider` | abstract class | A secret store, registered under the name references use |
-| `TomMapSecretsProvider` | class | A provider answering from a map — tests and local development |
+| `TomMapSecretsProvider` | class | A provider answering from a map — tests and local development; writable |
+| `TomWritableSecretsProvider` | abstract class | A store that can also be written: `putSecret`, `deleteSecret`, `listSecrets`, every write labelled with its `writer` |
+| `TomSecretWritten` · `TomSecretListing` | class | What a write did (path, version); a secret as a listing answers it (path, labels, version, updated, writer) |
+| `tomWriterLabels` · `tomLabelsMatch` | function | A write's labels with the writer's set; whether labels hold every wanted entry |
 | `TomSecretReference` | class | A parsed `secret:<provider>:<path>[#<field>]` reference |
 | `TomSecretPayload` | class | What a provider read: the whole secret at a path, or one field's value |
 | `TomSecretSubscription` | class | A watcher's registration, ended by `cancel` |
@@ -26,8 +29,9 @@ configuration uses it — sources, precedence, boot order — is
 | `TomSecretsConfiguration` | abstract interface class | The configuration a provider reads its own settings from |
 
 `tom_core_server` depends on this package and re-exports it. The stores are
-`tom_core_secrets_providers` (HashiCorp Vault, AWS Secrets Manager, Azure Key
-Vault, one library each) and the Tom Secrets Manager's `tom_secrets_provider`;
+`tom_core_secrets_providers` (HashiCorp Vault, AWS Secrets Manager and
+Parameter Store, Azure Key Vault, Google Cloud Secret Manager, Kubernetes
+Secrets, one library each) and the Tom Secrets Manager's `tom_secrets_provider`;
 both depend on this package, not on the server. This package depends on
 `tom_core_kernel_base` alone.
 
@@ -160,6 +164,36 @@ final config = TomSecretsConfiguration.from({
 print(config.get('secrets.vault.address')); // https://vault.internal:8200
 ```
 
+## Writing to a store
+
+A store that can be written implements `TomWritableSecretsProvider` beside
+`fetch` — for synchronisation: a secrets manager keeping chosen secrets in step
+with a cloud's store or a cluster's Secrets.
+
+```dart
+// Any writable store; the providers package's AWS, Azure, Google Cloud and
+// Kubernetes providers implement the same interface.
+final TomWritableSecretsProvider store =
+    TomMapSecretsProvider('memory', {}, writer: 'sync-node-a');
+final written = await store.putSecret('prod/db', {'user': 'billing', 'password': pw},
+    labels: {'app': 'billing'});
+final mine = await store.listSecrets(
+    labels: {TomWritableSecretsProvider.writerLabel: 'sync-node-a'});
+await store.deleteSecret('prod/old');
+```
+
+| Member | What it does |
+| ------ | ------------ |
+| `writer` | Who the provider writes as: every secret it writes carries the label `tom-writer` (`TomWritableSecretsProvider.writerLabel`) with it, whatever the labels given say. |
+| `putSecret(path, value, {labels})` | Stores `value` — a `String`, or a `Map<String, String>` of fields, kept as fields where the store has them and as JSON otherwise — as the new current version, creating the secret; its labels are set to `labels` plus the writer's. Answers `TomSecretWritten` (path, version). |
+| `deleteSecret(path)` | Deletes the secret with every version; answers whether there was one. |
+| `listSecrets({labels, prefix})` | The secrets whose labels hold every entry of `labels` and whose path starts with `prefix` — `{writerLabel: writer}` lists this writer's own — as `TomSecretListing`s (path, labels, version and updated where the store says). |
+
+A label the store's alphabet refuses (Google Cloud and Kubernetes have
+narrow ones) is refused before anything is sent. `TomMapSecretsProvider` is
+writable, numbering versions from 1 — the provider a test of a synchroniser
+writes to.
+
 ## Key-encryption keys
 
 `tom_core_server`'s field encryption keeps its data keys in the database, each
@@ -199,6 +233,12 @@ secret's value.
 | `secrets.field.missing` | `load`, `resolve` | The secret has no member of the field's name. |
 | `secrets.fetch.not_found` | a provider's `fetch` | The store holds nothing at the path. |
 | `secrets.fetch.failed` | a provider's `fetch`; `load`, `resolve` | Anything else a fetch fails with — a provider exception that is not a `TomSecretsException` is wrapped in this key, with the original as `rootException`. |
+| `secrets.write.invalid` | a writable provider's `putSecret` | A path, label or value the store does not take. |
+| `secrets.write.denied` | a writable provider | The store refused for want of permission. |
+| `secrets.write.unsupported` | a writable provider | This instance cannot write (a store read from mounted files). |
+| `secrets.write.not_found` | a writable provider | The secret vanished between two steps of a write. |
+| `secrets.write.conflict` | a writable provider | Another writer changed it at the same time, still after a retry. |
+| `secrets.write.failed` | a writable provider | Anything else: the store unreachable, an unexpected answer. |
 | `secrets.kek.kind_reserved` | `TomKeyEncryptionKeyKinds.register` | The kind is `aes` or empty. |
 
 A provider package adds its own `secrets.<store>.*` keys for its configuration
@@ -211,7 +251,9 @@ build.
 resolving and substituting references (one fetch per path, unknown providers and
 paths, a provider's own exception wrapped, unloaded references refused) and
 rotation (watchers, versions, fail-soft refresh, `startRefresh`).
-`test/key_encryption_key_test.dart` covers the kind registry and
+`test/writable_secrets_test.dart` covers the write side on the map provider
+(versions, the writer label, listing by labels and prefix, delete, an invalid
+value). `test/key_encryption_key_test.dart` covers the kind registry and
 `test/secrets_configuration_test.dart` the configuration interface.
 `example/secrets_example.dart` walks references, rotation, a provider of one's
 own, the configuration and a key kind in five checked steps;

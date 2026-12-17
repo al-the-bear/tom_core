@@ -59,6 +59,8 @@ import 'dart:convert';
 
 import 'package:tom_core_kernel_base/tom_core_kernel_base.dart';
 
+import 'writable_secrets.dart';
+
 /// A failure to read or resolve a secret, keyed `secrets.<area>.<condition>`.
 ///
 /// Never names a secret's value — only its reference. Raised at a server's
@@ -232,17 +234,31 @@ abstract class TomSecretsProvider {
 }
 
 /// A provider over a map — for tests, and for local development where a
-/// deployment's secrets come from a file nobody commits.
-class TomMapSecretsProvider implements TomSecretsProvider {
-  /// A provider named [name] answering from [secrets], by path.
-  TomMapSecretsProvider(this.name, Map<String, Object> secrets)
-    : secrets = Map.of(secrets);
+/// deployment's secrets come from a file nobody commits. It can be written
+/// too ([TomWritableSecretsProvider]), keeping labels per path and numbering
+/// versions from 1.
+class TomMapSecretsProvider implements TomWritableSecretsProvider {
+  /// A provider named [name] answering from [secrets], by path, writing as
+  /// [writer].
+  TomMapSecretsProvider(
+    this.name,
+    Map<String, Object> secrets, {
+    this.writer = 'tom',
+  }) : secrets = Map.of(secrets);
 
   @override
   final String name;
 
+  @override
+  final String writer;
+
   /// The secrets, by path; change them to simulate a rotation.
   final Map<String, Object> secrets;
+
+  /// The labels of each written path.
+  final Map<String, Map<String, String>> labels = {};
+
+  final Map<String, int> _versions = {};
 
   @override
   Future<TomSecretPayload> fetch(TomSecretReference reference) async {
@@ -255,8 +271,50 @@ class TomMapSecretsProvider implements TomSecretsProvider {
         parameters: {'provider': name, 'path': path},
       );
     }
-    return TomSecretPayload(data);
+    final version = _versions[path];
+    return TomSecretPayload(data, version: version == null ? null : '$version');
   }
+
+  @override
+  Future<TomSecretWritten> putSecret(
+    String path,
+    Object value, {
+    Map<String, String> labels = const {},
+  }) async {
+    if (value is! String && value is! Map<String, String>) {
+      throw TomSecretsException(
+        'secrets.write.invalid',
+        'A secret value is a String or a Map<String, String>.',
+        parameters: {'provider': name, 'path': path},
+      );
+    }
+    secrets[path] = value is Map ? Map.of(value) : value;
+    this.labels[path] = tomWriterLabels(labels, writer);
+    final version = _versions[path] = (_versions[path] ?? 0) + 1;
+    return TomSecretWritten(path, version: '$version');
+  }
+
+  @override
+  Future<bool> deleteSecret(String path) async {
+    labels.remove(path);
+    _versions.remove(path);
+    return secrets.remove(path) != null;
+  }
+
+  @override
+  Future<List<TomSecretListing>> listSecrets({
+    Map<String, String> labels = const {},
+    String prefix = '',
+  }) async => [
+    for (final path in secrets.keys.toList()..sort())
+      if (path.startsWith(prefix) &&
+          tomLabelsMatch(this.labels[path] ?? const {}, labels))
+        TomSecretListing(
+          path: path,
+          labels: this.labels[path] ?? const {},
+          version: _versions[path] == null ? null : '${_versions[path]}',
+        ),
+  ];
 
   @override
   Future<void> close() async {}

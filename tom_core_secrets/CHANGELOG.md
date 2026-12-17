@@ -1,3 +1,18 @@
+# Changelog
+
+## 1.1.0
+
+### Added
+
+- **Writing to a store** (`writable_secrets.dart`):
+  `TomWritableSecretsProvider` — `putSecret` (a `String` or
+  `Map<String, String>` as the new version, with labels), `deleteSecret`,
+  `listSecrets` by labels and prefix — every write labelled with its `writer`
+  (`tom-writer`); `TomSecretWritten`, `TomSecretListing`, `tomWriterLabels`,
+  `tomLabelsMatch`; failures `secrets.write.denied`, `.invalid`,
+  `.unsupported`, `.not_found`, `.conflict`, `.failed`.
+- `TomMapSecretsProvider` is writable (`writer`, `labels`, versions from 1).
+
 ## 1.0.0
 
 ### Changed

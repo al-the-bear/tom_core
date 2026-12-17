@@ -11,12 +11,16 @@
 ///   package registers.
 /// - `TomSecretsConfiguration` — the configuration a provider reads its own
 ///   settings from.
+/// - `TomWritableSecretsProvider` — a store that can also be written (put a
+///   version, delete, list by labels), every write labelled with its writer;
+///   for synchronising secrets into a cloud's store or a cluster.
 ///
 /// `tom_core_server` depends on this package and re-exports it. The stores are
-/// `tom_core_secrets_providers` (Vault, AWS, Azure) and the Tom Secrets
+/// `tom_core_secrets_providers` (Vault, AWS, Azure, GCP, Kubernetes) and the Tom Secrets
 /// Manager's `tom_secrets_provider`.
 library;
 
 export 'src/key_encryption_key.dart';
 export 'src/secrets.dart';
 export 'src/secrets_configuration.dart';
+export 'src/writable_secrets.dart';

@@ -22,7 +22,11 @@ declarations are omitted.
 | ---- | ---- | ----------- |
 | `TomSecrets` | abstract final class | The registered secrets providers and the secrets resolved through them: load, substitute, refresh, watch. |
 | `TomSecretsProvider` | abstract class | A secret store, registered under the name `secret:<provider>:…` references use. |
-| `TomMapSecretsProvider` | class | A provider answering from a map, for tests and local development. |
+| `TomMapSecretsProvider` | class | A provider answering from a map, for tests and local development; writable. |
+| `TomWritableSecretsProvider` | abstract class | A store that can also be written: put, delete, list by labels; every write labelled with its writer. |
+| `TomSecretWritten` | class | What a write did: path and version. |
+| `TomSecretListing` | class | A secret as a listing answers it: path, labels, version, updated. |
+| `tomWriterLabels` · `tomLabelsMatch` | function | A write's labels with the writer's; whether labels hold every wanted entry. |
 | `TomSecretReference` | class | A parsed `secret:<provider>:<path>[#<field>]` reference. |
 | `TomSecretPayload` | class | What a provider read for one path. |
 | `TomSecretSubscription` | class | A watcher's registration, ended by `cancel`. |
