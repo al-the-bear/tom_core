@@ -164,7 +164,7 @@ entity's file columns — and reports a `TomBlobOrphanSweepReport`.
 
 ## Class Hierarchy
 
-```
+```text
 TomServerException  (little_things)
     ├── TomAnnotationAnalyzerException
     ├── TomAnnotationAnalyzerSyntaxException
@@ -261,7 +261,7 @@ TomDartType(Type type)
 ##### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `type` | `Type` | The wrapped Dart type. |
 
 #### TomDbTable
@@ -282,7 +282,7 @@ const TomDbTable({
 ##### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `datasource` | `String` | The registered data source that holds this table. |
 | `table` | `String` | The table name. |
 | `schema` | `String?` | The schema the table belongs to, if any. |
@@ -320,7 +320,7 @@ const TomDbColumn({
 ##### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `columnName` | `String?` | The column name; defaults to the field name when `null`. |
 | `isReadOnly` | `bool` | Whether the column is excluded from inserts and updates. |
 | `noLoad` | `bool` | Whether the column is excluded from selects. |
@@ -400,7 +400,7 @@ application treats as equal index equally.
 ##### Enum Values
 
 | Value | Meaning |
-| ----- | ------- |
+| --- | --- |
 | `exact` | The value as it is. |
 | `trim` | Leading and trailing whitespace removed. |
 | `trimLowercase` | Trimmed and lower-cased — an e-mail address, a user name. The default. |
@@ -424,7 +424,7 @@ const TomBlindIndex(String field, {TomBlindIndexNormalization normalization = To
 ##### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `field` | `String` | The declared name of the `TomEncrypted` field this column indexes. |
 | `normalization` | `TomBlindIndexNormalization` | How the plaintext is normalised before it is indexed. |
 
@@ -457,14 +457,14 @@ resolver would deny itself its own input.
 ##### Static Constants
 
 | Constant | Type | Value | Description |
-| -------- | ---- | ----- | ----------- |
+| --- | --- | --- | --- |
 | `resourceScope` | `String` | `'resource'` | The scope kind resolving a principal's granted resource keys — direct ownership grants folded with the delegations active right now (C-5 ∪ C-6). |
 | `noScope` | `String` | `''` | The sentinel `scope` of `TomDbScope.unscoped()`. |
 
 ##### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `field` | `String` | The entity field whose value is matched against the principal's allowed scope values. |
 | `scope` | `String` | The scope kind — a key into `TomDataScopeRegistry` selecting the resolver (default `'owner'`). |
 | `isOptOut` | `bool` | *(getter)* Whether this is the explicit opt-out (`scope == noScope`) rather than a scope declaration. `findDataScope` returns `null` for such an annotation. |
@@ -502,7 +502,7 @@ const TomTenantTable({String field = 'tenantId'})
 ##### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `field` | `String` | The entity field holding the row's tenant id (default `'tenantId'`). |
 
 #### TomReference&lt;TARGET, K, REPO&gt;
@@ -530,7 +530,7 @@ const TomReference({
 ##### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `targetEntity` | `Type` | The referenced entity type. |
 | `repositoryType` | `Type` | The repository type that loads `targetEntity`. |
 | `joinEntity` | `Type` | The entity that models the join. |
@@ -543,7 +543,7 @@ const TomReference({
 ##### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `getReferencedType` | `Type getReferencedType()` | The referenced entity type (`targetEntity`). |
 | `getRepositoryType` | `Type getRepositoryType()` | The repository type that loads the referenced entity. |
 | `getKeyType` | `Type getKeyType()` | The key type linking the two sides. |
@@ -596,7 +596,7 @@ editing its metadata in place.
 ##### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `tableType` | `Type` | The entity type that owns this field. |
 | `table` | `TomDbTable` | The table the owning entity maps to. |
 | `column` | `TomDbColumn?` | The field's column mapping, if annotated. |
@@ -615,7 +615,7 @@ editing its metadata in place.
 ##### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `getDatabaseType` | `Type getDatabaseType()` | The owning entity type (`tableType`). |
 | `getQueryFieldName` | `String getQueryFieldName()` | The column name to use in a query: annotated `columnName` when present, else `declaredName`. |
 | `getVariableValue` | `Object? getVariableValue(Object instance)` | Reads this field's value from `instance` via reflection. |
@@ -640,7 +640,7 @@ TomCompositeKey(Map<String, Object?> values)
 ##### Properties and Methods
 
 | Member | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `values` | `final Map<String, Object?> values` | The key's values, keyed by entity field name; unmodifiable. |
 | `fields` | `Iterable<String> get fields` | The field names this key carries. |
 | `operator []` | `Object? operator [](String field)` | The value of `field`, or `null` when the key does not carry it. |
@@ -660,7 +660,7 @@ TomCountResult()
 ##### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `count` | `int` | The row count returned by the query. |
 
 #### TomRepository&lt;T, K&gt;
@@ -673,7 +673,7 @@ Data's `CrudRepository`.
 ##### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `delete` | `Future<void> delete(T entity)` | Deletes `entity` by its primary key. The one delete that returns nothing: it addresses a row the caller already holds, so the count could only be `1` or `0`. An entity that was never persisted addresses no row and raises `crud_repository.delete.unsaved_entity`. For a `@TomVersion` entity it deletes only at the version `entity` carries, and raises `TomOptimisticLockException` (`crud_repository.delete.version_conflict`) when the row has moved or is gone. |
 | `deleteAllById` | `Future<int> deleteAllById(Iterable<K> ids)` | Deletes every entity whose id is in `ids` and returns how many rows were deleted — which can be lower than `ids.length` when an id names no row, or one outside the principal's data scope. |
 | `deleteById` | `Future<int> deleteById(K id)` | Deletes the entity with the given `id` and returns how many rows were deleted: `1`, or `0` when no row matched. |
@@ -714,7 +714,7 @@ TomSqlDatasourceRepository([List<Type>? queryTypes, Type? resultType])
 ##### Static Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `isUnsavedKey` | `static bool isUnsavedKey(Object? primaryKey)` | Whether `primaryKey` marks a not-yet-persisted entity (`null`, a negative sentinel, or a `TomCompositeKey` with a `null` field). For a single key, `save` then inserts; a complete composite key is looked up instead. |
 | `readPrimaryKey` | `static K2? readPrimaryKey<K2>(Object? raw)` | Reads an entity's primary-key value as a nullable `K2`. |
 | `buildInsertStatement` | `static (String, List<String>) buildInsertStatement(String table, List<TomColumnInformation> columns)` | Builds the `INSERT` SQL and its ordered bind-parameter names. |
@@ -723,7 +723,7 @@ TomSqlDatasourceRepository([List<Type>? queryTypes, Type? resultType])
 ##### Static Constants
 
 | Constant | Type | Value | Description |
-| -------- | ---- | ----- | ----------- |
+| --- | --- | --- | --- |
 | `tenantParameterPrefix` | `String` | `'__tomtenant_'` | The parameter prefix of the tenant-table predicate, apart from the data scope's, so the two bind in one statement; a subquery over tenant tables binds `<prefix>0` too. |
 | `tenantSystemTransactionKey` | `String` | `'crud_repository.transaction.tenant_and_system_one_phase'` | The key of the refusal raised when one transaction would hold a tenant table and a system table on two data sources of which one commits in a single phase, the tenant's not reaching the system's. |
 | `literalOnTenantConnectionKey` | `String` | `'crud_repository.transaction.literal_on_tenant_connection'` | The key of the refusal raised when a raw statement (`executeQueryString`) would run for a system table that the transaction already runs on a tenant's connection, where its text — which the repository cannot qualify — would name the tenant's schema. |
@@ -734,7 +734,7 @@ TomSqlDatasourceRepository([List<Type>? queryTypes, Type? resultType])
 ##### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `primaryKeyColumns` | `List<TomColumnInformation>` | Resolved metadata for the primary-key columns, in `primaryKeyFields` order. |
 | `hasCompositeKey` | `bool` | *(getter)* Whether the key spans more than one field, making `K` a `TomCompositeKey`. |
 | `isTenantTable` | `bool` | Whether the entity is a tenant table (`@TomTenantTable`) rather than a system table (late final). |
@@ -754,7 +754,7 @@ Overrides every method of `TomRepository<T, K>` (see above), applying C-3 row
 scoping and C-4 column masking/enforcement on the SQL data source.
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `keyOf` | `Object? keyOf(T entity)` | The primary-key value of `entity`: the key field's value, or a `TomCompositeKey` of every key field's. |
 | `restoreById` | `Future<int> restoreById(K id)` | Clears the deletion time of the soft-deleted row `id`; answers `1`, or `0` when the row is not deleted or not there. Writes a `restore` history row and a `restored` change event. Refused (`crud_repository.soft_delete.not_soft_delete`) for an entity whose deletes are hard. |
 | `purgeById` | `Future<int> purgeById(K id)` | Deletes the row `id` for good, soft-deleted or not — a hard `DELETE` with the file cascade, the delete hooks, history and change event. Refused (`crud_repository.soft_delete.not_soft_delete`) for an entity whose deletes are hard. |
@@ -797,7 +797,7 @@ MariadbRepository([List<Type>? queryTypes, Type? resultType])
 ##### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `sqlDialect` | `TomStandardSqlDialect` | *(getter, override)* The MariaDB SQL dialect used to render queries. |
 
 ### File References
@@ -837,7 +837,7 @@ const TomFileReference({
 ##### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `store` | `String?` | The named blob store to use, or `null` for the default store — so a deployment with one place to put files configures nothing per column. |
 | `keyPrefix` | `String` | The prefix generated keys are placed under, e.g. `invoices`. Must satisfy `TomBlobStore.isValidKeyPrefix`; because a `const` constructor cannot refuse a value, the check happens where the key is minted. |
 | `cascadeDelete` | `bool` | Whether deleting (or clearing) the owning row deletes the blob. Set `false` for a key the application shares between rows or manages itself. |
@@ -852,7 +852,7 @@ members are static; the class is not constructible.
 ##### Static Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `storeFor` | `static TomBlobStore storeFor(TomFileReference reference)` | The blob store `reference` names, or the default store when it names none. Resolved per call rather than cached on the column metadata: the registry is populated at start-up and replaced wholesale by a test, and a column that captured a store at first use would keep serving the previous test's. |
 | `generate` | `static String generate(TomFileReference reference, {String? fileName, DateTime? now})` | Mints a fresh key, shaped `<keyPrefix>/<yyyy>/<mm>/<uuid><.ext>`. `now` is injectable so a test can assert the exact partition. |
 | `extensionOf` | `static String extensionOf(String? fileName)` | The lower-cased extension of `fileName` including the dot (`.pdf`), or the empty string when there is none worth carrying. |
@@ -890,7 +890,7 @@ persistence stack.
 ##### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `findById` | `Future<T?> findById(K id)` | Loads the entity with the given `id`, or `null` if absent (or not visible to the current principal under the entity's row scope). |
 | `saveFile` | `Future<T> saveFile(T entity, String fieldName, Stream<List<int>> bytes, {String? mediaType, String? fileName})` | Uploads `bytes` into the file column `fieldName` of `entity` and saves the row, returning the stored entity. |
 | `openFile` | `Stream<List<int>> openFile(K id, String fieldName, {TomBlobRange? range})` | Streams the file held by the file column `fieldName` of row `id`, or `range` of it. The range is passed to the store, which serves it natively where the backend can seek; both authorization gates run first and unchanged, since a range is a narrower read of the same bytes and never a way to reach bytes a whole read would refuse. |
@@ -908,7 +908,7 @@ return the matching SQL-typed operator.
 ##### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `isNull` | `TomOperator<TomDbBool> isNull<T>(TomOperator<T> what)` | `<what> IS NULL`. |
 | `isNotNull` | `TomOperator<TomDbBool> isNotNull<T>(TomOperator<T> what)` | `<what> IS NOT NULL`. |
 | `exists` | `TomOperator<TomDbBool> exists(TomSubquery subquery)` | `EXISTS (<subquery>)`. |
@@ -955,7 +955,7 @@ composes with the predicate builders above: `gt(countAll('n'), intOp(3))` is the
 aggregate is projected under.
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `countAll` | `CountAll countAll(String alias)` | `COUNT(*) AS <alias>` — the number of rows in each group. |
 | `countOf` | `Count<T> countOf<T>(TomOperator<T> value, String alias, {bool distinct = false})` | `COUNT([DISTINCT] <value>) AS <alias>` — the non-null values in each group. Named `countOf`, not `count`, because repositories mix this builder in beside `TomRepository.count()`. |
 | `sum` | `Sum<T> sum<T>(TomOperator<T> value, String alias, {bool distinct = false})` | `SUM(<value>) AS <alias>`, always a `double`. |
@@ -996,13 +996,13 @@ TomQuerySentenceCompiler(List<Type> types)
 ##### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `compileQuerySentence` | `TomQuery compileQuerySentence(String qs)` | Parses query sentence `qs` into a `TomSelect`, `TomCount`, `TomDelete` or `TomGroupedSelect`. Throws `TomQuerySyntaxException` for a malformed sentence. |
 
 ##### Static Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `comparable` | `static TomColumnInformation comparable(TomColumnInformation column, String statement)` | `column`, unless it is `@TomEncrypted`: then throws `TomQuerySyntaxException` `query_sentence_compiler.encrypted_column` naming `statement`. Called for every condition operand, group key, aggregate and sort term. |
 
 The kind is the first word: `find` / `count` / `delete` / `group`. The `group`
@@ -1062,7 +1062,7 @@ TomSubquery(List<Type> types, {TomOperator<TomDbBool>? where, TomOperator<Object
 ##### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `types` | `List<Type>` | The entity types read (final). |
 | `where` | `TomOperator<TomDbBool>?` | The predicate over their rows, or `null` for all of them (final). |
 | `projection` | `TomOperator<Object?>?` | The selected column, or `null` for `1` (final). |
@@ -1070,7 +1070,7 @@ TomSubquery(List<Type> types, {TomOperator<TomDbBool>? where, TomOperator<Object
 ##### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `generate` | `SqlString generate(TomStandardSqlDialect t)` | The subquery's SQL, through the dialect's `subquery`. |
 | `getParameters` | `List<String> getParameters(TomStandardSqlDialect t)` | Its parameters in the order their placeholders appear: the projection's, the `where`'s, then the tenant predicate's. |
 | `toString` | `String toString()` | `TomSubquery(<types>, <where>)`. |
@@ -1094,13 +1094,13 @@ TomExists(TomSubquery subquery)
 ##### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `subquery` | `TomSubquery` | The subquery (final). |
 
 ##### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `generate` | `SqlString generate(TomStandardSqlDialect t)` | `EXISTS (<subquery>)`, through the dialect's `exists`. |
 | `getParameters` | `List<String> getParameters(TomStandardSqlDialect t)` | The subquery's parameters. |
 | `getFields` | `Set<String> getFields(TomStandardSqlDialect t)` | Always empty. |
@@ -1122,7 +1122,7 @@ TomInSubquery(TomOperator<T> operand, TomSubquery subquery)
 ##### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `operand` | `TomOperator<T>` | The value tested (final). |
 | `subquery` | `TomSubquery` | The subquery; its projection is the column compared (final). |
 | `children` | `List<TomOperator>` | *(getter)* `[operand]`. |
@@ -1130,7 +1130,7 @@ TomInSubquery(TomOperator<T> operand, TomSubquery subquery)
 ##### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `generate` | `SqlString generate(TomStandardSqlDialect t)` | `<operand> IN (<subquery>)`, through the dialect's `inSubquery`. |
 | `getParameters` | `List<String> getParameters(TomStandardSqlDialect t)` | The operand's parameters, then the subquery's. |
 | `getFields` | `Set<String> getFields(TomStandardSqlDialect t)` | The operand's fields. |
@@ -1147,14 +1147,14 @@ term's direction.
 ##### Enum Values
 
 | Value | `sqlKeyword` | Meaning |
-| ----- | ------------ | ------- |
+| --- | --- | --- |
 | `ascending` | `ASC` | Smallest value first. |
 | `descending` | `DESC` | Largest value first. |
 
 ##### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `sqlKeyword` | `String` | *(getter)* The SQL keyword for this direction — the column above. It is the only rendering of the enum, so a dialect never spells `ASC`/`DESC` itself. |
 
 #### TomSortField
@@ -1175,7 +1175,7 @@ const TomSortField.desc(String field)
 ##### Properties and Methods
 
 | Member | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `field` | `String` | The field name, or — once resolved — the column expression to sort on. |
 | `direction` | `TomSortDirection` | The direction `field` orders in. |
 | `isAscending` | `bool` | *(getter)* Whether this term orders ascending. |
@@ -1205,7 +1205,7 @@ a `limit` — MariaDB's grammar is `LIMIT n [OFFSET m]`, so there is no bare
 ##### Properties and Methods
 
 | Member | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `offset` | `int` | Rows to skip before the first returned row. |
 | `limit` | `int` | The maximum number of rows to return; `0` means unbounded. |
 | `sort` | `List<TomSortField>` | The ordering the window is cut from, outermost term first. |
@@ -1246,14 +1246,14 @@ TomUnaryOperator(T operant1)
 ##### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `operant1` | `T` | The single operand. |
 | `children` | `List<TomOperator>` | *(getter)* *(override)* `operant1`'s operand children — the operands that are themselves operators, which `getParameters` and `getFields` recurse over. A plain value contributes none. |
 
 ##### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `getParameters` | `List<String> getParameters(TomStandardSqlDialect t)` | *(override)* The bound parameter names contributed by the operand. |
 | `getFields` | `Set<String> getFields(TomStandardSqlDialect t)` | *(override)* The columns referenced by the operand. |
 | `analyze` | `String analyze(int l)` | *(override)* A debug rendering of the operator tree. |
@@ -1275,7 +1275,7 @@ TomBinaryOperator(T1 operant1, T2 operant2)
 ##### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `operant1` | `T1` | The left operand. |
 | `operant2` | `T2` | The right operand. |
 | `children` | `List<TomOperator>` | *(getter)* *(override)* Both operands' operator children, left before right, which `getParameters` and `getFields` recurse over in that order. |
@@ -1283,7 +1283,7 @@ TomBinaryOperator(T1 operant1, T2 operant2)
 ##### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `getParameters` | `List<String> getParameters(TomStandardSqlDialect t)` | *(override)* The bound parameter names contributed by both operands. |
 | `getFields` | `Set<String> getFields(TomStandardSqlDialect t)` | *(override)* The columns referenced by both operands. |
 | `analyze` | `String analyze(int l)` | *(override)* A debug rendering of the operator tree. |
@@ -1304,13 +1304,13 @@ Parameter(String name)
 ##### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `name` | `String` | The parameter name (without the leading `:`). |
 
 ##### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `generate` | `SqlString generate(TomStandardSqlDialect t)` | *(override)* Renders the placeholder. |
 | `getParameters` | `List<String> getParameters(TomStandardSqlDialect t)` | *(override)* `[name]`. |
 | `getFields` | `Set<String> getFields(TomStandardSqlDialect t)` | *(override)* The empty set (references no columns). |
@@ -1333,14 +1333,14 @@ DbCol(Type tableType, String operant1, TomColumnInformation columnInformation)
 ##### Properties (DbCol)
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `columnInformation` | `TomColumnInformation` | The resolved metadata for the referenced column. |
 | `tableType` | `Type` | The entity type that owns the column. |
 
 ##### Concrete column references
 
 | Class | Extends | Renders |
-| ----- | ------- | ------- |
+| --- | --- | --- |
 | `IntCol` | `DbCol<TomDbInt>` | An `int` column reference. |
 | `StringCol` | `DbCol<TomDbString>` | A `String` column reference. |
 | `DoubleCol` | `DbCol<TomDbDouble>` | A `double` column reference. |
@@ -1356,7 +1356,7 @@ Each takes the constructor `(Type tableType, String operant1, TomColumnInformati
 Each literal wraps a Dart value and renders it through the dialect.
 
 | Class | Extends | Constructor | Renders |
-| ----- | ------- | ----------- | ------- |
+| --- | --- | --- | --- |
 | `StringLiteral` | `TomUnaryOperator<String, TomDbString>` | `StringLiteral(String operant1)` | A single-quoted string literal. |
 | `IntegerLiteral` | `TomUnaryOperator<int, TomDbInt>` | `IntegerLiteral(int operant1)` | An integer literal. |
 | `DoubleLiteral` | `TomUnaryOperator<double, TomDbDouble>` | `DoubleLiteral(double operant1)` | A double literal. |
@@ -1371,7 +1371,7 @@ Each literal wraps a Dart value and renders it through the dialect.
 Each overrides `generate` to render its SQL.
 
 | Class | Extends | Constructor | Renders |
-| ----- | ------- | ----------- | ------- |
+| --- | --- | --- | --- |
 | `Not` | `TomUnaryOperator<TomOperator<TomDbBool>, TomDbBool>` | `Not(TomOperator<TomDbBool> operant1)` | `NOT <operand>`. |
 | `IsNull<T>` | `TomUnaryOperator<TomOperator<T>, TomDbBool>` | `IsNull(TomOperator<T> operant1)` | `<operand> IS NULL`. |
 | `IsNotNull<T>` | `TomUnaryOperator<TomOperator<T>, TomDbBool>` | `IsNotNull(TomOperator<T> operant1)` | `<operand> IS NOT NULL`. |
@@ -1429,7 +1429,7 @@ the one injection surface a grouped query adds.
 ##### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `function` | `TomAggregateFunction` | The SQL function this node renders. |
 | `operand` | `TomOperator?` | The expression being aggregated; `null` for the argument-less `COUNT(*)`. |
 | `distinct` | `bool` | Whether to aggregate over distinct operand values. |
@@ -1440,7 +1440,7 @@ the one injection surface a grouped query adds.
 ##### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `generate` | `SqlString generate(TomStandardSqlDialect t)` | *(override)* Renders the call via the dialect's `aggregate` fragment. |
 | `generateProjection` | `SqlString generateProjection(TomStandardSqlDialect t)` | The projected form, `<function>(<operand>) AS <alias>`. |
 | `read` | `V? read(TomGroupedRow row)` | This aggregate's value in `row`, typed as `V`, or `null` when the group produced no value (an aggregate over an all-null column). |
@@ -1448,7 +1448,7 @@ the one injection surface a grouped query adds.
 #### The aggregate nodes
 
 | Class | Extends | Constructor | Renders / value type |
-| ----- | ------- | ----------- | -------------------- |
+| --- | --- | --- | --- |
 | `CountAll` | `TomAggregate<TomDbInt, int>` | `CountAll(String alias)` | `COUNT(*)` — the number of rows in the group, including rows whose columns are `NULL`. |
 | `Count<T>` | `TomAggregate<TomDbInt, int>` | `Count(TomOperator<T> value, String alias, {bool distinct = false})` | `COUNT([DISTINCT] v)` — the number of non-null values. |
 | `Sum<T>` | `TomAggregate<TomDbDouble, double>` | `Sum(TomOperator<T> value, String alias, {bool distinct = false})` | `SUM(v)`, always a `double`. |
@@ -1500,7 +1500,7 @@ when a sort term is not a projection alias.
 ##### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `groupBy` | `List<DbCol>` | The key columns. May be empty, which aggregates the whole filtered set into exactly one row. |
 | `aggregates` | `List<TomAggregate>` | The projected aggregates; at least one is required. |
 | `having` | `TomOperator<TomDbBool>?` | The group predicate, evaluated after aggregation. |
@@ -1511,7 +1511,7 @@ when a sort term is not a projection alias.
 ##### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `generateQuery` | `String generateQuery(TomStandardSqlDialect t)` | *(override)* Renders the full statement. Rejects a `HAVING` on a bare column that is neither a group key nor inside an aggregate (`grouped_query.select.having_on_ungrouped_field`) — such a predicate has many values per group and databases differ on whether they refuse it or silently pick a row. |
 | `getParameters` | `List<String> getParameters(TomStandardSqlDialect t)` | *(override)* Parameters in statement-text order — projection, `WHERE`, then `HAVING`. The order is load-bearing: placeholders bind positionally. |
 | `columnsOf` | `static Set<TomColumnInformation> columnsOf(TomOperator node)` | Every `DbCol` reachable from `node`, descending through aggregates. |
@@ -1538,13 +1538,13 @@ TomGroupedRow(Map<String, Object?> values)
 ##### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `values` | `Map<String, Object?>` | Every value in the row, keyed by its projection alias (unmodifiable). |
 
 ##### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `has` | `bool has(String alias)` | Whether the row carries a value (possibly `null`) under `alias`. |
 | `value` | `Object? value(String alias)` | The raw value. Throws `TomQuerySyntaxException` (`grouped_query.row.unknown_alias`) when the row has no such alias. |
 | `intValue` | `int? intValue(String alias)` | The value as an `int`. |
@@ -1581,7 +1581,7 @@ const TomColumnWriteDecision(List<C> writable, List<C> preserved)
 ##### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `writable` | `List<C>` | Columns the caller may write — their incoming value is persisted. |
 | `preserved` | `List<C>` | Columns the caller may not write — the baseline value is persisted instead. |
 
@@ -1593,7 +1593,7 @@ reflection-backed read-mask. All members are static.
 ##### Static Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `stateForKey` | `static TomAuthState stateForKey(String? authKey, {TomColumnAuthResolver? resolver})` | The `TomAuthState` the principal holds on the column identified by `authKey`, or `full` when `authKey` is `null` or the database tier is off (`TomResourceKeyProtection.globalSettingUseAutomaticDatabaseProtection`). Without a `resolver` it grades through `TomResourceKeyProtection.automaticState` — the installed adapter's grade met with the request principal's resource-key grade. |
 | `maskedColumns` | `static List<C> maskedColumns<C>({required Iterable<C> columns, required String? Function(C) keyOf, TomColumnAuthResolver? resolver})` | The subset of `columns` the principal may not see (grade lacks `showsContent`). |
 | `decideWrites` | `static TomColumnWriteDecision<C> decideWrites<C>({required Iterable<C> columns, required String? Function(C) gradeOf, required bool Function(C) changed, required Never Function(C column, String authKey, TomAuthState grade) onForbidden, TomColumnAuthResolver? resolver})` | Partitions `columns` into writable vs preserved, rejecting an unauthorized visible change. |
@@ -1611,7 +1611,7 @@ exactly one row and are already asynchronous. All members are static.
 ##### Static Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `register` | `static void register(String authKey, TomRowColumnAuthResolver resolver)` | Registers (or replaces) the per-row grade source for `authKey`. |
 | `isRegistered` | `static bool isRegistered(String? authKey)` | Whether `authKey` has a per-row resolver — the read mask skips such columns. |
 | `resolve` | `static Future<TomAuthState?> resolve(String? authKey, Object? rowId)` | The per-row grade, or `null` when the column is unrestricted or has no resolver; `full`, without consulting the resolver, while the database tier is off. |
@@ -1635,7 +1635,7 @@ one.
 ##### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `readableResourceKeys` | `Future<List<Object?>> readableResourceKeys(TomPrincipal? principal)` | The resource keys `principal` may **read** — grade `read` or `full`. |
 | `writableResourceKeys` | `Future<List<Object?>> writableResourceKeys(TomPrincipal? principal)` | The resource keys `principal` may **write** — grade `full` only, so a `read` grant admits a row to queries but rejects every write to it. |
 
@@ -1657,7 +1657,7 @@ principal *modify*" — a kind with no write resolver writes exactly what it rea
 ##### Static Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `register` | `static void register(String scope, TomDataScopeResolver resolver, {TomDataScopeResolver? write})` | Registers (or replaces) the synchronous resolver for scope kind `scope`, optionally with a narrower `write` resolver naming the values the principal may modify. |
 | `registerAsync` | `static void registerAsync(String scope, TomAsyncDataScopeResolver resolver, {TomAsyncDataScopeResolver? write})` | Registers (or replaces) the asynchronous (union/OR) resolver for `scope`, optionally with a narrower `write` resolver. |
 | `resolverFor` | `static TomDataScopeResolver? resolverFor(String scope)` | The synchronous resolver for `scope`, or `null`. |
@@ -1670,7 +1670,7 @@ principal *modify*" — a kind with no write resolver writes exactly what it rea
 ##### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `resourceScopeSource` | `TomResourceScopeSource?` | *(static)* The installed grant source backing the built-in `resource` scope kind, or `null` while none is installed — in which case the scope denies every row. Installed by `TomResourceDataScope.install` from the authorization layer. |
 
 #### TomDataScopePredicate
@@ -1687,7 +1687,7 @@ TomDataScopePredicate(TomOperator<TomDbBool> predicate, Map<String, Object?> par
 ##### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `predicate` | `TomOperator<TomDbBool>` | The predicate (`<field> IN (…)` or a `FALSE` deny literal). |
 | `parameters` | `Map<String, Object?>` | The bind values for the predicate's parameters, keyed by placeholder name. |
 
@@ -1711,7 +1711,7 @@ static.
 ##### Static Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `runUnscoped` | `static Future<T> runUnscoped<T>(Future<T> Function() body)` | Runs `body` with row-scope resolution suppressed (the guard against resolver recursion). |
 | `build` | `static TomDataScopePredicate? build(TomQueryBuilder builder, TomDbScope scope, TomColumnInformation col, TomPrincipal? principal)` | Builds the scope predicate for a synchronous scope; `null` when the resolver opts out. |
 | `buildAsync` | `static Future<TomDataScopePredicate?> buildAsync(TomQueryBuilder builder, TomDbScope scope, TomColumnInformation col, TomPrincipal? principal)` | Builds the union scope predicate for an async scope. |
@@ -1726,7 +1726,7 @@ static.
 ##### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `parameterPrefix` | `static const String` | The prefix of the generated scope parameter names (`__tomscope_`). |
 | `isBypassed` | `static bool` | *(getter)* Whether the current zone suppresses row-scope resolution. |
 
@@ -1746,7 +1746,7 @@ scoping the default rather than an annotation anyone has to remember — see
 ##### Static Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `analysePersistentType` | `static TomTypePersistenceInfo analysePersistentType(Type T)` | Resolves the full persistence metadata (table + columns) for entity `T`. Throws `TomAnnotationAnalyzerException` when the type is not reflectable or has no `@TomDbTable`, and lets its lookups' `TomAnnotationAnalyzerSyntaxException` through unchanged. |
 | `findMirror` | `static ClassMirror? findMirror(Type dbType)` | The cached/looked-up `ClassMirror` for `dbType`, or `null` when — and only when — `dbType` is not registered with `tomReflector`. Every other reflection failure is thrown as `TomAnnotationAnalyzerException`; see *Reflection failures*. |
 | `findTable` | `static TomDbTable? findTable(Type dbType)` | The `@TomDbTable` annotation on `dbType`, or `null` if absent. |
@@ -1772,7 +1772,7 @@ scoping the default rather than an annotation anyone has to remember — see
 ##### Static Constants
 
 | Constant | Type | Value | Description |
-| -------- | ---- | ----- | ----------- |
+| --- | --- | --- | --- |
 | `resourceKeyColumn` | `String` | `'resource_key'` | The column name that marks an entity as carrying a resource key, and so as automatically grant-scoped. |
 | `resourceKeyField` | `String` | `'resourceKey'` | The camelCase entity-field spelling of `resourceKeyColumn`. |
 | `resourceScopeInputTables` | `Set<String>` | `{'tom_principal_resource_grant', 'tom_principal_delegation', 'tom_resource_grant'}` | The framework's own authorization tables — never auto-scoped. See below. |
@@ -1899,7 +1899,7 @@ const TomBlobMigration({
 ##### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `source` | `TomBlobStore` | The store blobs are read from (final). |
 | `target` | `TomBlobStore` | The store they are written to (final). |
 | `pageSize` | `int` | How many rows are read at a time; paged rather than read whole, because a migration is run against the table that grew large enough to need one (final). |
@@ -1909,7 +1909,7 @@ const TomBlobMigration({
 ##### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `migrate` | `Future<TomBlobMigrationReport> migrate<T extends Object, K>(TomRepository<T, K> repository, {Set<String> fields = const {}})` | Copies every blob the rows name, using only `get` / `describe` / `put`, so it works between any two backends including one an application wrote. Read-only on the database: a backend migration changes no key, since the column holds the key and which *store* it is read from is configuration. "Already there" is a digest comparison, which makes a second run confirm the first and an interrupted one resumable; a target holding different bytes under the same key is overwritten. A dangling reference is reported rather than thrown — an operator wants the whole list — while a copy that does not match what was read throws, that being the one failure a later pass cannot detect. `fields` narrows the sweep to named file columns. |
 
 #### TomBlobMigrationReport
@@ -1920,7 +1920,7 @@ the question an operator has afterwards.
 ##### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `rows` | `int` | How many rows the sweep read (final). |
 | `copied` | `int` | How many blobs it copied into the target (final). |
 | `alreadyPresent` | `int` | How many it found already there, verified and left alone (final). |
@@ -1932,7 +1932,7 @@ the question an operator has afterwards.
 ##### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `toString` | `String toString()` | *(override)* Renders the five counts. |
 
 ### Sweeping Files No Row Refers To
@@ -1963,7 +1963,7 @@ const TomBlobReferenceSource()
 ##### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `referenced` | `Future<Set<String>> referenced(List<String> keys)` | *(abstract)* Which of `keys` a row refers to. |
 
 #### TomRepositoryBlobReferences&lt;T, K&gt;
@@ -1995,14 +1995,14 @@ file columns, and an `ArgumentError` for a `batchSize` below one.
 ##### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `repository` | `TomRepository<T, K>` | The repository the rows are read through (final). |
 | `batchSize` | `int` | How many keys one query asks about (final). |
 
 ##### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `referenced` | `Future<Set<String>> referenced(List<String> keys)` | *(override)* Asks the keys in batches of `batchSize`, inside `TomSoftDelete.includingDeleted`: one `FIND BY <column> IS IN (…)` per file column and batch. A column graded with an `authKey` is counted key by key instead (`COUNT BY <column> = :key`), because a read outside a request may mask it to `null` — and a key the sweep cannot see is one it deletes — while a count is never masked. |
 
 #### TomBlobOrphanSweepReport
@@ -2022,7 +2022,7 @@ const TomBlobOrphanSweepReport({
 ##### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `scanned` | `int` | How many keys were old enough, and under a configured prefix, to be considered (final). |
 | `deleted` | `List<String>` | The keys no row referred to, which were deleted (final). |
 | `reclaimed` | `int` | How many contents the reclaim after the sweep freed (final). |
@@ -2030,7 +2030,7 @@ const TomBlobOrphanSweepReport({
 ##### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `toString` | `String toString()` | *(override)* Renders `TomBlobOrphanSweepReport(<scanned> scanned, <n> deleted, <reclaimed> reclaimed)`. |
 
 #### TomBlobOrphanSweep
@@ -2063,7 +2063,7 @@ positive, or a `batchSize` below one is an `ArgumentError`. `clock` (default
 ##### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `store` | `TomDeduplicatingBlobStore` | The store swept (final). |
 | `sources` | `List<TomBlobReferenceSource>` | Everything that may refer to a key; unmodifiable (final). |
 | `grace` | `Duration` | How old a key must be to be considered — far longer than any upload-to-save delay a deployment allows (final). |
@@ -2075,7 +2075,7 @@ positive, or a `batchSize` below one is an `ArgumentError`. `clock` (default
 ##### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `sweep` | `Future<TomBlobOrphanSweepReport> sweep({DateTime? now})` | Deletes every key written before `now` (default: the sweep's clock) minus `grace` that no source refers to: pages the ledger's keys in key order, keeps those under `prefixes`, asks the sources, asks again about the unreferenced ones immediately before deleting them, and then runs the store's `reclaim` at `now` unless `reclaim` is `false`. Throws `storage.sweep.scoped_run` when a principal is in the zone and `allowScopedRun` is unset. |
 | `jobDefinition` | `TomJobDefinition jobDefinition({String name = 'tom.storage.orphan_sweep', TomSchedule? schedule})` | A job running `sweep` on `schedule` (default: daily), missed windows run once, for a `TomScheduler` to run in its own isolate (`TomInlineJobDispatcher`), since its body holds this sweep. A run's result is the report's text. |
 
@@ -2100,7 +2100,7 @@ What a data key is for.
 ##### Enum Values
 
 | Value | Meaning |
-| ----- | ------- |
+| --- | --- |
 | `encryption` | Values are encrypted under it. |
 | `blindIndex` | Blind indexes are computed with it. |
 
@@ -2111,7 +2111,7 @@ Whether a data key is the one new values use.
 ##### Enum Values
 
 | Value | Meaning |
-| ----- | ------- |
+| --- | --- |
 | `active` | New values use it; one per purpose. |
 | `previous` | Kept so the values written under it still decrypt — or, for an index key, so a lookup still matches the rows not yet re-indexed. |
 
@@ -2128,7 +2128,7 @@ const TomDataKeyRecord({required String id, required TomDataKeyPurpose purpose, 
 ##### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `id` | `String` | The key's id, written into every value encrypted under it: a UUID for an encryption key, `index-<n>` for an index key. |
 | `purpose` | `TomDataKeyPurpose` | What the key is for. |
 | `state` | `TomDataKeyState` | Whether new values use it. |
@@ -2139,7 +2139,7 @@ const TomDataKeyRecord({required String id, required TomDataKeyPurpose purpose, 
 ##### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `copyWith` | `TomDataKeyRecord copyWith({TomDataKeyState? state, String? kekId, String? wrapped})` | This record with `state`, `kekId` or `wrapped` replaced — a rotation and a re-wrap. |
 
 #### TomAesKeyEncryptionKey
@@ -2166,13 +2166,13 @@ id that is empty or longer than 128 characters, a key that is not 32 bytes, or
 ##### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `id` | `String` | *(override)* The key's id. |
 
 ##### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `wrap` | `Future<List<int>> wrap(List<int> dataKey, {required String keyId})` | *(override)* The data key sealed with AES-256-GCM under a fresh nonce: nonce, sealed key and tag. |
 | `unwrap` | `Future<List<int>> unwrap(List<int> wrapped, {required String keyId})` | *(override)* The data key; throws when `wrapped` does not authenticate under this key for `keyId`. |
 
@@ -2191,7 +2191,7 @@ where it belongs.
 ##### Static Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `seal` | `static Uint8List seal(List<int> key, List<int> plaintext, String aad)` | `plaintext` sealed under the 32-byte `key`, `aad` authenticated with it: nonce, ciphertext and tag. Each call draws a fresh nonce, so equal plaintexts seal differently. |
 | `open` | `static Uint8List open(List<int> key, List<int> sealed, String aad)` | The plaintext `sealed` holds. Throws tom_crypto's `TomAeadException` when `sealed` is too short (`crypto.aead.malformed`) or does not authenticate under `key` and `aad` (`crypto.aead.authentication_failed`); callers turn it into their own key (`field_encryption.decrypt_failed`, `privacy.seal.invalid`). |
 
@@ -2202,13 +2202,13 @@ Where the wrapped data keys are kept.
 ##### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `scope` | `Object` | *(getter)* What the current context's keys belong to: one data source's keys are not another's. The keyring caches per scope. |
 
 ##### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `prepare` | `Future<void> prepare()` | Makes the store ready — creates its table — for the data source the current context resolves. Called outside any transaction. |
 | `all` | `Future<List<TomDataKeyRecord>> all()` | Every data key of `scope`. |
 | `insert` | `Future<bool> insert(TomDataKeyRecord record)` | Stores `record`; `false` when its id is taken — which is how two nodes creating one key insert one row. |
@@ -2230,13 +2230,13 @@ TomMemoryDataKeyStore()
 ##### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `scope` | `Object` | *(override, getter)* The store itself. |
 
 ##### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `prepare` | `Future<void> prepare()` | *(override)* Nothing to prepare. |
 | `all` | `Future<List<TomDataKeyRecord>> all()` | *(override)* Every record held. |
 | `insert` | `Future<bool> insert(TomDataKeyRecord record)` | *(override)* Stores `record` unless its id is taken. |
@@ -2267,7 +2267,7 @@ and passes `false`. A name that resolves to no registered data source raises
 ##### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `datasourceName` | `String?` | The registered name of the data source, or `null` for a store built `over` one. |
 | `table` | `String` | The table's name. |
 | `createSchema` | `bool` | Whether the table is created on first use. |
@@ -2276,7 +2276,7 @@ and passes `false`. A name that resolves to no registered data source raises
 ##### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `prepare` | `Future<void> prepare()` | *(override)* Creates the table in the resolved data source, once per data source, unless `createSchema` is `false`. |
 | `all` | `Future<List<TomDataKeyRecord>> all()` | *(override)* Every row of the table, read as `TomDataKeyRow`s. |
 | `insert` | `Future<bool> insert(TomDataKeyRecord record)` | *(override)* Inserts `record`, ignoring a conflict on its id; `false` when the id was taken. |
@@ -2297,7 +2297,7 @@ TomDataKeyRow()
 ##### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `keyId` | `String` | The key's id (`key_id`). |
 | `purpose` | `String` | The purpose's name (`purpose`). |
 | `state` | `String` | The state's name (`state`). |
@@ -2308,7 +2308,7 @@ TomDataKeyRow()
 ##### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `toRecord` | `TomDataKeyRecord toRecord()` | The record this row stores. |
 
 #### TomFieldKeyring
@@ -2332,13 +2332,13 @@ empty list throws `field_encryption.invalid_kek`. `clock` replaces
 ##### Static Constants
 
 | Constant | Type | Value | Description |
-| -------- | ---- | ----- | ----------- |
+| --- | --- | --- | --- |
 | `indexKeyId` | `String` | `'index-1'` | The id of the first index key, the same in every scope: two nodes creating it at once insert one row. `rotateIndexKey` numbers its successors the same way. |
 
 ##### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `store` | `TomDataKeyStore` | Where the wrapped data keys are kept. |
 | `keys` | `List<TomKeyEncryptionKey>` | The key-encryption keys, unmodifiable; the first is the primary. |
 | `refreshInterval` | `Duration` | How long the keyring trusts what it read; afterwards it reads the table again, which is how a node learns of a rotation another node made. |
@@ -2346,7 +2346,7 @@ empty list throws `field_encryption.invalid_kek`. `clock` replaces
 ##### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `load` | `Future<void> load()` | Reads the data keys of the current context's scope and unwraps the ones not yet cached; creates the first encryption key and the index key when the scope has none. A data key wrapped under a key-encryption key the keyring was not given, or not unwrapping under it, throws `field_encryption.unknown_kek`. |
 | `activeKeyId` | `Future<String> activeKeyId()` | The id of the data key new values in the current context are encrypted under. |
 | `indexKeyIdInUse` | `Future<String> indexKeyIdInUse()` | The id of the active index key of the current context. |
@@ -2366,7 +2366,7 @@ and the data source call. All members are static.
 ##### Static Constants
 
 | Constant | Type | Value | Description |
-| -------- | ---- | ----- | ----------- |
+| --- | --- | --- | --- |
 | `prefix` | `String` | `'tomenc:v1:'` | What every stored ciphertext starts with. |
 | `redacted` | `String` | `'[encrypted]'` | What an audit record holds for an encrypted field or a blind index, in place of its value. |
 | `configurationKey` | `String` | `'fieldEncryption'` | The configuration key `configure`'s settings are read from. |
@@ -2375,7 +2375,7 @@ and the data source call. All members are static.
 ##### Static Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `install` | `static Future<void> install(TomFieldKeyring keyring)` | Installs `keyring` and loads its keys for the current context. |
 | `reset` | `static void reset()` | Removes the keyring and restores the defaults (`acceptPlaintext` on). For tests. |
 | `configure` | `static Future<void> configure(Object? settings)` | Installs a keyring from `settings`, the `fieldEncryption` configuration map: `datasource` (required), `table` (default `tom_encryption_key`), `createSchema` (default `true`), `keys` (required, primary first: each with an `id` and a `kind`, default `aes`; an `aes` entry carries `key`, the base64 of 32 bytes or a `secret:` reference to it, resolved here through `TomSecrets.resolve`; any other kind is built from the entry by the factory registered for it with `TomKeyEncryptionKeyKinds.register`), `refreshSeconds` (default 300) and `acceptPlaintext` (default `true`). Throws `field_encryption.config.invalid` for a value of the wrong shape or a kind nothing registered (naming the known kinds) and `field_encryption.invalid_kek` for a bad key, before anything is installed. |
@@ -2396,7 +2396,7 @@ and the data source call. All members are static.
 ##### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `keyring` | `TomFieldKeyring?` | *(static, getter)* The installed keyring, or `null`. |
 | `acceptPlaintext` | `bool` | *(static)* Whether a value of an encrypted column that is not ciphertext reads as it is. On by default, so a column marked `@TomEncrypted` after it held data keeps reading until a pass has encrypted it; off once every column is. |
 | `isRaw` | `bool` | *(static, getter)* Whether the current zone reads raw. |
@@ -2415,7 +2415,7 @@ const TomReencryptionReport({int examined = 0, int rewritten = 0, int conflicts 
 ##### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `examined` | `int` | Rows read. |
 | `rewritten` | `int` | Rows written: a value moved to the active key, plaintext encrypted, or a blind index filled or recomputed. |
 | `conflicts` | `int` | Rows a concurrent save changed between the read and the write; the next pass looks at them again. |
@@ -2424,7 +2424,7 @@ const TomReencryptionReport({int examined = 0, int rewritten = 0, int conflicts 
 ##### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `operator +` | `TomReencryptionReport operator +(TomReencryptionReport other)` | This report and `other` summed. |
 | `toJson` | `Map<String, Object?> toJson()` | The report as JSON-native values — the result a re-encryption job's run records. |
 | `toString` | `String toString()` | *(override)* The three counts and the number of failures. |
@@ -2449,14 +2449,14 @@ TomFieldReencryption({Iterable<Type>? entities, int batchSize = 200})
 ##### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `entities` | `List<Type>` | The entities the pass covers. |
 | `batchSize` | `int` | Rows read per statement. |
 
 ##### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `run` | `Future<TomReencryptionReport> run()` | Runs one pass over every entity, in the current context and — when a `TomTenancy` is installed — in every tenant's. An entity whose data source is not registered throws `field_encryption.no_datasource`. |
 | `job` | `TomJobDefinition job({required TomSchedule schedule, String name = tomReencryptionJobName, Duration timeout = const Duration(hours: 1)})` | A scheduler job running a pass on `schedule`, recovery requested, its result the report's `toJson`. The body uses the isolate's keyring, so register it on a scheduler with a `TomInlineJobDispatcher`; a worker isolate has no keyring. |
 
@@ -2483,20 +2483,20 @@ const TomSoftDelete({String field = 'deletedAt'})
 ##### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `field` | `String` | The entity field holding the deletion time — `null` while the row lives. |
 
 ##### Static Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `includingDeleted` | `static Future<R> includingDeleted<R>(Future<R> Function() body)` | Runs `body` in a zone where repository reads see soft-deleted rows. |
 | `of` | `static TomSoftDelete? of(Type entity)` | The `TomSoftDelete` of `entity`, or `null` when its deletes are hard. |
 
 ##### Static Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `isIncludingDeleted` | `bool` | *(getter)* Whether the current zone reads soft-deleted rows. |
 
 #### TomHistory
@@ -2516,13 +2516,13 @@ const TomHistory({required String table})
 ##### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `table` | `String` | The history table. |
 
 ##### Static Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `of` | `static TomHistory? of(Type entity)` | The `TomHistory` of `entity`, or `null` when it keeps none. |
 
 #### TomHistoryEntry&lt;T&gt;
@@ -2545,7 +2545,7 @@ const TomHistoryEntry({
 ##### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `entity` | `T` | The row as it was. |
 | `action` | `String` | What replaced it: `update`, `delete` or `restore`. |
 | `at` | `DateTime` | When (UTC). |
@@ -2560,7 +2560,7 @@ The history table's own columns, read beside the entity's by reflection. The
 ##### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `historyId` | `int` | `history_id`: the history row's own key, in insertion order. |
 | `historyAction` | `String` | `history_action`: `update`, `delete` or `restore`. |
 | `historyAt` | `DateTime` | `history_at`: when the version was replaced. |
@@ -2573,7 +2573,7 @@ What a `TomEntityChange` reports.
 ##### Enum Values
 
 | Value | Meaning |
-| ----- | ------- |
+| --- | --- |
 | `inserted` | A row was inserted. |
 | `updated` | A row was updated. |
 | `deleted` | A row was deleted — or, for a `@TomSoftDelete` entity, marked deleted (`TomEntityChange.soft`). |
@@ -2609,7 +2609,7 @@ zone, `tenant` to `TomTenantContext.currentId`.
 ##### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `entityType` | `Type` | The entity type. |
 | `kind` | `TomEntityChangeKind` | What happened. |
 | `key` | `Object?` | The row's key. |
@@ -2625,7 +2625,7 @@ zone, `tenant` to `TomTenantContext.currentId`.
 ##### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `toJson` | `Map<String, Object?> toJson()` | The change as JSON-ready values — `entity`, `kind`, `key` (as a string), `soft`, `at` (ISO 8601 UTC), `principal`, `tenant`, `before`, `after` — an outbox row's payload. |
 | `toString` | `String toString()` | *(override)* `TomEntityChange(<type> <kind> <key>)`. |
 
@@ -2648,7 +2648,7 @@ const TomEntityListener()
 ##### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `beforeSave` | `FutureOr<void> beforeSave(T entity, {required bool insert})` | Before `entity` is inserted (`insert`) or updated. |
 | `afterSave` | `FutureOr<void> afterSave(T entity, {required bool insert})` | After `entity` was inserted or updated; `entity` is the row as stored. |
 | `beforeDelete` | `FutureOr<void> beforeDelete(Object key, T? entity)` | Before the row `key` is deleted. |
@@ -2662,7 +2662,7 @@ only (`abstract final class`).
 ##### Static Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `register` | `static void Function() register<T extends Object>(TomEntityListener<T> listener)` | Registers `listener` for the writes of `T`; the function returned removes it. |
 | `onChange` | `static void Function() onChange(TomEntityChangeListener listener, {Type? entity})` | Registers `listener` for the changes of `entity`, or of every entity when `entity` is `null`; the function returned removes it. |
 | `listenersOf` | `static List<TomEntityListener<Object>> listenersOf(Type entity)` | The listeners registered for `entity`. |
@@ -2676,7 +2676,7 @@ only (`abstract final class`).
 All extend the server `TomServerException`.
 
 | Class | Source | Thrown when |
-| ----- | ------ | ----------- |
+| --- | --- | --- |
 | `TomBlobMigrationException` | `blob_migration.dart` | A blob migration cannot proceed — a request principal is in the zone (`storage.migration.scoped_run`), the entity stores no files (`no_file_columns`), a named column is not one (`unknown_field`) — or cannot be trusted, a copy not matching what was read (`verification_failed`). |
 | `TomAnnotationAnalyzerException` | `annotation_analyzer.dart` | An entity's persistence metadata cannot be resolved (not registered / no `@TomDbTable`), or reflecting it failed for a reason that is not "unregistered" — see *Reflection failures*. |
 | `TomAnnotationAnalyzerSyntaxException` | `annotation_analyzer.dart` | Persistence annotations are present but malformed (e.g. `@TomDbColumn` on a non-variable). |
@@ -2738,7 +2738,7 @@ mistake in the *sentence*, which is the caller's to correct.
 Five.
 
 | Enum | Values | Members | Written up |
-| ---- | ------ | ------- | ---------- |
+| --- | --- | --- | --- |
 | `TomSortDirection` | `ascending`, `descending` | `sqlKeyword` → `ASC` / `DESC` | [Paging & Sorting](#tomsortdirection) |
 | `TomBlindIndexNormalization` | `exact`, `trim`, `trimLowercase` | — | [Annotations & Metadata](#tomblindindexnormalization) |
 | `TomDataKeyPurpose` | `encryption`, `blindIndex` | — | [Field-Level Encryption](#tomdatakeypurpose) |
@@ -2756,14 +2756,15 @@ from them are the documentation.
 ### Constants
 
 | Constant | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `defaultEncryptionKeyTable` | `String` | `'tom_encryption_key'`, the data-key table's name when nothing overrides it. |
 | `tomReencryptionJobName` | `String` | `'object_persistence.reencrypt'`, the default name of the re-encryption job `TomFieldReencryption.job` defines. Stable across restarts by necessity, like every job name. |
 
 ### Functions
 
 | Function | Signature | Description |
-| -------- | --------- | ----------- |
+| --- | --- | --- |
+| `tomKeyEncryptionKeyFromSettings` | `Future<TomKeyEncryptionKey> tomKeyEncryptionKeyFromSettings(Map<String, Object?> entry, Never Function(String why) invalid)` | The key-encryption key a configuration entry `{id, kind, ...}` describes: kind `aes` (the default) an application-held key `{id, key}` (base64 or a `secret:` reference, resolved through `TomSecrets`), any other kind built by the factory a provider package registered (`TomKeyEncryptionKeyKinds`). A malformed entry calls `invalid`. Shared by `fieldEncryption.keys` and `serverIdentity.keyEncryptionKey`. |
 | `encryptionKeyTable` | `TomFrameworkTable encryptionKeyTable(String table)` | The one declaration of the data-key table: primary key `key_id`, `purpose`, `state`, the wrapping `kek_id`, the base64 `wrapped_key` and `created_at`, with the `(purpose, state)` index a keyring reads by. Listed by `frameworkOwnedTables`. |
 | `encryptionKeyTableDdl` | `String encryptionKeyTableDdl(String table)` | The `CREATE TABLE` statement for the data-key table, derived from `encryptionKeyTable`. |
 
@@ -2773,7 +2774,7 @@ Five top-level typedefs: four used by the scoping/authorization APIs, one by
 the entity lifecycle:
 
 | Typedef | Definition | Source |
-| ------- | ---------- | ------ |
+| --- | --- | --- |
 | `TomColumnAuthResolver` | `TomAuthState Function(String authKey)` | `column_authorization.dart` |
 | `TomRowColumnAuthResolver` | `Future<TomAuthState> Function(TomPrincipal? principal, Object? rowId)` | `column_authorization.dart` |
 | `TomDataScopeResolver` | `List<Object?>? Function(TomPrincipal? principal)` | `data_scope.dart` |

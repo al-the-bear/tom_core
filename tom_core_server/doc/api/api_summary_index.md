@@ -318,6 +318,11 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | `readPemFile` | top-level function | Reads a configured PEM key file, naming it in the error a missing file raises. |
 | `TomJwksService` | abstract class | The `GET /.well-known/jwks.json` endpoint (`@tomService`). |
 | `TomJwksServer` | class | The default JSON Web Key Set component; publishes `TomJwtSigning.current`'s keys. |
+| `TomServerIdentity` | class | The server's identity key that clients pin, with its proof, sealed values and rotation. |
+| `TomServerIdentityKeyException` | class | The identity key could not be made, read, kept or used. |
+| `TomServerIdentityService` | abstract class | `GET` / `POST /server-identity` (`@tomService`). |
+| `TomServerIdentityServer` | class | The default identity endpoint component. |
+| `tomServerOwnerOnly` | top-level function | Makes a file its owner's alone. |
 | `TomServiceAccount` | class | A non-human caller with roles of its own. |
 | `TomApiKey` | class | One API key's stored record — the hash of its secret, never the secret. |
 | `TomIssuedApiKey` | class | A key as issued: the record and the one-time `tomk.<keyId>.<secret>` value. |
@@ -946,6 +951,7 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | `TomFieldEncryption` | abstract final class | The installed keyring, the cipher, blind-index lookups, raw reads and audit redaction (static). |
 | `TomFieldKeyring` | class | The data keys, unwrapped and cached; rotates data keys, index keys and key-encryption keys. |
 | `TomAesKeyEncryptionKey` | class | An application-held AES-256 key-encryption key. |
+| `tomKeyEncryptionKeyFromSettings` | top-level function | A key-encryption key from a configuration entry. |
 | `TomAesGcm` | abstract final class | AES-256-GCM with a random nonce: the cipher of field encryption, data-key wrapping and the sealing of audit values (static). |
 | `TomDataKeyStore` | abstract class | Where the wrapped data keys are kept. |
 | `TomSqlDataKeyStore` / `TomMemoryDataKeyStore` | class | The data keys in `tom_encryption_key` of a data source resolved by name per call / in memory. |
@@ -2125,6 +2131,10 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | `TomServerClock` | Server |
 | `TomServerConfigResourceProvider` | Configuration |
 | `TomServerException` | Little Things |
+| `TomServerIdentity` | Authentication |
+| `TomServerIdentityKeyException` | Authentication |
+| `TomServerIdentityServer` | Authentication |
+| `TomServerIdentityService` | Authentication |
 | `TomServerSelfLogin` | Authentication |
 | `TomServerSelfLoginException` | Authentication |
 | `TomServerSession` | Authentication |

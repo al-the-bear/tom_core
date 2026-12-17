@@ -11,7 +11,7 @@ an element is hidden, locked, read-only, or fully editable.
 ## Key types
 
 | Type | Responsibility |
-| ---- | -------------- |
+| --- | --- |
 | `TomAuthState` | Four UI authorization states: `none` (hidden), `disabled` (locked), `read` (read-only), `full` (editable). |
 | `TomAuthorization` / `TomAuthorizer` | Decide the effective access for a principal against a resource. `TomAuthorization.refresh()` (with `revision` and listeners) tells the UI to ask again when the principal or the policy changed. |
 | `TomAccessControl` (+ `TomNoAccess` / `TomPublicAccess` / `TomAuthenticatedAccess` / `TomRoleAccess` / `TomEntitlementAccess` / `TomGroupAccess` / `TomResourceKeyAccess` / `TomCustomAccess`) | Composable access-control rules attached to resources. `resolveAuthState` bridges the binary `checkAccessibility` to `TomAuthState` (granted → `full`, denied → `none`). |
@@ -38,13 +38,17 @@ an element is hidden, locked, read-only, or fully editable.
 | `TomProtectionSettingException` | Raised by `applyArguments` for an unknown `tom.protection…` setting (`security.protection.unknown_setting`) or a non-boolean value (`security.protection.invalid_value`), before any switch changes. |
 | `TomGuestAccess` | The rule for endpoints reachable by anyone, authenticated or not. |
 | `TomServerPrincipal` | The process's own identity, installed from a service token. `isConfigured` answers which regime is in force — unconfigured is the designed default, not a failure. |
+| `TomServerIdentityTrust` / `TomServerIdentityProof` | A server's identity key checked by a client: the signed answer to its nonce verified, the key judged against the pins (`TomServerPinVerdict`: pinned, rotated, compared words, trust on first use; a changed key refused with `TomServerIdentityException`). In `server_identity.dart`. |
+| `TomServerIdentityPins` / `TomMemoryServerIdentityPins` / `TomServerIdentityPinFile` / `TomServerIdentityPin` / `TomServerPinSource` | The pinned servers: in memory, or in a file of the user's alone (`tom_core_kernel_io.dart`, the Tom Secrets Manager's pin file format). |
+| `TomServerIdentityFormat` / `TomServerIdentityChange` / `tomServerIdentityMessage` / `tomSealToServer` / `tomServerIdentitySeal` / `tomServerIdentityOpen` | The exchange's labels and bytes, a key-change statement, and a value sealed to the server's one-time key. |
+| `TomServerIdentityCrypto` / `TomServerIdentityAlgorithm` / `TomServerIdentitySigningKey` / `TomServerOneTimeKey` / `TomServerIdentityAlgorithms` | The algorithms behind interfaces, so the kernel links no post-quantum code; `tom_core_pqc` implements them. |
 | `TomClientLimitsInformation` | Per-client limits, travelling in the **public** half of the JWT. |
 | `TomClientLimitsProvider` | The source of a client's limits — the seam a subscription service fills (no implementation ships). Installed process-wide; asked at login before tokens are minted, and by `TomBearerAuthentication.refreshClientLimits` mid-session. |
 
 ### Second factor
 
 | Type | Responsibility |
-| ---- | -------------- |
+| --- | --- |
 | `Tom2FAChallenge` | A second-factor challenge awaiting an answer. |
 | `Tom2FAClaims` / `Tom2FAEnrolmentClaims` | The claim names a pending challenge and a pending enrolment travel under in a token. |
 | `Tom2FAMethodDescriptor` | One available mechanism — produced by the server's registry, consumed by a client choosing between them. |
@@ -56,7 +60,7 @@ an element is hidden, locked, read-only, or fully editable.
 ### External identity (OAuth)
 
 | Type | Responsibility |
-| ---- | -------------- |
+| --- | --- |
 | `TomOAuthApiService` | The typed service interface behind `tomOAuthApi`, carrying no server annotations for the same reason every framework contract does not. |
 | `TomOAuthProviderDto` | One configured external provider, as offered to a client. |
 | `TomOAuthAuthorizationRequest` / `TomOAuthAuthorizationDto` | Starting an external authorization, and what comes back. |

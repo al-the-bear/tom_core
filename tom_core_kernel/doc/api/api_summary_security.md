@@ -86,6 +86,20 @@ per-principal-per-resource role resolution.
   - [TomAuditQuestionsDto](#tomauditquestionsdto)
   - [TomAuditQuestionIdRequest](#tomauditquestionidrequest)
   - [TomAuditReportsApiService](#tomauditreportsapiservice)
+  - [TomServerIdentityFormat](#tomserveridentityformat)
+  - [TomServerIdentityCrypto](#tomserveridentitycrypto)
+  - [TomServerIdentitySigningKey](#tomserveridentitysigningkey)
+  - [TomServerOneTimeKey](#tomserveronetimekey)
+  - [TomServerIdentityAlgorithm](#tomserveridentityalgorithm)
+  - [TomServerIdentityAlgorithms](#tomserveridentityalgorithms)
+  - [TomServerIdentityChange](#tomserveridentitychange)
+  - [TomServerIdentityPin](#tomserveridentitypin)
+  - [TomServerIdentityPins](#tomserveridentitypins)
+  - [TomMemoryServerIdentityPins](#tommemoryserveridentitypins)
+  - [TomServerIdentityPinFile](#tomserveridentitypinfile)
+  - [TomServerIdentityException](#tomserveridentityexception)
+  - [TomServerIdentityProof](#tomserveridentityproof)
+  - [TomServerIdentityTrust](#tomserveridentitytrust)
 - [Enums](#enums)
   - [TomLoginFailure](#tomloginfailure)
   - [TomWebAuthnUserVerification](#tomwebauthnuserverification)
@@ -95,6 +109,8 @@ per-principal-per-resource role resolution.
   - [AuthGroupMode](#authgroupmode)
   - [TomAuthorizerStrategy](#tomauthorizerstrategy)
   - [TomAuthFallback](#tomauthfallback)
+  - [TomServerPinSource](#tomserverpinsource)
+  - [TomServerPinVerdict](#tomserverpinverdict)
 - [Global Functions and Constants](#global-functions-and-constants)
   - [Functions](#functions)
   - [Constants](#constants)
@@ -102,7 +118,7 @@ per-principal-per-resource role resolution.
 
 ## Overview
 
-Sources: `lib/src/tombase/security/access_controls.dart`, `lib/src/tombase/security/audit_reports_contract.dart`, `lib/src/tombase/security/authentication_authorization.dart`, `lib/src/tombase/security/bearer_authentication.dart`, `lib/src/tombase/security/catalogue_authorization.dart`, `lib/src/tombase/security/item_permissions.dart`, `lib/src/tombase/security/oauth_contract.dart`, `lib/src/tombase/security/resource_role_authorization.dart`, `lib/src/tombase/security/server_principal.dart`, `lib/src/tombase/security/tom_authorization.dart`, `lib/src/tombase/security/two_factor.dart`, `lib/src/tombase/security/user_principal_aci.dart`, `lib/src/tombase/security/webauthn.dart`.
+Sources: `lib/src/tombase/security/access_controls.dart`, `lib/src/tombase/security/audit_reports_contract.dart`, `lib/src/tombase/security/authentication_authorization.dart`, `lib/src/tombase/security/bearer_authentication.dart`, `lib/src/tombase/security/catalogue_authorization.dart`, `lib/src/tombase/security/item_permissions.dart`, `lib/src/tombase/security/oauth_contract.dart`, `lib/src/tombase/security/resource_role_authorization.dart`, `lib/src/tombase/security/server_identity.dart`, `lib/src/tombase/security/server_identity_pin_file.dart`, `lib/src/tombase/security/server_principal.dart`, `lib/src/tombase/security/tom_authorization.dart`, `lib/src/tombase/security/two_factor.dart`, `lib/src/tombase/security/user_principal_aci.dart`, `lib/src/tombase/security/webauthn.dart`.
 
 `user_principal_aci.dart` holds the identity/authorization data model:
 `TomUser` (identity), `TomPrincipal` (authenticated session + context),
@@ -182,9 +198,24 @@ principal*, and everything after the principal is resolved is the one login path
 every credential reaches, second factor included. A distinct "OAuth result" type
 here would be the first step towards a second token issuer.
 
+`server_identity.dart` is the client side of a server's identity key (the
+server side is `tom_core_server`'s `TomServerIdentity`): the bytes a server
+signs for a client's nonce (`tomServerIdentityMessage`), the key's fingerprint
+and eight words, the pins (`TomServerIdentityPins`, in memory or in a file
+through `tom_core_kernel_io.dart`'s `TomServerIdentityPinFile`), the decision
+(`TomServerIdentityTrust`: pinned, rotated, compared words, trust on first use,
+a changed key refused) and a value sealed to the server's one-time key
+(`tomSealToServer`). The algorithms come through interfaces
+(`TomServerIdentityCrypto`, `TomServerIdentityAlgorithm`), which
+`tom_core_pqc`'s `TomPqcServerIdentity` implements with the composite
+ML-DSA-65 + Ed25519 key and ML-KEM-768 + X25519 one-time keys, so the kernel
+links no post-quantum code. The labels are a `TomServerIdentityFormat`; with
+the Tom Secrets Manager's its proofs, pins and sealed claims read byte for
+byte.
+
 ## Class Hierarchy
 
-```
+```text
 Object
 ├── TomAccessControlInformation
 ├── TomClientLimitsInformation
@@ -245,10 +276,28 @@ Object
 │   ├── TomCatalogueAuthorizationAdapter     (implements)
 │   └── TomNarrowedAuthorizationAdapter      (implements)
 
+(server identity)
+├── TomServerIdentityFormat
+├── TomServerIdentityChange
+├── TomServerIdentityPin
+├── TomServerIdentityProof
+├── TomServerIdentityTrust
+├── TomServerIdentityAlgorithms              (abstract final)
+├── TomServerIdentityCrypto                  (abstract interface)
+├── TomServerIdentitySigningKey              (abstract interface)
+├── TomServerOneTimeKey                      (abstract interface)
+├── TomServerIdentityAlgorithm               (abstract interface)
+├── TomServerIdentityPins                    (abstract interface)
+│   ├── TomMemoryServerIdentityPins          (implements)
+│   └── TomServerIdentityPinFile             (implements; tom_core_kernel_io)
+└── TomServerIdentityException               (extends TomException)
+
 (enums)
 ├── TomAuthState
 ├── AuthGroupMode
-└── TomAuthorizerStrategy
+├── TomAuthorizerStrategy
+├── TomServerPinSource
+└── TomServerPinVerdict
 ```
 
 ## Classes
@@ -274,7 +323,7 @@ TomAccessControlInformation({
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `roles` | `List<String>` | Unmodifiable list of roles assigned to the user. |
 | `groups` | `List<String>` | Unmodifiable list of groups the user belongs to. |
 | `entitlements` | `List<String>` | Unmodifiable list of entitlements granted to the user. |
@@ -284,7 +333,7 @@ TomAccessControlInformation({
 #### Methods
 
 | Method | Return Type | Description |
-| ------ | ----------- | ----------- |
+| --- | --- | --- |
 | `holdsResourceKey(String resourceKey)` | `bool` | Whether a `resourceKeys` grant covers `resourceKey`. `user.email` covers exactly that key; `user.*` covers every key under `user.` (`user.email`, `user.address.city`) but neither `user` nor `username`; `*` covers every key **except a revocation** — one beginning with `-`, which the server's endpoint pipeline uses to withdraw one member of a granted container, and which is held only by name or by a revocation pattern such as `-Orders.*`. A `*` anywhere but the last segment is an ordinary character. The one rule every reader of the grant list uses. |
 | `toString()` | `String` | *(override)* Summary of counts of roles, entitlements, resource keys, groups, and resource roles. |
 
@@ -314,14 +363,14 @@ TomClientLimitsInformation({
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `enabledModules` | `List<String>` | List of module names enabled for this client. |
 | `quotas` | `Map<String, int>` | Map of quota names to their limits. |
 
 #### Methods
 
 | Method | Return Type | Description |
-| ------ | ----------- | ----------- |
+| --- | --- | --- |
 | `toString()` | `String` | *(override)* Module count and quotas summary. |
 
 ### TomClientLimitsProvider
@@ -333,13 +382,13 @@ the two places that ask it; no implementation. Abstract.
 #### Static Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `installed` | `TomClientLimitsProvider?` | The installed provider, or `null` (the default) — limits are then the authentication service's answer. Process-wide. |
 
 #### Methods
 
 | Method | Return Type | Description |
-| ------ | ----------- | ----------- |
+| --- | --- | --- |
 | `clientLimitsFor(TomPrincipal principal)` | `Future<TomClientLimitsInformation?>` | The limits `principal`'s client is currently granted, or `null` for no answer — the principal keeps what it carries. Answers about `principal`, not the ambient zone: at login there is none. |
 
 Asked by `tom_core_server`'s authentication server for every principal before it
@@ -365,7 +414,7 @@ TomAccessControlDefinition({
 #### Methods
 
 | Method | Return Type | Description |
-| ------ | ----------- | ----------- |
+| --- | --- | --- |
 | `completeFromDefinition(TomAccessControlInformation userProvided)` | `TomAccessControlInformation` | Recursively resolves all inherited roles/groups/entitlements/resource keys from `userProvided`; passes resource roles through unchanged. |
 | `toString()` | `String` | *(override)* Counts of roles, entitlements, and groups. |
 
@@ -389,7 +438,7 @@ TomGroup({
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `name` | `String` | The unique name of this group. |
 | `rolesIncluded` | `List<String>` | Roles that members of this group inherit. |
 | `groupMemberShips` | `List<String>` | Other groups that this group is a member of. |
@@ -399,7 +448,7 @@ TomGroup({
 #### Methods
 
 | Method | Return Type | Description |
-| ------ | ----------- | ----------- |
+| --- | --- | --- |
 | `toString()` | `String` | *(override)* Group name and inherited/granted counts. |
 
 ### TomRole
@@ -422,7 +471,7 @@ TomRole({
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `name` | `String` | The unique name of this role. |
 | `rolesIncluded` | `List<String>` | Other roles that this role inherits from. |
 | `groupMemberShips` | `List<String>` | Groups that holders of this role automatically join. |
@@ -432,7 +481,7 @@ TomRole({
 #### Methods
 
 | Method | Return Type | Description |
-| ------ | ----------- | ----------- |
+| --- | --- | --- |
 | `toString()` | `String` | *(override)* Role name and inherited/granted counts. |
 
 ### TomEntitlement
@@ -454,7 +503,7 @@ TomEntitlement({
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `name` | `String` | The unique name of this entitlement. |
 | `entitlements` | `List<String>` | Other entitlements included in this entitlement. |
 | `resourceKeys` | `List<String>` | Resource keys accessible with this entitlement. |
@@ -462,7 +511,7 @@ TomEntitlement({
 #### Methods
 
 | Method | Return Type | Description |
-| ------ | ----------- | ----------- |
+| --- | --- | --- |
 | `toString()` | `String` | *(override)* Entitlement name and included counts. |
 
 ### TomUser
@@ -495,14 +544,14 @@ TomUser({
 #### Static Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `guestUsername` | `static const String` | The username value for unauthenticated/anonymous users (`"GUEST"`). |
 | `noId` | `static const String` | The `id` of a user the deployment has not identified — a guest, or a principal built before its user was known (`''`). |
 
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `id` | `String` | The user's identifier, unique within the tenant the user belongs to — not across tenants: another tenant's user with the same id is a different person. A string, so a deployment can use a UUID, a directory's object id or a database key rendered as text. Travels in the token as the `userId` claim, a string; a claim of any other shape reads as `noId`. |
 | `username` | `String` | The user's login username. |
 | `firstname` | `String?` | The user's first name. |
@@ -521,7 +570,7 @@ TomUser({
 #### Methods
 
 | Method | Return Type | Description |
-| ------ | ----------- | ----------- |
+| --- | --- | --- |
 | `toString()` | `String` | *(override)* Username, id, name, and email summary. |
 
 ### TomClientContext
@@ -536,7 +585,7 @@ instantiable; statics only.
 #### Static Constants
 
 | Constant | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `defaultLanguage` | `static const String` | `en`, the language used when the client names none. A default, not a sentinel: it names a real language, so a bundle resolves rather than raw keys rendering. |
 | `noCountry` | `static const String` | `XX`, the country used when the client names none. A deliberate non-locale sentinel from the range ISO 3166-1 withholds from assignment; it reaches `TomPrincipal.clientCountry` unchanged, and `TomTextLocale` drops it when building a locale key. |
 | `defaultTimezone` | `static const String` | `utc`, the timezone used when the client names none — resolvable, unlike an empty string. |
@@ -578,7 +627,7 @@ TomPrincipal({
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `authenticated` | `bool` | Whether the user has been authenticated. |
 | `id` | `String` | The user's identifier, unique within the principal's tenant (from [user]). |
 | `qualifiedId` | `String` | *(getter)* `id` qualified by `tenant` — `tenant:<tenant>/<id>`, or `id` itself for a principal of no tenant. The key the framework files per-principal rows under: 2FA enrolments, preferences, the `owner` data scope, and the resource grants and delegations the `resource` scope reads. Keeps two tenants' rows apart where they share a table (`shared` isolation), and is the same key in every isolation model. |
@@ -607,7 +656,7 @@ TomPrincipal({
 #### Methods
 
 | Method | Return Type | Description |
-| ------ | ----------- | ----------- |
+| --- | --- | --- |
 | `addToContext(Map<String, Object?> attributes)` | `void` | Adds attributes to the session context. |
 | `toString()` | `String` | *(override)* Full principal summary (user, auth, 2FA, locale, ACI, CLI). |
 
@@ -621,7 +670,7 @@ a resource id, an optional group, and the resolved effective state.
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `tomId` | `String?` | The plain ID for this element within its scope; `null` if it does not participate in resource lookup. |
 | `tomGroup` | `TomAuthorizationGroup?` | The authorization group this element belongs to, if any. |
 | `effectiveAuthState` | `TomAuthState` | The final resolved authorization state after resource, group, and local overrides. |
@@ -641,7 +690,7 @@ TomAuthorizationGroup(String groupId, {AuthGroupMode mode = AuthGroupMode.contro
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `groupId` | `String` | The group ID. |
 | `mode` | `AuthGroupMode` | How this group's auth state applies to its members. |
 | `members` | `Iterable<TomAuthorizable>` | Snapshot of the live, visible members — excludes garbage-collected elements and members whose `effectiveAuthState` is `none`. The single filter every other inspection helper is built on. |
@@ -655,7 +704,7 @@ TomAuthorizationGroup(String groupId, {AuthGroupMode mode = AuthGroupMode.contro
 #### Methods
 
 | Method | Return Type | Description |
-| ------ | ----------- | ----------- |
+| --- | --- | --- |
 | `register(TomAuthorizable element)` | `void` | Registers an element with this group. Hidden elements register like any other. |
 | `unregister(TomAuthorizable element)` | `void` | Unregisters an element. Works on the raw registrations, so hidden elements can still be removed. |
 | `resolveGroupPath([TomScope? scope])` | `String` | Resolves the full canonical `<scopePath>.<groupId>` path, in `scope` or in the ambient `TomScope.current`. |
@@ -673,7 +722,7 @@ bridging the kernel security layer to the UI.
 #### Methods
 
 | Method | Return Type | Description |
-| ------ | ----------- | ----------- |
+| --- | --- | --- |
 | `resolveAuth(String resourceKeyPath)` | `TomAuthState` | Resolves the authorization state for the given resource key path. |
 
 ### TomAuthorization
@@ -686,14 +735,14 @@ Global authorization singleton, initialized at app startup with a concrete
 #### Static Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `adapter` | `TomAuthorizationAdapter?` | The adapter that backs [resolveAuth], or null when none is installed. Assigning another adapter refreshes. |
 | `revision` | `int` | *(getter)* How many times the answers may have changed ([refresh], a new adapter). |
 
 #### Static Methods
 
 | Method | Return Type | Description |
-| ------ | ----------- | ----------- |
+| --- | --- | --- |
 | `resolveAuth(String resourceKeyPath)` | `TomAuthState` | Resolves authorization; returns [TomAuthState.full] if no adapter is set (development mode). |
 | `refresh()` | `void` | Announces that answers may have changed (principal, roles, policy): bumps [revision] and calls every listener. |
 | `addListener(void Function() listener)` | `void` | Calls [listener] on every refresh. |
@@ -723,14 +772,14 @@ factory TomAuthorizer.fromAction({
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `strategy` | `TomAuthorizerStrategy` | The strategy controlling how the authorizer interacts with resource auth. |
 | `resolve` | `TomAuthState Function(TomAuthState resourceAuth)` | Resolves the authorization state given the resource-based state. |
 
 #### Methods
 
 | Method | Return Type | Description |
-| ------ | ----------- | ----------- |
+| --- | --- | --- |
 | `effectiveAuth(TomAuthState resourceAuth)` | `TomAuthState` | Computes the effective state by combining resource auth with this authorizer's resolution per [strategy]. |
 
 ### TomUIStateController
@@ -749,13 +798,13 @@ const TomUIStateController({
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `resolve` | `TomAuthState Function(TomAuthState currentAuth, Object? data)` | Resolves the final UI state given the current authorization state (may only narrow). |
 
 #### Methods
 
 | Method | Return Type | Description |
-| ------ | ----------- | ----------- |
+| --- | --- | --- |
 | `apply(TomAuthState currentAuth, {Object? data})` | `TomAuthState` | Applies this controller, ensuring the result never widens [currentAuth]. |
 
 ### TomResourceRoleRegistry
@@ -768,13 +817,13 @@ principal holding that role has on a resource (C-5). Populated once at startup.
 #### Static Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `mapping` | `Map<String, TomAuthState>` | Unmodifiable snapshot of the current `role → state` mapping. |
 
 #### Static Methods
 
 | Method | Return Type | Description |
-| ------ | ----------- | ----------- |
+| --- | --- | --- |
 | `register(String role, TomAuthState state)` | `void` | Declares that a principal holding [role] has resource-level [state]. |
 | `registerAll(Map<String, TomAuthState> mapping)` | `void` | Declares several `role → state` mappings at once. |
 | `stateFor(String role)` | `TomAuthState?` | The resource-level state for [role], or `null` when the role is unknown (a denial). |
@@ -800,13 +849,13 @@ const TomResourceRoleAdapter(Map<String, String> resourceRoles)
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `resourceRoles` | `Map<String, String>` | The principal's `resourceKey → roleName` map (a snapshot from the ACI). |
 
 #### Methods
 
 | Method | Return Type | Description |
-| ------ | ----------- | ----------- |
+| --- | --- | --- |
 | `resolveAuth(String resourceKeyPath)` | `TomAuthState` | *(override)* Resolves an item key of a declared type through `TomItemPermissions.gradeOn` (patterns covering the item count); any other key via the principal's role and the registry; [none] when unknown. |
 | `stateOf(String resourceKey)` | `TomAuthState` | The effective state on [resourceKey], exposed for server-side enforcement call sites. |
 
@@ -832,7 +881,7 @@ them). One that finds nothing counts as absent.
 #### Static Methods
 
 | Method | Return Type | Description |
-| ------ | ----------- | ----------- |
+| --- | --- | --- |
 | `load(String path, Future<String> Function(String path) read)` | `Future<TomCatalogueAuthorization>` | Reads the file with the target's own reader and parses it; faults name the file. |
 | `loadHierarchy(List<String> stems, {required TomResourceSource source, TomResourceContext? context})` | `Future<TomCatalogueAuthorization>` | Reads the file from `stems` of `source` as a resource hierarchy without a locale chain: a later stem wins (`<package>_auth`, then `{app}_auth`), `@ref:`, `@tree:`, `...` and `@remove` apply, and the context stems of `context` (default: the current one) follow. A directive that cannot be resolved throws `TomResourceStructureException`; a tree that is no authorization file throws `TomCatalogueAuthorizationException` naming the stems. |
 | `ownerOf(String path)` | `String?` | The nearest element above [path], or null. |
@@ -840,7 +889,7 @@ them). One that finds nothing counts as absent.
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `catalogue` | `TomAuthCatalogueNode` | The root; its children are the application's top scopes. |
 | `policy` | `TomAuthPolicy?` | The policy, or null when the application has none. |
 | `elementPaths` | `List<String>` | Every declared element's path, depth first. |
@@ -848,7 +897,7 @@ them). One that finds nothing counts as absent.
 #### Methods
 
 | Method | Return Type | Description |
-| ------ | ----------- | ----------- |
+| --- | --- | --- |
 | `resolve(String path, Iterable<String> roles)` | `TomAuthState` | The grade for a principal holding [roles]: within a role exact path, longer pattern, tag (narrowest), fallback; narrowed by the owner; widest across roles; `global` ceilings. A principal of no listed role resolves as `*` (none without it); no policy gives the package defaults. |
 | `declares(String path)` | `bool` | Whether the catalogue declares [path]. |
 | `packageDefault(String path)` | `TomAuthState` | The nearest `default` on [path] or an ancestor; full when none or undeclared. |
@@ -867,7 +916,7 @@ TomAuthCatalogueNode({required String name, TomAuthState? defaultGrade, Set<Stri
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `name` | `String` | The node's segment (the root's is empty). |
 | `defaultGrade` | `TomAuthState?` | The node's own `default`; a deferred one is read now, null when it finds nothing. |
 | `hasDefault` | `bool` | Whether the node writes a `default` (fixed or a reference). |
@@ -888,13 +937,13 @@ TomAuthPolicy({List<TomAuthPathRule> globalPaths = const [], Map<String, TomAuth
 #### Static Constants
 
 | Constant | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `anyRole` | `String` | `*`: the role of a principal holding none of the listed roles. |
 
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `globalPaths` | `List<TomAuthPathRule>` | Each the most a matching path (or an element below it) can have. |
 | `roles` | `Map<String, TomAuthRolePolicy>` | The roles by name. |
 
@@ -911,7 +960,7 @@ TomAuthRolePolicy({required TomAuthFallback fallback, List<TomAuthPathRule> path
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `fallback` | `TomAuthFallback` | What an element no rule names gets. |
 | `paths` | `List<TomAuthPathRule>` | The path rules in file order. |
 | `tags` | `Map<String, TomAuthState>` | The tag rules; deferred grades read now, left out when they find nothing. |
@@ -919,7 +968,7 @@ TomAuthRolePolicy({required TomAuthFallback fallback, List<TomAuthPathRule> path
 #### Methods
 
 | Method | Return Type | Description |
-| ------ | ----------- | ----------- |
+| --- | --- | --- |
 | `tagGrade(String tag)` | `TomAuthState?` | The grade of `tag`, read now; null when there is none. |
 
 ### TomAuthPathRule
@@ -935,7 +984,7 @@ TomAuthPathRule(TomAuthPathPattern pattern, TomAuthState grade)
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `pattern` | `TomAuthPathPattern` | The paths it applies to. |
 | `grade` | `TomAuthState?` | The grade it gives; a deferred one is read now, null when it finds nothing (the rule then does not apply). |
 
@@ -952,7 +1001,7 @@ factory TomAuthPathPattern.parse(String pattern, String at)
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `pattern` | `String` | As written. |
 | `prefix` | `String` | The path without `.*`; empty for `*`. |
 | `isExact` | `bool` | Whether it names one path. |
@@ -961,7 +1010,7 @@ factory TomAuthPathPattern.parse(String pattern, String at)
 #### Methods
 
 | Method | Return Type | Description |
-| ------ | ----------- | ----------- |
+| --- | --- | --- |
 | `matches(String path)` | `bool` | Whether it matches [path]. |
 
 ### TomAuthTags
@@ -974,7 +1023,7 @@ The fixed tag vocabulary: `edit`, `destructive`, `export`, `external`,
 The type suffixes that make a path segment an element.
 
 | Member | Type | Description |
-| ------ | ---- | ----------- |
+| --- | --- | --- |
 | `suffixes` | `List<String>` | The suffixes, longest of an overlapping pair first. |
 | `isElement(String segment)` | `bool` | Whether [segment] is a lowerCamelCase word with a suffix. |
 
@@ -983,7 +1032,7 @@ The type suffixes that make a path segment an element.
 A malformed authorization file.
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `path` | `String` | The place in the file (`catalogue.files.saveAction.tags[1]`). |
 | `message` | `String` | What is wrong there. |
 
@@ -1004,7 +1053,7 @@ TomCatalogueAuthorizationAdapter(TomCatalogueAuthorization authorization, {requi
 #### Methods
 
 | Method | Return Type | Description |
-| ------ | ----------- | ----------- |
+| --- | --- | --- |
 | `resolveAuth(String resourceKeyPath)` | `TomAuthState` | *(override)* `authorization.resolve` for the principal's `aci.roles` (none signed in: no roles). |
 | `narrowedBy(TomAuthorizationAdapter other, {bool Function(String path)? appliesTo})` | `TomNarrowedAuthorizationAdapter` | Combined with [other]; the narrower answer wins where [appliesTo] accepts the path. |
 
@@ -1024,7 +1073,7 @@ const TomNarrowedAuthorizationAdapter(TomAuthorizationAdapter primary, TomAuthor
 #### Methods
 
 | Method | Return Type | Description |
-| ------ | ----------- | ----------- |
+| --- | --- | --- |
 | `resolveAuth(String resourceKeyPath)` | `TomAuthState` | *(override)* The combined answer. |
 | `narrowedBy(TomAuthorizationAdapter other, {bool Function(String path)? appliesTo})` | `TomNarrowedAuthorizationAdapter` | Narrowed further. |
 
@@ -1052,21 +1101,21 @@ level whose grade is below a weaker level's.
 #### Static Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `standardLevels` | `List<String>` | `view`, `comment`, `edit`, `manage`. |
 | `namePattern` | `RegExp` | What a type name may be. |
 
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `name` | `String` | The type's name, the first part of its items' keys. |
 | `levels` | `List<String>` | The levels, weakest first; unmodifiable. |
 
 #### Methods
 
 | Method | Return Type | Description |
-| ------ | ----------- | ----------- |
+| --- | --- | --- |
 | `keyFor(String itemId)` | `String` | The item's resource key, `<name>:<itemId>`. |
 | `patternFor([String idPrefix = ''])` | `String` | `<name>:<idPrefix>*` — covers every item whose id starts with [idPrefix]; every item of the type without one. |
 | `rankOf(String level)` | `int` | The level's position, weakest 0, or `-1` when undeclared. |
@@ -1086,13 +1135,13 @@ server alike.
 #### Static Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `types` | `List<TomItemType>` | Every declared type. |
 
 #### Static Methods
 
 | Method | Return Type | Description |
-| ------ | ----------- | ----------- |
+| --- | --- | --- |
 | `register(TomItemType type)` | `void` | Declares [type], replacing one of the same name. |
 | `registerAll(Iterable<TomItemType> types)` | `void` | Declares [types]. |
 | `lookup(String name)` | `TomItemType?` | The type named [name], or `null`. |
@@ -1109,7 +1158,7 @@ map. Statics only.
 #### Static Methods
 
 | Method | Return Type | Description |
-| ------ | ----------- | ----------- |
+| --- | --- | --- |
 | `levelOn(Map<String, String> resourceRoles, TomItemType type, String itemId)` | `String?` | The strongest level held on the item's key or on a pattern covering it, by the type's order; `null` when none. Levels the type does not declare are ignored. |
 | `allows(Map<String, String> resourceRoles, TomItemType type, String itemId, String level)` | `bool` | Whether [level] or a stronger one is held on the item. Throws `ArgumentError` for a level the type does not declare. |
 | `gradeOn(Map<String, String> resourceRoles, TomItemType type, String itemId)` | `TomAuthState` | The grade of the level held on the item, `none` when none. |
@@ -1134,7 +1183,7 @@ named by its setting, else from a `tom.protection` define, else from its
 default; [applyArguments] sets them at run time.
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `globalSettingProtectionDefault` | `bool` | Whether resource-key grants are enforced at all. **Defaults to `false`**, and while it is off every method below short-circuits to "accessible" — a protection call added to the code protects nothing until this is set. Setting `tom.protection.resourceKeys`. |
 | `globalSettingUseAutomaticEndpointProtection` | `bool` | Whether `tom_core_server`'s endpoint pipeline may grant a refused call from resource keys. **Defaults to `true`**; consulted only while `globalSettingProtectionDefault` is on, since with keys not enforced every key reads as held. Setting `tom.protection.endpoint`. |
 | `globalSettingUseAutomaticUIProtection` | `bool` | Whether `tom_flutter_ui`'s four-state model applies — the one switch for form fields, actions and components. **Defaults to `true`**. Setting it `false` bypasses the model and grants every UI resource it protects, leaving only the build-time `TomUIStateController` in force; read by `TomAuthLayers.resolve`. Setting `tom.protection.ui`. |
@@ -1144,7 +1193,7 @@ default; [applyArguments] sets them at run time.
 #### Static Constants
 
 | Constant | Value | Description |
-| -------- | ----- | ----------- |
+| --- | --- | --- |
 | `settingAll` | `'tom.protection'` | Sets every switch at once. |
 | `settingResourceKeys` | `'tom.protection.resourceKeys'` | Sets `globalSettingProtectionDefault`. |
 | `settingEndpoint` | `'tom.protection.endpoint'` | Sets `globalSettingUseAutomaticEndpointProtection`. |
@@ -1156,7 +1205,7 @@ default; [applyArguments] sets them at run time.
 #### Static Methods
 
 | Method | Return Type | Description |
-| ------ | ----------- | ----------- |
+| --- | --- | --- |
 | `protectFor<T>(TomPrincipal? principal, T data, T fallback, String resourceKey)` | `T` | Returns [data] if [principal] has access to [resourceKey], else [fallback]; a `null` principal gets [fallback]. [protect] over an explicit principal, and the form for minting a token: the principal being authenticated is not on the zone yet, so the zone-reading form would blank every protected field. Inherits the master switch — while [globalSettingProtectionDefault] is `false` it returns [data]. |
 | `protect<T>(T data, T fallback, String resourceKey)` | `T` | Returns [data] if the current user has access to [resourceKey], else [fallback]. Decided by [isProtected], so it inherits the master switch: while [globalSettingProtectionDefault] is `false` this returns [data] for every key and every principal. |
 | `resourceStateFor(TomPrincipal? principal, String resourceKey)` | `TomAuthState` | The rule itself, over an explicit principal. `full` whenever [globalSettingProtectionDefault] is `false`, before any grant is consulted; otherwise `full` for a flat grant covering the key (`TomAccessControlInformation.holdsResourceKey`), else the principal's resource role for it mapped through `TomResourceRoleRegistry` (an unknown role, or none, is `none`). A `null` principal is `none`. |
@@ -1180,7 +1229,7 @@ const TomProtectedField(String resourceKey)
 ```
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `resourceKey` | `String` | The resource key the field is graded on. |
 
 ### TomProtectionSettingException
@@ -1189,7 +1238,7 @@ Raised by [TomResourceKeyProtection.applyArguments] before any switch changes.
 Extends `TomException`.
 
 | Key | Raised when |
-| --- | ----------- |
+| --- | --- |
 | `security.protection.unknown_setting` | a name in the `tom.protection` namespace is not a setting (`parameters['setting']`) |
 | `security.protection.invalid_value` | a setting's value is not `true` or `false` (`parameters['setting']`, `parameters['value']`) |
 
@@ -1215,7 +1264,7 @@ const TomAccessControl()
 #### Methods — hooks (implemented by subclasses)
 
 | Method | Return Type | Description |
-| ------ | ----------- | ----------- |
+| --- | --- | --- |
 | `checkPrincipalAccess(TomPrincipal? principal)` | `bool` | The **user** operand: whether the principal's own grants satisfy this control (default `false`). Deliberately uncapped — it is one half of the meet. |
 | `resolvePrincipalAuthState(TomPrincipal? principal)` | `TomAuthState` | The user operand as four states; the default bridges the boolean above (granted → `full`, denied → `none`). Overridden by [TomGradedAccess]. |
 | `resolveServerAuthState(TomPrincipal serverPrincipal)` | `TomAuthState` | The **deployment** operand: the grade this control's subject is granted to the deployment. Defaults to `TomAuthState.full` — *uncapped* — because a control naming a role, group or resource key expresses no opinion about deployment features, and a participant with no opinion must return the identity element. Overridden by [TomEntitlementAccess] and [TomGradedAccess]. |
@@ -1223,7 +1272,7 @@ const TomAccessControl()
 #### Methods — public evaluation (`@nonVirtual`)
 
 | Method | Return Type | Description |
-| ------ | ----------- | ----------- |
+| --- | --- | --- |
 | `resolveAuthState(TomPrincipal? principal)` | `TomAuthState` | The **effective** grade: the user's met with the deployment's. Returns the user's grade alone when [TomServerPrincipal.current] is `null` — no installed principal means no cap applies, which is not the same as a principal granted nothing. |
 | `checkAccessibility(TomPrincipal? principal)` | `bool` | Defined as `resolveAuthState(...).showsContent`, so the binary and graded views can never disagree. |
 
@@ -1248,7 +1297,7 @@ TomGradedAccess({
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `full` | `TomAccessControl` | Grants full access → resolves to [TomAuthState.full]. |
 | `read` | `TomAccessControl` | Grants read access → resolves to [TomAuthState.read]. Defaults to [full]. |
 | `disabled` | `TomAccessControl` | Grants visibility → resolves to [TomAuthState.disabled]. Defaults to [read]. |
@@ -1256,7 +1305,7 @@ TomGradedAccess({
 #### Methods
 
 | Method | Return Type | Description |
-| ------ | ----------- | ----------- |
+| --- | --- | --- |
 | `resolvePrincipalAuthState(TomPrincipal? principal)` | `TomAuthState` | *(override)* Resolves the user operand to full/read/disabled/none by testing the three composed controls in order. |
 | `resolveServerAuthState(TomPrincipal serverPrincipal)` | `TomAuthState` | *(override)* Composes the children's deployment answers onto the same ladder, so a feature the deployment only partly licenses can still cap to `read`. |
 
@@ -1275,7 +1324,7 @@ const TomNoAccess()
 #### Methods
 
 | Method | Return Type | Description |
-| ------ | ----------- | ----------- |
+| --- | --- | --- |
 | `checkPrincipalAccess(TomPrincipal? principal)` | `bool` | *(override)* Always `false`. |
 
 ### TomPublicAccess
@@ -1293,7 +1342,7 @@ const TomPublicAccess()
 #### Methods
 
 | Method | Return Type | Description |
-| ------ | ----------- | ----------- |
+| --- | --- | --- |
 | `checkPrincipalAccess(TomPrincipal? principal)` | `bool` | *(override)* Always `true`. |
 
 ### TomAuthenticatedAccess
@@ -1311,7 +1360,7 @@ const TomAuthenticatedAccess()
 #### Methods
 
 | Method | Return Type | Description |
-| ------ | ----------- | ----------- |
+| --- | --- | --- |
 | `checkPrincipalAccess(TomPrincipal? principal)` | `bool` | *(override)* `true` only for a non-null, authenticated, non-guest principal. |
 
 ### TomGuestAccess
@@ -1329,7 +1378,7 @@ const TomGuestAccess()
 #### Methods
 
 | Method | Return Type | Description |
-| ------ | ----------- | ----------- |
+| --- | --- | --- |
 | `checkPrincipalAccess(TomPrincipal? principal)` | `bool` | *(override)* `true` for an authenticated user or a guest session. |
 
 ### TomCustomAccess
@@ -1348,7 +1397,7 @@ const TomCustomAccess({required String handler, required String resourceId})
 #### Static Methods
 
 | Method | Return Type | Description |
-| ------ | ----------- | ----------- |
+| --- | --- | --- |
 | `registerHandler(String name, TomAccessControlHandler handler)` | `void` | Registers a custom handler; throws if [name] already exists. |
 | `getHandler(String name)` | `TomAccessControlHandler` | Retrieves a registered handler; throws if none exists. |
 | `handlerExists(String name)` | `bool` | Whether a handler with the given [name] exists. |
@@ -1356,14 +1405,14 @@ const TomCustomAccess({required String handler, required String resourceId})
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `handler` | `String` | The name of the registered handler to use. |
 | `resourceId` | `String` | An identifier passed to the handler for resource-specific checks. |
 
 #### Methods
 
 | Method | Return Type | Description |
-| ------ | ----------- | ----------- |
+| --- | --- | --- |
 | `checkPrincipalAccess(TomPrincipal? principal)` | `bool` | *(override)* Delegates to the named handler with [resourceId]. |
 | `verifyHandler()` | `bool` | Whether the handler for this access control is registered. |
 
@@ -1390,13 +1439,13 @@ const TomEntitlementAccess(List<String> patterns)
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `patterns` | `List<String>` | List of regex patterns matched against user entitlements. |
 
 #### Methods
 
 | Method | Return Type | Description |
-| ------ | ----------- | ----------- |
+| --- | --- | --- |
 | `checkPrincipalAccess(TomPrincipal? principal)` | `bool` | *(override)* `true` if any pattern matches one of the principal's entitlements. |
 | `resolveServerAuthState(TomPrincipal serverPrincipal)` | `TomAuthState` | *(override)* The same pattern match run against the deployment's entitlement set: `full` when it matches, `none` when it does not. |
 
@@ -1415,13 +1464,13 @@ const TomRoleAccess(List<String> roles)
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `roles` | `List<String>` | List of roles that grant access. |
 
 #### Methods
 
 | Method | Return Type | Description |
-| ------ | ----------- | ----------- |
+| --- | --- | --- |
 | `checkPrincipalAccess(TomPrincipal? principal)` | `bool` | *(override)* `true` if the principal has any of the listed roles. |
 
 ### TomGroupAccess
@@ -1439,13 +1488,13 @@ const TomGroupAccess(List<String> groups)
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `groups` | `List<String>` | List of groups that grant access. |
 
 #### Methods
 
 | Method | Return Type | Description |
-| ------ | ----------- | ----------- |
+| --- | --- | --- |
 | `checkPrincipalAccess(TomPrincipal? principal)` | `bool` | *(override)* `true` if the principal is in any of the listed groups. |
 
 ### TomResourceKeyAccess
@@ -1473,13 +1522,13 @@ const TomResourceKeyAccess(String key)
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `key` | `String` | The resource key to check. |
 
 #### Methods
 
 | Method | Return Type | Description |
-| ------ | ----------- | ----------- |
+| --- | --- | --- |
 | `resolvePrincipalAuthState(TomPrincipal? principal)` | `TomAuthState` | *(override)* [TomResourceKeyProtection.resourceStateFor] for [key] — the explicit-principal form, so the answer is about the principal passed in, not about the ambient zone. |
 | `checkPrincipalAccess(TomPrincipal? principal)` | `bool` | *(override)* `true` when that state shows content. |
 
@@ -1499,7 +1548,7 @@ TomAuthenticationMessage()
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `client` | `String` | Unique client identifier for session tracking. |
 | `userName` | `String` | The username for authentication (defaults to guest username). |
 | `password` | `String` | The password for authentication. |
@@ -1524,7 +1573,7 @@ TomAuthenticationResult([String error = ""])
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `error` | `String` | Error message if authentication failed; empty on success. |
 | `loginFailure` | `String` | Why the login failed, as a `TomLoginFailure` value's name; empty on success. The wire form of `loginFailureReason`, and the name the server's error envelope reports as `loginFailure` for a thrown failure. |
 | `loginFailureReason` | `TomLoginFailure?` (getter/setter) | `loginFailure` as the enum; `null` on success or for a name this build does not know. Set wherever `error` is. |
@@ -1552,7 +1601,7 @@ TomBearerAuthentication()
 #### Static Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `tokenExpiryAgreement` | `Duration` | *(const, 2 minutes)* How far a token's `validUntil` may stray from its `exp` before [checkTokenLifetime] refuses the token as contradicting itself. |
 | `bearerAuthentication` | `TomBearerAuthentication` | Global singleton instance for bearer authentication. **Not `final`** — publicly assignable, and deliberately so: every static accessor below reads through it, so assigning a fresh instance swaps the whole cached authentication state at once. This is the isolation seam tests use in `setUp`/`tearDown`. |
 | `token` | `String?` | *(getter)* The current authentication token string. |
@@ -1565,7 +1614,7 @@ TomBearerAuthentication()
 #### Static Methods
 
 | Method | Return Type | Description |
-| ------ | ----------- | ----------- |
+| --- | --- | --- |
 | `setTokens(String authenticationToken, String authorizationToken, [bool decrypt = true])` | `void` | Parses both tokens and derives the principal, then stores all of it — **all or nothing**: a pair that cannot be read (no payload, a claim Tom never writes) throws and leaves the previous session, or none, exactly as it was. So a stored token is always readable. |
 | `clearTokens()` | `void` | Drops the stored tokens and the cached principal. |
 | `convertTokenPayloadToPrincipal(TomClientJwtToken authenticationToken, [TomClientJwtToken? authorizationToken])` | `TomPrincipal` | Builds a [TomPrincipal] from JWT token payloads (defensive against malformed claims). Throws [StateError] when the token has no payload, and then [TomTokenLifetimeException] when either token is not live (see [checkTokenLifetime]) — so an expired token never becomes a principal, and `setTokens` refuses such a pair whole. This is the single point at which `authenticated` is derived, and it is derived rather than read: true only when the username is not [TomUser.guestUsername] **and** no second factor is owed, so every access check rejects an interim token without having to test `requires2FA` itself. The factor test goes through [Tom2FAClaims.isTrue], which recognises exactly the four values Tom writes: the string `"true"` its own issuer produces and the JSON boolean `true` mean "a factor is owed" and yield an *un*authenticated principal; `"false"`, `false` and an absent claim mean none is. **Any other value throws** `security.two_factor.unreadable_claim` rather than being read as "no factor owed" — `"True"`, `1` and `"yes"` are refused. Both halves are the fail-safe direction at this gate: a reader that took only the string would authenticate a token saying, in the encoding it did not expect, that it had not finished logging in, and one that shrugged at an unreadable value would do the same for an issuer whose convention it had never seen. |
@@ -1585,7 +1634,7 @@ is built. A refusal rather than a fault: the request is unauthenticated, and the
 remedy is to renew or log in again. Extends `TomException`.
 
 | Key | Raised when |
-| --- | ----------- |
+| --- | --- |
 | `security.token.missing_expiry` | the token has no `exp`, or it is not an integer (`parameters['value']`) |
 | `security.token.invalid_expiry` | `exp` is an integer no instant can be built from (`parameters['value']`) |
 | `security.token.expired` | the current time is at or after `exp` (`parameters['expiredAt']`) |
@@ -1608,7 +1657,7 @@ whatever the mechanism needs on the second pass.
 #### Static Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `requires2FA` | `String` | Claim marking the token as an interim one: a second factor is still owed. Written as the string `"true"` — matching the rest of this string-encoded claim family — and read with [isTrue], which also accepts the JSON boolean and refuses anything else. |
 | `type` | `String` | Claim holding the mechanism type, e.g. `'totp'`. |
 | `hint` | `String` | Claim holding the mechanism's display hint, e.g. a masked phone number. |
@@ -1621,7 +1670,7 @@ whatever the mechanism needs on the second pass.
 #### Static Methods
 
 | Method | Return Type | Description |
-| ------ | ----------- | ----------- |
+| --- | --- | --- |
 | `isTrue(Object? raw)` | `bool` | The single rule for reading a boolean claim in **either** 2FA claim family, on both tiers: true for the JSON boolean `true` and the string `"true"`, false for `false`, `"false"` and an absent claim, and a `security.two_factor.unreadable_claim` `TomException` for anything else. The two families disagree on encoding — `requires2FA` and `pendingEnrolment` are strings, `skippable` and `skipSpendsGrace` are JSON booleans — so every read accepts both. Deliberately not general truthiness, and deliberately not silent about the difference: `"True"`, `1` and `"yes"` are refused rather than read as false, because these claims gate whether a login is finished and a value the reader cannot interpret is not evidence that it is. Tokens are signed, so an unreadable value comes from an issuer the deployment already trusts — the external-identity case, where a third party's encoding choice must surface as an error rather than a bypass. |
 
 ### Tom2FAChallenge
@@ -1647,7 +1696,7 @@ Tom2FAChallenge({
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `type` | `String` | The mechanism type, matched against [Tom2FARegistry] on the server. |
 | `hint` | `String` | Display hint for the client, e.g. a masked destination. Never a secret. |
 | `attempt` | `int` | Attempts already consumed against this challenge. |
@@ -1660,7 +1709,7 @@ Tom2FAChallenge({
 #### Methods
 
 | Method | Return Type | Description |
-| ------ | ----------- | ----------- |
+| --- | --- | --- |
 | `isExpired([DateTime? now])` | `bool` | Whether the challenge has passed [expiresAt] (defaults to the current instant). `now` may be in either zone — the comparison is between instants, not wall clocks. |
 | `withConsumedAttempt()` | `Tom2FAChallenge` | A copy with [attempt] advanced by one. |
 | `toClaims()` | `Map<String, Object?>` | The public-claim map, keyed by [Tom2FAClaims]. |
@@ -1669,7 +1718,7 @@ Tom2FAChallenge({
 #### Static Methods
 
 | Method | Return Type | Description |
-| ------ | ----------- | ----------- |
+| --- | --- | --- |
 | `fromClaims(Map<String, dynamic>? payload)` | `Tom2FAChallenge?` | Reads a challenge back out of a token payload, or `null` when the payload carries no challenge, names no mechanism, or carries an unreadable expiry. An unreadable `attemptsAllowed` falls back to `0`, not to the constructor's `3`, so a malformed token cannot hand out attempts — the challenge is returned already `isExhausted`. |
 
 ### Tom2FAEnrolmentClaims
@@ -1699,7 +1748,7 @@ same token and must not disagree about what it says.
 #### Static Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `pendingEnrolment` | `String` | Claim marking the token as carrying an enrolment awaiting confirmation (`"true"`). |
 | `type` | `String` | Claim holding the mechanism key being enrolled, e.g. `'totp'`. Absent while the user is still choosing. |
 | `hint` | `String` | Claim holding a short, displayable hint for the factor being set up. |
@@ -1755,7 +1804,7 @@ Tom2FAPendingEnrolment({
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `type` | `String` | The mechanism being enrolled; empty while the user is still choosing. |
 | `hint` | `String` | Display hint for the factor being set up; empty when the mechanism has nothing useful to show. |
 | `attempt` | `int` | Confirmation attempts already consumed. |
@@ -1772,14 +1821,14 @@ Tom2FAPendingEnrolment({
 #### Methods
 
 | Method | Return Type | Description |
-| ------ | ----------- | ----------- |
+| --- | --- | --- |
 | `isExpired([DateTime? now])` | `bool` | Whether the offer has lapsed as of `now` (defaults to the current instant; either zone will do, the comparison is between instants). **Always false while choosing** — there is no generated material to go stale, so a chooser left open is a UX question, not a security one. **Always true for a begun offer with no `expiresAt`**, the opposite case: there the deadline is what stops generated material being confirmable indefinitely, so its absence reads as lapsed rather than unbounded. [fromClaims] never builds one, so this is the backstop for a hand-built value, and it answers as the server's `Tom2FAEnrolmentState` does — a panel that offered a confirmation the server has already decided to refuse would be worse than one that says the offer lapsed. |
 | `toString()` | `String` | *(override)* Attempt budget, skippability and expiry, for logs; renders the chosen mechanism once [hasOffer], and the offered list while still choosing. Carries no enrolment secret. |
 
 #### Static Methods
 
 | Method | Return Type | Description |
-| ------ | ----------- | ----------- |
+| --- | --- | --- |
 | `fromClaims(Map<String, dynamic>? payload)` | `Tom2FAPendingEnrolment?` | Reads a pending enrolment back out of a token payload, as defensively as [Tom2FAChallenge.fromClaims]. Yields `null` when the payload carries no enrolment, when it names neither a chosen mechanism nor an offer list (nothing a client could render), and when a *begun* enrolment's expiry is unreadable. An unreadable `attemptsAllowed` falls back to `0`, not to the constructor's `3`, so a malformed token cannot hand out attempts — the offer is returned already `isExhausted`. |
 
 ### Tom2FAMethodDescriptor
@@ -1803,7 +1852,7 @@ right in the one locale it was written in.
 cannot silently invent a fourth naming scheme:
 
 | Field | For `scoped('webauthn')` | Rendered as |
-| ----- | ------------------------ | ----------- |
+| --- | --- | --- |
 | `type` | `'webauthn'` | Not shown — the key the client sends back |
 | `displayNameKey` | `two_factor.webauthn.name` | The option's label |
 | `descriptionKey` | `two_factor.webauthn.description` | The sentence under it |
@@ -1833,13 +1882,13 @@ in (G-DTO-1/2).
 #### Static Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `resourceScope` | `String` | `'two_factor'` — the scope every shipped mechanism's keys live under, so a resource bundle can be searched for the whole 2FA catalog by prefix. |
 
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `type` | `String` | The mechanism key — the same value the server's registry resolves and a challenge dispatches on. |
 | `displayNameKey` | `String` | Resource key of the mechanism's short label. |
 | `descriptionKey` | `String` | Resource key of the one-sentence explanation shown beside the label. |
@@ -1848,7 +1897,7 @@ in (G-DTO-1/2).
 #### Methods
 
 | Method | Return Type | Description |
-| ------ | ----------- | ----------- |
+| --- | --- | --- |
 | `toString()` | `String` | `'Tom2FAMethodDescriptor($type -> $displayNameKey)'`. |
 
 ### TomTotp
@@ -1867,14 +1916,14 @@ agree on it exactly.
 #### Static Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `defaultDigits` | `int` | `6` — the code length assumed by authenticator apps. |
 | `defaultPeriod` | `Duration` | 30 seconds — the standard time step. |
 
 #### Static Methods
 
 | Method | Return Type | Description |
-| ------ | ----------- | ----------- |
+| --- | --- | --- |
 | `counterFor({DateTime? at, Duration period = defaultPeriod})` | `int` | The time-step counter for an instant: UTC seconds since the epoch divided by the period. `at` defaults to now. Throws [ArgumentError] unless `period` is at least one second — the step is `period.inSeconds`, which truncates, so a sub-second period is rejected too. |
 | `generateCode(List<int> key, int counter, [int digits = defaultDigits])` | `String` | The HOTP code for a raw key and counter, zero-padded to `digits`. |
 | `codeFor(String secret, {DateTime? at, int digits = defaultDigits, Duration period = defaultPeriod})` | `String` | The TOTP code for a base32 secret at an instant. Returns an empty string for an undecodable secret, so a bad secret matches nothing rather than throwing into a UI. |
@@ -1889,7 +1938,7 @@ constructible.
 #### Static Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `encode` | `static String encode(List<int> bytes)` | Encodes without padding. |
 | `decode` | `static Uint8List? decode(String text)` | Decodes with or without padding; `null` when the text is not base64url. |
 
@@ -1898,7 +1947,7 @@ constructible.
 The COSE algorithm ids a passkey may be created with. Not constructible.
 
 | Constant | Value | Description |
-| -------- | ----- | ----------- |
+| --- | --- | --- |
 | `es256` | `-7` | ECDSA over P-256 with SHA-256. |
 | `rs256` | `-257` | RSASSA-PKCS1-v1_5 with SHA-256. |
 
@@ -1930,7 +1979,7 @@ sign-in without a username is made with `TomWebAuthnResidentKey.required`.
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `toJson` | `Map<String, Object?> toJson()` | The `PublicKeyCredentialCreationOptionsJSON` form, attestation `none`; `authenticatorSelection` carries `residentKey` and, for browsers that predate it, `requireResidentKey`. |
 | `fromJson` | `static TomWebAuthnCreationOptions? fromJson(Object? json)` | Reads it back; `null` when a required field is missing. |
 
@@ -1960,13 +2009,13 @@ moves it to its place.
 #### Static Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `mediationKey` | `String` | `'mediation'` — the key `toJson` writes a non-default `mediation` under. |
 
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `toJson` | `Map<String, Object?> toJson()` | The `PublicKeyCredentialRequestOptionsJSON` form, plus `mediationKey` when `mediation` is not `optional`. |
 | `fromJson` | `static TomWebAuthnRequestOptions? fromJson(Object? json)` | Reads it back; `null` when a required field is missing. |
 
@@ -1989,7 +2038,7 @@ const TomWebAuthnRegistrationResponse({
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `toJson` | `Map<String, Object?> toJson()` | The `RegistrationResponseJSON` form. |
 | `fromJson` | `static TomWebAuthnRegistrationResponse? fromJson(Object? json)` | Reads it back, or `null`. |
 | `toSubmission` | `String toSubmission()` | The JSON form, UTF-8, base64url — what a panel hands to `onSubmit`. |
@@ -2015,7 +2064,7 @@ const TomWebAuthnAuthenticationResponse({
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `toJson` | `Map<String, Object?> toJson()` | The `AuthenticationResponseJSON` form. |
 | `fromJson` | `static TomWebAuthnAuthenticationResponse? fromJson(Object? json)` | Reads it back, or `null`. |
 | `toSubmission` | `String toSubmission()` | As for the registration response. |
@@ -2045,14 +2094,14 @@ startup.
 #### Static Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `current` | `TomPrincipal?` | *(getter)* The deployment's principal, or `null` when this process never logged itself in. `null` means "no deployment cap applies" and is the **opposite** of a principal with an empty entitlement set, which means "entitled to nothing" and denies every feature. Never substitute one for the other. |
 | `isConfigured` | `bool` | *(getter)* Whether a server principal has been installed. |
 
 #### Static Methods
 
 | Method | Return Type | Description |
-| ------ | ----------- | ----------- |
+| --- | --- | --- |
 | `install(TomPrincipal principal)` | `void` | Installs the deployment's identity for the rest of the process. Replacing an existing principal is intended — a long-running server re-authenticates as its service token nears expiry. |
 | `clear()` | `void` | Removes the principal, returning the process to the uncapped regime. For tests and orderly shutdown. Note the direction: clearing *widens* access, so it is never the right response to an expired token — `install` again instead. |
 
@@ -2086,13 +2135,13 @@ naming scheme.
 #### Static Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `resourceScope` | `String` | `'oauth'` — the scope every shipped provider's resource keys live under, so a resource bundle can be searched by prefix. The same convention `Tom2FAMethodDescriptor` follows. |
 
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `id` | `String` | The provider key as configured under `oauth.providers` on the server (`google`, `github`, `acme-sso`). What a client posts back in [TomOAuthAuthorizationRequest.providerId]. |
 | `displayNameKey` | `String` | Resource key of the provider's short label ("Sign in with Google"). A key rather than text (G-RES-1) — the label is rendered in the user's language, which the server does not know at configuration time. |
 | `iconKey` | `String` | Resource key of the icon to render. A key rather than an asset path, because the Flutter and web tiers name their assets differently and the provider must not have to know which one is asking. |
@@ -2100,7 +2149,7 @@ naming scheme.
 #### Methods
 
 | Method | Return Type | Description |
-| ------ | ----------- | ----------- |
+| --- | --- | --- |
 | `toString()` | `String` | *(override)* `TomOAuthProviderDto(<id>)`. |
 
 ### TomOAuthAuthorizationRequest
@@ -2134,7 +2183,7 @@ TomOAuthAuthorizationRequest({
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `providerId` | `String` | The provider to authorize against — [TomOAuthProviderDto.id]. |
 | `client` | `String` | The calling client (`web`, `flutter`, …), as in [TomAuthenticationMessage.client]. |
 | `application` | `String` | The application the login is for. |
@@ -2159,7 +2208,7 @@ authorization code to a host they own.
 #### Methods
 
 | Method | Return Type | Description |
-| ------ | ----------- | ----------- |
+| --- | --- | --- |
 | `toString()` | `String` | *(override)* `TomOAuthAuthorizationRequest(<providerId>)`. |
 
 ### TomOAuthAuthorizationDto
@@ -2175,14 +2224,14 @@ TomOAuthAuthorizationDto({String authorizationUri = '', String state = ''})
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `authorizationUri` | `String` | The provider's authorization endpoint with the flow's parameters applied — `client_id`, `redirect_uri`, `scope`, `state` and, when the provider supports it, the PKCE `code_challenge`. The client navigates to it and does nothing else with it. |
 | `state` | `String` | The opaque handle of the pending authorization. Returned so a client can *correlate* the redirect it later observes with the flow it started. **Not a credential:** presenting it authenticates nothing, because completing the flow additionally requires the provider's authorization code and the PKCE verifier the server kept. |
 
 #### Methods
 
 | Method | Return Type | Description |
-| ------ | ----------- | ----------- |
+| --- | --- | --- |
 | `toString()` | `String` | *(override)* `TomOAuthAuthorizationDto(<state>)`. |
 
 ### TomOAuthCallbackRequest
@@ -2208,7 +2257,7 @@ TomOAuthCallbackRequest({
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `code` | `String` | The authorization code to exchange, when the flow succeeded. |
 | `state` | `String` | The handle of the pending authorization ([TomOAuthAuthorizationDto.state]). |
 | `error` | `String` | The provider's error code (`access_denied`, …), when it refused. |
@@ -2217,7 +2266,7 @@ TomOAuthCallbackRequest({
 #### Methods
 
 | Method | Return Type | Description |
-| ------ | ----------- | ----------- |
+| --- | --- | --- |
 | `toString()` | `String` | *(override)* `TomOAuthCallbackRequest(<state>, error: <error>)`. |
 
 ### TomOAuthApiService
@@ -2233,7 +2282,7 @@ here — the same split the rest of the framework's contracts follow.
 #### Methods
 
 | Method | Return Type | Description |
-| ------ | ----------- | ----------- |
+| --- | --- | --- |
 | `listOAuthProviders()` | `Future<List<TomOAuthProviderDto>>` | `tomOAuthProvidersEndpointId` — the providers this deployment configures. |
 | `beginOAuthAuthorization(TomOAuthAuthorizationRequest request)` | `Future<TomOAuthAuthorizationDto>` | `tomOAuthBeginEndpointId` — starts a flow and answers where to send the user. |
 | `completeOAuthAuthorization(TomOAuthCallbackRequest request)` | `Future<TomAuthenticationResult>` | `tomOAuthCompleteEndpointId` — exchanges the code and completes the login, answering exactly what a password login answers. |
@@ -2249,7 +2298,7 @@ factory TomAuditReportWritersDto.fromJson(Map<String, Object?> json)
 ```
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `writers` | `List<String>` | The writers, by name. |
 
 ### TomAuditReportQueryRequest
@@ -2263,7 +2312,7 @@ factory TomAuditReportQueryRequest.fromJson(Map<String, Object?> json)
 ```
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `filter` | `Map<String, Object?>` | The filter: `actor`, `action`, `target`, `targetKey`, `outcome`, `requestId`, `from` / `to` or `lastHours`, `writers`, `limit`. |
 
 ### TomAuditReportEntryDto
@@ -2281,7 +2330,7 @@ factory TomAuditReportEntryDto.fromJson(Map<String, Object?> json)
 ```
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `writer` | `String` | The writer (chain) the record belongs to. |
 | `index` | `int` | Its position within the writer's chain, counted from genesis. |
 | `hash` | `String` | Its hash in the chain. |
@@ -2302,7 +2351,7 @@ factory TomAuditReportResultDto.fromJson(Map<String, Object?> json)
 ```
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `entries` | `List<TomAuditReportEntryDto>` | The records. |
 | `hasMore` | `bool` | Whether more records matched than the answer carries. |
 | `writers` | `List<String>` | The writers that were asked. |
@@ -2327,7 +2376,7 @@ factory TomAuditQuestionDto.fromJson(Map<String, Object?> json)
 ```
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `id` | `String` | Its id; empty when saving a new question. |
 | `name` | `String` | What the auditor calls it. |
 | `owner` | `String` | The principal that saved it; set by the server. |
@@ -2348,7 +2397,7 @@ factory TomAuditQuestionsDto.fromJson(Map<String, Object?> json)
 ```
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `questions` | `List<TomAuditQuestionDto>` | The questions. |
 
 ### TomAuditQuestionIdRequest
@@ -2362,7 +2411,7 @@ factory TomAuditQuestionIdRequest.fromJson(Map<String, Object?> json)
 ```
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `id` | `String` | The question's id. |
 
 ### TomAuditReportsApiService
@@ -2371,7 +2420,7 @@ The typed service interface behind `tomAuditReportsApi`; `tom_core_server`'s
 `TomAuditReportsServer` implements it.
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `auditReportWriters` | `Future<TomAuditReportWritersDto> auditReportWriters()` | The writers of the trail. |
 | `auditReportQuery` | `Future<TomAuditReportResultDto> auditReportQuery(TomAuditReportQueryRequest request)` | A filter answered once. |
 | `auditReportQuestions` | `Future<TomAuditQuestionsDto> auditReportQuestions()` | The caller's questions. |
@@ -2379,6 +2428,336 @@ The typed service interface behind `tomAuditReportsApi`; `tom_core_server`'s
 | `auditReportDeleteQuestion` | `Future<void> auditReportDeleteQuestion(TomAuditQuestionIdRequest request)` | Removes the caller's question. |
 | `auditReportAnswer` | `Future<TomAuditReportResultDto> auditReportAnswer(TomAuditQuestionIdRequest request)` | The caller's question answered now. |
 | `auditReportDeliver` | `Future<TomAuditQuestionDto> auditReportDeliver(TomAuditQuestionIdRequest request)` | The caller's question marked for the next delivery pass. |
+
+### TomServerIdentityFormat
+
+The labels an identity exchange is bound to: the signature's context, the
+key-change statement's context and the HKDF info of a sealed value.
+
+#### Constructors
+
+```dart
+const TomServerIdentityFormat({
+  required String identityContext,
+  required String changeContext,
+  required String sealInfo,
+})
+```
+
+#### Static Properties
+
+| Property | Type | Description |
+| --- | --- | --- |
+| `tom` | `TomServerIdentityFormat` | `tom-server-identity-v1`, `tom-server-identity-change-v1`, `tom-server-seal-v1`. |
+
+#### Properties
+
+| Property | Type | Description |
+| --- | --- | --- |
+| `identityContext` | `String` | The context of the signature over the exchange. |
+| `changeContext` | `String` | The context of a key-change statement. |
+| `sealInfo` | `String` | The HKDF info of a sealed value's key. |
+| `identityContextBytes` | `Uint8List` | `identityContext` in ASCII. |
+| `changeContextBytes` | `Uint8List` | `changeContext` in ASCII. |
+
+### TomServerIdentityCrypto
+
+The two primitives of the exchange (abstract interface).
+
+#### Methods
+
+| Method | Return Type | Description |
+| --- | --- | --- |
+| `verify({required Uint8List publicKey, required Uint8List message, required Uint8List signature, required Uint8List context})` | `Future<bool>` | Whether the signature holds under the key with the context. |
+| `encapsulate(Uint8List publicKey)` | `Future<({Uint8List ciphertext, Uint8List sharedSecret})>` | A 32-byte shared secret and its ciphertext for a one-time key. |
+
+### TomServerIdentitySigningKey
+
+A signing key of the identity's algorithm, with its secret (abstract interface).
+
+#### Properties
+
+| Property | Type | Description |
+| --- | --- | --- |
+| `publicKey` | `Uint8List` | The public key. |
+
+#### Methods
+
+| Method | Return Type | Description |
+| --- | --- | --- |
+| `extractSecretKey()` | `Uint8List` | A copy of the secret key; the caller wipes it. |
+| `sign(Uint8List message, Uint8List context)` | `Future<Uint8List>` | The signature with the context. |
+| `dispose()` | `void` | Wipes the secret key. |
+
+### TomServerOneTimeKey
+
+The one-time key of one exchange (abstract interface).
+
+#### Properties
+
+| Property | Type | Description |
+| --- | --- | --- |
+| `publicKey` | `Uint8List` | The public key. |
+
+#### Methods
+
+| Method | Return Type | Description |
+| --- | --- | --- |
+| `decapsulate(Uint8List ciphertext)` | `Future<Uint8List>` | The 32-byte shared secret. |
+| `dispose()` | `void` | Wipes the secret key. |
+
+### TomServerIdentityAlgorithm
+
+The algorithms of a server identity (abstract interface).
+
+#### Properties
+
+| Property | Type | Description |
+| --- | --- | --- |
+| `name` | `String` | Recorded in the key file (`ml-dsa-65-ed25519`). |
+| `crypto` | `TomServerIdentityCrypto` | The client's primitives. |
+
+#### Methods
+
+| Method | Return Type | Description |
+| --- | --- | --- |
+| `generate()` | `Future<TomServerIdentitySigningKey>` | A new signing key. |
+| `fromSecretKey(Uint8List secretKey)` | `Future<TomServerIdentitySigningKey>` | The key of a secret key; throws for other bytes. |
+| `newOneTimeKey()` | `Future<TomServerOneTimeKey>` | A new one-time key. |
+
+### TomServerIdentityAlgorithms
+
+#### Static Properties
+
+| Property | Type | Description |
+| --- | --- | --- |
+| `installed` | `TomServerIdentityAlgorithm?` | The algorithm a server identity uses unless one is named; `TomPqcServerIdentity.install()` sets it. |
+
+### TomServerIdentityChange
+
+A key-change statement: `from` signed `to`.
+
+#### Constructors
+
+```dart
+const TomServerIdentityChange({
+  required Uint8List from,
+  required Uint8List to,
+  required Uint8List signature,
+})
+```
+
+#### Static Methods
+
+| Method | Return Type | Description |
+| --- | --- | --- |
+| `fromJson(Object? json)` | `TomServerIdentityChange?` | From the wire; null when unreadable. |
+
+#### Properties
+
+| Property | Type | Description |
+| --- | --- | --- |
+| `from` | `Uint8List` | The key that signed. |
+| `to` | `Uint8List` | Its replacement. |
+| `signature` | `Uint8List` | The signature of `to` by `from`. |
+
+#### Methods
+
+| Method | Return Type | Description |
+| --- | --- | --- |
+| `toJson()` | `Map<String, Object?>` | `{from, to, signature}` in base64. |
+
+### TomServerIdentityPin
+
+One pinned server.
+
+#### Constructors
+
+```dart
+TomServerIdentityPin({
+  required String host,
+  required String? runtime,
+  required Uint8List key,
+  required TomServerPinSource source,
+  required DateTime at,
+})
+```
+
+#### Static Methods
+
+| Method | Return Type | Description |
+| --- | --- | --- |
+| `fromJson(Object? json)` | `TomServerIdentityPin?` | From a pin file; an unknown source reads as `trust`. |
+
+#### Properties
+
+| Property | Type | Description |
+| --- | --- | --- |
+| `host` | `String` | The server's name or address. |
+| `runtime` | `String?` | Where on the host it answers; null: anywhere. |
+| `key` | `Uint8List` | The public identity key. |
+| `source` | `TomServerPinSource` | How it came to be. |
+| `at` | `DateTime` | When it was pinned. |
+| `words` | `String` | The key's words. |
+
+#### Methods
+
+| Method | Return Type | Description |
+| --- | --- | --- |
+| `toJson()` | `Map<String, Object?>` | As a pin file writes it. |
+
+### TomServerIdentityPins
+
+The pins a client keeps (abstract interface).
+
+#### Methods
+
+| Method | Return Type | Description |
+| --- | --- | --- |
+| `all()` | `Future<List<TomServerIdentityPin>>` | Every pin. |
+| `pin(String host, String? runtime, List<int> key, TomServerPinSource source)` | `Future<void>` | Pins a key in place of what was pinned for the host and runtime. |
+| `remove(String host, String? runtime)` | `Future<int>` | Removes pins (null runtime: every pin of the host). |
+
+### TomMemoryServerIdentityPins
+
+`TomServerIdentityPins` in memory.
+
+#### Constructors
+
+```dart
+TomMemoryServerIdentityPins()
+```
+
+#### Methods
+
+| Method | Return Type | Description |
+| --- | --- | --- |
+| `all()` | `Future<List<TomServerIdentityPin>>` | *(override)* Every pin. |
+| `pin(String host, String? runtime, List<int> key, TomServerPinSource source)` | `Future<void>` | *(override)* Pins the key. |
+| `remove(String host, String? runtime)` | `Future<int>` | *(override)* Removes pins. |
+
+### TomServerIdentityPinFile
+
+`TomServerIdentityPins` in a file of the user's alone (`tom_core_kernel_io.dart`):
+`{version: 1, services: [...]}`, the Tom Secrets Manager's pin file format.
+
+#### Constructors
+
+```dart
+TomServerIdentityPinFile(File file)
+```
+
+#### Properties
+
+| Property | Type | Description |
+| --- | --- | --- |
+| `file` | `File` | The file. |
+
+#### Methods
+
+| Method | Return Type | Description |
+| --- | --- | --- |
+| `all()` | `Future<List<TomServerIdentityPin>>` | *(override)* Every pin; `FileSystemException` for a file that is no pin file. |
+| `pin(String host, String? runtime, List<int> key, TomServerPinSource source)` | `Future<void>` | *(override)* Pins the key; written atomically, mode 0600. |
+| `remove(String host, String? runtime)` | `Future<int>` | *(override)* Removes pins. |
+
+### TomServerIdentityException
+
+Why a server's identity was not accepted (extends `TomException`).
+
+#### Constructors
+
+```dart
+TomServerIdentityException(
+  String key,
+  String defaultUserMessage, {
+  TomServerIdentityProof? proof,
+  Map<String, Object?>? parameters,
+})
+```
+
+#### Static Properties
+
+| Property | Type | Description |
+| --- | --- | --- |
+| `proofInvalidKey` | `String` | `identity.server.proof_invalid` — unreadable, or the signature does not hold. |
+| `unpinnedKey` | `String` | `identity.server.unpinned` — nothing pinned, no words compared. |
+| `keyChangedKey` | `String` | `identity.server.key_changed` — another key pinned, no statement leads here. |
+| `wordsMismatchKey` | `String` | `identity.server.words_mismatch` — the words compared name another key. |
+
+#### Properties
+
+| Property | Type | Description |
+| --- | --- | --- |
+| `proof` | `TomServerIdentityProof?` | What the server presented, when its signature held. |
+
+### TomServerIdentityProof
+
+A server's answer, its signature checked.
+
+#### Constructors
+
+```dart
+const TomServerIdentityProof({
+  required Uint8List publicKey,
+  required Uint8List serverNonce,
+  required int serverStart,
+  required Uint8List? oneTimeKey,
+  required String? oneTimeKeyId,
+  required List<TomServerIdentityChange> changes,
+  required Uint8List transcript,
+})
+```
+
+#### Static Methods
+
+| Method | Return Type | Description |
+| --- | --- | --- |
+| `verify(Map<String, Object?> answer, {required List<int> clientNonce, required TomServerIdentityCrypto crypto, TomServerIdentityFormat format = TomServerIdentityFormat.tom, List<int>? serverNonce, int? serverStart})` | `Future<TomServerIdentityProof>` | Checks `{publicKey, serverNonce, serverStart, oneTimeKey?, oneTimeKeyId?, signature, changes?}`; the server's nonce and start may come from elsewhere. `TomServerIdentityException` (`proof_invalid`) otherwise. |
+
+#### Properties
+
+| Property | Type | Description |
+| --- | --- | --- |
+| `publicKey` | `Uint8List` | The server's key. |
+| `serverNonce` | `Uint8List` | Its nonce. |
+| `serverStart` | `int` | Its start, milliseconds since the epoch. |
+| `oneTimeKey` | `Uint8List?` | The one-time key, or null. |
+| `oneTimeKeyId` | `String?` | The id the server holds it under. |
+| `changes` | `List<TomServerIdentityChange>` | Its key-change statements. |
+| `transcript` | `Uint8List` | The bytes it signed. |
+| `fingerprint` | `String` | SHA-256 of the key, hex. |
+| `words` | `String` | The key's words. |
+
+### TomServerIdentityTrust
+
+What a client checks a server's identity with.
+
+#### Constructors
+
+```dart
+TomServerIdentityTrust({
+  required TomServerIdentityPins pins,
+  required TomServerIdentityCrypto crypto,
+  TomServerIdentityFormat format = TomServerIdentityFormat.tom,
+  bool pinOnFirstUse = false,
+})
+```
+
+#### Properties
+
+| Property | Type | Description |
+| --- | --- | --- |
+| `pins` | `TomServerIdentityPins` | The pins. |
+| `crypto` | `TomServerIdentityCrypto` | The primitives. |
+| `format` | `TomServerIdentityFormat` | The labels. |
+| `pinOnFirstUse` | `bool` | Pin an unpinned server as it presents itself. |
+
+#### Methods
+
+| Method | Return Type | Description |
+| --- | --- | --- |
+| `check(Map<String, Object?> answer, {required String host, String? runtime, required List<int> clientNonce, String? comparedWords, List<int>? serverNonce, int? serverStart})` | `Future<TomServerIdentityProof>` | Verifies the proof and judges it: pinned accepted; rotated accepted and re-pinned; unpinned pinned when the compared words name it or on first use, else refused; changed refused. |
 
 ## Enums
 
@@ -2403,7 +2782,7 @@ server package.
 #### Values
 
 | Value | Meaning |
-| ----- | ------- |
+| --- | --- |
 | `accountProblem` | The account cannot authenticate: no such account, wrong credentials, or locked. One value for the three on purpose. |
 | `secondFactorRequired` | A second factor is needed that the caller has not supplied or not enrolled; the credentials themselves were not refused. |
 | `secondFactorInvalid` | A second factor was supplied and is not usable: wrong code, expired challenge, one already answered. The remedy is to try again. |
@@ -2418,7 +2797,7 @@ WebAuthn's JSON forms use.
 #### Values
 
 | Value | Meaning |
-| ----- | ------- |
+| --- | --- |
 | `required` | The authenticator must verify the user (PIN or biometric); the server refuses an answer without the user-verified flag. |
 | `preferred` | Verify when the authenticator can; presence alone is accepted. |
 | `discouraged` | Presence only. |
@@ -2432,7 +2811,7 @@ without the server naming it — a discoverable credential. Serialised by its
 #### Values
 
 | Value | Meaning |
-| ----- | ------- |
+| --- | --- |
 | `required` | Must be discoverable; an authenticator that cannot store one refuses. |
 | `preferred` | Discoverable when the authenticator can (the default). |
 | `discouraged` | Found only through the id the server sends. |
@@ -2445,7 +2824,7 @@ How the browser presents a sign-in request — the `mediation` member of
 #### Values
 
 | Value | Meaning |
-| ----- | ------- |
+| --- | --- |
 | `optional` | The browser shows its prompt (the default). |
 | `conditional` | No prompt: the passkeys are offered in the autofill of an input marked `autocomplete="username webauthn"`. |
 | `required` | The user must take part, even where the browser could answer silently. |
@@ -2459,7 +2838,7 @@ The four authorization states for a UI element.
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `isVisible` | `bool` | Whether this state allows the element to be visible (not `none`). |
 | `isInteractive` | `bool` | Whether this state allows interaction (`full`). |
 | `showsContent` | `bool` | Whether this state shows content (`read` or `full`). |
@@ -2467,7 +2846,7 @@ The four authorization states for a UI element.
 #### Methods
 
 | Method | Return Type | Description |
-| ------ | ----------- | ----------- |
+| --- | --- | --- |
 | `narrow(TomAuthState other)` | `TomAuthState` | The more restrictive of two states (order: none < disabled < read < full). |
 | `widen(TomAuthState other)` | `TomAuthState` | The less restrictive of two states. |
 
@@ -2490,23 +2869,42 @@ of the role names. `jsonName` is how the authorization file writes it.
 
 - **Enum values:** `packageDefault` (`default`: the package default), `closed` (`none`)
 
+### TomServerPinSource
+
+How a pin came to be (enum): `start`, `pairing`, `trust`, `rotation`,
+`invitation`, `firstUse` (`first-use`). `wireName` is the pin file's word.
+
+### TomServerPinVerdict
+
+How a presented key stands against the pins (enum): `pinned`, `rotated`,
+`unpinned`, `changed`.
+
 ## Global Functions and Constants
 
 ### Functions
 
 | Function | Signature | Description |
-| -------- | --------- | ----------- |
+| --- | --- | --- |
 | `tomProtect` | `T tomProtect<T>(T data, T fallback, String resourceKey)` | Convenience shorthand for [TomResourceKeyProtection.protect], inheriting its precondition: nothing is protected until [TomResourceKeyProtection.globalSettingProtectionDefault] is `true`. |
 | `tomResourceState` | `TomAuthState tomResourceState(String resourceKey)` | Convenience shorthand for [TomResourceKeyProtection.resourceState]: the four-state answer for the ambient principal, for a field that renders editable, read-only, greyed out or not at all. |
 | `tomProtected` | `bool tomProtected(String resourceKey)` | Convenience shorthand for [TomResourceKeyProtection.isProtected], inheriting its precondition: while [TomResourceKeyProtection.globalSettingProtectionDefault] is `false` — its default — this always answers `false`, so a `if (!tomProtected(...))` guard always passes. |
 | `registerTomOAuthApi` | `void registerTomOAuthApi()` | Registers `tomOAuthApi` with the global `tomRemoteApis` registry. Idempotent, and called by both halves — a server before mounting the endpoints, a client before building a caller. Registration is explicit rather than implicit in a top-level initializer because a deployment that configures no providers should not carry the API in its registry. |
 | `tomAuthStateFromName` | `TomAuthState? tomAuthStateFromName(Object? name)` | Parses a grade as the authorization file writes it (`full`, `read`, `disabled`, `none`); null for anything else. |
 | `registerTomAuditReportsApi` | `void registerTomAuditReportsApi()` | Registers `tomAuditReportsApi` with the global `tomRemoteApis` registry. Idempotent; the server's endpoint pipeline calls it for every server (`registerFrameworkApis`), and a client calls it before building a caller. |
+| `tomServerIdentityNonce` | `Uint8List tomServerIdentityNonce()` | A fresh 32-byte nonce. |
+| `tomServerIdentityMessage` | `Uint8List tomServerIdentityMessage({required List<int> clientNonce, required List<int> serverNonce, required int serverStart, List<int> oneTimeKey = const []})` | What a server signs: both nonces, the start (8 bytes, big-endian), the one-time key. |
+| `tomServerIdentityFingerprint` | `String tomServerIdentityFingerprint(List<int> publicKey)` | SHA-256 of the key, lower-case hex. |
+| `tomServerIdentityWords` | `String tomServerIdentityWords(List<int> publicKey)` | The fingerprint as eight words (`tomKeyWords`). |
+| `tomServerIdentityPinsFor` | `Future<List<TomServerIdentityPin>> tomServerIdentityPinsFor(TomServerIdentityPins pins, String host, String? runtime)` | The pins that hold: the runtime's, else the host's. |
+| `tomJudgeServerIdentity` | `Future<TomServerPinVerdict> tomJudgeServerIdentity({required List<TomServerIdentityPin> pinned, required Uint8List presented, required List<TomServerIdentityChange> changes, required TomServerIdentityCrypto crypto, TomServerIdentityFormat format = TomServerIdentityFormat.tom})` | How a presented key stands, statements followed from a pinned key. |
+| `tomServerIdentitySeal` | `Map<String, Object?> tomServerIdentitySeal({required List<int> sharedSecret, required List<int> kemCiphertext, required List<int> transcript, required List<int> plaintext, String info = 'tom-server-seal-v1'})` | `{kem, nonce, ciphertext}`: AES-256-GCM under HKDF-SHA-256 of the shared secret, salted with the transcript's SHA-256. |
+| `tomServerIdentityOpen` | `Uint8List tomServerIdentityOpen({required List<int> sharedSecret, required List<int> transcript, required Map<String, Object?> sealed, String info = 'tom-server-seal-v1'})` | The plaintext; `FormatException` when it does not open. |
+| `tomSealToServer` | `Future<Map<String, Object?>> tomSealToServer({required TomServerIdentityProof proof, required TomServerIdentityCrypto crypto, required List<int> plaintext, TomServerIdentityFormat format = TomServerIdentityFormat.tom})` | A value sealed to the proof's one-time key, with its `oneTimeKeyId`. |
 
 ### Constants
 
 | Constant | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `tomOAuthApiId` | `String` | `'tomOAuth'` — the id `tomOAuthApi` is registered and bound under. A constant because the server's `@TomApiEndpointImplementation(apiId: …)` has to name it, and a literal restated on the implementation side is the one string that can go wrong without anything failing to compile. |
 | `tomOAuthProvidersEndpointId` | `String` | `'listOAuthProviders'` — the configured providers a client may offer. |
 | `tomOAuthBeginEndpointId` | `String` | `'beginOAuthAuthorization'` — start an authorization-code flow for one provider. |
@@ -2523,10 +2921,10 @@ of the role names. `jsonName` is how the authorization file writes it.
 | `tomAuditReportsAnswerEndpointId` | `String` | `'auditReportAnswer'` — `GET /questions/{id}/answer`. |
 | `tomAuditReportsDeliverEndpointId` | `String` | `'auditReportDeliver'` — `POST /questions/{id}/deliver`. |
 | `tomAuditReportsApi` | `TomApi` | The audit-report API, mounted at `/audit-reports`: `GET /writers` → `TomAuditReportWritersDto`; `POST /query` (`TomAuditReportQueryRequest` → `TomAuditReportResultDto`); `GET /questions` → `TomAuditQuestionsDto`; `PUT /questions` (`TomAuditQuestionDto` → `TomAuditQuestionDto`); `DELETE /questions/{id}`, `GET /questions/{id}/answer` → `TomAuditReportResultDto` and `POST /questions/{id}/deliver` → `TomAuditQuestionDto`, each taking `TomAuditQuestionIdRequest` with `id` bound from the path. Every endpoint is `tomAuditorAccess`. `final`, as `TomApi` links each endpoint back to it at run time. |
+| `tomServerIdentityNonceLength` | `int` | `32` — the length of the exchange's nonces. |
 
 ### Typedefs
 
 | Typedef | Signature | Description |
-| ------- | --------- | ----------- |
+| --- | --- | --- |
 | `TomAccessControlHandler` | `bool Function(TomPrincipal? principal, String id)` | Function signature for custom access control handlers used by [TomCustomAccess]. |
-

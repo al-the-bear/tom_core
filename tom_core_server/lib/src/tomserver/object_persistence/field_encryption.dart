@@ -818,41 +818,16 @@ abstract final class TomFieldEncryption {
     if (rawKeys is! List || rawKeys.isEmpty) {
       invalid('`keys` lists no key-encryption key');
     }
-    final keys = <TomKeyEncryptionKey>[];
-    for (final entry in rawKeys) {
-      if (entry is! Map || entry['id'] is! String) {
-        invalid('every entry of `keys` needs an `id`');
-      }
-      final id = entry['id'] as String;
-      final kind = entry['kind'] ?? aesKeyKind;
-      if (kind is! String) invalid("the `kind` of key '$id' is not a string");
-      if (kind != aesKeyKind) {
-        final factory = TomKeyEncryptionKeyKinds.factoryFor(kind);
-        if (factory == null) {
-          invalid(
-            "the key '$id' is of kind '$kind', which no package registered; "
-            'known: '
-            '${[aesKeyKind, ...TomKeyEncryptionKeyKinds.kinds].join(', ')}',
-          );
-        }
-        keys.add(await factory(id, entry.cast<String, Object?>()));
-        continue;
-      }
-      if (entry['key'] is! String) {
-        invalid("the key '$id' of kind `$aesKeyKind` needs a `key`");
-      }
-      // A `secret:` reference is resolved here, through the registered
-      // providers, whether or not the configuration was substituted before.
-      final key = entry['key'] as String;
-      keys.add(
-        TomAesKeyEncryptionKey.base64(
-          id,
-          TomSecretReference.isReference(key)
-              ? await TomSecrets.resolve(key)
-              : key,
-        ),
-      );
-    }
+    final keys = <TomKeyEncryptionKey>[
+      for (final entry in rawKeys)
+        if (entry is! Map)
+          invalid('every entry of `keys` needs an `id`')
+        else
+          await tomKeyEncryptionKeyFromSettings(
+            entry.cast<String, Object?>(),
+            invalid,
+          ),
+    ];
     acceptPlaintext = accept;
     await install(
       TomFieldKeyring(
@@ -1383,4 +1358,45 @@ class _TomReencryptionCommand extends TomCommand {
 
   @override
   Future<Object?> execute() async => (await _pass.run()).toJson();
+}
+
+/// The key-encryption key a configuration entry describes, `{id, kind, ...}`
+/// (a `fieldEncryption.keys` entry, a `serverIdentity.keyEncryptionKey`):
+///
+/// - kind `aes`, the default: an application-held key, `{id, key}`, `key`
+///   the base64 of 32 bytes or a `secret:` reference to it, resolved here
+///   through `TomSecrets`;
+/// - any other kind: a key held by a key-management service, built from the
+///   rest of the entry by the factory a provider package registered for it
+///   ([TomKeyEncryptionKeyKinds.register]; `tom_core_secrets_providers`
+///   registers `aws-kms`, `azure-keyvault` and `vault-transit`).
+///
+/// A malformed entry calls [invalid] with the reason.
+Future<TomKeyEncryptionKey> tomKeyEncryptionKeyFromSettings(
+  Map<String, Object?> entry,
+  Never Function(String why) invalid,
+) async {
+  final id = entry['id'];
+  if (id is! String) invalid('every key-encryption key needs an `id`');
+  const aes = TomKeyEncryptionKeyKinds.applicationKeyKind;
+  final kind = entry['kind'] ?? aes;
+  if (kind is! String) invalid("the `kind` of key '$id' is not a string");
+  if (kind != aes) {
+    final factory = TomKeyEncryptionKeyKinds.factoryFor(kind);
+    if (factory == null) {
+      invalid(
+        "the key '$id' is of kind '$kind', which no package registered; "
+        'known: ${[aes, ...TomKeyEncryptionKeyKinds.kinds].join(', ')}',
+      );
+    }
+    return factory(id, entry);
+  }
+  final key = entry['key'];
+  if (key is! String) invalid("the key '$id' of kind `$aes` needs a `key`");
+  // A `secret:` reference is resolved here, through the registered
+  // providers, whether or not the configuration was substituted before.
+  return TomAesKeyEncryptionKey.base64(
+    id,
+    TomSecretReference.isReference(key) ? await TomSecrets.resolve(key) : key,
+  );
 }

@@ -1,6 +1,6 @@
 # tom_core_server
 
-Published on pub.dev as [`tom_core_server` 1.28.0](https://pub.dev/packages/tom_core_server).
+Published on pub.dev as [`tom_core_server` 1.30.0](https://pub.dev/packages/tom_core_server).
 
 > **Attribution.** The Tom Framework is developed by Peter Nicolai Alexis Kyaw.
 > These packages are BSD-3-Clause licensed and published on pub.dev.
@@ -128,7 +128,7 @@ added.
 ### HTTP host & endpoints (`server`, `endpoints`)
 
 | Type | Responsibility |
-| ---- | -------------- |
+| --- | --- |
 | `TomServer` | The shelf-based HTTP host and its middleware pipeline; `logFormat: json` writes one JSON log line per entry, and the `httpClient` block sets the timeout, retry, circuit-breaker and bulkhead policies of every outgoing framework call (`configureHttpClients`) |
 | `TomGracefulShutdown` / `TomServer.shutdown` | What the server does between SIGTERM (or SIGINT) and exiting: `/ready` answers `503`, the listener closes, a new request is refused with `503` and `Connection: close`, the requests and scheduled runs in flight get the grace period (`shutdownGracePeriodSeconds`) to finish, then the outboxes and schedulers release their leases and the data sources close their pools |
 | `tomRequestContextMiddleware` / `tomRequestIdHeader` / `TomRequestIdPolicy` | Every request's correlation ids: the caller's W3C `traceparent` continued with a span of the server's own, and a request id — the trace id, or a trusted proxy's `X-Request-Id` (`requestIds` key) — echoed as `X-Request-Id`; carried as `request_id`, `trace_id` and `span_id` on every structured log line it writes |
@@ -148,7 +148,7 @@ added.
 ### Persistence (`object_persistence`, `datasources`)
 
 | Type | Responsibility |
-| ---- | -------------- |
+| --- | --- |
 | `TomRepository` / `TomSqlDatasourceRepository` | CRUD + type-safe query repository |
 | `TomDbTable` / `TomDbColumn` / `TomEntityId` / `TomReference` / `TomFileReference` / `TomDbScope` | Entity-mapping annotations |
 | `TomQueryBuilder` + `Eq` / `And` / `Like` / `In` / `Gte` … | Type-safe query expressions |
@@ -171,7 +171,7 @@ added.
 ### Schema & transactions (`db_migration`, `transactions`)
 
 | Type | Responsibility |
-| ---- | -------------- |
+| --- | --- |
 | `TomDbMigrator` / `TomDbMigrations` / `TomDbVersion` | Versioned schema migrations, run under a per-database migration lock so replicas starting together apply each script once: `migrateAll(root)` migrates the system tree `<root>/system/`, then each tenant type's tree `<root>/tenant/<type>/` into its shared schema and every tenant of its own, and the version guard refuses a schema the code does not fit |
 | `TomMigrationRepair` / `TomDbMigrations.repair` / `TomDbMigrations.repairFromArgs` | Resolving a migration recorded as failed — removed to be applied again, or marked resolved — from code or with `--repair-migration` / `--repair-action` |
 | `TomDbMigrations.rollback` / `TomDbMigrations.rollbackFromArgs` / `TomMigrationScript` | Undoing the migrations applied above a version with the down scripts beside them (`[3]-add_column.down.sql`), newest first — from code or with `--rollback-migrations` |
@@ -184,7 +184,7 @@ added.
 ### Platform services (`configuration`, `cache`, `authentication`, `authorization`, `item_authorization`, `tenancy`, `ratelimit`, `metrics`, `tracing`, `audit`, `audit_reports`, `privacy`, `messaging`, `notifications`, `resources`, `export`, `file_storage`, `scheduling`, `preferences`, `sync`, `healthcheck`, `cmdline`, `little_things`)
 
 | Module | Key types | What it does |
-| ------ | --------- | ------------ |
+| --- | --- | --- |
 | `configuration` | `TomBaseServerConfiguration`, `TomServerConfigResourceProvider`, `TomConfig<T>`, `TomYaml`, `TomFeatureFlagsServer` | Typed config + YAML resources; any value may be a `secret:<provider>:<path>[#<field>]` reference, loaded from a secret store before the configuration is built, substituted with the precedence of the source it was written in, and refreshed fail-soft with watchers for rotation. `TomSecrets` and the provider interface are the secrets port `tom_core_secrets`, re-exported; the Vault, AWS Secrets Manager and Azure Key Vault providers are the libraries of `tom_core_secrets_providers`, in `tom_core_extensions`. The `featureFlags` key holds feature flags by tenant, role and stable percentage, installed at start and served to clients by `GET /feature-flags` |
 | `cache` | `TomCache`, `TomCacheManager` | Isolate-backed server-side cache |
 | `authentication` | `TomAuthenticationService`, `TomAuthenticationData`, `TomAuthenticationAdaptor`, `Tom2FAAdaptor`, `Tom2FAService`, `Tom2FARegistry`, `TomTotp2FAService`, `TomServerSelfLogin`, `TomOAuthAuthenticationService`, `TomOAuthFlow`, `TomOAuthProviders`, `TomSamlProviders`, `TomSamlFlow`, `TomExternalRoleMapping`, `TomExternalIdentityStore`, `TomScimService`, `TomScimProvisioning`, `TomScimIdentityDirectory`, `TomJwtSigning`, `TomJwksService`, `TomApiKeys`, `TomServiceAccount`, `TomSqlApiKeyStore`, `TomSessionCookie`, `TomKeyChallengeAuthenticationService`, `TomDeviceKeyDirectory`, `TomKeySignedRequests`, `TomRequestAuthenticators` | Authentication service and adaptor annotations; tokens signed RS256 (default), ES256, EdDSA or HS256 from configured key files, verified by key id through a rotation, and published as a JSON Web Key Set at `/.well-known/jwks.json`; second-factor challenges behind one service contract, with a TOTP implementation and a registry that picks the factor per principal; a server's own login when it calls another service as itself; and external identity — an OAuth 2.0 / OIDC authorization-code + PKCE login written as *another implementation of the same service contract*, so it reaches the unchanged token and 2FA path instead of a second one; and enterprise single sign-on over OpenID Connect (endpoints read from the issuer's discovery document, nonce-bound `id_token`) or SAML 2.0 (signed responses verified against the identity provider's metadata), with group claims mapped onto roles on every login and just-in-time provisioning; and user provisioning over SCIM 2.0 — the `/scim/v2` endpoints Entra ID and Okta provision users and groups through, with deactivation and group changes revoking the sessions they affect on every node, and single sign-on resolving to the provisioned account; and service accounts authenticating with API keys in `X-API-Key` — shown once as `tomk.<keyId>.<secret>`, stored as a SHA-256 hash, scoped to a subset of the account's roles, rotated with an optional overlap and revoked on every node that shares the cache invalidation channel; and browser sessions holding the access token in an `HttpOnly` cookie, every unsafe request authenticated by it held to a double-submit CSRF check; and devices signing in with their own keys — a single-use challenge signed with Ed25519 (built in) or, with package `tom_core_pqc`, ML-DSA-65 or the composite ML-DSA-65 + Ed25519, verified against the key the application's directory holds, or every request signed instead; and an application's own credentials — its own `Authorization` scheme, a non-JWT bearer, a signed body — resolved to the principal and tenant before the handler by request authenticators installed in order, a refusal answered with the protocol's own error body |
@@ -264,7 +264,7 @@ and that every example program is either spawned by its module suite, spawned
 there, or excluded with a stated reason.
 
 | Sample | Demonstrates |
-| ------ | ------------ |
+| --- | --- |
 | [`example/server/`](example/server/) | The pieces `TomServer` composes its pipeline from; `graceful_shutdown_example.dart` runs a graceful shutdown step by step — readiness off, a new request refused, the request and the scheduled run in flight finished, the lease released |
 | [`example/endpoints/`](example/endpoints/) | Declaring routed endpoints; `idempotency_example.dart` sends a request, its retry, a reused key and another caller's key through the idempotency-key handling |
 | [`example/object_persistence/`](example/object_persistence/) | Repositories, annotations, query builder; `entity_lifecycle_example.dart` shows soft delete, history tables, the listener registry and a change event as JSON; `subquery_example.dart` builds `EXISTS`, `NOT EXISTS` and `IN (SELECT …)` |
@@ -526,7 +526,7 @@ See [`doc/authentication.md`](doc/authentication.md).
 ```
 
 | Type | Responsibility |
-| ---- | -------------- |
+| --- | --- |
 | `TomServer` | HTTP host + middleware pipeline |
 | `TomEndpointRouting` | Maps requests to endpoint handlers |
 | `TomRepository` | CRUD + type-safe query repository |
@@ -574,7 +574,7 @@ application that publishes or subscribes imports it itself. See the
 
 ## Status
 
-- **Version:** 1.29.0
+- **Version:** 1.30.0
 - **Tests:** run with `testkit :test` or `dart test`. Part of the suite is
   tagged `db` and skips unless a live database is reachable. The same suites
   run against both databases: `tool/run_db_tests.sh` brings up a throwaway

@@ -103,6 +103,7 @@ export 'src/tombase/security/catalogue_authorization.dart';
 export 'src/tombase/security/oauth_contract.dart';
 export 'src/tombase/security/item_permissions.dart';
 export 'src/tombase/security/resource_role_authorization.dart';
+export 'src/tombase/security/server_identity.dart';
 export 'src/tombase/security/server_principal.dart';
 export 'src/tombase/security/tom_authorization.dart';
 export 'src/tombase/security/two_factor.dart';

@@ -39,19 +39,19 @@ second copy that agrees today.
 `TomOAuthAuthenticationService` **implements `TomAuthenticationService`**. It is
 not a parallel login path and must never become one.
 
-* It receives a `TomOAuthCredential` (authorization code + state) in
+- It receives a `TomOAuthCredential` (authorization code + state) in
   `TomAuthenticationData.key` — the slot that carries a password for a password
   login, typed `Object?` for exactly this reason.
-* It exchanges that code with the provider, maps the external claims onto a
+- It exchanges that code with the provider, maps the external claims onto a
   local account through the linking table, and returns an ordinary
   `TomAuthenticationInfo`.
-* It then **stops**. It issues no token, consults no 2FA policy and makes no
+- It then **stops**. It issues no token, consults no 2FA policy and makes no
   session decision. `TomAuthenticationServer.authenticateExternal` hands its
   result to the same `_completeLogin` a password login reaches, so an
   externally-authenticated principal is challenged for its second factor,
   offered enrolment, and issued exactly the claims a password login would have
   produced for that principal.
-* Password logins are not disturbed by its presence: the service takes an
+- Password logins are not disturbed by its presence: the service takes an
   optional `delegate` and passes any non-`TomOAuthCredential` straight through,
   so wiring it up is one line and an account may hold a password *and* several
   external identities at once.
@@ -76,11 +76,11 @@ one entry point: a provider id naming a SAML identity provider is begun and
 completed through its `saml` field, a `TomSamlFlow` sharing the same
 pending-authorization store, so a login page drives both through `/oauth/*`.
 
-* **OpenID Connect** providers (Entra ID, Okta, Keycloak) set `discovery: true`
+- **OpenID Connect** providers (Entra ID, Okta, Keycloak) set `discovery: true`
   and name their issuer; `TomOAuthProviders.load` reads the endpoints from the
   issuer's discovery document at start-up and refuses a document published for
   another issuer. Every `openid` flow sends a nonce the `id_token` must return.
-* **SAML 2.0** providers live under `saml.providers` (`saml_provider.dart`);
+- **SAML 2.0** providers live under `saml.providers` (`saml_provider.dart`);
   `TomSamlProviders.load` fetches their metadata. The login has three legs
   (`saml_flow.dart`): the `AuthnRequest` out over the redirect binding, the
   identity provider's form post to `POST /saml/acs` (`saml_endpoints.dart`),
@@ -88,18 +88,18 @@ pending-authorization store, so a login page drives both through `/oauth/*`.
   one-time handoff code, and the application's own `POST /oauth/complete` with
   that code. The third leg is what keeps the rule above: tokens travel only in
   the body of the application's call, never in a page answering a browser post.
-* **Signatures** are verified by `TomXmlSignatureVerifier` over
+- **Signatures** are verified by `TomXmlSignatureVerifier` over
   `TomExclusiveCanonicalizer` (`saml_xml_signature.dart`), in exactly the
   profile identity providers use — RSA-SHA256/512, exclusive canonicalization,
   one reference to the signed element's unique `ID`. SHA-1 is refused, the
   signature's `KeyInfo` is ignored in favour of the configured certificates, and
   the assertion read is always the one verified, which is what defeats signature
   wrapping.
-* **Roles.** `TomExternalRoleMapping` (`groupsClaim`, `roleMapping`,
+- **Roles.** `TomExternalRoleMapping` (`groupsClaim`, `roleMapping`,
   `defaultRoles`) turns the provider's groups into Tom roles, recomputed on every
   login and added to the session's principal by `applyExternalRoles` before the
   access-control definition completes it. Nothing is written to a user store.
-* **Provisioning** is `autoProvision` by default (just-in-time: behind an
+- **Provisioning** is `autoProvision` by default (just-in-time: behind an
   enterprise identity provider the provider is the account register),
   `linkExisting` for pre-provisioned accounts, `refuse` for a public provider.
   An existing account is never linked on an address the provider reports
@@ -139,31 +139,31 @@ prevent. Better to own the capability and keep it off that path.
 
 What that ownership consists of:
 
-* **Always surfaced, retained only on request.** `TomOAuthExchange.tokens`
+- **Always surfaced, retained only on request.** `TomOAuthExchange.tokens`
   carries the grant out of every exchange, so a caller that wants to use it for
   the duration of *this* request always may. "Keeps nothing" is therefore a
   statement about storage, not a capability the framework withholds.
-* **Encrypted at rest, never in the clear.** `TomPersistentOAuthTokenStore`
+- **Encrypted at rest, never in the clear.** `TomPersistentOAuthTokenStore`
   writes the whole grant through `TomJwtConfiguration.encrypt` into
   `tom_external_identity_token.token_data` — the same at-rest primitive behind a
   2FA enrolment secret. The scopes and the timestamps sit beside it unencrypted
   on purpose: an operator must be able to ask "is this grant live and what does
   it cover?" without the private key, and none of those three columns is
   authoritative.
-* **Revoked, then deleted with the link.** `TomExternalIdentityStore.unlink`
+- **Revoked, then deleted with the link.** `TomExternalIdentityStore.unlink`
   revokes the grant at the provider (RFC 7009, where a `revocationEndpoint` is
   configured) and then deletes it *before* the link it belongs to. Forgetting a
   credential is not ending one — a copy taken before the unlink goes on working
   until the provider's own lifetime runs out. Best effort: a provider that
   cannot be reached is logged and the deletion proceeds, because refusing to
   unlink would leave the deployment holding the credential it was told to drop.
-* **Deleted when dead.** `TomOAuthFlow.accessTokenFor` deletes a grant it finds
+- **Deleted when dead.** `TomOAuthFlow.accessTokenFor` deletes a grant it finds
   expired with no refresh token, rather than answering `null` and leaving it. It
   can never mint another token, so it is a fact about the past, not a credential
   — and the store would otherwise accumulate rows an operator cannot tell apart
   from live but idle ones. A *rejected* refresh is kept and thrown on instead: a
   provider erroring during an outage is not proof the grant is dead.
-* **Refreshed through the flow, never through the service.**
+- **Refreshed through the flow, never through the service.**
   `TomOAuthFlow.refreshGrant` and `TomOAuthFlow.accessTokenFor` are one HTTP call
   to a token endpoint on behalf of a user who consented some time ago. They
   consult no `TomAuthenticationService`, ask no 2FA policy, touch no session and
@@ -191,7 +191,7 @@ intermittently, and the log says replay attack".
 declared once as a `TomFrameworkTable` like every other. Three decisions in it
 are worth stating outright, because each could plausibly have gone the other way:
 
-* **The PKCE verifier is stored as written, not encrypted.** It is a
+- **The PKCE verifier is stored as written, not encrypted.** It is a
   single-use, ten-minute nonce whose only purpose is to prove that the party
   redeeming the code is the party that began the flow, and it is worthless
   without the authorization code, which the store never sees. Encrypting it
@@ -199,7 +199,7 @@ are worth stating outright, because each could plausibly have gone the other way
   to protect the first, guarding nothing that outlives the request pair. What
   the deployment *does* owe this table is ordinary database access control; it
   is not a public table.
-* **Expiry is a predicate, not a job.** Every read carries
+- **Expiry is a predicate, not a job.** Every read carries
   `expires_at > :now`, so an expired row is invisible from the instant it
   expires regardless of whether anything has swept it — the correctness does
   not depend on the cleanup running. A throttled sweep on write then deletes
@@ -209,7 +209,7 @@ are worth stating outright, because each could plausibly have gone the other way
   deployment calls to prune from a job of its own: one predicate, so the
   background prune and an operator's prune cannot come to disagree about what
   "expired" means.
-* **Completion is one statement.** `consume` is a single
+- **Completion is one statement.** `consume` is a single
   `DELETE … RETURNING`, so two nodes racing the same callback cannot both see
   the row: the database picks a winner and the loser gets nothing back. Reading
   and then deleting would have opened exactly the window that lets a state be
@@ -234,18 +234,18 @@ read from `scim.bearerTokens` is installed, and installing claims `/scim/v2/` in
 `TomEndpointCredentials`, so the framework leaves the identity provider's static
 secret to the endpoint instead of refusing it as a token.
 
-* **Deprovisioning revokes.** A deactivated, deleted or renamed user, and every
+- **Deprovisioning revokes.** A deactivated, deleted or renamed user, and every
   member a group change touches, is passed to `TomScimService.revoke` —
   `TomCacheInvalidator.revokePrincipal` by default — so the sessions they
   already hold are refused on every node, not only their next login.
-* **The login reads the register.** `TomScimIdentityDirectory`
+- **The login reads the register.** `TomScimIdentityDirectory`
   (`scim_directory.dart`) is the `TomExternalIdentityDirectory` over the
   provisioned users: under `provisioning: linkExisting` a single sign-on login
   resolves to the provisioned account, a deactivated one is refused with
   `login.error.scim.inactive`, and the roles come from the account's groups
   through a `TomExternalRoleMapping` — so the login still ends in the one
   `_completeLogin`.
-* **LDAP and Active Directory are not provided.** An on-premises directory
+- **LDAP and Active Directory are not provided.** An on-premises directory
   reaches this server through an identity provider that speaks SCIM, OpenID
   Connect or SAML.
 
@@ -258,16 +258,16 @@ keeps only the SHA-256 of the secret, scopes the key to a subset of the
 account's roles, and rotates and revokes it; `TomSqlApiKeyStore`
 (`sql_api_key_store.dart`) keeps accounts and keys where every node sees them.
 
-* **The key resolves a principal; it mints nothing.** The request pipeline reads
+- **The key resolves a principal; it mints nothing.** The request pipeline reads
   `X-API-Key` only when no `Authorization` header was sent, and the key yields an
   authenticated principal — `service:<accountId>`, the key's roles intersected
   with the account's — that every access rule reads as it reads a user's. There
   is no token, no second factor and no session: a key is presented on every
   request.
-* **A refusal looks like no key.** A malformed, unknown, revoked or expired key
+- **A refusal looks like no key.** A malformed, unknown, revoked or expired key
   and a disabled account all authenticate nothing alike, and the request
   proceeds unauthenticated; the reason is logged, never the key.
-* **Revocation reaches every node** that shares the cache invalidation channel:
+- **Revocation reaches every node** that shares the cache invalidation channel:
   a node caches the key records it looked up for at most a minute, and `revoke`
   and `rotate` drop the entry through `TomCacheInvalidator`.
 
@@ -280,25 +280,25 @@ handler through a `TomRequestAuthenticator`
 (`request_authenticators.dart`), installed with
 `TomRequestAuthenticators.install([...])`.
 
-* **Asked last, in order.** `tomDefaultAuthenticationMiddleware` asks the
+- **Asked last, in order.** `tomDefaultAuthenticationMiddleware` asks the
   authenticators about a request nothing else authenticated — after the JWT
   (or session cookie), the API key, the key-signed request and the client
   certificate. A JWT of this deployment (an expired one included) and a path
   an endpoint claims (`TomEndpointCredentials`) are never theirs; another
   scheme, or a bearer that is no JWT of this deployment, is.
-* **Three answers.** Null: not its credentials, the next one is asked.
+- **Three answers.** Null: not its credentials, the next one is asked.
   `TomRequestAuthenticated(principal)`: the request runs as the principal, in
   its tenant (through `TomTenancy.resolveRequest`, as a token's claim, so
   `TomTenantContext` is set before the handler). A
   `TomRequestAuthenticationRefused`: its credentials, but they do not verify —
   answered at once with its status and body (the protocol's own error body,
   or `{error, message, details}`), before any handler.
-* **The body stays the handler's.** `TomRequestBody` reads it once on demand;
+- **The body stays the handler's.** `TomRequestBody` reads it once on demand;
   the handler gets the same bytes.
-* **Endpoints declare access as usual** — `@TomAuthenticatedAccess`,
+- **Endpoints declare access as usual** — `@TomAuthenticatedAccess`,
   `@TomRoleAccess([...])` over the roles the authenticator gives; a request
   that stays unauthenticated meets that check.
-* A scheme an authenticator reads (`readsAuthorizationScheme`) is not logged
+- A scheme an authenticator reads (`readsAuthorizationScheme`) is not logged
   as a header the server cannot read.
 
 ### Workloads: admitted by their cloud identity
@@ -310,32 +310,32 @@ principal the application maps it to (`workload_identity_sign_in.dart`). The
 proofs are checked by `tom_core_cloud_credentials`' verifiers, one per
 platform, each answering a `TomWorkloadIdentity`.
 
-* **The policy decides.** A `TomWorkloadIdentityPolicy` answers, for a
+- **The policy decides.** A `TomWorkloadIdentityPolicy` answers, for a
   verified identity, the principal, its access control and its tenant — or
   nothing. `TomWorkloadIdentityRules` is a list of rules: platform, account and
   principal patterns (`*`, a prefix with `*`, or exact), attribute patterns,
   the username (`{account}`, `{principal}`, `{attribute:<name>}`), the roles
   and the tenant; the first that matches admits.
-* **The provider verifies, maps and caches.**
+- **The provider verifies, maps and caches.**
   `TomWorkloadIdentityAuthentication(verifiers: [...], policy: ...)` caches
   each result by the proof's SHA-256 until the identity's verification lapses
   (at most `maxCacheFor`, fifteen minutes, for at most `maxCacheEntries`
   proofs), so a token presented on every request is verified once. A
   single-use proof — AWS's signed `GetCallerIdentity` request — is never
   cached: its verifier refuses it the second time.
-* **Per request.** Installed as a request authenticator
+- **Per request.** Installed as a request authenticator
   (`TomRequestAuthenticators.install([workloads])`), a request carrying
   `Authorization: Workload <platform> <proof>` runs as the admitted principal
   in its tenant; a refused proof is answered 401, a platform that could not be
   asked 503.
-* **As a login.** With `TomWorkloadIdentityAuthenticationService` installed as
+- **As a login.** With `TomWorkloadIdentityAuthenticationService` installed as
   the user authentication service (other credentials go to its `delegate`),
   `TomAuthenticationServer.authenticateWorkloadIdentity` signs a workload in
   — the proof in the message's `password` as
   `TomWorkloadIdentityCredential.toSubmission()` — and the login completes as
   every login does, the tenant in the token's claim. The proof satisfies the
   second factor unless `satisfiesSecondFactor` is off.
-* **One refusal.** A proof that does not verify and an identity the policy
+- **One refusal.** A proof that does not verify and an identity the policy
   does not admit are both `login.error.workload-identity.invalid` (the reason
   goes to the log); `login.error.workload-identity.unavailable` means STS, a
   key set or the TokenReview API could not be asked — try again.
@@ -343,7 +343,7 @@ platform, each answering a `TomWorkloadIdentity`.
 ## Key types
 
 | Type | Responsibility |
-| ---- | -------------- |
+| --- | --- |
 | `TomAuthenticationService` | Abstract contract: `Future<TomAuthenticationInfo> authenticateUser(TomAuthenticationData)`. |
 | `TomAuthenticationInfo` | Successful outcome: the authenticated `principal` plus its `acd` (access-control definition). |
 | `TomAuthenticationData` | The login attempt: `username` + `key` (credential) plus the org/app/process/locale/client context. |
@@ -351,6 +351,8 @@ platform, each answering a `TomWorkloadIdentity`.
 | `Tom2FAService` · `Tom2FAAdaptor` | Optional second-factor contract and adaptor. |
 | `TomDummyAuthenticationService` | No-op service that authenticates any non-`"GUEST"` user (tests / bring-up). |
 | `TomLoginException` | A `TomServerException` raised on failed authentication. Declared in `little_things`, next to its base class, so the 2FA subsystem can throw it without importing the server that catches it. |
+| `TomServerIdentity` · `TomServerIdentityKeyException` · `tomServerOwnerOnly` | The server's identity key: made at the first start in a private file, wrapped by a key-encryption key, or supplied; the signed answer to a client's nonce (`present`) with an optional one-time key, a value sealed to it opened once (`openSealed`), rotation with a statement the old key signs; the `serverIdentity` configuration. The algorithm is the kernel's `TomServerIdentityAlgorithm` (`tom_core_pqc`). In `server_identity.dart`. |
+| `TomServerIdentityService` · `TomServerIdentityServer` | `GET` / `POST /server-identity`: the key and its words, and the proof; `404` without an identity. In `server_identity_endpoints.dart`. |
 | `TomOAuthAuthenticationService` | `TomAuthenticationService` for authorization-code + PKCE logins; delegates everything else. |
 | `TomOAuthProviderConfig` · `TomOAuthProviders` | Provider configuration as **data**, read from the configuration tree under `oauth.providers`. |
 | `TomOAuthFlow` · `TomOAuthPkce` · `TomOAuthStateStore` | The authorization-code + PKCE handshake and its pending-authorization records. |
@@ -413,7 +415,7 @@ platform, each answering a `TomWorkloadIdentity`.
 ### Error keys raised by the token signing
 
 | Key | Exception | Meaning |
-| --- | --------- | ------- |
+| --- | --- | --- |
 | `jwt.signing.key.unconfigured` | `TomSigningKeyException` | Key material would fall back to the bundled sample keys outside development or test, or an ES256 server has no key. |
 | `jwt.keys.unknown_algorithm` | `TomJwtKeyException` | `jwtAlgorithm` names no supported algorithm. |
 | `jwt.keys.unreadable_key_file` | `TomJwtKeyException` | A configured key file cannot be read or holds no key of the configured algorithm's kind. |
@@ -422,7 +424,7 @@ platform, each answering a `TomWorkloadIdentity`.
 ### Error keys raised by single sign-on
 
 | Key | Exception | Meaning |
-| --- | --------- | ------- |
+| --- | --- | --- |
 | `oauth.config.discovery_not_loaded` · `oauth.config.discovery_failed` · `oauth.config.discovery_issuer_mismatch` | `TomOAuthException` | A `discovery: true` provider read without its document, a document that cannot be read, or one naming another issuer. |
 | `oauth.config.invalid_role_mapping` | `TomOAuthException` | `roleMapping` or `defaultRoles` has the wrong shape. |
 | `oauth.config.duplicate_provider_id` | `TomOAuthException` | One id configured as both an OAuth and a SAML provider. |
@@ -435,7 +437,7 @@ platform, each answering a `TomWorkloadIdentity`.
 ### Error keys raised by SCIM provisioning
 
 | Key | Exception | Meaning |
-| --- | --------- | ------- |
+| --- | --- | --- |
 | `scim.not_found` | `TomScimException` (404) | No resource, resource type or schema has that id. |
 | `scim.uniqueness` | `TomScimException` (409) | Another user has the `userName`, or another group the `displayName`, in any case. |
 | `scim.invalid_filter` · `scim.invalid_path` | `TomScimException` (400) | A `filter` or a PATCH `path` cannot be read. |
@@ -449,15 +451,26 @@ platform, each answering a `TomWorkloadIdentity`.
 ### Error keys raised by API keys
 
 | Key | Exception | Meaning |
-| --- | --------- | ------- |
+| --- | --- | --- |
 | `api_key.issue.unknown_account` | `TomApiKeyException` | `issue` names an account that does not exist. |
 | `api_key.issue.role_not_held` | `TomApiKeyException` | `issue` asks for a role the account does not hold. |
 | `api_key.rotate.unknown_key` · `api_key.revoke.unknown_key` | `TomApiKeyException` | `rotate` or `revoke` names a key that does not exist. |
 
+### Error keys raised by the server identity
+
+| Key | Exception | Meaning |
+| --- | --- | --- |
+| `server_identity.no_algorithm` | `TomServerIdentityKeyException` | No `TomServerIdentityAlgorithm` is installed or named. |
+| `server_identity.unreadable` | `TomServerIdentityKeyException` | The key file or the supplied key is no key of the algorithm; the file is left as it is. |
+| `server_identity.wrapped` | `TomServerIdentityKeyException` | The key file is wrapped by a key-encryption key this server was not given. |
+| `server_identity.config.invalid` | `TomServerIdentityKeyException` | The `serverIdentity` configuration has a value of the wrong shape. |
+| `server_identity.sealed_refused` | `TomServerIdentityKeyException` | A sealed value names no one-time key held here, or does not open. |
+| `server_identity.not_private` | `TomServerIdentityKeyException` | The key file could not be made its owner's alone. |
+
 ### Error keys raised by session cookies
 
 | Key | Exception | Meaning |
-| --- | --------- | ------- |
+| --- | --- | --- |
 | `authentication.session_cookie.config.invalid` | `TomSessionCookieException` | The `sessionCookie` settings have a value of the wrong shape, or `SameSite=None` without `Secure`. |
 | `authentication.csrf.rejected` | `TomSessionCookieException` (403) | A cookie-authenticated request with an unsafe method failed the CSRF check: no or a mismatched `X-CSRF-Token`, or a foreign `Origin` the CORS policy does not admit. |
 

@@ -43,6 +43,7 @@ and serves to clients.
 - [Quorum Approval](#quorum-approval)
 - [Field-Level Encryption](#field-level-encryption)
 - [Privacy](#privacy)
+- [Server Identity](#server-identity)
 - [Migrations at Start](#migrations-at-start)
 - [Transaction Recovery](#transaction-recovery)
 - [Test Support and the Clock](#test-support-and-the-clock)
@@ -76,7 +77,7 @@ and serves to clients.
 ## Overview
 
 | Type | Kind | Purpose |
-| ---- | ---- | ------- |
+| --- | --- | --- |
 | `TomServerConfigResourceProvider` | class | Holds the configuration tree; answers `exists`/`get` (dotted paths) |
 | `TomConfig<T>` | class | A typed, eagerly-resolved view of one property |
 | `TomStringConfig` / `TomIntConfig` / `TomDoubleConfig` / `TomBoolConfig` | class | `TomConfig` specialised to a concrete type |
@@ -236,7 +237,7 @@ TomConfig<String?>.withDefault('smtpHost', 'mail.example.com').get();
 Whether that is a value or an error depends only on `T`:
 
 | `T` | A key explicitly set to `null` |
-| --- | ------------------------------ |
+| --- | --- |
 | nullable (`String?`) | resolves to `null` — the setting is cleared |
 | non-nullable (`String`) | throws, naming the key, the type and the value |
 
@@ -258,7 +259,7 @@ and the request UUID like every other server error. **One type, three
 conditions, told apart by `key`:**
 
 | `key` | Condition |
-| ----- | --------- |
+| --- | --- |
 | `configuration.tom_config.property_not_configured` | The key is absent and the property declared no default. |
 | `configuration.tom_config.property_type_mismatch` | The key holds a value that cannot be cast to `T`. |
 | `configuration.tom_config.no_provider_installed` | The property was declared before any provider existed. |
@@ -501,7 +502,7 @@ and a field whose constructor supplies one would be refused for the very launch
 the default exists to serve.
 
 | The sources hold | Verdict |
-| ---------------- | ------- |
+| --- | --- |
 | no key at all | **refused** — no source named it |
 | the key, with `null` (a `.env` line `DB_URL=`) | **refused** — named, given nothing |
 | the key, with `''` (`dbUrl=` on the command line) | accepted — set to nothing deliberately |
@@ -617,7 +618,7 @@ opposite case, a block that is set but unusable, throws when the settings are
 built, because someone meant to send.
 
 | Block | Switch | Unset means |
-| ----- | ------ | ----------- |
+| --- | --- | --- |
 | Server self-login | `authServerLoginUri` + `serviceAccountName` | The server never logs itself in and runs uncapped |
 | Outbound mail | `smtpHost` | This deployment sends no mail |
 | Outbound SMS | `smsEndpoint` | This deployment sends no SMS |
@@ -693,7 +694,7 @@ refuses elsewhere with `TomSigningKeyException`. ES256 has no sample key, so an
 unconfigured ES256 server is refused everywhere.
 
 | Setting | Environment name | Type | What it decides |
-| ------- | ---------------- | ---- | --------------- |
+| --- | --- | --- | --- |
 | `jwtRsaPubKey` | `JWT_RSA_PUB_KEY` | `String?` | PEM of the RSA public key that encrypts the access-control payload carried inside a token, under every algorithm. Deployment-specific but not secret. |
 | `jwtRsaPrivKey` | `JWT_RSA_PRIV_KEY` | `String?` | PEM of its private counterpart, which decrypts that payload. Held by the issuer and every server reading its tokens. **Secret-bearing** — supplied out of band, never authored. |
 | `jwtSharedSecretKey` | `JWT_SHARED_SECRET_KEY` | `String?` | Passphrase of the HMAC key that signs and verifies tokens under `HS256`, and read under no other algorithm. **Secret-bearing** — whoever holds it can mint a token this deployment accepts. |
@@ -721,7 +722,7 @@ presents that identity. All default to `null`; a deployment that leaves them
 unset runs uncapped, exactly as every server built before self-login existed.
 
 | Setting | Type | What it decides |
-| ------- | ---- | --------------- |
+| --- | --- | --- |
 | `authServerLoginUri` | `String?` | Absolute URI of the auth server's login endpoint, e.g. `https://auth.example.com/auth/login`. Deployment-specific but not secret. Blank disables self-login. |
 | `serviceAccountName` | `String?` | The login name of this deployment's service account. Blank disables self-login. |
 | `serviceAccountCredential` | `String?` | The service account's secret. **Secret-bearing** — supplied out of band, never authored. |
@@ -738,7 +739,7 @@ The declarations behind `TomSmtpSettings.fromConfiguration`. Nine settings, all
 optional.
 
 | Setting | Type | Default | What it decides |
-| ------- | ---- | ------- | --------------- |
+| --- | --- | --- | --- |
 | `smtpHost` | `String?` | `null` | The mail server's host name. Blank means this deployment sends no mail. |
 | `smtpPort` | `int` | `0` | The mail server's port. `0` is the unconfigured sentinel, letting the transport pick the default that goes with `smtpSecurity` (25, 587 or 465). |
 | `smtpSecurity` | `String` | `startTls` | How the connection is secured: `none`, `startTls` or `implicitTls`. An unrecognised value falls back to `startTls` — failing *closed* is the only acceptable direction for a setting that decides whether a password crosses the network in the clear. |
@@ -761,7 +762,7 @@ codes live in a `TomSmsGatewayProtocol`, which is code the deployment supplies
 rather than configuration.
 
 | Setting | Type | Default | What it decides |
-| ------- | ---- | ------- | --------------- |
+| --- | --- | --- | --- |
 | `smsEndpoint` | `String?` | `null` | The gateway's submit URL. Blank means this deployment sends no SMS. Must be `http` or `https`; anything else is rejected when the settings are built, so a typo surfaces at startup rather than as an unroutable request at 03:00. |
 | `smsApiKey` | `String?` | `null` | The gateway credential. **Secret-bearing.** |
 | `smsApiSecret` | `String?` | `null` | The second half of a two-part credential. **Secret-bearing.** Required only by `smsAuthScheme` `basic`, where `smsApiKey` is the user and this is the password. |
@@ -784,7 +785,7 @@ writes it at build time from the endpoint annotations, and the server serves the
 file it is pointed at.
 
 | Setting | Type | Default | What it decides |
-| ------- | ---- | ------- | --------------- |
+| --- | --- | --- | --- |
 | `openApiDocument` | `String` | `""` | The generated document to serve. Empty publishes none, and `GET /openapi.json` answers `404` with `openapi.document.not_served`. A path that names no file answers `404` with `openapi.document.missing` and logs a warning. Relative to the working directory unless absolute, like `databaseMigrationsDirectory`. Environment name `OPEN_API_DOCUMENT`. |
 
 `TomServer.start` copies the value into
@@ -804,7 +805,7 @@ either way; both exports are off by default. Two more switch tracing on, which
 sends spans to the same OTLP receiver.
 
 | Setting | Type | Default | What it decides |
-| ------- | ---- | ------- | --------------- |
+| --- | --- | --- | --- |
 | `metricsEndpoint` | `bool` | `false` | Whether `TomServer.start` answers Prometheus scrapes at `metricsPath`, ahead of authentication. Environment name `METRICS_ENDPOINT`. |
 | `metricsPath` | `String` | `/metrics` | The path scrapes are answered at. Environment name `METRICS_PATH`. |
 | `metricsToken` | `String` | `""` | The bearer token a scrape must present; empty leaves the endpoint open, which is right only where nothing but the scraper reaches the port. **Secret-bearing.** Environment name `METRICS_TOKEN`. |
@@ -833,7 +834,7 @@ without being asked in code: the shape of its log lines, and whether `GET /ready
 answers with the framework's own checks.
 
 | Setting | Type | Default | What it decides |
-| ------- | ---- | ------- | --------------- |
+| --- | --- | --- | --- |
 | `logFormat` | `String` | `text` | `text` writes one human-readable line per entry; `json` one JSON object per line carrying `trace_id`, `span_id`, `request_id` and `tenant`, for a log collector to index. `TomServer.start` applies it when the output is still the default console output, so an application that installed its own keeps it. An unrecognised value is logged as an error and changes nothing. Environment name `LOG_FORMAT`. |
 | `frameworkReadiness` | `bool` | `true` | Whether `TomServer.start` answers `GET /ready` with `TomFrameworkReadinessAnalyzer` — every data source answering, no migration running or failed, every started outbox delivering — when the application installed no readiness analyzer of its own. Environment name `FRAMEWORK_READINESS`. |
 
@@ -856,7 +857,7 @@ them when it builds `TomServer.gracefulShutdown`, and `start()` applies the
 exit setting when it registers the shutdown for the signals.
 
 | Setting | Type | Default | What it decides |
-| ------- | ---- | ------- | --------------- |
+| --- | --- | --- | --- |
 | `shutdownGracePeriodSeconds` | `int` | `20` | How long a graceful shutdown waits for the requests already accepted and the scheduled work already running — the outbox included — before it closes what is left. Keep it below the orchestrator's own grace period (Kubernetes' `terminationGracePeriodSeconds`, 30 by default) less `shutdownReadinessDelaySeconds`: after that the process is killed whatever it is doing, and the leases and pools are never handed back. Environment name `SHUTDOWN_GRACE_PERIOD_SECONDS`. |
 | `shutdownReadinessDelaySeconds` | `int` | `0` | How long requests are still accepted after `GET /ready` turned to `503`, so a load balancer that has not yet noticed sends nothing into a closed socket. Zero suits a server reached directly; behind a Kubernetes Service set it to the readiness probe's period plus its timeout. Environment name `SHUTDOWN_READINESS_DELAY_SECONDS`. |
 | `exitOnShutdownSignal` | `bool` | `true` | Whether a SIGTERM or SIGINT ends the process — exit code `0` — once the graceful shutdown and every shutdown-cleanup phase after it have run. An orchestrator waits for the process to exit, and one that lingers is killed at the end of the grace period instead. A shutdown started by calling `TomServer.shutdown` never exits. Environment name `EXIT_ON_SHUTDOWN_SIGNAL`. |
@@ -892,7 +893,7 @@ to `TomHttpResilience.configure` through `TomServer.configureHttpClients`.
 Without the key the framework's defaults stand.
 
 | Key | Type | Default | What it decides |
-| --- | ---- | ------- | --------------- |
+| --- | --- | --- | --- |
 | `timeoutMs` | `int` | `30000` | How long one attempt of a call with a buffered body — every API call — may wait for the response's status and headers. `0` waits forever. |
 | `streamedTimeoutMs` | `int` | none | The same for a call whose body is streamed (`StreamedRequest`, `MultipartRequest` — a file upload through a `TomServerChannel`). A server answers an upload only once the whole body has arrived, so this limit also caps the upload's duration; it is off unless set, and `0` switches it off again. Set it per destination to the longest upload expected. |
 | `retry` | map, `true` or `false` | on | `maxAttempts` (`3`, the first attempt included), `initialBackoffMs` (`200`, doubling per retry, jittered), `maxBackoffMs` (`5000`, also the longest `Retry-After` honoured) and `retryStatuses` (`[429, 502, 503, 504]`). `false` never retries. Only a call with an idempotent method or an `Idempotency-Key` header is retried at all; the methods are not configurable. |
@@ -969,7 +970,7 @@ base: `TomServer.start` hands each one that is present to its module's
 `configure` through `TomServer.configureSecurity`.
 
 | Key | Configures | Without it | Described in |
-| --- | ---------- | ---------- | ------------ |
+| --- | --- | --- | --- |
 | `securityHeaders` | `TomSecurityHeaders`: HSTS, `Content-Security-Policy`, `X-Frame-Options`, `Referrer-Policy`, or none | The headers are sent with their defaults | [server.md](server.md#security-headers) |
 | `cors` | `TomCors`: the browser origins that may read a response, the methods and headers a preflight admits, credentials, the preflight's cache time | No cross-origin page may read a response | [endpoints.md](endpoints.md#cors) |
 | `sessionCookie` | `TomSessionCookie`: the cookie names, the CSRF header, `Path`, `Domain`, `SameSite`, `Secure` | No request is authenticated by a cookie | [authentication.md](authentication.md#browser-sessions-in-a-cookie) |
@@ -1010,7 +1011,7 @@ every response and believed from no one, so every request runs under its trace
 id.
 
 | Key | Type | Default | What it decides |
-| --- | ---- | ------- | --------------- |
+| --- | --- | --- | --- |
 | `header` | `String` | `X-Request-Id` | The request-id header: echoed on every response, believed from a trusted proxy. Letters, digits and `-`. |
 | `trustedProxies` | `List<String>` | none | The address ranges (CIDR, `10.0.0.0/8`, `2001:db8::/32`; a bare address is a range of one) of the proxies — a gateway, a load balancer — whose request-id header is believed, compared with the socket peer's address. A header from any other peer is ignored: whoever sends it could otherwise choose the id their requests are logged and audited under. |
 
@@ -1048,7 +1049,7 @@ base: `TomServer.start` hands it to `TomIdempotency.configure` through
 memory, which holds on one process only.
 
 | Key | Type | Default | What it decides |
-| --- | ---- | ------- | --------------- |
+| --- | --- | --- | --- |
 | `datasource` | `String` | none | The registered data source the records are kept in: a `TomSqlIdempotencyStore` over it replaces the in-memory store, so every instance sharing the database sees every key. Resolved by name on each request, so under tenancy a routed data source keeps each tenant's keys in the tenant's schema or database. Absent: the in-memory store. |
 | `table` | `String` | `tom_idempotency_key` | The table's name. Only read with `datasource`. |
 | `createSchema` | `bool` | `true` | Whether the store creates the table on first use in each data source. `false` for a database user that may not run DDL; the deployment then applies the reference migration `example/endpoints/migrations/tenant/default/main/[1]-create_tom_idempotency_key.sql` (or its `migrations_postgresql` form). Only read with `datasource`. |
@@ -1088,7 +1089,7 @@ of the configuration base: `TomServer.start` builds the quorum with
 installed already. Without the key nothing is held.
 
 | Key | Type | Default | What it decides |
-| --- | ---- | ------- | --------------- |
+| --- | --- | --- | --- |
 | `threshold` | `int` | required | How many approvers must sign (M). |
 | `approvers` | list | required | Each `{id, publicKey (base64), algorithm}` — `ed25519`, `ml-dsa-65`, `ml-dsa-65-ed25519` (the last two with `tom_core_pqc` installed) — or `{id, username}` for a user who approves by signing in. These are the approvers until a quorum records another set. |
 | `rules` | list | none | Each `{methods, path}` (a route pattern, or a prefix ending in `*`) or `{permission}`: the requests held. |
@@ -1132,7 +1133,7 @@ its first read of a ciphertext — with `field_encryption.not_configured` rather
 than storing plaintext.
 
 | Key | Type | Default | What it decides |
-| --- | ---- | ------- | --------------- |
+| --- | --- | --- | --- |
 | `datasource` | `String` | required | The registered data source the data-key table is in: a `TomSqlDataKeyStore` over it. Resolved by name on every call, so under tenancy a routed data source keeps each tenant's data keys in the tenant's schema or database. |
 | `table` | `String` | `tom_encryption_key` | The table's name. |
 | `createSchema` | `bool` | `true` | Whether the store creates the table on first use in each data source. `false` for a database user that may not run DDL; the deployment then applies the reference migration `example/object_persistence/migrations/tenant/default/main/[1]-create_tom_encryption_key.sql` (or its `migrations_postgresql` form). |
@@ -1203,7 +1204,7 @@ names the table those subject keys are kept in. It is a nested map read through
 trail records personal values as they are.
 
 | Key | Type | Default | What it decides |
-| --- | ---- | ------- | --------------- |
+| --- | --- | --- | --- |
 | `datasource` | `String` | required | The registered data source the subject-key table is in. Resolved by name on every call, so under tenancy a routed data source keeps each tenant's subject keys in the tenant's schema or database. |
 | `table` | `String` | `tom_subject_key` | The table's name. |
 | `createSchema` | `bool` | `true` | Whether the store creates the table on first use in each data source. `false` for a database user that may not run DDL; the deployment then applies the reference migration `example/privacy/migrations/tenant/default/main/[1]-create_tom_subject_key.sql` (or its `migrations_postgresql` form). |
@@ -1239,6 +1240,36 @@ retention job, are registered in code (`TomPrivacy.register`,
 configuration base, so the startup warning about
 [unknown keys](#unknown-keys-in-the-configuration-resources) names it.
 
+## Server Identity
+
+The `serverIdentity` key (`TomServerIdentity.configurationKey`) gives the
+server its identity key, which clients pin and `POST /server-identity` proves
+(see [authentication.md](authentication.md#server-identity)). `TomServer.start`
+hands it to `TomServerIdentity.configure` right after `fieldEncryption`:
+
+```yaml
+serverIdentity:
+  file: /var/lib/app/keys/server-identity.json
+  keyEncryptionKey: { id: identity-kek, key: "secret:vault:kv/app#identityKek" }
+  oneTimeKeySeconds: 300
+```
+
+| Key | Meaning |
+| --- | --- |
+| `file` | The key file, made at the first start. |
+| `secretKey` | Instead of `file`: the secret key in base64, or a `secret:` reference. |
+| `keyEncryptionKey` | With `file`: the key-encryption key wrapping the secret, an entry as `fieldEncryption.keys` takes one. |
+| `format` | `tom` (default), or `{identityContext, changeContext, sealInfo}`. |
+| `oneTimeKeySeconds` | How long a one-time key is held; default 300. |
+
+**A value of the wrong shape stops the start** with
+`server_identity.config.invalid`; a key file that cannot be read stops it with
+`server_identity.unreadable`, and nothing is replaced. The algorithm is the one
+installed (`TomPqcServerIdentity.install()` of `tom_core_pqc`). An identity the
+application installed before the start stays. `serverIdentity` is not a field
+of the configuration base, so the startup warning about
+[unknown keys](#unknown-keys-in-the-configuration-resources) names it.
+
 ## Migrations at Start
 
 The `migrations` key of the configuration resources
@@ -1250,7 +1281,7 @@ key, or without `onStart`, nothing is migrated at start; a deployment migrates
 in a release step with a start script's `--migrate` instead.
 
 | Key | Type | Default | What it decides |
-| --- | ---- | ------- | --------------- |
+| --- | --- | --- | --- |
 | `onStart` | `bool` | `false` | Whether `start()` runs `migrateAll`. |
 | `root` | `String` | `databaseMigrationsDirectory` | The migration root. |
 | `parallelism` | `int` | `1` | How many shared schemas, then tenants, migrate at once. |
@@ -1295,7 +1326,7 @@ and whether the server recovers at start. It is a nested map read through
 nothing is recovered.
 
 | Key | Type | Default | What it decides |
-| --- | ---- | ------- | --------------- |
+| --- | --- | --- | --- |
 | `decisionLog` | `String` | none | The registered data source decisions are recorded in, as a `TomSqlDecisionLog` installed as `TomTransactionManager.decisionLog`. A **one-phase** data source (`mariadb`, `postgresql`): a decision has to be durable on its own before the first branch commits. Without it nothing is recorded, and a recovery can only roll back. |
 | `decisionTable` | `String` | `tom_transaction_decision` | The decision table's name. |
 | `createSchema` | `bool` | `true` | Whether the log creates the table on first use. `false` for a database user that may not run DDL; the deployment then applies the reference migration `example/transactions/migrations/system/main/tomcore/[1]-create_tom_transaction_decision.sql` (or its `migrations_postgresql` form). |
@@ -1340,7 +1371,7 @@ read of "what time is it" goes through — follows a clock file, so a test can
 set, freeze and advance the time.
 
 | Setting | Type | Default | What it decides |
-| ------- | ---- | ------- | --------------- |
+| --- | --- | --- | --- |
 | `testSupport` | `bool` | `false` | Whether this installation enables test support — the test environment profile's switch, and nowhere else on. The clock honours the clock file only with it, and an application's own test-support operations read the same switch. Environment name `TEST_SUPPORT`. |
 | `testClockFile` | `String` | `tom_test_clock.json` | The clock file, relative to the working directory unless absolute. Every node of a test installation must read the same file: put it on a volume they share. Environment name `TEST_CLOCK_FILE`. |
 | `testClockObject` | `String` | `""` | Instead of the file, the clock setting as an object in object storage, for nodes that share no volume: `<store>:<key>` — the blob store registered as `<store>` (`TomBlobStoreInfo`) — or `<key>` in the default store. The store must write conditionally (`s3`, `memory`), else `storage.clock_object.not_conditional` at the first time read. Environment name `TEST_CLOCK_OBJECT`. |
@@ -1397,7 +1428,7 @@ the spelling every container platform, CI secret store and `.env` file already
 uses instead of a variable literally named `jwtSharedSecretKey`.
 
 | Written | Reaches |
-| ------- | ------- |
+| --- | --- |
 | `PORT` | `port` |
 | `SMS_API_KEY` | `smsApiKey` |
 | `OAUTH2_TOKEN_URI` | `oauth2TokenUri` — a digit does not open a segment |
@@ -1465,7 +1496,7 @@ secret:<provider>:<path>[#<field>]
 ```
 
 | Part | Meaning |
-| ---- | ------- |
+| --- | --- |
 | `secret:` | The prefix that makes a string a reference. A value is a reference only when it **starts** with it; a string that merely contains `secret:` is a plain value. |
 | `<provider>` | The name a `TomSecretsProvider` was registered under — `vault`, `aws`, `azure`, `local`, or a third party's. Up to the first colon. |
 | `<path>` | Where the secret lives in the provider's own terms — a Vault API path, a Secrets Manager name or ARN, a Key Vault secret name. Everything after the provider's colon, so a path may hold colons (an ARN does). |
@@ -1622,7 +1653,7 @@ registers the provider. Each provider builds itself from configuration with
 `fromConfiguration`.
 
 | Library | Provider | Reference | Authentication | Settings |
-| ------- | -------- | --------- | -------------- | -------- |
+| --- | --- | --- | --- | --- |
 | [`tom_core_secrets_providers/vault.dart`](../../../core_extension/tom_core_secrets_providers/README.md#hashicorp-vault-vaultdart) | `TomVaultSecretsProvider` | `secret:vault:secret/data/billing#jwt` — the API path after `/v1/`, KV version 1 or 2 | a token, or AppRole; Vault Enterprise namespaces | `secrets.vault`, `VAULT_*` |
 | [`tom_core_secrets_providers/aws.dart`](../../../core_extension/tom_core_secrets_providers/README.md#aws-secrets-manager-awsdart) | `TomAwsSecretsProvider` | `secret:aws:prod/billing#password` — a secret name or ARN | static keys, or a credentials source for a role; signed with `TomAwsV4Signer` | `secrets.aws`, `AWS_*` |
 | [`tom_core_secrets_providers/azure.dart`](../../../core_extension/tom_core_secrets_providers/README.md#azure-key-vault-azuredart) | `TomAzureKeyVaultSecretsProvider` | `secret:azure:db-password[/<version>]` | a service principal, the host's managed identity, or a static token | `secrets.azure`, `AZURE_*` |
@@ -1644,7 +1675,7 @@ never a secret's value. A malformed [feature-flag](#feature-flags) configuration
 the same way.
 
 | Key | Raised by | When |
-| --- | --------- | ---- |
+| --- | --- | --- |
 | `secrets.reference.malformed` | `TomSecretReference.parse` | A reference without the `secret:` prefix, without a provider or path, or with an empty path or field. |
 | `secrets.reference.unresolved` | `TomSecrets.current`, `TomSecrets.substitute`, `getDefaultValues` | A reference that `load` or `resolve` never resolved. |
 | `secrets.provider.unknown` | `load`, `resolve` | No provider is registered under the reference's provider name. |
@@ -1757,7 +1788,7 @@ for therefore arrive differently in the map — and resolve alike through a type
 `TomConfig`:
 
 | Written in YAML | Value in the map | `TomIntConfig` |
-| --------------- | ---------------- | -------------- |
+| --- | --- | --- |
 | `port: 3306` | `3306` (`int`) | `3306` |
 | `port: ${DB_PORT:3306}` | `'3306'` (`String`) | `3306` |
 
@@ -1777,7 +1808,7 @@ in the same configuration pipeline does the opposite, and that is the trap —
 having met one, a reader has a reasonable and wrong expectation of the other:
 
 | Loader | Absent file |
-| ------ | ----------- |
+| --- | --- |
 | `TomEnvFile.read('.env')` | returns `{}` |
 | `TomYaml.loadYamlFile('config.yaml')` | throws `PathNotFoundException` |
 | `TomYaml.loadHierarchy(['config', …])` | the base throws `configuration.yaml.base_missing`; a later stem is skipped |
@@ -1816,7 +1847,7 @@ featureFlags:
 ```
 
 | Key | Type | Default | What it decides |
-| --- | ---- | ------- | --------------- |
+| --- | --- | --- | --- |
 | `default` | any | required | The value when no rule matches. |
 | `rules` | `List` | none | The rules, tried in order; the first that matches gives its `value`. |
 | `exposed` | `bool` | `false` | Whether a client may read the flag. A flag is server-only unless it says so. |
@@ -1825,7 +1856,7 @@ A rule carries `value` (required) and any of these conditions; it matches when
 every condition it states holds:
 
 | Key | Type | Matches when |
-| --- | ---- | ------------ |
+| --- | --- | --- |
 | `tenants` | `List<String>` | The request's tenant is one of them. |
 | `roles` | `List<String>` | The principal holds at least one of them. |
 | `percentage` | `num`, 0 to 100 | The principal falls in that share of the flag's buckets — a hash of the flag key and the principal's id, so a principal stays in or out across requests and instances, and raising the percentage only adds principals. An anonymous caller is in no percentage. |
@@ -2067,7 +2098,7 @@ falsifiable from the suite, as is each limitation it admits to.
 ## Dependencies
 
 | Dependency | Kind | Imported by | For |
-| ---------- | ---- | ----------- | --- |
+| --- | --- | --- | --- |
 | `dart:io` | dart | `base_server_configuration.dart`, `runtime_environment.dart`, `yaml_resources.dart` | `File`, `Platform` |
 | `shelf` | package | `base_server_configuration.dart` | the `Middleware` / `Handler` / `Request` / `Response` types used by the configuration's handler fields |
 | `tom_core_kernel` | package | `base_server_configuration.dart`, `feature_flags_server.dart`, `runtime_environment.dart`, `yaml_resources.dart` | `tomReflector`, `getObjectFromTree`, `mergeMapsOneSided`, `makeCleanJsonMap`, `substituteEnvVars`, `TomRuntime`, `tomLog`; `tomComponent`, `TomFeatureFlags`, `TomRuleFlagProvider`, `TomFlagContext` and `tomFeatureFlagsApiId` for the feature flags |

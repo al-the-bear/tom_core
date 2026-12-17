@@ -452,6 +452,15 @@ declarations are omitted.
 | `TomAccessControl` | abstract class | Base access-control policy; computes the `min(user, deployment)` meet. |
 | `TomGradedAccess`, `TomNoAccess`, `TomPublicAccess`, `TomAuthenticatedAccess`, `TomGuestAccess`, `TomCustomAccess`, `TomEntitlementAccess`, `TomRoleAccess`, `TomGroupAccess`, `TomResourceKeyAccess` | class | Concrete access-control policies. |
 | `TomServerPrincipal` | class | The ambient server principal — the deployment's own identity, which caps every user's grants. |
+| `TomServerIdentityTrust`, `TomServerIdentityProof`, `TomServerIdentityException` | class | A client's check of a server's identity key, the proof it verifies, and why one is refused. |
+| `TomServerIdentityFormat`, `TomServerIdentityChange` | class | The labels of the exchange; a key-change statement. |
+| `TomServerIdentityPin`, `TomServerIdentityPins`, `TomMemoryServerIdentityPins`, `TomServerIdentityPinFile` | class | The pinned servers: one pin, the store, in memory, in a file (`tom_core_kernel_io.dart`). |
+| `TomServerPinSource`, `TomServerPinVerdict` | enum | How a pin came to be; how a presented key stands. |
+| `TomServerIdentityCrypto`, `TomServerIdentityAlgorithm`, `TomServerIdentitySigningKey`, `TomServerOneTimeKey`, `TomServerIdentityAlgorithms` | class | The algorithms behind interfaces (`tom_core_pqc` implements them) and the one installed. |
+| `tomServerIdentityNonce`, `tomServerIdentityMessage`, `tomServerIdentityFingerprint`, `tomServerIdentityWords` | function | A nonce, the signed bytes, the fingerprint and its words. |
+| `tomServerIdentityPinsFor`, `tomJudgeServerIdentity` | function | The pins that hold; how a presented key stands. |
+| `tomServerIdentitySeal`, `tomServerIdentityOpen`, `tomSealToServer` | function | A value sealed to a server's one-time key, and opened. |
+| `tomServerIdentityNonceLength` | constant | 32, the length of the exchange's nonces. |
 | `TomResourceKeyProtection` | class | Protects a value behind a resource key. |
 | `TomAuthenticationMessage` | class | Authentication request message. |
 | `TomAuthenticationResult` | class | Authentication response. |

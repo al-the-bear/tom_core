@@ -169,7 +169,7 @@ TomRequestLogInfo()
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `contextName` | `static const String` | The request-context key under which the `TomRequestLogInfo` is stored (`"loggingInfo"`). |
 | `hasBeenLogged` | `bool` | Whether the access-log line for this request has already been emitted. |
 | `shouldBeLogged` | `bool` | Whether this request should produce an access-log line at all. |
@@ -178,7 +178,7 @@ TomRequestLogInfo()
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `toString` | `String toString()` | *(override)* Compact `should=`/`has=`/`route=` description. |
 
 ### TomServer
@@ -196,7 +196,7 @@ TomServer(TomBaseServerConfiguration configuration)
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `configuration` | `TomBaseServerConfiguration` | The configuration that drives binding, TLS, and pipeline composition. |
 | `securityContext` | `SecurityContext?` | The TLS context the server is serving with, or `null` for plaintext. Built by `start()` from the configuration's certificate chain and private key, so — like `router` — it is a post-`start()` handle and reads `null` on a server that has not been started. `configuration.noSsl` is what answers "was TLS asked for?" beforehand. |
 | `router` | `Router?` | The endpoint router, initialised during `start`. |
@@ -212,10 +212,10 @@ TomServer(TomBaseServerConfiguration configuration)
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `warnOnDevelopmentTlsMaterial` | `void warnOnDevelopmentTlsMaterial()` | Warns when this server is about to serve TLS with the checked-in development pair, naming which half is still at its default. Called by `start` before it builds the `SecurityContext`. Silent when `noSsl` is set, since nothing is served over TLS. Nothing refuses to start: an opt-in flag would cost every local TLS run an extra setting. Public and separate from `start` because `start` binds a socket and returns nothing, so a property of the boot is otherwise unobservable. |
 | `warnOnUnenforcedResourceKeys` | `void warnOnUnenforcedResourceKeys()` | Warns when this server is about to serve with resource-key grants unenforced (`tom.protection.resourceKeys` off, the default) outside a development or test environment, naming the setting that changes it. Called by `start` before the socket is bound. Silent when enforcement is on or the environment is development or test. Nothing refuses to start: the default stays off because enforcing refuses every undeclared endpoint of an application with no grants configured. |
-| `start` | `Future<HttpServer> start()` | Applies the `httpClient` configuration key to the outgoing HTTP calls (`configureHttpClients`), installs the tracer when `tracing` is on (`configureTracing`), the `securityHeaders`, `cors`, `sessionCookie` and `mutualTls` keys (`configureSecurity`), the `featureFlags` key to the feature-flag provider (`configureFeatureFlags`), the `requestIds` key to the request-id policy (`configureRequestIds`) and the `idempotency` key to the idempotency-key store (`configureIdempotency`) before anything else, so the deployment's own login runs under the configured policies, awaits the keyring the `fieldEncryption` key describes (`configureFieldEncryption`), installs the subject keys the `privacy` key describes (`configurePrivacy`), migrates when the `migrations` key sets `onStart` (`migrateOnStart`), refuses a system schema that does not serve this code (`guardSchemaOnStart`), and applies the `transactions` key — the decision log, and with `recoverOnStart` a recovery of the prepared branches a dead process left (`recoverTransactions`); then logs the deployment in as itself (`TomServerSelfLogin.loginAndInstall`), warns if the TLS material is still the development pair, installs the rate limits the `rateLimits` configuration key describes when none were installed (`TomRateLimits.fromConfiguration`), starts `metricsExporter` when `otlpEndpoint` is set, applies `logFormat` (`applyLogFormat`), installs a `TomFrameworkReadinessAnalyzer` on `GET /ready` when `frameworkReadiness` is on and the readiness analyzer is still the default one, initialises the router, composes the pipeline, builds TLS, resolves the listen address, and binds the socket — through `TomMutualTls.serve` when mutual TLS is configured, warning that every path it requires answers `401` when the server serves plain HTTP (`noSsl`). The future completes **when the socket is listening**, with the bound `HttpServer` — so a bind failure rejects it rather than surfacing as an unhandled asynchronous error, and the socket can be closed by its opener. A deployment that configured a service credential and cannot log in has the error rethrown and **no socket is bound**; one that configured none is unaffected. Awaiting is optional: the bound socket keeps the isolate alive on its own. Once bound, the socket is handed to `gracefulShutdown`, which is registered for SIGTERM and SIGINT. |
+| `start` | `Future<HttpServer> start()` | Applies the `httpClient` configuration key to the outgoing HTTP calls (`configureHttpClients`), installs the tracer when `tracing` is on (`configureTracing`), the `securityHeaders`, `cors`, `sessionCookie` and `mutualTls` keys (`configureSecurity`), the `featureFlags` key to the feature-flag provider (`configureFeatureFlags`), the `requestIds` key to the request-id policy (`configureRequestIds`) and the `idempotency` key to the idempotency-key store (`configureIdempotency`) before anything else, so the deployment's own login runs under the configured policies, awaits the keyring the `fieldEncryption` key describes (`configureFieldEncryption`), installs the subject keys the `privacy` key describes (`configurePrivacy`), the server's identity key the `serverIdentity` key describes (`configureServerIdentity`), migrates when the `migrations` key sets `onStart` (`migrateOnStart`), refuses a system schema that does not serve this code (`guardSchemaOnStart`), and applies the `transactions` key — the decision log, and with `recoverOnStart` a recovery of the prepared branches a dead process left (`recoverTransactions`); then logs the deployment in as itself (`TomServerSelfLogin.loginAndInstall`), warns if the TLS material is still the development pair, installs the rate limits the `rateLimits` configuration key describes when none were installed (`TomRateLimits.fromConfiguration`), starts `metricsExporter` when `otlpEndpoint` is set, applies `logFormat` (`applyLogFormat`), installs a `TomFrameworkReadinessAnalyzer` on `GET /ready` when `frameworkReadiness` is on and the readiness analyzer is still the default one, initialises the router, composes the pipeline, builds TLS, resolves the listen address, and binds the socket — through `TomMutualTls.serve` when mutual TLS is configured, warning that every path it requires answers `401` when the server serves plain HTTP (`noSsl`). The future completes **when the socket is listening**, with the bound `HttpServer` — so a bind failure rejects it rather than surfacing as an unhandled asynchronous error, and the socket can be closed by its opener. A deployment that configured a service credential and cannot log in has the error rethrown and **no socket is bound**; one that configured none is unaffected. Awaiting is optional: the bound socket keeps the isolate alive on its own. Once bound, the socket is handed to `gracefulShutdown`, which is registered for SIGTERM and SIGINT. |
 | `shutdown` | `Future<void> shutdown()` | Shuts this server down gracefully — `gracefulShutdown.shutdown()`: readiness off, no new requests, the requests and scheduled work in flight finished within the grace period, leases released and pools closed. Idempotent. A signal runs it through `tomShutdownCleanup`; calling it directly never ends the process. |
 | `configureTracing` | `void configureTracing()` | Installs the tracer the configuration asks for (`TomOtelTracer.fromConfiguration`) with `TomTracing.install` — spans exported to `otlpEndpoint`'s `/v1/traces`, the application id (or `tom_server`) as `service.name`, new traces sampled at `tracingSamplePercent` — keeps it as `tracer` and registers it with the shutdown cleanup. Does nothing when `tracing` is off, or when a tracer is already installed. Called by `start` right after `configureHttpClients`. Throws `tracing.config.no_endpoint` when `tracing` is on with no `otlpEndpoint`, `tracing.config.invalid_sample_percent` for a percentage outside 0 to 100. |
 | `configureHttpClients` | `static void configureHttpClients([TomServerConfigResourceProvider? config])` | Applies the `httpClientConfigurationKey` map of `config` — the server configuration (`TomServerConfigResourceProvider.getServerConfig()`) when omitted — to the kernel's `TomHttpResilience.configure`: the timeout, retry, circuit-breaker and bulkhead defaults of every outgoing framework call, and the policies of the destinations it names. Without the key nothing changes and the kernel's defaults stand, a 30-second timeout among them. Throws a `TomHttpResilienceException` keyed `http.client.config.invalid` when the value is not a map or a setting has the wrong shape, before anything is applied. Called by `start`; public and static so a boot can apply the settings before `TomSecrets.load` reaches a secret store. See [configuration.md](../configuration.md#outgoing-http-calls). |
@@ -224,6 +224,7 @@ TomServer(TomBaseServerConfiguration configuration)
 | `configureIdempotency` | `static void configureIdempotency([TomServerConfigResourceProvider? config])` | Applies the `idempotencyConfigurationKey` map of `config` — the server configuration when omitted — with `TomIdempotency.configure`: a `datasource` installs a `TomSqlIdempotencyStore` over the data source of that name (`table`, `createSchema`), `retentionMinutes` sets `TomIdempotency.defaultRetention`, `inProgressTimeoutSeconds` sets `TomIdempotency.inProgressTimeout`. Without the key nothing changes, and the in-memory store with a 24-hour retention stands — which holds on one process only. Throws a `TomIdempotencyException` keyed `endpoint.idempotency.config.invalid` when the value is not a map or a duration is not a positive whole number, before anything is applied. Called by `start`. See [configuration.md](../configuration.md#idempotency-keys). |
 | `configureFieldEncryption` | `static Future<void> configureFieldEncryption([TomServerConfigResourceProvider? config])` | Applies the `TomFieldEncryption.configurationKey` (`fieldEncryption`) map of `config` — the server configuration when omitted — with `TomFieldEncryption.configure`: installs a `TomFieldKeyring` over a `TomSqlDataKeyStore` of the named data source (`table`, `createSchema`) with the listed key-encryption keys (`keys`, primary first), `refreshSeconds` and `acceptPlaintext`, and loads its keys. Without the key nothing is installed, and an encrypted column fails its first write with `field_encryption.not_configured` rather than storing plaintext. Throws a `TomFieldEncryptionException` keyed `field_encryption.config.invalid` for a value of the wrong shape and `field_encryption.invalid_kek` for a bad key, before anything is installed. A `secret:` reference in a key is resolved by `TomFieldEncryption.configure` through the registered secrets providers. Called by `start`, after `configureIdempotency`. See [configuration.md](../configuration.md#field-level-encryption). |
 | `configurePrivacy` | `static void configurePrivacy([TomServerConfigResourceProvider? config])` | Applies the `TomPrivacy.configurationKey` (`privacy`) map of `config` — the server configuration when omitted — with `TomPrivacy.configure`: installs `TomSubjectKeys` over a `TomSqlSubjectKeyStore` of the named data source (`table`, `createSchema`), wrapped under the installed field-encryption keyring's key-encryption keys, which makes the audit trail seal `@TomPersonal` values per data subject so an erasure reaches them there. Without the key nothing is installed and personal values are recorded as they are. Throws a `TomPrivacyException` keyed `privacy.config.invalid` for a value of the wrong shape. Called by `start`, after `configureFieldEncryption`, whose keys wrap the subject keys. See [configuration.md](../configuration.md#privacy). |
+| `configureServerIdentity` | `static Future<void> configureServerIdentity([TomServerConfigResourceProvider? config])` | Applies the `TomServerIdentity.configurationKey` (`serverIdentity`) map of `config` — the server configuration when omitted — with `TomServerIdentity.configure`: the identity key from its file (made at the first start, optionally wrapped by a key-encryption key) or supplied, installed as `TomServerIdentity.current`. An identity the application installed stays. Throws `server_identity.config.invalid` / `server_identity.unreadable` / `server_identity.wrapped`. Called by `start`, after `configurePrivacy`. See [configuration.md](../configuration.md#server-identity). |
 | `configureTenancy` | `Future<TomTenancyStartupReport> configureTenancy([TomServerConfigResourceProvider? config])` | Decides what the deployment makes of tenancy — `TomTenancyStartup.configure` with the server configuration (or `config`) and the migration root (`migrations.root`, else `databaseMigrationsDirectory`): installs the `tenancy` key unless the application installed a tenancy, runs a deployment with tenant tables and no tenancy as the implicit tenant `default`, and refuses the contradictions. Called by `start` before `migrateOnStart`. |
 | `guardSchemaOnStart` | `Future<TomSchemaVersionCheck?> guardSchemaOnStart([TomServerConfigResourceProvider? config])` | Refuses the start unless the system schema serves this code — `TomDbMigrations.guardOnStart` with the `migrations` key: behind (`db_migration.schema.system_behind`, after waiting with `onBehind: wait`) or ahead by a migration not marked expand (`db_migration.schema.system_ahead`). Runs when the migration root — `root`, else `databaseMigrationsDirectory` — exists, unless `guard: false`. Called by `start` after `migrateOnStart`. |
 | `migrateOnStart` | `Future<TomMigrationResult?> migrateOnStart([TomServerConfigResourceProvider? config])` | Runs `TomDbMigrations.migrateAll` when the `migrations` configuration key (of `config`, the server configuration when omitted) says `onStart: true` — against its `root`, else `databaseMigrationsDirectory`, with its `parallelism` — and answers the result; `null` without the key or without `onStart`. A failing system schema throws and fails the start; a failing tenant is recorded and the start goes on. Called by `start` after `configurePrivacy` and before `recoverTransactions`, whose decision log lives in the system schema. |
@@ -247,7 +248,7 @@ as far as the framework knows. `TomScimProvisioning.install` claims
 #### Static Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `claim` | `static void claim(String pathPrefix)` | Claims every path that starts with `pathPrefix`. |
 | `release` | `static void release(String pathPrefix)` | Withdraws the claim on `pathPrefix`. |
 | `claims` | `static bool claims(Request request)` | Whether `request`'s path starts with a claimed prefix. |
@@ -279,7 +280,7 @@ TomGracefulShutdown({
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `gracePeriod` | `Duration` | How long requests in flight and running scheduled work may take to finish once the listener is closed. One deadline shared by requests, runs and connections. |
 | `readinessDelay` | `Duration` | How long requests are still accepted after readiness turned to `503`, so a load balancer that has not yet noticed sends nothing into a closed socket. |
 | `httpServer` | `HttpServer?` | The bound socket, set by `TomServer.start`. Closed when the shutdown stops accepting, and force-closed at its end; while it is set, the shutdown also waits for its open connections to close, which is when the last response has been written. `null` leaves the socket out of the shutdown. |
@@ -290,7 +291,7 @@ TomGracefulShutdown({
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `middleware` | `Middleware middleware()` | Counts the requests in flight and, while draining, answers every request but the probe paths (`tomProbePaths`) with `503 shutting down`, `Connection: close` and `Retry-After: 1`, which a client or proxy retries elsewhere. `TomServer.start` installs it as the outermost layer of the pipeline. |
 | `shutdown` | `Future<void> shutdown()` | Runs the shutdown once; a second call is handed the first one's future. Completes when the pools are closed. What is unfinished at the deadline is logged as a warning and not waited for. |
 
@@ -304,13 +305,13 @@ the application installed a clock of its own.
 #### Static Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `auditTarget` | `String` | `test-clock` — the audit target of an entry about the clock file. |
 
 #### Static Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `install` | `static TomControllableClock install(TomBaseServerConfiguration configuration)` | Builds a `TomControllableClock` over the clock file `testClockFile` — or over the object `testClockObject` names (`objectStore`, its copy refreshed every second with test support and every minute without) — enabled by `testSupport`, installs it as `TomClock.current` and returns it. |
 | `objectStore` | `static TomObjectClockSettingStore objectStore(String testClockObject, {Duration refreshEvery = const Duration(seconds: 1)})` | The store over `<store>:<key>` (the blob store registered as `<store>`) or `<key>` in the default store, looked up at first use; a store that does not write conditionally (`TomBlobStore.supportsConditionalWrites`) throws `storage.clock_object.not_conditional`. |
 | `reportIgnoredSetting` | `static void reportIgnoredSetting(TomClockSetting setting, String path)` | The operations alert (an error in the log, the counter `tom_test_clock_ignored`) and the audit entry (a failed `execute` on `auditTarget` by the system, written after the time read) for a clock setting — the file or the object at `path` — found where test support is off. |
@@ -341,7 +342,7 @@ TomObjectClockSettingStore({
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `key` | `String` | The object's key. |
 | `refreshEvery` | `Duration` | How old the setting read last may be before a `read` reads again. |
 | `maxAttempts` | `int` | How many times a write that lost to another writer is tried again. |
@@ -351,7 +352,7 @@ TomObjectClockSettingStore({
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `read` | `TomClockSetting? read()` | *(override)* The setting read last; starts a background `refresh` when it is older than `refreshEvery`. |
 | `refresh` | `Future<void> refresh()` | Reads the object now; a failure is logged once and keeps the setting read last. |
 | `update` | `TomClockSetting? update(...)` | *(override)* Throws `clock.error.asynchronous_store`. |
@@ -382,27 +383,27 @@ const TomRequestIdPolicy({
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `header` | `String` | The request-id header: echoed on every response, and believed from a trusted proxy (final). |
 | `trustedProxies` | `List<TomCidrRange>` | The address ranges of the proxies whose request-id header is believed — the socket peer lying in one of them (`10.0.0.2`, `10.0.0.0/8`, `::1`) (final). |
 
 #### Static Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `configurationKey` | `String` | `'requestIds'`, the configuration key `configure` reads (const). |
 | `current` | `TomRequestIdPolicy` | The policy the request pipeline applies; set by `configure`. Defaults to `const TomRequestIdPolicy()`: `X-Request-Id`, believed from no one. |
 
 #### Static Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `configure` | `static void configure(Object? config)` | Sets `current` from the `requestIds` map — `header` (optional, default `X-Request-Id`; letters, digits and `-`) and `trustedProxies` (optional, a list of IP addresses or CIDR ranges; none by default). Throws `server.request_ids.config.invalid` for a value that is not a map, an unknown key, a `header` that is not a header name or an entry that is not an IP address or range, before anything is applied. |
 
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `resolve` | `TomRequestId resolve(Request request, TomTraceContext trace)` | The id `request` runs under, given the `trace` it is served in: the trimmed `header` value when the socket peer (`TomClientAddress.connectionInfoKey`) lies in one of `trustedProxies` and `TomRequestId.tryOf` accepts it, else `TomRequestId.of(trace.traceId)`. |
 
 ### TomRequestIdException
@@ -410,7 +411,7 @@ const TomRequestIdPolicy({
 Thrown when the request-id settings cannot be applied.
 
 | Key | Meaning |
-| --- | ------- |
+| --- | --- |
 | `server.request_ids.config.invalid` | The `requestIds` configuration has a value of the wrong shape; thrown by `TomRequestIdPolicy.configure`. |
 
 - **Extends:** `TomServerException`
@@ -435,7 +436,7 @@ header it does not carry already, so an endpoint that serves a page sets its
 own `Content-Security-Policy`; a setting configured as `""` is not sent.
 
 | Header | Default | Why |
-| ------ | ------- | --- |
+| --- | --- | --- |
 | `Strict-Transport-Security` | `max-age=31536000; includeSubDomains`, on HTTPS requests only | keeps a browser from reaching the host over plain HTTP again |
 | `Content-Security-Policy` | `default-src 'none'; frame-ancestors 'none'` | an API answers data, not documents: nothing it returns may load, run or be framed |
 | `X-Content-Type-Options` | `nosniff` | a browser takes the declared media type, never a guessed one |
@@ -463,7 +464,7 @@ const TomSecurityHeaders({
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `enabled` | `bool` | Whether any security header is sent (final). |
 | `hstsMaxAgeSeconds` | `int` | The HSTS `max-age`; `0` sends no `Strict-Transport-Security` (final). |
 | `hstsIncludeSubDomains` | `bool` | Whether HSTS covers subdomains (final). |
@@ -476,20 +477,20 @@ const TomSecurityHeaders({
 #### Static Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `configurationKey` | `String` | `'securityHeaders'`, the configuration key `configure` reads (const). |
 | `current` | `TomSecurityHeaders` | The settings `tomSecurityHeadersMiddleware` applies, read per request; set by `configure`. Defaults to `const TomSecurityHeaders()`. |
 
 #### Static Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `configure` | `static void configure(Object? config)` | Sets `current` from the `securityHeaders` map — `enabled`, `hstsMaxAgeSeconds`, `hstsIncludeSubDomains`, `hstsPreload`, `contentSecurityPolicy`, `frameOptions`, `referrerPolicy`, each optional and defaulting as the constructor does — keeping `current`'s `contentSecurityPolicyFor` hook. Throws `server.security_headers.config.invalid` for a value that is not a map, an unknown key, a value of the wrong type or a negative `hstsMaxAgeSeconds`, before anything is applied. |
 
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `headersFor` | `Map<String, String> headersFor(Request request, Response response)` | The headers `response` to `request` gains: every configured one it does not carry already. None when `enabled` is off; `Strict-Transport-Security` only when the request's scheme is `https` and `hstsMaxAgeSeconds` is positive; the CSP from `contentSecurityPolicyFor` when it answers, else `contentSecurityPolicy`; an empty value is left out. |
 
 ### TomContentSecurityPolicyHook
@@ -508,7 +509,7 @@ typedef TomContentSecurityPolicyHook = String? Function(Request request, Respons
 Thrown when the security-header settings cannot be applied.
 
 | Key | Meaning |
-| --- | ------- |
+| --- | --- |
 | `server.security_headers.config.invalid` | The `securityHeaders` configuration has a value of the wrong shape; thrown by `TomSecurityHeaders.configure`. |
 
 - **Extends:** `TomServerException`
@@ -556,7 +557,7 @@ fingerprint spelling may be passed.
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `clientAuthoritiesPem` | `String` | The PEM certificates of the CAs client certificates are verified against (final). |
 | `services` | `Map<String, TomPrincipal>` | The service principal each listed certificate names, by its normalised SHA-256 fingerprint (final). |
 | `requiredPaths` | `List<String>` | The path prefixes a request may only reach with a listed certificate (final). |
@@ -564,14 +565,14 @@ fingerprint spelling may be passed.
 #### Static Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `configurationKey` | `String` | `'mutualTls'`, the configuration key `configure` reads (const). |
 | `current` | `TomMutualTls?` | The installed configuration, or `null` when mutual TLS is off; set by `configure`. |
 
 #### Static Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `configure` | `static void configure(Object? config)` | Installs `current` from the `mutualTls` map: `clientCa` (required, PEM), `services` (fingerprint → `{id, username?, roles?}`), `requiredPaths` (a list of path prefixes) and `client` (`certificateChain`, `privateKey`, optional `trustedCa`) — the last also installing a `TomMutualTlsClientFactory` over `clientContext` as the kernel's global HTTP client factory. Throws `server.mutual_tls.config.invalid` for a value that is not a map, an unknown key, a `clientCa` that is no PEM certificate, a key of `services` that is not a SHA-256 fingerprint, a service without an `id`, or a `client` without its chain and key, before anything is applied. |
 | `servicePrincipal` | `static TomPrincipal servicePrincipal(String id, {String? username, List<String> roles = const []})` | A service principal: authenticated, holding `roles`, named `id` (`username` defaults to `id`). |
 | `normalizeFingerprint` | `static String normalizeFingerprint(String fingerprint)` | `fingerprint` in the form `services` is keyed by: lower-case hex, no separators — so `16:41:54:9C:...` from `openssl x509 -fingerprint` and `1641549c...` name the same certificate. |
@@ -584,7 +585,7 @@ fingerprint spelling may be passed.
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `principalFor` | `TomPrincipal? principalFor(Request request)` | The service principal `request`'s certificate names, or `null` — no certificate, or one `services` does not list. |
 | `requires` | `bool requires(Request request)` | Whether `request`'s path is one only a listed certificate may reach: equal to a prefix of `requiredPaths` or below it. |
 | `applyTo` | `void applyTo(SecurityContext context)` | `context`, the server's TLS context, also asking for and verifying client certificates against `clientAuthoritiesPem`. |
@@ -608,7 +609,7 @@ TomTlsConnectionInfo(HttpConnectionInfo info, X509Certificate? certificate)
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `remoteAddress` | `InternetAddress` | *(override)* The peer's address, from `info` (final). |
 | `remotePort` | `int` | *(override)* The peer's port, from `info` (final). |
 | `localPort` | `int` | *(override)* The local port, from `info` (final). |
@@ -632,13 +633,13 @@ TomMutualTlsClientFactory(SecurityContext context)
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `context` | `SecurityContext` | The client TLS context — see `TomMutualTls.clientContext` (final). |
 
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `getClient` | `http.Client getClient()` | *(override)* A `TomResilientClient` over an `IOClient` whose `HttpClient` uses `context`. |
 
 ### TomMutualTlsException
@@ -647,7 +648,7 @@ Thrown when the mutual-TLS settings cannot be applied, and when a request to a
 path that requires a client certificate presents none.
 
 | Key | Meaning |
-| --- | ------- |
+| --- | --- |
 | `server.mutual_tls.config.invalid` | The `mutualTls` configuration has a value of the wrong shape, or a PEM text holds no certificate; thrown by `TomMutualTls.configure` and `TomMutualTls.fingerprintOfPem`. |
 | `server.mutual_tls.required` | A request reached a path under `requiredPaths` without a listed client certificate; answered `401` by `tomDefaultAuthenticationMiddleware` (`TomMutualTls.certificateRequired`). |
 
@@ -689,7 +690,7 @@ which `tomDefaultAuthenticationMiddleware` reads afterwards through the
 installed `TomApiKeys`.
 
 | Value | Meaning |
-| ----- | ------- |
+| --- | --- |
 | `noCredentials` | No `Authorization` header. An ordinary anonymous caller. |
 | `unsupportedScheme` | The header named a scheme other than `Bearer`, or none at all. Nothing was read from it. |
 | `unreadableToken` | A bearer token `verifyBearerToken` refused: a wrong signature, a key this deployment cannot check against, a body that would not decode, or an empty one. |
@@ -700,7 +701,7 @@ installed `TomApiKeys`.
 ## Global Functions and Constants
 
 | Name | Signature | Description |
-| ---- | --------- | ----------- |
+| --- | --- | --- |
 | `contextSetupMiddleware` | `Middleware contextSetupMiddleware(String id, [Map<String, Object>? context])` | A pass-through shelf `Middleware` that merges `context` into a copy of the request context before the inner handler runs (`id` labels it for tracing). The entries are the same objects for every request, so a value a request mutates — a `TomRequestLogInfo` — is seeded by `tomRequestLogInfoMiddleware` instead. |
 | `tomRequestLogInfoMiddleware` | `Middleware tomRequestLogInfoMiddleware()` | Seeds a new `TomRequestLogInfo` under `TomRequestLogInfo.contextName` into every request's context — one instance per request, because `tomLoggingMiddleware` marks it logged and the endpoint pipeline sets whether it should be. `TomServer.start` installs it directly inside the shutdown gate (`TomGracefulShutdown.middleware`). |
 | `tomRequestIdHeader` | `const String tomRequestIdHeader = 'X-Request-Id'` | The default request-id header: the one a server echoes the request id in, so a caller can quote it to support, and the one it believes from a trusted proxy. |

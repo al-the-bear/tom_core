@@ -111,6 +111,12 @@ access rules as a user.
   - [The CSRF check](#the-csrf-check)
   - [The `sessionCookie` key](#the-sessioncookie-key)
   - [Session cookie failure keys](#session-cookie-failure-keys)
+- [Server Identity](#server-identity)
+  - [The key and where it is kept](#the-key-and-where-it-is-kept)
+  - [The proof](#the-proof)
+  - [Sealed values](#sealed-values)
+  - [Rotation](#rotation)
+  - [Server identity failure keys](#server-identity-failure-keys)
 - [Verification](#verification)
 - [Core Components](#core-components)
   - [`TomAuthenticationServer`](#tomauthenticationserver)
@@ -162,7 +168,7 @@ access rules as a user.
 ## Overview
 
 | Type | Kind | Purpose |
-| ---- | ---- | ------- |
+| --- | --- | --- |
 | `TomAuthenticationServer` | class | Orchestrates the login flow and issues JWTs; reflected (`@tomReflector`) |
 | `TomAuthenticationService` | abstract class | The contract an app implements to verify a login; reflected (`@tomReflector`) |
 | `TomAuthenticationData` | class | The data carried into one authentication attempt; reflected (`@tomReflector`) |
@@ -307,6 +313,11 @@ access rules as a user.
 | `readPemFile` | function | Reads a configured key file, naming it in the error a missing file raises |
 | `TomJwksService` | abstract class | The `GET /.well-known/jwks.json` endpoint; reflected (`@tomReflector`) |
 | `TomJwksServer` | class | The default JSON Web Key Set component, publishing `TomJwtSigning.current`'s keys; reflected (`@tomReflector`) |
+| `TomServerIdentity` | final class | The server's identity key that clients pin: made, wrapped or supplied; the proof, sealed values, rotation, the `serverIdentity` configuration |
+| `TomServerIdentityKeyException` | final class | The identity key could not be made, read, kept or used (extends `TomServerException`) |
+| `TomServerIdentityService` | abstract class | `GET` / `POST /server-identity`; reflected (`@tomReflector`) |
+| `TomServerIdentityServer` | class | The default identity endpoint component, answering from `TomServerIdentity.current`; reflected (`@tomReflector`) |
+| `tomServerOwnerOnly` | function | Makes a file its owner's alone (libc `chmod 600`) |
 | `TomScimSchemas` | abstract final class | The SCIM schema and message URNs the service uses — core `User` and `Group`, the enterprise extension, list response, PATCH, error and the discovery schemas |
 | `TomScimResourceType` | enum | `user` and `group`: resource name, endpoint, core schema and name attribute (`userName` / `displayName`) |
 | `TomScimException` | class | A SCIM request that cannot be served, with the HTTP status and SCIM `scimType` it is answered with |
@@ -350,7 +361,7 @@ One type every service in the list throws lives in `little_things`, with the
 rest of the package's exception hierarchy:
 
 | Name | Module | Purpose |
-| ---- | ------ | ------- |
+| --- | --- | --- |
 | `TomLoginException` | `little_things` | A login failure; carried back as a failed result rather than propagated. Carries a required `TomLoginFailure` reason — the closed set a client branches on, documented in [little_things.md](little_things.md#tomloginexception-and-its-reason) |
 
 ## The Login Flow
@@ -401,7 +412,7 @@ A principal the `TomAuthenticationService` already placed in **another** tenant
 is refused:
 
 | Key | Reason | When |
-| --- | ------ | ---- |
+| --- | --- | --- |
 | `login.error.tenant-mismatch` | `TomLoginFailure.accountProblem` | The account belongs to another tenant than the one signed in to — an account of one tenant signing in through another tenant's host would otherwise receive a token for the tenant it reached. |
 
 A service that places no tenant on its principals leaves the choice to the
@@ -481,7 +492,7 @@ authorization naming the organization (`organizationParameter`, see
 which the provider answers from its session.
 
 | Key | Reason | When |
-| --- | ------ | ---- |
+| --- | --- | --- |
 | `login.error.organization.not-member` | `TomLoginFailure.accountProblem` | A login or a switch names an organization the user is not a member of (under `TomOrganizationFallback.refuse` for a login). |
 | `login.error.organization.none` | `TomLoginFailure.accountProblem` | The user is a member of no organization to sign in for. |
 | `login.error.organization.choice-not-offered` | `TomLoginFailure.accountProblem` | A switch, where the user's list offers no choice. |
@@ -601,7 +612,7 @@ and returns the latter.
 **Four algorithms** are configurable, by `jwtAlgorithm`:
 
 | Algorithm | Signs with | Verifies with | Published |
-| --------- | ---------- | ------------- | --------- |
+| --- | --- | --- | --- |
 | `RS256` (the default) | The RSA private key in `jwtSigningKeyFile` | Its public half, and every key in `jwtVerificationKeyFiles` | Yes, as a JSON Web Key Set |
 | `ES256` | The EC (P-256) private key in `jwtSigningKeyFile` | Its public half, and every key in `jwtVerificationKeyFiles` | Yes, as a JSON Web Key Set |
 | `EdDSA` | The Ed25519 private key in `jwtSigningKeyFile` (RFC 8037) | Its public half, and every key in `jwtVerificationKeyFiles` | Yes, as an `OKP` key in the JSON Web Key Set |
@@ -614,7 +625,7 @@ single service, where one secret both signs and verifies; whoever holds it can
 mint a token, so it is never published.
 
 | Field | Environment spelling | Role |
-| ----- | -------------------- | ---- |
+| --- | --- | --- |
 | `jwtAlgorithm` | `JWT_ALGORITHM` | `RS256` (when unset), `ES256`, `EdDSA` or `HS256`, in any case. Anything else is refused with `jwt.keys.unknown_algorithm` |
 | `jwtSigningKeyFile` | `JWT_SIGNING_KEY_FILE` | Path of the PEM file holding the private key RS256, ES256 or EdDSA tokens are signed with |
 | `jwtVerificationKeyFiles` | `JWT_VERIFICATION_KEY_FILES` | Comma-separated paths of PEM files holding public keys that still verify: retired keys on the issuing server, the issuer's keys on a verify-only server |
@@ -710,7 +721,7 @@ still verifying. Each entry carries `kty`, its key members, `kid`, `use: sig` an
 `alg`; the private part is never in it.
 
 | Property | Value |
-| -------- | ----- |
+| --- | --- |
 | Access | `@TomPublicAccess` — a verifier fetching the set holds no token yet, and the set holds public keys only |
 | `content-type` | `application/jwk-set+json` |
 | `cache-control` | `public, max-age=300` (`TomJwksServer.cacheFor`, five minutes) |
@@ -819,7 +830,7 @@ signature check keeps meaning something after the moment it was made.
 `null` for any of these:
 
 | The token | Why it is refused |
-| --------- | ----------------- |
+| --- | --- |
 | Names another algorithm in its `alg` header | The algorithm is this deployment's, never the token's. A verifier that took `alg` from the header could be told to check an RS256 public key as an HMAC secret — and the public key is public, so anyone could compute that HMAC |
 | Names no `kid`, or a `kid` this deployment does not hold | Under RS256 or ES256 the key is looked up by id among the signing key and the retired keys still verifying; there is no "try each key" |
 | Carries a signature that does not verify against that key | It was not signed by the key it names |
@@ -847,7 +858,7 @@ are readable by any verifier.
 All raised at boot or on issue, never by a request, and all `clientThrow: false`.
 
 | Key | Exception | Raised when |
-| --- | --------- | ----------- |
+| --- | --- | --- |
 | `jwt.signing.key.unconfigured` | `TomSigningKeyException` | Key material would fall back to the bundled sample keys outside a development or test environment, or an ES256 server has no key. `parameters`: `fields` |
 | `jwt.keys.unknown_algorithm` | `TomJwtKeyException` | `jwtAlgorithm` names no supported algorithm (`RS256`, `ES256`, `EdDSA`, `HS256`). `parameters`: `algorithm` |
 | `jwt.keys.unreadable_key_file` | `TomJwtKeyException` | A configured key file cannot be read or holds no key of the configured algorithm's kind. `parameters`: `source`, `algorithm` |
@@ -969,7 +980,7 @@ A deployment that installs nothing therefore sees no change.
 **What a decision says.** `Tom2FADecision` carries three things:
 
 | Field | Meaning |
-| ----- | ------- |
+| --- | --- |
 | `requirement` | `Tom2FARequirement.disabled`, `optional` or `required` |
 | `allowedMechanisms` | The mechanism keys this login may use, in **preference order**. Unmodifiable |
 | `graceLogins` | How many more times this user may decline a `required` factor. Default `0`. What the *decision* reports is what is **left**, where the policy counts — `TomRole2FAPolicy` does |
@@ -995,7 +1006,7 @@ and derives two more:
 not visible from the enum:
 
 | Requirement | Has a factor | Has none |
-| ----------- | ------------ | -------- |
+| --- | --- | --- |
 | `disabled` | never asked | never asked — the login completes on the primary credential |
 | `optional` | challenged | offered enrolment, **declinable** at no cost |
 | `required` (no grace) | challenged | offered enrolment, **not** declinable — the login cannot complete otherwise |
@@ -1033,7 +1044,7 @@ a reader to think they matter.
 `mechanisms` has a third state that is easy to miss:
 
 | `mechanisms` | Means |
-| ------------ | ----- |
+| --- | --- |
 | `null` (default) | the policy **does not restrict** the choice — every registered mechanism is permitted |
 | a non-empty list | only these, in this order |
 | `[]` | **no** mechanism is permitted. A `required` decision then has nothing to satisfy it and the login fails with `login.error.2fa.unsupported-mechanism` |
@@ -1128,7 +1139,7 @@ shipped mechanisms implement it.
 `beginEnrolment` returns an **offer**, never a stored factor:
 
 | `Tom2FAEnrolmentOffer` | Purpose |
-| ---------------------- | ------- |
+| --- | --- |
 | `type` | The mechanism being set up |
 | `hint` | What to show the user about the destination or device |
 | `clientData` | Public — travels in the interim token's public claims. For TOTP, the secret and the `otpauth://` URI to scan |
@@ -1188,7 +1199,7 @@ oversight — an empty fallback store would be indistinguishable from a real sto
 holding nothing, and the server draws exactly that distinction:
 
 | What the store lookup yields | Means | Pass 1 does |
-| ---------------------------- | ----- | ----------- |
+| --- | --- | --- |
 | `null` | **No store is installed.** Nobody tracks enrolments here | Challenges the mechanism, as a deployment with no enrolment support does. The adaptor remains the only authority on whether the user has a factor |
 | `[]` | A store **is** installed, and this user has enrolled nothing | Branches into the enrolment offer |
 | a non-empty list | These are the user's factors | Challenges the primary one |
@@ -1537,7 +1548,7 @@ asserted one. A user with neither fails the challenge with
 **What travels where.** This is the mechanism the encrypted split exists for:
 
 | Blob | Contents | Who reads it |
-| ---- | -------- | ------------ |
+| --- | --- | --- |
 | `clientData` (public claims) | the **masked** destination (`a***e@example.com`, `+*******4567`) and the code's length | the client's UI, to prompt |
 | `verificationData` (encrypted claims) | a 16-byte random **salt** and the SHA-256 of `salt + code` | pass 2, to compare |
 
@@ -1645,7 +1656,7 @@ form, base64url, decoded by `TomWebAuthnAuthenticationResponse.fromSubmission`.
 `TomWebAuthnVerifier`:
 
 | Check | Registration | Assertion |
-| ----- | ------------ | --------- |
+| --- | --- | --- |
 | client data names the ceremony (`webauthn.create` / `webauthn.get`) | ✓ | ✓ |
 | client data carries exactly the challenge this server issued | ✓ | ✓ |
 | client data's origin is an allowed origin | ✓ | ✓ |
@@ -1800,7 +1811,7 @@ one it is refused with `login.error.device-key.credential-not-supported`.
 **Algorithms.** Whatever tom_crypto's `TomSignatures` has registered:
 
 | Name | Provided by |
-| ---- | ----------- |
+| --- | --- |
 | `ed25519` | built in, pure Dart |
 | `ml-dsa-65` | package `tom_core_pqc` (`TomPqcSignatures.install()`) |
 | `ml-dsa-65-ed25519` | package `tom_core_pqc`; the composite of RFC 10073, both halves must verify |
@@ -1823,7 +1834,7 @@ challenge cannot both win. Its reference migration is
 `example/authentication/migrations/system/main/tomcore/[4]-create_tom_key_challenge.sql`.
 
 | Column | Type | Meaning |
-| ------ | ---- | ------- |
+| --- | --- | --- |
 | `kind` | `VARCHAR(16)` | `challenge` or `nonce` |
 | `key_id` | `VARCHAR(191)` | The key it belongs to |
 | `token` | `VARCHAR(191)` | The challenge or the nonce |
@@ -1893,7 +1904,7 @@ scheme, or a bearer that is no JWT of this deployment, is.
 Each answers one of three things:
 
 | Answer | Meaning | What happens |
-| ------ | ------- | ------------ |
+| --- | --- | --- |
 | `null` | Not its credentials | The next one is asked; with none left the request goes on unauthenticated |
 | `TomRequestAuthenticated(principal)` | Its credentials, verified | The request runs as `principal`, in its `tenant` — through `TomTenancy.resolveRequest` as a token's claim, so `TomTenantContext` is set before the handler |
 | `TomRequestAuthenticationRefused(...)` | Its credentials, not verified | Answered at once with its `status`, its `body` (the protocol's own error) or `{error, message, details}`, and its `headers` — no handler runs |
@@ -2079,7 +2090,7 @@ password. `TomPasswordPepperConfiguration.installFromConfiguration` refuses a
 malformed configuration at start:
 
 | Key | Raised when |
-| --- | ----------- |
+| --- | --- |
 | `configuration.password_peppers.incomplete` | `passwordPeppers` without `passwordPepperVersion`, or the other way round |
 | `configuration.password_peppers.not_a_map` | `passwordPeppers` is not a map of versions to keys |
 | `configuration.password_peppers.invalid_version` | A version in `passwordPeppers` is not a whole number |
@@ -2127,7 +2138,7 @@ Tom2FAMethodDescriptor get descriptor =>
 can be searched by prefix and no adaptor has to spell the convention out:
 
 | Field | For `scoped('webauthn')` | Rendered as |
-| ----- | ------------------------ | ----------- |
+| --- | --- | --- |
 | `type` | `'webauthn'` | Not shown — the key the client sends back |
 | `displayNameKey` | `two_factor.webauthn.name` | The option's label |
 | `descriptionKey` | `two_factor.webauthn.description` | The sentence under it |
@@ -2289,7 +2300,7 @@ Expiry, the attempt counter and adaptor dispatch are generic and handled once in
 ### Outcomes
 
 | Key | Meaning | Token returned |
-| --- | ------- | -------------- |
+| --- | --- | --- |
 | *(none — success)* | The factor verified | The completed pair |
 | `login.error.2fa.invalid-code` | Wrong answer, attempts remain | A re-issued interim token |
 | `login.error.2fa.attempts-exhausted` | Wrong answer, no attempts left | None — restart at pass 1 |
@@ -2309,7 +2320,7 @@ The enrolment passes add their own, all of them from
 `TomAuthenticationServer` rather than from a mechanism:
 
 | Key | Meaning | Token returned |
-| --- | ------- | -------------- |
+| --- | --- | --- |
 | `login.error.2fa.no-enrolment` | No interim token was presented, or the one presented carries no pending enrolment. This is what stops the enrolment passes from being an unauthenticated way to attach a factor to an account | None |
 | `login.error.2fa.enrolment-not-offered` | The chosen mechanism was not among the types *this token* was issued offering | None |
 | `login.error.2fa.unsupported-mechanism` | No **enrollable** adaptor is registered for the chosen mechanism, or none of the permitted mechanisms can be enrolled here | None |
@@ -2322,7 +2333,7 @@ The enrolment passes add their own, all of them from
 Recovery codes and passkey sign-in add these:
 
 | Key | Meaning | Token returned |
-| --- | ------- | -------------- |
+| --- | --- | --- |
 | `login.error.2fa.no-enrolment-store` | Recovery codes or a sign-in passkey were to be stored, and no `Tom2FAEnrolmentStore` is installed | None |
 | `login.error.passkey.invalid` | A passkey sign-in was refused — an unknown or spent challenge, a credential not registered for sign-in, another user handle, no user verification, a signature that does not verify, or an account that is not the one that registered it. One key for all, so the answer does not tell which check failed | None |
 | `login.error.passkey.not-configured` | A passkey sign-in or sign-in registration was begun with no relying party id | None |
@@ -2343,7 +2354,7 @@ likeliest to meet first, because they fire at wiring time — before any user ha
 typed anything:
 
 | Key | Meaning |
-| --- | ------- |
+| --- | --- |
 | `authentication.2fa.duplicate_adaptor` | A *different* adaptor is already registered for the mechanism. Re-registering the identical instance is a no-op, so a double boot is harmless. Raised by `Tom2FARegistry.register` |
 | `authentication.2fa.adaptor_instantiation_failed` | An annotated class could not be constructed: its unnamed no-argument constructor threw, or it has none |
 | `authentication.2fa.adaptor_does_not_implement_service` | A class carries `@Tom2FAAdaptor` but does not implement `Tom2FAService` |
@@ -2440,7 +2451,7 @@ operands combine.
 server configuration by `TomServiceCredential.fromConfiguration`:
 
 | Configuration field | Required | Purpose |
-| ------------------- | -------- | ------- |
+| --- | --- | --- |
 | `authServerLoginUri` | **yes** | Absolute URI of the auth server's login endpoint, e.g. `https://auth.example.com/auth/login` |
 | `serviceAccountName` | **yes** | The service account's login name |
 | `serviceAccountCredential` | **yes** | The service account's secret |
@@ -2487,7 +2498,7 @@ one direction in which getting it wrong grants access rather than denying it.
 The three outcomes are deliberately not symmetric:
 
 | Situation | Result | Rationale |
-| --------- | ------ | --------- |
+| --- | --- | --- |
 | Not configured (any required field absent, blank, or an unparseable URI) | Returns `false`, installs nothing, logs at **info** | The supported default. Every server built before server self-login existed keeps working byte-for-byte, running uncapped. |
 | Configured, login succeeds | Returns `true`, installs the principal, logs at **info** | Deployment grants now cap user grants. |
 | Configured, login fails | Throws `TomServerSelfLoginException`; `TomServer` logs it and **refuses to bind the socket** | An operator asked to be capped. Degrading to uncapped would silently *widen* access — so a misconfiguration must be seen, not absorbed. |
@@ -2556,7 +2567,7 @@ the renewal path calls it.
 signal, never surfaced to a client.
 
 | Key | Meaning |
-| --- | ------- |
+| --- | --- |
 | `server.selflogin.unreachable` | The auth server could not be reached. |
 | `server.selflogin.rejected` | The auth server refused the credential. Only the HTTP status is reported — the body may echo the credential back. |
 | `server.selflogin.bad_response` | The response was not JSON, or was JSON that is not an object. |
@@ -2760,7 +2771,7 @@ This is a **configuration choice per provider**, never a hardcoded policy,
 because each answer is correct for a different deployment:
 
 | `provisioning` | A first external login with no linked account |
-| -------------- | --------------------------------------------- |
+| --- | --- |
 | `autoProvision` (default) | `TomExternalIdentityDirectory.provisionFromExternalIdentity` creates the account, and the link is written to the username the *directory* settled on — not to the asserted claim, which a deployment may normalise, prefix or de-duplicate. Just-in-time provisioning, the right answer behind an enterprise identity provider. |
 | `linkExisting` | Linked to an existing local account carrying the asserted username; rejected with `login.error.oauth.no-local-account` when there is none. For accounts an administrator, or SCIM, created before their owners first sign in. |
 | `refuse` | Rejected with `login.error.oauth.no-local-account`. Only identities already linked are admitted — the setting for a public provider. |
@@ -2862,7 +2873,7 @@ is exactly the state an administrator was trying to reach when they deleted it.
 and why each check is not optional:
 
 | Check | Failure key |
-| ----- | ----------- |
+| --- | --- |
 | The `state` was issued by this server, has not expired, and has not been used | `oauth.flow.unknown_state` |
 | The redirect carried an authorization code | `oauth.flow.missing_code` |
 | The code exchange presents the verifier the challenge was derived from | (the provider rejects the exchange) |
@@ -3000,7 +3011,7 @@ the flow's own parameters, so a configuration typo cannot replace `state`,
 What the store guarantees:
 
 | Guarantee | How |
-| --------- | --- |
+| --- | --- |
 | Neither token is readable in the row | The whole grant is JSON, encrypted through `TomJwtConfiguration.encrypt` into `token_data` |
 | An operator can still triage | `token_scope`, `obtained_at`, `expires_at` sit beside it in the clear; none of them is authoritative |
 | One grant per identity in a tenant | `UNIQUE KEY (tenant_id, issuer, subject)` — a second row would make which credential is presented depend on row order |
@@ -3141,7 +3152,7 @@ authenticate — that is the point of logging in — and the unguessable `state`
 handle is what ties a callback to an authorization this server started.
 
 | Method | URI | Purpose |
-| ------ | --- | ------- |
+| --- | --- | --- |
 | `GET` | `/oauth/providers` | The configured providers — OAuth and SAML alike — as resource keys only; no endpoint, client id or secret reaches a client |
 | `POST` | `/oauth/authorize` | Begins an authorization; returns the provider URL to send the browser to, and the `state` handle |
 | `POST` | `/oauth/complete` | Completes the login from the `code` and `state` the application received |
@@ -3195,7 +3206,7 @@ A SAML provider adds two endpoints of its own, `POST /saml/acs` and
 ### Failure keys
 
 | Key | Meaning |
-| --- | ------- |
+| --- | --- |
 | `oauth.config.missing_value` · `oauth.config.not_a_map` · `oauth.config.provider_not_a_map` · `oauth.config.unknown_provisioning` · `oauth.config.invalid_clock_skew` · `oauth.config.invalid_role_mapping` | The `oauth.providers` block is malformed. Startup-time. |
 | `oauth.config.discovery_not_loaded` · `oauth.config.discovery_failed` · `oauth.config.discovery_issuer_mismatch` | A `discovery: true` provider was read without fetching its document, the document could not be read, or it names another issuer. Startup-time. |
 | `oauth.config.duplicate_provider_id` | One id is configured as both an OAuth and a SAML provider. |
@@ -3326,7 +3337,7 @@ start with `oauth.config.discovery_issuer_mismatch`.
 What each provider needs on its own side:
 
 | Provider | Issuer | Groups |
-| -------- | ------ | ------ |
+| --- | --- | --- |
 | Microsoft Entra ID | `https://login.microsoftonline.com/<tenant>/v2.0`. Name the tenant by its id: the discovery document states the issuer with the tenant id, and a tenant *domain* in the configured issuer does not match it. | The `groups` claim carries group **object ids** (GUIDs), not names, unless the app registration is configured otherwise — so a `roleMapping` keyed by names matches nothing. App roles, assigned in the enterprise application and sent in the `roles` claim, are names the deployment chooses; `groupsClaim: roles` reads them. Entra sends no `email_verified`. |
 | Okta | `https://<org>.okta.com/oauth2/default` — the issuer of the authorization server, not the bare org URL. | Add a `groups` claim to the authorization server, with the filter that selects the groups to send. |
 | Keycloak | `https://<host>/realms/<realm>`. | A *Group Membership* mapper on the client, claim `groups`, with *Full group path* off so the claim carries `admins` rather than `/admins`. Realm roles need no mapper: `groupsClaim: realm_access.roles`. |
@@ -3368,7 +3379,7 @@ an `issuer` that disagrees with the metadata's entity id fails with
 it was fetched from, so `metadataUrl` must be an `https` address.
 
 | Key | Meaning |
-| --- | ------- |
+| --- | --- |
 | `metadataUrl` | The identity provider's metadata document, fetched by `TomSamlProviders.load`. |
 | `issuer` · `ssoUrl` · `idpCertificates` · `idpCertificateFiles` | The identity provider's side, when there is no metadata or to override it. Several certificates verify side by side, for a key rotation. |
 | `spEntityId` | This server's entity id: the audience every assertion must name. Required. |
@@ -3395,7 +3406,7 @@ provider at `GET /saml/metadata/<providerId>` as `application/samlmetadata+xml`.
 Most identity providers import it from the URL; what it carries is:
 
 | Item | Value |
-| ---- | ----- |
+| --- | --- |
 | Entity id (audience) | `spEntityId` |
 | Assertion consumer service | `acsUrl`, HTTP-POST binding |
 | Signing certificate | `spCertificateFile`, when configured — and the metadata states `AuthnRequestsSigned="true"` when `spSigningKeyFile` is |
@@ -3420,7 +3431,7 @@ roleMapping:
 ```
 
 | Key | Meaning |
-| --- | ------- |
+| --- | --- |
 | `groupsClaim` | The claim (OIDC) or attribute (SAML) carrying the user's groups; `groups` when unset. A dotted path reaches into a nested claim (`realm_access.roles`); a claim whose own name contains a dot (`https://example.com/groups`) is found before the path is split. |
 | `roleMapping` | External group → the Tom roles it grants; a single role may be written without a list. |
 | `defaultRoles` | Roles every login from this provider receives. |
@@ -3459,7 +3470,7 @@ organizationParameter: organization    # OIDC only: sent with the authorization 
 ```
 
 | Key | Meaning |
-| --- | ------- |
+| --- | --- |
 | `tenantClaim` | The claim (OIDC) or attribute (SAML) naming the tenant. The principal is placed in that tenant. A sign-in whose request resolved to another tenant is refused with `login.error.tenant-mismatch` **before** any account is linked or provisioned — a token for one tenant is not a pass to another. |
 | `organizationClaim` | The claim or attribute naming the sign-in organization. It becomes the login's organization before the directory is asked for the account, and the principal's organization: the identity provider decides the sign-in organization from the user's memberships, whatever organization the login asked for. |
 | `organizationParameter` | The OIDC authorization-request parameter the organization the login asked for is sent under. Signing in for another organization is a new authorization naming it; a provider that still holds the user's session issues the new token without asking for credentials again. SAML has no counterpart. |
@@ -3479,7 +3490,7 @@ login. See [tenancy.md](tenancy.md#identity-federation-per-tenant).
 linked to the identity. The same three modes apply to both protocols:
 
 | `provisioning` | An identity with no linked account |
-| -------------- | ---------------------------------- |
+| --- | --- |
 | `autoProvision` (default) | Linked to the existing account carrying the asserted username, or provisioned through `TomExternalIdentityDirectory.provisionFromExternalIdentity`. Just-in-time provisioning: the identity provider is the account register. |
 | `linkExisting` | Linked to the existing account carrying the asserted username; refused with `login.error.oauth.no-local-account` when there is none. For accounts created elsewhere — by an administrator, or pushed by SCIM — before their owners first sign in. |
 | `refuse` | Refused with `login.error.oauth.no-local-account`. Only identities already linked are admitted. |
@@ -3543,7 +3554,7 @@ application's login page instead.
 one of these holds:
 
 | Requirement | Refused with |
-| ----------- | ------------ |
+| --- | --- |
 | Base64, at most a megabyte decoded, XML, and a `samlp:Response` | `saml.response.malformed` |
 | No document type declaration | `saml.response.doctype` |
 | `Destination`, when present, is this server's `acsUrl` | `saml.response.wrong_destination` |
@@ -3612,7 +3623,7 @@ tool/run_sso_tests.sh
 ### SAML failure keys
 
 | Key | Meaning |
-| --- | ------- |
+| --- | --- |
 | `saml.config.not_a_map` · `saml.config.provider_not_a_map` · `saml.config.missing_value` | The `saml.providers` block is malformed. Startup-time. |
 | `saml.config.metadata_not_loaded` | A provider takes a value from its metadata and was read without fetching it; use `TomSamlProviders.load`. |
 | `saml.config.metadata_failed` · `saml.config.malformed_metadata` · `saml.config.metadata_issuer_mismatch` | The metadata could not be fetched, is not an identity-provider `EntityDescriptor`, or describes another entity. Startup-time. |
@@ -3637,7 +3648,7 @@ the endpoints Microsoft Entra ID, Okta and any other SCIM client call — in
 three layers:
 
 | Layer | Types | What it does |
-| ----- | ----- | ------------ |
+| --- | --- | --- |
 | Resources and store | `TomScimResource`, `TomScimStore`, `TomMemoryScimStore`, `TomSqlScimStore` | Users and groups kept as the JSON document the identity provider sent, minus what the service owns (`id`, `meta`, a user's `groups`) |
 | Service | `TomScimService`, `TomScimFilter`, `TomScimPath` | Create, read, query, replace, patch and delete, independent of HTTP — and the access consequences of every change |
 | HTTP | `TomScimProvisioning`, `TomScimApi`, `TomScimServer` | The endpoints under `/scim/v2/`, the bearer secret that admits the identity provider, and the `application/scim+json` wire format |
@@ -3671,7 +3682,7 @@ scim:
 ```
 
 | Key | Meaning |
-| --- | ------- |
+| --- | --- |
 | `scim.bearerTokens` | The secrets an identity provider may present on a request outside every tenant — a list, or a single string. At least one secret, here or for a tenant, is required: `fromConfiguration` throws `scim.not_enabled` when none is configured, because an endpoint that admits nobody is a configuration mistake worth stopping the start for. |
 | `scim.tenants.<id>.bearerTokens` | The secrets of one tenant's identity provider. A request that resolves to the tenant is admitted only by these — not by another tenant's and not by the deployment's — so no single secret writes into every tenant. |
 | `scim.baseUrl` | The address resources are published under (`meta.location`, `$ref`, the `Location` header). By default, the address the request arrived at — set it when a proxy rewrites the host or path. |
@@ -3702,7 +3713,7 @@ At the identity provider, provisioning is configured with two values and a set
 of attribute mappings:
 
 | Setting | Value |
-| ------- | ----- |
+| --- | --- |
 | Tenant URL (Entra ID) / SCIM connector base URL (Okta) | `https://<host>/scim/v2` |
 | Secret token (Entra ID) / API token, authentication mode *HTTP Header* (Okta) | One of the `scim.bearerTokens`, or of the tenant's `scim.tenants.<id>.bearerTokens` |
 | Unique identifier field (Okta) | `userName` |
@@ -3710,7 +3721,7 @@ of attribute mappings:
 The attribute mappings the service relies on:
 
 | SCIM attribute | Typical source | Used for |
-| -------------- | -------------- | -------- |
+| --- | --- | --- |
 | `userName` | Entra ID `userPrincipalName`; Okta username | The account's name — unique, compared case-insensitively, and the username a login resolves |
 | `active` | Entra ID `Switch([IsSoftDeleted], …)`; Okta's deactivation | Deactivation — see [Deprovisioning revokes access](#deprovisioning-revokes-access) |
 | `emails[type eq "work"].value` | `mail` / primary email | The account's email; the `primary` one, or the first |
@@ -3738,7 +3749,7 @@ authenticated by `TomScimServer` against the installed secrets, all answered
 in `application/scim+json`:
 
 | Method | Path | Answer |
-| ------ | ---- | ------ |
+| --- | --- | --- |
 | `GET` | `/ServiceProviderConfig` | What is supported — see below |
 | `GET` | `/ResourceTypes` | `User` and `Group`, as a list response |
 | `GET` | `/ResourceTypes/<name>` | One resource type |
@@ -3768,7 +3779,7 @@ carries `meta` with `resourceType`, `created`, `lastModified`, `location` and
 The subset identity providers use, which is what their own validators exercise:
 
 | Feature | Supported |
-| ------- | --------- |
+| --- | --- |
 | Users and groups | Create, read, query, replace (`PUT`), patch, delete |
 | Filtering | `eq` `ne` `co` `sw` `ew` `gt` `ge` `lt` `le` `pr`; `and`, `or`, `not ( … )`, parentheses; `attr.sub`, a schema-URN prefix, and value filters `attr[filter]` |
 | Paging | `startIndex` (1-based) and `count` — `100` when a query names none, at most `200` (`filter.maxResults`) |
@@ -3838,7 +3849,7 @@ user already holds, not only to the next login. `TomScimService.revoke` —
 affected username:
 
 | Change | Revoked |
-| ------ | ------- |
+| --- | --- |
 | a user is deactivated (`active` becomes `false`) | that user |
 | a user is deleted | that user |
 | a user's `userName` changes | the old name |
@@ -3907,7 +3918,7 @@ provisions as `userName` — for Entra ID, `preferred_username` against a
 directory looks the account up by.
 
 | Account | Answer |
-| ------- | ------ |
+| --- | --- |
 | not provisioned | `null` — the login takes its provider's provisioning branch, which under `linkExisting` refuses it with `login.error.oauth.no-local-account` |
 | provisioned and active | a principal whose roles come from its groups |
 | provisioned and inactive | refused, `login.error.scim.inactive` (`TomLoginFailure.accountProblem`) |
@@ -3924,7 +3935,7 @@ members of a changed group, the current one too.
 ### Where provisioned resources are kept
 
 | Store | For |
-| ----- | --- |
+| --- | --- |
 | `TomMemoryScimStore` | A single node, a test, or a deployment that mirrors the resources into its own user table through `revoke`. Ids are a counter; everything is lost on restart. |
 | `TomSqlScimStore` | A deployment with more than one node, or with provisioned users that must outlive a restart. |
 
@@ -3934,7 +3945,7 @@ listed by `frameworkOwnedTables` (see
 [db_migration](db_migration.md)):
 
 | Column | Type | Meaning |
-| ------ | ---- | ------- |
+| --- | --- | --- |
 | `id` | `BIGINT` auto-increment, primary key | The resource's SCIM `id`, in decimal — never reused |
 | `resource_type` | `VARCHAR(16)` | `User` or `Group` |
 | `name_key` | `VARCHAR(191)` | The name attribute, lower-cased; unique per `resource_type` within a tenant |
@@ -3962,7 +3973,7 @@ administrator who configured it), answered with its status and the SCIM error
 body (RFC 7644, section 3.12): `schemas`, `status`, `scimType` and `detail`.
 
 | Key | Status | `scimType` | Meaning |
-| --- | ------ | ---------- | ------- |
+| --- | --- | --- | --- |
 | `scim.not_found` | 404 | — | No resource, resource type or schema has that id. |
 | `scim.uniqueness` | 409 | `uniqueness` | Another user has the `userName`, or another group the `displayName`, in any case. |
 | `scim.invalid_filter` | 400 | `invalidFilter` | The `filter` parameter cannot be read. |
@@ -3978,7 +3989,7 @@ body (RFC 7644, section 3.12): `schemas`, `status`, `scimType` and `detail`.
 The one key raised to a login rather than to the identity provider:
 
 | Key | Exception | Meaning |
-| --- | --------- | ------- |
+| --- | --- | --- |
 | `login.error.scim.inactive` | `TomLoginException` (`accountProblem`) | The account has been deactivated by its identity provider. |
 
 ## Service Accounts and API Keys
@@ -3994,7 +4005,7 @@ to admit service accounts.
 ### The shape
 
 | Part | What it is |
-| ---- | ---------- |
+| --- | --- |
 | `TomServiceAccount` | The account: `id`, `name`, `roles`, `tenant`, `organization`, `disabled` |
 | `TomApiKey` | One key's stored record — everything but the secret: `id`, `accountId`, `secretHash`, `roles`, `label`, `createdAt`, `expiresAt`, `revokedAt`, `lastUsedAt` |
 | `TomIssuedApiKey` | A key as issued: its record, and the one time its full value is visible |
@@ -4054,7 +4065,7 @@ hold (`api_key.issue.role_not_held`) and an account that does not exist
 The principal a key authenticates as:
 
 | Field | Value |
-| ----- | ----- |
+| --- | --- |
 | `user.username` | `service:<accountId>` |
 | `aci.roles` | the key's roles ∩ the account's roles, or the account's when the key has none |
 | `authenticated` | `true` |
@@ -4113,7 +4124,7 @@ for tests; on a cluster each node would know only the keys issued on it.
 `TomSqlApiKeyStore` keeps them in two tables of a shared data source:
 
 | Table | Default name | Columns |
-| ----- | ------------ | ------- |
+| --- | --- | --- |
 | service accounts | `tom_service_account` (`defaultServiceAccountTable`) | `id`, `name`, `roles` (a JSON array), `tenant`, `organization`, `disabled` |
 | API keys | `tom_api_key` (`defaultApiKeyTable`) | `id`, `account_id` (indexed), `secret_hash` (`CHAR(64)`), `roles`, `label`, `created_at`, `expires_at`, `revoked_at`, `last_used_at` |
 
@@ -4125,7 +4136,7 @@ A store of another kind implements `TomApiKeyStore`'s six methods.
 ### API key failure keys
 
 | Key | Raised by | Meaning |
-| --- | --------- | ------- |
+| --- | --- | --- |
 | `api_key.issue.unknown_account` | `issue` | There is no service account with that id. |
 | `api_key.issue.role_not_held` | `issue` | A requested role the account does not hold — a key cannot carry more than its account. |
 | `api_key.rotate.unknown_key` | `rotate` | There is no key with that id. |
@@ -4151,7 +4162,7 @@ it no request is authenticated by a cookie, whatever cookies it carries.
 ### The cookies
 
 | Cookie | Holds | Attributes |
-| ------ | ----- | ---------- |
+| --- | --- | --- |
 | `name` (`tom_session`) | the access token | `HttpOnly; Secure; SameSite=Strict; Path=/` |
 | `csrfCookieName` (`tom_csrf`) | a random CSRF token, 32 bytes base64url | `Secure; SameSite=Strict; Path=/` — readable by the page, which copies it into the `X-CSRF-Token` header |
 
@@ -4239,11 +4250,111 @@ embedding application installs `TomSessionCookie.current` directly.
 ### Session cookie failure keys
 
 | Key | Raised by | Meaning |
-| --- | --------- | ------- |
+| --- | --- | --- |
 | `authentication.session_cookie.config.invalid` | `TomSessionCookie.configure` | The value is not a map, has an unknown key, a name or header that is not a token, a `path` not starting with `/`, a `domain` that is not a host name, a `sameSite` other than `Strict`, `Lax` or `None`, a `secure` that is not a boolean, or `SameSite=None` without `Secure`. Stops the start. |
 | `authentication.csrf.rejected` | `TomSessionCookie.checkCsrf` | A cookie-authenticated request with an unsafe method failed the CSRF check; answered `403`. |
 
 Each is a `TomSessionCookieException`, which extends `TomServerException`.
+
+## Server Identity
+
+A server can hold an identity key of its own (`TomServerIdentity`), which its
+clients pin as SSH pins a host key: a server reached by an address, through a
+relay or a tunnel, or before any certificate exists is still the server the
+client pinned. The client side is the kernel's `TomServerIdentityTrust` (see
+the kernel's security guide).
+
+The key algorithm sits behind the kernel's `TomServerIdentityAlgorithm`, so the
+server links no post-quantum code. `tom_core_pqc`'s
+`TomPqcServerIdentity.install()` puts the composite ML-DSA-65 + Ed25519 key and
+ML-KEM-768 + X25519 one-time keys in place; without an algorithm installed the
+identity refuses to start (`server_identity.no_algorithm`).
+
+### The key and where it is kept
+
+```yaml
+serverIdentity:
+  file: /var/lib/app/keys/server-identity.json   # made at the first start
+  keyEncryptionKey:                               # optional
+    id: identity-kms
+    kind: aws-kms                                 # a kind a provider package registered
+    keyId: arn:aws:kms:...
+```
+
+| Where | How |
+| --- | --- |
+| A private file (`file`) | Made at the first start, mode 0600, the same at every later start. A file that cannot be read is never replaced: every client pinned it. |
+| Wrapped (`keyEncryptionKey`) | The secret is kept wrapped by a key-encryption key — an entry as `fieldEncryption.keys` takes one (`aes`, `aws-kms`, `azure-keyvault`, `vault-transit`, ...). A file in the clear is rewritten wrapped at the next start; a wrapped file without its key stops the start. |
+| Supplied (`secretKey`) | The secret key in base64, or a `secret:` reference to it. |
+
+`TomServer.start` reads the key after `fieldEncryption`
+(`configureServerIdentity`) and installs it as `TomServerIdentity.current`. In
+code: `TomServerIdentity.loadOrCreate(file, keyEncryptionKey: ...)`,
+`fromSecretKey(...)` or `generate()`. `words` is the key's fingerprint as eight
+words, which an operator reads out and a user compares.
+
+### The proof
+
+`GET /server-identity` answers the key, its fingerprint, words and statements;
+it proves nothing. `POST /server-identity` with `{"nonce": <32 bytes>,
+"oneTimeKey": true?}` answers `TomServerIdentity.present`:
+
+```json
+{
+  "publicKey": "<the identity key>",
+  "serverNonce": "<the server's own nonce>",
+  "serverStart": 1700000000000,
+  "signature": "<over both nonces, the start and the one-time key>",
+  "oneTimeKey": "<on request: a one-time public key>",
+  "oneTimeKeyId": "<the id the server holds it under>",
+  "changes": [{ "from": "...", "to": "...", "signature": "..." }]
+}
+```
+
+The signature covers the client's nonce, the server's nonce, the start (when
+this process started serving the key; 8 bytes, big-endian) and the one-time
+key, with the identity context. `changes` holds the key-change statements of
+the last eight earlier keys; bytes are base64.
+
+Both endpoints are public and answer `404` while no identity is installed.
+
+### Sealed values
+
+A client seals a value to the one-time key (the kernel's `tomSealToServer`):
+HKDF-SHA-256 of the shared secret, salted with the SHA-256 of the signed bytes,
+under the format's seal info; AES-256-GCM. The application's endpoint hands it
+to `TomServerIdentity.current!.openSealed(sealed)`, which opens it once: the
+one-time key is gone afterwards, and expires after `oneTimeKeySeconds` (300 by
+default). At most 1024 are held, the oldest dropped first.
+
+### Rotation
+
+`rotate()` makes a new key and signs it with the old one; the statement is
+kept in the file and presented with every proof, so a client that pinned any
+of the last eight keys follows to the new one. `loadOrCreate(file, previous:
+oldFile)` moves a key to another file the same way.
+
+The labels are a `TomServerIdentityFormat` (`format` in the configuration):
+the framework's, or the Tom Secrets Manager's (`tsm-identity-v1`,
+`tsm-identity-change-v1`, `tsm-claim-v1`), under which its key files, proofs,
+statements and sealed claims are read and written byte for byte.
+
+`test/authentication_server_identity_test.dart` holds this section to the code
+with a test-double algorithm (the file, the wrapping, the proof, sealed values
+opened once and expiring, rotation, the configuration and the endpoint);
+`tom_core_pqc`'s suite runs it with the post-quantum algorithms and the Tom
+Secrets Manager's vectors.
+
+### Server identity failure keys
+
+| Key | When |
+| --- | --- |
+| `server_identity.no_algorithm` | No `TomServerIdentityAlgorithm` installed or named. |
+| `server_identity.unreadable` | The key file or supplied key is no key of the algorithm; the file is left as it is. |
+| `server_identity.wrapped` | The file is wrapped by a key-encryption key this server was not given. |
+| `server_identity.config.invalid` | The `serverIdentity` configuration has the wrong shape. |
+| `server_identity.sealed_refused` | A sealed value names no one-time key held here (unknown, used, expired) or does not open. |
+| `server_identity.not_private` | The key file could not be made its owner's alone (`chmod 600`); it is not written. |
 
 ## Verification
 
@@ -4861,30 +4972,32 @@ and `TomSessionCookieException` both refusals. See
 ## Dependencies
 
 | Dependency | Kind | Imported by | For |
-| ---------- | ---- | ----------- | --- |
+| --- | --- | --- | --- |
 | `dart:async` | dart | `server_self_login.dart`, `two_factor.dart`, `two_factor_recovery_codes.dart` | `Future`, `FutureOr`, the `Timer` the server principal's renewal is scheduled on, and the `Completer` that serialises a recovery code's spend per account |
 | `dart:collection` | dart | `workload_identity_sign_in.dart` | `LinkedHashMap`, the workload-identity cache in insertion order, the oldest evicted first |
-| `dart:convert` | dart | 30 of 47 files | `base64`, `base64Url`, `json`, `jsonDecode`, `jsonEncode`, `utf8` |
-| `dart:io` | dart | `jwt_keys.dart`, `saml_flow.dart`, `saml_provider.dart` | `File`, reading the configured key and certificate files; `ZLibCodec`, deflating a SAML `AuthnRequest` for the redirect binding |
-| `dart:math` | dart | 7 of 47 files | `Random`, `exp`, and `pow` / `min` for the send pace's doubling interval; `Random.secure` for the unusable signing key a verify-only server holds, for an API key's id and secret, for a device-key challenge, and for a session's CSRF token |
-| `dart:typed_data` | dart | 7 of 47 files | `Uint8List`, `ByteData`, `BytesBuilder` |
-| `crypto` | package | 13 of 47 files | `sha256` and `sha512`, for the JWK thumbprint a key id is, the cache key of a workload's proof, the body digest a key-signed request signs, the API-key secret digest, the recovery-code digest, the SCIM bearer-secret digests, the PKCE code challenge, the SAML handoff-code digest and XML Signature digests, the interim-token fingerprint an attempt store keys on, the delivered-code digest, and the WebAuthn RP id hash, client-data hash and user handle |
+| `dart:convert` | dart | 32 of 49 files | `base64`, `base64Url`, `json`, `jsonDecode`, `jsonEncode`, `utf8` |
+| `dart:ffi` | dart | `server_identity.dart` | `DynamicLibrary`, `Pointer`: libc's `chmod`, making the identity key file its owner's alone on an image without a chmod program |
+| `dart:io` | dart | `jwt_keys.dart`, `saml_flow.dart`, `saml_provider.dart`, `server_identity.dart` | `File`, reading the configured key and certificate files; `ZLibCodec`, deflating a SAML `AuthnRequest` for the redirect binding |
+| `dart:math` | dart | 7 of 49 files | `Random`, `exp`, and `pow` / `min` for the send pace's doubling interval; `Random.secure` for the unusable signing key a verify-only server holds, for an API key's id and secret, for a device-key challenge, and for a session's CSRF token |
+| `dart:typed_data` | dart | 8 of 49 files | `Uint8List`, `ByteData`, `BytesBuilder` |
+| `crypto` | package | 13 of 49 files | `sha256` and `sha512`, for the JWK thumbprint a key id is, the cache key of a workload's proof, the body digest a key-signed request signs, the API-key secret digest, the recovery-code digest, the SCIM bearer-secret digests, the PKCE code challenge, the SAML handoff-code digest and XML Signature digests, the interim-token fingerprint an attempt store keys on, the delivered-code digest, and the WebAuthn RP id hash, client-data hash and user handle |
 | `dart_jsonwebtoken` | package | `jwt_keys.dart`, `jwt_signing.dart`, `saml_provider.dart` | `jwt.JWT.verify`, `jwt.JWTAlgorithm`, `jwt.RSAPrivateKey` / `jwt.RSAPublicKey`, `jwt.ECPrivateKey` / `jwt.ECPublicKey`, `jwt.EdDSAPrivateKey` / `jwt.EdDSAPublicKey`, `jwt.SecretKey`, and `toJWK` for the published set |
+| `ffi` | package | `server_identity.dart` | `Utf8`, `toNativeUtf8`, `malloc`: the path handed to `chmod` |
 | `http` | package | `oauth_flow.dart` | `http.dart`, `http.get`, `http.post` |
 | `pointycastle` | package | `jwt_keys.dart`, `saml_provider.dart`, `saml_xml_signature.dart`, `two_factor_webauthn.dart`, `webauthn_software_authenticator.dart` | RSA PKCS#1 v1.5 signing and verification for XML Signature, ECDSA P-256 and RSA PKCS#1 v1.5 signature verification for passkeys, and the software authenticator's key generation and signing; deriving a signing key's public half |
-| `shelf` | package | 7 of 47 files | `Request` and `Response` (a workload's `Authorization` header is read from the `Request`) — the SCIM endpoints read the raw request and answer in `application/scim+json`; `Response`, which the JSON Web Key Set and SAML metadata endpoints answer with directly to set their content type — and, for the key set, its cache header; the session cookie reads a request's `Cookie` header and adds `Set-Cookie` to a response; a key-signed request's header and path are read from the `Request` |
+| `shelf` | package | 8 of 49 files | `Request` and `Response` (a workload's `Authorization` header is read from the `Request`) — the SCIM endpoints read the raw request and answer in `application/scim+json`; `Response`, which the JSON Web Key Set and SAML metadata endpoints answer with directly to set their content type — and, for the key set, its cache header; the session cookie reads a request's `Cookie` header and adds `Set-Cookie` to a response; a key-signed request's header and path are read from the `Request` |
 | `tom_core_cloud_credentials` | package | `workload_identity_sign_in.dart` | `TomWorkloadIdentityVerifier`, `TomWorkloadIdentity`, `TomWorkloadIdentityException`: the verified identities a workload is admitted by |
-| `tom_core_kernel` | package | 41 of 47 files | `TomPrincipal`, `TomAccessControlDefinition`, `TomBearerAuthentication`, `TomServerJwtToken`, the 2FA wire types `Tom2FAChallenge` / `Tom2FAClaims` / `Tom2FAPendingEnrolment` / `Tom2FAEnrolmentClaims`, the `Tom2FAMethodDescriptor` every adaptor describes itself with, the `TomTotp` derivation primitives, `TomServerPrincipal` (the holder server self-login installs into), the wire types `TomAuthenticationMessage` / `TomAuthenticationResult`, `TomResilientClient` (the OAuth transport's client), and tom_crypto's `TomSignatures`, re-exported, which verifies a device key's signature. The 2FA types live there and not here because the server writes them and the client reads them |
-| `tom_core_secrets` | package | `password_peppers.dart` | `TomSecrets.substitute`, which resolves the `secret:` references among the pepper keys |
+| `tom_core_kernel` | package | 43 of 49 files | `TomPrincipal`, `TomAccessControlDefinition`, `TomBearerAuthentication`, `TomServerJwtToken`, the 2FA wire types `Tom2FAChallenge` / `Tom2FAClaims` / `Tom2FAPendingEnrolment` / `Tom2FAEnrolmentClaims`, the `Tom2FAMethodDescriptor` every adaptor describes itself with, the `TomTotp` derivation primitives, `TomServerPrincipal` (the holder server self-login installs into), the wire types `TomAuthenticationMessage` / `TomAuthenticationResult`, `TomResilientClient` (the OAuth transport's client), and tom_crypto's `TomSignatures`, re-exported, which verifies a device key's signature. The 2FA types live there and not here because the server writes them and the client reads them |
+| `tom_core_secrets` | package | `password_peppers.dart`, `server_identity.dart` | `TomSecrets.substitute`, which resolves the `secret:` references among the pepper keys |
 | `xml` | package | `saml_flow.dart`, `saml_provider.dart`, `saml_xml_signature.dart` | `XmlDocument`, `XmlElement`, parsing SAML responses and metadata, and the node walk exclusive canonicalization is written over |
 | [audit](audit.md) | module | `authentication_server.dart` | `TomAuditTrail.recordAction`, `TomAuditAction` and `TomAuditOutcome` — the record of a switch of the sign-in organization (`session.organizationSwitched`) |
 | [cache](cache.md) | module | `api_keys.dart`, `scim_service.dart` | `TomCacheInvalidator.revokePrincipal`, the default revocation a SCIM deprovisioning change calls; `TomCache` and `TomCacheManager` for the node's API-key lookup cache, and `TomCacheInvalidator.invalidateCacheEntry`, which drops a revoked or rotated key from it |
-| [configuration](configuration.md) | module | 7 of 47 files | `TomBaseServerConfiguration` supplies the JWT fields `installJwtSigning` reads and the service-account fields `TomServiceCredential.fromConfiguration` reads; `isDevelopmentOrTestRuntime` decides whether the sample-key fallback is permitted; `TomServerConfigResourceProvider` and `TomConfigurationException` serve `TomPasswordPepperConfiguration` |
-| [datasources](datasources.md) | module | 9 of 47 files | `TomPrimaryReads` (on the external-identity link and token and the second-factor enrolment, whose reads stay on the primary; `oauth_identity.dart`, `oauth_tokens.dart`, `two_factor_enrolment.dart`), `TomDataSource`, `TomDataSourceInfo`, `TomFrameworkTable` (the single declaration of `tom_oauth_state`, `tom_scim_resource`, `tom_service_account`, `tom_api_key` and `tom_key_challenge`), `TomSchemaProvisioning` and `sqlInstant` / `parseSqlInstant` |
-| [endpoints](endpoints.md) | module | `jwks_endpoint.dart`, `oauth_endpoints.dart`, `saml_endpoints.dart`, `scim_endpoints.dart`, `session_cookie.dart` | `TomScimApi` declares its seventeen routes with `@TomEndpoint` and `@TomPublicAccess`; `TomSamlService` binds the identity provider's form post as a `TomMultipartForm` and answers it with a `TomRedirect`; `TomOAuthServer` implements the kernel's `tomOAuthApi` through `@TomApiImplementation`, and `registerFrameworkApis()` registers the contract; `TomJwksService` declares its route with `@TomEndpoint` and `@TomPublicAccess`; the CSRF check admits an origin `TomCors` admits |
-| [little_things](little_things.md) | module | 23 of 47 files | `TomServerException`, the base of `TomLoginException`, `Tom2FAException`, `TomServerSelfLoginException`, `TomOAuthException`, `TomSamlException`, `TomScimException`, `TomSigningKeyException`, `TomJwtKeyException`, `TomApiKeyException` and `TomSessionCookieException` |
+| [configuration](configuration.md) | module | 7 of 49 files | `TomBaseServerConfiguration` supplies the JWT fields `installJwtSigning` reads and the service-account fields `TomServiceCredential.fromConfiguration` reads; `isDevelopmentOrTestRuntime` decides whether the sample-key fallback is permitted; `TomServerConfigResourceProvider` and `TomConfigurationException` serve `TomPasswordPepperConfiguration` |
+| [datasources](datasources.md) | module | 9 of 49 files | `TomPrimaryReads` (on the external-identity link and token and the second-factor enrolment, whose reads stay on the primary; `oauth_identity.dart`, `oauth_tokens.dart`, `two_factor_enrolment.dart`), `TomDataSource`, `TomDataSourceInfo`, `TomFrameworkTable` (the single declaration of `tom_oauth_state`, `tom_scim_resource`, `tom_service_account`, `tom_api_key` and `tom_key_challenge`), `TomSchemaProvisioning` and `sqlInstant` / `parseSqlInstant` |
+| [endpoints](endpoints.md) | module | `jwks_endpoint.dart`, `oauth_endpoints.dart`, `saml_endpoints.dart`, `scim_endpoints.dart`, `server_identity_endpoints.dart`, `session_cookie.dart` | `TomScimApi` declares its seventeen routes with `@TomEndpoint` and `@TomPublicAccess`; `TomSamlService` binds the identity provider's form post as a `TomMultipartForm` and answers it with a `TomRedirect`; `TomOAuthServer` implements the kernel's `tomOAuthApi` through `@TomApiImplementation`, and `registerFrameworkApis()` registers the contract; `TomJwksService` declares its route with `@TomEndpoint` and `@TomPublicAccess`; the CSRF check admits an origin `TomCors` admits |
+| [little_things](little_things.md) | module | 24 of 49 files | `TomServerException`, the base of `TomLoginException`, `Tom2FAException`, `TomServerSelfLoginException`, `TomOAuthException`, `TomSamlException`, `TomScimException`, `TomSigningKeyException`, `TomJwtKeyException`, `TomApiKeyException` and `TomSessionCookieException` |
 | [messaging](messaging.md) | module | `two_factor_delivered_code.dart` | `TomEmailService` and `TomSmsService` deliver the one-time codes, through `TomTemplatedMessageService.deliverNow` rather than the outbox. A deployment that registers neither can still run TOTP |
-| [object_persistence](object_persistence.md) | module | `oauth_identity.dart`, `oauth_tokens.dart`, `sql_api_key_store.dart`, `sql_oauth_state_store.dart`, `sql_scim_store.dart`, `two_factor_enrolment.dart` | `TomExternalIdentityLink` and `TomUserTwoFactorEnrolment` are ordinary entities over `TomSqlDatasourceRepository`. Neither table is created by the framework; each entity carries its own `createTableSql` for a deployment's migration to run |
+| [object_persistence](object_persistence.md) | module | 7 of 49 files | `TomExternalIdentityLink` and `TomUserTwoFactorEnrolment` are ordinary entities over `TomSqlDatasourceRepository`. Neither table is created by the framework; each entity carries its own `createTableSql` for a deployment's migration to run |
 | [preferences](preferences.md) | module | `authentication_server.dart` | `TomUserPreferences` |
 | [privacy](privacy.md) | module | `two_factor_enrolment.dart` | `TomDataSubject` and `TomPersonal`, which declare `TomUserTwoFactorEnrolment`'s principal and its hint to erasure, export and audit sealing |
 | [resources](resources.md) | module | `two_factor_delivered_code.dart` | no user-facing text originates in this module |

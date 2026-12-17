@@ -1,6 +1,6 @@
 name: tom_core_server
 description: Server library for the TOM framework.
-version: 1.29.0
+version: 1.30.0
 repository: https://github.com/al-the-bear/tom_core
 
 # Private keys published on purpose, which pub's secret scan would otherwise
@@ -96,6 +96,9 @@ dependencies:
   # so the SDK can be replaced there alone.
   opentelemetry: ^0.18.11
   postgres: ^3.5.20
+  # libc's chmod for the server identity's key file (a server image on
+  # `scratch` has no chmod program).
+  ffi: ^2.1.0
   meta: ^1.18.0
 dev_dependencies:
   # The test doubles: the test clock, the recording HTTP client, the test

@@ -159,6 +159,7 @@ be expressed three ways — a parsed *query sentence*, a programmatically built
 | `TomFieldEncryption` | abstract final class | The isolate's field encryption: the installed keyring, the cipher, blind indexes and lookups, raw reads, audit redaction. Statics only |
 | `TomFieldKeyring` | class | The data keys, unwrapped and cached; creates them, and rotates data keys, index keys and key-encryption keys |
 | `TomAesKeyEncryptionKey` | class | A key-encryption key held by the application: a 256-bit AES key, wrapping with AES-GCM |
+| `tomKeyEncryptionKeyFromSettings` | function | The key-encryption key a configuration entry `{id, kind, ...}` describes (`aes`, or a kind a provider package registered); shared by `fieldEncryption.keys` and `serverIdentity.keyEncryptionKey` |
 | `TomAesGcm` | abstract final class | AES-256-GCM with a random nonce: the one cipher of field encryption, data-key wrapping and the privacy module's sealing of audit values. Statics only |
 | `TomDataKeyStore` | abstract class | Where the wrapped data keys are kept |
 | `TomSqlDataKeyStore` / `TomMemoryDataKeyStore` | class | The data keys in `tom_encryption_key` of a data source resolved by name per call / in memory |

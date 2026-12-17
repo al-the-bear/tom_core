@@ -44,6 +44,7 @@ The security module provides a comprehensive authentication and authorization sy
   - [The endpoints](#the-endpoints)
   - [Driving it from a client](#driving-it-from-a-client)
 - [Audit Reports](#audit-reports)
+- [Server Identity](#server-identity)
 - [Usage Examples](#usage-examples)
   - [Role-Based Access Control](#role-based-access-control)
   - [Entitlement-Based Access Control](#entitlement-based-access-control)
@@ -64,7 +65,7 @@ The security module provides a comprehensive authentication and authorization sy
 ## Overview
 
 | Type | Kind | Purpose |
-| ---- | ---- | ------- |
+| --- | --- | --- |
 | `TomPrincipal` | class | An authenticated principal. |
 | `TomUser` | class | A user principal (const `guestUsername`). |
 | `TomGroup` | class | Represents a group in the authorization model. |
@@ -111,6 +112,22 @@ The security module provides a comprehensive authentication and authorization sy
 | `TomGroupAccess` | class | Grants access based on group membership. |
 | `TomResourceKeyAccess` | class | Grants access based on resource key protection. |
 | `TomServerPrincipal` | class | The ambient server principal — the deployment's own identity, which caps every user's grants. |
+| `TomServerIdentityTrust` | final class | A client's check of a server's identity key: the proof verified, the key judged against the pins. |
+| `TomServerIdentityProof` | final class | A server's answer to a client's nonce, its signature checked. |
+| `TomServerIdentityException` | final class | Why a server's identity was not accepted (proof invalid, unpinned, key changed, words mismatch). |
+| `TomServerIdentityFormat` | final class | The labels an identity exchange is bound to; the framework's or the Tom Secrets Manager's. |
+| `TomServerIdentityChange` | final class | A key-change statement: the old key signed the new one. |
+| `TomServerIdentityPin` | final class | One pinned server: host, runtime, key, how and when. |
+| `TomServerPinSource` | enum | How a pin came to be (start, pairing, trust, rotation, invitation, first use). |
+| `TomServerPinVerdict` | enum | How a presented key stands: pinned, rotated, unpinned, changed. |
+| `TomServerIdentityPins` | abstract interface class | The pins a client keeps. |
+| `TomMemoryServerIdentityPins` | final class | Pins in memory. |
+| `TomServerIdentityPinFile` | final class | Pins in a file of the user's alone (`tom_core_kernel_io.dart`). |
+| `TomServerIdentityCrypto` | abstract interface class | Verify and encapsulate, for the identity's algorithm. |
+| `TomServerIdentityAlgorithm` | abstract interface class | The server's signing and one-time keys (`tom_core_pqc` implements it). |
+| `TomServerIdentitySigningKey` | abstract interface class | A signing key of the identity's algorithm. |
+| `TomServerOneTimeKey` | abstract interface class | A one-time key of one exchange. |
+| `TomServerIdentityAlgorithms` | abstract final class | The algorithm installed for this process. |
 | `TomResourceKeyProtection` | class | Protects a value behind a resource key. |
 | `TomAuthenticationMessage` | class | Authentication request message. |
 | `TomAuthenticationResult` | class | Authentication response. |
@@ -145,7 +162,7 @@ The security module provides a comprehensive authentication and authorization sy
 The security module consists of these main files:
 
 | File | Purpose |
-| ---- | ------- |
+| --- | --- |
 | `access_controls.dart` | Access control types and resource protection |
 | `authentication_authorization.dart` | Authentication message DTOs |
 | `bearer_authentication.dart` | JWT token management |
@@ -450,7 +467,7 @@ Runnable:
 nothing in the framework infers one from the other:
 
 | Field | What it is | Claim |
-| ----- | ---------- | ----- |
+| --- | --- | --- |
 | `tenant` | The **isolation boundary** the principal belongs to: whose data its queries read, which schema or database its connections reach, whose cache entries and jobs these are. `null` in a deployment without tenancy. | `tenant` |
 | `organization` | A **business unit inside the tenant** the principal acts for — what authorization and the execution context read. A tenant may have several. | `organization` |
 
@@ -470,7 +487,7 @@ token to it.
 Groups authorization data:
 
 | Property | Description |
-| -------- | ----------- |
+| --- | --- |
 | `roles` | Job functions (admin, user, manager) |
 | `groups` | Organizational units (can be nested) |
 | `entitlements` | Fine-grained permissions |
@@ -557,7 +574,7 @@ From there they ride in the **public** half of the JWT, as the claims
 mid-session the way it revises the ACI:
 
 | Call | Does |
-| ---- | ---- |
+| --- | --- |
 | `TomBearerAuthentication.refreshClientLimits()` | asks the installed provider for the current principal and replaces `cli` with the answer; `false` when there is no provider or no answer |
 | `TomBearerAuthentication.replaceClientLimits(enabledModules:, quotas:)` | replaces `cli` with values already in hand — a server push — with the same all-`required` replacement contract as [`replacePrincipalAci`](#token-management) |
 
@@ -594,7 +611,7 @@ carries — `TomRole`, `TomGroup` and `TomEntitlement`. Each names itself and
 lists what it pulls in, and what a kind may pull in narrows as you go down:
 
 | Definition type | Can include | Can grant |
-| --------------- | ----------- | --------- |
+| --- | --- | --- |
 | `TomRole` | other roles (`rolesIncluded`), group memberships (`groupMemberShips`) | `entitlements`, `resourceKeys` |
 | `TomGroup` | roles (`rolesIncluded`), other groups (`groupMemberShips`) | `entitlements`, `resourceKeys` |
 | `TomEntitlement` | other entitlements (`entitlements`) | `resourceKeys` |
@@ -638,7 +655,7 @@ Runnable:
 #### Built-in Access Control Types
 
 | Type | Description |
-| ---- | ----------- |
+| --- | --- |
 | `TomNoAccess` | Denies all access |
 | `TomPublicAccess` | Allows all access |
 | `TomAuthenticatedAccess` | Requires logged-in user (not guest) |
@@ -745,17 +762,18 @@ its two resource grants, and the two are one answer:
 - **A flat grant** in `aci.resourceKeys` is full access. An entry is an exact
   key or a pattern:
 
-  | Grant | Covers |
-  | ----- | ------ |
-  | `user.email` | exactly `user.email` |
-  | `user.*` | every key under `user.` — `user.email`, `user.address.city` — but not `user`, nor `username` |
-  | `*` | every key except a revocation |
+| Grant | Covers |
+| --- | --- |
+| `user.email` | exactly `user.email` |
+| `user.*` | every key under `user.` — `user.email`, `user.address.city` — but not `user`, nor `username` |
+| `*` | every key except a revocation |
 
   A key beginning with `-` is a **revocation**: the server's endpoint pipeline
   asks whether a principal holds `-<member>` to withdraw one member of a
   container it otherwise holds. A revocation is issued by name, or by a
   revocation pattern such as `-Orders.*` — never by `*`, or a principal granted
   everything would also be refused everything.
+
 - **A resource role** in `aci.resourceRoles` grades the key through
   `TomResourceRoleRegistry` — `owner → full`, `viewer → read`, whatever the
   application registered. An unknown role grants nothing.
@@ -766,7 +784,7 @@ When both apply, the wider state wins. The answer is a four-state
 value while a `disabled` one does not.
 
 | Ask | Ambient zone | Explicit principal |
-| --- | ------------ | ------------------ |
+| --- | --- | --- |
 | The four-state grade | `tomResourceState(key)` / `resourceState(key)` | `TomResourceKeyProtection.resourceStateFor(principal, key)` |
 
 ```dart
@@ -786,7 +804,7 @@ principal is already in hand, name it. Each zone-reading form has a `For`
 sibling that takes the operand explicitly:
 
 | Ambient zone | Explicit principal | Answers with |
-| ------------ | ------------------ | ------------ |
+| --- | --- | --- |
 | `tomProtect(data, fallback, key)` | `TomResourceKeyProtection.protectFor(principal, data, fallback, key)` | the value or its fallback |
 | `tomProtected(key)` / `isProtected(key)` | `TomResourceKeyProtection.isProtectedFor(principal, key)` | a bool |
 
@@ -810,7 +828,7 @@ values nobody handed them, at the four layers a value passes through, and each
 has a switch:
 
 | Tier | Switch | Applies | Setting |
-| ---- | ------ | ------- | ------- |
+| --- | --- | --- | --- |
 | Endpoint | `globalSettingUseAutomaticEndpointProtection` | a refused call is granted from the `<api>` / `<api>.<endpoint>` resource keys (`tom_core_server`) | `tom.protection.endpoint` |
 | JSON | `globalSettingUseAutomaticJsonProtection` | the reflective serializer leaves out a `@TomProtectedField` field | `tom.protection.json` |
 | Database | `globalSettingUseAutomaticDatabaseProtection` | the repository masks and write-protects an authorized column (`tom_core_server`) | `tom.protection.database` |
@@ -861,7 +879,7 @@ a whole argument list can be passed. A bad setting throws
 `TomProtectionSettingException` before any switch changes:
 
 | Key | Raised when |
-| --- | ----------- |
+| --- | --- |
 | `security.protection.unknown_setting` | a name in the `tom.protection` namespace is not a setting — `tom.protection.jsn` |
 | `security.protection.invalid_value` | a setting's value is not `true` or `false` — `tom.protection.json=off` |
 
@@ -888,7 +906,7 @@ The four authorization states, ordered from most to least restrictive
 (`none < disabled < read < full`):
 
 | State | Presentation |
-| ----- | ------------ |
+| --- | --- |
 | `none` | Hidden — the element does not exist from the user's perspective |
 | `disabled` | Visible but greyed out, no content; data may exist but is inaccessible |
 | `read` | Shows the current value/state, read-only |
@@ -919,7 +937,7 @@ The interface implemented by anything that participates in UI authorization
 (Tom widgets, actions, menu items, routes):
 
 | Member | Description |
-| ------ | ----------- |
+| --- | --- |
 | `String? get tomId` | Plain id used for resource lookups (`null` if it doesn't participate) |
 | `TomAuthorizationGroup? get tomGroup` | The group this element belongs to, if any |
 | `TomAuthState get effectiveAuthState` | The final resolved state after resource auth, group, and authorizers |
@@ -948,7 +966,7 @@ group resolves its own state from `authState` (which looks up
 member's own state via `applyMode(memberState)`:
 
 | Mode | Effect |
-| ---- | ------ |
+| --- | --- |
 | `controlsAll` | Group state replaces the member's state |
 | `controlsWidest` | Group state is the **ceiling** (narrows the member) |
 | `controlsNarrowest` | Group state is the **floor** (widens the member) |
@@ -970,7 +988,7 @@ filter lives — every other helper is defined in terms of it, which is what
 stops them from disagreeing about who is in the group.
 
 | Member | Description |
-| ------ | ----------- |
+| --- | --- |
 | `members` | Snapshot of the live, visible members (stale refs pruned) |
 | `memberCount` / `isEmpty` / `isNotEmpty` | Size of that snapshot — a group whose members are all hidden reports empty |
 | `isUniform` | `true` if all visible members share one `effectiveAuthState` — vacuously `true` when none are visible |
@@ -1039,7 +1057,7 @@ principal **on this resource**?*" — as opposed to `TomAccessControlInformation
 per-resource role resolvable to a `TomAuthState`:
 
 | Type | Role |
-| ---- | ---- |
+| --- | --- |
 | `TomResourceRoleRegistry` | Process-wide `roleName → TomAuthState` table. Roles arrive from grant data as opaque strings; this is where the application declares what each one is *worth* |
 | `TomResourceRoleAdapter` | A `TomAuthorizationAdapter` built over a principal's `resourceRoles` map. Resolves a resource key by finding the principal's role for it, then mapping that role through the registry |
 
@@ -1257,7 +1275,7 @@ the resource-based state and returns the element's desired state, combined
 according to its `TomAuthorizerStrategy`:
 
 | Strategy | Behaviour |
-| -------- | --------- |
+| --- | --- |
 | `authorizerDecides` | The authorizer's result is final (may widen) |
 | `authorizerNarrowsOnly` | The result is `narrow(resourceAuth, authorizerResult)` — can only restrict |
 
@@ -1347,7 +1365,7 @@ reconstructs a `TomPrincipal` whose entitlements are **the feature grants of
 this deployment**. `TomServerPrincipal` is the process-wide holder for it:
 
 | Member | Purpose |
-| ------ | ------- |
+| --- | --- |
 | `TomServerPrincipal.current` | The deployment's principal, or `null` when this process never logged itself in. |
 | `TomServerPrincipal.isConfigured` | Whether a principal has been installed. |
 | `TomServerPrincipal.install(principal)` | Installs it for the rest of the process. Re-installing is intended — a long-running server re-authenticates before its service token expires. |
@@ -1374,7 +1392,7 @@ This is why the evaluation path tests `TomServerPrincipal.current` for `null`
 rather than evaluating against a blank principal. The two are **opposites**:
 
 | State | Meaning | Effect |
-| ----- | ------- | ------ |
+| --- | --- | --- |
 | `null` | No deployment cap applies | Everything the user holds |
 | Principal with no entitlements | This deployment is entitled to nothing | Every entitlement check denies |
 
@@ -1390,7 +1408,7 @@ could sidestep by overriding the method everyone already calls would not be a
 cap at all.
 
 | Member | Operand | Notes |
-| ------ | ------- | ----- |
+| --- | --- | --- |
 | `checkPrincipalAccess(principal)` | User | What this control demands of the caller. Subclasses implement this. |
 | `resolvePrincipalAuthState(principal)` | User | The four-state view; defaults to bridging the boolean above onto `full`/`none`. [`TomGradedAccess`](#graded-access-all-four-states) is the one shipped control that overrides it. |
 | `resolveServerAuthState(serverPrincipal)` | Deployment | What grade this control's subject is granted to the deployment. Defaults to `TomAuthState.full` — *uncapped*. |
@@ -1453,7 +1471,7 @@ secret, a call to the provider's token endpoint, and a linking table. What has
 to live here is the part the two tiers must agree on (G-API-1, G-API-3):
 
 | Here (kernel) | There (`tom_core_server`) |
-| ------------- | ------------------------- |
+| --- | --- |
 | `TomOAuthProviderDto` — a provider as a client sees it | Issuer URLs, client ids, secrets, scopes |
 | `TomOAuthAuthorizationRequest` / `TomOAuthAuthorizationDto` | PKCE generation, the pending-state store |
 | `TomOAuthCallbackRequest` | Code exchange, id_token claim extraction |
@@ -1468,7 +1486,7 @@ the handshake's verification steps.
 ### The endpoints
 
 | Endpoint | Method | Request → Response |
-| -------- | ------ | ------------------ |
+| --- | --- | --- |
 | `/oauth/providers` | GET | — → `List<TomOAuthProviderDto>` |
 | `/oauth/authorize` | POST | `TomOAuthAuthorizationRequest` → `TomOAuthAuthorizationDto` |
 | `/oauth/complete` | POST | `TomOAuthCallbackRequest` → `TomAuthenticationResult` |
@@ -1551,7 +1569,7 @@ endpoint requiring `tomAuditorAccess` — the role `tomAuditorRole`, `auditor`.
 the addresses the declaration resolves.
 
 | Route | Body | Answer |
-| ----- | ---- | ------ |
+| --- | --- | --- |
 | `GET /audit-reports/writers` | — | `TomAuditReportWritersDto` |
 | `POST /audit-reports/query` | `TomAuditReportQueryRequest` | `TomAuditReportResultDto` |
 | `GET /audit-reports/questions` | — | `TomAuditQuestionsDto` |
@@ -1578,6 +1596,64 @@ final body = TomAuditReportQueryRequest(
   filter: {'outcome': 'denied', 'lastHours': 24},
 ).toJson();
 ```
+
+## Server Identity
+
+A Tom server can hold an identity key of its own (`tom_core_server`'s
+`TomServerIdentity`), which its clients pin as SSH pins a host key. It covers
+what a TLS certificate does not: a server reached by an address, through a relay
+or a tunnel, or before any certificate exists. This module holds the client
+side; it links no post-quantum code.
+
+1. The client sends a fresh nonce (`tomServerIdentityNonce()`) to the server's
+   `POST /server-identity`, optionally asking for a one-time key.
+2. The server answers with its key, its own nonce and start, the signature
+   over all of them (`tomServerIdentityMessage`), the statements of the keys
+   it replaced and the one-time key.
+3. `TomServerIdentityTrust.check` verifies the signature and judges the key
+   against the pins:
+
+| Verdict | What happens |
+| --- | --- |
+| `pinned` | Accepted. |
+| `rotated` | The pinned key signed its way to this one: accepted, and pinned in its place. |
+| `unpinned` | Pinned when the words the user compared name it (`comparedWords`), or on first use with `pinOnFirstUse`; otherwise refused with the key's words. |
+| `changed` | Refused (`identity.server.key_changed`) until the pin is removed. |
+
+4. A value only that server process may read is sealed to the one-time key
+   (`tomSealToServer`); the server opens it once (`openSealed`).
+
+```dart
+final trust = TomServerIdentityTrust(
+  pins: TomServerIdentityPinFile(File(pinPath)), // tom_core_kernel_io.dart
+  crypto: identityCrypto, // tom_core_pqc: const TomPqcServerIdentityCrypto()
+);
+final nonce = tomServerIdentityNonce();
+final answer = await postJson('/server-identity', {
+  'nonce': base64.encode(nonce),
+  'oneTimeKey': true,
+});
+final proof = await trust.check(
+  answer,
+  host: 'https://vault.example',
+  clientNonce: nonce,
+  comparedWords: wordsTheUserRead, // only the first time
+);
+final sealed = await tomSealToServer(
+  proof: proof,
+  crypto: trust.crypto,
+  plaintext: utf8.encode(secret),
+);
+```
+
+The algorithms come through `TomServerIdentityCrypto` (verify, encapsulate)
+and, on the server, `TomServerIdentityAlgorithm`; `tom_core_pqc`'s
+`TomPqcServerIdentity.install()` puts the composite ML-DSA-65 + Ed25519 key and
+ML-KEM-768 + X25519 one-time keys in place. The words are `tom_crypto`'s
+`tomKeyWords`. The labels are a `TomServerIdentityFormat`: the framework's by
+default, or the Tom Secrets Manager's (`tsm-identity-v1`,
+`tsm-identity-change-v1`, `tsm-claim-v1`), under which its proofs, key-change
+statements, pin files and sealed claims read byte for byte.
 
 ## Usage Examples
 
@@ -1923,7 +1999,7 @@ by hand:
 derives them all under the one scope:
 
 | Field | For `scoped('totp')` | Rendered as |
-| ----- | -------------------- | ----------- |
+| --- | --- | --- |
 | `type` | `'totp'` | Not shown — the key posted back to `beginTwoFactorEnrolment` |
 | `displayNameKey` | `two_factor.totp.name` | The option's label |
 | `descriptionKey` | `two_factor.totp.description` | The sentence under it |
@@ -1981,19 +2057,20 @@ disappears a few seconds after login, with nothing in the logs.
 ## Dependencies
 
 | Dependency | Kind | Imported by | For |
-| ---------- | ---- | ----------- | --- |
+| --- | --- | --- | --- |
 | `dart:collection` | dart | `tom_authorization.dart` | `HashSet` |
-| `dart:convert` | dart | `catalogue_authorization.dart`, `webauthn.dart` | `base64Url`, `jsonEncode`, `jsonDecode`, `utf8` |
-| `dart:math` | dart | `two_factor.dart` | `e`, `pow` |
-| `dart:typed_data` | dart | `two_factor.dart`, `webauthn.dart` | `Uint8List` |
-| `crypto` | package | `two_factor.dart` | `Hmac`/`sha1`, the TOTP primitive |
+| `dart:convert` | dart | `catalogue_authorization.dart`, `server_identity.dart`, `server_identity_pin_file.dart`, `webauthn.dart` | `base64`, `base64Url`, `ascii`, `jsonEncode`, `jsonDecode`, `JsonEncoder`, `utf8` |
+| `dart:io` | dart | `server_identity_pin_file.dart` | `File`, `Platform`, `Process` (`chmod`): the pin file, its owner's alone; exported by `tom_core_kernel_io.dart` only |
+| `dart:math` | dart | `server_identity.dart`, `two_factor.dart` | `e`, `pow`; `Random.secure` for an identity exchange's nonce |
+| `dart:typed_data` | dart | `server_identity.dart`, `server_identity_pin_file.dart`, `two_factor.dart`, `webauthn.dart` | `Uint8List`, `ByteData` |
+| `crypto` | package | `server_identity.dart`, `two_factor.dart` | `Hmac`/`sha1`, the TOTP primitive; `sha256`, a server identity key's fingerprint and the salt of a sealed value |
 | `meta` | package | `access_controls.dart` | `@nonVirtual` only; no runtime behaviour |
-| `tom_basics` | package | `bearer_authentication.dart`, `two_factor.dart` | `tomNow`, the framework clock a token's expiry and a second-factor code's time step and deadline are read against |
-| `tom_crypto` | package | `bearer_authentication.dart` | `TomClientJwtToken`, the parsed form of both bearer tokens |
+| `tom_basics` | package | `bearer_authentication.dart`, `server_identity.dart`, `server_identity_pin_file.dart`, `two_factor.dart` | `tomNow`, the framework clock a token's expiry and a second-factor code's time step and deadline are read against; `TomClock`, when a server identity pin was made |
+| `tom_crypto` | package | `bearer_authentication.dart`, `server_identity.dart` | `TomClientJwtToken`, the parsed form of both bearer tokens; `tomKeyWords` / `tomKeyNamedBy` (a server identity key's words), `TomHkdf`, `TomAead` and `tomConstantTimeBytesEquals` (a value sealed to its one-time key, keys compared) |
 | [context](../context/context.md) | module | `user_principal_aci.dart` | `TomTenantContext.qualify` — `TomPrincipal.qualifiedId`, the principal id qualified by its tenant |
 | [http_connection](../http_connection/http_connection.md) | module | `audit_reports_contract.dart`, `oauth_contract.dart` | `TomApi` / `TomApiEndpoint` and `TomHttpMethod`, for the external-identity and audit-report contracts |
 | [json](../json/json.md) | module | `audit_reports_contract.dart`, `catalogue_authorization.dart` | `TomJsonSerializable`, the JSON form each audit-report DTO carries itself; `lookupObjectInTree`, which reads a deferred grade's target in the authorization file |
-| [little_things](../little_things/little_things.md) | module | `access_controls.dart`, `bearer_authentication.dart`, `two_factor.dart` | `getFromCurrentZone<TomPrincipal>()` — how resource protection finds the ambient principal without being passed one; and `TomException`, which `TomTokenLifetimeException` and `TomProtectionSettingException` extend |
+| [little_things](../little_things/little_things.md) | module | `access_controls.dart`, `bearer_authentication.dart`, `server_identity.dart`, `two_factor.dart` | `getFromCurrentZone<TomPrincipal>()` — how resource protection finds the ambient principal without being passed one; and `TomException`, which `TomTokenLifetimeException`, `TomProtectionSettingException` and `TomServerIdentityException` extend |
 | [reflection](../reflection/reflection.md) | module | `audit_reports_contract.dart`, `authentication_authorization.dart`, `oauth_contract.dart`, `two_factor.dart` | `@tomReflector` — the annotation on every DTO in this module, and hence the JSON round trip that carries them over the wire |
 | [resources](../resources/resources.md) | module | `catalogue_authorization.dart` | `TomResourceHierarchy`, `TomResourceSource` and `TomResourceContext`, which `TomCatalogueAuthorization.loadHierarchy` reads the authorization file through |
 | [scope_ids](../scope_ids/scope_ids.md) | module | `tom_authorization.dart` | `TomScope` path resolution for `TomAuthorizationGroup` |

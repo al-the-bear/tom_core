@@ -1232,6 +1232,42 @@ class AuthApi {
     return (decoded as Map).cast<String, Object?>();
   }
 
+  /// `GET /audit/log/consistency`
+  Future<http.Response> tomAuditLogServiceConsistency() async {
+    final response = await _send(
+      'GET',
+      '/audit/log/consistency',
+      authenticated: true,
+    );
+    return response;
+  }
+
+  /// `GET /audit/log/entries/{index}`
+  Future<http.Response> tomAuditLogServiceEntry({required String index}) async {
+    final response = await _send(
+      'GET',
+      '/audit/log/entries/${Uri.encodeComponent(index)}',
+      authenticated: true,
+    );
+    return response;
+  }
+
+  /// `GET /audit/log/head`
+  Future<http.Response> tomAuditLogServiceHead() async {
+    final response = await _send('GET', '/audit/log/head', authenticated: true);
+    return response;
+  }
+
+  /// `GET /audit/log/records/{id}`
+  Future<http.Response> tomAuditLogServiceRecord({required String id}) async {
+    final response = await _send(
+      'GET',
+      '/audit/log/records/${Uri.encodeComponent(id)}',
+      authenticated: true,
+    );
+    return response;
+  }
+
   /// `POST /auth/enrol/begin`
   Future<LoginResult> authBeginEnrolment({
     required TwoFactorEnrolmentRequest body,
@@ -1592,6 +1628,105 @@ class AuthApi {
     );
   }
 
+  /// `GET /quorum/approvers`
+  Future<http.Response> tomQuorumServiceApprovers() async {
+    final response = await _send(
+      'GET',
+      '/quorum/approvers',
+      authenticated: true,
+    );
+    return response;
+  }
+
+  /// `PUT /quorum/approvers`
+  Future<http.Response> tomQuorumServiceProposeApprovers({Object? body}) async {
+    final response = await _send(
+      'PUT',
+      '/quorum/approvers',
+      body: body,
+      contentType: 'application/json',
+      authenticated: true,
+    );
+    return response;
+  }
+
+  /// `GET /quorum/proposals`
+  Future<http.Response> tomQuorumServiceListProposals() async {
+    final response = await _send(
+      'GET',
+      '/quorum/proposals',
+      authenticated: true,
+    );
+    return response;
+  }
+
+  /// `GET /quorum/proposals/{id}`
+  Future<http.Response> tomQuorumServiceGetProposal({
+    required String id,
+  }) async {
+    final response = await _send(
+      'GET',
+      '/quorum/proposals/${Uri.encodeComponent(id)}',
+      authenticated: true,
+    );
+    return response;
+  }
+
+  /// `POST /quorum/proposals/{id}/reject`
+  Future<http.Response> tomQuorumServiceReject({
+    required String id,
+    Object? body,
+  }) async {
+    final response = await _send(
+      'POST',
+      '/quorum/proposals/${Uri.encodeComponent(id)}/reject',
+      body: body,
+      contentType: 'application/json',
+      authenticated: false,
+    );
+    return response;
+  }
+
+  /// `POST /quorum/proposals/{id}/sign`
+  Future<http.Response> tomQuorumServiceSign({
+    required String id,
+    Object? body,
+  }) async {
+    final response = await _send(
+      'POST',
+      '/quorum/proposals/${Uri.encodeComponent(id)}/sign',
+      body: body,
+      contentType: 'application/json',
+      authenticated: false,
+    );
+    return response;
+  }
+
+  /// `POST /quorum/proposals/{id}/signatures`
+  Future<http.Response> tomQuorumServiceUploadSignatures({
+    required String id,
+    Object? body,
+  }) async {
+    final response = await _send(
+      'POST',
+      '/quorum/proposals/${Uri.encodeComponent(id)}/signatures',
+      body: body,
+      contentType: 'application/json',
+      authenticated: false,
+    );
+    return response;
+  }
+
+  /// `POST /quorum/proposals/{id}/withdraw`
+  Future<http.Response> tomQuorumServiceWithdraw({required String id}) async {
+    final response = await _send(
+      'POST',
+      '/quorum/proposals/${Uri.encodeComponent(id)}/withdraw',
+      authenticated: true,
+    );
+    return response;
+  }
+
   /// `GET /ready`
   Future<http.Response> tomHealthServiceReady() async {
     final response = await _send('GET', '/ready', authenticated: false);
@@ -1818,6 +1953,28 @@ class AuthApi {
     final response = await _send(
       'PATCH',
       '/scim/v2/Users/${Uri.encodeComponent(id)}',
+      body: body,
+      contentType: 'application/json',
+      authenticated: false,
+    );
+    return response;
+  }
+
+  /// `GET /server-identity`
+  Future<http.Response> tomServerIdentityServiceDescribe() async {
+    final response = await _send(
+      'GET',
+      '/server-identity',
+      authenticated: false,
+    );
+    return response;
+  }
+
+  /// `POST /server-identity`
+  Future<http.Response> tomServerIdentityServiceProve({Object? body}) async {
+    final response = await _send(
+      'POST',
+      '/server-identity',
       body: body,
       contentType: 'application/json',
       authenticated: false,

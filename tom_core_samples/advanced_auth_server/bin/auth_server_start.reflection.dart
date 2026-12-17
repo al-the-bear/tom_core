@@ -55,74 +55,81 @@ import 'package:tom_core_kernel_base/src/tombase/reflection/reflection.dart' as 
 import 'package:tom_core_kernel_base/src/tombase/security/tom_authorization.dart' as prefix49;
 import 'package:tom_core_kernel_base/src/tombase/security/user_principal_aci.dart' as prefix50;
 import 'package:tom_core_server/src/tomserver/audit/audit_anchor_monitor.dart' as prefix51;
-import 'package:tom_core_server/src/tomserver/audit/sql_audit_sink.dart' as prefix52;
-import 'package:tom_core_server/src/tomserver/audit_reports/audit_question_store.dart' as prefix53;
-import 'package:tom_core_server/src/tomserver/audit_reports/audit_reports_endpoint.dart' as prefix54;
-import 'package:tom_core_server/src/tomserver/audit_reports/audit_view.dart' as prefix55;
-import 'package:tom_core_server/src/tomserver/authentication/authentication_server.dart' as prefix56;
-import 'package:tom_core_server/src/tomserver/authentication/jwks_endpoint.dart' as prefix57;
-import 'package:tom_core_server/src/tomserver/authentication/oauth_endpoints.dart' as prefix58;
-import 'package:tom_core_server/src/tomserver/authentication/oauth_identity.dart' as prefix59;
-import 'package:tom_core_server/src/tomserver/authentication/oauth_tokens.dart' as prefix60;
-import 'package:tom_core_server/src/tomserver/authentication/saml_endpoints.dart' as prefix61;
-import 'package:tom_core_server/src/tomserver/authentication/scim_endpoints.dart' as prefix62;
-import 'package:tom_core_server/src/tomserver/authentication/sql_api_key_store.dart' as prefix63;
-import 'package:tom_core_server/src/tomserver/authentication/sql_oauth_state_store.dart' as prefix64;
-import 'package:tom_core_server/src/tomserver/authentication/sql_scim_store.dart' as prefix65;
-import 'package:tom_core_server/src/tomserver/authentication/two_factor.dart' as prefix66;
-import 'package:tom_core_server/src/tomserver/authentication/two_factor_delivered_code.dart' as prefix67;
-import 'package:tom_core_server/src/tomserver/authentication/two_factor_enrolment.dart' as prefix68;
-import 'package:tom_core_server/src/tomserver/authentication/two_factor_webauthn.dart' as prefix69;
-import 'package:tom_core_server/src/tomserver/authorization/graded_authorization.dart' as prefix70;
-import 'package:tom_core_server/src/tomserver/authorization/principal_delegation.dart' as prefix71;
-import 'package:tom_core_server/src/tomserver/authorization/principal_resource_grant.dart' as prefix72;
-import 'package:tom_core_server/src/tomserver/cache/sql_invalidation_channel.dart' as prefix73;
-import 'package:tom_core_server/src/tomserver/configuration/base_server_configuration.dart' as prefix74;
-import 'package:tom_core_server/src/tomserver/configuration/feature_flags_server.dart' as prefix75;
-import 'package:tom_core_server/src/tomserver/datasources/datasource_initialization.dart' as prefix76;
-import 'package:tom_core_server/src/tomserver/datasources/mariadb_datasource.dart' as prefix77;
-import 'package:tom_core_server/src/tomserver/datasources/postgres_datasource.dart' as prefix78;
-import 'package:tom_core_server/src/tomserver/datasources/queries.dart' as prefix79;
-import 'package:tom_core_server/src/tomserver/datasources/sql_datasource.dart' as prefix80;
-import 'package:tom_core_server/src/tomserver/db_migration/framework_convergence.dart' as prefix81;
-import 'package:tom_core_server/src/tomserver/db_migration/mariadb_migration_adapter.dart' as prefix82;
-import 'package:tom_core_server/src/tomserver/db_migration/postgres_migration_adapter.dart' as prefix83;
-import 'package:tom_core_server/src/tomserver/db_migration/sql_migration_adaptor.dart' as prefix84;
-import 'package:tom_core_server/src/tomserver/endpoints/endpoint_annotation.dart' as prefix85;
-import 'package:tom_core_server/src/tomserver/endpoints/file_endpoint.dart' as prefix86;
-import 'package:tom_core_server/src/tomserver/endpoints/idempotency.dart' as prefix87;
-import 'package:tom_core_server/src/tomserver/endpoints/openapi_document_endpoint.dart' as prefix88;
-import 'package:tom_core_server/src/tomserver/export/export_register_sql.dart' as prefix89;
-import 'package:tom_core_server/src/tomserver/file_storage/blob_ledger_sql.dart' as prefix90;
-import 'package:tom_core_server/src/tomserver/file_storage/blob_store_backends.dart' as prefix91;
-import 'package:tom_core_server/src/tomserver/file_storage/database_blob_store.dart' as prefix92;
-import 'package:tom_core_server/src/tomserver/healthcheck/health_check.dart' as prefix93;
-import 'package:tom_core_server/src/tomserver/messaging/delivery_report_endpoint.dart' as prefix94;
-import 'package:tom_core_server/src/tomserver/messaging/inbox.dart' as prefix95;
-import 'package:tom_core_server/src/tomserver/messaging/sql_delivery_report_store.dart' as prefix96;
-import 'package:tom_core_server/src/tomserver/messaging/sql_suppression_list.dart' as prefix97;
-import 'package:tom_core_server/src/tomserver/notifications/notification_preferences_endpoint.dart' as prefix98;
-import 'package:tom_core_server/src/tomserver/object_persistence/crud_repository.dart' as prefix99;
-import 'package:tom_core_server/src/tomserver/object_persistence/entity_lifecycle.dart' as prefix100;
-import 'package:tom_core_server/src/tomserver/object_persistence/field_encryption.dart' as prefix101;
-import 'package:tom_core_server/src/tomserver/object_persistence/mariadb_repository.dart' as prefix102;
-import 'package:tom_core_server/src/tomserver/object_persistence/persistence_annotations.dart' as prefix103;
-import 'package:tom_core_server/src/tomserver/preferences/preference_default.dart' as prefix104;
-import 'package:tom_core_server/src/tomserver/preferences/user_preference.dart' as prefix105;
-import 'package:tom_core_server/src/tomserver/preferences/user_preferences_endpoints.dart' as prefix106;
-import 'package:tom_core_server/src/tomserver/privacy/personal_data.dart' as prefix107;
-import 'package:tom_core_server/src/tomserver/privacy/subject_keys.dart' as prefix108;
-import 'package:tom_core_server/src/tomserver/ratelimit/sql_rate_limiter.dart' as prefix109;
-import 'package:tom_core_server/src/tomserver/scheduling/sql_job_store.dart' as prefix110;
-import 'package:tom_core_server/src/tomserver/scheduling/sql_lease_lock.dart' as prefix111;
-import 'package:tom_core_server/src/tomserver/scheduling/sql_scheduler_nodes.dart' as prefix112;
-import 'package:tom_core_server/src/tomserver/sync/sync.dart' as prefix113;
-import 'package:tom_core_server/src/tomserver/sync/sync_endpoint.dart' as prefix114;
-import 'package:tom_core_server/src/tomserver/tenancy/tenant_registry.dart' as prefix115;
-import 'package:tom_core_server/src/tomserver/transactions/saga.dart' as prefix116;
-import 'package:tom_core_server/src/tomserver/transactions/transaction_recovery.dart' as prefix117;
-import 'package:tom_crypto/src/jwt_token.dart' as prefix118;
-import 'package:tom_reflection/src/reflection/mirrors.dart' as prefix119;
+import 'package:tom_core_server/src/tomserver/audit/merkle_audit_endpoints.dart' as prefix52;
+import 'package:tom_core_server/src/tomserver/audit/merkle_log_sql.dart' as prefix53;
+import 'package:tom_core_server/src/tomserver/audit/sql_audit_sink.dart' as prefix54;
+import 'package:tom_core_server/src/tomserver/audit_reports/audit_question_store.dart' as prefix55;
+import 'package:tom_core_server/src/tomserver/audit_reports/audit_reports_endpoint.dart' as prefix56;
+import 'package:tom_core_server/src/tomserver/audit_reports/audit_view.dart' as prefix57;
+import 'package:tom_core_server/src/tomserver/authentication/authentication_server.dart' as prefix58;
+import 'package:tom_core_server/src/tomserver/authentication/jwks_endpoint.dart' as prefix59;
+import 'package:tom_core_server/src/tomserver/authentication/oauth_endpoints.dart' as prefix60;
+import 'package:tom_core_server/src/tomserver/authentication/oauth_identity.dart' as prefix61;
+import 'package:tom_core_server/src/tomserver/authentication/oauth_tokens.dart' as prefix62;
+import 'package:tom_core_server/src/tomserver/authentication/saml_endpoints.dart' as prefix63;
+import 'package:tom_core_server/src/tomserver/authentication/scim_endpoints.dart' as prefix64;
+import 'package:tom_core_server/src/tomserver/authentication/server_identity_endpoints.dart' as prefix65;
+import 'package:tom_core_server/src/tomserver/authentication/sql_api_key_store.dart' as prefix66;
+import 'package:tom_core_server/src/tomserver/authentication/sql_oauth_state_store.dart' as prefix67;
+import 'package:tom_core_server/src/tomserver/authentication/sql_scim_store.dart' as prefix68;
+import 'package:tom_core_server/src/tomserver/authentication/two_factor.dart' as prefix69;
+import 'package:tom_core_server/src/tomserver/authentication/two_factor_delivered_code.dart' as prefix70;
+import 'package:tom_core_server/src/tomserver/authentication/two_factor_enrolment.dart' as prefix71;
+import 'package:tom_core_server/src/tomserver/authentication/two_factor_webauthn.dart' as prefix72;
+import 'package:tom_core_server/src/tomserver/authorization/graded_authorization.dart' as prefix73;
+import 'package:tom_core_server/src/tomserver/authorization/principal_delegation.dart' as prefix74;
+import 'package:tom_core_server/src/tomserver/authorization/principal_resource_grant.dart' as prefix75;
+import 'package:tom_core_server/src/tomserver/authorization/quorum_endpoints.dart' as prefix76;
+import 'package:tom_core_server/src/tomserver/authorization/quorum_sql.dart' as prefix77;
+import 'package:tom_core_server/src/tomserver/cache/sql_invalidation_channel.dart' as prefix78;
+import 'package:tom_core_server/src/tomserver/configuration/base_server_configuration.dart' as prefix79;
+import 'package:tom_core_server/src/tomserver/configuration/feature_flags_server.dart' as prefix80;
+import 'package:tom_core_server/src/tomserver/datasources/datasource_initialization.dart' as prefix81;
+import 'package:tom_core_server/src/tomserver/datasources/mariadb_datasource.dart' as prefix82;
+import 'package:tom_core_server/src/tomserver/datasources/postgres_datasource.dart' as prefix83;
+import 'package:tom_core_server/src/tomserver/datasources/queries.dart' as prefix84;
+import 'package:tom_core_server/src/tomserver/datasources/sql_datasource.dart' as prefix85;
+import 'package:tom_core_server/src/tomserver/db_migration/framework_convergence.dart' as prefix86;
+import 'package:tom_core_server/src/tomserver/db_migration/mariadb_migration_adapter.dart' as prefix87;
+import 'package:tom_core_server/src/tomserver/db_migration/postgres_migration_adapter.dart' as prefix88;
+import 'package:tom_core_server/src/tomserver/db_migration/sql_migration_adaptor.dart' as prefix89;
+import 'package:tom_core_server/src/tomserver/db_migration/sqlite_migration_adapter.dart' as prefix90;
+import 'package:tom_core_server/src/tomserver/endpoints/endpoint_annotation.dart' as prefix91;
+import 'package:tom_core_server/src/tomserver/endpoints/file_endpoint.dart' as prefix92;
+import 'package:tom_core_server/src/tomserver/endpoints/idempotency.dart' as prefix93;
+import 'package:tom_core_server/src/tomserver/endpoints/openapi_document_endpoint.dart' as prefix94;
+import 'package:tom_core_server/src/tomserver/export/export_register_sql.dart' as prefix95;
+import 'package:tom_core_server/src/tomserver/file_storage/blob_ledger_sql.dart' as prefix96;
+import 'package:tom_core_server/src/tomserver/file_storage/blob_store_backends.dart' as prefix97;
+import 'package:tom_core_server/src/tomserver/file_storage/database_blob_store.dart' as prefix98;
+import 'package:tom_core_server/src/tomserver/healthcheck/health_check.dart' as prefix99;
+import 'package:tom_core_server/src/tomserver/messaging/delivery_report_endpoint.dart' as prefix100;
+import 'package:tom_core_server/src/tomserver/messaging/inbox.dart' as prefix101;
+import 'package:tom_core_server/src/tomserver/messaging/sql_delivery_report_store.dart' as prefix102;
+import 'package:tom_core_server/src/tomserver/messaging/sql_suppression_list.dart' as prefix103;
+import 'package:tom_core_server/src/tomserver/notifications/notification_preferences_endpoint.dart' as prefix104;
+import 'package:tom_core_server/src/tomserver/object_persistence/crud_repository.dart' as prefix105;
+import 'package:tom_core_server/src/tomserver/object_persistence/entity_lifecycle.dart' as prefix106;
+import 'package:tom_core_server/src/tomserver/object_persistence/field_encryption.dart' as prefix107;
+import 'package:tom_core_server/src/tomserver/object_persistence/mariadb_repository.dart' as prefix108;
+import 'package:tom_core_server/src/tomserver/object_persistence/persistence_annotations.dart' as prefix109;
+import 'package:tom_core_server/src/tomserver/preferences/preference_default.dart' as prefix110;
+import 'package:tom_core_server/src/tomserver/preferences/user_preference.dart' as prefix111;
+import 'package:tom_core_server/src/tomserver/preferences/user_preferences_endpoints.dart' as prefix112;
+import 'package:tom_core_server/src/tomserver/privacy/personal_data.dart' as prefix113;
+import 'package:tom_core_server/src/tomserver/privacy/subject_keys.dart' as prefix114;
+import 'package:tom_core_server/src/tomserver/ratelimit/sql_address_block_store.dart' as prefix115;
+import 'package:tom_core_server/src/tomserver/ratelimit/sql_rate_limiter.dart' as prefix116;
+import 'package:tom_core_server/src/tomserver/scheduling/sql_job_store.dart' as prefix117;
+import 'package:tom_core_server/src/tomserver/scheduling/sql_lease_lock.dart' as prefix118;
+import 'package:tom_core_server/src/tomserver/scheduling/sql_scheduler_nodes.dart' as prefix119;
+import 'package:tom_core_server/src/tomserver/sync/sync.dart' as prefix120;
+import 'package:tom_core_server/src/tomserver/sync/sync_endpoint.dart' as prefix121;
+import 'package:tom_core_server/src/tomserver/tenancy/tenant_registry.dart' as prefix122;
+import 'package:tom_core_server/src/tomserver/transactions/saga.dart' as prefix123;
+import 'package:tom_core_server/src/tomserver/transactions/transaction_recovery.dart' as prefix124;
+import 'package:tom_crypto/src/jwt_token.dart' as prefix125;
+import 'package:tom_reflection/src/reflection/mirrors.dart' as prefix126;
 import 'package:advanced_todo_contracts/src/advanced_todo_contracts.reflection_segment.dart' as segment0;
 import 'package:advanced_todo_domain/src/advanced_todo_domain.reflection_segment.dart' as segment1;
 import 'package:tom_core_kernel/src/tom_core_kernel.reflection_segment.dart' as segment2;
@@ -190,7 +197,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         const <Object>[
           prefix48.tomReflector,
           prefix30.tomComponent,
-          const prefix85.TomApiImplementation(
+          const prefix91.TomApiImplementation(
             apiId: 'admin',
             errorHandler: const prefix4.AdminEndpointErrorHandler()
           )
@@ -218,7 +225,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         const <Object>[
           prefix48.tomReflector,
           prefix30.tomComponent,
-          const prefix85.TomApiImplementation(apiId: 'auth')
+          const prefix91.TomApiImplementation(apiId: 'auth')
         ],
         null
       ),
@@ -244,7 +251,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         const <int>[],
         const <Object>[
           prefix48.tomReflector,
-          const prefix103.TomDbTable(
+          const prefix109.TomDbTable(
             datasource: prefix6.authDatasource,
             table: prefix10.AppFileSlots.usersTable,
             primaryKeyFields: const ['id']
@@ -270,7 +277,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         const <int>[],
         const <Object>[
           prefix48.tomReflector,
-          const prefix103.TomDbTable(
+          const prefix109.TomDbTable(
             datasource: prefix6.authDatasource,
             table: 'auth_roles',
             primaryKeyFields: const ['id']
@@ -296,7 +303,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         const <int>[],
         const <Object>[
           prefix48.tomReflector,
-          const prefix103.TomDbTable(
+          const prefix109.TomDbTable(
             datasource: prefix6.authDatasource,
             table: 'auth_groups',
             primaryKeyFields: const ['id']
@@ -322,7 +329,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         const <int>[],
         const <Object>[
           prefix48.tomReflector,
-          const prefix103.TomDbTable(
+          const prefix109.TomDbTable(
             datasource: prefix6.authDatasource,
             table: 'auth_group_members',
             primaryKeyFields: const ['id']
@@ -348,7 +355,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         const <int>[],
         const <Object>[
           prefix48.tomReflector,
-          const prefix103.TomDbTable(
+          const prefix109.TomDbTable(
             datasource: prefix6.authDatasource,
             table: 'auth_user_roles',
             primaryKeyFields: const ['id']
@@ -1095,33 +1102,46 @@ final _data = <r.Reflection, r.ReflectorData>{
         const [],
         null
       ),
-      r.NonGenericClassMirrorImpl<prefix118.TomClientJwtToken>(
-        r'TomClientJwtToken',
-        r'.TomClientJwtToken',
+      r.NonGenericClassMirrorImpl<prefix26.Request>(
+        r'Request',
+        r'.Request',
         134217735,
         30,
         const prefix48.TomReflector(),
-        const <int>[79, 80, 81, 82, 83, 84, 630, 636, 637, 638, 639, 640, 647],
+        const <int>[79, 80, 81, 82, 83, 630, 631, 637, 638, 639],
         const <int>[
-          154, 630, 156, 157, 158, 631, 632, 633, 634, 635, 636, 637, 638, 639,
-          640, 642, 643, 644, 645
+          154, 155, 156, 157, 158, 640, 641, 642, 643, 644, 645, 646, 647, 648,
+          630, 631, 632, 633, 634, 635, 636, 637, 638
         ],
-        const <int>[641, 646],
-        8,
-        {
-          r'globalSettingShowContentInToString': () => prefix118.TomClientJwtToken.globalSettingShowContentInToString
-        },
-        {
-          r'globalSettingShowContentInToString=': (dynamic value) => prefix118.TomClientJwtToken.globalSettingShowContentInToString = value
-        },
+        const <int>[],
+        -1,
+        {},
+        {},
         {
           r'': (bool b) => (
-            token,
-            {signingConfiguration, decrypt = true}
-          ) => b ? prefix118.TomClientJwtToken(
-            token,
-            decrypt: decrypt,
-            signingConfiguration: signingConfiguration
+            method,
+            requestedUri,
+            {
+              protocolVersion,
+              headers,
+              handlerPath,
+              url,
+              body,
+              encoding,
+              context,
+              onHijack
+            }
+          ) => b ? prefix26.Request(
+            method,
+            requestedUri,
+            body: body,
+            context: context,
+            encoding: encoding,
+            handlerPath: handlerPath,
+            headers: headers,
+            onHijack: onHijack,
+            protocolVersion: protocolVersion,
+            url: url
           ) : null
         },
         13,
@@ -1130,21 +1150,56 @@ final _data = <r.Reflection, r.ReflectorData>{
         const [],
         null
       ),
+      r.NonGenericClassMirrorImpl<prefix125.TomClientJwtToken>(
+        r'TomClientJwtToken',
+        r'.TomClientJwtToken',
+        134217735,
+        31,
+        const prefix48.TomReflector(),
+        const <int>[85, 86, 87, 88, 89, 90, 649, 655, 656, 657, 658, 659, 666],
+        const <int>[
+          154, 649, 156, 157, 158, 650, 651, 652, 653, 654, 655, 656, 657, 658,
+          659, 661, 662, 663, 664
+        ],
+        const <int>[660, 665],
+        8,
+        {
+          r'globalSettingShowContentInToString': () => prefix125.TomClientJwtToken.globalSettingShowContentInToString
+        },
+        {
+          r'globalSettingShowContentInToString=': (dynamic value) => prefix125.TomClientJwtToken.globalSettingShowContentInToString = value
+        },
+        {
+          r'': (bool b) => (
+            token,
+            {signingConfiguration, decrypt = true}
+          ) => b ? prefix125.TomClientJwtToken(
+            token,
+            decrypt: decrypt,
+            signingConfiguration: signingConfiguration
+          ) : null
+        },
+        14,
+        31,
+        const <int>[],
+        const [],
+        null
+      ),
       r.NonGenericClassMirrorImpl<prefix50.TomPrincipal>(
         r'TomPrincipal',
         r'.TomPrincipal',
         134217735,
-        31,
+        32,
         const prefix48.TomReflector(),
         const <int>[
-          85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 95, 96, 97, 98, 99, 100, 648,
-          649, 650, 651, 652, 653, 654, 669, 670, 671, 690
+          91, 92, 93, 94, 95, 96, 97, 98, 99, 100, 101, 102, 103, 104, 105, 106,
+          667, 668, 669, 670, 671, 672, 673, 688, 689, 690, 709
         ],
         const <int>[
-          154, 649, 156, 157, 158, 648, 650, 651, 652, 653, 654, 655, 656, 657,
-          658, 659, 660, 661, 662, 663, 664, 665, 666, 667, 668, 669, 670, 671,
-          672, 673, 674, 675, 676, 677, 678, 679, 680, 681, 682, 683, 684, 685,
-          686, 687, 688, 689
+          154, 668, 156, 157, 158, 667, 669, 670, 671, 672, 673, 674, 675, 676,
+          677, 678, 679, 680, 681, 682, 683, 684, 685, 686, 687, 688, 689, 690,
+          691, 692, 693, 694, 695, 696, 697, 698, 699, 700, 701, 702, 703, 704,
+          705, 706, 707, 708
         ],
         const <int>[],
         8,
@@ -1197,8 +1252,8 @@ final _data = <r.Reflection, r.ReflectorData>{
             user: user
           ) : null
         },
-        14,
-        31,
+        15,
+        32,
         const <int>[],
         const [],
         null
@@ -1207,20 +1262,20 @@ final _data = <r.Reflection, r.ReflectorData>{
         r'Duration',
         r'dart.core.Duration',
         134217735,
-        32,
+        33,
         const prefix48.TomReflector(),
         const <int>[
-          101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 112, 113, 114,
-          115, 116, 117, 691, 692, 693, 694, 695, 696, 697, 698, 699, 700, 701,
-          702, 703, 721, 722, 723, 724, 725, 726, 727, 728
+          107, 108, 109, 110, 111, 112, 113, 114, 115, 116, 117, 118, 119, 120,
+          121, 122, 123, 710, 711, 712, 713, 714, 715, 716, 717, 718, 719, 720,
+          721, 722, 740, 741, 742, 743, 744, 745, 746, 747
         ],
         const <int>[
-          699, 701, 156, 726, 158, 691, 703, 693, 694, 695, 696, 697, 698, 700,
-          702, 720, 721, 722, 723, 724, 725, 727
+          718, 720, 156, 745, 158, 710, 722, 712, 713, 714, 715, 716, 717, 719,
+          721, 739, 740, 741, 742, 743, 744, 746
         ],
         const <int>[
-          704, 705, 706, 707, 708, 709, 710, 711, 712, 713, 714, 715, 716, 717,
-          718, 719
+          723, 724, 725, 726, 727, 728, 729, 730, 731, 732, 733, 734, 735, 736,
+          737, 738
         ],
         8,
         {
@@ -1260,7 +1315,7 @@ final _data = <r.Reflection, r.ReflectorData>{
           ) : null
         },
         4,
-        32,
+        33,
         const <int>[],
         const [],
         null
@@ -1269,15 +1324,15 @@ final _data = <r.Reflection, r.ReflectorData>{
         r'Response',
         r'.Response',
         134217735,
-        33,
+        34,
         const prefix48.TomReflector(),
         const <int>[
-          118, 729, 731, 732, 733, 734, 735, 736, 737, 738, 739, 740, 741, 742,
-          743
+          124, 748, 750, 751, 752, 753, 754, 755, 756, 757, 758, 759, 760, 761,
+          762
         ],
         const <int>[
-          154, 155, 156, 157, 158, 744, 745, 746, 747, 748, 749, 750, 751, 752,
-          729, 730, 731, 732
+          154, 155, 156, 157, 158, 640, 641, 642, 643, 644, 645, 646, 647, 648,
+          748, 749, 750, 751
         ],
         const <int>[],
         -1,
@@ -1372,54 +1427,6 @@ final _data = <r.Reflection, r.ReflectorData>{
             context: context,
             encoding: encoding,
             headers: headers
-          ) : null
-        },
-        15,
-        33,
-        const <int>[],
-        const [],
-        null
-      ),
-      r.NonGenericClassMirrorImpl<prefix26.Request>(
-        r'Request',
-        r'.Request',
-        134217735,
-        34,
-        const prefix48.TomReflector(),
-        const <int>[120, 121, 122, 123, 124, 753, 754, 760, 761, 762],
-        const <int>[
-          154, 155, 156, 157, 158, 744, 745, 746, 747, 748, 749, 750, 751, 752,
-          753, 754, 755, 756, 757, 758, 759, 760, 761
-        ],
-        const <int>[],
-        -1,
-        {},
-        {},
-        {
-          r'': (bool b) => (
-            method,
-            requestedUri,
-            {
-              protocolVersion,
-              headers,
-              handlerPath,
-              url,
-              body,
-              encoding,
-              context,
-              onHijack
-            }
-          ) => b ? prefix26.Request(
-            method,
-            requestedUri,
-            body: body,
-            context: context,
-            encoding: encoding,
-            handlerPath: handlerPath,
-            headers: headers,
-            onHijack: onHijack,
-            protocolVersion: protocolVersion,
-            url: url
           ) : null
         },
         16,
@@ -1523,7 +1530,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         const [],
         null
       ),
-      r.GenericClassMirrorImpl<prefix119.ClassMirror>(
+      r.GenericClassMirrorImpl<prefix126.ClassMirror>(
         r'ClassMirror',
         r'tom_reflection.mirrors.ClassMirror',
         134218247,
@@ -1712,9 +1719,9 @@ final _data = <r.Reflection, r.ReflectorData>{
         16,
         const <int>[],
         const <Object>[
-          const prefix103.TomEntityId(),
-          const prefix107.TomDataSubject(),
-          const prefix103.TomDbColumn(columnName: 'id', isReadOnly: true)
+          const prefix109.TomEntityId(),
+          const prefix113.TomDataSubject(),
+          const prefix109.TomDbColumn(columnName: 'id', isReadOnly: true)
         ]
       ),
       r.VariableMirrorImpl(
@@ -1727,8 +1734,8 @@ final _data = <r.Reflection, r.ReflectorData>{
         14,
         const <int>[],
         const <Object>[
-          const prefix107.TomPersonal(),
-          const prefix103.TomDbColumn(columnName: 'username')
+          const prefix113.TomPersonal(),
+          const prefix109.TomDbColumn(columnName: 'username')
         ]
       ),
       r.VariableMirrorImpl(
@@ -1741,8 +1748,8 @@ final _data = <r.Reflection, r.ReflectorData>{
         14,
         const <int>[],
         const <Object>[
-          const prefix107.TomPersonal(),
-          const prefix103.TomDbColumn(columnName: 'display_name')
+          const prefix113.TomPersonal(),
+          const prefix109.TomDbColumn(columnName: 'display_name')
         ]
       ),
       r.VariableMirrorImpl(
@@ -1755,8 +1762,8 @@ final _data = <r.Reflection, r.ReflectorData>{
         14,
         const <int>[],
         const <Object>[
-          const prefix107.TomPersonal(),
-          const prefix103.TomDbColumn(columnName: 'email')
+          const prefix113.TomPersonal(),
+          const prefix109.TomDbColumn(columnName: 'email')
         ]
       ),
       r.VariableMirrorImpl(
@@ -1769,10 +1776,10 @@ final _data = <r.Reflection, r.ReflectorData>{
         14,
         const <int>[],
         const <Object>[
-          const prefix103.TomDbColumn(
+          const prefix109.TomDbColumn(
             columnName: prefix10.AppFileSlots.userAvatarColumn
           ),
-          const prefix103.TomFileReference(
+          const prefix109.TomFileReference(
             keyPrefix: 'users/avatar',
             exposed: true,
             cascadeDelete: false
@@ -1788,7 +1795,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         14,
         14,
         const <int>[],
-        const <Object>[const prefix103.TomDbColumn(columnName: 'status')]
+        const <Object>[const prefix109.TomDbColumn(columnName: 'status')]
       ),
       r.VariableMirrorImpl(
         r'passwordHash',
@@ -1799,7 +1806,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         14,
         14,
         const <int>[],
-        const <Object>[const prefix103.TomDbColumn(columnName: 'password_hash')]
+        const <Object>[const prefix109.TomDbColumn(columnName: 'password_hash')]
       ),
       r.VariableMirrorImpl(
         r'hashType',
@@ -1810,7 +1817,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         14,
         14,
         const <int>[],
-        const <Object>[const prefix103.TomDbColumn(columnName: 'hash_type')]
+        const <Object>[const prefix109.TomDbColumn(columnName: 'hash_type')]
       ),
       r.VariableMirrorImpl(
         r'twoFactorType',
@@ -1822,7 +1829,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         14,
         const <int>[],
         const <Object>[
-          const prefix103.TomDbColumn(columnName: 'two_factor_type')
+          const prefix109.TomDbColumn(columnName: 'two_factor_type')
         ]
       ),
       r.VariableMirrorImpl(
@@ -1835,7 +1842,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         14,
         const <int>[],
         const <Object>[
-          const prefix103.TomDbColumn(columnName: 'two_factor_secret')
+          const prefix109.TomDbColumn(columnName: 'two_factor_secret')
         ]
       ),
       r.VariableMirrorImpl(
@@ -1847,7 +1854,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         14,
         14,
         const <int>[],
-        const <Object>[const prefix103.TomDbColumn(columnName: 'language')]
+        const <Object>[const prefix109.TomDbColumn(columnName: 'language')]
       ),
       r.VariableMirrorImpl(
         r'country',
@@ -1858,7 +1865,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         14,
         14,
         const <int>[],
-        const <Object>[const prefix103.TomDbColumn(columnName: 'country')]
+        const <Object>[const prefix109.TomDbColumn(columnName: 'country')]
       ),
       r.VariableMirrorImpl(
         r'id',
@@ -1870,8 +1877,8 @@ final _data = <r.Reflection, r.ReflectorData>{
         16,
         const <int>[],
         const <Object>[
-          const prefix103.TomEntityId(),
-          const prefix103.TomDbColumn(columnName: 'id', isReadOnly: true)
+          const prefix109.TomEntityId(),
+          const prefix109.TomDbColumn(columnName: 'id', isReadOnly: true)
         ]
       ),
       r.VariableMirrorImpl(
@@ -1883,7 +1890,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         14,
         14,
         const <int>[],
-        const <Object>[const prefix103.TomDbColumn(columnName: 'role_key')]
+        const <Object>[const prefix109.TomDbColumn(columnName: 'role_key')]
       ),
       r.VariableMirrorImpl(
         r'name',
@@ -1894,7 +1901,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         14,
         14,
         const <int>[],
-        const <Object>[const prefix103.TomDbColumn(columnName: 'name')]
+        const <Object>[const prefix109.TomDbColumn(columnName: 'name')]
       ),
       r.VariableMirrorImpl(
         r'id',
@@ -1906,8 +1913,8 @@ final _data = <r.Reflection, r.ReflectorData>{
         16,
         const <int>[],
         const <Object>[
-          const prefix103.TomEntityId(),
-          const prefix103.TomDbColumn(columnName: 'id', isReadOnly: true)
+          const prefix109.TomEntityId(),
+          const prefix109.TomDbColumn(columnName: 'id', isReadOnly: true)
         ]
       ),
       r.VariableMirrorImpl(
@@ -1919,7 +1926,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         14,
         14,
         const <int>[],
-        const <Object>[const prefix103.TomDbColumn(columnName: 'name')]
+        const <Object>[const prefix109.TomDbColumn(columnName: 'name')]
       ),
       r.VariableMirrorImpl(
         r'id',
@@ -1931,8 +1938,8 @@ final _data = <r.Reflection, r.ReflectorData>{
         16,
         const <int>[],
         const <Object>[
-          const prefix103.TomEntityId(),
-          const prefix103.TomDbColumn(columnName: 'id', isReadOnly: true)
+          const prefix109.TomEntityId(),
+          const prefix109.TomDbColumn(columnName: 'id', isReadOnly: true)
         ]
       ),
       r.VariableMirrorImpl(
@@ -1944,7 +1951,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         16,
         16,
         const <int>[],
-        const <Object>[const prefix103.TomDbColumn(columnName: 'group_id')]
+        const <Object>[const prefix109.TomDbColumn(columnName: 'group_id')]
       ),
       r.VariableMirrorImpl(
         r'userId',
@@ -1956,8 +1963,8 @@ final _data = <r.Reflection, r.ReflectorData>{
         16,
         const <int>[],
         const <Object>[
-          const prefix107.TomDataSubject(),
-          const prefix103.TomDbColumn(columnName: 'user_id')
+          const prefix113.TomDataSubject(),
+          const prefix109.TomDbColumn(columnName: 'user_id')
         ]
       ),
       r.VariableMirrorImpl(
@@ -1970,8 +1977,8 @@ final _data = <r.Reflection, r.ReflectorData>{
         16,
         const <int>[],
         const <Object>[
-          const prefix103.TomEntityId(),
-          const prefix103.TomDbColumn(columnName: 'id', isReadOnly: true)
+          const prefix109.TomEntityId(),
+          const prefix109.TomDbColumn(columnName: 'id', isReadOnly: true)
         ]
       ),
       r.VariableMirrorImpl(
@@ -1984,8 +1991,8 @@ final _data = <r.Reflection, r.ReflectorData>{
         16,
         const <int>[],
         const <Object>[
-          const prefix107.TomDataSubject(),
-          const prefix103.TomDbColumn(columnName: 'user_id')
+          const prefix113.TomDataSubject(),
+          const prefix109.TomDbColumn(columnName: 'user_id')
         ]
       ),
       r.VariableMirrorImpl(
@@ -1997,7 +2004,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         16,
         16,
         const <int>[],
-        const <Object>[const prefix103.TomDbColumn(columnName: 'role_id')]
+        const <Object>[const prefix109.TomDbColumn(columnName: 'role_id')]
       ),
       r.VariableMirrorImpl(
         r'run',
@@ -2616,471 +2623,20 @@ final _data = <r.Reflection, r.ReflectorData>{
         const []
       ),
       r.VariableMirrorImpl(
-        r'decrypt',
-        134349829,
-        30,
-        const prefix48.TomReflector(),
-        15,
-        15,
-        15,
-        const <int>[],
-        const []
-      ),
-      r.VariableMirrorImpl(
-        r'signingConfiguration',
-        134348805,
-        30,
-        const prefix48.TomReflector(),
-        -1,
-        45,
-        45,
-        const <int>[],
-        const []
-      ),
-      r.VariableMirrorImpl(
-        r'token',
-        134348805,
-        30,
-        const prefix48.TomReflector(),
-        -1,
-        46,
-        46,
-        const <int>[],
-        const []
-      ),
-      r.VariableMirrorImpl(
-        r'tokenString',
-        134348805,
-        30,
-        const prefix48.TomReflector(),
-        14,
-        14,
-        14,
-        const <int>[],
-        const []
-      ),
-      r.VariableMirrorImpl(
-        r'secretData',
-        84017157,
-        30,
-        const prefix48.TomReflector(),
-        11,
-        47,
-        11,
-        null,
-        const []
-      ),
-      r.VariableMirrorImpl(
-        r'globalSettingShowContentInToString',
-        134348821,
-        30,
-        const prefix48.TomReflector(),
-        15,
-        15,
-        15,
-        const <int>[],
-        const []
-      ),
-      r.VariableMirrorImpl(
-        r'tenant',
-        67239941,
-        31,
-        const prefix48.TomReflector(),
-        14,
-        14,
-        14,
-        const <int>[],
-        const []
-      ),
-      r.VariableMirrorImpl(
-        r'organization',
-        67239941,
-        31,
-        const prefix48.TomReflector(),
-        14,
-        14,
-        14,
-        const <int>[],
-        const []
-      ),
-      r.VariableMirrorImpl(
-        r'application',
-        67239941,
-        31,
-        const prefix48.TomReflector(),
-        14,
-        14,
-        14,
-        const <int>[],
-        const []
-      ),
-      r.VariableMirrorImpl(
-        r'process',
-        67239941,
-        31,
-        const prefix48.TomReflector(),
-        14,
-        14,
-        14,
-        const <int>[],
-        const []
-      ),
-      r.VariableMirrorImpl(
-        r'organizationId',
-        134348805,
-        31,
-        const prefix48.TomReflector(),
-        16,
-        16,
-        16,
-        const <int>[],
-        const []
-      ),
-      r.VariableMirrorImpl(
-        r'applicationId',
-        134348805,
-        31,
-        const prefix48.TomReflector(),
-        16,
-        16,
-        16,
-        const <int>[],
-        const []
-      ),
-      r.VariableMirrorImpl(
-        r'processId',
-        134348805,
-        31,
-        const prefix48.TomReflector(),
-        16,
-        16,
-        16,
-        const <int>[],
-        const []
-      ),
-      r.VariableMirrorImpl(
-        r'clientId',
-        134348805,
-        31,
-        const prefix48.TomReflector(),
-        16,
-        16,
-        16,
-        const <int>[],
-        const []
-      ),
-      r.VariableMirrorImpl(
-        r'language',
-        67239941,
-        31,
-        const prefix48.TomReflector(),
-        14,
-        14,
-        14,
-        const <int>[],
-        const []
-      ),
-      r.VariableMirrorImpl(
-        r'country',
-        67239941,
-        31,
-        const prefix48.TomReflector(),
-        14,
-        14,
-        14,
-        const <int>[],
-        const []
-      ),
-      r.VariableMirrorImpl(
-        r'timezone',
-        67239941,
-        31,
-        const prefix48.TomReflector(),
-        14,
-        14,
-        14,
-        const <int>[],
-        const []
-      ),
-      r.VariableMirrorImpl(
-        r'clientLanguage',
-        67239941,
-        31,
-        const prefix48.TomReflector(),
-        14,
-        14,
-        14,
-        const <int>[],
-        const []
-      ),
-      r.VariableMirrorImpl(
-        r'clientCountry',
-        67239941,
-        31,
-        const prefix48.TomReflector(),
-        14,
-        14,
-        14,
-        const <int>[],
-        const []
-      ),
-      r.VariableMirrorImpl(
-        r'clientTimezone',
-        67239941,
-        31,
-        const prefix48.TomReflector(),
-        14,
-        14,
-        14,
-        const <int>[],
-        const []
-      ),
-      r.VariableMirrorImpl(
-        r'aci',
-        134348805,
-        31,
-        const prefix48.TomReflector(),
-        -1,
-        48,
-        48,
-        const <int>[],
-        const []
-      ),
-      r.VariableMirrorImpl(
-        r'cli',
-        134348805,
-        31,
-        const prefix48.TomReflector(),
-        -1,
-        49,
-        49,
-        const <int>[],
-        const []
-      ),
-      r.VariableMirrorImpl(
-        r'microsecondsPerMillisecond',
-        134349973,
-        32,
-        const prefix48.TomReflector(),
-        16,
-        16,
-        16,
-        const <int>[],
-        const []
-      ),
-      r.VariableMirrorImpl(
-        r'millisecondsPerSecond',
-        134349973,
-        32,
-        const prefix48.TomReflector(),
-        16,
-        16,
-        16,
-        const <int>[],
-        const []
-      ),
-      r.VariableMirrorImpl(
-        r'secondsPerMinute',
-        134349973,
-        32,
-        const prefix48.TomReflector(),
-        16,
-        16,
-        16,
-        const <int>[],
-        const []
-      ),
-      r.VariableMirrorImpl(
-        r'minutesPerHour',
-        134349973,
-        32,
-        const prefix48.TomReflector(),
-        16,
-        16,
-        16,
-        const <int>[],
-        const []
-      ),
-      r.VariableMirrorImpl(
-        r'hoursPerDay',
-        134349973,
-        32,
-        const prefix48.TomReflector(),
-        16,
-        16,
-        16,
-        const <int>[],
-        const []
-      ),
-      r.VariableMirrorImpl(
-        r'microsecondsPerSecond',
-        134349973,
-        32,
-        const prefix48.TomReflector(),
-        16,
-        16,
-        16,
-        const <int>[],
-        const []
-      ),
-      r.VariableMirrorImpl(
-        r'microsecondsPerMinute',
-        134349973,
-        32,
-        const prefix48.TomReflector(),
-        16,
-        16,
-        16,
-        const <int>[],
-        const []
-      ),
-      r.VariableMirrorImpl(
-        r'microsecondsPerHour',
-        134349973,
-        32,
-        const prefix48.TomReflector(),
-        16,
-        16,
-        16,
-        const <int>[],
-        const []
-      ),
-      r.VariableMirrorImpl(
-        r'microsecondsPerDay',
-        134349973,
-        32,
-        const prefix48.TomReflector(),
-        16,
-        16,
-        16,
-        const <int>[],
-        const []
-      ),
-      r.VariableMirrorImpl(
-        r'millisecondsPerMinute',
-        134349973,
-        32,
-        const prefix48.TomReflector(),
-        16,
-        16,
-        16,
-        const <int>[],
-        const []
-      ),
-      r.VariableMirrorImpl(
-        r'millisecondsPerHour',
-        134349973,
-        32,
-        const prefix48.TomReflector(),
-        16,
-        16,
-        16,
-        const <int>[],
-        const []
-      ),
-      r.VariableMirrorImpl(
-        r'millisecondsPerDay',
-        134349973,
-        32,
-        const prefix48.TomReflector(),
-        16,
-        16,
-        16,
-        const <int>[],
-        const []
-      ),
-      r.VariableMirrorImpl(
-        r'secondsPerHour',
-        134349973,
-        32,
-        const prefix48.TomReflector(),
-        16,
-        16,
-        16,
-        const <int>[],
-        const []
-      ),
-      r.VariableMirrorImpl(
-        r'secondsPerDay',
-        134349973,
-        32,
-        const prefix48.TomReflector(),
-        16,
-        16,
-        16,
-        const <int>[],
-        const []
-      ),
-      r.VariableMirrorImpl(
-        r'minutesPerDay',
-        134349973,
-        32,
-        const prefix48.TomReflector(),
-        16,
-        16,
-        16,
-        const <int>[],
-        const []
-      ),
-      r.VariableMirrorImpl(
-        r'zero',
-        134349973,
-        32,
-        const prefix48.TomReflector(),
-        32,
-        32,
-        32,
-        const <int>[],
-        const []
-      ),
-      r.VariableMirrorImpl(
-        r'inMicroseconds',
-        134349829,
-        32,
-        const prefix48.TomReflector(),
-        16,
-        16,
-        16,
-        const <int>[],
-        const []
-      ),
-      r.VariableMirrorImpl(
-        r'statusCode',
-        134349829,
-        33,
-        const prefix48.TomReflector(),
-        16,
-        16,
-        16,
-        const <int>[],
-        const []
-      ),
-      r.VariableMirrorImpl(
-        r'context',
-        151127045,
-        -1,
-        const prefix48.TomReflector(),
-        11,
-        50,
-        11,
-        const <int>[14, 8],
-        const []
-      ),
-      r.VariableMirrorImpl(
         r'url',
         134349829,
-        34,
+        30,
         const prefix48.TomReflector(),
         -1,
-        51,
-        51,
+        45,
+        45,
         const <int>[],
         const []
       ),
       r.VariableMirrorImpl(
         r'method',
         134349829,
-        34,
+        30,
         const prefix48.TomReflector(),
         14,
         14,
@@ -3091,7 +2647,7 @@ final _data = <r.Reflection, r.ReflectorData>{
       r.VariableMirrorImpl(
         r'handlerPath',
         134349829,
-        34,
+        30,
         const prefix48.TomReflector(),
         14,
         14,
@@ -3102,7 +2658,7 @@ final _data = <r.Reflection, r.ReflectorData>{
       r.VariableMirrorImpl(
         r'protocolVersion',
         134349829,
-        34,
+        30,
         const prefix48.TomReflector(),
         14,
         14,
@@ -3113,11 +2669,462 @@ final _data = <r.Reflection, r.ReflectorData>{
       r.VariableMirrorImpl(
         r'requestedUri',
         134349829,
-        34,
+        30,
+        const prefix48.TomReflector(),
+        -1,
+        45,
+        45,
+        const <int>[],
+        const []
+      ),
+      r.VariableMirrorImpl(
+        r'context',
+        151127045,
+        -1,
+        const prefix48.TomReflector(),
+        11,
+        46,
+        11,
+        const <int>[14, 8],
+        const []
+      ),
+      r.VariableMirrorImpl(
+        r'decrypt',
+        134349829,
+        31,
+        const prefix48.TomReflector(),
+        15,
+        15,
+        15,
+        const <int>[],
+        const []
+      ),
+      r.VariableMirrorImpl(
+        r'signingConfiguration',
+        134348805,
+        31,
+        const prefix48.TomReflector(),
+        -1,
+        47,
+        47,
+        const <int>[],
+        const []
+      ),
+      r.VariableMirrorImpl(
+        r'token',
+        134348805,
+        31,
+        const prefix48.TomReflector(),
+        -1,
+        48,
+        48,
+        const <int>[],
+        const []
+      ),
+      r.VariableMirrorImpl(
+        r'tokenString',
+        134348805,
+        31,
+        const prefix48.TomReflector(),
+        14,
+        14,
+        14,
+        const <int>[],
+        const []
+      ),
+      r.VariableMirrorImpl(
+        r'secretData',
+        84017157,
+        31,
+        const prefix48.TomReflector(),
+        11,
+        49,
+        11,
+        null,
+        const []
+      ),
+      r.VariableMirrorImpl(
+        r'globalSettingShowContentInToString',
+        134348821,
+        31,
+        const prefix48.TomReflector(),
+        15,
+        15,
+        15,
+        const <int>[],
+        const []
+      ),
+      r.VariableMirrorImpl(
+        r'tenant',
+        67239941,
+        32,
+        const prefix48.TomReflector(),
+        14,
+        14,
+        14,
+        const <int>[],
+        const []
+      ),
+      r.VariableMirrorImpl(
+        r'organization',
+        67239941,
+        32,
+        const prefix48.TomReflector(),
+        14,
+        14,
+        14,
+        const <int>[],
+        const []
+      ),
+      r.VariableMirrorImpl(
+        r'application',
+        67239941,
+        32,
+        const prefix48.TomReflector(),
+        14,
+        14,
+        14,
+        const <int>[],
+        const []
+      ),
+      r.VariableMirrorImpl(
+        r'process',
+        67239941,
+        32,
+        const prefix48.TomReflector(),
+        14,
+        14,
+        14,
+        const <int>[],
+        const []
+      ),
+      r.VariableMirrorImpl(
+        r'organizationId',
+        134348805,
+        32,
+        const prefix48.TomReflector(),
+        16,
+        16,
+        16,
+        const <int>[],
+        const []
+      ),
+      r.VariableMirrorImpl(
+        r'applicationId',
+        134348805,
+        32,
+        const prefix48.TomReflector(),
+        16,
+        16,
+        16,
+        const <int>[],
+        const []
+      ),
+      r.VariableMirrorImpl(
+        r'processId',
+        134348805,
+        32,
+        const prefix48.TomReflector(),
+        16,
+        16,
+        16,
+        const <int>[],
+        const []
+      ),
+      r.VariableMirrorImpl(
+        r'clientId',
+        134348805,
+        32,
+        const prefix48.TomReflector(),
+        16,
+        16,
+        16,
+        const <int>[],
+        const []
+      ),
+      r.VariableMirrorImpl(
+        r'language',
+        67239941,
+        32,
+        const prefix48.TomReflector(),
+        14,
+        14,
+        14,
+        const <int>[],
+        const []
+      ),
+      r.VariableMirrorImpl(
+        r'country',
+        67239941,
+        32,
+        const prefix48.TomReflector(),
+        14,
+        14,
+        14,
+        const <int>[],
+        const []
+      ),
+      r.VariableMirrorImpl(
+        r'timezone',
+        67239941,
+        32,
+        const prefix48.TomReflector(),
+        14,
+        14,
+        14,
+        const <int>[],
+        const []
+      ),
+      r.VariableMirrorImpl(
+        r'clientLanguage',
+        67239941,
+        32,
+        const prefix48.TomReflector(),
+        14,
+        14,
+        14,
+        const <int>[],
+        const []
+      ),
+      r.VariableMirrorImpl(
+        r'clientCountry',
+        67239941,
+        32,
+        const prefix48.TomReflector(),
+        14,
+        14,
+        14,
+        const <int>[],
+        const []
+      ),
+      r.VariableMirrorImpl(
+        r'clientTimezone',
+        67239941,
+        32,
+        const prefix48.TomReflector(),
+        14,
+        14,
+        14,
+        const <int>[],
+        const []
+      ),
+      r.VariableMirrorImpl(
+        r'aci',
+        134348805,
+        32,
+        const prefix48.TomReflector(),
+        -1,
+        50,
+        50,
+        const <int>[],
+        const []
+      ),
+      r.VariableMirrorImpl(
+        r'cli',
+        134348805,
+        32,
         const prefix48.TomReflector(),
         -1,
         51,
         51,
+        const <int>[],
+        const []
+      ),
+      r.VariableMirrorImpl(
+        r'microsecondsPerMillisecond',
+        134349973,
+        33,
+        const prefix48.TomReflector(),
+        16,
+        16,
+        16,
+        const <int>[],
+        const []
+      ),
+      r.VariableMirrorImpl(
+        r'millisecondsPerSecond',
+        134349973,
+        33,
+        const prefix48.TomReflector(),
+        16,
+        16,
+        16,
+        const <int>[],
+        const []
+      ),
+      r.VariableMirrorImpl(
+        r'secondsPerMinute',
+        134349973,
+        33,
+        const prefix48.TomReflector(),
+        16,
+        16,
+        16,
+        const <int>[],
+        const []
+      ),
+      r.VariableMirrorImpl(
+        r'minutesPerHour',
+        134349973,
+        33,
+        const prefix48.TomReflector(),
+        16,
+        16,
+        16,
+        const <int>[],
+        const []
+      ),
+      r.VariableMirrorImpl(
+        r'hoursPerDay',
+        134349973,
+        33,
+        const prefix48.TomReflector(),
+        16,
+        16,
+        16,
+        const <int>[],
+        const []
+      ),
+      r.VariableMirrorImpl(
+        r'microsecondsPerSecond',
+        134349973,
+        33,
+        const prefix48.TomReflector(),
+        16,
+        16,
+        16,
+        const <int>[],
+        const []
+      ),
+      r.VariableMirrorImpl(
+        r'microsecondsPerMinute',
+        134349973,
+        33,
+        const prefix48.TomReflector(),
+        16,
+        16,
+        16,
+        const <int>[],
+        const []
+      ),
+      r.VariableMirrorImpl(
+        r'microsecondsPerHour',
+        134349973,
+        33,
+        const prefix48.TomReflector(),
+        16,
+        16,
+        16,
+        const <int>[],
+        const []
+      ),
+      r.VariableMirrorImpl(
+        r'microsecondsPerDay',
+        134349973,
+        33,
+        const prefix48.TomReflector(),
+        16,
+        16,
+        16,
+        const <int>[],
+        const []
+      ),
+      r.VariableMirrorImpl(
+        r'millisecondsPerMinute',
+        134349973,
+        33,
+        const prefix48.TomReflector(),
+        16,
+        16,
+        16,
+        const <int>[],
+        const []
+      ),
+      r.VariableMirrorImpl(
+        r'millisecondsPerHour',
+        134349973,
+        33,
+        const prefix48.TomReflector(),
+        16,
+        16,
+        16,
+        const <int>[],
+        const []
+      ),
+      r.VariableMirrorImpl(
+        r'millisecondsPerDay',
+        134349973,
+        33,
+        const prefix48.TomReflector(),
+        16,
+        16,
+        16,
+        const <int>[],
+        const []
+      ),
+      r.VariableMirrorImpl(
+        r'secondsPerHour',
+        134349973,
+        33,
+        const prefix48.TomReflector(),
+        16,
+        16,
+        16,
+        const <int>[],
+        const []
+      ),
+      r.VariableMirrorImpl(
+        r'secondsPerDay',
+        134349973,
+        33,
+        const prefix48.TomReflector(),
+        16,
+        16,
+        16,
+        const <int>[],
+        const []
+      ),
+      r.VariableMirrorImpl(
+        r'minutesPerDay',
+        134349973,
+        33,
+        const prefix48.TomReflector(),
+        16,
+        16,
+        16,
+        const <int>[],
+        const []
+      ),
+      r.VariableMirrorImpl(
+        r'zero',
+        134349973,
+        33,
+        const prefix48.TomReflector(),
+        33,
+        33,
+        33,
+        const <int>[],
+        const []
+      ),
+      r.VariableMirrorImpl(
+        r'inMicroseconds',
+        134349829,
+        33,
+        const prefix48.TomReflector(),
+        16,
+        16,
+        16,
+        const <int>[],
+        const []
+      ),
+      r.VariableMirrorImpl(
+        r'statusCode',
+        134349829,
+        34,
+        const prefix48.TomReflector(),
+        16,
+        16,
+        16,
         const <int>[],
         const []
       ),
@@ -3266,7 +3273,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         const <int>[],
         const prefix48.TomReflector(),
         const <Object>[
-          const prefix85.TomApiEndpointImplementation(
+          const prefix91.TomApiEndpointImplementation(
             apiId: 'admin',
             endpointId: 'adminListUsers'
           ),
@@ -3284,7 +3291,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         const <int>[2],
         const prefix48.TomReflector(),
         const <Object>[
-          const prefix85.TomApiEndpointImplementation(
+          const prefix91.TomApiEndpointImplementation(
             apiId: 'admin',
             endpointId: 'adminCreateUser'
           ),
@@ -3302,7 +3309,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         const <int>[3],
         const prefix48.TomReflector(),
         const <Object>[
-          const prefix85.TomApiEndpointImplementation(
+          const prefix91.TomApiEndpointImplementation(
             apiId: 'admin',
             endpointId: 'adminUpdateUser'
           ),
@@ -3320,7 +3327,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         const <int>[4],
         const prefix48.TomReflector(),
         const <Object>[
-          const prefix85.TomApiEndpointImplementation(
+          const prefix91.TomApiEndpointImplementation(
             apiId: 'admin',
             endpointId: 'adminDeleteUser'
           ),
@@ -3338,7 +3345,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         const <int>[],
         const prefix48.TomReflector(),
         const <Object>[
-          const prefix85.TomApiEndpointImplementation(
+          const prefix91.TomApiEndpointImplementation(
             apiId: 'admin',
             endpointId: 'adminListRoles'
           ),
@@ -3356,7 +3363,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         const <int>[5],
         const prefix48.TomReflector(),
         const <Object>[
-          const prefix85.TomApiEndpointImplementation(
+          const prefix91.TomApiEndpointImplementation(
             apiId: 'admin',
             endpointId: 'adminCreateRole'
           ),
@@ -3374,7 +3381,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         const <int>[6],
         const prefix48.TomReflector(),
         const <Object>[
-          const prefix85.TomApiEndpointImplementation(
+          const prefix91.TomApiEndpointImplementation(
             apiId: 'admin',
             endpointId: 'adminUpdateRole'
           ),
@@ -3392,7 +3399,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         const <int>[7],
         const prefix48.TomReflector(),
         const <Object>[
-          const prefix85.TomApiEndpointImplementation(
+          const prefix91.TomApiEndpointImplementation(
             apiId: 'admin',
             endpointId: 'adminDeleteRole'
           ),
@@ -3410,7 +3417,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         const <int>[],
         const prefix48.TomReflector(),
         const <Object>[
-          const prefix85.TomApiEndpointImplementation(
+          const prefix91.TomApiEndpointImplementation(
             apiId: 'admin',
             endpointId: 'adminListGroups'
           ),
@@ -3428,7 +3435,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         const <int>[8],
         const prefix48.TomReflector(),
         const <Object>[
-          const prefix85.TomApiEndpointImplementation(
+          const prefix91.TomApiEndpointImplementation(
             apiId: 'admin',
             endpointId: 'adminCreateGroup'
           ),
@@ -3446,7 +3453,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         const <int>[9],
         const prefix48.TomReflector(),
         const <Object>[
-          const prefix85.TomApiEndpointImplementation(
+          const prefix91.TomApiEndpointImplementation(
             apiId: 'admin',
             endpointId: 'adminUpdateGroup'
           ),
@@ -3464,7 +3471,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         const <int>[10],
         const prefix48.TomReflector(),
         const <Object>[
-          const prefix85.TomApiEndpointImplementation(
+          const prefix91.TomApiEndpointImplementation(
             apiId: 'admin',
             endpointId: 'adminDeleteGroup'
           ),
@@ -3482,7 +3489,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         const <int>[],
         const prefix48.TomReflector(),
         const <Object>[
-          const prefix85.TomApiEndpointImplementation(
+          const prefix91.TomApiEndpointImplementation(
             apiId: 'admin',
             endpointId: 'adminGetGrants'
           ),
@@ -3500,7 +3507,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         const <int>[11],
         const prefix48.TomReflector(),
         const <Object>[
-          const prefix85.TomApiEndpointImplementation(
+          const prefix91.TomApiEndpointImplementation(
             apiId: 'admin',
             endpointId: 'adminPutGrants'
           ),
@@ -3518,7 +3525,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         const <int>[12],
         const prefix48.TomReflector(),
         const <Object>[
-          const prefix85.TomApiEndpointImplementation(
+          const prefix91.TomApiEndpointImplementation(
             apiId: 'admin',
             endpointId: 'adminAssign'
           ),
@@ -3536,7 +3543,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         const <int>[],
         const prefix48.TomReflector(),
         const <Object>[
-          const prefix85.TomApiEndpointImplementation(
+          const prefix91.TomApiEndpointImplementation(
             apiId: 'admin',
             endpointId: 'adminResources'
           ),
@@ -3626,7 +3633,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         const <int>[15],
         const prefix48.TomReflector(),
         const <Object>[
-          const prefix85.TomApiEndpointImplementation(
+          const prefix91.TomApiEndpointImplementation(
             apiId: 'auth',
             endpointId: 'authLogin',
             errorHandler: const prefix5.LoginUnauthorizedErrorHandler()
@@ -3645,7 +3652,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         const <int>[16],
         const prefix48.TomReflector(),
         const <Object>[
-          const prefix85.TomApiEndpointImplementation(
+          const prefix91.TomApiEndpointImplementation(
             apiId: 'auth',
             endpointId: 'authSecondFactor',
             errorHandler: const prefix5.LoginUnauthorizedErrorHandler()
@@ -3664,7 +3671,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         const <int>[17],
         const prefix48.TomReflector(),
         const <Object>[
-          const prefix85.TomApiEndpointImplementation(
+          const prefix91.TomApiEndpointImplementation(
             apiId: 'auth',
             endpointId: 'authBeginEnrolment',
             errorHandler: const prefix5.LoginUnauthorizedErrorHandler()
@@ -3683,7 +3690,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         const <int>[18],
         const prefix48.TomReflector(),
         const <Object>[
-          const prefix85.TomApiEndpointImplementation(
+          const prefix91.TomApiEndpointImplementation(
             apiId: 'auth',
             endpointId: 'authConfirmEnrolment',
             errorHandler: const prefix5.LoginUnauthorizedErrorHandler()
@@ -3702,7 +3709,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         const <int>[19],
         const prefix48.TomReflector(),
         const <Object>[
-          const prefix85.TomApiEndpointImplementation(
+          const prefix91.TomApiEndpointImplementation(
             apiId: 'auth',
             endpointId: 'authSkipEnrolment',
             errorHandler: const prefix5.LoginUnauthorizedErrorHandler()
@@ -3721,7 +3728,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         const <int>[],
         const prefix48.TomReflector(),
         const <Object>[
-          const prefix85.TomApiEndpointImplementation(
+          const prefix91.TomApiEndpointImplementation(
             apiId: 'auth',
             endpointId: 'authRefresh'
           ),
@@ -3739,7 +3746,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         const <int>[],
         const prefix48.TomReflector(),
         const <Object>[
-          const prefix85.TomApiEndpointImplementation(
+          const prefix91.TomApiEndpointImplementation(
             apiId: 'auth',
             endpointId: 'authLogout'
           ),
@@ -3757,7 +3764,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         const <int>[],
         const prefix48.TomReflector(),
         const <Object>[
-          const prefix85.TomApiEndpointImplementation(apiId: 'auth', endpointId: 'authMe'),
+          const prefix91.TomApiEndpointImplementation(apiId: 'auth', endpointId: 'authMe'),
           override
         ]
       ),
@@ -3772,7 +3779,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         const <int>[],
         const prefix48.TomReflector(),
         const <Object>[
-          const prefix85.TomApiEndpointImplementation(
+          const prefix91.TomApiEndpointImplementation(
             apiId: 'auth',
             endpointId: 'authLoginResources'
           ),
@@ -7001,9 +7008,9 @@ final _data = <r.Reflection, r.ReflectorData>{
         r'difference',
         2097154,
         22,
-        32,
-        32,
-        32,
+        33,
+        33,
+        33,
         const <int>[],
         const <int>[323],
         const prefix48.TomReflector(),
@@ -7083,9 +7090,9 @@ final _data = <r.Reflection, r.ReflectorData>{
         r'timeZoneOffset',
         2097155,
         22,
-        32,
-        32,
-        32,
+        33,
+        33,
+        33,
         const <int>[],
         const <int>[],
         const prefix48.TomReflector(),
@@ -8087,702 +8094,67 @@ final _data = <r.Reflection, r.ReflectorData>{
         const []
       ),
       r.MethodMirrorImpl(
-        r'toString',
-        2097154,
-        30,
-        14,
-        14,
-        14,
-        const <int>[],
-        const <int>[],
-        const prefix48.TomReflector(),
-        const <Object>[override]
-      ),
-      r.ImplicitGetterMirrorImpl(const prefix48.TomReflector(), 79, 631),
-      r.ImplicitGetterMirrorImpl(const prefix48.TomReflector(), 80, 632),
-      r.ImplicitGetterMirrorImpl(const prefix48.TomReflector(), 81, 633),
-      r.ImplicitGetterMirrorImpl(const prefix48.TomReflector(), 82, 634),
-      r.ImplicitGetterMirrorImpl(const prefix48.TomReflector(), 83, 635),
-      r.MethodMirrorImpl(
-        r'issuer',
-        2097155,
-        30,
-        14,
-        14,
-        14,
-        const <int>[],
-        const <int>[],
-        const prefix48.TomReflector(),
-        const []
-      ),
-      r.MethodMirrorImpl(
-        r'subject',
-        2097155,
-        30,
-        14,
-        14,
-        14,
-        const <int>[],
-        const <int>[],
-        const prefix48.TomReflector(),
-        const []
-      ),
-      r.MethodMirrorImpl(
-        r'jwtId',
-        2097155,
-        30,
-        14,
-        14,
-        14,
-        const <int>[],
-        const <int>[],
-        const prefix48.TomReflector(),
-        const []
-      ),
-      r.MethodMirrorImpl(
-        r'audience',
-        2097155,
-        30,
-        -1,
-        112,
-        112,
-        const <int>[],
-        const <int>[],
-        const prefix48.TomReflector(),
-        const []
-      ),
-      r.MethodMirrorImpl(
-        r'payload',
-        35651587,
-        30,
-        11,
-        47,
-        11,
-        null,
-        const <int>[],
-        const prefix48.TomReflector(),
-        const []
-      ),
-      r.ImplicitGetterMirrorImpl(const prefix48.TomReflector(), 84, 641),
-      r.ImplicitSetterMirrorImpl(const prefix48.TomReflector(), 80, 642),
-      r.ImplicitSetterMirrorImpl(const prefix48.TomReflector(), 81, 643),
-      r.ImplicitSetterMirrorImpl(const prefix48.TomReflector(), 82, 644),
-      r.ImplicitSetterMirrorImpl(const prefix48.TomReflector(), 83, 645),
-      r.ImplicitSetterMirrorImpl(const prefix48.TomReflector(), 84, 646),
-      r.MethodMirrorImpl(
-        r'',
-        0,
-        30,
-        -1,
-        30,
-        30,
-        const <int>[],
-        const <int>[414, 415, 416],
-        const prefix48.TomReflector(),
-        const []
-      ),
-      r.MethodMirrorImpl(
-        r'addToContext',
-        1310722,
-        31,
-        -1,
-        -1,
-        -1,
-        const <int>[],
-        const <int>[422],
-        const prefix48.TomReflector(),
-        const []
-      ),
-      r.MethodMirrorImpl(
-        r'toString',
-        2097154,
-        31,
-        14,
-        14,
-        14,
-        const <int>[],
-        const <int>[],
-        const prefix48.TomReflector(),
-        const <Object>[override]
-      ),
-      r.MethodMirrorImpl(
-        r'authenticated',
-        2097155,
-        31,
-        15,
-        15,
-        15,
-        const <int>[],
-        const <int>[],
-        const prefix48.TomReflector(),
-        const []
-      ),
-      r.MethodMirrorImpl(
-        r'id',
-        2097155,
-        31,
-        14,
-        14,
-        14,
-        const <int>[],
-        const <int>[],
-        const prefix48.TomReflector(),
-        const []
-      ),
-      r.MethodMirrorImpl(
-        r'qualifiedId',
-        2097155,
-        31,
-        14,
-        14,
-        14,
-        const <int>[],
-        const <int>[],
-        const prefix48.TomReflector(),
-        const []
-      ),
-      r.MethodMirrorImpl(
-        r'username',
-        2097155,
-        31,
-        14,
-        14,
-        14,
-        const <int>[],
-        const <int>[],
-        const prefix48.TomReflector(),
-        const []
-      ),
-      r.MethodMirrorImpl(
-        r'user',
-        2097155,
-        31,
-        -1,
-        113,
-        113,
-        const <int>[],
-        const <int>[],
-        const prefix48.TomReflector(),
-        const []
-      ),
-      r.ImplicitGetterMirrorImpl(const prefix48.TomReflector(), 85, 655),
-      r.ImplicitGetterMirrorImpl(const prefix48.TomReflector(), 86, 656),
-      r.ImplicitGetterMirrorImpl(const prefix48.TomReflector(), 87, 657),
-      r.ImplicitGetterMirrorImpl(const prefix48.TomReflector(), 88, 658),
-      r.ImplicitGetterMirrorImpl(const prefix48.TomReflector(), 89, 659),
-      r.ImplicitGetterMirrorImpl(const prefix48.TomReflector(), 90, 660),
-      r.ImplicitGetterMirrorImpl(const prefix48.TomReflector(), 91, 661),
-      r.ImplicitGetterMirrorImpl(const prefix48.TomReflector(), 92, 662),
-      r.ImplicitGetterMirrorImpl(const prefix48.TomReflector(), 93, 663),
-      r.ImplicitGetterMirrorImpl(const prefix48.TomReflector(), 94, 664),
-      r.ImplicitGetterMirrorImpl(const prefix48.TomReflector(), 95, 665),
-      r.ImplicitGetterMirrorImpl(const prefix48.TomReflector(), 96, 666),
-      r.ImplicitGetterMirrorImpl(const prefix48.TomReflector(), 97, 667),
-      r.ImplicitGetterMirrorImpl(const prefix48.TomReflector(), 98, 668),
-      r.MethodMirrorImpl(
-        r'currentContext',
-        35651587,
-        31,
-        11,
-        111,
-        11,
-        const <int>[14, 8],
-        const <int>[],
-        const prefix48.TomReflector(),
-        const []
-      ),
-      r.MethodMirrorImpl(
-        r'requires2FA',
-        2097155,
-        31,
-        15,
-        15,
-        15,
-        const <int>[],
-        const <int>[],
-        const prefix48.TomReflector(),
-        const []
-      ),
-      r.MethodMirrorImpl(
-        r'twoFactorType',
-        2097155,
-        31,
-        14,
-        14,
-        14,
-        const <int>[],
-        const <int>[],
-        const prefix48.TomReflector(),
-        const []
-      ),
-      r.ImplicitGetterMirrorImpl(const prefix48.TomReflector(), 99, 672),
-      r.ImplicitGetterMirrorImpl(const prefix48.TomReflector(), 100, 673),
-      r.ImplicitSetterMirrorImpl(const prefix48.TomReflector(), 85, 674),
-      r.ImplicitSetterMirrorImpl(const prefix48.TomReflector(), 86, 675),
-      r.ImplicitSetterMirrorImpl(const prefix48.TomReflector(), 87, 676),
-      r.ImplicitSetterMirrorImpl(const prefix48.TomReflector(), 88, 677),
-      r.ImplicitSetterMirrorImpl(const prefix48.TomReflector(), 89, 678),
-      r.ImplicitSetterMirrorImpl(const prefix48.TomReflector(), 90, 679),
-      r.ImplicitSetterMirrorImpl(const prefix48.TomReflector(), 91, 680),
-      r.ImplicitSetterMirrorImpl(const prefix48.TomReflector(), 92, 681),
-      r.ImplicitSetterMirrorImpl(const prefix48.TomReflector(), 93, 682),
-      r.ImplicitSetterMirrorImpl(const prefix48.TomReflector(), 94, 683),
-      r.ImplicitSetterMirrorImpl(const prefix48.TomReflector(), 95, 684),
-      r.ImplicitSetterMirrorImpl(const prefix48.TomReflector(), 96, 685),
-      r.ImplicitSetterMirrorImpl(const prefix48.TomReflector(), 97, 686),
-      r.ImplicitSetterMirrorImpl(const prefix48.TomReflector(), 98, 687),
-      r.ImplicitSetterMirrorImpl(const prefix48.TomReflector(), 99, 688),
-      r.ImplicitSetterMirrorImpl(const prefix48.TomReflector(), 100, 689),
-      r.MethodMirrorImpl(
-        r'',
-        0,
-        31,
-        -1,
-        31,
-        31,
-        const <int>[],
-        const <int>[
-          423, 424, 425, 426, 427, 428, 429, 430, 431, 432, 433, 434, 435, 436,
-          437, 438, 439, 440, 441, 442, 443
-        ],
-        const prefix48.TomReflector(),
-        const []
-      ),
-      r.MethodMirrorImpl(
-        r'+',
-        2097154,
-        32,
-        32,
-        32,
-        32,
-        const <int>[],
-        const <int>[460],
-        const prefix48.TomReflector(),
-        const []
-      ),
-      r.MethodMirrorImpl(
-        r'-',
-        2097154,
-        32,
-        32,
-        32,
-        32,
-        const <int>[],
-        const <int>[461],
-        const prefix48.TomReflector(),
-        const []
-      ),
-      r.MethodMirrorImpl(
-        r'*',
-        2097154,
-        32,
-        32,
-        32,
-        32,
-        const <int>[],
-        const <int>[462],
-        const prefix48.TomReflector(),
-        const []
-      ),
-      r.MethodMirrorImpl(
-        r'~/',
-        2097154,
-        32,
-        32,
-        32,
-        32,
-        const <int>[],
-        const <int>[463],
-        const prefix48.TomReflector(),
-        const []
-      ),
-      r.MethodMirrorImpl(
-        r'<',
-        2097154,
-        32,
-        15,
-        15,
-        15,
-        const <int>[],
-        const <int>[464],
-        const prefix48.TomReflector(),
-        const []
-      ),
-      r.MethodMirrorImpl(
-        r'>',
-        2097154,
-        32,
-        15,
-        15,
-        15,
-        const <int>[],
-        const <int>[465],
-        const prefix48.TomReflector(),
-        const []
-      ),
-      r.MethodMirrorImpl(
-        r'<=',
-        2097154,
-        32,
-        15,
-        15,
-        15,
-        const <int>[],
-        const <int>[466],
-        const prefix48.TomReflector(),
-        const []
-      ),
-      r.MethodMirrorImpl(
-        r'>=',
-        2097154,
-        32,
-        15,
-        15,
-        15,
-        const <int>[],
-        const <int>[467],
-        const prefix48.TomReflector(),
-        const []
-      ),
-      r.MethodMirrorImpl(
-        r'==',
-        2097154,
-        32,
-        15,
-        15,
-        15,
-        const <int>[],
-        const <int>[468],
-        const prefix48.TomReflector(),
-        const []
-      ),
-      r.MethodMirrorImpl(
-        r'compareTo',
-        2097154,
-        32,
-        16,
-        16,
-        16,
-        const <int>[],
-        const <int>[469],
-        const prefix48.TomReflector(),
-        const []
-      ),
-      r.MethodMirrorImpl(
-        r'toString',
-        2097154,
-        32,
-        14,
-        14,
-        14,
-        const <int>[],
-        const <int>[],
-        const prefix48.TomReflector(),
-        const []
-      ),
-      r.MethodMirrorImpl(
-        r'abs',
-        2097154,
-        32,
-        32,
-        32,
-        32,
-        const <int>[],
-        const <int>[],
-        const prefix48.TomReflector(),
-        const []
-      ),
-      r.MethodMirrorImpl(
-        r'-',
-        2097154,
-        32,
-        32,
-        32,
-        32,
-        const <int>[],
-        const <int>[],
-        const prefix48.TomReflector(),
-        const []
-      ),
-      r.ImplicitGetterMirrorImpl(const prefix48.TomReflector(), 101, 704),
-      r.ImplicitGetterMirrorImpl(const prefix48.TomReflector(), 102, 705),
-      r.ImplicitGetterMirrorImpl(const prefix48.TomReflector(), 103, 706),
-      r.ImplicitGetterMirrorImpl(const prefix48.TomReflector(), 104, 707),
-      r.ImplicitGetterMirrorImpl(const prefix48.TomReflector(), 105, 708),
-      r.ImplicitGetterMirrorImpl(const prefix48.TomReflector(), 106, 709),
-      r.ImplicitGetterMirrorImpl(const prefix48.TomReflector(), 107, 710),
-      r.ImplicitGetterMirrorImpl(const prefix48.TomReflector(), 108, 711),
-      r.ImplicitGetterMirrorImpl(const prefix48.TomReflector(), 109, 712),
-      r.ImplicitGetterMirrorImpl(const prefix48.TomReflector(), 110, 713),
-      r.ImplicitGetterMirrorImpl(const prefix48.TomReflector(), 111, 714),
-      r.ImplicitGetterMirrorImpl(const prefix48.TomReflector(), 112, 715),
-      r.ImplicitGetterMirrorImpl(const prefix48.TomReflector(), 113, 716),
-      r.ImplicitGetterMirrorImpl(const prefix48.TomReflector(), 114, 717),
-      r.ImplicitGetterMirrorImpl(const prefix48.TomReflector(), 115, 718),
-      r.ImplicitGetterMirrorImpl(const prefix48.TomReflector(), 116, 719),
-      r.ImplicitGetterMirrorImpl(const prefix48.TomReflector(), 117, 720),
-      r.MethodMirrorImpl(
-        r'inDays',
-        2097155,
-        32,
-        16,
-        16,
-        16,
-        const <int>[],
-        const <int>[],
-        const prefix48.TomReflector(),
-        const []
-      ),
-      r.MethodMirrorImpl(
-        r'inHours',
-        2097155,
-        32,
-        16,
-        16,
-        16,
-        const <int>[],
-        const <int>[],
-        const prefix48.TomReflector(),
-        const []
-      ),
-      r.MethodMirrorImpl(
-        r'inMinutes',
-        2097155,
-        32,
-        16,
-        16,
-        16,
-        const <int>[],
-        const <int>[],
-        const prefix48.TomReflector(),
-        const []
-      ),
-      r.MethodMirrorImpl(
-        r'inSeconds',
-        2097155,
-        32,
-        16,
-        16,
-        16,
-        const <int>[],
-        const <int>[],
-        const prefix48.TomReflector(),
-        const []
-      ),
-      r.MethodMirrorImpl(
-        r'inMilliseconds',
-        2097155,
-        32,
-        16,
-        16,
-        16,
-        const <int>[],
-        const <int>[],
-        const prefix48.TomReflector(),
-        const []
-      ),
-      r.MethodMirrorImpl(
-        r'hashCode',
-        2097155,
-        32,
-        16,
-        16,
-        16,
-        const <int>[],
-        const <int>[],
-        const prefix48.TomReflector(),
-        const []
-      ),
-      r.MethodMirrorImpl(
-        r'isNegative',
-        2097155,
-        32,
-        15,
-        15,
-        15,
-        const <int>[],
-        const <int>[],
-        const prefix48.TomReflector(),
-        const []
-      ),
-      r.MethodMirrorImpl(
-        r'',
-        384,
-        32,
-        -1,
-        32,
-        32,
-        const <int>[],
-        const <int>[470, 471, 472, 473, 474, 475],
-        const prefix48.TomReflector(),
-        const []
-      ),
-      r.MethodMirrorImpl(
         r'change',
         2097154,
-        33,
-        33,
-        33,
-        33,
+        30,
+        30,
+        30,
+        30,
         const <int>[],
-        const <int>[476, 477, 478],
+        const <int>[414, 415, 416, 417],
         const prefix48.TomReflector(),
         const <Object>[override]
       ),
-      r.ImplicitGetterMirrorImpl(const prefix48.TomReflector(), 118, 730),
       r.MethodMirrorImpl(
-        r'expires',
+        r'hijack',
+        2,
+        30,
+        -1,
+        -1,
+        -1,
+        const <int>[],
+        const <int>[418],
+        const prefix48.TomReflector(),
+        const []
+      ),
+      r.ImplicitGetterMirrorImpl(const prefix48.TomReflector(), 79, 632),
+      r.ImplicitGetterMirrorImpl(const prefix48.TomReflector(), 80, 633),
+      r.ImplicitGetterMirrorImpl(const prefix48.TomReflector(), 81, 634),
+      r.ImplicitGetterMirrorImpl(const prefix48.TomReflector(), 82, 635),
+      r.ImplicitGetterMirrorImpl(const prefix48.TomReflector(), 83, 636),
+      r.MethodMirrorImpl(
+        r'canHijack',
         2097155,
-        33,
-        22,
-        22,
-        22,
+        30,
+        15,
+        15,
+        15,
         const <int>[],
         const <int>[],
         const prefix48.TomReflector(),
         const []
       ),
       r.MethodMirrorImpl(
-        r'lastModified',
+        r'ifModifiedSince',
         2097155,
-        33,
+        30,
         22,
         22,
         22,
         const <int>[],
         const <int>[],
-        const prefix48.TomReflector(),
-        const []
-      ),
-      r.MethodMirrorImpl(
-        r'ok',
-        256,
-        33,
-        -1,
-        33,
-        33,
-        const <int>[],
-        const <int>[479, 480, 481, 482],
-        const prefix48.TomReflector(),
-        const []
-      ),
-      r.MethodMirrorImpl(
-        r'movedPermanently',
-        256,
-        33,
-        -1,
-        33,
-        33,
-        const <int>[],
-        const <int>[483, 484, 485, 486, 487],
-        const prefix48.TomReflector(),
-        const []
-      ),
-      r.MethodMirrorImpl(
-        r'found',
-        256,
-        33,
-        -1,
-        33,
-        33,
-        const <int>[],
-        const <int>[488, 489, 490, 491, 492],
-        const prefix48.TomReflector(),
-        const []
-      ),
-      r.MethodMirrorImpl(
-        r'seeOther',
-        256,
-        33,
-        -1,
-        33,
-        33,
-        const <int>[],
-        const <int>[493, 494, 495, 496, 497],
-        const prefix48.TomReflector(),
-        const []
-      ),
-      r.MethodMirrorImpl(
-        r'notModified',
-        256,
-        33,
-        -1,
-        33,
-        33,
-        const <int>[],
-        const <int>[498, 499],
-        const prefix48.TomReflector(),
-        const []
-      ),
-      r.MethodMirrorImpl(
-        r'badRequest',
-        256,
-        33,
-        -1,
-        33,
-        33,
-        const <int>[],
-        const <int>[500, 501, 502, 503],
-        const prefix48.TomReflector(),
-        const []
-      ),
-      r.MethodMirrorImpl(
-        r'unauthorized',
-        256,
-        33,
-        -1,
-        33,
-        33,
-        const <int>[],
-        const <int>[504, 505, 506, 507],
-        const prefix48.TomReflector(),
-        const []
-      ),
-      r.MethodMirrorImpl(
-        r'forbidden',
-        256,
-        33,
-        -1,
-        33,
-        33,
-        const <int>[],
-        const <int>[508, 509, 510, 511],
-        const prefix48.TomReflector(),
-        const []
-      ),
-      r.MethodMirrorImpl(
-        r'notFound',
-        256,
-        33,
-        -1,
-        33,
-        33,
-        const <int>[],
-        const <int>[512, 513, 514, 515],
-        const prefix48.TomReflector(),
-        const []
-      ),
-      r.MethodMirrorImpl(
-        r'internalServerError',
-        256,
-        33,
-        -1,
-        33,
-        33,
-        const <int>[],
-        const <int>[516, 517, 518, 519],
         const prefix48.TomReflector(),
         const []
       ),
       r.MethodMirrorImpl(
         r'',
-        0,
-        33,
+        256,
+        30,
         -1,
-        33,
-        33,
+        30,
+        30,
         const <int>[],
-        const <int>[520, 521, 522, 523, 524],
+        const <int>[419, 420, 421, 422, 423, 424, 425, 426, 427, 428],
         const prefix48.TomReflector(),
         const []
       ),
@@ -8791,7 +8163,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         35651586,
         -1,
         40,
-        114,
+        112,
         40,
         const <int>[12],
         const <int>[],
@@ -8803,10 +8175,10 @@ final _data = <r.Reflection, r.ReflectorData>{
         35651586,
         -1,
         18,
-        115,
+        113,
         18,
         const <int>[14],
-        const <int>[525],
+        const <int>[429],
         const prefix48.TomReflector(),
         const []
       ),
@@ -8815,7 +8187,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         35651587,
         -1,
         11,
-        116,
+        114,
         11,
         const <int>[14, 14],
         const <int>[],
@@ -8827,14 +8199,14 @@ final _data = <r.Reflection, r.ReflectorData>{
         35651587,
         -1,
         11,
-        117,
+        115,
         11,
         const <int>[14, 12],
         const <int>[],
         const prefix48.TomReflector(),
         const []
       ),
-      r.ImplicitGetterMirrorImpl(const prefix48.TomReflector(), 119, 748),
+      r.ImplicitGetterMirrorImpl(const prefix48.TomReflector(), 84, 644),
       r.MethodMirrorImpl(
         r'isEmpty',
         2097155,
@@ -8876,10 +8248,541 @@ final _data = <r.Reflection, r.ReflectorData>{
         2097155,
         -1,
         -1,
+        116,
+        116,
+        const <int>[],
+        const <int>[],
+        const prefix48.TomReflector(),
+        const []
+      ),
+      r.MethodMirrorImpl(
+        r'toString',
+        2097154,
+        31,
+        14,
+        14,
+        14,
+        const <int>[],
+        const <int>[],
+        const prefix48.TomReflector(),
+        const <Object>[override]
+      ),
+      r.ImplicitGetterMirrorImpl(const prefix48.TomReflector(), 85, 650),
+      r.ImplicitGetterMirrorImpl(const prefix48.TomReflector(), 86, 651),
+      r.ImplicitGetterMirrorImpl(const prefix48.TomReflector(), 87, 652),
+      r.ImplicitGetterMirrorImpl(const prefix48.TomReflector(), 88, 653),
+      r.ImplicitGetterMirrorImpl(const prefix48.TomReflector(), 89, 654),
+      r.MethodMirrorImpl(
+        r'issuer',
+        2097155,
+        31,
+        14,
+        14,
+        14,
+        const <int>[],
+        const <int>[],
+        const prefix48.TomReflector(),
+        const []
+      ),
+      r.MethodMirrorImpl(
+        r'subject',
+        2097155,
+        31,
+        14,
+        14,
+        14,
+        const <int>[],
+        const <int>[],
+        const prefix48.TomReflector(),
+        const []
+      ),
+      r.MethodMirrorImpl(
+        r'jwtId',
+        2097155,
+        31,
+        14,
+        14,
+        14,
+        const <int>[],
+        const <int>[],
+        const prefix48.TomReflector(),
+        const []
+      ),
+      r.MethodMirrorImpl(
+        r'audience',
+        2097155,
+        31,
+        -1,
+        117,
+        117,
+        const <int>[],
+        const <int>[],
+        const prefix48.TomReflector(),
+        const []
+      ),
+      r.MethodMirrorImpl(
+        r'payload',
+        35651587,
+        31,
+        11,
+        49,
+        11,
+        null,
+        const <int>[],
+        const prefix48.TomReflector(),
+        const []
+      ),
+      r.ImplicitGetterMirrorImpl(const prefix48.TomReflector(), 90, 660),
+      r.ImplicitSetterMirrorImpl(const prefix48.TomReflector(), 86, 661),
+      r.ImplicitSetterMirrorImpl(const prefix48.TomReflector(), 87, 662),
+      r.ImplicitSetterMirrorImpl(const prefix48.TomReflector(), 88, 663),
+      r.ImplicitSetterMirrorImpl(const prefix48.TomReflector(), 89, 664),
+      r.ImplicitSetterMirrorImpl(const prefix48.TomReflector(), 90, 665),
+      r.MethodMirrorImpl(
+        r'',
+        0,
+        31,
+        -1,
+        31,
+        31,
+        const <int>[],
+        const <int>[430, 431, 432],
+        const prefix48.TomReflector(),
+        const []
+      ),
+      r.MethodMirrorImpl(
+        r'addToContext',
+        1310722,
+        32,
+        -1,
+        -1,
+        -1,
+        const <int>[],
+        const <int>[438],
+        const prefix48.TomReflector(),
+        const []
+      ),
+      r.MethodMirrorImpl(
+        r'toString',
+        2097154,
+        32,
+        14,
+        14,
+        14,
+        const <int>[],
+        const <int>[],
+        const prefix48.TomReflector(),
+        const <Object>[override]
+      ),
+      r.MethodMirrorImpl(
+        r'authenticated',
+        2097155,
+        32,
+        15,
+        15,
+        15,
+        const <int>[],
+        const <int>[],
+        const prefix48.TomReflector(),
+        const []
+      ),
+      r.MethodMirrorImpl(
+        r'id',
+        2097155,
+        32,
+        14,
+        14,
+        14,
+        const <int>[],
+        const <int>[],
+        const prefix48.TomReflector(),
+        const []
+      ),
+      r.MethodMirrorImpl(
+        r'qualifiedId',
+        2097155,
+        32,
+        14,
+        14,
+        14,
+        const <int>[],
+        const <int>[],
+        const prefix48.TomReflector(),
+        const []
+      ),
+      r.MethodMirrorImpl(
+        r'username',
+        2097155,
+        32,
+        14,
+        14,
+        14,
+        const <int>[],
+        const <int>[],
+        const prefix48.TomReflector(),
+        const []
+      ),
+      r.MethodMirrorImpl(
+        r'user',
+        2097155,
+        32,
+        -1,
         118,
         118,
         const <int>[],
         const <int>[],
+        const prefix48.TomReflector(),
+        const []
+      ),
+      r.ImplicitGetterMirrorImpl(const prefix48.TomReflector(), 91, 674),
+      r.ImplicitGetterMirrorImpl(const prefix48.TomReflector(), 92, 675),
+      r.ImplicitGetterMirrorImpl(const prefix48.TomReflector(), 93, 676),
+      r.ImplicitGetterMirrorImpl(const prefix48.TomReflector(), 94, 677),
+      r.ImplicitGetterMirrorImpl(const prefix48.TomReflector(), 95, 678),
+      r.ImplicitGetterMirrorImpl(const prefix48.TomReflector(), 96, 679),
+      r.ImplicitGetterMirrorImpl(const prefix48.TomReflector(), 97, 680),
+      r.ImplicitGetterMirrorImpl(const prefix48.TomReflector(), 98, 681),
+      r.ImplicitGetterMirrorImpl(const prefix48.TomReflector(), 99, 682),
+      r.ImplicitGetterMirrorImpl(const prefix48.TomReflector(), 100, 683),
+      r.ImplicitGetterMirrorImpl(const prefix48.TomReflector(), 101, 684),
+      r.ImplicitGetterMirrorImpl(const prefix48.TomReflector(), 102, 685),
+      r.ImplicitGetterMirrorImpl(const prefix48.TomReflector(), 103, 686),
+      r.ImplicitGetterMirrorImpl(const prefix48.TomReflector(), 104, 687),
+      r.MethodMirrorImpl(
+        r'currentContext',
+        35651587,
+        32,
+        11,
+        111,
+        11,
+        const <int>[14, 8],
+        const <int>[],
+        const prefix48.TomReflector(),
+        const []
+      ),
+      r.MethodMirrorImpl(
+        r'requires2FA',
+        2097155,
+        32,
+        15,
+        15,
+        15,
+        const <int>[],
+        const <int>[],
+        const prefix48.TomReflector(),
+        const []
+      ),
+      r.MethodMirrorImpl(
+        r'twoFactorType',
+        2097155,
+        32,
+        14,
+        14,
+        14,
+        const <int>[],
+        const <int>[],
+        const prefix48.TomReflector(),
+        const []
+      ),
+      r.ImplicitGetterMirrorImpl(const prefix48.TomReflector(), 105, 691),
+      r.ImplicitGetterMirrorImpl(const prefix48.TomReflector(), 106, 692),
+      r.ImplicitSetterMirrorImpl(const prefix48.TomReflector(), 91, 693),
+      r.ImplicitSetterMirrorImpl(const prefix48.TomReflector(), 92, 694),
+      r.ImplicitSetterMirrorImpl(const prefix48.TomReflector(), 93, 695),
+      r.ImplicitSetterMirrorImpl(const prefix48.TomReflector(), 94, 696),
+      r.ImplicitSetterMirrorImpl(const prefix48.TomReflector(), 95, 697),
+      r.ImplicitSetterMirrorImpl(const prefix48.TomReflector(), 96, 698),
+      r.ImplicitSetterMirrorImpl(const prefix48.TomReflector(), 97, 699),
+      r.ImplicitSetterMirrorImpl(const prefix48.TomReflector(), 98, 700),
+      r.ImplicitSetterMirrorImpl(const prefix48.TomReflector(), 99, 701),
+      r.ImplicitSetterMirrorImpl(const prefix48.TomReflector(), 100, 702),
+      r.ImplicitSetterMirrorImpl(const prefix48.TomReflector(), 101, 703),
+      r.ImplicitSetterMirrorImpl(const prefix48.TomReflector(), 102, 704),
+      r.ImplicitSetterMirrorImpl(const prefix48.TomReflector(), 103, 705),
+      r.ImplicitSetterMirrorImpl(const prefix48.TomReflector(), 104, 706),
+      r.ImplicitSetterMirrorImpl(const prefix48.TomReflector(), 105, 707),
+      r.ImplicitSetterMirrorImpl(const prefix48.TomReflector(), 106, 708),
+      r.MethodMirrorImpl(
+        r'',
+        0,
+        32,
+        -1,
+        32,
+        32,
+        const <int>[],
+        const <int>[
+          439, 440, 441, 442, 443, 444, 445, 446, 447, 448, 449, 450, 451, 452,
+          453, 454, 455, 456, 457, 458, 459
+        ],
+        const prefix48.TomReflector(),
+        const []
+      ),
+      r.MethodMirrorImpl(
+        r'+',
+        2097154,
+        33,
+        33,
+        33,
+        33,
+        const <int>[],
+        const <int>[476],
+        const prefix48.TomReflector(),
+        const []
+      ),
+      r.MethodMirrorImpl(
+        r'-',
+        2097154,
+        33,
+        33,
+        33,
+        33,
+        const <int>[],
+        const <int>[477],
+        const prefix48.TomReflector(),
+        const []
+      ),
+      r.MethodMirrorImpl(
+        r'*',
+        2097154,
+        33,
+        33,
+        33,
+        33,
+        const <int>[],
+        const <int>[478],
+        const prefix48.TomReflector(),
+        const []
+      ),
+      r.MethodMirrorImpl(
+        r'~/',
+        2097154,
+        33,
+        33,
+        33,
+        33,
+        const <int>[],
+        const <int>[479],
+        const prefix48.TomReflector(),
+        const []
+      ),
+      r.MethodMirrorImpl(
+        r'<',
+        2097154,
+        33,
+        15,
+        15,
+        15,
+        const <int>[],
+        const <int>[480],
+        const prefix48.TomReflector(),
+        const []
+      ),
+      r.MethodMirrorImpl(
+        r'>',
+        2097154,
+        33,
+        15,
+        15,
+        15,
+        const <int>[],
+        const <int>[481],
+        const prefix48.TomReflector(),
+        const []
+      ),
+      r.MethodMirrorImpl(
+        r'<=',
+        2097154,
+        33,
+        15,
+        15,
+        15,
+        const <int>[],
+        const <int>[482],
+        const prefix48.TomReflector(),
+        const []
+      ),
+      r.MethodMirrorImpl(
+        r'>=',
+        2097154,
+        33,
+        15,
+        15,
+        15,
+        const <int>[],
+        const <int>[483],
+        const prefix48.TomReflector(),
+        const []
+      ),
+      r.MethodMirrorImpl(
+        r'==',
+        2097154,
+        33,
+        15,
+        15,
+        15,
+        const <int>[],
+        const <int>[484],
+        const prefix48.TomReflector(),
+        const []
+      ),
+      r.MethodMirrorImpl(
+        r'compareTo',
+        2097154,
+        33,
+        16,
+        16,
+        16,
+        const <int>[],
+        const <int>[485],
+        const prefix48.TomReflector(),
+        const []
+      ),
+      r.MethodMirrorImpl(
+        r'toString',
+        2097154,
+        33,
+        14,
+        14,
+        14,
+        const <int>[],
+        const <int>[],
+        const prefix48.TomReflector(),
+        const []
+      ),
+      r.MethodMirrorImpl(
+        r'abs',
+        2097154,
+        33,
+        33,
+        33,
+        33,
+        const <int>[],
+        const <int>[],
+        const prefix48.TomReflector(),
+        const []
+      ),
+      r.MethodMirrorImpl(
+        r'-',
+        2097154,
+        33,
+        33,
+        33,
+        33,
+        const <int>[],
+        const <int>[],
+        const prefix48.TomReflector(),
+        const []
+      ),
+      r.ImplicitGetterMirrorImpl(const prefix48.TomReflector(), 107, 723),
+      r.ImplicitGetterMirrorImpl(const prefix48.TomReflector(), 108, 724),
+      r.ImplicitGetterMirrorImpl(const prefix48.TomReflector(), 109, 725),
+      r.ImplicitGetterMirrorImpl(const prefix48.TomReflector(), 110, 726),
+      r.ImplicitGetterMirrorImpl(const prefix48.TomReflector(), 111, 727),
+      r.ImplicitGetterMirrorImpl(const prefix48.TomReflector(), 112, 728),
+      r.ImplicitGetterMirrorImpl(const prefix48.TomReflector(), 113, 729),
+      r.ImplicitGetterMirrorImpl(const prefix48.TomReflector(), 114, 730),
+      r.ImplicitGetterMirrorImpl(const prefix48.TomReflector(), 115, 731),
+      r.ImplicitGetterMirrorImpl(const prefix48.TomReflector(), 116, 732),
+      r.ImplicitGetterMirrorImpl(const prefix48.TomReflector(), 117, 733),
+      r.ImplicitGetterMirrorImpl(const prefix48.TomReflector(), 118, 734),
+      r.ImplicitGetterMirrorImpl(const prefix48.TomReflector(), 119, 735),
+      r.ImplicitGetterMirrorImpl(const prefix48.TomReflector(), 120, 736),
+      r.ImplicitGetterMirrorImpl(const prefix48.TomReflector(), 121, 737),
+      r.ImplicitGetterMirrorImpl(const prefix48.TomReflector(), 122, 738),
+      r.ImplicitGetterMirrorImpl(const prefix48.TomReflector(), 123, 739),
+      r.MethodMirrorImpl(
+        r'inDays',
+        2097155,
+        33,
+        16,
+        16,
+        16,
+        const <int>[],
+        const <int>[],
+        const prefix48.TomReflector(),
+        const []
+      ),
+      r.MethodMirrorImpl(
+        r'inHours',
+        2097155,
+        33,
+        16,
+        16,
+        16,
+        const <int>[],
+        const <int>[],
+        const prefix48.TomReflector(),
+        const []
+      ),
+      r.MethodMirrorImpl(
+        r'inMinutes',
+        2097155,
+        33,
+        16,
+        16,
+        16,
+        const <int>[],
+        const <int>[],
+        const prefix48.TomReflector(),
+        const []
+      ),
+      r.MethodMirrorImpl(
+        r'inSeconds',
+        2097155,
+        33,
+        16,
+        16,
+        16,
+        const <int>[],
+        const <int>[],
+        const prefix48.TomReflector(),
+        const []
+      ),
+      r.MethodMirrorImpl(
+        r'inMilliseconds',
+        2097155,
+        33,
+        16,
+        16,
+        16,
+        const <int>[],
+        const <int>[],
+        const prefix48.TomReflector(),
+        const []
+      ),
+      r.MethodMirrorImpl(
+        r'hashCode',
+        2097155,
+        33,
+        16,
+        16,
+        16,
+        const <int>[],
+        const <int>[],
+        const prefix48.TomReflector(),
+        const []
+      ),
+      r.MethodMirrorImpl(
+        r'isNegative',
+        2097155,
+        33,
+        15,
+        15,
+        15,
+        const <int>[],
+        const <int>[],
+        const prefix48.TomReflector(),
+        const []
+      ),
+      r.MethodMirrorImpl(
+        r'',
+        384,
+        33,
+        -1,
+        33,
+        33,
+        const <int>[],
+        const <int>[486, 487, 488, 489, 490, 491],
         const prefix48.TomReflector(),
         const []
       ),
@@ -8891,41 +8794,13 @@ final _data = <r.Reflection, r.ReflectorData>{
         34,
         34,
         const <int>[],
-        const <int>[526, 527, 528, 529],
+        const <int>[492, 493, 494],
         const prefix48.TomReflector(),
         const <Object>[override]
       ),
+      r.ImplicitGetterMirrorImpl(const prefix48.TomReflector(), 124, 749),
       r.MethodMirrorImpl(
-        r'hijack',
-        2,
-        34,
-        -1,
-        -1,
-        -1,
-        const <int>[],
-        const <int>[530],
-        const prefix48.TomReflector(),
-        const []
-      ),
-      r.ImplicitGetterMirrorImpl(const prefix48.TomReflector(), 120, 755),
-      r.ImplicitGetterMirrorImpl(const prefix48.TomReflector(), 121, 756),
-      r.ImplicitGetterMirrorImpl(const prefix48.TomReflector(), 122, 757),
-      r.ImplicitGetterMirrorImpl(const prefix48.TomReflector(), 123, 758),
-      r.ImplicitGetterMirrorImpl(const prefix48.TomReflector(), 124, 759),
-      r.MethodMirrorImpl(
-        r'canHijack',
-        2097155,
-        34,
-        15,
-        15,
-        15,
-        const <int>[],
-        const <int>[],
-        const prefix48.TomReflector(),
-        const []
-      ),
-      r.MethodMirrorImpl(
-        r'ifModifiedSince',
+        r'expires',
         2097155,
         34,
         22,
@@ -8937,14 +8812,146 @@ final _data = <r.Reflection, r.ReflectorData>{
         const []
       ),
       r.MethodMirrorImpl(
-        r'',
+        r'lastModified',
+        2097155,
+        34,
+        22,
+        22,
+        22,
+        const <int>[],
+        const <int>[],
+        const prefix48.TomReflector(),
+        const []
+      ),
+      r.MethodMirrorImpl(
+        r'ok',
         256,
         34,
         -1,
         34,
         34,
         const <int>[],
-        const <int>[531, 532, 533, 534, 535, 536, 537, 538, 539, 540],
+        const <int>[495, 496, 497, 498],
+        const prefix48.TomReflector(),
+        const []
+      ),
+      r.MethodMirrorImpl(
+        r'movedPermanently',
+        256,
+        34,
+        -1,
+        34,
+        34,
+        const <int>[],
+        const <int>[499, 500, 501, 502, 503],
+        const prefix48.TomReflector(),
+        const []
+      ),
+      r.MethodMirrorImpl(
+        r'found',
+        256,
+        34,
+        -1,
+        34,
+        34,
+        const <int>[],
+        const <int>[504, 505, 506, 507, 508],
+        const prefix48.TomReflector(),
+        const []
+      ),
+      r.MethodMirrorImpl(
+        r'seeOther',
+        256,
+        34,
+        -1,
+        34,
+        34,
+        const <int>[],
+        const <int>[509, 510, 511, 512, 513],
+        const prefix48.TomReflector(),
+        const []
+      ),
+      r.MethodMirrorImpl(
+        r'notModified',
+        256,
+        34,
+        -1,
+        34,
+        34,
+        const <int>[],
+        const <int>[514, 515],
+        const prefix48.TomReflector(),
+        const []
+      ),
+      r.MethodMirrorImpl(
+        r'badRequest',
+        256,
+        34,
+        -1,
+        34,
+        34,
+        const <int>[],
+        const <int>[516, 517, 518, 519],
+        const prefix48.TomReflector(),
+        const []
+      ),
+      r.MethodMirrorImpl(
+        r'unauthorized',
+        256,
+        34,
+        -1,
+        34,
+        34,
+        const <int>[],
+        const <int>[520, 521, 522, 523],
+        const prefix48.TomReflector(),
+        const []
+      ),
+      r.MethodMirrorImpl(
+        r'forbidden',
+        256,
+        34,
+        -1,
+        34,
+        34,
+        const <int>[],
+        const <int>[524, 525, 526, 527],
+        const prefix48.TomReflector(),
+        const []
+      ),
+      r.MethodMirrorImpl(
+        r'notFound',
+        256,
+        34,
+        -1,
+        34,
+        34,
+        const <int>[],
+        const <int>[528, 529, 530, 531],
+        const prefix48.TomReflector(),
+        const []
+      ),
+      r.MethodMirrorImpl(
+        r'internalServerError',
+        256,
+        34,
+        -1,
+        34,
+        34,
+        const <int>[],
+        const <int>[532, 533, 534, 535],
+        const prefix48.TomReflector(),
+        const []
+      ),
+      r.MethodMirrorImpl(
+        r'',
+        0,
+        34,
+        -1,
+        34,
+        34,
+        const <int>[],
+        const <int>[536, 537, 538, 539, 540],
         const prefix48.TomReflector(),
         const []
       ),
@@ -9588,7 +9595,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         35651586,
         40,
         18,
-        115,
+        113,
         18,
         const <int>[14],
         const <int>[568],
@@ -13208,9 +13215,9 @@ final _data = <r.Reflection, r.ReflectorData>{
         134354950,
         398,
         const prefix48.TomReflector(),
-        32,
-        32,
-        32,
+        33,
+        33,
+        33,
         const <int>[],
         const [],
         null,
@@ -13377,9 +13384,9 @@ final _data = <r.Reflection, r.ReflectorData>{
         134348806,
         407,
         const prefix48.TomReflector(),
-        32,
-        32,
-        32,
+        33,
+        33,
+        33,
         const <int>[],
         const [],
         null,
@@ -13494,9 +13501,9 @@ final _data = <r.Reflection, r.ReflectorData>{
         134348806,
         414,
         const prefix48.TomReflector(),
-        32,
-        32,
-        32,
+        33,
+        33,
+        33,
         const <int>[],
         const [],
         null,
@@ -14183,9 +14190,9 @@ final _data = <r.Reflection, r.ReflectorData>{
         134348806,
         488,
         const prefix48.TomReflector(),
-        32,
-        32,
-        32,
+        33,
+        33,
+        33,
         const <int>[],
         const [],
         null,
@@ -14196,9 +14203,9 @@ final _data = <r.Reflection, r.ReflectorData>{
         134348806,
         489,
         const prefix48.TomReflector(),
-        32,
-        32,
-        32,
+        33,
+        33,
+        33,
         const <int>[],
         const [],
         null,
@@ -15388,815 +15395,9 @@ final _data = <r.Reflection, r.ReflectorData>{
         null
       ),
       r.ParameterMirrorImpl(
-        r'token',
-        134348806,
-        647,
-        const prefix48.TomReflector(),
-        14,
-        14,
-        14,
-        const <int>[],
-        const [],
-        null,
-        null
-      ),
-      r.ParameterMirrorImpl(
-        r'signingConfiguration',
-        67252230,
-        647,
-        const prefix48.TomReflector(),
-        -1,
-        222,
-        222,
-        const <int>[],
-        const [],
-        null,
-        #signingConfiguration
-      ),
-      r.ParameterMirrorImpl(
-        r'decrypt',
-        134364166,
-        647,
-        const prefix48.TomReflector(),
-        15,
-        15,
-        15,
-        const <int>[],
-        const [],
-        true,
-        #decrypt
-      ),
-      r.ParameterMirrorImpl(
-        r'value',
-        134348870,
-        642,
-        const prefix48.TomReflector(),
-        -1,
-        45,
-        45,
-        const <int>[],
-        const [],
-        null,
-        null
-      ),
-      r.ParameterMirrorImpl(
-        r'value',
-        134348870,
-        643,
-        const prefix48.TomReflector(),
-        -1,
-        46,
-        46,
-        const <int>[],
-        const [],
-        null,
-        null
-      ),
-      r.ParameterMirrorImpl(
-        r'value',
-        134348870,
-        644,
-        const prefix48.TomReflector(),
-        14,
-        14,
-        14,
-        const <int>[],
-        const [],
-        null,
-        null
-      ),
-      r.ParameterMirrorImpl(
-        r'value',
-        84017222,
-        645,
-        const prefix48.TomReflector(),
-        11,
-        47,
-        11,
-        null,
-        const [],
-        null,
-        null
-      ),
-      r.ParameterMirrorImpl(
-        r'value',
-        134348870,
-        646,
-        const prefix48.TomReflector(),
-        15,
-        15,
-        15,
-        const <int>[],
-        const [],
-        null,
-        null
-      ),
-      r.ParameterMirrorImpl(
-        r'attributes',
-        151126022,
-        648,
-        const prefix48.TomReflector(),
-        11,
-        111,
-        11,
-        const <int>[14, 8],
-        const [],
-        null,
-        null
-      ),
-      r.ParameterMirrorImpl(
-        r'cli',
-        67252230,
-        690,
-        const prefix48.TomReflector(),
-        -1,
-        223,
-        223,
-        const <int>[],
-        const [],
-        null,
-        #cli
-      ),
-      r.ParameterMirrorImpl(
-        r'aci',
-        67252230,
-        690,
-        const prefix48.TomReflector(),
-        -1,
-        224,
-        224,
-        const <int>[],
-        const [],
-        null,
-        #aci
-      ),
-      r.ParameterMirrorImpl(
-        r'user',
-        67252230,
-        690,
-        const prefix48.TomReflector(),
-        -1,
-        225,
-        225,
-        const <int>[],
-        const [],
-        null,
-        #user
-      ),
-      r.ParameterMirrorImpl(
-        r'authenticated',
-        134363142,
-        690,
-        const prefix48.TomReflector(),
-        15,
-        15,
-        15,
-        const <int>[],
-        const [],
-        false,
-        #authenticated
-      ),
-      r.ParameterMirrorImpl(
-        r'requires2FA',
-        134363142,
-        690,
-        const prefix48.TomReflector(),
-        15,
-        15,
-        15,
-        const <int>[],
-        const [],
-        false,
-        #requires2FA
-      ),
-      r.ParameterMirrorImpl(
-        r'twoFactorType',
-        67252230,
-        690,
-        const prefix48.TomReflector(),
-        14,
-        14,
-        14,
-        const <int>[],
-        const [],
-        null,
-        #twoFactorType
-      ),
-      r.ParameterMirrorImpl(
-        r'context',
-        151140358,
-        690,
-        const prefix48.TomReflector(),
-        11,
-        111,
-        11,
-        const <int>[14, 8],
-        const [],
-        const {},
-        #context
-      ),
-      r.ParameterMirrorImpl(
-        r'tenant',
-        67253254,
-        690,
-        const prefix48.TomReflector(),
-        14,
-        14,
-        14,
-        const <int>[],
-        const [],
-        null,
-        #tenant
-      ),
-      r.ParameterMirrorImpl(
-        r'organization',
-        67253254,
-        690,
-        const prefix48.TomReflector(),
-        14,
-        14,
-        14,
-        const <int>[],
-        const [],
-        null,
-        #organization
-      ),
-      r.ParameterMirrorImpl(
-        r'application',
-        67253254,
-        690,
-        const prefix48.TomReflector(),
-        14,
-        14,
-        14,
-        const <int>[],
-        const [],
-        null,
-        #application
-      ),
-      r.ParameterMirrorImpl(
-        r'process',
-        67253254,
-        690,
-        const prefix48.TomReflector(),
-        14,
-        14,
-        14,
-        const <int>[],
-        const [],
-        null,
-        #process
-      ),
-      r.ParameterMirrorImpl(
-        r'language',
-        67253254,
-        690,
-        const prefix48.TomReflector(),
-        14,
-        14,
-        14,
-        const <int>[],
-        const [],
-        null,
-        #language
-      ),
-      r.ParameterMirrorImpl(
-        r'country',
-        67253254,
-        690,
-        const prefix48.TomReflector(),
-        14,
-        14,
-        14,
-        const <int>[],
-        const [],
-        null,
-        #country
-      ),
-      r.ParameterMirrorImpl(
-        r'clientCountry',
-        67253254,
-        690,
-        const prefix48.TomReflector(),
-        14,
-        14,
-        14,
-        const <int>[],
-        const [],
-        null,
-        #clientCountry
-      ),
-      r.ParameterMirrorImpl(
-        r'clientLanguage',
-        67253254,
-        690,
-        const prefix48.TomReflector(),
-        14,
-        14,
-        14,
-        const <int>[],
-        const [],
-        null,
-        #clientLanguage
-      ),
-      r.ParameterMirrorImpl(
-        r'timezone',
-        67253254,
-        690,
-        const prefix48.TomReflector(),
-        14,
-        14,
-        14,
-        const <int>[],
-        const [],
-        null,
-        #timezone
-      ),
-      r.ParameterMirrorImpl(
-        r'clientTimezone',
-        67253254,
-        690,
-        const prefix48.TomReflector(),
-        14,
-        14,
-        14,
-        const <int>[],
-        const [],
-        null,
-        #clientTimezone
-      ),
-      r.ParameterMirrorImpl(
-        r'organizationId',
-        134364166,
-        690,
-        const prefix48.TomReflector(),
-        16,
-        16,
-        16,
-        const <int>[],
-        const [],
-        -1,
-        #organizationId
-      ),
-      r.ParameterMirrorImpl(
-        r'applicationId',
-        134364166,
-        690,
-        const prefix48.TomReflector(),
-        16,
-        16,
-        16,
-        const <int>[],
-        const [],
-        -1,
-        #applicationId
-      ),
-      r.ParameterMirrorImpl(
-        r'processId',
-        134364166,
-        690,
-        const prefix48.TomReflector(),
-        16,
-        16,
-        16,
-        const <int>[],
-        const [],
-        -1,
-        #processId
-      ),
-      r.ParameterMirrorImpl(
-        r'clientId',
-        134364166,
-        690,
-        const prefix48.TomReflector(),
-        16,
-        16,
-        16,
-        const <int>[],
-        const [],
-        -1,
-        #clientId
-      ),
-      r.ParameterMirrorImpl(
-        r'value',
-        67240006,
-        674,
-        const prefix48.TomReflector(),
-        14,
-        14,
-        14,
-        const <int>[],
-        const [],
-        null,
-        null
-      ),
-      r.ParameterMirrorImpl(
-        r'value',
-        67240006,
-        675,
-        const prefix48.TomReflector(),
-        14,
-        14,
-        14,
-        const <int>[],
-        const [],
-        null,
-        null
-      ),
-      r.ParameterMirrorImpl(
-        r'value',
-        67240006,
-        676,
-        const prefix48.TomReflector(),
-        14,
-        14,
-        14,
-        const <int>[],
-        const [],
-        null,
-        null
-      ),
-      r.ParameterMirrorImpl(
-        r'value',
-        67240006,
-        677,
-        const prefix48.TomReflector(),
-        14,
-        14,
-        14,
-        const <int>[],
-        const [],
-        null,
-        null
-      ),
-      r.ParameterMirrorImpl(
-        r'value',
-        134348870,
-        678,
-        const prefix48.TomReflector(),
-        16,
-        16,
-        16,
-        const <int>[],
-        const [],
-        null,
-        null
-      ),
-      r.ParameterMirrorImpl(
-        r'value',
-        134348870,
-        679,
-        const prefix48.TomReflector(),
-        16,
-        16,
-        16,
-        const <int>[],
-        const [],
-        null,
-        null
-      ),
-      r.ParameterMirrorImpl(
-        r'value',
-        134348870,
-        680,
-        const prefix48.TomReflector(),
-        16,
-        16,
-        16,
-        const <int>[],
-        const [],
-        null,
-        null
-      ),
-      r.ParameterMirrorImpl(
-        r'value',
-        134348870,
-        681,
-        const prefix48.TomReflector(),
-        16,
-        16,
-        16,
-        const <int>[],
-        const [],
-        null,
-        null
-      ),
-      r.ParameterMirrorImpl(
-        r'value',
-        67240006,
-        682,
-        const prefix48.TomReflector(),
-        14,
-        14,
-        14,
-        const <int>[],
-        const [],
-        null,
-        null
-      ),
-      r.ParameterMirrorImpl(
-        r'value',
-        67240006,
-        683,
-        const prefix48.TomReflector(),
-        14,
-        14,
-        14,
-        const <int>[],
-        const [],
-        null,
-        null
-      ),
-      r.ParameterMirrorImpl(
-        r'value',
-        67240006,
-        684,
-        const prefix48.TomReflector(),
-        14,
-        14,
-        14,
-        const <int>[],
-        const [],
-        null,
-        null
-      ),
-      r.ParameterMirrorImpl(
-        r'value',
-        67240006,
-        685,
-        const prefix48.TomReflector(),
-        14,
-        14,
-        14,
-        const <int>[],
-        const [],
-        null,
-        null
-      ),
-      r.ParameterMirrorImpl(
-        r'value',
-        67240006,
-        686,
-        const prefix48.TomReflector(),
-        14,
-        14,
-        14,
-        const <int>[],
-        const [],
-        null,
-        null
-      ),
-      r.ParameterMirrorImpl(
-        r'value',
-        67240006,
-        687,
-        const prefix48.TomReflector(),
-        14,
-        14,
-        14,
-        const <int>[],
-        const [],
-        null,
-        null
-      ),
-      r.ParameterMirrorImpl(
-        r'value',
-        134348870,
-        688,
-        const prefix48.TomReflector(),
-        -1,
-        48,
-        48,
-        const <int>[],
-        const [],
-        null,
-        null
-      ),
-      r.ParameterMirrorImpl(
-        r'value',
-        134348870,
-        689,
-        const prefix48.TomReflector(),
-        -1,
-        49,
-        49,
-        const <int>[],
-        const [],
-        null,
-        null
-      ),
-      r.ParameterMirrorImpl(
-        r'other',
-        134348806,
-        691,
-        const prefix48.TomReflector(),
-        32,
-        32,
-        32,
-        const <int>[],
-        const [],
-        null,
-        null
-      ),
-      r.ParameterMirrorImpl(
-        r'other',
-        134348806,
-        692,
-        const prefix48.TomReflector(),
-        32,
-        32,
-        32,
-        const <int>[],
-        const [],
-        null,
-        null
-      ),
-      r.ParameterMirrorImpl(
-        r'factor',
-        134348806,
-        693,
-        const prefix48.TomReflector(),
-        -1,
-        221,
-        221,
-        const <int>[],
-        const [],
-        null,
-        null
-      ),
-      r.ParameterMirrorImpl(
-        r'quotient',
-        134348806,
-        694,
-        const prefix48.TomReflector(),
-        16,
-        16,
-        16,
-        const <int>[],
-        const [],
-        null,
-        null
-      ),
-      r.ParameterMirrorImpl(
-        r'other',
-        134348806,
-        695,
-        const prefix48.TomReflector(),
-        32,
-        32,
-        32,
-        const <int>[],
-        const [],
-        null,
-        null
-      ),
-      r.ParameterMirrorImpl(
-        r'other',
-        134348806,
-        696,
-        const prefix48.TomReflector(),
-        32,
-        32,
-        32,
-        const <int>[],
-        const [],
-        null,
-        null
-      ),
-      r.ParameterMirrorImpl(
-        r'other',
-        134348806,
-        697,
-        const prefix48.TomReflector(),
-        32,
-        32,
-        32,
-        const <int>[],
-        const [],
-        null,
-        null
-      ),
-      r.ParameterMirrorImpl(
-        r'other',
-        134348806,
-        698,
-        const prefix48.TomReflector(),
-        32,
-        32,
-        32,
-        const <int>[],
-        const [],
-        null,
-        null
-      ),
-      r.ParameterMirrorImpl(
-        r'other',
-        134348806,
-        699,
-        const prefix48.TomReflector(),
-        8,
-        8,
-        8,
-        const <int>[],
-        const [],
-        null,
-        null
-      ),
-      r.ParameterMirrorImpl(
-        r'other',
-        134348806,
-        700,
-        const prefix48.TomReflector(),
-        32,
-        32,
-        32,
-        const <int>[],
-        const [],
-        null,
-        null
-      ),
-      r.ParameterMirrorImpl(
-        r'days',
-        134363142,
-        728,
-        const prefix48.TomReflector(),
-        16,
-        16,
-        16,
-        const <int>[],
-        const [],
-        null,
-        #days
-      ),
-      r.ParameterMirrorImpl(
-        r'hours',
-        134363142,
-        728,
-        const prefix48.TomReflector(),
-        16,
-        16,
-        16,
-        const <int>[],
-        const [],
-        null,
-        #hours
-      ),
-      r.ParameterMirrorImpl(
-        r'minutes',
-        134363142,
-        728,
-        const prefix48.TomReflector(),
-        16,
-        16,
-        16,
-        const <int>[],
-        const [],
-        null,
-        #minutes
-      ),
-      r.ParameterMirrorImpl(
-        r'seconds',
-        134363142,
-        728,
-        const prefix48.TomReflector(),
-        16,
-        16,
-        16,
-        const <int>[],
-        const [],
-        null,
-        #seconds
-      ),
-      r.ParameterMirrorImpl(
-        r'milliseconds',
-        134363142,
-        728,
-        const prefix48.TomReflector(),
-        16,
-        16,
-        16,
-        const <int>[],
-        const [],
-        null,
-        #milliseconds
-      ),
-      r.ParameterMirrorImpl(
-        r'microseconds',
-        134363142,
-        728,
-        const prefix48.TomReflector(),
-        16,
-        16,
-        16,
-        const <int>[],
-        const [],
-        null,
-        #microseconds
-      ),
-      r.ParameterMirrorImpl(
         r'headers',
         84029446,
-        729,
+        630,
         const prefix48.TomReflector(),
         11,
         44,
@@ -16209,657 +15410,7 @@ final _data = <r.Reflection, r.ReflectorData>{
       r.ParameterMirrorImpl(
         r'context',
         84029446,
-        729,
-        const prefix48.TomReflector(),
-        11,
-        44,
-        11,
-        const <int>[14, 8],
-        const [],
-        null,
-        #context
-      ),
-      r.ParameterMirrorImpl(
-        r'body',
-        67252230,
-        729,
-        const prefix48.TomReflector(),
-        8,
-        8,
-        8,
-        const <int>[],
-        const [],
-        null,
-        #body
-      ),
-      r.ParameterMirrorImpl(
-        r'body',
-        67239942,
-        733,
-        const prefix48.TomReflector(),
-        8,
-        8,
-        8,
-        const <int>[],
-        const [],
-        null,
-        null
-      ),
-      r.ParameterMirrorImpl(
-        r'headers',
-        84029446,
-        733,
-        const prefix48.TomReflector(),
-        11,
-        226,
-        11,
-        const <int>[14, 8],
-        const [],
-        null,
-        #headers
-      ),
-      r.ParameterMirrorImpl(
-        r'encoding',
-        67252230,
-        733,
-        const prefix48.TomReflector(),
-        -1,
-        118,
-        118,
-        const <int>[],
-        const [],
-        null,
-        #encoding
-      ),
-      r.ParameterMirrorImpl(
-        r'context',
-        84029446,
-        733,
-        const prefix48.TomReflector(),
-        11,
-        226,
-        11,
-        const <int>[14, 8],
-        const [],
-        null,
-        #context
-      ),
-      r.ParameterMirrorImpl(
-        r'location',
-        134348806,
-        734,
-        const prefix48.TomReflector(),
-        8,
-        8,
-        8,
-        const <int>[],
-        const [],
-        null,
-        null
-      ),
-      r.ParameterMirrorImpl(
-        r'body',
-        67252230,
-        734,
-        const prefix48.TomReflector(),
-        8,
-        8,
-        8,
-        const <int>[],
-        const [],
-        null,
-        #body
-      ),
-      r.ParameterMirrorImpl(
-        r'headers',
-        84029446,
-        734,
-        const prefix48.TomReflector(),
-        11,
-        226,
-        11,
-        const <int>[14, 8],
-        const [],
-        null,
-        #headers
-      ),
-      r.ParameterMirrorImpl(
-        r'encoding',
-        67252230,
-        734,
-        const prefix48.TomReflector(),
-        -1,
-        118,
-        118,
-        const <int>[],
-        const [],
-        null,
-        #encoding
-      ),
-      r.ParameterMirrorImpl(
-        r'context',
-        84029446,
-        734,
-        const prefix48.TomReflector(),
-        11,
-        226,
-        11,
-        const <int>[14, 8],
-        const [],
-        null,
-        #context
-      ),
-      r.ParameterMirrorImpl(
-        r'location',
-        134348806,
-        735,
-        const prefix48.TomReflector(),
-        8,
-        8,
-        8,
-        const <int>[],
-        const [],
-        null,
-        null
-      ),
-      r.ParameterMirrorImpl(
-        r'body',
-        67252230,
-        735,
-        const prefix48.TomReflector(),
-        8,
-        8,
-        8,
-        const <int>[],
-        const [],
-        null,
-        #body
-      ),
-      r.ParameterMirrorImpl(
-        r'headers',
-        84029446,
-        735,
-        const prefix48.TomReflector(),
-        11,
-        226,
-        11,
-        const <int>[14, 8],
-        const [],
-        null,
-        #headers
-      ),
-      r.ParameterMirrorImpl(
-        r'encoding',
-        67252230,
-        735,
-        const prefix48.TomReflector(),
-        -1,
-        118,
-        118,
-        const <int>[],
-        const [],
-        null,
-        #encoding
-      ),
-      r.ParameterMirrorImpl(
-        r'context',
-        84029446,
-        735,
-        const prefix48.TomReflector(),
-        11,
-        226,
-        11,
-        const <int>[14, 8],
-        const [],
-        null,
-        #context
-      ),
-      r.ParameterMirrorImpl(
-        r'location',
-        134348806,
-        736,
-        const prefix48.TomReflector(),
-        8,
-        8,
-        8,
-        const <int>[],
-        const [],
-        null,
-        null
-      ),
-      r.ParameterMirrorImpl(
-        r'body',
-        67252230,
-        736,
-        const prefix48.TomReflector(),
-        8,
-        8,
-        8,
-        const <int>[],
-        const [],
-        null,
-        #body
-      ),
-      r.ParameterMirrorImpl(
-        r'headers',
-        84029446,
-        736,
-        const prefix48.TomReflector(),
-        11,
-        226,
-        11,
-        const <int>[14, 8],
-        const [],
-        null,
-        #headers
-      ),
-      r.ParameterMirrorImpl(
-        r'encoding',
-        67252230,
-        736,
-        const prefix48.TomReflector(),
-        -1,
-        118,
-        118,
-        const <int>[],
-        const [],
-        null,
-        #encoding
-      ),
-      r.ParameterMirrorImpl(
-        r'context',
-        84029446,
-        736,
-        const prefix48.TomReflector(),
-        11,
-        226,
-        11,
-        const <int>[14, 8],
-        const [],
-        null,
-        #context
-      ),
-      r.ParameterMirrorImpl(
-        r'headers',
-        84029446,
-        737,
-        const prefix48.TomReflector(),
-        11,
-        226,
-        11,
-        const <int>[14, 8],
-        const [],
-        null,
-        #headers
-      ),
-      r.ParameterMirrorImpl(
-        r'context',
-        84029446,
-        737,
-        const prefix48.TomReflector(),
-        11,
-        226,
-        11,
-        const <int>[14, 8],
-        const [],
-        null,
-        #context
-      ),
-      r.ParameterMirrorImpl(
-        r'body',
-        67252230,
-        738,
-        const prefix48.TomReflector(),
-        8,
-        8,
-        8,
-        const <int>[],
-        const [],
-        null,
-        #body
-      ),
-      r.ParameterMirrorImpl(
-        r'headers',
-        84029446,
-        738,
-        const prefix48.TomReflector(),
-        11,
-        226,
-        11,
-        const <int>[14, 8],
-        const [],
-        null,
-        #headers
-      ),
-      r.ParameterMirrorImpl(
-        r'encoding',
-        67252230,
-        738,
-        const prefix48.TomReflector(),
-        -1,
-        118,
-        118,
-        const <int>[],
-        const [],
-        null,
-        #encoding
-      ),
-      r.ParameterMirrorImpl(
-        r'context',
-        84029446,
-        738,
-        const prefix48.TomReflector(),
-        11,
-        226,
-        11,
-        const <int>[14, 8],
-        const [],
-        null,
-        #context
-      ),
-      r.ParameterMirrorImpl(
-        r'body',
-        67239942,
-        739,
-        const prefix48.TomReflector(),
-        8,
-        8,
-        8,
-        const <int>[],
-        const [],
-        null,
-        null
-      ),
-      r.ParameterMirrorImpl(
-        r'headers',
-        84029446,
-        739,
-        const prefix48.TomReflector(),
-        11,
-        226,
-        11,
-        const <int>[14, 8],
-        const [],
-        null,
-        #headers
-      ),
-      r.ParameterMirrorImpl(
-        r'encoding',
-        67252230,
-        739,
-        const prefix48.TomReflector(),
-        -1,
-        118,
-        118,
-        const <int>[],
-        const [],
-        null,
-        #encoding
-      ),
-      r.ParameterMirrorImpl(
-        r'context',
-        84029446,
-        739,
-        const prefix48.TomReflector(),
-        11,
-        226,
-        11,
-        const <int>[14, 8],
-        const [],
-        null,
-        #context
-      ),
-      r.ParameterMirrorImpl(
-        r'body',
-        67239942,
-        740,
-        const prefix48.TomReflector(),
-        8,
-        8,
-        8,
-        const <int>[],
-        const [],
-        null,
-        null
-      ),
-      r.ParameterMirrorImpl(
-        r'headers',
-        84029446,
-        740,
-        const prefix48.TomReflector(),
-        11,
-        226,
-        11,
-        const <int>[14, 8],
-        const [],
-        null,
-        #headers
-      ),
-      r.ParameterMirrorImpl(
-        r'encoding',
-        67252230,
-        740,
-        const prefix48.TomReflector(),
-        -1,
-        118,
-        118,
-        const <int>[],
-        const [],
-        null,
-        #encoding
-      ),
-      r.ParameterMirrorImpl(
-        r'context',
-        84029446,
-        740,
-        const prefix48.TomReflector(),
-        11,
-        226,
-        11,
-        const <int>[14, 8],
-        const [],
-        null,
-        #context
-      ),
-      r.ParameterMirrorImpl(
-        r'body',
-        67239942,
-        741,
-        const prefix48.TomReflector(),
-        8,
-        8,
-        8,
-        const <int>[],
-        const [],
-        null,
-        null
-      ),
-      r.ParameterMirrorImpl(
-        r'headers',
-        84029446,
-        741,
-        const prefix48.TomReflector(),
-        11,
-        226,
-        11,
-        const <int>[14, 8],
-        const [],
-        null,
-        #headers
-      ),
-      r.ParameterMirrorImpl(
-        r'encoding',
-        67252230,
-        741,
-        const prefix48.TomReflector(),
-        -1,
-        118,
-        118,
-        const <int>[],
-        const [],
-        null,
-        #encoding
-      ),
-      r.ParameterMirrorImpl(
-        r'context',
-        84029446,
-        741,
-        const prefix48.TomReflector(),
-        11,
-        226,
-        11,
-        const <int>[14, 8],
-        const [],
-        null,
-        #context
-      ),
-      r.ParameterMirrorImpl(
-        r'body',
-        67252230,
-        742,
-        const prefix48.TomReflector(),
-        8,
-        8,
-        8,
-        const <int>[],
-        const [],
-        null,
-        #body
-      ),
-      r.ParameterMirrorImpl(
-        r'headers',
-        84029446,
-        742,
-        const prefix48.TomReflector(),
-        11,
-        226,
-        11,
-        const <int>[14, 8],
-        const [],
-        null,
-        #headers
-      ),
-      r.ParameterMirrorImpl(
-        r'encoding',
-        67252230,
-        742,
-        const prefix48.TomReflector(),
-        -1,
-        118,
-        118,
-        const <int>[],
-        const [],
-        null,
-        #encoding
-      ),
-      r.ParameterMirrorImpl(
-        r'context',
-        84029446,
-        742,
-        const prefix48.TomReflector(),
-        11,
-        226,
-        11,
-        const <int>[14, 8],
-        const [],
-        null,
-        #context
-      ),
-      r.ParameterMirrorImpl(
-        r'statusCode',
-        134349830,
-        743,
-        const prefix48.TomReflector(),
-        16,
-        16,
-        16,
-        const <int>[],
-        const [],
-        null,
-        null
-      ),
-      r.ParameterMirrorImpl(
-        r'body',
-        67252230,
-        743,
-        const prefix48.TomReflector(),
-        8,
-        8,
-        8,
-        const <int>[],
-        const [],
-        null,
-        #body
-      ),
-      r.ParameterMirrorImpl(
-        r'headers',
-        84029446,
-        743,
-        const prefix48.TomReflector(),
-        11,
-        226,
-        11,
-        const <int>[14, 8],
-        const [],
-        null,
-        #headers
-      ),
-      r.ParameterMirrorImpl(
-        r'encoding',
-        67252230,
-        743,
-        const prefix48.TomReflector(),
-        -1,
-        118,
-        118,
-        const <int>[],
-        const [],
-        null,
-        #encoding
-      ),
-      r.ParameterMirrorImpl(
-        r'context',
-        84029446,
-        743,
-        const prefix48.TomReflector(),
-        11,
-        226,
-        11,
-        const <int>[14, 8],
-        const [],
-        null,
-        #context
-      ),
-      r.ParameterMirrorImpl(
-        r'encoding',
-        67244038,
-        745,
-        const prefix48.TomReflector(),
-        -1,
-        118,
-        118,
-        const <int>[],
-        const [],
-        null,
-        null
-      ),
-      r.ParameterMirrorImpl(
-        r'headers',
-        84029446,
-        753,
-        const prefix48.TomReflector(),
-        11,
-        44,
-        11,
-        const <int>[14, 8],
-        const [],
-        null,
-        #headers
-      ),
-      r.ParameterMirrorImpl(
-        r'context',
-        84029446,
-        753,
+        630,
         const prefix48.TomReflector(),
         11,
         44,
@@ -16872,7 +15423,7 @@ final _data = <r.Reflection, r.ReflectorData>{
       r.ParameterMirrorImpl(
         r'path',
         67252230,
-        753,
+        630,
         const prefix48.TomReflector(),
         14,
         14,
@@ -16885,7 +15436,7 @@ final _data = <r.Reflection, r.ReflectorData>{
       r.ParameterMirrorImpl(
         r'body',
         67252230,
-        753,
+        630,
         const prefix48.TomReflector(),
         8,
         8,
@@ -16898,11 +15449,11 @@ final _data = <r.Reflection, r.ReflectorData>{
       r.ParameterMirrorImpl(
         r'callback',
         134217734,
-        754,
+        631,
         const prefix48.TomReflector(),
         -1,
-        227,
-        227,
+        222,
+        222,
         const <int>[],
         const [],
         null,
@@ -16911,7 +15462,7 @@ final _data = <r.Reflection, r.ReflectorData>{
       r.ParameterMirrorImpl(
         r'method',
         134348806,
-        762,
+        639,
         const prefix48.TomReflector(),
         14,
         14,
@@ -16924,11 +15475,11 @@ final _data = <r.Reflection, r.ReflectorData>{
       r.ParameterMirrorImpl(
         r'requestedUri',
         134348806,
-        762,
+        639,
         const prefix48.TomReflector(),
         -1,
-        51,
-        51,
+        45,
+        45,
         const <int>[],
         const [],
         null,
@@ -16937,7 +15488,7 @@ final _data = <r.Reflection, r.ReflectorData>{
       r.ParameterMirrorImpl(
         r'protocolVersion',
         67252230,
-        762,
+        639,
         const prefix48.TomReflector(),
         14,
         14,
@@ -16950,10 +15501,10 @@ final _data = <r.Reflection, r.ReflectorData>{
       r.ParameterMirrorImpl(
         r'headers',
         84029446,
-        762,
+        639,
         const prefix48.TomReflector(),
         11,
-        226,
+        223,
         11,
         const <int>[14, 8],
         const [],
@@ -16963,7 +15514,7 @@ final _data = <r.Reflection, r.ReflectorData>{
       r.ParameterMirrorImpl(
         r'handlerPath',
         67252230,
-        762,
+        639,
         const prefix48.TomReflector(),
         14,
         14,
@@ -16976,7 +15527,215 @@ final _data = <r.Reflection, r.ReflectorData>{
       r.ParameterMirrorImpl(
         r'url',
         67252230,
-        762,
+        639,
+        const prefix48.TomReflector(),
+        -1,
+        224,
+        224,
+        const <int>[],
+        const [],
+        null,
+        #url
+      ),
+      r.ParameterMirrorImpl(
+        r'body',
+        67252230,
+        639,
+        const prefix48.TomReflector(),
+        8,
+        8,
+        8,
+        const <int>[],
+        const [],
+        null,
+        #body
+      ),
+      r.ParameterMirrorImpl(
+        r'encoding',
+        67252230,
+        639,
+        const prefix48.TomReflector(),
+        -1,
+        116,
+        116,
+        const <int>[],
+        const [],
+        null,
+        #encoding
+      ),
+      r.ParameterMirrorImpl(
+        r'context',
+        84029446,
+        639,
+        const prefix48.TomReflector(),
+        11,
+        223,
+        11,
+        const <int>[14, 8],
+        const [],
+        null,
+        #context
+      ),
+      r.ParameterMirrorImpl(
+        r'onHijack',
+        67121158,
+        639,
+        const prefix48.TomReflector(),
+        -1,
+        225,
+        225,
+        const <int>[],
+        const [],
+        null,
+        #onHijack
+      ),
+      r.ParameterMirrorImpl(
+        r'encoding',
+        67244038,
+        641,
+        const prefix48.TomReflector(),
+        -1,
+        116,
+        116,
+        const <int>[],
+        const [],
+        null,
+        null
+      ),
+      r.ParameterMirrorImpl(
+        r'token',
+        134348806,
+        666,
+        const prefix48.TomReflector(),
+        14,
+        14,
+        14,
+        const <int>[],
+        const [],
+        null,
+        null
+      ),
+      r.ParameterMirrorImpl(
+        r'signingConfiguration',
+        67252230,
+        666,
+        const prefix48.TomReflector(),
+        -1,
+        226,
+        226,
+        const <int>[],
+        const [],
+        null,
+        #signingConfiguration
+      ),
+      r.ParameterMirrorImpl(
+        r'decrypt',
+        134364166,
+        666,
+        const prefix48.TomReflector(),
+        15,
+        15,
+        15,
+        const <int>[],
+        const [],
+        true,
+        #decrypt
+      ),
+      r.ParameterMirrorImpl(
+        r'value',
+        134348870,
+        661,
+        const prefix48.TomReflector(),
+        -1,
+        47,
+        47,
+        const <int>[],
+        const [],
+        null,
+        null
+      ),
+      r.ParameterMirrorImpl(
+        r'value',
+        134348870,
+        662,
+        const prefix48.TomReflector(),
+        -1,
+        48,
+        48,
+        const <int>[],
+        const [],
+        null,
+        null
+      ),
+      r.ParameterMirrorImpl(
+        r'value',
+        134348870,
+        663,
+        const prefix48.TomReflector(),
+        14,
+        14,
+        14,
+        const <int>[],
+        const [],
+        null,
+        null
+      ),
+      r.ParameterMirrorImpl(
+        r'value',
+        84017222,
+        664,
+        const prefix48.TomReflector(),
+        11,
+        49,
+        11,
+        null,
+        const [],
+        null,
+        null
+      ),
+      r.ParameterMirrorImpl(
+        r'value',
+        134348870,
+        665,
+        const prefix48.TomReflector(),
+        15,
+        15,
+        15,
+        const <int>[],
+        const [],
+        null,
+        null
+      ),
+      r.ParameterMirrorImpl(
+        r'attributes',
+        151126022,
+        667,
+        const prefix48.TomReflector(),
+        11,
+        111,
+        11,
+        const <int>[14, 8],
+        const [],
+        null,
+        null
+      ),
+      r.ParameterMirrorImpl(
+        r'cli',
+        67252230,
+        709,
+        const prefix48.TomReflector(),
+        -1,
+        227,
+        227,
+        const <int>[],
+        const [],
+        null,
+        #cli
+      ),
+      r.ParameterMirrorImpl(
+        r'aci',
+        67252230,
+        709,
         const prefix48.TomReflector(),
         -1,
         228,
@@ -16984,7 +15743,1255 @@ final _data = <r.Reflection, r.ReflectorData>{
         const <int>[],
         const [],
         null,
-        #url
+        #aci
+      ),
+      r.ParameterMirrorImpl(
+        r'user',
+        67252230,
+        709,
+        const prefix48.TomReflector(),
+        -1,
+        229,
+        229,
+        const <int>[],
+        const [],
+        null,
+        #user
+      ),
+      r.ParameterMirrorImpl(
+        r'authenticated',
+        134363142,
+        709,
+        const prefix48.TomReflector(),
+        15,
+        15,
+        15,
+        const <int>[],
+        const [],
+        false,
+        #authenticated
+      ),
+      r.ParameterMirrorImpl(
+        r'requires2FA',
+        134363142,
+        709,
+        const prefix48.TomReflector(),
+        15,
+        15,
+        15,
+        const <int>[],
+        const [],
+        false,
+        #requires2FA
+      ),
+      r.ParameterMirrorImpl(
+        r'twoFactorType',
+        67252230,
+        709,
+        const prefix48.TomReflector(),
+        14,
+        14,
+        14,
+        const <int>[],
+        const [],
+        null,
+        #twoFactorType
+      ),
+      r.ParameterMirrorImpl(
+        r'context',
+        151140358,
+        709,
+        const prefix48.TomReflector(),
+        11,
+        111,
+        11,
+        const <int>[14, 8],
+        const [],
+        const {},
+        #context
+      ),
+      r.ParameterMirrorImpl(
+        r'tenant',
+        67253254,
+        709,
+        const prefix48.TomReflector(),
+        14,
+        14,
+        14,
+        const <int>[],
+        const [],
+        null,
+        #tenant
+      ),
+      r.ParameterMirrorImpl(
+        r'organization',
+        67253254,
+        709,
+        const prefix48.TomReflector(),
+        14,
+        14,
+        14,
+        const <int>[],
+        const [],
+        null,
+        #organization
+      ),
+      r.ParameterMirrorImpl(
+        r'application',
+        67253254,
+        709,
+        const prefix48.TomReflector(),
+        14,
+        14,
+        14,
+        const <int>[],
+        const [],
+        null,
+        #application
+      ),
+      r.ParameterMirrorImpl(
+        r'process',
+        67253254,
+        709,
+        const prefix48.TomReflector(),
+        14,
+        14,
+        14,
+        const <int>[],
+        const [],
+        null,
+        #process
+      ),
+      r.ParameterMirrorImpl(
+        r'language',
+        67253254,
+        709,
+        const prefix48.TomReflector(),
+        14,
+        14,
+        14,
+        const <int>[],
+        const [],
+        null,
+        #language
+      ),
+      r.ParameterMirrorImpl(
+        r'country',
+        67253254,
+        709,
+        const prefix48.TomReflector(),
+        14,
+        14,
+        14,
+        const <int>[],
+        const [],
+        null,
+        #country
+      ),
+      r.ParameterMirrorImpl(
+        r'clientCountry',
+        67253254,
+        709,
+        const prefix48.TomReflector(),
+        14,
+        14,
+        14,
+        const <int>[],
+        const [],
+        null,
+        #clientCountry
+      ),
+      r.ParameterMirrorImpl(
+        r'clientLanguage',
+        67253254,
+        709,
+        const prefix48.TomReflector(),
+        14,
+        14,
+        14,
+        const <int>[],
+        const [],
+        null,
+        #clientLanguage
+      ),
+      r.ParameterMirrorImpl(
+        r'timezone',
+        67253254,
+        709,
+        const prefix48.TomReflector(),
+        14,
+        14,
+        14,
+        const <int>[],
+        const [],
+        null,
+        #timezone
+      ),
+      r.ParameterMirrorImpl(
+        r'clientTimezone',
+        67253254,
+        709,
+        const prefix48.TomReflector(),
+        14,
+        14,
+        14,
+        const <int>[],
+        const [],
+        null,
+        #clientTimezone
+      ),
+      r.ParameterMirrorImpl(
+        r'organizationId',
+        134364166,
+        709,
+        const prefix48.TomReflector(),
+        16,
+        16,
+        16,
+        const <int>[],
+        const [],
+        -1,
+        #organizationId
+      ),
+      r.ParameterMirrorImpl(
+        r'applicationId',
+        134364166,
+        709,
+        const prefix48.TomReflector(),
+        16,
+        16,
+        16,
+        const <int>[],
+        const [],
+        -1,
+        #applicationId
+      ),
+      r.ParameterMirrorImpl(
+        r'processId',
+        134364166,
+        709,
+        const prefix48.TomReflector(),
+        16,
+        16,
+        16,
+        const <int>[],
+        const [],
+        -1,
+        #processId
+      ),
+      r.ParameterMirrorImpl(
+        r'clientId',
+        134364166,
+        709,
+        const prefix48.TomReflector(),
+        16,
+        16,
+        16,
+        const <int>[],
+        const [],
+        -1,
+        #clientId
+      ),
+      r.ParameterMirrorImpl(
+        r'value',
+        67240006,
+        693,
+        const prefix48.TomReflector(),
+        14,
+        14,
+        14,
+        const <int>[],
+        const [],
+        null,
+        null
+      ),
+      r.ParameterMirrorImpl(
+        r'value',
+        67240006,
+        694,
+        const prefix48.TomReflector(),
+        14,
+        14,
+        14,
+        const <int>[],
+        const [],
+        null,
+        null
+      ),
+      r.ParameterMirrorImpl(
+        r'value',
+        67240006,
+        695,
+        const prefix48.TomReflector(),
+        14,
+        14,
+        14,
+        const <int>[],
+        const [],
+        null,
+        null
+      ),
+      r.ParameterMirrorImpl(
+        r'value',
+        67240006,
+        696,
+        const prefix48.TomReflector(),
+        14,
+        14,
+        14,
+        const <int>[],
+        const [],
+        null,
+        null
+      ),
+      r.ParameterMirrorImpl(
+        r'value',
+        134348870,
+        697,
+        const prefix48.TomReflector(),
+        16,
+        16,
+        16,
+        const <int>[],
+        const [],
+        null,
+        null
+      ),
+      r.ParameterMirrorImpl(
+        r'value',
+        134348870,
+        698,
+        const prefix48.TomReflector(),
+        16,
+        16,
+        16,
+        const <int>[],
+        const [],
+        null,
+        null
+      ),
+      r.ParameterMirrorImpl(
+        r'value',
+        134348870,
+        699,
+        const prefix48.TomReflector(),
+        16,
+        16,
+        16,
+        const <int>[],
+        const [],
+        null,
+        null
+      ),
+      r.ParameterMirrorImpl(
+        r'value',
+        134348870,
+        700,
+        const prefix48.TomReflector(),
+        16,
+        16,
+        16,
+        const <int>[],
+        const [],
+        null,
+        null
+      ),
+      r.ParameterMirrorImpl(
+        r'value',
+        67240006,
+        701,
+        const prefix48.TomReflector(),
+        14,
+        14,
+        14,
+        const <int>[],
+        const [],
+        null,
+        null
+      ),
+      r.ParameterMirrorImpl(
+        r'value',
+        67240006,
+        702,
+        const prefix48.TomReflector(),
+        14,
+        14,
+        14,
+        const <int>[],
+        const [],
+        null,
+        null
+      ),
+      r.ParameterMirrorImpl(
+        r'value',
+        67240006,
+        703,
+        const prefix48.TomReflector(),
+        14,
+        14,
+        14,
+        const <int>[],
+        const [],
+        null,
+        null
+      ),
+      r.ParameterMirrorImpl(
+        r'value',
+        67240006,
+        704,
+        const prefix48.TomReflector(),
+        14,
+        14,
+        14,
+        const <int>[],
+        const [],
+        null,
+        null
+      ),
+      r.ParameterMirrorImpl(
+        r'value',
+        67240006,
+        705,
+        const prefix48.TomReflector(),
+        14,
+        14,
+        14,
+        const <int>[],
+        const [],
+        null,
+        null
+      ),
+      r.ParameterMirrorImpl(
+        r'value',
+        67240006,
+        706,
+        const prefix48.TomReflector(),
+        14,
+        14,
+        14,
+        const <int>[],
+        const [],
+        null,
+        null
+      ),
+      r.ParameterMirrorImpl(
+        r'value',
+        134348870,
+        707,
+        const prefix48.TomReflector(),
+        -1,
+        50,
+        50,
+        const <int>[],
+        const [],
+        null,
+        null
+      ),
+      r.ParameterMirrorImpl(
+        r'value',
+        134348870,
+        708,
+        const prefix48.TomReflector(),
+        -1,
+        51,
+        51,
+        const <int>[],
+        const [],
+        null,
+        null
+      ),
+      r.ParameterMirrorImpl(
+        r'other',
+        134348806,
+        710,
+        const prefix48.TomReflector(),
+        33,
+        33,
+        33,
+        const <int>[],
+        const [],
+        null,
+        null
+      ),
+      r.ParameterMirrorImpl(
+        r'other',
+        134348806,
+        711,
+        const prefix48.TomReflector(),
+        33,
+        33,
+        33,
+        const <int>[],
+        const [],
+        null,
+        null
+      ),
+      r.ParameterMirrorImpl(
+        r'factor',
+        134348806,
+        712,
+        const prefix48.TomReflector(),
+        -1,
+        221,
+        221,
+        const <int>[],
+        const [],
+        null,
+        null
+      ),
+      r.ParameterMirrorImpl(
+        r'quotient',
+        134348806,
+        713,
+        const prefix48.TomReflector(),
+        16,
+        16,
+        16,
+        const <int>[],
+        const [],
+        null,
+        null
+      ),
+      r.ParameterMirrorImpl(
+        r'other',
+        134348806,
+        714,
+        const prefix48.TomReflector(),
+        33,
+        33,
+        33,
+        const <int>[],
+        const [],
+        null,
+        null
+      ),
+      r.ParameterMirrorImpl(
+        r'other',
+        134348806,
+        715,
+        const prefix48.TomReflector(),
+        33,
+        33,
+        33,
+        const <int>[],
+        const [],
+        null,
+        null
+      ),
+      r.ParameterMirrorImpl(
+        r'other',
+        134348806,
+        716,
+        const prefix48.TomReflector(),
+        33,
+        33,
+        33,
+        const <int>[],
+        const [],
+        null,
+        null
+      ),
+      r.ParameterMirrorImpl(
+        r'other',
+        134348806,
+        717,
+        const prefix48.TomReflector(),
+        33,
+        33,
+        33,
+        const <int>[],
+        const [],
+        null,
+        null
+      ),
+      r.ParameterMirrorImpl(
+        r'other',
+        134348806,
+        718,
+        const prefix48.TomReflector(),
+        8,
+        8,
+        8,
+        const <int>[],
+        const [],
+        null,
+        null
+      ),
+      r.ParameterMirrorImpl(
+        r'other',
+        134348806,
+        719,
+        const prefix48.TomReflector(),
+        33,
+        33,
+        33,
+        const <int>[],
+        const [],
+        null,
+        null
+      ),
+      r.ParameterMirrorImpl(
+        r'days',
+        134363142,
+        747,
+        const prefix48.TomReflector(),
+        16,
+        16,
+        16,
+        const <int>[],
+        const [],
+        null,
+        #days
+      ),
+      r.ParameterMirrorImpl(
+        r'hours',
+        134363142,
+        747,
+        const prefix48.TomReflector(),
+        16,
+        16,
+        16,
+        const <int>[],
+        const [],
+        null,
+        #hours
+      ),
+      r.ParameterMirrorImpl(
+        r'minutes',
+        134363142,
+        747,
+        const prefix48.TomReflector(),
+        16,
+        16,
+        16,
+        const <int>[],
+        const [],
+        null,
+        #minutes
+      ),
+      r.ParameterMirrorImpl(
+        r'seconds',
+        134363142,
+        747,
+        const prefix48.TomReflector(),
+        16,
+        16,
+        16,
+        const <int>[],
+        const [],
+        null,
+        #seconds
+      ),
+      r.ParameterMirrorImpl(
+        r'milliseconds',
+        134363142,
+        747,
+        const prefix48.TomReflector(),
+        16,
+        16,
+        16,
+        const <int>[],
+        const [],
+        null,
+        #milliseconds
+      ),
+      r.ParameterMirrorImpl(
+        r'microseconds',
+        134363142,
+        747,
+        const prefix48.TomReflector(),
+        16,
+        16,
+        16,
+        const <int>[],
+        const [],
+        null,
+        #microseconds
+      ),
+      r.ParameterMirrorImpl(
+        r'headers',
+        84029446,
+        748,
+        const prefix48.TomReflector(),
+        11,
+        44,
+        11,
+        const <int>[14, 8],
+        const [],
+        null,
+        #headers
+      ),
+      r.ParameterMirrorImpl(
+        r'context',
+        84029446,
+        748,
+        const prefix48.TomReflector(),
+        11,
+        44,
+        11,
+        const <int>[14, 8],
+        const [],
+        null,
+        #context
+      ),
+      r.ParameterMirrorImpl(
+        r'body',
+        67252230,
+        748,
+        const prefix48.TomReflector(),
+        8,
+        8,
+        8,
+        const <int>[],
+        const [],
+        null,
+        #body
+      ),
+      r.ParameterMirrorImpl(
+        r'body',
+        67239942,
+        752,
+        const prefix48.TomReflector(),
+        8,
+        8,
+        8,
+        const <int>[],
+        const [],
+        null,
+        null
+      ),
+      r.ParameterMirrorImpl(
+        r'headers',
+        84029446,
+        752,
+        const prefix48.TomReflector(),
+        11,
+        223,
+        11,
+        const <int>[14, 8],
+        const [],
+        null,
+        #headers
+      ),
+      r.ParameterMirrorImpl(
+        r'encoding',
+        67252230,
+        752,
+        const prefix48.TomReflector(),
+        -1,
+        116,
+        116,
+        const <int>[],
+        const [],
+        null,
+        #encoding
+      ),
+      r.ParameterMirrorImpl(
+        r'context',
+        84029446,
+        752,
+        const prefix48.TomReflector(),
+        11,
+        223,
+        11,
+        const <int>[14, 8],
+        const [],
+        null,
+        #context
+      ),
+      r.ParameterMirrorImpl(
+        r'location',
+        134348806,
+        753,
+        const prefix48.TomReflector(),
+        8,
+        8,
+        8,
+        const <int>[],
+        const [],
+        null,
+        null
+      ),
+      r.ParameterMirrorImpl(
+        r'body',
+        67252230,
+        753,
+        const prefix48.TomReflector(),
+        8,
+        8,
+        8,
+        const <int>[],
+        const [],
+        null,
+        #body
+      ),
+      r.ParameterMirrorImpl(
+        r'headers',
+        84029446,
+        753,
+        const prefix48.TomReflector(),
+        11,
+        223,
+        11,
+        const <int>[14, 8],
+        const [],
+        null,
+        #headers
+      ),
+      r.ParameterMirrorImpl(
+        r'encoding',
+        67252230,
+        753,
+        const prefix48.TomReflector(),
+        -1,
+        116,
+        116,
+        const <int>[],
+        const [],
+        null,
+        #encoding
+      ),
+      r.ParameterMirrorImpl(
+        r'context',
+        84029446,
+        753,
+        const prefix48.TomReflector(),
+        11,
+        223,
+        11,
+        const <int>[14, 8],
+        const [],
+        null,
+        #context
+      ),
+      r.ParameterMirrorImpl(
+        r'location',
+        134348806,
+        754,
+        const prefix48.TomReflector(),
+        8,
+        8,
+        8,
+        const <int>[],
+        const [],
+        null,
+        null
+      ),
+      r.ParameterMirrorImpl(
+        r'body',
+        67252230,
+        754,
+        const prefix48.TomReflector(),
+        8,
+        8,
+        8,
+        const <int>[],
+        const [],
+        null,
+        #body
+      ),
+      r.ParameterMirrorImpl(
+        r'headers',
+        84029446,
+        754,
+        const prefix48.TomReflector(),
+        11,
+        223,
+        11,
+        const <int>[14, 8],
+        const [],
+        null,
+        #headers
+      ),
+      r.ParameterMirrorImpl(
+        r'encoding',
+        67252230,
+        754,
+        const prefix48.TomReflector(),
+        -1,
+        116,
+        116,
+        const <int>[],
+        const [],
+        null,
+        #encoding
+      ),
+      r.ParameterMirrorImpl(
+        r'context',
+        84029446,
+        754,
+        const prefix48.TomReflector(),
+        11,
+        223,
+        11,
+        const <int>[14, 8],
+        const [],
+        null,
+        #context
+      ),
+      r.ParameterMirrorImpl(
+        r'location',
+        134348806,
+        755,
+        const prefix48.TomReflector(),
+        8,
+        8,
+        8,
+        const <int>[],
+        const [],
+        null,
+        null
+      ),
+      r.ParameterMirrorImpl(
+        r'body',
+        67252230,
+        755,
+        const prefix48.TomReflector(),
+        8,
+        8,
+        8,
+        const <int>[],
+        const [],
+        null,
+        #body
+      ),
+      r.ParameterMirrorImpl(
+        r'headers',
+        84029446,
+        755,
+        const prefix48.TomReflector(),
+        11,
+        223,
+        11,
+        const <int>[14, 8],
+        const [],
+        null,
+        #headers
+      ),
+      r.ParameterMirrorImpl(
+        r'encoding',
+        67252230,
+        755,
+        const prefix48.TomReflector(),
+        -1,
+        116,
+        116,
+        const <int>[],
+        const [],
+        null,
+        #encoding
+      ),
+      r.ParameterMirrorImpl(
+        r'context',
+        84029446,
+        755,
+        const prefix48.TomReflector(),
+        11,
+        223,
+        11,
+        const <int>[14, 8],
+        const [],
+        null,
+        #context
+      ),
+      r.ParameterMirrorImpl(
+        r'headers',
+        84029446,
+        756,
+        const prefix48.TomReflector(),
+        11,
+        223,
+        11,
+        const <int>[14, 8],
+        const [],
+        null,
+        #headers
+      ),
+      r.ParameterMirrorImpl(
+        r'context',
+        84029446,
+        756,
+        const prefix48.TomReflector(),
+        11,
+        223,
+        11,
+        const <int>[14, 8],
+        const [],
+        null,
+        #context
+      ),
+      r.ParameterMirrorImpl(
+        r'body',
+        67252230,
+        757,
+        const prefix48.TomReflector(),
+        8,
+        8,
+        8,
+        const <int>[],
+        const [],
+        null,
+        #body
+      ),
+      r.ParameterMirrorImpl(
+        r'headers',
+        84029446,
+        757,
+        const prefix48.TomReflector(),
+        11,
+        223,
+        11,
+        const <int>[14, 8],
+        const [],
+        null,
+        #headers
+      ),
+      r.ParameterMirrorImpl(
+        r'encoding',
+        67252230,
+        757,
+        const prefix48.TomReflector(),
+        -1,
+        116,
+        116,
+        const <int>[],
+        const [],
+        null,
+        #encoding
+      ),
+      r.ParameterMirrorImpl(
+        r'context',
+        84029446,
+        757,
+        const prefix48.TomReflector(),
+        11,
+        223,
+        11,
+        const <int>[14, 8],
+        const [],
+        null,
+        #context
+      ),
+      r.ParameterMirrorImpl(
+        r'body',
+        67239942,
+        758,
+        const prefix48.TomReflector(),
+        8,
+        8,
+        8,
+        const <int>[],
+        const [],
+        null,
+        null
+      ),
+      r.ParameterMirrorImpl(
+        r'headers',
+        84029446,
+        758,
+        const prefix48.TomReflector(),
+        11,
+        223,
+        11,
+        const <int>[14, 8],
+        const [],
+        null,
+        #headers
+      ),
+      r.ParameterMirrorImpl(
+        r'encoding',
+        67252230,
+        758,
+        const prefix48.TomReflector(),
+        -1,
+        116,
+        116,
+        const <int>[],
+        const [],
+        null,
+        #encoding
+      ),
+      r.ParameterMirrorImpl(
+        r'context',
+        84029446,
+        758,
+        const prefix48.TomReflector(),
+        11,
+        223,
+        11,
+        const <int>[14, 8],
+        const [],
+        null,
+        #context
+      ),
+      r.ParameterMirrorImpl(
+        r'body',
+        67239942,
+        759,
+        const prefix48.TomReflector(),
+        8,
+        8,
+        8,
+        const <int>[],
+        const [],
+        null,
+        null
+      ),
+      r.ParameterMirrorImpl(
+        r'headers',
+        84029446,
+        759,
+        const prefix48.TomReflector(),
+        11,
+        223,
+        11,
+        const <int>[14, 8],
+        const [],
+        null,
+        #headers
+      ),
+      r.ParameterMirrorImpl(
+        r'encoding',
+        67252230,
+        759,
+        const prefix48.TomReflector(),
+        -1,
+        116,
+        116,
+        const <int>[],
+        const [],
+        null,
+        #encoding
+      ),
+      r.ParameterMirrorImpl(
+        r'context',
+        84029446,
+        759,
+        const prefix48.TomReflector(),
+        11,
+        223,
+        11,
+        const <int>[14, 8],
+        const [],
+        null,
+        #context
+      ),
+      r.ParameterMirrorImpl(
+        r'body',
+        67239942,
+        760,
+        const prefix48.TomReflector(),
+        8,
+        8,
+        8,
+        const <int>[],
+        const [],
+        null,
+        null
+      ),
+      r.ParameterMirrorImpl(
+        r'headers',
+        84029446,
+        760,
+        const prefix48.TomReflector(),
+        11,
+        223,
+        11,
+        const <int>[14, 8],
+        const [],
+        null,
+        #headers
+      ),
+      r.ParameterMirrorImpl(
+        r'encoding',
+        67252230,
+        760,
+        const prefix48.TomReflector(),
+        -1,
+        116,
+        116,
+        const <int>[],
+        const [],
+        null,
+        #encoding
+      ),
+      r.ParameterMirrorImpl(
+        r'context',
+        84029446,
+        760,
+        const prefix48.TomReflector(),
+        11,
+        223,
+        11,
+        const <int>[14, 8],
+        const [],
+        null,
+        #context
+      ),
+      r.ParameterMirrorImpl(
+        r'body',
+        67252230,
+        761,
+        const prefix48.TomReflector(),
+        8,
+        8,
+        8,
+        const <int>[],
+        const [],
+        null,
+        #body
+      ),
+      r.ParameterMirrorImpl(
+        r'headers',
+        84029446,
+        761,
+        const prefix48.TomReflector(),
+        11,
+        223,
+        11,
+        const <int>[14, 8],
+        const [],
+        null,
+        #headers
+      ),
+      r.ParameterMirrorImpl(
+        r'encoding',
+        67252230,
+        761,
+        const prefix48.TomReflector(),
+        -1,
+        116,
+        116,
+        const <int>[],
+        const [],
+        null,
+        #encoding
+      ),
+      r.ParameterMirrorImpl(
+        r'context',
+        84029446,
+        761,
+        const prefix48.TomReflector(),
+        11,
+        223,
+        11,
+        const <int>[14, 8],
+        const [],
+        null,
+        #context
+      ),
+      r.ParameterMirrorImpl(
+        r'statusCode',
+        134349830,
+        762,
+        const prefix48.TomReflector(),
+        16,
+        16,
+        16,
+        const <int>[],
+        const [],
+        null,
+        null
       ),
       r.ParameterMirrorImpl(
         r'body',
@@ -17000,13 +17007,26 @@ final _data = <r.Reflection, r.ReflectorData>{
         #body
       ),
       r.ParameterMirrorImpl(
+        r'headers',
+        84029446,
+        762,
+        const prefix48.TomReflector(),
+        11,
+        223,
+        11,
+        const <int>[14, 8],
+        const [],
+        null,
+        #headers
+      ),
+      r.ParameterMirrorImpl(
         r'encoding',
         67252230,
         762,
         const prefix48.TomReflector(),
         -1,
-        118,
-        118,
+        116,
+        116,
         const <int>[],
         const [],
         null,
@@ -17018,25 +17038,12 @@ final _data = <r.Reflection, r.ReflectorData>{
         762,
         const prefix48.TomReflector(),
         11,
-        226,
+        223,
         11,
         const <int>[14, 8],
         const [],
         null,
         #context
-      ),
-      r.ParameterMirrorImpl(
-        r'onHijack',
-        67121158,
-        762,
-        const prefix48.TomReflector(),
-        -1,
-        229,
-        229,
-        const <int>[],
-        const [],
-        null,
-        #onHijack
       ),
       r.ParameterMirrorImpl(
         r'stackTraceString',
@@ -17628,9 +17635,9 @@ final _data = <r.Reflection, r.ReflectorData>{
         134348806,
         844,
         const prefix48.TomReflector(),
-        32,
-        32,
-        32,
+        33,
+        33,
+        33,
         const <int>[],
         const [],
         null,
@@ -17771,9 +17778,9 @@ final _data = <r.Reflection, r.ReflectorData>{
         134348806,
         859,
         const prefix48.TomReflector(),
-        32,
-        32,
-        32,
+        33,
+        33,
+        33,
         const <int>[],
         const [],
         null,
@@ -17850,28 +17857,28 @@ final _data = <r.Reflection, r.ReflectorData>{
       prefix3.Random,
       Iterator,
       prefix36.TomJobRun,
-      prefix118.TomClientJwtToken,
+      prefix26.Request,
+      prefix125.TomClientJwtToken,
       prefix50.TomPrincipal,
       Duration,
       prefix27.Response,
-      prefix26.Request,
       prefix42.TomWebAuthnUserVerification,
       prefix42.TomWebAuthnResidentKey,
       StackTrace,
       prefix25.IResultSet,
-      prefix119.ClassMirror,
+      prefix126.ClassMirror,
       prefix1.Stream,
       prefix1.FutureOr,
       const m.TypeValue<List<prefix49.TomAuthState>>().type,
       prefix36.TomJobRunState,
       const m.TypeValue<Map<String, Object?>>().type,
-      prefix118.TomJwtConfiguration,
+      Uri,
+      const m.TypeValue<Map<String, Object>>().type,
+      prefix125.TomJwtConfiguration,
       prefix24.JWT,
       const m.TypeValue<Map<String, dynamic>>().type,
       prefix50.TomAccessControlInformation,
       prefix50.TomClientLimitsInformation,
-      const m.TypeValue<Map<String, Object>>().type,
-      Uri,
       const m.TypeValue<List<prefix42.TomWebAuthnUserVerification>>().type,
       const m.TypeValue<List<prefix42.TomWebAuthnResidentKey>>().type,
       const r.FakeType(r'dart.core._StringStackTrace'),
@@ -17932,13 +17939,13 @@ final _data = <r.Reflection, r.ReflectorData>{
       const r.FakeType(r'dart.core.Iterator<E>'),
       const r.FakeType(r'dart.core.Iterator<E>'),
       const m.TypeValue<Map<String, Object?>>().type,
-      prefix24.Audience,
-      prefix50.TomUser,
       const m.TypeValue<prefix1.Stream<List<int>>>().type,
       const m.TypeValue<prefix1.Future<String>>().type,
       const m.TypeValue<Map<String, String>>().type,
       const m.TypeValue<Map<String, List<String>>>().type,
       prefix2.Encoding,
+      prefix24.Audience,
+      prefix50.TomUser,
       BigInt,
       const m.TypeValue<Iterator<prefix25.IResultSet>>().type,
       prefix25.ResultSetRow,
@@ -17952,13 +17959,13 @@ final _data = <r.Reflection, r.ReflectorData>{
       const r.FakeType(r'dart.core.Map<T, V>'),
       const r.FakeType(r'dart.core.Map<T, T>'),
       Function,
-      const m.TypeValue<prefix119.ClassMirror<dynamic>>().type,
-      const m.TypeValue<List<prefix119.ClassMirror<dynamic>>>().type,
-      prefix119.DeclarationMirror,
-      const m.TypeValue<Map<String, prefix119.DeclarationMirror>>().type,
-      prefix119.MethodMirror,
-      const m.TypeValue<Map<String, prefix119.MethodMirror>>().type,
-      const m.TypeValue<prefix119.ClassMirror<dynamic>>().type,
+      const m.TypeValue<prefix126.ClassMirror<dynamic>>().type,
+      const m.TypeValue<List<prefix126.ClassMirror<dynamic>>>().type,
+      prefix126.DeclarationMirror,
+      const m.TypeValue<Map<String, prefix126.DeclarationMirror>>().type,
+      prefix126.MethodMirror,
+      const m.TypeValue<Map<String, prefix126.MethodMirror>>().type,
+      const m.TypeValue<prefix126.ClassMirror<dynamic>>().type,
       const r.FakeType(r'tom_reflection.mirrors.ClassMirror<T>'),
       const r.FakeType(r'dart.async.Stream<T>'),
       const r.FakeType(r'dart.async.Stream<T>'),
@@ -18042,16 +18049,16 @@ final _data = <r.Reflection, r.ReflectorData>{
       const m.TypeValue<bool Function(dynamic)>().type,
       const m.TypeValue<Set<Object?>>().type,
       num,
-      prefix118.TomJwtConfiguration,
-      prefix50.TomClientLimitsInformation,
-      prefix50.TomAccessControlInformation,
-      prefix50.TomUser,
-      const m.TypeValue<Map<String, Object>>().type,
       const m.TypeValue<void Function(prefix28.StreamChannel<List<int>>)>().type,
+      const m.TypeValue<Map<String, Object>>().type,
       Uri,
       const m.TypeValue<void Function(
         void Function(prefix28.StreamChannel<List<int>>)
       )>().type,
+      prefix125.TomJwtConfiguration,
+      prefix50.TomClientLimitsInformation,
+      prefix50.TomAccessControlInformation,
+      prefix50.TomUser,
       const r.FakeType(r'dart.async.Stream<S>'),
       const m.TypeValue<void Function(dynamic)>().type,
       const m.TypeValue<void Function(dynamic)>().type,
@@ -18221,6 +18228,23 @@ final _data = <r.Reflection, r.ReflectorData>{
       r'priority': (dynamic instance) => instance.priority,
       r'checkpoint': (dynamic instance) => instance.checkpoint,
       r'isFinished': (dynamic instance) => instance.isFinished,
+      r'read': (dynamic instance) => instance.read,
+      r'readAsString': (dynamic instance) => instance.readAsString,
+      r'headers': (dynamic instance) => instance.headers,
+      r'headersAll': (dynamic instance) => instance.headersAll,
+      r'context': (dynamic instance) => instance.context,
+      r'contentLength': (dynamic instance) => instance.contentLength,
+      r'mimeType': (dynamic instance) => instance.mimeType,
+      r'encoding': (dynamic instance) => instance.encoding,
+      r'change': (dynamic instance) => instance.change,
+      r'hijack': (dynamic instance) => instance.hijack,
+      r'url': (dynamic instance) => instance.url,
+      r'method': (dynamic instance) => instance.method,
+      r'handlerPath': (dynamic instance) => instance.handlerPath,
+      r'protocolVersion': (dynamic instance) => instance.protocolVersion,
+      r'requestedUri': (dynamic instance) => instance.requestedUri,
+      r'canHijack': (dynamic instance) => instance.canHijack,
+      r'ifModifiedSince': (dynamic instance) => instance.ifModifiedSince,
       r'decrypt': (dynamic instance) => instance.decrypt,
       r'signingConfiguration': (dynamic instance) => instance.signingConfiguration,
       r'token': (dynamic instance) => instance.token,
@@ -18265,26 +18289,9 @@ final _data = <r.Reflection, r.ReflectorData>{
       r'inSeconds': (dynamic instance) => instance.inSeconds,
       r'inMilliseconds': (dynamic instance) => instance.inMilliseconds,
       r'isNegative': (dynamic instance) => instance.isNegative,
-      r'read': (dynamic instance) => instance.read,
-      r'readAsString': (dynamic instance) => instance.readAsString,
-      r'headers': (dynamic instance) => instance.headers,
-      r'headersAll': (dynamic instance) => instance.headersAll,
-      r'context': (dynamic instance) => instance.context,
-      r'contentLength': (dynamic instance) => instance.contentLength,
-      r'mimeType': (dynamic instance) => instance.mimeType,
-      r'encoding': (dynamic instance) => instance.encoding,
-      r'change': (dynamic instance) => instance.change,
       r'statusCode': (dynamic instance) => instance.statusCode,
       r'expires': (dynamic instance) => instance.expires,
       r'lastModified': (dynamic instance) => instance.lastModified,
-      r'hijack': (dynamic instance) => instance.hijack,
-      r'url': (dynamic instance) => instance.url,
-      r'method': (dynamic instance) => instance.method,
-      r'handlerPath': (dynamic instance) => instance.handlerPath,
-      r'protocolVersion': (dynamic instance) => instance.protocolVersion,
-      r'requestedUri': (dynamic instance) => instance.requestedUri,
-      r'canHijack': (dynamic instance) => instance.canHijack,
-      r'ifModifiedSince': (dynamic instance) => instance.ifModifiedSince,
       r'moveNext': (dynamic instance) => instance.moveNext,
       r'next': (dynamic instance) => instance.next,
       r'iterator': (dynamic instance) => instance.iterator,
@@ -18504,6 +18511,16 @@ final _data = <r.Reflection, r.ReflectorData>{
       ),
       r.LibraryMirrorImpl(
         r'',
+        Uri.parse('package:shelf/src/request.dart'),
+        const prefix48.TomReflector(),
+        const <int>[],
+        {},
+        {},
+        const [],
+        null
+      ),
+      r.LibraryMirrorImpl(
+        r'',
         Uri.parse('package:tom_crypto/src/jwt_token.dart'),
         const prefix48.TomReflector(),
         const <int>[],
@@ -18527,16 +18544,6 @@ final _data = <r.Reflection, r.ReflectorData>{
       r.LibraryMirrorImpl(
         r'',
         Uri.parse('package:shelf/src/response.dart'),
-        const prefix48.TomReflector(),
-        const <int>[],
-        {},
-        {},
-        const [],
-        null
-      ),
-      r.LibraryMirrorImpl(
-        r'',
-        Uri.parse('package:shelf/src/request.dart'),
         const prefix48.TomReflector(),
         const <int>[],
         {},
@@ -18577,7 +18584,7 @@ final _data = <r.Reflection, r.ReflectorData>{
     ],
     [],
     externalTypes: <Type>[
-      prefix74.TomBaseServerConfiguration, prefix8.CreateUserRequest,
+      prefix79.TomBaseServerConfiguration, prefix8.CreateUserRequest,
       prefix13.UserDto, prefix9.EntityIdRequest, prefix8.RoleDto,
       prefix8.GroupDto, prefix12.GrantMatrixDto, prefix8.AssignmentRequest,
       prefix13.LoginRequest, prefix13.SecondFactorRequest,

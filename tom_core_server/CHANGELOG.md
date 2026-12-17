@@ -1,3 +1,32 @@
+## 1.30.0
+
+### Added
+
+- **The server's identity key** (`authentication/server_identity.dart`):
+  `TomServerIdentity`, a signing key pair of the server's own that its
+  clients pin, made at the first start in a private file (mode 0600, through
+  libc's `chmod`), wrapped by a key-encryption key (any `tom_core_secrets`
+  kind, e.g. a KMS key), or supplied; never replaced when it cannot be read.
+  `present` signs a client's nonce with the server's nonce, its start and an
+  optional one-time key; `openSealed` opens a value sealed to that key once;
+  `rotate` replaces the key with a statement the old key signs, kept and
+  presented (the last eight). The algorithm is the kernel's
+  `TomServerIdentityAlgorithm` (`tom_core_pqc` installs the composite
+  ML-DSA-65 + Ed25519 key), so this package links no post-quantum code. The
+  Tom Secrets Manager's key files, proofs and sealed claims are read and
+  written byte for byte under its `TomServerIdentityFormat`.
+- `GET` / `POST /server-identity` (`TomServerIdentityService`): the key and its
+  words, and the proof; `404` without an identity.
+- The `serverIdentity` configuration key, applied by `TomServer.start`
+  (`configureServerIdentity`) after `fieldEncryption`.
+- `tomKeyEncryptionKeyFromSettings`: a key-encryption key from a
+  configuration entry, shared by `fieldEncryption.keys` and
+  `serverIdentity.keyEncryptionKey`.
+
+### Changed
+
+- Depends on `ffi` (the key file's `chmod`).
+
 ## 1.29.0
 
 ### Added
@@ -3896,7 +3925,6 @@
   and a second copy is a second thing to keep in step with the retry policy it
   feeds.
 
-
 - **`TomServerException` forwards the kernel's whole parameter list
   (tcopen161).** It accepted six of the kernel's nine and silently dropped
   `uuid`, `requestUuid` and `serverCallError`. All 27 exception types in the
@@ -5822,18 +5850,18 @@
   already need. Each now names where the coverage is, established by looking
   rather than assumed, and each answer was different:
 
-  * **endpoints** — `endpoints_pipeline_test.dart`, which builds a router over
+  - **endpoints** — `endpoints_pipeline_test.dart`, which builds a router over
     the reflected fixture and serves requests through it. The header's premise
     was half wrong: the split is generated reflection, *not* a socket. That
     suite binds no port and needs no database.
-  * **object persistence** — the sentence grammar has five dedicated
+  - **object persistence** — the sentence grammar has five dedicated
     connection-free suites (`query_sentence_is_in_test.dart` and its three
     siblings, plus `query_sentence_rejection_test.dart`), the repositories two
     (`crud_repository_exceptions_test.dart`,
     `crud_repository_delete_counts_test.dart`), and only the round trip needs a
     database. A scripted datasource is what makes the failure paths reachable at
     all — a real database will not produce a broken row set on request.
-  * **server** — nothing in this package calls `TomServer.start()`; no suite
+  - **server** — nothing in this package calls `TomServer.start()`; no suite
     binds a port. Its coverage is the *source-order* guard in
     `api_reference_coverage_test.dart` (the self-login must precede the bind, a
     window a passing integration run would not notice) and the sample scripts
@@ -6207,7 +6235,6 @@
   following the transcript met a gap where a step should be. It reports what it
   installed now.
 
-
 - **A migration that failed was recorded as failed and then treated as applied
   forever (tcincb133).** `applyMigration` writes the outcome row on both paths —
   `success = 0` when the script threw — and rethrows, so the run aborts. Nothing
@@ -6303,7 +6330,6 @@
   `_moduleReadmesPendingReconciliation` and `_modulesWithoutReadme` are gone
   with their `skip:` and their staleness meta-test.
 
-
 - **The API-coverage census lost every declaration after a `/*` written inside a
   dartdoc (tcincb130).** It built its idea of "not code" by deleting
   `/\*[\s\S]*?\*/`, so a line reading ``/// … `--`, `#` or `/*`.`` opened a
@@ -6336,7 +6362,6 @@
   `tom_core_flutter`'s `sourceWithoutComments` had the same defect, with two
   live `` `/preferences/*` `` dartdocs in reach of it. Its line filter now runs
   before its block-comment removal, which needs no scanner and closes both.
-
 
 - **Nothing could read a `DATE` or a `TIME` column, and what was written into
   one was the wrong day (tcincb127).** Three defects, each hidden by the next.
@@ -6380,7 +6405,6 @@
   into `2026-07-15 00:00:00.0`. `test/temporal_columns_db_test.dart` writes a
   row and reads that row back.
 
-
 - **Seven module guides had nowhere to record an edge, so they recorded none
   (tcincb126).** A guide with no `## Not Yet Implemented` section has nowhere
   legal to say what the module has not done — the placement rule requires the
@@ -6412,7 +6436,6 @@
 
   `_limitationsPendingSection` is gone with its `skip:` and its staleness
   meta-test.
-
 
 - **Ten module guides named neither the suite nor the example that verifies
   them; all twenty now do (tcincb125).** A guide is where a reader goes to find
@@ -6452,7 +6475,6 @@
   rewritten every time the package improves is one that gets weakened rather
   than understood.
 
-
 - **Two authentication entities were documented by their column names, which no
   caller can write (tcincb123).** `TomUserTwoFactorEnrolment` and
   `TomOAuthStateRow` each had a section that read as a complete account of the
@@ -6478,7 +6500,6 @@
 
   `_memberListsPendingReconciliation` is gone with its `skip:` and its staleness
   meta-test — the last quarantine on this check.
-
 
 - **The API index omitted 19 exported names, and three whole feature areas of
   `object_persistence` with them (tcincb122).** `api_summary_index.md` is the
@@ -6513,7 +6534,6 @@
 
   `_indexPendingReconciliation` is gone with both its `skip:`s and its staleness
   meta-test.
-
 
 - **The Source-list check reported four documented files as undocumented, and a
   quarantine held that reading open (tcincb121).** `api_reference_coverage_test`
@@ -6976,7 +6996,6 @@
   Nothing was relying on the leniency: the server suite and the
   `advanced_ops_server` suite are green without a change to either.
 
-
 - **`TomAuditEntry.toString()` threw `RangeError` on a hash shorter than eight
   characters (tcincb88).** It ended in `hash.substring(0, 8)`, so the one method
   whose job is to describe an object crashed instead — and crashed in exactly
@@ -7005,7 +7024,6 @@
   SMTP reply parser guards on `line.length < 4`, the XLSX sheet-name cap
   truncates first, and the AWS date stamp is cut from a string the signer
   formats itself.
-
 
 - **The readme quick-start guard timed compilation and called the result a
   hang; it now times the two separately
@@ -10945,11 +10963,11 @@
   fault, so the diagnosis points at the declaration that cannot be satisfied
   rather than at a generated call site:
 
-  | Key (under `endpoint_pipeline.bind_parameters.`) | Raised when |
-  | ------------------------------------------------ | ----------- |
-  | `unbindable_parameter` | A **required** parameter no strategy could supply. |
-  | `unbindable_optional_parameter` | An **optional** parameter was not bound but one *after* it was — omitting it would slide the later value into its slot. |
-  | `named_parameter_not_supported` | A **named** parameter was bound. Endpoint methods are invoked with positional arguments only, so appending it would have put it in the next positional parameter's slot — the same corruption arriving from the opposite direction, and previously silent. Declare it positionally instead. |
+| Key (under `endpoint_pipeline.bind_parameters.`) | Raised when |
+| --- | --- |
+| `unbindable_parameter` | A **required** parameter no strategy could supply. |
+| `unbindable_optional_parameter` | An **optional** parameter was not bound but one *after* it was — omitting it would slide the later value into its slot. |
+| `named_parameter_not_supported` | A **named** parameter was bound. Endpoint methods are invoked with positional arguments only, so appending it would have put it in the next positional parameter's slot — the same corruption arriving from the opposite direction, and previously silent. Declare it positionally instead. |
 
   A named parameter that is *not* bound remains simply absent and its default
   applies; it holds no positional slot, so it can shift nothing.

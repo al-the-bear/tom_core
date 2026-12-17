@@ -1,6 +1,6 @@
 # tom_core_kernel
 
-Published on pub.dev as [`tom_core_kernel` 1.19.0](https://pub.dev/packages/tom_core_kernel).
+Published on pub.dev as [`tom_core_kernel` 1.20.0](https://pub.dev/packages/tom_core_kernel).
 
 > **Attribution.** The Tom Framework is developed by Peter Nicolai Alexis Kyaw.
 > These packages are BSD-3-Clause licensed and published on pub.dev.
@@ -64,7 +64,7 @@ Add it from pub.dev:
 
 ```yaml
 dependencies:
-  tom_core_kernel: ^1.19.0
+  tom_core_kernel: ^1.20.0
 ```
 
 Then import the single barrel:
@@ -84,7 +84,7 @@ import 'package:tom_core_kernel/tom_core_kernel_io.dart';
 ```
 
 | Class | Contract in the barrel | What it adds |
-| ----- | ---------------------- | ------------ |
+| --- | --- | --- |
 | `TomFileJobStore` | `TomJobStore` | The scheduler's job queue mirrored to a JSON file, shared by processes |
 | `TomFileLeaseLock` | `TomLeaseLock` | Leases shared by processes through a directory |
 | `TomFileLogReplayStore` | `TomLogReplayStore` | The remote log output's replay buffer on a file |
@@ -114,7 +114,7 @@ require a `buildkit :reflectiongenerator` run to generate `*.reflection.dart`.
 ### Observable state (`observable`)
 
 | Type | Responsibility |
-| ---- | -------------- |
+| --- | --- |
 | `TomObject<T>` | Base observable holding a single typed value |
 | `TomString` / `TomInt` / `TomDouble` / `TomBool` | Typed scalar observables |
 | `TomClass` / `TomList` / `TomMap` | Observable composites |
@@ -122,7 +122,7 @@ require a `buildkit :reflectiongenerator` run to generate `*.reflection.dart`.
 ### Context & scope (`context`, `scope_ids`)
 
 | Type | Responsibility |
-| ---- | -------------- |
+| --- | --- |
 | `TomExecutionContext` | Ambient, zone-propagated execution context |
 | `TomContextEntry<T>` | A typed value carried on the context |
 | `TomTenantContext` / `TomTenantScopedCommand` / `TomTenantEvent` | The tenant — an isolation boundary, not an organization — carried in the zone, into a job's body and across an isolate hop |
@@ -134,7 +134,7 @@ require a `buildkit :reflectiongenerator` run to generate `*.reflection.dart`.
 ### Dependency injection (`beanlocator`)
 
 | Type | Responsibility |
-| ---- | -------------- |
+| --- | --- |
 | `TomComponent` | The discovery annotation, carrying the interface `Type` the annotated class registers under |
 | `TomBean<T>` | Typed handle that resolves its bean lazily, by type or by name |
 | `TomNoInterface` | The `Type` `@tomComponent` carries, for a bean registered under its own type |
@@ -147,7 +147,7 @@ handle declared so far so a missing binding fails at start-up.
 ### Security (`security`)
 
 | Type | Responsibility |
-| ---- | -------------- |
+| --- | --- |
 | `TomAuthorization` / `TomAuthState` | Authorization decisions and the four-state model |
 | `TomAccessControl` (+ `TomNoAccess`, `TomPublicAccess`, `TomAuthenticatedAccess`, `TomGuestAccess`) | Layered access-control rules |
 | `TomBearerAuthentication` | Bearer-token authentication |
@@ -159,7 +159,7 @@ handle declared so far so a missing binding fails at start-up.
 ### Runtime utilities
 
 | Module | Key types | What it does |
-| ------ | --------- | ------------ |
+| --- | --- | --- |
 | `logging` | isolate & remote log output/server, `TomJsonLogOutput`, `TomLogContext` | Structured logging across isolates and the wire; one JSON object per line with the trace, span and tenant read from the zone |
 | `isolate_pooling` | `TomWorker`, `TomWorkerPool`, `TomExecutor`, `TomCommand` | Worker-pool execution across isolates |
 | `metrics` | `TomMetricRegistry`, `TomCounter`, `TomGauge`, `TomHistogram`, `TomMetrics.registry`, `tomPrometheusText` | Per-isolate counters, gauges, histograms and observed gauges; one snapshot rendered as Prometheus text and read by the server's OTLP exporter |
@@ -207,7 +207,7 @@ sequence. That is the only example tree — each folder's
 so anything listed below is executed on every run.
 
 | Sample | Demonstrates |
-| ------ | ------------ |
+| --- | --- |
 | [`example/samples/observable/`](example/samples/observable/) | Observable scalars, composites, and observers |
 | [`example/samples/beanlocator/`](example/samples/beanlocator/) | Registering and locating beans |
 | [`example/samples/context/`](example/samples/context/) | Execution context & context entries, and the W3C trace context |
@@ -407,7 +407,7 @@ observable underpin the rest, security builds on both, and the runtime utilities
 are largely independent.
 
 | Type | Responsibility |
-| ---- | -------------- |
+| --- | --- |
 | `TomObject<T>` | Observable value, the unit of reactive state |
 | `TomScope` | Zone-propagated hierarchical scope identifier |
 | `TomExecutionContext` | Ambient context carried through a call tree |
@@ -461,7 +461,7 @@ the common dependency of the server and Flutter layers. See the
 
 ## Status
 
-- **Version:** 1.19.0
+- **Version:** 1.20.0
 - **Tests:** run with `testkit :test` or `dart test`. No count is given: a
   count is a claim nothing checks, and every added test would be a README edit
   nobody makes. The version above is checked, because a wrong one is the claim

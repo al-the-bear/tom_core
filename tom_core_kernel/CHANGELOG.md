@@ -1,3 +1,27 @@
+## 1.20.0
+
+### Added
+
+- **A server's identity, the client side** (`security/server_identity.dart`):
+  `TomServerIdentityTrust` checks the signed answer a server gives a client's
+  nonce (`TomServerIdentityProof`, `tomServerIdentityMessage`) and judges its
+  key against the pins — pinned, rotated (a key-change statement the pinned
+  key signed, `TomServerIdentityChange`), pinned when the compared words name
+  it or on first use, refused when it changed (`TomServerIdentityException`).
+  Pins in memory (`TomMemoryServerIdentityPins`) or in a file of the user's
+  alone (`TomServerIdentityPinFile`, `tom_core_kernel_io.dart`). A value is
+  sealed to the server's one-time key with `tomSealToServer` (AES-256-GCM
+  under HKDF-SHA-256 of the shared secret, bound to the exchange). The
+  algorithms are interfaces (`TomServerIdentityCrypto`,
+  `TomServerIdentityAlgorithm`, `TomServerIdentityAlgorithms.installed`),
+  implemented by `tom_core_pqc`; the labels a `TomServerIdentityFormat`,
+  under which the Tom Secrets Manager's proofs, pins and sealed claims read
+  byte for byte.
+
+### Changed
+
+- Depends on `tom_crypto` ^1.13.0 (the key words).
+
 ## 1.19.0
 
 ### Added
@@ -1015,6 +1039,7 @@ members became read-only or non-overridable, which is a compile break for
 anyone who was writing them.
 
 ### Changed
+
 - **The OAuth completion is `POST /oauth/complete` (tcopen104).** It was `GET
   /oauth/callback`, with a `urlParameterMapping` binding the provider's query
   parameters — a contract that reads as "the provider redirects a browser here",
@@ -1085,6 +1110,7 @@ anyone who was writing them.
   tests.
 
 ### Added
+
 - **The preferences contract declares a bulk delete (tcopen227).**
   `DELETE /preferences` — `tomUserPreferencesClearEndpointId`, and
   `TomUserPreferencesApiService.clearPreferences()` — deletes every preference
@@ -1320,7 +1346,6 @@ anyone who was writing them.
   `static` — none ever used `this` — which is what lets `flush` sit beside
   `clearReplayQueue` rather than requiring a cast of `tomLog.logOutput`.
 
-
 - **Two `http_connection` examples for the three things the module had none
   for (tcopen18).** Seven example files covered the client, the connection
   config, retry, API *declaration*, remote context and auth retry. Nothing
@@ -1376,6 +1401,7 @@ anyone who was writing them.
   settings key that binds no field of the configured driver.
 
 ### Fixed
+
 - **`setTokens` is all or nothing (tcopen77).** It stored the new tokens
   before deriving the principal, so a pair it could not read — a token with no
   payload, a claim Tom never writes — threw with the new tokens stored beside
@@ -1589,7 +1615,6 @@ anyone who was writing them.
   functions run while some other failure is being reported, and losing that
   report to complain about the machinery describing it is the trade this
   library already refuses elsewhere.
-
 
 - **A cycle in a tree is recognised instead of overflowing the stack
   (tcopen29).** A JSON document is a tree, but the Dart maps and lists these
@@ -1963,6 +1988,7 @@ anyone who was writing them.
   configuration.
 
 ### Changed
+
 - **The serialized zoned form ends at the zone name (tcopen92).** Nothing is
   appended after it, so a stored value, a map key or a URL built from one
   carries no invisible byte and two equal values compare equal as strings.
@@ -2184,7 +2210,6 @@ anyone who was writing them.
   Both sinks now construct the record directly, with named arguments. Callers
   constructing one themselves must name the arguments.
 
-
 - **`TomHttpClientAbstractFactory` is a real contract, and the extension point
   it documents now works (tcopen15).** It was a concrete class whose only
   constructor was private and whose `getClient()` threw `UnimplementedError`:
@@ -2270,7 +2295,6 @@ anyone who was writing them.
   `TomZoneValues` remains the container that is meant to be written from
   inside a zone; the two were never the same thing, and now do not look it.
 
-
 - **`getEntry<T>` reads a context entry by assignability, not by identity
   (tcopen7).** It compared `entry.type == T` — two `Type` objects for
   identity — so an entry declared `TomContextEntry<int>` was invisible to
@@ -2288,6 +2312,7 @@ anyone who was writing them.
   keep passing for a reason that is now stated correctly.
 
 ### Documentation
+
 - **The settings localization formats read as conventions (tcopen81).**
   `country`, `language`, `timezone` and the three `client…` fields documented
   ISO and IANA formats as if enforced, and nothing checked them. They are
@@ -2348,7 +2373,6 @@ anyone who was writing them.
   why there is no unbounded setting at all.
 
   No behaviour change; five tests pin the clamps through the real send path.
-
 
 - **The context collision rule is stated where each side of it lives
   (tcopen6).** Three operations merge two sets of entries and resolve a name
@@ -2445,7 +2469,6 @@ anyone who was writing them.
   alternative and was rejected: it never throws, so a caller who mutates it
   expecting the change to stick gets silence, which is today's failure with an
   extra allocation.
-
 
 - **Six module readmes presented incomplete Key-types tables as inventories;
   all sixteen now cover their module's full exported surface (tcincb26).**
@@ -2586,7 +2609,6 @@ anyone who was writing them.
   possible. All three exemptions go with the file, and
   `tool/check_doc_artifacts.py` drops from one baselined fault to zero.
 
-
 - **Every module document's Dependencies section is now one table, held to the
   module's imports (tcincb85).** Across the five packages these 57 sections came
   in four different table layouts and 51 were written as prose, which is why
@@ -2606,7 +2628,6 @@ anyone who was writing them.
   `For` is prose and is held only to being non-empty. Requiring every name in it
   to resolve was tried and rejected: these cells routinely name a type the
   dependency does not declare, which is the sentence worth writing.
-
 
 - **Conversion stays on the subclasses, and the documents now give the true
   reason (tcincb84).** Four places said a shared `convertToTz*` declaration is

@@ -14,6 +14,7 @@ import '../authentication/key_signed_requests.dart';
 import '../authentication/jwt_signing.dart';
 import '../authentication/password_peppers.dart';
 import '../authentication/request_authenticators.dart';
+import '../authentication/server_identity.dart';
 import '../authentication/server_self_login.dart';
 import '../authentication/session_cookie.dart';
 import '../little_things/server_exception.dart';
@@ -883,6 +884,7 @@ class TomServer {
     configureIdempotency();
     await configureFieldEncryption();
     configurePrivacy();
+    await configureServerIdentity();
     await configureTenancy();
     await migrateOnStart();
     await guardSchemaOnStart();
@@ -1275,6 +1277,26 @@ class TomServer {
     if (!provider.exists(TomFieldEncryption.configurationKey)) return;
     await TomFieldEncryption.configure(
       provider.get(TomFieldEncryption.configurationKey),
+    );
+  }
+
+  /// Applies the [TomServerIdentity.configurationKey] map of [config] (the
+  /// server configuration unless given) with [TomServerIdentity.configure]:
+  /// the server's identity key, read from its file (made at the first start)
+  /// or supplied, which its clients pin and `/server-identity` proves.
+  /// Called by [start] after [configureFieldEncryption], since the key may be
+  /// wrapped by a key-encryption key a provider package registered. An
+  /// identity the application installed stays; without the key the endpoint
+  /// answers `404`.
+  static Future<void> configureServerIdentity([
+    TomServerConfigResourceProvider? config,
+  ]) async {
+    if (TomServerIdentity.current != null) return;
+    final provider =
+        config ?? TomServerConfigResourceProvider.getServerConfig();
+    if (!provider.exists(TomServerIdentity.configurationKey)) return;
+    await TomServerIdentity.configure(
+      provider.get(TomServerIdentity.configurationKey),
     );
   }
 

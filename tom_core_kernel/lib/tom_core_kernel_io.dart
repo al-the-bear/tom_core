@@ -52,6 +52,9 @@ export 'src/tombase/scheduling/file_job_store.dart' show TomFileJobStore;
 
 export 'src/tombase/scheduling/file_lease_lock.dart' show TomFileLeaseLock;
 
+export 'src/tombase/security/server_identity_pin_file.dart'
+    show TomServerIdentityPinFile;
+
 export 'src/tombase/shutdown_cleanup/tom_shutdown_cleanup_io.dart'
     show
         TomShutdownCleanup,

@@ -50,6 +50,8 @@ export 'src/tomserver/authentication/key_challenge_sign_in.dart';
 export 'src/tomserver/authentication/key_challenge_sql.dart';
 export 'src/tomserver/authentication/key_signed_requests.dart';
 export 'src/tomserver/authentication/request_authenticators.dart';
+export 'src/tomserver/authentication/server_identity.dart';
+export 'src/tomserver/authentication/server_identity_endpoints.dart';
 export 'src/tomserver/authentication/oauth_authentication_service.dart';
 export 'src/tomserver/authentication/oauth_endpoints.dart';
 export 'src/tomserver/authentication/oauth_flow.dart';
