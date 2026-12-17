@@ -1,6 +1,6 @@
 name: tom_core_server
 description: Server library for the TOM framework.
-version: 1.23.0
+version: 1.24.0
 repository: https://github.com/al-the-bear/tom_core
 
 # Private keys published on purpose, which pub's secret scan would otherwise
@@ -70,7 +70,7 @@ dependencies:
   # The reflection segment imports tom_crypto's JWT library (the
   # configuration and token types the server's entities and endpoints name);
   # the kernel re-exports it.
-  tom_crypto: ^1.10.0
+  tom_crypto: ^1.11.0
   # Needed by the generated reflection output, and by
   # authentication/jwt_signing.dart, which imports it under a prefix. The names
   # this package's own code uses — SecretKey, JWT — are re-exported by

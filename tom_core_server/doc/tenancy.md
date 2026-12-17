@@ -935,6 +935,7 @@ built at start-up serves every tenant. A data source registered under no name
 | `tom_scheduler_node` | `TomSqlSchedulerNodes` | system | none — nodes serve every tenant |
 | `tom_audit_trail` | `TomSqlAuditSink` | system | a nullable `tenant` column on every entry: the tenant in context when it was recorded |
 | `tom_audit_question` | `TomSqlAuditQuestionStore` | system | an `owner` column |
+| `tom_merkle_leaf` | `TomSqlMerkleLogStore` | system | none — a log is the deployment's; an audit entry's leaf carries its record, tenant included |
 | `tom_blob`, `tom_blob_chunk` | `TomDatabaseBlobStore` | system | a `tenant` column on the manifest; `''` outside a tenant |
 | `tom_blob_ledger`, `tom_blob_content` | `TomSqlBlobLedger` | system | an `owner` column on each key, which a quota sums; contents are shared across owners |
 | `tom_delivery_report` | `TomSqlDeliveryReportStore` | system | a nullable `tenant` column |

@@ -1,6 +1,6 @@
 # tom_core_server
 
-Published on pub.dev as [`tom_core_server` 1.23.0](https://pub.dev/packages/tom_core_server).
+Published on pub.dev as [`tom_core_server` 1.24.0](https://pub.dev/packages/tom_core_server).
 
 > **Attribution.** The Tom Framework is developed by Peter Nicolai Alexis Kyaw.
 > These packages are BSD-3-Clause licensed and published on pub.dev.
@@ -101,7 +101,7 @@ Add it from pub.dev:
 
 ```yaml
 dependencies:
-  tom_core_server: ^1.23.0
+  tom_core_server: ^1.24.0
 ```
 
 Then import the single barrel — it re-exports `tom_core_kernel` (its
@@ -194,7 +194,7 @@ added.
 | `ratelimit` | `TomRateLimits`, `TomRateLimitRule`, `TomRateLimitScope`, `TomMemoryRateLimiter`, `TomSqlRateLimiter`, `tomRateLimitMiddleware`, `TomCidrRange`, `TomAddressFilters`, `TomAddressBlocks`, `TomSqlAddressBlockStore`, `tomAddressGuardMiddleware` | Request rate limits per signed-in user, per API key or per client address, as sliding-window counters kept per node or in a table every node shares; a request over a limit is answered `429` with `Retry-After`, an admitted one carries `RateLimit-*` headers. Before anything else, CIDR deny and allow lists refuse an address, and an address over an `address` rule is blocked — 24 hours, 48, a week, then twice the one before — in a store a restart does not empty. Nothing is limited, filtered or blocked until a deployment configures `rateLimits`; behind a proxy the client address is read from `X-Forwarded-For` only from a trusted proxy range |
 | `metrics` | `tomRequestMetricsMiddleware`, `tomMetricsEndpointMiddleware`, `TomOtlpHttpTransport`, `TomOtlpMetricsExporter` | The series every module records into the kernel's `TomMetrics.registry` — requests by method, route pattern and status, SQL statements and pool usage per data source (and per tenant pool), cache hits and misses, rate-limit refusals, and the scheduler's job lag, duration, outcomes and backlog — exposed as a Prometheus scrape at `/metrics`, answered before authentication with a bearer token of its own, and pushed cumulatively to an OTLP/HTTP collector, once more on shutdown. Both are off until `metricsEndpoint` / `otlpEndpoint` are configured |
 | `tracing` | `TomOtelTracer`, `TomUntracedClient`, `TomInMemorySpanExporter`, `TomTracingException` | The OpenTelemetry tracer behind the kernel's `TomTracing` seam: the server span of every request (`<METHOD> <route>`), and the spans of SQL statements (the statement as written, never a bound value), transactions, outgoing HTTP calls, job runs and the outbox's send and delivery, carried across services in `traceparent` and through the outbox in the message's headers, sampled parent-first and exported over OTLP/HTTP to the metrics' `otlpEndpoint`. Off until `tracing` is configured, and no span is made while it is off |
-| `audit` | `TomAuditTrail`, `TomAudited`, `TomAuditRecord`, `TomAuditSink`, `TomSqlAuditSink`, `TomAuditAnchor`, `TomAuditAnchorStore`, `TomAuditAnchorPublisher` | Attributable, tamper-evident trail written at the endpoint and repository chokepoints, stored in memory, in append-only files, or in a table whose write-once guarantee is the grant it is served with — and anchors, published outside the server, that turn a wholesale rewrite or a truncation from invisible into provable |
+| `audit` | `TomAuditTrail`, `TomAudited`, `TomAuditRecord`, `TomAuditSink`, `TomSqlAuditSink`, `TomAuditAnchor`, `TomAuditAnchorStore`, `TomAuditAnchorPublisher`, `TomKeyAuditAnchorSigner`, `TomMerkleLog`, `TomMerkleAuditSink` | Attributable, tamper-evident trail written at the endpoint and repository chokepoints, stored in memory, in append-only files, or in a table whose write-once guarantee is the grant it is served with — and anchors, published outside the server, that turn a wholesale rewrite or a truncation from invisible into provable, signed with RSA, Ed25519, ML-DSA-65 or composite keys; and an RFC 9162 Merkle log backing the trail, whose signed tree heads, inclusion proofs and consistency proofs (`/audit/log`) let a client prove a record is in the trail and that the trail was never rewritten |
 | `audit_reports` | `TomAuditReports`, `TomAuditView`, `TomAuditQuestion`, `TomSqlAuditQuestionStore`, `TomAuditReportsServer` | The reporting surface above the trail: a question asked across every writer and merged by time, saved by an auditor with a cron schedule, recipients and a format, and delivered when due as a CSV, XLSX or PDF export by email, each delivery recorded in the trail. Served to the `auditor` role as the kernel's `tomAuditReportsApi` under `/audit-reports` |
 | `privacy` | `TomPrivacy`, `TomDataSubject`, `TomPersonal`, `TomRetention`, `TomSubjectKeys`, `TomSqlSubjectKeyStore` | GDPR tooling over the application's own repositories: `@TomDataSubject` marks the column naming a person and what erasing them does to the row (delete, anonymize, unlink), `@TomPersonal` the columns holding their data, `@TomRetention` how long rows are kept; `erase` reaches every registered entity and is audited, `exportSubject` renders everything held about a person as CSV, XLSX or PDF, and a retention job deletes or anonymizes what is past its time. With subject keys installed, personal values in the audit trail are sealed per person, and erasing them shreds the key — the values become unreadable while the hash chain still verifies |
 | `messaging` | `TomMessage`, `TomMessageTransport`, `TomSmtpTransport`, `TomMessageOutbox`, `TomInbox`, `TomBusRelay` | Outbound messages: a channel-neutral shape, SMTP, and a durable outbox on the kernel's job scheduler; an idempotent receiver for consuming a broker's messages once; the bus relay, the transactional outbox for a `TomMessageBus` of `tom_core_message_bus` |
@@ -574,7 +574,7 @@ application that publishes or subscribes imports it itself. See the
 
 ## Status
 
-- **Version:** 1.23.0
+- **Version:** 1.24.0
 - **Tests:** run with `testkit :test` or `dart test`. Part of the suite is
   tagged `db` and skips unless a live database is reachable. The same suites
   run against both databases: `tool/run_db_tests.sh` brings up a throwaway

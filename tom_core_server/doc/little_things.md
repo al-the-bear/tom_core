@@ -534,7 +534,7 @@ calls `invalidateAfter` after every statement that changes data (`INSERT`,
 verbs, a rollback), and the transaction manager calls `invalidate` on every
 rollback. A lookup after a write reads the database again. A write to one of
 the framework's own bookkeeping tables (`bookkeepingTables`: the job queue and
-its locks, the blob store, the audit trail, the OAuth state and the device-key
+its locks, the blob store, the audit trail and its Merkle log, the OAuth state and the device-key
 challenges, the inbox and delivery reports,
 idempotency keys, sagas, keys, the export register, the sync change log, the
 tenant registry, service accounts and API keys, the rate limiter's counters,

@@ -38,6 +38,7 @@ library;
 
 import 'package:tom_core_kernel/tom_core_kernel.dart';
 
+import '../audit/merkle_log_sql.dart';
 import '../audit/sql_audit_sql.dart';
 import '../audit_reports/audit_question_sql.dart';
 import '../authentication/key_challenge_sql.dart';
@@ -102,6 +103,7 @@ List<TomFrameworkTable> frameworkOwnedTables({
   String blobContent = defaultBlobContentTable,
   String auditTrail = defaultAuditTrailTable,
   String auditQuestion = defaultAuditQuestionTable,
+  String merkleLeaf = defaultMerkleLeafTable,
   String oauthState = defaultOAuthStateTable,
   String keyChallenge = defaultKeyChallengeTable,
   String quorumProposal = defaultQuorumProposalTable,
@@ -135,6 +137,7 @@ List<TomFrameworkTable> frameworkOwnedTables({
   blobContentTable(blobContent),
   auditTrailTable(auditTrail),
   auditQuestionTable(auditQuestion),
+  merkleLeafTable(merkleLeaf),
   oauthStateTable(oauthState),
   keyChallengeTable(keyChallenge),
   quorumProposalTable(quorumProposal),

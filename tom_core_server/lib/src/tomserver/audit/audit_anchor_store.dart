@@ -390,7 +390,9 @@ class TomAuditAnchorPublisher implements TomClosable {
       );
     }
     final anchor = TomAuditAnchor.of(sink, writer: writer);
-    final published = signer == null ? anchor : anchor.signedWith(signer!);
+    final published = signer == null
+        ? anchor
+        : await anchor.signedWith(signer!);
     await store.append(published);
     _lastPublished = published;
     return published;

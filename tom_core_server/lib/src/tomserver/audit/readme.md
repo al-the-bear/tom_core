@@ -59,10 +59,26 @@ point in time, kept somewhere the trail's writer cannot reach.
 | Type | What it is |
 | ---- | ---------- |
 | `TomAuditAnchor` | One signed statement: the head hash, the sequence it was at, and when. |
-| `TomAuditAnchorSigner` · `TomAuditAnchorVerifier` | How one is signed and checked; `TomRsaAuditAnchorSigner` is the shipped pair. |
+| `TomAuditAnchorSigner` · `TomAuditAnchorVerifier` | How one is signed and checked, asynchronously; `TomRsaAuditAnchorSigner` and `TomKeyAuditAnchorSigner` (Ed25519, ML-DSA-65, the composite — any tom_crypto `TomSigner`, checked against `TomAuditAnchorKey`s) are the shipped pairs. |
 | `TomAuditAnchorStore` | Where anchors live — `TomMemoryAuditAnchorStore` and `TomFileAuditAnchorStore` ship, and no external store ever will: such a store's guarantee is in its configuration, not its code. `independentOfServer` is the deployment's assertion that the store is beyond this server's reach — declared, never verified, `false` by default — and `TomAuditAnchorPublisher.describe()` prints it. `TomAuditAnchorPublisher` writes anchors on a cadence. |
 | `TomAuditAnchorMonitor` | Reads the anchors back and reports what they say about the chain today, through `TomAuditAnchorCheck` / `TomAuditAnchorReport`. |
 | `verifyAuditChain` · `verifyAgainstAnchor` | The two verifications, kept separate because they answer different questions. |
+
+### The Merkle log — what a client can check without the trail
+
+An RFC 9162 Merkle log over the trail's entries lets a client prove that one
+record is in the trail and that the trail only grew, against tree heads the
+server signed, without reading the trail.
+
+| Type | What it is |
+| ---- | ---------- |
+| `TomMerkleLog` · `TomMerkleLeaf` | The log: append, tree heads, inclusion and consistency proofs, signed tree heads with any anchor signer. |
+| `TomMerkleLogStore` · `TomMemoryMerkleLogStore` · `TomFileMerkleLogStore` · `TomSqlMerkleLogStore` | Where the leaves live; the SQL store is the system table `tom_merkle_leaf` (`merkleLeafTable`, `defaultMerkleLeafTable`; rows `TomMerkleLeafHashRow`, `TomMerkleLeafRow`). |
+| `TomMerkleAuditSink` | A sink that appends every entry it stores to a log, keyed by the record id. |
+| `TomAuditLogService` · `TomAuditLogServer` | `/audit/log/head`, `/audit/log/consistency`, `/audit/log/entries/<index>`, `/audit/log/records/<id>`. |
+
+A client keeps the heads it verified in tom_crypto's `TomTreeHeadBook`, which
+raises `TomSplitViewException` for a rewritten log.
 
 ## Quick start
 

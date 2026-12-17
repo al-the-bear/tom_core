@@ -440,4 +440,7 @@ class _RejectingVerifier implements TomAuditAnchorVerifier {
 
   @override
   bool verify(TomAuditAnchor anchor) => false;
+
+  @override
+  bool verifyPayload(String keyId, String payload, String signature) => false;
 }

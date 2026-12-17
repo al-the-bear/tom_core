@@ -1541,7 +1541,7 @@ entry.
 The framework's tables — `tom_job_run`, `tom_lease`, `tom_scheduler_node`,
 `tom_job_pause`, `tom_job_run_archive`,
 `tom_blob`, `tom_blob_chunk`, `tom_blob_ledger`, `tom_blob_content`,
-`tom_audit_trail`, `tom_audit_question`, `tom_oauth_state`, `tom_key_challenge`,
+`tom_audit_trail`, `tom_merkle_leaf`, `tom_audit_question`, `tom_oauth_state`, `tom_key_challenge`,
 `tom_quorum_proposal`,
 `tom_service_account`, `tom_api_key`, `tom_rate_limit`,
 `tom_rate_limit_block`, `tom_scim_resource`, `tom_delivery_report`, `tom_message_suppression`,
@@ -2042,7 +2042,7 @@ here it cannot drift silently.
 | `meta` | package | `sql_migration_adaptor.dart` | `@protected` on the members an adaptor supplies or calls |
 | `path` | package | `db_migration.dart`, `schema_convergence.dart` | migration-file name parsing |
 | `tom_core_kernel` | package | 7 of 12 files | `tomReflector` (adaptor discovery, row mapping), `tomLog` |
-| [audit](audit.md) | module | `framework_convergence.dart` | `auditTrailTable`, `defaultAuditTrailTable` |
+| [audit](audit.md) | module | `framework_convergence.dart` | `auditTrailTable`, `defaultAuditTrailTable`, `defaultMerkleLeafTable`, `merkleLeafTable` |
 | [audit_reports](audit_reports.md) | module | `framework_convergence.dart` | `auditQuestionTable`, `defaultAuditQuestionTable` |
 | [authentication](authentication.md) | module | `framework_convergence.dart` | `defaultApiKeyTable`, `defaultOAuthStateTable`, `defaultScimResourceTable`, `defaultServiceAccountTable`, `apiKeyTable`, `oauthStateTable`, `scimResourceTable`, `serviceAccountTable` |
 | [authorization](authorization.md) | module | `framework_convergence.dart` | `defaultQuorumProposalTable`, `quorumProposalTable` |

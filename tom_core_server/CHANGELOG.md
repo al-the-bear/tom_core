@@ -1,3 +1,33 @@
+## 1.24.0
+
+### Added
+
+- **Anchors signed with Ed25519, ML-DSA-65 or composite keys**:
+  `TomKeyAuditAnchorSigner` signs with any tom_crypto `TomSigner`
+  (`TomEd25519Signer` built in; `tom_core_pqc`'s ML-DSA-65 and composite
+  signers), `TomKeyAuditAnchorVerifier` checks against published
+  `TomAuditAnchorKey`s through `TomSignatures`.
+- **A Merkle log (RFC 9162)**: `TomMerkleLog` over tom_crypto's
+  `TomMerkleTree` — append, tree heads, inclusion and consistency proofs for
+  every size, signed tree heads with any anchor signer
+  (`TomMerkleLog.verifyTreeHead`) — in memory (`TomMemoryMerkleLogStore`), a
+  file (`TomFileMerkleLogStore`) or the new system table `tom_merkle_leaf`
+  (`TomSqlMerkleLogStore`, `merkleLeafTable`, reference migration
+  `audit/.../[4]-create_tom_merkle_leaf.sql` in three forms).
+- **The audit trail backed by it**: `TomMerkleAuditSink` appends every entry
+  as a leaf keyed by its record id; the `/audit/log` endpoints
+  (`TomAuditLogService`) answer the signed head, a record's inclusion proof
+  (auditor) and the consistency between two heads, which a client checks with
+  tom_crypto's `TomTreeHeadBook`. Keys `audit.merkle.*`.
+
+### Changed
+
+- **Anchor signing and verification are asynchronous**:
+  `TomAuditAnchor.signedWith` and `verifyAgainstAnchor` answer futures;
+  `TomAuditAnchorSigner.sign` and `TomAuditAnchorVerifier.verify` are
+  `FutureOr`, and verifiers implement `verifyPayload`. The RSA pair is
+  unchanged otherwise. tom_crypto ^1.11.0.
+
 ## 1.23.0
 
 ### Added

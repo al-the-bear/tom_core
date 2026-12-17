@@ -864,7 +864,7 @@ void main() async {
         // The trail is internally perfect — this is the whole problem.
         expect((await sink.verify()).isValid, isTrue);
 
-        final result = verifyAgainstAnchor(
+        final result = await verifyAgainstAnchor(
           await sink.readAll(),
           anchor,
           writer: 'node-a',
@@ -896,7 +896,7 @@ void main() async {
         );
         expect((await sink.verify()).isValid, isTrue);
 
-        final result = verifyAgainstAnchor(
+        final result = await verifyAgainstAnchor(
           await sink.readAll(),
           (await store.latest('node-a'))!,
           writer: 'node-a',
@@ -924,7 +924,7 @@ void main() async {
         // The stored index is what makes this work: the surviving rows still
         // know they are entries 5..7, so the anchored position is inside the
         // retained window and reads clean instead of as a rewrite.
-        final result = verifyAgainstAnchor(
+        final result = await verifyAgainstAnchor(
           await sink.readAll(),
           (await store.latest('node-a'))!,
           writer: 'node-a',
@@ -949,7 +949,7 @@ void main() async {
           expect(second.entryCount, 4);
 
           final anchor = TomAuditAnchor.of(second, writer: 'node-a');
-          final result = verifyAgainstAnchor(
+          final result = await verifyAgainstAnchor(
             await second.readAll(),
             anchor,
             writer: 'node-a',

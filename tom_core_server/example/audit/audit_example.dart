@@ -416,7 +416,7 @@ Future<void> run() async {
     'a wholesale rewrite verifies perfectly, which the chain alone misses',
   );
 
-  final checked = verifyAgainstAnchor(forged, anchor, writer: 'node-a');
+  final checked = await verifyAgainstAnchor(forged, anchor, writer: 'node-a');
   print('    against the anchor       : ${checked.status.name}');
   check(
     checked.status == TomAuditAnchorStatus.diverged,
@@ -431,7 +431,7 @@ Future<void> run() async {
   // index it was written with, so what survives a sweep reads as a suffix of
   // the anchored chain rather than as a break in it.
   final suffix = sink.entries.skip(2).toList();
-  final retained = verifyAgainstAnchor(suffix, anchor, writer: 'node-a');
+  final retained = await verifyAgainstAnchor(suffix, anchor, writer: 'node-a');
   print('    retained suffix          : ${retained.status.name}');
   check(
     retained.isMatch && !retained.indicatesTampering,

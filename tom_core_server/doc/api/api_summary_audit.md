@@ -31,6 +31,9 @@ hash-chained by the sink, and optionally anchored outside the audited server.
   - [TomAuditAnchorVerifier](#tomauditanchorverifier)
   - [TomRsaAuditAnchorSigner](#tomrsaauditanchorsigner)
   - [TomRsaAuditAnchorVerifier](#tomrsaauditanchorverifier)
+  - [TomKeyAuditAnchorSigner](#tomkeyauditanchorsigner)
+  - [TomAuditAnchorKey](#tomauditanchorkey)
+  - [TomKeyAuditAnchorVerifier](#tomkeyauditanchorverifier)
   - [TomAuditAnchorStatus](#tomauditanchorstatus)
   - [TomAuditAnchorVerification](#tomauditanchorverification)
   - [TomAuditAnchorStore](#tomauditanchorstore)
@@ -50,6 +53,17 @@ hash-chained by the sink, and optionally anchored outside the audited server.
   - [TomAuditHeadRow](#tomauditheadrow)
   - [TomAuditSeqRow](#tomauditseqrow)
   - [TomAuditTriggerRow](#tomaudittriggerrow)
+  - [TomMerkleLeaf](#tommerkleleaf)
+  - [TomMerkleLogStore](#tommerklelogstore)
+  - [TomMemoryMerkleLogStore](#tommemorymerklelogstore)
+  - [TomFileMerkleLogStore](#tomfilemerklelogstore)
+  - [TomMerkleLog](#tommerklelog)
+  - [TomSqlMerkleLogStore](#tomsqlmerklelogstore)
+  - [TomMerkleLeafHashRow](#tommerkleleafhashrow)
+  - [TomMerkleLeafRow](#tommerkleleafrow)
+  - [TomMerkleAuditSink](#tommerkleauditsink)
+  - [TomAuditLogService](#tomauditlogservice)
+  - [TomAuditLogServer](#tomauditlogserver)
 - [Global Functions and Constants](#global-functions-and-constants)
 
 ## Overview
@@ -61,6 +75,10 @@ Source: `lib/src/tomserver/audit/audit_record.dart`,
 `lib/src/tomserver/audit/audit_anchor.dart`,
 `lib/src/tomserver/audit/audit_anchor_store.dart`,
 `lib/src/tomserver/audit/audit_anchor_monitor.dart`,
+`lib/src/tomserver/audit/merkle_log.dart`,
+`lib/src/tomserver/audit/merkle_log_sql.dart`,
+`lib/src/tomserver/audit/merkle_audit_sink.dart`,
+`lib/src/tomserver/audit/merkle_audit_endpoints.dart`,
 `lib/src/tomserver/audit/sql_audit_sink.dart`,
 `lib/src/tomserver/audit/sql_audit_sql.dart`.
 
@@ -125,7 +143,7 @@ stored `index`, tells a retention sweep apart from a rewrite.
 
 ## Class Hierarchy
 
-```
+```text
 TomServerException  (little_things)
     └── TomAuditException
 
@@ -159,10 +177,28 @@ TomClosable  (kernel)
     └── TomAuditAnchorPublisher
 
 TomAuditAnchorSigner  (abstract)
-    └── TomRsaAuditAnchorSigner
+    ├── TomRsaAuditAnchorSigner
+    └── TomKeyAuditAnchorSigner
 
 TomAuditAnchorVerifier  (abstract)
-    └── TomRsaAuditAnchorVerifier
+    ├── TomRsaAuditAnchorVerifier
+    └── TomKeyAuditAnchorVerifier
+
+TomAuditAnchorKey
+
+TomAuditSink  (abstract)
+    └── TomMerkleAuditSink
+
+TomMerkleLogStore  (abstract)
+    ├── TomMemoryMerkleLogStore
+    ├── TomFileMerkleLogStore
+    └── TomSqlMerkleLogStore
+
+TomMerkleLog
+TomMerkleLeaf
+
+TomAuditLogService  (abstract, @tomService)
+    └── TomAuditLogServer  (@tomComponent)
 
 TomAuditTrailRow
 TomAuditHeadRow
@@ -863,7 +899,7 @@ missing or of the wrong type.
 
 | Method | Signature | Description |
 | ------ | --------- | ----------- |
-| `signedWith` | `TomAuditAnchor signedWith(TomAuditAnchorSigner signer)` | This anchor with `signer`'s key id and signature attached. The key id is set *before* the payload is signed, so an anchor cannot be re-attributed without invalidating its own signature. |
+| `signedWith` | `Future<TomAuditAnchor> signedWith(TomAuditAnchorSigner signer)` | This anchor with `signer`'s key id and signature attached. The key id is set *before* the payload is signed, so an anchor cannot be re-attributed without invalidating its own signature. |
 | `toJson` | `Map<String, Object?> toJson()` | The anchor as a JSON map, including `keyId` and `signature`. |
 | `toJsonLine` | `String toJsonLine()` | The anchor as one line of JSON with no embedded newline. |
 | `toString` | `String toString()` | *(override)* Writer, position, head hash abbreviated to eight characters, timestamp, and whether it is signed. Same width as `TomAuditEntry.toString`, so the two read alike side by side, and same tolerance of a short or absent hash. |
@@ -886,7 +922,7 @@ file are all legitimate answers.
 
 | Method | Signature | Description |
 | ------ | --------- | ----------- |
-| `sign` | `String sign(String payload)` | Signs `payload`, returning the signature base64-encoded. |
+| `sign` | `FutureOr<String> sign(String payload)` | Signs `payload`, returning the signature base64-encoded — a future when the key or algorithm answers asynchronously. |
 
 ### TomAuditAnchorVerifier
 
@@ -898,7 +934,8 @@ Checks the signature on an anchor.
 
 | Method | Signature | Description |
 | ------ | --------- | ----------- |
-| `verify` | `bool verify(TomAuditAnchor anchor)` | Whether `anchor` carries a valid signature from a key this verifier knows. An unsigned anchor, or one signed by an unknown key, is `false`. **Implementations must not throw** — the input is an anchor that may have been tampered with, so malformed key ids and signatures are ordinary traffic. `verifyAgainstAnchor` enforces this at the seam, reporting a throw as `signatureInvalid` with the error in `detail`. |
+| `verify` | `FutureOr<bool> verify(TomAuditAnchor anchor)` | Whether `anchor` carries a valid signature from a key this verifier knows. An unsigned anchor, or one signed by an unknown key, is `false`. **Implementations must not throw** — the input is an anchor that may have been tampered with, so malformed key ids and signatures are ordinary traffic. `verifyAgainstAnchor` enforces this at the seam, reporting a throw as `signatureInvalid` with the error in `detail`. |
+| `verifyPayload` | `FutureOr<bool> verifyPayload(String keyId, String payload, String signature)` | Whether `signature` (base64) is a valid signature of `payload` by the key `keyId` — what `verify` checks for an anchor, and what `TomMerkleLog.verifyTreeHead` checks a signed tree head with. Must not throw. |
 
 ### TomRsaAuditAnchorSigner
 
@@ -955,6 +992,80 @@ const TomRsaAuditAnchorVerifier(Map<String, RSAPublicKey> publicKeys)
 | Method | Signature | Description |
 | ------ | --------- | ----------- |
 | `verify` | `bool verify(TomAuditAnchor anchor)` | *(override)* `false` for an unsigned anchor, an unknown key id, or any signature the cipher cannot make sense of — invalid base64, the wrong length, bytes that decode to nothing PKCS#1 recognises; otherwise the result of `rsaVerify` over `signedPayload`. Total by construction: every failure below is caught and answered `false`. |
+| `verifyPayload` | `bool verifyPayload(String keyId, String payload, String signature)` | *(override)* The same check over any payload. |
+
+### TomKeyAuditAnchorSigner
+
+Signs anchors with a tom_crypto `TomSigner`: Ed25519 (`TomEd25519Signer`),
+ML-DSA-65 or the composite ML-DSA-65 + Ed25519 (package `tom_core_pqc`'s
+`TomMlDsa65Signer`, `TomMlDsa65Ed25519Signer`). The signature is the signer's
+over the UTF-8 payload, base64-encoded.
+
+- **Implements:** `TomAuditAnchorSigner`
+
+#### Constructors
+
+```dart
+const TomKeyAuditAnchorSigner(TomSigner signer, {required String keyId})
+```
+
+#### Properties
+
+| Property | Type | Description |
+| -------- | ---- | ----------- |
+| `signer` | `TomSigner` | The key that signs (final). |
+| `keyId` | `String` | *(override)* The id anchors signed by this key are published under (final). |
+| `publicKey` | `TomAuditAnchorKey` | *(getter)* The public half, as `TomKeyAuditAnchorVerifier` holds it. |
+
+#### Methods
+
+| Method | Signature | Description |
+| ------ | --------- | ----------- |
+| `sign` | `Future<String> sign(String payload)` | *(override)* Base64 of the signer's signature over the UTF-8 payload. |
+
+### TomAuditAnchorKey
+
+A published anchor key: its `TomSignatures` algorithm and raw public key.
+
+#### Constructors
+
+```dart
+const TomAuditAnchorKey({required String algorithm, required Uint8List publicKey})
+```
+
+#### Properties
+
+| Property | Type | Description |
+| -------- | ---- | ----------- |
+| `algorithm` | `String` | The algorithm's registered name: `ed25519`, `ml-dsa-65`, `ml-dsa-65-ed25519` (final). |
+| `publicKey` | `Uint8List` | The raw public key (final). |
+
+### TomKeyAuditAnchorVerifier
+
+Verifies the anchor signatures of `TomKeyAuditAnchorSigner`s through
+tom_crypto's `TomSignatures`, against published keys by key id. An algorithm
+no one registered verifies nothing.
+
+- **Implements:** `TomAuditAnchorVerifier`
+
+#### Constructors
+
+```dart
+const TomKeyAuditAnchorVerifier(Map<String, TomAuditAnchorKey> keys)
+```
+
+#### Properties
+
+| Property | Type | Description |
+| -------- | ---- | ----------- |
+| `keys` | `Map<String, TomAuditAnchorKey>` | The keys, by the `TomAuditAnchorSigner.keyId` that names them (final). |
+
+#### Methods
+
+| Method | Signature | Description |
+| ------ | --------- | ----------- |
+| `verify` | `Future<bool> verify(TomAuditAnchor anchor)` | *(override)* `false` for an unsigned anchor, an unknown key id, a signature that is not base64 or does not verify. |
+| `verifyPayload` | `Future<bool> verifyPayload(String keyId, String payload, String signature)` | *(override)* The same check over any payload. |
 
 ### TomAuditAnchorStatus
 
@@ -1499,6 +1610,225 @@ TomAuditTriggerRow()
 | `triggerName` | `String` | Column `trigger_name` — the trigger's name. |
 | `eventManipulation` | `String` | Column `event_manipulation` — the statement it intercepts: `INSERT`, `UPDATE` or `DELETE`. |
 
+### TomMerkleLeaf
+
+One leaf of a `TomMerkleLog`.
+
+#### Constructors
+
+```dart
+TomMerkleLeaf({required int index, required List<int> data, String? key})
+```
+
+#### Properties
+
+| Property | Type | Description |
+| -------- | ---- | ----------- |
+| `index` | `int` | Its position in the log, from 0 (final). |
+| `data` | `Uint8List` | The leaf's data, hashed as SHA-256 of 0x00 followed by it (final). |
+| `key` | `String?` | The lookup key, an audit record's id (final). |
+| `hash` | `Uint8List` | *(getter)* Its leaf hash. |
+
+### TomMerkleLogStore
+
+Where a log's leaves live. Positions are claimed, never overwritten: `append`
+writes leaf *n* only while the store holds exactly *n* leaves.
+
+#### Methods
+
+| Method | Signature | Description |
+| ------ | --------- | ----------- |
+| `leafHashes` | `Future<List<Uint8List>> leafHashes({int from = 0})` | The hashes of the leaves from `from` on, in order. |
+| `append` | `Future<bool> append(TomMerkleLeaf leaf)` | Stores `leaf` at its index; `false` when another writer took the position. |
+| `leaf` | `Future<TomMerkleLeaf?> leaf(int index)` | The leaf at `index`, or `null`. |
+| `indexOfKey` | `Future<int?> indexOfKey(String key)` | The index of the first leaf under `key`, or `null`. |
+
+### TomMemoryMerkleLogStore
+
+The leaves in this process.
+
+- **Implements:** `TomMerkleLogStore`
+
+#### Properties
+
+| Property | Type | Description |
+| -------- | ---- | ----------- |
+| `length` | `int` | *(getter)* How many leaves it holds. |
+
+### TomFileMerkleLogStore
+
+The leaves of one process in one file, a JSON line per leaf (`i`, `k`, `d`),
+appended and flushed. A last line a crash cut short is dropped on open; a line
+that is no leaf in order raises `audit.merkle.file_corrupt`.
+
+- **Implements:** `TomMerkleLogStore`
+
+#### Constructors
+
+```dart
+TomFileMerkleLogStore(File file)
+```
+
+#### Properties
+
+| Property | Type | Description |
+| -------- | ---- | ----------- |
+| `file` | `File` | The file (final). |
+
+### TomMerkleLog
+
+An append-only RFC 9162 Merkle log over a store. Leaf hashes are held in memory
+and read again from the store before every answer; appends of one log are
+serialized in the process, and a position another node took is retried at the
+next one.
+
+#### Constructors
+
+```dart
+TomMerkleLog({required String logId, TomMerkleLogStore? store, DateTime Function()? clock})
+```
+
+#### Properties
+
+| Property | Type | Description |
+| -------- | ---- | ----------- |
+| `logId` | `String` | The log's name in its tree heads (final). |
+| `store` | `TomMerkleLogStore` | Where the leaves live; in this process by default (final). |
+
+#### Methods
+
+| Method | Signature | Description |
+| ------ | --------- | ----------- |
+| `refresh` | `Future<void> refresh()` | Reads the leaves other writers appended. |
+| `size` | `Future<int> size()` | How many leaves the log holds. |
+| `append` | `Future<TomMerkleLeaf> append(List<int> data, {String? key})` | Appends a leaf; answers it with its index. |
+| `head` | `Future<TomTreeHead> head({int? treeSize})` | The tree head at `treeSize` leaves (default all), stamped now. |
+| `signedHead` | `Future<TomSignedTreeHead> signedHead(TomAuditAnchorSigner signer)` | The current head signed by any anchor signer. |
+| `inclusionProof` | `Future<List<Uint8List>> inclusionProof(int index, {int? treeSize})` | The audit path of leaf `index`; `audit.merkle.index_out_of_range` beyond the tree. |
+| `consistencyProof` | `Future<List<Uint8List>> consistencyProof(int first, {int? second})` | The proof between two sizes; `audit.merkle.size_out_of_range` beyond the log. |
+| `leaf` | `Future<TomMerkleLeaf?> leaf(int index)` | The leaf at `index`, or `null`. |
+| `leafByKey` | `Future<TomMerkleLeaf?> leafByKey(String key)` | The first leaf under `key`, or `null`. |
+
+#### Static Methods
+
+| Method | Signature | Description |
+| ------ | --------- | ----------- |
+| `verifyTreeHead` | `static Future<bool> verifyTreeHead(TomSignedTreeHead sth, TomAuditAnchorVerifier verifier)` | Whether `sth`'s signature verifies under a key `verifier` knows. |
+
+### TomSqlMerkleLogStore
+
+The leaves of log `logId` in `tom_merkle_leaf` of a shared data source; a
+position two nodes race for is won by one (the primary key). A leaf missing
+between two stored ones raises `audit.merkle.gap`.
+
+- **Implements:** `TomMerkleLogStore`
+
+#### Constructors
+
+```dart
+TomSqlMerkleLogStore(TomDataSource datasource, {required String logId, String table = defaultMerkleLeafTable, bool createSchema = true})
+```
+
+#### Properties
+
+| Property | Type | Description |
+| -------- | ---- | ----------- |
+| `datasource` | `TomDataSource` | The system data source of the one given (final). |
+| `logId` | `String` | The log (final). |
+| `table` | `String` | The table's name (final). |
+| `createSchema` | `bool` | Whether it creates its table on first use (final). |
+
+#### Methods
+
+| Method | Signature | Description |
+| ------ | --------- | ----------- |
+| `ensureSchema` | `Future<void> ensureSchema()` | Creates the table when `createSchema` asks for it; once per store. |
+| `deleteAll` | `Future<void> deleteAll()` | Deletes every leaf of the log. Test support. |
+
+### TomMerkleLeafHashRow
+
+A leaf's `leaf_index` and `leaf_hash`, as the data source maps them
+(`@tomReflector`).
+
+#### Properties
+
+| Property | Type | Description |
+| -------- | ---- | ----------- |
+| `leafIndex` | `int` | `leaf_index`. |
+| `leafHash` | `String` | `leaf_hash`, hex. |
+
+### TomMerkleLeafRow
+
+A leaf's `leaf_index`, `leaf_key` and `leaf_data`, as the data source maps them
+(`@tomReflector`).
+
+#### Properties
+
+| Property | Type | Description |
+| -------- | ---- | ----------- |
+| `leafIndex` | `int` | `leaf_index`. |
+| `leafKey` | `String?` | `leaf_key`. |
+| `leafData` | `String` | `leaf_data`, base64. |
+
+### TomMerkleAuditSink
+
+Stores each entry in `inner` and appends it to `log` as a leaf — the entry's
+JSON as UTF-8, keyed by the record's id. Writes are serialized; a write
+completes when both are stored.
+
+- **Implements:** `TomAuditSink`
+
+#### Constructors
+
+```dart
+TomMerkleAuditSink(TomAuditSink inner, TomMerkleLog log, {TomAuditAnchorSigner? signer})
+```
+
+#### Properties
+
+| Property | Type | Description |
+| -------- | ---- | ----------- |
+| `inner` | `TomAuditSink` | Where the entries are stored (final). |
+| `log` | `TomMerkleLog` | The log every entry is a leaf of (final). |
+| `signer` | `TomAuditAnchorSigner?` | What signs the log's tree heads (final). |
+| `headHash` | `String` | *(override)* The inner sink's. |
+| `entryCount` | `int` | *(override)* The inner sink's. |
+
+#### Static Methods
+
+| Method | Signature | Description |
+| ------ | --------- | ----------- |
+| `leafDataOf` | `static List<int> leafDataOf(TomAuditEntry entry)` | The bytes of an entry's leaf. |
+
+#### Methods
+
+| Method | Signature | Description |
+| ------ | --------- | ----------- |
+| `write` | `Future<TomAuditEntry> write(TomAuditRecord record)` | *(override)* Stores the entry, then appends its leaf. |
+| `close` | `Future<void> close()` | *(override)* Closes the inner sink after the queued writes. |
+
+### TomAuditLogService
+
+The `/audit/log` endpoints (`@tomService`), answered while the installed audit
+sink is a `TomMerkleAuditSink`.
+
+#### Methods
+
+| Method | Signature | Description |
+| ------ | --------- | ----------- |
+| `head` | `Future<Response> head()` | `GET /audit/log/head`, signed in: the current tree head, signed when the sink has a signer. |
+| `consistency` | `Future<Response> consistency(Request request)` | `GET /audit/log/consistency?first=&second=`, signed in: the consistency proof. |
+| `entry` | `Future<Response> entry(Request request, String index)` | `GET /audit/log/entries/<index>?treeSize=`, `auditor`: the leaf and its inclusion proof. |
+| `record` | `Future<Response> record(Request request, String id)` | `GET /audit/log/records/<id>?treeSize=`, `auditor`: the leaf of an audit record and its proof. |
+
+### TomAuditLogServer
+
+Answers from the installed sink: `404 audit.merkle.not_installed` without a
+`TomMerkleAuditSink`, `404 audit.merkle.unknown_leaf` for a leaf it does not
+hold, `400` for a malformed or out-of-range index or size.
+
+- **Implements:** `TomAuditLogService` (`@tomComponent`)
+
 ## Global Functions and Constants
 
 ### Constants
@@ -1508,6 +1838,7 @@ TomAuditTriggerRow()
 | `tomAuditGenesisHash` | `String` | The hash a chain starts from — sixty-four zeros, the shape of a SHA-256 digest, so a reader never has to special-case the first entry's `previousHash`. |
 | `tomAuditRedactedPlaceholder` | `String` | What a redacted value is recorded as (`'***'`). A placeholder rather than an omission, so "changed, and you may not see to what" stays distinguishable from "did not change". |
 | `defaultAuditTrailTable` | `String` | The default name of the audit trail table (`'tom_audit_trail'`). |
+| `defaultMerkleLeafTable` | `String` | The default name of the Merkle log's leaf table (`'tom_merkle_leaf'`). |
 | `tomAuditAnchorMonitorBean` | `String` | The bean name `TomAuditAnchorVerificationJob` resolves its monitor under (`'tomAuditAnchorMonitor'`). Named rather than resolved by type, because a deployment may watch more than one set of chains and only one of them is the job's. |
 | `tomAuditAnchorVerificationJobName` | `String` | The store key of `TomAuditAnchorVerificationJob` (`'tom.audit.anchorVerification'`). |
 
@@ -1518,7 +1849,8 @@ TomAuditTriggerRow()
 | `verifyAuditChain` | `TomAuditChainVerification verifyAuditChain(Iterable<TomAuditEntry> entries, {String startHash = tomAuditGenesisHash})` | Checks that `entries` form an unbroken chain from `startHash`, reporting a broken link, an edited record or a renumbered chain separately. The index check is not redundant: the index sits outside the hashed payload, so it is the one field an attacker can rewrite without breaking a hash. |
 | `parseAuditLines` | `List<TomAuditEntry> parseAuditLines(Iterable<String> lines)` | Parses JSON-Lines audit storage, skipping blank lines and throwing `TomAuditException` on a line that is not a valid entry — a malformed line is itself a finding. The guarantee covers the whole entry, not just its JSON syntax, because `TomAuditEntry.fromJson` defaults no field. |
 | `auditDiff` | `({Map<String, Object?> before, Map<String, Object?> after}) auditDiff(Map<String, Object?> before, Map<String, Object?> after)` | The changed fields only, as the narrowed pair a `TomAuditRecord` carries; a key present in just one of the two counts as changed. Free-standing because the repository is the only layer holding both images. |
-| `verifyAgainstAnchor` | `TomAuditAnchorVerification verifyAgainstAnchor(Iterable<TomAuditEntry> entries, TomAuditAnchor anchor, {String? writer, TomAuditAnchorVerifier? verifier})` | Checks that `entries` — possibly a retention-pruned suffix — are consistent with `anchor`. Pass `writer` to assert the chain identity and `verifier` to require a signature; omitting `verifier` checks the position only. Every comparison goes through `TomAuditEntry.index`, not a list offset. The checks run in a fixed, most-specific-first order — writer, signature, chain validity, position — and the first failure is the status returned; the chain verification is computed regardless and always reported on `.chain`. |
+| `verifyAgainstAnchor` | `Future<TomAuditAnchorVerification> verifyAgainstAnchor(Iterable<TomAuditEntry> entries, TomAuditAnchor anchor, {String? writer, TomAuditAnchorVerifier? verifier})` | Checks that `entries` — possibly a retention-pruned suffix — are consistent with `anchor`. Pass `writer` to assert the chain identity and `verifier` to require a signature; omitting `verifier` checks the position only. Every comparison goes through `TomAuditEntry.index`, not a list offset. The checks run in a fixed, most-specific-first order — writer, signature, chain validity, position — and the first failure is the status returned; the chain verification is computed regardless and always reported on `.chain`. |
+| `merkleLeafTable` | `TomFrameworkTable merkleLeafTable(String table)` | The Merkle leaf table: `log_id`, `leaf_index`, `leaf_hash` (hex), `leaf_key`, `leaf_data` (base64), `created_at`; primary key `(log_id, leaf_index)`, a system table. |
 | `auditTrailTable` | `TomFrameworkTable auditTrailTable(String table)` | The audit trail table declared once: the `CREATE TABLE` the sink issues, its entry `INSERT` and the column list of every read all derive from this descriptor. |
 | `auditTrailTableDdl` | `String auditTrailTableDdl(String table)` | The `CREATE TABLE` DDL for `table`, derived from `auditTrailTable`. |
 | `auditTrailNoUpdateTriggerName` | `String auditTrailNoUpdateTriggerName(String table)` | The name of the trigger that rejects `UPDATE` on `table` (`trg_<table>_no_update`). |

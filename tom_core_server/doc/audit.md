@@ -28,6 +28,7 @@ remembering to ask.
   - [What the chain alone cannot see](#what-the-chain-alone-cannot-see)
   - [A damaged entry is not a tampered one](#a-damaged-entry-is-not-a-tampered-one)
 - [Anchoring the Chain Head](#anchoring-the-chain-head)
+  - [Signing with Ed25519 or post-quantum keys](#signing-with-ed25519-or-post-quantum-keys)
   - [What the result distinguishes](#what-the-result-distinguishes)
   - [Retention does not raise a false alarm](#retention-does-not-raise-a-false-alarm)
   - [What anchoring actually guarantees](#what-anchoring-actually-guarantees)
@@ -35,6 +36,10 @@ remembering to ask.
   - [Why the publisher is not a scheduled job](#why-the-publisher-is-not-a-scheduled-job)
   - [Reading the anchors back](#reading-the-anchors-back)
   - [Shutting the publisher down](#shutting-the-publisher-down)
+- [The Merkle Log](#the-merkle-log)
+  - [Backing the audit trail](#backing-the-audit-trail)
+  - [What a client checks](#what-a-client-checks)
+  - [Merkle log failure keys](#merkle-log-failure-keys)
 - [Failure Behaviour](#failure-behaviour)
   - [Every failure arrives on the returned future](#every-failure-arrives-on-the-returned-future)
   - [Shutting a sink down](#shutting-a-sink-down)
@@ -102,6 +107,13 @@ is a peer of the other three layers rather than an option on the sink.
 | Anchor | `verifyAgainstAnchor` / `TomAuditAnchorVerification` / `TomAuditAnchorStatus` | function / classes | Checking a chain against an anchor, and what the answer means |
 | Anchor | `TomAuditAnchorSigner` / `TomAuditAnchorVerifier` | abstract classes | The signing seam — the key material is the deployment's |
 | Anchor | `TomRsaAuditAnchorSigner` / `TomRsaAuditAnchorVerifier` | classes | The shipped RSA implementation of that seam |
+| Anchor | `TomKeyAuditAnchorSigner` / `TomKeyAuditAnchorVerifier` / `TomAuditAnchorKey` | classes | The same seam over tom_crypto's `TomSigner` and `TomSignatures`: Ed25519, ML-DSA-65 and the composite ML-DSA-65 + Ed25519 |
+| Anchor | `TomMerkleLog` / `TomMerkleLeaf` | classes | An RFC 9162 Merkle log over a store: tree heads, inclusion and consistency proofs, signed tree heads |
+| Anchor | `TomMerkleLogStore` / `TomMemoryMerkleLogStore` / `TomFileMerkleLogStore` / `TomSqlMerkleLogStore` | abstract class / classes | Where a log's leaves live: in this process, in a file, in `tom_merkle_leaf` |
+| Anchor | `TomMerkleLeafHashRow` / `TomMerkleLeafRow` | classes | The reflected row shapes `TomSqlMerkleLogStore` reads through |
+| Anchor | `merkleLeafTable` / `defaultMerkleLeafTable` | function / constant | The `tom_merkle_leaf` declaration and its default name |
+| Anchor | `TomMerkleAuditSink` | class | A sink that appends every entry it stores to a Merkle log |
+| Anchor | `TomAuditLogService` / `TomAuditLogServer` | abstract class / class | The `/audit/log` endpoints: the tree head, a record's inclusion proof, the consistency between two heads |
 | Anchor | `TomAuditAnchorStore` | abstract class | An append-only archive of published anchors, kept where the audited server cannot rewrite it |
 | Anchor | `TomMemoryAuditAnchorStore` / `TomFileAuditAnchorStore` | classes | The test store; the local-file store |
 | Anchor | `TomAuditAnchorPublisher` | class | Publishes anchors for a sink's chain on a timer — per node, not per cluster |
@@ -719,13 +731,41 @@ await publisher.start();
 Checking, later and ideally from somewhere else:
 
 ```dart
-final result = verifyAgainstAnchor(
+final result = await verifyAgainstAnchor(
   await sink.readAll(),
   (await store.latest('node-a'))!,
   writer: 'node-a',
   verifier: TomRsaAuditAnchorVerifier({'audit-2026': anchorPublicKey}),
 );
 if (result.indicatesTampering) alert(result.detail);
+```
+
+Signing and checking are asynchronous — `signedWith` and `verifyAgainstAnchor`
+answer futures, and `TomAuditAnchorSigner.sign` and
+`TomAuditAnchorVerifier.verify` / `verifyPayload` may — because a key held by an
+HSM or a KMS answers asynchronously, and so does the composite signature.
+
+### Signing with Ed25519 or post-quantum keys
+
+`TomKeyAuditAnchorSigner` signs with any tom_crypto `TomSigner`, beside the RSA
+pair: `TomEd25519Signer` is built in, and package `tom_core_pqc` adds
+`TomMlDsa65Signer` (ML-DSA-65, FIPS 204) and `TomMlDsa65Ed25519Signer` (the
+composite of RFC 10073, both halves required). `TomKeyAuditAnchorVerifier`
+checks the signatures through `TomSignatures` against published
+`TomAuditAnchorKey`s (algorithm and raw public key) by key id; an algorithm no
+one registered verifies nothing, so a server checking ML-DSA-65 anchors calls
+`TomPqcSignatures.install()` first.
+
+```dart
+final signer = TomKeyAuditAnchorSigner(TomEd25519Signer(seed), keyId: 'audit-ed-1');
+final publisher = TomAuditAnchorPublisher(
+  sink: sink,
+  store: anchorStore,
+  writer: 'node-a',
+  signer: signer,
+);
+// Elsewhere, with only the public key:
+final verifier = TomKeyAuditAnchorVerifier({'audit-ed-1': signer.publicKey});
 ```
 
 ### What the result distinguishes
@@ -1001,6 +1041,97 @@ publisher. `advanced_ops_server`'s `OpsRuntime.close` is the worked example:
 stop the timers, uninstall the trail, close the sink, *then* close the
 publisher.
 
+## The Merkle Log
+
+An anchor pins one chain's head at one moment, and checking it means reading
+the chain. A Merkle log lets a *client* check the trail without reading it:
+that one record is in it, and that the trail only ever grew.
+
+`TomMerkleLog` keeps an append-only list of leaves under tom_crypto's
+`TomMerkleTree` — RFC 9162's tree: a leaf hashes as SHA-256(0x00 || data), a
+node as SHA-256(0x01 || left || right) — and answers, for every size it has
+reached, its tree head (`head`), an inclusion proof (`inclusionProof`), a
+consistency proof (`consistencyProof`) and a signed tree head (`signedHead`,
+with any `TomAuditAnchorSigner`: RSA, Ed25519, ML-DSA-65, composite). The
+leaves live in a `TomMerkleLogStore`:
+
+| Store | Where |
+| ----- | ----- |
+| `TomMemoryMerkleLogStore` | This process (the default) |
+| `TomFileMerkleLogStore` | One file of one process, a JSON line per leaf, appended and flushed; a last line a crash cut short is dropped on open |
+| `TomSqlMerkleLogStore` | The system table `tom_merkle_leaf` of a shared data source, every log under its `logId` |
+
+A store writes leaf *n* only while it holds exactly *n* leaves, so two nodes
+appending to one SQL log race for a position and exactly one wins; the other
+reads the new leaf and appends after it. A log reads the leaves other writers
+appended before every answer.
+
+### Backing the audit trail
+
+`TomMerkleAuditSink` wraps a sink: each entry it stores is also appended as a
+leaf — the entry's JSON (`TomAuditEntry.toJson`: index, chain link, hash,
+record) as UTF-8 — keyed by the record's id. Writes are serialized, so the
+leaves follow the entries' order, and a write completes only when both are
+stored.
+
+```dart
+final log = TomMerkleLog(
+  logId: 'audit',
+  store: TomSqlMerkleLogStore(auditDatasource, logId: 'audit'),
+);
+TomAuditTrail.install(
+  TomMerkleAuditSink(
+    TomSqlAuditSink(auditDatasource, writer: 'node-a'),
+    log,
+    signer: TomKeyAuditAnchorSigner(TomEd25519Signer(seed), keyId: 'log-1'),
+  ),
+);
+```
+
+While the installed sink is a `TomMerkleAuditSink`, the `/audit/log` endpoints
+(`TomAuditLogService`) answer from its log:
+
+| Endpoint | Access | Answers |
+| -------- | ------ | ------- |
+| `GET /audit/log/head` | signed in | The tree head, signed when the sink has a signer: `logId`, `treeSize`, `rootHash`, `timestamp`, `keyId`, `signature` |
+| `GET /audit/log/consistency?first=&second=` | signed in | The consistency proof between the trees of `first` and `second` (default the current size) leaves |
+| `GET /audit/log/entries/<index>?treeSize=` | `auditor` role | Leaf `index` (base64), its hash and its inclusion proof in the tree of `treeSize` (default the current size) leaves |
+| `GET /audit/log/records/<id>?treeSize=` | `auditor` role | The same for the leaf of audit record `id` |
+
+The head and the consistency proofs say nothing about the records, so any
+signed-in principal reads them; a leaf *is* a record, so its proof is the
+auditor's.
+
+### What a client checks
+
+A client keeps tom_crypto's `TomTreeHeadBook` — the heads it verified, per log.
+It `take`s every signed head the server shows it: the book checks the
+signature (`TomSignedTreeHead.verifyWith` for a `TomSignatures` key, or
+`TomMerkleLog.verifyTreeHead` with an anchor verifier), asks the consistency
+endpoint for the proof between the head it holds and the new one, and keeps
+the larger. A record's leaf and proof from the entries or records endpoint are
+checked with `includes`. A log rewritten after the client verified a head — an
+entry changed, removed or reordered — fails the consistency proof, and a log
+showing two clients two histories fails it the first time they exchange heads:
+both raise `TomSplitViewException`.
+
+### Merkle log failure keys
+
+Raised as `TomAuditException`; the endpoints answer the first three `400` and
+otherwise answer with the error the response names.
+
+| Key | Meaning |
+| --- | ------- |
+| `audit.merkle.malformed_request` | An index or size that is no whole number of 0 or more. |
+| `audit.merkle.index_out_of_range` | A leaf beyond the tree the proof was asked for. |
+| `audit.merkle.size_out_of_range` | A tree size larger than the log. |
+| `audit.merkle.file_corrupt` | A line of a log file that is no leaf in order. |
+| `audit.merkle.gap` | A leaf missing between two stored ones in `tom_merkle_leaf`: a row was removed. |
+
+The endpoints answer `404` with `audit.merkle.not_installed` while the
+installed sink is no `TomMerkleAuditSink`, and with `audit.merkle.unknown_leaf`
+for an index or record id the log does not hold.
+
 ## Failure Behaviour
 
 The trail is **fail-closed**: if the sink cannot store a record, the audited
@@ -1114,7 +1245,7 @@ and therefore auditable in its own right.
 
 ## Verification
 
-Eight suites carry the module's name, three of which need a server.
+Ten suites carry the module's name, four of which need a server.
 
 `test/audit_error_keys_test.dart` pins the module's error vocabulary: each case reaches a raise with a real input and asserts the exact key, so a key the module stops raising, or raises for a different condition, fails by name. None needs a database.
 
@@ -1181,6 +1312,19 @@ the example connection-free — the two chokepoints that produce them in a runni
 server are covered by the two `db` suites above and by
 `test/endpoints_pipeline_test.dart`. Every step checks its own result, and
 `test/examples_test.dart` runs it.
+
+Key-signed anchors and the Merkle log are covered by
+`test/audit_merkle_test.dart` — Ed25519 anchors signed, verified and refused
+when altered, re-attributed or under another key; the publisher signing with a
+key signer; a log's heads and proofs verified by a client; signed tree heads
+with a key signer and with RSA; two logs sharing a store; the file store
+surviving a reopen and dropping a torn line; the audit sink appending every
+entry in order; the `/audit/log` endpoints driving a client's
+`TomTreeHeadBook`; a rewritten log caught — and by
+`test/audit_merkle_db_test.dart` on MariaDB or PostgreSQL: two nodes appending
+to one log, a taken position refused, a removed row reported. ML-DSA-65 and
+composite anchors and tree heads are signed and verified in `tom_core_pqc`'s
+suite.
 
 ## Querying the Trail
 
@@ -1337,7 +1481,16 @@ module gains a consumer rather than a dependency.
 - **`TomAuditAnchor` / `verifyAgainstAnchor` / `TomAuditAnchorStatus` /
   `TomAuditAnchorVerification`** — the external anchor and what it proves.
 - **`TomAuditAnchorSigner` / `TomAuditAnchorVerifier` /
-  `TomRsaAuditAnchorSigner` / `TomRsaAuditAnchorVerifier`** — anchor signing.
+  `TomRsaAuditAnchorSigner` / `TomRsaAuditAnchorVerifier` /
+  `TomKeyAuditAnchorSigner` / `TomKeyAuditAnchorVerifier` /
+  `TomAuditAnchorKey`** — anchor signing, with RSA or with a tom_crypto
+  `TomSigner` key.
+- **`TomMerkleLog` / `TomMerkleLeaf` / `TomMerkleLogStore` /
+  `TomMemoryMerkleLogStore` / `TomFileMerkleLogStore` / `TomSqlMerkleLogStore`
+  / `merkleLeafTable` / `defaultMerkleLeafTable` / `TomMerkleLeafHashRow` /
+  `TomMerkleLeafRow`** — the Merkle log and its stores.
+- **`TomMerkleAuditSink` / `TomAuditLogService` / `TomAuditLogServer`** — the
+  trail backed by a Merkle log, and its endpoints.
 - **`TomAuditAnchorStore` / `TomMemoryAuditAnchorStore` /
   `TomFileAuditAnchorStore` / `TomAuditAnchorPublisher`** — anchor publication.
 - **`TomAuditException`** — a sink that could not store a record.
@@ -1366,16 +1519,18 @@ module gains a consumer rather than a dependency.
 
 | Dependency | Kind | Imported by | For |
 | ---------- | ---- | ----------- | --- |
-| `dart:async` | dart | `audit_anchor_monitor.dart`, `audit_anchor_store.dart`, `audit_sink.dart`, `audit_trail.dart`, `sql_audit_sink.dart` | `Future`, `Timer`, `unawaited` |
-| `dart:convert` | dart | `audit_anchor.dart`, `audit_anchor_store.dart`, `audit_sink.dart`, `sql_audit_sink.dart` | `base64Decode`, `base64Encode`, `json`, `jsonDecode`, `jsonEncode`, `utf8` |
-| `dart:io` | dart | `audit_anchor_store.dart`, `audit_sink.dart` | `Directory`, `File`, `FileMode` |
-| `dart:typed_data` | dart | `audit_anchor.dart` | `Uint8List` |
+| `dart:async` | dart | 8 of 13 files | `Future`, `FutureOr`, `Timer`, `unawaited` |
+| `dart:convert` | dart | 8 of 13 files | `base64Decode`, `base64Encode`, `json`, `jsonDecode`, `jsonEncode`, `utf8` |
+| `dart:io` | dart | `audit_anchor_store.dart`, `audit_sink.dart`, `merkle_log.dart` | `Directory`, `File`, `FileMode` |
+| `dart:typed_data` | dart | `audit_anchor.dart`, `merkle_log.dart`, `merkle_log_sql.dart` | `Uint8List` |
 | `crypto` | package | `audit_sink.dart` | SHA-256 for the hash chain |
 | `path` | package | `audit_anchor_store.dart`, `audit_sink.dart` | `p.basename`, `p.basenameWithoutExtension`, `p.join` |
-| `tom_core_kernel` | package | 7 of 9 files | `TomPrincipal`, `TomUser`, `getFromCurrentZone`, `TomClosable`, `tomReflector` (policy resolution by mirror), `TomScheduledJob` / `TomJobBase` / `TomRetryPolicy` and `TomBean` / `TomBeanLocatorException` for the verification job, `tomLog` for the finding channel, `TomRequestId`, recovered from the zone to supply `requestId`, and — through its `tom_crypto` re-export — `rsaSign` / `rsaVerify` for anchor signatures |
-| [datasources](datasources.md) | module | `sql_audit_sink.dart`, `sql_audit_sql.dart` | `TomSqlAuditSink` writes through a `TomDataSource` directly, and encodes instants with `sqlInstant` |
+| `shelf` | package | `merkle_audit_endpoints.dart` | `Request` and `Response` of the `/audit/log` endpoints |
+| `tom_core_kernel` | package | 10 of 13 files | `TomPrincipal`, `TomUser`, `getFromCurrentZone`, `TomClosable`, `tomReflector` (policy resolution by mirror), `TomScheduledJob` / `TomJobBase` / `TomRetryPolicy` and `TomBean` / `TomBeanLocatorException` for the verification job, `tomLog` for the finding channel, `TomRequestId`, recovered from the zone to supply `requestId`, and — through its `tom_crypto` re-export — `rsaSign` / `rsaVerify`, `TomSigner`, `TomSignatures`, `TomMerkleTree` and `TomSignedTreeHead` |
+| [datasources](datasources.md) | module | `merkle_log_sql.dart`, `sql_audit_sink.dart`, `sql_audit_sql.dart` | `TomSqlAuditSink` and `TomSqlMerkleLogStore` write through a `TomDataSource` directly, declare their tables as `TomFrameworkTable`s and encode instants with `sqlInstant` |
+| [endpoints](endpoints.md) | module | `merkle_audit_endpoints.dart` | The endpoint and access annotations of `TomAuditLogService` |
 | [little_things](little_things.md) | module | `audit_sink.dart`, `sql_audit_sink.dart` | `TomServerException`, the base of the module's exceptions |
-| [object_persistence](object_persistence.md) | module | `sql_audit_sink.dart` | `TomSqlDatasourceRepository` calls the trail on every mutation |
+| [object_persistence](object_persistence.md) | module | `merkle_log_sql.dart`, `sql_audit_sink.dart` | `TomSqlDatasourceRepository` calls the trail on every mutation; the mapping annotations of the reflected row shapes |
 
 - `pointycastle` — the `RSAPrivateKey` / `RSAPublicKey` types anchor signing
   takes.

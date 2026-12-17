@@ -56,6 +56,7 @@
 /// report tampering on every retention pass.
 library;
 
+import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -142,7 +143,10 @@ class TomAuditAnchor {
   ///
   /// The key id is set *before* the payload is signed, so an anchor cannot be
   /// re-attributed to a different key without invalidating its own signature.
-  TomAuditAnchor signedWith(TomAuditAnchorSigner signer) {
+  ///
+  /// Asynchronous because a signer may be: the composite ML-DSA-65 + Ed25519
+  /// signs asynchronously, and so does a key held by an HSM or a KMS.
+  Future<TomAuditAnchor> signedWith(TomAuditAnchorSigner signer) async {
     final attributed = TomAuditAnchor(
       writer: writer,
       entryCount: entryCount,
@@ -156,7 +160,7 @@ class TomAuditAnchor {
       headHash: headHash,
       createdAt: createdAt,
       keyId: signer.keyId,
-      signature: signer.sign(attributed.signedPayload),
+      signature: await signer.sign(attributed.signedPayload),
     );
   }
 
@@ -236,7 +240,10 @@ abstract class TomAuditAnchorSigner {
   String get keyId;
 
   /// Signs [payload], returning the signature base64-encoded.
-  String sign(String payload);
+  ///
+  /// A `FutureOr`: a signer whose algorithm or key store answers
+  /// asynchronously returns a future, one that computes in place a string.
+  FutureOr<String> sign(String payload);
 }
 
 /// Checks the signature on an anchor.
@@ -256,7 +263,15 @@ abstract class TomAuditAnchorVerifier {
   /// expired HSM session is not something it can rule out; but an
   /// implementation that relies on being caught reports every one of its own
   /// failures as an unexplained bad signature.
-  bool verify(TomAuditAnchor anchor);
+  ///
+  /// A `FutureOr`, as [TomAuditAnchorSigner.sign] is.
+  FutureOr<bool> verify(TomAuditAnchor anchor);
+
+  /// Whether [signature] (base64) is a valid signature of [payload] by the key
+  /// [keyId] this verifier knows — what [verify] checks for an anchor's
+  /// payload, and what a signed tree head of a `TomMerkleLog` is checked
+  /// with. Must not throw, for the reasons [verify] gives.
+  FutureOr<bool> verifyPayload(String keyId, String payload, String signature);
 }
 
 /// Signs anchors with an RSA private key (SHA-256, PKCS#1 v1.5).
@@ -300,12 +315,17 @@ class TomRsaAuditAnchorVerifier implements TomAuditAnchorVerifier {
     final keyId = anchor.keyId;
     final signature = anchor.signature;
     if (keyId == null || signature == null) return false;
+    return verifyPayload(keyId, anchor.signedPayload, signature);
+  }
+
+  @override
+  bool verifyPayload(String keyId, String payload, String signature) {
     final key = publicKeys[keyId];
     if (key == null) return false;
     try {
       return rsaVerify(
         key,
-        Uint8List.fromList(utf8.encode(anchor.signedPayload)),
+        Uint8List.fromList(utf8.encode(payload)),
         base64Decode(signature),
       );
     } catch (_) {
@@ -323,6 +343,92 @@ class TomRsaAuditAnchorVerifier implements TomAuditAnchorVerifier {
       // written for — holding up a totality guarantee this class owes its
       // caller. Naming a single exception type here made the guarantee true by
       // coincidence and re-breakable by a dependency bump.
+      return false;
+    }
+  }
+}
+
+/// Signs anchors with a [TomSigner]: Ed25519 (built into tom_crypto),
+/// ML-DSA-65 or the composite ML-DSA-65 + Ed25519 (package `tom_core_pqc`'s
+/// `TomMlDsa65Signer` and `TomMlDsa65Ed25519Signer`).
+///
+/// The signature is the signer's over the UTF-8 payload, base64-encoded;
+/// [TomKeyAuditAnchorVerifier] checks it through tom_crypto's `TomSignatures`
+/// under the signer's algorithm.
+class TomKeyAuditAnchorSigner implements TomAuditAnchorSigner {
+  /// Creates a signer over [signer], published under [keyId].
+  const TomKeyAuditAnchorSigner(this.signer, {required this.keyId});
+
+  /// The key that signs.
+  final TomSigner signer;
+
+  @override
+  final String keyId;
+
+  /// The public half of the key, as [TomKeyAuditAnchorVerifier] holds it.
+  TomAuditAnchorKey get publicKey => TomAuditAnchorKey(
+    algorithm: signer.algorithm,
+    publicKey: signer.publicKey,
+  );
+
+  @override
+  Future<String> sign(String payload) async =>
+      base64Encode(await signer.sign(Uint8List.fromList(utf8.encode(payload))));
+}
+
+/// A published anchor key: its `TomSignatures` [algorithm] and raw
+/// [publicKey].
+class TomAuditAnchorKey {
+  /// The key [publicKey] of [algorithm] (`ed25519`, `ml-dsa-65`,
+  /// `ml-dsa-65-ed25519`).
+  const TomAuditAnchorKey({required this.algorithm, required this.publicKey});
+
+  /// The algorithm's registered name.
+  final String algorithm;
+
+  /// The raw public key.
+  final Uint8List publicKey;
+}
+
+/// Verifies anchor signatures made by [TomKeyAuditAnchorSigner]s against a
+/// set of published keys, by key id — several, so a rotation leaves the
+/// anchors of the retired key checkable.
+///
+/// An algorithm nobody registered with `TomSignatures` verifies nothing: a
+/// server checking ML-DSA-65 anchors installs `tom_core_pqc` first.
+class TomKeyAuditAnchorVerifier implements TomAuditAnchorVerifier {
+  /// Creates a verifier trusting exactly [keys].
+  const TomKeyAuditAnchorVerifier(this.keys);
+
+  /// The keys, by the [TomAuditAnchorSigner.keyId] that names them.
+  final Map<String, TomAuditAnchorKey> keys;
+
+  @override
+  Future<bool> verify(TomAuditAnchor anchor) async {
+    final keyId = anchor.keyId;
+    final signature = anchor.signature;
+    if (keyId == null || signature == null) return false;
+    return verifyPayload(keyId, anchor.signedPayload, signature);
+  }
+
+  @override
+  Future<bool> verifyPayload(
+    String keyId,
+    String payload,
+    String signature,
+  ) async {
+    final key = keys[keyId];
+    if (key == null) return false;
+    try {
+      return await TomSignatures.verify(
+        key.algorithm,
+        key.publicKey,
+        Uint8List.fromList(utf8.encode(payload)),
+        base64Decode(signature),
+      );
+    } on Object {
+      // A signature that is not base64, or an algorithm that fails on
+      // malformed input: does not verify (see TomRsaAuditAnchorVerifier).
       return false;
     }
   }
@@ -441,12 +547,12 @@ class TomAuditAnchorVerification {
 /// pass [verifier] to require the anchor's signature. Omitting [verifier] checks
 /// the *position* only, which is the honest thing to do for an unsigned anchor
 /// taken from a store that is itself trusted.
-TomAuditAnchorVerification verifyAgainstAnchor(
+Future<TomAuditAnchorVerification> verifyAgainstAnchor(
   Iterable<TomAuditEntry> entries,
   TomAuditAnchor anchor, {
   String? writer,
   TomAuditAnchorVerifier? verifier,
-}) {
+}) async {
   final list = entries.toList(growable: false);
   final chain = verifyAuditChain(
     list,
@@ -486,7 +592,7 @@ TomAuditAnchorVerification verifyAgainstAnchor(
     // infrastructure fault for what it is instead of hunting a forgery.
     final bool verified;
     try {
-      verified = verifier.verify(anchor);
+      verified = await verifier.verify(anchor);
     } catch (error) {
       return result(
         TomAuditAnchorStatus.signatureInvalid,

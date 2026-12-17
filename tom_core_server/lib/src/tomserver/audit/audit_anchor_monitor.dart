@@ -322,7 +322,7 @@ class TomAuditAnchorMonitor {
       );
     }
 
-    final verification = verifyAgainstAnchor(
+    final verification = await verifyAgainstAnchor(
       entries,
       anchor,
       writer: chain.writer,

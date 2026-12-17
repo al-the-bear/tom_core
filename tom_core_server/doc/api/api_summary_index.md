@@ -96,6 +96,16 @@ documented here.
 | `auditTrailNoUpdateTriggerName` / `auditTrailNoDeleteTriggerName` | top-level | Names of the write-once guard triggers. |
 | `auditTrailNoUpdateTriggerDdl` / `auditTrailNoDeleteTriggerDdl` | top-level | MariaDB DDL for the write-once guard triggers. |
 | `auditTrailGuardStatements` | top-level | The statements installing one write-once guard in a given dialect's database. |
+| `TomKeyAuditAnchorSigner` / `TomKeyAuditAnchorVerifier` | class | Anchor signing with a tom_crypto `TomSigner`: Ed25519, ML-DSA-65, composite. |
+| `TomAuditAnchorKey` | class | A published anchor key: algorithm and public key. |
+| `TomMerkleLog` / `TomMerkleLeaf` | class | An RFC 9162 Merkle log: tree heads, inclusion and consistency proofs, signed tree heads. |
+| `TomMerkleLogStore` | abstract class | Where a log's leaves live. |
+| `TomMemoryMerkleLogStore` / `TomFileMerkleLogStore` / `TomSqlMerkleLogStore` | class | In this process, in a file, in `tom_merkle_leaf`. |
+| `TomMerkleLeafHashRow` / `TomMerkleLeafRow` | class | The rows the SQL store reads back. |
+| `merkleLeafTable` | top-level function | The `tom_merkle_leaf` declaration. |
+| `defaultMerkleLeafTable` | constant | `tom_merkle_leaf`. |
+| `TomMerkleAuditSink` | class | A sink appending every entry to a Merkle log. |
+| `TomAuditLogService` / `TomAuditLogServer` | abstract class / class | The `/audit/log` endpoints. |
 
 ### Audit Reports (`lib/src/tomserver/audit_reports/`)
 
@@ -1238,6 +1248,7 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | `defaultJobRunTable` | Scheduling |
 | `defaultKeyChallengeTable` | Authentication |
 | `defaultLeaseTable` | Scheduling |
+| `defaultMerkleLeafTable` | Audit |
 | `defaultNodeFailureSlack` | Scheduling |
 | `defaultOAuthStateTable` | Authentication |
 | `defaultQuorumProposalTable` | Authorization |
@@ -1306,6 +1317,7 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | `MariadbSqlDialect` | Datasources |
 | `MariaDbXADatasource` | Datasources |
 | `Max` | Object Persistence |
+| `merkleLeafTable` | Audit |
 | `Min` | Object Persistence |
 | `Neq` | Object Persistence |
 | `noopHandler` | Server |
@@ -1433,6 +1445,7 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | `TomAuditAnchor` | Audit |
 | `TomAuditAnchorCheck` | Audit |
 | `TomAuditAnchorCheckFailure` | Audit |
+| `TomAuditAnchorKey` | Audit |
 | `TomAuditAnchorMonitor` | Audit |
 | `TomAuditAnchorPublisher` | Audit |
 | `TomAuditAnchorReport` | Audit |
@@ -1450,6 +1463,8 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | `TomAuditException` | Audit |
 | `tomAuditGenesisHash` | Audit |
 | `TomAuditHeadRow` | Audit |
+| `TomAuditLogServer` | Audit |
+| `TomAuditLogService` | Audit |
 | `TomAuditOutcome` | Audit |
 | `TomAuditPolicy` | Audit |
 | `TomAuditQuery` | Audit |
@@ -1702,6 +1717,7 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | `TomFileAuditAnchorStore` | Audit |
 | `TomFileAuditSink` | Audit |
 | `TomFileEndpoint` | Endpoints |
+| `TomFileMerkleLogStore` | Audit |
 | `TomFileMessageTransport` | Messaging |
 | `TomFileReference` | Object Persistence |
 | `TomFileReferenceKeys` | Object Persistence |
@@ -1785,6 +1801,8 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | `TomJwtKeyException` | Authentication |
 | `TomJwtSigning` | Authentication |
 | `TomJwtSigningKey` | Authentication |
+| `TomKeyAuditAnchorSigner` | Audit |
+| `TomKeyAuditAnchorVerifier` | Audit |
 | `TomKeyChallenge` | Authentication |
 | `TomKeyChallengeAuthentication` | Authentication |
 | `TomKeyChallengeAuthenticationService` | Authentication |
@@ -1820,6 +1838,7 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | `TomMemoryInbox` | Messaging |
 | `TomMemoryInvalidationLog` | Cache |
 | `TomMemoryKeyChallengeStore` | Authentication |
+| `TomMemoryMerkleLogStore` | Audit |
 | `TomMemoryMessageTransport` | Messaging |
 | `TomMemoryOAuthTokenStore` | Authentication |
 | `TomMemoryPasskeyChallengeStore` | Authentication |
@@ -1831,6 +1850,12 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | `TomMemorySuppressionList` | Messaging |
 | `TomMemoryTenantRegistry` | Tenancy |
 | `TomMemoryTotpStepStore` | Authentication |
+| `TomMerkleAuditSink` | Audit |
+| `TomMerkleLeaf` | Audit |
+| `TomMerkleLeafHashRow` | Audit |
+| `TomMerkleLeafRow` | Audit |
+| `TomMerkleLog` | Audit |
+| `TomMerkleLogStore` | Audit |
 | `TomMessage` | Messaging |
 | `TomMessageBody` | Messaging |
 | `TomMessageChannel` | Messaging |
@@ -2150,6 +2175,7 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | `TomSqlLeaseLock` | Scheduling |
 | `TomSqlLexer` | Datasources |
 | `TomSqlLink` | Datasources |
+| `TomSqlMerkleLogStore` | Audit |
 | `TomSqlMigrationAdaptor` | Database Migration |
 | `TomSqlMigrationException` | Database Migration |
 | `TomSqlOAuthStateStore` | Authentication |

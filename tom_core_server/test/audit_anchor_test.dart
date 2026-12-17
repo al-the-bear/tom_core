@@ -85,9 +85,13 @@ class _FakeVerifier implements TomAuditAnchorVerifier {
     final keyId = anchor.keyId;
     final signature = anchor.signature;
     if (keyId == null || signature == null) return false;
-    if (!trustedKeys.contains(keyId)) return false;
-    return signature == _FakeSigner(keyId).sign(anchor.signedPayload);
+    return verifyPayload(keyId, anchor.signedPayload, signature);
   }
+
+  @override
+  bool verifyPayload(String keyId, String payload, String signature) =>
+      trustedKeys.contains(keyId) &&
+      signature == _FakeSigner(keyId).sign(payload);
 }
 
 /// A verifier that throws instead of answering, standing in for the
@@ -99,6 +103,10 @@ class _ThrowingVerifier implements TomAuditAnchorVerifier {
 
   @override
   bool verify(TomAuditAnchor anchor) => throw error;
+
+  @override
+  bool verifyPayload(String keyId, String payload, String signature) =>
+      throw error;
 }
 
 void main() {
@@ -200,8 +208,10 @@ void main() {
       },
     );
 
-    test('round-trips through JSON, signature and all', () {
-      final anchor = _anchorAt(_chain(3)).signedWith(const _FakeSigner('k1'));
+    test('round-trips through JSON, signature and all', () async {
+      final anchor = await _anchorAt(
+        _chain(3),
+      ).signedWith(const _FakeSigner('k1'));
       final back = TomAuditAnchor.fromJson(
         (jsonDecode(anchor.toJsonLine()) as Map).cast<String, Object?>(),
       );
@@ -280,10 +290,12 @@ void main() {
       }
     });
 
-    test('the key id is inside what the signature covers', () {
+    test('the key id is inside what the signature covers', () async {
       // Re-attributing a signed anchor to another key must not survive: the
       // payload names the key, so a swapped keyId invalidates the signature.
-      final signed = _anchorAt(_chain(2)).signedWith(const _FakeSigner('k1'));
+      final signed = await _anchorAt(
+        _chain(2),
+      ).signedWith(const _FakeSigner('k1'));
       final reattributed = TomAuditAnchor(
         writer: signed.writer,
         entryCount: signed.entryCount,
@@ -295,8 +307,10 @@ void main() {
       expect(const _FakeVerifier({'k1', 'k2'}).verify(reattributed), isFalse);
     });
 
-    test('the head hash is inside what the signature covers', () {
-      final signed = _anchorAt(_chain(2)).signedWith(const _FakeSigner('k1'));
+    test('the head hash is inside what the signature covers', () async {
+      final signed = await _anchorAt(
+        _chain(2),
+      ).signedWith(const _FakeSigner('k1'));
       final edited = TomAuditAnchor(
         writer: signed.writer,
         entryCount: signed.entryCount,
@@ -310,9 +324,9 @@ void main() {
   });
 
   group('verifyAgainstAnchor', () {
-    test('a normal chain matches its own anchor', () {
+    test('a normal chain matches its own anchor', () async {
       final entries = _chain(4);
-      final result = verifyAgainstAnchor(entries, _anchorAt(entries));
+      final result = await verifyAgainstAnchor(entries, _anchorAt(entries));
       expect(result.status, TomAuditAnchorStatus.matched);
       expect(result.isMatch, isTrue);
       expect(result.indicatesTampering, isFalse);
@@ -321,24 +335,24 @@ void main() {
 
     test(
       'entries appended since the anchor read as extended, not diverged',
-      () {
+      () async {
         final entries = _chain(6);
         final anchor = _anchorAt(entries.sublist(0, 3));
-        final result = verifyAgainstAnchor(entries, anchor);
+        final result = await verifyAgainstAnchor(entries, anchor);
         expect(result.status, TomAuditAnchorStatus.extended);
         expect(result.isMatch, isTrue);
         expect(result.detail, contains('3 more since'));
       },
     );
 
-    test('an empty chain matches an empty anchor', () {
-      final result = verifyAgainstAnchor(const [], _anchorAt(const []));
+    test('an empty chain matches an empty anchor', () async {
+      final result = await verifyAgainstAnchor(const [], _anchorAt(const []));
       expect(result.status, TomAuditAnchorStatus.matched);
     });
 
     test(
       'a wholesale rewrite verifies as a chain and FAILS against the anchor',
-      () {
+      () async {
         // The attack the chain alone cannot see: edit entry 1, then recompute
         // every hash after it. The result is internally perfect.
         final original = _chain(5);
@@ -358,7 +372,7 @@ void main() {
         // Precondition: the forgery is undetectable by the chain itself.
         expect(verifyAuditChain(forged).isValid, isTrue);
 
-        final result = verifyAgainstAnchor(forged, anchor);
+        final result = await verifyAgainstAnchor(forged, anchor);
         expect(result.status, TomAuditAnchorStatus.diverged);
         expect(result.indicatesTampering, isTrue);
         expect(result.isMatch, isFalse);
@@ -371,117 +385,144 @@ void main() {
       },
     );
 
-    test('truncating the end verifies as a chain and reads as truncated', () {
-      // Deleting from the end leaves a valid chain — the other blind spot.
-      final original = _chain(5);
-      final anchor = _anchorAt(original);
-      final truncated = original.sublist(0, 2);
+    test(
+      'truncating the end verifies as a chain and reads as truncated',
+      () async {
+        // Deleting from the end leaves a valid chain — the other blind spot.
+        final original = _chain(5);
+        final anchor = _anchorAt(original);
+        final truncated = original.sublist(0, 2);
 
-      expect(verifyAuditChain(truncated).isValid, isTrue);
+        expect(verifyAuditChain(truncated).isValid, isTrue);
 
-      final result = verifyAgainstAnchor(truncated, anchor);
-      expect(result.status, TomAuditAnchorStatus.truncated);
-      expect(result.indicatesTampering, isTrue);
-      expect(result.detail, contains('3 entries are missing from the end'));
-    });
+        final result = await verifyAgainstAnchor(truncated, anchor);
+        expect(result.status, TomAuditAnchorStatus.truncated);
+        expect(result.indicatesTampering, isTrue);
+        expect(result.detail, contains('3 entries are missing from the end'));
+      },
+    );
 
-    test('a retained suffix verifies as a suffix, not as a break', () {
+    test('a retained suffix verifies as a suffix, not as a break', () async {
       // Retention pruned entries 0..2. The anchor at entry 5 still sits inside
       // the retained window, so it is checkable and must read clean.
       final whole = _chain(6);
       final anchor = _anchorAt(whole);
       final suffix = whole.sublist(3);
 
-      final result = verifyAgainstAnchor(suffix, anchor);
+      final result = await verifyAgainstAnchor(suffix, anchor);
       expect(result.status, TomAuditAnchorStatus.matched);
       expect(result.isMatch, isTrue);
       expect(result.chain.isValid, isTrue);
     });
 
-    test('an anchor pruned away is inconclusive, never a false alarm', () {
-      final whole = _chain(8);
-      final oldAnchor = _anchorAt(whole.sublist(0, 2));
-      final suffix = whole.sublist(5);
+    test(
+      'an anchor pruned away is inconclusive, never a false alarm',
+      () async {
+        final whole = _chain(8);
+        final oldAnchor = _anchorAt(whole.sublist(0, 2));
+        final suffix = whole.sublist(5);
 
-      final result = verifyAgainstAnchor(suffix, oldAnchor);
-      expect(result.status, TomAuditAnchorStatus.beforeRetention);
-      expect(result.isInconclusive, isTrue);
-      expect(result.indicatesTampering, isFalse);
-    });
+        final result = await verifyAgainstAnchor(suffix, oldAnchor);
+        expect(result.status, TomAuditAnchorStatus.beforeRetention);
+        expect(result.isInconclusive, isTrue);
+        expect(result.indicatesTampering, isFalse);
+      },
+    );
 
-    test('the one position retention leaves checkable is still checked', () {
-      // The anchored entry is gone but the oldest survivor links to it, so the
-      // anchor is confirmed through that link rather than written off.
-      final whole = _chain(6);
-      final anchor = _anchorAt(whole.sublist(0, 3));
-      final suffix = whole.sublist(3);
+    test(
+      'the one position retention leaves checkable is still checked',
+      () async {
+        // The anchored entry is gone but the oldest survivor links to it, so the
+        // anchor is confirmed through that link rather than written off.
+        final whole = _chain(6);
+        final anchor = _anchorAt(whole.sublist(0, 3));
+        final suffix = whole.sublist(3);
 
-      final result = verifyAgainstAnchor(suffix, anchor);
-      expect(result.status, TomAuditAnchorStatus.extended);
-      expect(result.detail, contains('pruned predecessor'));
-    });
+        final result = await verifyAgainstAnchor(suffix, anchor);
+        expect(result.status, TomAuditAnchorStatus.extended);
+        expect(result.detail, contains('pruned predecessor'));
+      },
+    );
 
-    test('a rewrite hidden behind retention is caught at the boundary', () {
-      final whole = _chain(6);
-      final anchor = _anchorAt(whole.sublist(0, 3));
-      // The suffix was re-chained onto a different (forged) prefix head.
-      final forgedSuffix = _chain(3, startIndex: 3, startHash: 'a' * 64);
+    test(
+      'a rewrite hidden behind retention is caught at the boundary',
+      () async {
+        final whole = _chain(6);
+        final anchor = _anchorAt(whole.sublist(0, 3));
+        // The suffix was re-chained onto a different (forged) prefix head.
+        final forgedSuffix = _chain(3, startIndex: 3, startHash: 'a' * 64);
 
-      final result = verifyAgainstAnchor(forgedSuffix, anchor);
-      expect(result.status, TomAuditAnchorStatus.diverged);
-      expect(result.indicatesTampering, isTrue);
-      expect(whole.length, 6);
-    });
+        final result = await verifyAgainstAnchor(forgedSuffix, anchor);
+        expect(result.status, TomAuditAnchorStatus.diverged);
+        expect(result.indicatesTampering, isTrue);
+        expect(whole.length, 6);
+      },
+    );
 
-    test('an empty retained window concludes nothing', () {
-      final result = verifyAgainstAnchor(const [], _anchorAt(_chain(3)));
+    test('an empty retained window concludes nothing', () async {
+      final result = await verifyAgainstAnchor(const [], _anchorAt(_chain(3)));
       expect(result.status, TomAuditAnchorStatus.beforeRetention);
       expect(result.detail, contains('no entries retained'));
     });
 
-    test('a broken chain short-circuits before the anchor is applied', () {
+    test(
+      'a broken chain short-circuits before the anchor is applied',
+      () async {
+        final entries = _chain(3);
+        final anchor = _anchorAt(entries);
+        final damaged = [entries[0], entries[2]];
+
+        final result = await verifyAgainstAnchor(damaged, anchor);
+        expect(result.status, TomAuditAnchorStatus.chainBroken);
+        expect(result.indicatesTampering, isTrue);
+        expect(result.chain.isValid, isFalse);
+      },
+    );
+
+    test(
+      'renumbering to hide a truncation is caught as a broken chain',
+      () async {
+        // Renumbering is how an attacker would try to make a truncated chain look
+        // like a pruned one. The index check inside `verifyAuditChain` stops it
+        // before the anchor is ever consulted.
+        final original = _chain(5);
+        final anchor = _anchorAt(original);
+        final renumbered = [
+          original[0],
+          TomAuditEntry(
+            record: original[1].record,
+            previousHash: original[1].previousHash,
+            hash: original[1].hash,
+            index: 4,
+          ),
+        ];
+        final result = await verifyAgainstAnchor(renumbered, anchor);
+        expect(result.status, TomAuditAnchorStatus.chainBroken);
+        expect(result.chain.detail, contains('renumbered'));
+      },
+    );
+
+    test(
+      'an anchor for another chain is a mismatch, not a divergence',
+      () async {
+        final entries = _chain(3);
+        final anchor = _anchorAt(entries, writer: 'node-b');
+        final result = await verifyAgainstAnchor(
+          entries,
+          anchor,
+          writer: 'node-a',
+        );
+        expect(result.status, TomAuditAnchorStatus.writerMismatch);
+        expect(result.isInconclusive, isTrue);
+      },
+    );
+
+    test('a signed anchor is accepted when the signature verifies', () async {
       final entries = _chain(3);
-      final anchor = _anchorAt(entries);
-      final damaged = [entries[0], entries[2]];
-
-      final result = verifyAgainstAnchor(damaged, anchor);
-      expect(result.status, TomAuditAnchorStatus.chainBroken);
-      expect(result.indicatesTampering, isTrue);
-      expect(result.chain.isValid, isFalse);
-    });
-
-    test('renumbering to hide a truncation is caught as a broken chain', () {
-      // Renumbering is how an attacker would try to make a truncated chain look
-      // like a pruned one. The index check inside `verifyAuditChain` stops it
-      // before the anchor is ever consulted.
-      final original = _chain(5);
-      final anchor = _anchorAt(original);
-      final renumbered = [
-        original[0],
-        TomAuditEntry(
-          record: original[1].record,
-          previousHash: original[1].previousHash,
-          hash: original[1].hash,
-          index: 4,
-        ),
-      ];
-      final result = verifyAgainstAnchor(renumbered, anchor);
-      expect(result.status, TomAuditAnchorStatus.chainBroken);
-      expect(result.chain.detail, contains('renumbered'));
-    });
-
-    test('an anchor for another chain is a mismatch, not a divergence', () {
-      final entries = _chain(3);
-      final anchor = _anchorAt(entries, writer: 'node-b');
-      final result = verifyAgainstAnchor(entries, anchor, writer: 'node-a');
-      expect(result.status, TomAuditAnchorStatus.writerMismatch);
-      expect(result.isInconclusive, isTrue);
-    });
-
-    test('a signed anchor is accepted when the signature verifies', () {
-      final entries = _chain(3);
-      final anchor = _anchorAt(entries).signedWith(const _FakeSigner('k1'));
-      final result = verifyAgainstAnchor(
+      final anchor = await _anchorAt(
+        entries,
+      ).signedWith(const _FakeSigner('k1'));
+      final result = await verifyAgainstAnchor(
         entries,
         anchor,
         writer: 'node-a',
@@ -490,7 +531,7 @@ void main() {
       expect(result.status, TomAuditAnchorStatus.matched);
     });
 
-    test('a forged anchor is rejected before its claim is believed', () {
+    test('a forged anchor is rejected before its claim is believed', () async {
       // The store was compromised and invented an anchor. Without the signature
       // check this would read as a divergence and send an operator hunting a
       // rewrite that never happened.
@@ -503,7 +544,7 @@ void main() {
         keyId: 'k1',
         signature: base64Encode(utf8.encode('nonsense')),
       );
-      final result = verifyAgainstAnchor(
+      final result = await verifyAgainstAnchor(
         entries,
         forgedAnchor,
         verifier: const _FakeVerifier({'k1'}),
@@ -512,9 +553,9 @@ void main() {
       expect(result.indicatesTampering, isTrue);
     });
 
-    test('an unsigned anchor fails a verifier that was asked for', () {
+    test('an unsigned anchor fails a verifier that was asked for', () async {
       final entries = _chain(3);
-      final result = verifyAgainstAnchor(
+      final result = await verifyAgainstAnchor(
         entries,
         _anchorAt(entries),
         verifier: const _FakeVerifier({'k1'}),
@@ -523,12 +564,12 @@ void main() {
       expect(result.detail, contains('unsigned'));
     });
 
-    test('an anchor signed by an unknown key is not trusted', () {
+    test('an anchor signed by an unknown key is not trusted', () async {
       final entries = _chain(3);
-      final anchor = _anchorAt(
+      final anchor = await _anchorAt(
         entries,
       ).signedWith(const _FakeSigner('retired'));
-      final result = verifyAgainstAnchor(
+      final result = await verifyAgainstAnchor(
         entries,
         anchor,
         verifier: const _FakeVerifier({'current'}),
@@ -546,8 +587,8 @@ void main() {
       // eight statuses rather than as something that might throw.
       final entries = _chain(3);
 
-      test('is reported as signatureInvalid rather than propagating', () {
-        final result = verifyAgainstAnchor(
+      test('is reported as signatureInvalid rather than propagating', () async {
+        final result = await verifyAgainstAnchor(
           entries,
           _anchorAt(entries),
           verifier: const _ThrowingVerifier('HSM session expired'),
@@ -556,37 +597,43 @@ void main() {
         expect(result.indicatesTampering, isTrue);
       });
 
-      test('names the failure in the detail, so the cause is not lost', () {
-        // Swallowing the exception without saying so would turn an
-        // infrastructure fault into an indistinguishable "signature is bad",
-        // and send an operator hunting a forgery instead of restarting an
-        // agent. The status is the fail-safe answer; `detail` is where the
-        // actual reason has to survive.
-        final result = verifyAgainstAnchor(
-          entries,
-          _anchorAt(entries),
-          verifier: const _ThrowingVerifier('HSM session expired'),
-        );
-        expect(result.detail, contains('verifier'));
-        expect(result.detail, contains('HSM session expired'));
-      });
+      test(
+        'names the failure in the detail, so the cause is not lost',
+        () async {
+          // Swallowing the exception without saying so would turn an
+          // infrastructure fault into an indistinguishable "signature is bad",
+          // and send an operator hunting a forgery instead of restarting an
+          // agent. The status is the fail-safe answer; `detail` is where the
+          // actual reason has to survive.
+          final result = await verifyAgainstAnchor(
+            entries,
+            _anchorAt(entries),
+            verifier: const _ThrowingVerifier('HSM session expired'),
+          );
+          expect(result.detail, contains('verifier'));
+          expect(result.detail, contains('HSM session expired'));
+        },
+      );
 
-      test('does not escape for an Error either, not just an Exception', () {
-        // `on Exception` would be the reflexive catch and would miss exactly
-        // the failures a misconfigured native verifier produces.
-        final result = verifyAgainstAnchor(
-          entries,
-          _anchorAt(entries),
-          verifier: _ThrowingVerifier(StateError('key handle closed')),
-        );
-        expect(result.status, TomAuditAnchorStatus.signatureInvalid);
-        expect(result.detail, contains('key handle closed'));
-      });
+      test(
+        'does not escape for an Error either, not just an Exception',
+        () async {
+          // `on Exception` would be the reflexive catch and would miss exactly
+          // the failures a misconfigured native verifier produces.
+          final result = await verifyAgainstAnchor(
+            entries,
+            _anchorAt(entries),
+            verifier: _ThrowingVerifier(StateError('key handle closed')),
+          );
+          expect(result.status, TomAuditAnchorStatus.signatureInvalid);
+          expect(result.detail, contains('key handle closed'));
+        },
+      );
 
-      test('is still outranked by a writer mismatch', () {
+      test('is still outranked by a writer mismatch', () async {
         // The guard wraps the signature check in place; it does not move it
         // ahead of the more specific answer above it.
-        final result = verifyAgainstAnchor(
+        final result = await verifyAgainstAnchor(
           entries,
           _anchorAt(entries, writer: 'node-b'),
           writer: 'node-a',
@@ -613,34 +660,37 @@ void main() {
       late List<TomAuditEntry> damaged;
       late TomAuditAnchor anchor;
 
-      setUp(() {
+      setUp(() async {
         final entries = _chain(3);
         // A gap: index 1 is missing, so the chain does not verify.
         damaged = [entries[0], entries[2]];
-        anchor = _anchorAt(
+        anchor = await _anchorAt(
           entries,
           writer: 'node-b',
         ).signedWith(const _FakeSigner('retired'));
       });
 
-      test('the wrong writer outranks a bad signature and a broken chain', () {
-        final result = verifyAgainstAnchor(
-          damaged,
-          anchor,
-          writer: 'node-a',
-          verifier: const _FakeVerifier({'current'}),
-        );
-        expect(result.status, TomAuditAnchorStatus.writerMismatch);
-        expect(result.isInconclusive, isTrue);
-        // The chain verification runs before any of the guards and is reported
-        // whichever guard fires, so the caller still learns the chain is
-        // damaged — they are simply not told that *instead* of being told they
-        // compared against the wrong chain.
-        expect(result.chain.isValid, isFalse);
-      });
+      test(
+        'the wrong writer outranks a bad signature and a broken chain',
+        () async {
+          final result = await verifyAgainstAnchor(
+            damaged,
+            anchor,
+            writer: 'node-a',
+            verifier: const _FakeVerifier({'current'}),
+          );
+          expect(result.status, TomAuditAnchorStatus.writerMismatch);
+          expect(result.isInconclusive, isTrue);
+          // The chain verification runs before any of the guards and is reported
+          // whichever guard fires, so the caller still learns the chain is
+          // damaged — they are simply not told that *instead* of being told they
+          // compared against the wrong chain.
+          expect(result.chain.isValid, isFalse);
+        },
+      );
 
-      test('a bad signature outranks a broken chain', () {
-        final result = verifyAgainstAnchor(
+      test('a bad signature outranks a broken chain', () async {
+        final result = await verifyAgainstAnchor(
           damaged,
           anchor,
           verifier: const _FakeVerifier({'current'}),
@@ -649,18 +699,25 @@ void main() {
         expect(result.chain.isValid, isFalse);
       });
 
-      test('a broken chain is what is left once the anchor is trusted', () {
-        final result = verifyAgainstAnchor(damaged, anchor, writer: 'node-b');
-        expect(result.status, TomAuditAnchorStatus.chainBroken);
-      });
+      test(
+        'a broken chain is what is left once the anchor is trusted',
+        () async {
+          final result = await verifyAgainstAnchor(
+            damaged,
+            anchor,
+            writer: 'node-b',
+          );
+          expect(result.status, TomAuditAnchorStatus.chainBroken);
+        },
+      );
 
-      test('a broken chain outranks the position checks', () {
+      test('a broken chain outranks the position checks', () async {
         // Without the damage this window would read as `truncated`: the anchor
         // covers five entries and the window ends at index 2. A broken chain
         // makes that reading meaningless, because the indices it is derived
         // from are the ones under suspicion.
         final entries = _chain(5);
-        final result = verifyAgainstAnchor([
+        final result = await verifyAgainstAnchor([
           entries[0],
           entries[2],
         ], _anchorAt(entries));
@@ -681,20 +738,20 @@ void main() {
       publicKey = pair.publicKey as RSAPublicKey;
     });
 
-    test('a signed anchor verifies with the matching public key', () {
+    test('a signed anchor verifies with the matching public key', () async {
       final signer = TomRsaAuditAnchorSigner(
         privateKey: privateKey,
         keyId: 'audit-2026',
       );
       final entries = _chain(3);
-      final anchor = _anchorAt(entries).signedWith(signer);
+      final anchor = await _anchorAt(entries).signedWith(signer);
       expect(anchor.isSigned, isTrue);
       expect(anchor.keyId, 'audit-2026');
 
       final verifier = TomRsaAuditAnchorVerifier({'audit-2026': publicKey});
       expect(verifier.verify(anchor), isTrue);
 
-      final result = verifyAgainstAnchor(
+      final result = await verifyAgainstAnchor(
         entries,
         anchor,
         writer: 'node-a',
@@ -703,12 +760,12 @@ void main() {
       expect(result.status, TomAuditAnchorStatus.matched);
     });
 
-    test('an edited signed anchor no longer verifies', () {
+    test('an edited signed anchor no longer verifies', () async {
       final signer = TomRsaAuditAnchorSigner(
         privateKey: privateKey,
         keyId: 'audit-2026',
       );
-      final anchor = _anchorAt(_chain(3)).signedWith(signer);
+      final anchor = await _anchorAt(_chain(3)).signedWith(signer);
       final edited = TomAuditAnchor(
         writer: anchor.writer,
         entryCount: 99,
@@ -738,68 +795,77 @@ void main() {
       );
     });
 
-    test('well-formed base64 of the wrong length is false, not a throw', () {
-      // Decoding cleanly is not the same as being a signature. These reach the
-      // cipher rather than stopping at `base64Decode`, which is the half of
-      // the input space the narrower `on FormatException` never covered.
-      final signer = TomRsaAuditAnchorSigner(
-        privateKey: privateKey,
-        keyId: 'audit-2026',
-      );
-      final valid = base64Decode(
-        _anchorAt(_chain(1)).signedWith(signer).signature!,
-      );
-      final verifier = TomRsaAuditAnchorVerifier({'audit-2026': publicKey});
-
-      for (final bytes in <List<int>>[
-        <int>[],
-        [0x01],
-        valid.sublist(0, valid.length ~/ 2),
-        valid.sublist(0, valid.length - 1),
-        [...valid, 0x00],
-        [...valid, ...valid],
-        List<int>.filled(valid.length, 0xFF),
-      ]) {
-        final anchor = TomAuditAnchor(
-          writer: 'node-a',
-          entryCount: 1,
-          headHash: 'c' * 64,
-          createdAt: DateTime.utc(2026, 7, 28),
+    test(
+      'well-formed base64 of the wrong length is false, not a throw',
+      () async {
+        // Decoding cleanly is not the same as being a signature. These reach the
+        // cipher rather than stopping at `base64Decode`, which is the half of
+        // the input space the narrower `on FormatException` never covered.
+        final signer = TomRsaAuditAnchorSigner(
+          privateKey: privateKey,
           keyId: 'audit-2026',
-          signature: base64Encode(bytes),
         );
+        final valid = base64Decode(
+          (await _anchorAt(_chain(1)).signedWith(signer)).signature!,
+        );
+        final verifier = TomRsaAuditAnchorVerifier({'audit-2026': publicKey});
+
+        for (final bytes in <List<int>>[
+          <int>[],
+          [0x01],
+          valid.sublist(0, valid.length ~/ 2),
+          valid.sublist(0, valid.length - 1),
+          [...valid, 0x00],
+          [...valid, ...valid],
+          List<int>.filled(valid.length, 0xFF),
+        ]) {
+          final anchor = TomAuditAnchor(
+            writer: 'node-a',
+            entryCount: 1,
+            headHash: 'c' * 64,
+            createdAt: DateTime.utc(2026, 7, 28),
+            keyId: 'audit-2026',
+            signature: base64Encode(bytes),
+          );
+          expect(
+            verifier.verify(anchor),
+            isFalse,
+            reason: 'a ${bytes.length}-byte signature must answer, not throw',
+          );
+        }
+      },
+    );
+
+    test(
+      'an unknown key id is rejected without consulting the signature',
+      () async {
+        final signer = TomRsaAuditAnchorSigner(
+          privateKey: privateKey,
+          keyId: 'audit-2026',
+        );
+        final anchor = await _anchorAt(_chain(1)).signedWith(signer);
         expect(
-          verifier.verify(anchor),
+          TomRsaAuditAnchorVerifier({'audit-2027': publicKey}).verify(anchor),
           isFalse,
-          reason: 'a ${bytes.length}-byte signature must answer, not throw',
         );
-      }
-    });
+      },
+    );
 
-    test('an unknown key id is rejected without consulting the signature', () {
-      final signer = TomRsaAuditAnchorSigner(
-        privateKey: privateKey,
-        keyId: 'audit-2026',
-      );
-      final anchor = _anchorAt(_chain(1)).signedWith(signer);
-      expect(
-        TomRsaAuditAnchorVerifier({'audit-2027': publicKey}).verify(anchor),
-        isFalse,
-      );
-    });
-
-    test('a rotated key set still verifies anchors from the retired key', () {
-      final signer = TomRsaAuditAnchorSigner(
-        privateKey: privateKey,
-        keyId: 'audit-2025',
-      );
-      final anchor = _anchorAt(_chain(2)).signedWith(signer);
-      final verifier = TomRsaAuditAnchorVerifier({
-        'audit-2025': publicKey,
-        'audit-2026': publicKey,
-      });
-      expect(verifier.verify(anchor), isTrue);
-    });
+    test(
+      'a rotated key set still verifies anchors from the retired key',
+      () async {
+        final signer = TomRsaAuditAnchorSigner(
+          privateKey: privateKey,
+          keyId: 'audit-2025',
+        );
+        final anchor = await _anchorAt(_chain(2)).signedWith(signer);
+        final verifier = TomRsaAuditAnchorVerifier({
+          'audit-2025': publicKey,
+          'audit-2026': publicKey,
+        });
+        expect(verifier.verify(anchor), isTrue);
+      },
+    );
   }, timeout: const Timeout(Duration(minutes: 2)));
 
   group('TomMemoryAuditAnchorStore', () {
@@ -946,11 +1012,15 @@ void main() {
         await store.append(_anchorAt(_chain(99), writer: 'node_a'));
         final latest = (await store.latest('node/a'))!;
 
-        final scoped = verifyAgainstAnchor(entries, latest, writer: 'node/a');
+        final scoped = await verifyAgainstAnchor(
+          entries,
+          latest,
+          writer: 'node/a',
+        );
         expect(scoped.status, TomAuditAnchorStatus.matched);
         expect(scoped.indicatesTampering, isFalse);
 
-        final unscoped = verifyAgainstAnchor(entries, latest);
+        final unscoped = await verifyAgainstAnchor(entries, latest);
         expect(unscoped.status, TomAuditAnchorStatus.matched);
         expect(unscoped.indicatesTampering, isFalse);
       });
@@ -978,8 +1048,8 @@ void main() {
           final latest = (await store.latest('node/a'))!;
 
           for (final verification in [
-            verifyAgainstAnchor(retained, latest, writer: 'node/a'),
-            verifyAgainstAnchor(retained, latest),
+            await verifyAgainstAnchor(retained, latest, writer: 'node/a'),
+            await verifyAgainstAnchor(retained, latest),
           ]) {
             expect(verification.status, TomAuditAnchorStatus.diverged);
             expect(verification.indicatesTampering, isTrue);
@@ -1179,7 +1249,7 @@ void main() {
       expect(reopened.verify().isValid, isTrue, reason: 'the forgery is clean');
 
       final anchor = (await store.latest('node-a'))!;
-      final result = verifyAgainstAnchor(
+      final result = await verifyAgainstAnchor(
         reopened.readAll(),
         anchor,
         writer: 'node-a',

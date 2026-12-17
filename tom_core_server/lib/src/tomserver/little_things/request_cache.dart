@@ -66,8 +66,8 @@ abstract final class TomRequestCache {
   static void invalidate() => _current?.clear();
 
   /// The framework's bookkeeping tables, at their default names: the job
-  /// queue and its locks, the blob store, the audit trail and its saved
-  /// questions, the OAuth state, the device-key challenges and the quorum's
+  /// queue and its locks, the blob store, the audit trail, its Merkle log's
+  /// leaves and its saved questions, the OAuth state, the device-key challenges and the quorum's
   /// proposals, the outbox's
   /// inbox, delivery reports and suppression list,
   /// idempotency keys, sagas, keys, the export register, the sync change
@@ -87,6 +87,7 @@ abstract final class TomRequestCache {
     'tom_blob_ledger',
     'tom_blob_content',
     'tom_audit_trail',
+    'tom_merkle_leaf',
     'tom_audit_question',
     'tom_oauth_state',
     'tom_key_challenge',
