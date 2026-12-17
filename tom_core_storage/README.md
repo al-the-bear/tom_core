@@ -1,6 +1,6 @@
 # tom_core_storage
 
-Published on pub.dev as [`tom_core_storage` 0.1.7](https://pub.dev/packages/tom_core_storage).
+Published on pub.dev as [`tom_core_storage` 0.1.8](https://pub.dev/packages/tom_core_storage).
 
 > **Attribution.** The Tom Framework is developed by Peter Nicolai Alexis Kyaw.
 > These packages are BSD-3-Clause licensed and published on pub.dev.
@@ -84,7 +84,7 @@ Dart SDK `^3.10.0`. No Flutter dependency.
 | Import | Holds | Platforms |
 | --- | --- | --- |
 | `package:tom_core_storage/tom_core_storage.dart` | the port, media, cache, journal, asset store and policies, and both repository locators (`TomGitHubLocator`, `TomGitLocator`) | all, the web included (no `dart:io`, no browser API, no cipher) |
-| `package:tom_core_storage/io.dart` | `TomLocalFileSystemStorage`, `TomDirectoryBundleMedium`, `tomGitDirectoryClones`, `tomGitLocalRepositories`, `TomDesktopSecretStore` | desktop, server, mobile |
+| `package:tom_core_storage/io.dart` | `TomLocalFileSystemStorage`, `TomDirectoryBundleMedium`, `tomGitDirectoryClones`, `tomGitLocalRepositories`, `TomDesktopSecretStore`, `TomMacKeychainItem`, `TomMacKeychainItemStore` | desktop, server, mobile |
 | `package:tom_core_storage/github.dart` | `TomGitHubStorage`, `tomGitHubWaitOf` | all, the web included (over `tom_github_api`) |
 | `package:tom_core_storage/git.dart` | `TomGitStorage`, `TomGitLocalRepository`, `tomGitMemoryClones` | all, the web included (over `tom_git` and `http`) |
 | `package:tom_core_storage/web.dart` | `tomOpenBrowserMedium`, `TomBrowserStorageException` | browser (a VM test gets an in-memory stand-in) |
@@ -168,7 +168,8 @@ has said what that would remove.
 | `TomGatedSecretStore` | Device secrets released only after the OS's own check (Touch ID, Windows Hello, the passcode): `availability()`, `write`, `read(handle, reason:)` with the prompt, `delete`; `TomGatedSecretStoreException` (cancelled, lockedOut, invalidated, unavailable, failed); `TomInMemoryGatedSecretStore` for tests. The implementation is the plugin package `tom_biometric_storage`. |
 | `TomSecretStoreException` | A secret store that could not answer, naming the step (`TomSecretStoreStep`) and keeping the cause. |
 | `TomSecretStoreAvailability` | A secret store that says beforehand whether it can be used now (`isAvailable`), without a prompt. |
-| `TomDesktopSecretStore` | The OS keychain for programs without Flutter (`io.dart`): the macOS login keychain through `security` (the secret on its standard input, never an argument), libsecret through `secret-tool`, the Windows Credential Manager through FFI; every call with a timeout. Not available without a session that has a keychain (an SSH login on Linux without D-Bus, a Windows key-based SSH logon). |
+| `TomDesktopSecretStore` | The OS keychain for programs without Flutter (`io.dart`): on macOS one keychain item the program makes itself (`TomMacKeychainItemStore`), whose access list trusts that program alone, the items `security` kept before moved into it as they are asked for (`macSecurityCommand: true` keeps the `security` command line, the secret on its standard input, never an argument); libsecret through `secret-tool`; the Windows Credential Manager through FFI; every call with a timeout. Not available without a session that has a keychain (an SSH login on Linux without D-Bus, a Windows key-based SSH logon). |
+| `TomMacKeychainItem` / `TomMacKeychainItemStore` | A program's secrets on macOS in one keychain item it makes itself (`SecItemAdd` through FFI), so another program of the user gets the system's prompt, never a silent read; `TomMacLegacyKeychain` moves the items the `security` command line made into it. |
 | `TomKeyMaterial` | A container key: passphrase, key-file bytes, key-file locator; `isResolvable` and `isEmpty` kept apart. |
 | `TomKeyRegistry` | The keys a session tries, by container, with a default; `TomMemoryKeyRegistry` opens nothing. |
 | `TomKeyStore` | Keys persisted between sessions: two defaults and per-file overrides; `TomInMemoryKeyStore`. |
@@ -274,7 +275,7 @@ before it is read, so a listing answers it as 0.
 
 ## Status
 
-Version **0.1.7**. `dart test` runs the unit suite, the settings suite in
+Version **0.1.8**. `dart test` runs the unit suite, the settings suite in
 `test/settings/` (the device file and its write queue, the bootstrap against a
 failing and a wiped keychain, the key port, forgetting a location), the
 local-filesystem atomicity suite, the GitHub backend against an in-memory GitHub, the storage

@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.1.8
+
+- **macOS: a program keeps its secrets in one keychain item it makes
+  itself.** `TomMacKeychainItem` writes a program's secrets into one
+  generic-password item made with `SecItemAdd` (through FFI), whose access
+  list trusts that program alone: another program of the user, `security`
+  included, gets the system's prompt instead of a silent read.
+  `TomMacKeychainItemStore` is the `TomSecretStore` over it;
+  `TomMacLegacyKeychain` reads and deletes the items the `security` command
+  line made.
+- `TomDesktopSecretStore` uses it on macOS by default (`macAccount`,
+  default `<service>.program.<executable>`, `macLabel`, `macKeychainPath`).
+  An item it kept with `security` before is moved into the program's item
+  when it is asked for, and deleted there (`macOwns` picks the handles that
+  are this program's); `macSecurityCommand: true` keeps the old behaviour.
+
 ## 0.1.7
 
 - `TomAesGcmCacheCipher` seals with tom_crypto's `TomAead.aes256Gcm`

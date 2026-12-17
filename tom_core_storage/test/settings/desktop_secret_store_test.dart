@@ -20,16 +20,40 @@ const service = 'tom-core-storage-test';
 
 void main() {
   group('the real keychain of this machine', () {
-    final store = TomDesktopSecretStore(service: service);
+    // On macOS a scratch keychain, never the login keychain: the store
+    // makes the program's item there.
+    late TomDesktopSecretStore store;
     late bool available;
     final handle = 'test.${pid}.${DateTime.now().microsecondsSinceEpoch}';
+    Directory? scratch;
+    String? keychain;
 
     setUpAll(() async {
+      if (Platform.isMacOS) {
+        scratch = Directory.systemTemp.createTempSync('tomkcr');
+        keychain = '${scratch!.path}/scratch.keychain-db';
+        for (final args in [
+          ['create-keychain', '-p', 'demo-keychain-pw', keychain!],
+          ['unlock-keychain', '-p', 'demo-keychain-pw', keychain!],
+          ['set-keychain-settings', keychain!],
+        ]) {
+          Process.runSync('/usr/bin/security', args);
+        }
+      }
+      store = TomDesktopSecretStore(
+        service: service,
+        macAccount: '$service.program.test',
+        macKeychainPath: keychain,
+      );
       available = await store.isAvailable();
     });
 
     tearDownAll(() async {
       if (available) await store.delete(handle);
+      if (keychain != null) {
+        Process.runSync('/usr/bin/security', ['delete-keychain', keychain!]);
+        scratch!.deleteSync(recursive: true);
+      }
     });
 
     test('a demo secret written, read, replaced, deleted', () async {
@@ -93,6 +117,7 @@ void main() {
       final store = TomDesktopSecretStore(
         service: service,
         operatingSystem: 'macos',
+        macSecurityCommand: true,
         securityExecutable: security,
       );
       await store.write('demo.handle', 'super-secret-value');
@@ -114,12 +139,14 @@ void main() {
       final miss = TomDesktopSecretStore(
         service: service,
         operatingSystem: 'macos',
+        macSecurityCommand: true,
         securityExecutable: fake('security', 'exit 44'),
       );
       expect(await miss.read('demo.handle'), isNull);
       final locked = TomDesktopSecretStore(
         service: service,
         operatingSystem: 'macos',
+        macSecurityCommand: true,
         securityExecutable: fake('security2', 'exit 36'),
       );
       await expectLater(

@@ -10,15 +10,23 @@ import 'dart:typed_data';
 import 'package:ffi/ffi.dart';
 
 import '../settings/secret_store.dart';
+import 'mac_keychain.dart';
+import 'mac_keychain_store.dart';
 
 /// [TomSecretStore] over the OS keychain for plain Dart programs (a CLI, a
 /// background service compiled ahead of time), where `flutter_secure_storage`
 /// is not available:
 ///
-/// - **macOS**: the login keychain through `/usr/bin/security`. The one call
-///   that carries the secret (`add-generic-password`) is sent on the
-///   tool's **standard input** (`security -i`), never as an argument: an
-///   argument is visible to every user in `ps`.
+/// - **macOS**: one keychain item the program makes itself
+///   ([TomMacKeychainItemStore]: `SecItemAdd` through FFI), holding all its
+///   secrets, whose access list trusts that program alone — another program
+///   of the user gets the system's prompt. Items an earlier version kept
+///   with `/usr/bin/security` (one per handle, readable by every program of
+///   the user without a prompt) are moved into it as they are asked for.
+///   With `macSecurityCommand: true` the store keeps using `security`
+///   instead: the one call that carries the secret (`add-generic-password`)
+///   is sent on the tool's **standard input** (`security -i`), never as an
+///   argument, which every user sees in `ps`.
 /// - **Linux**: libsecret through `secret-tool`, the secret on standard
 ///   input. Without a D-Bus session (an SSH login) or without `secret-tool`
 ///   the store is not available.
@@ -36,6 +44,13 @@ final class TomDesktopSecretStore
   /// The store of [service] (the keychain's service name, e.g.
   /// `tom-secrets-manager`). [operatingSystem] and [environment] default to
   /// this process's.
+  ///
+  /// On macOS the program's item is [macAccount] of [service] (default
+  /// [tomMacProgramAccount]: one per program and service), labelled
+  /// [macLabel], in the keychain [macKeychainPath] (default: the login
+  /// keychain); the `security` items of [service] that [macOwns] picks
+  /// (default: every one) are moved into it. [macSecurityCommand] keeps the
+  /// `security` command line instead.
   TomDesktopSecretStore({
     required this.service,
     this.timeout = const Duration(seconds: 10),
@@ -43,12 +58,39 @@ final class TomDesktopSecretStore
     Map<String, String>? environment,
     String securityExecutable = '/usr/bin/security',
     String secretToolExecutable = 'secret-tool',
+    String? macAccount,
+    String? macLabel,
+    String? macKeychainPath,
+    bool Function(String handle)? macOwns,
+    bool macSecurityCommand = false,
   }) : _os = operatingSystem ?? Platform.operatingSystem,
        _env = environment ?? Platform.environment,
        _security = securityExecutable,
        _secretTool = secretToolExecutable {
     _checkName(service, 'service');
+    if (_os == 'macos' && !macSecurityCommand) {
+      final account = macAccount ?? tomMacProgramAccount(service);
+      _macItem = TomMacKeychainItemStore(
+        TomMacKeychainItem(
+          service: service,
+          account: account,
+          label: macLabel ?? '$service ($account)',
+          keychainPath: macKeychainPath,
+        ),
+        legacy: TomMacLegacyKeychain(
+          service: service,
+          keychainPath: macKeychainPath,
+        ),
+        owns: macOwns,
+      );
+    }
   }
+
+  /// The program's keychain item store on macOS, or null (another OS, or
+  /// `macSecurityCommand`).
+  TomMacKeychainItemStore? get macItemStore => _macItem;
+
+  TomMacKeychainItemStore? _macItem;
 
   /// The keychain's service name.
   final String service;
@@ -83,6 +125,8 @@ final class TomDesktopSecretStore
   /// Windows logon without credentials answer false; never a prompt.
   @override
   Future<bool> isAvailable() async {
+    final mac = _macItem;
+    if (mac != null) return mac.isAvailable();
     if (_os == 'linux' && (_env['DBUS_SESSION_BUS_ADDRESS'] ?? '').isEmpty) {
       return false;
     }
@@ -100,6 +144,8 @@ final class TomDesktopSecretStore
   @override
   Future<String?> read(String handle) async {
     _checkName(handle, 'handle');
+    final mac = _macItem;
+    if (mac != null) return mac.read(handle);
     try {
       final stored = switch (_os) {
         'macos' => await _macRead(handle),
@@ -117,6 +163,8 @@ final class TomDesktopSecretStore
   @override
   Future<void> write(String handle, String secret) async {
     _checkName(handle, 'handle');
+    final mac = _macItem;
+    if (mac != null) return mac.write(handle, secret);
     try {
       final stored = _encode(secret);
       switch (_os) {
@@ -137,6 +185,8 @@ final class TomDesktopSecretStore
   @override
   Future<void> delete(String handle) async {
     _checkName(handle, 'handle');
+    final mac = _macItem;
+    if (mac != null) return mac.delete(handle);
     try {
       switch (_os) {
         case 'macos':
@@ -419,4 +469,15 @@ final class _Credential extends Struct {
   external Pointer<Utf16> targetAlias;
 
   external Pointer<Utf16> userName;
+}
+
+/// The account of a program's keychain item for [service] when none is
+/// named: `<service>.program.<name>` ([tomMacProgramAccountPrefix]), [program] defaulting to this
+/// executable's file name without its extension. A program that runs under
+/// several names (or as `dart`) names its account itself.
+String tomMacProgramAccount(String service, {String? program}) {
+  var name = program ?? Platform.resolvedExecutable.split('/').last;
+  final dot = name.lastIndexOf('.');
+  if (program == null && dot > 0) name = name.substring(0, dot);
+  return '${tomMacProgramAccountPrefix(service)}$name';
 }
