@@ -81,6 +81,12 @@ they are held to.
   - [TomKeyChallengeAuthentication](#tomkeychallengeauthentication)
   - [TomKeyChallengeAuthenticationService](#tomkeychallengeauthenticationservice)
   - [TomKeySignedRequests](#tomkeysignedrequests)
+  - [TomRequestBody](#tomrequestbody)
+  - [TomRequestAuthentication](#tomrequestauthentication)
+  - [TomRequestAuthenticated](#tomrequestauthenticated)
+  - [TomRequestAuthenticationRefused](#tomrequestauthenticationrefused)
+  - [TomRequestAuthenticator](#tomrequestauthenticator)
+  - [TomRequestAuthenticators](#tomrequestauthenticators)
   - [TomPasswordPepperConfiguration](#tompasswordpepperconfiguration)
   - [TomAuthenticationInfo](#tomauthenticationinfo)
   - [TomDummyAuthenticationService](#tomdummyauthenticationservice)
@@ -191,6 +197,7 @@ they are held to.
 ## Overview
 
 Sources: `lib/src/tomserver/authentication/authentication_server.dart`,
+`lib/src/tomserver/authentication/request_authenticators.dart`,
 `lib/src/tomserver/authentication/two_factor.dart`,
 `lib/src/tomserver/authentication/two_factor_policy.dart`,
 `lib/src/tomserver/authentication/two_factor_enrolment.dart`,
@@ -322,6 +329,13 @@ with tom_crypto's `TomSignatures` (Ed25519 built in; ML-DSA-65 and the
 composite from package `tom_core_pqc`) and completes the login with the key's
 tenant. `TomKeySignedRequests`, off until installed, accepts a request signed
 with such a key instead of a session.
+
+An application whose protocol carries its own credentials installs
+`TomRequestAuthenticators`: the default authentication middleware asks them,
+in order, about a request nothing else authenticated, and each answers null,
+`TomRequestAuthenticated` (the request runs as its principal, in its tenant)
+or `TomRequestAuthenticationRefused` (answered with its status and body before
+any handler). `TomRequestBody` gives them the body without consuming it.
 
 Four mechanisms ship. `TomWebAuthn2FAService` (passkeys) verifies a signature
 by a key that never leaves the user's authenticator, against the origin the
@@ -529,6 +543,12 @@ TomKeyChallengeAuthentication  (abstract final, static)
 TomAuthenticationService  (abstract)
     └── TomKeyChallengeAuthenticationService  (implements, wraps a delegate)
 TomKeySignedRequests  (installed process-wide)
+TomRequestBody  (final, read once, handed on)
+TomRequestAuthentication  (sealed)
+    ├── TomRequestAuthenticated  (final)
+    └── TomRequestAuthenticationRefused  (final)
+TomRequestAuthenticator  (abstract, the application's)
+TomRequestAuthenticators  (abstract final, static, installed process-wide)
 
 TomPasswordPepperConfiguration  (abstract final, static)
 
@@ -2591,6 +2611,131 @@ TomKeySignedRequests({
 | Method | Signature | Description |
 | ------ | --------- | ----------- |
 | `authenticate` | `Future<TomDeviceKey?> authenticate(Request request, List<int> body)` | The key that signed `request`, or `null` when it carries no signature or the signature is refused — malformed, outside the time window, unknown or revoked key, not verifying, or a nonce used before (logged). |
+
+### TomRequestBody
+
+The body of a request, read once on demand and handed on unchanged: an
+authenticator that verifies a signature over the body reads it here, and the
+handler still reads the whole body.
+
+#### Constructors
+
+```dart
+TomRequestBody(Request request)
+```
+
+#### Properties
+
+| Property | Type | Description |
+| -------- | ---- | ----------- |
+| `isRead` | `bool` | *(getter)* Whether the body has been read. |
+
+#### Methods
+
+| Method | Signature | Description |
+| ------ | --------- | ----------- |
+| `bytes` | `Future<Uint8List> bytes()` | The body's bytes, read on the first call, the same bytes afterwards. |
+| `text` | `Future<String> text()` | The body as UTF-8 text. |
+| `handOn` | `Request handOn(Request request)` | `request` with the body as read, when it was read; else `request`. |
+
+### TomRequestAuthentication
+
+What an authenticator answers about a request that carries its credentials:
+`TomRequestAuthenticated` or `TomRequestAuthenticationRefused`. Sealed.
+
+### TomRequestAuthenticated
+
+The credentials verified: the request runs as `principal`, in `principal`'s
+tenant.
+
+- **Extends:** `TomRequestAuthentication`
+
+#### Constructors
+
+```dart
+const TomRequestAuthenticated(TomPrincipal principal)
+```
+
+#### Properties
+
+| Property | Type | Description |
+| -------- | ---- | ----------- |
+| `principal` | `TomPrincipal` | The principal, with its roles and tenant (final). |
+
+### TomRequestAuthenticationRefused
+
+The credentials are the authenticator's but do not verify: the request is
+answered with `status` and `response()`'s body before any handler runs.
+
+- **Extends:** `TomRequestAuthentication`
+
+#### Constructors
+
+```dart
+const TomRequestAuthenticationRefused({
+  int status = 401,
+  required String errorKey,
+  required String message,
+  Map<String, Object?>? details,
+  Object? body,
+  Map<String, String> headers = const {},
+})
+```
+
+#### Properties
+
+| Property | Type | Description |
+| -------- | ---- | ----------- |
+| `status` | `int` | The HTTP status (final). |
+| `errorKey` | `String` | The error key (final). |
+| `message` | `String` | For people (final). |
+| `details` | `Map<String, Object?>?` | More about the refusal, or null (final). |
+| `body` | `Object?` | The body to answer with instead of the default (a JSON value), or null (final). |
+| `headers` | `Map<String, String>` | Headers to answer with, e.g. `WWW-Authenticate` (final). |
+
+#### Methods
+
+| Method | Signature | Description |
+| ------ | --------- | ----------- |
+| `response` | `Response response()` | The answer: `body`, else `{error, message, details?}`, as JSON with `status` and `headers`. |
+
+### TomRequestAuthenticator
+
+An application's authenticator of its own credentials. Abstract.
+
+#### Constructors
+
+```dart
+const TomRequestAuthenticator()
+```
+
+#### Methods
+
+| Method | Signature | Description |
+| ------ | --------- | ----------- |
+| `authenticate` | `Future<TomRequestAuthentication?> authenticate(Request request, TomRequestBody body)` | Null when `request` carries none of its credentials; `TomRequestAuthenticated` when they verify; `TomRequestAuthenticationRefused` when they are its but do not verify. |
+| `readsAuthorizationScheme` | `bool readsAuthorizationScheme(String scheme)` | Whether an `Authorization` header of `scheme` (lower case; `bearer` for a non-JWT bearer) is its; such a header is not logged as unreadable. Default false. |
+
+### TomRequestAuthenticators
+
+The installed authenticators, process-wide, asked in order by
+`tomDefaultAuthenticationMiddleware` about a request nothing else
+authenticated (after the JWT, API key, key-signed request and client
+certificate). Statics only.
+
+#### Static Members
+
+| Member | Type | Description |
+| ------ | ---- | ----------- |
+| `current` | `List<TomRequestAuthenticator>` | *(getter)* The installed authenticators, in order (empty: none). |
+
+#### Static Methods
+
+| Method | Signature | Description |
+| ------ | --------- | ----------- |
+| `install` | `static void install(List<TomRequestAuthenticator> authenticators)` | Installs `authenticators`, asked in this order. |
+| `reset` | `static void reset()` | Removes them. |
+| `readsScheme` | `static bool readsScheme(String scheme)` | Whether an installed authenticator reads an `Authorization` header of `scheme`. |
 
 ### TomPasswordPepperConfiguration
 

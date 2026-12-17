@@ -13,6 +13,7 @@ import '../authorization/quorum_configuration.dart';
 import '../authentication/key_signed_requests.dart';
 import '../authentication/jwt_signing.dart';
 import '../authentication/password_peppers.dart';
+import '../authentication/request_authenticators.dart';
 import '../authentication/server_self_login.dart';
 import '../authentication/session_cookie.dart';
 import '../little_things/server_exception.dart';
@@ -316,6 +317,11 @@ String _forTheLog(String value) =>
   final space = header.indexOf(' ');
   final scheme = space < 0 ? header : header.substring(0, space);
   if (scheme.toLowerCase() != "bearer") {
+    // An installed request authenticator reads this scheme: the header is
+    // its, not one this server cannot read.
+    if (TomRequestAuthenticators.readsScheme(scheme)) {
+      return (null, null, TomCredentialOutcome.unsupportedScheme);
+    }
     tomLog.warn(
       'Ignored an Authorization header this server cannot read: '
       '${space < 0 ? 'it names no scheme' : 'scheme "${_forTheLog(scheme)}"'}. '
@@ -328,9 +334,16 @@ String _forTheLog(String value) =>
   // check never becomes a `TomClientJwtToken` here at all, so there is no
   // window in which an unverified one is in hand. `verifyBearerToken` has
   // already logged the reason it refused.
-  final token = verifyBearerToken(
-    space < 0 ? "" : header.substring(space + 1).trim(),
-  );
+  final bearer = space < 0 ? "" : header.substring(space + 1).trim();
+  // A bearer that is no JWT at all (three dot-separated parts) cannot be
+  // this deployment's: when an installed request authenticator reads
+  // bearers, it is that authenticator's, and verifying it would only log a
+  // refusal on every request.
+  if (bearer.split('.').length != 3 &&
+      TomRequestAuthenticators.readsScheme('bearer')) {
+    return (null, null, TomCredentialOutcome.unreadableToken);
+  }
+  final token = verifyBearerToken(bearer);
   if (token == null) return (null, null, TomCredentialOutcome.unreadableToken);
 
   try {
@@ -505,19 +518,19 @@ Middleware tomDefaultAuthenticationMiddleware(
       // when installed and nothing else authenticated the request. Its body
       // is read for the signature and handed on as read.
       String? signedTenant;
+      // The body, read at most once — by the signed-request check or an
+      // authenticator — and handed on to the handler as read.
+      final body = TomRequestBody(request);
       final signedRequests = TomKeySignedRequests.current;
       if (signedRequests != null &&
           outcome == TomCredentialOutcome.noCredentials &&
           !fromCookie &&
           apiKey == null &&
           request.headers.containsKey(TomKeySignedRequests.header)) {
-        final body = await request.read().fold<List<int>>(
-          <int>[],
-          (all, chunk) => all..addAll(chunk),
+        final key = await signedRequests.authenticate(
+          request,
+          await body.bytes(),
         );
-        request = request.change(body: body);
-        newRequest = newRequest.change(body: body);
-        final key = await signedRequests.authenticate(request, body);
         if (key != null) {
           principal = key.tenantedPrincipal;
           signedTenant = principal.tenant;
@@ -545,6 +558,39 @@ Middleware tomDefaultAuthenticationMiddleware(
           principal = service;
         }
       }
+      // The application's own credentials (TomRequestAuthenticators), asked
+      // in order when nothing above authenticated the request and its
+      // Authorization header is not this deployment's token: the first that
+      // answers decides. A refusal is answered here, with the
+      // authenticator's status and body, before any handler runs.
+      final authenticators = TomRequestAuthenticators.current;
+      if (authenticators.isNotEmpty &&
+          principal == null &&
+          !(mutualTls?.requires(request) ?? false) &&
+          (outcome == TomCredentialOutcome.noCredentials ||
+              outcome == TomCredentialOutcome.unsupportedScheme ||
+              outcome == TomCredentialOutcome.unreadableToken)) {
+        for (final authenticator in authenticators) {
+          final answer = await authenticator.authenticate(request, body);
+          switch (answer) {
+            case null:
+              continue;
+            case TomRequestAuthenticationRefused():
+              tomLog.info(
+                'Refused a ${request.method} to ${request.requestedUri.path}: '
+                '${authenticator.runtimeType} answered ${answer.status} '
+                '(${answer.errorKey}).',
+              );
+              return answer.response();
+            case TomRequestAuthenticated(principal: final authenticated):
+              principal = authenticated;
+              signedTenant = authenticated.tenant;
+          }
+          break;
+        }
+      }
+      request = body.handOn(request);
+      newRequest = body.handOn(newRequest);
       // The tenant, when the deployment has tenancy: the verified token's
       // claim, or what the host or a header names — see
       // TomTenancy.resolveRequest. A refusal is answered here, before any

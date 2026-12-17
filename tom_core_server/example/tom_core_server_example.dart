@@ -156,6 +156,10 @@ const List<TourStop> tour = [
     'The OAuth 2.0 / OIDC handshake: signing in through an external provider',
   ),
   TourStop(
+    'example/authentication/request_authenticators_example.dart',
+    'An application\'s own credentials resolved before the handler',
+  ),
+  TourStop(
     'example/authentication/scim_provisioning_example.dart',
     'SCIM 2.0 provisioning, and deprovisioning that ends the sessions held',
   ),

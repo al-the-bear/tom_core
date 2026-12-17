@@ -271,6 +271,36 @@ account's roles, and rotates and revokes it; `TomSqlApiKeyStore`
   a node caches the key records it looked up for at most a minute, and `revoke`
   and `rotate` drop the entry through `TomCacheInvalidator`.
 
+### An application's own credentials: request authenticators
+
+A protocol that carries its own credentials — a session token under its own
+`Authorization` scheme, a bearer that is not a JWT this deployment issued, a
+signature over the JSON body — resolves its principal and tenant before the
+handler through a `TomRequestAuthenticator`
+(`request_authenticators.dart`), installed with
+`TomRequestAuthenticators.install([...])`.
+
+* **Asked last, in order.** `tomDefaultAuthenticationMiddleware` asks the
+  authenticators about a request nothing else authenticated — after the JWT
+  (or session cookie), the API key, the key-signed request and the client
+  certificate. A JWT of this deployment (an expired one included) and a path
+  an endpoint claims (`TomEndpointCredentials`) are never theirs; another
+  scheme, or a bearer that is no JWT of this deployment, is.
+* **Three answers.** Null: not its credentials, the next one is asked.
+  `TomRequestAuthenticated(principal)`: the request runs as the principal, in
+  its tenant (through `TomTenancy.resolveRequest`, as a token's claim, so
+  `TomTenantContext` is set before the handler). A
+  `TomRequestAuthenticationRefused`: its credentials, but they do not verify —
+  answered at once with its status and body (the protocol's own error body,
+  or `{error, message, details}`), before any handler.
+* **The body stays the handler's.** `TomRequestBody` reads it once on demand;
+  the handler gets the same bytes.
+* **Endpoints declare access as usual** — `@TomAuthenticatedAccess`,
+  `@TomRoleAccess([...])` over the roles the authenticator gives; a request
+  that stays unauthenticated meets that check.
+* A scheme an authenticator reads (`readsAuthorizationScheme`) is not logged
+  as a header the server cannot read.
+
 ## Key types
 
 | Type | Responsibility |
@@ -313,6 +343,7 @@ account's roles, and rotates and revokes it; `TomSqlApiKeyStore`
 | `TomDeviceKeyDirectory` · `TomDeviceKey` · `TomMemoryDeviceKeyDirectory` | Which device keys exist: the application implements the directory (`lookup(keyId)`), answering the public key, its algorithm, the principal, its access control and tenant, and whether the key is revoked. In `key_challenge_sign_in.dart`. |
 | `TomKeyChallengeStore` · `TomMemoryKeyChallengeStore` · `TomSqlKeyChallengeStore` · `keyChallengeTable` · `defaultKeyChallengeTable` | The challenges issued and not yet spent, and the nonces of signed requests: per process by default, or the system table `tom_key_challenge` a cluster installs as a bean. In `key_challenge_sign_in.dart` and `key_challenge_sql.dart`. |
 | `TomKeySignedRequests` | Requests signed with a device key, for clients without a session — off until installed. The `X-Tom-Key-Signature` header carries the key id, a time, a nonce and the signature over the method, the path with its query, the body's SHA-256, the time and the nonce; accepted within `maxSkew` and once per nonce, the request runs as the key's principal in its tenant. In `key_signed_requests.dart`. |
+| `TomRequestAuthenticator` · `TomRequestAuthenticators` · `TomRequestBody` · `TomRequestAuthentication` · `TomRequestAuthenticated` · `TomRequestAuthenticationRefused` | An application's own credentials, resolved before the handler: authenticators installed in order (`install`, `reset`, `current`), asked by the default authentication middleware about a request nothing else authenticated; each answers null, a principal (its tenant the request's), or a refusal answered with its status and body. The body is read once on demand and handed on. In `request_authenticators.dart`. |
 | `TomPasswordPepperConfiguration` | The password pepper keys from the configuration: `passwordPeppers` (version → key, a `secret:` reference as a rule) and `passwordPepperVersion`. `TomServer.start()` installs them into tom_crypto's `TomPasswordPeppers`; every hash records its pepper version, and rotating the key invalidates no stored password. |
 | `TomServerSelfLogin` · `TomServerSession` | Logs the *deployment* in as itself and installs the `TomServerPrincipal` that caps user grants. `TomServer.start()` calls it before binding the socket. The session carries the token's expiry, and the install schedules its own renewal against it — a cap installed once would keep capping at yesterday's entitlements. A failed renewal keeps the principal it has, because dropping it widens access. |
 | `TomServiceCredential` | The deployment's own credential and where to present it, read from the configuration; `null` when none was configured, which is what makes the whole feature opt-in. |

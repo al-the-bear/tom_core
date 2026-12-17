@@ -178,6 +178,12 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | `TomMemoryKeyChallengeStore` | class | The default challenge store — maps in this process. |
 | `TomSqlKeyChallengeStore` | class | The challenges and nonces in `tom_key_challenge`, shared by every node. |
 | `TomKeySignedRequests` | class | Requests signed with a device key, for clients without a session. |
+| `TomRequestAuthenticator` | abstract class | An application's authenticator of its own credentials, asked by the default authentication middleware. |
+| `TomRequestAuthenticators` | abstract final class | The installed request authenticators, in order (static). |
+| `TomRequestBody` | class | A request's body, read once on demand and handed on. |
+| `TomRequestAuthentication` | sealed class | What an authenticator answers. |
+| `TomRequestAuthenticated` | class | Credentials verified: the principal and its tenant. |
+| `TomRequestAuthenticationRefused` | class | Credentials refused: answered with its status and body. |
 | `keyChallengeTable` | top-level function | The `tom_key_challenge` declaration. |
 | `defaultKeyChallengeTable` | constant | `tom_key_challenge`. |
 | `TomPasswordPepperConfiguration` | abstract final class | Installs the password pepper keys from the configuration (`passwordPeppers`, `passwordPepperVersion`). |
@@ -2020,6 +2026,12 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | `TomRepository` | Object Persistence |
 | `TomRepositoryBlobReferences` | Object Persistence |
 | `TomRepositoryException` | Object Persistence |
+| `TomRequestAuthenticated` | Authentication |
+| `TomRequestAuthentication` | Authentication |
+| `TomRequestAuthenticationRefused` | Authentication |
+| `TomRequestAuthenticator` | Authentication |
+| `TomRequestAuthenticators` | Authentication |
+| `TomRequestBody` | Authentication |
 | `TomRequestCache` | Little Things |
 | `tomRequestContextMiddleware` | Server |
 | `TomRequestIdException` | Server |

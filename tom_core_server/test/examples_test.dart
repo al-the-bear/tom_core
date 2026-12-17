@@ -85,7 +85,7 @@ const _notSpawnedHere = <String, String>{
 /// line per renderer and `messaging`'s step 8 one per delivery outcome, which
 /// reads exactly as intended and would fail a rule counting lines.
 ///
-/// `0` means the program's transcript is not numbered — the four authentication
+/// `0` means the program's transcript is not numbered — the five authentication
 /// programs narrate a flow in prose instead. Recorded rather than omitted, so a
 /// transcript that *starts* being numbered has to be registered here rather
 /// than arriving unmeasured.
@@ -93,6 +93,7 @@ const _stepCounts = <String, int>{
   'example/audit/audit_example.dart': 11,
   'example/authentication/authentication_example.dart': 0,
   'example/authentication/oauth_login_example.dart': 0,
+  'example/authentication/request_authenticators_example.dart': 0,
   'example/authentication/scim_provisioning_example.dart': 8,
   'example/authentication/two_factor_enrolment_example.dart': 0,
   'example/authentication/two_factor_login_example.dart': 0,

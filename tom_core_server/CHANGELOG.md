@@ -1,3 +1,27 @@
+## 1.27.0
+
+### Added
+
+- **Request authenticators** (`authentication/request_authenticators.dart`):
+  an application whose protocol carries its own credentials — its own
+  `Authorization` scheme, a bearer that is not a JWT this deployment issued,
+  a signature over the body — installs `TomRequestAuthenticator`s with
+  `TomRequestAuthenticators.install([...])`. `tomDefaultAuthenticationMiddleware`
+  asks them in order about a request nothing else authenticated (after the
+  JWT or session cookie, the API key, the key-signed request and the client
+  certificate; never for a JWT of this deployment or a path
+  `TomEndpointCredentials` claims). Each answers null,
+  `TomRequestAuthenticated` — the request runs as its principal, its tenant
+  resolved through `TomTenancy.resolveRequest` so `TomTenantContext` is set
+  before the handler — or `TomRequestAuthenticationRefused`, answered with
+  its status, headers and body (the protocol's own error, or
+  `{error, message, details}`) before any handler. `TomRequestBody` reads
+  the body once on demand and hands it on to the handler; the key-signed
+  check reads through it too. A scheme an authenticator reads
+  (`readsAuthorizationScheme`) is no longer logged as an unreadable
+  `Authorization` header, and a non-JWT bearer is not run through JWT
+  verification when an authenticator reads bearers.
+
 ## 1.26.0
 
 ### Changed
