@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.7
+
+- `TomAesGcmCacheCipher` seals with tom_crypto's `TomAead.aes256Gcm`
+  (tom_crypto 1.12.0) instead of pointycastle's GCM. A sealed file is the same
+  bytes, `nonce (12) ‖ ciphertext ‖ tag (16)`, so cache files sealed before
+  still open; a refused file is still a `FormatException`.
+
 ## 0.1.6
 
 - `TomAssetTypes.otherKind` and `otherExtension`: a registry may file every

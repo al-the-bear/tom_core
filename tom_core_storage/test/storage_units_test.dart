@@ -6,6 +6,7 @@ library;
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:pointycastle/export.dart' as pc;
 import 'package:test/test.dart';
 import 'package:tom_core_storage/cipher.dart';
 import 'package:tom_core_storage/tom_core_storage.dart';
@@ -133,6 +134,44 @@ void main() {
 
       final other = await TomAesGcmCacheCipher.forDevice(_Keys());
       await expectLater(other.open(sealed), throwsFormatException);
+    });
+
+    test('STORAGE-CIPHER-2: files sealed by pointycastle\'s GCM still open; '
+        'a sealed file is nonce ‖ ciphertext ‖ tag', () async {
+      final key = Uint8List.fromList([for (var i = 0; i < 32; i++) i * 3]);
+      final nonce = Uint8List.fromList([for (var i = 0; i < 12; i++) i + 40]);
+      final plain = _b('a cached page');
+      final gcm = pc.GCMBlockCipher(pc.AESEngine())
+        ..init(
+          true,
+          pc.AEADParameters(pc.KeyParameter(key), 128, nonce, Uint8List(0)),
+        );
+      final old = Uint8List.fromList([...nonce, ...gcm.process(plain)]);
+      final cipher = TomAesGcmCacheCipher(key);
+      expect(await cipher.open(old), plain);
+      final sealed = await cipher.seal(plain);
+      expect(sealed, hasLength(12 + plain.length + 16));
+      final reopen = pc.GCMBlockCipher(pc.AESEngine())
+        ..init(
+          false,
+          pc.AEADParameters(
+            pc.KeyParameter(key),
+            128,
+            Uint8List.sublistView(sealed, 0, 12),
+            Uint8List(0),
+          ),
+        );
+      expect(reopen.process(Uint8List.sublistView(sealed, 12)), plain);
+      await expectLater(
+        cipher.open(Uint8List(27)),
+        throwsA(
+          isA<FormatException>().having(
+            (e) => e.message,
+            'message',
+            'Too short to be a sealed cache file',
+          ),
+        ),
+      );
     });
   });
 }

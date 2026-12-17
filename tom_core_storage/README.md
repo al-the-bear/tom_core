@@ -1,6 +1,6 @@
 # tom_core_storage
 
-Published on pub.dev as [`tom_core_storage` 0.1.6](https://pub.dev/packages/tom_core_storage).
+Published on pub.dev as [`tom_core_storage` 0.1.7](https://pub.dev/packages/tom_core_storage).
 
 > **Attribution.** The Tom Framework is developed by Peter Nicolai Alexis Kyaw.
 > These packages are BSD-3-Clause licensed and published on pub.dev.
@@ -267,14 +267,14 @@ before it is read, so a listing answers it as 0.
 | `tom_git` | runtime | git objects, packs and smart HTTP in pure Dart (`git.dart`) |
 | `http` | runtime | the client the git backend's transport is given (`git.dart`) |
 | `web` | runtime | IndexedDB (`web.dart`) |
-| `pointycastle` | runtime | AES-256-GCM (`cipher.dart`) |
+| `tom_crypto` | runtime | AES-256-GCM, `TomAead.aes256Gcm` (`cipher.dart`) |
 | `tom_file_system` | runtime | the file-system contract `TomStorageFileSystem` implements (`file_system.dart`) |
 | `test`, `lints` | dev | the suite (with `tom_github_api`'s in-memory GitHub from `package:tom_github_api/testing.dart` and `tom_git`'s in-memory git server from `package:tom_git/testing.dart`) |
 | `tom_test_support` | dev | the live contract and the Gitea fixture, for the live git-backend suites |
 
 ## Status
 
-Version **0.1.6**. `dart test` runs the unit suite, the settings suite in
+Version **0.1.7**. `dart test` runs the unit suite, the settings suite in
 `test/settings/` (the device file and its write queue, the bootstrap against a
 failing and a wiped keychain, the key port, forgetting a location), the
 local-filesystem atomicity suite, the GitHub backend against an in-memory GitHub, the storage

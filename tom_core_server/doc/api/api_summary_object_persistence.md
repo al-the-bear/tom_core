@@ -2181,7 +2181,8 @@ id that is empty or longer than 128 characters, a key that is not 32 bytes, or
 AES-256-GCM with a random 96-bit nonce prepended to the sealed bytes — the
 cipher of field encryption, of data-key wrapping (`TomAesKeyEncryptionKey`) and
 of the per-subject sealing of audit values (the privacy module's
-`TomSubjectKeys`). Public so those three share one implementation; a caller
+`TomSubjectKeys`): tom_crypto's `TomAead.aes256Gcm` in its combined form,
+nonce ‖ ciphertext ‖ tag, the associated data a text in UTF-8. Public so those three share one implementation; a caller
 supplies the key and the additional authenticated data that binds a value to
 where it belongs.
 
@@ -2192,7 +2193,7 @@ where it belongs.
 | Method | Signature | Description |
 | ------ | --------- | ----------- |
 | `seal` | `static Uint8List seal(List<int> key, List<int> plaintext, String aad)` | `plaintext` sealed under the 32-byte `key`, `aad` authenticated with it: nonce, ciphertext and tag. Each call draws a fresh nonce, so equal plaintexts seal differently. |
-| `open` | `static Uint8List open(List<int> key, List<int> sealed, String aad)` | The plaintext `sealed` holds. Throws `ArgumentError` (pointycastle's `InvalidCipherTextException` included) when `sealed` is too short or does not authenticate under `key` and `aad`; callers turn it into their own key (`field_encryption.decrypt_failed`, `privacy.seal.invalid`). |
+| `open` | `static Uint8List open(List<int> key, List<int> sealed, String aad)` | The plaintext `sealed` holds. Throws tom_crypto's `TomAeadException` when `sealed` is too short (`crypto.aead.malformed`) or does not authenticate under `key` and `aad` (`crypto.aead.authentication_failed`); callers turn it into their own key (`field_encryption.decrypt_failed`, `privacy.seal.invalid`). |
 
 #### TomDataKeyStore
 

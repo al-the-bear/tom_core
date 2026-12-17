@@ -73,7 +73,15 @@ void main() {
       final uris = reached('lib/tom_core_storage.dart');
       expect(uris, isNot(contains('dart:io')));
       expect(uris.where((u) => u.startsWith('package:web/')), isEmpty);
-      expect(uris.where((u) => u.startsWith('package:pointycastle/')), isEmpty);
+      expect(
+        uris.where(
+          (u) =>
+              u.startsWith('package:pointycastle/') ||
+              u.startsWith('package:tom_crypto/'),
+        ),
+        isEmpty,
+        reason: 'no cipher',
+      );
       expect(
         uris.where(
           (u) =>
@@ -93,7 +101,7 @@ void main() {
       expect(
         reached(
           'lib/cipher.dart',
-        ).where((u) => u.startsWith('package:pointycastle/')),
+        ).where((u) => u.startsWith('package:tom_crypto/')),
         isNotEmpty,
       );
       expect(

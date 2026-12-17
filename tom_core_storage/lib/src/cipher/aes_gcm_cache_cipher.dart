@@ -10,11 +10,11 @@ import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:meta/meta.dart';
-import 'package:pointycastle/export.dart';
+import 'package:tom_crypto/tom_crypto.dart' show TomAead, TomAeadException;
 
 import '../storage_cache.dart';
 
-/// [TomCacheCipher] over AES-256-GCM.
+/// [TomCacheCipher] over AES-256-GCM: tom_crypto's [TomAead.aes256Gcm].
 ///
 /// A sealed file is `nonce (12 bytes) ‖ ciphertext ‖ tag (16 bytes)`. The
 /// nonce is random per file; GCM's tag is what makes a file sealed under
@@ -27,7 +27,6 @@ class TomAesGcmCacheCipher implements TomCacheCipher {
 
   static const _keyBytes = 32;
   static const _nonceBytes = 12;
-  static const _tagBits = 128;
 
   final Uint8List _key;
   final Random _random;
@@ -81,29 +80,19 @@ class TomAesGcmCacheCipher implements TomCacheCipher {
     final nonce = Uint8List.fromList([
       for (var i = 0; i < _nonceBytes; i++) _random.nextInt(256),
     ]);
-    final sealed = _cipher(nonce, encrypt: true).process(plain);
-    return Uint8List(nonce.length + sealed.length)
-      ..setAll(0, nonce)
-      ..setAll(nonce.length, sealed);
+    return TomAead.aes256Gcm.sealCombined(_key, plain, nonce: nonce);
   }
 
   @override
   Future<Uint8List> open(Uint8List sealed) async {
-    if (sealed.length < _nonceBytes + _tagBits ~/ 8) {
-      throw const FormatException('Too short to be a sealed cache file');
-    }
-    final nonce = Uint8List.sublistView(sealed, 0, _nonceBytes);
-    final body = Uint8List.sublistView(sealed, _nonceBytes);
     try {
-      return _cipher(nonce, encrypt: false).process(body);
-    } on InvalidCipherTextException {
-      throw const FormatException('Not sealed under this key');
+      return TomAead.aes256Gcm.openCombined(_key, sealed);
+    } on TomAeadException catch (e) {
+      throw FormatException(
+        e.key == TomAeadException.malformedKey
+            ? 'Too short to be a sealed cache file'
+            : 'Not sealed under this key',
+      );
     }
   }
-
-  GCMBlockCipher _cipher(Uint8List nonce, {required bool encrypt}) =>
-      GCMBlockCipher(AESEngine())..init(
-        encrypt,
-        AEADParameters(KeyParameter(_key), _tagBits, nonce, Uint8List(0)),
-      );
 }

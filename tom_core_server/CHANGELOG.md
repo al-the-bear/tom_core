@@ -1,3 +1,16 @@
+## 1.26.0
+
+### Changed
+
+- **`TomAesGcm` is tom_crypto's `TomAead.aes256Gcm`** (tom_crypto 1.12.0) in
+  its combined form: the bytes are unchanged — nonce (12) ‖ ciphertext ‖ tag
+  (16), the associated data a text in UTF-8 — so every value and data key
+  sealed before opens. `open` refuses with `TomAeadException`
+  (`crypto.aead.malformed`, `crypto.aead.authentication_failed`) instead of
+  `ArgumentError`; field encryption and the privacy module still turn it
+  into their own keys. The field-encryption code no longer imports
+  pointycastle.
+
 ## 1.25.0
 
 ### Added

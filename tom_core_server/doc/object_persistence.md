@@ -2828,7 +2828,8 @@ field's subject (`TomPersonalDataModel.sealingSubjects` of the row before and
 after) and the trail seals the value, so erasing the subject makes it unreadable
 in the trail without changing an entry. An encrypted field is left out of that —
 its value is `[encrypted]` already. The cipher is the same one: `TomAesGcm`,
-AES-256-GCM with a fresh 96-bit nonce per value, public so field encryption,
+AES-256-GCM with a fresh 96-bit nonce per value (tom_crypto's
+`TomAead.aes256Gcm`, nonce ‖ ciphertext ‖ tag), public so field encryption,
 key wrapping and the sealing share one implementation. See
 [privacy.md](privacy.md#crypto-shredding-in-the-audit-trail).
 
@@ -3482,11 +3483,10 @@ is a string and `>` and `%` are directly writable in one. See
 | ---------- | ---- | ----------- | --- |
 | `dart:async` | dart | `blob_migration.dart`, `blob_orphan_sweep.dart`, `data_scope.dart`, `entity_lifecycle.dart`, `field_encryption.dart` | `Future` and `FutureOr`; `runZoned` and `Zone`, which carry a raw read and `TomSoftDelete.includingDeleted` |
 | `dart:convert` | dart | `field_encryption.dart` | `utf8`, `base64` and `base64Url`: a value's bytes, a wrapped key, the stored ciphertext and a blind index |
-| `dart:math` | dart | `field_encryption.dart` | `Random.secure`, for nonces and data keys |
+| `dart:math` | dart | `field_encryption.dart` | `Random.secure`, for data keys |
 | `dart:typed_data` | dart | `field_encryption.dart` | `Uint8List`, the bytes the cipher works on |
 | `crypto` | package | `field_encryption.dart` | `Hmac` and `sha256`, the blind index |
-| `pointycastle` | package | `field_encryption.dart` | `GCMBlockCipher` over `AESEngine`, the AES-256-GCM cipher values and data keys are sealed with |
-| `tom_core_kernel` | package | 11 of 19 files | `tomReflector` (mirrors), the `TomZoned*` date/time types, and `TomJobDefinition` / `TomSchedule` / `TomCommand` / `TomTenantContext` for the re-encryption job and its run in every tenant, and for the orphan-sweep job; `getFromCurrentZone` / `TomPrincipal` and `TomTenantContext` for the principal and tenant a change and a history row record; `tomNow` / `tomSystemNow`, the clocks its time reads go through |
+| `tom_core_kernel` | package | 11 of 19 files | `tomReflector` (mirrors), the `TomZoned*` date/time types, and `TomJobDefinition` / `TomSchedule` / `TomCommand` / `TomTenantContext` for the re-encryption job and its run in every tenant, and for the orphan-sweep job; `getFromCurrentZone` / `TomPrincipal` and `TomTenantContext` for the principal and tenant a change and a history row record; `tomNow` / `tomSystemNow`, the clocks its time reads go through; tom_crypto's `TomAead.aes256Gcm` (re-exported), the AES-256-GCM `TomAesGcm` seals values and data keys with |
 | `tom_core_secrets` | package | `field_encryption.dart` | `TomKeyEncryptionKey`, the interface a key-encryption key implements; `TomKeyEncryptionKeyKinds`, the factories `configure` builds an entry of a registered kind with; `TomSecrets.resolve` and `TomSecretReference.isReference`, which resolve a `secret:` reference to a key-encryption key in `configure` |
 | `uuid` | package | `field_encryption.dart`, `file_reference.dart` | `Uuid.v4`, for the file name in a blob key; `UuidV4`, for a data key's id |
 | [audit](audit.md) | module | `crud_repository.dart` | `TomAuditAction`, `TomAuditTrail` |

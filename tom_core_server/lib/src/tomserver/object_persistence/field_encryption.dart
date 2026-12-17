@@ -66,8 +66,6 @@ import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
-import 'package:pointycastle/export.dart'
-    show AEADParameters, AESEngine, GCMBlockCipher, KeyParameter;
 import 'package:tom_core_kernel/tom_core_kernel.dart';
 import 'package:tom_core_secrets/tom_core_secrets.dart';
 import 'package:uuid/v4.dart';
@@ -221,51 +219,19 @@ class TomAesKeyEncryptionKey implements TomKeyEncryptionKey {
 
 /// AES-256-GCM with a random 96-bit nonce prepended to the sealed bytes — the
 /// cipher of field encryption, of data-key wrapping and of the per-subject
-/// sealing of audit values.
+/// sealing of audit values: tom_crypto's [TomAead.aes256Gcm] in its combined
+/// form, nonce ‖ ciphertext ‖ tag, with a text as the associated data.
 abstract final class TomAesGcm {
-  static final Random _random = Random.secure();
-
   /// [plaintext] sealed under the 32-byte [key], [aad] authenticated with it:
   /// nonce, ciphertext and tag.
-  static Uint8List seal(List<int> key, List<int> plaintext, String aad) {
-    final nonce = Uint8List.fromList([
-      for (var i = 0; i < 12; i++) _random.nextInt(256),
-    ]);
-    final cipher = GCMBlockCipher(AESEngine())
-      ..init(
-        true,
-        AEADParameters(
-          KeyParameter(Uint8List.fromList(key)),
-          128,
-          nonce,
-          Uint8List.fromList(utf8.encode(aad)),
-        ),
-      );
-    final sealed = cipher.process(Uint8List.fromList(plaintext));
-    return Uint8List.fromList([...nonce, ...sealed]);
-  }
+  static Uint8List seal(List<int> key, List<int> plaintext, String aad) =>
+      TomAead.aes256Gcm.sealCombined(key, plaintext, aad: utf8.encode(aad));
 
-  /// The plaintext [sealed] holds. Throws [ArgumentError] (pointycastle's
-  /// `InvalidCipherTextException` included) when [sealed] does not
-  /// authenticate under [key] and [aad].
-  static Uint8List open(List<int> key, List<int> sealed, String aad) {
-    if (sealed.length < 12 + 16) {
-      // throws-outside-family: programmer error — the caller turns it into
-      // field_encryption.decrypt_failed with the value it was reading.
-      throw ArgumentError('A sealed value is at least 28 bytes.');
-    }
-    final cipher = GCMBlockCipher(AESEngine())
-      ..init(
-        false,
-        AEADParameters(
-          KeyParameter(Uint8List.fromList(key)),
-          128,
-          Uint8List.fromList(sealed.sublist(0, 12)),
-          Uint8List.fromList(utf8.encode(aad)),
-        ),
-      );
-    return cipher.process(Uint8List.fromList(sealed.sublist(12)));
-  }
+  /// The plaintext [sealed] holds. Throws [TomAeadException] when [sealed] is
+  /// shorter than a nonce and a tag (`crypto.aead.malformed`) or does not
+  /// authenticate under [key] and [aad] (`crypto.aead.authentication_failed`).
+  static Uint8List open(List<int> key, List<int> sealed, String aad) =>
+      TomAead.aes256Gcm.openCombined(key, sealed, aad: utf8.encode(aad));
 }
 
 /// Where the wrapped data keys are kept.
