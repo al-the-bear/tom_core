@@ -4,6 +4,14 @@
 /// - **AWS:** [TomAwsV4Signer] signs a request with Signature Version 4 from
 ///   [TomAwsCredentials], which a [TomAwsCredentialsSource] supplies per
 ///   request (static keys, or a role's refreshed temporary credentials).
+/// - **AWS STS:** [TomAwsSts] (`AssumeRole`, `GetSessionToken`,
+///   `AssumeRoleWithWebIdentity`), the renewing sources
+///   [TomAwsAssumedRoleCredentials] and [TomAwsWebIdentityCredentials]
+///   (IRSA), and the shared configuration files' profiles
+///   ([TomAwsProfiles]).
+/// - **Azure:** [TomAzureClientSecretCredential],
+///   [TomAzureManagedIdentityCredential] and [TomAzureStaticTokenCredential]
+///   answer the Entra ID bearer token of a request.
 /// - **Google:** [TomGoogleServiceAccountCredential] mints an OAuth 2.0 access
 ///   token from a service-account key (the JWT-bearer grant), for any Google
 ///   API's scope.
@@ -38,13 +46,17 @@
 library;
 
 export 'src/aws_identity.dart';
+export 'src/aws_profiles.dart';
 export 'src/aws_role_credentials.dart';
+export 'src/aws_sts.dart';
 export 'src/aws_v4_signer.dart';
+export 'src/azure_credentials.dart';
 export 'src/azure_identity.dart';
 export 'src/cloud_credential_exception.dart';
 export 'src/gcp_identity.dart';
 export 'src/google_metadata_credential.dart';
 export 'src/google_service_account_credential.dart';
 export 'src/identity_token.dart';
+export 'src/io_files.dart';
 export 'src/kubernetes_identity.dart';
 export 'src/workload_identity.dart';

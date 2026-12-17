@@ -1,8 +1,9 @@
 # Cloud Credentials
 
 What a request to a cloud provider is signed or authorized with, for the Tom
-Framework: AWS Signature Version 4 from an access key pair, and a Google OAuth
-2.0 access token from a service-account key; and other parties' workload
+Framework: AWS Signature Version 4 from an access key pair, temporary AWS
+credentials from STS, the Entra ID token of an Azure request, and a Google
+OAuth 2.0 access token from a service-account key; and other parties' workload
 identities — AWS, Google, Azure, Kubernetes — verified. The member-by-member reference is
 the [API summary](api/api_summary_cloud_credentials.md).
 
@@ -15,6 +16,11 @@ the [API summary](api/api_summary_cloud_credentials.md).
 | `TomAwsCredentialsSource` | typedef | Supplies the credentials of each request: static keys, or a role's temporary credentials. |
 | `TomGoogleServiceAccountCredential` | class | A Google API access token minted from a service-account key, for any scope. |
 | `TomCloudCredentialException` | class | A credential could not be read or obtained; transient or permanent. |
+| `TomAwsSts` · `TomAwsTemporaryCredentials` | class | STS: `AssumeRole`, `GetSessionToken`, `AssumeRoleWithWebIdentity`; the temporary credentials with their expiry. |
+| `TomAwsAssumedRoleCredentials` · `TomAwsWebIdentityCredentials` | class | Renewing sources: a role assumed with another source's credentials; a role assumed with a web identity token (IRSA). |
+| `TomAwsProfiles` · `TomAwsProfile` | class | The shared `~/.aws/credentials` and `~/.aws/config` files' profiles as sources. |
+| `TomAzureCredential` | abstract class | The Entra ID bearer token of an Azure request. |
+| `TomAzureClientSecretCredential` · `TomAzureManagedIdentityCredential` · `TomAzureStaticTokenCredential` | class | A service principal's, the host's managed identity's, or a given token. |
 | `TomWorkloadIdentity` | class | A workload's identity as verified: platform, account, principal, attributes, until when, single use. |
 | `TomWorkloadIdentityVerifier` | abstract class | Verifies one platform's proofs into a `TomWorkloadIdentity`. |
 | `TomAwsIdentityProof` · `TomAwsCallerIdentityVerifier` | abstract final class / class | A signed, unsent `sts:GetCallerIdentity` request as proof; checked and answered by STS. |
@@ -65,13 +71,80 @@ instance or task role's temporary credentials and refresh them before they
 expire. The message-bus adapter and the secrets provider build a signer per
 request from what the source answers. `TomAwsRoleCredentials` is such a
 source for a process that runs in AWS: an ECS task's credentials from the
-container endpoint, or an EC2 instance's through IMDSv2, cached until five
-minutes before they expire:
+container endpoint (with an EKS Pod Identity's rotating token file,
+`AWS_CONTAINER_AUTHORIZATION_TOKEN_FILE`, read at every fetch), or an EC2
+instance's through IMDSv2, cached until five minutes before they expire:
 
 ```dart
 final role = TomAwsRoleCredentials(environment: Platform.environment);
 final credentials = await role.current(); // or role.source as a source
 ```
+
+## Temporary AWS credentials
+
+`TomAwsSts` calls the Security Token Service — the global endpoint for
+`us-east-1`, the regional one otherwise, or an endpoint given:
+
+| Call | Signed with | Answers |
+| ---- | ----------- | ------- |
+| `assumeRole` | the caller's credentials (SigV4, service `sts`) | the role session's credentials, `assumedRoleArn`, `assumedRoleId`; `externalId`, a session `policy`, a second factor (`serialNumber`, `tokenCode`) |
+| `getSessionToken` | an IAM user's long-lived keys | the user's temporary credentials, optionally after a second factor |
+| `assumeRoleWithWebIdentity` | nothing — the web identity token is the proof | the role session's credentials, the token's `subject` and `audience` |
+
+Each answers `TomAwsTemporaryCredentials`: the `TomAwsCredentials` with the
+session token, and their `expiration`; `toCredentialProcessJson` prints them
+as AWS's `credential_process` expects. A duration outside 900–43200 seconds
+or a session name STS refuses is refused before anything is sent;
+`tomAwsSessionName` makes a valid one from any text.
+
+Two renewing sources keep such credentials fresh — fetched again five
+minutes before they expire, once for every caller that asks meanwhile:
+
+```dart
+// A role, assumed with the credentials another source supplies.
+final admin = TomAwsAssumedRoleCredentials(
+  baseCredentials: TomAwsRoleCredentials().source,
+  roleArn: 'arn:aws:iam::123456789012:role/admin',
+  sessionName: 'tom-admin',
+  sts: TomAwsSts(region: 'eu-central-1'),
+);
+
+// IRSA: AWS_ROLE_ARN and AWS_WEB_IDENTITY_TOKEN_FILE, the token read again
+// at every renewal (a projected token rotates).
+final pod = TomAwsWebIdentityCredentials.fromEnvironment(Platform.environment);
+```
+
+**The shared files.** `TomAwsProfiles.parse` reads `~/.aws/credentials` and
+`~/.aws/config` (their texts; the credentials file wins) and answers a
+profile as a source: static keys (with a session token), a role assumed with
+its `source_profile`'s credentials (chains followed, a cycle refused;
+`external_id`, `role_session_name`, `duration_seconds`, the profile's
+`region`), or a role assumed with a `web_identity_token_file`.
+`TomAwsProfiles.profileNameOf` reads `AWS_PROFILE`. **Not supported:** IAM
+Identity Center (`sso_*`, `sso_session`), `credential_process` and
+`credential_source` — a profile using them is refused by name
+(`cloud_credentials.aws_profile.unsupported`); SSO needs the token cache and
+the portal API, `credential_process` running a program.
+
+## An Azure token
+
+`TomAzureCredential` answers the Entra ID bearer token of an Azure request:
+
+- `TomAzureClientSecretCredential` — a service principal's client id and
+  secret, the client-credentials grant at
+  `<authorityHost><tenantId>/oauth2/v2.0/token`, for `scope`
+  (`tomAzureKeyVaultScope` by default; `https://storage.azure.com/.default`
+  and the like for other APIs); `authorityHost` names a sovereign cloud;
+- `TomAzureManagedIdentityCredential` — the host's identity for `resource`
+  (`tomAzureKeyVaultResource` by default): App Service, Functions and
+  Container Apps through `IDENTITY_ENDPOINT` and `IDENTITY_HEADER`, a VM
+  through the instance metadata endpoint; `clientId` picks a user-assigned
+  identity;
+- `TomAzureStaticTokenCredential` — a token obtained elsewhere.
+
+A token is kept until five minutes before it expires (half its lifetime when
+that is ten minutes or less); `invalidate` drops it after a `401`.
+`tom_core_secrets_providers`' Azure Key Vault provider takes them from here.
 
 ## A Google access token
 
@@ -208,6 +281,17 @@ again later, or report a configuration that will keep failing.
 | `cloud_credentials.service_account.bad_key` | no | The private key is not an RSA private key in PEM form. |
 | `cloud_credentials.service_account.unavailable` | yes | The token endpoint could not be reached, or answered 408, 425, 429 or 5xx. |
 | `cloud_credentials.service_account.refused` | no | The token endpoint refused the assertion (a revoked key, a wrong account), or answered 200 without a token. |
+| `cloud_credentials.aws_role.no_token` | no | The container authorization token file (Pod Identity) cannot be read. |
+| `cloud_credentials.aws_sts.invalid` | no | A duration or session name STS would refuse, refused before sending. |
+| `cloud_credentials.aws_sts.refused` | no (yes for `Throttling`, 429, 5xx) | STS refused the call; its error code in `parameters['code']` (`AccessDenied`, `InvalidIdentityToken`, `ExpiredToken`, `SignatureDoesNotMatch`, ...). |
+| `cloud_credentials.aws_sts.unavailable` | yes | STS could not be reached. |
+| `cloud_credentials.aws_sts.malformed` | no | STS answered without credentials. |
+| `cloud_credentials.aws_sts.no_token` | no | The web identity token cannot be read. |
+| `cloud_credentials.aws_profile.unknown` | no | The files hold no such profile. |
+| `cloud_credentials.aws_profile.incomplete` | no | The profile holds neither keys nor a role it can assume. |
+| `cloud_credentials.aws_profile.cycle` | no | `source_profile` leads back to the profile. |
+| `cloud_credentials.aws_profile.unsupported` | no | The profile uses IAM Identity Center, `credential_process` or `credential_source`. |
+| `cloud_credentials.azure.token_failed` | yes when unreachable, 429 or 5xx | Entra ID or the managed-identity endpoint refused, answered without a token, or could not be reached. |
 | `cloud_credentials.workload_identity.malformed` | no | A workload's proof cannot be read. |
 | `cloud_credentials.workload_identity.refused` | no | A workload's proof does not establish an accepted identity; `reason` names the check. |
 | `cloud_credentials.workload_identity.unavailable` | yes | STS, a key set or the TokenReview API could not be reached or answered a transient status. |
@@ -222,10 +306,11 @@ the one and not the other.
 
 | Dependency | Kind | Imported by | For |
 | ---------- | ---- | ----------- | --- |
-| `dart:convert` | dart | `aws_identity.dart`, `aws_role_credentials.dart`, `aws_v4_signer.dart`, `google_metadata_credential.dart`, `google_service_account_credential.dart`, `identity_token.dart`, `kubernetes_identity.dart` | UTF-8 of the signed strings; key files, token answers, proofs, key sets and tokens as JSON; base64 |
+| `dart:convert` | dart | `aws_identity.dart`, `aws_role_credentials.dart`, `aws_sts.dart`, `aws_v4_signer.dart`, `azure_credentials.dart`, `google_metadata_credential.dart`, `google_service_account_credential.dart`, `identity_token.dart`, `kubernetes_identity.dart` | UTF-8 of the signed strings; key files, token answers, proofs, key sets and tokens as JSON; base64 |
+| `dart:io` | dart | `io_files.dart` | `File`: a projected or authorization token file read (`tomReadTextFile`, the default of every `readFile`) |
 | `dart:typed_data` | dart | `aws_identity.dart`, `identity_token.dart` | The bytes of signatures and DER |
 | `crypto` | package | `aws_identity.dart`, `aws_v4_signer.dart` | HMAC-SHA256 and SHA-256 of Signature Version 4; the digest an instance document's signed attributes carry |
 | `dart_jsonwebtoken` | package | `google_service_account_credential.dart` | The RS256 assertion and the RSA key it is signed with |
-| `http` | package | `aws_identity.dart`, `aws_role_credentials.dart`, `azure_identity.dart`, `gcp_identity.dart`, `google_metadata_credential.dart`, `google_service_account_credential.dart`, `identity_token.dart`, `kubernetes_identity.dart` | The token requests; STS, key sets and the TokenReview API |
+| `http` | package | `aws_identity.dart`, `aws_profiles.dart`, `aws_role_credentials.dart`, `aws_sts.dart`, `azure_credentials.dart`, `azure_identity.dart`, `gcp_identity.dart`, `google_metadata_credential.dart`, `google_service_account_credential.dart`, `identity_token.dart`, `kubernetes_identity.dart` | The token requests; STS, key sets and the TokenReview API |
 | `pointycastle` | package | `aws_identity.dart`, `identity_token.dart` | RS256 and ES256 verification; the RSA signature of an instance identity document |
-| `tom_core_kernel` | package | `aws_identity.dart`, `cloud_credential_exception.dart`, `google_service_account_credential.dart`, `identity_token.dart`, `kubernetes_identity.dart`, `workload_identity.dart` | `TomException`, the base of `TomCloudCredentialException`; `TomResilientClient`, the default HTTP client; `tomNow`, the clock |
+| `tom_core_kernel` | package | `aws_identity.dart`, `aws_sts.dart`, `azure_credentials.dart`, `cloud_credential_exception.dart`, `google_service_account_credential.dart`, `identity_token.dart`, `kubernetes_identity.dart`, `workload_identity.dart` | `TomException`, the base of `TomCloudCredentialException`; `TomResilientClient`, the default HTTP client; `tomNow`, the clock |

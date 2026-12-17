@@ -13,7 +13,8 @@ Published on pub.dev as [`tom_core_cloud_credentials` 1.0.0](https://pub.dev/pac
 > for production use yet.
 
 What a request to a cloud provider is signed or authorized with, for the Tom
-Framework: AWS Signature Version 4 and Google service-account access tokens —
+Framework: AWS Signature Version 4, STS's temporary credentials, Azure's Entra
+ID tokens and Google service-account access tokens —
 and the other way round, other parties' workload identities on AWS, Google,
 Azure and Kubernetes verified — without
 [Tom Core Server](../tom_core_server/README.md).
@@ -36,6 +37,15 @@ nothing else:
   cached until five minutes before it expires; `TomGoogleMetadataCredential`
   takes the token of the service account the workload runs as from the
   metadata server, with no key file.
+- **AWS STS** — `TomAwsSts` (`AssumeRole`, `GetSessionToken`,
+  `AssumeRoleWithWebIdentity`); `TomAwsAssumedRoleCredentials` and
+  `TomAwsWebIdentityCredentials` (IRSA) renew themselves; `TomAwsProfiles`
+  reads the shared `~/.aws` files (keys, roles, web identity; not IAM
+  Identity Center or `credential_process`); `TomAwsRoleCredentials` serves
+  EKS Pod Identity too.
+- **Azure** — `TomAzureClientSecretCredential`,
+  `TomAzureManagedIdentityCredential` and `TomAzureStaticTokenCredential`
+  answer the Entra ID token of a request, for Key Vault or any other API.
 - `TomCloudCredentialException` — what a credential raises when it cannot
   supply one, transient or permanent.
 
@@ -66,7 +76,7 @@ so a server names these types through its own import. `tom_core_message_bus_aws`
 
 ```yaml
 dependencies:
-  tom_core_cloud_credentials: ^1.3.0
+  tom_core_cloud_credentials: ^1.4.0
 ```
 
 ```dart
@@ -77,6 +87,7 @@ import 'package:tom_core_cloud_credentials/tom_core_cloud_credentials.dart';
 
 `tom_core_kernel` (the exception base and the resilient HTTP client the token
 request runs under), `http`, `crypto` (Signature Version 4's HMAC and SHA-256),
+`dart:io` (a token file read),
 `dart_jsonwebtoken` (the RS256 assertion of the Google grant) and
 `pointycastle` (the RS256 and ES256 signatures of identity tokens, the RSA
 signature of an instance identity document), and nothing else: no
@@ -111,7 +122,10 @@ The signer is held to AWS's published test vectors; the Google credential to a
 scripted token endpoint, its assertion verified against the public half of a
 throwaway key pair. The workload-identity verifiers run against a fake key-set
 server, a fake STS that checks Signature Version 4 with the caller's secret, a
-fake TokenReview API and recorded PKCS#7 signatures (`test/fixtures/aws_iid`).
+fake TokenReview API and recorded PKCS#7 signatures (`test/fixtures/aws_iid`);
+STS against a fake that checks the signature with the caller's secret and
+answers in the shape of AWS's documented responses; the Azure credentials
+against scripted token endpoints.
 No test reaches AWS, Google, Azure or a cluster.
 
 ---

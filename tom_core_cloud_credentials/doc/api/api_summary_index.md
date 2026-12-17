@@ -28,6 +28,10 @@ declarations are omitted.
 | `TomGoogleMetadataCredential` | class | The access token of the service account the process runs as in Google Cloud, from the metadata server, cached until shortly before it expires. |
 | `TomGoogleServiceAccountCredential` | class | A Google OAuth 2.0 access token minted from a service-account key. |
 | `TomCloudCredentialException` | class | A credential could not be read or obtained; transient or permanent (extends `TomException`). |
+| `TomAwsSts` · `TomAwsTemporaryCredentials` | class | STS calls and their temporary credentials. |
+| `TomAwsAssumedRoleCredentials` · `TomAwsWebIdentityCredentials` | class | Renewing sources: an assumed role, a web identity (IRSA). |
+| `TomAwsProfiles` · `TomAwsProfile` | class | The shared AWS files' profiles as sources. |
+| `TomAzureCredential` · `TomAzureClientSecretCredential` · `TomAzureManagedIdentityCredential` · `TomAzureStaticTokenCredential` | class | The Entra ID token of an Azure request. |
 | `TomWorkloadIdentity` | class | A workload's identity as verified. |
 | `TomWorkloadPlatform` | class | The platform names. |
 | `TomWorkloadIdentityVerifier` | class | Verifies one platform's proofs. |
@@ -41,3 +45,5 @@ declarations are omitted.
 | `TomKubernetesTokenVerifier` | class | Kubernetes service-account tokens. |
 | `TomJsonWebKey` · `TomJsonWebKeySet` · `TomIdentityTokenCheck` | class | Key sets and identity-token checks. |
 | `tomClaimAt` | function | A claim at a path. |
+| `tomAwsSessionName` · `tomReadTextFile` | function | A valid role session name; a token file's text. |
+| `tomAzureKeyVaultScope` · `tomAzureKeyVaultResource` | constant | Key Vault's scope and resource. |

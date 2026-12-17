@@ -1,7 +1,8 @@
 # Tom Core Cloud Credentials API Reference: Cloud Credentials
 
 What a request to a cloud provider is signed or authorized with: AWS Signature
-Version 4 and Google service-account access tokens; and other parties'
+Version 4, STS, Azure's Entra ID tokens and Google service-account access
+tokens; and other parties'
 workload identities verified. The guide is
 [cloud_credentials.md](../cloud_credentials.md).
 
@@ -17,6 +18,12 @@ workload identities verified. The guide is
   - [TomGoogleMetadataCredential](#tomgooglemetadatacredential)
   - [TomGoogleServiceAccountCredential](#tomgoogleserviceaccountcredential)
   - [TomCloudCredentialException](#tomcloudcredentialexception)
+  - [TomAwsSts](#tomawssts)
+  - [TomAwsTemporaryCredentials](#tomawstemporarycredentials)
+  - [TomAwsAssumedRoleCredentials](#tomawsassumedrolecredentials)
+  - [TomAwsWebIdentityCredentials](#tomawswebidentitycredentials)
+  - [TomAwsProfiles](#tomawsprofiles)
+  - [TomAzureCredential](#tomazurecredential)
   - [TomWorkloadIdentity](#tomworkloadidentity)
   - [TomWorkloadPlatform](#tomworkloadplatform)
   - [TomWorkloadIdentityVerifier](#tomworkloadidentityverifier)
@@ -40,7 +47,9 @@ Source: `lib/src/aws_v4_signer.dart`,
 `lib/src/cloud_credential_exception.dart`, `lib/src/workload_identity.dart`,
 `lib/src/identity_token.dart`, `lib/src/aws_identity.dart`,
 `lib/src/gcp_identity.dart`, `lib/src/azure_identity.dart`,
-`lib/src/kubernetes_identity.dart`, exported by
+`lib/src/kubernetes_identity.dart`, `lib/src/aws_sts.dart`,
+`lib/src/aws_profiles.dart`, `lib/src/azure_credentials.dart`,
+`lib/src/io_files.dart`, exported by
 `lib/tom_core_cloud_credentials.dart`.
 
 `TomAwsV4Signer` signs a request with Signature Version 4 from a
@@ -64,6 +73,15 @@ TomAwsCredentialsSource  (typedef)
 TomAwsV4Signer
 TomGoogleMetadataCredential
 TomGoogleServiceAccountCredential
+TomAwsSts
+TomAwsTemporaryCredentials
+TomAwsAssumedRoleCredentials  (a renewing source)
+TomAwsWebIdentityCredentials  (a renewing source)
+TomAwsProfiles · TomAwsProfile
+TomAzureCredential  (abstract)
+    ├── TomAzureClientSecretCredential     (through a private caching base)
+    ├── TomAzureManagedIdentityCredential  (through a private caching base)
+    └── TomAzureStaticTokenCredential
 TomWorkloadIdentity
 TomWorkloadPlatform  (constants)
 TomWorkloadIdentityVerifier  (abstract)
@@ -304,6 +322,66 @@ TomCloudCredentialException(
 | `isTransient` | `bool` | Whether trying again can succeed (final). |
 | `statusCode` | `int?` | The HTTP status the token endpoint answered, when it answered (final). |
 
+### TomAwsSts
+
+The STS client.
+
+| Member | Description |
+| --- | --- |
+| `TomAwsSts({region = 'us-east-1', endpoint, httpClient, clock, timeout})` | `endpoint` defaults to `endpointOf(region)`. |
+| `assumeRole({credentials, roleArn, sessionName, externalId, durationSeconds = 3600, policy, serialNumber, tokenCode})` | `Future<TomAwsTemporaryCredentials>`, signed with `credentials`. |
+| `getSessionToken({credentials, durationSeconds = 3600, serialNumber, tokenCode})` | `Future<TomAwsTemporaryCredentials>`. |
+| `assumeRoleWithWebIdentity({webIdentityToken, roleArn, sessionName, durationSeconds = 3600, policy})` | `Future<TomAwsTemporaryCredentials>`, unsigned. |
+| `endpointOf(region)` · `xmlElement(text, element)` | static. |
+| `apiVersion` · `minDurationSeconds` · `maxDurationSeconds` | static: `2011-06-15`, 900, 43200. |
+| `close()` | Releases the HTTP client it made. |
+
+Throws `TomCloudCredentialException`: `cloud_credentials.aws_sts.invalid`,
+`.refused` (code in `parameters['code']`), `.unavailable`, `.malformed`.
+
+### TomAwsTemporaryCredentials
+
+`credentials` (with the session token), `expiration`, `assumedRoleArn`,
+`assumedRoleId`, `subject`, `audience`; `toCredentialProcessJson()`.
+
+### TomAwsAssumedRoleCredentials
+
+`TomAwsAssumedRoleCredentials({baseCredentials, roleArn, sessionName, sts,
+externalId, durationSeconds = 3600, clock})`: `temporary()`, `current()`,
+`source`, `invalidate()`; renewed five minutes before expiry, one fetch for
+concurrent callers.
+
+### TomAwsWebIdentityCredentials
+
+`TomAwsWebIdentityCredentials({token, roleArn, sessionName, sts,
+durationSeconds = 3600, clock})` — the token read at every renewal;
+`fromEnvironment(environment, {readFile, httpClient, clock})` reads IRSA's
+`AWS_ROLE_ARN`, `AWS_WEB_IDENTITY_TOKEN_FILE`, `AWS_ROLE_SESSION_NAME`,
+`AWS_REGION` (`null` without a role or a token file). Same members as
+`TomAwsAssumedRoleCredentials`; an unreadable token is
+`cloud_credentials.aws_sts.no_token`.
+
+### TomAwsProfiles
+
+`TomAwsProfiles.parse({credentialsFile, configFile})`; `profiles`
+(`TomAwsProfile`: `name`, `settings`, `operator []`, `region`);
+`source(name, {httpClient, readFile, clock})` — a `TomAwsCredentialsSource`;
+`profileNameOf(environment)` (static). Refusals:
+`cloud_credentials.aws_profile.unknown`, `.incomplete`, `.cycle`,
+`.unsupported`.
+
+### TomAzureCredential
+
+Abstract: `Future<String> token(http.Client client)`, `void invalidate()`.
+
+| Implementation | Constructor |
+| --- | --- |
+| `TomAzureClientSecretCredential` | `({tenantId, clientId, clientSecret, scope = tomAzureKeyVaultScope, authorityHost, clock})` |
+| `TomAzureManagedIdentityCredential` | `({clientId, resource = tomAzureKeyVaultResource, endpoint, identityHeader, environment, clock})` |
+| `TomAzureStaticTokenCredential` | `(value)` |
+
+A failure is `cloud_credentials.azure.token_failed`.
+
 ### TomWorkloadIdentity
 
 A workload's identity as a verifier established it.
@@ -441,4 +519,7 @@ Checks an EC2 instance identity document's RSA-2048 PKCS#7 signature
 
 | Function | Description |
 | --- | --- |
+| `tomAwsSessionName(text)` | A role session name STS accepts, made from any text. |
+| `tomReadTextFile(path)` | A file's text, from disk: the default of every `readFile`. |
+| `tomAzureKeyVaultScope` · `tomAzureKeyVaultResource` | Constants: Key Vault's scope and resource. |
 | `tomClaimAt(claims, path)` | A claim at a path of segments (`['kubernetes.io', 'namespace']`) as text, or `null`. |

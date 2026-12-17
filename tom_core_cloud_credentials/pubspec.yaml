@@ -1,9 +1,9 @@
 name: tom_core_cloud_credentials
 description: >-
-  Cloud credentials for the Tom Framework: AWS Signature Version 4, Google
-  access tokens, and verification of other parties' AWS, Google, Azure and
+  Cloud credentials for the Tom Framework: AWS SigV4 and STS, Azure and
+  Google tokens, and verification of other parties' AWS, Google, Azure and
   Kubernetes workload identities.
-version: 1.3.0
+version: 1.4.0
 repository: https://github.com/al-the-bear/tom_core
 # The signer's tests use AWS's published SigV4 example key
 # (wJalrXUtnFEMI/K7MDENG+bPxRfiCYEXAMPLEKEY), no secret.

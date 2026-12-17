@@ -1,9 +1,12 @@
 // Copyright (c) 2026 Peter Nicolai Alexis Kyaw
 // SPDX-License-Identifier: BSD-3-Clause
 
-/// The credentials of the role a process runs under in AWS: an ECS task's
-/// (the container credential endpoint, `AWS_CONTAINER_CREDENTIALS_RELATIVE_URI`
-/// or `AWS_CONTAINER_CREDENTIALS_FULL_URI`) or an EC2 instance's (the
+/// The credentials of the role a process runs under in AWS: an ECS task's or
+/// an EKS Pod Identity's (the container credential endpoint,
+/// `AWS_CONTAINER_CREDENTIALS_RELATIVE_URI` or
+/// `AWS_CONTAINER_CREDENTIALS_FULL_URI`, with the authorization token
+/// `AWS_CONTAINER_AUTHORIZATION_TOKEN` or, Pod Identity's, the file
+/// `AWS_CONTAINER_AUTHORIZATION_TOKEN_FILE`) or an EC2 instance's (the
 /// instance metadata service, IMDSv2 with its session token). Temporary
 /// credentials, cached until five minutes before they expire, so a signer
 /// asks [TomAwsRoleCredentials.current] before each request and the source
@@ -16,6 +19,7 @@ import 'package:http/http.dart' as http;
 
 import 'aws_v4_signer.dart';
 import 'cloud_credential_exception.dart';
+import 'io_files.dart';
 
 /// The credentials of the AWS role this process runs under.
 class TomAwsRoleCredentials {
@@ -27,7 +31,9 @@ class TomAwsRoleCredentials {
     Uri? metadataEndpoint,
     Uri? containerEndpoint,
     DateTime Function()? clock,
+    Future<String> Function(String path)? readFile,
   }) : _environment = environment,
+       _readFile = readFile ?? tomReadTextFile,
        _client = client ?? http.Client(),
        _ownsClient = client == null,
        _metadata = metadataEndpoint ?? defaultMetadataEndpoint,
@@ -51,6 +57,7 @@ class TomAwsRoleCredentials {
   final Uri _metadata;
   final Uri _container;
   final DateTime Function() _clock;
+  final Future<String> Function(String path) _readFile;
 
   TomAwsCredentials? _held;
   DateTime? _expires;
@@ -104,7 +111,23 @@ class TomAwsRoleCredentials {
         : _container.resolve(
             _environment['AWS_CONTAINER_CREDENTIALS_RELATIVE_URI']!,
           );
-    final token = _environment['AWS_CONTAINER_AUTHORIZATION_TOKEN'];
+    // Pod Identity mounts a rotating token file; ECS may pass the token.
+    final tokenFile =
+        _environment['AWS_CONTAINER_AUTHORIZATION_TOKEN_FILE'] ?? '';
+    String? token = _environment['AWS_CONTAINER_AUTHORIZATION_TOKEN'];
+    if (tokenFile.isNotEmpty) {
+      try {
+        token = (await _readFile(tokenFile)).trim();
+      } on Object catch (e) {
+        throw TomCloudCredentialException(
+          'cloud_credentials.aws_role.no_token',
+          'The container authorization token file $tokenFile cannot be '
+              'read.',
+          isTransient: false,
+          rootException: e,
+        );
+      }
+    }
     final response = await _request(
       () => _client.get(
         uri,

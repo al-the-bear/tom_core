@@ -1,3 +1,31 @@
+## 1.4.0
+
+### Added
+
+- **STS** (`aws_sts.dart`): `TomAwsSts` — `assumeRole` and
+  `getSessionToken` signed with `TomAwsV4Signer`, `assumeRoleWithWebIdentity`
+  unsigned — answering `TomAwsTemporaryCredentials` (with
+  `toCredentialProcessJson`); the renewing sources
+  `TomAwsAssumedRoleCredentials` and `TomAwsWebIdentityCredentials`
+  (`fromEnvironment`: IRSA); `tomAwsSessionName`. Failures are
+  `cloud_credentials.aws_sts.*`.
+- **Profiles** (`aws_profiles.dart`): `TomAwsProfiles` reads the shared
+  credentials and config files — static keys, `role_arn` with
+  `source_profile` or `web_identity_token_file`. IAM Identity Center,
+  `credential_process` and `credential_source` are refused by name
+  (`cloud_credentials.aws_profile.unsupported`).
+- **EKS Pod Identity**: `TomAwsRoleCredentials` sends the token of
+  `AWS_CONTAINER_AUTHORIZATION_TOKEN_FILE`, read at every fetch
+  (`cloud_credentials.aws_role.no_token`).
+- **Azure** (`azure_credentials.dart`): `TomAzureCredential`,
+  `TomAzureClientSecretCredential` (any `scope`),
+  `TomAzureManagedIdentityCredential` (any `resource`),
+  `TomAzureStaticTokenCredential`, `tomAzureKeyVaultScope`,
+  `tomAzureKeyVaultResource` — moved from `tom_core_secrets_providers`,
+  which re-exports them. Failures are `cloud_credentials.azure.token_failed`.
+- `tomReadTextFile` (`io_files.dart`), the default of every `readFile`; the
+  package now uses `dart:io` for it.
+
 ## 1.3.0
 
 ### Added
