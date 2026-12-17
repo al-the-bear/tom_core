@@ -7,6 +7,7 @@ import 'dart:math';
 import 'package:postgres/postgres.dart' as pg;
 import 'package:test/test.dart' show addTearDown;
 import 'package:tom_core_server/tom_core_server.dart';
+import 'package:tom_test_support/docker.dart';
 
 /// A database for one test suite, on MariaDB, PostgreSQL or SQLite, created
 /// by the suite and dropped when the group that created it ends.
@@ -189,9 +190,11 @@ class TomTestDatabase {
     final compose = isPostgres
         ? 'docker-compose.test.postgres.yaml'
         : 'docker-compose.test.yaml';
+    final docker = await tomDockerStatus();
     return 'no ${isPostgres ? 'PostgreSQL' : 'MariaDB'} server answers at '
         '$host:$port; start one (tom_core_test_support\'s $compose) or point '
-        '${envPrefix}_HOST / ${envPrefix}_PORT at one';
+        '${envPrefix}_HOST / ${envPrefix}_PORT at one'
+        '${docker.available ? '' : ' (and Docker cannot start one: ${docker.reason})'}';
   }
 
   /// Why two-phase (XA) suites cannot run here, or `null` when they can:

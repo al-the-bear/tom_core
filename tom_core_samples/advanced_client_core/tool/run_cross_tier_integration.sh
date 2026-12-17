@@ -40,6 +40,9 @@
 # free. Not combinable with --external-stack, whose servers this run does not
 # configure.
 set -euo pipefail
+# The Docker check: the CLI not found, or its daemon not answering, said as such
+# (and a docker off PATH, e.g. under a Dock-launched editor, found and used).
+. "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/../../../../basics/tom_test_support/tool/docker_check.sh"
 
 EXTERNAL_STACK=0
 TRACE=0
@@ -204,6 +207,7 @@ assert_ports_free
 
 # 1. Fresh databases. `down -v` drops the old volume so the initdb seed re-runs.
 log "Starting databases (fresh volumes)"
+tom_docker_check || exit 1
 (cd "$AUTH_DIR" && docker compose down -v >/dev/null 2>&1; docker compose up -d auth-db)
 (cd "$APP_DIR" && docker compose down -v >/dev/null 2>&1; docker compose up -d app-db)
 wait_db_healthy advanced-auth-db

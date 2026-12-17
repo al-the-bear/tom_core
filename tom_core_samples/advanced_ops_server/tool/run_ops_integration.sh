@@ -51,6 +51,9 @@
 # It starts and stops nothing; the suites read the credentials from
 # APP_DB_PASSWORD / AUTH_DB_PASSWORD like the server does.
 set -euo pipefail
+# The Docker check: the CLI not found, or its daemon not answering, said as such
+# (and a docker off PATH, e.g. under a Dock-launched editor, found and used).
+. "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/../../../../basics/tom_test_support/tool/docker_check.sh"
 
 EXTERNAL_DATABASES=0
 for arg in "$@"; do
@@ -119,6 +122,7 @@ if [ "$EXTERNAL_DATABASES" -eq 1 ]; then
   (cd "$OPS_DIR" && dart pub get)
 else
 log "Starting app_db and auth_db (fresh volumes)"
+tom_docker_check || exit 1
 (cd "$AUTH_DIR" && docker compose down -v >/dev/null 2>&1; docker compose up -d auth-db)
 (cd "$APP_DIR" && docker compose down -v >/dev/null 2>&1; docker compose up -d app-db)
 wait_db_healthy advanced-auth-db

@@ -21,7 +21,7 @@ application's suites take the same ones.
 ## Overview
 
 | Type | Kind | Purpose |
-| ---- | ---- | ------- |
+| --- | --- | --- |
 | `TomTestClock` | class | The framework's controllable clock, ready for a test. |
 | `TomTestDatabase` | class | A database of the suite's own on MariaDB, PostgreSQL or SQLite. |
 | `TomRecordingHttpClient` | class | An HTTP client answering from the test, keeping every request. |
@@ -84,7 +84,10 @@ Future<void> main() async {
   once they are older than `staleAfter` (twelve hours).
 - `skipReason()` answers `null` when a server listens at the coordinates, and
   otherwise says which server it looked for and how to start one — the
-  group's `skip:`, so a run on a machine without a database stays green.
+  group's `skip:`, so a run on a machine without a database stays green. When
+  Docker cannot start one either, the reason says why: `docker CLI not found
+  (PATH=...)` or `the docker daemon does not answer (...)` (the Docker check
+  re-exported from `tom_test_support`, `tomDockerStatus`).
 - `twoPhaseSkipReason()` says why two-phase (XA) suites cannot run — a
   PostgreSQL server that allows no prepared transactions.
 - `TomTestDatabase.execute(datasource, sql)` runs DDL written in the
@@ -98,7 +101,7 @@ The coordinates are read from the environment under `envPrefix` (default
 `TOM_TEST_DB`):
 
 | Variable | Default |
-| -------- | ------- |
+| --- | --- |
 | `<prefix>_ENGINE` | `defaultEngine` — `mariadb` unless the suite says otherwise (or `postgresql`, `sqlite`) |
 | `<prefix>_HOST` | `127.0.0.1` (`defaultHost`) |
 | `<prefix>_PORT` | `3309` for MariaDB, `5439` for PostgreSQL (`defaultMariaDbPort`, `defaultPostgresPort`) |
@@ -206,7 +209,7 @@ runs the clock, a TOTP code and the client; `test/example_test.dart` runs it.
 ## Dependencies
 
 | Dependency | Kind | Imported by | For |
-| ---------- | ---- | ----------- | --- |
+| --- | --- | --- | --- |
 | `dart:convert` | dart | `recording_http_client.dart` | `utf8`, a response body's bytes |
 | `dart:io` | dart | `test_database.dart` | `Platform.environment`, the coordinates; `Socket`, the reachability probe |
 | `dart:math` | dart | `test_database.dart` | `Random`, a database name's suffix |

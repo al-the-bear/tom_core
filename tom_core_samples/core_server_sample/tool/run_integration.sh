@@ -76,6 +76,9 @@
 # first whenever the run fails.
 
 set -euo pipefail
+# The Docker check: the CLI not found, or its daemon not answering, said as such
+# (and a docker off PATH, e.g. under a Dock-launched editor, found and used).
+. "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/../../../../basics/tom_test_support/tool/docker_check.sh"
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 SAMPLE_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
@@ -273,6 +276,7 @@ write_env_file
 #    initdb hook replays the migration tree, seeding the rows and grants the
 #    live suite asserts.
 log "Starting the database (fresh volume, published on $DB_PORT)"
+tom_docker_check || exit 1
 (cd "$SAMPLE_DIR" && docker compose down -v >/dev/null 2>&1; docker compose up -d db)
 wait_db_healthy
 

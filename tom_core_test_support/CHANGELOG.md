@@ -1,3 +1,17 @@
+# Changelog
+
+## 0.3.0
+
+### Added
+
+- **The Docker check**, re-exported from `tom_test_support` 0.10.0:
+  `tomDockerStatus` / `tomDockerStatusSync` say whether a Docker suite can
+  run and otherwise which of two things is wrong — `docker CLI not found
+  (PATH=...; tried ...)` or `the docker daemon does not answer (docker info:
+  ...)`; a CLI off PATH (a Dock-launched editor) is found and used.
+- `TomTestDatabase.skipReason()` adds why Docker cannot start the database
+  when it cannot.
+
 ## 0.2.0
 
 ### Added

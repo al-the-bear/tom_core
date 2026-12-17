@@ -17,6 +17,10 @@
 # must be free. The database starts from a fresh volume each run, and every
 # suite file creates (and afterwards drops) a database of its own inside it.
 set -euo pipefail
+# The Docker check: the CLI not found, or its daemon not answering, said as such
+# (and a docker off PATH, e.g. under a Dock-launched editor, found and used).
+. "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/../../../basics/tom_test_support/tool/docker_check.sh"
+tom_docker_check || exit 1
 
 # testkit runs the suites. Checked before anything is booted: without it the
 # script would start a database, fail at the last step and tear it down having

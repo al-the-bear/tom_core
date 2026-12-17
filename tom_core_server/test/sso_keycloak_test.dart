@@ -15,6 +15,8 @@ import 'dart:io';
 
 import 'package:test/test.dart';
 import 'package:tom_core_server/tom_core_server.dart';
+import 'package:tom_core_test_support/tom_core_test_support.dart'
+    show tomDockerStatus;
 
 import 'fixtures/reflection_fixture.reflection.dart';
 
@@ -39,8 +41,9 @@ Future<String?> _skipReason() async {
         ? null
         : 'Keycloak answered ${response.statusCode}';
   } catch (error) {
+    final docker = await tomDockerStatus();
     return 'No Keycloak at $_keycloak (start it with tool/run_sso_tests.sh): '
-        '$error';
+        '$error${docker.available ? '' : '; Docker cannot start it: ${docker.reason}'}';
   }
 }
 

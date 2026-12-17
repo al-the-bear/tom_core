@@ -19,12 +19,19 @@ import 'dart:io';
 import 'package:shelf/shelf.dart';
 import 'package:test/test.dart';
 import 'package:tom_core_server/tom_core_server.dart';
+import 'package:tom_core_test_support/tom_core_test_support.dart'
+    show TomDockerStatus, tomDockerStatusSync;
 
 import 'fixtures/reflection_fixture.reflection.dart';
 
 final String? _endpoint = Platform.environment['TOM_OTLP_TEST_ENDPOINT'];
 final String? _output = Platform.environment['TOM_OTLP_TEST_OUTPUT'];
 final String? _promtool = Platform.environment['TOM_PROMTOOL_IMAGE'];
+
+/// The docker CLI promtool runs through, checked only when an image is named.
+final TomDockerStatus? _docker = _promtool == null
+    ? null
+    : tomDockerStatusSync();
 
 /// A registry holding one series of every shape the framework records, filled
 /// the way the framework fills it.
@@ -61,48 +68,61 @@ Future<TomMetricRegistry> _recorded() async {
 void main() {
   setUpAll(initializeReflection);
 
-  group('promtool', () {
-    test('accepts the scrape of every series the framework records', () async {
-      // The process registry after real work, not a hand-built one: what
-      // promtool lints is what a scrape of a running server answers.
-      TomMetrics.registry.reset();
-      final handler = const Pipeline()
-          .addMiddleware(tomRequestLogInfoMiddleware())
-          .addMiddleware(tomMetricsEndpointMiddleware())
-          .addMiddleware(tomRequestMetricsMiddleware())
-          .addHandler((_) => Response.ok('ok'));
-      await handler(Request('GET', Uri.parse('http://localhost/a')));
-      TomCacheManager.addCache(TomCache('promtool'));
-      addTearDown(() => TomCacheManager.removeCache('promtool'));
-      await TomCache.fromNameCache<String>('promtool', 'k');
-      final scrape = await (await handler(
-        Request('GET', Uri.parse('http://localhost/metrics')),
-      )).readAsString();
-      final recorded = tomPrometheusText(await (await _recorded()).collect());
+  group(
+    'promtool',
+    () {
+      test(
+        'accepts the scrape of every series the framework records',
+        () async {
+          // The process registry after real work, not a hand-built one: what
+          // promtool lints is what a scrape of a running server answers.
+          TomMetrics.registry.reset();
+          final handler = const Pipeline()
+              .addMiddleware(tomRequestLogInfoMiddleware())
+              .addMiddleware(tomMetricsEndpointMiddleware())
+              .addMiddleware(tomRequestMetricsMiddleware())
+              .addHandler((_) => Response.ok('ok'));
+          await handler(Request('GET', Uri.parse('http://localhost/a')));
+          TomCacheManager.addCache(TomCache('promtool'));
+          addTearDown(() => TomCacheManager.removeCache('promtool'));
+          await TomCache.fromNameCache<String>('promtool', 'k');
+          final scrape = await (await handler(
+            Request('GET', Uri.parse('http://localhost/metrics')),
+          )).readAsString();
+          final recorded = tomPrometheusText(
+            await (await _recorded()).collect(),
+          );
 
-      for (final text in [scrape, recorded]) {
-        final process = await Process.start('docker', [
-          'run',
-          '--rm',
-          '-i',
-          '--entrypoint',
-          'promtool',
-          _promtool!,
-          'check',
-          'metrics',
-        ]);
-        process.stdin.write(text);
-        await process.stdin.close();
-        final out = await process.stdout.transform(utf8.decoder).join();
-        final err = await process.stderr.transform(utf8.decoder).join();
-        expect(
-          await process.exitCode,
-          0,
-          reason: 'promtool rejected the exposition:\n$out$err\n---\n$text',
-        );
-      }
-    });
-  }, skip: _promtool == null ? 'TOM_PROMTOOL_IMAGE is not set' : null);
+          for (final text in [scrape, recorded]) {
+            final process = await Process.start(_docker!.executable!, [
+              'run',
+              '--rm',
+              '-i',
+              '--entrypoint',
+              'promtool',
+              _promtool!,
+              'check',
+              'metrics',
+            ], environment: _docker!.environmentFor());
+            process.stdin.write(text);
+            await process.stdin.close();
+            final out = await process.stdout.transform(utf8.decoder).join();
+            final err = await process.stderr.transform(utf8.decoder).join();
+            expect(
+              await process.exitCode,
+              0,
+              reason: 'promtool rejected the exposition:\n$out$err\n---\n$text',
+            );
+          }
+        },
+      );
+    },
+    skip: _promtool == null
+        ? 'TOM_PROMTOOL_IMAGE is not set'
+        : _docker!.available
+        ? null
+        : 'promtool runs in Docker: ${_docker!.reason}',
+  );
 
   group(
     'OTLP collector round trip',

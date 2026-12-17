@@ -29,6 +29,10 @@
 # dropped and re-migrated by `cluster_provision.dart`, so a run never inherits a
 # previous run's leases, queue rows, or roll call.
 set -euo pipefail
+# The Docker check: the CLI not found, or its daemon not answering, said as such
+# (and a docker off PATH, e.g. under a Dock-launched editor, found and used).
+. "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/../../../../../basics/tom_test_support/tool/docker_check.sh"
+tom_docker_check || exit 1
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # Every dart command runs from the package root: the migration directory

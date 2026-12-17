@@ -15,6 +15,9 @@
 /// Taken as a development dependency: production code never imports it.
 library;
 
+// The Docker check (the CLI not found, or the daemon not answering), which
+// [TomTestDatabase.skipReason] adds to its reason and Docker suites skip on.
+export 'package:tom_test_support/docker.dart';
 export 'src/doubles.dart';
 export 'src/recording_http_client.dart';
 export 'src/test_clock.dart';

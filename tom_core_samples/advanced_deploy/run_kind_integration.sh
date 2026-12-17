@@ -31,6 +31,10 @@
 # Requirements: docker, kind, kubectl, openssl and the Dart SDK on PATH; host
 # ports 8080, 8081, 3307 and 3308 free.
 set -euo pipefail
+# The Docker check: the CLI not found, or its daemon not answering, said as such
+# (and a docker off PATH, e.g. under a Dock-launched editor, found and used).
+. "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/../../../basics/tom_test_support/tool/docker_check.sh"
+tom_docker_check || exit 1
 
 KEEP=0
 for arg in "$@"; do
@@ -73,7 +77,7 @@ cleanup() {
   fi
 }
 
-for tool in docker kind kubectl openssl dart; do
+for tool in kind kubectl openssl dart; do
   command -v "$tool" >/dev/null || { echo "$tool is not on PATH." >&2; exit 1; }
 done
 

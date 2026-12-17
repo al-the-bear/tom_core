@@ -1,6 +1,6 @@
 # tom_core_test_support
 
-Published on pub.dev as [`tom_core_test_support` 0.2.0](https://pub.dev/packages/tom_core_test_support).
+Published on pub.dev as [`tom_core_test_support` 0.3.0](https://pub.dev/packages/tom_core_test_support).
 
 > **Attribution.** The Tom Framework is developed by Peter Nicolai Alexis Kyaw.
 > These packages are BSD-3-Clause licensed and published on pub.dev.
@@ -26,10 +26,11 @@ tom_core_extensions to that. It has no Flutter in its closure.
 ## Overview
 
 | Type | What it is |
-| ---- | ---------- |
+| --- | --- |
 | `TomTestClock` | The framework's `TomControllableClock` with test support on, set to the test's time and frozen there; `time` reads and sets it, `advance` moves it, it is callable as a `DateTime Function()`, and `install()` makes it `TomClock.current` for the test |
-| `TomTestDatabase` | A database of the suite's own on MariaDB, PostgreSQL or SQLite: created and dropped by the suite, coordinates from the environment (defaults: the package's `docker-compose.test.yaml`), `skipReason()` when no server answers, tenant schemas for a schema-per-tenant layout |
+| `TomTestDatabase` | A database of the suite's own on MariaDB, PostgreSQL or SQLite: created and dropped by the suite, coordinates from the environment (defaults: the package's `docker-compose.test.yaml`), `skipReason()` when no server answers (with why Docker cannot start one, when it cannot), tenant schemas for a schema-per-tenant layout |
 | `TomRecordingHttpClient` | A `package:http` client answering from the test's handler and keeping every request; `TomRecordingHttpClientFactory`, `tomJsonResponse` |
+| `tomDockerStatus` · `tomDockerStatusSync` · `TomDockerStatus` | Re-exported from `tom_test_support`: whether a Docker suite can run, and otherwise the skip reason that says which — the docker CLI not found (the PATH searched, the usual places tried) or its daemon not answering (`docker info`'s error) |
 | `TomTestTotp` | The code an authenticator shows for a secret at the framework clock's time, and the neighbouring steps' codes; `fixtureSecret` |
 | `TomMemoryMessageTransport`, `TomWebAuthnSoftwareAuthenticator`, `TomMemoryJobStore`, `Tom2FAMemoryAttemptStore`, … | The framework's own in-memory doubles, re-exported |
 
@@ -37,7 +38,7 @@ tom_core_extensions to that. It has no Flutter in its closure.
 
 ```yaml
 dev_dependencies:
-  tom_core_test_support: ^0.2.0
+  tom_core_test_support: ^0.3.0
 ```
 
 Dart SDK `^3.10.0`.
@@ -92,17 +93,18 @@ The guide: [doc/test_support.md](doc/test_support.md).
 ## Dependencies
 
 | Package | For |
-| ------- | --- |
+| --- | --- |
 | `tom_core_kernel` | The controllable clock, TOTP, the HTTP client factory contract, the kernel's in-memory doubles |
 | `tom_core_server` | The data sources and SQL dialects of the test database, the server's in-memory doubles |
 | `postgres` | Creating and dropping a suite database on PostgreSQL's maintenance database |
 | `http` | The recording client |
 | `test` | `addTearDown`, which drops what a suite created and puts the system clock back |
+| `tom_test_support` | The Docker check, re-exported |
 
 ## Documentation
 
 | Document | What it covers |
-| -------- | -------------- |
+| --- | --- |
 | [doc/test_support.md](doc/test_support.md) | The guide |
 | [doc/api/api_summary_index.md](doc/api/api_summary_index.md) | The API summaries |
 | [CHANGELOG.md](CHANGELOG.md) | What changed, by version |
@@ -121,4 +123,4 @@ database against a server, which skips itself when none answers.
 
 ## Status
 
-- **Version:** 0.2.0
+- **Version:** 0.3.0

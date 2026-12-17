@@ -19,6 +19,7 @@ import 'package:tom_core_storage/tom_core_storage.dart';
 import 'package:tom_git/io.dart';
 import 'package:tom_git/testing.dart';
 import 'package:tom_git/tom_git.dart';
+import 'package:tom_test_support/docker.dart';
 import 'package:tom_test_support/gitea.dart';
 import 'package:tom_test_support/github_live.dart';
 
@@ -533,11 +534,12 @@ void _liveGitea() {
       );
       return;
     }
-    if (!_dockerAnswers()) {
+    final docker = tomDockerStatusSync();
+    if (!docker.available) {
       test(
         'STORE-GIT-LIVE-GITEA',
         () {},
-        skip: 'docker does not answer: the Gitea suite needs it',
+        skip: 'the Gitea suite needs Docker: ${docker.reason}',
       );
       return;
     }
@@ -556,14 +558,6 @@ void _liveGitea() {
           TomGitStorage(openClone: tomGitMemoryClones(), tokens: tokens),
     );
   }, timeout: const Timeout(Duration(minutes: 5)));
-}
-
-bool _dockerAnswers() {
-  try {
-    return Process.runSync('docker', ['info']).exitCode == 0;
-  } on ProcessException {
-    return false;
-  }
 }
 
 class _LateTokens extends TomTokenSource {
