@@ -28,12 +28,27 @@ backend on every method, because one key must not be able to reach another.
 | `TomBlobStoreOperation` | What the caller asked for when a store failed — `write` / `read` / `probe` / `delete` / `deletePrefix` / `copy` / `move` — each carrying a stable error key. |
 | `TomStorageException` | The module's base error. An infrastructure failure is named as a storage error rather than escaping as a raw `FileSystemException` or driver error. |
 
+### Conditional writes
+
+Every backend that `supportsConditionalWrites` — memory, directory, database
+and S3 — offers a compare-and-swap through the contract: `describeVersioned`
+and `getVersioned` answer a key with its version (`TomVersionedBlob`),
+`putIfAbsent` writes only if the key holds nothing, `putIfMatch` only if it
+still holds the version read, and `deleteIfMatch` deletes only then (not on
+S3: `supportsConditionalDelete`). Of two writers on one version exactly one
+wins; the other gets `storage.precondition_failed` on every backend
+(`TomBlobStore.isPreconditionFailed`), and a backend that cannot make the call
+answers `storage.conditional_unsupported`. **Meant for small objects** — an
+index, a manifest, a setting — written and read whole; a large blob is written
+with `put`. The versions: memory a counter, directory a random version in the
+sidecar under a per-key lock file, database the manifest's `upload_id`, S3 the
+`ETag`.
+
 ### The backends
 
 | Type | What it is |
 | ---- | ---------- |
-| `TomMemoryBlobStore` | A map. Tests and single-process development. Writes conditionally, like the S3 store (`storage.memory.precondition_failed` for a lost race). |
-| `TomConditionalObjectStore` | `getVersioned` and `putConditional`: an object read with its version and written only while it is still that version. Implemented by the S3 and memory stores; `isLostRace` tells a lost race from another failure. |
+| `TomMemoryBlobStore` | A map. Tests and single-process development. |
 | `TomDirectoryBlobStore` | A directory tree. Writes to a `.partial` sibling and renames, so a reader never meets a half-written blob. |
 | `TomDatabaseBlobStore` | The bytes in the database itself, as a manifest row plus chunk rows — `blobManifestTable` and `blobChunkTable` declare the two tables, `blobManifestTableDdl` and `blobChunkTableDdl` render them. No new infrastructure: no bucket, no shared mount, no extra credential. Both are system tables; the manifest records each blob's tenant, and `keysOfTenant` lists one tenant's blobs. |
 | `TomS3BlobStore` | S3 and anything speaking its API. `TomAwsV4Signer` and `TomAwsCredentials`, from `tom_core_cloud_credentials` (re-exported here), sign the requests, so the store needs no AWS SDK. Its default client is the kernel's `TomResilientClient`, so every request runs under the object store's timeout, retry, circuit-breaker and bulkhead policies (the server's `httpClient` key). |

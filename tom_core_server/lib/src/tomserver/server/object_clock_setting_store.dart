@@ -6,7 +6,7 @@ import 'dart:convert';
 
 import 'package:tom_core_kernel/tom_core_kernel.dart';
 
-import '../file_storage/conditional_object_store.dart';
+import '../file_storage/blob_store.dart';
 
 /// A [TomClockSettingStore] in one object of the installation's object
 /// storage — for a test installation whose nodes share no volume.
@@ -21,7 +21,7 @@ import '../file_storage/conditional_object_store.dart';
 /// **Writing.** Only asynchronously: the clock's `setAsync`, `advanceAsync`,
 /// `freezeAsync`, `resumeAsync` and `resetAsync` go through [updateAsync],
 /// which reads the object with its version, applies the change and writes it
-/// back only if it is still that version (`putConditional`). A write that lost
+/// back only if it is still that version (`putIfMatch`, `putIfAbsent`). A write that lost
 /// to another node's is retried against that node's setting, so two nodes
 /// advancing at once both advance. The synchronous [update] throws
 /// `clock.error.asynchronous_store`.
@@ -33,7 +33,7 @@ class TomObjectClockSettingStore extends TomClockSettingStore {
   /// answers — resolved at first use, so the store may be configured after
   /// the clock is built (a server's blob stores are).
   TomObjectClockSettingStore({
-    required TomConditionalObjectStore Function() objects,
+    required TomBlobStore Function() objects,
     required this.key,
     this.refreshEvery = const Duration(seconds: 1),
     this.maxAttempts = 20,
@@ -41,7 +41,7 @@ class TomObjectClockSettingStore extends TomClockSettingStore {
   }) : _objects = objects,
        actual = actual ?? TomClock.system;
 
-  final TomConditionalObjectStore Function() _objects;
+  final TomBlobStore Function() _objects;
 
   /// The object's key.
   final String key;
@@ -61,7 +61,7 @@ class TomObjectClockSettingStore extends TomClockSettingStore {
   Object? _lastFailure;
 
   /// The object store, resolved once.
-  late final TomConditionalObjectStore objects = _objects();
+  late final TomBlobStore objects = _objects();
 
   @override
   TomClockSetting? read() {
@@ -119,23 +119,17 @@ class TomObjectClockSettingStore extends TomClockSettingStore {
       );
       try {
         if (versioned == null) {
-          await objects.putConditional(
-            key,
-            bytes,
-            ifAbsent: true,
-            mediaType: 'application/json',
-          );
+          await objects.putIfAbsent(key, bytes, mediaType: 'application/json');
         } else {
-          await objects.putConditional(
+          await objects.putIfMatch(
             key,
+            versioned.version,
             bytes,
-            ifMatch: versioned.etag,
             mediaType: 'application/json',
           );
         }
       } on Object catch (error) {
-        if (TomConditionalObjectStore.isLostRace(error) &&
-            attempt < maxAttempts) {
+        if (TomBlobStore.isPreconditionFailed(error) && attempt < maxAttempts) {
           continue;
         }
         rethrow;

@@ -19,7 +19,7 @@ named registry that selects one from configuration.
   - [TomBlobManifestRow](#tomblobmanifestrow)
   - [TomBlobChunkRow](#tomblobchunkrow)
   - [TomS3BlobStore](#toms3blobstore)
-  - [TomConditionalObjectStore](#tomconditionalobjectstore)
+  - [TomVersionedBlob](#tomversionedblob)
   - [TomBlobStoreBackend](#tomblobstorebackend)
   - [The four built-in backends](#the-four-built-in-backends)
   - [TomBlobStoreBackendFactory](#tomblobstorebackendfactory)
@@ -45,7 +45,6 @@ Source: `lib/src/tomserver/file_storage/blob_store.dart`,
 `lib/src/tomserver/file_storage/database_blob_store.dart`,
 `lib/src/tomserver/file_storage/database_blob_sql.dart`,
 `lib/src/tomserver/file_storage/s3_blob_store.dart`,
-`lib/src/tomserver/file_storage/conditional_object_store.dart`,
 `lib/src/tomserver/file_storage/blob_store_backends.dart`,
 `lib/src/tomserver/file_storage/blob_store_registry.dart`,
 `lib/src/tomserver/file_storage/blob_ledger.dart`,
@@ -151,8 +150,7 @@ TomBlobStore  (abstract)
     ├── TomS3BlobStore
     └── TomDeduplicatingBlobStore
 
-TomConditionalObjectStore  (interface)
-    implemented by TomMemoryBlobStore, TomS3BlobStore
+TomVersionedBlob
 
 TomBlobLedger  (abstract)
     ├── TomMemoryBlobLedger
@@ -385,8 +383,12 @@ const TomBlobStore()
 | Property | Type | Description |
 | -------- | ---- | ----------- |
 | `supportsPrefixDelete` | `bool` | *(getter)* Whether this backend can delete every blob under a key prefix. Asked at wire-up, because it decides whether a deployment's retention pass is one call per partition or one per blob. `false` by default: a backend that does not answer the question does not get to be assumed capable. |
+| `supportsConditionalWrites` | `bool` | *(getter)* Whether the backend answers `describeVersioned`, `getVersioned`, `putIfMatch` and `putIfAbsent`. `false` by default: a backend opts in by implementing `doDescribeVersioned`, `doGetVersioned` and `doPutConditional`. Memory, directory, database and S3 do. |
+| `supportsConditionalDelete` | `bool` | *(getter)* Whether the backend answers `deleteIfMatch`. `false` by default; memory, directory and database do, S3 not. |
+| `preconditionFailedKey` | `static const String` | `storage.precondition_failed`: a conditional write or delete whose condition no longer held. The same on every backend. |
+| `conditionalUnsupportedKey` | `static const String` | `storage.conditional_unsupported`: a conditional call on a backend that cannot make it. |
 | `maxKeyLength` | `static const int` | The longest key any backend accepts (512) — comfortably under the shortest limit in play, so the database backend can declare a fixed-width indexed column and a filesystem is never handed a name the OS rejects. |
-| `passThroughErrorKeys` | `static const Set<String>` | The seven keys that reach a caller as the backend raised them — `storage.blob.not_found`, `invalid_key`, `invalid_key_prefix`, `missing_chunk` and `same_key`, and `storage.quota.count_exceeded` and `bytes_exceeded`, the refusals of a `TomDeduplicatingBlobStore`'s quota. Everything else, *including a backend's own `TomStorageException`*, is wrapped under the operation's key with the original as `rootException`. The match is on the key rather than the type, which is what stops `storage.s3.request_failed` reaching a caller who is supposed to be backend-agnostic; the list is closed by a rule — every member is raised by shared code or enforces a limit every backend obeys — so a backend cannot add to it. |
+| `passThroughErrorKeys` | `static const Set<String>` | The nine keys that reach a caller as the backend raised them — `storage.blob.not_found`, `invalid_key`, `invalid_key_prefix`, `missing_chunk` and `same_key`; `storage.quota.count_exceeded` and `bytes_exceeded`, the refusals of a `TomDeduplicatingBlobStore`'s quota; and `storage.precondition_failed` and `storage.conditional_unsupported`, the answers of a conditional write. Everything else, *including a backend's own `TomStorageException`*, is wrapped under the operation's key with the original as `rootException`. The match is on the key rather than the type, which is what stops `storage.s3.request_failed` reaching a caller who is supposed to be backend-agnostic; the list is closed by a rule — every member is raised by shared code or enforces a limit every backend obeys — so a backend cannot add to it. |
 | `auxiliaryMarker` | `static const String` | A character no valid key can contain (`~`), for backends keeping bookkeeping files alongside the blobs. Suffixing with it makes that bookkeeping *unaddressable*, where the obvious `<key>.meta` is a key a caller may legitimately choose — so two callers picking ordinary keys destroyed each other's data. Lives on the contract because it is a fact about `isValidKey`, which `TomExportStore` shares; the suffixes themselves stay with each backend. |
 
 #### Static Methods
@@ -399,6 +401,8 @@ const TomBlobStore()
 | `isValidKeyPrefix` | `static bool isValidKeyPrefix(String? keyPrefix)` | Whether `keyPrefix` is usable as a key namespace. A prefix is joined as `"$keyPrefix/$key"`, so it must satisfy `isValidKey` itself; `null` and `''` both mean no namespace, and a trailing slash is not a second spelling (the join supplies the separator). Length is the one clause this cannot settle — two valid parts can join past `maxKeyLength`, which depends on a key that has not arrived yet, so the obligation belongs to whoever performs the join: those that join above a store get it from `validateKey`, and `TomS3BlobStore`, which joins below that boundary, checks it itself. |
 | `validateKeyPrefix` | `static String? validateKeyPrefix(String? keyPrefix)` | Returns `keyPrefix` when `isValidKeyPrefix` accepts it, otherwise throws `storage.blob.invalid_key_prefix` naming the prefix. A distinct error from `invalid_key` because the two faults have different fixes: a bad key is a caller's mistake, a bad prefix a deployment's. |
 | `notFound` | `static TomStorageException notFound(String key)` | Builds the `storage.blob.not_found` error, spelled once so every backend agrees and a caller can match on the key string. |
+| `preconditionFailed` | `static TomStorageException preconditionFailed(String key)` | Builds the `storage.precondition_failed` error a backend raises when a condition no longer holds. |
+| `isPreconditionFailed` | `static bool isPreconditionFailed(Object error)` | Whether `error` is a conditional write or delete that lost to another writer. |
 
 #### Methods
 
@@ -418,12 +422,21 @@ different subset of them, which is what the four shipped backends did.
 | `copy` | `Future<TomStoredBlob> copy(String fromKey, String toKey)` | Validates both keys, refuses them when equal (`storage.blob.same_key`), calls `doCopy`, reports any other failure as `storage.blob.copy_failed`. Anything at `toKey` is replaced, as it is by `put` — the same rule, because a second one about overwriting would be a rule to remember. The media type and file name travel with the bytes: a copy that lost its `Content-Type` is served as `application/octet-stream` and downloads as a file nothing opens. An absent source is `storage.blob.not_found` rather than an empty destination. |
 | `move` | `Future<TomStoredBlob> move(String fromKey, String toKey)` | The same, under `storage.blob.move_failed`, with the source gone on return. The **order** is the contract: the destination is committed before the source is removed, so an interrupted move leaves the blob readable under both keys rather than under neither — the residue of a failure is a duplicate, which a retry converges on, where the other order's residue is a deletion. |
 | `exists` | `Future<bool> exists(String key)` | Validates `key`, calls `doExists`, reports any other failure as `storage.blob.probe_failed`. |
+| `describeVersioned` | `Future<TomVersionedBlob?> describeVersioned(String key)` | What `key` holds with its version, or `null`. A version is opaque: changed by every write of the key, compared only for equality. `storage.conditional_unsupported` on a backend without conditional writes. |
+| `getVersioned` | `Future<({Uint8List bytes, String version})?> getVersioned(String key)` | The bytes of `key` with their version, read as one, or `null` — the read half of a compare-and-swap. |
+| `putIfMatch` | `Future<String> putIfMatch(String key, String version, List<int> bytes, {String mediaType = TomStoredBlob.defaultMediaType})` | Writes only if `key` still holds `version`; answers the new version. Of two writers holding one version exactly one succeeds, the other gets `storage.precondition_failed`, as does a write to a key that holds nothing. Meant for small objects, written whole. |
+| `putIfAbsent` | `Future<String> putIfAbsent(String key, List<int> bytes, {String mediaType = TomStoredBlob.defaultMediaType})` | Writes only if `key` holds nothing; answers the version. Of two creators exactly one succeeds. |
+| `deleteIfMatch` | `Future<void> deleteIfMatch(String key, String version)` | Deletes only if `key` still holds `version`; `storage.precondition_failed` otherwise, `storage.conditional_unsupported` without `supportsConditionalDelete`. |
 | `doPut` | `Future<TomStoredBlob> doPut({required String key, required Stream<List<int>> bytes, String mediaType = TomStoredBlob.defaultMediaType, String? fileName})` | *(abstract)* Implemented by a backend; called by `put` with an already-validated key. A backend that fails part-way through cleans up and lets the failure out — `put` names the operation — rather than building a `write_failed` of its own. |
 | `doGet` | `Stream<List<int>> doGet(String key)` | *(abstract)* Implemented by a backend; called by `get` with an already-validated key. Throws `notFound` when the key holds nothing. |
 | `doGetRange` | `Stream<List<int>> doGetRange(String key, TomBlobRange range)` | Called by `get` when a range is given. Defined in terms of `doGet` so a backend implements one read path, not two — the arrangement `doExists` has over `doDescribe` — and overridden by every shipped backend, each of which can seek. The default reads from zero, discards everything before the range and stops once it is served: correct, and costing the prefix, which for a seek near the end of a large blob is the whole thing. Putting that fallback here rather than in the caller is what lets a download endpoint honour HTTP `Range` against any backend while still reaching S3's native capability. A range running past the end yields what there is rather than failing; the caller that knows the size has already refused an unsatisfiable one with `TomBlobRange.clampedTo`. |
 | `doDescribe` | `Future<TomStoredBlob?> doDescribe(String key)` | *(abstract)* Implemented by a backend; called by `describe` with an already-validated key. |
 | `doDelete` | `Future<bool> doDelete(String key)` | *(abstract)* Implemented by a backend; called by `delete` with an already-validated key. |
 | `doExists` | `Future<bool> doExists(String key)` | Called by `exists` with an already-validated key. Defined in terms of `doDescribe` so a backend implements one lookup, not two; overridden where a cheaper existence probe exists. |
+| `doDescribeVersioned` | `Future<TomVersionedBlob?> doDescribeVersioned(String key)` | Called by `describeVersioned` with a validated key; the default refuses (`storage.conditional_unsupported`). |
+| `doGetVersioned` | `Future<({Uint8List bytes, String version})?> doGetVersioned(String key)` | Called by `getVersioned`; the default refuses. |
+| `doPutConditional` | `Future<String> doPutConditional(String key, List<int> bytes, {String? ifMatch, required String mediaType})` | Called by `putIfMatch` (with `ifMatch`) and `putIfAbsent` (without); raises `preconditionFailed` when the condition does not hold. The default refuses. |
+| `doDeleteIfMatch` | `Future<void> doDeleteIfMatch(String key, String version)` | Called by `deleteIfMatch`; the default refuses. |
 | `doDeletePrefix` | `Future<int> doDeletePrefix(String prefix)` | Called by `deletePrefix` with a validated, non-empty prefix. Implemented by backends that declare `supportsPrefixDelete`; the default throws, so a backend claiming the capability and forgetting the method fails loudly rather than reporting an empty purge. |
 | `doCopy` | `Future<TomStoredBlob> doCopy(String fromKey, String toKey)` | Called by `copy` with two validated, distinct keys. Concrete, and a stream round trip: read the source, write it to the destination. Overridden by every shipped backend, each of which can relocate without the bytes leaving — a filesystem copy, a map entry, an `INSERT` sharing the chunks, an `x-amz-copy-source` header. A concrete default is right here in a way it would not be for a listing: a stream round trip costs exactly what it looks like it costs, whereas a default `list` would hide a paginated scan behind a method that reads like a map lookup. |
 | `doMove` | `Future<TomStoredBlob> doMove(String fromKey, String toKey)` | Called by `move`. Concrete, and defined as `doCopy` followed by `doDelete` — in that order, so an interruption leaves a duplicate rather than a hole. Overridden where the backend can rename. |
@@ -442,7 +455,6 @@ the only backend that can accidentally share a buffer with a caller, in either
 direction — so it is the only one that copies on purpose, in both.
 
 - **Extends:** `TomBlobStore`
-- **Implements:** `TomConditionalObjectStore`
 
 #### Constructors
 
@@ -456,6 +468,7 @@ TomMemoryBlobStore()
 | -------- | ---- | ----------- |
 | `keys` | `Iterable<String>` | *(getter)* The keys currently held, in insertion order. |
 | `length` | `int` | *(getter)* The number of blobs held. |
+| `supportsConditionalWrites` · `supportsConditionalDelete` | `bool` | *(override)* `true` — the version is a counter per write, checked and replaced in one synchronous step. |
 | `supportsPrefixDelete` | `bool` | *(override)* `true` — it holds its own key space, so a prefix delete is a scan of the keys it has. |
 
 #### Methods
@@ -464,8 +477,7 @@ TomMemoryBlobStore()
 | ------ | --------- | ----------- |
 | `textOf` | `String textOf(String key)` | The stored bytes for `key` decoded as UTF-8 text (malformed input allowed), for tests that assert on content. Validates the key like the contract's own methods do — so a test that mistypes one is told it mistyped one — and throws `storage.blob.not_found` when the key holds nothing. |
 | `clear` | `void clear()` | Forgets everything, for a test that reuses one store across cases. |
-| `getVersioned` | `Future<({Uint8List bytes, String etag})?> getVersioned(String key)` | *(TomConditionalObjectStore)* The blob, copied, with its version — a fresh one after every write of the key; `null` when absent. |
-| `putConditional` | `Future<String> putConditional(String key, List<int> bytes, {String? ifMatch, bool ifAbsent = false, String mediaType})` | *(TomConditionalObjectStore)* Writes only while the key is at version `ifMatch` or absent (`ifAbsent`; exactly one, else `ArgumentError`); answers the new version. A lost race is `storage.memory.precondition_failed`. |
+| `doDescribeVersioned` · `doGetVersioned` · `doPutConditional` · `doDeleteIfMatch` | | *(override)* The conditional calls over the maps; the bytes copied in and out. |
 | `doPut` | `Future<TomStoredBlob> doPut({required String key, required Stream<List<int>> bytes, String mediaType = TomStoredBlob.defaultMediaType, String? fileName})` | *(override)* Drains the stream fully before either map is touched, so a stream that throws half way leaves no half-written blob. Copies each chunk as it arrives rather than retaining it, so a producer reusing one scratch buffer stores what it streamed. |
 | `doGet` | `Stream<List<int>> doGet(String key)` | *(override)* Yields the buffered bytes as one chunk, copied so the reader owns it; throws `storage.blob.not_found` when absent. |
 | `doGetRange` | `Stream<List<int>> doGetRange(String key, TomBlobRange range)` | *(override)* A `sublist`, copied like a whole read. The inherited default would read the whole blob and discard the prefix; here the whole blob is already a list. |
@@ -491,9 +503,9 @@ name another caller's bookkeeping.
 #### Constructors
 
 ```dart
-TomDirectoryBlobStore(Directory root)
+TomDirectoryBlobStore(Directory root, {Duration staleLockAfter = const Duration(seconds: 30), Duration lockTimeout = const Duration(seconds: 60)})
 
-TomDirectoryBlobStore.at(String path)
+TomDirectoryBlobStore.at(String path, {Duration staleLockAfter = const Duration(seconds: 30), Duration lockTimeout = const Duration(seconds: 60)})
 ```
 
 #### Static Properties
@@ -502,13 +514,17 @@ TomDirectoryBlobStore.at(String path)
 | -------- | ---- | ----------- |
 | `auxiliaryMarker` | `static const String` | The character separating a blob's path from this backend's bookkeeping, `~` — outside the shared key grammar, so no valid key can name an auxiliary file. |
 | `metadataSuffix` | `static const String` | The sidecar suffix, `~meta`, holding one JSON object per blob. |
-| `partialSuffix` | `static const String` | The suffix a write stages under before renaming into place, `~part`. |
+| `partialSuffix` | `static const String` | The suffix a write stages under before renaming into place, `~part` (followed by the write's own random name). |
+| `lockSuffix` | `static const String` | The suffix of a key's lock file, `~lock`: created exclusively for a commit — the version check, the rename, the sidecar — and removed after, so processes and isolates sharing the directory exclude each other. |
 
 #### Properties
 
 | Property | Type | Description |
 | -------- | ---- | ----------- |
 | `root` | `Directory` | The directory every key resolves beneath; created on first write (final). |
+| `staleLockAfter` | `Duration` | How old a lock file may be before it is taken for a holder that died (final). |
+| `lockTimeout` | `Duration` | How long a commit waits for a key's lock before failing with `storage.directory.lock_timeout` (final). |
+| `supportsConditionalWrites` · `supportsConditionalDelete` | `bool` | *(override)* `true` — the version is 128 random bits in the sidecar, fresh on every write (a file without one: its size and modification time). |
 | `supportsPrefixDelete` | `bool` | *(override)* `true` — keys are paths, so a partition is a directory and one recursive delete reclaims it. The count is of *blobs*, not of the metadata sidecars beside them. |
 
 #### Methods
@@ -522,7 +538,8 @@ TomDirectoryBlobStore.at(String path)
 | `doExists` | `Future<bool> doExists(String key)` | *(override)* A direct file-existence probe. `exists` translates whatever this throws, but here there is nothing to translate: `File.exists` answers from a `stat` and maps every failure of it — an unreadable parent directory included — to `false`. It therefore means "visible to this process" rather than "present in storage"; ask `describe` to tell an unreadable blob from an absent one. |
 | `doCopy` | `Future<TomStoredBlob> doCopy(String fromKey, String toKey)` | *(override)* `File.copy` into a `~part` sibling and a rename, the staging protocol `doPut` uses and for the same reason: a copy interrupted half way must not leave a truncated blob under a key that already held a complete one. The metadata sidecar is copied before the rename, so the blob is never visible without the media type that says how to serve it, and the destination's own sidecar is removed when the source has none. |
 | `doMove` | `Future<TomStoredBlob> doMove(String fromKey, String toKey)` | *(override)* A `rename`, sidecar first. Within one filesystem it moves no bytes and is atomic, which is what makes re-partitioning a terabyte of blobs a metadata operation. |
-| `doDelete` | `Future<bool> doDelete(String key)` | *(override)* Deletes the file and its sidecar, returning whether the file was there; a filesystem refusal surfaces as `storage.blob.delete_failed`. |
+| `doDelete` | `Future<bool> doDelete(String key)` | *(override)* Deletes the file and its sidecar under the key's lock, returning whether the file was there; a filesystem refusal surfaces as `storage.blob.delete_failed`. |
+| `doDescribeVersioned` · `doGetVersioned` · `doPutConditional` · `doDeleteIfMatch` | | *(override)* Under the key's lock: the version read from the sidecar, compared, and the staged bytes renamed into place with a fresh version. |
 | `toString` | `String toString()` | *(override)* Renders `TomDirectoryBlobStore(<root path>)`. |
 
 ### TomDatabaseBlobStore
@@ -591,6 +608,7 @@ error far better caught at start-up than on the first upload.
 | `chunkSize` | `int` | Raw bytes per chunk row, defaulting to `defaultChunkSize` and refused by the constructor when zero or less; the stored text is ~4/3 of that, and the upper bound on it is the server's `max_allowed_packet`, which no constructor can know (final). |
 | `createSchema` | `bool` | Whether to create the tables on first use; set `false` when the schema is owned by the migration module and the application's database user may not run DDL (final). |
 | `clock` | `DateTime Function()` | The source of a blob's `storedAt`, defaulting to `DateTime.now` (final). A seam rather than a call in place, for the reason `TomSqlLeaseLock` has one: what the store does with the reading — hand it to the data source as a `DateTime` so the bind boundary renders it through `sqlInstant` — is only observable against a known instant, and the defect it replaced was a local reading written as though it were UTC. |
+| `supportsConditionalWrites` · `supportsConditionalDelete` | `bool` | *(override)* `true` — the manifest's `upload_id`, fresh on every write, is the version: chunks are staged under a new upload id and committed by `UPDATE … WHERE storage_key = ? AND upload_id = ?` (or an `INSERT` a present key refuses); a loser's chunks are removed. |
 | `supportsPrefixDelete` | `bool` | *(override)* `true` — the manifest is indexed by key, so a prefix is one `DELETE` there plus the chunks of each upload no row still names. The `LIKE` pattern escapes `_`, which is both a wildcard and an ordinary key character. |
 
 #### Methods
@@ -603,6 +621,7 @@ error far better caught at start-up than on the first upload.
 | `doGetRange` | `Stream<List<int>> doGetRange(String key, TomBlobRange range)` | *(override)* Divides the range's start by the manifest's recorded `chunk_size` to name the first chunk row, then fetches only the rows the range touches and trims the two edges. A manifest carrying no size falls back to the inherited read: the size is a constructor argument, so a store reconfigured between the write and the read would otherwise seek to the wrong row, and `byte_count` with `chunk_count` does not determine it. |
 | `doDescribe` | `Future<TomStoredBlob?> doDescribe(String key)` | *(override)* Builds the descriptor from the manifest row, or `null`. An empty `file_name` is treated as absent, so a `NOT NULL` variant of the table behaves the same. |
 | `doDelete` | `Future<bool> doDelete(String key)` | *(override)* Deletes the manifest row first — that is the point at which the blob is gone — then its chunks, but only when no manifest row still names the upload; returns whether a manifest was there. The guard is what makes `doCopy`'s sharing safe. |
+| `doDescribeVersioned` · `doGetVersioned` · `doPutConditional` · `doDeleteIfMatch` | | *(override)* The conditional calls over the manifest's `upload_id`; `doGetVersioned` reads the manifest again when a write replaced it between the manifest and its chunks. |
 | `doCopy` | `Future<TomStoredBlob> doCopy(String fromKey, String toKey)` | *(override)* A second manifest row against the **same** upload id: no chunk is read, written or counted, so a gigabyte copies in one statement. Safe because the chunk delete is guarded by whether any manifest row still names the upload, so the two keys have independent lifetimes despite sharing bytes. Whatever the destination held is released the same way. |
 | `doMove` | `Future<TomStoredBlob> doMove(String fromKey, String toKey)` | *(override)* One `UPDATE` of `storage_key`, keeping the upload and its chunks. The destination is deleted first: the key is the primary key, so an `UPDATE` onto an occupied one is a constraint violation rather than the replacement every other write performs, and deleting it through `doDelete` is what stops its chunks becoming orphans. |
 | `purgeOrphanedChunks` | `Future<int> purgeOrphanedChunks()` | Deletes chunk rows no manifest refers to, returning how many were removed. Housekeeping for the residue of a replace or delete whose chunk cleanup failed; belongs on a schedule rather than in the request path. |
@@ -665,7 +684,6 @@ size rather than by the object size, and a failure aborts the upload so a
 half-sent object never becomes readable.
 
 - **Extends:** `TomBlobStore`
-- **Implements:** `TomConditionalObjectStore`
 
 #### Constructors
 
@@ -740,6 +758,7 @@ render it unawares.
 | `keyPrefix` | `String?` | A prefix prepended to every key, so one bucket can host several stores. Checked twice, because one check cannot cover it: at construction against `TomBlobStore.isValidKeyPrefix`, and at every request against `TomBlobStore.maxKeyLength` on the joined key, which cannot be settled before a key arrives. Either refusal is `storage.blob.invalid_key_prefix` (final). |
 | `signer` | `TomAwsV4Signer` | The request signer, built from the constructor's credentials and region (final). |
 | `supportsPrefixDelete` | `bool` | *(override)* `true`, at a cost worth knowing: S3 has no prefix delete, so this is a paginated `ListObjectsV2` plus batched `DeleteObjects`. It is also **eventually consistent** — a `LIST` may not yet show an object written a moment ago — which is why retention runs against partitions nothing is still writing to. |
+| `supportsConditionalWrites` | `bool` | *(override)* `true` — S3's own `If-Match` / `If-None-Match: *` on one `PUT`, the `ETag` as the version. `supportsConditionalDelete` stays `false`: S3's `DELETE` takes no condition here, so `delete` is unconditional and `deleteIfMatch` refused. |
 
 #### Methods
 
@@ -751,36 +770,31 @@ render it unawares.
 | `doDescribe` | `Future<TomStoredBlob?> doDescribe(String key)` | *(override)* A signed `HEAD`, mapping `content-type`, `content-length`, `last-modified` and `x-amz-meta-filename` into the descriptor; `null` on `404`. |
 | `doDelete` | `Future<bool> doDelete(String key)` | *(override)* Probes with `doExists` first, because S3 answers `204` to a delete whether or not the object was there, then sends the signed `DELETE`. The two calls make the answer a recent observation rather than a fact — see `TomBlobStore.delete`. There is nothing to close the window with: `DeleteObject` takes no `If-Match`, and a versioned bucket's delete marker answers which version went rather than whether anything was there. |
 | `doCopy` | `Future<TomStoredBlob> doCopy(String fromKey, String toKey)` | *(override)* `CopyObject` — a signed `PUT` at the destination naming the source in `x-amz-copy-source`, with no body, so the object never leaves the store. The header value is `/<bucket>/<prefixed key>` with each segment URI-encoded, since it carries a path and a character legal in a key but reserved in a path would otherwise name a different object; the bucket is always in it whatever `pathStyle` puts in the URL, because the header is addressed against the service rather than the request's host. The returned descriptor is the source's under the new key: S3's copy response carries no size, so re-describing would be a second round trip for what is already known. `doMove` is not overridden — S3 has no rename, so the inherited copy-then-delete is the right one. |
-| `getVersioned` | `Future<({Uint8List bytes, String etag})?> getVersioned(String key)` | *(TomConditionalObjectStore)* The object with its `ETag`, `null` when it does not exist: the read half of a conditional update. |
-| `putConditional` | `Future<String> putConditional(String key, List<int> bytes, {String? ifMatch, bool ifAbsent = false, String mediaType})` | *(TomConditionalObjectStore)* A single signed `PUT` with `If-Match: <ifMatch>` or `If-None-Match: *` (exactly one, else `ArgumentError`); answers the new `ETag`. A store that refuses the precondition (`412`, or `409` for a concurrent conditional write) is `storage.s3.precondition_failed`, so of two writers starting from the same `ETag` only one wins. Amazon S3, MinIO and Google Cloud Storage's XML API honour both headers. |
+| `doDescribeVersioned` · `doGetVersioned` | | *(override)* One `HEAD` or one `GET`, the `ETag` as the version. |
+| `doPutConditional` | `Future<String> doPutConditional(String key, List<int> bytes, {String? ifMatch, required String mediaType})` | *(override)* One `PUT` with `If-Match: <ifMatch>` or `If-None-Match: *`; `412`, and `409 ConditionalRequestConflict` while another conditional write is in flight, are `storage.precondition_failed`. The body is sent whole. |
 | `listKeys` | `Future<List<String>> listKeys(String prefix)` | Every key at or below `prefix` as a path segment (paginated `ListObjectsV2`; `a/b` lists `a/b` and `a/b/...`, never `a/bc`; no trailing `/`), with `keyPrefix` removed. |
 | `bucketVersioning` | `Future<String?> bucketVersioning()` | The bucket's versioning status (`Enabled`, `Suspended`), `null` when it was never switched on. |
 | `checkBucket` | `Future<void> checkBucket()` | Asks for the bucket's location: `storage.s3.no_such_bucket` (404), `storage.s3.access_denied` (403), else `storage.s3.request_failed`. Meant for a start-up check that names what is wrong. |
 | `close` | `Future<void> close()` | *(override)* Closes the HTTP client, but only the one this store created. |
 | `toString` | `String toString()` | *(override)* Renders `TomS3BlobStore(<bucket> at <endpoint>)`. |
 
-### TomConditionalObjectStore
+### TomVersionedBlob
 
-An object store that reads an object with its version and writes it only if it
-is still that version — the compare-and-swap that shared state over object
-storage is updated with (the clock setting of `TomObjectClockSettingStore`, for
-one). Implemented by `TomS3BlobStore` (the object's `ETag`) and
-`TomMemoryBlobStore` (a version per write).
+What a key holds with its version, as `describeVersioned` answers it — what a
+conditional write compares.
 
-- **Kind:** abstract interface class
+#### Constructors
 
-#### Methods
+```dart
+const TomVersionedBlob({required TomStoredBlob blob, required String version})
+```
 
-| Method | Signature | Description |
-| ------ | --------- | ----------- |
-| `getVersioned` | `Future<({Uint8List bytes, String etag})?> getVersioned(String key)` | The object with its version, `null` when it does not exist. |
-| `putConditional` | `Future<String> putConditional(String key, List<int> bytes, {String? ifMatch, bool ifAbsent = false, String mediaType})` | Writes only while the object is at version `ifMatch`, or absent (`ifAbsent`); answers the new version. A lost race is a `TomStorageException` whose key ends in `.precondition_failed`. |
+#### Properties
 
-#### Static Methods
-
-| Method | Signature | Description |
-| ------ | --------- | ----------- |
-| `isLostRace` | `static bool isLostRace(Object error)` | Whether `error` is a write that lost to another writer's. |
+| Property | Type | Description |
+| -------- | ---- | ----------- |
+| `blob` | `TomStoredBlob` | The descriptor (final). |
+| `version` | `String` | The opaque version, changed by every write of the key (final). |
 
 ### TomBlobStoreBackend
 

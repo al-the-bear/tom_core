@@ -1,11 +1,11 @@
-/// The S3 store's conditional writes, bucket checks and credential source,
-/// against a fake object store that keeps ETags: a write over a stale ETag
-/// and a second create are refused; the versioning state read; a missing
-/// bucket and refused credentials named; every request signed with the
-/// credentials the source hands out at that moment.
+/// The S3 store's bucket checks and credential source, against a fake object
+/// store that keeps ETags: the versioning state read; a missing bucket and
+/// refused credentials named; every request — a conditional write among them
+/// — signed with the credentials the source hands out at that moment. The
+/// conditional writes themselves run the conformance suite in
+/// `blob_store_conformance_test.dart`.
 library;
 
-import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
@@ -80,41 +80,6 @@ void main() {
     keyIds.clear();
   });
 
-  test('a conditional write wins once: over a stale ETag or a second '
-      'create it is refused', () async {
-    final s = store();
-    final first = await s.putConditional(
-      'index.json',
-      utf8.encode('v1'),
-      ifAbsent: true,
-    );
-    await expectLater(
-      s.putConditional('index.json', utf8.encode('again'), ifAbsent: true),
-      throwsA(
-        isA<TomStorageException>().having(
-          (e) => e.key,
-          'key',
-          'storage.s3.precondition_failed',
-        ),
-      ),
-    );
-    final read = await s.getVersioned('index.json');
-    expect(utf8.decode(read!.bytes), 'v1');
-    expect(read.etag, first);
-    final second = await s.putConditional(
-      'index.json',
-      utf8.encode('v2'),
-      ifMatch: first,
-    );
-    expect(second, isNot(first));
-    await expectLater(
-      s.putConditional('index.json', utf8.encode('v3'), ifMatch: first),
-      throwsA(isA<TomStorageException>()),
-    );
-    expect(await s.getVersioned('missing.json'), isNull);
-    expect(() => s.putConditional('x', const []), throwsArgumentError);
-  });
-
   test('the bucket: versioning read, a missing bucket and refused '
       'credentials named', () async {
     final s = store();
@@ -156,7 +121,7 @@ void main() {
         sessionToken: 'demo-token',
       ),
     );
-    await s.putConditional('a', const [1], ifAbsent: true);
+    await s.putIfAbsent('a', const [1]);
     await s.getVersioned('a');
     expect(keyIds, ['AKIDROLE1', 'AKIDROLE2']);
     expect(

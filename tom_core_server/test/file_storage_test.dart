@@ -3511,7 +3511,7 @@ void main() {
       },
     );
 
-    test('the pass-through list is the seven the module raises itself', () {
+    test('the pass-through list is the nine the module raises itself', () {
       // Pinned by name, because membership is a judgement — "raised by code
       // every backend shares, or by a rule every backend is held to" — and a
       // key added without that argument being made is the drift this guards.
@@ -3521,7 +3521,10 @@ void main() {
       // storage broke when what broke was their arithmetic. The two quota keys
       // are raised by the deduplicating store's own quota, whatever content
       // store is behind it, and a caller answers them (delete something, ask
-      // for more space) rather than reporting them as an outage.
+      // for more space) rather than reporting them as an outage. The two
+      // conditional-write keys are the contract's own, the same on every
+      // backend: a lost race the caller answers by reading again, and a
+      // backend that cannot write conditionally.
       expect(TomBlobStore.passThroughErrorKeys, {
         'storage.blob.not_found',
         'storage.blob.invalid_key',
@@ -3530,6 +3533,8 @@ void main() {
         'storage.blob.same_key',
         'storage.quota.count_exceeded',
         'storage.quota.bytes_exceeded',
+        'storage.precondition_failed',
+        'storage.conditional_unsupported',
       });
       expect(
         TomBlobStore.passThroughErrorKeys.intersection({

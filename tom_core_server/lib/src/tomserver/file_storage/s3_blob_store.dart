@@ -44,10 +44,9 @@ import 'package:tom_core_cloud_credentials/tom_core_cloud_credentials.dart';
 import 'package:tom_core_kernel/tom_core_kernel.dart';
 
 import 'blob_store.dart';
-import 'conditional_object_store.dart';
 
 /// A blob store over an S3-compatible object store.
-class TomS3BlobStore extends TomBlobStore implements TomConditionalObjectStore {
+class TomS3BlobStore extends TomBlobStore {
   /// Creates a store for [bucket] at [endpoint].
   ///
   /// [endpoint] is the service root without the bucket — `https://s3.eu-central-1
@@ -365,19 +364,24 @@ class TomS3BlobStore extends TomBlobStore implements TomConditionalObjectStore {
       allowNotFound: true,
     );
     if (response.statusCode == 404) return null;
-    return TomStoredBlob(
-      key: key,
-      mediaType:
-          response.headers['content-type'] ?? TomStoredBlob.defaultMediaType,
-      byteCount: int.tryParse(response.headers['content-length'] ?? '') ?? 0,
-      storedAt: _lastModified(response.headers['last-modified']),
-      // An object this store did not write carries no such header, and reports
-      // `unknownDigest` rather than a hash nobody computed.
-      digest: response.headers[digestHeader] ?? TomStoredBlob.unknownDigest,
-      fileName: response.headers[fileNameHeader],
-      location: _objectUri(key, const {}),
-    );
+    return _describedBy(key, response);
   }
+
+  TomStoredBlob _describedBy(
+    String key,
+    http.Response response,
+  ) => TomStoredBlob(
+    key: key,
+    mediaType:
+        response.headers['content-type'] ?? TomStoredBlob.defaultMediaType,
+    byteCount: int.tryParse(response.headers['content-length'] ?? '') ?? 0,
+    storedAt: _lastModified(response.headers['last-modified']),
+    // An object this store did not write carries no such header, and reports
+    // `unknownDigest` rather than a hash nobody computed.
+    digest: response.headers[digestHeader] ?? TomStoredBlob.unknownDigest,
+    fileName: response.headers[fileNameHeader],
+    location: _objectUri(key, const {}),
+  );
 
   @override
   Future<TomStoredBlob> doCopy(String fromKey, String toKey) async {
@@ -582,10 +586,35 @@ class TomS3BlobStore extends TomBlobStore implements TomConditionalObjectStore {
 
   // ── Conditional writes and the bucket ──────────────────────────────────
 
-  /// The bytes of [key] with its `ETag`, or `null` when there is no object
-  /// at [key]: what [putConditional] compares against.
+  /// Conditional writes are S3's own: `If-Match` and `If-None-Match: *` on
+  /// `PUT`, the `ETag` as the version. A conditional delete is not offered —
+  /// S3's `DELETE` takes no condition here — so [deleteIfMatch] answers
+  /// `storage.conditional_unsupported` and [delete] stays unconditional.
   @override
-  Future<({Uint8List bytes, String etag})?> getVersioned(String key) async {
+  bool get supportsConditionalWrites => true;
+
+  /// [key]'s descriptor with its `ETag`, from one `HEAD`.
+  @override
+  Future<TomVersionedBlob?> doDescribeVersioned(String key) async {
+    final response = await _send(
+      method: 'HEAD',
+      operation: 'describeVersioned',
+      key: key,
+      uri: _objectUri(key, const {}),
+      allowNotFound: true,
+    );
+    if (response.statusCode == 404) return null;
+    return TomVersionedBlob(
+      blob: _describedBy(key, response),
+      version: response.headers['etag'] ?? '',
+    );
+  }
+
+  /// The bytes of [key] with its `ETag`, from one `GET`.
+  @override
+  Future<({Uint8List bytes, String version})?> doGetVersioned(
+    String key,
+  ) async {
     final response = await _send(
       method: 'GET',
       operation: 'getVersioned',
@@ -594,30 +623,20 @@ class TomS3BlobStore extends TomBlobStore implements TomConditionalObjectStore {
       allowNotFound: true,
     );
     if (response.statusCode == 404) return null;
-    return (bytes: response.bodyBytes, etag: response.headers['etag'] ?? '');
+    return (bytes: response.bodyBytes, version: response.headers['etag'] ?? '');
   }
 
-  /// Writes [bytes] at [key] in one `PUT` only if the object is still the
-  /// one [ifMatch] names (its `ETag`), or with [ifAbsent] only if there is
-  /// none; answers the new `ETag`. Two writers racing on one key cannot both
-  /// win: the loser gets `storage.s3.precondition_failed` (S3's `412`, or
-  /// `409 ConditionalRequestConflict` while another conditional write is in
-  /// flight). Meant for small objects (an index, a manifest): the body is
-  /// sent whole.
+  /// One `PUT` with `If-Match: <ifMatch>`, or `If-None-Match: *` without it;
+  /// answers the new `ETag`. The loser of a race gets S3's `412`, or `409
+  /// ConditionalRequestConflict` while another conditional write is in
+  /// flight — both [TomBlobStore.preconditionFailed]. The body is sent whole.
   @override
-  Future<String> putConditional(
+  Future<String> doPutConditional(
     String key,
     List<int> bytes, {
     String? ifMatch,
-    bool ifAbsent = false,
-    String mediaType = TomStoredBlob.defaultMediaType,
+    required String mediaType,
   }) async {
-    if ((ifMatch == null) == !ifAbsent) {
-      // throws-outside-family: programmer error — a conditional write names
-      // exactly one condition.
-      throw ArgumentError('putConditional needs ifMatch or ifAbsent');
-    }
-    TomBlobStore.validateKey(key);
     final uri = _objectUri(key, const {});
     final payload = List<int>.of(bytes);
     final request = http.Request('PUT', uri)
@@ -627,8 +646,8 @@ class TomS3BlobStore extends TomBlobStore implements TomConditionalObjectStore {
           uri: uri,
           headers: {
             'content-type': mediaType,
-            if (ifMatch != null) 'if-match': ifMatch,
-            if (ifAbsent) 'if-none-match': '*',
+            digestHeader: TomBlobDigest.of(payload),
+            if (ifMatch != null) 'if-match': ifMatch else 'if-none-match': '*',
           },
           payloadHash: TomAwsV4Signer.hashPayload(payload),
         ),
@@ -638,11 +657,7 @@ class TomS3BlobStore extends TomBlobStore implements TomConditionalObjectStore {
       await _client.send(request),
     );
     if (response.statusCode == 412 || response.statusCode == 409) {
-      throw TomStorageException(
-        'storage.s3.precondition_failed',
-        'The object changed since it was read.',
-        parameters: {'key': key, 'status': response.statusCode},
-      );
+      throw TomBlobStore.preconditionFailed(key);
     }
     if (response.statusCode >= 300) {
       throw _failure(

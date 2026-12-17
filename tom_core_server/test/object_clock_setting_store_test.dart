@@ -4,9 +4,6 @@
 /// object ignores and reports it.
 library;
 
-import 'dart:convert';
-import 'dart:io';
-
 import 'package:test/test.dart';
 import 'package:tom_core_server/tom_core_server.dart';
 
@@ -23,19 +20,17 @@ class _CountingStore extends TomMemoryBlobStore {
   int lostRaces = 0;
 
   @override
-  Future<String> putConditional(
+  Future<String> doPutConditional(
     String key,
     List<int> bytes, {
     String? ifMatch,
-    bool ifAbsent = false,
-    String mediaType = TomStoredBlob.defaultMediaType,
+    required String mediaType,
   }) async {
     try {
-      return await super.putConditional(
+      return await super.doPutConditional(
         key,
         bytes,
         ifMatch: ifMatch,
-        ifAbsent: ifAbsent,
         mediaType: mediaType,
       );
     } on TomStorageException {
@@ -73,58 +68,6 @@ void main() {
     objects = _CountingStore();
   });
   tearDown(TomClock.reset);
-
-  group("TomMemoryBlobStore's conditional writes", () {
-    test('MCW-01: create once, then replace only the version read', () async {
-      final store = TomMemoryBlobStore();
-      final first = await store.putConditional(
-        'a.json',
-        utf8.encode('v1'),
-        ifAbsent: true,
-      );
-      await expectLater(
-        store.putConditional('a.json', utf8.encode('again'), ifAbsent: true),
-        throwsA(
-          isA<TomStorageException>().having(
-            (e) => e.key,
-            'key',
-            'storage.memory.precondition_failed',
-          ),
-        ),
-      );
-      final read = await store.getVersioned('a.json');
-      expect(utf8.decode(read!.bytes), 'v1');
-      expect(read.etag, first);
-      final second = await store.putConditional(
-        'a.json',
-        utf8.encode('v2'),
-        ifMatch: first,
-      );
-      expect(second, isNot(first));
-      await expectLater(
-        store.putConditional('a.json', utf8.encode('v3'), ifMatch: first),
-        throwsA(predicate(TomConditionalObjectStore.isLostRace, 'a lost race')),
-      );
-      expect(store.textOf('a.json'), 'v2');
-    });
-
-    test(
-      'MCW-02: a plain put changes the version; a missing object has none',
-      () async {
-        final store = TomMemoryBlobStore();
-        final first = await store.putConditional('a.json', const [
-          1,
-        ], ifAbsent: true);
-        await store.putBytes(key: 'a.json', bytes: const [2]);
-        expect((await store.getVersioned('a.json'))!.etag, isNot(first));
-        expect(await store.getVersioned('missing.json'), isNull);
-        expect(
-          () => store.putConditional('a.json', const []),
-          throwsArgumentError,
-        );
-      },
-    );
-  });
 
   group('TomObjectClockSettingStore', () {
     test('OCS-01: a set on one node is seen on another within the refresh '
@@ -196,7 +139,10 @@ void main() {
       () async {
         TomBlobStoreInfo.register(
           'plain',
-          TomDirectoryBlobStore(Directory('build/x')),
+          TomDeduplicatingBlobStore(
+            content: TomMemoryBlobStore(),
+            ledger: TomMemoryBlobLedger(),
+          ),
         );
         addTearDown(() => TomBlobStoreInfo.stores.remove('plain'));
         final store = TomServerClock.objectStore('plain:clock.json');

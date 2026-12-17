@@ -225,6 +225,26 @@ archive:
     'the chunk DDL is keyed on the upload, whatever the table is called',
   );
 
+  // 13. A conditional write: read a small document with its version, write
+  //     it back only if it is still that version. Two writers holding one
+  //     version cannot both win; the loser reads again.
+  final index = TomDirectoryBlobStore(Directory('${workDir.path}/index'));
+  final created = await index.putIfAbsent('index.json', utf8.encode('[]'));
+  final read = (await index.getVersioned('index.json'))!;
+  await index.putIfMatch('index.json', read.version, utf8.encode('["a"]'));
+  String lost;
+  try {
+    await index.putIfMatch('index.json', created, utf8.encode('["b"]'));
+    lost = 'won';
+  } on TomStorageException catch (e) {
+    lost = e.key;
+  }
+  print('13. stale conditional write : $lost');
+  check(
+    lost == TomBlobStore.preconditionFailedKey,
+    'a write over a version another writer replaced is refused',
+  );
+
   await TomBlobStoreInfo.closeAll();
 }
 

@@ -655,7 +655,7 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | `TomDirectoryBlobStore` | class | Blob store over a local directory tree. |
 | `TomDatabaseBlobStore` | class | Blob store over a manifest and chunk table pair. |
 | `TomS3BlobStore` | class | Blob store over an S3-compatible object store. |
-| `TomConditionalObjectStore` | abstract interface class | An object read with its version and written only while it is still that version; implemented by the S3 and memory stores. |
+| `TomVersionedBlob` | class | A stored blob with its version, as `describeVersioned` answers it; what a conditional write compares. |
 | `TomBlobStoreInfo` | class | The process-wide registry of named, configured stores. |
 | `TomBlobStoreBackend` | abstract class | One backend: its settings as fields, and the store they build. |
 | `TomMemoryBlobStoreBackend` / `TomDirectoryBlobStoreBackend` / `TomDatabaseBlobStoreBackend` / `TomS3BlobStoreBackend` | class | The four built-in backends, registered as `memory`, `directory`, `database` and `s3`. |
@@ -1565,7 +1565,6 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | `TomColumnWriteDecision` | Object Persistence |
 | `TomComponentReference` | Endpoints |
 | `TomCompositeKey` | Object Persistence |
-| `TomConditionalObjectStore` | File Storage |
 | `TomConfig` | Configuration |
 | `TomConfigurationException` | Configuration |
 | `TomConnectionFactory` | Datasources |
@@ -2297,6 +2296,7 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | `TomUserTwoFactorEnrolmentRepository` | Authentication |
 | `tomVendorValueAt` | Messaging |
 | `TomVersion` | Object Persistence |
+| `TomVersionedBlob` | File Storage |
 | `TomVonageCallbackVerifier` | Messaging |
 | `TomVonageSignatureMethod` | Messaging |
 | `tomWantsProblemJson` | Little Things |

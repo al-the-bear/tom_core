@@ -4,6 +4,8 @@ library;
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math';
+import 'dart:typed_data';
 
 import 'package:path/path.dart' as p;
 import 'package:tom_core_kernel/tom_core_kernel.dart';
@@ -70,10 +72,21 @@ import 'blob_store.dart';
 /// [TomBlobStoreOperation].
 class TomDirectoryBlobStore extends TomBlobStore {
   /// Creates a store rooted at [root]; the directory is created on first write.
-  TomDirectoryBlobStore(this.root);
+  ///
+  /// A key's lock file older than [staleLockAfter] is taken for a holder that
+  /// died; a commit that cannot take the lock within [lockTimeout] fails.
+  TomDirectoryBlobStore(
+    this.root, {
+    this.staleLockAfter = const Duration(seconds: 30),
+    this.lockTimeout = const Duration(seconds: 60),
+  });
 
   /// Creates a store rooted at [path].
-  TomDirectoryBlobStore.at(String path) : root = Directory(path);
+  TomDirectoryBlobStore.at(
+    String path, {
+    this.staleLockAfter = const Duration(seconds: 30),
+    this.lockTimeout = const Duration(seconds: 60),
+  }) : root = Directory(path);
 
   /// The directory every key resolves beneath.
   final Directory root;
@@ -91,20 +104,171 @@ class TomDirectoryBlobStore extends TomBlobStore {
   /// The suffix a write stages under before renaming into place.
   static const String partialSuffix = '${TomBlobStore.auxiliaryMarker}part';
 
+  /// The suffix of a key's lock file. A commit of the key — the version check
+  /// of a conditional write, the rename into place, the sidecar — creates it
+  /// exclusively and removes it after: one holder at a time across processes
+  /// and isolates alike, which an operating-system file lock (owned by the
+  /// process) is not.
+  static const String lockSuffix = '${TomBlobStore.auxiliaryMarker}lock';
+
+  /// How old a lock file may be before it is taken for a holder that died: a
+  /// commit renames one file and writes one small sidecar.
+  final Duration staleLockAfter;
+
+  /// How long a commit waits for a key's lock before failing with
+  /// `storage.directory.lock_timeout`.
+  final Duration lockTimeout;
+
+  static final Random _random = Random.secure();
+
+  /// A fresh version: 128 random bits, hex.
+  static String _newVersion() => [
+    for (var i = 0; i < 16; i++)
+      _random.nextInt(256).toRadixString(16).padLeft(2, '0'),
+  ].join();
+
+  /// [body] holding [key]'s lock file.
+  Future<T> _locked<T>(String key, Future<T> Function() body) async {
+    final file = _fileFor(key);
+    await file.parent.create(recursive: true);
+    final lock = File('${file.path}$lockSuffix');
+    final deadline = tomSystemNow().add(lockTimeout);
+    var pause = 1;
+    while (true) {
+      try {
+        await lock.create(exclusive: true);
+        break;
+      } on FileSystemException {
+        // Only an existing lock is waited for; a lock that cannot be created
+        // at all — a read-only directory, a full disk — is the write's failure.
+        if (!await lock.exists()) rethrow;
+        final modified = await lock.lastModified().then<DateTime?>(
+          (m) => m,
+          onError: (Object _) => null,
+        );
+        if (modified != null &&
+            tomSystemNow().difference(modified) > staleLockAfter) {
+          await lock.delete().catchError((Object _) => lock);
+          continue;
+        }
+        if (tomSystemNow().isAfter(deadline)) {
+          throw TomStorageException(
+            'storage.directory.lock_timeout',
+            'The stored file is locked by another writer.',
+            parameters: {'key': key},
+          );
+        }
+        await Future<void>.delayed(Duration(milliseconds: pause));
+        if (pause < 20) pause *= 2;
+      }
+    }
+    try {
+      return await body();
+    } finally {
+      await lock.delete().catchError((Object _) => lock);
+    }
+  }
+
+  /// Conditional writes: the version is recorded in the sidecar, fresh on
+  /// every write. The new bytes are staged first; the version check, the
+  /// rename into place and the sidecar happen under the key's lock.
+  @override
+  bool get supportsConditionalWrites => true;
+
+  @override
+  bool get supportsConditionalDelete => true;
+
+  @override
+  Future<TomVersionedBlob?> doDescribeVersioned(String key) =>
+      _locked(key, () async {
+        final described = await doDescribe(key);
+        if (described == null) return null;
+        return TomVersionedBlob(
+          blob: described,
+          version: await _versionOf(_fileFor(key)),
+        );
+      });
+
+  @override
+  Future<({Uint8List bytes, String version})?> doGetVersioned(String key) =>
+      _locked(key, () async {
+        final file = _fileFor(key);
+        if (!file.existsSync()) return null;
+        return (
+          bytes: await file.readAsBytes(),
+          version: await _versionOf(file),
+        );
+      });
+
+  @override
+  Future<String> doPutConditional(
+    String key,
+    List<int> bytes, {
+    String? ifMatch,
+    required String mediaType,
+  }) async {
+    final stored = await _write(
+      key,
+      Stream.value(bytes),
+      mediaType: mediaType,
+      fileName: null,
+      precondition: (file) async {
+        final present = file.existsSync();
+        return ifMatch == null
+            ? !present
+            : present && await _versionOf(file) == ifMatch;
+      },
+    );
+    return stored.version;
+  }
+
+  @override
+  Future<void> doDeleteIfMatch(String key, String version) =>
+      _locked(key, () async {
+        final file = _fileFor(key);
+        if (!file.existsSync() || await _versionOf(file) != version) {
+          throw TomBlobStore.preconditionFailed(key);
+        }
+        await _remove(file);
+      });
+
+  /// The version of [file]: the sidecar's, else — a blob written before
+  /// versions were recorded, or by something else — one derived from its
+  /// size and modification time, which a later write changes.
+  Future<String> _versionOf(File file) async {
+    final recorded = (await _readMetadata(file))?['version'];
+    if (recorded is String && recorded.isNotEmpty) return recorded;
+    final stat = await file.stat();
+    return 'stat-${stat.size}-${stat.modified.microsecondsSinceEpoch}';
+  }
+
   @override
   Future<TomStoredBlob> doPut({
     required String key,
     required Stream<List<int>> bytes,
     String mediaType = TomStoredBlob.defaultMediaType,
     String? fileName,
+  }) async =>
+      (await _write(key, bytes, mediaType: mediaType, fileName: fileName)).blob;
+
+  /// Stages [bytes] beside [key]'s file under a name of its own, then —
+  /// holding the key's lock, and only if [precondition] holds — renames them
+  /// into place and writes the sidecar with a fresh version.
+  Future<TomVersionedBlob> _write(
+    String key,
+    Stream<List<int>> bytes, {
+    required String mediaType,
+    required String? fileName,
+    Future<bool> Function(File file)? precondition,
   }) async {
     final file = _fileFor(key);
 
     // Written under a sibling name and renamed on success. A rename within one
     // filesystem is atomic, so a reader either sees the previous blob or the
     // complete new one — never the half of it that had been flushed when the
-    // upload connection dropped.
-    final partial = File('${file.path}$partialSuffix');
+    // upload connection dropped. The name is the write's own, so two writers
+    // of one key stage side by side and only the commit is serialized.
+    final partial = File('${file.path}$partialSuffix.${_newVersion()}');
     var written = 0;
     // Hashed on the same pass that writes: the chunks are already flowing
     // through this `map`, so the digest costs no second read of the file.
@@ -134,9 +298,6 @@ class TomDirectoryBlobStore extends TomBlobStore {
       // left behind exactly the residue this rollback exists to prevent.
       await sink.close();
       sink = null;
-      await partial.rename(file.path);
-      committed = true;
-
       final descriptor = TomStoredBlob(
         key: key,
         mediaType: mediaType,
@@ -146,16 +307,25 @@ class TomDirectoryBlobStore extends TomBlobStore {
         fileName: fileName,
         location: file.absolute.uri,
       );
-      // After the rename: the blob is the thing that must be complete, and a
-      // sidecar written first would describe a file that does not exist yet.
-      //
-      // A failure here is *not* tolerated even though a blob without a sidecar
-      // reads back fine (see the class comment). `put` is about to return a
-      // descriptor naming a media type and a file name that a later `describe`
-      // would contradict — and it will not return at all, so the caller is
-      // entitled to assume nothing was stored.
-      await _writeMetadata(file, descriptor);
-      return descriptor;
+      return await _locked(key, () async {
+        if (precondition != null && !await precondition(file)) {
+          throw TomBlobStore.preconditionFailed(key);
+        }
+        await partial.rename(file.path);
+        committed = true;
+        // After the rename: the blob is the thing that must be complete, and
+        // a sidecar written first would describe a file that does not exist
+        // yet.
+        //
+        // A failure here is *not* tolerated even though a blob without a
+        // sidecar reads back fine (see the class comment). `put` is about to
+        // return a descriptor naming a media type and a file name that a later
+        // `describe` would contradict — and it will not return at all, so the
+        // caller is entitled to assume nothing was stored.
+        final version = _newVersion();
+        await _writeMetadata(file, descriptor, version: version);
+        return TomVersionedBlob(blob: descriptor, version: version);
+      });
     } on Object catch (error, stack) {
       await sink?.close().catchError((Object _) {});
       final residue = committed ? file : partial;
@@ -262,13 +432,17 @@ class TomDirectoryBlobStore extends TomBlobStore {
   }
 
   @override
-  Future<bool> doDelete(String key) async {
+  Future<bool> doDelete(String key) => _locked(key, () async {
     final file = _fileFor(key);
     if (!file.existsSync()) return false;
+    await _remove(file);
+    return true;
+  });
+
+  Future<void> _remove(File file) async {
     await file.delete();
     final meta = _metadataFileFor(file);
     if (meta.existsSync()) await meta.delete();
-    return true;
   }
 
   @override
@@ -333,9 +507,14 @@ class TomDirectoryBlobStore extends TomBlobStore {
 
   File _metadataFileFor(File file) => File('${file.path}$metadataSuffix');
 
-  Future<void> _writeMetadata(File file, TomStoredBlob descriptor) async {
+  Future<void> _writeMetadata(
+    File file,
+    TomStoredBlob descriptor, {
+    required String version,
+  }) async {
     await _metadataFileFor(file).writeAsString(
       jsonEncode({
+        'version': version,
         'mediaType': descriptor.mediaType,
         if (descriptor.hasDigest) 'digest': descriptor.digest,
         if (descriptor.fileName != null) 'fileName': descriptor.fileName,

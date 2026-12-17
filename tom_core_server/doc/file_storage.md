@@ -33,6 +33,7 @@ without the second; the second is built entirely on the first.
   - [Directory](#directory)
   - [Database](#database)
   - [S3](#s3)
+- [Conditional Writes](#conditional-writes)
 - [Deduplication, Quota and Reclaim](#deduplication-quota-and-reclaim)
   - [One Copy per Content](#one-copy-per-content)
   - [The Ledger](#the-ledger)
@@ -82,7 +83,7 @@ without the second; the second is built entirely on the first.
 | `defaultBlobManifestTable` / `defaultBlobChunkTable` | const String | The default names of those two tables — `tom_blob` and `tom_blob_chunk` |
 | `TomBlobManifestRow` / `TomBlobChunkRow` | class | The reflected row types the database backend's result mapper materialises |
 | `TomS3BlobStore` | class | Any S3-compatible object store, single-PUT or multipart |
-| `TomConditionalObjectStore` | abstract interface class | A store that reads an object with its version and writes it only if it is still that version — `TomS3BlobStore` and `TomMemoryBlobStore` |
+| `TomVersionedBlob` | class | A descriptor with its version, as `describeVersioned` answers it — what a conditional write compares |
 | `TomBlobStoreInfo` | class | The configured stores, by name, with a default |
 | `TomBlobStoreBackend` | abstract class | A backend: its settings as fields, and the store they build |
 | `TomMemoryBlobStoreBackend` / `TomDirectoryBlobStoreBackend` / `TomDatabaseBlobStoreBackend` / `TomS3BlobStoreBackend` | class | The four built-in backends — `memory`, `directory`, `database`, `s3` |
@@ -601,12 +602,9 @@ It is also the only backend that copies deliberately, in both directions — see
 [Who Owns a Chunk](#who-owns-a-chunk). The others store their bytes somewhere
 else and get the same property for nothing.
 
-Like the S3 store it writes conditionally (`TomConditionalObjectStore`, see
-[Shared state](#s3)): `getVersioned` answers a blob with a version that every
-write of the key changes, and `putConditional` writes only while the key is
-still at the version named (`ifMatch`) or absent (`ifAbsent`); a lost race is
-`storage.memory.precondition_failed`. A test of shared state over object
-storage runs on it.
+Like every backend it writes conditionally — see
+[Conditional Writes](#conditional-writes); its version is a counter per write.
+A test of shared state over object storage runs on it.
 
 ### Directory
 
@@ -774,14 +772,13 @@ its own key: an initiation that returns no upload id
 (`storage.s3.no_upload_id`), and a part acknowledged without an `ETag`, which
 the completing request must name (`storage.s3.part_without_etag`).
 
-**Shared state: conditional writes and start-up checks.** `getVersioned`
-answers an object with its `ETag`, and `putConditional` writes it only when
-it is still that one (`If-Match`) or does not exist yet (`If-None-Match: *`);
-a lost race is `storage.s3.precondition_failed`, so of two processes updating
-one object from the same read only one wins. The two operations are the
-interface `TomConditionalObjectStore`, which the memory store implements too;
-`TomConditionalObjectStore.isLostRace(error)` tells a lost race of either
-store from any other failure. `checkBucket` names what stops a
+**Shared state: conditional writes and start-up checks.** The
+[conditional writes](#conditional-writes) are S3's own: the `ETag` is the
+version, `putIfMatch` sends `If-Match` and `putIfAbsent`
+`If-None-Match: *`, and S3's `412` (or `409 ConditionalRequestConflict`) is
+`storage.precondition_failed`. Its `DELETE` takes no condition here, so
+`deleteIfMatch` is refused with `storage.conditional_unsupported` and
+`delete` stays unconditional. `checkBucket` names what stops a
 store before its first request: a missing bucket
 (`storage.s3.no_such_bucket`) or credentials the bucket refuses
 (`storage.s3.access_denied`); `bucketVersioning` reads whether the bucket
@@ -812,6 +809,60 @@ storage API can supply one.
 `test/file_storage_test.dart` demonstrates both halves rather than describing
 them: an object appearing between the probe and the request, and two concurrent
 deletes both reporting success.
+
+## Conditional Writes
+
+Several nodes keeping one small shared document — an index, a manifest, a
+setting — need a compare-and-swap, not a lock: read the document with its
+version, change it, write it back only if it is still that version, and read
+again if another writer got there first. Every backend offers it through the
+contract itself.
+
+| Call | Does |
+| ---- | ---- |
+| `describeVersioned(key)` | The descriptor with its version (`TomVersionedBlob`), or `null` |
+| `getVersioned(key)` | The bytes with their version, read as one, or `null` |
+| `putIfAbsent(key, bytes)` | Writes only if the key holds nothing; answers the version |
+| `putIfMatch(key, version, bytes)` | Writes only if the key still holds `version`; answers the new version |
+| `deleteIfMatch(key, version)` | Deletes only if the key still holds `version` |
+
+A version is opaque: a string the backend changes on every write of the key —
+conditional or not — and that is compared only for equality. Of two writers
+holding one version, or two creating one key, exactly one succeeds; the other
+gets `storage.precondition_failed` (`TomBlobStore.preconditionFailedKey`,
+`TomBlobStore.isPreconditionFailed`), the same key on every backend, passed
+through the error translation unchanged. A write to a key that holds nothing
+with `putIfMatch`, and a `deleteIfMatch` of one, are refused the same way.
+
+| Backend | Version | How the swap is made |
+| ------- | ------- | -------------------- |
+| Memory | a counter per write | checked and written in one synchronous step |
+| Directory | 128 random bits in the sidecar, fresh on every write (a file without one: its size and modification time) | the bytes staged under a name of the write's own; the check, the rename into place and the sidecar under the key's lock file, created exclusively, so processes and isolates exclude each other |
+| Database | the manifest's `upload_id`, fresh on every write | chunks staged under the new upload id; committed by `UPDATE … WHERE storage_key = ? AND upload_id = ?`, or an `INSERT` a present key refuses; a loser's chunks removed |
+| S3 | the `ETag` | `If-Match` / `If-None-Match: *` on one `PUT`; `412`, and `409 ConditionalRequestConflict` while another conditional write is in flight, are the lost race |
+
+`supportsConditionalWrites` says whether a backend offers the calls and
+`supportsConditionalDelete` whether it offers `deleteIfMatch`; a call a
+backend cannot make answers `storage.conditional_unsupported`
+(`TomBlobStore.conditionalUnsupportedKey`). Memory, directory and database
+offer both. S3 offers conditional writes; its `delete` stays unconditional
+and `deleteIfMatch` is refused. The deduplicating store, whose keys are a
+ledger over shared content, offers neither, and neither does a backend an
+application writes until it implements `doDescribeVersioned`,
+`doGetVersioned`, `doPutConditional` (and `doDeleteIfMatch`).
+
+**Small objects are the intended use.** A conditional write takes its bytes
+whole (`List<int>`, not a stream) and `getVersioned` answers them whole: an
+index or a setting, not an upload. A large blob is written with `put`.
+
+The directory backend's lock file (`<key>~lock`,
+`TomDirectoryBlobStore.lockSuffix`) is held only for the commit; one older than
+the store's `staleLockAfter` (30 seconds by default) is taken for a holder that
+died, and a commit that cannot take the lock within its `lockTimeout` (60
+seconds by default) fails with
+`storage.directory.lock_timeout`, reported as the operation's failure. Unconditional
+writes and deletes take the same lock, so a version and the bytes it names are
+always written together.
 
 ## Deduplication, Quota and Reclaim
 
@@ -1022,6 +1073,8 @@ them. They are a closed list, `TomBlobStore.passThroughErrorKeys`:
 | `storage.blob.prefix_delete_unsupported` | The backend cannot reclaim by prefix, and says so rather than answering `0`. Ask `supportsPrefixDelete` first. |
 | `storage.quota.count_exceeded` | A `TomDeduplicatingBlobStore` refused the write or copy: its owner already holds `TomBlobQuota.maxCount` blobs. The caller's answer is to delete one, not to retry. |
 | `storage.quota.bytes_exceeded` | The same for `TomBlobQuota.maxBytes`: the owner's blobs would total more than the space allowed. |
+| `storage.precondition_failed` | A conditional write or delete whose condition no longer held: another writer replaced or created the key first. The caller reads again and retries. |
+| `storage.conditional_unsupported` | The backend offers no conditional writes (`supportsConditionalWrites`), or no conditional delete (`supportsConditionalDelete`). |
 
 `storage.blob.invalid_range` is the same shape one step earlier: a `TomBlobRange`
 with a negative start, or an end at or before it, is refused by its own
@@ -1748,12 +1801,13 @@ results the same way.
 | `dart:async` | dart | `blob_store.dart`, `blob_store_backends.dart`, `database_blob_store.dart`, `deduplicating_blob_store.dart`, `directory_blob_store.dart`, `s3_blob_store.dart` | `Future`, `FutureOr`, `Stream`, `runZoned` for `runAs` |
 | `dart:convert` | dart | `blob_store.dart`, `database_blob_store.dart`, `directory_blob_store.dart`, `s3_blob_store.dart` | `base64`, `jsonDecode`, `jsonEncode`, `utf8` |
 | `dart:io` | dart | `blob_store_backends.dart`, `directory_blob_store.dart` | `File` / `Directory` for the directory backend |
-| `dart:typed_data` | dart | `blob_store.dart`, `conditional_object_store.dart`, `s3_blob_store.dart` | `Uint8List` |
+| `dart:math` | dart | `directory_blob_store.dart` | `Random.secure`, for the directory backend's versions |
+| `dart:typed_data` | dart | `blob_store.dart`, `database_blob_store.dart`, `directory_blob_store.dart`, `s3_blob_store.dart` | `Uint8List` |
 | `crypto` | package | `blob_store.dart`, `s3_blob_store.dart` | the chunked SHA-256 behind `TomBlobDigest`; the SHA-256 of a signed S3 body; the MD5 S3 requires on a `DeleteObjects` body |
 | `http` | package | `s3_blob_store.dart` | the S3 backend's transport (injectable, so it is mockable) |
 | `path` | package | `directory_blob_store.dart` | key-to-path joining in the directory backend |
 | `tom_core_cloud_credentials` | package | `blob_store_backends.dart`, `s3_blob_store.dart` | `TomAwsV4Signer` and `TomAwsCredentials`, which sign every S3 request |
-| `tom_core_kernel` | package | 8 of 12 files | `TomServerException` by way of `TomStorageException`, `tomLog`, and the `TomAuthState` grades the C-4 gate reads; `@tomReflector` and `tomReflectionInfo`, through which a backend's settings are checked against its fields and bound onto them; `TomResilientClient`, the S3 store's default client; `TomPrincipal`, the default owner of a deduplicating store's write; `TomJobDefinition` and `TomCommand` for the reclaim job; `tomNow` / `tomSystemNow`, the clocks its time reads go through |
+| `tom_core_kernel` | package | 8 of 11 files | `TomServerException` by way of `TomStorageException`, `tomLog`, and the `TomAuthState` grades the C-4 gate reads; `@tomReflector` and `tomReflectionInfo`, through which a backend's settings are checked against its fields and bound onto them; `TomResilientClient`, the S3 store's default client; `TomPrincipal`, the default owner of a deduplicating store's write; `TomJobDefinition` and `TomCommand` for the reclaim job; `tomNow` / `tomSystemNow`, the clocks its time reads go through |
 | `uuid` | package | `database_blob_store.dart`, `deduplicating_blob_store.dart` | key generation, the database backend's upload ids, and a deduplicating store's staging and content keys |
 | [datasources](datasources.md) | module | `blob_ledger_sql.dart`, `database_blob_sql.dart`, `database_blob_store.dart` | `TomDataSource` for the database backend and the SQL ledger; `TomFrameworkTable` and `sqlInstant` for their tables |
 | [little_things](little_things.md) | module | `blob_store.dart` | `TomServerException` |

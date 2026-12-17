@@ -1,3 +1,33 @@
+## 1.25.0
+
+### Added
+
+- **Conditional writes in the `TomBlobStore` contract**, for every backend:
+  `describeVersioned` (`TomVersionedBlob`) and `getVersioned` answer a key with
+  its version; `putIfAbsent` writes only if the key holds nothing, `putIfMatch`
+  only if it still holds the version read, `deleteIfMatch` deletes only then.
+  A lost race is `storage.precondition_failed` on every backend
+  (`TomBlobStore.isPreconditionFailed`); a backend that cannot make a call
+  answers `storage.conditional_unsupported` (`supportsConditionalWrites`,
+  `supportsConditionalDelete`). Memory: a counter per write. Directory: a
+  random version in the sidecar, the bytes staged under a name of their own
+  and committed under a per-key lock file created exclusively (processes and
+  isolates exclude each other; `staleLockAfter`, `lockTimeout`,
+  `storage.directory.lock_timeout`). Database: the manifest's `upload_id`,
+  swapped by `UPDATE … WHERE storage_key = ? AND upload_id = ?`. S3: `If-Match`
+  / `If-None-Match`, delete unconditional. Meant for small objects.
+
+### Changed
+
+- **`TomConditionalObjectStore` is removed**: its `getVersioned` /
+  `putConditional(ifMatch:, ifAbsent:)` are the contract's `getVersioned`
+  (the record's `version`, formerly `etag`), `putIfMatch` and `putIfAbsent`,
+  and `isLostRace` is `TomBlobStore.isPreconditionFailed`; the keys
+  `storage.s3.precondition_failed` and `storage.memory.precondition_failed`
+  are now `storage.precondition_failed`. `TomObjectClockSettingStore` takes
+  any `TomBlobStore` that writes conditionally, so the clock object may live
+  in a directory or database store too.
+
 ## 1.24.0
 
 ### Added

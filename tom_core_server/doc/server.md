@@ -1037,7 +1037,7 @@ installation's object storage: `testClockObject` is `<store>:<key>` (the blob
 store registered as `<store>`) or `<key>` in the default store, and
 `TomServerClock.objectStore` builds the store over it. The blob store is looked
 up at the first time read, so it may be registered after `install`; it must
-write conditionally (`TomConditionalObjectStore`: `s3`, `memory`), else
+write conditionally (`TomBlobStore.supportsConditionalWrites`: `s3`, `directory`, `database`, `memory`), else
 `storage.clock_object.not_conditional`.
 
 - **Reading.** A time read cannot wait for object storage: the store answers
@@ -1047,7 +1047,7 @@ write conditionally (`TomConditionalObjectStore`: `s3`, `memory`), else
 - **Writing.** Only asynchronously: `setAsync`, `advanceAsync`, `freezeAsync`,
   `resumeAsync` and `resetAsync` on the clock `install` returned. Each reads
   the object with its version and writes it back only if it is still that
-  version (`putConditional`); a write that lost to another node's is applied
+  version (`putIfMatch`, `putIfAbsent`); a write that lost to another node's is applied
   again to that node's setting, so two nodes advancing at once both advance. A
   reset writes `{"cleared": true}`. The synchronous `set`, `advance`, … throw
   `clock.error.asynchronous_store`.
@@ -1299,7 +1299,7 @@ and an application that needs one builds it today rather than waiting:
 | [datasources](datasources.md) | module | `graceful_shutdown.dart` | `TomDataSourceInfo.closeAll`, the graceful shutdown's last step |
 | [db_migration](db_migration.md) | module | `server.dart` | `TomDbMigrations.migrateOnStart` and `configurationKey` (`migrateOnStart` applies the `migrations` key), `TomMigrationResult` |
 | [endpoints](endpoints.md) | module | `server.dart` | `TomEndpointRouting` (router initialisation), `TomOpenApiServer` (the OpenAPI document path, set from `openApiDocument`), `TomIdempotency` (`configureIdempotency` applies the `idempotency` key), `TomCors` (`configureSecurity` applies the `cors` key) |
-| [file_storage](file_storage.md) | module | `object_clock_setting_store.dart`, `server_clock.dart` | `TomConditionalObjectStore` (the clock object's reads and conditional writes), `TomBlobStoreInfo` (the store `testClockObject` names), `TomStorageException` (`storage.clock_object.not_conditional`) |
+| [file_storage](file_storage.md) | module | `object_clock_setting_store.dart`, `server_clock.dart` | `TomBlobStore` (the clock object's reads and conditional writes), `TomBlobStoreInfo` (the store `testClockObject` names), `TomStorageException` (`storage.clock_object.not_conditional`) |
 | [healthcheck](healthcheck.md) | module | `graceful_shutdown.dart`, `server.dart` | `TomFrameworkReadinessAnalyzer`, installed on `GET /ready` by `start()` when `frameworkReadiness` is on, `TomHealthServer` / `TomDefaultHealthAnalyzer` to see whether the application installed its own, and `TomHealthServer.markShuttingDown`, the graceful shutdown's first step |
 | [little_things](little_things.md) | module | `mutual_tls.dart`, `request_ids.dart`, `security_headers.dart`, `server.dart` | `TomServerException` (its `clientThrow` flag feeds the error response; the base of `TomRequestIdException`, `TomSecurityHeadersException` and `TomMutualTlsException`), `tomErrorResponse` (the `401` and `403` the authentication middleware answers) |
 | [messaging](messaging.md) | module | `graceful_shutdown.dart` | `TomMessageOutbox.started`, the outboxes the graceful shutdown closes |

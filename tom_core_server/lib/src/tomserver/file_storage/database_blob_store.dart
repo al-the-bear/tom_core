@@ -34,6 +34,7 @@ library;
 
 import 'dart:async';
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:tom_core_kernel/tom_core_kernel.dart';
 import 'package:uuid/uuid.dart';
@@ -189,9 +190,81 @@ class TomDatabaseBlobStore extends TomBlobStore implements TomTenantData {
     String? fileName,
   }) async {
     await ensureSchema();
-
-    final uploadId = _uuid.v4();
     final previous = await _manifestOf(key);
+    final staged = await _stage(bytes);
+    final storedAt = clock();
+    // The commit point: one statement, so a concurrent reader sees the old
+    // upload id or the new one and never a manifest that names chunks which
+    // are still arriving.
+    await _manifest.replaceRow(
+      datasource,
+      _manifestColumns,
+      _manifestValues(key, staged, mediaType, fileName, storedAt),
+    );
+
+    // The superseded content, once nothing points at it. A failure here leaves
+    // collectable orphans, not a broken blob, so it must not fail the write —
+    // [purgeOrphanedChunks] exists for exactly this residue.
+    if (previous != null) await _dropSuperseded(previous.uploadId);
+
+    return TomStoredBlob(
+      key: key,
+      mediaType: mediaType,
+      byteCount: staged.byteCount,
+      storedAt: storedAt,
+      digest: staged.digest,
+      fileName: fileName,
+    );
+  }
+
+  static const Map<String, String> _manifestColumns = {
+    'storage_key': ':key',
+    'upload_id': ':uploadId',
+    'media_type': ':mediaType',
+    'file_name': ':fileName',
+    'byte_count': ':byteCount',
+    'chunk_count': ':chunkCount',
+    'chunk_size': ':chunkSize',
+    'digest': ':digest',
+    'stored_at': ':storedAt',
+    'tenant': ':tenant',
+  };
+
+  Map<String, Object?> _manifestValues(
+    String key,
+    _Staged staged,
+    String mediaType,
+    String? fileName,
+    DateTime storedAt,
+  ) => {
+    'key': key,
+    'uploadId': staged.uploadId,
+    'mediaType': mediaType,
+    'fileName': fileName,
+    'byteCount': staged.byteCount,
+    'chunkCount': staged.chunkCount,
+    'chunkSize': chunkSize,
+    'digest': staged.digest,
+    // Bound as a `DateTime`, not as text this store renders itself. The
+    // data source binds every instant through `sqlInstant`, which is what
+    // puts a UTC reading in the column; a local one formatted here read
+    // back as though it were UTC and was wrong by the host's offset.
+    'storedAt': storedAt,
+    'tenant': TomTenantContext.currentId ?? '',
+  };
+
+  Future<void> _dropSuperseded(String uploadId) =>
+      _deleteChunks(uploadId).catchError((Object error) {
+        tomLog.warn(
+          'Blob store could not remove superseded chunks for '
+          '$uploadId: $error',
+        );
+      });
+
+  /// Writes [bytes] as the chunks of a fresh upload id, which no manifest
+  /// names yet; removes them again on a failure.
+  Future<_Staged> _stage(Stream<List<int>> bytes) async {
+    final uploadId = _uuid.v4();
     var byteCount = 0;
     var chunkIndex = 0;
     final buffer = <int>[];
@@ -246,62 +319,110 @@ class TomDatabaseBlobStore extends TomBlobStore implements TomTenantData {
       Error.throwWithStackTrace(error, stack);
     }
 
-    final storedAt = clock();
-    // The commit point: one statement, so a concurrent reader sees the old
-    // upload id or the new one and never a manifest that names chunks which
-    // are still arriving.
-    await _manifest.replaceRow(
-      datasource,
-      const {
-        'storage_key': ':key',
-        'upload_id': ':uploadId',
-        'media_type': ':mediaType',
-        'file_name': ':fileName',
-        'byte_count': ':byteCount',
-        'chunk_count': ':chunkCount',
-        'chunk_size': ':chunkSize',
-        'digest': ':digest',
-        'stored_at': ':storedAt',
-        'tenant': ':tenant',
-      },
-      {
-        'key': key,
-        'uploadId': uploadId,
-        'mediaType': mediaType,
-        'fileName': fileName,
-        'byteCount': byteCount,
-        'chunkCount': chunkIndex,
-        'chunkSize': chunkSize,
-        'digest': digest.close(),
-        // Bound as a `DateTime`, not as text this store renders itself. The
-        // data source binds every instant through `sqlInstant`, which is what
-        // puts a UTC reading in the column; a local one formatted here read
-        // back as though it were UTC and was wrong by the host's offset.
-        'storedAt': storedAt,
-        'tenant': TomTenantContext.currentId ?? '',
-      },
-    );
-
-    // The superseded content, once nothing points at it. A failure here leaves
-    // collectable orphans, not a broken blob, so it must not fail the write —
-    // [purgeOrphanedChunks] exists for exactly this residue.
-    if (previous != null) {
-      await _deleteChunks(previous.uploadId).catchError((Object error) {
-        tomLog.warn(
-          'Blob store could not remove superseded chunks for '
-          '${previous.uploadId}: $error',
-        );
-      });
-    }
-
-    return TomStoredBlob(
-      key: key,
-      mediaType: mediaType,
+    return _Staged(
+      uploadId: uploadId,
       byteCount: byteCount,
-      storedAt: storedAt,
+      chunkCount: chunkIndex,
       digest: digest.close(),
-      fileName: fileName,
     );
+  }
+
+  // ── Conditional writes ─────────────────────────────────────────────────
+
+  /// Conditional writes: the manifest's `upload_id`, fresh on every write, is
+  /// the version. A write stages its chunks under a new upload id and commits
+  /// with one statement that names the version it expects —
+  /// `UPDATE … WHERE storage_key = ? AND upload_id = ?`, or an `INSERT` that a
+  /// present key refuses — so of two writers holding one version exactly one
+  /// commits; the other's chunks are removed and it gets
+  /// [TomBlobStore.preconditionFailed].
+  @override
+  bool get supportsConditionalWrites => true;
+
+  @override
+  bool get supportsConditionalDelete => true;
+
+  @override
+  Future<TomVersionedBlob?> doDescribeVersioned(String key) async {
+    await ensureSchema();
+    final manifest = await _manifestOf(key);
+    if (manifest == null) return null;
+    return TomVersionedBlob(
+      blob: _describedBy(manifest),
+      version: manifest.uploadId,
+    );
+  }
+
+  /// Reads the manifest and its chunks; a write that replaced the manifest and
+  /// removed its chunks between the two is read again from the new manifest.
+  @override
+  Future<({Uint8List bytes, String version})?> doGetVersioned(
+    String key,
+  ) async {
+    await ensureSchema();
+    for (var attempt = 0; ; attempt++) {
+      final manifest = await _manifestOf(key);
+      if (manifest == null) return null;
+      try {
+        final bytes = BytesBuilder(copy: false);
+        for (var index = 0; index < manifest.chunkCount; index++) {
+          bytes.add(base64.decode(await _chunkData(key, manifest, index)));
+        }
+        return (bytes: bytes.takeBytes(), version: manifest.uploadId);
+      } on TomStorageException catch (error) {
+        if (error.key != 'storage.blob.missing_chunk' || attempt >= 4) rethrow;
+      }
+    }
+  }
+
+  @override
+  Future<String> doPutConditional(
+    String key,
+    List<int> bytes, {
+    String? ifMatch,
+    required String mediaType,
+  }) async {
+    await ensureSchema();
+    final staged = await _stage(Stream.value(bytes));
+    final values = _manifestValues(key, staged, mediaType, null, clock());
+    final BigInt written;
+    if (ifMatch == null) {
+      written = await datasource.executeCommand(
+        _manifest.insertRow(
+          datasource.sqlDialect,
+          _manifestColumns,
+          ignoreConflict: true,
+        ),
+        values,
+      );
+    } else {
+      written = await datasource.executeCommand(
+        'UPDATE $manifestTable SET upload_id = :uploadId, '
+        'media_type = :mediaType, file_name = :fileName, '
+        'byte_count = :byteCount, chunk_count = :chunkCount, '
+        'chunk_size = :chunkSize, digest = :digest, stored_at = :storedAt, '
+        'tenant = :tenant WHERE storage_key = :key AND upload_id = :expected',
+        {...values, 'expected': ifMatch},
+      );
+    }
+    if (written == BigInt.zero) {
+      await _deleteChunks(staged.uploadId).catchError((Object _) {});
+      throw TomBlobStore.preconditionFailed(key);
+    }
+    if (ifMatch != null) await _dropSuperseded(ifMatch);
+    return staged.uploadId;
+  }
+
+  @override
+  Future<void> doDeleteIfMatch(String key, String version) async {
+    await ensureSchema();
+    final removed = await datasource.executeCommand(
+      'DELETE FROM $manifestTable WHERE storage_key = :key '
+      'AND upload_id = :version',
+      {'key': key, 'version': version},
+    );
+    if (removed == BigInt.zero) throw TomBlobStore.preconditionFailed(key);
+    await _dropSuperseded(version);
   }
 
   @override
@@ -380,17 +501,19 @@ class TomDatabaseBlobStore extends TomBlobStore implements TomTenantData {
     await ensureSchema();
     final manifest = await _manifestOf(key);
     if (manifest == null) return null;
-    return TomStoredBlob(
-      key: manifest.storageKey,
-      mediaType: manifest.mediaType,
-      byteCount: manifest.byteCount,
-      storedAt: manifest.storedAt,
-      digest: manifest.digest,
-      // An empty string is treated as absent too: a `NOT NULL` variant of this
-      // table (a migration may well declare one) stores "no name" that way.
-      fileName: (manifest.fileName?.isEmpty ?? true) ? null : manifest.fileName,
-    );
+    return _describedBy(manifest);
   }
+
+  TomStoredBlob _describedBy(_BlobManifest manifest) => TomStoredBlob(
+    key: manifest.storageKey,
+    mediaType: manifest.mediaType,
+    byteCount: manifest.byteCount,
+    storedAt: manifest.storedAt,
+    digest: manifest.digest,
+    // An empty string is treated as absent too: a `NOT NULL` variant of this
+    // table (a migration may well declare one) stores "no name" that way.
+    fileName: (manifest.fileName?.isEmpty ?? true) ? null : manifest.fileName,
+  );
 
   @override
   Future<TomStoredBlob> doCopy(String fromKey, String toKey) async {
@@ -593,6 +716,22 @@ class TomDatabaseBlobStore extends TomBlobStore implements TomTenantData {
 
   @override
   String toString() => 'TomDatabaseBlobStore($manifestTable)';
+}
+
+/// The chunks of one write, staged under [uploadId] before any manifest names
+/// them.
+class _Staged {
+  const _Staged({
+    required this.uploadId,
+    required this.byteCount,
+    required this.chunkCount,
+    required this.digest,
+  });
+
+  final String uploadId;
+  final int byteCount;
+  final int chunkCount;
+  final String digest;
 }
 
 /// The manifest fields, decoupled from the reflected row holder so nothing

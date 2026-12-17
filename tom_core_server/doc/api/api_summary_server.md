@@ -312,7 +312,7 @@ the application installed a clock of its own.
 | Method | Signature | Description |
 | ------ | --------- | ----------- |
 | `install` | `static TomControllableClock install(TomBaseServerConfiguration configuration)` | Builds a `TomControllableClock` over the clock file `testClockFile` — or over the object `testClockObject` names (`objectStore`, its copy refreshed every second with test support and every minute without) — enabled by `testSupport`, installs it as `TomClock.current` and returns it. |
-| `objectStore` | `static TomObjectClockSettingStore objectStore(String testClockObject, {Duration refreshEvery = const Duration(seconds: 1)})` | The store over `<store>:<key>` (the blob store registered as `<store>`) or `<key>` in the default store, looked up at first use; a store that is no `TomConditionalObjectStore` throws `storage.clock_object.not_conditional`. |
+| `objectStore` | `static TomObjectClockSettingStore objectStore(String testClockObject, {Duration refreshEvery = const Duration(seconds: 1)})` | The store over `<store>:<key>` (the blob store registered as `<store>`) or `<key>` in the default store, looked up at first use; a store that does not write conditionally (`TomBlobStore.supportsConditionalWrites`) throws `storage.clock_object.not_conditional`. |
 | `reportIgnoredSetting` | `static void reportIgnoredSetting(TomClockSetting setting, String path)` | The operations alert (an error in the log, the counter `tom_test_clock_ignored`) and the audit entry (a failed `execute` on `auditTarget` by the system, written after the time read) for a clock setting — the file or the object at `path` — found where test support is off. |
 
 ### TomObjectClockSettingStore
@@ -320,7 +320,7 @@ the application installed a clock of its own.
 The clock setting in one object of object storage, for a test installation
 whose nodes share no volume. `read` answers the setting read last and, once it
 is older than `refreshEvery`, reads the object again in the background; writes
-go only through `updateAsync`, a compare-and-swap with `putConditional` retried
+go only through `updateAsync`, a compare-and-swap with `putIfMatch` / `putIfAbsent` retried
 on a lost race, so two nodes advancing at once both advance. A reset writes
 `{"cleared": true}`.
 
@@ -330,7 +330,7 @@ on a lost race, so two nodes advancing at once both advance. A reset writes
 
 ```dart
 TomObjectClockSettingStore({
-  required TomConditionalObjectStore Function() objects,
+  required TomBlobStore Function() objects,
   required String key,
   Duration refreshEvery = const Duration(seconds: 1),
   int maxAttempts = 20,
@@ -346,7 +346,7 @@ TomObjectClockSettingStore({
 | `refreshEvery` | `Duration` | How old the setting read last may be before a `read` reads again. |
 | `maxAttempts` | `int` | How many times a write that lost to another writer is tried again. |
 | `actual` | `TomClock` | The actual time, for `refreshEvery` (default `TomClock.system`). |
-| `objects` | `TomConditionalObjectStore` | The object store, resolved at first use. |
+| `objects` | `TomBlobStore` | The object store, resolved at first use; it must write conditionally. |
 
 #### Methods
 

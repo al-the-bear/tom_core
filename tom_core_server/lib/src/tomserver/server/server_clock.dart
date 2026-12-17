@@ -18,7 +18,6 @@ import '../audit/audit_trail.dart';
 import '../configuration/base_server_configuration.dart';
 import '../file_storage/blob_store.dart';
 import '../file_storage/blob_store_registry.dart';
-import '../file_storage/conditional_object_store.dart';
 import 'object_clock_setting_store.dart';
 
 /// Installs and reports on the clock of a server.
@@ -86,8 +85,9 @@ abstract final class TomServerClock {
   /// The clock setting store over the object `testClockObject` names:
   /// `<store>:<key>` — a blob store registered under `<store>`
   /// (`TomBlobStoreInfo`) — or `<key>` alone in the default store. The store
-  /// is looked up at first use and must be a [TomConditionalObjectStore]
-  /// (`s3`, `memory`); any other is refused with
+  /// is looked up at first use and must write conditionally
+  /// ([TomBlobStore.supportsConditionalWrites]: `s3`, `directory`, `database`,
+  /// `memory`); any other is refused with
   /// `storage.clock_object.not_conditional`.
   static TomObjectClockSettingStore objectStore(
     String testClockObject, {
@@ -105,14 +105,12 @@ abstract final class TomServerClock {
         final store = storeName == null
             ? TomBlobStoreInfo.defaultStore
             : TomBlobStoreInfo.storeNamed(storeName);
-        if (store is TomConditionalObjectStore) {
-          return store as TomConditionalObjectStore;
-        }
+        if (store.supportsConditionalWrites) return store;
         throw TomStorageException(
           'storage.clock_object.not_conditional',
           'The clock setting object $testClockObject is in a blob store that '
-              'cannot write conditionally (${store.runtimeType}); use an s3 '
-              'or memory store.',
+              'cannot write conditionally (${store.runtimeType}); use an s3, '
+              'directory, database or memory store.',
           parameters: {
             'object': testClockObject,
             'store': '${store.runtimeType}',

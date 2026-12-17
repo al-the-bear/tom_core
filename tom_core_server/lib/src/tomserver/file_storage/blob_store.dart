@@ -66,7 +66,6 @@ import 'package:crypto/crypto.dart';
 import 'package:tom_core_kernel/tom_core_kernel.dart';
 
 import '../little_things/server_exception.dart';
-import 'conditional_object_store.dart';
 
 /// The base error for every file-storage failure.
 ///
@@ -147,6 +146,18 @@ enum TomBlobStoreOperation {
 
   /// The user-facing message carried by the raised exception.
   final String message;
+}
+
+/// What a key holds and its version — what a conditional write compares.
+class TomVersionedBlob {
+  /// [blob] at [version].
+  const TomVersionedBlob({required this.blob, required this.version});
+
+  /// The descriptor.
+  final TomStoredBlob blob;
+
+  /// The opaque version: changed by every write of the key.
+  final String version;
 }
 
 /// What a stored blob is: its key, what it contains, how big it turned out.
@@ -629,6 +640,136 @@ abstract class TomBlobStore {
     () => doExists(validateKey(key)),
   );
 
+  // ── Conditional writes ─────────────────────────────────────────────────
+
+  /// The error key of a conditional write or delete whose condition no longer
+  /// held — another writer got there first. The same on every backend.
+  static const String preconditionFailedKey = 'storage.precondition_failed';
+
+  /// The error key of a conditional call on a backend that cannot make one
+  /// ([supportsConditionalWrites], [supportsConditionalDelete]).
+  static const String conditionalUnsupportedKey =
+      'storage.conditional_unsupported';
+
+  /// Whether this backend answers [describeVersioned], [getVersioned],
+  /// [putIfMatch] and [putIfAbsent]. `false` by default: a backend opts in by
+  /// implementing [doGetVersioned], [doDescribeVersioned] and
+  /// [doPutConditional].
+  bool get supportsConditionalWrites => false;
+
+  /// Whether this backend answers [deleteIfMatch]. `false` by default, and on
+  /// S3, whose `DELETE` takes no condition.
+  bool get supportsConditionalDelete => false;
+
+  /// What [key] holds with its version, or `null` when it holds nothing.
+  ///
+  /// A version is opaque: a string the backend changes on every write of the
+  /// key, compared only for equality by [putIfMatch] and [deleteIfMatch].
+  Future<TomVersionedBlob?> describeVersioned(String key) =>
+      _translating(TomBlobStoreOperation.probe, key, () async {
+        _requireConditional(key);
+        return doDescribeVersioned(validateKey(key));
+      });
+
+  /// The bytes of [key] with their version, read as one, or `null` when it
+  /// holds nothing — the read half of a compare-and-swap.
+  Future<({Uint8List bytes, String version})?> getVersioned(String key) =>
+      _translating(TomBlobStoreOperation.read, key, () async {
+        _requireConditional(key);
+        return doGetVersioned(validateKey(key));
+      });
+
+  /// Writes [bytes] at [key] only if it still holds [version]; answers the new
+  /// version. Of two writers holding one version, exactly one succeeds; the
+  /// other gets [preconditionFailedKey], as does a write to a key that holds
+  /// nothing. Meant for small objects — an index, a manifest, a setting —
+  /// written whole.
+  Future<String> putIfMatch(
+    String key,
+    String version,
+    List<int> bytes, {
+    String mediaType = TomStoredBlob.defaultMediaType,
+  }) => _translating(TomBlobStoreOperation.write, key, () async {
+    _requireConditional(key);
+    return doPutConditional(
+      validateKey(key),
+      bytes,
+      ifMatch: version,
+      mediaType: mediaType,
+    );
+  });
+
+  /// Writes [bytes] at [key] only if it holds nothing; answers the version.
+  /// Of two writers creating one key, exactly one succeeds; the other gets
+  /// [preconditionFailedKey].
+  Future<String> putIfAbsent(
+    String key,
+    List<int> bytes, {
+    String mediaType = TomStoredBlob.defaultMediaType,
+  }) => _translating(TomBlobStoreOperation.write, key, () async {
+    _requireConditional(key);
+    return doPutConditional(validateKey(key), bytes, mediaType: mediaType);
+  });
+
+  /// Deletes [key] only if it still holds [version]; [preconditionFailedKey]
+  /// when it holds another or nothing, [conditionalUnsupportedKey] on a
+  /// backend without [supportsConditionalDelete].
+  Future<void> deleteIfMatch(String key, String version) => _translating(
+    TomBlobStoreOperation.delete,
+    key,
+    () async {
+      if (!supportsConditionalDelete) throw _unsupported(key, 'deleteIfMatch');
+      await doDeleteIfMatch(validateKey(key), version);
+    },
+  );
+
+  /// Whether [error] is a conditional write or delete that lost to another
+  /// writer.
+  static bool isPreconditionFailed(Object error) =>
+      error is TomStorageException && error.key == preconditionFailedKey;
+
+  /// The error a backend raises when a condition no longer holds.
+  static TomStorageException preconditionFailed(String key) =>
+      TomStorageException(
+        preconditionFailedKey,
+        'The stored file changed since it was read.',
+        parameters: {'key': key},
+      );
+
+  void _requireConditional(String key) {
+    if (!supportsConditionalWrites)
+      throw _unsupported(key, 'conditional writes');
+  }
+
+  TomStorageException _unsupported(String key, String what) =>
+      TomStorageException(
+        conditionalUnsupportedKey,
+        '$runtimeType does not support $what.',
+        parameters: {'key': key, 'store': '$runtimeType'},
+      );
+
+  /// [describeVersioned] for a validated key. Implemented by a backend that
+  /// [supportsConditionalWrites].
+  Future<TomVersionedBlob?> doDescribeVersioned(String key) =>
+      throw _unsupported(key, 'conditional writes');
+
+  /// [getVersioned] for a validated key.
+  Future<({Uint8List bytes, String version})?> doGetVersioned(String key) =>
+      throw _unsupported(key, 'conditional writes');
+
+  /// [putIfMatch] (with [ifMatch]) and [putIfAbsent] (without) for a validated
+  /// key: raises [preconditionFailed] when the condition does not hold.
+  Future<String> doPutConditional(
+    String key,
+    List<int> bytes, {
+    String? ifMatch,
+    required String mediaType,
+  }) => throw _unsupported(key, 'conditional writes');
+
+  /// [deleteIfMatch] for a validated key.
+  Future<void> doDeleteIfMatch(String key, String version) =>
+      throw _unsupported(key, 'deleteIfMatch');
+
   /// Writes a validated [key]. Implemented by backends; called by [put].
   ///
   /// A backend that fails part-way through cleans up and lets the failure out:
@@ -959,6 +1100,8 @@ abstract class TomBlobStore {
     'storage.blob.same_key',
     'storage.quota.count_exceeded',
     'storage.quota.bytes_exceeded',
+    preconditionFailedKey,
+    conditionalUnsupportedKey,
   };
 
   /// The error raised when [key] holds nothing — one spelling, so a caller can
@@ -1031,8 +1174,7 @@ abstract class TomBlobStore {
 /// what [get] yields is the reader's own, and what [put] is streamed is copied
 /// before the next chunk is asked for. [TomBlobStore] requires both of every
 /// backend; they are noted here because here they are a choice.
-class TomMemoryBlobStore extends TomBlobStore
-    implements TomConditionalObjectStore {
+class TomMemoryBlobStore extends TomBlobStore {
   /// Creates an empty in-memory store.
   TomMemoryBlobStore();
 
@@ -1040,7 +1182,7 @@ class TomMemoryBlobStore extends TomBlobStore
   final Map<String, TomStoredBlob> _descriptors = {};
 
   /// Each held key's version, new on every write — what [getVersioned]
-  /// answers and [putConditional] compares against.
+  /// answers and [putIfMatch] compares against.
   final Map<String, String> _etags = {};
   int _generation = 0;
 
@@ -1156,38 +1298,38 @@ class TomMemoryBlobStore extends TomBlobStore
     return descriptor;
   }
 
-  /// The bytes of [key] with its version, or `null` when there is none.
   @override
-  Future<({Uint8List bytes, String etag})?> getVersioned(String key) async {
-    final bytes = _content[TomBlobStore.validateKey(key)];
-    if (bytes == null) return null;
-    return (bytes: Uint8List.fromList(bytes), etag: _etags[key]!);
+  bool get supportsConditionalWrites => true;
+
+  @override
+  bool get supportsConditionalDelete => true;
+
+  @override
+  Future<TomVersionedBlob?> doDescribeVersioned(String key) async {
+    final descriptor = _descriptors[key];
+    if (descriptor == null) return null;
+    return TomVersionedBlob(blob: descriptor, version: _etags[key]!);
   }
 
-  /// Writes [bytes] at [key] only if it is still the version [ifMatch]
-  /// names, or with [ifAbsent] only if there is none; the loser of a race
-  /// gets `storage.memory.precondition_failed`, as S3's `412`.
   @override
-  Future<String> putConditional(
+  Future<({Uint8List bytes, String version})?> doGetVersioned(
+    String key,
+  ) async {
+    final bytes = _content[key];
+    if (bytes == null) return null;
+    return (bytes: Uint8List.fromList(bytes), version: _etags[key]!);
+  }
+
+  @override
+  Future<String> doPutConditional(
     String key,
     List<int> bytes, {
     String? ifMatch,
-    bool ifAbsent = false,
-    String mediaType = TomStoredBlob.defaultMediaType,
+    required String mediaType,
   }) async {
-    if ((ifMatch == null) == !ifAbsent) {
-      // throws-outside-family: programmer error — a conditional write names
-      // exactly one condition.
-      throw ArgumentError('putConditional needs ifMatch or ifAbsent');
-    }
-    TomBlobStore.validateKey(key);
     final present = _content.containsKey(key);
-    if (ifAbsent ? present : (!present || _etags[key] != ifMatch)) {
-      throw TomStorageException(
-        'storage.memory.precondition_failed',
-        'The object changed since it was read.',
-        parameters: {'key': key},
-      );
+    if (ifMatch == null ? present : (!present || _etags[key] != ifMatch)) {
+      throw TomBlobStore.preconditionFailed(key);
     }
     final content = Uint8List.fromList(bytes);
     _content[key] = content;
@@ -1199,6 +1341,14 @@ class TomMemoryBlobStore extends TomBlobStore
       digest: TomBlobDigest.of(content),
     );
     return _newEtag(key);
+  }
+
+  @override
+  Future<void> doDeleteIfMatch(String key, String version) async {
+    if (!_content.containsKey(key) || _etags[key] != version) {
+      throw TomBlobStore.preconditionFailed(key);
+    }
+    await doDelete(key);
   }
 
   @override
@@ -1236,6 +1386,7 @@ class TomMemoryBlobStore extends TomBlobStore
   @override
   Future<bool> doDelete(String key) async {
     _descriptors.remove(key);
+    _etags.remove(key);
     return _content.remove(key) != null;
   }
 
