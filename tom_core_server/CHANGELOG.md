@@ -1,3 +1,32 @@
+## 1.34.0
+
+### Added
+
+- **Tenant keys** (`authentication/tenant_keys.dart`): `TomTenantKeys` keeps a
+  tenant's own keys — token signing, SAML signing, the SAML service-provider
+  key and encryption (`TomTenantKeyPurpose`) — with `setTenantKey` (import a
+  PEM), `generateTenantKey` (RS256 by default, ES256 and EdDSA), `rotateTenantKey`
+  (next → active → retired, a retired key verifying for
+  `retiredVerificationWindow`), `checkTenantKey`, `signingKey`,
+  `verificationKey` and `verificationKeys`. Each key is a row of
+  `tom_tenant_signing_key` (`TomTenantSigningKey`), a tenant table, so it lives
+  in the tenant's schema or database or under its tenant id, goes with the
+  tenant's deletion and travels with `moveTenant` and `exportTenant` /
+  `importTenant`; its private half is a `@TomEncrypted` column under the field
+  keyring, re-wrapped by a key-encryption-key change through the re-encryption
+  job. Errors `tenant_keys.*`.
+- **The compromised-key list** (`authentication/compromised_keys.dart`):
+  `TomCompromisedKeys` with `TomSqlCompromisedKeys` over `tom_compromised_key`,
+  a system table listed by `frameworkOwnedTables`, and
+  `TomMemoryCompromisedKeys`; a listed key is refused for signing and
+  verifying whatever a tenant's data holds.
+- `TomTenancy.keptOnRestore`: the tables `importTenant(replace: true)` skips, so
+  a restore keeps the tenant's current keys.
+- `TomJwtSigningKey.ec`, an ES256 key from a P-256 private key.
+- Reference migrations `[5]-create_tom_tenant_signing_key.sql` (tenant tree) and
+  `[5]-create_tom_compromised_key.sql` (system tree) of the authentication
+  module, with their PostgreSQL and SQLite forms.
+
 ## 1.33.0
 
 ### Changed

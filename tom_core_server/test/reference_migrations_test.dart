@@ -96,6 +96,16 @@ final List<_EntityPin> _entityPins = [
   ),
   (
     path: _migration(
+      'authentication',
+      _tenant,
+      '[5]-create_tom_tenant_signing_key.sql',
+    ),
+    version: '5',
+    description: 'create_tom_tenant_signing_key',
+    ddl: TomTenantSigningKey.createTableSql,
+  ),
+  (
+    path: _migration(
       'authorization',
       _tenant,
       '[1]-create_tom_resource_grants.sql',
@@ -261,6 +271,9 @@ final Map<String, String> _guardedElsewhere = {
   _migration('authentication', _system, '[4]-create_tom_key_challenge.sql'):
       'descriptor table — framework_schema_test.dart converges the system '
       'tree against keyChallengeTable',
+  _migration('authentication', _system, '[5]-create_tom_compromised_key.sql'):
+      'descriptor table — framework_schema_test.dart converges the system '
+      'tree against compromisedKeyTable',
   _migration('audit', _system, '[4]-create_tom_merkle_leaf.sql'):
       'descriptor table — framework_schema_test.dart converges the system '
       'tree against merkleLeafTable',

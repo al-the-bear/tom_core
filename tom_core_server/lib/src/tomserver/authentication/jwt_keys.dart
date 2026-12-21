@@ -197,16 +197,7 @@ class TomJwtSigningKey {
         case TomJwtAlgorithm.rs256:
           return TomJwtSigningKey.rsa(jwt.RSAPrivateKey(pem));
         case TomJwtAlgorithm.es256:
-          final private = jwt.ECPrivateKey(pem);
-          final k = private.key;
-          final params = k.parameters!;
-          final public = jwt.ECPublicKey.raw(
-            pc.ECPublicKey(params.G * k.d, params),
-          );
-          return TomJwtSigningKey._(
-            private,
-            TomJwtKey._public(public, algorithm),
-          );
+          return TomJwtSigningKey.ec(jwt.ECPrivateKey(pem));
         case TomJwtAlgorithm.eddsa:
           return TomJwtSigningKey.ed25519(jwt.EdDSAPrivateKey.fromPEM(pem));
         case TomJwtAlgorithm.hs256:
@@ -234,6 +225,18 @@ class TomJwtSigningKey {
   }
 
   /// The Ed25519 [private] key, signing EdDSA.
+  /// An ES256 signing key from a P-256 private key; its public half is
+  /// derived from it.
+  factory TomJwtSigningKey.ec(jwt.ECPrivateKey private) {
+    final k = private.key;
+    final params = k.parameters!;
+    final public = jwt.ECPublicKey.raw(pc.ECPublicKey(params.G * k.d, params));
+    return TomJwtSigningKey._(
+      private,
+      TomJwtKey._public(public, TomJwtAlgorithm.es256),
+    );
+  }
+
   factory TomJwtSigningKey.ed25519(jwt.EdDSAPrivateKey private) {
     final x = private.toJWK()['x'] as String;
     final public = jwt.EdDSAPublicKey(base64Url.decode(base64Url.normalize(x)));

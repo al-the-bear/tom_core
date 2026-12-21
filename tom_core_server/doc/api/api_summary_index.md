@@ -291,6 +291,22 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | `TomJwtAlgorithm` | enum | The token signing algorithms a deployment may configure: `rs256` (the default), `es256`, `hs256`. |
 | `TomJwtKey` | class | One key a token can be verified with, under its `kid` — the RFC 7638 thumbprint of its public JWK. |
 | `TomJwtSigningKey` | class | A signing key and the public key it publishes. |
+| `TomTenantKeys` | class | A tenant's own keys: generate, import, rotate, check, sign and verify. |
+| `TomTenantSigningKey` | class | One tenant key as stored, a tenant table with its private half encrypted. |
+| `TomTenantSigningKeyRepository` | class | Its repository. |
+| `TomTenantKeyMaterial` | class | A tenant key's private material. |
+| `TomTenantKeyInfo` | class | A tenant key's public description. |
+| `TomTenantKeyCheck` | class | What a tenant key check finds. |
+| `TomTenantKeyPurpose` | enum | What a tenant key is for. |
+| `TomTenantKeyState` | enum | Next, active or retired. |
+| `TomTenantKeyException` | class | A tenant key refused. |
+| `TomCompromisedKeys` | abstract interface class | The platform's list of compromised key ids. |
+| `TomMemoryCompromisedKeys` | class | The list in memory. |
+| `TomSqlCompromisedKeys` | class | The list in a system table every node reads. |
+| `TomCompromisedKeyRow` | class | One row of the list, as the SQL store reads it. |
+| `compromisedKeyTable` | function | The list's table, declared once. |
+| `compromisedKeyTableDdl` | function | Its `CREATE TABLE`. |
+| `defaultCompromisedKeyTable` | constant | `tom_compromised_key`. |
 | `TomJwtSigning` | class | How this process signs and verifies tokens: algorithm, keys, signing key id, issuer, audience. |
 | `TomScimSchemas` | abstract final class | The SCIM schema and message URNs. |
 | `TomScimResourceType` | enum | `user` or `group`: name, endpoint, schema and name attribute. |
@@ -1250,6 +1266,8 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | `BoolCol` | Object Persistence |
 | `BoolLiteral` | Object Persistence |
 | `classifySqlFailure` | Datasources |
+| `compromisedKeyTable` | Authentication |
+| `compromisedKeyTableDdl` | Authentication |
 | `contextSetupMiddleware` | Server |
 | `Count` | Object Persistence |
 | `CountAll` | Object Persistence |
@@ -1267,6 +1285,7 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | `defaultBlobContentTable` | File Storage |
 | `defaultBlobLedgerTable` | File Storage |
 | `defaultBlobManifestTable` | File Storage |
+| `defaultCompromisedKeyTable` | Authentication |
 | `defaultDecisionTable` | Transactions |
 | `defaultDeliveryReportTable` | Messaging |
 | `defaultEncryptionKeyTable` | Object Persistence |
@@ -1600,6 +1619,8 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | `TomColumnWriteDecision` | Object Persistence |
 | `TomComponentReference` | Endpoints |
 | `TomCompositeKey` | Object Persistence |
+| `TomCompromisedKeyRow` | Authentication |
+| `TomCompromisedKeys` | Authentication |
 | `TomConfig` | Configuration |
 | `TomConfigurationException` | Configuration |
 | `TomConnectionFactory` | Datasources |
@@ -1863,6 +1884,7 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | `TomMemoryBlobStore` | File Storage |
 | `TomMemoryBlobStoreBackend` | File Storage |
 | `TomMemoryCacheEpochs` | Cache |
+| `TomMemoryCompromisedKeys` | Authentication |
 | `TomMemoryDataKeyStore` | Object Persistence |
 | `TomMemoryDbMigrator` | Database Migration |
 | `TomMemoryDecisionLog` | Transactions |
@@ -2206,6 +2228,7 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | `tomSqlBranchId` | Datasources |
 | `tomSqlBranchOpenedAt` | Datasources |
 | `TomSqlCacheEpochs` | Cache |
+| `TomSqlCompromisedKeys` | Authentication |
 | `TomSqlConnectionLostException` | Datasources |
 | `TomSqlDataKeyStore` | Object Persistence |
 | `TomSqlDatasource` | Datasources |
@@ -2292,6 +2315,13 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | `TomTenantHeaderResolver` | Tenancy |
 | `TomTenantHostResolver` | Tenancy |
 | `TomTenantIsolation` | Tenancy |
+| `TomTenantKeyCheck` | Authentication |
+| `TomTenantKeyException` | Authentication |
+| `TomTenantKeyInfo` | Authentication |
+| `TomTenantKeyMaterial` | Authentication |
+| `TomTenantKeyPurpose` | Authentication |
+| `TomTenantKeys` | Authentication |
+| `TomTenantKeyState` | Authentication |
 | `TomTenantMoveReport` | Tenancy |
 | `TomTenantPathResolver` | Tenancy |
 | `TomTenantPoolSettings` | Tenancy |
@@ -2304,6 +2334,8 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | `TomTenantResolution` | Tenancy |
 | `TomTenantResolver` | Tenancy |
 | `TomTenantRow` | Tenancy |
+| `TomTenantSigningKey` | Authentication |
+| `TomTenantSigningKeyRepository` | Authentication |
 | `TomTenantStatus` | Tenancy |
 | `TomTenantTable` | Object Persistence |
 | `TomTenantTableBackup` | Tenancy |

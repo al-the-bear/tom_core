@@ -63,7 +63,7 @@ This guide is the server half.
 ## Overview
 
 | Type | Kind | Purpose |
-| ---- | ---- | ------- |
+| --- | --- | --- |
 | `TomTenancy` | class | The deployment's tenants, their resolution rules and their routing; installed once per process |
 | `TomTenant` | class | One tenant: its id, type, display name, isolation model, schema and data sources |
 | `TomTenantType` | class | A kind of tenant: the default and allowed isolation models, the data sources it routes, its migration tree; its shared tenants share one schema |
@@ -160,7 +160,7 @@ the start (`TomTenancy.install`) is kept and validated; only without one is the
 Only the application's tenant tables count. The framework's own —
 `TomUserPreference`, `TomPreferenceDefault`, the resource grants and
 delegations, the external identities and their tokens, the 2FA enrolments
-(`TomTenancyStartup.frameworkTenantEntities`) — are reflected into every server
+and the tenant keys (`TomTenancyStartup.frameworkTenantEntities`) — are reflected into every server
 that imports the package, used or not, so they make no deployment a tenant
 deployment; their migrations are the framework's reference migrations.
 
@@ -212,7 +212,7 @@ other. A token therefore carries both claims, independently:
 ## Three Isolation Models
 
 | Model | Where a tenant's rows live | Isolation | Operating cost |
-| ----- | -------------------------- | --------- | -------------- |
+| --- | --- | --- | --- |
 | `TomTenantIsolation.shared` | the shared schema of its type — the system schema for the type `default`; every tenant table carries a tenant column | the row predicate | one schema and one migration run per type |
 | `TomTenantIsolation.schema` | a schema of its own on the shared server — on MariaDB a database, on PostgreSQL a schema inside the one database | the schema boundary, and the predicate | one schema and one connection pool per tenant |
 | `TomTenantIsolation.database` | a database of its own, configured per tenant — another server, another region | the server boundary, and the predicate | one database, one pool and one migration run per tenant |
@@ -256,7 +256,7 @@ Every model is reached through one seam. A repository asks
 tenant in context:
 
 | Tenant in context | Data source in `TomTenancy.datasources` | Answer |
-| ----------------- | --------------------------------------- | ------ |
+| --- | --- | --- |
 | none | either | the registered data source itself |
 | any | no | the registered data source itself |
 | a `shared` tenant | yes | the registered data source itself |
@@ -322,7 +322,7 @@ tenancy:
 ```
 
 | Key | Default | Meaning |
-| --- | ------- | ------- |
+| --- | --- | --- |
 | `isolation` | `shared` | The model of a tenant that names none. |
 | `datasources` | `[main]` | The data sources routed per tenant. |
 | `resolution` | none | `host`, `path`, `header`, or several in order. With none, only the token claim names a tenant. |
@@ -383,7 +383,7 @@ changed, and the base data source's dialect says which setting and how the
 schema is created (`schemaSetting`, `createSchema`):
 
 | Database | A tenant's schema is | Created with | The setting changed |
-| -------- | -------------------- | ------------ | ------------------- |
+| --- | --- | --- | --- |
 | MariaDB | a database on the shared server | `` CREATE DATABASE IF NOT EXISTS `<schema>` `` | `databaseName` |
 | PostgreSQL | a schema inside the base data source's database | `CREATE SCHEMA IF NOT EXISTS "<schema>"` | `schema`, which the driver sets as each connection's `search_path` |
 
@@ -402,7 +402,7 @@ enterprise tenant are typically two types. Every tenant names its type
 (`TomTenant.type`, `default` when it names none), and the registry stores it.
 
 | Declared types | The deployment has |
-| -------------- | ------------------ |
+| --- | --- |
 | none | one implicit type, `default`: every model allowed, the deployment's `isolation` and `datasources`, no migration tree to check |
 | some | exactly those; a tenant naming no type is of `default`, which then has to be declared too |
 
@@ -435,7 +435,7 @@ sources the type routes (`routedDatasources` is their union, what `route`
 considers). The refusals, each with a key:
 
 | Refused | When | Key |
-| ------- | ---- | --- |
+| --- | --- | --- |
 | a type name that is not one | the type is constructed | `tenancy.type.invalid` |
 | a type whose own `isolation` is not among its `isolations` | the type is constructed | `tenancy.type.isolation_not_allowed` |
 | a declared type without a migration tree — none named, or a directory that does not exist | `install`, before the registry is read | `tenancy.type.missing_migrations` |
@@ -512,7 +512,7 @@ which the row does hold.
 ### A tenant's status
 
 | Status | Served | A request is answered |
-| ------ | ------ | --------------------- |
+| --- | --- | --- |
 | `provisioning` | no | `503`, `tenancy.tenant.unavailable` |
 | `migrating` | no | `503`, `tenancy.tenant.unavailable` |
 | `active` | yes | — |
@@ -674,7 +674,7 @@ body is a small JSON object carrying the key and a message:
 ```
 
 | Status | Key | When |
-| ------ | --- | ---- |
+| --- | --- | --- |
 | `403` | `tenancy.resolution.conflict` | The host, path or header names another tenant than the token's claim. A token is not a pass to another tenant. |
 | `404` | `tenancy.tenant.unknown` | The request names a tenant the deployment does not have — a path segment the path resolver's lookup does not know included. |
 | `400` | `tenancy.id.invalid` | The request names something that is not a tenant id. |
@@ -690,6 +690,7 @@ A login runs inside the tenant its request resolved to, and
 `TomAuthenticationServer` binds the principal to that tenant before minting the
 token: `TomPrincipal.tenant` is set to `TomTenantContext.currentId`, and the
 token carries it as its `tenant` claim. From then on the claim decides, by rule
+
 1. A principal the authentication service already placed in **another** tenant
 is refused with `login.error.tenant-mismatch` — an account of one tenant signing
 in through another tenant's host would otherwise receive a token for the tenant
@@ -726,7 +727,7 @@ and writes. Data-source names stay — a deployment may have `main` and
 tables never are:
 
 | Table | Tenant in context | Data source |
-| ----- | ----------------- | ----------- |
+| --- | --- | --- |
 | system | any, or none | the base data source, unrouted — the system schema, also inside a tenant |
 | tenant | a `schema` or `database` tenant | the tenant's own schema or database |
 | tenant | a `shared` tenant | its type's shared schema — the system schema for the type `default`, `<databaseName>_<type>` otherwise |
@@ -792,7 +793,7 @@ spelled by `TomTenantContext.qualify` like every other tenant-scoped key, and
 the bare id in a deployment without tenancy:
 
 | Table | Column | Written by |
-| ----- | ------ | ---------- |
+| --- | --- | --- |
 | `tom_user_two_factor_enrolment` | `principal_id` | `Tom2FAEnrolmentStore.principalKeyOf` — the two shipped 2FA stores, and the grace store |
 | `tom_user_preference` | `principal_id` | `TomUserPreferences`, through the `owner` data scope |
 | `tom_principal_resource_grant` | `principal_id` | the deployment; read through `TomResourceDataScope`, whose default key is `qualifiedId` |
@@ -882,7 +883,7 @@ claimed organization is the session's.
 ## What Is Tenant-Scoped
 
 | Concern | How it is kept per tenant | Guide |
-| ------- | ------------------------- | ----- |
+| --- | --- | --- |
 | Repositories | a tenant table (`@TomTenantTable`): data source routed per tenant, the tenant predicate on every read and write; a system table: never routed | [object_persistence](object_persistence.md#tenant-tables-and-system-tables), [datasources](datasources.md#routing-per-tenant) |
 | Caches | `TomCache`'s static API qualifies every key by the tenant in context — two tenants caching `plan` hold two entries | [cache](cache.md#tenant-scoped-entries) |
 | Principal revocation | `revokePrincipal('alice')` in a tenant revokes that tenant's `alice` only; another tenant's `alice` is a different person | [authorization](authorization.md#revocation-per-tenant) |
@@ -894,7 +895,7 @@ claimed organization is the session's.
 | Delivery reports | `tom_delivery_report.tenant` attributes a carrier's report, which arrives carrying nothing but the carrier's id, to its tenant | [messaging](messaging.md#messages-per-tenant) |
 | Idempotency keys | a key is scoped to the tenant in context, its principal and the operation; `tom_idempotency_key` is a tenant table, kept in the tenant's data source | [endpoints](endpoints.md#stores-clusters-and-tenants) |
 | Sagas | a saga belongs to the tenant it began in, and its steps and compensations run inside it; `tom_saga` is a tenant table, kept beside the data its steps change; a resumption looks into every tenant | [transactions](transactions.md#sagas-per-tenant) |
-| Field-encryption keys | a tenant table's values are encrypted under the tenant's own data keys, kept in its data source; a system table's under the system's; the re-encryption pass runs a tenant entity in every tenant |
+| Field-encryption keys | a tenant table's values are encrypted under the tenant's own data keys, kept in its data source; a system table's under the system's; the re-encryption pass runs a tenant entity in every tenant | |
 | Audit trail | every entry records the tenant in context; `TomAuditQuery(tenant: …)` reads one tenant's entries | [audit](audit.md) |
 | Blobs | the manifest records the tenant a blob was written in; `keysOfTenant` lists a tenant's blobs | [file_storage](file_storage.md) |
 | Message inbox | `tom_message_inbox` is a tenant table, reached in the tenant's data source, so a message is recorded with the consumer's writes | [messaging](messaging.md) | [object_persistence](object_persistence.md#tenancy) |
@@ -927,7 +928,7 @@ built at start-up serves every tenant. A data source registered under no name
 — a test's fake, a private pool — is used as it is.
 
 | Table | Store | Placement | Tenant |
-| ----- | ----- | --------- | ------ |
+| --- | --- | --- | --- |
 | `tom_tenant` | `TomSqlTenantRegistry` | system | the row is the tenant |
 | `tom_job_run`, `tom_job_run_archive` | `TomSqlJobStore` | system | a `tenant` column; `''` for a run of no tenant; part of the unique window key |
 | `tom_job_pause` | `TomSqlJobStore` | system | none — a pause holds for every tenant's runs of a job |
@@ -1053,7 +1054,7 @@ tenant's rows. See [privacy.md](privacy.md#tenancy).
 Work that does not arrive as a request states its tenant explicitly:
 
 | Call | Effect |
-| ---- | ------ |
+| --- | --- |
 | `tenancy.runFor('acme', body)` | Runs `body` inside `acme`; refuses a tenant the deployment does not have (`tenancy.tenant.unknown`). |
 | `tenancy.forEachTenant(body)` | Runs `body` once per tenant, in turn, inside each — a nightly job doing each tenant's work, a cache warm-up. |
 | `TomTenantContext.run(null, body)` | Runs `body` explicitly outside every tenant. |
@@ -1091,7 +1092,7 @@ start reads the tenant from the registry, and every node serves it from its
 next refresh.
 
 | What fails | The tenant | `addTenant` |
-| ---------- | ---------- | ----------- |
+| --- | --- | --- |
 | provisioning | `provisioning` in the registry, the error as its status detail, unserved | rethrows |
 | the migration | `migration-failed`, the error as its status detail; refused (`503`, `tenancy.tenant.migration_failed`) and not routed — work in its context is refused by `route` | throws `tenancy.tenant.migration_failed` |
 
@@ -1183,7 +1184,7 @@ registry does not hold (`tenancy.tenant.unknown`), one not removed
 (`tenancy.purge.retention`, naming the date). Then:
 
 | The tenant's | Is |
-| ------------ | -- |
+| --- | --- |
 | own schema (`schema` isolation) | dropped on each data source its type routes, through the dialect — `DROP DATABASE` on MariaDB, `DROP SCHEMA … CASCADE` on PostgreSQL |
 | own database (`database` isolation) | dropped (`DROP DATABASE`, on PostgreSQL `WITH (FORCE)`) when the tenancy opened it on the base data source's server; a data source named by reference, or a database on another server, is the deployment's and is reported as kept |
 | rows in its type's shared schema (`shared` isolation) | deleted from every tenant table there — the application's `@TomTenantTable` entities, by their tenant column, and the framework's tenant tables, by `tenant` |
@@ -1253,7 +1254,7 @@ that is to be moved between shared schemas needs keys unique across tenants
 (UUIDs, or keys the tenant column is part of).
 
 | Refusal | Key |
-| ------- | --- |
+| --- | --- |
 | The target is the tenant's placement | `tenancy.move.nothing_to_move` |
 | A data source's target is the schema the tenant is in | `tenancy.move.same_place` |
 | The tenant is provisioning, migrating or its migration failed | `tenancy.move.not_movable` |
@@ -1290,6 +1291,16 @@ hexadecimal on both — each data source's tables are written in one transaction
 and the counts are compared (`tenancy.import.count_mismatch`). A residency move
 to another server is an export, the tenant added there with its new placement,
 and an import.
+
+**A restore keeps the tenant's keys.** With `replace` — a restore over the
+tenant's own data — the tables of `TomTenancy.keptOnRestore` are skipped: their
+rows are neither deleted nor written, and the answer does not name them. It
+holds `tom_tenant_signing_key`, the tenant's own signing, SAML and encryption
+keys (see [authentication.md](authentication.md#tenant-keys)), so a restore
+cannot bring back a key the tenant has since rotated away; an import into an
+empty placement — a move to another server — still carries them, encrypted as
+they were. An application adds a table of its own to the set. A key the
+platform lists as compromised stays refused whatever a restore brings back.
 
 ## Operating Costs
 
@@ -1349,7 +1360,7 @@ and an import.
 ## Failure Keys
 
 | Key | Raised by | Meaning |
-| --- | --------- | ------- |
+| --- | --- | --- |
 | `tenancy.start.undeclared_type_tree` | `TomTenancyStartup.configure` | A tree under `<root>/tenant/` for a type the deployment does not declare. |
 | `tenancy.start.table_missing_from_type` | `TomTenancyStartup.configure` | A tenant table on a data source a type routes that the type's tree never creates. |
 | `tenancy.move.nothing_to_move` | `moveTenant` | The target is where the tenant is. |
@@ -1572,7 +1583,7 @@ result, and `test/examples_test.dart` runs it.
 ## Dependencies
 
 | Dependency | Kind | Imported by | For |
-| ---------- | ---- | ----------- | --- |
+| --- | --- | --- | --- |
 | `dart:async` | dart | `tenancy.dart`, `tenant_registry.dart` | `FutureOr`, the body type of `runFor` and `forEachTenant`; `Timer`, the registry refresh; `Completer` and `unawaited`, the registry's migration lock within the process |
 | `dart:convert` | dart | `tenant_registry.dart` | `jsonEncode` / `jsonDecode`, the registry's `datasources` and `migrated` columns |
 | `dart:io` | dart | `tenancy.dart`, `tenancy_startup.dart`, `tenant_type.dart` | `Directory`, whether a type's migration tree exists and the tree `codeVersionsOf` reads |

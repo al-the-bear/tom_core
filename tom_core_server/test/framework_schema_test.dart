@@ -137,6 +137,7 @@ void main() {
       TomUserTwoFactorEnrolment,
       TomExternalIdentityLink,
       TomExternalIdentityToken,
+      TomTenantSigningKey,
     ];
 
     test('every tree builds its descriptors and only tables of its kind', () {
@@ -932,6 +933,20 @@ void main() {
         await _issuing(() => store.get('key').drain<void>());
         await _issuing(() => store.delete('key'));
       });
+    });
+
+    test('the compromised-key list', () async {
+      final datasource = _RecordingDataSource();
+      final keys = TomSqlCompromisedKeys(datasource);
+      await audit(
+        datasource,
+        [compromisedKeyTable(defaultCompromisedKeyTable)],
+        () async {
+          await _issuing(() => keys.mark('kid-1', reason: 'leaked'));
+          await keys.isCompromised('kid-1');
+          await keys.all();
+        },
+      );
     });
 
     test('the cache epochs', () async {

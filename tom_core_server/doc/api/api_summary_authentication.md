@@ -164,6 +164,19 @@ they are held to.
   - [TomJwtKey](#tomjwtkey)
   - [TomJwtSigningKey](#tomjwtsigningkey)
   - [TomJwtSigning](#tomjwtsigning)
+  - [TomTenantKeyException](#tomtenantkeyexception)
+  - [TomTenantKeyPurpose](#tomtenantkeypurpose)
+  - [TomTenantKeyState](#tomtenantkeystate)
+  - [TomTenantSigningKey](#tomtenantsigningkey)
+  - [TomTenantSigningKeyRepository](#tomtenantsigningkeyrepository)
+  - [TomTenantKeyInfo](#tomtenantkeyinfo)
+  - [TomTenantKeyCheck](#tomtenantkeycheck)
+  - [TomTenantKeyMaterial](#tomtenantkeymaterial)
+  - [TomTenantKeys](#tomtenantkeys)
+  - [TomCompromisedKeys](#tomcompromisedkeys)
+  - [TomMemoryCompromisedKeys](#tommemorycompromisedkeys)
+  - [TomSqlCompromisedKeys](#tomsqlcompromisedkeys)
+  - [TomCompromisedKeyRow](#tomcompromisedkeyrow)
   - [TomJwksService](#tomjwksservice)
   - [TomJwksServer](#tomjwksserver)
   - [TomServerIdentity](#tomserveridentity)
@@ -245,6 +258,8 @@ Sources: `lib/src/tomserver/authentication/authentication_server.dart`,
 `lib/src/tomserver/authentication/saml_endpoints.dart`,
 `lib/src/tomserver/authentication/jwt_signing.dart`,
 `lib/src/tomserver/authentication/jwt_keys.dart`,
+`lib/src/tomserver/authentication/tenant_keys.dart`,
+`lib/src/tomserver/authentication/compromised_keys.dart`,
 `lib/src/tomserver/authentication/jwks_endpoint.dart`,
 `lib/src/tomserver/authentication/scim_resource.dart`,
 `lib/src/tomserver/authentication/scim_filter.dart`,
@@ -4726,14 +4741,15 @@ A signing key and the public key it publishes.
 ```dart
 factory TomJwtSigningKey.privatePem(String pem, TomJwtAlgorithm algorithm, {String source = 'PEM'})
 factory TomJwtSigningKey.rsa(jwt.RSAPrivateKey private)
+factory TomJwtSigningKey.ec(jwt.ECPrivateKey private)
 factory TomJwtSigningKey.ed25519(jwt.EdDSAPrivateKey private)
 ```
 
 `privatePem` reads a PKCS#8 private key — RSA for RS256, EC on the named curve
 P-256 for ES256, Ed25519 for EdDSA — derives its public half, and throws
 `jwt.keys.unreadable_key_file`, naming `source`, when `pem` holds no key of the
-algorithm's kind. `rsa` wraps an RSA private key already parsed, `ed25519` an
-Ed25519 one.
+algorithm's kind. `rsa` wraps an RSA private key already parsed, `ec` a P-256
+one for ES256, `ed25519` an Ed25519 one.
 
 #### Properties
 
@@ -4791,6 +4807,268 @@ TomJwtSigning({
 | --- | --- | --- |
 | `keyFor` | `TomJwtKey? keyFor(String? keyId)` | The key a token with header `kid` `keyId` verifies against, or `null`. HS256 has one key and no ids, so its key answers for any token. |
 | `requireSigning` | `void requireSigning()` | Throws `jwt.keys.verify_only` unless this process can issue tokens. `TomAuthenticationServer` calls it before minting. |
+
+### TomTenantKeyException
+
+A failure of the tenant key store; its key says which:
+`tenant_keys.no_active_key`, `tenant_keys.compromised`,
+`tenant_keys.unknown_key`, `tenant_keys.unreadable_key`,
+`tenant_keys.unsupported_algorithm`. In `authentication/tenant_keys.dart`.
+
+- **Extends:** `TomServerException`
+
+#### Constructors
+
+```dart
+TomTenantKeyException(String key, String defaultUserMessage, {Map<String, Object?>? parameters, Object? rootException})
+```
+
+### TomTenantKeyPurpose
+
+What a tenant key is for (enum): `tokenSigning` (`token-signing`),
+`samlSigning` (`saml-signing`), `samlServiceProvider` (`saml-sp`) and
+`encryption` (`encryption`). The SAML and JWE keys share the table with the
+token signing keys.
+
+#### Properties
+
+| Property | Type | Description |
+| --- | --- | --- |
+| `wireName` | `String` | The value stored in the `purpose` column. |
+
+#### Static Methods
+
+| Method | Signature | Description |
+| --- | --- | --- |
+| `parse` | `static TomTenantKeyPurpose parse(String wireName)` | The purpose stored as `wireName`. |
+
+### TomTenantKeyState
+
+Where a tenant key is in its life (enum): `next` (published ahead, not yet
+signing), `active` (the key that signs), `retired` (no longer signing; verifies
+until its `notAfter`).
+
+### TomTenantSigningKey
+
+One tenant key as stored: a row of `tom_tenant_signing_key`, a tenant table
+(`@TomTenantTable`), so it lives in the tenant's schema or database or in the
+shared schema under its tenant id — and goes with the tenant's deletion, move
+and export. `privateKeyJson` is `@TomEncrypted`: AES-256-GCM under the field
+keyring's data key, which the installation's key-encryption key wraps.
+
+#### Constructors
+
+```dart
+TomTenantSigningKey({int id = -1, String tenantId = '', String keyId = '', String purpose = '', String algorithm = '', String state = '', DateTime? notBefore, DateTime? notAfter, DateTime? createdAt, String publicJwk = '', String privateKeyJson = ''})
+```
+
+#### Properties
+
+| Property | Type | Description |
+| --- | --- | --- |
+| `id` | `int` | Surrogate primary key (`id`), `-1` until persisted. |
+| `tenantId` | `String` | The tenant (`tenant_id`), filled by the repository from the tenant in context. |
+| `keyId` | `String` | The key id (`key_id`): the RFC 7638 JWK thumbprint of the public half. |
+| `purpose` | `String` | The `TomTenantKeyPurpose.wireName` (`purpose`). |
+| `algorithm` | `String` | `RS256`, `ES256` or `EdDSA` (`algorithm`). |
+| `state` | `String` | The `TomTenantKeyState` name (`state`). |
+| `notBefore` | `DateTime?` | From when the key signs (`not_before`). |
+| `notAfter` | `DateTime?` | Until when a retired key verifies (`not_after`). |
+| `createdAt` | `DateTime?` | When it was generated or imported (`created_at`). |
+| `publicJwk` | `String` | The public JWK as JSON (`public_jwk`). |
+| `privateKeyJson` | `String` | The private key material as JSON (`private_key`), `@TomEncrypted`. |
+
+#### Static Properties
+
+| Property | Type | Description |
+| --- | --- | --- |
+| `createTableSql` | `String` | The table's DDL; the reference migration `[5]-create_tom_tenant_signing_key.sql` of the authentication tenant tree reproduces it. |
+
+### TomTenantSigningKeyRepository
+
+`TomSqlDatasourceRepository<TomTenantSigningKey, int>` — an ordinary repository
+with no added behaviour.
+
+### TomTenantKeyInfo
+
+A tenant key as `TomTenantKeys` answers it: everything but the private half.
+`@immutable`.
+
+#### Constructors
+
+```dart
+const TomTenantKeyInfo({required String keyId, required TomTenantKeyPurpose purpose, required TomJwtAlgorithm algorithm, required TomTenantKeyState state, required Map<String, Object?> publicJwk, DateTime? notBefore, DateTime? notAfter, DateTime? createdAt})
+```
+
+#### Properties
+
+| Property | Type | Description |
+| --- | --- | --- |
+| `keyId` | `String` | The key id (JWK thumbprint). |
+| `purpose` | `TomTenantKeyPurpose` | What the key is for. |
+| `algorithm` | `TomJwtAlgorithm` | Its algorithm. |
+| `state` | `TomTenantKeyState` | Where it is in its life. |
+| `publicJwk` | `Map<String, Object?>` | The public JWK. |
+| `notBefore` | `DateTime?` | From when it signs. |
+| `notAfter` | `DateTime?` | Until when a retired key verifies. |
+| `createdAt` | `DateTime?` | When it was made. |
+
+#### Methods
+
+| Method | Signature | Description |
+| --- | --- | --- |
+| `toString` | `String toString()` | *(override)* Purpose, algorithm, state and key id. |
+
+### TomTenantKeyCheck
+
+What `TomTenantKeys.checkTenantKey` finds about one purpose of a tenant's keys.
+`@immutable`.
+
+#### Constructors
+
+```dart
+const TomTenantKeyCheck({required TomTenantKeyPurpose purpose, required TomTenantKeyInfo? active, required TomTenantKeyInfo? next, required List<TomTenantKeyInfo> retired, required List<String> compromised})
+```
+
+#### Properties
+
+| Property | Type | Description |
+| --- | --- | --- |
+| `purpose` | `TomTenantKeyPurpose` | The purpose checked. |
+| `active` | `TomTenantKeyInfo?` | The active key, or `null`. |
+| `next` | `TomTenantKeyInfo?` | The key published ahead, or `null`. |
+| `retired` | `List<TomTenantKeyInfo>` | The retired keys still held. |
+| `compromised` | `List<String>` | The ids of the tenant's keys of the purpose on the platform's compromised list. |
+| `problems` | `List<String>` | `noActiveKey`, `activeCompromised`, `nextCompromised`; empty when the tenant can sign. |
+| `ok` | `bool` | Whether the tenant can sign with a key that is not compromised. |
+
+### TomTenantKeyMaterial
+
+The private material of a tenant key: generated, imported from a PEM, or read
+back from its stored JSON.
+
+#### Constructors
+
+```dart
+factory TomTenantKeyMaterial.generate(TomJwtAlgorithm algorithm)
+factory TomTenantKeyMaterial.fromPem(String pem, TomJwtAlgorithm algorithm)
+factory TomTenantKeyMaterial.fromJson(String json)
+```
+
+`generate` makes RSA 2048 for RS256, P-256 for ES256, Ed25519 for EdDSA, from a
+secure random source; HS256 has no key pair (`tenant_keys.unsupported_algorithm`).
+`fromPem` reads a private key in PKCS 8, PKCS 1 or SEC 1 form; an unreadable one, and
+`fromJson` of an unreadable value, throw `tenant_keys.unreadable_key`.
+
+#### Properties
+
+| Property | Type | Description |
+| --- | --- | --- |
+| `algorithm` | `TomJwtAlgorithm` | The algorithm the key signs with. |
+
+#### Methods
+
+| Method | Signature | Description |
+| --- | --- | --- |
+| `toJson` | `String toJson()` | The material as the JSON stored, encrypted, in the key's row. |
+| `toSigningKey` | `TomJwtSigningKey toSigningKey()` | The key, ready to sign with; its public half names it. |
+
+### TomTenantKeys
+
+A tenant's own keys: generated, imported, rotated and checked, kept in the
+tenant's own data source with the private half encrypted under the field
+keyring, refused once the platform lists them as compromised. Works on the
+tenant in context. The names follow Tom UAM's IFM.
+
+#### Constructors
+
+```dart
+TomTenantKeys(TomSqlDatasourceRepository<TomTenantSigningKey, int> repository, {required TomCompromisedKeys compromised, Duration retiredVerificationWindow = const Duration(days: 1)})
+```
+
+#### Properties
+
+| Property | Type | Description |
+| --- | --- | --- |
+| `repository` | `TomSqlDatasourceRepository<TomTenantSigningKey, int>` | Where the keys are read and written. |
+| `compromised` | `TomCompromisedKeys` | The platform's compromised-key list. |
+| `retiredVerificationWindow` | `Duration` | How long a retired key still verifies (default a day). |
+
+#### Methods
+
+| Method | Signature | Description |
+| --- | --- | --- |
+| `setTenantKey` | `Future<TomTenantKeyInfo> setTenantKey(String pem, {TomJwtAlgorithm algorithm = TomJwtAlgorithm.rs256, TomTenantKeyPurpose purpose = TomTenantKeyPurpose.tokenSigning})` | Makes the key in `pem` the active key for `purpose`; the active one before it is retired. |
+| `generateTenantKey` | `Future<TomTenantKeyInfo> generateTenantKey({TomJwtAlgorithm algorithm = TomJwtAlgorithm.rs256, TomTenantKeyPurpose purpose = TomTenantKeyPurpose.tokenSigning, bool activate = false})` | Generates a key, published ahead as `next` (replacing a `next` before it) or, with `activate`, made active. |
+| `rotateTenantKey` | `Future<TomTenantKeyInfo> rotateTenantKey({TomTenantKeyPurpose purpose = TomTenantKeyPurpose.tokenSigning, TomJwtAlgorithm? algorithm})` | The `next` key becomes active, or a new key of `algorithm` (the active key's, else RS256) does; the previous active key is retired and verifies for `retiredVerificationWindow`. |
+| `checkTenantKey` | `Future<TomTenantKeyCheck> checkTenantKey({TomTenantKeyPurpose purpose = TomTenantKeyPurpose.tokenSigning})` | The active, next and retired keys of `purpose` and which are compromised. |
+| `signingKey` | `Future<TomJwtSigningKey> signingKey({TomTenantKeyPurpose purpose = TomTenantKeyPurpose.tokenSigning})` | The active key, decrypted; `tenant_keys.no_active_key`, `tenant_keys.compromised`. |
+| `verificationKey` | `Future<TomJwtKey> verificationKey(String keyId)` | The tenant's key `keyId` to verify with; `tenant_keys.unknown_key` for one not held or retired past its window, `tenant_keys.compromised` for a listed one. |
+| `verificationKeys` | `Future<List<TomJwtKey>> verificationKeys({TomTenantKeyPurpose purpose = TomTenantKeyPurpose.tokenSigning})` | The active, next and in-window retired keys, none compromised — what the tenant's JWKS publishes. |
+
+### TomCompromisedKeys
+
+Where the platform keeps the ids of compromised keys (abstract interface). A
+listed key is refused for signing and verifying by `TomTenantKeys`, whichever
+tenant holds it. In `authentication/compromised_keys.dart`.
+
+#### Methods
+
+| Method | Signature | Description |
+| --- | --- | --- |
+| `mark` | `Future<void> mark(String keyId, {String reason = '', DateTime? at})` | Lists `keyId`; listing it again keeps the first entry. |
+| `isCompromised` | `Future<bool> isCompromised(String keyId)` | Whether `keyId` is listed. |
+| `all` | `Future<Set<String>> all()` | The listed key ids. |
+
+### TomMemoryCompromisedKeys
+
+`TomCompromisedKeys` in memory, for one process and tests.
+
+- **Implements:** `TomCompromisedKeys`
+
+### TomSqlCompromisedKeys
+
+`TomCompromisedKeys` over `tom_compromised_key`, a system table every node
+reads, never cached: a key marked on one node is refused on every node at its
+next use, and no tenant's restore, import or move brings it back.
+
+- **Implements:** `TomCompromisedKeys`
+
+#### Constructors
+
+```dart
+TomSqlCompromisedKeys(TomDataSource datasource, {String table = defaultCompromisedKeyTable, bool createSchema = true})
+```
+
+#### Properties
+
+| Property | Type | Description |
+| --- | --- | --- |
+| `datasource` | `TomDataSource` | The data source the list lives in — the system one of a tenant pool (final). |
+| `table` | `String` | The table (final). |
+| `createSchema` | `bool` | Whether to create the table on first use (final). |
+
+#### Methods
+
+| Method | Signature | Description |
+| --- | --- | --- |
+| `ensureSchema` | `Future<void> ensureSchema()` | Creates the table if it does not exist, never inside the caller's transaction. |
+| `mark` | `Future<void> mark(String keyId, {String reason = '', DateTime? at})` | *(override)* Inserts the row unless listed. |
+| `isCompromised` | `Future<bool> isCompromised(String keyId)` | *(override)* Reads the row. |
+| `all` | `Future<Set<String>> all()` | *(override)* Reads every row. |
+
+### TomCompromisedKeyRow
+
+One row of the compromised-key table, as the SQL store reads it — a reflected
+row class (`@tomReflector`, `@TomDbTable` with placeholder names).
+
+#### Properties
+
+| Property | Type | Description |
+| --- | --- | --- |
+| `keyId` | `String` | The compromised key's id (`key_id`). |
+| `reason` | `String` | Why it was listed (`reason`). |
+| `compromisedAt` | `String` | When, as the stored `DATETIME(6)` text (`compromised_at`). |
 
 ### TomJwksService
 
@@ -6001,6 +6279,9 @@ TomSessionCookieException(
 | `tomServerOwnerOnly` | `void tomServerOwnerOnly(String path)` | Makes a file its owner's alone (libc `chmod 600`; nothing on Windows); `server_identity.not_private` when it fails. In `authentication/server_identity.dart`. |
 | `defaultOAuthStateTable` | `String` | `'tom_oauth_state'` — the pending-authorization table's default name |
 | `defaultKeyChallengeTable` | `String` | `'tom_key_challenge'` — the device-key challenge table's default name |
+| `defaultCompromisedKeyTable` | `String` | `'tom_compromised_key'` — the compromised-key list's default name |
+| `compromisedKeyTable(String table)` | `TomFrameworkTable` | The compromised-key list's declaration, a system table — `key_id` (`VARCHAR(64)`, primary key), `reason` (`VARCHAR(255)`), `compromised_at` (`DATETIME(6)`); listed by `frameworkOwnedTables` |
+| `compromisedKeyTableDdl(String table)` | `String` | The `CREATE TABLE` of the list, for a deployment that applies DDL by hand |
 | `keyChallengeTable(String table)` | `TomFrameworkTable` | The challenge table's declaration — `kind` (`VARCHAR(16)`), `key_id` and `token` (`VARCHAR(191)`), `not_after` (`DATETIME(6)`), primary key `(kind, key_id, token)` and a key on `not_after` |
 | `oauthStateTable(String table)` | `TomFrameworkTable` | The table's single column declaration; everything else — the DDL, the `SELECT` column lists, the `INSERT` — is derived from it |
 | `oauthStateTableDdl(String table)` | `String` | That declaration rendered as `CREATE TABLE IF NOT EXISTS`, for a start-up sequence that provisions without the store |

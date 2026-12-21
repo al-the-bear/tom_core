@@ -9,6 +9,7 @@ import 'package:tom_core_kernel/tom_core_kernel.dart';
 
 import '../authentication/oauth_identity.dart';
 import '../authentication/oauth_tokens.dart';
+import '../authentication/tenant_keys.dart';
 import '../authentication/two_factor_enrolment.dart';
 import '../authorization/graded_authorization.dart';
 import '../authorization/principal_delegation.dart';
@@ -82,6 +83,7 @@ abstract final class TomTenancyStartup {
     TomPrincipalDelegation,
     TomExternalIdentityLink,
     TomExternalIdentityToken,
+    TomTenantSigningKey,
     TomUserTwoFactorEnrolment,
   };
 

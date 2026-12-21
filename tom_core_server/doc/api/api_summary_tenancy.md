@@ -117,7 +117,7 @@ TomTenantResolution
 A tenancy configuration that cannot be used, or a tenant that does not exist.
 
 | Key | Meaning |
-| --- | ------- |
+| --- | --- |
 | `tenancy.config.not_a_map` | `tenancy` or one of its tenants is not a map. |
 | `tenancy.config.unknown_isolation` | An isolation model other than `shared`, `schema` or `database`. |
 | `tenancy.config.unknown_resolver` | A tenant resolution other than `host` or `header`. |
@@ -183,7 +183,7 @@ settings to open or the name of a registered data source.
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `id` | `String` | The tenant's id — what the token's `tenant` claim names (final). |
 | `defaultType` | `static const String` | `'default'` — the type of a tenant that names none. |
 | `type` | `String` | Its tenant type; `defaultType` unless it names one (final). |
@@ -195,7 +195,7 @@ settings to open or the name of a registered data source.
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `toString` | `String toString()` | *(override)* `TomTenant(<id>)`. |
 
 ### TomTenancy
@@ -251,7 +251,7 @@ Throws `tenancy.config.not_a_map`, `tenancy.config.unknown_isolation`,
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `configurationKey` | `static const String` | `'tenancy'` — the configuration path of the settings. |
 | `current` | `static TomTenancy?` | *(getter)* The installed configuration, or `null` in a deployment without tenancy. |
 | `defaultRefreshSeconds` | `static const int` | `30` — how often a configured tenancy refreshes from its registry. |
@@ -273,11 +273,12 @@ Throws `tenancy.config.not_a_map`, `tenancy.config.unknown_isolation`,
 | `defaultIsolation` | `TomTenantIsolation` | The isolation of a tenant that names none (final). |
 | `createSchemas` | `bool` | Whether schema isolation creates the tenant's schema when it is provisioned — the base data source dialect's `createSchema`: `CREATE DATABASE IF NOT EXISTS` on MariaDB, `CREATE SCHEMA IF NOT EXISTS` on PostgreSQL (final). |
 | `schemaChecks` | `Map<String, TomSchemaVersionCheck>` | *(getter)* Every served tenant's last schema check, by tenant id; the readiness check lists those not current. |
+| `keptOnRestore` | `static Set<String>` | The tenant tables a restore leaves as they are: `importTenant` with `replace` neither deletes nor writes their rows, so the tenant keeps its current keys whatever the backup holds; an import into an empty placement still carries them. Holds `tom_tenant_signing_key`; an application adds its own (final). |
 
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `install` | `static Future<void> install(TomTenancy tenancy)` | Resets any installed configuration; refuses a declared type without a migration tree (`tenancy.type.missing_migrations`) and a configured tenant of an unknown type or a model its type does not allow — before anything is seeded; reads the tenancy's `registry` — seeding it with the configured tenants it lacks as `active`, and reporting a configured tenant its row contradicts in `registryConflicts` — validates every tenant the registry serves the same way, provisions each, then publishes `tenancy` as `current`, installs `route` as `TomDataSourceInfo.router` and starts refreshing when `refreshInterval` is set. A provisioning failure fails the install. |
 | `reset` | `static Future<void> reset()` | Removes the installed configuration, stops its refresh, uninstalls the router, and closes and unregisters the data sources it opened. |
 | `unknownTenant` | `static TomTenancyException unknownTenant(String tenantId)` | The `tenancy.tenant.unknown` exception for work in a tenant the deployment does not have (`clientThrow: true`). |
@@ -303,7 +304,7 @@ Throws `tenancy.config.not_a_map`, `tenancy.config.unknown_isolation`,
 | `purgeTenant` | `Future<TomTenantPurgeReport> purgeTenant(String tenantId, {bool force = false, bool keepRecord = false, Iterable<TomTenantData> stores = const [], Iterable<TomJobStore> jobStores = const []})` | Deletes a removed tenant's data for good once `purgeAfter` has passed since its removal (or at once with `force`): a `schema` tenant's schema is dropped on each routed data source (`dropSchema`), a `database` tenant's database when the tenancy opened it on the base data source's server (`dropDatabase`; one named by reference, or on another server, is kept and reported), a `shared` tenant's rows are deleted from every tenant table of its type's shared schema — the application's and `frameworkTenantTables`; its system-table records go through `stores` and the job stores (`TomTenantData.purgeTenant`), and its registry row is deleted — or, with `keepRecord`, kept with the status `purged` and its attributes, for an application that answers for a tenant whose data is gone (unknown to routing; `addTenant` adds the id again as a new tenant). The audit trail is kept; the personal values it sealed for the tenant's subjects become unreadable with their subject keys. Throws `tenancy.tenant.unknown`, `tenancy.purge.not_removed` or `tenancy.purge.retention`. |
 | `moveTenant` | `Future<TomTenantMoveReport> moveTenant(String tenantId, {TomTenantIsolation? isolation, String? type, String? schema, Map<String, Object>? datasources, bool keepSource = false})` | Moves a served tenant to another isolation, type, schema or data sources: suspends it; provisions and migrates the target by the target type's tree; refuses a target lacking a table or column the tenant has rows in (`tenancy.move.target_rejects`) or holding its rows (`tenancy.move.target_not_empty`); copies each table's rows of the tenant in one transaction per data source — one `INSERT … SELECT` on one server, the backup's text form to another — comparing counts (`tenancy.move.count_mismatch`); switches the registry row and the route; removes the source data as a purge would unless `keepSource`; migrates again and resumes it if it was active. System-table rows stay. Also refuses `tenancy.move.nothing_to_move`, `tenancy.move.same_place`, `tenancy.move.not_movable` and the type refusals. |
 | `exportTenant` | `Future<TomTenantBackup> exportTenant(String tenantId)` | The tenant's rows in every tenant table present in its placement, on every routed data source, as text: a backup to keep or restore elsewhere. |
-| `importTenant` | `Future<Map<String, int>> importTenant(TomTenantBackup backup, {bool replace = false})` | Restores a backup into its tenant's placement, one transaction per data source: refuses a missing table or column (`tenancy.import.target_rejects`) and existing rows of the tenant unless `replace` (`tenancy.import.not_empty`); compares counts (`tenancy.import.count_mismatch`). Answers the rows by `<datasource>/<table>`. |
+| `importTenant` | `Future<Map<String, int>> importTenant(TomTenantBackup backup, {bool replace = false})` | Restores a backup into its tenant's placement, one transaction per data source: refuses a missing table or column (`tenancy.import.target_rejects`) and existing rows of the tenant unless `replace` (`tenancy.import.not_empty`); compares counts (`tenancy.import.count_mismatch`). Answers the rows by `<datasource>/<table>`. With `replace` — a restore over the tenant's data — the tables of `keptOnRestore` are skipped and keep their current rows. |
 | `isolationOf` | `TomTenantIsolation isolationOf(TomTenant tenant)` | The isolation `tenant` runs under: its own, else its type's default, else `defaultIsolation`. Throws `tenancy.type.unknown`. |
 | `typeOf` | `TomTenantType typeOf(TomTenant tenant)` | The declared type of `tenant`; throws `tenancy.type.unknown`. |
 | `validateTenant` | `void validateTenant(TomTenant tenant)` | Throws unless `tenant` can be served: its type is declared (`tenancy.type.unknown`) and allows its model (`tenancy.type.isolation_not_allowed`). |
@@ -356,7 +357,7 @@ name and `tenancy.type.isolation_not_allowed` for an `isolation` outside
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `name` | `String` | The type's name — what `TomTenant.type` names (final). |
 | `isolation` | `TomTenantIsolation?` | The default model of its tenants, or `null` for the deployment's (final). |
 | `isolations` | `Set<TomTenantIsolation>` | The models its tenants may use; all three unless given (final). |
@@ -367,7 +368,7 @@ name and `tenancy.type.isolation_not_allowed` for an `isolation` outside
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `sharedSchema` | `String? sharedSchema(String databaseName)` | The schema its shared tenants share: `null` — the base data source's own — for `default`, `<databaseName>_<name>` otherwise. |
 | `verifyMigrations` | `void verifyMigrations()` | Throws `tenancy.type.missing_migrations` unless `migrations` names an existing directory. |
 | `treeUnder` | `static String treeUnder(String root, String type)` | `<root>/tenant/<type>`, a type's tree under the migrations root. |
@@ -386,7 +387,7 @@ provider's redirect.
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `resolve` | `String? resolve(Request request)` | The tenant `request` names, or `null` when it names none. |
 
 ### TomTenantHostResolver
@@ -406,14 +407,14 @@ const TomTenantHostResolver({String? suffix, Map<String, String> hosts = const {
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `suffix` | `String?` | The domain tenants are subdomains of, or `null` (final). |
 | `hosts` | `Map<String, String>` | Host → tenant, for tenants on a domain of their own (final). |
 
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `resolve` | `String? resolve(Request request)` | *(override)* The tenant the request's host names, case-insensitively, or `null`. |
 
 ### TomTenantPathResolver
@@ -436,7 +437,7 @@ const TomTenantPathResolver({String prefix = defaultPrefix, String? Function(Str
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `defaultPrefix` | `static const String` | `'t'` — the prefix read when none is configured. |
 | `prefix` | `String` | The path segments before the tenant's, `/`-separated: `t`, or `api/t` (final). |
 | `lookup` | `String? Function(String segment)?` | Segment → tenant id, `null` for a segment naming no tenant; without it the segment is the tenant id (final). |
@@ -444,7 +445,7 @@ const TomTenantPathResolver({String prefix = defaultPrefix, String? Function(Str
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `segmentOf` | `String? segmentOf(Request request)` | The tenant segment of the request's path, or `null` when the path does not start with the prefix followed by a segment. |
 | `namesUnknownSegment` | `bool namesUnknownSegment(Request request)` | Whether the path names a segment the lookup does not know. |
 | `resolve` | `String? resolve(Request request)` | *(override)* The tenant the path names — the segment, or its lookup — or `null`. |
@@ -467,14 +468,14 @@ const TomTenantHeaderResolver({String header = defaultHeader})
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `defaultHeader` | `static const String` | `'X-Tenant-Id'` — the header read when none is configured. |
 | `header` | `String` | The header naming the tenant (final). |
 
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `resolve` | `String? resolve(Request request)` | *(override)* The header's value, trimmed, or `null` when absent or blank. |
 
 ### TomTenantResolution
@@ -498,7 +499,7 @@ because each fills only its own case.
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `tenant` | `String?` | The tenant, or `null` (final). |
 | `status` | `int?` | The HTTP status of a rejection, or `null` (final). |
 | `key` | `String?` | The key of a rejection, or `null` (final). |
@@ -510,7 +511,7 @@ because each fills only its own case.
 The durable list of the deployment's tenants.
 
 | Key | Meaning |
-| --- | ------- |
+| --- | --- |
 | `tenancy.registry.unknown_tenant` | A status or version change for a tenant the registry does not hold. |
 | `tenancy.registry.unknown_status` | A stored status this code does not know. |
 | `tenancy.registry.unknown_datasource` | The registry's data source is not registered. |
@@ -520,7 +521,7 @@ The durable list of the deployment's tenants.
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `all` | `Future<List<TomTenantRecord>> all()` | Every recorded tenant, removed ones included, by id. |
 | `find` | `Future<TomTenantRecord?> find(String id)` | The tenant `id`, or `null`. |
 | `put` | `Future<void> put(TomTenantRecord record)` | Writes `record`, replacing the tenant's row. |
@@ -547,7 +548,7 @@ TomMemoryTenantRegistry()
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `delete` | `Future<void> delete(String id)` | *(override)* Forgets the tenant. |
 
 ### TomSqlTenantRegistry
@@ -579,7 +580,7 @@ it can be built before the data sources are registered.
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `datasourceName` | `String?` | The registered data source's name, or `null` for a fixed data source (final). |
 | `table` | `String` | The table name (final). |
 | `createSchema` | `bool` | Whether the store creates its table on first use (final). |
@@ -588,7 +589,7 @@ it can be built before the data sources are registered.
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `withMigrationLock` | `Future<R> withMigrationLock<R>(String target, Future<R> Function() body)` | *(override)* The process's lock, and around it the database session lock `migrationLockName(target)` on the registry's data source, so no other process sharing the registry migrates `target` meanwhile; the database releases it when the holder dies. |
 | `delete` | `Future<void> delete(String id)` | *(override)* Deletes the tenant's row. |
 | `deleteAll` | `Future<void> deleteAll()` | Removes every row. For tests. |
@@ -596,7 +597,7 @@ it can be built before the data sources are registered.
 #### Static Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `migrationLockName` | `static String migrationLockName(String target)` | `tom_tenant_migration:<target>`, at most 64 characters as MariaDB allows — the target hashed when it would not fit. |
 
 ### TomTenantRecord
@@ -633,7 +634,7 @@ factory TomTenantRecord.of(
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `id`, `type`, `name`, `isolation`, `schema` | | As on `TomTenant` (final). |
 | `datasources` | `Map<String, Object>` | Per routed data source name, a registered name or settings — never a literal password (final). |
 | `status` | `TomTenantStatus` | Where it is in its lifecycle (final). |
@@ -646,7 +647,7 @@ factory TomTenantRecord.of(
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `copyWith` | `TomTenantRecord copyWith({TomTenantStatus? status, String? statusDetail, bool clearDetail = false, Map<String, int>? migrated, DateTime? updatedAt, Map<String, Object?>? attributes})` | The record with those fields replaced. |
 | `copyWithCreated` | `TomTenantRecord copyWithCreated(DateTime? createdAt)` | The record created at `createdAt` when one is given. |
 | `toTenant` | `TomTenant toTenant({TomTenant? configured})` | The tenant it describes; a data source's `password` comes from `configured`, the same tenant as configured. |
@@ -664,7 +665,7 @@ difference reported.
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `tenant` | `String` | The tenant's id (final). |
 | `differences` | `Map<String, (Object?, Object?)>` | The fields that differ: name → (configured, recorded) (final). |
 
@@ -677,7 +678,7 @@ What `TomTenancy.refreshFromRegistry` changed on a node.
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `added` | `List<String>` | The tenants now served that were not (final). |
 | `removed` | `List<String>` | The tenants no longer served (final). |
 | `changed` | `List<String>` | The tenants whose status changed (final). |
@@ -721,7 +722,7 @@ refuses a value that is not a positive whole number
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `perTenant` | `int` | The most connections a tenant pool opens (`poolMaxSize`) (final). |
 | `idleTimeout` | `Duration` | How long a tenant pool's connection may sit idle before it is closed (final). |
 | `maxTotal` | `int?` | The most connections all tenant pools together may open — a pool that would pass it is refused with `tenancy.pool.cap_exceeded` before it opens — or `null` for no cap (final). |
@@ -747,7 +748,7 @@ const TomTenantPurgeReport(
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `tenant` | `String` | The purged tenant (final). |
 | `dropped` | `List<String>` | The schemas and databases dropped, as `<datasource>: schema <name>` or `<datasource>: database <name>` (final). |
 | `kept` | `List<String>` | What was left in place, and why — a database named by reference, or on another server (final). |
@@ -756,7 +757,7 @@ const TomTenantPurgeReport(
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `toString` | `String toString()` | *(override)* The report on one line. |
 
 ### TomTenantData
@@ -774,7 +775,7 @@ a purged tenant's records. `TomTenancy.purgeTenant` calls it on every store it i
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `purgeTenant` | `Future<int> purgeTenant(String tenant)` | Deletes every record the store keeps for `tenant`; answers how many. |
 
 ### TomTenancyStartup
@@ -788,8 +789,8 @@ before it migrates.
 #### Static Members
 
 | Member | Signature | Description |
-| ------ | --------- | ----------- |
-| `frameworkTenantEntities` | `static const Set<Type>` | The tenant tables the framework itself declares — `TomUserPreference`, `TomPreferenceDefault`, `TomResourceGrant`, `TomPrincipalResourceGrant`, `TomPrincipalDelegation`, `TomExternalIdentityLink`, `TomExternalIdentityToken`, `TomUserTwoFactorEnrolment`. Reflected into every server, used or not; they make no deployment a tenant deployment, and a type's tree is not asked to create them. |
+| --- | --- | --- |
+| `frameworkTenantEntities` | `static const Set<Type>` | The tenant tables the framework itself declares — `TomUserPreference`, `TomPreferenceDefault`, `TomResourceGrant`, `TomPrincipalResourceGrant`, `TomPrincipalDelegation`, `TomExternalIdentityLink`, `TomExternalIdentityToken`, `TomTenantSigningKey`, `TomUserTwoFactorEnrolment`. Reflected into every server, used or not; they make no deployment a tenant deployment, and a type's tree is not asked to create them. |
 | `applicationTenantTables` | `static Map<Type, TomDbTable> get` | `TomTenancy.tenantTables` less the `frameworkTenantEntities`. |
 | `configure` | `static Future<TomTenancyStartupReport> configure({TomServerConfigResourceProvider? config, String? migrationsRoot, Map<Type, TomDbTable>? tenantTables})` | Installs the tenancy the `tenancy` key of `config` (the server configuration unless given) describes, unless one is installed; decides the mode from `tenantTables` (`applicationTenantTables` unless given); refuses a tree under `<migrationsRoot>/tenant/` for an undeclared type (`tenancy.start.undeclared_type_tree`) and a tenant table on a data source a type routes that the type's existing tree never creates (`tenancy.start.table_missing_from_type`); `TomTenancy.install` refuses a declared type without a tree and a tenant of an unknown type. A configured tenancy with no tenant table and no tenant tree is warned about (`tenancy.start.no_tenant_tables`). |
 
@@ -812,7 +813,7 @@ const TomTenancyStartupReport(
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `mode` | `TomTenancyMode` | How the deployment runs (final). |
 | `tenantTables` | `Map<Type, TomDbTable>` | The application's tenant tables, by entity (final). |
 | `warnings` | `List<String>` | What the start warned about, one line each (final). |
@@ -820,7 +821,7 @@ const TomTenancyStartupReport(
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `toString` | `String toString()` | *(override)* The mode, the table count and the warnings. |
 
 ### TomTenantMoveReport
@@ -845,7 +846,7 @@ const TomTenantMoveReport(
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `tenant` | `String` | The moved tenant (final). |
 | `from` | `String` | Where it was, as `<type>/<isolation>` (final). |
 | `to` | `String` | Where it is, as `<type>/<isolation>` (final). |
@@ -856,7 +857,7 @@ const TomTenantMoveReport(
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `toString` | `String toString()` | *(override)* The move on one line. |
 
 ### TomTenantBackup
@@ -886,13 +887,13 @@ factory TomTenantBackup.fromJson(Map<String, Object?> json)
 #### Static Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `formatName` | `static const String` | `tom-tenant-backup/1`, the `format` a backup document names. |
 
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `tenant` | `String` | The tenant the rows are of (final). |
 | `type` | `String` | Its type when the backup was taken (final). |
 | `isolation` | `String` | Its isolation when the backup was taken (final). |
@@ -903,7 +904,7 @@ factory TomTenantBackup.fromJson(Map<String, Object?> json)
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `toJson` | `Map<String, Object?> toJson()` | The backup as JSON-native values. |
 
 ### TomTenantTableBackup
@@ -929,7 +930,7 @@ factory TomTenantTableBackup.fromJson(Map<String, Object?> json)
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `datasource` | `String` | The routed data source name (final). |
 | `table` | `String` | The table name (final). |
 | `tenantColumn` | `String` | The column naming each row's tenant (final). |
@@ -939,7 +940,7 @@ factory TomTenantTableBackup.fromJson(Map<String, Object?> json)
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `toJson` | `Map<String, Object?> toJson()` | The table as JSON-native values. |
 
 ### TomTenantColumn
@@ -957,7 +958,7 @@ const TomTenantColumn(String name, String type)
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `name` | `String` | The column name (final). |
 | `type` | `String` | The database type: `data_type` on MariaDB, `udt_name` on PostgreSQL (final). |
 | `isBinary` | `bool` | *(getter)* Whether it holds bytes, carried as hexadecimal text. |
@@ -974,7 +975,7 @@ one table, every statement filtered by the table's tenant column.
 #### Static Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `present` | `static Future<Map<String, String>> present(TomSqlDatasource datasource, String name)` | The tenant tables of the data source `name` that `datasource`'s schema holds, each with its tenant column. |
 | `exists` | `static Future<bool> exists(TomSqlDatasource datasource, String table)` | Whether `datasource`'s schema holds `table`. |
 | `columns` | `static Future<List<TomTenantColumn>> columns(TomSqlDatasource datasource, String table)` | The columns of `table`, in their order. |
@@ -991,7 +992,7 @@ one table, every statement filtered by the table's tenant column.
 How a deployment runs, as its start decided it.
 
 | Value | Meaning |
-| ----- | ------- |
+| --- | --- |
 | `plain` | No tenant table and no tenancy: nothing installed, nothing configured. |
 | `implicit` | Tenant tables and no tenancy configured: the one tenant `default`, of the type `default`, shared, in the system schema; nothing installed. |
 | `configured` | A `TomTenancy` installed — by the application or from the `tenancy` key — and validated. |
@@ -1001,7 +1002,7 @@ How a deployment runs, as its start decided it.
 Where a tenant's data lives.
 
 | Value | Meaning |
-| ----- | ------- |
+| --- | --- |
 | `shared` | In the shared database, separated by the tenant column. |
 | `schema` | In a schema of the tenant's own on the shared server. |
 | `database` | In a database of the tenant's own. |
@@ -1009,7 +1010,7 @@ Where a tenant's data lives.
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `parse` | `static TomTenantIsolation parse(String raw)` | Parses a configured name, trimmed and case-insensitively; throws `tenancy.config.unknown_isolation`. |
 
 ### TomTenantStatus
@@ -1017,7 +1018,7 @@ Where a tenant's data lives.
 Where a tenant is in its lifecycle; only `active` is served.
 
 | Value | Wire name | Meaning |
-| ----- | --------- | ------- |
+| --- | --- | --- |
 | `provisioning` | `provisioning` | Its schema or database is being created (503). |
 | `migrating` | `migrating` | Its type's migrations are being applied (503). |
 | `active` | `active` | Served. |
@@ -1027,7 +1028,7 @@ Where a tenant is in its lifecycle; only `active` is served.
 | `purged` | `purged` | Its data deleted, its record kept (`TomTenancy.purgeTenant(keepRecord: true)`); not routed. |
 
 | Member | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `wireName` | `final String wireName` | The name stored in the registry. |
 | `isGone` | `bool get isGone` | Whether a tenant in this status is gone from the deployment — `removed` or `purged` — and so neither served nor routed. |
 | `parse` | `static TomTenantStatus parse(String raw)` | The status stored as `raw`; throws `tenancy.registry.unknown_status`. |
@@ -1035,7 +1036,7 @@ Where a tenant is in its lifecycle; only `active` is served.
 ## Global Functions and Constants
 
 | Name | Signature | Description |
-| ---- | --------- | ----------- |
+| --- | --- | --- |
 | `defaultTenantTable` | `const String defaultTenantTable` | `'tom_tenant'`. |
 | `tenantTable` | `TomFrameworkTable tenantTable(String table)` | The tenant registry table, declared once. |
 | `tenantTableDdl` | `String tenantTableDdl(String table)` | Its `CREATE TABLE` statement. |

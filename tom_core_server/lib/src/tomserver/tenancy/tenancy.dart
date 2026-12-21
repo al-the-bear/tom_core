@@ -1515,8 +1515,20 @@ class TomTenancy {
     );
   }
 
+  /// The tenant tables a restore leaves as they are: [importTenant] with
+  /// `replace` — a restore over the tenant's own data — neither deletes nor
+  /// writes their rows, so the tenant keeps its current keys whatever the
+  /// backup holds. An import into an empty placement (a move to another
+  /// server) still carries them. Holds the tenant key table
+  /// (`tom_tenant_signing_key`); an application adds a table of its own.
+  static final Set<String> keptOnRestore = {'tom_tenant_signing_key'};
+
   /// Restores [backup] into its tenant's placement, which must be served and
   /// migrated, and answers the rows written by `<datasource>/<table>`.
+  ///
+  /// With [replace], a restore over the tenant's data, the tables of
+  /// [keptOnRestore] are skipped: their current rows stay, the backup's are
+  /// not written, and the answer does not name them.
   ///
   /// Every table of the backup must exist there with every backed-up column
   /// (`tenancy.import.target_rejects`) on a data source the tenant's type
@@ -1535,6 +1547,7 @@ class TomTenancy {
     final routed = datasourcesOf(typeOf(tenant));
     final byDatasource = <String, List<TomTenantTableBackup>>{};
     for (final table in backup.tables) {
+      if (replace && keptOnRestore.contains(table.table)) continue;
       if (!routed.contains(table.datasource)) {
         throw TomTenancyException(
           'tenancy.import.target_rejects',
