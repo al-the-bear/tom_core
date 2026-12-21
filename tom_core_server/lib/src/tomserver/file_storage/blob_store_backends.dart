@@ -19,6 +19,7 @@ import 'blob_store.dart';
 import 'database_blob_sql.dart';
 import 'database_blob_store.dart';
 import 'directory_blob_store.dart';
+import 'gcs_blob_store.dart';
 import 's3_blob_store.dart';
 
 /// One blob-store backend: its settings, as fields, and the store they build.
@@ -206,6 +207,77 @@ class TomS3BlobStoreBackend extends TomBlobStoreBackend {
         sessionToken: sessionToken,
       ),
       pathStyle: pathStyle,
+      partSize: partSize,
+      keyPrefix: keyPrefix,
+    );
+  }
+}
+
+/// The `gcs` backend: a [TomGcsBlobStore] against Google Cloud Storage's own
+/// API, authorised with OAuth access tokens — no HMAC key.
+@tomReflector
+class TomGcsBlobStoreBackend extends TomBlobStoreBackend {
+  /// The bucket the store writes to. Required.
+  String bucket = '';
+
+  /// The service root; Cloud Storage's own by default (an emulator's address
+  /// in a test).
+  String endpoint = TomGcsBlobStore.defaultEndpoint;
+
+  /// Where the access tokens come from: `metadata`, the service account the
+  /// process runs as in Google Cloud (a workload identity; no key kept), or
+  /// `serviceAccount`, the key file [serviceAccountKeyFile] names.
+  String credentials = 'metadata';
+
+  /// With `credentials: serviceAccount`: the path of the service account's
+  /// JSON key file — secret-bearing.
+  String? serviceAccountKeyFile;
+
+  /// The upload buffer bound and resumable chunk size, a multiple of 256 KiB.
+  int partSize = TomGcsBlobStore.defaultPartSize;
+
+  /// A prefix joined in front of every key, so several stores can share one
+  /// bucket. `null` for none.
+  String? keyPrefix;
+
+  @override
+  Map<String, dynamic> normalize(Map<String, dynamic> settings) =>
+      TomBlobStoreBackend.parseInts(settings, const ['partSize']);
+
+  @override
+  TomBlobStore build(String name) {
+    if (bucket.isEmpty)
+      throw TomBlobStoreBackend.missingSetting(name, 'bucket');
+    final Future<String> Function() token;
+    switch (credentials) {
+      case 'metadata':
+        token = TomGoogleMetadataCredential(
+          environment: Platform.environment,
+        ).source;
+      case 'serviceAccount':
+        final file = serviceAccountKeyFile;
+        if (file == null || file.isEmpty) {
+          throw TomBlobStoreBackend.missingSetting(
+            name,
+            'serviceAccountKeyFile',
+          );
+        }
+        token = TomGoogleServiceAccountCredential.fromJson(
+          File(file).readAsStringSync(),
+          scope: TomGoogleServiceAccountCredential.cloudPlatformScope,
+        ).token;
+      default:
+        throw TomStorageException(
+          'storage.gcs.unknown_credentials',
+          'The gcs store names credentials that are neither metadata nor '
+              'serviceAccount.',
+          parameters: {'store': name, 'credentials': credentials},
+        );
+    }
+    return TomGcsBlobStore(
+      bucket: bucket,
+      endpoint: Uri.parse(endpoint),
+      accessToken: token,
       partSize: partSize,
       keyPrefix: keyPrefix,
     );

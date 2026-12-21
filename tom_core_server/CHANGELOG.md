@@ -1,3 +1,33 @@
+## 1.31.0
+
+### Added
+
+- **Google Cloud Storage** (`file_storage/gcs_blob_store.dart`):
+  `TomGcsBlobStore`, a blob store over Cloud Storage's JSON API authorised by
+  an OAuth access token asked before every request, so a workload identity
+  (`TomGoogleMetadataCredential.source` of `tom_core_cloud_credentials`, the
+  metadata server's token for the workload's service account) needs no kept
+  key. Multipart uploads with the file name and digest as metadata, resumable
+  uploads in chunks of `partSize` (a multiple of 256 KiB), range reads,
+  `copyTo`, prefix listings and deletes. Conditional writes and deletes on
+  the object's generation (`ifGenerationMatch`, `0` for `putIfAbsent`; `412`
+  is `storage.precondition_failed`), so of two instances on one bucket
+  exactly one wins a write. `checkBucket` (`storage.gcs.no_such_bucket`,
+  `storage.gcs.access_denied`) and `bucketVersioning`.
+- The backend `gcs` (`TomGcsBlobStoreBackend`): `bucket`, `endpoint`,
+  `credentials` (`metadata`, the default, or `serviceAccount` with
+  `serviceAccountKeyFile`), `partSize`, `keyPrefix`.
+- `TomBucketBlobStore`, what `TomS3BlobStore` and `TomGcsBlobStore` share
+  (`bucket`, `listKeys`, `checkBucket`, `bucketVersioning`,
+  `isNoSuchBucket`, `isAccessDenied`, `defaultPartSize`).
+- `tool/run_gcs_tests.sh`: the GCS store's conformance suite against
+  fake-gcs-server in a container (`test/gcs_emulator_test.dart`,
+  `TOM_GCS_EMULATOR`).
+
+### Changed
+
+- `TomS3BlobStore` extends `TomBucketBlobStore`.
+
 ## 1.30.0
 
 ### Added

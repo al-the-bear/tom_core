@@ -44,9 +44,10 @@ import 'package:tom_core_cloud_credentials/tom_core_cloud_credentials.dart';
 import 'package:tom_core_kernel/tom_core_kernel.dart';
 
 import 'blob_store.dart';
+import 'bucket_blob_store.dart';
 
 /// A blob store over an S3-compatible object store.
-class TomS3BlobStore extends TomBlobStore {
+class TomS3BlobStore extends TomBucketBlobStore {
   /// Creates a store for [bucket] at [endpoint].
   ///
   /// [endpoint] is the service root without the bucket — `https://s3.eu-central-1
@@ -109,6 +110,7 @@ class TomS3BlobStore extends TomBlobStore {
   final Uri endpoint;
 
   /// The bucket every key resolves inside.
+  @override
   final String bucket;
 
   /// The region the credential scope names.
@@ -153,7 +155,7 @@ class TomS3BlobStore extends TomBlobStore {
   /// Declared here rather than repeated at each defaulting site, for the same
   /// reason the table names are declared in `database_blob_sql.dart`: a default
   /// restated is a default that can diverge.
-  static const int defaultPartSize = 8 * 1024 * 1024;
+  static const int defaultPartSize = TomBucketBlobStore.defaultPartSize;
 
   /// The header the original file name is carried in.
   static const String fileNameHeader = 'x-amz-meta-filename';
@@ -673,6 +675,7 @@ class TomS3BlobStore extends TomBlobStore {
 
   /// Every key under [prefix] (a key prefix of the caller's, without
   /// [keyPrefix]), in the order the object store lists them.
+  @override
   Future<List<String>> listKeys(String prefix) async {
     final keys = <String>[];
     String? token;
@@ -687,6 +690,7 @@ class TomS3BlobStore extends TomBlobStore {
 
   /// The bucket's versioning: `Enabled`, `Suspended`, or `null` when it was
   /// never turned on.
+  @override
   Future<String?> bucketVersioning() async {
     final response = await _send(
       method: 'GET',
@@ -701,6 +705,7 @@ class TomS3BlobStore extends TomBlobStore {
   /// failure that says which: `storage.s3.no_such_bucket` (404),
   /// `storage.s3.access_denied` (403, wrong credentials or no permission),
   /// else `storage.s3.request_failed`.
+  @override
   Future<void> checkBucket() async {
     final uri = _bucketUri(const {'location': ''});
     final request = http.Request('GET', uri)

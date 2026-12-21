@@ -19,9 +19,11 @@ named registry that selects one from configuration.
   - [TomBlobManifestRow](#tomblobmanifestrow)
   - [TomBlobChunkRow](#tomblobchunkrow)
   - [TomS3BlobStore](#toms3blobstore)
+  - [TomBucketBlobStore](#tombucketblobstore)
+  - [TomGcsBlobStore](#tomgcsblobstore)
   - [TomVersionedBlob](#tomversionedblob)
   - [TomBlobStoreBackend](#tomblobstorebackend)
-  - [The four built-in backends](#the-four-built-in-backends)
+  - [The five built-in backends](#the-five-built-in-backends)
   - [TomBlobStoreBackendFactory](#tomblobstorebackendfactory)
   - [TomBlobStoreInfo](#tomblobstoreinfo)
   - [TomDeduplicatingBlobStore](#tomdeduplicatingblobstore)
@@ -45,6 +47,8 @@ Source: `lib/src/tomserver/file_storage/blob_store.dart`,
 `lib/src/tomserver/file_storage/database_blob_store.dart`,
 `lib/src/tomserver/file_storage/database_blob_sql.dart`,
 `lib/src/tomserver/file_storage/s3_blob_store.dart`,
+`lib/src/tomserver/file_storage/bucket_blob_store.dart`,
+`lib/src/tomserver/file_storage/gcs_blob_store.dart`,
 `lib/src/tomserver/file_storage/blob_store_backends.dart`,
 `lib/src/tomserver/file_storage/blob_store_registry.dart`,
 `lib/src/tomserver/file_storage/blob_ledger.dart`,
@@ -147,7 +151,9 @@ TomBlobStore  (abstract)
     ├── TomMemoryBlobStore
     ├── TomDirectoryBlobStore
     ├── TomDatabaseBlobStore
-    ├── TomS3BlobStore
+    ├── TomBucketBlobStore  (abstract)
+    │   ├── TomS3BlobStore
+    │   └── TomGcsBlobStore
     └── TomDeduplicatingBlobStore
 
 TomVersionedBlob
@@ -176,7 +182,8 @@ TomBlobStoreBackend  (abstract)
     ├── TomMemoryBlobStoreBackend
     ├── TomDirectoryBlobStoreBackend
     ├── TomDatabaseBlobStoreBackend
-    └── TomS3BlobStoreBackend
+    ├── TomS3BlobStoreBackend
+    └── TomGcsBlobStoreBackend
 
 TomBlobStoreBackendFactory  (typedef)
 TomBlobStoreInfo
@@ -683,7 +690,7 @@ anything larger becomes a multipart upload, so memory is bounded by the part
 size rather than by the object size, and a failure aborts the upload so a
 half-sent object never becomes readable.
 
-- **Extends:** `TomBlobStore`
+- **Extends:** `TomBucketBlobStore`
 
 #### Constructors
 
@@ -778,6 +785,98 @@ render it unawares.
 | `close` | `Future<void> close()` | *(override)* Closes the HTTP client, but only the one this store created. |
 | `toString` | `String toString()` | *(override)* Renders `TomS3BlobStore(<bucket> at <endpoint>)`. |
 
+### TomBucketBlobStore
+
+A blob store over one bucket of an object store, with conditional writes: what
+a server asks of the bucket at its start, and the listing of its keys.
+`TomS3BlobStore` and `TomGcsBlobStore` both are one, so a server that keeps its
+data in "a bucket" is written once against this and configured with either.
+
+- **Extends:** `TomBlobStore`
+
+#### Static Properties
+
+| Property | Type | Description |
+| -------- | ---- | ----------- |
+| `defaultPartSize` | `static const int` | 8 MiB: S3's multipart part size and Cloud Storage's resumable chunk size by default. |
+
+#### Static Methods
+
+| Method | Signature | Description |
+| ------ | --------- | ----------- |
+| `isNoSuchBucket` | `static bool isNoSuchBucket(Object error)` | Whether `error` says the bucket does not exist (`storage.s3.no_such_bucket`, `storage.gcs.no_such_bucket`). |
+| `isAccessDenied` | `static bool isAccessDenied(Object error)` | Whether `error` says the credentials are refused (`storage.s3.access_denied`, `storage.gcs.access_denied`). |
+
+#### Properties and Methods
+
+| Member | Signature | Description |
+| ------ | --------- | ----------- |
+| `bucket` | `String get bucket` | The bucket every key resolves inside. |
+| `listKeys` | `Future<List<String>> listKeys(String prefix)` | Every key at or below `prefix` as a whole path segment, `keyPrefix` removed. |
+| `bucketVersioning` | `Future<String?> bucketVersioning()` | `Enabled`, `Suspended`, or `null` when versioning is off. |
+| `checkBucket` | `Future<void> checkBucket()` | Throws what `isNoSuchBucket` or `isAccessDenied` recognises, else a request failure. |
+
+### TomGcsBlobStore
+
+A blob store over a Google Cloud Storage bucket through its JSON API,
+authorised by an OAuth access token asked before every request, so a workload
+identity (`TomGoogleMetadataCredential.source`) needs no kept key. A body that
+fits in one `partSize` buffer is one multipart upload with its metadata;
+anything larger is a resumable upload in chunks of `partSize`, its digest set
+after the last chunk, and a failure cancels the session.
+
+- **Extends:** `TomBucketBlobStore`
+
+#### Constructors
+
+```dart
+TomGcsBlobStore({
+  required String bucket,
+  required Future<String> Function() accessToken,
+  Uri? endpoint,
+  int partSize = defaultPartSize,
+  String? keyPrefix,
+  http.Client? client,
+})
+```
+
+`endpoint` defaults to `defaultEndpoint` (an emulator's address in a test).
+Throws `storage.gcs.part_size_invalid` when `partSize` is no positive multiple
+of `chunkGranularity`, and `storage.blob.invalid_key_prefix` for an unusable
+`keyPrefix`. Without a `client` it owns a `TomResilientClient` and `close`
+disposes of it. A rejected request is `storage.gcs.request_failed` (`status`,
+`operation`, `key`, `objectPath`, the service's `message`).
+
+#### Static Properties
+
+| Property | Type | Description |
+| -------- | ---- | ----------- |
+| `defaultEndpoint` | `static const String` | `https://storage.googleapis.com`. |
+| `chunkGranularity` | `static const int` | 256 KiB: every resumable chunk but the last is a multiple of it. |
+| `defaultPartSize` | `static const int` | `TomBucketBlobStore.defaultPartSize`. |
+| `fileNameMetadata` / `digestMetadata` | `static const String` | The custom metadata keys the file name and the content digest are kept under: `filename`, `digest`. |
+
+#### Properties
+
+| Property | Type | Description |
+| -------- | ---- | ----------- |
+| `endpoint` | `Uri` | The service root (final). |
+| `bucket` | `String` | The bucket (final). |
+| `partSize` | `int` | The upload buffer bound and chunk size (final). |
+| `keyPrefix` | `String?` | A prefix joined in front of every key (final). |
+| `supportsPrefixDelete` | `bool` | *(override)* `true`: a listing, then one delete per object. |
+| `supportsConditionalWrites` / `supportsConditionalDelete` | `bool` | *(override)* `true`: the generation is the version. |
+
+#### Methods
+
+| Method | Description |
+| ------ | ----------- |
+| `doPut` · `doGet` · `doGetRange` · `doDescribe` · `doCopy` · `doDelete` · `doDeletePrefix` | *(override)* The JSON API's upload, media read (`Range` for a range), object resource, `copyTo`, delete and listing. |
+| `doDescribeVersioned` · `doGetVersioned` | *(override)* The object resource's generation; `getVersioned` reads the media of exactly that generation (`ifGenerationMatch`), again when a write came between (`storage.gcs.unstable_read` after five tries). |
+| `doPutConditional` · `doDeleteIfMatch` | *(override)* `ifGenerationMatch=<version>` (`0` for `putIfAbsent`); `412` is `storage.precondition_failed`. |
+| `listKeys` · `bucketVersioning` · `checkBucket` | *(override)* A paged object listing; the bucket resource's `versioning.enabled`; a listing of one object (`404` `storage.gcs.no_such_bucket`, `401`/`403` `storage.gcs.access_denied`). |
+| `close` | *(override)* Closes the HTTP client it created. |
+
 ### TomVersionedBlob
 
 What a key holds with its version, as `describeVersioned` answers it — what a
@@ -827,7 +926,7 @@ TomBlobStoreBackend()
 | `build` | `FutureOr<TomBlobStore> build(String name)` | *(abstract)* Builds the store configured as `name` from the bound fields, raising `missingSetting` for a required one left unset. |
 | `normalize` | `Map<String, dynamic> normalize(Map<String, dynamic> settings)` | Returns `settings` with each value in the shape its field takes, before binding. The default changes nothing; a backend with an `int` setting overrides it to accept the string an environment substitution produces. |
 
-### The four built-in backends
+### The five built-in backends
 
 Registered under the types a configuration names. Each field is a setting; an
 empty `String` default marks a required one, which `build` refuses as
@@ -839,6 +938,7 @@ empty `String` default marks a required one, which `build` refuses as
 | `TomDirectoryBlobStoreBackend` | `directory` | `root` (required) |
 | `TomDatabaseBlobStoreBackend` | `database` | `datasource` (required), `manifestTable`, `chunkTable`, `chunkSize`, `createSchema` |
 | `TomS3BlobStoreBackend` | `s3` | `endpoint`, `bucket`, `region`, `accessKeyId`, `secretAccessKey` (all required), `sessionToken`, `pathStyle`, `partSize`, `keyPrefix` |
+| `TomGcsBlobStoreBackend` | `gcs` | `bucket` (required), `endpoint`, `credentials` (`metadata`, the default: the workload's service account from the metadata server; `serviceAccount`: the key file `serviceAccountKeyFile`), `partSize`, `keyPrefix` |
 
 `chunkSize` and `partSize` also accept a string holding a number, through
 `normalize`.
@@ -859,8 +959,8 @@ typedef TomBlobStoreBackendFactory = TomBlobStoreBackend Function();
 The process-wide registry of named, configured blob stores, and one entry in it.
 Deliberately the same shape as `TomDataSourceInfo`: a map of named entries, each
 a `type` plus that type's settings, built once at start-up from the
-configuration and looked up by name thereafter. The four built-in backends
-(`memory`, `directory`, `database`, `s3`) are pre-registered, so a configuration
+configuration and looked up by name thereafter. The five built-in backends
+(`memory`, `directory`, `database`, `s3`, `gcs`) are pre-registered, so a configuration
 naming one of them needs no code at all.
 
 #### Constructors

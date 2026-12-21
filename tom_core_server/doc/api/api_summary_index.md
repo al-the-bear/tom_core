@@ -23,7 +23,7 @@ documented here.
 | Database Migration | [api_summary_db_migration.md](api_summary_db_migration.md) | Migration runner, versioning, rollback with down scripts, the record of the last run readiness reads, and the MariaDB and PostgreSQL migration adaptors. |
 | Endpoints | [api_summary_endpoints.md](api_summary_endpoints.md) | Service/endpoint annotations, routing, handler pipeline, error handling, and the three transports over it: HTML form bodies, redirects and WebSockets — plus the HTTP surface of file columns, idempotency keys that answer a retried request with the first one's response, and the CORS allow-list deciding which browser origins may read a response. |
 | Export | [api_summary_export.md](api_summary_export.md) | Tabular results rendered to CSV, XLSX or PDF with charts, stored for later retrieval or sent by email, and the register of stored exports with a per-owner quota and a retention purge. |
-| File Storage | [api_summary_file_storage.md](api_summary_file_storage.md) | Streaming blob storage: one put/get contract over memory, directory, database and S3 backends, and a deduplicating store with a per-owner quota in front of any of them. |
+| File Storage | [api_summary_file_storage.md](api_summary_file_storage.md) | Streaming blob storage: one put/get contract over memory, directory, database, S3 and Google Cloud Storage backends, and a deduplicating store with a per-owner quota in front of any of them. |
 | Health Check | [api_summary_healthcheck.md](api_summary_healthcheck.md) | Health analyzer and health-check service/server — process-wide or per instance, with cooperative cancellation of a timed-out analysis — and the framework readiness checks `/ready` answers with by default — or `503 shutting down` once a graceful shutdown has begun. |
 | Item Authorization | [api_summary_item_authorization.md](api_summary_item_authorization.md) | Item authorizations kept by an external authority: the port to it, a caching client for checks, accessible items and the user's sharing acts, and the row scope it feeds. |
 | Little Things | [api_summary_little_things.md](api_summary_little_things.md) | The server-side base exception `TomServerException`, the `TomLoginFailure` reason its login subclass carries — correlated with the kernel's request id — `tomErrorEnvelope`, the wire shape every error response uses, and `tomErrorResponse`, which answers it as the envelope or as an RFC 9457 problem document. |
@@ -674,10 +674,12 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | `TomDirectoryBlobStore` | class | Blob store over a local directory tree. |
 | `TomDatabaseBlobStore` | class | Blob store over a manifest and chunk table pair. |
 | `TomS3BlobStore` | class | Blob store over an S3-compatible object store. |
+| `TomGcsBlobStore` | class | Blob store over Google Cloud Storage's JSON API, authorised by an OAuth access token. |
+| `TomBucketBlobStore` | abstract class | A blob store over one bucket: `listKeys`, `checkBucket`, `bucketVersioning`. |
 | `TomVersionedBlob` | class | A stored blob with its version, as `describeVersioned` answers it; what a conditional write compares. |
 | `TomBlobStoreInfo` | class | The process-wide registry of named, configured stores. |
 | `TomBlobStoreBackend` | abstract class | One backend: its settings as fields, and the store they build. |
-| `TomMemoryBlobStoreBackend` / `TomDirectoryBlobStoreBackend` / `TomDatabaseBlobStoreBackend` / `TomS3BlobStoreBackend` | class | The four built-in backends, registered as `memory`, `directory`, `database` and `s3`. |
+| `TomMemoryBlobStoreBackend` / `TomDirectoryBlobStoreBackend` / `TomDatabaseBlobStoreBackend` / `TomS3BlobStoreBackend` / `TomGcsBlobStoreBackend` | class | The five built-in backends, registered as `memory`, `directory`, `database`, `s3` and `gcs`. |
 | `TomBlobStoreBackendFactory` | typedef | Creates a fresh backend of one type. |
 | `TomBlobManifestRow` | class | One row of the blob manifest table. |
 | `TomBlobChunkRow` | class | One chunk row's payload. |
@@ -1556,6 +1558,7 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | `TomBlobUsage` | File Storage |
 | `TomBlobUsageRow` | File Storage |
 | `TomBoolConfig` | Configuration |
+| `TomBucketBlobStore` | File Storage |
 | `TomBusInvalidationChannel` | Cache |
 | `TomBusRelay` | Messaging |
 | `tomBusRelayJobName` | Messaging |
@@ -1755,6 +1758,8 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | `TomFrameworkReadinessAnalyzer` | Health Check |
 | `TomFrameworkSchemaCheck` | Database Migration |
 | `TomFrameworkTable` | Datasources |
+| `TomGcsBlobStore` | File Storage |
+| `TomGcsBlobStoreBackend` | File Storage |
 | `TomGeneratedQuery` | Datasources |
 | `TomGracefulShutdown` | Server |
 | `TomGradedAccessControlInformation` | Authorization |

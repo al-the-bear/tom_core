@@ -38,6 +38,7 @@ import 'package:test/test.dart';
 import 'package:tom_core_server/tom_core_server.dart';
 import 'package:yaml/yaml.dart';
 
+import 'fixtures/fake_gcs.dart';
 import 'fixtures/posix_permissions.dart';
 // For the migration's guards, which read a *reflected* entity's file columns:
 // the annotations are the subject, so a real fixture entity is the fixture.
@@ -600,6 +601,18 @@ void main() {
       return _refusesEverywhere(store, traversal);
     });
 
+    test('gcs', () {
+      final store = TomGcsBlobStore(
+        bucket: 'tsm',
+        endpoint: FakeGcsBucket.endpoint,
+        accessToken: () async => 'demo-token',
+        client: MockClient(
+          (request) => fail('the key reached the network: ${request.url}'),
+        ),
+      );
+      return _refusesEverywhere(store, traversal);
+    });
+
     test('and a key that is merely too long is refused the same way', () {
       // The one clause that cannot be seen by reading the key: a prefix and a
       // key may each be valid and still join past the maximum. It shares the
@@ -687,6 +700,18 @@ void main() {
         final end = to.isEmpty ? content.length : int.parse(to) + 1;
         return http.Response.bytes(content.sublist(start, end), 206);
       });
+      await agreesWithSublist(store, 'k.bin');
+    });
+
+    test('gcs', () async {
+      final bucket = FakeGcsBucket();
+      final store = TomGcsBlobStore(
+        bucket: bucket.bucket,
+        endpoint: FakeGcsBucket.endpoint,
+        accessToken: () async => 'demo-token',
+        client: MockClient(bucket.handle),
+      );
+      await store.putBytes(key: 'k.bin', bytes: content);
       await agreesWithSublist(store, 'k.bin');
     });
 
@@ -1231,6 +1256,15 @@ void main() {
             createSchema: false,
           ),
           's3': _s3((request) async => http.Response('', 200)),
+          'gcs': () {
+            final bucket = FakeGcsBucket();
+            return TomGcsBlobStore(
+              bucket: bucket.bucket,
+              endpoint: FakeGcsBucket.endpoint,
+              accessToken: () async => 'demo-token',
+              client: MockClient(bucket.handle),
+            );
+          }(),
         };
 
         for (final entry in backends.entries) {
@@ -1246,7 +1280,7 @@ void main() {
         // than merely returned. The database and S3 backends are driven against
         // fakes that do not store, so they are covered by the db suite and the
         // round trip below instead.
-        for (final key in const ['memory', 'directory']) {
+        for (final key in const ['memory', 'directory', 'gcs']) {
           final store = backends[key]!;
           expect((await store.describe('a/abc.txt'))!.digest, abc, reason: key);
         }
@@ -3829,6 +3863,42 @@ fileStores:
       expect(store.partSize, TomS3BlobStore.minimumPartSize);
       expect(store.keyPrefix, 'tenant-7');
       expect(TomBlobStoreInfo.getBlobStoreInfo('s3archive')!.type, 's3');
+    });
+
+    test('builds a gcs store on the workload identity by default', () async {
+      await TomBlobStoreInfo.initializeBlobStores({
+        'gcsarchive': {
+          'type': 'gcs',
+          'bucket': 'archive',
+          'partSize': '524288',
+          'keyPrefix': 'tenant-7',
+        },
+      });
+      final store =
+          TomBlobStoreInfo.storeNamed('gcsarchive') as TomGcsBlobStore;
+      expect(store.bucket, 'archive');
+      expect(store.partSize, 2 * TomGcsBlobStore.chunkGranularity);
+      expect(store.keyPrefix, 'tenant-7');
+      expect(TomBlobStoreInfo.getBlobStoreInfo('gcsarchive')!.type, 'gcs');
+    });
+
+    test('a gcs store with unknown credentials is refused by name', () async {
+      await expectLater(
+        TomBlobStoreInfo.initializeBlobStores({
+          'gcsarchive': {
+            'type': 'gcs',
+            'bucket': 'archive',
+            'credentials': 'hmac',
+          },
+        }),
+        throwsA(
+          isA<TomStorageException>().having(
+            (e) => e.key,
+            'key',
+            'storage.gcs.unknown_credentials',
+          ),
+        ),
+      );
     });
 
     test('an application backend is registered with one line', () async {

@@ -17,12 +17,14 @@ Matcher _refused(String key) =>
 final Matcher _lost = _refused(TomBlobStore.preconditionFailedKey);
 
 /// Registers the suite for the backend [name], each test on a store [create]
-/// answers (empty, or holding keys of other tests only).
+/// answers (empty, or holding keys of other tests only). [skipDelete] skips
+/// the conditional delete alone (an emulator that ignores its condition).
 void blobStoreConformance(
   String name,
   Future<TomBlobStore> Function() create, {
   bool conditionalDelete = true,
   Object? skip,
+  Object? skipDelete,
 }) {
   group('$name conditional writes', () {
     late TomBlobStore store;
@@ -147,7 +149,7 @@ void blobStoreConformance(
         isNotEmpty,
         reason: 'a deleted key can be created again',
       );
-    });
+    }, skip: skipDelete);
 
     test('BSC-07: keys are validated as by every other call', () async {
       await expectLater(

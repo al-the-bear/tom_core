@@ -33,6 +33,7 @@ without the second; the second is built entirely on the first.
   - [Directory](#directory)
   - [Database](#database)
   - [S3](#s3)
+  - [Google Cloud Storage](#google-cloud-storage)
 - [Conditional Writes](#conditional-writes)
 - [Deduplication, Quota and Reclaim](#deduplication-quota-and-reclaim)
   - [One Copy per Content](#one-copy-per-content)
@@ -83,10 +84,12 @@ without the second; the second is built entirely on the first.
 | `defaultBlobManifestTable` / `defaultBlobChunkTable` | const String | The default names of those two tables — `tom_blob` and `tom_blob_chunk` |
 | `TomBlobManifestRow` / `TomBlobChunkRow` | class | The reflected row types the database backend's result mapper materialises |
 | `TomS3BlobStore` | class | Any S3-compatible object store, single-PUT or multipart |
+| `TomGcsBlobStore` | class | Google Cloud Storage over its JSON API, authorised by an OAuth access token (a workload identity) |
+| `TomBucketBlobStore` | abstract class | A store over one bucket: `listKeys`, `checkBucket`, `bucketVersioning`; S3 and GCS |
 | `TomVersionedBlob` | class | A descriptor with its version, as `describeVersioned` answers it — what a conditional write compares |
 | `TomBlobStoreInfo` | class | The configured stores, by name, with a default |
 | `TomBlobStoreBackend` | abstract class | A backend: its settings as fields, and the store they build |
-| `TomMemoryBlobStoreBackend` / `TomDirectoryBlobStoreBackend` / `TomDatabaseBlobStoreBackend` / `TomS3BlobStoreBackend` | class | The four built-in backends — `memory`, `directory`, `database`, `s3` |
+| `TomMemoryBlobStoreBackend` / `TomDirectoryBlobStoreBackend` / `TomDatabaseBlobStoreBackend` / `TomS3BlobStoreBackend` / `TomGcsBlobStoreBackend` | class | The five built-in backends — `memory`, `directory`, `database`, `s3`, `gcs` |
 | `TomBlobStoreBackendFactory` | typedef | Creates a fresh backend of one type, for `registerBackend` |
 | `TomDeduplicatingBlobStore` | class | A store in front of another that keeps one copy of each distinct content, charges each owner against a quota, and reclaims content no key names |
 | `TomBlobLedger` | abstract class | The record a deduplicating store keeps beside the bytes: its keys, their owners and the contents they name |
@@ -810,6 +813,55 @@ storage API can supply one.
 them: an object appearing between the probe and the request, and two concurrent
 deletes both reporting success.
 
+### Google Cloud Storage
+
+`TomGcsBlobStore` speaks Cloud Storage's own JSON API
+(`https://storage.googleapis.com` by default, an emulator's address in a
+test), authorised by an OAuth access token on every request: `accessToken` is
+asked before each one, so a source that caches and renews tokens (the
+metadata server's, `TomGoogleMetadataCredential.source` of
+`tom_core_cloud_credentials`, for the service account a workload runs as in
+Google Cloud) keeps the store working without a kept key. The JSON API is
+used rather than the S3-compatible XML API because it is the one that takes
+OAuth tokens for every call and that emulators implement in full.
+
+An upload smaller than `partSize` (8 MiB by default, a multiple of 256 KiB:
+`chunkGranularity`, else `storage.gcs.part_size_invalid` at construction) is
+one multipart upload carrying the metadata (`filename`, `digest`) and the
+bytes. A larger one is a resumable upload in chunks of `partSize`, its digest
+set on the object after the last chunk; a failure cancels the session, so no
+half-written object is left (an opening that answers no session address is
+`storage.gcs.no_upload_session`). Reads by range send `Range`; a copy is
+`copyTo`, keeping the metadata; `deletePrefix` lists and deletes one object at
+a time.
+
+**Shared state: conditional writes and start-up checks.** The version is the
+object's generation. `putIfMatch` uploads with `ifGenerationMatch=<version>`,
+`putIfAbsent` with `ifGenerationMatch=0`, and `deleteIfMatch` deletes with
+`ifGenerationMatch`; Cloud Storage's `412` is `storage.precondition_failed`.
+`getVersioned` reads the generation, then the media of exactly that
+generation, and reads again when a write came between the two
+(`storage.gcs.unstable_read` after five tries). `checkBucket` lists one
+object, so it needs no more than the object roles: `404` is
+`storage.gcs.no_such_bucket`, `401`/`403` `storage.gcs.access_denied`.
+`bucketVersioning` reads the bucket's resource (`Enabled`, or `null` when
+versioning is off), which needs `storage.buckets.get`. Every other failure is
+`storage.gcs.request_failed` with the status. The backend's `credentials`
+is `metadata` (the default) or `serviceAccount`; anything else is
+`storage.gcs.unknown_credentials` at start-up.
+
+`TomS3BlobStore` and `TomGcsBlobStore` are both a `TomBucketBlobStore`: a
+server that keeps its data in "a bucket" is written once against `bucket`,
+`listKeys`, `checkBucket` and `bucketVersioning`, and recognises a missing
+bucket or refused credentials on either with
+`TomBucketBlobStore.isNoSuchBucket` / `isAccessDenied`.
+
+`test/gcs_blob_store_test.dart` and the conformance suite run it against an
+in-process fake of the JSON API; `test/gcs_emulator_test.dart` runs the same
+suite against fake-gcs-server in a container (`tool/run_gcs_tests.sh`), whose
+delete ignores `ifGenerationMatch`, so that one case is checked against the
+fake only.
+
 ## Conditional Writes
 
 Several nodes keeping one small shared document — an index, a manifest, a
@@ -840,13 +892,14 @@ with `putIfMatch`, and a `deleteIfMatch` of one, are refused the same way.
 | Directory | 128 random bits in the sidecar, fresh on every write (a file without one: its size and modification time) | the bytes staged under a name of the write's own; the check, the rename into place and the sidecar under the key's lock file, created exclusively, so processes and isolates exclude each other |
 | Database | the manifest's `upload_id`, fresh on every write | chunks staged under the new upload id; committed by `UPDATE … WHERE storage_key = ? AND upload_id = ?`, or an `INSERT` a present key refuses; a loser's chunks removed |
 | S3 | the `ETag` | `If-Match` / `If-None-Match: *` on one `PUT`; `412`, and `409 ConditionalRequestConflict` while another conditional write is in flight, are the lost race |
+| Google Cloud Storage | the generation | `ifGenerationMatch` on the upload or the delete (`0`: none yet); `412` is the lost race |
 
 `supportsConditionalWrites` says whether a backend offers the calls and
 `supportsConditionalDelete` whether it offers `deleteIfMatch`; a call a
 backend cannot make answers `storage.conditional_unsupported`
-(`TomBlobStore.conditionalUnsupportedKey`). Memory, directory and database
-offer both. S3 offers conditional writes; its `delete` stays unconditional
-and `deleteIfMatch` is refused. The deduplicating store, whose keys are a
+(`TomBlobStore.conditionalUnsupportedKey`). Memory, directory, database and
+Google Cloud Storage offer both. S3 offers conditional writes; its
+`delete` stays unconditional and `deleteIfMatch` is refused. The deduplicating store, whose keys are a
 ledger over shared content, offers neither, and neither does a backend an
 application writes until it implements `doDescribeVersioned`,
 `doGetVersioned`, `doPutConditional` (and `doDeleteIfMatch`).
@@ -1183,6 +1236,13 @@ archive:
   region: eu-central-1
   accessKeyId: ...
   secretAccessKey: ...
+
+exports:
+  type: gcs
+  bucket: myapp-exports
+  # metadata (default): the workload's service account, no key kept;
+  # serviceAccount: a JSON key file named by serviceAccountKeyFile.
+  credentials: metadata
 ```
 
 ```dart
@@ -1726,11 +1786,12 @@ results the same way.
 - **`TomBlobStore` / `TomStoredBlob` / `TomStorageException`** — the contract,
   its descriptor, and the module's error.
 - **`TomMemoryBlobStore` / `TomDirectoryBlobStore` / `TomDatabaseBlobStore` /
-  `TomS3BlobStore`** — the four shipped backends.
+  `TomS3BlobStore` / `TomGcsBlobStore`** — the five shipped backends, the
+  last two `TomBucketBlobStore`s.
 - **`TomAwsV4Signer` / `TomAwsCredentials`** — SigV4 signing for the S3
   backend, from `tom_core_cloud_credentials`.
 - **`TomBlobStoreInfo` / `TomBlobStoreBackend`** — the configured registry, and
-  the backend classes whose fields are a store's settings; the four built-ins
+  the backend classes whose fields are a store's settings; the five built-ins
   and an application's own, registered through a `TomBlobStoreBackendFactory`.
 - **`blobManifestTable` / `blobChunkTable`** — the database backend's two table
   descriptors, from which its DDL and its statements are derived.
@@ -1798,16 +1859,16 @@ results the same way.
 
 | Dependency | Kind | Imported by | For |
 | ---------- | ---- | ----------- | --- |
-| `dart:async` | dart | `blob_store.dart`, `blob_store_backends.dart`, `database_blob_store.dart`, `deduplicating_blob_store.dart`, `directory_blob_store.dart`, `s3_blob_store.dart` | `Future`, `FutureOr`, `Stream`, `runZoned` for `runAs` |
-| `dart:convert` | dart | `blob_store.dart`, `database_blob_store.dart`, `directory_blob_store.dart`, `s3_blob_store.dart` | `base64`, `jsonDecode`, `jsonEncode`, `utf8` |
+| `dart:async` | dart | 7 of 13 files | `Future`, `FutureOr`, `Stream`, `runZoned` for `runAs` |
+| `dart:convert` | dart | `blob_store.dart`, `database_blob_store.dart`, `directory_blob_store.dart`, `gcs_blob_store.dart`, `s3_blob_store.dart` | `base64`, `jsonDecode`, `jsonEncode`, `utf8` |
 | `dart:io` | dart | `blob_store_backends.dart`, `directory_blob_store.dart` | `File` / `Directory` for the directory backend |
-| `dart:math` | dart | `directory_blob_store.dart` | `Random.secure`, for the directory backend's versions |
-| `dart:typed_data` | dart | `blob_store.dart`, `database_blob_store.dart`, `directory_blob_store.dart`, `s3_blob_store.dart` | `Uint8List` |
+| `dart:math` | dart | `directory_blob_store.dart`, `gcs_blob_store.dart` | `Random.secure`, for the directory backend's versions and the GCS backend's multipart boundaries |
+| `dart:typed_data` | dart | `blob_store.dart`, `database_blob_store.dart`, `directory_blob_store.dart`, `gcs_blob_store.dart`, `s3_blob_store.dart` | `Uint8List` |
 | `crypto` | package | `blob_store.dart`, `s3_blob_store.dart` | the chunked SHA-256 behind `TomBlobDigest`; the SHA-256 of a signed S3 body; the MD5 S3 requires on a `DeleteObjects` body |
-| `http` | package | `s3_blob_store.dart` | the S3 backend's transport (injectable, so it is mockable) |
+| `http` | package | `gcs_blob_store.dart`, `s3_blob_store.dart` | the S3 and GCS backends' transport (injectable, so it is mockable) |
 | `path` | package | `directory_blob_store.dart` | key-to-path joining in the directory backend |
-| `tom_core_cloud_credentials` | package | `blob_store_backends.dart`, `s3_blob_store.dart` | `TomAwsV4Signer` and `TomAwsCredentials`, which sign every S3 request |
-| `tom_core_kernel` | package | 8 of 11 files | `TomServerException` by way of `TomStorageException`, `tomLog`, and the `TomAuthState` grades the C-4 gate reads; `@tomReflector` and `tomReflectionInfo`, through which a backend's settings are checked against its fields and bound onto them; `TomResilientClient`, the S3 store's default client; `TomPrincipal`, the default owner of a deduplicating store's write; `TomJobDefinition` and `TomCommand` for the reclaim job; `tomNow` / `tomSystemNow`, the clocks its time reads go through |
+| `tom_core_cloud_credentials` | package | `blob_store_backends.dart`, `s3_blob_store.dart` | `TomAwsV4Signer` and `TomAwsCredentials`, which sign every S3 request; `TomGoogleMetadataCredential` and `TomGoogleServiceAccountCredential`, the GCS backend's token sources |
+| `tom_core_kernel` | package | 9 of 13 files | `TomServerException` by way of `TomStorageException`, `tomLog`, and the `TomAuthState` grades the C-4 gate reads; `@tomReflector` and `tomReflectionInfo`, through which a backend's settings are checked against its fields and bound onto them; `TomResilientClient`, the S3 store's default client; `TomPrincipal`, the default owner of a deduplicating store's write; `TomJobDefinition` and `TomCommand` for the reclaim job; `tomNow` / `tomSystemNow`, the clocks its time reads go through |
 | `uuid` | package | `database_blob_store.dart`, `deduplicating_blob_store.dart` | key generation, the database backend's upload ids, and a deduplicating store's staging and content keys |
 | [datasources](datasources.md) | module | `blob_ledger_sql.dart`, `database_blob_sql.dart`, `database_blob_store.dart` | `TomDataSource` for the database backend and the SQL ledger; `TomFrameworkTable` and `sqlInstant` for their tables |
 | [little_things](little_things.md) | module | `blob_store.dart` | `TomServerException` |

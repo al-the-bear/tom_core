@@ -1,7 +1,8 @@
 /// The conditional-write conformance suite on every backend that runs
 /// without a database: memory, a directory (one store, and two stores sharing
-/// a root), and S3 against a fake object store that keeps ETags and honours
-/// `If-Match` / `If-None-Match`. The database backend runs it in
+/// a root), S3 against a fake object store that keeps ETags and honours
+/// `If-Match` / `If-None-Match`, and Google Cloud Storage against a fake of
+/// its JSON API that keeps generations and honours `ifGenerationMatch`. The database backend runs it in
 /// `blob_store_conformance_db_test.dart`. A backend without conditional
 /// writes refuses every conditional call with
 /// `storage.conditional_unsupported`.
@@ -18,6 +19,7 @@ import 'package:test/test.dart';
 import 'package:tom_core_server/tom_core_server.dart';
 
 import 'fixtures/blob_store_conformance.dart';
+import 'fixtures/fake_gcs.dart';
 
 /// A fake S3 bucket: objects with their ETag, media type and metadata.
 class _FakeBucket {
@@ -97,6 +99,16 @@ void main() {
       client: MockClient(bucket.handle),
     );
   }, conditionalDelete: false);
+
+  blobStoreConformance('gcs', () async {
+    final bucket = FakeGcsBucket();
+    return TomGcsBlobStore(
+      bucket: bucket.bucket,
+      endpoint: FakeGcsBucket.endpoint,
+      accessToken: () async => 'demo-token',
+      client: MockClient(bucket.handle),
+    );
+  });
 
   group('directory, two stores sharing a root', () {
     test('BSC-D1: writers through two stores: exactly one wins', () async {

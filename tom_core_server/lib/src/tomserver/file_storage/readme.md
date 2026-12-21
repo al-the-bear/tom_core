@@ -30,8 +30,8 @@ backend on every method, because one key must not be able to reach another.
 
 ### Conditional writes
 
-Every backend that `supportsConditionalWrites` — memory, directory, database
-and S3 — offers a compare-and-swap through the contract: `describeVersioned`
+Every backend that `supportsConditionalWrites` — memory, directory, database,
+S3 and Google Cloud Storage — offers a compare-and-swap through the contract: `describeVersioned`
 and `getVersioned` answer a key with its version (`TomVersionedBlob`),
 `putIfAbsent` writes only if the key holds nothing, `putIfMatch` only if it
 still holds the version read, and `deleteIfMatch` deletes only then (not on
@@ -42,7 +42,7 @@ answers `storage.conditional_unsupported`. **Meant for small objects** — an
 index, a manifest, a setting — written and read whole; a large blob is written
 with `put`. The versions: memory a counter, directory a random version in the
 sidecar under a per-key lock file, database the manifest's `upload_id`, S3 the
-`ETag`.
+`ETag`, Google Cloud Storage the object's generation.
 
 ### The backends
 
@@ -52,6 +52,8 @@ sidecar under a per-key lock file, database the manifest's `upload_id`, S3 the
 | `TomDirectoryBlobStore` | A directory tree. Writes to a `.partial` sibling and renames, so a reader never meets a half-written blob. |
 | `TomDatabaseBlobStore` | The bytes in the database itself, as a manifest row plus chunk rows — `blobManifestTable` and `blobChunkTable` declare the two tables, `blobManifestTableDdl` and `blobChunkTableDdl` render them. No new infrastructure: no bucket, no shared mount, no extra credential. Both are system tables; the manifest records each blob's tenant, and `keysOfTenant` lists one tenant's blobs. |
 | `TomS3BlobStore` | S3 and anything speaking its API. `TomAwsV4Signer` and `TomAwsCredentials`, from `tom_core_cloud_credentials` (re-exported here), sign the requests, so the store needs no AWS SDK. Its default client is the kernel's `TomResilientClient`, so every request runs under the object store's timeout, retry, circuit-breaker and bulkhead policies (the server's `httpClient` key). |
+| `TomGcsBlobStore` | Google Cloud Storage through its JSON API, authorised by an OAuth access token asked before every request — the workload's own service account from the metadata server (`TomGoogleMetadataCredential` of `tom_core_cloud_credentials`), so no key is kept. Conditional writes and deletes on the object's generation (`ifGenerationMatch`). |
+| `TomBucketBlobStore` | What S3 and GCS share: `bucket`, `listKeys`, `checkBucket`, `bucketVersioning`, and `isNoSuchBucket` / `isAccessDenied` over either's errors. |
 
 ### Deduplication, quota and reclaim
 
@@ -69,7 +71,7 @@ module's `TomBlobOrphanSweep`, which walks this ledger.
 | Type | What it is |
 | ---- | ---------- |
 | `TomBlobStoreInfo` | The process-wide registry of named, configured stores — the same shape `TomDataSourceInfo` has, so an application that can configure a data source can configure a file store. |
-| `TomBlobStoreBackend` | A backend: its settings declared as fields, and the store they build. A settings key that names no field of the backend is refused at start-up (`storage.registry.unknown_setting`), naming the store and the key. The four built-ins are `TomMemoryBlobStoreBackend`, `TomDirectoryBlobStoreBackend`, `TomDatabaseBlobStoreBackend` and `TomS3BlobStoreBackend`; a deployment's own registers a `TomBlobStoreBackendFactory`, which can capture what is not a setting — a configured HTTP client — and pass it to the constructor. |
+| `TomBlobStoreBackend` | A backend: its settings declared as fields, and the store they build. A settings key that names no field of the backend is refused at start-up (`storage.registry.unknown_setting`), naming the store and the key. The five built-ins are `TomMemoryBlobStoreBackend`, `TomDirectoryBlobStoreBackend`, `TomDatabaseBlobStoreBackend`, `TomS3BlobStoreBackend` and `TomGcsBlobStoreBackend` (`gcs`); a deployment's own registers a `TomBlobStoreBackendFactory`, which can capture what is not a setting — a configured HTTP client — and pass it to the constructor. |
 
 ## Quick start
 

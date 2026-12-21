@@ -119,6 +119,7 @@ class TomBlobStoreInfo {
     'directory': TomDirectoryBlobStoreBackend.new,
     'database': TomDatabaseBlobStoreBackend.new,
     's3': TomS3BlobStoreBackend.new,
+    'gcs': TomGcsBlobStoreBackend.new,
   };
 
   /// The [settings] keys this registry reads itself, and so does not pass on.
