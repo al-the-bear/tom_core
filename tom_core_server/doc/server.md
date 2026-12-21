@@ -53,7 +53,7 @@ authenticates a calling service; see
 ## Overview
 
 | Symbol | Kind | Purpose |
-| ------ | ---- | ------- |
+| --- | --- | --- |
 | `TomServer` | class | Composes the pipeline and binds the socket |
 | `TomGracefulShutdown` | class | What the server does between SIGTERM and exiting: readiness off, new requests refused, work in flight finished, leases released, pools closed |
 | `tomProbePaths` | const Set<String> | `health` and `ready`, the paths a draining server keeps answering |
@@ -321,7 +321,7 @@ Every request gets two correlation ids before any other part of the pipeline
 sees it, from `tomRequestContextMiddleware`:
 
 | Id | Where it comes from | Where it goes |
-| -- | ------------------- | ------------- |
+| --- | --- | --- |
 | `TomRequestId` (kernel) | `TomRequestIdPolicy`: a trusted proxy's request-id header, else the trace id — see [Request ids](#request-ids) | The request zone; the request-id response header (`tomRequestIdHeader` by default); the `request_id` field of every structured log line; a `TomServerException`'s `requestUuid`; the audit trail's `requestId` |
 | W3C trace context (`TomTraceContext`, kernel) | The request's `traceparent` header, continued with a child span of this server's own — the server span's, with a tracer installed — its `tracestate` carried on; a new trace when the header is missing or does not parse | The request zone; the `traceparent` response header (the server span); the `trace_id` and `span_id` fields of every structured log line |
 
@@ -377,7 +377,7 @@ requestIds:
 ```
 
 | Key | Default | Effect |
-| --- | ------- | ------ |
+| --- | --- | --- |
 | `header` | `X-Request-Id` | The request-id header: echoed on every response, believed from a trusted proxy. Letters, digits and `-` |
 | `trustedProxies` | none | The IP addresses whose request-id header is believed |
 
@@ -402,7 +402,7 @@ socket message a handler reads through `TomWebSocketConnection.serve` (see
 `logFormat` decides how every log line is written:
 
 | Value | Output |
-| ----- | ------ |
+| --- | --- |
 | `text` (default) | One human-readable line per entry — the default console output stays installed |
 | `json` | One JSON object per line (kernel `TomJsonLogOutput`): `timestamp`, `level`, `message`, `logger`, `isolate`, then the context fields `trace_id`, `span_id`, `request_id` and `tenant` where the zone has them |
 
@@ -420,7 +420,8 @@ business.
 
 `start()` applies the setting through `TomServer.applyLogFormat`, which replaces
 only the default console output: an application that installed an output of its
-own keeps it. An unrecognised value is logged as an error and changes nothing.
+own keeps it. An unrecognised value throws a `TomConfigurationException` keyed
+`configuration.log_format.unknown`, which stops the start.
 A boot step that logs before the server starts can call
 `TomServer.applyLogFormat(configuration.logFormat)` itself, earlier.
 
@@ -470,7 +471,7 @@ cannot say what happened. `(null, null)` is the answer to five different
 requests:
 
 | Outcome | The request |
-| ------- | ----------- |
+| --- | --- |
 | `noCredentials` | Sent no `Authorization` header. An ordinary anonymous caller. |
 | `unsupportedScheme` | Sent a scheme other than `Bearer`, or a header with no scheme at all. |
 | `unreadableToken` | Sent a bearer token `verifyBearerToken` refused — a wrong signature, a key this deployment cannot check against, a body that would not decode, or an empty one. |
@@ -517,7 +518,7 @@ credential on every call. `TomEndpointCredentials` names the paths whose header
 belongs to the endpoint instead:
 
 | Member | Effect |
-| ------ | ------ |
+| --- | --- |
 | `claim(String pathPrefix)` | Claims every path that starts with `pathPrefix` |
 | `release(String pathPrefix)` | Withdraws the claim |
 | `claims(Request request)` | Whether the request's path is claimed |
@@ -568,7 +569,7 @@ request is answered by the middleware itself, with a small JSON body
 `{"error": <key>, "message": <message>}` and `Content-Type: application/json`:
 
 | Status | Key | When |
-| ------ | --- | ---- |
+| --- | --- | --- |
 | `403` | `tenancy.resolution.conflict` | The host or a header names another tenant than the token — a token is not a pass to another tenant |
 | `404` | `tenancy.tenant.unknown` | The request names a tenant the deployment does not have |
 | `400` | `tenancy.id.invalid` | The request names something that is not a tenant id |
@@ -586,7 +587,7 @@ when its key is present in the server configuration, right after the
 setting it belongs to, before anything of that setting is applied.
 
 | Key | Applied by | Without it |
-| --- | ---------- | ---------- |
+| --- | --- | --- |
 | `securityHeaders` | `TomSecurityHeaders.configure` | The security headers are sent with their defaults |
 | `cors` | `TomCors.configure` (endpoints) | No cross-origin page may read a response |
 | `sessionCookie` | `TomSessionCookie.configure` (authentication) | No request is authenticated by a cookie |
@@ -601,7 +602,7 @@ starting a server.
 Every response carries these headers unless it sets its own:
 
 | Header | Default | Why |
-| ------ | ------- | --- |
+| --- | --- | --- |
 | `Strict-Transport-Security` | `max-age=31536000; includeSubDomains`, on HTTPS requests only | keeps a browser from reaching the host over plain HTTP again |
 | `Content-Security-Policy` | `default-src 'none'; frame-ancestors 'none'` | an API answers data, not documents: nothing it returns may load, run or be framed |
 | `X-Content-Type-Options` | `nosniff` | a browser takes the declared media type, never a guessed one |
@@ -793,7 +794,7 @@ pool usage, cache lookups and rate-limit refusals into the same process
 registry, `TomMetrics.registry`. What reads them is configuration:
 
 | Key | Default | Effect |
-| --- | ------- | ------ |
+| --- | --- | --- |
 | `metricsEndpoint` | `false` | Answer Prometheus scrapes, ahead of authentication |
 | `metricsPath` | `/metrics` | The path scrapes are answered at |
 | `metricsToken` | empty | The bearer token a scrape must present; empty leaves the endpoint open |
@@ -822,7 +823,7 @@ exports what is left before the process ends. A tracer the application
 installed itself is kept, and `tracer` stays `null`.
 
 | Key | Default | Effect |
-| --- | ------- | ------ |
+| --- | --- | --- |
 | `tracing` | `false` | Record spans and export them to `otlpEndpoint`; refused without one |
 | `tracingSamplePercent` | `100` | The percentage of new traces recorded |
 
@@ -935,7 +936,7 @@ lease they hold, the listener is force-closed, and the pools are closed.
 ### Configuration
 
 | Key | Default | Effect |
-| --- | ------- | ------ |
+| --- | --- | --- |
 | `shutdownGracePeriodSeconds` | `20` | How long the requests in flight and the running scheduled work get to finish once the listener is closed. Environment name `SHUTDOWN_GRACE_PERIOD_SECONDS` |
 | `shutdownReadinessDelaySeconds` | `0` | How long requests are still accepted after `/ready` turned to `503`. Environment name `SHUTDOWN_READINESS_DELAY_SECONDS` |
 | `exitOnShutdownSignal` | `true` | Whether a SIGTERM or SIGINT ends the process once the shutdown and every cleanup phase after it have run. Environment name `EXIT_ON_SHUTDOWN_SIGNAL` |
@@ -1283,7 +1284,7 @@ and an application that needs one builds it today rather than waiting:
 ## Dependencies
 
 | Dependency | Kind | Imported by | For |
-| ---------- | ---- | ----------- | --- |
+| --- | --- | --- | --- |
 | `dart:async` | dart | `graceful_shutdown.dart`, `mutual_tls.dart`, `object_clock_setting_store.dart`, `server.dart`, `server_clock.dart` | `Future`, `FutureOr`, `unawaited` (also the clock object's background read), `runZonedGuarded` (the mutual-TLS listener's asynchronous errors), and the `Completer` and `TimeoutException` the shutdown waits with |
 | `dart:convert` | dart | `mutual_tls.dart`, `object_clock_setting_store.dart`, `server.dart` | `json`, `jsonEncode`, `utf8`, `base64` (a PEM certificate's body); the clock object's JSON |
 | `dart:io` | dart | `graceful_shutdown.dart`, `mutual_tls.dart`, `request_ids.dart`, `server.dart` | `HttpServer` (and `HttpServer.bindSecure`, asking for a client certificate), `HttpRequest`, `InternetAddress` (also a trusted proxy's address), `SecurityContext`, `X509Certificate`, `HttpClient`, `ProcessSignal` (SIGTERM, SIGINT), `HttpHeaders`, `HttpConnectionInfo` (the peer a request-id header came from, and the connection `TomTlsConnectionInfo` stands in for) |

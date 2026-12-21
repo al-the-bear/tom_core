@@ -124,6 +124,11 @@ const int _defaultPort = 8080;
 /// value the merge just resolved.
 @tomReflector
 class AppServerConfiguration extends TomBaseServerConfiguration {
+  /// The `app` section of the configuration resources, which the server's
+  /// endpoints read through `TomConfig` (`app.title`).
+  @override
+  Iterable<String> get configurationSections => const ['app'];
+
   /// Builds the configuration from the process [args].
   AppServerConfiguration(super.args) {
     if (appId.isEmpty) appId = 'app';

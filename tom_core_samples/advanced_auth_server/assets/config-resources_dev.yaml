@@ -9,3 +9,9 @@ cors:
   allowedOrigins:
     - "http://localhost:*"
     - "http://127.0.0.1:*"
+# A development key-encryption key, published here: never in a deployment.
+fieldEncryption:
+  datasource: auth_db
+  keys:
+    - id: kek-1
+      key: "${FIELD_KEK:ZGV2LW9ubHkgZmllbGQga2V5LCBuZXZlciBkZXBsb3k=}"

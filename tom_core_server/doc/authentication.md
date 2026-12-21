@@ -3012,7 +3012,7 @@ What the store guarantees:
 
 | Guarantee | How |
 | --- | --- |
-| Neither token is readable in the row | The whole grant is JSON, encrypted through `TomJwtConfiguration.encrypt` into `token_data` |
+| Neither token is readable in the row | The whole grant is JSON in `token_data`, a `@TomEncrypted` column: AES-256-GCM under the field keyring's active data key |
 | An operator can still triage | `token_scope`, `obtained_at`, `expires_at` sit beside it in the clear; none of them is authoritative |
 | One grant per identity in a tenant | `UNIQUE KEY (tenant_id, issuer, subject)` — a second row would make which credential is presented depend on row order |
 | A credential never outlives its link | `TomExternalIdentityStore.unlink` revokes at the provider, then deletes the grant *before* the link |
@@ -4503,9 +4503,14 @@ is load-bearing — see [Enrolment](#enrolment).
 The two shipped stores. The first keeps enrolments in a map (plus `clear()`) for
 tests and single-process development; the second persists them as
 `TomUserTwoFactorEnrolment` rows through
-`TomUserTwoFactorEnrolmentRepository`, encrypting `secretData` at rest with the
-JWT configuration's RSA key and degrading an undecryptable row to an empty
-secret rather than failing the login. The entity declares its `principalId` the
+`TomUserTwoFactorEnrolmentRepository`. The secret map is JSON in
+`secretDataJson`, a `@TomEncrypted` column, so it is stored as AES-256-GCM
+ciphertext under the field keyring's active data key (`TomFieldEncryption`, the
+`fieldEncryption` configuration key — see
+[object_persistence.md](object_persistence.md)), rotated and re-encrypted with
+every other encrypted column; the store needs a keyring installed. A stored
+value that is not the JSON of a map reads as an empty secret, so that factor
+cannot answer a challenge while the user's others still can. The entity declares its `principalId` the
 row's data subject (`@TomDataSubject`, so erasing the principal deletes their
 enrolments) and its `hint` personal data (`@TomPersonal`, sealed for the
 principal in the audit trail); registering the repository with `TomPrivacy`

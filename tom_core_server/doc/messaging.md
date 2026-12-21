@@ -120,7 +120,7 @@ and hands each to the outbox. This module does not know that layer exists.
 ## Overview
 
 | Type | Kind | Purpose |
-| ---- | ---- | ------- |
+| --- | --- | --- |
 | `TomMessage` | class | One composed message: sender, recipients, subject, bodies, attachments |
 | `TomRecipient` / `TomRecipientKind` | class / enum | One addressee; primary, copied or blind-copied |
 | `TomMessageBody` / `TomAttachment` | classes | A typed body part; a named binary part, optionally inline |
@@ -235,7 +235,7 @@ composed the value is the one on the stack. None of them is a delivery failure,
 and none ever reaches the outbox.
 
 | Key | Raised when |
-| --- | ----------- |
+| --- | --- |
 | `messaging.message.unaddressed` | A `TomMessage` is built with an empty `recipients` list. Carries `messageId` |
 | `messaging.recipient.empty` | A `TomRecipient` address is empty or only whitespace |
 | `messaging.attachment.unnamed` | A `TomAttachment` file name is empty or only whitespace |
@@ -359,7 +359,7 @@ leaves suppressed recipients out: see
 Three, because "no mail server" means three different things:
 
 | Transport | Outcome | For |
-| --------- | ------- | --- |
+| --- | --- | --- |
 | `TomMemoryMessageTransport` | `delivered` | Tests. Captures `sent` and `receipts`; `failNext` (consumed on use) and `failAlways` inject classified failures |
 | `TomNoOpMessageTransport` | `discarded` | Local runs and CI. Accepts everything, sends nothing |
 | `TomFileMessageTransport` | `delivered` | Local development where you want to *read* the result: writes `<stamp>_<id>.eml` |
@@ -379,7 +379,7 @@ reply codes the protocol already defines.
 
 The conversation, in order:
 
-```
+```text
   220 greeting  →  EHLO (falling back to HELO)
   →  STARTTLS + re-greet, when configured
   →  AUTH PLAIN or LOGIN, when credentials are configured
@@ -431,7 +431,7 @@ as the outbox reads it: a permanent one is discarded, a transient one is
 retried.
 
 | Key | Classification | Raised when |
-| --- | -------------- | ----------- |
+| --- | --- | --- |
 | `messaging.smtp.no_host` | — | `TomSmtpSettings` is built with an empty host |
 | `messaging.smtp.no_password` | — | A `username` is configured without a password, or with an empty one |
 | `messaging.smtp.no_sender` | permanent | The message has no `from` and the settings have no `defaultFrom` (`smtpFromAddress`) |
@@ -503,7 +503,7 @@ separate ways. `TomSmsSegmentation.of(text)` computes the right one:
 | Rule | Effect |
 | --- | --- |
 | one character outside GSM 03.38 moves the **whole message** to UCS-2 | capacity drops from 160 to 70 |
-| ten GSM characters — `^ { } \ [ ~ ] |`, form feed and `€` — live in an escape table | they cost **two** units each |
+| ten GSM characters — `^ { } \ [ ~ ] | `, form feed and `€` — live in an escape table | they cost **two** units each |
 | a message that does not fit one part spends seven bits per part on a concatenation header | capacity drops to 153 (GSM) or 67 (UCS-2) *per part* |
 
 The third rule is the counter-intuitive one: the 161st character does not add
@@ -625,7 +625,7 @@ when `smsEndpoint` does not parse — so they fail at startup. The rest are
 `TomDeliveryException`s from `send`.
 
 | Key | Classification | Raised when |
-| --- | -------------- | ----------- |
+| --- | --- | --- |
 | `messaging.sms.bad_endpoint` | — | The endpoint is not an `http` or `https` URL, or `smsEndpoint` is not a URL at all |
 | `messaging.sms.incomplete_credential` | — | `authScheme` is `basic` and either `apiKey` or `apiSecret` is missing |
 | `messaging.sms.no_text` | permanent | The message has no text body, or an empty one |
@@ -720,7 +720,7 @@ and the receipt is logged.
 #### Failure keys
 
 | Key | Classification | Raised when |
-| --- | -------------- | ----------- |
+| --- | --- | --- |
 | `messaging.webhook.not_one_endpoint` | permanent | The message names more or fewer than one recipient |
 | `messaging.webhook.bad_endpoint` | permanent | The address is not an `http` or `https` URL |
 | `messaging.webhook.rejected` | permanent | The endpoint answered a non-`2xx` status that a retry cannot change |
@@ -784,7 +784,7 @@ which delivers to iOS devices too — or registers a second transport under a
 channel of its own naming, `TomMessageChannel('push-apns')`.
 
 | Protocol | Request | Reads |
-| -------- | ------- | ----- |
+| --- | --- | --- |
 | `TomFcmPushProtocol` | `POST /v1/projects/<projectId>/messages:send`, body `{"message": {"token", "notification": {"title", "body"}, "data"}}` | the `errorCode` of the `FcmError` entry in `error.details`, else `error.status`; the message `name` as the remote id |
 | `TomApnsPushProtocol` | `POST /3/device/<token>` over HTTP/2, headers `apns-topic`, `apns-push-type`, `apns-priority`, body `{"aps": {"alert": {"title", "body"}}}` with the data keys beside `aps` | the body's `reason`; the `apns-id` header as the remote id |
 | `TomFieldMappedPushProtocol` | `endpoint` (a `{token}` in it is replaced by the token), dotted `tokenField` / `titleField` / `bodyField` / `dataField`, constant `extraFields` | `statusPath` / `acceptedStatuses`, `remoteIdPath`, `errorCodePath`, `errorMessagePath`, and three code sets |
@@ -861,7 +861,7 @@ so they fail at startup. The rest are `TomDeliveryException`s from `send` or
 from minting a token during it.
 
 | Key | Classification | Raised when |
-| --- | -------------- | ----------- |
+| --- | --- | --- |
 | `messaging.push.bad_key` | — | The private key handed to `TomApnsProviderToken` or `TomFcmServiceAccountCredential` is not a PEM key of the expected type |
 | `messaging.push.bad_service_account` | — | `TomFcmServiceAccountCredential.fromJson` is given text that is not JSON with `client_email` and `private_key` |
 | `messaging.push.no_body` | permanent | The message has no text body, or an empty one |
@@ -885,7 +885,7 @@ can be `TomDeliveryOutcome.delivered` and `TomDeliveryState.failed`: accepted
 for delivery, and then not delivered.
 
 | State | Meaning | What it is worth doing about |
-| ----- | ------- | ---------------------------- |
+| --- | --- | --- |
 | `delivered` | The carrier reached the recipient | — |
 | `failed` | It did not, and will not try again | Stop using the address — the [suppression list](#acting-on-a-failure-the-suppression-list) does |
 | `expired` | The carrier gave up after its own retry window | Worth re-sending later |
@@ -899,7 +899,7 @@ being read as success.
 ### Three pieces, and why they are separate
 
 | Piece | What it does | Why it is not part of the next |
-| ----- | ------------ | ------------------------------ |
+| --- | --- | --- |
 | `TomDeliveryReportProtocol` | Maps a carrier's callback to reports | The wire shape is a vendor's; the correlation is not |
 | `TomDeliveryReportStore` | Remembers which message a `remoteId` belongs to | Durable and addressed by id; a protocol is pure |
 | `TomDeliveryReportService` | Receives the callback over HTTP | Needs the endpoints pipeline; the other two do not |
@@ -986,7 +986,7 @@ each against the sample callbacks the carriers document. Another carrier is the
 same constructor with its own field names and codes.
 
 | Preset | Reads | Recipient | Event time |
-| ------ | ----- | --------- | ---------- |
+| --- | --- | --- | --- |
 | `twilio()` | The status callback form: `MessageSid`, `MessageStatus`, `ErrorCode` | `To` | None in the callback: the report is stamped on arrival |
 | `vonage()` | The SMS delivery receipt, as a `GET` query or a JSON post: `messageId`, `status`, `err-code` | `msisdn` | `message-timestamp`, which has no zone and is read as UTC |
 
@@ -998,7 +998,7 @@ code on a failure means — `unknown` for both presets, so a code nobody has
 classified suppresses nothing.
 
 | Preset | `failed` (suppresses) | `expired` (worth a later attempt) | Unknown |
-| ------ | --------------------- | --------------------------------- | ------- |
+| --- | --- | --- | --- |
 | `twilio()` | 30005 unknown handset, 30006 landline or unreachable carrier | 30001 queue overflow, 30003 unreachable handset, 30008 unknown error | 30002, 30007 and every unlisted code |
 | `vonage()` | 3 absent subscriber (permanent), 4 call barred, 9 illegal number, 11 unroutable, 12 destination unreachable, 14 blocked by carrier | 2 absent subscriber (temporary), 7 handset busy, 8 network error | Every other code |
 
@@ -1014,7 +1014,7 @@ what a report changes. Install one on the endpoint and give the same list to the
 router that sends:
 
 | Step | Who | What |
-| ---- | --- | ---- |
+| --- | --- | --- |
 | A `failed` report is recorded | `TomDeliveryReportEndpoint` | Suppresses its address (`applyReport`) |
 | A message is sent | `TomMessageRouter.send` | Leaves suppressed recipients out before the transport is called |
 | Every recipient is suppressed | the router | Calls no transport; the receipt is `TomDeliveryOutcome.suppressed`, final, with the recipients in `rejectedRecipients` |
@@ -1052,7 +1052,7 @@ every real report. The route is `@TomPublicAccess` and carries its own gate: the
 request comes from the carrier. Three ship:
 
 | Verifier | For | What it checks |
-| -------- | --- | -------------- |
+| --- | --- | --- |
 | `TomSharedSecretCallbackVerifier` | A carrier, or a gateway in front of one, that can add a header to its callback | A shared secret in a header |
 | `TomTwilioCallbackVerifier` | Twilio status callbacks | `X-Twilio-Signature`, computed under the account's auth token |
 | `TomVonageCallbackVerifier` | Vonage (SMS API) delivery receipts | The `sig` parameter, computed under the account's signature secret, and the receipt's age |
@@ -1171,7 +1171,7 @@ within the window a replay still verifies, and records the same state again.
 #### What a carrier is told
 
 | Situation | Status | Why |
-| --------- | ------ | --- |
+| --- | --- | --- |
 | report recorded | `200` | A `failed` report also suppresses its address, when a suppression list is installed |
 | some of a batch matched | `200` | A carrier cannot act on "three of your five ids are unknown to me", and re-posting would re-report the ones that matched |
 | body carried no readable report | `400` | A carrier retries a `5xx` and gives up on a `4xx`; a malformed body will not parse on the second attempt either |
@@ -1182,7 +1182,7 @@ within the window a replay still verifies, and records the same state again.
 #### Failure keys
 
 | Key | Answered with | Raised when |
-| --- | ------------- | ----------- |
+| --- | --- | --- |
 | `messaging.delivery_report.recorded` | `200` | At least one report in the callback matched a remembered id |
 | `messaging.delivery_report.not_configured` | `503` | The component is mounted and `install` was never called |
 | `messaging.delivery_report.unauthorized` | `401` | The installed verifier refused the request: the shared secret or the signature is missing or wrong, or a Vonage receipt is older than `maxAge` |
@@ -1229,7 +1229,7 @@ Future<void> onDelivery(BrokerDelivery delivery) async {
 `TomInboxOutcome`:
 
 | Outcome | Meaning |
-| ------- | ------- |
+| --- | --- |
 | `processed` | The message was new: `work` ran and was committed together with its record. |
 | `duplicate` | The consumer had processed the message before: `work` did not run. |
 
@@ -1265,7 +1265,7 @@ records, runs and answers the outcome.
 Each place a crash can land is covered:
 
 | The consumer stops… | What is in the database | What the broker does | What the next delivery does |
-| ------------------- | ----------------------- | -------------------- | --------------------------- |
+| --- | --- | --- | --- |
 | before the commit | nothing — the record and the work rolled back together | redelivers | processes it: the record is not there |
 | after the commit, before the acknowledgement | the record and the work | redelivers | finds the record, skips the work, acknowledges |
 | after the acknowledgement | the record and the work | nothing | — |
@@ -1278,7 +1278,7 @@ method, and `process` keeps the ordering for every implementation.
 ### When something fails
 
 | What fails | What happens |
-| ---------- | ------------ |
+| --- | --- |
 | `work` throws | The transaction rolls back — the record with it — `acknowledge` is not called, and `process` rethrows the error. The broker redelivers, and the redelivery runs `work` again: a failed message was never processed. |
 | The commit fails | `process` throws the transaction manager's `TomTransactionException` and does not acknowledge. The broker redelivers; the record and the work commit or fail together, so the redelivery either runs `work` or is a `duplicate`, never half of each. |
 | `acknowledge` throws | The work and the record are committed; the error propagates from `process`. The broker redelivers, and the redelivery is a `duplicate` that is acknowledged — nothing runs twice. |
@@ -1354,7 +1354,7 @@ question atomically.
 `tom_message_inbox` (`defaultInboxTable`), declared once by `inboxTable(table)`:
 
 | Column | Type | Carries |
-| ------ | ---- | ------- |
+| --- | --- | --- |
 | `tenant` | `VARCHAR(32)`, primary key, default `''` | the tenant in context when the message was processed; `''` for none |
 | `consumer` | `VARCHAR(150)`, primary key | the consumer name — short enough that the composite key stays within the index length a `utf8mb4` column allows |
 | `message_id` | `VARCHAR(191)`, primary key | the message id |
@@ -1416,7 +1416,7 @@ live in `tom_core_extensions`.
 ### Inbox failure keys
 
 | Key | Raised when |
-| --- | ----------- |
+| --- | --- |
 | `messaging.inbox.invalid_consumer` | The consumer name is empty or longer than 150 characters; a `TomInboxException` from `process`, before anything is written |
 | `messaging.inbox.invalid_message_id` | The message id is empty or longer than 191 characters; a `TomInboxException` from `process`, before anything is written |
 
@@ -1425,10 +1425,10 @@ live in `tom_core_extensions`.
 The declarations live on `TomBaseServerConfiguration`:
 
 | Setting | Default | Meaning |
-| ------- | ------- | ------- |
+| --- | --- | --- |
 | `smtpHost` | *unset* | Unset means **this deployment sends no mail** |
 | `smtpPort` | `0` | Unconfigured sentinel; resolved from the security mode (25 / 587 / 465) |
-| `smtpSecurity` | `startTls` | `none` \| `startTls` \| `implicitTls`; an unrecognised value falls back here |
+| `smtpSecurity` | `startTls` | `none` \| `startTls` \| `implicitTls`; an unrecognised value refuses the start |
 | `smtpUsername` / `smtpPassword` | *unset* | Credentials; **`smtpPassword` is secret-bearing** |
 | `smtpFromAddress` / `smtpFromName` | *unset* | The default sender for messages composed without one |
 | `smtpClientName` | `localhost` | The name announced in `EHLO` |
@@ -1459,19 +1459,20 @@ An unset host returning `null` rather than throwing is deliberate: a test run, a
 local build and a CI job all want a server that composes messages and never
 delivers them, and that should not require a mail server to be reachable.
 
-`smtpSecurity` **fails closed** on a typo — an unrecognised value lands on
-`startTls`, not on `none`, so a misspelling cannot silently downgrade a
-deployment to plaintext.
+`smtpSecurity` **refuses a typo**: an unrecognised value throws a
+`TomMessagingException` keyed `messaging.smtp.unknown_security` from
+`fromConfiguration`, which stops the start, rather than being guessed at — a
+misspelling can neither downgrade a deployment to plaintext nor go unnoticed.
 
 The SMS gateway follows the same shape:
 
 | Setting | Default | Meaning |
-| ------- | ------- | ------- |
+| --- | --- | --- |
 | `smsEndpoint` | *unset* | Unset means **this deployment sends no SMS**; must be `http` or `https` |
 | `smsApiKey` | *unset* | The gateway credential; **secret-bearing** |
 | `smsApiSecret` | *unset* | The second half of a pair; **secret-bearing**, required only by `basic` |
 | `smsSenderId` | *unset* | The default sender shown on the handset |
-| `smsAuthScheme` | `bearer` | `none` \| `bearer` \| `basic`; an unrecognised value falls back here |
+| `smsAuthScheme` | `bearer` | `none` \| `bearer` \| `basic`; an unrecognised value refuses the start |
 | `smsTimeoutSeconds` | `30` | A timeout is **transient** — the message may well have been accepted |
 | `smsMaxSegments` | `3` | The deployment's segment cap; `0` disables it |
 
@@ -1481,10 +1482,9 @@ to it from elsewhere: `TomServerCallSpecs.includeBearerAuthentication` is set to
 inject the *caller's* bearer token — handing a user credential to a third party.
 `TomSmsGatewaySettings.toString()` never includes `smsApiKey` or `smsApiSecret`.
 
-`smsAuthScheme` also falls back rather than failing, but the direction is
-different from `smtpSecurity`'s: it lands on `bearer` rather than `none`, so an
-unrecognised value cannot silently drop the credential and send unauthenticated
-requests to a paid API. The worst outcome is a `401`.
+`smsAuthScheme` refuses a typo the same way (`messaging.sms.unknown_auth_scheme`):
+a scheme taken for another would present the credential the wrong way, or not
+at all, to a paid API.
 
 ## The MIME Document
 
@@ -1492,7 +1492,7 @@ requests to a paid API. The worst outcome is a `401`.
 follows the content rather than being fixed:
 
 | Content | Structure |
-| ------- | --------- |
+| --- | --- |
 | One body, no attachments | A single part |
 | Text + HTML | `multipart/alternative` |
 | Bodies + inline attachments (`contentId` set) | `multipart/related` |
@@ -1516,7 +1516,7 @@ So **`TomMessageOutbox` owns no retry logic whatsoever.** It enqueues a job run
 per message; the scheduler does the rest:
 
 | Concern | Where it lives |
-| ------- | -------------- |
+| --- | --- |
 | Durability across restarts | `TomJobStore` |
 | Retry count and backoff | `TomRetryPolicy` |
 | One delivery at a time per message | The run's coordination lease |
@@ -1642,7 +1642,7 @@ transaction answers `false`. How the row joins the transaction depends on where
 the store's data source sits relative to the transaction's writes:
 
 | Store's data source | How the enqueue joins | What commit and rollback mean |
-| ------------------- | --------------------- | ----------------------------- |
+| --- | --- | --- |
 | The data source the transaction writes to | The SQL data source enlists in the zone's current transaction on its first statement, so the enqueue runs in the **same branch**, on the same connection. | One commit. A rollback leaves no outbox row. |
 | A different data source | The store's data source enlists as a **participant of its own**; `TomTransaction.participantIds` lists both. | A rollback undoes both. The commit is the coordinator's per-participant commit: with two one-phase data sources a failure between the two commits can leave one committed (outcome `partiallyCommitted`). Only two XA data sources (`MariaDbXADatasource`, `PostgresXADatasource`) commit both in two phases. |
 | The unrouted base data source, under `schema` tenancy | The current tenant's data source is routed (`TomDataSourceInfo.route`) to one on the same server (`TomSqlDatasource.canQualify`), so `enqueue` and `findRun` run on the **tenant's** data source, with the store's table qualified by the base schema (`TomSqlDatasource.qualify`). | One commit, on the tenant's branch. The row lands in the base table, which is where the scheduler polls. |
@@ -1700,7 +1700,7 @@ window and the id is its key, carrying the topic, key, headers, the encoded
 payload and the current trace position.
 
 | Constructor argument | Default | What it is |
-| -------------------- | ------- | ---------- |
+| --- | --- | --- |
 | `bus` | required | The `TomMessageBus` the messages are published to. Not owned: `close` leaves it open. |
 | `store` | `TomMemoryJobStore` | The queue. A memory store is for tests: it joins no transaction and loses what it holds when the process stops. |
 | `jobName` | `tomBusRelayJobName` (`messaging.bus_relay`) | The job the relay registers, and the prefix of every run id. Stable across restarts: it ties queued runs to the relay that publishes them. |
@@ -1741,7 +1741,7 @@ attempts are spent the run fails for good and `onAlert` is told. A run whose
 stored payload is not a message fails for good at once.
 
 | Failure | What happens |
-| ------- | ------------ |
+| --- | --- |
 | The transaction rolls back | Nothing is published: the run was never committed |
 | The process stops after the commit, before the publish | The run stays queued; the next relay on the store publishes it |
 | The process stops during the publish | The run stays claimed; once its lease has run out (the scheduler's `leaseTimeout`, 15 minutes by default) a relay re-queues it — the relay's job requests recovery — and publishes it again |
@@ -1779,7 +1779,7 @@ like every run of the job queue ([tenancy.md](tenancy.md#suspending-a-tenant)).
 ### Bus relay failure keys
 
 | Key | Raised when |
-| --- | ----------- |
+| --- | --- |
 | `messaging.bus_relay.closed` | `publish` on a closed relay; a `TomMessagingException`, before anything is queued |
 
 ## Failure Reporting
@@ -1802,7 +1802,7 @@ queued a message to its delivery, however much later and on whichever node that
 runs.
 
 | Span | Span kind | When | Attributes |
-| ---- | --------- | ---- | ---------- |
+| --- | --- | --- | --- |
 | `outbox send` | producer | `TomMessageOutbox.send` queues the message | `messaging.system` (`tom_outbox`), `messaging.operation.type` (`send`), `messaging.destination.name` (the outbox's job name), `messaging.message.id` |
 | `outbox deliver` | consumer | the delivery job run hands the message to its transport | the same, with `messaging.operation.type` `process`, and `tom.job.run_id` |
 
@@ -1954,7 +1954,7 @@ a rule the type system enforces needs no reviewer to remember it.
 A template key resolves three resources:
 
 | Sub-key | Required | Becomes |
-| ------- | -------- | ------- |
+| --- | --- | --- |
 | `.subject` | yes | the subject line |
 | `.text` | yes | the `text/plain` body |
 | `.html` | no | the `text/html` alternative |
@@ -2110,7 +2110,7 @@ keyed by its token, an invoice keyed by its number.
 anything is rendered or queued.
 
 | Key | Raised when |
-| --- | ----------- |
+| --- | --- |
 | `messaging.email.template.empty` | `TomEmailRequest` is built with an empty template key |
 | `messaging.email.recipients.empty` | `TomEmailRequest` is built with an empty `to` list. Carries `templateKey` |
 | `messaging.email.principal.no_address` | `TomEmailRequest.toPrincipal` is given a principal whose `TomUser.email` is null or blank. Carries `templateKey` and `username` |
@@ -2206,7 +2206,7 @@ report that a number was empty.
 none of them becomes a queued message somebody pays for.
 
 | Key | Raised when |
-| --- | ----------- |
+| --- | --- |
 | `messaging.sms.template.empty` | `TomSmsRequest` is built with an empty template key |
 | `messaging.sms.recipients.empty` | `TomSmsRequest` is built with an empty `to` list. Carries `templateKey` |
 | `messaging.sms.principal.no_number` | `TomSmsRequest.toPrincipal` is given a principal with neither a mobile nor a phone number. Carries `templateKey` and `username` |
@@ -2243,7 +2243,7 @@ hands back is a plain [`TomMessage.push`](#push-two-vendors-and-a-mapping).
 ### Push request failure keys
 
 | Key | Raised when |
-| --- | ----------- |
+| --- | --- |
 | `messaging.push.template.empty` | `TomPushRequest` is built with an empty template key |
 | `messaging.push.recipients.empty` | `TomPushRequest` is built with an empty `to` list. Carries `templateKey` |
 | `messaging.push.template.missing` | `render` finds no `title` or `body` for the template in the requested locale or the default. Carries `templateKey` and `resourceKey` |
@@ -2497,7 +2497,7 @@ generalised one**, and the instruction is worth stating because the tempting
 refactor is exactly wrong. The three services differ in one thing:
 
 | Service | Sub-keys | Extra rule |
-| ------- | -------- | ---------- |
+| --- | --- | --- |
 | `TomEmailService` | `subject`, `text`, `html` | HTML body is optional and goes last, matching `multipart/alternative` |
 | `TomSmsService` | `text` | a segment budget, refused at render |
 | `TomPushService` | `title`, `body` | a data map for the app beside the parameters |
@@ -2523,7 +2523,7 @@ Both cases that want one are answered without it, and both keep every string in
 the bundle — which is the property that matters for translation:
 
 | Case | Answer |
-| ---- | ------ |
+| --- | --- |
 | A sentence included only sometimes | The caller resolves it as its own key through `requiredText` and passes the result in — see [Sentences a mail includes only sometimes](#sentences-a-mail-includes-only-sometimes) |
 | A variable number of items | `requiredList` joins them with separators from the bundle — see [Lists a mail renders a variable number of](#lists-a-mail-renders-a-variable-number-of) |
 
@@ -2600,7 +2600,7 @@ controls. Parsing MIME is an open one, because the input is whatever some other
 system sent:
 
 | Reading mail needs | Which is its own problem |
-| ------------------ | ------------------------ |
+| --- | --- |
 | Nested `multipart/*` of arbitrary depth, with malformed boundaries in the wild | A tolerant parser, and a policy for what "tolerant" means |
 | Character-set recovery — declared, mis-declared, or absent | Heuristics, and a decision about what to do when they disagree |
 | Reply threading over `In-Reply-To` / `References`, which senders mangle | A correlation model this module has no place to put |
@@ -2641,7 +2641,7 @@ was processed before, and reads nothing out of a mailbox.
 ## Dependencies
 
 | Dependency | Kind | Imported by | For |
-| ---------- | ---- | ----------- | --- |
+| --- | --- | --- | --- |
 | `dart:async` | dart | 9 of 24 files | `Future`, `FutureOr`, `Stream`, `StreamController`, `unawaited` |
 | `dart:convert` | dart | 9 of 24 files | `Encoding`, `LineSplitter`, `base64`, `json`, `jsonDecode`, `jsonEncode` |
 | `dart:io` | dart | `message_transport.dart`, `push_transport.dart`, `smtp_transport.dart` | `Socket` / `SecureSocket` |

@@ -156,21 +156,30 @@ void main() {
   group('logFormat', () {
     test('json replaces the default console output', () {
       tomLog.logOutput = TomConsoleLogOutput();
-      expect(TomServer.applyLogFormat('json'), isTrue);
+      TomServer.applyLogFormat('json');
       expect(tomLog.logOutput, isA<TomJsonLogOutput>());
     });
 
     test('an output the application installed is kept', () {
       final own = captured.output;
-      expect(TomServer.applyLogFormat('json'), isTrue);
+      TomServer.applyLogFormat('json');
       expect(tomLog.logOutput, same(own));
     });
 
     test('text changes nothing; an unknown value is refused', () {
       tomLog.logOutput = TomConsoleLogOutput();
-      expect(TomServer.applyLogFormat('text'), isTrue);
+      TomServer.applyLogFormat('text');
       expect(tomLog.logOutput, isA<TomConsoleLogOutput>());
-      expect(TomServer.applyLogFormat('yaml'), isFalse);
+      expect(
+        () => TomServer.applyLogFormat('yaml'),
+        throwsA(
+          isA<TomConfigurationException>().having(
+            (e) => e.key,
+            'key',
+            'configuration.log_format.unknown',
+          ),
+        ),
+      );
       expect(tomLog.logOutput, isA<TomConsoleLogOutput>());
     });
   });

@@ -22,6 +22,7 @@ import '../little_things/error_response.dart';
 import '../configuration/base_server_configuration.dart';
 import '../configuration/feature_flags_server.dart';
 import '../configuration/runtime_environment.dart';
+import '../configuration/tom_config.dart';
 import '../endpoints/cors.dart';
 import '../endpoints/endpoint_pipeline.dart';
 import '../endpoints/idempotency.dart';
@@ -1404,28 +1405,28 @@ class TomServer {
   /// Applies [TomBaseServerConfiguration.logFormat]; see [applyLogFormat].
   void _configureLogging() => applyLogFormat(configuration.logFormat);
 
-  /// Applies a `logFormat` setting — `text` or `json` — answering whether it
-  /// was recognised.
+  /// Applies a `logFormat` setting — `text` or `json`.
   ///
   /// `json` replaces only the default console output with a
   /// [TomJsonLogOutput], so an application that installed an output of its
-  /// own keeps it; `text` (or empty) changes nothing. An unrecognised value is
-  /// logged as an error and changes nothing.
-  static bool applyLogFormat(String format) {
+  /// own keeps it; `text` (or empty) changes nothing. An unrecognised value
+  /// throws a [TomConfigurationException] keyed
+  /// `configuration.log_format.unknown`, which stops the start: a log a
+  /// collector cannot read is found at once, not when it is needed.
+  static void applyLogFormat(String format) {
     switch (format.trim().toLowerCase()) {
       case '' || 'text':
-        return true;
+        return;
       case 'json':
         if (tomLog.logOutput is TomConsoleLogOutput) {
           tomLog.logOutput = TomJsonLogOutput();
         }
-        return true;
       default:
-        tomLog.error(
-          "Unknown logFormat '$format'; expected 'text' or 'json'. The log "
-          'output is left as it is.',
+        throw TomConfigurationException(
+          'configuration.log_format.unknown',
+          "logFormat '$format' is neither 'text' nor 'json'.",
+          parameters: {'logFormat': format},
         );
-        return false;
     }
   }
 

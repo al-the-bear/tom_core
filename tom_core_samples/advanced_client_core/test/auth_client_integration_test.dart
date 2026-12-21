@@ -312,7 +312,12 @@ void main() {
         );
         expect(client.pendingChallenge!.type, equals('totp'));
 
-        final pass2 = await client.submitSecondFactor(_codeFor(secret));
+        // The next time step's code: a TOTP code is single use, and the
+        // confirmation above spent the current step. The server accepts a step
+        // either side, so the following one is inside its window.
+        final pass2 = await client.submitSecondFactor(
+          _codeFor(secret, stepOffset: 1),
+        );
         expect(pass2.user.username, equals('erin'));
         expect(pass2.authzToken, isNotEmpty);
         expect(client.pendingChallenge, isNull);

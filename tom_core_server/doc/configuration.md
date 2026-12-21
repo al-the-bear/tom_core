@@ -21,7 +21,7 @@ and serves to clients.
   - [What a failed resolution throws](#what-a-failed-resolution-throws)
     - [The chained cause of a bad cast](#the-chained-cause-of-a-bad-cast)
 - [The Server Configuration Base](#the-server-configuration-base)
-  - [Unknown keys in the configuration resources](#unknown-keys-in-the-configuration-resources)
+  - [Unknown settings refuse the start](#unknown-settings-refuse-the-start)
   - [The development TLS pair announces itself](#the-development-tls-pair-announces-itself)
   - [Requiring a setting](#requiring-a-setting)
   - [Recommending a setting](#recommending-a-setting)
@@ -394,31 +394,64 @@ individual fields rather than this list.
 > which is permitted in a development or test environment and refused anywhere
 > else. A token's expiry is supplied in code, by the code that mints it.
 
-### Unknown keys in the configuration resources
+### Unknown settings refuse the start
 
-A key the configuration resources hold that names no field is reported at
-startup, in one warning that lists every such key:
+A setting a deployment wrote that nothing reads stops the start. The
+constructor of `TomBaseServerConfiguration` checks the layers a deployment
+writes for this configuration alone — the configuration resources and the
+command line — and throws a `TomConfigurationException` keyed
+`configuration.base_configuration.unknown_settings` naming every such key at
+once, with its source:
 
 ```text
-WARN  The configuration resources name 2 keys no field of BillingConfiguration
-declares: prot, app. They are not bound to the configuration; check the
-spelling of any that was meant as a setting.
+A setting names nothing BillingConfiguration reads: configuration file: prot;
+command line: regoin. Correct the spelling, remove it, or declare a section the
+application reads (configurationSections,
+TomBaseServerConfiguration.declareSections).
 ```
 
-**Only that layer is checked.** The merged tree carries the whole process
-environment by construction — every `PATH`, `HOME`, `SHELL` and `LANG` is a key
-that names no field — so a check over it would bury a mistyped setting among
-dozens of lines and refuse nothing useful. The resources are the deployment's
-own file, so a key there that matches no field is either a typo or a value some
-other code reads, and both are worth one line. The environment, `.env` and
-command-line layers keep their tolerance.
+A key is known when it names a field of the configuration class, or a section
+something else reads:
 
-**It warns rather than refuses.** The resources are read by more than this
-class: the samples keep `app.title` there for an endpoint to return, and a
-refusal would make the configuration the arbiter of a file it only partly owns.
-`settingWarnings(values, configurationFile)` is the check on its own, public for
-a configuration composed some other way, and returns the warnings rather than
-logging them.
+| Known through | For |
+| --- | --- |
+| a field of the configuration class | every setting bound to it |
+| `TomBaseServerConfiguration.frameworkSections` | the sections the framework's modules read (`cors`, `tenancy`, `quorum`, `secrets`, …) and its command-line options (`tom.protection`, `migrate`, `repair-migration`, `rollback-migrations`, …) |
+| `TomBaseServerConfiguration.declareSections(keys)` | a package's own section, declared before the configuration is built |
+| the `configurationSections` getter of the configuration class | an application's own keys, such as an `app` section its `TomConfig`s read, or a command-line flag of its own |
+
+A dotted key (`tenancy.registry.refreshSeconds=5`) is judged by its first
+segment. The keys inside a section are the section's module's to check.
+
+**The process environment and the `.env` file are not checked.** The
+environment carries `PATH`, `HOME`, `SHELL` and dozens more that no
+configuration declares, and no prefix sets a deployment's variables apart; a
+`.env` file is shared by convention with other tools — docker compose
+substitutes its variables — so an unknown variable in either cannot be told
+from an ordinary one. Write settings in the resources or on the command line to
+have them checked.
+
+```dart
+@tomReflector
+class BillingConfiguration extends TomBaseServerConfiguration {
+  String dbUrl = '';
+
+  BillingConfiguration(super.args);
+
+  @override
+  Iterable<String> get configurationSections => const ['app'];
+
+  @override
+  void setValues(Map<String, Object?> values) =>
+      tomReflectionInfo.setValues<BillingConfiguration>(this, values);
+}
+```
+
+`unknownSettings(configurationFile:, commandLine:)` is the check on
+its own, public for a configuration composed some other way, and
+`assertKnownSettings` throws what it finds. A recommended setting no source
+supplied (`TomRecommendedField`) is still only warned about
+(`settingWarnings(values)`).
 
 ### The development TLS pair announces itself
 
@@ -742,7 +775,7 @@ optional.
 | --- | --- | --- | --- |
 | `smtpHost` | `String?` | `null` | The mail server's host name. Blank means this deployment sends no mail. |
 | `smtpPort` | `int` | `0` | The mail server's port. `0` is the unconfigured sentinel, letting the transport pick the default that goes with `smtpSecurity` (25, 587 or 465). |
-| `smtpSecurity` | `String` | `startTls` | How the connection is secured: `none`, `startTls` or `implicitTls`. An unrecognised value falls back to `startTls` — failing *closed* is the only acceptable direction for a setting that decides whether a password crosses the network in the clear. |
+| `smtpSecurity` | `String` | `startTls` | How the connection is secured: `none`, `startTls` or `implicitTls`. An unrecognised value refuses the start (`messaging.smtp.unknown_security`): a typo in the setting that decides whether a password crosses the network in the clear is named, not guessed at. |
 | `smtpUsername` | `String?` | `null` | The login name presented to the mail server. Blank for an unauthenticated relay. |
 | `smtpPassword` | `String?` | `null` | The mail server password. **Secret-bearing.** Supplying `smtpUsername` without it is rejected when the settings are built, so the omission surfaces at startup naming the setting rather than as a `535` on the first notification. |
 | `smtpFromAddress` | `String?` | `null` | The address mail is sent from when a message does not name its own. Effectively mandatory for a deployment that actually sends: most relays require an envelope sender they are authorised for. |
@@ -767,7 +800,7 @@ rather than configuration.
 | `smsApiKey` | `String?` | `null` | The gateway credential. **Secret-bearing.** |
 | `smsApiSecret` | `String?` | `null` | The second half of a two-part credential. **Secret-bearing.** Required only by `smsAuthScheme` `basic`, where `smsApiKey` is the user and this is the password. |
 | `smsSenderId` | `String?` | `null` | The sender shown to the recipient — a short code, a long number, or an alphanumeric sender id where the destination country permits one. A message may override it through its metadata. |
-| `smsAuthScheme` | `String` | `bearer` | How the credential is presented: `none`, `bearer` or `basic`. An unrecognised value falls back to `bearer`; unlike `smtpSecurity`'s fallback the worst outcome is a `401`, not a credential in the clear. Gateways that want the key *in the payload* use `none` and name the field on the protocol. |
+| `smsAuthScheme` | `String` | `bearer` | How the credential is presented: `none`, `bearer` or `basic`. An unrecognised value refuses the start (`messaging.sms.unknown_auth_scheme`). Gateways that want the key *in the payload* use `none` and name the field on the protocol. |
 | `smsTimeoutSeconds` | `int` | `30` | How long to wait for the gateway before treating the attempt as deferred. A timeout is transient — the message may well have been accepted — so the honest answer is to retry and let the message id deduplicate. |
 | `smsMaxSegments` | `int` | `3` | The most segments one message may occupy, or `0` for no cap. Segmentation is invisible at composition time: one extra sentence, or a parameter with an umlaut in it, can quietly triple the cost of every message. Over the cap fails *permanently* — a message too long now is too long on the retry. |
 
@@ -957,9 +990,9 @@ replaces every destination policy set before it with its `destinations`, so
 code that sets one with `TomHttpResilience.setDestinationPolicy` does so after
 `start()`.
 
-The policies and the circuit and bulkhead state are per isolate. `httpClient`
-is not a field of the configuration base, so the startup warning about
-[unknown keys](#unknown-keys-in-the-configuration-resources) names it.
+The policies and the circuit and bulkhead state are per isolate. `httpClient` is a section the framework declares
+(`TomBaseServerConfiguration.frameworkSections`), so the strict start
+([unknown settings](#unknown-settings-refuse-the-start)) accepts it.
 
 ## Browser and Transport Security
 
@@ -991,10 +1024,10 @@ or `server.mutual_tls.config.invalid` — before anything of that setting is
 applied.
 
 **When it applies.** `start()` applies the four keys right after `httpClient`,
-before `requestIds`. The settings are per isolate. None of them is a field of
-the configuration base, so the startup warning about
-[unknown keys](#unknown-keys-in-the-configuration-resources) names each one a
-deployment sets.
+before `requestIds`. The settings are per isolate. Each is a section the
+framework declares (`TomBaseServerConfiguration.frameworkSections`), so the
+strict start ([unknown settings](#unknown-settings-refuse-the-start)) accepts
+them.
 
 ## Request Ids
 
@@ -1032,9 +1065,9 @@ letters, digits and `._:-`) is ignored per request, never refused.
 **When it applies.** `start()` applies the key right after
 [`featureFlags`](#feature-flags), which follows the
 [browser- and transport-security keys](#browser-and-transport-security). The
-setting is per isolate. `requestIds` is not a field of the configuration base,
-so the startup warning about
-[unknown keys](#unknown-keys-in-the-configuration-resources) names it.
+setting is per isolate. `requestIds` is a section the framework declares
+(`TomBaseServerConfiguration.frameworkSections`), so the strict start
+([unknown settings](#unknown-settings-refuse-the-start)) accepts it.
 
 ## Idempotency Keys
 
@@ -1075,9 +1108,9 @@ the name does not resolve to is reported per request, as
 **When it applies.** `start()` applies the key right after `requestIds`, before
 the router is built. A deployment that installs a store of its own assigns
 `TomIdempotency.store` after `start()`, or leaves `datasource` out. The
-settings are per isolate. `idempotency` is not a field of the configuration
-base, so the startup warning about
-[unknown keys](#unknown-keys-in-the-configuration-resources) names it.
+settings are per isolate. `idempotency` is a section the framework declares
+(`TomBaseServerConfiguration.frameworkSections`), so the strict start
+([unknown settings](#unknown-settings-refuse-the-start)) accepts it.
 
 ## Quorum Approval
 
@@ -1113,8 +1146,9 @@ quorum:
 value that is not a map, an unknown store or an `sql` store without a
 registered data source, `quorum.config.invalid_rule` for a rule naming neither
 path nor permission, `quorum.approvers.invalid` for an approver set that cannot
-be. `quorum` is not a field of the configuration base, so the startup warning
-about [unknown keys](#unknown-keys-in-the-configuration-resources) names it.
+be. `quorum` is a section the framework declares
+(`TomBaseServerConfiguration.frameworkSections`), so the strict start
+([unknown settings](#unknown-settings-refuse-the-start)) accepts it.
 
 ## Field-Level Encryption
 
@@ -1186,9 +1220,9 @@ awaits.
 the deployment's own login and before anything reads an entity; the data source
 must be registered by then. A deployment that installs a keyring of its own
 calls `TomFieldEncryption.install` and leaves the key out. The keyring is per
-isolate. `fieldEncryption` is not a field of the configuration base, so the
-startup warning about
-[unknown keys](#unknown-keys-in-the-configuration-resources) names it.
+isolate. `fieldEncryption` is a section the framework declares
+(`TomBaseServerConfiguration.frameworkSections`), so the strict start
+([unknown settings](#unknown-settings-refuse-the-start)) accepts it.
 
 ## Privacy
 
@@ -1236,9 +1270,9 @@ does not resolve to throws `privacy.no_datasource` at the first seal.
 whose keyring wraps the subject keys, and before the deployment's own login. The
 subject keys are per isolate. Which entities an erasure reaches, and the
 retention job, are registered in code (`TomPrivacy.register`,
-`TomPrivacy.retentionJob`), not configured. `privacy` is not a field of the
-configuration base, so the startup warning about
-[unknown keys](#unknown-keys-in-the-configuration-resources) names it.
+`TomPrivacy.retentionJob`), not configured. `privacy` is a section the framework declares
+(`TomBaseServerConfiguration.frameworkSections`), so the strict start
+([unknown settings](#unknown-settings-refuse-the-start)) accepts it.
 
 ## Server Identity
 
@@ -1266,9 +1300,9 @@ serverIdentity:
 `server_identity.config.invalid`; a key file that cannot be read stops it with
 `server_identity.unreadable`, and nothing is replaced. The algorithm is the one
 installed (`TomPqcServerIdentity.install()` of `tom_core_pqc`). An identity the
-application installed before the start stays. `serverIdentity` is not a field
-of the configuration base, so the startup warning about
-[unknown keys](#unknown-keys-in-the-configuration-resources) names it.
+application installed before the start stays. `serverIdentity` is a section the framework declares
+(`TomBaseServerConfiguration.frameworkSections`), so the strict start
+([unknown settings](#unknown-settings-refuse-the-start)) accepts it.
 
 ## Migrations at Start
 
@@ -1307,8 +1341,9 @@ until it is migrated again. A value of the wrong shape — not a map, or a
 `db_migration.config.invalid`. After migrating, `start()` checks the system
 schema's version against the code (`guard`): behind or ahead by a migration
 not marked expand, the start stops.
-`migrations` is not a field of the configuration base, so the startup warning
-about [unknown keys](#unknown-keys-in-the-configuration-resources) names it.
+`migrations` is a section the framework declares
+(`TomBaseServerConfiguration.frameworkSections`), so the strict start
+([unknown settings](#unknown-settings-refuse-the-start)) accepts it.
 
 ## Transaction Recovery
 
@@ -1359,9 +1394,9 @@ the deployment's own login. The start recovery scans the data sources
 registered when `start()` is called, so the application registers them first.
 With `recoverOnStart` every node recovers at its start; two recoveries at once
 are safe — a branch both list is resolved by one and reported as failed by the
-other. The decision log and the minimum age are per isolate. `transactions` is
-not a field of the configuration base, so the startup warning about
-[unknown keys](#unknown-keys-in-the-configuration-resources) names it.
+other. The decision log and the minimum age are per isolate. `transactions` is a section the framework declares
+(`TomBaseServerConfiguration.frameworkSections`), so the strict start
+([unknown settings](#unknown-settings-refuse-the-start)) accepts it.
 
 ## Test Support and the Clock
 
@@ -1661,9 +1696,9 @@ registers the provider. Each provider builds itself from configuration with
 
 A provider's settings live under `secrets.<store>` in the configuration
 resources and are read as written — they are the credentials that open the
-store, so a reference inside them is not resolved. `secrets` is a top-level key
-no configuration field declares, so the startup warning about [unknown
-keys](#unknown-keys-in-the-configuration-resources) names it.
+store, so a reference inside them is not resolved. `secrets` is a section the framework declares
+(`TomBaseServerConfiguration.frameworkSections`), so the strict start
+([unknown settings](#unknown-settings-refuse-the-start)) accepts it.
 
 ### Error keys
 
@@ -1873,9 +1908,9 @@ parameter, before anything is installed.
 
 **When it applies.** `start()` applies the key right after the
 [browser- and transport-security keys](#browser-and-transport-security), before
-`requestIds`. The setting is per isolate. `featureFlags` is not a field of the
-configuration base, so the startup warning about
-[unknown keys](#unknown-keys-in-the-configuration-resources) names it.
+`requestIds`. The setting is per isolate. `featureFlags` is a section the framework declares
+(`TomBaseServerConfiguration.frameworkSections`), so the strict start
+([unknown settings](#unknown-settings-refuse-the-start)) accepts it.
 
 ### Reading a flag on the server
 
@@ -1940,14 +1975,11 @@ server only.
 
 ## Not Yet Implemented
 
-- **A misspelled setting outside the configuration resources is silently
-  ignored.** The environment, `.env` and command-line layers are not checked
-  against the fields they fill, so `prot=8080` on a command line merges as a
-  live key, `port` is never set, and the server comes up on its subclass
-  default. The resources are checked, with a warning (see [Unknown keys in the
-  configuration resources](#unknown-keys-in-the-configuration-resources)); the
-  other layers carry the process environment, where an unknown key is the
-  normal case.
+- **A misspelled environment or `.env` variable is silently ignored.** Neither
+  is checked against the fields it fills (see [Unknown settings refuse the
+  start](#unknown-settings-refuse-the-start)), so a `PROT=8080` variable merges
+  as a live key, `port` is never set, and the server comes up on its subclass
+  default. The resources and the command line are checked.
   <!-- pinned: test/configuration_test.dart › a misspelled setting merges as a live key and fills no field -->
 - **A `TomConfig` resolves once, at construction.** The value is read from the
   active provider when the object is built and cached, so a provider installed

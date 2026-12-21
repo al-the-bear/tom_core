@@ -50,9 +50,17 @@ void main() async {
       await TomDataSourceInfo.initializeDatasourceInfo(<String, dynamic>{
         'main': TestDatabase.datasourceConfig[TestDatabase.datasourceName],
       });
+      // A 2FA enrolment's secret is encrypted under the field keyring.
+      await TomFieldEncryption.install(
+        TomFieldKeyring(
+          store: TomMemoryDataKeyStore(),
+          keys: [TomAesKeyEncryptionKey('kek-1', List.filled(32, 7))],
+        ),
+      );
     });
 
     tearDownAll(() async {
+      TomFieldEncryption.reset();
       await TomTenancy.reset();
       await TestDatabase.reset();
     });

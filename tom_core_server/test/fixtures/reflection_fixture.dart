@@ -1473,6 +1473,17 @@ class FixtureRequiredConfig extends TomBaseServerConfiguration {
   }
 }
 
+/// A [FixtureRequiredConfig] whose application reads an `app` section of its
+/// own, which a strict start must therefore accept.
+@tomReflector
+class FixtureSectionConfig extends FixtureRequiredConfig {
+  /// Builds the configuration from [args], through the base's merge.
+  FixtureSectionConfig(super.args);
+
+  @override
+  Iterable<String> get configurationSections => const ['app'];
+}
+
 /// A reflected configuration object for exercising [TomArgs.fillFromArgs]: its
 /// public fields are assigned by name from parsed `key=value` arguments.
 ///

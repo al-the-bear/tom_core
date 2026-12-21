@@ -97,6 +97,11 @@ final Map<String, String> _environment = TomEnvFile.resolveEnvironment();
 /// unguarded assignment here would overwrite the value the merge just resolved.
 @tomReflector
 class ServerConfiguration extends TomBaseServerConfiguration {
+  /// The `app` section of the configuration resources, which the server's
+  /// endpoints read through `TomConfig` (`app.title`).
+  @override
+  Iterable<String> get configurationSections => const ['app'];
+
   /// Builds the configuration from the process [args].
   ServerConfiguration(super.args) {
     if (appId.isEmpty) appId = 'todo';

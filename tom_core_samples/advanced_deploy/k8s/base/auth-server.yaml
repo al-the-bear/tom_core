@@ -53,6 +53,10 @@ spec:
               valueFrom: {secretKeyRef: {name: advanced-jwt-keys, key: payload-private.pem}}
             - name: JWT_RSA_PUB_KEY
               valueFrom: {secretKeyRef: {name: advanced-jwt-keys, key: payload-public.pem}}
+            # The key-encryption key of the field keyring, which encrypts the
+            # second-factor secrets at rest (fieldEncryption).
+            - name: FIELD_KEK
+              valueFrom: {secretKeyRef: {name: advanced-field-kek, key: kek}}
           # /health is liveness: the process answers. /ready is readiness: its
           # data sources answer, and it is not shutting down. The startup probe
           # gives the boot — migrations included — up to two minutes before

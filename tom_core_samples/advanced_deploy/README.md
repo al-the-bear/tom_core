@@ -66,12 +66,14 @@ configuration a deployment has to change.
 | ConfigMap `advanced-config` | `env` (the runtime environment), `LOG_LEVEL`, `JWT_ISSUER`, `JWT_AUDIENCE`, the shutdown timings, the database hosts, names and users |
 | Secret `advanced-db-credentials` | `auth-password`, `auth-root-password`, `app-password`, `app-root-password` |
 | Secret `advanced-jwt-keys` | `signing-private.pem`, `signing-public.pem`, `payload-private.pem`, `payload-public.pem` |
+| Secret `advanced-field-kek` | `kek`: the auth server's key-encryption key for field encryption (`FIELD_KEK`), the base64 of 32 random bytes |
 
 **The base ships no Secret.** A template that ships key material ships
-somebody's keys. Create the two Secrets from your secret store, an External
+somebody's keys. Create the three Secrets from your secret store, an External
 Secrets operator, or `kubectl create secret`, as `run_kind_integration.sh`
 does. The PEMs are PKCS#8 RSA keys, made with
-`openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048`.
+`openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048`; the
+key-encryption key with `openssl rand -base64 32`.
 
 The keys are split by server:
 

@@ -92,6 +92,12 @@ import 'ops_server_start.reflection.dart';
 /// the merge just resolved.
 @tomReflector
 class OpsServerConfiguration extends TomBaseServerConfiguration {
+  /// The `app` section of the configuration resources, read through
+  /// `TomConfig` (`app.title`), and the `--migrate-only` flag
+  /// ([migrateOnlyFlag]).
+  @override
+  Iterable<String> get configurationSections => const ['app', 'migrate-only'];
+
   /// Builds the configuration from the process [args].
   OpsServerConfiguration(super.args) {
     if (appId.isEmpty) appId = 'ops';

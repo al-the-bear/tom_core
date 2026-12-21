@@ -112,14 +112,14 @@ TomServerConfigResourceProvider.from(Map<String, dynamic> resources)
 #### Static Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `setServerConfigProvider` | `static void setServerConfigProvider(TomServerConfigResourceProvider provider)` | Installs `provider` as the process-wide configuration source, and `getServerConfig` as `TomSecretsConfiguration.source`. |
 | `getServerConfig` | `static TomServerConfigResourceProvider getServerConfig()` | Returns the active provider, creating a default one (using `loader` if set) on first access. The provider it creates when `loader` is unset is a **placeholder**: returned rather than refused, so a direct `exists`/`get` still answers, but marked (`isUnconfiguredPlaceholder`) and refused by `TomConfig`. |
 
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `loader` | `Map<String, dynamic> Function()?` | Optional factory for the default provider's `resources`, invoked the first time `getServerConfig` lazily creates a provider (static getter and setter; setting it installs `getServerConfig` as `TomSecretsConfiguration.source`). Reachable **only before a provider exists** — it fires on that creation, so after any `setServerConfigProvider` call it can never run and `.load` is the equivalent left. |
 | `isUnconfiguredPlaceholder` | `bool` | Whether this provider is the placeholder `getServerConfig` creates when nothing has been installed and no `loader` was set (read-only). True of exactly one object: the one built because a caller asked for the active provider before anything supplied it. A provider installed, built by `loader`, or constructed directly is false however empty its `resources` are — an empty tree installed on purpose is a statement, which is the same distinction `exists` draws one level down. `TomConfig` reads it and refuses to resolve; a caller reading the provider directly is unaffected, since `exists` answering false for every key is true. |
 | `resources` | `Map<String, dynamic>` | The configuration tree: a possibly-nested map of property values. |
@@ -127,7 +127,7 @@ TomServerConfigResourceProvider.from(Map<String, dynamic> resources)
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `exists` | `bool exists(String s)` | Whether property `s` exists, as a dotted tree path or a top-level key. A property configured explicitly as `null` **exists** — clearing a setting is a configuration act, and `TomConfig` must see it as configured so it does not substitute a default the operator was overriding. |
 | `get` | `Object? get(String s)` | Returns property `s` (dotted path or top-level key). **Gate on `exists` first**: the method is total — it never throws and never answers `null` for a key the tree does not hold — so it cannot by itself report a key nobody configured. Returns `null` when the property is present and explicitly `null`; an *unknown* key resolves to the key string `s` itself. Keeping those two answers apart is the reason for the shape: `null` means cleared, the key string means unknown, and collapsing them onto `null` would cost the distinction `exists` exists to preserve. Throwing would cost the other half — a total read is what lets a caller walk a tree of optional settings without a `try` at every step. The price is that the fallback is indistinguishable from a configured value equal to its own key, which is why the gate is `exists` and not a test on the value. `TomConfig` gates; every read inside this package is gated, and a test fails on one that is not. |
 
@@ -152,7 +152,7 @@ Applies the kernel's protection settings from `args`
 (`TomResourceKeyProtection.applyArguments` — `tom.protection…=true|false`;
 throws `TomProtectionSettingException` for a misspelt setting), then calls
 `setValues(getDefaultValues(args))`, then `assertRequiredSettings` on the same
-merged map, then logs each of `settingWarnings` as a warning, then assigns
+merged map, then `assertKnownSettings` over the configuration resources and `args`, then logs each of `settingWarnings` as a warning, then assigns
 `args` to the field of the same name. The order matters
 in every direction: `setValues` runs first so a subclass's constructor body sees
 resolved fields, the required-setting check runs before the instance registers
@@ -162,14 +162,22 @@ last so a merged key spelled `args` cannot displace the invocation.
 #### Static Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `getDefaultValues` | `static Map<String, Object?> getDefaultValues(List<String> args)` | The merged value map used to populate a configuration instance: `collectSources(args)` with every secret reference replaced by the secret `TomSecrets.load` resolved for it (`TomSecrets.substitute`), in place and so with its source's precedence. Throws `TomSecretsException` `secrets.reference.unresolved` for a reference that was not loaded. |
+| `declareSections` | `static void declareSections(Iterable<String> keys)` | Declares top-level configuration sections (or command-line options) a package reads, so a start with one is not refused as unknown. Called before the configuration is built. |
 | `collectSources` | `static Map<String, Object?> collectSources(List<String> args)` | The configuration sources merged in precedence order — a deep copy of the provider's resources, then the OS environment, a `.env` file, then the parsed `args` (which win) — with secret references still unresolved. What a boot hands to `TomSecrets.load` before it builds its configuration. |
+
+#### Static Members
+
+| Member | Type | Description |
+| --- | --- | --- |
+| `frameworkSections` | `Set<String>` | The top-level sections the framework's modules read besides the fields (`cors`, `featureFlags`, `fieldEncryption`, `httpClient`, `idempotency`, `migrations`, `mutualTls`, `oauth`, `passwordPeppers`, `passwordPepperVersion`, `privacy`, `quorum`, `rateLimits`, `requestIds`, `saml`, `scim`, `secrets`, `securityHeaders`, `serverIdentity`, `sessionCookie`, `tenancy`, `transactions`) and its command-line options (`env`, `tom`, `migrate`, `migrate-tenant`, `migrate-parallelism`, `repair-migration`, `repair-action`, `rollback-migrations`) (static, const). |
+| `declaredSections` | `Set<String>` | The sections `declareSections` added (static, unmodifiable). |
 
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `appId` | `String` | Application id (default `""`). |
 | `args` | `List<String>` | The command line the configuration was built from. **Derived, not configurable** — assigned by the constructor after `setValues`, so a merged key spelled `args` does not land here. May hold a secret, since the command line is one of the out-of-band channels for supplying one. |
 | `serverHeader` | `String` | The `Server` response header, applied after the socket is listening. Empty (the default) is the "say nothing" value and sends no header. |
@@ -199,7 +207,7 @@ last so a merged key spelled `args` cannot displace the invocation.
 | `serviceAccountClient` | `String?` | Client identifier the deployment's own login originates from; `null` when the auth server does not scope service logins by client (default `null`). |
 | `smtpHost` | `String?` | The mail server's host name; `null` or blank means this deployment sends no mail (default `null`). |
 | `smtpPort` | `int` | The mail server's port. `0` is the "unconfigured" sentinel — as with `port` — letting the transport pick the default that goes with `smtpSecurity`: 25, 587 or 465 (default `0`). |
-| `smtpSecurity` | `String` | How the connection is secured: `none`, `startTls` or `implicitTls`. An unrecognised value falls back to `startTls`, so a typo fails closed rather than sending the password in the clear (default `'startTls'`). |
+| `smtpSecurity` | `String` | How the connection is secured: `none`, `startTls` or `implicitTls`. An unrecognised value refuses the start (`messaging.smtp.unknown_security`, from `TomSmtpSettings.fromConfiguration`) (default `'startTls'`). |
 | `smtpUsername` | `String?` | The login name presented to the mail server; `null` or blank for an unauthenticated relay (default `null`). |
 | `smtpPassword` | `String?` | The mail server password — **secret-bearing**: declared here, never authored, supplied out-of-band. Setting `smtpUsername` without it is rejected when the settings are built, so the omission surfaces at startup rather than as a `535` on the first notification (default `null`). |
 | `smtpFromAddress` | `String?` | The address mail is sent from when a message does not name its own; effectively mandatory for any deployment that actually sends, since most relays require an envelope sender they are authorised for (default `null`). |
@@ -210,7 +218,7 @@ last so a merged key spelled `args` cannot displace the invocation.
 | `smsApiKey` | `String?` | The gateway credential — **secret-bearing**: declared here, never authored, supplied out-of-band exactly as `smtpPassword` is (default `null`). |
 | `smsApiSecret` | `String?` | The second half of a two-part gateway credential — **secret-bearing**. Required only by `smsAuthScheme` `basic`, where `smsApiKey` is the user and this is the password; single-token gateways leave it unset (default `null`). |
 | `smsSenderId` | `String?` | The sender shown to the recipient — a short code, a long number, or an alphanumeric sender id where the destination country permits one. A message may override it via `TomMessage.metadata` (default `null`). |
-| `smsAuthScheme` | `String` | How the credential is presented: `none`, `bearer` or `basic`. An unrecognised value falls back to `bearer`, whose worst outcome is a `401` rather than a credential in the clear. Gateways wanting the key in the payload use `none` (default `'bearer'`). |
+| `smsAuthScheme` | `String` | How the credential is presented: `none`, `bearer` or `basic`. An unrecognised value refuses the start (`messaging.sms.unknown_auth_scheme`). Gateways wanting the key in the payload use `none` (default `'bearer'`). |
 | `smsTimeoutSeconds` | `int` | How long to wait for the gateway before treating the attempt as deferred. A timeout is transient — the message may have been accepted — so the attempt is retried and deduplicated by message id (default `30`). |
 | `smsMaxSegments` | `int` | The most segments a single message may occupy, or `0` for no cap. Over the cap fails *permanently* at send: a message too long now is too long on the retry (default `3`). |
 | `host` | `String` | Bind host; empty makes `TomServer.start` listen on `InternetAddress.anyIPv4` (default `""`). |
@@ -224,7 +232,7 @@ last so a merged key spelled `args` cannot displace the invocation.
 | `isolateLogging` | `bool` | Whether the deployment moves logging into an isolate of its own (default `true`). Gates the application's `TomIsolateLogging.startIsolatedLogging` boot step; the framework only carries the value. |
 | `logLevelExceptions` | `String` | Per-logger level overrides as `name1=level1,name2=level2` — the "exception" is to the global `logLevel`, not an error. Applied by the application's boot; an unparseable pattern is logged and the overrides are lost. |
 | `logLevel` | `String` | The global log level by name (`TRACE` … `FATAL`, or an aggregate such as `PRODUCTION`). Empty leaves the logger as it was — a deployment that says nothing does not get silence. Applied by the application's boot, so anything logged before that call uses the previous level. Environment name `LOG_LEVEL`. |
-| `logFormat` | `String` | How log entries are written: `text` (default, one human-readable line per entry) or `json` (one JSON object per line carrying `trace_id`, `span_id`, `request_id` and `tenant` — the kernel's `TomJsonLogOutput`). Applied by `TomServer.start` through `TomServer.applyLogFormat` when the output is still the default console output, so an output the application installed is kept; an unrecognised value is logged as an error and changes nothing. Environment name `LOG_FORMAT`. See [server.md](../server.md#the-log-format). |
+| `logFormat` | `String` | How log entries are written: `text` (default, one human-readable line per entry) or `json` (one JSON object per line carrying `trace_id`, `span_id`, `request_id` and `tenant` — the kernel's `TomJsonLogOutput`). Applied by `TomServer.start` through `TomServer.applyLogFormat` when the output is still the default console output, so an output the application installed is kept; an unrecognised value throws `TomConfigurationException` (`configuration.log_format.unknown`), which stops the start. Environment name `LOG_FORMAT`. See [server.md](../server.md#the-log-format). |
 | `frameworkReadiness` | `bool` | Whether `TomServer.start` answers `GET /ready` with `TomFrameworkReadinessAnalyzer` — data sources answering, no migration running or failed, started outboxes delivering — when the application installed no readiness analyzer of its own (default `true`). Environment name `FRAMEWORK_READINESS`. See [healthcheck.md](../healthcheck.md#the-framework-readiness-checks). |
 | `shutdownGracePeriodSeconds` | `int` | How long a graceful shutdown waits for the requests already accepted and the scheduled work already running — the outbox included — before it closes what is left, in seconds (default `20`). Keep it below the orchestrator's own grace period (Kubernetes' `terminationGracePeriodSeconds`, 30 by default) less `shutdownReadinessDelaySeconds`. Environment name `SHUTDOWN_GRACE_PERIOD_SECONDS`. See [server.md](../server.md#graceful-shutdown). |
 | `shutdownReadinessDelaySeconds` | `int` | How long a graceful shutdown keeps accepting requests after readiness has turned to `503`, in seconds (default `0`, which suits a server reached directly). Behind a Kubernetes Service, the readiness probe's period plus its timeout. Environment name `SHUTDOWN_READINESS_DELAY_SECONDS`. |
@@ -242,12 +250,13 @@ last so a merged key spelled `args` cannot displace the invocation.
 | `otlpMetricsIntervalSeconds` | `int` | How often metrics are pushed to `otlpEndpoint`, in seconds (default `60`). Environment name `OTLP_METRICS_INTERVAL_SECONDS`. |
 | `tracing` | `bool` | Whether `TomServer.start` installs the OpenTelemetry tracer (`TomServer.configureTracing`) and exports spans to `otlpEndpoint`'s `/v1/traces` — a server span per request, and spans for SQL statements, transactions, outgoing HTTP calls, job runs and outbox deliveries (default `false`). Off, no span is made; the trace context is carried either way. On with an empty `otlpEndpoint`, the start is refused with `tracing.config.no_endpoint`. Environment name `TRACING`. See [tracing.md](../tracing.md#configuration). |
 | `tracingSamplePercent` | `int` | The percentage of new traces recorded when `tracing` is on, 0 to 100 (default `100`); a request continuing a caller's trace is recorded as the caller's `traceparent` says. A value outside the range refuses the start with `tracing.config.invalid_sample_percent`. Environment name `TRACING_SAMPLE_PERCENT`. |
+| `configurationSections` | `Iterable<String>` | The top-level keys and command-line options this application reads besides its fields; empty unless a subclass overrides the getter. Read by `unknownSettings`. |
 
 Three of the blocks above are whole subsystems that are **off until
 configured**, and each names one field that switches it on:
 
 | Unset field | Effect |
-| ----------- | ------ |
+| --- | --- |
 | `authServerLoginUri` or `serviceAccountName` | The deployment never logs itself in and runs **uncapped** — its own grants do not cap its users', which is how every server behaved before server-as-principal existed. |
 | `smtpHost` | The deployment sends no mail; the messaging module registers a no-op transport rather than failing to start. |
 | `smsEndpoint` | The deployment sends no SMS, answered the same way. |
@@ -267,11 +276,14 @@ through the ordinary precedence chain — OS environment, `.env`, or command lin
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `setValues` | `void setValues(Map<String, Object?> values)` | Assigns the merged configuration `values` onto this instance (implemented by generated reflection for the concrete subclass). |
 | `usesDevelopmentTlsMaterial` | `bool usesDevelopmentTlsMaterial()` | Whether **either** half of the TLS material is still the checked-in development pair. Either half, because the two fail differently: a default `privateKey` means the server authenticates itself with a key published in this repository; a default `certificateChain` beside an overridden key means the pair cannot match, so the bind fails. Compared against `developmentCertificateChain` / `developmentPrivateKey`, the very constants the fields default to, so the check cannot drift from what it checks. Says nothing about whether TLS is *served* — `noSsl` answers that — and `TomServer.warnOnDevelopmentTlsMaterial` puts the two questions together. |
 | `assertRequiredSettings` | `void assertRequiredSettings(Map<String, Object?> values)` | Throws `TomConfigurationException` (`configuration.base_configuration.required_settings_missing`) naming every field marked `@TomRequiredField` that `values` supplies no value for. Called by the constructor with the merged map — the only place the question can be asked, since the answer is "did *any* source name this setting" and no single source knows. A key present with `null` counts as missing (a `.env` line `DB_URL=`); an explicitly empty `String` counts as supplied (`dbUrl=` on the command line). Nothing on this class is marked: every field here has a documented default, and a field whose constructor falls back is not required. A configuration with no mirrors — a hand-written `setValues` — is not checked, because the annotation is read through them. Public, so a configuration composed some other way can ask the same question of its own map. |
-| `settingWarnings` | `List<String> settingWarnings(Map<String, Object?> values, Map<String, dynamic> configurationFile)` | The startup warnings this configuration owes its operator, at most two: every top-level key of `configurationFile` (the configuration resources, before the other layers are merged over them) that names no field of the class, and every field marked `@TomRecommendedField` that `values` supplies no value for. Only the resources are checked for surplus keys, because the merged map carries the process environment. Logged by the constructor with `tomLog.warn`; the start goes on. Empty for a configuration with no mirrors. |
+| `configurationSections` | `Iterable<String> get configurationSections` | The top-level keys and command-line options this application reads besides its fields — an `app` section its `TomConfig`s read, a flag of its own. Empty unless a subclass names them; read by `unknownSettings`. |
+| `unknownSettings` | `List<String> unknownSettings({Map<String, dynamic> configurationFile = const {}, List<String> commandLine = const []})` | Every setting a deployment wrote that nothing reads, as `<source>: <key>` — a top-level key of the configuration file or a command-line argument naming no field, no `frameworkSections` entry, no declared section and none of `configurationSections`. A dotted key is judged by its first segment. The process environment and the `.env` file are not checked. Empty for a configuration with no mirrors. |
+| `assertKnownSettings` | `void assertKnownSettings({Map<String, dynamic> configurationFile = const {}, List<String> commandLine = const []})` | Throws `TomConfigurationException` (`configuration.base_configuration.unknown_settings`, `unknown` and `configuration` in its parameters) when `unknownSettings` finds any, naming all of them. The constructor calls it with the configuration resources and `args`. |
+| `settingWarnings` | `List<String> settingWarnings(Map<String, Object?> values)` | The startup warning about the `TomRecommendedField` settings no source supplied in the merged `values`, at most one; empty for a configuration with no mirrors. |
 
 ### TomConfig&lt;T&gt;
 
@@ -311,13 +323,13 @@ TomConfig.withDefault(String key, T value)
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `get` | `T? get()` | Returns the resolved value (or `null` only for a nullable `T` default). |
 
 #### Operators
 
 | Operator | Signature | Description |
-| -------- | --------- | ----------- |
+| --- | --- | --- |
 | `~` | `T? operator ~()` | Shorthand for `get`: `~config` returns the resolved value. |
 
 ### TomStringConfig
@@ -384,7 +396,7 @@ constructor, and by `TomBaseServerConfiguration.assertRequiredSettings`.
 question, so a caller writes one clause and still discriminates:
 
 | `key` | Condition |
-| ----- | --------- |
+| --- | --- |
 | `configuration.tom_config.property_not_configured` | The key is absent and the property declared no default. |
 | `configuration.tom_config.property_type_mismatch` | The key holds a value that cannot be cast to the property's `T`. |
 | `configuration.tom_config.no_provider_installed` | The property was declared before any provider existed. |
@@ -457,7 +469,7 @@ and does not parse stops the load.
 #### Static Methods
 
 | Method | Signature | Description | Throws |
-| ------ | --------- | ----------- | ------ |
+| --- | --- | --- | --- |
 | `loadYamlFile` | `static Map<String, Object?> loadYamlFile(String filename, {Map<String, String>? environment})` | Loads a YAML file and returns it as a map with environment-variable substitution. `environment` supplies the variables; omitted, it is `Platform.environment`. | `PathNotFoundException` if `filename` is absent |
 | `loadTextBundle` | `static Map<String, Object?> loadTextBundle(String filename)` | Loads a YAML file of texts (a `TomLocalizedTextResources` bundle) as written: no environment substitution, since a text's `${…}` are the text language's parameters (`${user}` stays a parameter, `${due\|date:'yyyy-MM-dd'}` keeps its pattern). | `PathNotFoundException` if `filename` is absent |
 | `loadHierarchy` | `static Future<Map<String, Object?>> loadHierarchy(List<String> stems, {TomResourceSource? source, Map<String, String>? environment, Map<String, Object?>? commandLine, TomResourceContext? context})` | Reads `stems` (each one file, `.yaml`, `.yml` or `.json`) from `source` (default: files under the working directory) as a `TomResourceHierarchy` without a locale chain: a later stem wins per leaf, a value or list replaces, `@remove` deletes, `@ref:` / `@file:` / `@tree:` / `...` resolve, and the context stems of `context` (default: the current one) follow. Then substitutes the environment and lays `commandLine` over the result. An overlay stem without a file is skipped. | `TomConfigurationException` `configuration.yaml.base_missing` when the first stem has no file (`parameters`: `stem`, `source`); `TomResourceException` / `TomResourceStructureException` for a file that does not parse or a directive that cannot be resolved |
@@ -480,25 +492,25 @@ const TomFeatureFlagsServer()
 #### Static Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `configurationKey` | `static const String` | `'featureFlags'`, the configuration key holding the flags. |
 
 #### Static Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `configure` | `static void configure(Object? config)` | Installs the flags of `config` — a map from flag key to definition, read by `TomRuleFlagProvider.fromConfiguration` — as `TomFeatureFlags.provider`. A value of the wrong shape throws a `TomConfigurationException` keyed `configuration.feature_flags.invalid`, its `reason` parameter naming the fault; nothing is installed. |
 
 #### Methods
 
 | Method | Endpoint | Description |
-| ------ | -------- | ----------- |
+| --- | --- | --- |
 | `evaluateFlags()` | `evaluateFlags` — `GET /feature-flags` | `{"flags": …}`: `TomFeatureFlags.provider.evaluateAll` for `TomFlagContext.current()` — with the built-in provider every `exposed` flag, evaluated for the caller's tenant, roles and id. `@TomApiEndpointImplementation(apiId: tomFeatureFlagsApiId, endpointId: tomFeatureFlagsEvaluateEndpointId)`; the contract declares `TomPublicAccess`. A deployment that installed another provider serves whatever its `evaluateAll` answers. |
 
 ## Global Functions and Constants
 
 | Name | Signature | Description |
-| ---- | --------- | ----------- |
+| --- | --- | --- |
 | `tomAppId` | `String get tomAppId` | The process-wide application id: the `appId` of the configuration this isolate built, or `""` before it has built one. Read-only — an application states its name in `TomBaseServerConfiguration.appId` and nothing else publishes it. Resolves the field on each read, so a name set in a subclass constructor (which runs *after* the base constructor) is reported correctly. Read by `tomLoggingMiddleware`, which prefixes the access line with it. |
 | `selectedRuntimeEnvironmentName` | `String? selectedRuntimeEnvironmentName(List<String> args, {String variable = 'env'})` | The runtime environment name the deployment selected, from the command line (`env=dev`, or `--env=dev` — `TomArgs` strips a key's leading dashes), then the `.env` file, then the OS environment — the same three sources the configuration merge reads, in the same order. `null` when nobody named one, which is what `TomRuntime.setCurrentEnvironment` takes as "apply the fallback". The selection cannot come out of the merge, because it is what picks the `config-resources_<env>.yaml` overlay the merge reads; reading only `Platform.environment` would let a boot load the `dev` overlay while running as a production deployment. Declared in `configuration/runtime_environment.dart`. |
 | `isDevelopmentOrTestRuntime` | `bool isDevelopmentOrTestRuntime()` | Whether the current runtime environment is a development or test one, or development mode is on — the question the server asks before relaxing something for convenience (signing with the sample JWT keys, booting with resource-key grants unenforced without a warning). Also true in development mode (`TOM_DEV_MODE=TRUE`, tom_basics' `TomDevMode`); it is `TomDevMode.permitsDevelopmentFallbacks`, the rule tom_crypto applies too. A boot that never set a current environment and is not in development mode answers `false`: not having said "development" is not development. Declared in `configuration/runtime_environment.dart`. |

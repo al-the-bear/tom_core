@@ -9,7 +9,8 @@ import 'package:test/test.dart';
 
 // The required-setting check reads an annotation through the mirrors, so the
 // one configuration that exercises it is reflected rather than hand-written.
-import 'fixtures/reflection_fixture.dart' show FixtureRequiredConfig;
+import 'fixtures/reflection_fixture.dart'
+    show FixtureRequiredConfig, FixtureSectionConfig;
 import 'fixtures/reflection_fixture.reflection.dart';
 
 /// A concrete configuration that captures the merged values instead of relying
@@ -1127,62 +1128,109 @@ void main() {
   // the only place that question can be answered: it asks whether *any* source
   // named it, and no single source knows.
   // Strictness cannot sit where the layers are merged -- the process
-  // environment brings PATH and eighty neighbours -- so the configuration
-  // file is checked on its own, and only warned about: a key no field names
-  // may be a typo, or a value another consumer reads (`app.title`). A
-  // recommended setting nobody supplied is warned about too, where a
-  // required one refuses.
-  group('the warnings a configuration owes its operator', () {
+  // environment brings PATH and eighty neighbours -- so the layers the
+  // deployment writes for this configuration alone are checked on their own:
+  // the configuration file and the command line. A .env file is shared with
+  // other tools (docker compose) and stays unchecked, like the environment. A key that names no field and no
+  // declared section refuses the start; a recommended setting nobody
+  // supplied is only warned about.
+  group('a setting nothing reads', () {
     setUpAll(initializeReflection);
+    tearDown(() => TomBaseServerConfiguration.declareSections(const []));
 
-    test('names every configuration-file key no field declares, once', () {
-      _install({'dbUrl': 'x'});
+    test('names every unknown key of each layer, once', () {
+      _install({'dbUrl': 'x', 'region': 'eu'});
       final config = FixtureRequiredConfig([]);
-      final warnings = config.settingWarnings(
-        {'dbUrl': 'x', 'region': 'eu'},
-        {
-          'dbUrl': 'x',
-          'dburl': 'typo',
-          'app': {'title': 't'},
-          'region': 'eu',
-        },
+      expect(
+        config.unknownSettings(
+          configurationFile: {
+            'dbUrl': 'x',
+            'dburl': 'typo',
+            'tenancy': {'tenants': {}},
+          },
+          commandLine: [
+            'region=eu',
+            '--regoin=eu',
+            'tenancy.registry.refreshSeconds=5',
+            '--migrate',
+          ],
+        ),
+        ['configuration file: dburl', 'command line: regoin'],
       );
-      expect(warnings, hasLength(1));
-      expect(warnings.single, contains('dburl, app'));
-      expect(warnings.single, contains('FixtureRequiredConfig'));
+    });
+
+    test('accepts the sections an application or a package declares', () {
+      _install({'dbUrl': 'x', 'region': 'eu'});
+      final config = FixtureRequiredConfig([]);
+      final file = {
+        'app': {'title': 't'},
+        'relay': {'port': 1},
+      };
+      expect(config.unknownSettings(configurationFile: file), [
+        'configuration file: app',
+        'configuration file: relay',
+      ]);
+      TomBaseServerConfiguration.declareSections(['relay']);
+      expect(config.unknownSettings(configurationFile: file), [
+        'configuration file: app',
+      ]);
+      expect(
+        FixtureSectionConfig([]).unknownSettings(configurationFile: file),
+        isEmpty,
+      );
+    });
+
+    test('the constructor refuses a misspelled key, naming all of them', () {
+      _install({'dbUrl': 'x', 'dburl': 'typo'});
+      expect(
+        () => FixtureRequiredConfig(['regoin=eu']),
+        throwsA(
+          isA<TomConfigurationException>()
+              .having(
+                (e) => e.key,
+                'key',
+                'configuration.base_configuration.unknown_settings',
+              )
+              .having((e) => e.parameters?['unknown'], 'unknown', [
+                'configuration file: dburl',
+                'command line: regoin',
+              ]),
+        ),
+      );
     });
 
     test('names every recommended setting no source supplied', () {
       _install({'dbUrl': 'x'});
       final config = FixtureRequiredConfig([]);
-      final warnings = config.settingWarnings({'dbUrl': 'x'}, {'dbUrl': 'x'});
+      final warnings = config.settingWarnings({'dbUrl': 'x'});
       expect(warnings, hasLength(1));
       expect(warnings.single, contains('region'));
     });
 
-    // The environment layer keeps its tolerance: a key that reached the
-    // merged map from anywhere but the configuration file is not a surplus.
-    test('says nothing about keys that came from another layer', () {
+    // The environment keeps its tolerance: a key that reached the merged map
+    // from the process environment is not checked.
+    test('says nothing about keys the process environment brought', () {
       _install({'dbUrl': 'x'});
       final config = FixtureRequiredConfig([]);
       expect(
-        config.settingWarnings(
-          {'dbUrl': 'x', 'region': 'eu', 'PATH': '/bin', 'path': '/bin'},
-          {'dbUrl': 'x', 'region': 'eu'},
-        ),
+        config.settingWarnings({
+          'dbUrl': 'x',
+          'region': 'eu',
+          'PATH': '/bin',
+          'path': '/bin',
+        }),
         isEmpty,
       );
     });
 
-    test('the constructor logs the warnings and still starts', () {
-      _install({'dbUrl': 'x', 'dburl': 'typo'});
+    test('the constructor logs a recommended setting and still starts', () {
+      _install({'dbUrl': 'x'});
       final log = _WarningLog();
       final previous = tomLog.logOutput;
       addTearDown(() => tomLog.logOutput = previous);
       tomLog.logOutput = log;
       final config = FixtureRequiredConfig([]);
       expect(config.dbUrl, 'x');
-      expect(log.lines.where((l) => l.contains('dburl')), hasLength(1));
       expect(log.lines.where((l) => l.contains('region')), hasLength(1));
     });
   });
@@ -1778,34 +1826,27 @@ void main() {
     // unknown-key check the way a caller would.
     setUpAll(initializeReflection);
 
-    // Why the typo is *not* reported, stated as something falsifiable rather
-    // than as an assertion in prose. The check itself is cheap and already
-    // exists — `tomReflectionInfo.unknownFields` — and running it on the merged
-    // tree produces an answer nobody can act on: the tree carries the whole
-    // process environment by construction, so a mistyped setting and an
-    // ordinary shell variable arrive as the same kind of entry, in a list the
-    // environment dominates. Telling them apart needs provenance the merge does
-    // not carry, which is the cost the decision declined to pay.
+    // Why only the layers a deployment writes are checked, stated as something
+    // falsifiable: the merged tree carries the whole process environment by
+    // construction, so a check over it would refuse every start. The typo on
+    // the command line is refused; the environment's keys are not looked at.
     test('an unknown key cannot be told from an environment variable', () {
       _install({});
-      final config = FixtureRequiredConfig(['dbUrl=x', 'prot=8080']);
-      final merged = TomBaseServerConfiguration.getDefaultValues([
-        'dbUrl=x',
-        'prot=8080',
-      ]);
-
+      expect(
+        () => FixtureRequiredConfig(['dbUrl=x', 'prot=8080']),
+        throwsA(
+          isA<TomConfigurationException>().having(
+            (e) => e.parameters?['unknown'],
+            'unknown',
+            ['command line: prot'],
+          ),
+        ),
+      );
+      final config = FixtureRequiredConfig(['dbUrl=x']);
+      final merged = TomBaseServerConfiguration.getDefaultValues(['dbUrl=x']);
       final unknown = tomReflectionInfo.unknownFields(config, merged);
-
-      // The typo is in the report -- the check would find it.
-      expect(unknown, contains('prot'));
-      // So is the environment, which is why the report cannot be acted on.
-      // PATH is set on every supported platform.
+      // PATH is set on every supported platform, and is no field.
       expect(unknown, contains('PATH'));
-      // And not by a handful: the environment is what the list is mostly made
-      // of, so a warning per unknown key would be noise with the one useful
-      // line buried in it. The number is asserted loosely on purpose -- what
-      // matters is the order of magnitude, not a count that would drift with
-      // whatever shell the suite runs under.
       expect(
         unknown.length,
         greaterThan(10),
@@ -1814,11 +1855,12 @@ void main() {
     });
 
     test('a misspelled setting merges as a live key and fills no field', () {
-      // `prot` is a typo for `port`. Nothing validates the merged tree against
-      // the fields it will fill, so the typo survives the merge as an ordinary
-      // key while `port` -- the key that would have set the field -- is simply
-      // absent. The reflection layer then drops `prot`, because no field is
-      // named that, and reports nothing either way.
+      // `prot` is a typo for `port`. The merge does not validate the tree
+      // against the fields it will fill -- the constructor's check does, for
+      // the layers a deployment writes -- so a typo arriving from the process
+      // environment survives as an ordinary key while `port` is absent, and
+      // the reflection layer drops it. The merge is shown here with a
+      // command-line argument, the one layer a test can set.
       _install({});
       final merged = TomBaseServerConfiguration.getDefaultValues(['prot=8080']);
       expect(merged['prot'], 8080);

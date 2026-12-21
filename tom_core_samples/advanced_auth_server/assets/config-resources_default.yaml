@@ -8,3 +8,13 @@ logLevel: "production"
 # Publishes the build-generated OpenAPI document at GET /openapi.json
 # (regenerate it with `dart run tool/openapi.dart :document`).
 openApiDocument: "openapi/openapi.json"
+# Field encryption: the second-factor secrets (and every other @TomEncrypted
+# column) are stored as AES-256-GCM under data keys kept in auth_db, wrapped by
+# this key-encryption key. A deployment supplies FIELD_KEK, the base64 of 32
+# random bytes (`openssl rand -base64 32`), from its secret store; a start
+# without it is refused.
+fieldEncryption:
+  datasource: auth_db
+  keys:
+    - id: kek-1
+      key: "${FIELD_KEK:}"

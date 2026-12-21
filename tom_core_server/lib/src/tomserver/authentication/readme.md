@@ -144,9 +144,9 @@ What that ownership consists of:
   the duration of *this* request always may. "Keeps nothing" is therefore a
   statement about storage, not a capability the framework withholds.
 - **Encrypted at rest, never in the clear.** `TomPersistentOAuthTokenStore`
-  writes the whole grant through `TomJwtConfiguration.encrypt` into
-  `tom_external_identity_token.token_data` — the same at-rest primitive behind a
-  2FA enrolment secret. The scopes and the timestamps sit beside it unencrypted
+  writes the whole grant as JSON into `tom_external_identity_token.token_data`,
+  a `@TomEncrypted` column under the field keyring — the same at-rest
+  encryption behind a 2FA enrolment secret and every encrypted column. The scopes and the timestamps sit beside it unencrypted
   on purpose: an operator must be able to ask "is this grant live and what does
   it cover?" without the private key, and none of those three columns is
   authoritative.

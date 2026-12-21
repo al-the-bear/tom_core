@@ -1194,9 +1194,10 @@ utj3flRQDLaDAl91lySpAjUp9aM8
   /// converter would refuse the first of them and no server would start.
   ///
   /// So strictness is asked of the configuration layer alone, before the
-  /// environment is merged over it: [settingWarnings] names every key in the
-  /// configuration resources that matches no field, which is where a
-  /// misspelled setting lives.
+  /// environment is merged over it: [assertKnownSettings] refuses every key of
+  /// the configuration file and the command line that matches
+  /// no field and no declared section, which is where a misspelled setting
+  /// lives.
   void setValues(Map<String, Object?> values);
 
   /// Throws when a field marked [TomRequiredField] was supplied by no source.
@@ -1258,51 +1259,151 @@ utj3flRQDLaDAl91lySpAjUp9aM8
     );
   }
 
-  /// The warnings this configuration owes its operator at startup, given the
-  /// merged [values] and the [configurationFile] layer they were merged from
-  /// (the configuration resources, before the environment, a `.env` file and
-  /// the command line were laid over them).
+  /// The top-level configuration sections the framework's modules read
+  /// through [TomServerConfigResourceProvider] besides the fields of this
+  /// class, and the command-line options its start-up helpers read.
   ///
-  /// At most two, each naming everything it is about at once:
+  /// Each is a key a deployment may write at the top of its configuration
+  /// file or on its command line without naming a field;
+  /// [unknownSettings] accepts them. A package reading a section of its own
+  /// registers it with [declareSections]; an application names its own in
+  /// [configurationSections].
+  static const Set<String> frameworkSections = {
+    // Configuration sections, each read by its module.
+    'cors', // TomCors
+    'featureFlags', // TomFeatureFlagsServer
+    'fieldEncryption', // TomFieldEncryption
+    'httpClient', // TomServer.configureHttpClients
+    'idempotency', // the endpoint pipeline's idempotency keys
+    'migrations', // TomDbMigrations
+    'mutualTls', // TomMutualTls
+    'oauth', // OAuth providers, tenants and the state store
+    'passwordPeppers', // TomPasswordPeppers
+    'passwordPepperVersion', // TomPasswordPeppers
+    'privacy', // TomPrivacy
+    'quorum', // TomQuorum
+    'rateLimits', // TomRateLimits
+    'requestIds', // TomRequestIdPolicy
+    'saml', // SAML providers and tenants
+    'scim', // the SCIM endpoints
+    'secrets', // the secrets providers of tom_core_secrets_providers
+    'securityHeaders', // TomSecurityHeaders
+    'serverIdentity', // TomServerIdentity
+    'sessionCookie', // TomSessionCookie
+    'tenancy', // TomTenancy
+    'transactions', // TomTransactionRecovery
+    // Command-line options.
+    'env', // the runtime environment, selectedRuntimeEnvironmentName
+    'tom', // tom.protection, TomResourceKeyProtection.applyArguments
+    'migrate', // TomDbMigrations.migrateOption
+    'migrate-tenant', // TomDbMigrations.migrateTenantOption
+    'migrate-parallelism', // TomDbMigrations.migrateParallelismOption
+    'repair-migration', // TomDbMigrations.repairMigrationOption
+    'repair-action', // TomDbMigrations.repairActionOption
+    'rollback-migrations', // TomDbMigrations.rollbackMigrationsOption
+  };
+
+  static final Set<String> _declaredSections = {};
+
+  /// Declares top-level configuration sections (or command-line options) a
+  /// package reads, so a start with one of them is not refused as unknown.
   ///
-  /// - **Surplus keys.** Every top-level key of [configurationFile] that names
-  ///   no field of this class. Only that layer is checked: the file is the
-  ///   deployment's own, while the process environment brings `PATH`, `HOME`
-  ///   and dozens more that no configuration declares. A surplus key is not an
-  ///   error — the resources are also read by code other than this class
-  ///   (`app.title`, say) — but a misspelled setting is one too, and it would
-  ///   otherwise be dropped in silence with the field left at its default.
-  /// - **Recommended settings no source supplied** — the fields marked
-  ///   [TomRecommendedField] that [values] carries no value for. A field
-  ///   marked [TomRequiredField] refuses the start instead; see
-  ///   [assertRequiredSettings].
+  /// For a package of its own (a relay, a provider) that reads a section of
+  /// the shared configuration; called before the configuration is built. An
+  /// application names its own in [configurationSections] instead.
+  static void declareSections(Iterable<String> keys) =>
+      _declaredSections.addAll(keys);
+
+  /// The sections [declareSections] added.
+  static Set<String> get declaredSections =>
+      Set.unmodifiable(_declaredSections);
+
+  /// The top-level keys and command-line options this application reads
+  /// besides its fields — an `app` section its `TomConfig`s read, a
+  /// command-line flag of its own. Empty unless a subclass names them.
+  ///
+  /// Read by [unknownSettings], so a key named here is not refused.
+  Iterable<String> get configurationSections => const [];
+
+  /// Every setting a deployment wrote that nothing reads, as
+  /// `<source>: <key>`: a top-level key of [configurationFile] or a
+  /// [commandLine] argument that names no field of this class, no
+  /// [frameworkSections] entry, no declared section and none of
+  /// [configurationSections]. A dotted key
+  /// (`tenancy.registry.refreshSeconds=5`) is judged by its first segment.
+  ///
+  /// The process environment and the `.env` file are not checked: the
+  /// environment carries `PATH`, `HOME` and dozens of variables no
+  /// configuration declares, and a `.env` file is shared by convention with
+  /// other tools (docker compose substitutes its variables), so an unknown
+  /// variable in either cannot be told from an ordinary one.
   ///
   /// Empty for a configuration with no mirrors, for the reason
   /// [assertRequiredSettings] gives.
-  List<String> settingWarnings(
-    Map<String, Object?> values,
-    Map<String, dynamic> configurationFile,
-  ) {
+  List<String> unknownSettings({
+    Map<String, dynamic> configurationFile = const {},
+    List<String> commandLine = const [],
+  }) {
     if (!tomReflectionInfo.canReflect(this)) return const [];
-    final warnings = <String>[];
-    final surplus = tomReflectionInfo.unknownFields(this, configurationFile);
-    if (surplus.isNotEmpty) {
-      warnings.add(
-        "The configuration resources name ${surplus.length == 1 ? 'a key' : '${surplus.length} keys'} "
-        "no field of $runtimeType declares: ${surplus.join(', ')}. "
-        "${surplus.length == 1 ? 'It is' : 'They are'} not bound to the "
-        "configuration; check the spelling of any that was meant as a setting.",
-      );
+    final known = {
+      ...frameworkSections,
+      ..._declaredSections,
+      ...configurationSections,
+    };
+    bool isKnown(String key) {
+      final top = key.split('.').first;
+      if (known.contains(top)) return true;
+      return tomReflectionInfo.unknownFields(this, {top: null}).isEmpty;
     }
+
+    return [
+      for (final key in configurationFile.keys)
+        if (!isKnown(key)) 'configuration file: $key',
+      for (final key in TomArgs.parseArgsToMap(commandLine).keys)
+        if (!isKnown(key)) 'command line: $key',
+    ];
+  }
+
+  /// Refuses a start with settings nothing reads ([unknownSettings]) — a
+  /// misspelled setting would otherwise be dropped in silence and the field
+  /// left at its default. Every one is named at once, so a deployment fixes
+  /// them in one pass.
+  void assertKnownSettings({
+    Map<String, dynamic> configurationFile = const {},
+    List<String> commandLine = const [],
+  }) {
+    final unknown = unknownSettings(
+      configurationFile: configurationFile,
+      commandLine: commandLine,
+    );
+    if (unknown.isEmpty) return;
+    throw TomConfigurationException(
+      "configuration.base_configuration.unknown_settings",
+      "${unknown.length == 1 ? 'A setting names' : '${unknown.length} settings name'} "
+          "nothing $runtimeType reads: ${unknown.join('; ')}. Correct the "
+          "spelling, remove it, or declare a section the application reads "
+          "(configurationSections, TomBaseServerConfiguration.declareSections).",
+      parameters: {'unknown': unknown, 'configuration': '$runtimeType'},
+    );
+  }
+
+  /// The warnings this configuration owes its operator at startup, given the
+  /// merged [values]: the fields marked [TomRecommendedField] that no source
+  /// supplied. A field marked [TomRequiredField] refuses the start instead
+  /// ([assertRequiredSettings]), and so does a setting nothing reads
+  /// ([assertKnownSettings]).
+  ///
+  /// Empty for a configuration with no mirrors, for the reason
+  /// [assertRequiredSettings] gives.
+  List<String> settingWarnings(Map<String, Object?> values) {
+    if (!tomReflectionInfo.canReflect(this)) return const [];
     final missing = tomReflectionInfo.missingRecommendedFields(this, values);
-    if (missing.isNotEmpty) {
-      warnings.add(
-        "No source supplied the recommended "
-        "${missing.length == 1 ? 'setting' : 'settings'} ${missing.join(', ')} "
-        "for $runtimeType; ${missing.length == 1 ? 'its default is' : 'their defaults are'} in use.",
-      );
-    }
-    return warnings;
+    if (missing.isEmpty) return const [];
+    return [
+      "No source supplied the recommended "
+          "${missing.length == 1 ? 'setting' : 'settings'} ${missing.join(', ')} "
+          "for $runtimeType; ${missing.length == 1 ? 'its default is' : 'their defaults are'} in use.",
+    ];
   }
 
   /// Creates the configuration, resolving and applying values from all sources
@@ -1335,10 +1436,11 @@ utj3flRQDLaDAl91lySpAjUp9aM8
   /// A field an application marked [TomRequiredField] is checked here too, by
   /// [assertRequiredSettings], with the merged map and before the instance
   /// registers itself: a configuration that refuses to start must not become
-  /// the isolate's active one on its way out. The softer findings —
-  /// configuration-file keys no field declares, and [TomRecommendedField]
-  /// settings no source supplied — are logged as warnings by
-  /// [settingWarnings], and the start goes on.
+  /// the isolate's active one on its way out. So is a setting nothing reads —
+  /// a key of the configuration file or the command line
+  /// that names no field and no declared section — by [assertKnownSettings].
+  /// [TomRecommendedField] settings no source supplied are logged as warnings
+  /// by [settingWarnings], and the start goes on.
   ///
   /// It applies the kernel's protection settings from [args] too
   /// ([TomResourceKeyProtection.applyArguments]), so `tom.protection=false` or
@@ -1355,10 +1457,12 @@ utj3flRQDLaDAl91lySpAjUp9aM8
     // Before the instance registers itself below: a configuration that refuses
     // to start must not become the isolate's active one on its way out.
     assertRequiredSettings(values);
-    for (final warning in settingWarnings(
-      values,
-      TomServerConfigResourceProvider.getServerConfig().resources,
-    )) {
+    assertKnownSettings(
+      configurationFile:
+          TomServerConfigResourceProvider.getServerConfig().resources,
+      commandLine: args,
+    );
+    for (final warning in settingWarnings(values)) {
       tomLog.warn(warning);
     }
     this.args = args;

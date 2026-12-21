@@ -32,7 +32,6 @@ library;
 import 'package:tom_core_server/tom_core_server.dart';
 import 'package:test/test.dart';
 
-import 'fixtures/jwt_test_keys.dart';
 import 'fixtures/reflection_fixture.reflection.dart';
 import 'fixtures/test_database.dart';
 
@@ -82,10 +81,15 @@ void main() async {
     late TomPersistentOAuthTokenStore store;
 
     setUpAll(() async {
-      // The store encrypts with the installed JWT configuration.
-      installTestJwtConfiguration();
       initializeReflection();
       dsi = await TestDatabase.register();
+      // The grants are encrypted under the field keyring.
+      await TomFieldEncryption.install(
+        TomFieldKeyring(
+          store: TomMemoryDataKeyStore(),
+          keys: [TomAesKeyEncryptionKey('kek-1', List.filled(32, 7))],
+        ),
+      );
       // Both entities declare `datasource: 'main'`, the name a deployment
       // configures. Aliasing rather than renaming keeps the entities under test
       // identical to the ones that ship.
@@ -104,7 +108,19 @@ void main() async {
       );
     });
 
-    tearDownAll(TestDatabase.reset);
+    tearDownAll(() async {
+      TomFieldEncryption.reset();
+      await TestDatabase.reset();
+    });
+
+    /// The stored `token_data` values as the database holds them — read as
+    /// text, past the repository and its decryption.
+    Future<List<String?>> rawTokenData() async {
+      final result = await (dsi.datasource as TomSqlDatasource).executeResult(
+        'SELECT token_data FROM tom_external_identity_token ORDER BY id',
+      );
+      return [for (final row in result.rows) row.text('token_data')];
+    }
 
     /// Reads the table without going through the store, so an assertion about
     /// storage cannot be satisfied by the store agreeing with itself.
@@ -154,14 +170,16 @@ void main() async {
     test('neither token is readable in the raw row', () async {
       await store.store(_issuer, 'sub-1', _grant());
 
-      final row = (await rawRows()).single;
-      expect(row.tokenData, isNotEmpty);
-      expect(row.tokenData, isNot(contains(_accessToken)));
-      expect(row.tokenData, isNot(contains(_refreshToken)));
+      final stored = (await rawTokenData()).single!;
+      expect(stored, isNotEmpty);
+      // Field-keyring ciphertext, under the active data key.
+      expect(TomFieldEncryption.isCiphertext(stored), isTrue);
+      expect(stored, isNot(contains(_accessToken)));
+      expect(stored, isNot(contains(_refreshToken)));
       // Not merely reordered or encoded: the plaintext JSON key names are gone
       // too, so a reader cannot even tell which field is which.
-      expect(row.tokenData, isNot(contains('accessToken')));
-      expect(row.tokenData, isNot(contains('refreshToken')));
+      expect(stored, isNot(contains('accessToken')));
+      expect(stored, isNot(contains('refreshToken')));
     });
 
     // The operator projection: "is this grant live, and what does it cover?"

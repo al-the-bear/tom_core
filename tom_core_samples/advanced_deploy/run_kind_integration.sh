@@ -13,8 +13,9 @@
 #     (databases);
 #  2. builds the three server images from the Dockerfile and loads them into
 #     the cluster;
-#  3. creates the two Secrets the base leaves to the deployment — database
-#     passwords and JWT key material — from freshly generated values;
+#  3. creates the three Secrets the base leaves to the deployment — database
+#     passwords, JWT key material and the field-encryption key — from freshly
+#     generated values;
 #  4. deploys k8s/overlays/kind: the production configuration (`env: prod`,
 #     real keys, no demo data). Every rollout must become ready, which proves
 #     the servers boot under prod against empty databases, migrate them, and
@@ -138,6 +139,9 @@ kc create secret generic advanced-jwt-keys \
   --from-file="$SECRETS_DIR/signing-public.pem" \
   --from-file="$SECRETS_DIR/payload-private.pem" \
   --from-file="$SECRETS_DIR/payload-public.pem"
+# The auth server's key-encryption key for field encryption: 32 random bytes.
+kc create secret generic advanced-field-kek \
+  --from-literal=kek="$(openssl rand -base64 32)"
 
 wait_rollouts() {
   local workload

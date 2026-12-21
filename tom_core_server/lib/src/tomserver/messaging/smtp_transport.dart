@@ -155,7 +155,14 @@ class TomSmtpSettings {
       port: configuration.smtpPort == 0 ? null : configuration.smtpPort,
       security: TomSmtpSecurity.values.firstWhere(
         (s) => s.name.toLowerCase() == configuration.smtpSecurity.toLowerCase(),
-        orElse: () => TomSmtpSecurity.startTls,
+        // No fallback: a typo in the setting that decides whether a password
+        // crosses the network in clear is refused, not guessed at.
+        orElse: () => throw TomMessagingException(
+          'messaging.smtp.unknown_security',
+          'smtpSecurity "${configuration.smtpSecurity}" is not one of '
+              '${TomSmtpSecurity.values.map((s) => s.name).join(', ')}.',
+          parameters: {'smtpSecurity': configuration.smtpSecurity},
+        ),
       ),
       username: _blankToNull(configuration.smtpUsername),
       password: _blankToNull(configuration.smtpPassword),

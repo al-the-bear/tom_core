@@ -1,3 +1,35 @@
+## 1.33.0
+
+### Changed
+
+- **Strict configuration.** A start with a setting nothing reads fails: the
+  constructor of `TomBaseServerConfiguration` checks the configuration
+  resources and the command line, and throws a `TomConfigurationException`
+  keyed `configuration.base_configuration.unknown_settings` naming every
+  top-level key (a dotted key by its first segment) that names no field and no
+  declared section. Known besides the
+  fields: `TomBaseServerConfiguration.frameworkSections` (the sections the
+  framework's modules read and its command-line options),
+  `declareSections(keys)` for a package's own section, and the
+  `configurationSections` getter for an application's own keys (an `app`
+  section, a flag of its own). `unknownSettings` and `assertKnownSettings` are
+  the check on its own. The process environment and the `.env` file (shared
+  with docker compose) stay unchecked.
+  `settingWarnings(values)` now only warns about recommended settings.
+- **Enum-like settings no longer fall back.** An unrecognised `smtpSecurity`
+  (`messaging.smtp.unknown_security`), `smsAuthScheme`
+  (`messaging.sms.unknown_auth_scheme`) or `logFormat`
+  (`configuration.log_format.unknown`, `TomServer.applyLogFormat` now `void`)
+  refuses the start.
+- **Second-factor secrets and OAuth grants under the field keyring.**
+  `TomUserTwoFactorEnrolment.secretDataJson` (was `secretDataCipher`) and
+  `TomExternalIdentityToken.tokenData` are `@TomEncrypted` columns, written as
+  AES-256-GCM under the installed `TomFieldKeyring` and re-encrypted by the
+  `object_persistence.reencrypt` job; `TomPersistent2FAEnrolmentStore` and
+  `TomPersistentOAuthTokenStore` take no `cipher` any more and need a keyring
+  installed. A stored value that is not JSON reads as an unusable factor or no
+  grant.
+
 ## 1.32.0
 
 ### Added

@@ -1733,7 +1733,7 @@ the Dart name is the one a caller writes.
 | `hint` | `String` | `hint` | The displayable hint (`Tom2FAEnrolment.hint`). `@TomPersonal()`: personal data of the principal, sealed for them in the audit trail. |
 | `enrolledAt` | `DateTime?` | `enrolled_at` | When the factor was set up, **UTC** — `DATETIME(6)`, the width the instant convention writes, so the microseconds it always renders are not rounded off. |
 | `isPrimary` | `bool` | `is_primary` | Whether this is the user's default factor. |
-| `secretDataCipher` | `String` | `secret_data` | The encrypted `Tom2FAEnrolment.secretData`: base64 of RSA-OAEP over the map's JSON. Never readable from the row alone, which is why `secretData` itself is not a column. |
+| `secretDataJson` | `String` | `secret_data` | The JSON of `Tom2FAEnrolment.secretData`, empty for a mechanism that keeps no secret. `@TomEncrypted()`: stored as AES-256-GCM ciphertext under the field keyring's active data key, held in the entity as plaintext. |
 
 #### Static Properties
 
@@ -1749,16 +1749,13 @@ repository with no added behaviour, because the mapping is ordinary.
 ### TomPersistent2FAEnrolmentStore
 
 The durable store: rows in `tom_user_two_factor_enrolment`, with `secretData`
-JSON-encoded and **encrypted at rest** — RSA-OAEP through
-`TomJwtConfiguration.encrypt`, base64-wrapped for a `TEXT` column. By default
-that is the same key pair protecting a token's encrypted claims, so a deployment
-configures one secret and not two; passing `cipher` decouples them, which a
-deployment rotating its signing key often will want, since an enrolment secret
-outlives it. An empty map is stored as an empty string rather than as ciphertext
-of `{}`. A row that cannot be decrypted — written under a key since rotated away
-— yields an **empty** secret map rather than throwing: the honest reading is
-*this factor cannot answer a challenge*, and throwing would fail the whole
-login, including the user's other, perfectly good factors.
+JSON-encoded into `secretDataJson`, a `@TomEncrypted` column, so it is
+**encrypted at rest** under the field keyring (`TomFieldEncryption`) — rotated
+and re-encrypted with every other encrypted column. The store needs a keyring
+installed. An empty map is stored as an empty string. A stored value that is
+not the JSON of a map yields an **empty** secret map rather than throwing: the
+honest reading is *this factor cannot answer a challenge*, and the user's
+other factors still can.
 
 - **Implements:** `Tom2FAEnrolmentStore`, `Tom2FAEnrolmentLookup`
 
@@ -1766,14 +1763,9 @@ login, including the user's other, perfectly good factors.
 
 ```dart
 const TomPersistent2FAEnrolmentStore(
-  TomSqlDatasourceRepository<TomUserTwoFactorEnrolment, int> repository, {
-  TomJwtConfiguration? cipher,
-})
+  TomSqlDatasourceRepository<TomUserTwoFactorEnrolment, int> repository,
+)
 ```
-
-*(`cipher` is resolved **per call**, falling back to
-`TomJwtConfiguration.defaultSignConfiguration`, so production keys installed
-after boot are obeyed)*
 
 #### Properties
 
@@ -3904,7 +3896,7 @@ One persisted grant. `@tomReflector`, `@TomTenantTable()`,
 | `tenantId` | `tenant_id` | The row's tenant (`@TomTenantTable`): filled by the repository from the tenant in context and bound into every statement; `DEFAULT 'default'` leads the unique key. |
 | `issuer` | `issuer` | The provider's issuer identifier. |
 | `subject` | `subject` | The provider's stable identifier for the user, within `issuer`. |
-| `tokenData` | `token_data` | The **whole grant, encrypted** — `TomOAuthTokenGrant.toJson` through `TomJwtConfiguration.encrypt`. Neither token is ever written in the clear. |
+| `tokenData` | `token_data` | The **whole grant, encrypted** — `TomOAuthTokenGrant.toJson` in a `@TomEncrypted` column, AES-256-GCM under the field keyring. Neither token is ever written in the clear. |
 | `tokenScope` | `token_scope` | The granted scopes, deliberately **not** encrypted. |
 | `obtainedAt` | `obtained_at` | When the grant was obtained, deliberately **not** encrypted. |
 | `expiresAt` | `expires_at` | When the access token expires, deliberately **not** encrypted. |
@@ -3933,14 +3925,13 @@ The production implementation, over a
 
 ```dart
 const TomPersistentOAuthTokenStore(
-  TomSqlDatasourceRepository<TomExternalIdentityToken, int> repository, {
-  TomJwtConfiguration? cipher,
-})
+  TomSqlDatasourceRepository<TomExternalIdentityToken, int> repository,
+)
 ```
 
-`cipher` is resolved per call, falling back to
-`TomJwtConfiguration.defaultSignConfiguration` — the same at-rest primitive
-behind a 2FA enrolment secret. Requires the `tom_external_identity_token` table;
+The grant is JSON in `TomExternalIdentityToken.tokenData`, a `@TomEncrypted`
+column under the field keyring — the same at-rest encryption behind a 2FA
+enrolment secret; the store needs a keyring installed. Requires the `tom_external_identity_token` table;
 the reference migration is
 `example/authentication/migrations/tenant/default/main/[2]-create_tom_external_identity_token.sql`.
 

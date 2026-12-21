@@ -729,9 +729,9 @@ class TomMemory2FAEnrolmentStore
 /// [TomPrincipalDelegation]): a second persistence path for one table would
 /// have to reimplement binding, row mapping and the audit hook, and would drift.
 ///
-/// [secretData] is **not** a column. What is stored is [secretDataCipher] — the
-/// JSON of the map, encrypted; see [TomPersistent2FAEnrolmentStore] for the
-/// scheme and why.
+/// [Tom2FAEnrolment.secretData] is **not** mapped key by key. What is stored is
+/// [secretDataJson] — the JSON of the map, encrypted at rest under the field
+/// keyring (`@TomEncrypted`); see [TomPersistent2FAEnrolmentStore].
 @tomReflector
 // Read from the primary: a change here — a revocation above all — must
 // take effect at once, not after a replica's lag.
@@ -781,10 +781,13 @@ class TomUserTwoFactorEnrolment {
   @TomDbColumn(columnName: 'is_primary')
   bool isPrimary;
 
-  /// The encrypted [Tom2FAEnrolment.secretData]: base64 of RSA-OAEP over the
-  /// map's JSON. Never readable from the row alone.
+  /// The JSON of [Tom2FAEnrolment.secretData], empty for a mechanism that
+  /// keeps no secret. Encrypted at rest under the field keyring
+  /// (`TomFieldEncryption`): the row holds AES-256-GCM ciphertext bound to
+  /// this column, the entity the plaintext.
+  @TomEncrypted()
   @TomDbColumn(columnName: 'secret_data')
-  String secretDataCipher;
+  String secretDataJson;
 
   /// Creates a row. Every field defaults, because the repository instantiates a
   /// blank entity and fills it column by column when mapping a result.
@@ -797,7 +800,7 @@ class TomUserTwoFactorEnrolment {
     this.hint = '',
     this.enrolledAt,
     this.isPrimary = false,
-    this.secretDataCipher = '',
+    this.secretDataJson = '',
   });
 
   /// The DDL this entity expects, reproduced verbatim by the framework
@@ -846,51 +849,32 @@ class TomUserTwoFactorEnrolmentRepository
 /// A [Tom2FAEnrolmentStore] over `tom_user_two_factor_enrolment`, with the
 /// mechanism's secret encrypted at rest.
 ///
-/// ## The encryption scheme, and why this one
+/// ## The encryption
 ///
-/// [Tom2FAEnrolment.secretData] is JSON-encoded and then passed through
-/// [TomJwtConfiguration.encrypt] — **RSA-OAEP** (SHA-1 MGF1, PointyCastle's
-/// `OAEPEncoding(RSAEngine())`), block-chained so a map of any size is safe,
-/// base64-wrapped for a `TEXT` column. Reading it back is the inverse through
-/// [TomJwtConfiguration.decrypt], with the RSA private key.
+/// [Tom2FAEnrolment.secretData] is JSON-encoded into
+/// [TomUserTwoFactorEnrolment.secretDataJson], a `@TomEncrypted` column: the
+/// repository writes it as AES-256-GCM ciphertext under the active data key of
+/// the installed field keyring (`TomFieldEncryption`, the `fieldEncryption`
+/// configuration key) and reads it back as plaintext. The data keys are
+/// wrapped by the key-encryption key, rotated with `rotateDataKey` and
+/// re-encrypted by the `object_persistence.reencrypt` job like every other
+/// encrypted column, so a deployment keeps one key hierarchy for every secret
+/// at rest. The store needs a keyring installed.
 ///
 /// A TOTP shared secret is a *credential*: anyone holding it can generate the
 /// user's codes forever, so a readable `tom_user_two_factor_enrolment` is a
-/// complete 2FA bypass and a database backup is a bearer token. Storing it in
-/// the clear would make the second factor security theatre against exactly the
-/// attacker it exists to stop — the one who already reached the database.
+/// complete 2FA bypass and a database backup is a bearer token.
 ///
-/// The scheme is [TomJwtConfiguration]'s and not a new one because that is the
-/// framework's existing at-rest/in-transit asymmetric primitive: it is what the
-/// authorization token's encrypted claims section already uses, so a deployment
-/// that has provisioned real keys has provisioned *these* keys, and one that has
-/// not gets the same loud dummy-key warning here as everywhere else. A second,
-/// 2FA-only cipher would mean a second key to rotate and a second place to get
-/// it wrong.
-///
-/// [cipher] is a constructor argument so a deployment can hand this store a
-/// **different** key pair from its token configuration — enrolment secrets are
-/// long-lived where a signing key is rotated often, and a deployment that wants
-/// them decoupled should not have to fork the store to get it. Unset, it
-/// follows [TomJwtConfiguration.defaultSignConfiguration] at *call* time, so
-/// installing production keys after boot is obeyed.
+/// A stored value that is not the JSON of a map reads as an empty map: the
+/// factor cannot answer a challenge, and the user's other factors still can.
+/// A value that does not decrypt fails the read, which the keyring reports.
 class TomPersistent2FAEnrolmentStore
     implements Tom2FAEnrolmentStore, Tom2FAEnrolmentLookup {
   /// The repository the store reads and writes enrolment rows through.
   final TomSqlDatasourceRepository<TomUserTwoFactorEnrolment, int> repository;
 
-  final TomJwtConfiguration? _cipher;
-
-  /// Creates the store over [repository], optionally with its own [cipher].
-  const TomPersistent2FAEnrolmentStore(
-    this.repository, {
-    TomJwtConfiguration? cipher,
-  }) : _cipher = cipher;
-
-  /// The configuration used for this call — the injected one, else the current
-  /// default. Resolved per call so a late key installation takes effect.
-  TomJwtConfiguration get _configuration =>
-      _cipher ?? TomJwtConfiguration.defaultSignConfiguration;
+  /// Creates the store over [repository].
+  const TomPersistent2FAEnrolmentStore(this.repository);
 
   @override
   Future<List<Tom2FAEnrolment>> enrolmentsFor(Tom2FAContext context) async {
@@ -916,7 +900,9 @@ class TomPersistent2FAEnrolmentStore
     row.hint = enrolment.hint;
     row.enrolledAt = enrolment.enrolledAt;
     row.isPrimary = enrolment.isPrimary;
-    row.secretDataCipher = _encode(enrolment.secretData);
+    row.secretDataJson = enrolment.secretData.isEmpty
+        ? ''
+        : jsonEncode(enrolment.secretData);
 
     await repository.save(row);
   }
@@ -961,38 +947,25 @@ class TomPersistent2FAEnrolmentStore
         hint: row.hint,
         enrolledAt: row.enrolledAt,
         isPrimary: row.isPrimary,
-        secretData: _decode(row.secretDataCipher),
+        secretData: _decode(row.secretDataJson),
       );
 
-  /// Encrypts [secretData] for storage; an empty map is stored as an empty
-  /// string rather than as ciphertext of `{}`, so a mechanism that keeps no
-  /// secret costs no key operation and leaves nothing to decrypt.
-  String _encode(Map<String, Object?> secretData) =>
-      secretData.isEmpty ? '' : _configuration.encrypt(jsonEncode(secretData));
-
-  /// Decrypts a stored [cipherText] back into the mechanism's map.
-  ///
-  /// A row that cannot be decrypted — written under a key that has since been
-  /// rotated away — yields an **empty** map rather than throwing. The caller is
-  /// a login, and the honest reading of "the secret is unrecoverable" is *this
-  /// factor cannot answer a challenge*, which an empty map already expresses:
-  /// the adaptor finds no secret and the login fails as not-enrolled. Throwing
-  /// would instead fail the *whole* login, including the user's other, perfectly
-  /// good factors.
-  Map<String, Object?> _decode(String cipherText) {
-    if (cipherText.isEmpty) return const {};
+  /// The mechanism's map from its stored [json]; empty for a mechanism that
+  /// keeps no secret, and for a value that is not the JSON of a map — the
+  /// factor then cannot answer a challenge, while the user's other factors
+  /// still can.
+  Map<String, Object?> _decode(String json) {
+    if (json.isEmpty) return const {};
     try {
-      final decoded = jsonDecode(_configuration.decrypt(cipherText));
-      return decoded is Map<String, Object?> ? decoded : const {};
-    } catch (error) {
-      // Logged without the ciphertext and without the error's own message: a
-      // decryption failure's detail is about the key, and this line is destined
-      // for a log an operator reads.
-      tomLog.error(
-        'Undecryptable 2FA enrolment secret (${error.runtimeType}); '
-        'treating the enrolment as unusable',
-      );
-      return const {};
+      final decoded = jsonDecode(json);
+      if (decoded is Map<String, Object?>) return decoded;
+    } on FormatException {
+      // Reported below, without the value: it is a secret.
     }
+    tomLog.error(
+      '2FA enrolment secret is not a JSON map; treating the enrolment as '
+      'unusable',
+    );
+    return const {};
   }
 }

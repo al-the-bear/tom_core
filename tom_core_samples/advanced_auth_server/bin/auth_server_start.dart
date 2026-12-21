@@ -137,6 +137,11 @@ const Map<String, String> _demoPasswords = {
 /// value the merge just resolved.
 @tomReflector
 class AuthServerConfiguration extends TomBaseServerConfiguration {
+  /// The `app` section of the configuration resources, which the server's
+  /// endpoints read through `TomConfig` (`app.title`).
+  @override
+  Iterable<String> get configurationSections => const ['app'];
+
   /// Builds the configuration from the process [args].
   AuthServerConfiguration(super.args) {
     if (appId.isEmpty) appId = 'auth';

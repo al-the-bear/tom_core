@@ -183,21 +183,21 @@ Future<void> run() async {
   final previousOutput = tomLog.logOutput;
   try {
     tomLog.logOutput = TomConsoleLogOutput();
-    final json = TomServer.applyLogFormat('json');
+    TomServer.applyLogFormat('json');
     final installed = tomLog.logOutput;
     final own = TomJsonLogOutput(writer: (_, _) {});
     tomLog.logOutput = own;
-    final kept = TomServer.applyLogFormat('json');
+    TomServer.applyLogFormat('json');
     print(
       '5. logFormat json            => ${installed.runtimeType}; '
       'an installed output kept: ${identical(tomLog.logOutput, own)}',
     );
     check(
-      json && installed is TomJsonLogOutput,
+      installed is TomJsonLogOutput,
       'json replaces the default console output',
     );
     check(
-      kept && identical(tomLog.logOutput, own),
+      identical(tomLog.logOutput, own),
       'an output the application installed is not replaced',
     );
   } finally {

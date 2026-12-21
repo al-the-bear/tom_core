@@ -29,7 +29,6 @@ import 'dart:convert';
 import 'package:tom_core_server/tom_core_server.dart';
 import 'package:test/test.dart';
 
-import 'fixtures/jwt_test_keys.dart';
 import 'fixtures/reflection_fixture.reflection.dart';
 import 'fixtures/test_database.dart';
 
@@ -88,10 +87,15 @@ void main() async {
     late TomPersistent2FAEnrolmentStore store;
 
     setUpAll(() async {
-      // The store encrypts with the installed JWT configuration.
-      installTestJwtConfiguration();
       initializeReflection();
       dsi = await TestDatabase.register();
+      // The store's secrets are encrypted under the field keyring.
+      await TomFieldEncryption.install(
+        TomFieldKeyring(
+          store: TomMemoryDataKeyStore(),
+          keys: [TomAesKeyEncryptionKey('kek-1', List.filled(32, 7))],
+        ),
+      );
       // TomUserTwoFactorEnrolment declares `datasource: 'main'`, the name a
       // deployment configures. Aliasing rather than renaming keeps the entity
       // under test identical to the one that ships.
@@ -108,7 +112,10 @@ void main() async {
       );
     });
 
-    tearDownAll(TestDatabase.reset);
+    tearDownAll(() async {
+      TomFieldEncryption.reset();
+      await TestDatabase.reset();
+    });
 
     /// Reads the table without going through the store, so an assertion about
     /// storage cannot be satisfied by the store agreeing with itself.
@@ -118,6 +125,15 @@ void main() async {
           'enrolled_at, is_primary, secret_data '
           'FROM tom_user_two_factor_enrolment ORDER BY id',
         );
+
+    /// The stored `secret_data` values as the database holds them — read as
+    /// text, past the repository and its decryption.
+    Future<List<String?>> rawSecrets() async {
+      final result = await (dsi.datasource as TomSqlDatasource).executeResult(
+        'SELECT secret_data FROM tom_user_two_factor_enrolment ORDER BY id',
+      );
+      return [for (final row in result.rows) row.text('secret_data')];
+    }
 
     // ------------------------------------------------------------------
     // Round trip
@@ -157,9 +173,8 @@ void main() async {
       final enrolment = (await store.enrolmentsFor(_context(7))).single;
       expect(enrolment.type, 'push');
       expect(enrolment.secretData, isEmpty);
-      // Nothing to decrypt means nothing was encrypted: no key operation is
-      // spent on a mechanism that keeps no secret.
-      expect((await rawRows()).single.secretDataCipher, isEmpty);
+      // An empty string is stored for a mechanism that keeps no secret.
+      expect((await rawRows()).single.secretDataJson, isEmpty);
     });
 
     test('enrolments are scoped to the principal that stored them', () async {
@@ -318,8 +333,14 @@ void main() async {
         ),
       );
 
-      final cipher = (await rawRows()).single.secretDataCipher;
+      final cipher = (await rawSecrets()).single!;
       expect(cipher, isNotEmpty);
+      // Field-keyring ciphertext, under the active data key.
+      expect(TomFieldEncryption.isCiphertext(cipher), isTrue);
+      expect(
+        TomFieldEncryption.keyIdOf(cipher),
+        await TomFieldEncryption.keyring!.activeKeyId(),
+      );
       // Not the secret, and not merely encoded around it: `contains` is the
       // assertion that matters, because a scheme that only wrapped the value
       // (base64 of the JSON, say) would pass an equality check and still hand
@@ -335,33 +356,53 @@ void main() async {
       expect(() => jsonDecode(cipher), throwsA(isA<FormatException>()));
     });
 
-    test(
-      'an undecryptable row yields an unusable factor, not a failed read',
-      () async {
-        await store.store(
-          _context(7),
-          Tom2FAEnrolment(
-            type: 'totp',
-            enrolmentId: 'phone-1',
-            hint: 'iPhone 14',
-            secretData: {TomTotp2FAService.secretDataKey: _secret},
-          ),
-        );
-        // Ciphertext this store's key cannot open — what a row written before a
-        // key rotation looks like afterwards.
-        await dsi.datasource.executeCommand(
-          "UPDATE tom_user_two_factor_enrolment SET secret_data = 'not-cipher'",
-        );
+    test('a value that is not the JSON of a map yields an unusable factor, '
+        'not a failed read', () async {
+      await store.store(
+        _context(7),
+        Tom2FAEnrolment(
+          type: 'totp',
+          enrolmentId: 'phone-1',
+          hint: 'iPhone 14',
+          secretData: {TomTotp2FAService.secretDataKey: _secret},
+        ),
+      );
+      // A row written before the keyring held the column: plaintext the
+      // keyring accepts while `acceptPlaintext` is on, and which is no map.
+      await dsi.datasource.executeCommand(
+        "UPDATE tom_user_two_factor_enrolment SET secret_data = 'not-json'",
+      );
 
-        // The enrolment still comes back, with everything that was never secret
-        // intact: an unreadable secret means *this factor cannot answer a
-        // challenge*, and throwing would instead fail the whole login — including
-        // the user's other, perfectly good factors.
-        final enrolment = (await store.enrolmentsFor(_context(7))).single;
-        expect(enrolment.enrolmentId, 'phone-1');
-        expect(enrolment.hint, 'iPhone 14');
-        expect(enrolment.secretData, isEmpty);
-      },
-    );
+      // The enrolment still comes back, with everything that was never secret
+      // intact: an unreadable secret means *this factor cannot answer a
+      // challenge*, and throwing would fail the user's other factors too.
+      final enrolment = (await store.enrolmentsFor(_context(7))).single;
+      expect(enrolment.enrolmentId, 'phone-1');
+      expect(enrolment.hint, 'iPhone 14');
+      expect(enrolment.secretData, isEmpty);
+    });
+
+    test('a rotated data key re-encrypts the secret through the '
+        're-encryption pass, which the store still reads', () async {
+      await store.store(
+        _context(7),
+        Tom2FAEnrolment(
+          type: 'totp',
+          enrolmentId: 'phone-1',
+          secretData: {TomTotp2FAService.secretDataKey: _secret},
+        ),
+      );
+      final before = TomFieldEncryption.keyIdOf((await rawSecrets()).single);
+      final rotated = await TomFieldEncryption.keyring!.rotateDataKey();
+      expect(rotated, isNot(before));
+
+      final report = await TomFieldReencryption(
+        entities: [TomUserTwoFactorEnrolment],
+      ).run();
+      expect(report.rewritten, 1);
+      expect(TomFieldEncryption.keyIdOf((await rawSecrets()).single), rotated);
+      final enrolment = (await store.enrolmentsFor(_context(7))).single;
+      expect(enrolment.secretData[TomTotp2FAService.secretDataKey], _secret);
+    });
   }, skip: skipReason);
 }

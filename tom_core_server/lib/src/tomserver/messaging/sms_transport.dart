@@ -280,9 +280,14 @@ class TomSmsGatewaySettings {
       authScheme: TomSmsAuthScheme.values.firstWhere(
         (s) =>
             s.name.toLowerCase() == configuration.smsAuthScheme.toLowerCase(),
-        // Bearer rather than `none`: an unrecognised value must not silently
-        // drop the credential and send unauthenticated requests to a paid API.
-        orElse: () => TomSmsAuthScheme.bearer,
+        // Refused rather than guessed: a scheme taken for another one would
+        // send the credential the wrong way, or not at all, to a paid API.
+        orElse: () => throw TomMessagingException(
+          'messaging.sms.unknown_auth_scheme',
+          'smsAuthScheme "${configuration.smsAuthScheme}" is not one of '
+              '${TomSmsAuthScheme.values.map((s) => s.name).join(', ')}.',
+          parameters: {'smsAuthScheme': configuration.smsAuthScheme},
+        ),
       ),
       timeout: Duration(seconds: configuration.smsTimeoutSeconds),
       maxSegments: configuration.smsMaxSegments,

@@ -704,13 +704,19 @@ void main() {
       expect(settings.maxSegments, 5);
     });
 
-    test('an unrecognised auth scheme falls back to bearer', () {
+    test('an unrecognised auth scheme refuses the start', () {
       final configuration = _Configuration()
         ..smsEndpoint = 'https://gateway.example.com/send'
         ..smsAuthScheme = 'sorcery';
       expect(
-        TomSmsGatewaySettings.fromConfiguration(configuration)!.authScheme,
-        TomSmsAuthScheme.bearer,
+        () => TomSmsGatewaySettings.fromConfiguration(configuration),
+        throwsA(
+          isA<TomMessagingException>().having(
+            (e) => e.key,
+            'key',
+            'messaging.sms.unknown_auth_scheme',
+          ),
+        ),
       );
     });
 

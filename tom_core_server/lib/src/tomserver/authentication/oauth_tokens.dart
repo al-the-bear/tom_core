@@ -32,9 +32,9 @@
 ///   third-party credential, ever, and does not have to know this library
 ///   exists.
 /// * When it *is* stored, it is stored the way a credential must be: encrypted
-///   with the framework's existing asymmetric primitive
-///   ([TomJwtConfiguration.encrypt] — the same one behind a 2FA enrolment
-///   secret), keyed by the same `(issuer, subject)` pair as the identity link,
+///   at rest under the field keyring (`TomFieldEncryption`, the one behind a
+///   2FA enrolment secret and every `@TomEncrypted` column), keyed by the same
+///   `(issuer, subject)` pair as the identity link,
 ///   and deleted when that link is deleted.
 ///
 /// Refreshing lives on [TomOAuthFlow] and nowhere else. It is not a login: it
@@ -48,7 +48,7 @@
 /// secret — knowing that a grant covers `calendar.readonly` and expired last
 /// Tuesday lets nobody call anything — and they are exactly what an operator
 /// needs to answer "is this grant live, and what does it cover?" without the
-/// private key. Putting them only inside the ciphertext would make a routine
+/// key. Putting them only inside the ciphertext would make a routine
 /// operational question require the one key that must never leave the server.
 ///
 /// The authoritative expiry is nonetheless the one *inside* the payload: the
@@ -343,8 +343,8 @@ class TomMemoryOAuthTokenStore implements TomOAuthTokenStore {
 /// conditional on also using the framework's link table.
 ///
 /// [TomOAuthTokenGrant] is **not** mapped column by column. What is stored is
-/// [tokenData] — the grant's JSON, encrypted; see [TomPersistentOAuthTokenStore]
-/// for the scheme. The three plain columns beside it are the operator
+/// [tokenData] — the grant's JSON, encrypted at rest under the field keyring;
+/// see [TomPersistentOAuthTokenStore]. The three plain columns beside it are the operator
 /// projection, not the source of truth.
 @tomReflector
 // Read from the primary: a change here — a revocation above all — must
@@ -376,13 +376,15 @@ class TomExternalIdentityToken {
   @TomDbColumn(columnName: 'subject')
   String subject;
 
-  /// The encrypted [TomOAuthTokenGrant]: base64 of RSA-OAEP over the grant's
-  /// JSON. Never readable from the row alone.
+  /// The JSON of the [TomOAuthTokenGrant]. Encrypted at rest under the field
+  /// keyring (`TomFieldEncryption`): the row holds AES-256-GCM ciphertext bound
+  /// to this column, the entity the plaintext.
+  @TomEncrypted()
   @TomDbColumn(columnName: 'token_data')
   String tokenData;
 
   /// The granted scopes, in the clear — an operator's answer to "what does this
-  /// grant cover?", which is not a secret and must not need the private key.
+  /// grant cover?", which is not a secret and must not need a key.
   @TomDbColumn(columnName: 'token_scope')
   String tokenScope;
 
@@ -445,15 +447,16 @@ class TomExternalIdentityTokenRepository
 /// A [TomOAuthTokenStore] over `tom_external_identity_token`, with the grant
 /// encrypted at rest.
 ///
-/// ## The encryption scheme, and why this one
+/// ## The encryption
 ///
-/// The grant is JSON-encoded and passed through [TomJwtConfiguration.encrypt] —
-/// RSA-OAEP, block-chained, base64-wrapped for a `TEXT` column — and read back
-/// through the inverse. It is the framework's existing at-rest asymmetric
-/// primitive, the same one behind a 2FA enrolment secret and a token's encrypted
-/// claims section, so a deployment that has provisioned real keys has
-/// provisioned *these* keys and one that has not gets the same loud dummy-key
-/// warning here as everywhere else.
+/// The grant is JSON-encoded into [TomExternalIdentityToken.tokenData], a
+/// `@TomEncrypted` column: the repository writes it as AES-256-GCM ciphertext
+/// under the active data key of the installed field keyring
+/// (`TomFieldEncryption`, the `fieldEncryption` configuration key) and reads it
+/// back as plaintext. The data keys are wrapped by the key-encryption key,
+/// rotated with `rotateDataKey` and re-encrypted by the
+/// `object_persistence.reencrypt` job like every other encrypted column. The
+/// store needs a keyring installed.
 ///
 /// A provider refresh token is the most dangerous thing this framework ever
 /// writes to a database. A password hash resists an offline attack; a 2FA secret
@@ -463,27 +466,12 @@ class TomExternalIdentityTokenRepository
 /// in the clear would make a database backup a set of keys to other people's
 /// mail.
 ///
-/// [cipher] is a constructor argument for the reason
-/// [TomPersistent2FAEnrolmentStore] takes one: a deployment may want these
-/// long-lived secrets under a different key pair from its frequently rotated
-/// signing key. Unset, it follows [TomJwtConfiguration.defaultSignConfiguration]
-/// at *call* time, so installing production keys after boot is obeyed.
 class TomPersistentOAuthTokenStore implements TomOAuthTokenStore {
   /// The repository grants are read and written through.
   final TomSqlDatasourceRepository<TomExternalIdentityToken, int> repository;
 
-  final TomJwtConfiguration? _cipher;
-
-  /// Creates the store over [repository], optionally with its own [cipher].
-  const TomPersistentOAuthTokenStore(
-    this.repository, {
-    TomJwtConfiguration? cipher,
-  }) : _cipher = cipher;
-
-  /// The configuration used for this call — the injected one, else the current
-  /// default. Resolved per call so a late key installation takes effect.
-  TomJwtConfiguration get _configuration =>
-      _cipher ?? TomJwtConfiguration.defaultSignConfiguration;
+  /// Creates the store over [repository].
+  const TomPersistentOAuthTokenStore(this.repository);
 
   @override
   Future<TomOAuthTokenGrant?> read(String issuer, String subject) async {
@@ -504,7 +492,7 @@ class TomPersistentOAuthTokenStore implements TomOAuthTokenStore {
     final row = await _rowFor(issuer, subject) ?? TomExternalIdentityToken();
     row.issuer = issuer;
     row.subject = subject;
-    row.tokenData = _configuration.encrypt(jsonEncode(grant.toJson()));
+    row.tokenData = jsonEncode(grant.toJson());
     row.tokenScope = grant.scope;
     row.obtainedAt = grant.obtainedAt;
     row.expiresAt = grant.expiresAt;
@@ -530,24 +518,18 @@ class TomPersistentOAuthTokenStore implements TomOAuthTokenStore {
     return matches.isEmpty ? null : matches.first;
   }
 
-  /// Decrypts a stored [cipherText] back into a grant.
-  ///
-  /// A row that cannot be decrypted — written under a key that has since been
-  /// rotated away — yields `null` rather than throwing. The honest reading of
-  /// "the credential is unrecoverable" is *this user has granted nothing*, which
-  /// sends the caller down the re-consent path; throwing would instead fail
-  /// whatever background work asked, over and over, until someone read the log.
-  TomOAuthTokenGrant? _decode(String cipherText) {
+  /// The grant in its stored [json], or `null` for a value that is not one.
+  /// The honest reading of "the credential is unreadable" is *this user has
+  /// granted nothing*, which sends the caller down the re-consent path;
+  /// throwing would fail whatever background work asked, over and over.
+  TomOAuthTokenGrant? _decode(String json) {
     try {
-      return TomOAuthTokenGrant.fromJson(
-        jsonDecode(_configuration.decrypt(cipherText)),
-      );
+      return TomOAuthTokenGrant.fromJson(jsonDecode(json));
     } catch (error) {
-      // Logged without the ciphertext and without the error's own message: a
-      // decryption failure's detail is about the key, and this line is destined
-      // for a log an operator reads.
+      // Logged without the value and without the error's own message: both
+      // would carry the credential.
       tomLog.error(
-        'Undecryptable external-identity token grant (${error.runtimeType}); '
+        'Unreadable external-identity token grant (${error.runtimeType}); '
         'treating the identity as holding no provider tokens',
       );
       return null;

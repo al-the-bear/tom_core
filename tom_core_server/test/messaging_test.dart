@@ -1875,15 +1875,25 @@ void main() {
       expect(settings.port, 2525);
     });
 
-    test('an unrecognised security value fails closed, onto startTls', () {
-      // Failing *closed* on a typo is the only acceptable direction for a
-      // setting that decides whether a password crosses the network in clear.
-      final settings = TomSmtpSettings.fromConfiguration(
-        _Configuration()
-          ..smtpHost = 'relay.example.com'
-          ..smtpSecurity = 'nonsense',
-      )!;
-      expect(settings.security, TomSmtpSecurity.startTls);
+    test('an unrecognised security value refuses the start', () {
+      // No fallback: a typo in the setting that decides whether a password
+      // crosses the network in clear is named, not guessed at.
+      expect(
+        () => TomSmtpSettings.fromConfiguration(
+          _Configuration()
+            ..smtpHost = 'relay.example.com'
+            ..smtpSecurity = 'nonsense',
+        ),
+        throwsA(
+          isA<TomMessagingException>()
+              .having((e) => e.key, 'key', 'messaging.smtp.unknown_security')
+              .having(
+                (e) => e.parameters?['smtpSecurity'],
+                'smtpSecurity',
+                'nonsense',
+              ),
+        ),
+      );
     });
 
     test('blank credentials are treated as absent, not as empty strings', () {
