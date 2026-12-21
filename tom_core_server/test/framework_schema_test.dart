@@ -138,6 +138,7 @@ void main() {
       TomExternalIdentityLink,
       TomExternalIdentityToken,
       TomTenantSigningKey,
+      TomTenantKekRow,
     ];
 
     test('every tree builds its descriptors and only tables of its kind', () {

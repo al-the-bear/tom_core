@@ -1296,7 +1296,9 @@ and an import.
 tenant's own data — the tables of `TomTenancy.keptOnRestore` are skipped: their
 rows are neither deleted nor written, and the answer does not name them. It
 holds `tom_tenant_signing_key`, the tenant's own signing, SAML and encryption
-keys (see [authentication.md](authentication.md#tenant-keys)), so a restore
+keys (see [authentication.md](authentication.md#tenant-keys)), and
+`tom_tenant_key_encryption_key`, the tenant's own key-encryption key that seals
+them, so a restore
 cannot bring back a key the tenant has since rotated away; an import into an
 empty placement — a move to another server — still carries them, encrypted as
 they were. An application adds a table of its own to the set. A key the

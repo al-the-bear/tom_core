@@ -1,3 +1,31 @@
+## 1.37.0
+
+### Added
+
+- **A tenant's own key-encryption key** (`authentication/tenant_key_encryption.dart`,
+  "bring your own key"): `TomTenantKeyEncryption` wraps a tenant's data key
+  (AES-256) by a key the tenant holds in its own key service — built from a
+  `TomTenantKekReference` (kind, id, settings; a credential is refused) by the
+  factory its provider package registered, reaching the service with the
+  installation's workload identity — and `TomTenantKeys.useTenantKeyEncryption`
+  seals the tenant's private keys under it. The reference and the wrapped data
+  key are a row of `tom_tenant_key_encryption_key`, a tenant table (reference
+  migration tenant `[6]`, `TomSqlTenantKekStore`), kept by a restore. The
+  unwrapped data key is cached for `cacheTime` (15 minutes) and renewed in the
+  background for tenants in use (`renewDue`, `startRenewal`); a failed renewal
+  keeps it until its time ends. A revoked or unreachable key refuses the
+  tenant's keys (`tenant_kek.revoked`, `tenant_kek.unreachable`) and is reported
+  to `onUnavailable`; `check` asks the key service now; `rewrap` re-wraps after
+  a rotation or to a new key, and `rewrapJob` runs it on the installation's
+  schedule. `TomTenantKeys.stopTenantKeyEncryption` ends it. Checked against the
+  AWS KMS, Vault Transit and Azure Key Vault emulators.
+- `TomJwtKey.publicJwk`.
+
+### Changed
+
+- `TomTenantKeys` reads a key's public half from its stored JWK, so verifying and
+  publishing never open the private half.
+
 ## 1.36.0
 
 ### Added

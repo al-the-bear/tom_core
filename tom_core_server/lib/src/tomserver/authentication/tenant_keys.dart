@@ -26,6 +26,7 @@ import '../object_persistence/persistence_annotations.dart';
 import '../transactions/transaction_manager.dart';
 import 'compromised_keys.dart';
 import 'jwt_keys.dart';
+import 'tenant_key_encryption.dart';
 
 /// A failure of the tenant key store; the key says which.
 class TomTenantKeyException extends TomServerException {
@@ -449,10 +450,14 @@ class TomTenantKeys {
   /// The keys of [repository], refused when [compromised] lists them.
   /// A retired key verifies for [retiredVerificationWindow] after it was
   /// retired — at least the life of the tokens it signed.
+  /// With [tenantEncryption], a tenant that holds a key-encryption key of
+  /// its own has its private keys sealed under it too
+  /// ([useTenantKeyEncryption]).
   TomTenantKeys(
     this.repository, {
     required this.compromised,
     this.retiredVerificationWindow = const Duration(days: 1),
+    this.tenantEncryption,
   });
 
   /// Where the keys are read and written.
@@ -463,6 +468,10 @@ class TomTenantKeys {
 
   /// How long a retired key still verifies.
   final Duration retiredVerificationWindow;
+
+  /// The tenants' own key-encryption keys, or `null`: the private halves are
+  /// wrapped by the installation's keyring alone.
+  final TomTenantKeyEncryption? tenantEncryption;
 
   /// Makes the key in [pem] the tenant's active key for [purpose]; the active
   /// one before it is retired. Answers the new key.
@@ -562,7 +571,7 @@ class TomTenantKeys {
       throw TomTenantKeyException.noActiveKey(purpose);
     }
     await _refuseCompromised(row.keyId);
-    return TomTenantKeyMaterial.fromJson(row.privateKeyJson).toSigningKey();
+    return (await _material(row)).toSigningKey();
   }
 
   /// The tenant's key [keyId], to verify with. Throws
@@ -610,10 +619,7 @@ class TomTenantKeys {
     return [
       for (final row in await _rows(purpose))
         if (_verifies(row) && !listed.contains(row.keyId))
-          (
-            TomTenantKeyInfo._of(row),
-            TomTenantKeyMaterial.fromJson(row.privateKeyJson).toSigningKey(),
-          ),
+          (TomTenantKeyInfo._of(row), (await _material(row)).toSigningKey()),
     ];
   }
 
@@ -638,9 +644,99 @@ class TomTenantKeys {
       row.state != TomTenantKeyState.retired.name ||
       (row.notAfter != null && row.notAfter!.isAfter(tomNow()));
 
-  TomJwtKey _publicOf(TomTenantSigningKey row) => TomTenantKeyMaterial.fromJson(
-    row.privateKeyJson,
-  ).toSigningKey().publicKey;
+  // The stored public JWK: verifying and publishing never open the private
+  // half, so they need neither the field keyring's nor the tenant's key.
+  TomJwtKey _publicOf(TomTenantSigningKey row) => TomJwtKey.publicJwk(
+    (jsonDecode(row.publicJwk) as Map).cast<String, Object?>(),
+    TomJwtAlgorithm.parse(row.algorithm),
+  );
+
+  /// The private material of [row], opened with the tenant's own
+  /// key-encryption key when it is sealed under it.
+  Future<TomTenantKeyMaterial> _material(TomTenantSigningKey row) async {
+    final stored = row.privateKeyJson;
+    if (!TomTenantKeyEncryption.isSealed(stored)) {
+      return TomTenantKeyMaterial.fromJson(stored);
+    }
+    final encryption = tenantEncryption;
+    if (encryption == null) {
+      throw TomTenantKekException(
+        'tenant_kek.not_enabled',
+        'The tenant key ${row.keyId} is sealed under a tenant key-encryption '
+            'key and no TomTenantKeyEncryption is configured.',
+        parameters: {'keyId': row.keyId},
+      );
+    }
+    return TomTenantKeyMaterial.fromJson(
+      await encryption.open(_tenant, row.keyId, stored),
+    );
+  }
+
+  /// [material] as stored: sealed under the tenant's own key-encryption key
+  /// when it holds one.
+  Future<String> _sealed(TomTenantKeyMaterial material, String keyId) async {
+    final encryption = tenantEncryption;
+    final json = material.toJson();
+    if (encryption == null || !await encryption.isEnabled(_tenant)) {
+      return json;
+    }
+    return encryption.seal(_tenant, keyId, json);
+  }
+
+  String get _tenant => TomTenantContext.currentId ?? 'default';
+
+  /// Wraps the tenant's keys a second time by its own key-encryption key
+  /// [reference] ("bring your own key"): the reference is recorded, a data
+  /// key of the tenant's is wrapped by the key — proving the installation
+  /// reaches it — and every private key of the tenant is sealed under it, in
+  /// one transaction. From then on the keys are used only while the tenant's
+  /// key unwraps.
+  Future<void> useTenantKeyEncryption(TomTenantKekReference reference) async {
+    final encryption = _requireEncryption();
+    await TomTransactionManager.runInTransaction((_) async {
+      final plain = [
+        for (final row in await _allRows()) (row, await _material(row)),
+      ];
+      await encryption.enable(_tenant, reference);
+      for (final (row, material) in plain) {
+        row.privateKeyJson = await encryption.seal(
+          _tenant,
+          row.keyId,
+          material.toJson(),
+        );
+        await repository.save(row);
+      }
+    });
+  }
+
+  /// Ends the tenant's own key-encryption key: every private key is opened
+  /// (which needs the key once more) and stored wrapped by the installation
+  /// alone, and the reference is removed.
+  Future<void> stopTenantKeyEncryption() async {
+    final encryption = _requireEncryption();
+    await TomTransactionManager.runInTransaction((_) async {
+      for (final row in await _allRows()) {
+        row.privateKeyJson = (await _material(row)).toJson();
+        await repository.save(row);
+      }
+      await encryption.disable(_tenant);
+    });
+  }
+
+  TomTenantKeyEncryption _requireEncryption() {
+    final encryption = tenantEncryption;
+    if (encryption == null) {
+      throw TomTenantKekException(
+        'tenant_kek.not_enabled',
+        'No TomTenantKeyEncryption is configured for the tenant keys.',
+      );
+    }
+    return encryption;
+  }
+
+  Future<List<TomTenantSigningKey>> _allRows() async => [
+    ...await repository.findAll(),
+  ];
 
   Future<void> _refuseCompromised(String keyId) async {
     if (!await compromised.isCompromised(keyId)) return;
@@ -687,6 +783,7 @@ class TomTenantKeys {
   ) async {
     final public = material.toSigningKey().publicKey;
     final now = tomNow();
+    final stored = await _sealed(material, public.keyId!);
     final row = TomTenantSigningKey(
       keyId: public.keyId!,
       purpose: purpose.wireName,
@@ -695,7 +792,7 @@ class TomTenantKeys {
       notBefore: state == TomTenantKeyState.active ? now : null,
       createdAt: now,
       publicJwk: jsonEncode(public.jwk),
-      privateKeyJson: material.toJson(),
+      privateKeyJson: stored,
     );
     await repository.save(row);
     return row;

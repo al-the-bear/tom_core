@@ -117,6 +117,7 @@ access rules as a user.
   - [Generating, importing and rotating](#generating-importing-and-rotating)
   - [Where the keys live](#where-the-keys-live)
   - [The compromised list](#the-compromised-list)
+  - [A tenant's own key-encryption key](#a-tenants-own-key-encryption-key)
   - [Tenant key failure keys](#tenant-key-failure-keys)
 - [Tenant Issuers](#tenant-issuers)
   - [Minting and verifying](#minting-and-verifying)
@@ -331,6 +332,12 @@ access rules as a user.
 | `TomTenantKeyInfo` · `TomTenantKeyCheck` | class | A key's public description; what `checkTenantKey` finds |
 | `TomTenantKeyPurpose` · `TomTenantKeyState` | enum | What a key is for (token signing, SAML signing, SAML service provider, encryption); next, active or retired |
 | `TomTenantKeyException` | class | A tenant key refused; `tenant_keys.*` |
+| `TomTenantKeyEncryption` | class | A tenant's own key-encryption key ("bring your own key"): its data key wrapped by the tenant's key, cached and renewed, checked, re-wrapped |
+| `TomTenantKekReference` · `TomTenantKekRecord` · `TomTenantKekCheck` · `TomTenantKekUnavailable` | class | Where a tenant's key is (no credential); what is recorded; what a check finds; a revoked or unreachable key reported |
+| `TomTenantKekStatus` | enum | `notEnabled`, `available`, `revoked`, `unreachable` |
+| `TomTenantKekStore` | abstract interface class | Where the records are kept |
+| `TomMemoryTenantKekStore` · `TomSqlTenantKekStore` · `TomTenantKekRow` · `TomTenantKekRowRepository` | class | The records in memory, or in `tom_tenant_key_encryption_key`, a tenant table |
+| `TomTenantKekException` | class | A tenant key-encryption key refused; `tenant_kek.*` |
 | `TomCompromisedKeys` | abstract interface class | The platform's list of compromised key ids, refused whichever tenant holds the key |
 | `TomMemoryCompromisedKeys` · `TomSqlCompromisedKeys` · `TomCompromisedKeyRow` | class | The list in memory, or in a system table every node reads, and one of its rows |
 | `compromisedKeyTable` · `compromisedKeyTableDdl` | function | The list's table, declared once as a framework-owned system table, and its DDL |
@@ -4424,6 +4431,82 @@ published keys. `TomMemoryCompromisedKeys` keeps a list in one process. The
 reference migration is
 `example/authentication/migrations/system/main/tomcore/[5]-create_tom_compromised_key.sql`.
 
+### A tenant's own key-encryption key
+
+A tenant may wrap its keys a second time by a key it holds in its own key
+service ("bring your own key"): `TomTenantKeys.useTenantKeyEncryption(reference)`
+gives it a data key of its own (AES-256), wrapped by that key, and seals every
+private key of the tenant under the data key before the field keyring encrypts
+the column. From then on the tenant's keys are used only while its key unwraps.
+
+```dart
+final encryption = TomTenantKeyEncryption(
+  store: TomSqlTenantKekStore(),
+  cacheTime: const Duration(minutes: 15),     // Tom UAM: keys.tenantKeyCacheMinutes
+)..startRenewal();
+TomTenantKeyEncryption.install(encryption);
+encryption.onUnavailable((report) => notifyAdministrators(report));
+final keys = TomTenantKeys(
+  TomTenantSigningKeyRepository(),
+  compromised: compromised,
+  tenantEncryption: encryption,
+);
+await TomTenancy.current!.runFor('acme', () => keys.useTenantKeyEncryption(
+  TomTenantKekReference(
+    kind: 'aws-kms',
+    id: 'acme-2027',
+    settings: {'kmsKeyId': 'arn:aws:kms:eu-central-1:111122223333:key/…'},
+  ),
+));
+```
+
+- **The reference, never a credential.** `TomTenantKekReference` names the
+  key's kind — one a provider package registered with
+  `TomKeyEncryptionKeyKinds` (`aws-kms`, `vault-transit`, `azure-keyvault`,
+  `gcp-kms` in `tom_core_secrets_providers`) — and where it is; settings that
+  look like a credential are refused (`tenant_kek.credential_in_reference`).
+  The key service is reached with the installation's workload identity (AWS web
+  identity or Pod Identity, Azure managed identity, the GCP metadata server),
+  which the tenant grants wrap and unwrap on its key; the operator never holds
+  the key itself. The reference and the wrapped data key are a row of
+  `tom_tenant_key_encryption_key`, a tenant table: in the tenant's own schema or
+  database, or under its tenant id, carried by its export and move, kept by a
+  restore (`TomTenancy.keptOnRestore`), deleted with it. The reference
+  migration is
+  `example/authentication/migrations/tenant/default/main/[6]-create_tom_tenant_key_encryption_key.sql`.
+- **The cache.** The unwrapped data key is kept in memory for `cacheTime` (15
+  minutes by default); a use within it calls no key service. `startRenewal`
+  runs `renewDue` every `renewalInterval`, which unwraps the data key of a
+  tenant in use again once less than `renewBefore` is left, so a sign-in never
+  waits for the key service. A failed renewal keeps the cached key until its
+  time ends and is reported; a revocation therefore takes effect within
+  `cacheTime`.
+- **Revoked or unreachable.** Once the time has ended, the tenant's keys are
+  refused with `tenant_kek.revoked` (the key service refused: revoked,
+  disabled, deleted, or access withdrawn) or `tenant_kek.unreachable` (it did
+  not answer), and every listener of `onUnavailable` is called with a
+  `TomTenantKekUnavailable` so the administrators can be told at once; the
+  event is logged as an error as well. `check(tenant)` asks the key service now
+  and answers `available`, `revoked`, `unreachable` or `notEnabled`. A key
+  cannot be lost, only revoked: the wrapped data key stays stored, and once the
+  tenant grants access again its keys open again. Verifying tokens and
+  publishing key sets read only the public halves and go on.
+- **Re-wrap.** `rewrap(tenant)` unwraps the data key and wraps it again by the
+  same key — its current version after the tenant rotated it — and
+  `rewrap(tenant, to: reference)` by the key the tenant moves to; the sealed
+  keys stay as they are. `rewrapJob(schedule:)` is the installation's schedule
+  for it: a job planned once per tenant that re-wraps the tenant in context.
+- **Stopping.** `stopTenantKeyEncryption()` opens every key once more, stores it
+  wrapped by the installation alone and removes the reference.
+
+The tests: `tenant_key_encryption_test.dart` (the cache, renewal, check, reports
+and re-wrap), `tenant_key_encryption_db_test.dart` (through `TomTenantKeys` on
+MariaDB and PostgreSQL), and in `tom_core_secrets_providers` the scenario
+against the KMS emulators — AWS KMS (LocalStack), Vault Transit and Azure Key
+Vault (Lowkey Vault): the keys sign while the key is usable, stop and are
+reported once it is revoked, renew in the background, and re-wrap after a
+rotation.
+
 ### Tenant key failure keys
 
 | Key | Raised when |
@@ -4433,6 +4516,12 @@ reference migration is
 | `tenant_keys.unknown_key` | `verificationKey` names a key the tenant does not hold, or a retired one past its window |
 | `tenant_keys.unreadable_key` | A key to import, or a stored key, cannot be read |
 | `tenant_keys.unsupported_algorithm` | HS256, which has no key pair |
+| `tenant_kek.not_enabled` | A sealed key of a tenant without a key-encryption key, or a re-wrap of one |
+| `tenant_kek.credential_in_reference` | A reference whose settings carry a credential |
+| `tenant_kek.unknown_kind` | A reference of a kind no provider package registered |
+| `tenant_kek.revoked` | The tenant's key refuses to unwrap |
+| `tenant_kek.unreachable` | The tenant's key service does not answer |
+| `tenant_kek.unreadable` | A sealed value that does not open under the tenant's data key |
 
 ## Tenant Issuers
 
@@ -5289,37 +5378,37 @@ and `TomSessionCookieException` both refusals. See
 
 | Dependency | Kind | Imported by | For |
 | --- | --- | --- | --- |
-| `dart:async` | dart | `server_self_login.dart`, `two_factor.dart`, `two_factor_recovery_codes.dart` | `Future`, `FutureOr`, the `Timer` the server principal's renewal is scheduled on, and the `Completer` that serialises a recovery code's spend per account |
+| `dart:async` | dart | `server_self_login.dart`, `tenant_key_encryption.dart`, `two_factor.dart`, `two_factor_recovery_codes.dart` | `Future`, `FutureOr`, the `Timer` the server principal's renewal is scheduled on, the `Completer` that serialises a recovery code's spend per account, and the `Timer` a tenant key-encryption key's background renewal runs on |
 | `dart:collection` | dart | `workload_identity_sign_in.dart` | `LinkedHashMap`, the workload-identity cache in insertion order, the oldest evicted first |
-| `dart:convert` | dart | 39 of 57 files | `base64`, `base64Url`, `json`, `jsonDecode`, `jsonEncode`, `utf8` |
+| `dart:convert` | dart | 40 of 58 files | `base64`, `base64Url`, `json`, `jsonDecode`, `jsonEncode`, `utf8` |
 | `dart:ffi` | dart | `server_identity.dart` | `DynamicLibrary`, `Pointer`: libc's `chmod`, making the identity key file its owner's alone on an image without a chmod program |
-| `dart:io` | dart | `jwt_keys.dart`, `saml_flow.dart`, `saml_provider.dart`, `server_identity.dart` | `File`, reading the configured key and certificate files; `ZLibCodec`, deflating a SAML `AuthnRequest` for the redirect binding |
-| `dart:math` | dart | 10 of 57 files | `Random`, `exp`, and `pow` / `min` for the send pace's doubling interval; `Random.secure` for the unusable signing key a verify-only server holds, for an API key's id and secret, for a device-key challenge, and for a session's CSRF token |
-| `dart:typed_data` | dart | 12 of 57 files | `Uint8List`, `ByteData`, `BytesBuilder` |
-| `crypto` | package | 15 of 57 files | `sha256` and `sha512`, for the JWK thumbprint a key id is, the cache key of a workload's proof, the body digest a key-signed request signs, the API-key secret digest, the recovery-code digest, the SCIM bearer-secret digests, the PKCE code challenge, the SAML handoff-code digest and XML Signature digests, the interim-token fingerprint an attempt store keys on, the delivered-code digest, and the WebAuthn RP id hash, client-data hash and user handle |
+| `dart:io` | dart | `jwt_keys.dart`, `saml_flow.dart`, `saml_provider.dart`, `server_identity.dart`, `tenant_key_encryption.dart` | `File`, reading the configured key and certificate files; `ZLibCodec`, deflating a SAML `AuthnRequest` for the redirect binding; `SocketException` and `HandshakeException`, a tenant key service that does not answer |
+| `dart:math` | dart | 11 of 58 files | `Random`, `exp`, and `pow` / `min` for the send pace's doubling interval; `Random.secure` for the unusable signing key a verify-only server holds, for an API key's id and secret, for a device-key challenge, and for a session's CSRF token |
+| `dart:typed_data` | dart | 13 of 58 files | `Uint8List`, `ByteData`, `BytesBuilder` |
+| `crypto` | package | 15 of 58 files | `sha256` and `sha512`, for the JWK thumbprint a key id is, the cache key of a workload's proof, the body digest a key-signed request signs, the API-key secret digest, the recovery-code digest, the SCIM bearer-secret digests, the PKCE code challenge, the SAML handoff-code digest and XML Signature digests, the interim-token fingerprint an attempt store keys on, the delivered-code digest, and the WebAuthn RP id hash, client-data hash and user handle |
 | `dart_jsonwebtoken` | package | `jwe.dart`, `jwt_keys.dart`, `jwt_signing.dart`, `saml_provider.dart`, `saml_tenant_keys.dart`, `tenant_keys.dart` | `jwt.JWT.verify`, `jwt.JWTAlgorithm`, `jwt.RSAPrivateKey` / `jwt.RSAPublicKey`, `jwt.ECPrivateKey` / `jwt.ECPublicKey`, `jwt.EdDSAPrivateKey` / `jwt.EdDSAPublicKey`, `jwt.SecretKey`, and `toJWK` for the published set; the PEM readers a tenant key is imported with; reading an application's RSA JWK |
 | `ffi` | package | `server_identity.dart` | `Utf8`, `toNativeUtf8`, `malloc`: the path handed to `chmod` |
 | `http` | package | `oauth_flow.dart` | `http.dart`, `http.get`, `http.post` |
-| `meta` | package | `tenant_keys.dart` | `@immutable` on a tenant key's public description and on the key check |
-| `pointycastle` | package | 12 of 57 files | RSA PKCS#1 v1.5 signing and verification for XML Signature, ECDSA P-256 and RSA PKCS#1 v1.5 signature verification for passkeys, and the software authenticator's key generation and signing; deriving a signing key's public half; generating a tenant's RSA and P-256 keys; RSA-OAEP and AES-GCM / AES-CBC for XML Encryption and JWE |
-| `shelf` | package | 8 of 57 files | `Request` and `Response` (a workload's `Authorization` header is read from the `Request`) — the SCIM endpoints read the raw request and answer in `application/scim+json`; `Response`, which the JSON Web Key Set and SAML metadata endpoints answer with directly to set their content type — and, for the key set, its cache header; the session cookie reads a request's `Cookie` header and adds `Set-Cookie` to a response; a key-signed request's header and path are read from the `Request` |
+| `meta` | package | `tenant_key_encryption.dart`, `tenant_keys.dart` | `@immutable` on a tenant key's public description and on the key check |
+| `pointycastle` | package | 13 of 58 files | RSA PKCS#1 v1.5 signing and verification for XML Signature, ECDSA P-256 and RSA PKCS#1 v1.5 signature verification for passkeys, and the software authenticator's key generation and signing; deriving a signing key's public half; generating a tenant's RSA and P-256 keys; RSA-OAEP and AES-GCM / AES-CBC for XML Encryption and JWE |
+| `shelf` | package | 8 of 58 files | `Request` and `Response` (a workload's `Authorization` header is read from the `Request`) — the SCIM endpoints read the raw request and answer in `application/scim+json`; `Response`, which the JSON Web Key Set and SAML metadata endpoints answer with directly to set their content type — and, for the key set, its cache header; the session cookie reads a request's `Cookie` header and adds `Set-Cookie` to a response; a key-signed request's header and path are read from the `Request` |
 | `tom_core_cloud_credentials` | package | `workload_identity_sign_in.dart` | `TomWorkloadIdentityVerifier`, `TomWorkloadIdentity`, `TomWorkloadIdentityException`: the verified identities a workload is admitted by |
-| `tom_core_kernel` | package | 48 of 57 files | `TomPrincipal`, `TomAccessControlDefinition`, `TomBearerAuthentication`, `TomServerJwtToken`, the 2FA wire types `Tom2FAChallenge` / `Tom2FAClaims` / `Tom2FAPendingEnrolment` / `Tom2FAEnrolmentClaims`, the `Tom2FAMethodDescriptor` every adaptor describes itself with, the `TomTotp` derivation primitives, `TomServerPrincipal` (the holder server self-login installs into), the wire types `TomAuthenticationMessage` / `TomAuthenticationResult`, `TomResilientClient` (the OAuth transport's client), and tom_crypto's `TomSignatures`, re-exported, which verifies a device key's signature. The 2FA types live there and not here because the server writes them and the client reads them |
-| `tom_core_secrets` | package | `password_peppers.dart`, `server_identity.dart` | `TomSecrets.substitute`, which resolves the `secret:` references among the pepper keys |
+| `tom_core_kernel` | package | 49 of 58 files | `TomPrincipal`, `TomAccessControlDefinition`, `TomBearerAuthentication`, `TomServerJwtToken`, the 2FA wire types `Tom2FAChallenge` / `Tom2FAClaims` / `Tom2FAPendingEnrolment` / `Tom2FAEnrolmentClaims`, the `Tom2FAMethodDescriptor` every adaptor describes itself with, the `TomTotp` derivation primitives, `TomServerPrincipal` (the holder server self-login installs into), the wire types `TomAuthenticationMessage` / `TomAuthenticationResult`, `TomResilientClient` (the OAuth transport's client), and tom_crypto's `TomSignatures`, re-exported, which verifies a device key's signature. The 2FA types live there and not here because the server writes them and the client reads them |
+| `tom_core_secrets` | package | `password_peppers.dart`, `server_identity.dart`, `tenant_key_encryption.dart` | `TomSecrets.substitute`, which resolves the `secret:` references among the pepper keys; `TomKeyEncryptionKey` and `TomKeyEncryptionKeyKinds`, a tenant's own key-encryption key and the factories that build it |
 | `xml` | package | `saml_flow.dart`, `saml_provider.dart`, `saml_tenant_keys.dart`, `saml_xml_signature.dart`, `xml_encryption.dart` | `XmlDocument`, `XmlElement`, parsing SAML responses and metadata, and the node walk exclusive canonicalization is written over |
 | [audit](audit.md) | module | `authentication_server.dart` | `TomAuditTrail.recordAction`, `TomAuditAction` and `TomAuditOutcome` — the record of a switch of the sign-in organization (`session.organizationSwitched`) |
 | [cache](cache.md) | module | `api_keys.dart`, `scim_service.dart` | `TomCacheInvalidator.revokePrincipal`, the default revocation a SCIM deprovisioning change calls; `TomCache` and `TomCacheManager` for the node's API-key lookup cache, and `TomCacheInvalidator.invalidateCacheEntry`, which drops a revoked or rotated key from it |
-| [configuration](configuration.md) | module | 7 of 57 files | `TomBaseServerConfiguration` supplies the JWT fields `installJwtSigning` reads and the service-account fields `TomServiceCredential.fromConfiguration` reads; `isDevelopmentOrTestRuntime` decides whether the sample-key fallback is permitted; `TomServerConfigResourceProvider` and `TomConfigurationException` serve `TomPasswordPepperConfiguration` |
-| [datasources](datasources.md) | module | 12 of 57 files | `TomPrimaryReads` (on the external-identity link and token and the second-factor enrolment and the tenant key, whose reads stay on the primary; `oauth_identity.dart`, `oauth_tokens.dart`, `two_factor_enrolment.dart`, `tenant_keys.dart`), `TomDataSource`, `TomDataSourceInfo`, `TomFrameworkTable` (the single declaration of `tom_oauth_state`, `tom_scim_resource`, `tom_service_account`, `tom_api_key`, `tom_key_challenge` and `tom_compromised_key`), `TomSchemaProvisioning` and `sqlInstant` / `parseSqlInstant` |
+| [configuration](configuration.md) | module | 7 of 58 files | `TomBaseServerConfiguration` supplies the JWT fields `installJwtSigning` reads and the service-account fields `TomServiceCredential.fromConfiguration` reads; `isDevelopmentOrTestRuntime` decides whether the sample-key fallback is permitted; `TomServerConfigResourceProvider` and `TomConfigurationException` serve `TomPasswordPepperConfiguration` |
+| [datasources](datasources.md) | module | 13 of 58 files | `TomPrimaryReads` (on the external-identity link and token and the second-factor enrolment and the tenant key, whose reads stay on the primary; `oauth_identity.dart`, `oauth_tokens.dart`, `two_factor_enrolment.dart`, `tenant_keys.dart`), `TomDataSource`, `TomDataSourceInfo`, `TomFrameworkTable` (the single declaration of `tom_oauth_state`, `tom_scim_resource`, `tom_service_account`, `tom_api_key`, `tom_key_challenge` and `tom_compromised_key`), `TomSchemaProvisioning` and `sqlInstant` / `parseSqlInstant` |
 | [endpoints](endpoints.md) | module | `jwks_endpoint.dart`, `oauth_endpoints.dart`, `saml_endpoints.dart`, `scim_endpoints.dart`, `server_identity_endpoints.dart`, `session_cookie.dart` | `TomScimApi` declares its seventeen routes with `@TomEndpoint` and `@TomPublicAccess`; `TomSamlService` binds the identity provider's form post as a `TomMultipartForm` and answers it with a `TomRedirect`; `TomOAuthServer` implements the kernel's `tomOAuthApi` through `@TomApiImplementation`, and `registerFrameworkApis()` registers the contract; `TomJwksService` declares its route with `@TomEndpoint` and `@TomPublicAccess`; the CSRF check admits an origin `TomCors` admits |
-| [little_things](little_things.md) | module | 26 of 57 files | `TomServerException`, the base of `TomLoginException`, `Tom2FAException`, `TomServerSelfLoginException`, `TomOAuthException`, `TomSamlException`, `TomScimException`, `TomSigningKeyException`, `TomJwtKeyException`, `TomApiKeyException`, `TomSessionCookieException`, `TomTenantKeyException` and `TomJweException` |
+| [little_things](little_things.md) | module | 27 of 58 files | `TomServerException`, the base of `TomLoginException`, `Tom2FAException`, `TomServerSelfLoginException`, `TomOAuthException`, `TomSamlException`, `TomScimException`, `TomSigningKeyException`, `TomJwtKeyException`, `TomApiKeyException`, `TomSessionCookieException`, `TomTenantKeyException`, `TomTenantKekException` and `TomJweException` |
 | [messaging](messaging.md) | module | `two_factor_delivered_code.dart` | `TomEmailService` and `TomSmsService` deliver the one-time codes, through `TomTemplatedMessageService.deliverNow` rather than the outbox. A deployment that registers neither can still run TOTP |
-| [object_persistence](object_persistence.md) | module | 10 of 57 files | `TomExternalIdentityLink` and `TomUserTwoFactorEnrolment` are ordinary entities over `TomSqlDatasourceRepository`. Neither table is created by the framework; each entity carries its own `createTableSql` for a deployment's migration to run |
+| [object_persistence](object_persistence.md) | module | 11 of 58 files | `TomExternalIdentityLink` and `TomUserTwoFactorEnrolment` are ordinary entities over `TomSqlDatasourceRepository`. Neither table is created by the framework; each entity carries its own `createTableSql` for a deployment's migration to run |
 | [preferences](preferences.md) | module | `authentication_server.dart` | `TomUserPreferences` |
 | [privacy](privacy.md) | module | `two_factor_enrolment.dart` | `TomDataSubject` and `TomPersonal`, which declare `TomUserTwoFactorEnrolment`'s principal and its hint to erasure, export and audit sealing |
 | [resources](resources.md) | module | `two_factor_delivered_code.dart` | no user-facing text originates in this module |
 | [server](server.md) | module | `scim_endpoints.dart` | `TomEndpointCredentials`, which `TomScimProvisioning.install` claims `/scim/v2/` in |
-| [tenancy](tenancy.md) | module | `sql_api_key_store.dart`, `sql_oauth_state_store.dart`, `tenant_issuers.dart` | `TomTenantData`, so a purged tenant's API keys, service accounts and pending sign-ins are deleted; `TomTenancy.runFor`, under which a tenant issuer reads the tenant's keys, and its tenants, which a key set's path segment is checked against |
+| [tenancy](tenancy.md) | module | `sql_api_key_store.dart`, `sql_oauth_state_store.dart`, `tenant_issuers.dart`, `tenant_key_encryption.dart` | `TomTenantData`, so a purged tenant's API keys, service accounts and pending sign-ins are deleted; `TomTenancy.runFor`, under which a tenant issuer reads the tenant's keys, and its tenants, which a key set's path segment is checked against |
 | [transactions](transactions.md) | module | `application_encryption_keys.dart`, `compromised_keys.dart`, `tenant_keys.dart` | `TomTransactionManager`: a tenant key's rotation runs in one transaction, the compromised-key and application-key tables are created outside the caller's, and an application's key is replaced in one |
 
 - **Server** (this package): `TomServerChannel` carries the default self-login

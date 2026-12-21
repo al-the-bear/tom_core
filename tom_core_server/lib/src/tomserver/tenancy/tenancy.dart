@@ -1520,8 +1520,13 @@ class TomTenancy {
   /// writes their rows, so the tenant keeps its current keys whatever the
   /// backup holds. An import into an empty placement (a move to another
   /// server) still carries them. Holds the tenant key table
-  /// (`tom_tenant_signing_key`); an application adds a table of its own.
-  static final Set<String> keptOnRestore = {'tom_tenant_signing_key'};
+  /// (`tom_tenant_signing_key`) and the tenant's own key-encryption key
+  /// (`tom_tenant_key_encryption_key`), which seals those keys; an
+  /// application adds a table of its own.
+  static final Set<String> keptOnRestore = {
+    'tom_tenant_signing_key',
+    'tom_tenant_key_encryption_key',
+  };
 
   /// Restores [backup] into its tenant's placement, which must be served and
   /// migrated, and answers the rows written by `<datasource>/<table>`.

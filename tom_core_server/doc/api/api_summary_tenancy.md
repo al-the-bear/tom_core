@@ -273,7 +273,7 @@ Throws `tenancy.config.not_a_map`, `tenancy.config.unknown_isolation`,
 | `defaultIsolation` | `TomTenantIsolation` | The isolation of a tenant that names none (final). |
 | `createSchemas` | `bool` | Whether schema isolation creates the tenant's schema when it is provisioned — the base data source dialect's `createSchema`: `CREATE DATABASE IF NOT EXISTS` on MariaDB, `CREATE SCHEMA IF NOT EXISTS` on PostgreSQL (final). |
 | `schemaChecks` | `Map<String, TomSchemaVersionCheck>` | *(getter)* Every served tenant's last schema check, by tenant id; the readiness check lists those not current. |
-| `keptOnRestore` | `static Set<String>` | The tenant tables a restore leaves as they are: `importTenant` with `replace` neither deletes nor writes their rows, so the tenant keeps its current keys whatever the backup holds; an import into an empty placement still carries them. Holds `tom_tenant_signing_key`; an application adds its own (final). |
+| `keptOnRestore` | `static Set<String>` | The tenant tables a restore leaves as they are: `importTenant` with `replace` neither deletes nor writes their rows, so the tenant keeps its current keys whatever the backup holds; an import into an empty placement still carries them. Holds `tom_tenant_signing_key` and `tom_tenant_key_encryption_key`; an application adds its own (final). |
 
 #### Methods
 

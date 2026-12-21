@@ -140,6 +140,31 @@ class TomJwtKey {
     return TomJwtKey._public(key, algorithm);
   }
 
+  /// The public key a published [jwk] describes, verifying [algorithm] — the
+  /// key a JSON Web Key Set holds, read back without its private half.
+  /// Throws `jwt.keys.unreadable_key_file` when [jwk] is no public key of the
+  /// algorithm's kind.
+  factory TomJwtKey.publicJwk(
+    Map<String, Object?> jwk,
+    TomJwtAlgorithm algorithm,
+  ) {
+    final jwt.JWTKey key;
+    try {
+      if (!algorithm.isAsymmetric) {
+        // throws-outside-family: programmer error — caught just below and
+        // reported as the keyed `jwt.keys.unreadable_key_file`.
+        throw ArgumentError('HS256 has no public key');
+      }
+      key = jwt.JWTKey.fromJWK({
+        for (final e in jwk.entries)
+          if (e.key != 'd') e.key: e.value,
+      });
+    } catch (error) {
+      throw _unreadable('JWK', algorithm, error);
+    }
+    return TomJwtKey._public(key, algorithm);
+  }
+
   /// The HMAC key [secret], verifying HS256.
   factory TomJwtKey.hmac(jwt.SecretKey secret) =>
       TomJwtKey._(null, TomJwtAlgorithm.hs256, secret, null);

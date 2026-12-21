@@ -298,6 +298,18 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | `TomTenantKeyInfo` | class | A tenant key's public description. |
 | `TomTenantKeyCheck` | class | What a tenant key check finds. |
 | `TomTenantKeyPurpose` | enum | What a tenant key is for. |
+| `TomTenantKeyEncryption` | class | A tenant's own key-encryption key: sealing, the cache and its renewal, the check, the re-wrap. |
+| `TomTenantKekReference` | class | Where a tenant's key-encryption key is; no credential. |
+| `TomTenantKekRecord` | class | A tenant's reference and wrapped data key. |
+| `TomTenantKekStore` | abstract interface class | Where the records are kept. |
+| `TomMemoryTenantKekStore` | class | The records in memory. |
+| `TomSqlTenantKekStore` | class | The records in `tom_tenant_key_encryption_key`. |
+| `TomTenantKekRow` | class | One record as stored, a tenant table. |
+| `TomTenantKekRowRepository` | class | Its repository. |
+| `TomTenantKekStatus` | enum | What a check of a tenant's key found. |
+| `TomTenantKekCheck` | class | A check's result. |
+| `TomTenantKekUnavailable` | class | A revoked or unreachable tenant key, reported. |
+| `TomTenantKekException` | class | A tenant key-encryption key refused (extends `TomServerException`). |
 | `TomTenantKeyState` | enum | Next, active or retired. |
 | `TomTenantKeyException` | class | A tenant key refused. |
 | `TomCompromisedKeys` | abstract interface class | The platform's list of compromised key ids. |
@@ -1934,6 +1946,7 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | `TomMemoryScimStore` | Authentication |
 | `TomMemorySubjectKeyStore` | Privacy |
 | `TomMemorySuppressionList` | Messaging |
+| `TomMemoryTenantKekStore` | Authentication |
 | `TomMemoryTenantRegistry` | Tenancy |
 | `TomMemoryTotpStepStore` | Authentication |
 | `TomMerkleAuditSink` | Audit |
@@ -2297,6 +2310,7 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | `TomSqlSuppressionList` | Messaging |
 | `TomSqlSyncLog` | Sync |
 | `TomSqlTableQualification` | Datasources |
+| `TomSqlTenantKekStore` | Authentication |
 | `TomSqlTenantRegistry` | Tenancy |
 | `TomSqlTwoPhaseRecovery` | Datasources |
 | `TomSqlTypeFamily` | Datasources |
@@ -2351,7 +2365,17 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | `TomTenantIssuers` | Authentication |
 | `TomTenantJwksServer` | Authentication |
 | `TomTenantJwksService` | Authentication |
+| `TomTenantKekCheck` | Authentication |
+| `TomTenantKekException` | Authentication |
+| `TomTenantKekRecord` | Authentication |
+| `TomTenantKekReference` | Authentication |
+| `TomTenantKekRow` | Authentication |
+| `TomTenantKekRowRepository` | Authentication |
+| `TomTenantKekStatus` | Authentication |
+| `TomTenantKekStore` | Authentication |
+| `TomTenantKekUnavailable` | Authentication |
 | `TomTenantKeyCheck` | Authentication |
+| `TomTenantKeyEncryption` | Authentication |
 | `TomTenantKeyException` | Authentication |
 | `TomTenantKeyInfo` | Authentication |
 | `TomTenantKeyMaterial` | Authentication |
