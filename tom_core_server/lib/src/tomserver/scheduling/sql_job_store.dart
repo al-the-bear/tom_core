@@ -106,7 +106,6 @@ import 'package:tom_core_kernel/tom_core_kernel.dart';
 
 import '../datasources/datasource_initialization.dart';
 import '../datasources/framework_table.dart';
-import '../datasources/sql_datasource.dart';
 import '../datasources/sql_failure_mode.dart';
 import '../datasources/sql_instant.dart';
 import '../little_things/server_exception.dart';
@@ -265,31 +264,11 @@ class TomSqlJobStore implements TomJobStore, TomTenantData {
   );
 
   /// Where the queue is written and read in the current zone: this store's
-  /// data source, or — in a transaction, for a tenant whose data source the
-  /// deployment routes ([TomDataSourceInfo.route]) to one on the same server,
-  /// as `schema` tenancy does — the routed data source, the table qualified
-  /// with this store's schema.
-  ///
-  /// The routed data source is the one the tenant's business writes enlist in
-  /// the transaction, so the queue row rides on their connection and commits
-  /// or rolls back with them in one branch. The row still lands in this
-  /// store's own table, which is where the scheduler polls.
-  ({TomDataSource datasource, String table}) _queueTarget() {
-    final own = (datasource: datasource, table: table);
-    final store = datasource;
-    if (store is! TomSqlDatasource) return own;
-    final transaction = TomTransactionManager.getCurrentTransaction();
-    if (transaction == null || !transaction.isRunning) return own;
-    final base = TomDataSourceInfo.getBaseDataSourceInfo(store.registeredName);
-    if (base == null || !identical(base.datasource, store)) return own;
-    final routed = TomDataSourceInfo.route(base).datasource;
-    if (identical(routed, store) ||
-        routed is! TomSqlDatasource ||
-        !routed.canQualify(store)) {
-      return own;
-    }
-    return (datasource: routed, table: store.qualify(table));
-  }
+  /// table, or in a transaction the routed tenant's connection reaching it
+  /// ([TomFrameworkTable.transactionTarget]), so the queue row commits or
+  /// rolls back with the tenant's business writes in one branch.
+  ({TomDataSource datasource, String table}) _queueTarget() =>
+      TomFrameworkTable.transactionTarget(datasource, table);
 
   /// Queues [run].
   ///

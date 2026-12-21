@@ -46,7 +46,7 @@ by default.
 ## Overview
 
 | Type | Kind | Purpose |
-| ---- | ---- | ------- |
+| --- | --- | --- |
 | `tomRequestMetricsMiddleware` | function | The middleware recording `tom_http_server_requests` and `tom_http_server_request_duration_seconds` for every request |
 | `tomMetricsEndpointMiddleware` | function | The middleware answering a Prometheus scrape of the registry, ahead of authentication |
 | `tomUnmatchedRoute` | const String | `'unmatched'` — the `route` label of a request no endpoint matched |
@@ -73,7 +73,7 @@ histogram as `_bucket`, `_sum` and `_count`. Durations are in seconds.
 ### Requests
 
 | Series | Instrument | Labels | Recorded by |
-| ------ | ---------- | ------ | ----------- |
+| --- | --- | --- | --- |
 | `tom_http_server_requests` | counter | `method`, `route`, `status` | `tomRequestMetricsMiddleware`, for every request answered |
 | `tom_http_server_request_duration_seconds` | histogram | `method`, `route` | `tomRequestMetricsMiddleware` — the time from the outer edge of the pipeline to the response |
 
@@ -94,7 +94,7 @@ usage of each tenant's pool is a series of its own. The series names are
 exported as constants beside the class.
 
 | Series | Constant | Instrument | Labels | Measures |
-| ------ | -------- | ---------- | ------ | -------- |
+| --- | --- | --- | --- | --- |
 | `tom_db_statement_duration_seconds` | `tomDbStatementDurationMetric` | histogram | `datasource`, `operation` | One statement on a connection already held — the wait for the connection is not part of it. `operation` is `query`, `command`, `prepare`, `prepared` or `driver` (`withDriverConnection`). |
 | `tom_db_statement_errors` | `tomDbStatementErrorsMetric` | counter | `datasource`, `operation` | Statements that threw. |
 | `tom_db_pool_connections` | `tomDbPoolConnectionsMetric` | observed gauge | `datasource`, `state` | The pool when a snapshot is taken: `idle`, `in_use`, `waiting` (statements queued for a connection) and `max` (the configured `poolMaxSize`). Reported while the data source is open; `close` withdraws it. |
@@ -108,8 +108,9 @@ transaction holds it. See [datasources.md](datasources.md#the-connection-pool).
 ### Caches and rate limits
 
 | Series | Constant | Instrument | Labels | Recorded by |
-| ------ | -------- | ---------- | ------ | ----------- |
-| `tom_cache_lookups` | `tomCacheLookupsMetric` | counter | `cache`, `result` | `TomCache` reads (`fromNameCache`, `fromTypeCache`). `result` is `hit`, `miss` or `expired` — an entry found past its deletion time, which reads as a miss. The hit rate is `hit` over the sum of the three. A read a worker isolate forwards is counted once, by the isolate that holds the cache. |
+| --- | --- | --- | --- | --- |
+| `tom_cache_lookups` | `tomCacheLookupsMetric` | counter | `cache`, `result` | `TomCache` reads (`fromNameCache`, `fromTypeCache`). `result` is `hit`, `miss`, `expired` — an entry found past its deletion time, which reads as a miss — or `retired`, an entry tagged with a cache epoch raised since, which reads as a miss too. The hit rate is `hit` over the sum of the four. A read a worker isolate forwards is counted once, by the isolate that holds the cache. |
+| `tom_cache_epoch_age_seconds` | `tomCacheEpochAgeMetric` | observed gauge | none | The installed `TomCacheEpochs`: seconds since this node last read the cache epochs. Above the store's staleness bound plus a query the reads are failing, and the node may serve values a raised epoch retired. Not reported before the first read. |
 | `tom_rate_limit_refusals` | `tomRateLimitRefusalsMetric` | counter | `rule`, `tenant` | `tomRateLimitMiddleware`, for every request a rule refused. `tenant` is the request's tenant, or `tomNoTenantLabel` (`none`) outside any. |
 | `tom_rate_limit_address_refusals` | `tomRateLimitAddressRefusalsMetric` | counter | `reason` | `tomAddressGuardMiddleware`, for every request refused by its address before anything else: `reason` is `denied`, `notAllowed` or `blocked`. |
 | `tom_rate_limit_blocks` | `tomRateLimitBlocksMetric` | counter | `rule` | `TomAddressBlocks.block`, for every address blocked: `rule` is the `address` rule it exceeded, or `operator` for a block an operator took. |
@@ -123,7 +124,7 @@ The scheduler is the kernel's, and so are its series; they are listed here
 because a server is where they are read. `job` is the registered job name.
 
 | Series | Instrument | Labels | Measures |
-| ------ | ---------- | ------ | -------- |
+| --- | --- | --- | --- |
 | `tom_job_start_lag_seconds` | histogram | `job` | How late a run started after it became due |
 | `tom_job_run_duration_seconds` | histogram | `job` | How long an attempt ran |
 | `tom_job_runs` | counter | `job`, `outcome` | Attempts ended: `succeeded`, `retried` or `failed` |
@@ -214,7 +215,7 @@ Six keys of `TomBaseServerConfiguration`, each with its environment name (see
 [configuration.md](configuration.md#publishing-metrics)):
 
 | Key | Environment | Type | Default | Effect |
-| --- | ----------- | ---- | ------- | ------ |
+| --- | --- | --- | --- | --- |
 | `metricsEndpoint` | `METRICS_ENDPOINT` | `bool` | `false` | Answer Prometheus scrapes, ahead of authentication |
 | `metricsPath` | `METRICS_PATH` | `String` | `/metrics` | The path scrapes are answered at |
 | `metricsToken` | `METRICS_TOKEN` | `String` | empty | The bearer token a scrape must present; empty leaves the endpoint open. **Secret-bearing.** |
@@ -249,7 +250,7 @@ Each push posts the whole snapshot to `<otlpEndpoint>/v1/metrics` as an
 (`tomOtlpMetricsJson`), which every OTLP/HTTP receiver accepts:
 
 | Instrument | OTLP data | Temporality |
-| ---------- | --------- | ----------- |
+| --- | --- | --- |
 | counter | `sum`, monotonic | cumulative |
 | gauge, observed gauge | `gauge` | — |
 | histogram | `histogram`, explicit buckets | cumulative |
@@ -316,7 +317,7 @@ counts; they are not summed across isolates in process.
 ## Failure Keys
 
 | Key | Raised by | Meaning |
-| --- | --------- | ------- |
+| --- | --- | --- |
 | `otlp.export.failed` | `TomOtlpHttpTransport.export`, `TomOtlpMetricsExporter.export` | The receiver could not be reached, did not answer within the timeout, or answered other than `2xx`. Parameters `signal`, `url`, and `status` when it answered. |
 | `otlp.config.invalid_headers` | `TomOtlpHttpTransport.parseHeaders` | An `otlpHeaders` entry without `=`. |
 
@@ -412,7 +413,7 @@ in-process receiver, read back. Every step checks its own result, and
 ## Dependencies
 
 | Dependency | Kind | Imported by | For |
-| ---------- | ---- | ----------- | --- |
+| --- | --- | --- | --- |
 | `dart:async` | dart | `otlp_exporter.dart` | `Timer` and `unawaited`, the periodic push |
 | `dart:convert` | dart | `otlp_exporter.dart` | `jsonEncode`, the body of an export |
 | `http` | package | `otlp_exporter.dart` | `Client`, which posts an export |

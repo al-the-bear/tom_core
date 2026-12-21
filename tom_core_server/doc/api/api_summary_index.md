@@ -11,12 +11,12 @@ documented here.
 ## Quick Navigation
 
 | Module | Summary | What it provides |
-| ------ | ------- | ---------------- |
+| --- | --- | --- |
 | Audit | [api_summary_audit.md](api_summary_audit.md) | Attributable, tamper-evident records: the hash-chained trail, its sinks, and signed anchors. |
 | Audit Reports | [api_summary_audit_reports.md](api_summary_audit_reports.md) | Questions asked of the audit trail across its writers, saved questions, their scheduled deliveries, and the `/audit-reports` API. |
 | Authentication | [api_summary_authentication.md](api_summary_authentication.md) | Login and two-factor services, adaptors, the policy deciding who owes a factor, enrolment and its stores, the authentication server, the server's own self-login, and external identity: the OAuth / OpenID Connect handshake and SAML 2.0 single sign-on, their pending-authorization stores, role mapping, and the linking table; and user provisioning over SCIM 2.0 — the service, its stores and endpoints, and the directory that resolves single sign-on to provisioned accounts; service accounts with their API keys and stores; and browser sessions held in an `HttpOnly` cookie, with the CSRF check they are held to. |
 | Authorization | [api_summary_authorization.md](api_summary_authorization.md) | Authorization cache, graded access, principal delegation and resource grants, and M-of-N quorum approval: its policy, approvers, proposals, stores, endpoints and configuration. |
-| Cache | [api_summary_cache.md](api_summary_cache.md) | Isolate-backed server cache, its command messages, cross-node invalidation and item-authorization answers. |
+| Cache | [api_summary_cache.md](api_summary_cache.md) | Isolate-backed server cache, its command messages, cross-node invalidation, cache epochs and item-authorization answers. |
 | Command Line | [api_summary_cmdline.md](api_summary_cmdline.md) | CLI argument parsing (`TomArgs`) and `.env` file loading (`TomEnvFile`). |
 | Configuration | [api_summary_configuration.md](api_summary_configuration.md) | Server config provider, typed config values, YAML resources, secret references substituted (the secrets port is `tom_core_secrets`), and the configured feature flags with their endpoint. |
 | Datasources | [api_summary_datasources.md](api_summary_datasources.md) | DB type system, SQL dialects, queries, MariaDB datasource/prepared statements, read replicas. |
@@ -47,7 +47,7 @@ documented here.
 ### Audit (`lib/src/tomserver/audit/`)
 
 | Type | Kind | Description |
-| ---- | ---- | ----------- |
+| --- | --- | --- |
 | `TomAuditRecord` | class | One entry in the trail: an attributable statement that an action happened. |
 | `TomAuditActor` | class | Who performed the action; never left blank. |
 | `TomAuditAction` | enum | What kind of action a record describes. |
@@ -112,7 +112,7 @@ documented here.
 Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 
 | Type | Kind | Description |
-| ---- | ---- | ----------- |
+| --- | --- | --- |
 | `TomAuditQuestion` | class | A saved question. |
 | `TomAuditQuestionFilter` | class | What a question asks: the record fields it narrows to and the window. |
 | `TomAuditQuestionRow` | class | A row of the saved-question table. |
@@ -138,7 +138,7 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 ### Authentication (`lib/src/tomserver/authentication/`)
 
 | Type | Kind | Description |
-| ---- | ---- | ----------- |
+| --- | --- | --- |
 | `TomAuthenticationServer` | class | Server-side authentication entry point. |
 | `TomAuthenticationService` | abstract class | Authentication service contract. |
 | `TomDummyAuthenticationService` | class | In-memory service for tests/dev. |
@@ -342,7 +342,7 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 ### Authorization (`lib/src/tomserver/authorization/`)
 
 | Type | Kind | Description |
-| ---- | ---- | ----------- |
+| --- | --- | --- |
 | `TomAuthorizationCache` | class | Cache of resolved authorization state. |
 | `TomAuthorizationCacheEntry` | class | A single cache entry. |
 | `TomAuthorizationCacheExecutor` | class | Isolate executor backing the cache. |
@@ -382,7 +382,7 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 ### Cache (`lib/src/tomserver/cache/`)
 
 | Type | Kind | Description |
-| ---- | ---- | ----------- |
+| --- | --- | --- |
 | `TomCache` | class | The server cache facade. |
 | `TomCacheManager` | class | Manages cache lifecycle/isolate. |
 | `TomCacheEntry` | class | A cache entry with metadata. |
@@ -406,6 +406,15 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | `invalidationTableDdl` | function | The `CREATE TABLE` for it, for a deployment that applies DDL by hand. |
 | `defaultInvalidationTable` | constant | `tom_cache_invalidation`. |
 | `tomCacheLookupsMetric` | constant | `tom_cache_lookups` — the counter of cache reads by `cache` and `result`. |
+| `TomCacheEpochs` | abstract class | Named epochs per namespace and key: raised with a change, tagged on cached values, retiring the older ones on every node. |
+| `TomMemoryCacheEpochs` | class | The default epoch store, in this process's memory; staleness bound zero. |
+| `TomSqlCacheEpochs` | class | Epochs in a table, raised in the caller's transaction, read by every node with one query per poll interval. |
+| `TomCacheEpochTag` | class | The epoch a cached value was computed at. |
+| `TomCacheEpochRow` | class | One row of the epoch table, as the SQL store reads it. |
+| `cacheEpochTable` | function | The epoch table, declared once as a framework-owned table. |
+| `cacheEpochTableDdl` | function | The `CREATE TABLE` for it, for a deployment that applies DDL by hand. |
+| `defaultCacheEpochTable` | constant | `tom_cache_epoch`. |
+| `tomCacheEpochAgeMetric` | constant | `tom_cache_epoch_age_seconds` — the gauge of how long ago the node last read the epochs. |
 | `TomItemAuthorizationCache` | abstract final class | The answers a remote authority gave on items, keyed by item and subject. |
 | `TomCachedItemLevel` | class | One cached answer: the level held, or none. |
 | `TomItemAuthorizationChange` | class | One change an authority reports: an item and, for one user, that user. |
@@ -418,14 +427,14 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 ### Command Line (`lib/src/tomserver/cmdline/`)
 
 | Type | Kind | Description |
-| ---- | ---- | ----------- |
+| --- | --- | --- |
 | `TomArgs` | class | CLI argument parsing/conversion (static). |
 | `TomEnvFile` | class | `.env` file loading, and resolving it with the OS environment into the map `${VAR:default}` expansion reads (static). |
 
 ### Configuration (`lib/src/tomserver/configuration/`)
 
 | Type | Kind | Description |
-| ---- | ---- | ----------- |
+| --- | --- | --- |
 | `TomServerConfigResourceProvider` | class | Server-side config resource provider; the `TomSecretsConfiguration` secrets providers read. |
 | `TomBaseServerConfiguration` | abstract class | Base reflected server configuration. |
 | `TomConfig<T>` | class | Typed configuration value. |
@@ -443,7 +452,7 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 ### Datasources (`lib/src/tomserver/datasources/`)
 
 | Type | Kind | Description |
-| ---- | ---- | ----------- |
+| --- | --- | --- |
 | `TomDbType<T>` | abstract class | Base DB column type (extends kernel `TomObject`). |
 | `TomDbInt` / `TomDbDouble` / `TomDbString` / `TomDbDateTime` / `TomDbDate` / `TomDbTime` / `TomDbBool` | class | Concrete DB types. |
 | `TomOperator<R>` | abstract class | Base of the SQL expression tree. |
@@ -520,7 +529,7 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 ### Database Migration (`lib/src/tomserver/db_migration/`)
 
 | Type | Kind | Description |
-| ---- | ---- | ----------- |
+| --- | --- | --- |
 | `TomDbMigrations` | class | Migration runner/registry: `migrateAll` (the system schema, then every tenant by its type), the migration lock by data-source name, the repair of a failed migration and the rollback of applied ones, from code, the command line or the configuration. |
 | `TomDbMigrator` | abstract class | Migrator contract, including the migration lock, the repair of a failed record and the rollback. |
 | `TomDbMigrationAdaptor` | class | Annotation tagging a migration adaptor with the data-source types it serves. |
@@ -568,7 +577,7 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 ### Endpoints (`lib/src/tomserver/endpoints/`)
 
 | Type | Kind | Description |
-| ---- | ---- | ----------- |
+| --- | --- | --- |
 | `TomService` | class | Service annotation (`@tomService`, or `@TomService(version:, problemJson:)` for a versioned service or one answering problem+json). |
 | `tomService` | top-level | The `@tomService` const instance. |
 | `TomApiImplementation` | class | API-implementation annotation. |
@@ -625,7 +634,7 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 ### Export (`lib/src/tomserver/export/`)
 
 | Type | Kind | Description |
-| ---- | ---- | ----------- |
+| --- | --- | --- |
 | `TomTabularResult` | class | A complete result: title, metadata, and one or more sections. |
 | `TomTabularSection` | class | One titled table: typed columns over a stream of rows. |
 | `TomTabularColumn` | class | One typed column: machine key, human label, type. |
@@ -665,7 +674,7 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 ### File Storage (`lib/src/tomserver/file_storage/`)
 
 | Type | Kind | Description |
-| ---- | ---- | ----------- |
+| --- | --- | --- |
 | `TomBlobStore` | abstract class | Stores and retrieves blobs by key, streaming. |
 | `TomStoredBlob` | class | A stored blob: key, content type, size. |
 | `TomBlobRange` | class | A half-open byte range of a blob, for a partial read. |
@@ -702,7 +711,7 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 ### Health Check (`lib/src/tomserver/healthcheck/`)
 
 | Type | Kind | Description |
-| ---- | ---- | ----------- |
+| --- | --- | --- |
 | `TomHealthAnalyzer` | abstract class | Health-analysis contract. |
 | `TomHealthCheck` | class | One analysis in progress: its probe, its deadline, and whether the probe has given up. |
 | `TomHealthCheckCancelled` | class | Thrown by `TomHealthCheck.throwIfCancelled` once the probe has given up. |
@@ -717,7 +726,7 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 ### Item Authorization (`lib/src/tomserver/item_authorization/`)
 
 | Type | Kind | Description |
-| ---- | ---- | ----------- |
+| --- | --- | --- |
 | `TomItemAuthority` | abstract interface class | The port to the external authority (Tom UAM): checks, accessible items, change feed, sharing. |
 | `TomItemAuthorizationClient` | class | Checks and accessible-item lists answered from the cache, the user's sharing acts, the feed follower. |
 | `TomItemAuthorityScopeSource` | class | The `resource` row scope fed by the client. |
@@ -731,7 +740,7 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 ### Little Things (`lib/src/tomserver/little_things/`)
 
 | Type | Kind | Description |
-| ---- | ---- | ----------- |
+| --- | --- | --- |
 | `TomServerException` | class | Server-side base exception (extends `TomException`). |
 | `TomRequestCache` | abstract final class | Values a request computes once — its row scopes, grants and delegations — emptied by a write (static). |
 | `tomErrorEnvelope` | function | Renders any error into the package's wire error body — the shape every error response uses. |
@@ -745,7 +754,7 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 ### Messaging (`lib/src/tomserver/messaging/`)
 
 | Type | Kind | Description |
-| ---- | ---- | ----------- |
+| --- | --- | --- |
 | `TomMessage` | class | One composed message: sender, recipients, subject, bodies, attachments. |
 | `TomRecipient` | class | One addressee, by channel-specific address. |
 | `TomRecipientKind` | enum | `to`, `cc`, `bcc`. |
@@ -856,7 +865,7 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 ### Metrics (`lib/src/tomserver/metrics/`)
 
 | Type | Kind | Description |
-| ---- | ---- | ----------- |
+| --- | --- | --- |
 | `TomOtlpExportException` | class | An OTLP export not delivered, or headers that cannot be read (extends `TomServerException`). |
 | `TomOtlpHttpTransport` | class | Posts OTLP/HTTP JSON bodies to `<endpoint>/v1/<signal>`; signal-neutral. |
 | `TomOtlpMetricsExporter` | class | Pushes the registry to an OTLP receiver every interval, cumulatively, and once more on close. |
@@ -868,7 +877,7 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 ### Notifications (`lib/src/tomserver/notifications/`)
 
 | Type | Kind | Description |
-| ---- | ---- | ----------- |
+| --- | --- | --- |
 | `TomNotificationException` | class | A notification that cannot be declared, raised or rendered (extends `TomServerException`). |
 | `TomNotificationType` | class | A kind of notification the application raises, and its policy: allowed and default channels, category, mandatory, urgent. |
 | `TomNotificationRecipient` | class | A principal a notification reaches, with the addresses they can be reached at per channel. |
@@ -898,7 +907,7 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 ### Object Persistence (`lib/src/tomserver/object_persistence/`)
 
 | Type | Kind | Description |
-| ---- | ---- | ----------- |
+| --- | --- | --- |
 | `TomDbTable` / `TomDbColumn` / `TomEntityId` / `TomDbScope` / `TomReference` | class | Persistence annotations. |
 | `TomVersion` | class | Marks the `int` field holding a row's version, turning on optimistic locking for the entity. |
 | `TomTenantTable` | class | Classifies an entity as a tenant table: routed to the current tenant, behind the tenant predicate; every other entity is a system table. |
@@ -980,7 +989,7 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 ### Preferences (`lib/src/tomserver/preferences/`)
 
 | Type | Kind | Description |
-| ---- | ---- | ----------- |
+| --- | --- | --- |
 | `TomUserPreference` | class | The `tom_user_preference` row; `@TomDbScope(field: 'principal_id', scope: 'owner')` is the whole ownership rule. |
 | `TomUserPreferenceRepository` | class | The CRUD repository for that entity. |
 | `TomUserPreferences` | class | Typed `get`/`set`/`getOr`/`read`/`all`/`remove`/`clear` for the caller in the request zone, `setAllEncoded` for the all-or-none bulk write, plus `getFor` for the login path; reads and lists include the defaults beneath the caller's own values. Installed as a bean. |
@@ -995,7 +1004,7 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 ### Privacy (`lib/src/tomserver/privacy/`)
 
 | Type | Kind | Description |
-| ---- | ---- | ----------- |
+| --- | --- | --- |
 | `TomDataSubject` | class | Marks the field holding the id of the person a row belongs to or names, and what erasing them does to the row. |
 | `TomErasure` | enum | `delete`, `anonymize` or `unlink`. |
 | `TomPersonal` | class | Marks a field holding personal data about a subject field's subject: exported, cleared on erasure, sealed in the audit trail. |
@@ -1018,7 +1027,7 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 ### Rate Limiting (`lib/src/tomserver/ratelimit/`)
 
 | Type | Kind | Description |
-| ---- | ---- | ----------- |
+| --- | --- | --- |
 | `TomRateLimits` | class | The rules, the limiter and the trusted proxies; installed once per process or from the `rateLimits` configuration key. |
 | `TomRateLimitRule` | class | At most `limit` requests per `window` per key of a scope, optionally on some paths. |
 | `TomRateLimitScope` | enum | `principal`, `apiKey` or `address`. |
@@ -1057,7 +1066,7 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 ### Resources (`lib/src/tomserver/resources/`)
 
 | Type | Kind | Description |
-| ---- | ---- | ----------- |
+| --- | --- | --- |
 | `TomTextLocale` | class | A normalised language, optionally narrowed by a country; derivable from a principal. |
 | `TomLocalizedTextResources` | class | One `TomTextResourceProvider` per locale, plus the fallback chain that picks one. |
 | `TomResourceLocaleException` | class | A locale that cannot be formed (extends `TomServerException`). |
@@ -1065,7 +1074,7 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 ### Scheduling (`lib/src/tomserver/scheduling/`)
 
 | Type | Kind | Description |
-| ---- | ---- | ----------- |
+| --- | --- | --- |
 | `TomSqlJobStore` | class | A `TomJobStore` whose queue is a table in a `TomDataSource`. |
 | `TomJobRunRow` | class | One row of the job queue table. |
 | `TomJobPauseRow` | class | One row of the paused-job table. |
@@ -1087,7 +1096,7 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 ### Server (`lib/src/tomserver/server/`)
 
 | Type | Kind | Description |
-| ---- | ---- | ----------- |
+| --- | --- | --- |
 | `TomServer` | class | The HTTP server. |
 | `TomRequestLogInfo` | class | Per-request log record; carries the matched endpoint's `route` pattern the request metrics read. |
 | `TomCredentialOutcome` | enum | Why a request carries the credentials it does. |
@@ -1118,7 +1127,7 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 ### Sync (`lib/src/tomserver/sync/`)
 
 | Type | Kind | Description |
-| ---- | ---- | ----------- |
+| --- | --- | --- |
 | `TomSync` | abstract final class | The exposed collections, `expose`, `push` and `pull` (static). |
 | `TomSqlSyncLog` | class | The change log in each synced entity's data source: `prepare`, `append`, `number`, `after`. |
 | `TomSyncChangeRow` / `TomSyncChangeIdRow` / `TomSyncSequenceRow` | class | One change-log row / an unnumbered change's id / a counter's value, as the log reads them. |
@@ -1132,7 +1141,7 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 ### Tenancy (`lib/src/tomserver/tenancy/`)
 
 | Type | Kind | Description |
-| ---- | ---- | ----------- |
+| --- | --- | --- |
 | `TomTenancy` | class | The deployment's tenants, their routing and request resolution; installed once per process. |
 | `TomTenant` | class | One tenant: its id, type, name, isolation model, schema and data sources. |
 | `TomTenantIsolation` | enum | `shared`, `schema` or `database` — where a tenant's rows live. |
@@ -1168,7 +1177,7 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 ### Tracing (`lib/src/tomserver/tracing/`)
 
 | Type | Kind | Description |
-| ---- | ---- | ----------- |
+| --- | --- | --- |
 | `TomTracingException` | class | Tracing cannot be set up as configured (extends `TomServerException`). |
 | `TomOtelTracer` | class | The kernel's `TomTracer` over the OpenTelemetry SDK, exporting spans over OTLP/HTTP; installed by `TomServer.start` when `tracing` is on. |
 | `TomUntracedClient` | class | An HTTP client whose calls are never traced, and whose close lets calls in flight finish — what the span exporter sends through. |
@@ -1177,7 +1186,7 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 ### Transactions (`lib/src/tomserver/transactions/`)
 
 | Type | Kind | Description |
-| ---- | ---- | ----------- |
+| --- | --- | --- |
 | `TomTransactionManager` | abstract class | Transaction coordination (static, zone-scoped per flow). |
 | `TomTransaction` | class | An in-flight transaction. |
 | `TomTransactionParticipant` | abstract class | Participant contract (2-phase commit). |
@@ -1214,7 +1223,7 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 ## Alphabetical Type Index
 
 | Type | Module |
-| ---- | ------ |
+| --- | --- |
 | `addressBlockTable` | Rate Limiting |
 | `And` | Object Persistence |
 | `apiKeyTable` | Authentication |
@@ -1565,6 +1574,9 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | `TomCache` | Cache |
 | `TomCachedItemLevel` | Cache |
 | `TomCacheEntry` | Cache |
+| `TomCacheEpochRow` | Cache |
+| `TomCacheEpochs` | Cache |
+| `TomCacheEpochTag` | Cache |
 | `TomCacheException` | Cache |
 | `TomCacheInvalidateMessage` | Cache |
 | `TomCacheInvalidation` | Cache |
@@ -1850,6 +1862,7 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | `TomMemoryBlobLedger` | File Storage |
 | `TomMemoryBlobStore` | File Storage |
 | `TomMemoryBlobStoreBackend` | File Storage |
+| `TomMemoryCacheEpochs` | Cache |
 | `TomMemoryDataKeyStore` | Object Persistence |
 | `TomMemoryDbMigrator` | Database Migration |
 | `TomMemoryDecisionLog` | Transactions |
@@ -2192,6 +2205,7 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | `TomSqlBranch` | Datasources |
 | `tomSqlBranchId` | Datasources |
 | `tomSqlBranchOpenedAt` | Datasources |
+| `TomSqlCacheEpochs` | Cache |
 | `TomSqlConnectionLostException` | Datasources |
 | `TomSqlDataKeyStore` | Object Persistence |
 | `TomSqlDatasource` | Datasources |

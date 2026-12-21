@@ -3,6 +3,7 @@ import 'dart:isolate';
 
 import 'package:tom_core_kernel/tom_core_kernel.dart';
 import '../little_things/server_exception.dart';
+import 'cache_epochs.dart';
 
 /// The counter of cache reads, labelled `cache` and `result` (`hit`, `miss`,
 /// `expired`); the hit rate is `hit` over the sum of the three.
@@ -58,12 +59,24 @@ class TomCacheEntry {
   /// [TomCache.fromNameCache] read `null` as "absent" with no second meaning.
   Object value;
 
+  /// The epoch [value] was computed at, or `null` for a value no epoch
+  /// retires.
+  ///
+  /// An entry whose epoch the installed [TomCacheEpochs] no longer counts as
+  /// current reads as a miss and is dropped when the node learns the raise.
+  final TomCacheEpochTag? epoch;
+
   TomCacheEntry? _next;
   TomCacheEntry? _before;
   String? _key;
 
   /// Creates an entry holding [value], optionally expiring at [deletionTime].
-  TomCacheEntry(this.value, [this.deletionTime]);
+  TomCacheEntry(this.value, [this.deletionTime]) : epoch = null;
+
+  /// Creates an entry holding [value] computed at [epoch], optionally expiring
+  /// at [deletionTime].
+  TomCacheEntry.atEpoch(this.value, TomCacheEpochTag epoch, [this.deletionTime])
+    : epoch = epoch;
 }
 
 /// Holds the set of named [TomCache] instances for an isolate and decides
@@ -155,6 +168,18 @@ class TomCacheManager {
   /// Idempotent: a second call finds an empty registry and does nothing, so a
   /// shutdown path that reaches it twice is not a fault. The caches themselves
   /// survive and are restartable, exactly as with [removeCache].
+  /// Drops, from every cache of the current manager, the entries [epochs]
+  /// no longer counts as current; answers how many it dropped.
+  ///
+  /// [TomCacheEpochs] calls it when it learns a raised epoch.
+  static int dropRetired(TomCacheEpochs epochs) {
+    var dropped = 0;
+    for (final cache in _current._caches.values) {
+      dropped += cache.removeRetired(epochs);
+    }
+    return dropped;
+  }
+
   void dispose() {
     for (final cache in _caches.values) {
       cache.stopTimers();
@@ -596,6 +621,17 @@ class TomCache {
     return matching.length;
   }
 
+  /// Removes every entry tagged with an epoch [epochs] no longer counts as
+  /// current, and answers how many there were.
+  int removeRetired(TomCacheEpochs epochs) {
+    final retired = [
+      for (final MapEntry(:key, value: entry) in _cache.entries)
+        if (entry.epoch case final tag? when !epochs.isCurrent(tag)) key,
+    ];
+    retired.forEach(removeEntry);
+    return retired.length;
+  }
+
   /// [key] as the current tenant's entry: qualified by the tenant in context
   /// (`TomTenantContext.qualify`), unchanged with none.
   ///
@@ -607,8 +643,9 @@ class TomCache {
       TomTenantContext.qualify(key, TomTenantContext.currentId);
 
   /// Counts one read of [cacheName] in `tom_cache_lookups` with its
-  /// [result]: `hit`, `miss`, or `expired` (an entry found past its deletion
-  /// time, which reads as a miss).
+  /// [result]: `hit`, `miss`, `expired` (an entry found past its deletion
+  /// time, which reads as a miss) or `retired` (an entry tagged with an epoch
+  /// raised since, which reads as a miss too).
   ///
   /// Counted where the cache lives: a read a worker isolate forwards is
   /// counted once, by the isolate that answers it.
@@ -616,7 +653,8 @@ class TomCache {
       .registry
       .counter(
         tomCacheLookupsMetric,
-        help: 'Cache reads, by cache and result: hit, miss or expired.',
+        help:
+            'Cache reads, by cache and result: hit, miss, expired or retired.',
       )
       .add(1, {'cache': cacheName, 'result': result});
 
@@ -663,6 +701,12 @@ class TomCache {
             !entry.deletionTime!.isAfter(tomNow())) {
           cache.removeEntry(key);
           _countLookup(cacheName, 'expired');
+          return null;
+        }
+        if (entry.epoch case final tag?
+            when !TomCacheEpochs.installed.isCurrent(tag)) {
+          cache.removeEntry(key);
+          _countLookup(cacheName, 'retired');
           return null;
         }
         _countLookup(cacheName, 'hit');
@@ -773,7 +817,31 @@ class TomCache {
     String key,
     Object value, [
     DateTime? deletionTime,
-  ]) async {
+  ]) => _store(cacheName, key, value, deletionTime, null);
+
+  /// Stores [value], computed at [epoch], under [key] in the cache named
+  /// [cacheName]: [toNameCache] with the entry tagged, so it reads as a miss —
+  /// and is dropped — once the epoch is raised.
+  ///
+  /// Take [epoch] with [TomCacheEpochs.tag] before reading the data [value]
+  /// is computed from; a tag taken after could name the raised epoch for a
+  /// value computed from the data before the raise. A value tagged with an
+  /// epoch already retired is stored and reads as a miss.
+  static Future<bool> toNameCacheAtEpoch(
+    String cacheName,
+    String key,
+    Object value,
+    TomCacheEpochTag epoch, [
+    DateTime? deletionTime,
+  ]) => _store(cacheName, key, value, deletionTime, epoch);
+
+  static Future<bool> _store(
+    String cacheName,
+    String key,
+    Object value,
+    DateTime? deletionTime,
+    TomCacheEpochTag? epoch,
+  ) async {
     key = _tenantKey(key);
     var cache = TomCacheManager.getCache(cacheName);
     if (cache != null) {
@@ -787,7 +855,9 @@ class TomCache {
                     Duration(seconds: cache.deleteEntriesAfterSeconds!),
                   )
                 : null);
-        var entry = TomCacheEntry(value, deleteAt);
+        var entry = epoch == null
+            ? TomCacheEntry(value, deleteAt)
+            : TomCacheEntry.atEpoch(value, epoch, deleteAt);
         return cache.putEntry(key, entry);
       }
     } else if (!TomCacheManager._current.useInThisIsolate) {
@@ -796,7 +866,13 @@ class TomCache {
       // neither is a transport fault, which reads better as "did not replace"
       // than as a crash inside a store that succeeded.
       return await TomWorker.executeInCreator(
-            TomCacheStoreMessage(cacheName, key, value, deletionTime),
+            TomCacheStoreMessage(
+              cacheName,
+              key,
+              value,
+              deletionTime,
+              epoch: epoch,
+            ),
           ) ==
           true;
     } else {
@@ -874,9 +950,19 @@ class TomCacheStoreMessage extends TomCommand {
   /// on reporting success.
   DateTime? deletionTime;
 
+  /// The epoch [value] was computed at, carried with it; `null` for a value
+  /// no epoch retires.
+  TomCacheEpochTag? epoch;
+
   /// Creates the store command. A `null` [deletionTime] leaves the expiry to
   /// the target cache's default.
-  TomCacheStoreMessage(this.cacheName, this.key, this.value, this.deletionTime);
+  TomCacheStoreMessage(
+    this.cacheName,
+    this.key,
+    this.value,
+    this.deletionTime, {
+    this.epoch,
+  });
 
   @override
   Future<bool> execute() async {
@@ -885,7 +971,16 @@ class TomCacheStoreMessage extends TomCommand {
     );
     // The answer the local call produced, sent back rather than replaced by a
     // constant: a forwarded store reports what a local one reports.
-    return await TomCache.toNameCache(cacheName, key, value, deletionTime);
+    final tag = epoch;
+    return tag == null
+        ? await TomCache.toNameCache(cacheName, key, value, deletionTime)
+        : await TomCache.toNameCacheAtEpoch(
+            cacheName,
+            key,
+            value,
+            tag,
+            deletionTime,
+          );
   }
 }
 

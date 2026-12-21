@@ -285,6 +285,38 @@ class TomFrameworkTable {
     return info == null ? held : systemInfoOf(info).datasource;
   }
 
+  /// Where a write to the system table [table] of [store] goes in the current
+  /// zone, so it commits or rolls back with the caller's transaction: [store]
+  /// and [table] as they are, or — in a running transaction, for a tenant
+  /// whose data source the deployment routes ([TomDataSourceInfo.route]) to
+  /// one on the same server, as `schema` tenancy does — the routed data
+  /// source, with [table] qualified by [store]'s schema.
+  ///
+  /// The routed data source is the one the tenant's business writes enlist in
+  /// the transaction, so the row rides on their connection and commits with
+  /// them in one branch. It still lands in [store]'s own table, which is where
+  /// the system store reads it. Outside a transaction, for a data source
+  /// registered under no name, or for a routed one on another server, [store]
+  /// writes as a participant of its own.
+  static ({TomDataSource datasource, String table}) transactionTarget(
+    TomDataSource store,
+    String table,
+  ) {
+    final own = (datasource: store, table: table);
+    if (store is! TomSqlDatasource) return own;
+    final transaction = TomTransactionManager.getCurrentTransaction();
+    if (transaction == null || !transaction.isRunning) return own;
+    final base = TomDataSourceInfo.getBaseDataSourceInfo(store.registeredName);
+    if (base == null || !identical(base.datasource, store)) return own;
+    final routed = TomDataSourceInfo.route(base).datasource;
+    if (identical(routed, store) ||
+        routed is! TomSqlDatasource ||
+        !routed.canQualify(store)) {
+      return own;
+    }
+    return (datasource: routed, table: store.qualify(table));
+  }
+
   static TomDataSourceInfo? _registeredInfoOf(TomDataSource held) {
     final name = held is TomSqlDatasource ? held.registeredName : null;
     final info = name == null
@@ -650,6 +682,7 @@ const Set<String> _sqlWords = {
   'is',
   'join',
   'key',
+  'last_insert_id',
   'left',
   'like',
   'limit',

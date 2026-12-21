@@ -218,6 +218,9 @@ final Map<String, String> _guardedElsewhere = {
   _migration('cache', _system, '[1]-create_tom_cache_invalidation.sql'):
       'descriptor table — framework_schema_test.dart converges the chain '
       'against invalidationTable',
+  _migration('cache', _system, '[2]-create_tom_cache_epoch.sql'):
+      'descriptor table — framework_schema_test.dart converges the chain '
+      'against cacheEpochTable',
   _migration('file_storage', _system, '[1]-create_tom_blob.sql'):
       'descriptor table — framework_schema_test.dart converges the chain, and '
       'file_storage_schema_test.dart compares the file to '

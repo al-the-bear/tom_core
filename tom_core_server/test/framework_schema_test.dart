@@ -934,6 +934,21 @@ void main() {
       });
     });
 
+    test('the cache epochs', () async {
+      final datasource = _RecordingDataSource();
+      final epochs = TomSqlCacheEpochs(datasource);
+      await audit(
+        datasource,
+        [cacheEpochTable(defaultCacheEpochTable)],
+        () async {
+          epochs.use('rights');
+          await epochs.refresh();
+          // The read-back finds no row here; the statements are recorded.
+          await _issuing(() => epochs.raise('rights', 'acme'));
+        },
+      );
+    });
+
     test('the cache-invalidation channel', () async {
       final datasource = _RecordingDataSource();
       final channel = TomSqlInvalidationChannel(datasource);

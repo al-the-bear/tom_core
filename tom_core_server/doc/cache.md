@@ -42,6 +42,12 @@ as Tom UAM, and its webhook and change feed say when they changed.
   - [The SQL channel](#the-sql-channel)
   - [The bus channel](#the-bus-channel)
   - [Failures](#failures)
+- [Cache Epochs](#cache-epochs)
+  - [Raising an epoch with the change](#raising-an-epoch-with-the-change)
+  - [Tagging what is cached](#tagging-what-is-cached)
+  - [The epoch stores and their staleness bound](#the-epoch-stores-and-their-staleness-bound)
+  - [One query per interval](#one-query-per-interval)
+  - [The epoch age](#the-epoch-age)
 - [Item-Authorization Answers](#item-authorization-answers)
   - [The answer cache](#the-answer-cache)
   - [Dropping answers by item and subject](#dropping-answers-by-item-and-subject)
@@ -58,7 +64,7 @@ as Tom UAM, and its webhook and change feed say when they changed.
 ## Overview
 
 | Type | Kind | Purpose |
-| ---- | ---- | ------- |
+| --- | --- | --- |
 | `TomCache` | class | A named cache; static helpers read/store/remove by cache name or type |
 | `TomCacheEntry` | class | A cached value plus its optional `deletionTime` |
 | `TomCacheManager` | class | Registry of named caches; decides local vs. forwarded operation |
@@ -87,6 +93,14 @@ as Tom UAM, and its webhook and change feed say when they changed.
 | `TomItemAuthorizationWebhookException` | class | A webhook delivery that cannot be trusted or read |
 | `TomItemAuthorizationFeedExpiredException` | class | The change feed no longer holds the cursor asked with |
 | `invalidationTable` / `invalidationTableDdl` / `defaultInvalidationTable` | functions / const String | The invalidation log, declared once as a framework-owned table |
+| `TomCacheEpochs` | abstract class | Named epochs per namespace and key: `raise` one with the change, `tag` a value with it, drop what a raise retired; `install` / `installed` / `reset` |
+| `TomMemoryCacheEpochs` | class | The default epoch store, in this process's memory; bound zero |
+| `TomSqlCacheEpochs` | class | Epochs in a table every node reads with one query per interval; raised in the caller's transaction; bound is the poll interval |
+| `TomCacheEpochTag` | class | The epoch a cached value was computed at: namespace, key and epoch |
+| `TomCacheEpochRow` | class | One row of the epoch table, as the SQL store reads it |
+| `cacheEpochTable` / `cacheEpochTableDdl` / `defaultCacheEpochTable` | functions / const String | The epoch table, declared once as a framework-owned table |
+| `tomCacheEpochAgeMetric` | const String | `tom_cache_epoch_age_seconds` — the gauge the installed store reports its age in |
+| `tomCacheEpochNamespaceLength` / `tomCacheEpochKeyLength` | const int | 64 and 191 — the longest namespace and key an epoch can have |
 | `tomCacheLookupsMetric` | const String | `tom_cache_lookups` — the counter value reads are counted in, by cache and result |
 
 ## Walkthrough
@@ -338,7 +352,7 @@ sweeping and clearing its map, and a pending timer keeps the isolate alive.
 Unregistering and stopping are therefore one operation.
 
 | Call | Does |
-| ---- | ---- |
+| --- | --- |
 | `TomCacheManager.removeCache(name)` | unregisters that cache, stops its timers, and returns it — `null` if no such cache was registered |
 | `manager.dispose()` | the same for every cache the manager holds, and empties the registry |
 | `TomCacheManager.setCurrent(other)` | swaps the registry and **stops nothing**, returning the displaced manager |
@@ -393,7 +407,7 @@ The four mutators — `toNameCache`, `toTypeCache`, `removeFromNameCache` and
 the write already knows the answer to:
 
 | Call | `true` means |
-| ---- | ------------ |
+| --- | --- |
 | `toNameCache` / `toTypeCache` | the key was **already held** — this was a replacement, not an insert |
 | `removeFromNameCache` / `removeFromTypeCache` | there **was** an entry, and it is gone |
 
@@ -455,7 +469,7 @@ life of the process. Whether that is a leak depends entirely on the shape of the
 key:
 
 | Key | Unbounded is |
-| --- | ------------ |
+| --- | --- |
 | a route, a template name, a configuration section | **fine** — the key space is bounded by its own shape, and the cache stops growing on its own |
 | a user id, a request parameter, a tenant | **a leak** — the key space is as large as the traffic, and nothing in the process will correct it |
 
@@ -485,7 +499,7 @@ see the constructor.
 is a decision rather than an omission, and it is the reason both exist.
 
 | Read | Level | On an expired entry |
-| ---- | ----- | ------------------- |
+| --- | --- | --- |
 | `TomCache.fromNameCache<T>(cache, key)` | the **value** | drops it and answers `null` |
 | `cache.getEntry(key)` | the **structure** | hands it back, `deletionTime` and all |
 
@@ -511,9 +525,10 @@ gets a structural answer.
 **Value reads are counted; structural reads are not.** Every
 `fromNameCache` / `fromTypeCache` read adds one to the `tom_cache_lookups`
 counter (`tomCacheLookupsMetric`), labelled with the cache's name and its
-`result`: `hit`, `miss`, or `expired` — the entry found past its deletion time,
-which the caller receives as a miss. The hit rate is `hit` over the sum of the
-three. A read forwarded from a worker isolate is counted once, by the isolate
+`result`: `hit`, `miss`, `expired` — the entry found past its deletion time,
+which the caller receives as a miss — or `retired`, an entry tagged with an
+epoch raised since ([Cache Epochs](#cache-epochs)), also received as a miss.
+The hit rate is `hit` over the sum of the four. A read forwarded from a worker isolate is counted once, by the isolate
 that holds the cache. `getEntry` counts nothing, being the structural read. See
 [metrics.md](metrics.md#caches-and-rate-limits).
 
@@ -724,7 +739,7 @@ invalidation on this node first and then publishes it through the installed
 invalidator applies it in turn:
 
 | Call | On every node |
-| ---- | ------------- |
+| --- | --- |
 | `TomCacheInvalidator.revokePrincipal(username)` | refuses every token `username` holds that was issued now or earlier, and drops the principals cached for them |
 | `TomCacheInvalidator.invalidateCacheEntry(cacheName, key)` | removes `key` from the cache named `cacheName` |
 | `TomCacheInvalidator.invalidateCache(cacheName)` | empties the cache named `cacheName` — the current tenant's entries only, in a tenant's context |
@@ -750,7 +765,7 @@ A channel states how stale another node can be, as
 node to delivery on another.
 
 | Channel | Reaches | `stalenessBound` |
-| ------- | ------- | ---------------- |
+| --- | --- | --- |
 | `TomLocalInvalidationChannel` — the default | no other node | zero: on one node an invalidation applied here is applied everywhere there is |
 | `TomSqlInvalidationChannel` | every node polling the same table | the poll interval (default two seconds), plus one query |
 | `TomBusInvalidationChannel` | every node subscribed to the same topic of a message bus | the broker's delivery time, stated by the channel: one second by default |
@@ -836,7 +851,7 @@ An invalidation is a `TomCacheInvalidation`: a `TomInvalidationKind`, a
 `origin`. `apply` maps each kind onto this process's caches:
 
 | `TomInvalidationKind` | `target` | Applied as |
-| --------------------- | -------- | ---------- |
+| --- | --- | --- |
 | `principal` | the username, qualified by tenant (`tenant:<id>/<name>`) when raised in a tenant | `TomAuthorizationCache.revokeLocally(target, at)` — tokens issued at or before `at` are refused, and the user's cached principals are dropped |
 | `cacheEntry` | the cache name | `removeEntry(key)` on the cache registered under that name; `key` is already qualified by tenant when raised in one |
 | `cache` | the cache name; `key` the tenant when raised in one | `clear()` on the cache registered under that name — or, with a tenant, `removeWhere` over the keys qualified with it (`tenant:<id>/`) |
@@ -858,7 +873,7 @@ declared once by `invalidationTable(table)` and listed by
 `frameworkOwnedTables`:
 
 | Column | Type | Carries |
-| ------ | ---- | ------- |
+| --- | --- | --- |
 | `id` | `BIGINT` auto-increment, primary key | the order every node reads by — an instant could not, since two nodes' clocks disagree |
 | `kind` | `VARCHAR(16)` | the `TomInvalidationKind` name |
 | `target` | `VARCHAR(191)` | the username, the cache name, or the tenant-qualified item — an item key longer than that with its tenant prefix cannot be published |
@@ -949,8 +964,116 @@ way. A delivery the broker repeats is applied again, which is harmless: every
 invalidation is idempotent.
 
 | Key | Raised when |
-| --- | ----------- |
+| --- | --- |
 | `cache.invalidation.unknown_datasource` | `TomSqlInvalidationChannel.named` names a data source that is not registered. A `TomCacheException` (`clientThrow: false`), carrying the name as `datasource` — a configuration error, best caught at start-up. |
+
+## Cache Epochs
+
+An invalidation names the entries to drop. That works when the node that
+makes a change knows which entries it spoils; it does not when the change
+spoils a kind of data — every rights answer cached for a tenant whose role
+model was edited — and the entries are many, keyed by user, on every node. An
+**epoch** names the data that changed instead.
+
+An epoch is a counter per **namespace** (the kind of cached data, `rights`)
+and **key** (the part of it, a tenant id) that only grows. A change raises the
+epoch of what it changed; every value cached from the data before the change
+carries an older epoch; each node learns the raised epoch and drops every entry
+tagged with an older one, in every `TomCache` it holds. An entry need not be
+found to be dropped, and a value computed from the old data but stored after
+the change is dropped too.
+
+Epochs sit next to the invalidation channel, not instead of it: an
+invalidation drops named entries and revokes principals, an epoch retires
+everything computed from one part of the data. A deployment uses either or
+both.
+
+### Raising an epoch with the change
+
+```dart
+await TomTransactionManager.runInTransaction((_) async {
+  await roles.save(role);                               // the change
+  await TomCacheEpochs.installed.raise('rights', tenantId); // in the same transaction
+});
+```
+
+With `TomSqlCacheEpochs`, `raise` adds one to the epoch's row in the caller's
+transaction, so it commits with the change it stands for and a rollback leaves
+it as it was. Under `schema` tenancy the raise rides on the tenant's own
+connection when that reaches the system table on the same server
+(`TomFrameworkTable.transactionTarget`, which the job queue's enqueue uses too),
+so the change and the raise commit in one branch. `raise` answers the new
+epoch; an epoch never raised is 0.
+
+A raise made inside a transaction is known on the nodes — this one included —
+at their next read; one made outside a transaction is known on this node at
+once. A node that must see its own raise at once calls `refresh()` after the
+transaction.
+
+### Tagging what is cached
+
+```dart
+final tag = TomCacheEpochs.installed.tag('rights', tenantId); // before reading
+final rights = await computeRights(user);                     // from the data
+await TomCache.toNameCacheAtEpoch('rights', user.id, rights, tag);
+```
+
+`tag` is taken **before** the data the value is computed from is read: a
+change that commits while the value is computed then leaves it tagged with the
+epoch before the change, and it is dropped once the node reads the raise. A
+read (`fromNameCache`) of an entry whose epoch is no longer current answers a
+miss, drops the entry and counts it in `tom_cache_lookups` as `retired`. An
+entry built by hand carries a tag through `TomCacheEntry.atEpoch`. Taking a tag
+puts its namespace among those the node reads.
+
+The epoch store lives in the main isolate with the caches, as the invalidation
+channel does: a tag is taken there.
+
+### The epoch stores and their staleness bound
+
+| Store | Reaches | `stalenessBound` |
+| --- | --- | --- |
+| `TomMemoryCacheEpochs` — the default | this process | zero; a raise counts at once, whether its transaction commits or not |
+| `TomSqlCacheEpochs` | every node reading the same table | the poll interval (default two seconds), plus one query |
+
+The **staleness bound** of `TomSqlCacheEpochs` is the poll interval: an entry
+retired by a raise committed on any node is dropped on every node within the
+poll interval plus one query. It works the same on a single node, which reads
+its own table. Install it at start-up, before a value is tagged:
+
+```dart
+await TomCacheEpochs.install(TomSqlCacheEpochs.named('main'));
+```
+
+The table is `tom_cache_epoch` (`cacheEpochTable`), a system table: one row per
+namespace and key, created on first use unless `createSchema: false`, with the
+reference migration under `example/cache/migrations/`. A data source that is
+not registered is refused with `cache.epoch.unknown_datasource`; a namespace
+longer than 64 characters or a key longer than 191 with
+`cache.epoch.name_too_long`.
+
+| Key | Raised when |
+| --- | --- |
+| `cache.epoch.unknown_datasource` | `TomSqlCacheEpochs.named` names a data source that is not registered. A `TomCacheException` (`clientThrow: false`), carrying the name as `datasource` — a configuration error, best caught at start-up. |
+| `cache.epoch.name_too_long` | `raise`, `tag` or `use` is given a namespace longer than 64 characters or a key longer than 191 — wider than their columns. Carries the name and the `length` allowed. |
+| `cache.epoch.raise_unreported` | `TomSqlCacheEpochs.raise` cannot read back the row its increment wrote — a data source that does not answer what it was told to store. Carries the `table`, `namespace` and `key`. |
+
+### One query per interval
+
+Every `pollInterval` a node reads the epochs of all the namespaces it uses —
+those it tagged values with, or named with `use` — with one `SELECT … WHERE
+namespace IN (…)`, however many keys and caches there are. It drops the
+entries the raised epochs retired and only then counts the read. A read that
+fails is logged at warning level and tried again at the next interval; the
+entries stay as they are meanwhile.
+
+### The epoch age
+
+`age` is how long ago the node last read the epochs. The installed store
+reports it as the gauge `tom_cache_epoch_age_seconds` (`tomCacheEpochAgeMetric`).
+An age past the staleness bound plus a query means the reads are failing and
+the node may be serving values a raised epoch retired — the condition an alert
+on the gauge watches for.
 
 ## Item-Authorization Answers
 
@@ -972,7 +1095,7 @@ other cache — a worker's read and store are forwarded — and its entries are 
 current tenant's.
 
 | Call | Does |
-| ---- | ---- |
+| --- | --- |
 | `install(timeToLive: …, maximumEntries: …, copyTimeToLive: …, maximumCopies: …)` | registers the cache; each answer is kept for `timeToLive` (five minutes by default) when no change names it, and the cache holds `maximumEntries` (10,000 by default). The local copies go to a second cache, `copyCacheName`, kept `copyTimeToLive` (twelve hours by default) and bounded by `maximumCopies` (1,000 by default) |
 | `store(subject, item, level)` | caches `level` — `null` for "holds none" — as `subject`'s answer on `item` |
 | `lookup(subject, item)` | the cached `TomCachedItemLevel`, or `null` on a miss; a cached "none" is `TomCachedItemLevel(null)`, not a miss |
@@ -998,7 +1121,7 @@ possible: it drops every entry whose stored key passes `test`, through
 the answers on every node, like every other invalidation:
 
 | `item` | Drops the answers on |
-| ------ | -------------------- |
+| --- | --- |
 | `document:a1` | that item |
 | `document:finance/*` | every item whose key starts with `document:finance/` — a category, a folder |
 | `*` | every item of the tenant |
@@ -1032,7 +1155,7 @@ final applied = await webhook.receive(requestHeaders, requestBody);
 A delivery carries three headers, read in any case:
 
 | Header | Content |
-| ------ | ------- |
+| --- | --- |
 | `x-tom-event-id` | the event id |
 | `x-tom-timestamp` | when it was sent, in seconds since the epoch |
 | `x-tom-signature` | `sha256=` and the hex HMAC-SHA256 of `<event id>.<timestamp>.<body>`, keyed by the subscription's secret |
@@ -1048,7 +1171,7 @@ Other event types are accepted and ignored, so one endpoint can receive all of
 a subscription's events. `receive` answers how many changes it applied.
 
 | Key | Raised when |
-| --- | ----------- |
+| --- | --- |
 | `error.item_authorization.webhook.signature_invalid` | a header is missing, or the signature matches none of the secrets |
 | `error.item_authorization.webhook.timestamp_stale` | the timestamp lies further than `tolerance` (five minutes) from now, so a captured delivery cannot be replayed later |
 | `error.item_authorization.webhook.payload_invalid` | the body is not an event, or a change names no item |
@@ -1096,7 +1219,7 @@ together: the webhook for speed, the feed for what the webhook missed.
 ### How long a revoked share keeps granting
 
 | Path | Delay until every node stops granting |
-| ---- | ------------------------------------- |
+| --- | --- |
 | webhook delivered | the invalidation channel's `stalenessBound` (two seconds with the SQL channel, one second as stated by the bus channel) |
 | webhook lost, feed followed | `follower.stalenessBound`: the poll interval plus the channel's bound — 32 seconds with the defaults |
 | neither | the cache's `timeToLive`, five minutes by default; for a local copy its `copyTimeToLive`, twelve hours by default |
@@ -1131,6 +1254,13 @@ together: the webhook for speed, the feed for what the webhook missed.
   remembers the revocations in force; `TomSqlInvalidationChannel` is one too.
 - **`invalidationTable` / `invalidationTableDdl` / `defaultInvalidationTable`**
   — the log's single declaration.
+- **`TomCacheEpochs`** — the epoch store: `install`, `installed`, `reset`,
+  `raise`, `tag`, `use`, `epochOf`, `isCurrent`, `refresh`, `age` and
+  `stalenessBound`; `TomMemoryCacheEpochs` (the default) and
+  `TomSqlCacheEpochs` (the table, read through `TomCacheEpochRow`), with
+  `TomCacheEpochTag` on each tagged entry and
+  `cacheEpochTable` / `cacheEpochTableDdl` / `defaultCacheEpochTable` as the
+  table's declaration.
 - **`TomItemAuthorizationCache` + `TomCachedItemLevel`** — the answers a remote
   authority gave on items, keyed by item and subject, the accessible-item lists
   and the local copies.
@@ -1190,6 +1320,19 @@ static caches are its own — within the poll interval, and the table as the bus
 channel's log: principal revocations within the retention only, applied by a
 node starting later.
 
+Cache epochs have two suites. `test/cache_epochs_test.dart` needs no database:
+the memory store's raises and tags, names too long, the age, the sweep that
+drops tagged entries in every cache while leaving the rest, a value tagged
+before a raise and stored after it reading as a miss and counted `retired`,
+and installing. `test/cache_epochs_db_test.dart`, tagged `db`, runs
+`TomSqlCacheEpochs` against MariaDB or PostgreSQL: raises counting from 1, a
+raise stored with its committed transaction and known after the next read, a
+rolled-back raise leaving nothing, one query reading every namespace in use,
+the bound and the poll, a single node dropping its own retired entries, and an
+epoch raised in a committed transaction on one node dropping a second node's
+entries — a spawned isolate — within the poll interval, where a rolled-back
+raise before it changed nothing.
+
 `test/bus_invalidation_channel_test.dart` runs `TomBusInvalidationChannel` over
 the in-memory bus, with no broker and no database: BI-1 an invalidation reaches
 every other node, and not its own; BI-2 a grant revoked on one node is refused
@@ -1220,15 +1363,17 @@ drift quietly while nobody is reading.
 ## Dependencies
 
 | Dependency | Kind | Imported by | For |
-| ---------- | ---- | ----------- | --- |
-| `dart:async` | dart | `bus_invalidation_channel.dart`, `cache_invalidation.dart`, `item_authorization_changes.dart`, `server_cache.dart`, `sql_invalidation_channel.dart` | `Future`, `Timer`, `Zone` |
+| --- | --- | --- | --- |
+| `dart:async` | dart | `bus_invalidation_channel.dart`, `cache_invalidation.dart`, `item_authorization_changes.dart`, `server_cache.dart`, `sql_cache_epochs.dart`, `sql_invalidation_channel.dart` | `Future`, `Timer`, `Zone` |
 | `dart:convert` | dart | `item_authorization_changes.dart` | `jsonDecode` and `utf8`, for a webhook body and its signature |
 | `dart:isolate` | dart | `server_cache.dart` | `Isolate` |
 | `dart:math` | dart | `cache_invalidation.dart` | `Random.secure`, for the per-process `nodeId` |
 | `crypto` | package | `item_authorization_changes.dart` | `Hmac` and `sha256`, for the webhook signature |
-| `tom_core_kernel` | package | `bus_invalidation_channel.dart`, `cache_invalidation.dart`, `item_authorization_changes.dart`, `server_cache.dart`, `sql_invalidation_channel.dart` | `TomWorker`, `TomCommand`, `TomTenantContext`, and the logging helpers; `tomNow` / `tomSystemNow`, the clocks its time reads go through |
+| `meta` | package | `cache_epochs.dart` | `@immutable` and `@protected` |
+| `tom_core_kernel` | package | 7 of 10 files | `TomWorker`, `TomCommand`, `TomTenantContext`, and the logging helpers; `tomNow` / `tomSystemNow`, the clocks its time reads go through |
 | `tom_core_message_bus` | package | `bus_invalidation_channel.dart` | `TomMessageBus` and `TomBusSubscription`, which the bus channel publishes and subscribes through |
 | [authorization](authorization.md) | module | `bus_invalidation_channel.dart`, `cache_invalidation.dart`, `sql_invalidation_channel.dart` | `TomAuthorizationCache` — `revokeLocally`, which a principal invalidation applies, and `revocationRetention`, the default retention of the SQL channel and of `TomMemoryInvalidationLog` |
-| [datasources](datasources.md) | module | `invalidation_sql.dart`, `sql_invalidation_channel.dart` | `TomFrameworkTable` (the log's declaration), `TomDataSource` and `TomDataSourceInfo` (named data sources), `parseSqlInstant` |
+| [datasources](datasources.md) | module | `cache_epoch_sql.dart`, `invalidation_sql.dart`, `sql_cache_epochs.dart`, `sql_invalidation_channel.dart` | `TomFrameworkTable` (the tables' declarations, `transactionTarget`), `TomSchemaProvisioning`, `TomDataSource` and `TomDataSourceInfo` (named data sources), `parseSqlInstant` |
 | [little_things](little_things.md) | module | `item_authorization_changes.dart`, `server_cache.dart` | `TomServerException`, the base of `TomCacheException` and the item-authorization exceptions |
-| [object_persistence](object_persistence.md) | module | `sql_invalidation_channel.dart` | `TomDbTable` / `TomDbColumn` on `TomCacheInvalidationRow` |
+| [object_persistence](object_persistence.md) | module | `sql_cache_epochs.dart`, `sql_invalidation_channel.dart` | `TomDbTable` / `TomDbColumn` on `TomCacheInvalidationRow` and `TomCacheEpochRow` |
+| [transactions](transactions.md) | module | `sql_cache_epochs.dart` | `TomTransactionManager` — the current transaction a raise joins, and the scopes the schema and the reads run in |

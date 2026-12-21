@@ -41,7 +41,7 @@ being the deployment's decision rather than the framework's.
 ## Key types
 
 | Type | Responsibility |
-| ---- | -------------- |
+| --- | --- |
 | `TomCache` | A named cache; constructor takes `cacheName` plus `deleteEntriesAfterSeconds`, `maximumEntries`, and clear/deletion intervals — each positive or `null`, since `null` is how a feature is switched off and a non-positive value would give a black-hole cache or a busy-loop sweep. **`maximumEntries` defaults to `TomCache.defaultMaximumEntries` (100)**: a cache is LRU-bounded unless the caller passes `null`, because whether growing without a bound is a leak depends on the shape of the key and the cache cannot see it. `TomCache.forType(Type)` names it after a type. Its clear and deletion timers run in `Zone.root` rather than the zone that constructed the cache, and stop through `stopTimers()`. |
 | `TomCacheEntry` | One cached value (`value`) with an optional `deletionTime`. The value is non-nullable: a read answers `null` for a miss and for an expiry, so an entry holding `null` would be one no read could surface. |
 | Static helpers | `TomCache.toTypeCache<T>` / `fromTypeCache<T>` / `removeFromTypeCache<T>` and the `*NameCache` variants store/retrieve/remove by type or name. |
@@ -49,6 +49,7 @@ being the deployment's decision rather than the framework's.
 | `TomCacheInvalidator` | The cluster-wide entry point: `install(channel)` at start-up, then `revokePrincipal`, `invalidateCacheEntry`, `invalidateCache` and `invalidateItemAuthorization`. Applies each invalidation here first, then publishes it; a publish failure propagates. Callable from any isolate. |
 | `TomInvalidationChannel` · `TomLocalInvalidationChannel` · `TomSqlInvalidationChannel` · `TomBusInvalidationChannel` | How invalidations reach the other nodes, each stating its `stalenessBound`: zero for the local channel, the poll interval for the SQL one, the expected broker delivery time (one second by default) for the bus one. The SQL and bus channels apply the revocations still in force when they start. |
 | `TomInvalidationLog` · `TomMemoryInvalidationLog` · `tomInvalidationTopic` | Where the bus channel remembers revocations — `TomSqlInvalidationChannel` is a log too, `TomMemoryInvalidationLog` keeps one in memory — and the topic it publishes on, `tom.cache.invalidation`. |
+| `TomCacheEpochs` · `TomMemoryCacheEpochs` · `TomSqlCacheEpochs` · `TomCacheEpochTag` | Epochs per namespace and key (`rights`, a tenant id): a change `raise`s one — with the SQL store in the change's transaction, so a rollback leaves it as it was — and a value stored with `TomCache.toNameCacheAtEpoch` carries the tag it was computed at. Each node reads the epochs of the namespaces it uses with one query per poll interval (the staleness bound) and drops every entry tagged with an older epoch; a read of one answers a miss. The table is `tom_cache_epoch` (`cacheEpochTable`); `tom_cache_epoch_age_seconds` reports how long ago the node last read it. |
 | `TomCacheInvalidation` · `TomInvalidationKind` | One invalidation — `principal`, `cacheEntry`, `cache` or `item` — with its target, instant and originating node. |
 | `TomItemAuthorizationCache` · `TomCachedItemLevel` | The answers a remote authority (Tom UAM) gave on items — which level a subject holds — keyed by item and subject, kept until a change names them or their lifetime ends. |
 | `TomItemAuthorizationWebhook` · `TomItemAuthorizationFeedFollower` · `TomItemAuthorizationChange` · `TomItemAuthorizationChangePage` | How the authority's change reports arrive: a verified `itemAuthorization.changed` delivery, and the change feed read on a timer as the catch-up. Each change raises `invalidateItemAuthorization`. Failures: `TomItemAuthorizationWebhookException`, `TomItemAuthorizationFeedExpiredException`. |
@@ -88,11 +89,13 @@ Future<void> main() async {
 ```
 
 **Metrics.** Every value read is counted in `tom_cache_lookups`
-(`tomCacheLookupsMetric`) by cache and result — `hit`, `miss` or `expired` — see
+(`tomCacheLookupsMetric`) by cache and result — `hit`, `miss`, `expired` or
+`retired` — and the installed epoch store's age in `tom_cache_epoch_age_seconds`
+(`tomCacheEpochAgeMetric`) — see
 [`doc/metrics.md`](../../../../doc/metrics.md).
 
 See [`doc/cache.md`](../../../../doc/cache.md) for expiry and bounds, the
-isolate model, cross-node invalidation, and what the module does not yet do, and
+isolate model, cross-node invalidation, cache epochs, and what the module does not yet do, and
 `example/cache/cache_example.dart` for a runnable ten-step walkthrough that
 checks its own results. `test/cache_test.dart` covers the module and also runs
 the example; `test/readme_quick_start_test.dart` runs the snippet above, so

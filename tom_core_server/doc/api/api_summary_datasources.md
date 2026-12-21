@@ -278,7 +278,7 @@ TomDbType(T value)
 ##### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `toString` | `String toString()` | *(override)* Renders `"TomDbType <runtimeType> <value>"`. |
 
 #### TomDbInt
@@ -296,7 +296,7 @@ TomDbInt(int? value)
 ##### Static Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `of` | `static TomDbInt of(String? s)` | Parses `s` as an `int` (or `null` when `s` is `null`). |
 
 #### TomDbDouble
@@ -314,7 +314,7 @@ TomDbDouble(double? value)
 ##### Static Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `of` | `static TomDbDouble of(String? s)` | Parses `s` as a `double` (or `null` when `s` is `null`). |
 
 #### TomDbString
@@ -332,7 +332,7 @@ TomDbString(String? value)
 ##### Static Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `of` | `static TomDbString of(String? s)` | Wraps `s` verbatim (a `null` string yields a box holding `null`). |
 
 #### TomDbDateTime
@@ -350,7 +350,7 @@ TomDbDateTime(DateTime? value)
 ##### Static Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `of` | `static TomDbDateTime of(String? s)` | Reads a stored instant back as **UTC**, via `parseOptionalSqlInstant`. A `null` *or empty* column yields a box holding `null`. |
 
 #### TomDbDate
@@ -368,7 +368,7 @@ TomDbDate(TomZonedDate? value)
 ##### Static Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `of` | `static TomDbDate of(String? s)` | Parses `s` via `TomZonedDate.parseFromString` (or `null` when `s` is `null`). |
 
 #### TomDbTime
@@ -386,7 +386,7 @@ TomDbTime(TomZonedTime? value)
 ##### Static Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `of` | `static TomDbTime of(String? s)` | Parses `s` via `TomZonedTime.parseFromString` (or `null` when `s` is `null`). |
 
 #### TomDbBool
@@ -404,7 +404,7 @@ TomDbBool(bool? value)
 ##### Static Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `of` | `static TomDbBool of(String? s)` | Parses `s` via `bool.parse` (or `null` when `s` is `null`). |
 
 ### The Operator Tree
@@ -438,26 +438,26 @@ TomOperator()
 ##### Static Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `defaultDialect` | `TomStandardSqlDialect` | The dialect used when an operator is rendered without an explicit one. Mutable — assigning it changes the default for every operator rendered afterwards. |
 
 ##### Static Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `operandChildren` | `static List<TomOperator> operandChildren(Object? operand)` | Flattens one constructor operand into the `children` contribution it represents: a nested operator yields itself, a `List<TomOperator>` yields its elements, and a leaf value (a `String` column name, a Dart literal) yields nothing. Used by a container operator to build its own `children`; it does not read the tree. |
 
 ##### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `returnType` | `Type` | The runtime SQL return type `R`, captured at construction (`late`, assigned by the constructor). |
 | `children` | `List<TomOperator>` | *(getter)* The direct sub-expressions of this node, left to right — the one traversal every structural walk goes through. A leaf (a literal, a parameter, a column reference) has none, so the base implementation returns `const []`; a container overrides to yield its operands, flattening an operand that is itself a list (as `AND`/`OR`/`IN` carry). |
 
 ##### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `generate` | `SqlString generate(TomStandardSqlDialect t)` | *(abstract)* Renders this operator's SQL fragment using dialect `t`. |
 | `getParameters` | `List<String> getParameters(TomStandardSqlDialect t)` | The positional parameter placeholders this operator contributes, in left-to-right order. Leaf literals override this; container operators concatenate their `children`'s parameters. Empty by default. |
 | `getFields` | `Set<String> getFields(TomStandardSqlDialect t)` | *(abstract)* The set of column/field names this operator references. |
@@ -477,7 +477,7 @@ fragment.
 ##### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `likeEscapeCharacter` | `String` | *(getter)* The character that turns the next `%` or `_` in a `LIKE` pattern into itself, named in the `ESCAPE` clause `like` and `notLike` render. A dialect whose escape character differs overrides this alone; `escapeLikePattern` and the rendered clause both read it from here. Defaults to `\`. |
 | `autoIncrementOnlyAsKey` | `bool` | *(getter)* Whether only the primary key numbers itself (SQLite's `INTEGER PRIMARY KEY AUTOINCREMENT`): a framework table whose key is its one auto-increment column then declares it in its column line and leaves `PRIMARY KEY (…)` out, and another auto-increment column is `NOT NULL DEFAULT 0`, numbered by `rowNumbering`. `false` here. |
 | `declaresIndexesInline` | `bool` | *(getter)* Whether a `CREATE TABLE` body may declare a non-unique index inline (`KEY name (columns)`). `true` here; where it is `false`, `createIndex` renders one statement per index after the table. |
@@ -495,7 +495,7 @@ fragment.
 ##### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `isNull` | `SqlString isNull<T>(TomOperator<T> what)` | Renders `<what> IS NULL`. |
 | `isNotNull` | `SqlString isNotNull<T>(TomOperator<T> what)` | Renders `<what> IS NOT NULL`. |
 | `isin` | `SqlString isin<T>(TomOperator<T> what, List<TomOperator<T>> choices)` | Renders `<what> IN (<choices...>)` comma-separated. |
@@ -547,7 +547,7 @@ through `typeFamily`; `baseTypeName` and `typeArguments` are exposed so an
 overriding dialect need not re-tokenise the type itself.
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `typeFamily` | `TomSqlTypeFamily typeFamily(String sqlType)` | Classifies a DDL column type into the family it stores. The base word decides; parenthesised arguments and trailing attributes are ignored. An unrecognised type yields `TomSqlTypeFamily.unknown` rather than a guess. **The hook a driver overrides** — call `super.typeFamily` for the standard names. |
 | `baseTypeName` | `String baseTypeName(String sqlType)` | The upper-cased leading word of a DDL type — `VARCHAR(255)` → `VARCHAR`, `DOUBLE PRECISION` → `DOUBLE`, `` `int` `` → `INT` (backticks stripped). |
 | `typeArguments` | `List<String> typeArguments(String sqlType)` | The trimmed, comma-separated arguments of the type's parenthesis, or an empty list — `VARCHAR(255)` → `['255']`, `DECIMAL(10, 2)` → `['10', '2']`. |
@@ -565,7 +565,7 @@ any of it differently overrides one method here rather than forking the query
 builder.
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `aggregate` | `SqlString aggregate(TomAggregateFunction function, SqlString? operand, {bool distinct = false})` | Renders `COUNT(*)` when `operand` is `null`, else `SUM(t.c)` / `COUNT(DISTINCT t.c)`. `distinct` is meaningless for `COUNT(*)` and is ignored there. |
 | `aliased` | `SqlString aliased(SqlString expression, String alias)` | Renders `<expression> AS <alias>` — the projection form that names a result column so the row mapper can find it. |
 | `groupByClause` | `SqlString groupByClause(List<SqlString> columnExprs)` | Renders ` GROUP BY a, b`, or `""` for an empty list (an aggregate over the whole result set groups by nothing). |
@@ -586,7 +586,7 @@ canonical spelling unchanged; a dialect whose database spells a type, a key or
 a conflicting write differently overrides the method that renders it.
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `columnType` | `String columnType(String canonicalType)` | The type this database stores the canonical `canonicalType` as. Returns it unchanged here. |
 | `columnDefinition` | `SqlString columnDefinition({required String name, required String type, required bool nullable, String? defaultValue, bool autoIncrement = false, int nameWidth = 0, int typeWidth = 0})` | One column's line in a `CREATE TABLE` body — name, `columnType(type)`, `NULL` / `NOT NULL`, the `DEFAULT`, then `AUTO_INCREMENT` — with the name and type padded to `nameWidth` and `typeWidth` so a reader can scan the types in a column. |
 | `keyDefinition` | `SqlString keyDefinition(String name, List<String> columns, {required bool unique})` | An inline key's line in a `CREATE TABLE` body: `UNIQUE KEY name (…)` or `KEY name (…)`. |
@@ -627,7 +627,7 @@ MariadbSqlDialect()
 ##### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `typeFamily` | `TomSqlTypeFamily typeFamily(String sqlType)` | *(override)* Classifies `TINYINT(1)` as `boolean`, delegating everything else to `super`. Only the exact `(1)` display width is boolean — a plain `TINYINT` or a `TINYINT(4)` really is a small integer. |
 
 This is the shape a driver's own dialect should copy: recognise the cases the
@@ -659,7 +659,7 @@ PostgresSqlDialect()
 ##### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `backslashEscapes` | `bool` | *(override)* `false`: PostgreSQL reads a backslash in an ordinary literal as itself. |
 | `dollarQuotes` | `bool` | *(override)* `true`: `$$ … $$` and `$tag$ … $tag$` are string literals. |
 | `declaresIndexesInline` | `bool` | *(override)* `false`: PostgreSQL declares no index inside `CREATE TABLE`, only uniqueness. |
@@ -671,7 +671,7 @@ PostgresSqlDialect()
 ##### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `text` | `SqlString text(String text)` | *(override)* A string literal with single quotes doubled and nothing else: PostgreSQL reads a backslash in an ordinary literal as itself (`standard_conforming_strings`), so doubling it would store two. |
 | `boolOp` | `SqlString boolOp(bool value)` | *(override)* `1` or `0`. |
 | `truthPredicate` | `SqlString truthPredicate(bool value)` | *(override)* `TRUE` or `FALSE`: a predicate has to be a boolean. |
@@ -695,7 +695,7 @@ PostgresSqlDialect()
 What `translateCanonical` rewrites:
 
 | Canonical statement | Becomes |
-| ------------------- | ------- |
+| --- | --- |
 | `CREATE TABLE` | Each column's type through `columnType`; `AUTO_INCREMENT` as an identity; `UNSIGNED`, `COMMENT`, `CHARACTER SET`, `COLLATE` and `ON UPDATE CURRENT_TIMESTAMP` dropped — except a binary collation (`…_bin`), which becomes `COLLATE "C"`, both meaning case-sensitive identity and code-unit order; a `TRUE`/`FALSE` default on a truth column as `1`/`0`; an `ENUM`'s value list as a `CHECK` on the `VARCHAR`; inline `UNIQUE KEY`s as constraints; inline `KEY`/`INDEX`es as `CREATE INDEX IF NOT EXISTS` statements after the table; the table options (`ENGINE=…`, `DEFAULT CHARSET=…`) dropped. An index name is schema-wide in PostgreSQL, so one that does not already name its table is prefixed with it. |
 | `ALTER TABLE … ADD [COLUMN] …` | The column translated the same way. |
 | `ALTER TABLE … MODIFY [COLUMN] …` | PostgreSQL's two actions: `ALTER COLUMN … TYPE … USING col::type` and `SET NOT NULL` / `DROP NOT NULL`. |
@@ -732,7 +732,7 @@ SqliteSqlDialect()
 ##### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `backslashEscapes` | `bool` | *(override)* `false`: a backslash in a literal is itself. |
 | `triggerBlocks` | `bool` | *(override)* `true`. |
 | `autoIncrementOnlyAsKey` | `bool` | *(override)* `true`. |
@@ -748,7 +748,7 @@ SqliteSqlDialect()
 ##### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `text` | `SqlString text(String text)` | *(override)* Single quotes doubled, a backslash as itself. |
 | `boolOp` | `SqlString boolOp(bool value)` | *(override)* `1` or `0`. |
 | `typeFamily` | `TomSqlTypeFamily typeFamily(String sqlType)` | *(override)* `TINYINT(1)` is a truth value, as on MariaDB; else the standard families. |
@@ -771,7 +771,7 @@ SqliteSqlDialect()
 ##### Static Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `noSchemas` | `static TomSqlDatasourceException noSchemas(String operation)` | The refusal of a second schema or database, `error.datasource.sqlite.no_schemas`. |
 
 #### TomCanonicalDdl
@@ -787,7 +787,7 @@ into its items, an index's columns and name.
 ##### Static Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `signalTrigger` | `RegExp` | MariaDB's always-refusing `CREATE TRIGGER … SIGNAL SQLSTATE` guard; groups name, event, table, message. |
 | `createTable` | `RegExp` | `CREATE TABLE [IF NOT EXISTS] <table> (`. |
 | `alterAdd` | `RegExp` | `ALTER TABLE <table> ADD [COLUMN]` and the space after it. |
@@ -804,7 +804,7 @@ into its items, an index's columns and name.
 ##### Static Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `splitLeadingComments` | `static ({String comments, String body}) splitLeadingComments(String statement)` | The leading comment lines — a migration's header — and the statement after them. |
 | `withComments` | `static List<String> withComments(String comments, List<String> translated)` | `translated` with the comments put back on its first statement. |
 | `normalized` | `static String normalized(String statement)` | The statement trimmed, its closing `;` and every backtick removed. |
@@ -834,7 +834,7 @@ TomTypePersistenceInfo(
 ##### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `classMirror` | `ClassMirror` | Reflection mirror of the entity class. |
 | `table` | `TomDbTable` | The table the entity maps to. |
 | `columnInfo` | `List<TomColumnInformation>` | Per-field column metadata for the entity. |
@@ -853,14 +853,14 @@ TomTypedPersistenceBase(List<Type> types)
 ##### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `types` | `List<Type>` | The entity types this object operates over. |
 | `persistenceInfo` | `List<TomTypePersistenceInfo>` | The analysed persistence metadata, one entry per type. |
 
 ##### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `getColumnInformation` | `List<TomColumnInformation> getColumnInformation()` | All columns across all `types`, flattened in type order. |
 | `determineColumn` | `TomColumnInformation determineColumn(String name)` | Resolves the column metadata for field `name` across all `types`. |
 
@@ -882,7 +882,7 @@ TomQuery(List<Type> types)
 ##### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `generateQuery` | `String generateQuery(TomStandardSqlDialect t)` | Renders the full SQL statement for dialect `t`. |
 | `getParameters` | `List<String> getParameters(TomStandardSqlDialect t)` | The positional parameters the statement binds (empty by default). |
 | `getFields` | `Set<String> getFields(TomStandardSqlDialect t)` | The column/field names the statement references (empty by default). An empty set may also mean the statement cannot analyse itself — see `TomLiteralSelect.getFields`. |
@@ -919,7 +919,7 @@ bound, or an `offset` without a `top`.
 ##### Static Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `distinctPrefix` | `static String distinctPrefix(bool distinct)` | Renders the `DISTINCT ` projection prefix (empty when not `distinct`). |
 | `limitClause` | `static String limitClause(int top, [int offset = 0])` | Renders the trailing ` LIMIT n` / ` LIMIT n OFFSET m` row-window clause (empty when `top <= 0`). |
 | `orderByClause` | `static String orderByClause(List<TomSortField> sort)` | Renders the trailing ` ORDER BY <col> ASC\|DESC, …` clause, one direction per term. Emits each term verbatim, so callers pass *resolved* names. |
@@ -937,7 +937,7 @@ span tables, bare `column` for MariaDB's single-table `DELETE`.
 ##### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `query` | `TomOperator<TomDbBool>` | The boolean predicate forming the WHERE clause. |
 | `ignoreFields` | `List<String>` | Field names to omit from the generated column list. |
 | `distinct` | `bool` | Whether to request distinct rows. |
@@ -948,7 +948,7 @@ span tables, bare `column` for MariaDB's single-table `DELETE`.
 ##### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `generateQuery` | `String generateQuery(TomStandardSqlDialect t)` | *(override)* Renders the predicate's SQL. |
 | `getParameters` | `List<String> getParameters(TomStandardSqlDialect t)` | *(override)* The predicate's positional parameters. |
 | `getFields` | `Set<String> getFields(TomStandardSqlDialect t)` | *(override)* The predicate's referenced fields. |
@@ -985,7 +985,7 @@ reaching the statement text.
 ##### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `generateQuery` | `String generateQuery(TomStandardSqlDialect t)` | *(override)* Renders the full `SELECT` statement. |
 | `toString` | `String toString()` | *(override)* Debug description prefixed `TomSelect:`. |
 
@@ -1010,14 +1010,14 @@ TomLiteralSelect(
 ##### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `query` | `String` | The verbatim SQL statement. |
 | `parameters` | `List<String>` | The positional parameter names bound by the statement. |
 
 ##### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `generateQuery` | `String generateQuery(TomStandardSqlDialect t)` | *(override)* Returns the raw `query` string. |
 | `getParameters` | `List<String> getParameters(TomStandardSqlDialect t)` | *(override)* Returns the declared `parameters`. |
 | `getFields` | `Set<String> getFields(TomStandardSqlDialect t)` | *(override)* Always empty — a hand-written statement's field references cannot be derived. Means *unknown*, not *none*. |
@@ -1051,7 +1051,7 @@ so a call that asks for a window fails where it is written.
 ##### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `generateQuery` | `String generateQuery(TomStandardSqlDialect t)` | *(override)* Renders the `SELECT COUNT(...) AS count` statement. |
 | `toString` | `String toString()` | *(override)* Debug description prefixed `TomCount:`. |
 
@@ -1083,7 +1083,7 @@ qualify them with.
 ##### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `generateQuery` | `String generateQuery(TomStandardSqlDialect t)` | *(override)* Renders the single-table `DELETE` statement. |
 | `toString` | `String toString()` | *(override)* Debug description prefixed `TomDelete:`. |
 
@@ -1113,13 +1113,13 @@ repository delete cut to a window resolves the window to its keys first.
 ##### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `set` | `Map<String, TomOperator<Object?>>` | The assignments: column name to its new value. |
 
 ##### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `generateQuery` | `String generateQuery(TomStandardSqlDialect t)` | *(override)* Renders `UPDATE <table> SET <column> = <operand>, … WHERE <predicate>`. |
 | `getParameters` | `List<String> getParameters(TomStandardSqlDialect t)` | *(override)* The assignments' parameters first, then the predicate's — the order their placeholders appear in. |
 | `toString` | `String toString()` | *(override)* Debug description prefixed `TomUpdate:`. |
@@ -1137,19 +1137,19 @@ exposes its `sqlDialect`, lifecycle, and execution surface, and is a
 ##### Static Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `createDatasourceOf` | `static TomDataSource createDatasourceOf(String type)` | Returns a fresh data source for `type`, discovering drivers on first call; throws `TomDatasourceInitException` when none is registered or instantiation fails. |
 
 ##### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `sqlDialect` | `TomStandardSqlDialect` | The SQL dialect this data source generates against. |
 
 ##### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `initialize` | `Future<void> initialize(Map<String, dynamic> settings)` | Applies `settings` and opens the data source. |
 | `close` | `Future<void> close()` | Closes the data source and frees its connections. |
 | `isOperational` | `bool isOperational()` | Whether the data source is currently usable. Abstract: a driver must answer, from what it knows (whether it holds an open connection), so a driver that never implemented it cannot report usable by default. |
@@ -1171,7 +1171,7 @@ last.
 ##### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `execute` | `Future<List<T>> execute([Map<String, Object?>? params])` | Runs the statement and returns the mapped result rows. |
 | `run` | `Future<TomStatementOutcome<T>> run([Map<String, Object?>? params])` | Runs the statement and returns everything that execution reported: its rows, the rows it changed and the key it generated. Abstract and without a default, because each is acted on — a save returns the row stored under `generatedId`, a delete returns `affectedRows` as the number of rows removed, and a versioned update reads `0` there as a conflict — so a default would let a driver's silence read as a real answer. |
 | `deallocate` | `Future<void> deallocate()` | Releases the statement's server-side resources. |
@@ -1199,7 +1199,7 @@ const TomStatementOutcome({
 ##### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `rows` | `List<T>` | The mapped result rows; empty for a statement that returns none. |
 | `affectedRows` | `int` | The number of rows the execution changed — the count an `UPDATE` or `DELETE` reports, `0` for one that changed nothing. MariaDB counts rows changed, not matched; a versioned update always moves the version, so for it the two are the same. |
 | `generatedId` | `int?` | The auto-increment / identity key the execution produced, or `null` when it produced none. Read from the insert's own result, so it is connection-correct where a follow-up `SELECT LAST_INSERT_ID()` is not; `TomSqlDatasourceRepository.save` refuses an insert whose key it asked the database to assign and did not get back (`crud_repository.save.no_generated_key`). |
@@ -1218,7 +1218,7 @@ const TomDatasourceDriver(String type)
 ##### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `type` | `String` | The data-source type this driver serves. |
 
 #### TomDataSourceInfo
@@ -1235,7 +1235,7 @@ TomDataSourceInfo(String name, Map<String, dynamic> settings)
 ##### Static Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `datasources` | `Map<String, TomDataSourceInfo>` | All registered data sources, keyed by name. |
 | `router` | `TomDataSourceInfo Function(TomDataSourceInfo base)?` | The routing a multi-tenant deployment installs: maps a registered data source to the one the current tenant's data lives in — its schema or its database — or answers it unchanged. `null` routes nothing. Declared here and installed by the `tenancy` module's `TomTenancy.install`, so this module does not depend on it. |
 | `registryKeys` | `Set<String>` | The settings keys the registry reads itself and does not pass on — `type`, which selects the driver, and `delegateTo`, which makes the entry an alias. Neither is a field of any driver. They are removed from the block before it reaches `TomDataSource.initialize` rather than being excused by an allowlist inside the unknown-key check, so that a driver is handed only what is addressed to it and every key it is handed has to bind. |
@@ -1243,7 +1243,7 @@ TomDataSourceInfo(String name, Map<String, dynamic> settings)
 ##### Static Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `route` | `static TomDataSourceInfo route(TomDataSourceInfo base)` | `base` as the current tenant reaches it — `router(base)`, or `base` itself when no router is installed. A repository resolves its data source through this on every call, so one repository serves every tenant. |
 | `getDataSourceInfo` | `static TomDataSourceInfo? getDataSourceInfo(String dsName)` | Returns the registered info for `dsName` as the current tenant reaches it (`route`), or `null` if none is registered. |
 | `getBaseDataSourceInfo` | `static TomDataSourceInfo? getBaseDataSourceInfo(String dsName)` | Returns the registered info for `dsName` itself, unrouted, or `null` — what a store built for the whole deployment, and the tenancy's own provisioning, look up. |
@@ -1253,7 +1253,7 @@ TomDataSourceInfo(String name, Map<String, dynamic> settings)
 ##### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `name` | `String` | The registry key / logical name of this data source. |
 | `type` | `String` | The driver type, resolved from `settings` during `initialize`. |
 | `settings` | `Map<String, dynamic>` | The raw configuration for this data source. |
@@ -1264,7 +1264,7 @@ TomDataSourceInfo(String name, Map<String, dynamic> settings)
 ##### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `initialize` | `Future<void> initialize()` | Registers this entry and opens its data source (honouring a `delegateTo` alias). Strips `registryKeys` from `settings`, then requires every remaining key to name a field the configured driver declares — one that does not throws `TomDatasourceInitException` (`tom_datasource_info.initialize.unknown_setting`) naming every offending key and the data source. Both halves of the message are load-bearing: the key is what to fix, and the name is which block to open. The check lives here rather than in each driver because a driver never learns the name it was configured under, and because a check here covers a driver the framework never saw — the field set is read off *that* driver by reflection, so a deployment's own driver is checked against its own settings. |
 | `toString` | `String toString()` | *(override)* Debug description of the entry. |
 
@@ -1307,7 +1307,7 @@ injectable for tests.
 ##### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `factory` | `TomConnectionFactory<C>` | Opens, closes and checks the connections. |
 | `settings` | `TomConnectionPoolSettings` | How the pool sizes itself and retires connections. |
 | `isClosed` | `bool` | *(getter)* Whether `close` has been called. |
@@ -1321,7 +1321,7 @@ injectable for tests.
 ##### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `acquire` | `Future<C> acquire()` | Lends a connection: the most recently released usable idle one — validated first when it sat idle past `validateAfterIdle` — or a new one when there is room, or else the next one released, waiting up to `acquireTimeout`. Throws `TomConnectionPoolException` (`error.datasource.pool.closed`) once the pool is closed and (`error.datasource.pool.acquire_timeout`, parameters `maxSize` and `timeoutMs`) when the wait runs out. A failure to open propagates as the factory raised it and frees the slot it reserved. |
 | `release` | `Future<void> release(C connection, {bool discard = false})` | Takes `connection` back. With `discard`, or when the connection is no longer usable, past its `maxLifetime`, or the pool is closed, it is closed instead of kept; otherwise it goes to the longest waiter, or to the idle list. Releasing a connection the pool did not lend throws `StateError`. |
 | `close` | `Future<void> close()` | Closes the pool: idle connections at once, lent ones when they are released, and every waiter fails with `error.datasource.pool.closed`. Closing twice does nothing. |
@@ -1350,7 +1350,7 @@ const TomConnectionPoolSettings({
 ##### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `maxSize` | `int` | The most connections open at once, lent or idle. At least 1. |
 | `minIdle` | `int` | Idle connections exempt from the idle timeout, refilled in the background when a connection is discarded on its return. At most `maxSize`; `0` opens connections only when they are asked for. |
 | `acquireTimeout` | `Duration` | How long `acquire` waits when all `maxSize` connections are lent, before it fails. |
@@ -1362,7 +1362,7 @@ const TomConnectionPoolSettings({
 ##### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `validate` | `void validate()` | Throws `TomConnectionPoolException` (`error.datasource.pool.invalid_settings`, its `fault` parameter naming the problem) unless `maxSize` is at least 1, `minIdle` is between 0 and `maxSize`, every timeout is positive and `validateAfterIdle` is not negative. |
 | `toString` | `String toString()` | *(override)* Every setting, for a log line. |
 
@@ -1376,7 +1376,7 @@ What a driver tells a `TomConnectionPool` about its connection type `C`. An
 ##### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `open` | `Future<C> open()` | Opens a new connection. A failure propagates to the caller of `acquire` that needed it. |
 | `close` | `Future<void> close(C connection)` | Closes `connection`. Called once per connection, when the pool retires it; a failure is logged by the driver, never propagated. |
 | `isUsable` | `bool isUsable(C connection)` | Whether `connection` is still usable without asking the server — the driver's own record of whether its link is up. |
@@ -1457,13 +1457,13 @@ or calls, not part of the surface an application reaches for.
 ##### Static Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `integerSettings` | `Set<String>` | `const`: the settings a driver binds to `int` fields — `port`, `timeOut`, `replicaStickinessMs`, `replicaRetryMs` and the six `pool…` settings. |
 
 ##### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `username` | `String` | The connection user name. |
 | `password` | `String` | The connection password. |
 | `host` | `String` | The database host. |
@@ -1499,7 +1499,7 @@ or calls, not part of the surface an application reaches for.
 ##### Methods — what a driver supplies
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `datasourceException` | `TomServerException datasourceException(String key, String message, {Map<String, dynamic>? parameters, StackTrace? stack, Object? rootException, bool autoLog = false})` | *(protected)* The exception this driver throws, carrying `key` — a `TomSqlDatasourceException` unless the driver narrows it (`MariadbDatasourceException`, `PostgresDatasourceException`). Every refusal the base raises goes through it, so a log names the database. |
 | `connectionLostException` | `TomServerException connectionLostException(String key, String message, {Map<String, dynamic>? parameters, StackTrace? stack, Object? rootException})` | *(protected)* The retry signal this driver raises for a statement whose connection was lost; see `TomSqlConnectionLostException`. |
 | `openLink` | `Future<TomSqlLink> openLink()` | *(protected, abstract)* Opens one new connection with the configured settings. |
@@ -1524,7 +1524,7 @@ or calls, not part of the surface an application reaches for.
 ##### Methods — opening, running, mapping
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `registerAs` | `void registerAs(String name)` | Records the registry name `registeredName` reports. Called by `TomDataSourceInfo.initialize` when it creates the driver, before the data source is opened; a data source created by hand calls it to be labelled. |
 | `connect` | `Future<void> connect()` | Opens the data source: creates the pool from `poolSettings` and opens its first connection, then its replicas — a replica that cannot be reached is left out for `replicaRetryMs`, not fatal. A server that cannot be reached or refuses the session fails the call with the driver's own error and leaves the data source unopened. Does nothing on an open data source. |
 | `withLink` | `Future<R> withLink<R>(String operation, Future<R> Function(TomSqlLink link) body, {String? statement, String? sqlText})` | *(protected)* Runs `body` on the connection `operation` belongs on — the one place connections are chosen. With a tracer installed (`TomTracing`) the statement is a `client` span on its connection, named after its first keyword, carrying `db.system.name` (`dbSystemName`), `db.operation.name`, `db.query.text` — `statement`, or `sqlText` for a path that is never routed (a command, a statement being prepared), as written with its placeholders and never a bound value — and `tom.datasource`. The span is started `childOnly`: a statement run outside any trace records none. `statement`, the SQL a statement path runs, is what read-replica routing reads: a repository read of it in read-only work may run on a replica, a replica that cannot lend a connection is left out for `replicaRetryMs` and the statement runs here, and a statement that is not a read records the principal's write for `replicaStickinessMs`. Otherwise: a transaction's own lifecycle statement runs on the connection pinned to that transaction; a statement inside a running transaction first enlists this data source in it, then runs on the transaction's connection; any other statement borrows a connection for itself and hands it back, discarding it if it went down while in use. |
@@ -1546,7 +1546,7 @@ or calls, not part of the surface an application reaches for.
 ##### Methods — transactions
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `branchOf` | `TomSqlBranch? branchOf(TomTransaction transaction)` | *(protected)* `transaction`'s branch on this data source, or `null`. |
 | `lifecycle` | `Future<BigInt> lifecycle(TomTransaction transaction, String command)` | *(protected)* Issues one of `transaction`'s own lifecycle statements on its pinned connection, without enlisting anything. Routed through `executeCommand`, so there stays one way a command reaches a connection. |
 | `refuseNestedTransaction` | `Never refuseNestedTransaction([String? transactionId])` | *(protected)* Throws `error.transaction.already_active` (parameter `participant`, and `transactionId` when a two-phase branch is open) — a second start of a transaction this data source is already in. |
@@ -1597,13 +1597,13 @@ TomSqlPreparedStatement(
 ##### Static Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `buildPositionalParameters` | `static List<Object?> buildPositionalParameters(List<String> parameterList, Map<String, Object?>? params)` | Maps named `params` onto the positional bind list in placeholder order, each through `tomSqlBindValue`. Values are taken raw — a Dart `null` binds SQL `NULL`, a `String` keeps its exact characters — never rendered through `objectOp`, which would double-encode them. Returns an empty list when `params` is `null`. |
 
 ##### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `datasource` | `TomSqlDatasource` | The data source that prepared and runs this statement. |
 | `parameterList` | `List<String>` | The placeholder names in positional order. |
 | `resultType` | `Type?` | The type result rows are mapped to (defaults to `T`). |
@@ -1613,7 +1613,7 @@ TomSqlPreparedStatement(
 ##### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `execute` | `Future<List<T>> execute([Map<String, Object?>? params])` | *(override)* The rows of `run(params)`. |
 | `run` | `Future<TomStatementOutcome<T>> run([Map<String, Object?>? params])` | *(override)* Runs the statement on the connection the current zone selects, preparing it there on first use, and reports the rows, the affected-row count and the generated key — all three from this execution's own result. A connection found gone (the driver raised its `connectionLostException`) is retried once, on another connection, outside a transaction, and the outcome is the retry's; inside a transaction there is nothing to retry on, and the failure is `error.failed-to-execute.transaction_connection_lost`. |
 | `deallocate` | `Future<void> deallocate()` | *(override)* Forgets the statement on every connection that prepared it; each frees its server-side statement the next time it is handed back, so nothing is freed under a statement that is running. |
@@ -1628,7 +1628,7 @@ described under [The SQL Driver Base](#the-sql-driver-base).
 ##### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `text` | `String? text(String column)` | `column` as text, or `null` for SQL `NULL`. |
 | `temporalText` | `String? temporalText(String column)` | `column` as the text of a temporal value — an instant, a date or a time. Separate from `text` because a driver may have to repair what its protocol renders for a temporal column specifically (MariaDB's binary protocol writes the microsecond field as a bare integer), and must not touch a text column that only happens to look like one. |
 | `boolean` | `bool? boolean(String column)` | `column` as a truth value: `1`/`0` and `true`/`false` alike. |
@@ -1645,7 +1645,7 @@ one that holds the values outright.
 ##### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `columns` | `List<String>` | *(getter)* The result columns, in order. |
 | `rows` | `List<TomSqlRow>` | *(getter)* The rows. |
 | `affectedRows` | `int` | *(getter)* How many rows the statement changed. |
@@ -1654,7 +1654,7 @@ one that holds the values outright.
 ##### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `hasColumn` | `bool hasColumn(String name)` | Whether the result carries a column called `name`. |
 
 #### TomSqlResultValues
@@ -1682,7 +1682,7 @@ folds unquoted identifiers, where `SELECT x AS dueAt` answers a column called
 ##### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `columns` | `List<String>` | *(override)* The result columns, in order. |
 | `rows` | `List<TomSqlRow>` | *(override)* The rows. |
 | `affectedRows` | `int` | *(override)* How many rows the statement changed. |
@@ -1692,7 +1692,7 @@ folds unquoted identifiers, where `SELECT x AS dueAt` answers a column called
 ##### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `hasColumn` | `bool hasColumn(String name)` | *(override)* Whether the result carries a column called `name`, case-insensitively when `caseInsensitiveColumns` is set. |
 
 #### TomSqlLink
@@ -1703,7 +1703,7 @@ with its own driver connection and the server-side statements prepared on it.
 ##### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `connected` | `bool` | *(getter, abstract)* Whether the connection is still established. |
 
 #### TomSqlBranch
@@ -1721,7 +1721,7 @@ TomSqlBranch()
 ##### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `link` | `Future<TomSqlLink>?` | The connection, acquired by the transaction's first statement and held until `TomSqlDatasource.endTransaction`. |
 | `started` | `Completer<bool>` | Completes with whether the transaction's start succeeded; a statement racing the start waits for it. |
 | `active` | `bool` | Whether the transaction is open on the connection: started, and not yet committed or rolled back. A second start is refused only while it is. |
@@ -1746,7 +1746,7 @@ character check and the quoting are the mixin's. `MariaDbXADatasource` and
 ##### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `listPreparedSql` | `String` | *(getter, protected, abstract)* The statement listing the prepared branches. |
 | `preparedIdColumn` | `String` | *(getter, protected, abstract)* The column of `listPreparedSql` holding a branch id. |
 | `recoveryLabel` | `String` | *(getter, override)* `<driver> <host>:<port>/<database>`, naming the data source in a recovery's report and log lines. |
@@ -1754,7 +1754,7 @@ character check and the quoting are the mixin's. `MariaDbXADatasource` and
 ##### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `commitPreparedSql` | `String commitPreparedSql(String quotedId)` | *(protected, abstract)* The statement committing the prepared branch `quotedId`. |
 | `rollbackPreparedSql` | `String rollbackPreparedSql(String quotedId)` | *(protected, abstract)* The statement rolling the prepared branch `quotedId` back. |
 | `preparedBranchOf` | `String? preparedBranchOf(TomTransaction transaction)` | *(override)* The branch id of `transaction` (`TomSqlBranch.xaId`), unquoted, or `null` when the data source holds no branch for it. |
@@ -1786,7 +1786,7 @@ MariaDbDatasource()
 ##### Static Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `toPositionalStatement` | `static (String, List<String>) toPositionalStatement(String namedSql)` | Translates generated `:name` SQL into the positional `?` form the MySQL binary protocol binds, returning the rewritten SQL and placeholder names in order. Delegates to `SqlPlaceholderScan.toPositional`. |
 | `normalizeIntegerSettings` | `static Map<String, dynamic> normalizeIntegerSettings(Map<String, dynamic> settings)` | Returns `settings` with every `TomSqlDatasource.integerSettings` value given as a string folded to an `int`. The port is parsed by `parsePort`; any other value that is not an integer throws `MariadbDatasourceException` (`error.initialize.invalid_integer`, parameters `setting` and `value`). A map with no string-valued integer setting is returned unchanged. |
 | `parsePort` | `static int parsePort(Object? raw)` | Parses a configured port value into the `int` the driver binds; throws `MariadbDatasourceException` (`error.initialize.invalid_port`) when unparsable. |
@@ -1794,7 +1794,7 @@ MariaDbDatasource()
 ##### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `sqlDialect` | `TomStandardSqlDialect` | *(override)* The MariaDB SQL dialect, a `MariadbSqlDialect`. |
 | `driverLabel` | `String` | *(override)* `MariadbDatasource`. |
 | `dbSystemName` | `String` | *(override)* `mariadb`. |
@@ -1807,7 +1807,7 @@ MariaDbDatasource()
 ##### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `datasourceException` | `MariadbDatasourceException datasourceException(String key, String message, {Map<String, dynamic>? parameters, StackTrace? stack, Object? rootException, bool autoLog = false})` | *(override)* Every refusal of this driver is a `MariadbDatasourceException`. |
 | `connectionLostException` | `MariadbPreparedStatementException connectionLostException(String key, String message, {Map<String, dynamic>? parameters, StackTrace? stack, Object? rootException})` | *(override)* The retry signal is a `MariadbPreparedStatementException`. |
 | `openConnection` | `Future<MySQLConnection> openConnection()` | Opens one new `MySQLConnection` with the configured settings (no default database when `databaseName` is empty). The pool calls it, through `openLink`, whenever it needs a connection; a driver test overrides it to hand out stand-in connections. |
@@ -1858,7 +1858,7 @@ MariaDbXADatasource()
 ##### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `startTransaction` | `Future<bool> startTransaction(TomTransaction transaction)` | *(override)* Takes a connection for `transaction` as the base class does, then issues `XA START` against a fresh branch id kept with that transaction, so concurrent XA transactions are separate branches. Throws the same `error.transaction.already_active` as the base class — with the open branch in the `transactionId` parameter — if the same transaction starts it twice. Clears the id and hands the connection back when the command fails, since the database never opened that branch. `XA START` has no read-only form, so a read-only transaction is logged as unprotected rather than refused. |
 | `prepare` | `Future<bool> prepare(TomTransaction transaction)` | *(override)* Issues `XA END` and then `XA PREPARE` on `transaction`'s branch, as two calls. Keeps the branch id on failure, because a `false` is a veto and the rollback that follows needs the branch to name. |
 | `commit` | `Future<bool> commit(TomTransaction transaction)` | *(override)* Issues `XA COMMIT` against `transaction`'s prepared branch and clears the id. On failure the branch is in doubt, and the id is kept so it has a name. |
@@ -1867,7 +1867,7 @@ MariaDbXADatasource()
 ##### Static Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `maxBranchIdBytes` | `int` | `const`, `64`: the most bytes an XA `gtrid` may hold. The branch id is built by `tomSqlBranchId` and bounded to it. |
 
 Every exit clears the branch id except a failing `prepare` or `commit`. The id
@@ -1907,7 +1907,7 @@ MariadbPreparedStatement(
 ##### Static Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `normalizeGeneratedId` | `static int? normalizeGeneratedId(BigInt rawLastInsertId)` | Maps a driver-reported last-insert id into a generated key: `0` — what the driver reports when a statement generated no `AUTO_INCREMENT` value — becomes `null`, every other value passes through as an `int`. |
 | `buildPositionalParameters` | `static List<Object?> buildPositionalParameters(List<String> parameterList, Map<String, Object?>? params)` | `TomSqlPreparedStatement.buildPositionalParameters`, under this class's name. |
 
@@ -1952,7 +1952,7 @@ Sets `port` to PostgreSQL's default, `5432`.
 ##### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `sqlDialect` | `TomStandardSqlDialect` | *(override)* The PostgreSQL SQL dialect, a `PostgresSqlDialect`. |
 | `schema` | `String` | The schema statements resolve unqualified names in — set as the session's `search_path` when a connection opens — or empty for the server's default (`public`). This is what a schema-isolated tenant is on PostgreSQL: one database, a schema per tenant. |
 | `sslMode` | `String` | How the connection is encrypted: `disable`, `require` (encrypt, accept any certificate) or `verifyFull` (encrypt and verify). Default `require`. Any other value fails the first connection with `error.initialize.invalid_ssl_mode` (parameter `sslMode`). |
@@ -1967,7 +1967,7 @@ Sets `port` to PostgreSQL's default, `5432`.
 ##### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `datasourceException` | `PostgresDatasourceException datasourceException(String key, String message, {Map<String, dynamic>? parameters, StackTrace? stack, Object? rootException, bool autoLog = false})` | *(override)* Every refusal of this driver is a `PostgresDatasourceException`. |
 | `connectionLostException` | `PostgresConnectionLostException connectionLostException(String key, String message, {Map<String, dynamic>? parameters, StackTrace? stack, Object? rootException})` | *(override)* The retry signal is a `PostgresConnectionLostException`. |
 | `canQualify` | `bool canQualify(TomSqlDatasource other)` | *(override)* As `TomSqlDatasource.canQualify`, and also the same `databaseName`: a PostgreSQL connection reaches another schema of its database, never another database. |
@@ -2022,13 +2022,13 @@ PostgresXADatasource()
 ##### Static Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `maxBranchIdBytes` | `int` | `const`, `200`: the most bytes a prepared transaction's id may hold. The id is built by `tomSqlBranchId` and bounded to it. |
 
 ##### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `startTransaction` | `Future<bool> startTransaction(TomTransaction transaction)` | *(override)* Opens the transaction with `beginStatement` (read-only when it is) and names its branch. The branch id doubles as the in-transaction guard, exactly as on `MariaDbXADatasource`: a second start of the same transaction throws `error.transaction.already_active` with the open branch in `transactionId`. A start the database refused clears the id and hands the connection back. |
 | `prepare` | `Future<bool> prepare(TomTransaction transaction)` | *(override)* `PREPARE TRANSACTION '<id>'`. A failure keeps the branch for `rollback`, which the coordinator calls on every participant after a veto; PostgreSQL has already aborted the transaction, so that rollback finds an ordinary transaction-less session and only clears the branch. |
 | `commit` | `Future<bool> commit(TomTransaction transaction)` | *(override)* `COMMIT PREPARED '<id>'`, clearing the id. A failure leaves the branch in doubt, named in `pg_prepared_xacts`, where a recovery commits it when the decision is recorded. |
@@ -2069,7 +2069,7 @@ data source reads when it chooses a statement's connection.
 ##### Static Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `routeSafeRequests` | `bool` | Whether a `GET` or `HEAD` request is read-only work, so its repository reads may be served by a replica. Default `true`; a deployment whose safe requests write sets it `false`. |
 | `isReadOnlyContext` | `bool` | *(getter)* Whether the current zone is read-only work: a running transaction answers with its `isReadOnly`, otherwise whether a `readOnly` block is in effect. |
 | `isPrimaryForced` | `bool` | *(getter)* Whether the current zone sends every read to the primary (`primary`). |
@@ -2078,7 +2078,7 @@ data source reads when it chooses a statement's connection.
 ##### Static Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `readOnly` | `static Future<R> readOnly<R>(Future<R> Function() body)` | Runs `body` as read-only work: its repository reads may be served by a replica. |
 | `primary` | `static Future<R> primary<R>(Future<R> Function() body)` | Runs `body` with every read on the primary, whatever the context. |
 | `repositoryRead` | `static Future<R> repositoryRead<R>(Type entity, Future<R> Function() body)` | Runs `body`, a read of `entity` by its repository, marked as one a replica may serve — unless `entity` is `@TomPrimaryReads`, in which case `body` runs unmarked. `TomSqlDatasourceRepository` wraps every read method in it. |
@@ -2098,7 +2098,7 @@ drivers and the CRUD repository use.
 ##### Static Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `toPositional` | `static (String, List<String>) toPositional(String namedSql, {String Function(int index)? slot, bool backslashEscapes = true})` | Rewrites every outside-of-literal `:name` placeholder to a positional slot, returning the rewritten SQL and placeholder names in order (repeats included). `slot` renders the slot at a 0-based index — `?` when omitted, `$1`, `$2`, … for the PostgreSQL driver. `backslashEscapes` says whether a backslash escapes the next character inside a string literal: MariaDB's default mode, and not PostgreSQL's, where `'\'` is a literal backslash and the quote after it closes the literal. |
 | `extractNames` | `static List<String> extractNames(String namedSql)` | The placeholder names in textual order (repeats included), skipping any inside a string literal. |
 
@@ -2119,7 +2119,7 @@ implements what MariaDB actually does under the default `sql_mode`
 (`NO_BACKSLASH_ESCAPES` off):
 
 | Quote | `''` doubling | `\'` backslash |
-| ----- | ------------- | -------------- |
+| --- | --- | --- |
 | `'` string literal | yes | yes |
 | `"` string literal | yes | yes |
 | `` ` `` identifier | yes | **no** |
@@ -2127,13 +2127,13 @@ implements what MariaDB actually does under the default `sql_mode`
 ##### Static Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `quoteCharacters` | `String` | The three characters that open a quoted run: `'`, `"` and `` ` ``. |
 
 ##### Static Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `endOfQuotedRun` | `static int endOfQuotedRun(String sql, int openIndex, {bool backslashEscapes = true})` | The index of the closing quote of the run opened at `openIndex` — by the database's literal rule `backslashEscapes` — or `sql.length - 1` when the run is never closed (reported, not thrown — this is a lexer, not a validator). |
 | `endOfComment` | `static int endOfComment(String sql, int startIndex)` | The index of the last character of the comment starting at `startIndex`; a line comment ends before its newline, a block comment at its `*/`. |
 | `commentOpensAt` | `static bool commentOpensAt(String sql, int index)` | Whether a comment opens at `index` — `--`, `#` or `/*`. Only meaningful outside a quoted run. |
@@ -2155,14 +2155,14 @@ by its bare name.
 ##### Static Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `table` | `static String table(String table)` | `table` as the statement being rendered in this zone names it: qualified inside `run` with a qualifier, else unchanged. |
 | `run` | `static R run<R>(String Function(String table)? qualify, R Function() body)` | Runs `body` with every table position rendered in it qualified by `qualify` (typically `TomSqlDatasource.qualify`, or `TomSqlDatasourceRepository.tableQualifier`); with `null`, runs it unchanged. |
 
 ##### Static Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `isActive` | `bool` | *(getter)* Whether the statements rendered in this zone qualify their tables. |
 
 ### Framework-Owned Tables
@@ -2205,7 +2205,7 @@ const TomFrameworkColumn(
 ##### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `name` | `String` | The column name, exactly as it is spelled in SQL. |
 | `type` | `String` | The SQL type, including any length or precision — `VARCHAR(191)`. |
 | `nullable` | `bool` | Whether the column accepts `NULL`. |
@@ -2216,7 +2216,7 @@ const TomFrameworkColumn(
 ##### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `ddl` | `String ddl(int nameWidth, int typeWidth)` | The column's line in a `CREATE TABLE` body, padded to the two widths so a reader can scan the types in a column — the canonical rendering, the type as declared. |
 | `ddlIn` | `String ddlIn(TomStandardSqlDialect dialect, int nameWidth, int typeWidth)` | The column's line as `dialect`'s database spells it (`TomStandardSqlDialect.columnDefinition`). |
 | `toString` | `String toString()` | *(override)* `"<name> <type>"`. |
@@ -2239,7 +2239,7 @@ const TomFrameworkKey.unique(String suffix, List<String> columns)
 ##### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `suffix` | `String` | The part of the key's name that identifies what it is for. |
 | `columns` | `List<String>` | The columns the key covers, in key order. |
 | `unique` | `bool` | Whether the key is a uniqueness constraint rather than an index. |
@@ -2247,7 +2247,7 @@ const TomFrameworkKey.unique(String suffix, List<String> columns)
 ##### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `nameOn` | `String nameOn(String table)` | The key's name on `table` — `ix_<table>_<suffix>`, or `uq_…` when unique. |
 | `ddl` | `String ddl(String table)` | The key's line in a `CREATE TABLE` body, canonically rendered. |
 
@@ -2280,7 +2280,7 @@ because a descriptor is built once at start-up, where the alternative is a
 ##### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `name` | `String` | The table's name, which is a per-instance argument of the owning store. |
 | `kind` | `TomTableKind` | Whether the table is the deployment's (`system`) or a tenant's (`tenant`): where its store reaches it (`placed`) and which migration tree ships it. |
 | `columns` | `List<TomFrameworkColumn>` | The columns, in declaration order. |
@@ -2294,7 +2294,7 @@ because a descriptor is built once at start-up, where the alternative is a
 ##### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `has` | `bool has(String column)` | Whether a column called `column` exists, case-insensitively. |
 | `column` | `TomFrameworkColumn? column(String column)` | The named column, or `null`. |
 | `columnsOf` | `String columnsOf(Iterable<String> names)` | `names` as a column list, in the order given. Throws `ArgumentError` when a name is not a column — a projection that outlived the column it names fails at the first call rather than at the database. |
@@ -2306,6 +2306,7 @@ because a descriptor is built once at start-up, where the alternative is a
 | `placedInfo` | `TomDataSourceInfo placedInfo(TomDataSourceInfo held)` | Where a store of this table reaches it in the current zone — the one placement rule every framework store follows. The system data source of `held` (`systemInfoOf`) for a `system` table, never routed; `TomDataSourceInfo.route` of it for a `tenant` table — the tenant in context's schema or database, or the system data source with no tenant. |
 | `placed` | `TomDataSource placed(TomDataSource held)` | `placedInfo` for a store holding a data source object: found by its registered name; one registered under no name is used as it is. |
 | `systemOf` | `static TomDataSource systemOf(TomDataSource held)` | The system data source of `held`: itself, or the base `<name>` of a tenant pool `<name>@…`. A system store applies it once, when it is built. |
+| `transactionTarget` | `static ({TomDataSource datasource, String table}) transactionTarget(TomDataSource store, String table)` | Where a write to the system `table` of `store` goes in the current zone so it commits with the caller's transaction: `store` and `table` as they are, or — in a running transaction, for a tenant routed to a data source on the same server — the routed data source with `table` qualified by `store`'s schema. The job queue's enqueue and the cache epochs' raise use it. |
 | `systemInfoOf` | `static TomDataSourceInfo systemInfoOf(TomDataSourceInfo info)` | The registered system data source `info` belongs to: the base `<name>` of a tenant pool `<name>@…`, else `info`. |
 | `toString` | `String toString()` | *(override)* `"TomFrameworkTable(<name>)"`. |
 
@@ -2333,7 +2334,7 @@ TomSchemaProvisioning()
 ##### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `ensure` | `Future<void> ensure(Future<void> Function() create)` | Runs `create` once, or awaits the run already in flight or finished. |
 
 ### Exceptions
@@ -2372,7 +2373,7 @@ reflection scan and during a later `createDatasourceOf`, and only the operation
 tells the two apart.
 
 | Key | Raised by |
-| --- | --------- |
+| --- | --- |
 | `tom_datasource.initialize_datasource_types.duplicate_driver` | Two drivers annotated for one datasource type |
 | `tom_datasource.initialize_datasource_types.driver_instantiation_failed` | A driver found by the scan could not be constructed |
 | `tom_datasource.initialize_datasource_types.invalid_driver_not_implementing_datasource` | A scanned driver does not implement `TomDataSource` |
@@ -2408,7 +2409,7 @@ TomConnectionPoolException(
 ##### Error keys
 
 | Key | Raised by |
-| --- | --------- |
+| --- | --- |
 | `error.datasource.pool.closed` | `acquire` on a closed pool, and every caller still waiting when the pool closes |
 | `error.datasource.pool.acquire_timeout` | `acquire` when no connection became free within `acquireTimeout`; parameters `maxSize` and `timeoutMs` |
 | `error.datasource.pool.invalid_settings` | `TomConnectionPoolSettings.validate`, run by the pool's constructor; parameter `fault` |
@@ -2549,7 +2550,7 @@ PostgresConnectionLostException(
 Whether a framework table holds the deployment's rows or one tenant's.
 
 | Value | Meaning |
-| ----- | ------- |
+| --- | --- |
 | `system` | The deployment's: reached in the system schema — the base data source's own — and never routed; shipped in a module's `system/` migration tree. A system table that does work for tenants carries a `tenant` column. |
 | `tenant` | One tenant's: reached where the tenant in context's data lives; shipped in the `tenant/` tree every tenant type applies. |
 
@@ -2561,7 +2562,7 @@ must be able to render in one place: an override switches on this enum and the
 compiler reports every site when a member is added.
 
 | Value | Renders | Meaning |
-| ----- | ------- | ------- |
+| --- | --- | --- |
 | `count` | `COUNT` | The number of rows, or of non-null operand values. |
 | `sum` | `SUM` | The total of the operand across the group. |
 | `avg` | `AVG` | The mean of the operand across the group. |
@@ -2571,7 +2572,7 @@ compiler reports every site when a member is added.
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `sqlName` | `String` | *(getter)* The SQL function name the member renders as (the upper-cased member name). |
 
 ### TomSqlTypeFamily
@@ -2602,7 +2603,7 @@ Fails](../datasources.md#when-a-write-fails).
 ## Global Functions and Constants
 
 | Function | Signature | Description |
-| -------- | --------- | ----------- |
+| --- | --- | --- |
 | `classifySqlFailure` | `TomSqlFailureMode classifySqlFailure(Object? error)` | Classifies the failure of a data-source write: `definite` when the chain contains a `MySQLServerException` or a PostgreSQL `ServerException` (the server received the statement and rejected it), `ambiguous` for everything else. |
 | `sqlFailureCauses` | `Iterable<Object> sqlFailureCauses(Object? error)` | `error` and every `rootException` beneath it, outermost first — exposed so a caller that has decided a failure is ambiguous can name the driver exception several wrappers down. |
 | `isLostConnectionFailure` | `bool isLostConnectionFailure(Object? error, {required bool connected})` | Whether the statement was left with no live link to have run on, so one reconnect-and-retry is worth it: true when `connected` is false *and* `classifySqlFailure` finds no server answer in the chain. Both drivers answer `TomSqlDatasource.isLostConnection` with it, which drives `TomSqlPreparedStatement.run`'s single retry. |
@@ -2627,7 +2628,7 @@ The names of the series every `TomSqlDatasource` records into
 labelled `datasource` with `registeredName`.
 
 | Constant | Value | Description |
-| -------- | ----- | ----------- |
+| --- | --- | --- |
 | `tomDbStatementDurationMetric` | `'tom_db_statement_duration_seconds'` | Histogram of one statement's duration on a connection already held, also labelled `operation` (`query`, `command`, `prepare`, `prepared`, `driver`). |
 | `tomDbStatementErrorsMetric` | `'tom_db_statement_errors'` | Counter of statements that threw, labelled as the duration. |
 | `tomDbPoolConnectionsMetric` | `'tom_db_pool_connections'` | Observed gauge of the pool's connections by `state`: `idle`, `in_use`, `waiting`, `max`. Reported while the data source is open. |

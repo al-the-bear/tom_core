@@ -1,3 +1,30 @@
+## 1.32.0
+
+### Added
+
+- **Cache epochs** (`cache/cache_epochs.dart`, `cache/sql_cache_epochs.dart`):
+  `TomCacheEpochs`, a counter per namespace and key (`rights` and a tenant id)
+  that only grows. A change `raise`s the epoch of what it changed; a value
+  stored with `TomCache.toNameCacheAtEpoch` (or `TomCacheEntry.atEpoch`)
+  carries the `TomCacheEpochTag` it was computed at; a node that learns a
+  raised epoch drops, in every cache, the entries tagged with an older one, and
+  a read of one answers a miss (`tom_cache_lookups` result `retired`).
+  `TomSqlCacheEpochs` keeps the epochs in `tom_cache_epoch` and raises in the
+  caller's transaction, so a rollback leaves the epoch as it was; every node
+  reads the epochs of the namespaces it uses with one query per
+  `pollInterval`, its staleness bound (two seconds by default), on a single
+  node as on several. `TomMemoryCacheEpochs` is the single-process default.
+  `TomCacheEpochs.install` reports the store's age as the gauge
+  `tom_cache_epoch_age_seconds`. Errors `cache.epoch.unknown_datasource`,
+  `cache.epoch.name_too_long`, `cache.epoch.raise_unreported`.
+- `cacheEpochTable` / `cacheEpochTableDdl` / `defaultCacheEpochTable`, listed by
+  `frameworkOwnedTables`, with the reference migration
+  `example/cache/migrations/system/main/tomcore/[2]-create_tom_cache_epoch.sql`
+  and its PostgreSQL and SQLite forms.
+- `TomFrameworkTable.transactionTarget`: where a write to a system table goes so
+  it commits with the caller's transaction, a routed tenant's connection on the
+  same server included. The job queue's enqueue uses it too.
+
 ## 1.31.0
 
 ### Added
