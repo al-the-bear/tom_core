@@ -319,7 +319,10 @@ def census(
     for text in sources_of(project):
         for match in KEY_LITERAL.finditer(text):
             key = match.group(1)
-            if family(key) not in families:
+            # A Dart file is key-shaped -- `'tenant_keys.dart'`, imported in
+            # the module that raises the `tenant_keys.*` vocabulary -- and is
+            # never a key.
+            if key.endswith('.dart') or family(key) not in families:
                 continue
             (patterns if is_pattern(key) else keys).add(key)
     return keys, patterns
@@ -360,7 +363,8 @@ def documented(text: str) -> set[str] | None:
         ):
             keys.add(f"{prefix.rsplit('.', 1)[0]}.{token.lstrip('.')}")
         previous_end = span.end()
-    return keys
+    # A file a section names (`field_encryption.dart`) is no key either.
+    return {key for key in keys if not key.endswith('.dart')}
 
 
 def named_in(text: str) -> set[str]:

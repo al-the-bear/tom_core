@@ -5,6 +5,7 @@ import '../audit/audit_trail.dart';
 import '../little_things/server_exception.dart';
 import '../preferences/user_preferences_service.dart';
 import 'jwt_keys.dart';
+import 'tenant_issuers.dart';
 import 'sign_in_organization.dart';
 import 'key_challenge_sign_in.dart';
 import 'workload_identity_sign_in.dart';
@@ -1266,16 +1267,33 @@ class TomAuthenticationServer {
     var result = TomAuthenticationResult();
     // Issuer and audience are the configured ones (`installJwtSigning`), the
     // same the inbound check requires; a verify-only server refuses here.
-    final signing = TomJwtSigning.current..requireSigning();
+    // A tenant with an issuer of its own (TomTenantIssuers) signs with its
+    // own key under its own issuer and audience.
+    final tenant = principal.tenant;
+    final tenantSigning = tenant == null
+        ? null
+        : await TomTenantIssuers.current?.signingFor(tenant);
+    final String issuer;
+    final String? audience;
+    if (tenantSigning != null) {
+      issuer = tenantSigning.issuer;
+      audience = tenantSigning.audience;
+    } else {
+      final signing = TomJwtSigning.current..requireSigning();
+      issuer = signing.issuer;
+      audience = signing.audience;
+    }
     result.authenticationToken = TomServerJwtToken(
       publicInfo,
-      audience: signing.audience,
-    ).getJWT(signing.issuer);
+      audience: audience,
+      signingConfiguration: tenantSigning?.configuration,
+    ).getJWT(issuer);
     result.authorizationToken = TomServerJwtToken(
       publicInfo,
       encryptedData: privateInfo,
-      audience: signing.audience,
-    ).getJWT(signing.issuer);
+      audience: audience,
+      signingConfiguration: tenantSigning?.configuration,
+    ).getJWT(issuer);
     if (challenge != null) {
       result.requires2FA = true;
       result.twoFactorType = challenge.type;

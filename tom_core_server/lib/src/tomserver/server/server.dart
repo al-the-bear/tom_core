@@ -17,6 +17,7 @@ import '../authentication/request_authenticators.dart';
 import '../authentication/server_identity.dart';
 import '../authentication/server_self_login.dart';
 import '../authentication/session_cookie.dart';
+import '../authentication/tenant_issuers.dart';
 import '../little_things/server_exception.dart';
 import '../little_things/error_response.dart';
 import '../configuration/base_server_configuration.dart';
@@ -418,6 +419,17 @@ Future<TomPrincipal?> _resolveRequestPrincipal(
   }
 }
 
+/// The token of a `Bearer` [header], or `null`.
+String? _bearerOf(String? header) {
+  if (header == null) return null;
+  final space = header.indexOf(' ');
+  if (space < 0 || header.substring(0, space).toLowerCase() != 'bearer') {
+    return null;
+  }
+  final token = header.substring(space + 1).trim();
+  return token.isEmpty ? null : token;
+}
+
 /// The default authentication [Middleware] of a [TomServer].
 ///
 /// For each request it:
@@ -460,6 +472,15 @@ Middleware tomDefaultAuthenticationMiddleware(
           ? session?.tokenOf(request)
           : null;
       final fromCookie = cookieToken != null && cookieToken.isNotEmpty;
+      // A tenant's token is verified against its tenant's keys, read here
+      // (async) so the verification below can stay synchronous.
+      final issuers = TomTenantIssuers.current;
+      if (issuers != null) {
+        final presented = fromCookie
+            ? cookieToken
+            : _bearerOf(request.headers['authorization']);
+        if (presented != null) await issuers.prepare(presented);
+      }
       var (
         TomPrincipal? callPrincipal,
         TomClientJwtToken? clientToken,

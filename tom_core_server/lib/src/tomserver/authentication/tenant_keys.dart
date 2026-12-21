@@ -36,6 +36,25 @@ class TomTenantKeyException extends TomServerException {
     super.parameters,
     super.rootException,
   });
+
+  /// `tenant_keys.no_active_key`: the tenant has no active key for [purpose].
+  TomTenantKeyException.noActiveKey(TomTenantKeyPurpose purpose)
+    : this(
+        'tenant_keys.no_active_key',
+        'The tenant has no active ${purpose.wireName} key.',
+        parameters: {'purpose': purpose.wireName},
+      );
+
+  /// `tenant_keys.compromised`: [keyId] is on the compromised list.
+  TomTenantKeyException.compromised(String keyId)
+    : this(
+        'tenant_keys.compromised',
+        'The key "$keyId" is on the compromised list.',
+        parameters: {'keyId': keyId},
+      );
+
+  /// Whether this is [TomTenantKeyException.noActiveKey]'s refusal.
+  bool get isNoActiveKey => key == 'tenant_keys.no_active_key';
 }
 
 /// What a tenant key is for. The SAML and JWE keys share the table with the
@@ -540,11 +559,7 @@ class TomTenantKeys {
   }) async {
     final row = (await _rows(purpose, TomTenantKeyState.active)).firstOrNull;
     if (row == null) {
-      throw TomTenantKeyException(
-        'tenant_keys.no_active_key',
-        'The tenant has no active ${purpose.wireName} key.',
-        parameters: {'purpose': purpose.wireName},
-      );
+      throw TomTenantKeyException.noActiveKey(purpose);
     }
     await _refuseCompromised(row.keyId);
     return TomTenantKeyMaterial.fromJson(row.privateKeyJson).toSigningKey();
@@ -594,11 +609,7 @@ class TomTenantKeys {
 
   Future<void> _refuseCompromised(String keyId) async {
     if (!await compromised.isCompromised(keyId)) return;
-    throw TomTenantKeyException(
-      'tenant_keys.compromised',
-      'The key "$keyId" is on the compromised list.',
-      parameters: {'keyId': keyId},
-    );
+    throw TomTenantKeyException.compromised(keyId);
   }
 
   Future<List<TomTenantSigningKey>> _rows(

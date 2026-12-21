@@ -179,6 +179,12 @@ they are held to.
   - [TomCompromisedKeyRow](#tomcompromisedkeyrow)
   - [TomJwksService](#tomjwksservice)
   - [TomJwksServer](#tomjwksserver)
+  - [TomTenantTokenSigning](#tomtenanttokensigning)
+  - [TomTenantIssuers](#tomtenantissuers)
+  - [TomSessionSigningKey](#tomsessionsigningkey)
+  - [TomSessionSigningKeys](#tomsessionsigningkeys)
+  - [TomTenantJwksService](#tomtenantjwksservice)
+  - [TomTenantJwksServer](#tomtenantjwksserver)
   - [TomServerIdentity](#tomserveridentity)
   - [TomServerIdentityKeyException](#tomserveridentitykeyexception)
   - [TomServerIdentityService](#tomserveridentityservice)
@@ -260,6 +266,7 @@ Sources: `lib/src/tomserver/authentication/authentication_server.dart`,
 `lib/src/tomserver/authentication/jwt_keys.dart`,
 `lib/src/tomserver/authentication/tenant_keys.dart`,
 `lib/src/tomserver/authentication/compromised_keys.dart`,
+`lib/src/tomserver/authentication/tenant_issuers.dart`,
 `lib/src/tomserver/authentication/jwks_endpoint.dart`,
 `lib/src/tomserver/authentication/scim_resource.dart`,
 `lib/src/tomserver/authentication/scim_filter.dart`,
@@ -412,6 +419,14 @@ the issuer and the audience of an inbound token against that description.
 `GET /.well-known/jwks.json`, so any JWT library or gateway verifies this
 deployment's tokens without being handed a key. A misconfigured key or a server
 that may only verify raises `TomJwtKeyException`.
+
+With `TomTenantIssuers` installed, a tenant's tokens carry the tenant's own
+issuer and audience and are signed with its own key from `TomTenantKeys`; a
+token whose `iss` is a tenant's issuer is verified against that tenant's keys
+only and must name the tenant; `TomTenantJwksService` publishes each tenant's
+keys at `GET /t/<segment>/.well-known/jwks.json`. A key rotated in the store is
+used and published without a restart. `TomSessionSigningKeys` makes a key for
+one session alone, which signs and verifies there and is published nowhere.
 
 External identity is one login over two protocols. `TomOAuthFlow` drives OAuth
 2.0 / OpenID Connect providers — read from `oauth.providers`, with their
@@ -4821,7 +4836,18 @@ A failure of the tenant key store; its key says which:
 
 ```dart
 TomTenantKeyException(String key, String defaultUserMessage, {Map<String, Object?>? parameters, Object? rootException})
+TomTenantKeyException.noActiveKey(TomTenantKeyPurpose purpose)
+TomTenantKeyException.compromised(String keyId)
 ```
+
+`noActiveKey` is `tenant_keys.no_active_key` naming the purpose; `compromised`
+is `tenant_keys.compromised` naming the key id.
+
+#### Properties
+
+| Property | Type | Description |
+| --- | --- | --- |
+| `isNoActiveKey` | `bool` | Whether this is `noActiveKey`'s refusal (getter). |
 
 ### TomTenantKeyPurpose
 
@@ -5095,12 +5121,160 @@ endpoints pipeline like every component endpoint. Answers from
 | --- | --- | --- |
 | `cacheFor` | `static const Duration cacheFor = Duration(minutes: 5)` | How long a verifier may cache the set, sent as `cache-control: public, max-age=300`. Short enough that a key added for a rotation is seen well before the old key stops verifying. |
 | `responseFor` | `static Response responseFor(TomJwtSigning signing)` | The response publishing `signing`'s keys: `200` with the set, or `404` naming the algorithm when it publishes none. |
+| `keySetResponse` | `static Response keySetResponse(Map<String, Object?> set)` | `set` as `application/jwk-set+json`, cacheable for `cacheFor`; the tenant key sets are answered with it too. |
 
 #### Methods
 
 | Method | Signature | Description |
 | --- | --- | --- |
 | `jwks` | `Future<Response> jwks()` | *(override)* `responseFor(TomJwtSigning.current)`. |
+
+### TomTenantTokenSigning
+
+How one tenant signs, as `TomTenantIssuers.signingFor` answers it. In
+`authentication/tenant_issuers.dart`.
+
+#### Constructors
+
+```dart
+const TomTenantTokenSigning({required String tenant, required String issuer, required String? audience, required TomJwtConfiguration configuration})
+```
+
+#### Properties
+
+| Property | Type | Description |
+| --- | --- | --- |
+| `tenant` | `String` | The tenant whose tokens these are (final). |
+| `issuer` | `String` | The `iss` its tokens carry (final). |
+| `audience` | `String?` | The `aud` its tokens carry, or `null` for none (final). |
+| `configuration` | `TomJwtConfiguration` | The tenant's active key, with the deployment's payload-encryption pair; a `TomServerJwtToken`'s `signingConfiguration` (final). |
+
+### TomTenantIssuers
+
+Token issuers per tenant over the tenants' own keys (`TomTenantKeys`). A
+tenant's principal is issued tokens under the tenant's issuer and audience,
+signed with its active key; a token whose `iss` is a tenant's issuer is
+verified against that tenant's keys only and must name the tenant in its
+`tenant` claim; each tenant's key set is published at
+`/t/<segment>/.well-known/jwks.json`. Keys are read from the store and kept
+for `refreshAfter`; a token naming a key the cache lacks reads the store again,
+so a rotation is used everywhere without a restart. The compromised list is
+asked on every use. In `authentication/tenant_issuers.dart`.
+
+#### Constructors
+
+```dart
+TomTenantIssuers({required TomTenantKeys keys, required String? Function(String tenant) issuerOf, required String? Function(String issuer) tenantOfIssuer, required String? Function(String segment) tenantOfSegment, String? Function(String tenant)? audienceOf, Duration refreshAfter = const Duration(minutes: 1), Duration missRetryAfter = const Duration(seconds: 5), bool fallbackToDeployment = true})
+factory TomTenantIssuers.template({required TomTenantKeys keys, required String issuerTemplate, String? audienceTemplate, Map<String, String> segments = const {}, Duration refreshAfter = const Duration(minutes: 1), Duration missRetryAfter = const Duration(seconds: 5), bool fallbackToDeployment = true})
+```
+
+`template` makes the issuer from `issuerTemplate` with `{tenant}` standing for
+the tenant's path segment (`segments` maps a tenant id to its slug; a tenant it
+does not list is its own segment) and the audience from `audienceTemplate`; an
+issuer template without `{tenant}` is an `ArgumentError`.
+
+#### Properties
+
+| Property | Type | Description |
+| --- | --- | --- |
+| `keys` | `TomTenantKeys` | The tenants' key store (final). |
+| `refreshAfter` | `Duration` | How long a tenant's keys are used before they are read again (final). |
+| `missRetryAfter` | `Duration` | How soon a token naming a key the cache lacks reads the store again (final). |
+| `fallbackToDeployment` | `bool` | Whether a tenant without an active key is issued the deployment's tokens rather than refused (final). |
+
+#### Static Members
+
+| Member | Signature | Description |
+| --- | --- | --- |
+| `placeholder` | `static const String placeholder = '{tenant}'` | What stands for the tenant's segment in a template. |
+| `current` | `static TomTenantIssuers? get current` | The installed issuers, or `null`: every token is the deployment's. |
+| `install` | `static void install(TomTenantIssuers issuers)` | Installs `issuers` as `current`. |
+| `reset` | `static void reset()` | Forgets the installed issuers. Test support. |
+
+#### Methods
+
+| Method | Signature | Description |
+| --- | --- | --- |
+| `issuerFor` | `String? issuerFor(String tenant)` | The issuer `tenant`'s tokens carry, or `null` when it uses the deployment's. |
+| `audienceFor` | `String? audienceFor(String tenant)` | The audience `tenant`'s tokens carry, or `null`. |
+| `tenantOf` | `String? tenantOf(String issuer)` | The tenant whose issuer `issuer` is, or `null`. |
+| `tenantOfSegment` | `String? tenantOfSegment(String segment)` | The tenant of the installed tenancy a JWKS path segment names, or `null`. |
+| `signingFor` | `Future<TomTenantTokenSigning?> signingFor(String tenant)` | How `tenant` signs, or `null` when it is issued the deployment's tokens; `tenant_keys.no_active_key` without `fallbackToDeployment`, `tenant_keys.compromised` for a listed active key. |
+| `prepare` | `Future<void> prepare(String token)` | Reads the keys of `token`'s tenant when stale or lacking its key, and drops a compromised key, so the synchronous `verifyBearerToken` can verify it. The authentication middleware calls it. |
+| `cachedKey` | `TomJwtKey? cachedKey(String tenant, String keyId)` | The tenant's key `keyId` as last read, or `null`. |
+| `jwksFor` | `Future<Map<String, Object?>> jwksFor(String tenant)` | The tenant's key set: next, active and in-window retired keys, none compromised. |
+| `invalidate` | `void invalidate([String? tenant])` | Forgets the keys read for `tenant`, or for every tenant. |
+
+### TomSessionSigningKey
+
+A signing key made for one session alone. In
+`authentication/tenant_issuers.dart`.
+
+#### Properties
+
+| Property | Type | Description |
+| --- | --- | --- |
+| `session` | `String` | The session it belongs to (final). |
+| `key` | `TomJwtSigningKey` | The key; its public half verifies (final). |
+| `expiresAt` | `DateTime` | When it stops verifying (final). |
+| `keyId` | `String` | The id its tokens carry (getter). |
+| `configuration` | `TomJwtConfiguration` | The configuration a `TomServerJwtToken` signs with, with the deployment's payload-encryption pair (getter). |
+
+### TomSessionSigningKeys
+
+The session-only signing keys of this process: a key signs its session's
+tokens and `verifyBearerToken` verifies them under the issuer and audience of
+the deployment or tenant whose tokens they are, but no JSON Web Key Set
+publishes it. Process memory: the session is served by the node that made its
+key.
+
+#### Static Members
+
+| Member | Signature | Description |
+| --- | --- | --- |
+| `current` | `static final TomSessionSigningKeys current` | The process's keys. |
+
+#### Methods
+
+| Method | Signature | Description |
+| --- | --- | --- |
+| `create` | `TomSessionSigningKey create(String session, {TomJwtAlgorithm algorithm = TomJwtAlgorithm.eddsa, Duration lifetime = const Duration(minutes: 15)})` | Makes a key for `session`; a key the session held before ends. |
+| `keyFor` | `TomJwtKey? keyFor(String keyId)` | The public half of the live session key `keyId`, or `null`. |
+| `end` | `void end(String session)` | Ends `session`'s key: its tokens verify no more. |
+| `clear` | `void clear()` | Ends every key. Test support. |
+
+### TomTenantJwksService
+
+The `GET /t/<segment>/.well-known/jwks.json` endpoint (`@tomReflector
+@tomService`, `@TomPublicAccess`): the key set of the tenant whose path segment
+`<segment>` is, as `TomTenantPathResolver` with its default prefix `t` reads
+it. `404` for a segment naming no tenant, a tenant without an issuer of its
+own, and without installed `TomTenantIssuers`.
+
+#### Methods
+
+| Method | Signature | Description |
+| --- | --- | --- |
+| `jwks` | `Future<Response> jwks(String segment)` | The tenant's set as `application/jwk-set+json`, cacheable for five minutes. |
+
+### TomTenantJwksServer
+
+The default `TomTenantJwksService` (`@tomReflector @tomComponent`). Answers
+from `TomTenantIssuers.current`.
+
+- **Implements:** `TomTenantJwksService`
+
+#### Static Members
+
+| Member | Signature | Description |
+| --- | --- | --- |
+| `responseFor` | `static Future<Response> responseFor(TomTenantIssuers? issuers, String segment)` | The response publishing the keys of the tenant `segment` names, or `404`. |
+
+#### Methods
+
+| Method | Signature | Description |
+| --- | --- | --- |
+| `jwks` | `Future<Response> jwks(String segment)` | *(override)* `responseFor(TomTenantIssuers.current, segment)`. |
 
 ### TomServerIdentity
 

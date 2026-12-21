@@ -17,6 +17,7 @@ import '../configuration/base_server_configuration.dart';
 import '../configuration/runtime_environment.dart';
 import '../little_things/server_exception.dart';
 import 'jwt_keys.dart';
+import 'tenant_issuers.dart';
 
 /// A server would have signed tokens with key material it did not configure.
 ///
@@ -246,6 +247,18 @@ String? _claimsRefusal(String token, String issuer, String? audience) {
   return null;
 }
 
+/// The `iss` claim of [token], unverified, or `null`: it only chooses whose
+/// keys verify the token.
+String? _issuerClaimOf(String token) {
+  try {
+    final payload = jwt.JWT.decode(token).payload;
+    final issuer = payload is Map ? payload['iss'] : null;
+    return issuer is String ? issuer : null;
+  } on Object {
+    return null;
+  }
+}
+
 /// The decoded header of [token]; throws a [FormatException] when it has
 /// none that decodes to a JSON object.
 Map<String, Object?> _headerOf(String token) {
@@ -323,6 +336,17 @@ String _reasonWithoutTheToken(Object error) {
 /// - `iss` must be the configured issuer, and `aud` the configured audience
 ///   when one is configured.
 ///
+/// **A tenant's token** — one whose `iss` is the issuer of a tenant of the
+/// installed [TomTenantIssuers] — is held to that tenant instead: its `kid`
+/// must name one of the tenant's keys as last read
+/// ([TomTenantIssuers.prepare]), its `alg` that key's algorithm, `iss` and
+/// `aud` the tenant's, and its `tenant` claim must name the tenant. Another
+/// tenant's key, or the deployment's, verifies none of its tokens.
+///
+/// **A session-only key** ([TomSessionSigningKeys]) verifies the tokens it
+/// signed, under the issuer and audience of the deployment or tenant whose
+/// tokens they are, for as long as it lives.
+///
 /// That is what makes an auth server and an application server configured
 /// with one key pair trust each other's tokens, through a rotation, and
 /// nobody else's.
@@ -358,38 +382,77 @@ String _reasonWithoutTheToken(Object error) {
 /// The warning never contains the token. See [_reasonWithoutTheToken] for the
 /// one path that would otherwise put it there.
 TomClientJwtToken? verifyBearerToken(String token, {bool decrypt = true}) {
-  final signing = TomJwtSigning.current;
   try {
     final header = _headerOf(token);
-    // The algorithm is this deployment's, never the token's: a verifier that
-    // took `alg` from the header could be told to check an RS256 public key as
-    // an HMAC secret, and anyone can compute that HMAC.
     final alg = header['alg'];
-    if (alg != signing.algorithm.jwtName) {
+    final kidClaim = header['kid'];
+    final kid = kidClaim is String ? kidClaim : null;
+    final issuers = TomTenantIssuers.current;
+    final claimedIssuer = issuers == null ? null : _issuerClaimOf(token);
+    final tenant = claimedIssuer == null
+        ? null
+        : issuers!.tenantOf(claimedIssuer);
+    final TomJwtKey key;
+    final String issuer;
+    final String? audience;
+    if (tenant != null) {
+      // A tenant's token: its keys alone, its issuer and audience.
+      final found = kid == null
+          ? null
+          : issuers!.cachedKey(tenant, kid) ??
+                TomSessionSigningKeys.current.keyFor(kid);
+      if (found == null) {
+        tomLog.warn(
+          'Rejected a bearer token of tenant $tenant signed with a key it '
+          'does not hold (kid: ${kid ?? 'none'})',
+        );
+        return null;
+      }
+      key = found;
+      issuer = claimedIssuer!;
+      audience = issuers!.audienceFor(tenant);
+    } else {
+      final signing = TomJwtSigning.current;
+      final session = kid == null
+          ? null
+          : TomSessionSigningKeys.current.keyFor(kid);
+      // The algorithm is the key's, never the token's: a verifier that took
+      // `alg` from the header could be told to check an RS256 public key as
+      // an HMAC secret, and anyone can compute that HMAC.
+      if (session == null && alg != signing.algorithm.jwtName) {
+        tomLog.warn(
+          'Rejected a bearer token signed with $alg; this deployment signs '
+          'with ${signing.algorithm.jwtName}',
+        );
+        return null;
+      }
+      final found = session ?? signing.keyFor(kid);
+      if (found == null) {
+        tomLog.warn(
+          'Rejected a bearer token signed with a key this deployment does not '
+          'hold (kid: ${kid ?? 'none'})',
+        );
+        return null;
+      }
+      key = found;
+      issuer = signing.issuer;
+      audience = signing.audience;
+    }
+    if (alg != key.algorithm.jwtName) {
       tomLog.warn(
-        'Rejected a bearer token signed with $alg; this deployment signs with '
-        '${signing.algorithm.jwtName}',
+        'Rejected a bearer token signed with $alg under a '
+        '${key.algorithm.jwtName} key',
       );
       return null;
     }
-    final kid = header['kid'];
-    final key = signing.keyFor(kid is String ? kid : null);
-    if (key == null) {
-      tomLog.warn(
-        'Rejected a bearer token signed with a key this deployment does not '
-        'hold (kid: ${kid is String ? kid : 'none'})',
-      );
-      return null;
-    }
-    final audience = signing.audience;
     // A native signer installed (tom_core_native_crypto) verifies RS256 and
     // ES256 signatures; the claims are then checked here exactly as
-    // dart_jsonwebtoken checks them. Without one, or for HS256,
+    // dart_jsonwebtoken checks them. Without one, or for HS256 and EdDSA,
     // dart_jsonwebtoken verifies everything in Dart.
     final native = TomJws.verifySignature(
       token,
       key.verificationKey,
-      signing.algorithm.algorithm,
+      key.algorithm.algorithm,
     );
     if (native == null) {
       jwt.JWT.verify(
@@ -400,15 +463,27 @@ TomClientJwtToken? verifyBearerToken(String token, {bool decrypt = true}) {
         // credentials a renewal endpoint needs with it.
         checkExpiresIn: false,
         checkNotBefore: false,
-        issuer: signing.issuer,
+        issuer: issuer,
         audience: audience == null ? null : jwt.Audience.one(audience),
       );
     } else {
       final refused = native
-          ? _claimsRefusal(token, signing.issuer, audience)
+          ? _claimsRefusal(token, issuer, audience)
           : 'invalid signature';
       if (refused != null) {
         tomLog.warn('Rejected a bearer token: $refused');
+        return null;
+      }
+    }
+    if (tenant != null) {
+      // A tenant's issuer vouches for its own tenant only.
+      final payload = jwt.JWT.decode(token).payload;
+      final named = payload is Map ? payload['tenant'] : null;
+      if (named != tenant) {
+        tomLog.warn(
+          'Rejected a bearer token of tenant $tenant\'s issuer naming '
+          'another tenant',
+        );
         return null;
       }
     }

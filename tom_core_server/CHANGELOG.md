@@ -1,3 +1,36 @@
+## 1.35.0
+
+### Added
+
+- **Tenant issuers** (`authentication/tenant_issuers.dart`): `TomTenantIssuers`
+  gives each tenant a token issuer of its own over its `TomTenantKeys`. A
+  tenant's principal is issued tokens under the tenant's issuer and audience
+  (`TomTenantIssuers.template`: `issuerTemplate` with `{tenant}` for the
+  tenant's path segment, `audienceTemplate`, `segments` for slugs), signed with
+  its active key — RS256, ES256 or EdDSA as the tenant's key is. A token whose
+  `iss` is a tenant's issuer is verified against that tenant's keys only and
+  must name the tenant in its `tenant` claim. Keys are read from the store and
+  kept for `refreshAfter`; a token naming a key a node has not read makes it
+  read the store again, so a rotation is used and verified everywhere without
+  a restart, and the retired key verifies until its window ends. A tenant
+  without an active key is issued the deployment's tokens unless
+  `fallbackToDeployment` is off.
+- `TomTenantJwksService` / `TomTenantJwksServer`:
+  `GET /t/<segment>/.well-known/jwks.json` publishes a tenant's next, active
+  and retired keys.
+- `TomSessionSigningKeys`: signing keys made for one session alone, verified in
+  this process and published in no key set.
+- `TomJwksServer.keySetResponse`.
+
+### Changed
+
+- `verifyBearerToken` takes the algorithm from the key a token names (the
+  deployment's, a tenant's or a session key's), never from the token, and holds
+  a tenant issuer's tokens to that tenant. `tomDefaultAuthenticationMiddleware`
+  reads a tenant token's keys (`TomTenantIssuers.prepare`) before verifying it.
+- `TomAuthenticationServer` mints with the tenant's issuer and key when
+  `TomTenantIssuers` gives the principal's tenant one.
+
 ## 1.34.0
 
 ### Added

@@ -334,6 +334,12 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | `readPemFile` | top-level function | Reads a configured PEM key file, naming it in the error a missing file raises. |
 | `TomJwksService` | abstract class | The `GET /.well-known/jwks.json` endpoint (`@tomService`). |
 | `TomJwksServer` | class | The default JSON Web Key Set component; publishes `TomJwtSigning.current`'s keys. |
+| `TomTenantIssuers` | class | Token issuers per tenant: issuer, audience and key per tenant, verification by issuer, rotation without a restart. |
+| `TomTenantTokenSigning` | class | How one tenant signs: issuer, audience, signing configuration. |
+| `TomTenantJwksService` | abstract class | The `GET /t/<segment>/.well-known/jwks.json` endpoint (`@tomService`). |
+| `TomTenantJwksServer` | class | The default per-tenant key set component. |
+| `TomSessionSigningKeys` | class | Signing keys made for one session alone, published nowhere. |
+| `TomSessionSigningKey` | class | One session-only key. |
 | `TomServerIdentity` | class | The server's identity key that clients pin, with its proof, sealed values and rotation. |
 | `TomServerIdentityKeyException` | class | The identity key could not be made, read, kept or used. |
 | `TomServerIdentityService` | abstract class | `GET` / `POST /server-identity` (`@tomService`). |
@@ -2187,6 +2193,8 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | `TomServiceLoginTransport` | Authentication |
 | `TomSessionCookie` | Authentication |
 | `TomSessionCookieException` | Authentication |
+| `TomSessionSigningKey` | Authentication |
+| `TomSessionSigningKeys` | Authentication |
 | `TomSharedItemsPage` | Item Authorization |
 | `TomSharedSecretCallbackVerifier` | Messaging |
 | `TomShareSubjectKind` | Item Authorization |
@@ -2315,6 +2323,9 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | `TomTenantHeaderResolver` | Tenancy |
 | `TomTenantHostResolver` | Tenancy |
 | `TomTenantIsolation` | Tenancy |
+| `TomTenantIssuers` | Authentication |
+| `TomTenantJwksServer` | Authentication |
+| `TomTenantJwksService` | Authentication |
 | `TomTenantKeyCheck` | Authentication |
 | `TomTenantKeyException` | Authentication |
 | `TomTenantKeyInfo` | Authentication |
@@ -2340,6 +2351,7 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | `TomTenantTable` | Object Persistence |
 | `TomTenantTableBackup` | Tenancy |
 | `TomTenantTables` | Tenancy |
+| `TomTenantTokenSigning` | Authentication |
 | `TomTenantType` | Tenancy |
 | `TomTextLocale` | Resources |
 | `TomTlsConnectionInfo` | Server |
