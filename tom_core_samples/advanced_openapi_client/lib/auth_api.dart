@@ -2000,6 +2000,18 @@ class AuthApi {
     return (decoded as Map).cast<String, Object?>();
   }
 
+  /// `GET /t/{segment}/.well-known/jwks.json`
+  Future<http.Response> tomTenantJwksServiceJwks({
+    required String segment,
+  }) async {
+    final response = await _send(
+      'GET',
+      '/t/${Uri.encodeComponent(segment)}/.well-known/jwks.json',
+      authenticated: false,
+    );
+    return response;
+  }
+
   /// Sends one request and throws [AuthApiException] for any
   /// status outside 2xx and 3xx.
   Future<http.Response> _send(

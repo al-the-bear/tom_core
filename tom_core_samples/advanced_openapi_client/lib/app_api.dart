@@ -2060,6 +2060,18 @@ class AppApi {
     return (decoded as Map).cast<String, Object?>();
   }
 
+  /// `GET /t/{segment}/.well-known/jwks.json`
+  Future<http.Response> tomTenantJwksServiceJwks({
+    required String segment,
+  }) async {
+    final response = await _send(
+      'GET',
+      '/t/${Uri.encodeComponent(segment)}/.well-known/jwks.json',
+      authenticated: false,
+    );
+    return response;
+  }
+
   /// `GET /workspaces`
   Future<List<Workspace>> appListWorkspaces() async {
     final response = await _send('GET', '/workspaces', authenticated: true);

@@ -42,6 +42,9 @@
       "name": "TomServerIdentityService"
     },
     {
+      "name": "TomTenantJwksService"
+    },
+    {
       "name": "app",
       "description": "Workspaces, projects, lists, items, comments, subtasks and sharing."
     },
@@ -7806,6 +7809,96 @@
             "apiKeyAuth": []
           }
         ]
+      }
+    },
+    "/t/{segment}/.well-known/jwks.json": {
+      "get": {
+        "tags": [
+          "TomTenantJwksService"
+        ],
+        "operationId": "tomTenantJwksServiceJwks",
+        "parameters": [
+          {
+            "name": "segment",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The response the handler builds itself.",
+            "content": {
+              "application/json": {}
+            }
+          },
+          "429": {
+            "description": "Too many requests: a rate limit the deployment configured refused this one. Retry after the number of seconds Retry-After names.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before the next request.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/TomError"
+                    },
+                    {
+                      "type": "object"
+                    }
+                  ]
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TomProblem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found — also the answer to a caller the endpoint refuses, which is deliberately indistinguishable from a missing route.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A failure. The body is the framework error envelope, or the same fields as an RFC 9457 problem document when the request accepts application/problem+json, unless the server's error handler writes its own.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/TomError"
+                    },
+                    {
+                      "type": "object"
+                    }
+                  ]
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TomProblem"
+                }
+              }
+            }
+          }
+        },
+        "security": []
       }
     },
     "/workspaces": {
