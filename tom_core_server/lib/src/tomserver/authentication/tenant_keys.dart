@@ -599,6 +599,41 @@ class TomTenantKeys {
     ];
   }
 
+  /// Every key of [purpose] that still verifies — the next and active keys
+  /// and the retired ones within their window — with its private half, none
+  /// the platform lists as compromised. What a roll-over publishes and what
+  /// decrypts under either key.
+  Future<List<(TomTenantKeyInfo, TomJwtSigningKey)>> keyPairs({
+    TomTenantKeyPurpose purpose = TomTenantKeyPurpose.tokenSigning,
+  }) async {
+    final listed = await compromised.all();
+    return [
+      for (final row in await _rows(purpose))
+        if (_verifies(row) && !listed.contains(row.keyId))
+          (
+            TomTenantKeyInfo._of(row),
+            TomTenantKeyMaterial.fromJson(row.privateKeyJson).toSigningKey(),
+          ),
+    ];
+  }
+
+  /// Ends the window of every retired key of [purpose] now: they verify no
+  /// more and are published no more — the end of a roll-over's overlap.
+  /// Answers the ids withdrawn.
+  Future<List<String>> withdrawRetiredKeys({
+    TomTenantKeyPurpose purpose = TomTenantKeyPurpose.tokenSigning,
+  }) => TomTransactionManager.runInTransaction((_) async {
+    final now = tomNow();
+    final withdrawn = <String>[];
+    for (final row in await _rows(purpose, TomTenantKeyState.retired)) {
+      if (!_verifies(row)) continue;
+      row.notAfter = now;
+      await repository.save(row);
+      withdrawn.add(row.keyId);
+    }
+    return withdrawn;
+  });
+
   bool _verifies(TomTenantSigningKey row) =>
       row.state != TomTenantKeyState.retired.name ||
       (row.notAfter != null && row.notAfter!.isAfter(tomNow()));

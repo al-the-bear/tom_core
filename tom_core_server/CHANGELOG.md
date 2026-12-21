@@ -1,3 +1,44 @@
+## 1.36.0
+
+### Added
+
+- **SAML keys per tenant** (`authentication/saml_tenant_keys.dart`):
+  `TomSamlTenantKeys` keeps a tenant's identity-provider signing key
+  (`saml-signing`) and service-provider key (`saml-sp`) in its tenant key store.
+  The identity-provider key signs what the tenant issues
+  (`signAsIdentityProvider`) and is published in `identityProviderMetadata`; the
+  service-provider key signs the tenant's authentication requests and decrypts
+  the assertions encrypted to it. Each key is published as a self-signed
+  certificate derived from the key (`TomSelfSignedCertificate`). A roll-over has
+  an overlap: the next key is published beside the active one, the retired one
+  stays published and usable until `TomTenantKeys.withdrawRetiredKeys` withdraws
+  it.
+- **Encrypted assertions** (`authentication/xml_encryption.dart`):
+  `TomXmlEncryption` decrypts an `EncryptedAssertion` (RSA-OAEP key transport
+  with SHA-1/256/512 and MGF1 SHA-1/256/512; AES-128/256 in GCM or CBC mode;
+  `rsa-1_5` refused) and encrypts one. `TomSamlResponseValidator` decrypts with
+  its `decryptionKeys` (`TomSamlFlow.decryptionKeysFor`: the tenant's
+  service-provider keys, else the provider's `spSigningKeyFile` key) and
+  verifies the signature inside. Errors `saml.encryption.*`. Checked against
+  Keycloak 26 encrypting to the service provider's certificate.
+- **Encrypted tokens for applications** (`authentication/jwe.dart`,
+  `authentication/application_encryption_keys.dart`): `TomJwe` (RSA-OAEP-256,
+  A256GCM, compact) and `TomApplicationEncryptionKeys` (memory, or
+  `tom_application_encryption_key`, a system table, with its reference
+  migration `[6]`): an application that registers an RSA public key receives its
+  authorization token as a JWE around the signed JWT. Errors `jwe.*`.
+- `TomXmlSignatureVerifier.signEnveloped`, `TomTenantKeys.keyPairs`,
+  `TomTenantKeys.withdrawRetiredKeys`, `TomTenantKeyException`'s named
+  constructors.
+
+### Changed
+
+- `TomSamlFlow.metadataFor` answers a `Future<String>`; with tenant
+  service-provider keys it publishes every one for signing and for encryption.
+  `TomSamlFlow.redirectUrlFor` takes the key to sign with.
+- An `EncryptedAssertion` is refused with `saml.response.encrypted_unsupported`
+  only when no decryption key is given.
+
 ## 1.35.0
 
 ### Added

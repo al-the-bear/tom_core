@@ -340,6 +340,19 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | `TomTenantJwksServer` | class | The default per-tenant key set component. |
 | `TomSessionSigningKeys` | class | Signing keys made for one session alone, published nowhere. |
 | `TomSessionSigningKey` | class | One session-only key. |
+| `TomSamlTenantKeys` | class | A tenant's SAML identity-provider signing key and service-provider key, with the overlapping roll-over. |
+| `TomSamlKeyPair` | class | One SAML key of a tenant with its certificate. |
+| `TomSelfSignedCertificate` | abstract final class | A self-signed X.509 certificate derived from an RSA key. |
+| `TomXmlEncryption` | abstract final class | XML Encryption of SAML assertions. |
+| `TomJwe` | abstract final class | JSON Web Encryption, `RSA-OAEP-256` and `A256GCM`. |
+| `TomJweException` | class | A JWE that cannot be made or opened (extends `TomServerException`). |
+| `TomApplicationEncryptionKeys` | abstract interface class | The applications' encryption keys. |
+| `TomApplicationEncryptionKey` | class | One application's key. |
+| `TomMemoryApplicationEncryptionKeys` | class | The keys in memory. |
+| `TomSqlApplicationEncryptionKeys` | class | The keys in a system table. |
+| `TomApplicationEncryptionKeyRow` | class | One row of that table. |
+| `applicationEncryptionKeyTable` | top-level function | That table's declaration. |
+| `applicationEncryptionKeyTableDdl` | top-level function | Its DDL. |
 | `TomServerIdentity` | class | The server's identity key that clients pin, with its proof, sealed values and rotation. |
 | `TomServerIdentityKeyException` | class | The identity key could not be made, read, kept or used. |
 | `TomServerIdentityService` | abstract class | `GET` / `POST /server-identity` (`@tomService`). |
@@ -1249,6 +1262,8 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | `addressBlockTable` | Rate Limiting |
 | `And` | Object Persistence |
 | `apiKeyTable` | Authentication |
+| `applicationEncryptionKeyTable` | Authentication |
+| `applicationEncryptionKeyTableDdl` | Authentication |
 | `applyExternalRoles` | Authentication |
 | `auditDiff` | Audit |
 | `auditProjectionPrefix` | Audit |
@@ -1492,6 +1507,9 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | `TomApnsProviderToken` | Messaging |
 | `TomApnsPushProtocol` | Messaging |
 | `tomAppId` | Configuration |
+| `TomApplicationEncryptionKey` | Authentication |
+| `TomApplicationEncryptionKeyRow` | Authentication |
+| `TomApplicationEncryptionKeys` | Authentication |
 | `TomArchivedJobRun` | Scheduling |
 | `TomArgs` | Command Line |
 | `TomAsyncDataScopeResolver` | Object Persistence |
@@ -1857,6 +1875,8 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | `TomJobRunArchiveRow` | Scheduling |
 | `TomJobRunRow` | Scheduling |
 | `TomJobRunWindowRow` | Scheduling |
+| `TomJwe` | Authentication |
+| `TomJweException` | Authentication |
 | `TomJwksServer` | Authentication |
 | `TomJwksService` | Authentication |
 | `TomJwtAlgorithm` | Authentication |
@@ -1882,6 +1902,7 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | `TomMemory2FAGraceStore` | Authentication |
 | `TomMemoryAddressBlockStore` | Rate Limiting |
 | `TomMemoryApiKeyStore` | Authentication |
+| `TomMemoryApplicationEncryptionKeys` | Authentication |
 | `TomMemoryAuditAnchorStore` | Audit |
 | `TomMemoryAuditQuestionStore` | Audit Reports |
 | `TomMemoryAuditSink` | Audit |
@@ -2131,12 +2152,14 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | `TomSamlException` | Authentication |
 | `TomSamlFlow` | Authentication |
 | `TomSamlIdpMetadata` | Authentication |
+| `TomSamlKeyPair` | Authentication |
 | `TomSamlNames` | Authentication |
 | `TomSamlProviderConfig` | Authentication |
 | `TomSamlProviders` | Authentication |
 | `TomSamlResponseValidator` | Authentication |
 | `TomSamlServer` | Authentication |
 | `TomSamlService` | Authentication |
+| `TomSamlTenantKeys` | Authentication |
 | `TomSchedulerNode` | Scheduling |
 | `TomSchedulerNodeRow` | Scheduling |
 | `TomSchemaBuilder` | Database Migration |
@@ -2173,6 +2196,7 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | `TomSecurityHeadersException` | Server |
 | `tomSecurityHeadersMiddleware` | Server |
 | `TomSelect` | Datasources |
+| `TomSelfSignedCertificate` | Authentication |
 | `TomServer` | Server |
 | `TomServerClock` | Server |
 | `TomServerConfigResourceProvider` | Configuration |
@@ -2226,6 +2250,7 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | `TomSortField` | Object Persistence |
 | `TomSqlAddressBlockStore` | Rate Limiting |
 | `TomSqlApiKeyStore` | Authentication |
+| `TomSqlApplicationEncryptionKeys` | Authentication |
 | `TomSqlAuditQuestionStore` | Audit Reports |
 | `TomSqlAuditSink` | Audit |
 | `TomSqlAuditTrailSource` | Audit Reports |
@@ -2413,6 +2438,7 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | `TomWorkloadIdentityRules` | Authentication |
 | `TomXlsxRenderer` | Export |
 | `TomXmlDsig` | Authentication |
+| `TomXmlEncryption` | Authentication |
 | `TomXmlSignatureVerifier` | Authentication |
 | `TomYaml` | Configuration |
 | `TruthPredicate` | Object Persistence |

@@ -185,6 +185,17 @@ they are held to.
   - [TomSessionSigningKeys](#tomsessionsigningkeys)
   - [TomTenantJwksService](#tomtenantjwksservice)
   - [TomTenantJwksServer](#tomtenantjwksserver)
+  - [TomSamlKeyPair](#tomsamlkeypair)
+  - [TomSamlTenantKeys](#tomsamltenantkeys)
+  - [TomSelfSignedCertificate](#tomselfsignedcertificate)
+  - [TomXmlEncryption](#tomxmlencryption)
+  - [TomJweException](#tomjweexception)
+  - [TomJwe](#tomjwe)
+  - [TomApplicationEncryptionKey](#tomapplicationencryptionkey)
+  - [TomApplicationEncryptionKeys](#tomapplicationencryptionkeys)
+  - [TomMemoryApplicationEncryptionKeys](#tommemoryapplicationencryptionkeys)
+  - [TomSqlApplicationEncryptionKeys](#tomsqlapplicationencryptionkeys)
+  - [TomApplicationEncryptionKeyRow](#tomapplicationencryptionkeyrow)
   - [TomServerIdentity](#tomserveridentity)
   - [TomServerIdentityKeyException](#tomserveridentitykeyexception)
   - [TomServerIdentityService](#tomserveridentityservice)
@@ -267,6 +278,11 @@ Sources: `lib/src/tomserver/authentication/authentication_server.dart`,
 `lib/src/tomserver/authentication/tenant_keys.dart`,
 `lib/src/tomserver/authentication/compromised_keys.dart`,
 `lib/src/tomserver/authentication/tenant_issuers.dart`,
+`lib/src/tomserver/authentication/saml_tenant_keys.dart`,
+`lib/src/tomserver/authentication/self_signed_certificate.dart`,
+`lib/src/tomserver/authentication/xml_encryption.dart`,
+`lib/src/tomserver/authentication/jwe.dart`,
+`lib/src/tomserver/authentication/application_encryption_keys.dart`,
 `lib/src/tomserver/authentication/jwks_endpoint.dart`,
 `lib/src/tomserver/authentication/scim_resource.dart`,
 `lib/src/tomserver/authentication/scim_filter.dart`,
@@ -4362,6 +4378,7 @@ const TomXmlSignatureVerifier(List<pc.RSAPublicKey> keys)
 | --- | --- | --- |
 | `signatureOf` | `static XmlElement? signatureOf(XmlElement signed)` | The enveloped signature among `signed`'s children, or `null`. Throws `saml.signature.ambiguous` for several. |
 | `verify` | `void verify(XmlElement signed, XmlDocument document)` | Verifies the signature that is a direct child of `signed` and covers it, in `document`. The reference must name `signed`'s `ID`, which must be unique in the document — the defence against signature wrapping. |
+| `signEnveloped` | `static void signEnveloped(XmlElement target, pc.RSAPrivateKey key, {String? certificate})` | Signs `target` in place in the profile `verify` accepts (exclusive canonicalization, enveloped-signature transform, SHA-256, RSA-SHA256), after its `Issuer`; `certificate` (base64 DER) goes into the signature's `KeyInfo`. Throws `saml.signature.wrong_reference` for an element without an `ID`. |
 | `signRsa` | `static Uint8List signRsa(String algorithm, pc.RSAPrivateKey key, List<int> data)` | The signing half, for a service provider that signs its `AuthnRequest`. |
 
 | Key | Raised when |
@@ -4581,12 +4598,13 @@ TomSamlFlow({
 
 | Method | Signature | Description |
 | --- | --- | --- |
-| `beginAuthorization` | `Future<TomOAuthAuthorizationDto> beginAuthorization(TomOAuthAuthorizationRequest request)` | Stores a pending record whose `nonce` is the `AuthnRequest`'s `ID`, and answers the identity provider's address carrying the deflated request, the `RelayState` and, with a signing key, the redirect-binding signature. |
-| `acceptResponse` | `Future<String> acceptResponse({required String samlResponse, required String relayState})` | The assertion consumer service: spends the pending record, verifies the response, stores the verified identity under the same handle with the digest of a one-time code, and answers the application's `redirectUri` with `code` and `state`. A refused response answers the same page with `error=access_denied`, `error_description=<key>` and `state`, and is logged. Throws `saml.acs.unknown_state` when `relayState` names no pending SAML flow. |
+| `beginAuthorization` | `Future<TomOAuthAuthorizationDto> beginAuthorization(TomOAuthAuthorizationRequest request)` | Stores a pending record whose `nonce` is the `AuthnRequest`'s `ID`, and answers the identity provider's address carrying the deflated request, the `RelayState` and, with a signing key — the tenant's service-provider key (`TomSamlTenantKeys`), else the provider's — the redirect-binding signature. |
+| `acceptResponse` | `Future<String> acceptResponse({required String samlResponse, required String relayState})` | The assertion consumer service: spends the pending record, verifies the response (decrypting an encrypted assertion with `decryptionKeysFor`), stores the verified identity under the same handle with the digest of a one-time code, and answers the application's `redirectUri` with `code` and `state`. A refused response answers the same page with `error=access_denied`, `error_description=<key>` and `state`, and is logged. Throws `saml.acs.unknown_state` when `relayState` names no pending SAML flow. |
 | `completeAuthorization` | `Future<TomOAuthExchange> completeAuthorization(TomOAuthAuthorizationState pending, String code)` | Hands the verified identity to the login. Throws `saml.flow.not_asserted` and `saml.flow.handoff_mismatch`. |
-| `metadataFor` | `String metadataFor(String providerId)` | This server's service-provider metadata: entity id, signing certificate, `NameIDFormat` and the HTTP-POST assertion consumer service. |
+| `metadataFor` | `Future<String> metadataFor(String providerId)` | This server's service-provider metadata: entity id, certificates, `NameIDFormat` and the HTTP-POST assertion consumer service. With the tenant's service-provider keys, every published one for signing and for encryption — both during a roll-over; otherwise the configured `spCertificateFile` for signing. |
+| `decryptionKeysFor` | `static Future<List<pc.RSAPrivateKey>> decryptionKeysFor(TomSamlProviderConfig provider)` | The keys an encrypted assertion is decrypted with: the tenant's service-provider keys (next, active, retired within their window), else the provider's `spSigningKeyFile` key, else none. |
 | `authnRequestXml` | `static String authnRequestXml(TomSamlProviderConfig provider, String requestId, DateTime instant)` | The `AuthnRequest`. |
-| `redirectUrlFor` | `static String redirectUrlFor(TomSamlProviderConfig provider, String requestXml, String relayState)` | The single sign-on address carrying the request over the HTTP-Redirect binding, signed over the query string exactly as sent when the provider has a signing key. |
+| `redirectUrlFor` | `static String redirectUrlFor(TomSamlProviderConfig provider, String requestXml, String relayState, {pc.RSAPrivateKey? signingKey})` | The single sign-on address carrying the request over the HTTP-Redirect binding, signed over the query string exactly as sent with `signingKey`, else with the provider's signing key when it has one. |
 
 ### TomSamlResponseValidator
 
@@ -4597,7 +4615,7 @@ or itself verified — never one found by searching the document.
 #### Constructors
 
 ```dart
-const TomSamlResponseValidator(TomSamlProviderConfig provider)
+const TomSamlResponseValidator(TomSamlProviderConfig provider, {List<pc.RSAPrivateKey> decryptionKeys = const []})
 ```
 
 #### Static Properties
@@ -4611,6 +4629,7 @@ const TomSamlResponseValidator(TomSamlProviderConfig provider)
 | Property | Type | Description |
 | --- | --- | --- |
 | `provider` | `TomSamlProviderConfig` | The provider the response must come from. |
+| `decryptionKeys` | `List<pc.RSAPrivateKey>` | The keys an `EncryptedAssertion` is decrypted with; none refuses one. |
 
 #### Methods
 
@@ -4626,7 +4645,8 @@ const TomSamlResponseValidator(TomSamlProviderConfig provider)
 | `saml.response.wrong_request` | `InResponseTo` does not name the request this flow sent. |
 | `saml.response.wrong_issuer` | The response or assertion was issued by another entity. |
 | `saml.response.status_not_success` | The identity provider reports a failure. |
-| `saml.response.encrypted_unsupported` | The assertion is encrypted. |
+| `saml.response.encrypted_unsupported` | The assertion is encrypted and no decryption key is given. |
+| `saml.encryption.*` | The encrypted assertion cannot be decrypted — see `TomXmlEncryption`. |
 | `saml.response.assertion_count` | Not exactly one assertion. |
 | `saml.signature.*` | The signature is missing or does not verify. |
 | `saml.assertion.unsigned` | The provider requires a signed assertion and only the response is signed. |
@@ -5031,6 +5051,8 @@ TomTenantKeys(TomSqlDatasourceRepository<TomTenantSigningKey, int> repository, {
 | `signingKey` | `Future<TomJwtSigningKey> signingKey({TomTenantKeyPurpose purpose = TomTenantKeyPurpose.tokenSigning})` | The active key, decrypted; `tenant_keys.no_active_key`, `tenant_keys.compromised`. |
 | `verificationKey` | `Future<TomJwtKey> verificationKey(String keyId)` | The tenant's key `keyId` to verify with; `tenant_keys.unknown_key` for one not held or retired past its window, `tenant_keys.compromised` for a listed one. |
 | `verificationKeys` | `Future<List<TomJwtKey>> verificationKeys({TomTenantKeyPurpose purpose = TomTenantKeyPurpose.tokenSigning})` | The active, next and in-window retired keys, none compromised — what the tenant's JWKS publishes. |
+| `keyPairs` | `Future<List<(TomTenantKeyInfo, TomJwtSigningKey)>> keyPairs({TomTenantKeyPurpose purpose = TomTenantKeyPurpose.tokenSigning})` | The same keys with their private halves — what a roll-over publishes and what decrypts under either key. |
+| `withdrawRetiredKeys` | `Future<List<String>> withdrawRetiredKeys({TomTenantKeyPurpose purpose = TomTenantKeyPurpose.tokenSigning})` | Ends the window of every retired key of `purpose` now — the end of a roll-over's overlap; answers the ids withdrawn. |
 
 ### TomCompromisedKeys
 
@@ -5275,6 +5297,241 @@ from `TomTenantIssuers.current`.
 | Method | Signature | Description |
 | --- | --- | --- |
 | `jwks` | `Future<Response> jwks(String segment)` | *(override)* `responseFor(TomTenantIssuers.current, segment)`. |
+
+### TomSamlKeyPair
+
+One SAML key of a tenant. In `authentication/saml_tenant_keys.dart`.
+
+#### Constructors
+
+```dart
+const TomSamlKeyPair({required TomTenantKeyInfo info, required pc.RSAPrivateKey privateKey, required pc.RSAPublicKey publicKey, required String certificate})
+```
+
+#### Properties
+
+| Property | Type | Description |
+| --- | --- | --- |
+| `info` | `TomTenantKeyInfo` | The key as the tenant key store describes it (final). |
+| `privateKey` | `pc.RSAPrivateKey` | What it signs and decrypts with (final). |
+| `publicKey` | `pc.RSAPublicKey` | What a peer verifies and encrypts with (final). |
+| `certificate` | `String` | Its self-signed certificate, base64 DER, as metadata publishes it (final). |
+
+### TomSamlTenantKeys
+
+A tenant's SAML keys in its tenant key store: the identity-provider signing key
+(`saml-signing`), which signs what the tenant issues and is published in its
+identity-provider metadata, and the service-provider key (`saml-sp`), which
+signs its authentication requests and decrypts the assertions encrypted to it.
+RSA keys, published as self-signed certificates derived from the key. The
+roll-over: the next key is published beside the active one; after
+`rotateTenantKey` the retired one stays published and usable until its window
+ends or `withdrawRetiredKeys` withdraws it. Works on the tenant in context.
+
+#### Constructors
+
+```dart
+TomSamlTenantKeys(TomTenantKeys keys, {Duration certificateValidity = const Duration(days: 3650)})
+```
+
+#### Properties
+
+| Property | Type | Description |
+| --- | --- | --- |
+| `keys` | `TomTenantKeys` | The tenant key store (final). |
+| `certificateValidity` | `Duration` | How long a published certificate is valid, from its key's creation (final). |
+
+#### Static Members
+
+| Member | Signature | Description |
+| --- | --- | --- |
+| `current` | `static TomSamlTenantKeys? get current` | The installed keys, or `null`: SAML uses the configured keys only. |
+| `install` | `static void install(TomSamlTenantKeys keys)` | Installs `keys` as `current`. |
+| `reset` | `static void reset()` | Forgets the installed keys. Test support. |
+| `keyDescriptor` | `static String keyDescriptor(String use, String certificate)` | A metadata `KeyDescriptor` of `use` publishing `certificate`. |
+
+#### Methods
+
+| Method | Signature | Description |
+| --- | --- | --- |
+| `generateKey` | `Future<TomTenantKeyInfo> generateKey(TomTenantKeyPurpose purpose, {bool activate = false})` | Generates the next (or active) RS256 key of a SAML purpose. |
+| `identityProviderKeys` | `Future<List<TomSamlKeyPair>> identityProviderKeys()` | Every published identity-provider signing key. |
+| `serviceProviderKeys` | `Future<List<TomSamlKeyPair>> serviceProviderKeys()` | Every published service-provider key. |
+| `identityProviderKey` | `Future<TomSamlKeyPair?> identityProviderKey()` | The active identity-provider signing key, or `null`. |
+| `serviceProviderKey` | `Future<TomSamlKeyPair?> serviceProviderKey()` | The active service-provider key, or `null`. |
+| `signAsIdentityProvider` | `Future<void> signAsIdentityProvider(XmlElement target)` | Signs `target` in place with the active identity-provider key, its certificate in `KeyInfo`; `tenant_keys.no_active_key` without one. |
+| `identityProviderMetadata` | `Future<String> identityProviderMetadata({required String entityId, required String ssoUrl})` | The tenant's identity-provider metadata with a signing `KeyDescriptor` per published key — both during a roll-over. |
+
+### TomSelfSignedCertificate
+
+A self-signed X.509 v3 certificate for an RSA key pair, signed SHA-256 with RSA
+(abstract final class). Deterministic: the same inputs give the same bytes. In
+`authentication/self_signed_certificate.dart`.
+
+#### Static Members
+
+| Member | Signature | Description |
+| --- | --- | --- |
+| `build` | `static String build({required pc.RSAPrivateKey privateKey, required pc.RSAPublicKey publicKey, required String commonName, required DateTime notBefore, required DateTime notAfter, required BigInt serial})` | The certificate, base64 DER. |
+| `pem` | `static String pem(String certificate)` | A base64 DER certificate as PEM. |
+
+### TomXmlEncryption
+
+XML Encryption of SAML assertions (abstract final class). Key transport
+`rsa-oaep-mgf1p` or XML Encryption 1.1 `rsa-oaep` (digest SHA-1, SHA-256 or
+SHA-512; MGF1 SHA-1, SHA-256 or SHA-512); content AES-128/256 in GCM or CBC
+mode; `rsa-1_5` refused. In `authentication/xml_encryption.dart`.
+
+#### Static Members
+
+| Member | Signature | Description |
+| --- | --- | --- |
+| `namespace` · `namespaceVersion11` | `static const String` | The XML Encryption and XML Encryption 1.1 namespaces. |
+| `rsaOaepMgf1p` · `rsaOaep` | `static const String` | The key-transport algorithms. |
+| `mgf1Sha1` · `mgf1Sha256` · `mgf1Sha512` | `static const String` | The MGF1 algorithms. |
+| `sha1` | `static const String` | SHA-1, as XML Signature names it. |
+| `aes128Cbc` · `aes256Cbc` · `aes128Gcm` · `aes256Gcm` | `static const String` | The content algorithms. |
+| `elementType` | `static const String` | The `EncryptedData` type of an encrypted element. |
+| `decryptAssertion` | `static XmlElement decryptAssertion(XmlElement encryptedAssertion, List<pc.RSAPrivateKey> keys)` | The assertion an `EncryptedAssertion` holds, decrypted with the first key that opens it, as the root of a document of its own. |
+| `encryptAssertion` | `static XmlElement encryptAssertion(XmlElement assertion, pc.RSAPublicKey recipient)` | `assertion` encrypted to `recipient`: AES-256-GCM, RSA-OAEP (SHA-1, MGF1-SHA-1). |
+
+| Key | Raised when |
+| --- | --- |
+| `saml.encryption.malformed` | No `EncryptedData` or `EncryptedKey`, a cipher value that is not base64, or a plaintext that is no SAML assertion. |
+| `saml.encryption.unsupported_algorithm` | An algorithm outside the profile. |
+| `saml.encryption.undecryptable` | No key opens the content key, or the content fails its integrity check. |
+
+### TomJweException
+
+A JWE that cannot be made or opened: `jwe.unsupported_key`, `jwe.malformed`,
+`jwe.unsupported_algorithm`, `jwe.undecryptable`. In `authentication/jwe.dart`.
+
+- **Extends:** `TomServerException`
+
+#### Constructors
+
+```dart
+TomJweException(String key, String defaultUserMessage, {Object? rootException})
+```
+
+### TomJwe
+
+JSON Web Encryption, compact serialization, `RSA-OAEP-256` key transport and
+`A256GCM` content encryption (abstract final class). A token minted for an
+application with an encryption key is a signed JWT nested in a JWE (`cty: JWT`).
+
+#### Static Members
+
+| Member | Signature | Description |
+| --- | --- | --- |
+| `algorithm` | `static const String algorithm = 'RSA-OAEP-256'` | The key-management algorithm. |
+| `encryption` | `static const String encryption = 'A256GCM'` | The content-encryption algorithm. |
+| `encrypt` | `static String encrypt(String plaintext, pc.RSAPublicKey recipient, {String? keyId, String? contentType})` | `plaintext` encrypted to `recipient`; `kid` and `cty` in the header. `jwe.unsupported_key` below 2048 bits. |
+| `decrypt` | `static String decrypt(String compact, pc.RSAPrivateKey privateKey)` | The plaintext; `jwe.malformed`, `jwe.unsupported_algorithm`, `jwe.undecryptable`. |
+| `publicKeyOfJwk` | `static pc.RSAPublicKey publicKeyOfJwk(Map<String, Object?> jwk)` | The RSA public key of a JWK; `jwe.unsupported_key` for another. |
+
+### TomApplicationEncryptionKey
+
+An application's registered encryption key. In
+`authentication/application_encryption_keys.dart`.
+
+#### Constructors
+
+```dart
+TomApplicationEncryptionKey(String application, Map<String, Object?> publicJwk)
+```
+
+#### Properties
+
+| Property | Type | Description |
+| --- | --- | --- |
+| `application` | `String` | The application, as a login names it (final). |
+| `publicJwk` | `Map<String, Object?>` | The public key as a JWK, unmodifiable (final). |
+| `publicKey` | `pc.RSAPublicKey` | The key, ready to encrypt to (final). |
+| `keyId` | `String` | The RFC 7638 thumbprint; the JWE's `kid` (final). |
+
+#### Static Members
+
+| Member | Signature | Description |
+| --- | --- | --- |
+| `thumbprintOf` | `static String thumbprintOf(Map<String, Object?> jwk)` | The RFC 7638 thumbprint of an RSA JWK. |
+
+#### Methods
+
+| Method | Signature | Description |
+| --- | --- | --- |
+| `encryptToken` | `String encryptToken(String token)` | `token` encrypted to this key, a JWE whose `cty` is `JWT`. |
+
+### TomApplicationEncryptionKeys
+
+Where the applications' encryption keys are kept (abstract interface class). An
+application with a key has its authorization token encrypted to it when it is
+minted; one without receives it as it is.
+
+#### Static Members
+
+| Member | Signature | Description |
+| --- | --- | --- |
+| `current` | `static TomApplicationEncryptionKeys? get current` | The installed store, or `null`: no token is encrypted. |
+| `install` | `static void install(TomApplicationEncryptionKeys keys)` | Installs `keys` as `current`. |
+| `reset` | `static void reset()` | Forgets the installed store. Test support. |
+
+#### Methods
+
+| Method | Signature | Description |
+| --- | --- | --- |
+| `register` | `Future<TomApplicationEncryptionKey> register(String application, Map<String, Object?> publicJwk)` | Registers the key, replacing one the application had; `jwe.unsupported_key`. |
+| `keyFor` | `Future<TomApplicationEncryptionKey?> keyFor(String application)` | The application's key, or `null`. |
+| `remove` | `Future<void> remove(String application)` | Removes the application's key. |
+
+### TomMemoryApplicationEncryptionKeys
+
+`TomApplicationEncryptionKeys` in memory, for one process and tests.
+
+- **Implements:** `TomApplicationEncryptionKeys`
+
+### TomSqlApplicationEncryptionKeys
+
+`TomApplicationEncryptionKeys` over `tom_application_encryption_key`, a system
+table every node reads, never cached.
+
+- **Implements:** `TomApplicationEncryptionKeys`
+
+#### Constructors
+
+```dart
+TomSqlApplicationEncryptionKeys(TomDataSource datasource, {String table = defaultApplicationEncryptionKeyTable, bool createSchema = true})
+```
+
+#### Properties
+
+| Property | Type | Description |
+| --- | --- | --- |
+| `datasource` | `TomDataSource` | The data source the keys live in — the system one of a tenant pool (final). |
+| `table` | `String` | The table (final). |
+| `createSchema` | `bool` | Whether to create the table on first use (final). |
+
+#### Methods
+
+| Method | Signature | Description |
+| --- | --- | --- |
+| `ensureSchema` | `Future<void> ensureSchema()` | Creates the table if it does not exist, never inside the caller's transaction. |
+| `register` | `Future<TomApplicationEncryptionKey> register(String application, Map<String, Object?> publicJwk)` | *(override)* Replaces the application's row in one transaction. |
+| `keyFor` | `Future<TomApplicationEncryptionKey?> keyFor(String application)` | *(override)* Reads the row. |
+| `remove` | `Future<void> remove(String application)` | *(override)* Deletes the row. |
+
+### TomApplicationEncryptionKeyRow
+
+One row of the application-key table, as the SQL store reads it (reflected).
+
+#### Properties
+
+| Property | Type | Description |
+| --- | --- | --- |
+| `application` | `String` | The application. |
+| `keyId` | `String` | The key's thumbprint. |
+| `publicJwk` | `String` | The public key as a JWK, JSON. |
+| `registeredAt` | `String` | When it was registered, as the stored `DATETIME(6)` text. |
 
 ### TomServerIdentity
 
@@ -6456,6 +6713,9 @@ TomSessionCookieException(
 | `defaultCompromisedKeyTable` | `String` | `'tom_compromised_key'` — the compromised-key list's default name |
 | `compromisedKeyTable(String table)` | `TomFrameworkTable` | The compromised-key list's declaration, a system table — `key_id` (`VARCHAR(64)`, primary key), `reason` (`VARCHAR(255)`), `compromised_at` (`DATETIME(6)`); listed by `frameworkOwnedTables` |
 | `compromisedKeyTableDdl(String table)` | `String` | The `CREATE TABLE` of the list, for a deployment that applies DDL by hand |
+| `defaultApplicationEncryptionKeyTable` | `String` | `'tom_application_encryption_key'` — the applications' encryption-key table's default name |
+| `applicationEncryptionKeyTable(String table)` | `TomFrameworkTable` | The table's declaration, a system table — `application` (`VARCHAR(255)`, primary key), `key_id` (`VARCHAR(64)`), `public_jwk` (`TEXT`), `registered_at` (`DATETIME(6)`); listed by `frameworkOwnedTables` |
+| `applicationEncryptionKeyTableDdl(String table)` | `String` | The `CREATE TABLE` of the table, for a deployment that applies DDL by hand |
 | `keyChallengeTable(String table)` | `TomFrameworkTable` | The challenge table's declaration — `kind` (`VARCHAR(16)`), `key_id` and `token` (`VARCHAR(191)`), `not_after` (`DATETIME(6)`), primary key `(kind, key_id, token)` and a key on `not_after` |
 | `oauthStateTable(String table)` | `TomFrameworkTable` | The table's single column declaration; everything else — the DDL, the `SELECT` column lists, the `INSERT` — is derived from it |
 | `oauthStateTableDdl(String table)` | `String` | That declaration rendered as `CREATE TABLE IF NOT EXISTS`, for a start-up sequence that provisions without the store |

@@ -949,6 +949,28 @@ void main() {
       );
     });
 
+    test('the applications\' encryption keys', () async {
+      final datasource = _RecordingDataSource();
+      final keys = TomSqlApplicationEncryptionKeys(datasource);
+      await audit(
+        datasource,
+        [applicationEncryptionKeyTable(defaultApplicationEncryptionKeyTable)],
+        () async {
+          await _issuing(
+            () => keys.register(
+              'console',
+              TomJwtSigningKey.privatePem(
+                File('test/fixtures/jwt/rsa_a_private.pem').readAsStringSync(),
+                TomJwtAlgorithm.rs256,
+              ).publicKey.jwk!,
+            ),
+          );
+          await keys.keyFor('console');
+          await _issuing(() => keys.remove('console'));
+        },
+      );
+    });
+
     test('the cache epochs', () async {
       final datasource = _RecordingDataSource();
       final epochs = TomSqlCacheEpochs(datasource);

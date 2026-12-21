@@ -37,12 +37,16 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:crypto/crypto.dart' as crypto;
+import 'package:pointycastle/export.dart' as pc;
 import 'package:tom_core_kernel/tom_core_kernel.dart';
 import 'package:xml/xml.dart';
 
 import 'oauth_flow.dart';
 import 'saml_provider.dart';
+import 'saml_tenant_keys.dart';
 import 'saml_xml_signature.dart';
+import 'tenant_keys.dart';
+import 'xml_encryption.dart';
 
 /// Drives SAML 2.0 Web Browser SSO against the configured identity providers.
 class TomSamlFlow {
@@ -88,11 +92,13 @@ class TomSamlFlow {
         clientTimezone: request.clientTimezone,
       ),
     );
+    final tenantKey = await TomSamlTenantKeys.current?.serviceProviderKey();
     return TomOAuthAuthorizationDto(
       authorizationUri: redirectUrlFor(
         provider,
         authnRequestXml(provider, requestId, now),
         state,
+        signingKey: tenantKey?.privateKey,
       ),
       state: state,
     );
@@ -129,6 +135,7 @@ class TomSamlFlow {
     try {
       identity = TomSamlResponseValidator(
         provider,
+        decryptionKeys: await decryptionKeysFor(provider),
       ).validate(samlResponse, requestId: pending.nonce, now: _clock());
     } on TomSamlException catch (error) {
       tomLog.warn(
@@ -198,26 +205,59 @@ class TomSamlFlow {
     );
   }
 
+  /// The keys an assertion encrypted to this service provider is decrypted
+  /// with: the tenant's service-provider keys in context — the active one,
+  /// the next one and the retired ones within their window, so an assertion
+  /// encrypted to either certificate of a roll-over decrypts — else the
+  /// provider's configured `spSigningKeyFile` key, else none.
+  static Future<List<pc.RSAPrivateKey>> decryptionKeysFor(
+    TomSamlProviderConfig provider,
+  ) async {
+    final tenantKeys = await TomSamlTenantKeys.current?.serviceProviderKeys();
+    if (tenantKeys != null && tenantKeys.isNotEmpty) {
+      return [for (final key in tenantKeys) key.privateKey];
+    }
+    final configured = provider.spSigningKey;
+    return configured == null ? const [] : [configured];
+  }
+
   /// This server's service-provider metadata for [providerId], to register
   /// with the identity provider.
-  String metadataFor(String providerId) {
+  ///
+  /// With [TomSamlTenantKeys] installed and the tenant in context holding
+  /// service-provider keys, every one of them is published — for signing and
+  /// for encryption — so during a roll-over both certificates are listed;
+  /// otherwise the configured `spCertificateFile`.
+  Future<String> metadataFor(String providerId) async {
     final provider = providers[providerId];
-    final certificate = provider.spCertificate;
+    final tenantKeys =
+        await TomSamlTenantKeys.current?.serviceProviderKeys() ?? const [];
+    final signsRequests = tenantKeys.isNotEmpty
+        ? tenantKeys.any((k) => k.info.state == TomTenantKeyState.active)
+        : provider.spSigningKey != null;
     final buffer = StringBuffer()
       ..write('<?xml version="1.0" encoding="UTF-8"?>\n')
       ..write('<md:EntityDescriptor xmlns:md="${TomSamlNames.metadata}" ')
       ..write('entityID="${_attr(provider.spEntityId)}">')
       ..write('<md:SPSSODescriptor ')
-      ..write('AuthnRequestsSigned="${provider.spSigningKey != null}" ')
+      ..write('AuthnRequestsSigned="$signsRequests" ')
       ..write('WantAssertionsSigned="${provider.requireSignedAssertion}" ')
       ..write('protocolSupportEnumeration="${TomSamlNames.protocol}">');
-    if (certificate != null) {
-      buffer
-        ..write('<md:KeyDescriptor use="signing">')
-        ..write('<ds:KeyInfo xmlns:ds="${TomXmlDsig.namespace}">')
-        ..write('<ds:X509Data><ds:X509Certificate>$certificate')
-        ..write('</ds:X509Certificate></ds:X509Data></ds:KeyInfo>')
-        ..write('</md:KeyDescriptor>');
+    if (tenantKeys.isNotEmpty) {
+      for (final key in tenantKeys) {
+        buffer.write(
+          TomSamlTenantKeys.keyDescriptor('signing', key.certificate),
+        );
+      }
+      for (final key in tenantKeys) {
+        buffer.write(
+          TomSamlTenantKeys.keyDescriptor('encryption', key.certificate),
+        );
+      }
+    } else if (provider.spCertificate != null) {
+      buffer.write(
+        TomSamlTenantKeys.keyDescriptor('signing', provider.spCertificate!),
+      );
     }
     if (provider.nameIdFormat != null) {
       buffer.write(
@@ -256,7 +296,8 @@ class TomSamlFlow {
   }
 
   /// The single sign-on address carrying [requestXml] over the HTTP-Redirect
-  /// binding, signed when the provider has a signing key.
+  /// binding, signed with [signingKey] — the tenant's service-provider key —
+  /// else with the provider's configured key when it has one.
   ///
   /// The signature is over the query string exactly as it is sent —
   /// `SAMLRequest=…&RelayState=…&SigAlg=…` with each value URL-encoded
@@ -265,13 +306,14 @@ class TomSamlFlow {
   static String redirectUrlFor(
     TomSamlProviderConfig provider,
     String requestXml,
-    String relayState,
-  ) {
+    String relayState, {
+    pc.RSAPrivateKey? signingKey,
+  }) {
     final deflated = ZLibCodec(raw: true).encode(utf8.encode(requestXml));
     var query =
         'SAMLRequest=${Uri.encodeQueryComponent(base64.encode(deflated))}'
         '&RelayState=${Uri.encodeQueryComponent(relayState)}';
-    final key = provider.spSigningKey;
+    final key = signingKey ?? provider.spSigningKey;
     if (key != null) {
       query += '&SigAlg=${Uri.encodeQueryComponent(TomXmlDsig.rsaSha256)}';
       final signature = TomXmlSignatureVerifier.signRsa(
@@ -333,7 +375,8 @@ class TomSamlFlow {
 /// | `saml.response.wrong_request` | `InResponseTo` does not name the request this flow sent. |
 /// | `saml.response.wrong_issuer` | The response or assertion was issued by another entity. |
 /// | `saml.response.status_not_success` | The identity provider reports a failure — the user cancelled, or is not allowed in. |
-/// | `saml.response.encrypted_unsupported` | The assertion is encrypted; configure the identity provider to sign, not encrypt. |
+/// | `saml.response.encrypted_unsupported` | The assertion is encrypted and no service-provider key decrypts here; configure one, or the identity provider to sign only. |
+/// | `saml.encryption.*` | The encrypted assertion cannot be decrypted — see [TomXmlEncryption]. |
 /// | `saml.response.assertion_count` | Not exactly one assertion. |
 /// | `saml.signature.*` | The signature is missing or does not verify — see [TomXmlSignatureVerifier.verify]. |
 /// | `saml.assertion.unsigned` | The provider requires a signed assertion and only the response is signed. |
@@ -342,11 +385,19 @@ class TomSamlFlow {
 /// | `saml.assertion.not_yet_valid` / `saml.assertion.expired` | Outside the assertion's `Conditions`, beyond the provider's clock skew. |
 /// | `saml.assertion.wrong_audience` | The assertion is not addressed to this service provider. |
 class TomSamlResponseValidator {
-  /// Creates a validator for [provider].
-  const TomSamlResponseValidator(this.provider);
+  /// Creates a validator for [provider], decrypting an encrypted assertion
+  /// with [decryptionKeys].
+  const TomSamlResponseValidator(
+    this.provider, {
+    this.decryptionKeys = const [],
+  });
 
   /// The provider the response must come from.
   final TomSamlProviderConfig provider;
+
+  /// The keys an `EncryptedAssertion` is decrypted with
+  /// ([TomXmlEncryption.decryptAssertion]); none refuses one.
+  final List<pc.RSAPrivateKey> decryptionKeys;
 
   /// The largest response accepted, decoded. A real response is a few
   /// kilobytes; a megabyte bounds the parse a hostile post can force.
@@ -389,30 +440,38 @@ class TomSamlResponseValidator {
     _requireIssuer(response, optional: true);
     _requireSuccess(response);
 
-    if (_childrenOf(
+    final encrypted = _childrenOf(
       response,
       TomSamlNames.assertion,
       'EncryptedAssertion',
-    ).isNotEmpty) {
-      throw _refuse(
-        'saml.response.encrypted_unsupported',
-        'The response carries an encrypted assertion, which is not supported; '
-            'configure the identity provider to sign the response instead.',
-      );
-    }
+    );
     final assertions = _childrenOf(
       response,
       TomSamlNames.assertion,
       'Assertion',
     );
-    if (assertions.length != 1) {
+    if (assertions.length + encrypted.length != 1) {
       throw _refuse(
         'saml.response.assertion_count',
-        'The response carries ${assertions.length} assertions where it must '
-            'carry one.',
+        'The response carries ${assertions.length + encrypted.length} '
+            'assertions where it must carry one.',
       );
     }
-    final assertion = assertions.single;
+    if (encrypted.isNotEmpty && decryptionKeys.isEmpty) {
+      throw _refuse(
+        'saml.response.encrypted_unsupported',
+        'The response carries an encrypted assertion and this service '
+            'provider has no key to decrypt it with; configure a '
+            'service-provider key, or the identity provider to sign only.',
+      );
+    }
+    // An encrypted assertion is decrypted into a document of its own, where
+    // its own signature is verified; the response's signature covers the
+    // EncryptedAssertion as it arrived.
+    final assertion = encrypted.isEmpty
+        ? assertions.single
+        : TomXmlEncryption.decryptAssertion(encrypted.single, decryptionKeys);
+    final assertionDocument = assertion.document ?? document;
 
     // The assertion read below is the one verified here — a child of the
     // verified response, or itself verified — never one found by searching
@@ -436,7 +495,7 @@ class TomSamlResponseValidator {
       );
     }
     if (responseSigned) verifier.verify(response, document);
-    if (assertionSigned) verifier.verify(assertion, document);
+    if (assertionSigned) verifier.verify(assertion, assertionDocument);
 
     _requireIssuer(assertion, optional: false);
     final subjectElement = _single(assertion, 'Subject');

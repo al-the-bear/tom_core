@@ -399,6 +399,66 @@ class TomXmlSignatureVerifier {
     );
   }
 
+  /// Signs [target] in place with an enveloped signature that [verify]
+  /// accepts: exclusive canonicalization, the enveloped-signature transform,
+  /// SHA-256 digest and RSA-SHA256, referencing [target]'s `ID`, placed after
+  /// its `Issuer` as the SAML schema requires (first when it has none).
+  /// [certificate] (base64 DER), when given, goes into the signature's
+  /// `KeyInfo` so a verifier sees which published certificate signed.
+  static void signEnveloped(
+    XmlElement target,
+    pc.RSAPrivateKey key, {
+    String? certificate,
+  }) {
+    final id = target.getAttribute('ID');
+    if (id == null || id.isEmpty) {
+      throw TomSamlException(
+        'saml.signature.wrong_reference',
+        'The element <${target.name.qualified}> has no ID to sign under.',
+      );
+    }
+    final digest = crypto.sha256
+        .convert(utf8.encode(TomExclusiveCanonicalizer.canonicalize(target)))
+        .bytes;
+    final keyInfo = certificate == null
+        ? ''
+        : '<ds:KeyInfo><ds:X509Data><ds:X509Certificate>$certificate'
+              '</ds:X509Certificate></ds:X509Data></ds:KeyInfo>';
+    final signature = XmlDocumentFragment.parse(
+      '<ds:Signature xmlns:ds="${TomXmlDsig.namespace}">'
+      '<ds:SignedInfo>'
+      '<ds:CanonicalizationMethod Algorithm="${TomXmlDsig.exclusiveC14n}"/>'
+      '<ds:SignatureMethod Algorithm="${TomXmlDsig.rsaSha256}"/>'
+      '<ds:Reference URI="#$id">'
+      '<ds:Transforms>'
+      '<ds:Transform Algorithm="${TomXmlDsig.envelopedSignature}"/>'
+      '<ds:Transform Algorithm="${TomXmlDsig.exclusiveC14n}"/>'
+      '</ds:Transforms>'
+      '<ds:DigestMethod Algorithm="${TomXmlDsig.sha256}"/>'
+      '<ds:DigestValue>${base64.encode(digest)}</ds:DigestValue>'
+      '</ds:Reference>'
+      '</ds:SignedInfo>'
+      '<ds:SignatureValue></ds:SignatureValue>'
+      '$keyInfo'
+      '</ds:Signature>',
+    ).firstElementChild!.copy();
+    final issuerIndex = target.children.indexWhere(
+      (n) => n is XmlElement && n.name.local == 'Issuer',
+    );
+    target.children.insert(issuerIndex + 1, signature);
+    final signedInfo = signature.childElements.first;
+    final value = signRsa(
+      TomXmlDsig.rsaSha256,
+      key,
+      utf8.encode(TomExclusiveCanonicalizer.canonicalize(signedInfo)),
+    );
+    signature.childElements
+        .firstWhere((e) => e.name.local == 'SignatureValue')
+        .innerText = base64.encode(
+      value,
+    );
+  }
+
   /// The RSA signature of [data] with [key] under [algorithm] — the signing
   /// half of [verify], for an SP that signs what it sends.
   static Uint8List signRsa(

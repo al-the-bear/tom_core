@@ -90,7 +90,7 @@ class TomSamlServer implements TomSamlService {
       );
     }
     return Response.ok(
-      saml.metadataFor(providerId),
+      await saml.metadataFor(providerId),
       headers: {TomHeader.contentType: 'application/samlmetadata+xml'},
     );
   }

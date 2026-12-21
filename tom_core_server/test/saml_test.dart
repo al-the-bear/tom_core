@@ -794,14 +794,16 @@ void main() {
       });
     });
 
-    test('publishes this server\'s metadata', () {
+    test('publishes this server\'s metadata', () async {
       final signing = TomSamlFlow(
         providers: TomSamlProviders({
           'corporate': _provider(signRequests: true),
         }),
         stateStore: store,
       );
-      final metadata = XmlDocument.parse(signing.metadataFor('corporate'));
+      final metadata = XmlDocument.parse(
+        await signing.metadataFor('corporate'),
+      );
       final descriptor = metadata.rootElement;
       expect(descriptor.getAttribute('entityID'), _spEntityId);
       final sp = descriptor.firstElementChild!;

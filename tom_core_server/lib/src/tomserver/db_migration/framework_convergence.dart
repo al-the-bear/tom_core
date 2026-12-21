@@ -46,6 +46,7 @@ import '../authorization/quorum_sql.dart';
 import '../authentication/oauth_state_sql.dart';
 import '../authentication/scim_sql.dart';
 import '../authentication/sql_api_key_store.dart';
+import '../authentication/application_encryption_keys.dart';
 import '../authentication/compromised_keys.dart';
 import '../cache/cache_epoch_sql.dart';
 import '../cache/invalidation_sql.dart';
@@ -114,6 +115,7 @@ List<TomFrameworkTable> frameworkOwnedTables({
   String invalidation = defaultInvalidationTable,
   String cacheEpoch = defaultCacheEpochTable,
   String compromisedKey = defaultCompromisedKeyTable,
+  String applicationEncryptionKey = defaultApplicationEncryptionKeyTable,
   String scimResource = defaultScimResourceTable,
   String inbox = defaultInboxTable,
   String idempotency = defaultIdempotencyTable,
@@ -150,6 +152,7 @@ List<TomFrameworkTable> frameworkOwnedTables({
   invalidationTable(invalidation),
   cacheEpochTable(cacheEpoch),
   compromisedKeyTable(compromisedKey),
+  applicationEncryptionKeyTable(applicationEncryptionKey),
   scimResourceTable(scimResource),
   inboxTable(inbox),
   idempotencyTable(idempotency),

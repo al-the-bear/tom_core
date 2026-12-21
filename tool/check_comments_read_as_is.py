@@ -173,7 +173,7 @@ KNOWN_STEMS = frozenset(
     march material md mp
     name names oauth operant opt pass pdf person phase pkcs prefix python row rs rsa scope
     scores sha shade sigusr spacer sqlite step street strongpass subtitle time
-    total tz ucs utf value west white win woff wrap
+    total tz ucs utf value west white win woff wrap xmlenc
     """.split()
 )
 

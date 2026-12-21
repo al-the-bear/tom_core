@@ -5,6 +5,7 @@ import '../audit/audit_trail.dart';
 import '../little_things/server_exception.dart';
 import '../preferences/user_preferences_service.dart';
 import 'jwt_keys.dart';
+import 'application_encryption_keys.dart';
 import 'tenant_issuers.dart';
 import 'sign_in_organization.dart';
 import 'key_challenge_sign_in.dart';
@@ -1288,12 +1289,20 @@ class TomAuthenticationServer {
       audience: audience,
       signingConfiguration: tenantSigning?.configuration,
     ).getJWT(issuer);
-    result.authorizationToken = TomServerJwtToken(
+    final authorization = TomServerJwtToken(
       publicInfo,
       encryptedData: privateInfo,
       audience: audience,
       signingConfiguration: tenantSigning?.configuration,
     ).getJWT(issuer);
+    // An application that registered an encryption key receives its
+    // authorization token encrypted to it (a JWE around the signed JWT).
+    final application = principal.application;
+    final encryptTo = application == null || application.isEmpty
+        ? null
+        : await TomApplicationEncryptionKeys.current?.keyFor(application);
+    result.authorizationToken =
+        encryptTo?.encryptToken(authorization) ?? authorization;
     if (challenge != null) {
       result.requires2FA = true;
       result.twoFactorType = challenge.type;

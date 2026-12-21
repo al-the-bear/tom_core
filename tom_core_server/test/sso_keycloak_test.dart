@@ -202,6 +202,14 @@ void main() async {
             ...sp('assertion-signed'),
             'requireSignedAssertion': true,
           },
+          // This one is answered with a signed assertion encrypted to this
+          // service provider's certificate, decrypted with its key.
+          'assertion-encrypted': {
+            ...sp('assertion-encrypted'),
+            'requireSignedAssertion': true,
+            'spSigningKeyFile': 'test/fixtures/saml/sp_key.pem',
+            'spCertificateFile': 'test/fixtures/saml/sp_cert.pem',
+          },
         }),
         stateStore: store,
       );
@@ -276,6 +284,14 @@ void main() async {
     test('a signed assertion inside an unsigned response verifies', () async {
       final directory = _Directory();
       final info = await signIn('assertion-signed', directory);
+      expect(info.principal.user.username, 'alice@example.test');
+      expect(directory.provisioned.single.subject, 'alice');
+    });
+
+    test('an assertion encrypted to this service provider decrypts and its '
+        'signature verifies', () async {
+      final directory = _Directory();
+      final info = await signIn('assertion-encrypted', directory);
       expect(info.principal.user.username, 'alice@example.test');
       expect(directory.provisioned.single.subject, 'alice');
     });

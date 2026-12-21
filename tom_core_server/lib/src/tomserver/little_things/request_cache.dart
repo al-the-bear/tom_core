@@ -68,7 +68,7 @@ abstract final class TomRequestCache {
   /// The framework's bookkeeping tables, at their default names: the job
   /// queue and its locks, the blob store, the audit trail, its Merkle log's
   /// leaves and its saved questions, the OAuth state, the device-key challenges and the quorum's
-  /// proposals, the cache's invalidation log and epochs, the compromised-key list, the outbox's
+  /// proposals, the cache's invalidation log and epochs, the compromised-key list, the applications' encryption keys, the outbox's
   /// inbox, delivery reports and suppression list,
   /// idempotency keys, sagas, keys, the export register, the sync change
   /// log, the tenant registry, service accounts and API keys, the rate
@@ -97,6 +97,7 @@ abstract final class TomRequestCache {
     'tom_cache_invalidation',
     'tom_cache_epoch',
     'tom_compromised_key',
+    'tom_application_encryption_key',
     'tom_scim_resource',
     'tom_message_inbox',
     'tom_idempotency_key',
