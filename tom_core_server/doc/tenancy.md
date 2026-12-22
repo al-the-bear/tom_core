@@ -790,7 +790,9 @@ is a different person: the same rule revocation states for usernames.
 Every framework table that files rows per principal keys them by the
 **tenant-qualified id**, `TomPrincipal.qualifiedId` — `tenant:<tenant>/<id>`,
 spelled by `TomTenantContext.qualify` like every other tenant-scoped key, and
-the bare id in a deployment without tenancy:
+the bare id in a deployment without tenancy. The two tables keyed by the
+provider's account instead of the principal carry the tenant as the column
+leading their unique key:
 
 | Table | Column | Written by |
 | --- | --- | --- |
@@ -798,6 +800,8 @@ the bare id in a deployment without tenancy:
 | `tom_user_preference` | `principal_id` | `TomUserPreferences`, through the `owner` data scope |
 | `tom_principal_resource_grant` | `principal_id` | the deployment; read through `TomResourceDataScope`, whose default key is `qualifiedId` |
 | `tom_principal_delegation` | `delegator_id`, `delegate_id` | the deployment, in the same key as the grants |
+| `tom_external_identity` | `tenant_id`, then `issuer`, `subject` | `TomPersistentExternalIdentityStore`; `TomMemoryExternalIdentityStore` keys by the tenant in context |
+| `tom_external_identity_token` | `tenant_id`, then `issuer`, `subject` | `TomPersistentOAuthTokenStore`; `TomMemoryOAuthTokenStore` keys by the tenant in context |
 
 The `owner` data scope resolves to `qualifiedId` as well, so a deployment's own
 owner-scoped entity stores its owner the same way, in a string column. A
@@ -815,6 +819,15 @@ isolation model, and the key is what makes all three models agree:
 - under `schema` and `database` each tenant's table is its own, and the key is
   the same — so moving a tenant between models stays a copy of its rows, and a
   tenant restored on its own brings back exactly its own rows.
+
+The external identities and their provider tokens are keyed by the provider's
+`issuer` and `subject` within the tenant: `tenant_id` leads their unique key, so
+under `shared` isolation the same provider account may be linked to an account
+in each of two tenants, each tenant's sign-in finds its own link,
+`identitiesOf` lists only the tenant's links and `unlink` removes only the
+tenant's link and grant. The links still report the issuer and subject as the
+provider sent them, and name the local account by its username within the
+tenant.
 
 The organization is not part of the key: a user's second factors, preferences
 and grants are theirs in every organization of the tenant they sign in for.
@@ -1528,6 +1541,14 @@ preferences, and the stored key is `tenant:<tenant>/u1` in every model.
 `test/tenancy_test.dart`'s group "one principal id in two tenants" covers the
 same rule without a database for the in-memory 2FA and grace stores, the `owner`
 scope and the resource-grant lookup.
+
+`test/external_identity_per_tenant_test.dart` links the same issuer and subject
+to an account in each of two tenants under each model with the memory stores:
+each tenant's lookup (the sign-in's) finds its own account and grant,
+`identitiesOf` lists only the tenant's links, and `unlink` removes only the
+tenant's link and grant. `test/external_identity_per_tenant_db_test.dart`,
+tagged `db`, runs the same cases with the persistent stores against a database,
+where under `shared` both rows sit in one table told apart by `tenant_id`.
 
 `test/tenant_bound_stores_test.dart` covers SCIM through the request pipeline —
 two tenants' clients each see only their own users, each tenant admits only its

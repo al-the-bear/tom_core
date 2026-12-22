@@ -329,6 +329,12 @@ class TomPersistentExternalIdentityStore implements TomExternalIdentityStore {
 /// available: links that vanish on restart are the failure mode described on
 /// [TomExternalIdentityStore.resolve]. It is shipped because the alternative is
 /// every test writing the same map.
+///
+/// Its links belong to the tenant in context ([TomTenantContext.currentId]),
+/// as the persistent store's rows do under every isolation model: the same
+/// provider account may be linked in two tenants, each tenant's lookup finds
+/// its own, [identitiesOf] lists only the tenant's links and [unlink] removes
+/// only the tenant's.
 class TomMemoryExternalIdentityStore implements TomExternalIdentityStore {
   final Map<String, TomExternalIdentityLink> _links = {};
 
@@ -367,9 +373,13 @@ class TomMemoryExternalIdentityStore implements TomExternalIdentityStore {
   Future<List<TomExternalIdentityLink>> identitiesOf(
     String localUsername,
   ) async => List.unmodifiable(
-    _links.values
-        .where((row) => row.localUsername == localUsername)
-        .map(_snapshotOf),
+    _links.entries
+        .where(
+          (entry) =>
+              entry.key.startsWith(_tenantPrefix()) &&
+              entry.value.localUsername == localUsername,
+        )
+        .map((entry) => _snapshotOf(entry.value)),
   );
 
   @override
@@ -403,10 +413,14 @@ class TomMemoryExternalIdentityStore implements TomExternalIdentityStore {
         lastLoginAt: row.lastLoginAt,
       );
 
-  /// The map key.
+  /// The map key: the tenant in context, then the identity.
   ///
-  /// The separator is a NUL, which cannot occur in a URL-shaped issuer or in a
-  /// provider subject — so no two distinct identities can collide on it, the
-  /// way `issuer:subject` would for an issuer that ends in a colon.
-  String _keyOf(String issuer, String subject) => '$issuer\u0000$subject';
+  /// The separator is a NUL, which cannot occur in a tenant id, a URL-shaped
+  /// issuer or a provider subject — so no two distinct identities can collide
+  /// on it, the way `issuer:subject` would for an issuer that ends in a colon.
+  String _keyOf(String issuer, String subject) =>
+      '${_tenantPrefix()}$issuer\u0000$subject';
+
+  /// The tenant in context and its separator; empty-named outside a tenant.
+  static String _tenantPrefix() => '${TomTenantContext.currentId ?? ''}\u0000';
 }

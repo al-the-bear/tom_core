@@ -2940,7 +2940,10 @@ not hold in production, which is the failure worth spending a copy to avoid.
 
 `TomPersistentExternalIdentityStore` is the production implementation over
 `TomExternalIdentityLinkRepository`; `TomMemoryExternalIdentityStore` exists for
-tests. There is no in-memory *default*: a link that vanishes on restart sends a
+tests. Both keep a tenant's links its own: the persistent store's table is a
+tenant table whose unique key leads with `tenant_id`, the memory store keys by
+the tenant in context, so the same provider account may be linked in two
+tenants under every isolation model. There is no in-memory *default*: a link that vanishes on restart sends a
 returning user through provisioning again, so a deployment that installs no
 store is told what is missing rather than given a store that loses its rows.
 

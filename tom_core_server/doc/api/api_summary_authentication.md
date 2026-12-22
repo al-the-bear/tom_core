@@ -4015,6 +4015,9 @@ link, because a grant belongs to the external identity that consented to it.
 
 A map-backed store for tests and single-process bring-up. Not a production
 default — a grant that vanishes on restart is a user sent through consent again.
+Its grants belong to the tenant in context (`TomTenantContext.currentId`), as
+the persistent store's rows do: one provider account's grants in two tenants
+are two grants.
 
 - **Implements:** `TomOAuthTokenStore`
 
@@ -4138,6 +4141,11 @@ store after its identity store still gets the cascade. Requires the
 
 A map-backed store for tests. Not a production default — see
 `TomExternalIdentityStore.resolve`. Takes the same optional `tokenStore`.
+Its links belong to the tenant in context (`TomTenantContext.currentId`), as
+the persistent store's rows do under every isolation model: the same provider
+account may be linked in two tenants, `localUsernameFor` finds the tenant's
+own, `identitiesOf` lists only the tenant's links and `unlink` removes only the
+tenant's.
 
 `identitiesOf` copies each link on the way out, because here the entities *are*
 the store's state and handing them out would make every caller an unwitting

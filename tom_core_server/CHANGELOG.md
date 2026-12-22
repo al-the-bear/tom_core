@@ -1,3 +1,15 @@
+## 1.41.1
+
+### Fixed
+
+- **The in-memory external-identity and OAuth token stores key by the tenant
+  in context** (`TomMemoryExternalIdentityStore`, `TomMemoryOAuthTokenStore`),
+  as the persistent stores' tenant tables do under every isolation model: the
+  same provider account may be linked in two tenants, each tenant's lookup
+  finds its own, `identitiesOf` lists only the tenant's links and `unlink`
+  removes only the tenant's link and grant. Before, the memory stores keyed by
+  issuer and subject alone, so a second tenant's link replaced the first.
+
 ## 1.41.0
 
 ### Added

@@ -295,6 +295,10 @@ abstract class TomOAuthTokenStore {
 /// restart costs them their account. It still says so, because a deployment that
 /// installs this and then wonders why background jobs re-prompt every deploy has
 /// found a real bug.
+///
+/// Its grants belong to the tenant in context ([TomTenantContext.currentId]),
+/// as the persistent store's rows do: the same provider account's grants in
+/// two tenants are two grants.
 class TomMemoryOAuthTokenStore implements TomOAuthTokenStore {
   final Map<String, TomOAuthTokenGrant> _grants = {};
 
@@ -319,10 +323,12 @@ class TomMemoryOAuthTokenStore implements TomOAuthTokenStore {
   /// Drops everything, so one test's grants cannot reach the next.
   void clear() => _grants.clear();
 
-  /// The map key. A NUL separator, for the reason
-  /// [TomMemoryExternalIdentityStore] uses one: it cannot occur in a URL-shaped
-  /// issuer or a provider subject, so no two distinct identities can collide.
-  String _keyOf(String issuer, String subject) => '$issuer\u0000$subject';
+  /// The map key: the tenant in context, then the identity. NUL separators,
+  /// for the reason [TomMemoryExternalIdentityStore] uses them: a NUL cannot
+  /// occur in a tenant id, a URL-shaped issuer or a provider subject, so no two
+  /// distinct identities can collide.
+  String _keyOf(String issuer, String subject) =>
+      '${TomTenantContext.currentId ?? ''}\u0000$issuer\u0000$subject';
 }
 
 // =============================================================================
