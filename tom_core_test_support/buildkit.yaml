@@ -14,3 +14,15 @@ tom_reflection_generator:
     # reflection, so the suite initializes this root's seed.
     - test/reflection_root.dart
   reflection_segment: false
+
+# The database suites (`@Tags(['db'])`) against the throwaway MariaDB of
+# docker-compose.test.yaml, ready when its health check passes:
+# `testkit :test --profile db`. Without the server they skip themselves, so a
+# run in which every test skipped fails.
+test-profiles:
+  db:
+    services:
+      - compose: docker-compose.test.yaml
+        ready: {timeout: 3m}
+    tags: [db]
+    all-skipped: fail
