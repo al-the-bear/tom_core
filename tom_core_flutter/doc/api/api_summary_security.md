@@ -30,18 +30,23 @@ own camera plugin, with its test double.
   - [TomCodeScannerException](#tomcodescannerexception)
   - [TomCodeScanner](#tomcodescanner)
   - [TomFakeCodeScanner](#tomfakecodescanner)
+  - [TomItemRef](#tomitemref)
+  - [TomItemAccessEntry](#tomitemaccessentry)
+  - [TomItemSharingClient](#tomitemsharingclient)
+  - [TomItemShareTexts](#tomitemsharetexts)
+  - [TomItemShareDialog](#tomitemsharedialog)
 - [Global Functions and Constants](#global-functions-and-constants)
 - [Internal Symbols (not exported)](#internal-symbols-not-exported)
 
 ## Overview
 
-Sources: all eight exported from the package barrel
+Sources: all ten exported from the package barrel
 (`lib/tom_core_flutter.dart`). The two passkey bindings a conditional import
 selects between are not exported, and are listed under
 [Internal Symbols](#internal-symbols-not-exported):
 
 | File | Declares |
-| ---- | -------- |
+| --- | --- |
 | `lib/src/tomclient/security/two_factor_flow.dart` | `Tom2FAFlowController`, `Tom2FAFlowPanel` |
 | `lib/src/tomclient/security/two_factor_client.dart` | `Tom2FAEnrolmentPanelContext`, `Tom2FAChallengePanelContext`, `Tom2FAClientMechanism`, `Tom2FAClientRegistry` |
 | `lib/src/tomclient/security/two_factor_totp_client.dart` | `TomTotp2FAClientMechanism` |
@@ -50,13 +55,17 @@ selects between are not exported, and are listed under
 | `lib/src/tomclient/security/two_factor_texts.dart` | `Tom2FATexts` |
 | `lib/src/tomclient/security/qr_code_view.dart` | `TomQrCodeView` |
 | `lib/src/tomclient/security/code_scanner.dart` | `TomCodeFormat`, `TomScannedCode`, `TomCodeScannerAvailability`, `TomCodeScannerException`, `TomCodeScanner`, `TomFakeCodeScanner` |
+| `lib/src/tomclient/security/item_sharing_client.dart` | `TomItemRef`, `TomItemAccessEntry`, `TomItemSharingClient` |
+| `lib/src/tomclient/security/item_share_dialog.dart` | `TomItemShareTexts`, `TomItemShareDialog` |
 
-Nineteen public types. The flow widget renders whichever stop of a second-factor
+Twenty-four public types. The flow widget renders whichever stop of a second-factor
 login the application's controller reports; per-mechanism rendering is resolved
 through a process-wide registry keyed by mechanism string. The code scanner is
 a contract only: the framework declares `TomCodeScanner` and ships no camera
 plugin, so an application implements it with an adapter over the plugin it
-chooses. See
+chooses. The item share dialog shares an application's items with users and
+groups through `TomItemSharingClient`, the application's adapter over its item
+authorization service. See
 [`security.md`](../security.md) for the design and the integration narrative.
 
 ## Class Hierarchy
@@ -95,6 +104,14 @@ TomException
 TomScannedCode                    (value)
 TomCodeFormat                     (enum)
 TomCodeScannerAvailability        (enum)
+
+StatefulWidget
+    └── TomItemShareDialog
+
+TomItemSharingClient              (interface — implemented by the application)
+TomItemRef                        (value)
+TomItemAccessEntry                (value)
+TomItemShareTexts                 (value)
 ```
 
 ## Classes
@@ -114,7 +131,7 @@ renders it through [`describeError`](#tom2faflowcontroller).
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `pendingEnrolment` | `Tom2FAPendingEnrolment?` | The enrolment the login is part-way through, or `null` when none is owed. |
 | `pendingChallenge` | `Tom2FAChallenge?` | The challenge the login is waiting on, or `null` when none is outstanding. |
 | `availableMethods` | `List<Tom2FAMethodDescriptor>` | The mechanism catalog the server sent, supplying the chooser's labels. Defaults to `const []`; empty is legitimate, and the chooser falls back to the scoped descriptor convention. |
@@ -123,7 +140,7 @@ renders it through [`describeError`](#tom2faflowcontroller).
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `chooseMethod` | `Future<void> chooseMethod(String type)` | Begins enrolment in the mechanism the user picked. |
 | `confirmEnrolment` | `Future<void> confirmEnrolment(String code)` | Confirms the half-built factor with the code the user entered. |
 | `skipEnrolment` | `Future<void> skipEnrolment()` | Declines the offer. Only reachable when the server marked it skippable, so an implementation may treat an unexpected call as a programming error. |
@@ -156,13 +173,13 @@ const Tom2FAFlowPanel({Key? key, required Tom2FAFlowController controller})
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `controller` | `Tom2FAFlowController` | The seam to the application's auth client. |
 
 #### Static Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `registerBuiltInMechanisms` | `static void registerBuiltInMechanisms()` | Registers the mechanisms the framework ships with. Called from the panel's `initState`, so an application gets TOTP without wiring. Idempotent, and it never overwrites a mechanism an application registered under the same key first. |
 
 #### Widget Keys
@@ -171,7 +188,7 @@ Stable and public, so an integration test can drive the flow without matching
 on text a resource bundle is free to change.
 
 | Key | On |
-| --- | -- |
+| --- | --- |
 | `tom-2fa-chooser` / `tom-2fa-enrolment` / `tom-2fa-challenge` | The frame of each stop |
 | `tom-2fa-title` | The stop title |
 | `tom-2fa-error` | The error line, present only after a failure |
@@ -201,14 +218,14 @@ const Tom2FAClientMechanism(String type)
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `type` | `String` | The mechanism key, matching the server adaptor's (e.g. `'totp'`). |
 | `descriptor` | `Tom2FAMethodDescriptor` | The catalog entry for the chooser — label, description and icon, all as resource keys, and the chooser renders all three. The icon resolves in two steps (bundle key → icon name → `TomUIIcons` adapter) and is optional: no bundle entry or no adapter renders the row without one. Defaults to the `two_factor.<type>.*` convention, so a conforming mechanism says nothing here. |
 
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `buildEnrolmentPanel` | `Widget buildEnrolmentPanel(BuildContext context, Tom2FAEnrolmentPanelContext data)` | Renders the panel that walks the user through setting the factor up. |
 | `buildChallengePanel` | `Widget buildChallengePanel(BuildContext context, Tom2FAChallengePanelContext data)` | Renders the panel that asks the user to answer a challenge. |
 
@@ -233,7 +250,7 @@ const Tom2FAEnrolmentPanelContext({
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `type` | `String` | The mechanism key this panel belongs to, so one class can serve several closely-related mechanisms. |
 | `clientData` | `Map<String, Object?>` | The mechanism's enrolment payload, decoded from the interim token's public claims. |
 | `accountLabel` | `String` | The account label to show alongside the factor. May be empty, in which case the shipped TOTP panel omits the caption rather than rendering a blank one. **The one value the application supplies to a panel** — everything else on either context comes from the server's offer or from the flow. A further need adds a further *named* field: an untyped `applicationData` map was declined, because one opaque map on this path is the server's `clientData` and a second with different provenance is how the two get confused. |
@@ -269,7 +286,7 @@ const Tom2FAChallengePanelContext({
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `type` | `String` | The mechanism key this panel belongs to. |
 | `clientData` | `Map<String, Object?>` | The mechanism's opaque challenge payload. For TOTP: `digits`. |
 | `hint` | `String` | A short displayable hint the mechanism supplied (a masked phone number, say). Empty when there is nothing useful to show. No shipped mechanism renders it — TOTP has nothing to hint — so the framework's guarantee is delivery, not display. |
@@ -294,7 +311,7 @@ Not constructible — the class has a private constructor and only static member
 #### Static Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `register` | `static void register(Tom2FAClientMechanism mechanism)` | Registers under the mechanism's `type`, **replacing** any previous entry. Replacing rather than rejecting, so an application substituting its own panel does not have to unregister first. **A start-up call**: it is accepted at any time and takes effect on the next frame, because the flow resolves the mechanism on every build. A late replacement that renders a *different* panel widget takes the screen over and discards what the user had typed; one that renders the same widget keeps it, so wrapping or subclassing the shipped panel is free. |
 | `find` | `static Tom2FAClientMechanism? find(String type)` | The mechanism registered under `type`, or `null`. Nullable rather than throwing: "the server offered a mechanism this build cannot render" is a real deployment state. |
 | `has` | `static bool has(String type)` | Whether a mechanism is registered under `type`. |
@@ -303,7 +320,7 @@ Not constructible — the class has a private constructor and only static member
 #### Static Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `types` | `Iterable<String>` | Every registered mechanism key. |
 
 ### TomTotp2FAClientMechanism
@@ -336,7 +353,7 @@ const TomTotp2FAClientMechanism()
 #### Static Constants
 
 | Constant | Value | Description |
-| -------- | ----- | ----------- |
+| --- | --- | --- |
 | `mechanismType` | `'totp'` | The mechanism key, matching the server adaptor's. |
 | `uriKey` | `'otpauthUri'` | `clientData` key holding the `otpauth://` URI the QR code encodes. |
 | `secretKey` | `'secret'` | `clientData` key holding the base32 secret shown for manual entry. |
@@ -350,7 +367,7 @@ Public because the *flow* has no business knowing TOTP's defaults, while a test
 panel uses.
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `digitsOf` | `static int digitsOf(Map<String, Object?> clientData)` | The code width declared in `clientData`, or `TomTotp.defaultDigits`. Accepts an `int` or a numeric `String`, since servers that JSON-encode numbers as strings are a real thing. |
 | `periodOf` | `static Duration periodOf(Map<String, Object?> clientData)` | The time step declared in `clientData`, or `TomTotp.defaultPeriod`. Same defence as `digitsOf`. A `Duration` because that is what `TomTotp` deals in, and the arithmetic this value is for is easier to get wrong in bare seconds. |
 | `secondsRemainingIn` | `static int secondsRemainingIn(Duration period, {DateTime? at})` | Whole seconds left in the step containing `at` (default: now). TOTP steps are aligned to the Unix epoch, so this needs no server timestamp — the boundary is the one `TomTotp.counterFor` divides by. Answers the full period exactly on a boundary rather than zero, because a caller renders it as "valid for another N seconds". A period that cannot divide answers `0` rather than throwing. |
@@ -359,7 +376,7 @@ panel uses.
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `buildEnrolmentPanel` | `Widget buildEnrolmentPanel(BuildContext, Tom2FAEnrolmentPanelContext)` | *(override)* The QR code, the optional account label, the grouped secret as selectable text, and a digits-only confirmation field. |
 | `buildChallengePanel` | `Widget buildChallengePanel(BuildContext, Tom2FAChallengePanelContext)` | *(override)* An autofocused digits-only field sized from `digitsOf`, a countdown to the next rollover driven by `periodOf`, a line shown once a rollover has overtaken a typed code, and a submit button. The line warns and does not block: the server accepts one step either side of its own, so a code typed just before a rollover is still good. |
 
@@ -391,14 +408,14 @@ const TomWebAuthn2FAClientMechanism()
 #### Static Constants
 
 | Constant | Value | Description |
-| -------- | ----- | ----------- |
+| --- | --- | --- |
 | `mechanismType` | `'webauthn'` | The mechanism key, matching the server adaptor's. |
 | `optionsKey` | `'publicKey'` | The `clientData` key the server sends its creation or request options under. |
 
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `buildEnrolmentPanel` | `Widget buildEnrolmentPanel(BuildContext context, Tom2FAEnrolmentPanelContext data)` | *(override)* Reads `TomWebAuthnCreationOptions` from `clientData`, calls `TomWebAuthnPlatform.instance.create` on the button press, and submits the response. A failed or cancelled prompt shows `two_factor.webauthn.failed` and keeps the button. |
 | `buildChallengePanel` | `Widget buildChallengePanel(BuildContext context, Tom2FAChallengePanelContext data)` | *(override)* The same with `TomWebAuthnRequestOptions` and `get`. |
 
@@ -414,20 +431,20 @@ target. On the web the default reaches `navigator.credentials` through
 #### Static Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `instance` | `TomWebAuthnPlatform` | The binding this target uses. Replace it before the first login to supply a native plugin, or a fake in a test. |
 
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `isAvailable` | `bool` | *(abstract)* Whether this target can make and use passkeys. The flow registers the passkey mechanism only when it is `true`. |
 | `isConditionalMediationAvailable` | `Future<bool>` | Whether this target offers passkeys in a field's autofill — the conditional UI a `TomWebAuthnMediation.conditional` request asks for; a sign-in page that gets `false` shows a passkey button instead. `false` unless a binding knows better; the web binding asks `PublicKeyCredential.isConditionalMediationAvailable()`. |
 
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `create` | `Future<TomWebAuthnRegistrationResponse> create(TomWebAuthnCreationOptions options)` | *(abstract)* Asks the authenticator to make a passkey. Throws `TomWebAuthnPlatformException` when the user cancels or the authenticator refuses. |
 | `get` | `Future<TomWebAuthnAuthenticationResponse> get(TomWebAuthnRequestOptions options)` | *(abstract)* Asks the authenticator to sign a challenge, with the same failure. The web binding passes the options' `mediation` on the `navigator.credentials.get` call, beside the public-key options. |
 
@@ -461,13 +478,13 @@ const TomWebAuthnPlatformException(String message)
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `message` | `String` | What the platform said, for the log (final). |
 
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `toString` | `String toString()` | *(override)* `TomWebAuthnPlatformException: <message>`. |
 
 ### Tom2FATexts
@@ -484,7 +501,7 @@ hits that screen.
 #### Static Constants
 
 | Constant | Key |
-| -------- | --- |
+| --- | --- |
 | `scope` | `two_factor` (from `Tom2FAMethodDescriptor.resourceScope`) |
 | `chooseTitle` | `two_factor.choose.title` |
 | `chooseIntro` | `two_factor.choose.intro` |
@@ -516,7 +533,7 @@ hits that screen.
 #### Static Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `text` | `static String text(String key)` | Resolves `key` against the installed `TomTextResourceProvider`. The single lookup point for this feature, so swapping the provider mid-session changes what every panel shows. An unknown key resolves to the key itself. |
 | `textWith` | `static String textWith(String key, String placeholder, Object value)` | Resolves `key` and substitutes `${placeholder}` with `value` — keeping the wording in the bundle and the value in the code, including where in the sentence the number falls. |
 
@@ -563,7 +580,7 @@ const TomQrCodeView({
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `data` | `String` | The payload to encode — for TOTP enrolment, the `otpauth://` URI. Empty, or longer than a code can hold, renders an empty square rather than throwing. |
 | `size` | `double` | The edge length of the rendered code, in logical pixels. Default `200`. |
 | `padding` | `double` | The quiet zone around the modules. Default `8` — a scanning requirement rather than a styling preference, hence a default rather than something every caller must remember. |
@@ -581,7 +598,7 @@ The symbologies a scanner can be asked for. A code the adapter's decoder
 reports in a symbology outside this list arrives as `other`.
 
 | Value | Symbology |
-| ----- | --------- |
+| --- | --- |
 | `qrCode` | QR code |
 | `dataMatrix` | Data Matrix |
 | `aztec` | Aztec |
@@ -616,7 +633,7 @@ moment of construction.
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `payload` | `String` | The decoded text. For a code that holds bytes no text represents, the adapter's best reading of them, often empty (final). |
 | `format` | `TomCodeFormat` | The symbology it was read in (final). |
 | `bytes` | `List<int>?` | The raw bytes, when the decoder reports them (final). |
@@ -625,7 +642,7 @@ moment of construction.
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `toString` | `String toString()` | *(override)* `TomScannedCode(<format>: <payload>)`. |
 
 ### TomCodeScannerAvailability
@@ -633,7 +650,7 @@ moment of construction.
 Whether a scanner can read codes on this device, and if not, why.
 
 | Value | Meaning |
-| ----- | ------- |
+| --- | --- |
 | `available` | The camera can be used. |
 | `permissionNotRequested` | The user has not been asked yet; scanning will ask. |
 | `permissionDenied` | The user refused the camera; the platform's settings are the way back. |
@@ -662,7 +679,7 @@ TomCodeScannerException(
 The parameters mirror `TomException`.
 
 | Key | Raised when |
-| --- | ----------- |
+| --- | --- |
 | `code_scanner.permission_denied` | The user refused the camera. |
 | `code_scanner.no_camera` | The device has no camera. |
 | `code_scanner.unsupported` | The platform or the adapter cannot scan. |
@@ -694,14 +711,14 @@ const TomCodeScanner()
 #### Static Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `resolve` | `static TomCodeScanner? resolve()` | The installed scanner, or `null` when none was installed. Read from the bean context by type. |
 | `install` | `static void install(TomCodeScanner scanner)` | Installs `scanner` as the process-wide scanner, replacing one installed before. |
 
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `availability` | `Future<TomCodeScannerAvailability> availability()` | *(abstract)* Whether scanning can work here now. |
 | `scan` | `Stream<TomScannedCode> scan({Set<TomCodeFormat> formats = const {}})` | *(abstract)* The codes the camera reads, as it reads them, of `formats` — every format the adapter supports when empty. A code that stays in view is reported once, not on every frame. The camera runs while the stream is listened to. |
 | `preview` | `Widget preview(BuildContext context)` | *(abstract)* The camera preview of the running scan, placed by the screen. |
@@ -728,7 +745,7 @@ TomFakeCodeScanner({
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `availabilityValue` | `TomCodeScannerAvailability` | What `availability` answers. Writable. |
 | `lastFormats` | `Set<TomCodeFormat>` | The formats the last scan asked for. |
 | `scansStarted` | `int` | How many scans were started (listened to). |
@@ -738,13 +755,176 @@ TomFakeCodeScanner({
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `emit` | `bool emit(String payload, {TomCodeFormat format = TomCodeFormat.qrCode})` | Delivers a code to the running scan. Answers whether a scan was running to receive it. A code of a format the scan did not ask for is not delivered, as a real decoder would not report it. |
 | `fail` | `void fail(String cause)` | Makes the next scan end with a `code_scanner.<cause>` error. |
 | `availability` | `Future<TomCodeScannerAvailability> availability()` | *(override)* Answers `availabilityValue`. |
 | `scan` | `Stream<TomScannedCode> scan({Set<TomCodeFormat> formats = const {}})` | *(override)* A stream `emit` feeds. After `dispose`, a stream that fails with `code_scanner.disposed`. |
 | `preview` | `Widget preview(BuildContext context)` | *(override)* An empty `SizedBox.expand` keyed `ValueKey('tom-fake-code-scanner-preview')`, so a widget test can find it. |
 | `dispose` | `Future<void> dispose()` | *(override)* Closes the running scan and marks the scanner disposed. |
+
+### TomItemRef
+
+An item of the application: its `type` (a `TomItemType`'s name) and the
+application's `id` of it. `key` is the item's resource key, `<type>:<id>`, the
+same `TomItemType.keyFor` spells. Value equality on type and id.
+
+#### Constructors
+
+```dart
+const TomItemRef(String type, String id)
+TomItemRef.of(TomItemType type, String id)
+factory TomItemRef.fromKey(String key)
+```
+
+`fromKey` reads `<type>:<id>`, the id being everything after the first `:`;
+a key without a type or an id throws `FormatException`.
+
+#### Properties
+
+| Property | Type | Description |
+| --- | --- | --- |
+| `type` | `String` | The item type's name. |
+| `id` | `String` | The application's id of the item. |
+| `key` | `String` | The resource key, `<type>:<id>` (getter). |
+| `hashCode` | `int` | *(override)* From `type` and `id`, matching `==`; `toString` answers `key`. |
+
+### TomItemAccessEntry
+
+One subject's access to an item: `subject` holds `level`, until `validTo`
+when given. A value.
+
+#### Constructors
+
+```dart
+const TomItemAccessEntry({
+  required String id,
+  required TomPrincipalCandidate subject,
+  required String level,
+  DateTime? validTo,
+})
+```
+
+#### Properties
+
+| Property | Type | Description |
+| --- | --- | --- |
+| `id` | `String` | The authorization's id at the item authorization service. |
+| `subject` | `TomPrincipalCandidate` | The user or group (tom_flutter_ui). |
+| `level` | `String` | A level name of the item's type. |
+| `validTo` | `DateTime?` | When the access ends, or `null` for never. |
+
+### TomItemSharingClient
+
+The operations a share dialog — or an application's own sharing screen —
+needs from the item authorization service, each made as the signed-in user
+with the user's token. The subject rules are the service's, behind the
+interface; an application implements it over its service.
+
+- **Kind:** abstract interface class.
+
+#### Methods
+
+| Method | Signature | Description |
+| --- | --- | --- |
+| `ownLevel` | `Future<String?> ownLevel(TomItemRef item)` | The level the signed-in user holds, or `null`; the dialog offers none above it. |
+| `searchSubjects` | `Future<List<TomPrincipalCandidate>> searchSubjects(String query, {required TomItemRef item})` | The users and groups the user may share with whose name, username or e-mail starts with `query`, at most 20. |
+| `accessTo` | `Future<List<TomItemAccessEntry>> accessTo(TomItemRef item)` | Who has access, at which level. |
+| `share` | `Future<TomItemAccessEntry> share(TomItemRef item, TomPrincipalCandidate subject, String level, {Uri? link})` | Shares the item; `link` leads to it, for the subject's notification. |
+| `changeLevel` | `Future<TomItemAccessEntry> changeLevel(TomItemAccessEntry entry, String level)` | Changes an entry's level. |
+| `revoke` | `Future<void> revoke(TomItemAccessEntry entry)` | Revokes an entry. |
+
+### TomItemShareTexts
+
+The texts of a `TomItemShareDialog`, each with an English default. `{item}` in
+`title` is the item's name and `{subject}` in `remove` the subject's.
+
+#### Constructors
+
+```dart
+const TomItemShareTexts({
+  String title = 'Share {item}',
+  String levelLabel = 'Permission',
+  String share = 'Share',
+  String close = 'Close',
+  String whoHasAccess = 'Who has access',
+  String nobodyYet = 'Not shared with anyone yet',
+  String remove = 'Remove access for {subject}',
+  String cannotShare = 'You cannot share this item',
+  String loadFailed = 'Could not load who has access',
+  String actionFailed = 'The change was refused',
+  String retry = 'Try again',
+})
+factory TomItemShareTexts.fromResources()
+```
+
+`fromResources` reads `item_share.<name>` for each text from the installed
+`TomTextResourceProvider`, falling back to the default for a key the bundle
+lacks.
+
+#### Properties
+
+| Property | Type | Description |
+| --- | --- | --- |
+| `title` | `String` | The title and screen-reader label. |
+| `levelLabel` | `String` | The label of the level choice. |
+| `share` | `String` | The share button. |
+| `close` | `String` | The close button. |
+| `whoHasAccess` | `String` | The heading of the access list. |
+| `nobodyYet` | `String` | Shown when nobody has access yet. |
+| `remove` | `String` | The tooltip of a revoke button. |
+| `cannotShare` | `String` | Shown instead of the picker to a user who holds no level. |
+| `loadFailed` | `String` | Shown when the access list could not be read. |
+| `actionFailed` | `String` | Shown when the service refused a share, change or revocation. |
+| `retry` | `String` | The retry button. |
+| `scope` | `static const String` | `'item_share'`, the scope of the resource keys. |
+
+### TomItemShareDialog
+
+Shares `item` with users and groups through `client`, and shows, changes and
+revokes who has access. Offers no level above the user's own; shows a holder
+above it without letting the user change it; shows a refusal as
+`texts.actionFailed` rather than throwing; offers a retry when the access list
+cannot be read.
+
+- **Extends:** `StatefulWidget`
+
+#### Constructors
+
+```dart
+const TomItemShareDialog({
+  Key? key,
+  required TomItemSharingClient client,
+  required TomItemRef item,
+  required String itemName,
+  required List<String> levels,
+  Map<String, String> levelLabels = const {},
+  TomItemShareTexts texts = const TomItemShareTexts(),
+  Uri Function(TomItemRef item)? itemLink,
+  VoidCallback? onClose,
+})
+```
+
+#### Properties
+
+| Property | Type | Description |
+| --- | --- | --- |
+| `client` | `TomItemSharingClient` | The item authorization service, as the signed-in user. |
+| `item` | `TomItemRef` | The item shared. |
+| `itemName` | `String` | The item's name, shown in the title. |
+| `levels` | `List<String>` | The item type's levels, weakest first. |
+| `levelLabels` | `Map<String, String>` | A display name per level. |
+| `texts` | `TomItemShareTexts` | The dialog's texts. |
+| `itemLink` | `Uri Function(TomItemRef item)?` | The link the subject's notification carries; `null` sends none. |
+| `onClose` | `VoidCallback?` | Called by the close button; `null` shows none. |
+| `narrowWidth` | `static const double` | `600`: below it `show` takes the full screen. |
+
+#### Methods
+
+| Method | Signature | Description |
+| --- | --- | --- |
+| `show` | `static Future<void> show(BuildContext context, {required TomItemSharingClient client, required TomItemRef item, required String itemName, required List<String> levels, Map<String, String> levelLabels = const {}, TomItemShareTexts texts = const TomItemShareTexts(), Uri Function(TomItemRef item)? itemLink})` | Opens the dialog — a full-height bottom sheet below `narrowWidth`, a dialog of medium width otherwise — and completes when it is closed. |
+| `createState` | `State<TomItemShareDialog> createState()` | *(override)* |
 
 ## Global Functions and Constants
 
@@ -756,7 +936,8 @@ Private to their files and reachable only through the public types above; listed
 so the widget tree the keys hang on is identifiable.
 
 | Symbol | File | Role |
-| ------ | ---- | ---- |
+| --- | --- | --- |
+| `_TomItemShareDialogState` | `item_share_dialog.dart` | Loads the user's level and the access list, holds the picked subjects and the chosen level, and runs each share, change and revocation. |
 | `_Tom2FAFlowPanelState` | `two_factor_flow.dart` | Holds the busy flag and last error, and builds the three stops and their shared frame. |
 | `_TotpEnrolmentPanel` | `two_factor_totp_client.dart` | The QR-and-secret enrolment panel. |
 | `_TotpChallengePanel` | `two_factor_totp_client.dart` | The one-time-code challenge panel. |

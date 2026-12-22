@@ -101,6 +101,11 @@ the kernel API) and adds the Flutter-specific surface documented here.
 | `TomQrCodeView` | class | A QR code painted from the pure-Dart `qr` encoder, re-encoded only when its payload changes. |
 | `TomCodeScanner` | abstract class | The contract for reading codes with the device camera; the application implements it over the plugin it chooses. |
 | `TomFakeCodeScanner` | class | The scanner a test drives: it delivers the codes and failures the test tells it to. |
+| `TomItemShareDialog` | class | The share dialog: find users and groups, give them a level, see who has access, change or revoke it. |
+| `TomItemShareTexts` | class | The share dialog's texts: English defaults, or the `item_share.*` resources. |
+| `TomItemSharingClient` | abstract interface class | What the share dialog asks the item authorization service, as the signed-in user. |
+| `TomItemRef` | class | An item of the application; `key` is the resource key `TomItemType.keyFor` spells. |
+| `TomItemAccessEntry` | class | One subject's access to an item. |
 | `TomScannedCode` | class | One decoded code: payload, format, raw bytes, time read. |
 | `TomCodeFormat` | enum | The symbologies a scan can ask for — `qrCode`, `dataMatrix`, `aztec`, `pdf417`, `code128`, `code39`, `ean13`, `ean8`, `upcA`, `other`. |
 | `TomCodeScannerAvailability` | enum | Whether a scanner can read codes here, and if not, why. |
@@ -147,6 +152,11 @@ the kernel API) and adds the Flutter-specific surface documented here.
 | `TomFileClientConfigurationStore` | Configuration |
 | `TomFlutterPlatformUtils` | Runtime (internal — not exported) |
 | `TomIntProperty` | Resources |
+| `TomItemAccessEntry` | Security |
+| `TomItemRef` | Security |
+| `TomItemShareDialog` | Security |
+| `TomItemShareTexts` | Security |
+| `TomItemSharingClient` | Security |
 | `TomMemoryClientConfigurationStore` | Configuration |
 | `TomMemoryDevicePreferenceStore` | Preferences |
 | `TomOverridableBy` | Configuration |

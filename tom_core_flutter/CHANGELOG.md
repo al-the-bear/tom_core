@@ -1,3 +1,19 @@
+## 1.7.0
+
+### Added
+
+- **The item share dialog** (`security/item_share_dialog.dart`,
+  `security/item_sharing_client.dart`), moved here from Tom UAM's
+  `tom_uam_item_sharing` under the framework's names: `TomItemShareDialog`
+  (find users and groups, give them a level, see who has access, change or
+  revoke it; no level above the user's own; refusals shown, not thrown; full
+  screen on a narrow window), `TomItemShareTexts` (English defaults, or the
+  `item_share.*` resources through `fromResources()`), `TomItemSharingClient`
+  (the application's adapter over its item authorization service),
+  `TomItemRef` (its `key` is the resource key `TomItemType.keyFor` spells;
+  `of`, `fromKey`) and `TomItemAccessEntry`. With the example application
+  `example/security/item_sharing_example.dart` and its suite.
+
 ## 1.6.0
 
 ### Added

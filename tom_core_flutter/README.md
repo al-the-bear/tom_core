@@ -1,6 +1,6 @@
 # tom_core_flutter
 
-Published on pub.dev as [`tom_core_flutter` 1.6.0](https://pub.dev/packages/tom_core_flutter).
+Published on pub.dev as [`tom_core_flutter` 1.7.0](https://pub.dev/packages/tom_core_flutter).
 
 > **Attribution.** The Tom Framework is developed by Peter Nicolai Alexis Kyaw.
 > These packages are BSD-3-Clause licensed and published on pub.dev.
@@ -71,7 +71,7 @@ Add it from pub.dev:
 
 ```yaml
 dependencies:
-  tom_core_flutter: ^1.6.0
+  tom_core_flutter: ^1.7.0
 ```
 
 Then import the single barrel — it re-exports `tom_core_kernel` and
@@ -90,14 +90,14 @@ import 'package:tom_core_flutter/tom_core_flutter.dart';
 ### Resources (`resources`)
 
 | Type | What it is |
-| ---- | ---------- |
+| --- | --- |
 | `TomProperty<T>` | Typed accessor over the kernel resource/config tree, with `.withDefault` fallback |
 | `TomStringProperty` / `TomIntProperty` / `TomDoubleProperty` / `TomBoolProperty` | Concrete typed property variants |
 
 ### Client configuration (`configuration`)
 
 | Type | What it is |
-| ---- | ---------- |
+| --- | --- |
 | `TomBaseClientConfiguration` | Base class for a client app's **machine-scoped** settings holder — declare, load, observe, persist |
 | `TomSetting<T>` | One observable setting: a `TomObject<T>` plus its dotted key and its baseline |
 | `TomClientConfigurationStore` | Two-method interface (`read` / `update`) for where overrides are persisted |
@@ -111,7 +111,7 @@ app update still reaches installs that never touched that key. See
 ### Preferences (`preferences`)
 
 | Type | What it is |
-| ---- | ---------- |
+| --- | --- |
 | `TomDevicePreferences` | The typed API for this **device's** preferences — resolved as a bean, never constructed at the call site |
 | `TomStoredDevicePreferences` | The shipped implementation: the typed API over a store, holding the single encode/decode decision |
 | `TomDevicePreferenceStore` | Two-method (`read` / `write`) backend interface — the only platform-specific part |
@@ -135,13 +135,13 @@ and the server are two readings of one contract. See
 ### Runtime (`runtime`)
 
 | Type | What it is |
-| ---- | ---------- |
+| --- | --- |
 | `clientPlatformUtils` | Returns the platform-appropriate `TomPlatformUtils` (Flutter/web/IO/neutral), selected at compile time |
 
 ### Security (`security`)
 
 | Type | What it is |
-| ---- | ---------- |
+| --- | --- |
 | `Tom2FAFlowPanel` | Renders whichever stop of a second-factor login the controller reports — chooser, enrolment or challenge |
 | `Tom2FAFlowController` | The seam an application implements over its own auth client: five moves, two pieces of read-only state |
 | `Tom2FAClientMechanism` | One mechanism's client-side rendering, paired with its server adaptor by mechanism key alone |
@@ -159,7 +159,7 @@ and the server are two readings of one contract. See
 ### Little things (`little_things`)
 
 | Type | What it is |
-| ---- | ---------- |
+| --- | --- |
 | `TomClientException` | Client-side exception extending the kernel `TomException` |
 | `TomClientUIException` | UI-surfaced client exception (extends `TomClientException`) |
 
@@ -185,7 +185,7 @@ the barrel pulls in `flutter/material` (and thus `dart:ui`), run them under the
 Flutter toolchain (`flutter test` / a Flutter entry point).
 
 | Example | Demonstrates |
-| ------- | ------------ |
+| --- | --- |
 | [`example/resources/`](example/resources/resources_example.dart) | Resolving typed config via `TomProperty` subclasses and `.withDefault`, and both construction-time failures — an unconfigured obligatory key and a value of the wrong type |
 | [`example/configuration/`](example/configuration/configuration_example.dart) | Declaring a client settings holder, loading overrides, observing, and persisting only what changed |
 | [`example/preferences/`](example/preferences/preferences_example.dart) | Registering a device store once, typed reads/writes, persistence across a restart, reading and writing the account store over a real socket, and the device-over-server precedence |
@@ -263,7 +263,7 @@ TomPlatformUtils.setCurrentPlatform(clientPlatformUtils);
 
 ## Architecture
 
-```
+```text
         Flutter app
              │
    import 'package:tom_core_flutter/tom_core_flutter.dart'
@@ -280,7 +280,7 @@ TomPlatformUtils.setCurrentPlatform(clientPlatformUtils);
 ```
 
 | Type | Responsibility |
-| ---- | -------------- |
+| --- | --- |
 | `TomProperty<T>` | Typed accessor over the kernel resource tree |
 | `TomBaseClientConfiguration` | Owns the machine-scoped settings of one install |
 | `TomSetting<T>` | One observable, persistable setting |
@@ -292,7 +292,7 @@ TomPlatformUtils.setCurrentPlatform(clientPlatformUtils);
 
 ## Ecosystem
 
-```
+```text
 tom_basics · tom_crypto · tom_reflection
                  │
           tom_core_kernel
@@ -327,7 +327,7 @@ toolkit lives in [`tom_flutter_ui`](../tom_flutter_ui/README.md). See the
 
 ## Status
 
-- **Version:** 1.6.0
+- **Version:** 1.7.0
 - **Tests:** a module suite per module, each of which also runs the example
   it documents, plus three guards over what the package says about itself: one
   over the markdown — its links, its anchors, its tables of contents and the

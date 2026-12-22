@@ -20,6 +20,11 @@ over its own camera plugin to read QR codes and barcodes.
 - [Text Resources](#text-resources)
 - [The QR View](#the-qr-view)
 - [The Code Scanner](#the-code-scanner)
+- [The Item Share Dialog](#the-item-share-dialog)
+  - [The client the dialog calls](#the-client-the-dialog-calls)
+  - [What the dialog shows and offers](#what-the-dialog-shows-and-offers)
+  - [Texts](#texts)
+  - [The example](#the-example)
 - [Dependencies](#dependencies)
 
 ---
@@ -27,7 +32,7 @@ over its own camera plugin to read QR codes and barcodes.
 ## Overview
 
 | Type | Kind | Purpose |
-| ---- | ---- | ------- |
+| --- | --- | --- |
 | `Tom2FAFlowPanel` | class | Renders whichever stop of the second-factor login the controller reports |
 | `Tom2FAFlowController` | abstract class | The seam an application implements over its own auth client — five moves, two pieces of state |
 | `Tom2FAClientMechanism` | abstract class | One mechanism's client-side rendering, registered under its mechanism key |
@@ -45,6 +50,11 @@ over its own camera plugin to read QR codes and barcodes.
 | `TomCodeFormat` | enum | The symbologies a scan can ask for |
 | `TomCodeScannerAvailability` | enum | Whether a scanner can read codes here, and if not, why |
 | `TomCodeScannerException` | class | Why a scan could not start, keyed `code_scanner.*` |
+| `TomItemShareDialog` | class | The share dialog every Tom application embeds: find users and groups, give them a level, see who has access, change or revoke it |
+| `TomItemShareTexts` | class | The dialog's texts: English defaults, or the `item_share.*` resources |
+| `TomItemSharingClient` | abstract interface class | What the dialog asks the item authorization service, as the signed-in user |
+| `TomItemRef` | class | An item of the application, its type and id; `key` is the resource key `TomItemType.keyFor` spells |
+| `TomItemAccessEntry` | class | One subject's access to an item: the subject, the level, when it ends |
 
 **Two client mechanisms ship: TOTP everywhere, and passkeys where the target
 has a platform authenticator** — on the web, through the browser. The server
@@ -85,7 +95,7 @@ common case needs no set-up.
 stops, in a fixed precedence:
 
 | Stop | Rendered when | What it shows |
-| ---- | ------------- | ------------- |
+| --- | --- | --- |
 | **Challenge** | `pendingChallenge != null` | The chosen mechanism's challenge panel, plus the attempt budget |
 | **Enrolment** | an enrolment is pending *and* carries an offer | The chosen mechanism's enrolment panel, plus the budget when one applies |
 | **Chooser** | an enrolment is pending with no offer yet | One tile per mechanism the server offered *and* this build can render |
@@ -224,7 +234,7 @@ values rather than positional parameter lists, so adding a field later does not
 break every mechanism that ever shipped.
 
 | Field | Enrolment | Challenge | Meaning |
-| ----- | :-------: | :-------: | ------- |
+| --- | :---: | :---: | --- |
 | `type` | ✓ | ✓ | The mechanism key, so one class can serve several related mechanisms |
 | `clientData` | ✓ | ✓ | The mechanism's own opaque payload |
 | `onSubmit` | ✓ | ✓ | Called with whatever the user typed |
@@ -278,7 +288,7 @@ parameters buys: a field added later breaks no mechanism that ever shipped.
 Two shapes for the general case were considered and declined:
 
 | Declined | Why |
-| -------- | --- |
+| --- | --- |
 | An untyped `applicationData` map on both contexts | One change would cover every future case, at the cost of a bag whose contents no reader can discover from the type. There is already one opaque map on this path — the server's `clientData` — and a second, with different provenance, is how the two come to be confused about which end owns what |
 | Routing it through the server | Putting an application's presentation data in `clientData` means putting it on the wire, and through an adaptor whose job is the factor rather than the UI |
 
@@ -301,10 +311,8 @@ annotating a class does something. Three assertions hold that: one insertion sit
 reflection anywhere in the module's sources, and no generated mirrors for it
 under the `generate_for` roots of `buildkit.yaml`, which is what a scan would need.
 
-
-
 | Member | Purpose |
-| ------ | ------- |
+| --- | --- |
 | `register(mechanism)` | Registers under the mechanism's `type`, replacing any previous entry |
 | `find(type)` | The registered mechanism, or `null` |
 | `has(type)` | Whether one is registered |
@@ -346,7 +354,7 @@ a flow is on screen takes effect on the next frame. Whether the user notices
 depends on what the replacement renders:
 
 | The replacement renders | What happens |
-| ----------------------- | ------------ |
+| --- | --- |
 | a **different** panel widget | it takes the screen over, and the state of the one it replaced — including the controller holding whatever was typed — goes with it |
 | the **same** panel widget | nothing is lost: the element is reused and the typing survives |
 
@@ -372,7 +380,7 @@ The flow checks now, at the two stops where a deadline exists, and renders a lin
 above the panel:
 
 | Stop | Key | Widget key |
-| ---- | --- | ---------- |
+| --- | --- | --- |
 | Enrolment (a mechanism chosen, its offer half-built) | `two_factor.error.enrolmentExpired` | `tom-2fa-enrolment-expired` |
 | Challenge | `two_factor.error.challengeExpired` | `tom-2fa-challenge-expired` |
 
@@ -413,7 +421,7 @@ Two client mechanisms, both installed by the flow so an application gets them
 without wiring:
 
 | Mechanism | Registered | Pairs with |
-| --------- | ---------- | ---------- |
+| --- | --- | --- |
 | `TomTotp2FAClientMechanism` | always | `TomTotp2FAService` |
 | `TomWebAuthn2FAClientMechanism` | where `TomWebAuthnPlatform.instance.isAvailable` — on the web, in a browser with `navigator.credentials` | `TomWebAuthn2FAService` |
 
@@ -467,7 +475,7 @@ The server's TOTP service writes four `clientData` keys, and
 `TomTotp2FAClientMechanism` reads all four:
 
 | `clientData` key | Constant | Written on | Meaning |
-| ---------------- | -------- | ---------- | ------- |
+| --- | --- | --- | --- |
 | `otpauthUri` | `uriKey` | enrolment | The `otpauth://` URI, rendered as the QR code |
 | `secret` | `secretKey` | enrolment | The base32 secret, shown grouped for manual entry |
 | `digits` | `digitsKey` | both | The code width the field is sized and validated to |
@@ -480,7 +488,7 @@ rather than a field with a sensible default.
 Four helpers are public and static:
 
 | Helper | Purpose |
-| ------ | ------- |
+| --- | --- |
 | `digitsOf(clientData)` | The declared code width, or the RFC's six. Accepts an `int` or a numeric `String`, since servers that JSON-encode numbers as strings are a real thing. |
 | `periodOf(clientData)` | The declared time step as a `Duration`, or the RFC's thirty seconds. Same defence. |
 | `secondsRemainingIn(period)` | Whole seconds left in the step containing now — the countdown's value. |
@@ -585,7 +593,7 @@ follow, so a mechanism's catalog entry and its panel's text sit together in the
 bundle.
 
 | Constant | Key | Shown |
-| -------- | --- | ----- |
+| --- | --- | --- |
 | `chooseTitle` | `two_factor.choose.title` | Title while choosing |
 | `chooseIntro` | `two_factor.choose.intro` | Above the mechanism list |
 | `enrolTitle` | `two_factor.enrol.title` | Title while confirming an enrolment |
@@ -635,7 +643,7 @@ colours, sizing conventions and dependency surface for that one use, while the
 pure-Dart `qr` encoder plus a small `CustomPainter` brings none of it.
 
 | Parameter | Default | Purpose |
-| --------- | ------- | ------- |
+| --- | --- | --- |
 | `data` | required | The payload to encode |
 | `size` | `200` | Edge length in logical pixels |
 | `padding` | `8` | The quiet zone — a scanning requirement, not a styling preference |
@@ -674,7 +682,7 @@ The widget never throws on its payload. Two values render an empty square of the
 requested size instead of a code:
 
 | `data` | Why it renders blank |
-| ------ | -------------------- |
+| --- | --- |
 | empty | The honest rendering of "there is nothing to scan yet", rather than a valid-but-meaningless code |
 | longer than 2331 bytes | Past the capacity of the largest code at the correction level used here |
 
@@ -710,7 +718,7 @@ that drives one — is written against the contract. In a test it runs on
 ### The contract
 
 | Member | Signature | What it does |
-| ------ | --------- | ------------ |
+| --- | --- | --- |
 | `availability` | `Future<TomCodeScannerAvailability> availability()` | Whether scanning can work here now |
 | `scan` | `Stream<TomScannedCode> scan({Set<TomCodeFormat> formats = const {}})` | The codes the camera reads, as it reads them; every format the adapter supports when `formats` is empty |
 | `preview` | `Widget preview(BuildContext context)` | The camera preview of the running scan, placed by the screen |
@@ -774,7 +782,7 @@ final code = await TomCodeScanner.resolve()!.scanOnce(
 the user presses it:
 
 | Value | Meaning | A screen typically |
-| ----- | ------- | ------------------ |
+| --- | --- | --- |
 | `available` | The camera can be used | Offers the scan |
 | `permissionNotRequested` | The user has not been asked yet; scanning will ask | Offers the scan |
 | `permissionDenied` | The user refused the camera; the platform's settings are the way back | Says where to allow it |
@@ -793,7 +801,7 @@ scanned yet" when the truth is "nothing can be scanned", and a screen could
 not tell the two apart. The exception's `key` names the cause:
 
 | Key | Raised when |
-| --- | ----------- |
+| --- | --- |
 | `code_scanner.permission_denied` | The user refused the camera |
 | `code_scanner.no_camera` | The device has no camera |
 | `code_scanner.unsupported` | The platform or the adapter cannot scan |
@@ -810,7 +818,7 @@ error.
 hand:
 
 | Member | What it does |
-| ------ | ------------ |
+| --- | --- |
 | `emit(payload, {format})` | Delivers a code to the running scan; answers whether a scan was running. A code of a format the scan did not ask for is not delivered, as a real decoder would not report it |
 | `fail(cause)` | Makes the next scan end with a `code_scanner.<cause>` error |
 | `availabilityValue` | What `availability()` answers; `available` unless set |
@@ -868,15 +876,97 @@ through the contract, and a widget test that drives that screen through
 `TomFakeCodeScanner`. Moving to another plugin means rewriting the adapter and
 nothing else.
 
+## The Item Share Dialog
+
+An application whose items its users share — documents, boards, folders —
+embeds one dialog for it, the same in every Tom application:
+`TomItemShareDialog`. The user finds users and groups, gives them a level of
+the item's type, sees who has access, and changes or revokes it. What may be
+shared with whom, and at which level, is the item authorization service's to
+decide; the dialog asks it through `TomItemSharingClient` and shows its answer.
+
+```dart
+await TomItemShareDialog.show(
+  context,
+  client: sharing, // the application's TomItemSharingClient
+  item: TomItemRef.of(documentType, 'plan'),
+  itemName: 'Quarterly plan',
+  levels: documentType.levels,
+  levelLabels: const {'view': 'Can view', 'edit': 'Can edit'},
+  itemLink: (item) => Uri.parse('https://docs.example/${item.type}/${item.id}'),
+);
+```
+
+`show` takes the full screen (a bottom sheet) on a window narrower than
+`TomItemShareDialog.narrowWidth` (600) and a dialog of medium width otherwise;
+the widget itself can be placed in a screen of the application's own.
+
+### The client the dialog calls
+
+`TomItemSharingClient` is an interface, so the dialog and an application's own
+sharing screen talk to the service the same way and a test talks to a fake:
+`ownLevel` (the level the signed-in user holds, or `null`), `searchSubjects`
+(users and groups the user may share with whose name starts with the query, at
+most 20), `accessTo`, `share` (with the link the subject's notification
+carries), `changeLevel` and `revoke`. Every call is the signed-in user's act,
+made with the user's token; the implementation that speaks the service's item
+interface owns the token source, and the subject rules — never a level above
+the user's own, never a subject outside the tenant or the scope the tenant
+allows — are the service's, behind the interface. The adapter over a concrete
+service belongs to the application.
+
+`TomItemRef` names the item as the kernel's item permissions do:
+`TomItemRef.of(type, id).key` is `type.keyFor(id)`, `<type>:<id>`, and
+`TomItemRef.fromKey` reads one back (the id is everything after the first `:`;
+a key without a type or an id is a `FormatException`). `TomItemAccessEntry` is
+one subject's access: the authorization's `id`, the `subject` (tom_flutter_ui's
+`TomPrincipalCandidate`, a user or a group), the `level` and an optional
+`validTo`.
+
+### What the dialog shows and offers
+
+- **No level above the user's own.** `levels` are the item type's levels,
+  weakest first; the dialog offers those up to `ownLevel`, and a user who holds
+  none is told so instead of being shown the picker.
+- **A holder above the user's level** is shown, as text, and can be neither
+  changed nor removed.
+- **Subjects** are picked with tom_flutter_ui's `TomPrincipalPicker`, which asks
+  `searchSubjects` as the user types; several may be shared with at once.
+- **A refusal is shown, not thrown.** A share, change or revocation the service
+  refuses shows `TomItemShareTexts.actionFailed`, and the access list is read
+  again; an access list that cannot be read offers a retry.
+- **A screen reader** hears the title, `Share <item>`, as the route's name.
+
+### Texts
+
+Every text has an English default in `TomItemShareTexts`; an application passes
+its own, or `TomItemShareTexts.fromResources()`, which reads the `item_share.*`
+keys of the installed `TomTextResourceProvider` — `title`, `levelLabel`,
+`share`, `close`, `whoHasAccess`, `nobodyYet`, `remove`, `cannotShare`,
+`loadFailed`, `actionFailed`, `retry` — and falls back to the default for each
+key the bundle lacks. `{item}` in the title and `{subject}` in the revoke
+tooltip are replaced with the item's and the subject's names, in a resource
+text as in a default.
+
+### The example
+
+`example/security/item_sharing_example.dart` is a small application, Alice's
+documents, over an in-memory client (`InMemoryItemSharing`) that refuses a
+level above the user's own as the service does. Its `run()` shares a document
+with a user and with a group through the client; `test/item_share_dialog_test.dart`
+calls it, drives the same sharing through the dialog, and holds the dialog's
+behaviour above. `flutter run -t example/security/item_sharing_example.dart`
+shows the application.
+
 ## Dependencies
 
 | Dependency | Kind | Imported by | For |
-| ---------- | ---- | ----------- | --- |
-| `dart:async` | dart | `code_scanner.dart`, `two_factor_totp_client.dart` | the one-second `Timer` behind the challenge panel's countdown; the scan stream's controller, subscription, completer and timeout `Timer` |
+| --- | --- | --- | --- |
+| `dart:async` | dart | `code_scanner.dart`, `item_share_dialog.dart`, `two_factor_totp_client.dart` | the one-second `Timer` behind the challenge panel's countdown; the scan stream's controller, subscription, completer and timeout `Timer`; `unawaited` for the share dialog's loads |
 | `dart:js_interop` | dart | `webauthn_platform_web.dart` | the browser's `navigator.credentials`, on the web only — selected by a conditional import |
 | `dart:js_interop_unsafe` | dart | `webauthn_platform_web.dart` | `setProperty` / `getProperty`, to set WebAuthn's binary fields as typed arrays |
 | `dart:typed_data` | dart | `webauthn_platform_web.dart` | `Uint8List`, converted to and from the browser's array buffers |
-| `flutter` | package | `code_scanner.dart`, `qr_code_view.dart`, `two_factor_client.dart`, `two_factor_flow.dart`, `two_factor_totp_client.dart`, `two_factor_webauthn_client.dart` | `material` for the flow frame and the TOTP panels, which style their countdown and footnote lines from the ambient theme; `widgets` for the rest; `services` for the digits-only input formatter |
+| `flutter` | package | 8 of 12 files | `material` for the flow frame and the TOTP panels, which style their countdown and footnote lines from the ambient theme; `widgets` for the rest; `services` for the digits-only input formatter; `foundation`'s `@immutable` on the sharing types; `material` for the share dialog |
 | `qr` | package | `qr_code_view.dart` | the pure-Dart QR encoder `TomQrCodeView` paints |
-| `tom_core_kernel` | package | 8 of 10 files | the wire types the controller surfaces (`Tom2FAPendingEnrolment`, `Tom2FAChallenge`, `Tom2FAMethodDescriptor` and its resource-key convention), `TomTextResourceProvider` for text lookup, `TomTotp` for the default code width, and the passkey wire types (`TomWebAuthnCreationOptions`, `TomWebAuthnRequestOptions`, the two responses, `TomBase64Url`), and `TomBean` and `TomException` for the code scanner's installation and its errors |
-| `tom_flutter_ui` | package | `two_factor_flow.dart`, `two_factor_totp_client.dart`, `two_factor_webauthn_client.dart` | `TomText`, `TomListTile`, `TomTextButton`, `TomSelectableText`, `TomTextField` and `TomFilledButton` — plus `TomUIIcons`, which resolves the chooser's icon names to drawable icons |
+| `tom_core_kernel` | package | 10 of 12 files | the wire types the controller surfaces (`Tom2FAPendingEnrolment`, `Tom2FAChallenge`, `Tom2FAMethodDescriptor` and its resource-key convention), `TomTextResourceProvider` for text lookup, `TomTotp` for the default code width, and the passkey wire types (`TomWebAuthnCreationOptions`, `TomWebAuthnRequestOptions`, the two responses, `TomBase64Url`), and `TomBean` and `TomException` for the code scanner's installation and its errors; `TomItemType` (an item's resource key) and `TomTextResourceProvider` for the share dialog's texts |
+| `tom_flutter_ui` | package | `item_share_dialog.dart`, `item_sharing_client.dart`, `two_factor_flow.dart`, `two_factor_totp_client.dart`, `two_factor_webauthn_client.dart` | `TomText`, `TomListTile`, `TomTextButton`, `TomSelectableText`, `TomTextField` and `TomFilledButton` — plus `TomUIIcons`, which resolves the chooser's icon names to drawable icons; `TomPrincipalPicker`, `TomPrincipalCandidate` and `TomPrincipalKind` for the share dialog's subjects |

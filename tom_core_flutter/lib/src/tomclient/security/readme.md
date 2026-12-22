@@ -7,7 +7,8 @@ The client half of the framework's second-factor design: a ready-made
 enrol-and-challenge flow, a seam onto the application's own auth client, a
 registry of pluggable per-mechanism panels, and the shipped TOTP mechanism. It
 also holds the code-scanner contract an application implements over its own
-camera plugin.
+camera plugin, and the item share dialog every Tom application embeds to share
+its items with users and groups.
 
 Everything about a second-factor login that is the same whichever mechanism is
 in play — the chooser, the frame, the attempt counter, the error line, the skip
@@ -19,7 +20,7 @@ whose auth client already handles refresh.
 ## Key types
 
 | Type | Responsibility |
-| ---- | -------------- |
+| --- | --- |
 | `Tom2FAFlowPanel` | Renders whichever stop the login is at — chooser, enrolment or challenge — reading the position from the controller each build. Registers the built-in mechanisms on first build. |
 | `Tom2FAFlowController` | The seam the application implements over its own auth client: five moves (choose, confirm, skip, answer, cancel) and two pieces of read-only state. |
 | `Tom2FAClientMechanism` | One mechanism's client-side rendering, paired with its server adaptor by `type` alone. |
@@ -35,6 +36,10 @@ whose auth client already handles refresh.
 | `TomCodeScannerAvailability` | Whether a scanner can read codes here: `available`, `permissionNotRequested`, `permissionDenied`, `noCamera`, `unsupported`. |
 | `TomCodeScannerException` | Why a scan could not start: `code_scanner.permission_denied`, `code_scanner.no_camera`, `code_scanner.unsupported`, `code_scanner.failed`, `code_scanner.disposed`. |
 | `TomFakeCodeScanner` | The test double: `emit` delivers a code to the running scan, `fail` makes the next scan end with an error, `listening` says whether "the camera is on". Its preview is keyed `tom-fake-code-scanner-preview`. |
+| `TomItemShareDialog` | The share dialog: find users and groups (tom_flutter_ui's `TomPrincipalPicker`), give them a level of the item's type, see who has access, change or revoke it. Offers no level above the user's own, shows a refusal rather than throwing, and takes the full screen on a narrow window (`show`). |
+| `TomItemShareTexts` | The dialog's texts, English by default; `fromResources()` reads the `item_share.*` keys of the installed text resources. |
+| `TomItemSharingClient` | What the dialog asks the item authorization service as the signed-in user — `ownLevel`, `searchSubjects`, `accessTo`, `share`, `changeLevel`, `revoke`. The application implements it over its service; the subject rules are the service's. |
+| `TomItemRef` · `TomItemAccessEntry` | The item shared — `key` is the resource key `TomItemType.keyFor` spells — and one subject's access to it. |
 
 ## Quick start
 
@@ -98,6 +103,23 @@ walks the contract on the test double, and `test/code_scanner_test.dart` runs
 it. `tom_core_samples/core_flutter_code_scanner_sample` holds a complete
 adapter over the `mobile_scanner` plugin. See `doc/security.md` for the
 lifecycle, availability, the error keys and how to write an adapter.
+
+Sharing an item opens the dialog over the application's client:
+
+```dart
+await TomItemShareDialog.show(
+  context,
+  client: sharing,
+  item: TomItemRef.of(documentType, 'plan'),
+  itemName: 'Quarterly plan',
+  levels: documentType.levels,
+);
+```
+
+[`example/security/item_sharing_example.dart`](../../../../example/security/item_sharing_example.dart)
+is a small application over an in-memory client, and
+`test/item_share_dialog_test.dart` runs it and holds the dialog's behaviour.
+See `doc/security.md`, *The Item Share Dialog*.
 
 ## How a mechanism becomes renderable
 
