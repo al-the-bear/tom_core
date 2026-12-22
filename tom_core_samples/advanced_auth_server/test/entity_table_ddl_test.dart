@@ -1,10 +1,10 @@
 /// The drift guard over this server's copies of framework entity-table DDL.
 ///
-/// Four framework tables are created by migrations in this repository whose
+/// Five framework tables are created by migrations in this repository whose
 /// headers say the DDL is the owning entity's `createTableSql` "reused
 /// verbatim": `tom_resource_grant`, `tom_principal_resource_grant` and
 /// `tom_principal_delegation` in `[001]`, `tom_user_two_factor_enrolment` in
-/// `[007]`. tom_core_server pins its own reference migrations against those
+/// `[007]`, `tom_session` in `[011]`. tom_core_server pins its own reference migrations against those
 /// constants, but a copy in a consuming package is outside that test's reach,
 /// and nothing in the language relates a `.sql` file to a Dart string. A drift
 /// would surface only when a live migration met a real database. This suite
@@ -54,6 +54,11 @@ final List<_EntityPin> _entityPins = [
     migration: '[007]-auth_two_factor_enrolments.sql',
     table: 'tom_user_two_factor_enrolment',
     ddl: TomUserTwoFactorEnrolment.createTableSql,
+  ),
+  (
+    migration: '[011]-auth_sessions.sql',
+    table: 'tom_session',
+    ddl: TomSessionRow.createTableSql,
   ),
 ];
 

@@ -216,12 +216,16 @@ class LoginRequest {
   /// The `org` member.
   String org;
 
+  /// The `staySignedIn` member.
+  bool staySignedIn;
+
   /// A `LoginRequest` with the given members.
   LoginRequest({
     required this.username,
     required this.password,
     required this.app,
     required this.org,
+    required this.staySignedIn,
   });
 
   /// Decodes a `LoginRequest` from its JSON object.
@@ -230,6 +234,7 @@ class LoginRequest {
     password: json['password'] as String,
     app: json['app'] as String,
     org: json['org'] as String,
+    staySignedIn: json['staySignedIn'] as bool,
   );
 
   /// This value as its JSON object.
@@ -238,6 +243,7 @@ class LoginRequest {
     'password': password,
     'app': app,
     'org': org,
+    'staySignedIn': staySignedIn,
   };
 }
 
@@ -270,6 +276,9 @@ class LoginResult {
   /// The `twoFactorEnrolmentSkippable` member.
   bool twoFactorEnrolmentSkippable;
 
+  /// The `refreshToken` member.
+  String refreshToken;
+
   /// A `LoginResult` with the given members.
   LoginResult({
     required this.user,
@@ -281,6 +290,7 @@ class LoginResult {
     required this.requires2FAEnrolment,
     required this.availableTwoFactorMethods,
     required this.twoFactorEnrolmentSkippable,
+    required this.refreshToken,
   });
 
   /// Decodes a `LoginResult` from its JSON object.
@@ -297,6 +307,7 @@ class LoginResult {
         Tom2FAMethodDescriptor.fromJson(e as Map<String, Object?>),
     ],
     twoFactorEnrolmentSkippable: json['twoFactorEnrolmentSkippable'] as bool,
+    refreshToken: json['refreshToken'] as String,
   );
 
   /// This value as its JSON object.
@@ -312,7 +323,24 @@ class LoginResult {
       for (final e in availableTwoFactorMethods) e.toJson(),
     ],
     'twoFactorEnrolmentSkippable': twoFactorEnrolmentSkippable,
+    'refreshToken': refreshToken,
   };
+}
+
+/// The `RefreshRequest` schema.
+class RefreshRequest {
+  /// The `refreshToken` member.
+  String refreshToken;
+
+  /// A `RefreshRequest` with the given members.
+  RefreshRequest({required this.refreshToken});
+
+  /// Decodes a `RefreshRequest` from its JSON object.
+  factory RefreshRequest.fromJson(Map<String, Object?> json) =>
+      RefreshRequest(refreshToken: json['refreshToken'] as String);
+
+  /// This value as its JSON object.
+  Map<String, Object?> toJson() => {'refreshToken': refreshToken};
 }
 
 /// The `ResourceBundleDto` schema.
@@ -429,6 +457,9 @@ class TomAuthenticationResult {
   /// The `authorizationToken` member.
   String authorizationToken;
 
+  /// The `refreshToken` member.
+  String refreshToken;
+
   /// The `requires2FA` member.
   bool requires2FA;
 
@@ -450,6 +481,7 @@ class TomAuthenticationResult {
     required this.loginFailure,
     required this.authenticationToken,
     required this.authorizationToken,
+    required this.refreshToken,
     required this.requires2FA,
     required this.twoFactorType,
     required this.requires2FAEnrolment,
@@ -464,6 +496,7 @@ class TomAuthenticationResult {
         loginFailure: json['loginFailure'] as String,
         authenticationToken: json['authenticationToken'] as String,
         authorizationToken: json['authorizationToken'] as String,
+        refreshToken: json['refreshToken'] as String,
         requires2FA: json['requires2FA'] as bool,
         twoFactorType: json['twoFactorType'] as String,
         requires2FAEnrolment: json['requires2FAEnrolment'] as bool,
@@ -481,6 +514,7 @@ class TomAuthenticationResult {
     'loginFailure': loginFailure,
     'authenticationToken': authenticationToken,
     'authorizationToken': authorizationToken,
+    'refreshToken': refreshToken,
     'requires2FA': requires2FA,
     'twoFactorType': twoFactorType,
     'requires2FAEnrolment': requires2FAEnrolment,
@@ -1339,8 +1373,14 @@ class AuthApi {
   }
 
   /// `POST /auth/refresh`
-  Future<LoginResult> authRefresh() async {
-    final response = await _send('POST', '/auth/refresh', authenticated: true);
+  Future<LoginResult> authRefresh({required RefreshRequest body}) async {
+    final response = await _send(
+      'POST',
+      '/auth/refresh',
+      body: jsonEncode(body.toJson()),
+      contentType: 'application/json',
+      authenticated: false,
+    );
     final Object? decoded = jsonDecode(utf8.decode(response.bodyBytes));
     return LoginResult.fromJson(decoded as Map<String, Object?>);
   }

@@ -157,7 +157,7 @@ response. `TomCors.configure` sets `current` from the `cors` configuration key
 
 ## Class Hierarchy
 
-```
+```text
 TomErrorHandler  (abstract)
     └── TomStatusMappingErrorHandler  (abstract)
             └── TomDefaultErrorHandler
@@ -237,7 +237,7 @@ const TomErrorHandler()
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `handleInvocationError` | `Response handleInvocationError(Object error, StackTrace stacktrace, Request r)` | Builds the response for an error thrown by the service method (delegates to `handleErrorDefault`). |
 | `handleConversionError` | `Response handleConversionError(Object error, StackTrace stacktrace, Request r, Object? result)` | Builds the response for an error thrown while converting `result` into the body (delegates to `handleErrorDefault`). |
 | `handleUnknownResultTypeError` | `Response handleUnknownResultTypeError(Object error, StackTrace stacktrace, Request r, Object? result)` | Builds the response when rendering the result is refused with `reflector.type.not_annotated` — a result type, or a type nested in it, without `@tomReflector` (delegates to `handleErrorDefault`). Called by the pipeline; any other rendering failure goes to `handleConversionError`. |
@@ -267,14 +267,14 @@ const TomStatusMappingErrorHandler()
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `statusByErrorKey` | `Map<String, int>` | *(getter)* The status each error key answers with; every other key is a `500`. Keyed by the error key rather than by exception type, because the key is what crosses the wire and what a client branches on. Empty by default. |
 
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
-| `statusFor` | `int statusFor(Object error)` | The status `error` answers with: `statusByErrorKey`'s entry for a `TomException`'s key, else `500`. Overridable for a rule a map cannot express — a whole key family, say — calling `super.statusFor(error)` for the rest. |
+| --- | --- | --- |
+| `statusFor` | `int statusFor(Object error)` | The status `error` answers with: `statusByErrorKey`'s entry for a `TomException`'s key, else the `httpStatus` a `TomServerException` declares itself (the step-up demand's `403`), else `500`. Overridable for a rule a map cannot express — a whole key family, say — calling `super.statusFor(error)` for the rest. |
 | `handleErrorDefault` | `Response handleErrorDefault(Object error, StackTrace stacktrace, Request r, Object? result)` | *(override)* `tomErrorResponse(error, status: statusFor(error), request: r)` — the envelope, or the problem document the request asks for, at `statusFor(error)`. |
 
 ### TomDefaultErrorHandler
@@ -317,7 +317,7 @@ const TomService({int? version, bool problemJson = false})
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `version` | `int?` | The major version the service's inline endpoints are served under, as a `/v<version>` path segment; `null` for none. 1 or higher. |
 | `problemJson` | `bool` | Whether the errors of the service's endpoints are always problem documents. |
 
@@ -346,7 +346,7 @@ const TomApiImplementation({
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `apiId` | `String` | The id of the API (in the remote-API registry) this class implements. |
 | `errorHandler` | `TomErrorHandler?` | API-wide error handler used by endpoints that don't declare their own. |
 | `logRequestsDefault` | `bool` | Whether requests to this API's endpoints are logged unless overridden. |
@@ -363,7 +363,7 @@ concrete `TomEndpoint` the pipeline routes. Implemented by `TomEndpoint` itself
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `convertToTomEndpoint` | `TomEndpoint<requestType, resultType> convertToTomEndpoint([TomApiImplementation? apiImplementation])` | Resolves this annotation to the concrete `TomEndpoint` to route, inheriting API-wide defaults from `apiImplementation`. |
 
 ### TomApiEndpointImplementation&lt;requestType, resultType&gt;
@@ -392,7 +392,7 @@ const TomApiEndpointImplementation({
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `apiId` | `String` | The id of the API this endpoint belongs to. |
 | `endpointId` | `String` | The id of the endpoint within the API. |
 | `errorHandler` | `TomErrorHandler?` | Implementation-side error handler override. |
@@ -404,7 +404,7 @@ const TomApiEndpointImplementation({
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `convertToTomEndpoint` | `TomEndpoint<requestType, resultType> convertToTomEndpoint([TomApiImplementation? apiImplementation])` | *(override)* Reads the registry entry and merges it with this annotation's overrides and the API-wide defaults into a `TomEndpoint` mounted at the entry's `TomApiEndpoint.path` — the API's `/v<version>` segment when it is versioned, its `uri`, then the endpoint's. The entry's `responseHeaders` become `TomEndpoint.headers`; its `requestHeaders` are a client-side instruction and are not read here. |
 
 ### TomEndpoint&lt;requestType, resultType&gt;
@@ -442,7 +442,7 @@ const TomEndpoint({
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `methods` | `List<TomHttpMethod>` | The HTTP methods this endpoint answers (defaults to `GET`). |
 | `formFields` | `List<String>` | Allow-list of text form fields folded into the request DTO from a form body; empty means "every field that arrives". |
 | `uri` | `String` | The route path the endpoint is mounted at. |
@@ -460,7 +460,7 @@ const TomEndpoint({
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `convertToTomEndpoint` | `TomEndpoint<requestType, resultType> convertToTomEndpoint([TomApiImplementation? apiImplementation])` | *(override)* Returns `this`. |
 | `withUri` | `TomEndpoint<requestType, resultType> withUri(String uri)` | This endpoint mounted at `uri` instead, every other field kept — how a versioned `@TomService` places an inline endpoint under its `/v<version>` segment. |
 | `toString` | `String toString()` | *(override)* Compact description of the endpoint's route/mime/handler fields. |
@@ -484,7 +484,7 @@ const TomComponentReference({
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `componentName` | `String?` | The registered bean name to resolve the implementation from. |
 | `referencedType` | `Type?` | The registered bean type to resolve the implementation from. |
 
@@ -506,7 +506,7 @@ const TomTransactional({
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `isTransactional` | `bool` | Whether the method should be wrapped in a transaction at all. |
 | `isReadOnly` | `bool` | Whether the transaction is read-only. |
 
@@ -573,7 +573,7 @@ TomEndpointHandler({
 #### Static Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `isBindablePrimitive` | `static bool isBindablePrimitive(Type type)` | Whether `type` is one this module binds from a raw URL string (`String`, `int`, `double`, `num`, `bool`). The question `coercePrimitiveParameter`'s answer cannot carry: that method returns `null` both for a type it does not handle and for a value that would not parse, and the two are different answers. Asked first by the binding loop, so past it a `null` means the value did not parse — which is what makes a malformed number a named refusal rather than a parameter that quietly goes unbound. |
 | `coercePrimitiveParameter` | `static Object? coercePrimitiveParameter(Type type, String raw)` | Coerces a raw URL string into the parameter's primitive `type`, or `null` when `type` is not a bindable primitive **or** the value will not parse. Tell the two apart with `isBindablePrimitive`. A `bool` accepts `true`/`false`, `1`/`0`, `yes`/`no` and `on`/`off`, case-insensitively, and answers `null` for anything else — it was `raw == 'true'`, which is total, so every unrecognised spelling produced `false` and `?active=TRUE` meant the opposite of what the caller wrote. |
 | `injectPathParameters` | `static void injectPathParameters(Map<String, dynamic> jsonBodyData, Request req, TomEndpoint endpoint)` | Folds the request's URL path parameters into `jsonBodyData` under the DTO field names declared by `endpoint.urlParameterMapping`. |
@@ -584,7 +584,7 @@ TomEndpointHandler({
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `name` | `String` | A human-readable identifier for the route (used in logs). |
 | `instance` | `InstanceMirror` | The reflected service instance the method is invoked on. |
 | `method` | `MethodMirror` | The reflected endpoint method. |
@@ -603,7 +603,7 @@ TomEndpointHandler({
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `handlePreflight` | `Response handlePreflight(Request req)` | Answers a CORS preflight (`OPTIONS`) request: `204` with the `Access-Control-Allow-*` headers `TomCors.current` grants its origin — this endpoint's own `corsAllowedOrigins`, `corsAllowedMethods` and `corsAllowedHeaders` first — and none for an origin it does not admit, which the browser then refuses. |
 | `handleMethodCall` | `Future<Response> handleMethodCall(Request req)` | Runs the full request pipeline for this endpoint and returns the response. For an `@TomIdempotent` endpoint every request but the `OPTIONS` preflight goes through `TomIdempotency.handle` first, with the operation `"<METHOD> <uri>"`. |
 | `withAllowedOrigin` | `Response withAllowedOrigin(Request request, Response response)` | `response` to `request` carrying the `Access-Control-Allow-Origin` (with `Vary: Origin`) `TomCors.current` grants the request's origin — this endpoint's `corsAllowedOrigins` first — unless a handler set one; unchanged when the origin is not admitted. `handleMethodCall` applies it to every response, an error included, so the browser hands the page what the preflight allowed it to send. |
@@ -643,7 +643,7 @@ TomEndpointRoutingInfo(TomEndpointHandler handler, TomEndpoint endpoint, TomHttp
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `handler` | `TomEndpointHandler` | The handler invoked for the route. |
 | `endpoint` | `TomEndpoint` | The endpoint definition the route was built from. |
 | `method` | `TomHttpMethod` | The single HTTP method this entry was mounted for; a WebSocket endpoint records `GET`. |
@@ -664,7 +664,7 @@ TomEndpointRouting()
 #### Static Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `shelfRoutePath` | `static String shelfRoutePath(String uri)` | Translates a Tom route template (`{name}`) into the `shelf_router` path syntax (`<name>`). |
 | `resetRoutes` | `static void resetRoutes()` | Forgets every mounted route, so the next mount starts from an empty table. `initializeRouter` calls it, which is what makes `handlers` answer for the *last* run rather than every run since the process started. Public for a test that mounts routes directly, without a router; there is no other caller. |
 | `versionedUri` | `static String versionedUri(String uri, TomService? service, String serviceName)` | The route of an inline endpoint of `serviceName`: `uri` under the `/v<version>` segment its `TomService` declares, or `uri` itself for an unversioned service. Throws `endpoint_pipeline.get_class_method_metadata.invalid_api_version` for a version below 1. A registry API is versioned by `TomApi.version`, whose route already carries it. |
@@ -672,14 +672,14 @@ TomEndpointRouting()
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `handlers` | `static List<TomEndpointHandler>` | Every endpoint handler mounted during the last `initializeRouter` run. An unmodifiable *view* of the live list: reading it shows a later mount and costs nothing, while `add` / `clear` / assignment throw `UnsupportedError`. Appending would describe a route nothing serves and removing would hide one still served — neither changes what the server answers, so neither is visible except as a reader being wrong about the process. |
 | `routingInfo` | `static Map<TomEndpointRouteKey, TomEndpointRoutingInfo>` | Mounted routes for diagnostics, one entry per route *and* HTTP method. Only declared methods are listed; the automatic `OPTIONS` preflight is not. An unmodifiable view, for the reason `handlers` is one. |
 
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `scanClasses` | `TomClassScanResult scanClasses()` | Reflects over the annotated classes and partitions them into service interfaces, API implementations, and components. |
 | `initializeRouter` | `Router initializeRouter()` | Scans the annotated classes and mounts every endpoint method onto a fresh `Router`, returning it. Calls `resetRoutes` first, so the diagnostics tables describe this run and not the union of every run since the process started. |
 | `registerFrameworkApis` | `void registerFrameworkApis()` | Registers the APIs the framework ships (preferences, OAuth, feature flags, notification preferences, sync, audit reports) before the scan, so a deployment does not have to name an endpoint it never asked for. Idempotent — the registry is keyed by API id, so repeated router initialisations cannot double-mount. |
@@ -718,7 +718,7 @@ TomMethodMetadata({
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `methodMirror` | `MethodMirror` | The reflected endpoint method. |
 | `endpoint` | `TomEndpoint` | The endpoint definition (route, mime types, error handler, …). |
 | `access` | `TomAccessControl?` | The access-control rule, if the method declared one. |
@@ -750,7 +750,7 @@ TomClassScanResult({
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `serviceInterfaces` | `List<ClassMirror>` | Classes annotated with `@tomService` (interface-based services). |
 | `apiImplementations` | `List<ClassMirror>` | Classes annotated with `@TomApiImplementation`. |
 | `componentClasses` | `List<ClassMirror>` | Classes annotated with `@TomComponent` (candidate implementations). |
@@ -794,7 +794,7 @@ TomFormFile({
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `field` | `String` | The form field name the part arrived under. |
 | `fileName` | `String?` | The file name the client supplied, if any (a hint, not a path). |
 | `mediaType` | `String?` | The media type the part declared, if any. |
@@ -804,7 +804,7 @@ TomFormFile({
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `openRead` | `Stream<List<int>> openRead()` | The part's bytes as a stream, for handing to a store. |
 
 See also [TomFormFileStorage](#tomformfilestorage) below, the extension that
@@ -828,7 +828,7 @@ TomMultipartForm({
 #### Static Members
 
 | Name | Signature | Description |
-| ---- | --------- | ----------- |
+| --- | --- | --- |
 | `globalSettingMaxFilePartBytes` | `static int` | The largest a single file part may be before it is refused (default 8 MiB). A part must be materialised to be read — part N+1 is unreachable until part N is drained — so the ceiling bounds an allocation the caller would otherwise choose. There is no streaming form path, including for the single-file form: "the file is the last part" is a property of the page's markup, not of the protocol. A transfer that outgrows this changes route to the raw-body file endpoint, not shape. |
 | `readForm` | `static Future<TomMultipartForm?> readForm(Request req)` | Decodes `req` as `multipart/form-data`, or returns `null` when it is not one. Reads the body, so it may be called once per request. |
 | `readUrlEncodedForm` | `static Future<TomMultipartForm> readUrlEncodedForm(Request req)` | Decodes `req` as `application/x-www-form-urlencoded`; the result never carries files. |
@@ -836,7 +836,7 @@ TomMultipartForm({
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `fields` | `Map<String, String>` | The text parts, keyed by field name; a repeated name keeps the last value. |
 | `files` | `List<TomFormFile>` | The uploaded file parts, in arrival order. |
 | `isEmpty` | `bool` | Whether the request carried no parts at all. |
@@ -844,7 +844,7 @@ TomMultipartForm({
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `file` | `TomFormFile? file(String field)` | The single file part named `field`, or `null`; when repeated, the **first** wins. |
 | `filesNamed` | `List<TomFormFile> filesNamed(String field)` | Every file part named `field`, in arrival order. |
 
@@ -866,14 +866,14 @@ TomRedirect.permanent(String location)   // 308
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `location` | `String` | The URL to redirect to. |
 | `status` | `int` | The `3xx` status to answer with. |
 
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `toResponse` | `Response toResponse()` | Builds the bodiless response carrying the `Location` header. |
 
 ### TomWebSocketException
@@ -917,7 +917,7 @@ const TomWebSocketEndpoint({
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `uri` | `String` | The route path the socket is mounted at. |
 | `protocols` | `List<String>` | Subprotocols the endpoint will speak, in preference order; empty = none. |
 | `allowedOrigins` | `List<String>` | Browser origins allowed to open the socket; empty = any. |
@@ -928,7 +928,7 @@ const TomWebSocketEndpoint({
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `convertToTomEndpoint` | `TomEndpoint<requestType, resultType> convertToTomEndpoint([TomApiImplementation? apiImplementation])` | *(override)* Produces the `GET`-only `TomEndpoint` the pipeline routes with. |
 
 ### TomWebSocketConnection
@@ -946,7 +946,7 @@ TomWebSocketConnection()
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `subprotocol` | `String?` | The subprotocol agreed during the handshake, or `null`. |
 | `isOpen` | `bool` | Whether the socket has been attached and not yet closed from this side. |
 | `messages` | `Stream<dynamic>` | Messages from the peer: `String` for a text frame, `List<int>` for a binary one. Counted as they pass, for `messagesReceived`; the stream is cached so reading the getter twice yields the one stream the channel has. |
@@ -956,7 +956,7 @@ TomWebSocketConnection()
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `attachChannel` | `void attachChannel(WebSocketChannel channel, [String? subprotocol])` | Attaches the accepted channel; called by the pipeline, not by application code. |
 | `serve` | `Future<void> serve(FutureOr<void> Function(dynamic message) onMessage)` | Reads every message from the peer in turn and runs `onMessage` for each as work of its own: in a new span of the connection's trace with the request id `<trace id>-<span id>` (`TomRequestId.runChild`), so the log lines, exceptions and audit entries of one message name that message and still name the upgrade request's trace. The next message is read only once `onMessage` has completed; an error from it ends the loop and reaches the caller; completes when the peer ends the conversation. Reads the same single-subscription stream as `messages`: use one or the other. |
 | `sendText` | `void sendText(String message)` | Sends a text frame. |
@@ -998,14 +998,14 @@ interface, not a class of their own.
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `table` | `String` | The table name the slot is addressed by (`@TomDbTable.table`). |
 | `column` | `String` | The column name the slot is addressed by (the mapped column name). |
 
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `upload` | `Future<TomFileMetadata> upload(String rawId, Stream<List<int>> bytes, {String? mediaType, String? fileName})` | Stores `bytes` against row `rawId` and returns the descriptor. The storage key is minted by the store, never named by the caller — a client that could choose a key could choose someone else's. |
 | `describe` | `Future<TomFileMetadata?> describe(String rawId)` | The descriptor of the file on row `rawId`, or `null` when the row holds none. |
 | `open` | `Stream<List<int>> open(String rawId, {TomBlobRange? range})` | Streams the file on row `rawId`, or `range` of it. `TomFileEndpoint` passes the range it read from an HTTP `Range` header, already resolved and clamped against the descriptor's size. |
@@ -1036,7 +1036,7 @@ column gets.
 #### Static Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `register` | `static void register<T extends Object, K>(TomFileRepository<T, K> repository)` | Registers every exposed `@TomFileReference` column of `T`. Throws `TomFileSlotException` at wire-up time when the entity declares no `@TomDbTable` (`entity_not_mapped`), exposes no file column (`no_exposed_column`), would produce an ambiguous slot (`ambiguous_slot`), or collides with one already registered (`duplicate_slot`). Call it in the start-up path **every isolate runs**: the registry is a static, statics are per isolate, and registering twice in one isolate is refused — so once per isolate is both the requirement and the only thing that works. |
 | `resolve` | `static TomFileSlot? resolve(String table, String column)` | The slot serving `<table>/<column>`, or `null` when none is exposed. A non-exposed column is deliberately indistinguishable from a non-existent one. An **empty** registry is the exception: it means no slot was registered in this isolate at all, and a file request arriving says somebody expected one — so it throws `TomFileSlotException` (`file_endpoint.no_slots_registered`, logged) rather than letting a bootstrap that did not run read as a closed column. |
 | `reset` | `static void reset()` | Forgets every registration. For tests, which build a fresh registry per case; an application registers once per isolate at startup and never calls it. A test that resets while another test's slots are live deregisters those too — they share the isolate, and the registry is the isolate's. |
@@ -1044,7 +1044,7 @@ column gets.
 #### Static Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `slots` | `List<String>` | Every registered slot as `<table>/<column>` — for diagnostics and tests. |
 
 ### TomFormFileStorage
@@ -1070,7 +1070,7 @@ await attachment.storeIn('document', 'attachment', '${saved.id}');
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `storeIn` | `Future<TomFileMetadata> storeIn(String table, String column, String rowId)` | Stores this part in the file slot `<table>/<column>` of row `rowId`. Throws `TomFileSlotException` (`unknown_slot`) when no such slot is exposed — the same answer the HTTP endpoint gives, because it is the same registry and the same default-closed rule. |
 
 ### TomFileEndpoint
@@ -1093,14 +1093,14 @@ unparseable id is 400, and an unsupported method is 405.
 #### Static Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `basePath` | `String` | The path the endpoint is mounted at (`/files`); a client's `baseUri` ends here. |
 | `routeUri` | `String` | The route pattern, with the three slot segments as path variables (`/files/{entity}/{id}/{column}`). |
 
 #### Static Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `handle` | `static Future<Response> handle(Request request)` | Serves one file request, dispatching on the HTTP method. |
 
 ### TomFileService
@@ -1125,7 +1125,7 @@ handler-side annotation is a local override (G-API-3).
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `file` | `Future<Response> file(Request request)` | `POST`/`PUT`/`GET`/`HEAD`/`DELETE` on `/files/{entity}/{id}/{column}`. |
 
 ### TomFileServer
@@ -1161,7 +1161,7 @@ not logged (`logRequests: false`).
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `openApiDocument` | `Future<Response> openApiDocument()` | `GET /openapi.json` — the generated document, as the build wrote it. |
 
 ### TomOpenApiServer
@@ -1186,14 +1186,14 @@ TomOpenApiServer()
 #### Static Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `documentUri` | `String` | The route the document is served at, `/openapi.json` (a `const`). |
 | `globalSettingDocumentPath` | `String?` | The generated document to serve, or `null` to serve none. `TomServer.start` sets it from `TomBaseServerConfiguration.openApiDocument`; a relative path resolves against the working directory. |
 
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `openApiDocument` | `Future<Response> openApiDocument()` | Answers the document, or a `404` envelope saying why there is none. |
 
 ### TomIdempotent
@@ -1216,7 +1216,7 @@ const TomIdempotent({Duration? retention})
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `retention` | `Duration?` | How long a stored response is replayed, or `null` for `TomIdempotency.defaultRetention`. |
 
 ### TomIdempotencyException
@@ -1226,7 +1226,7 @@ source, or an `idempotency` configuration of the wrong shape. Raised with
 `clientThrow: true`.
 
 | Key | Status | Meaning |
-| --- | ------ | ------- |
+| --- | --- | --- |
 | `endpoint.idempotency.key_invalid` | 400 | The key is empty or longer than 191 characters. |
 | `endpoint.idempotency.key_reused` | 422 | The key was used for a different request. |
 | `endpoint.idempotency.in_progress` | 409 | The first request with the key is still running. |
@@ -1268,7 +1268,7 @@ const TomIdempotencyScope({
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `tenant` | `String` | The tenant in context, `''` outside tenancy. |
 | `principal` | `String` | The authenticated principal's id. |
 | `operation` | `String` | The method and the declared route, `POST /orders`. |
@@ -1278,7 +1278,7 @@ const TomIdempotencyScope({
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `operator ==` | `bool operator ==(Object other)` | Equal when tenant, principal, operation and key are. |
 
 ### TomIdempotencyRecord
@@ -1301,7 +1301,7 @@ const TomIdempotencyRecord({
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `requestHash` | `String` | The SHA-256 of the first request's method, path, query and body. |
 | `createdAt` | `DateTime` | When the first request claimed the key. |
 | `expiresAt` | `DateTime` | When the record stops being replayed. |
@@ -1325,7 +1325,7 @@ const TomIdempotencyClaim.lost(TomIdempotencyRecord this.existing)
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `existing` | `TomIdempotencyRecord?` | The record holding the key, or `null` when this request holds it. |
 | `won` | `bool` | Whether this request holds the key. |
 
@@ -1340,7 +1340,7 @@ use; a deployment may install its own.
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `claim` | `Future<TomIdempotencyClaim> claim(TomIdempotencyScope scope, String requestHash, {required DateTime now, required DateTime expiresAt, required DateTime staleBefore})` | *(abstract)* Claims `scope` for the request `requestHash` until `expiresAt`, or answers the live record holding it. An expired record, and a claim still unfinished at `staleBefore`, are replaced. Two simultaneous claims must not both win. |
 | `complete` | `Future<void> complete(TomIdempotencyScope scope, {required int status, required Map<String, String> headers, required List<int> body})` | *(abstract)* Stores the response of the request holding `scope`. |
 | `release` | `Future<void> release(TomIdempotencyScope scope)` | *(abstract)* Gives `scope` up, so the next request with the key runs. |
@@ -1363,7 +1363,7 @@ TomMemoryIdempotencyStore()
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `claim` | `Future<TomIdempotencyClaim> claim(TomIdempotencyScope scope, String requestHash, {required DateTime now, required DateTime expiresAt, required DateTime staleBefore})` | *(override)* Answers the record for `scope` when it has not expired and is completed or younger than `staleBefore`; otherwise records a new claim. |
 | `complete` | `Future<void> complete(TomIdempotencyScope scope, {required int status, required Map<String, String> headers, required List<int> body})` | *(override)* Stores the response on the claimed record; does nothing when there is none. |
 | `release` | `Future<void> release(TomIdempotencyScope scope)` | *(override)* Removes the record. |
@@ -1415,7 +1415,7 @@ and passes `false`.
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `datasourceName` | `String?` | The registered name of the data source, or `null` for a store built `over` one. |
 | `table` | `String` | The table's name. |
 | `createSchema` | `bool` | Whether the table is created on first use. |
@@ -1423,7 +1423,7 @@ and passes `false`.
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `claim` | `Future<TomIdempotencyClaim> claim(TomIdempotencyScope scope, String requestHash, {required DateTime now, required DateTime expiresAt, required DateTime staleBefore})` | *(override)* Inserts the claim, ignoring a conflict; else replaces a record expired at `now` or an `in_progress` claim created before `staleBefore`; else answers the record found. |
 | `complete` | `Future<void> complete(TomIdempotencyScope scope, {required int status, required Map<String, String> headers, required List<int> body})` | *(override)* Marks the row `completed` with the status, the headers and the body. |
 | `release` | `Future<void> release(TomIdempotencyScope scope)` | *(override)* Deletes the row. |
@@ -1439,7 +1439,7 @@ it.
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `requestHash` | `String` | `request_hash` — the first request's fingerprint. |
 | `state` | `String` | `state` — `in_progress` or `completed`. |
 | `status` | `int?` | `status` — the stored status. |
@@ -1459,7 +1459,7 @@ configuration key.
 #### Static Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `header` | `static const String` | `'Idempotency-Key'`, the request header carrying the key. |
 | `replayedHeader` | `static const String` | `'Idempotent-Replayed'`, the response header marking a replayed response (value `true`). |
 | `store` | `static TomIdempotencyStore` | Where records are kept; a `TomMemoryIdempotencyStore` unless a deployment installs another. |
@@ -1471,7 +1471,7 @@ configuration key.
 #### Static Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `configure` | `static void configure(Object? config)` | Applies an `idempotency` configuration map: `datasource` installs a `TomSqlIdempotencyStore` over it (`table`, `createSchema`), `retentionMinutes` and `inProgressTimeoutSeconds` set the two durations. Throws `endpoint.idempotency.config.invalid` when `config` is not a map or a duration is not a positive whole number, before anything is applied. See [configuration.md](../configuration.md#idempotency-keys). |
 | `reset` | `static void reset()` | Restores the defaults: a fresh memory store, 24 hours, five minutes, the system clock. For tests. |
 | `handle` | `static Future<Response> handle(Request request, String operation, TomIdempotent annotation, Future<Response> Function(Request request) next)` | Answers `request` for `operation` through `next`, applying its `Idempotency-Key`. A request without the header, or without an authenticated principal in the zone, goes straight to `next`. Otherwise: `400` for an empty or over-long key; a claim on the scope (tenant, principal, `operation`, key) with the request's SHA-256; for a record already there, `422` when its hash differs, `409` with `Retry-After: 1` while it runs, else its stored response with `Idempotent-Replayed: true`. A won claim runs `next` with the buffered body; a `5xx`, a status in `notStoredStatuses` or a throw releases the key, any other response is stored — without `set-cookie` and the hop-by-hop headers — and returned. |
@@ -1508,7 +1508,7 @@ const TomCors({
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `allowedOrigins` | `List<String>` | The origins admitted, in the forms above (final). |
 | `allowedMethods` | `String` | The methods a preflight admits, comma-separated (final). |
 | `allowedHeaders` | `String` | The request headers a preflight admits, comma-separated (final). |
@@ -1518,7 +1518,7 @@ const TomCors({
 #### Static Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `defaultAllowedMethods` | `String` | `'GET, POST, PUT, PATCH, DELETE, HEAD'`, the `Access-Control-Allow-Methods` a preflight answers by default (const). |
 | `defaultAllowedHeaders` | `String` | `'Origin, Content-Type, Accept, Authorization, X-API-Key, X-CSRF-Token, X-Request-Id, Idempotency-Key, traceparent, tracestate'`, the `Access-Control-Allow-Headers` a preflight answers by default: what the framework's own clients send (const). |
 | `configurationKey` | `String` | `'cors'`, the configuration key `configure` reads (const). |
@@ -1527,13 +1527,13 @@ const TomCors({
 #### Static Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `configure` | `static void configure(Object? config)` | Sets `current` from the `cors` map — `allowedOrigins` (a list), `allowedMethods` and `allowedHeaders` (comma-separated strings), `allowCredentials` and `maxAgeSeconds`, each optional and defaulting as the constructor does. Throws `endpoint.cors.config.invalid` for a value that is not a map, an unknown key, an entry that is neither `*` nor an origin (`scheme://host`, optionally with `:port` or `:*`), `*` together with `allowCredentials`, or a negative or non-integer `maxAgeSeconds`, before anything is applied. |
 
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `admits` | `bool admits(String origin, [List<String>? patterns])` | Whether `origin` is admitted by `patterns` (by default `allowedOrigins`): `*`, an exact match, or a `:*` entry whose scheme and host match with any numeric port, or none. The session cookie's CSRF check asks it too. |
 | `headersFor` | `Map<String, String> headersFor(Request request, {String? endpointOrigins, String? endpointMethods, String? endpointHeaders, bool preflight = false})` | The `Access-Control-Allow-*` headers `request` is answered with: none unless its `Origin` is admitted. `endpointOrigins` is an endpoint's own comma-separated list, replacing `allowedOrigins`. An admitted origin gets `Access-Control-Allow-Origin` (`*` when the list holds `*`, else the origin with `Vary: Origin`) and, with `allowCredentials`, `Access-Control-Allow-Credentials: true`; `preflight` adds the methods (`endpointMethods`, else `allowedMethods`), the headers (`endpointHeaders`, else `allowedHeaders`) and `Access-Control-Max-Age`. |
 
@@ -1542,7 +1542,7 @@ const TomCors({
 Thrown when the CORS settings cannot be applied.
 
 | Key | Meaning |
-| --- | ------- |
+| --- | --- |
 | `endpoint.cors.config.invalid` | The `cors` configuration has a value of the wrong shape; thrown by `TomCors.configure`. |
 
 - **Extends:** `TomServerException`
@@ -1563,7 +1563,7 @@ TomCorsException(
 ## Global Functions and Constants
 
 | Name | Signature | Description |
-| ---- | --------- | ----------- |
+| --- | --- | --- |
 | `tomService` | `const TomService tomService` | The annotation instance to mark a class with `TomService` (applied as `@tomService`). |
 | `tomConsumesForm` | `bool tomConsumesForm(TomMimeType consumes)` | Whether `consumes` declares an HTML form body (multipart **or** url-encoded), comparing type and subtype only. |
 | `tomEndpointAccessDeniedErrorKey` | `const String tomEndpointAccessDeniedErrorKey` | The error key a pre-invocation access denial is raised under, `endpoint_handler.handle_method_call.access_denied`. Named here because the audit trail records it, the suites assert it, and a deployment writing its own refusal policy needs to name the one the pipeline raises — it was hand-copied into two sample servers before it had a name. It does not reach the caller: a denied request answers a bare 404. |

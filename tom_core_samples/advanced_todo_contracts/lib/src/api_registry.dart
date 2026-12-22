@@ -27,8 +27,8 @@
 ///
 /// `Object?` on the *request* side is a different thing and is not that
 /// inaccuracy: paired with `requestTypes: const []` it is how this registry
-/// spells "this endpoint takes no request DTO" — `authRefresh`, `authLogout`,
-/// `authMe` and `appRevokeShare`, the last of which takes its `{id}` through
+/// spells "this endpoint takes no request DTO" — `authLogout`, `authMe` and
+/// `appRevokeShare`, the last of which takes its `{id}` through
 /// the framework's primitive path-parameter coercion instead.
 library;
 
@@ -62,8 +62,10 @@ const TomRoleAccess adminAccess = TomRoleAccess([adminRole]);
 /// Everything a caller reaches *before* it holds a session token is public:
 /// `authLogin`, `authSecondFactor`, the three enrolment passes
 /// (`authBeginEnrolment`, `authConfirmEnrolment`, `authSkipEnrolment`) and
-/// `authLoginResources`. The session endpoints — `authRefresh`, `authLogout`
-/// and `authMe` — require an authenticated principal.
+/// `authLoginResources`, and `authRefresh`, whose access token may have
+/// expired — it presents the session's refresh token instead. The other
+/// session endpoints, `authLogout` and `authMe`, require an authenticated
+/// principal.
 ///
 /// The mid-login four are the non-obvious ones: their caller *does* hold a
 /// token, just not one that authenticates anybody. Why that makes a bearer gate
@@ -128,12 +130,15 @@ final TomApi authApi = TomApi(
       requestTypes: const [],
       access: TomPublicAccess(),
     ),
-    TomApiEndpoint<LoginResult, Object?>(
+    // Public, but the bearer is sent: the access token it renews may have
+    // expired (the request is then served as anonymous, which a session
+    // endpoint must allow), and the server still reads the token to know the
+    // session it names.
+    TomApiEndpoint<LoginResult, RefreshRequest>(
       id: 'authRefresh',
       uri: '/refresh',
       method: TomHttpMethod.post,
-      requestTypes: const [],
-      access: TomAuthenticatedAccess(),
+      access: TomPublicAccess(),
     ),
     TomApiEndpoint<void, Object?>(
       id: 'authLogout',

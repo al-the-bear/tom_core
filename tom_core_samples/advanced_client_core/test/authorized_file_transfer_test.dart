@@ -311,6 +311,7 @@ _Fixture _expiredSession({String? honoured}) {
     stale,
     false,
   );
+  TomBearerAuthentication.setRefreshToken('refresh0');
   return _assemble(
     honoured: honoured ?? fresh,
     staleAuthz: stale,

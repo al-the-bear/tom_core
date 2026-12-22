@@ -100,7 +100,14 @@ _calls = {
   'auth/authConfirmEnrolment': ((c) => c.auth.confirmEnrolment('1'), const {}),
   'auth/authSkipEnrolment': ((c) => c.auth.skipEnrolment(), const {}),
   'auth/authLoginResources': ((c) => c.auth.loginResources(), const {}),
-  'auth/authRefresh': ((c) => c.auth.refresh(), const {}),
+  'auth/authRefresh': (
+    (c) {
+      // A renewal presents the session's refresh token.
+      TomBearerAuthentication.setRefreshToken('refresh');
+      return c.auth.refresh();
+    },
+    const {},
+  ),
   'auth/authLogout': ((c) => c.auth.logout(), const {}),
   'admin/adminListUsers': ((c) => c.admin.listUsers(), const {}),
   'admin/adminCreateUser': (

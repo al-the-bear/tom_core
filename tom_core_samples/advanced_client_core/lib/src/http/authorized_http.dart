@@ -22,10 +22,12 @@ import '../auth/auth_client.dart';
 
 /// Adapts [AuthClient.refresh] to the kernel's [TomAuthRefresher] contract.
 ///
-/// A successful refresh stored a fresh token pair, so the request is worth
-/// retrying (`true`). A refresh that cannot proceed (no stored session) throws
-/// [AuthClientException] from [AuthClient.refresh]; that error propagates
-/// unchanged through [tomRunWithAuthRetry].
+/// A successful renewal stored a fresh token pair, so the request is worth
+/// retrying (`true`). A renewal the server refused for good (the session
+/// ended — the client then holds no session) answers `false`, so the original
+/// `401` stands. Any other failure throws [AuthClientException] from
+/// [AuthClient.refresh] and propagates unchanged through
+/// [tomRunWithAuthRetry].
 class AuthClientRefresher implements TomAuthRefresher {
   /// Wraps [_authClient]'s refresh as the kernel's [TomAuthRefresher].
   AuthClientRefresher(this._authClient);
@@ -34,8 +36,16 @@ class AuthClientRefresher implements TomAuthRefresher {
 
   @override
   Future<bool> refresh() async {
-    await _authClient.refresh();
-    return true;
+    try {
+      await _authClient.refresh();
+      return true;
+    } on AuthClientException catch (refused) {
+      if (TomSessionClient.endsSession(refused.key) ||
+          refused.key == 'auth.no_refresh_token') {
+        return false;
+      }
+      rethrow;
+    }
   }
 }
 
@@ -81,18 +91,27 @@ class AuthorizedHttp {
   /// interpret itself — is returned as-is. An expiry that persists *after* the
   /// refresh+retry throws [TomAuthExpiredException]; a refresh that itself fails
   /// surfaces its own [AuthClientException].
+  ///
+  /// The server's step-up demand (`403`, `authentication.step_up.required`) is
+  /// thrown as the kernel's typed [TomStepUpRequiredError], carrying what it
+  /// asks for, so a screen runs the step-up and retries the operation.
   Future<HttpJsonResponse> send({
     required String method,
     required Uri uri,
     Map<String, String> headers = const {},
     String? body,
-  }) {
-    return tomRunWithAuthRetry<HttpJsonResponse>(
+  }) async {
+    final response = await tomRunWithAuthRetry<HttpJsonResponse>(
       send: () => _sendWithBearer(method, uri, headers, body),
       statusOf: (response) => response.statusCode,
       errorKeyOf: _errorKey,
       refresher: refresher,
     );
+    if (response.statusCode == 403) {
+      final demand = TomStepUpDemand.fromResponseBody(response.body);
+      if (demand != null) throw TomStepUpRequiredError(demand);
+    }
+    return response;
   }
 
   /// Sends one request with the current stored bearer merged into [headers]

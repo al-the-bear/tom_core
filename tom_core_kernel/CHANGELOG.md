@@ -1,3 +1,21 @@
+## 1.22.0
+
+### Added
+
+- **Server-side sessions, the client side** (`security/session_client.dart`):
+  `TomSessionClient` keeps the session's refresh token beside the pair
+  (`TomBearerAuthentication.refreshToken`, `setRefreshToken`; `clearTokens`
+  removes it, `renewalDue` says when the access token expires soon), renews the
+  pair by it — before expiry (`renewIfDue`) and as the auth retry's
+  `TomAuthRefresher` after a `401` — storing the next refresh token with each
+  answer, drops the session when the server refuses a renewal for good
+  (`login.error.session.*`, `TomSessionRenewal.sessionEnded`), and signs out on
+  the server before it clears the tokens (`logout`). The application
+  implements `TomSessionTransport` over its HTTP client.
+- **The step-up demand as a typed signal**: `TomStepUpDemand.fromResponseBody`
+  reads `authentication.step_up.required` and the class and age it asks for
+  from an error response; a client throws `TomStepUpRequiredError` carrying it.
+
 ## 1.21.0
 
 ### Added

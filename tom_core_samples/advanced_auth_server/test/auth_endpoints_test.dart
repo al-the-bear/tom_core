@@ -176,22 +176,64 @@ void main() {
   });
 
   group('AuthTokenService.refresh', () {
+    setUp(
+      () => TomSessions.install(TomSessions(store: TomMemorySessionStore())),
+    );
+    tearDown(TomSessions.reset);
+
     test(
-      're-issues a fresh token pair for an authenticated principal',
+      'renews the session by its refresh token; a reused one is refused',
       () async {
         final service = _service();
         final logged = await service.login(_login('ada', 's3cret'));
-        TomBearerAuthentication.setTokens(logged.authToken, logged.authzToken);
+        expect(logged.refreshToken, isNotEmpty);
+        final token = TomClientJwtToken(logged.authzToken);
 
-        final refreshed = service.refresh(
-          TomBearerAuthentication.getPrincipal(),
+        final refreshed = await service.refresh(
+          RefreshRequest(refreshToken: logged.refreshToken),
+          token: token,
         );
-
-        expect(refreshed.authToken, isNotEmpty);
         expect(refreshed.authzToken, isNotEmpty);
+        expect(refreshed.refreshToken, isNot(logged.refreshToken));
         expect(refreshed.user.username, 'ada');
+
+        await expectLater(
+          service.refresh(
+            RefreshRequest(refreshToken: logged.refreshToken),
+            token: token,
+          ),
+          throwsA(
+            isA<TomLoginException>().having(
+              (e) => e.key,
+              'key',
+              'login.error.session.refresh.reused',
+            ),
+          ),
+        );
       },
     );
+
+    test('logout ends the session the token names', () async {
+      final service = _service();
+      final logged = await service.login(_login('ada', 's3cret'));
+      expect(
+        await service.logout(token: TomClientJwtToken(logged.authzToken)),
+        isTrue,
+      );
+      await expectLater(
+        service.refresh(
+          RefreshRequest(refreshToken: logged.refreshToken),
+          token: TomClientJwtToken(logged.authzToken),
+        ),
+        throwsA(
+          isA<TomLoginException>().having(
+            (e) => e.key,
+            'key',
+            'login.error.session.ended',
+          ),
+        ),
+      );
+    });
   });
 
   group('LoginUnauthorizedErrorHandler', () {

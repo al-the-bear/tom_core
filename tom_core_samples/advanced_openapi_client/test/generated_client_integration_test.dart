@@ -39,6 +39,7 @@ Future<String> _loginAs(String username, String password) async {
         password: password,
         app: '',
         org: '',
+        staySignedIn: false,
       ),
     );
     return result.authzToken;
@@ -58,10 +59,13 @@ void main() {
             password: 'alice-pass',
             app: '',
             org: '',
+            staySignedIn: false,
           ),
         );
         expect(result.user.username, 'alice');
         expect(result.authzToken, isNotEmpty);
+        // The server-side session's refresh token, for the renewal.
+        expect(result.refreshToken, isNotEmpty);
         expect(result.expiresAt.isAfter(DateTime.now()), isTrue);
       } finally {
         authApi.close();

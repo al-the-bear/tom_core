@@ -100,6 +100,11 @@ per-principal-per-resource role resolution.
   - [TomServerIdentityException](#tomserveridentityexception)
   - [TomServerIdentityProof](#tomserveridentityproof)
   - [TomServerIdentityTrust](#tomserveridentitytrust)
+  - [TomSessionTransport](#tomsessiontransport)
+  - [TomSessionClient](#tomsessionclient)
+  - [TomSessionClientException](#tomsessionclientexception)
+  - [TomStepUpDemand](#tomstepupdemand)
+  - [TomStepUpRequiredError](#tomstepuprequirederror)
 - [Enums](#enums)
   - [TomLoginFailure](#tomloginfailure)
   - [TomWebAuthnUserVerification](#tomwebauthnuserverification)
@@ -111,6 +116,7 @@ per-principal-per-resource role resolution.
   - [TomAuthFallback](#tomauthfallback)
   - [TomServerPinSource](#tomserverpinsource)
   - [TomServerPinVerdict](#tomserverpinverdict)
+  - [TomSessionRenewal](#tomsessionrenewal)
 - [Global Functions and Constants](#global-functions-and-constants)
   - [Functions](#functions)
   - [Constants](#constants)
@@ -118,7 +124,7 @@ per-principal-per-resource role resolution.
 
 ## Overview
 
-Sources: `lib/src/tombase/security/access_controls.dart`, `lib/src/tombase/security/audit_reports_contract.dart`, `lib/src/tombase/security/authentication_authorization.dart`, `lib/src/tombase/security/bearer_authentication.dart`, `lib/src/tombase/security/catalogue_authorization.dart`, `lib/src/tombase/security/item_permissions.dart`, `lib/src/tombase/security/oauth_contract.dart`, `lib/src/tombase/security/resource_role_authorization.dart`, `lib/src/tombase/security/server_identity.dart`, `lib/src/tombase/security/server_identity_pin_file.dart`, `lib/src/tombase/security/server_principal.dart`, `lib/src/tombase/security/tom_authorization.dart`, `lib/src/tombase/security/two_factor.dart`, `lib/src/tombase/security/user_principal_aci.dart`, `lib/src/tombase/security/webauthn.dart`.
+Sources: `lib/src/tombase/security/access_controls.dart`, `lib/src/tombase/security/audit_reports_contract.dart`, `lib/src/tombase/security/authentication_authorization.dart`, `lib/src/tombase/security/bearer_authentication.dart`, `lib/src/tombase/security/catalogue_authorization.dart`, `lib/src/tombase/security/item_permissions.dart`, `lib/src/tombase/security/oauth_contract.dart`, `lib/src/tombase/security/resource_role_authorization.dart`, `lib/src/tombase/security/server_identity.dart`, `lib/src/tombase/security/server_identity_pin_file.dart`, `lib/src/tombase/security/server_principal.dart`, `lib/src/tombase/security/session_client.dart`, `lib/src/tombase/security/tom_authorization.dart`, `lib/src/tombase/security/two_factor.dart`, `lib/src/tombase/security/user_principal_aci.dart`, `lib/src/tombase/security/webauthn.dart`.
 
 `user_principal_aci.dart` holds the identity/authorization data model:
 `TomUser` (identity), `TomPrincipal` (authenticated session + context),
@@ -1610,6 +1616,7 @@ TomBearerAuthentication()
 | `authorizationToken` | `String?` | *(getter)* The current authorization token string. |
 | `clientJwtToken` | `TomClientJwtToken?` | *(getter)* The parsed authentication JWT token. |
 | `clientAuthorizationJwtToken` | `TomClientJwtToken?` | *(getter)* The parsed authorization JWT token. |
+| `refreshToken` | `String?` | *(getter)* The refresh token of the server-side session the stored pair belongs to, or `null`. Good for one use: `TomSessionClient` presents it and stores the next one. |
 | `pendingTwoFactorChallenge` | `Tom2FAChallenge?` | *(getter)* The challenge carried by the currently held token, or `null` when the login is complete. Reads the authorization token if present, otherwise the authentication token. Also `null` when the challenge has expired or burned its last attempt: it is no longer answerable, so a client holding a stale token restarts at pass 1 instead of looping. The freshness check lives here, not in `Tom2FAChallenge.fromClaims`, which stays a clock-free wire decoder. |
 | `pendingTwoFactorEnrolment` | `Tom2FAPendingEnrolment?` | *(getter)* The enrolment the currently held token is part-way through, or `null` when the login owes no set-up. Read and freshness-filtered the same way as `pendingTwoFactorChallenge`, and with no special case: `isExpired` and `isExhausted` both already answer false at the choosing stop, where nothing has been generated that could go stale or be spent. Both getters can answer non-null at once — a principal forced to enrol who already holds a factor is being asked for both, and the client renders the challenge first. |
 
@@ -1618,7 +1625,9 @@ TomBearerAuthentication()
 | Method | Return Type | Description |
 | --- | --- | --- |
 | `setTokens(String authenticationToken, String authorizationToken, [bool decrypt = true])` | `void` | Parses both tokens and derives the principal, then stores all of it — **all or nothing**: a pair that cannot be read (no payload, a claim Tom never writes) throws and leaves the previous session, or none, exactly as it was. So a stored token is always readable. |
-| `clearTokens()` | `void` | Drops the stored tokens and the cached principal. |
+| `clearTokens()` | `void` | Drops the stored tokens, the refresh token and the cached principal. |
+| `setRefreshToken(String? refreshToken)` | `void` | Stores the session's refresh token beside the pair; empty or `null` removes it. `setTokens` leaves it as it is (a second factor or a step-up answers a pair, not a refresh token). |
+| `renewalDue({Duration before = const Duration(minutes: 1), DateTime? now})` | `bool` | Whether the stored authorization token expires within `before` — when a client renews. `false` without a stored token or an `exp`. |
 | `convertTokenPayloadToPrincipal(TomClientJwtToken authenticationToken, [TomClientJwtToken? authorizationToken])` | `TomPrincipal` | Builds a [TomPrincipal] from JWT token payloads (defensive against malformed claims). Throws [StateError] when the token has no payload, and then [TomTokenLifetimeException] when either token is not live (see [checkTokenLifetime]) — so an expired token never becomes a principal, and `setTokens` refuses such a pair whole. This is the single point at which `authenticated` is derived, and it is derived rather than read: true only when the username is not [TomUser.guestUsername] **and** no second factor is owed, so every access check rejects an interim token without having to test `requires2FA` itself. The factor test goes through [Tom2FAClaims.isTrue], which recognises exactly the four values Tom writes: the string `"true"` its own issuer produces and the JSON boolean `true` mean "a factor is owed" and yield an *un*authenticated principal; `"false"`, `false` and an absent claim mean none is. **Any other value throws** `security.two_factor.unreadable_claim` rather than being read as "no factor owed" — `"True"`, `1` and `"yes"` are refused. Both halves are the fail-safe direction at this gate: a reader that took only the string would authenticate a token saying, in the encoding it did not expect, that it had not finished logging in, and one that shrugged at an unreadable value would do the same for an issuer whose convention it had never seen. |
 | `checkTokenLifetime(TomClientJwtToken token, {DateTime? now})` | `void` | Throws [TomTokenLifetimeException] unless `token` is live at `now` (the current time when omitted). **`exp` decides**: the registered JWT claim, in epoch seconds, exclusive — a token is dead from its `exp` instant on. A token without a readable integer `exp` is refused (`security.token.missing_expiry`); there is no default lifetime. `validUntil` is optional but, when present, must parse as an instant within [tokenExpiryAgreement] of `exp` (an offset-less value is read in this process's zone). |
 | `getPrincipal()` | `TomPrincipal` | The session's principal — the live object `replacePrincipalAci` and `replaceClientLimits` update. Throws [StateError] when there is no session, its only failure: a corrupt token surfaces at `setTokens`, not here as a degraded guest identity. |
@@ -2761,6 +2770,126 @@ TomServerIdentityTrust({
 | --- | --- | --- |
 | `check(Map<String, Object?> answer, {required String host, String? runtime, required List<int> clientNonce, String? comparedWords, List<int>? serverNonce, int? serverStart})` | `Future<TomServerIdentityProof>` | Verifies the proof and judges it: pinned accepted; rotated accepted and re-pinned; unpinned pinned when the compared words name it or on first use, else refused; changed refused. |
 
+### TomSessionTransport
+
+How a `TomSessionClient` reaches the server's session endpoints — implemented
+by the application over its HTTP client. Abstract interface.
+
+#### Methods
+
+| Method | Return Type | Description |
+| --- | --- | --- |
+| `refresh(String refreshToken)` | `Future<TomAuthenticationResult>` | Presents the refresh token to the server's refresh: a new pair and the next refresh token, or a failed result whose `error` is the server's key. |
+| `logout()` | `Future<void>` | Ends the session the stored token names on the server. |
+
+### TomSessionClient
+
+The client side of a server-side session: keeps the refresh token beside the
+pair, renews the pair by it — before the access token expires, and as the
+auth retry's `TomAuthRefresher` after a `401` — and signs out on the server.
+Implements `TomAuthRefresher`.
+
+#### Constructors
+
+```dart
+TomSessionClient(TomSessionTransport transport, {bool decryptTokens = false})
+```
+
+#### Properties
+
+| Property | Type | Description |
+| --- | --- | --- |
+| `transport` | `TomSessionTransport` | The server's session endpoints (final). |
+| `decryptTokens` | `bool` | Whether a stored pair's encrypted payload is decrypted (final). |
+
+#### Static Properties
+
+| Property | Type | Description |
+| --- | --- | --- |
+| `sessionErrorPrefix` | `String` | *(const)* `'login.error.session.'` — the keys a renewal is refused with when the session is over. |
+
+#### Static Methods
+
+| Method | Return Type | Description |
+| --- | --- | --- |
+| `endsSession(String? errorKey)` | `bool` | Whether `errorKey` says the session is over. |
+
+#### Methods
+
+| Method | Return Type | Description |
+| --- | --- | --- |
+| `store(TomAuthenticationResult result)` | `void` | Stores a sign-in's pair and, when it carries one, its refresh token. |
+| `renew()` | `Future<TomSessionRenewal>` | Presents the stored refresh token and stores the new pair with the next one (`renewed`); `noRefreshToken` without one; `sessionEnded`, the tokens cleared, when the server refused for good (`login.error.session.*`). Any other refusal throws `TomSessionClientException`. |
+| `refresh()` | `Future<bool>` | *(override, `TomAuthRefresher`)* `renew`, answering whether a new pair was stored. |
+| `renewIfDue({Duration before = const Duration(minutes: 1)})` | `Future<TomSessionRenewal?>` | Renews when `TomBearerAuthentication.renewalDue(before:)`; `null` when no renewal was due. |
+| `logout()` | `Future<void>` | Ends the session on the server, then clears the tokens — also when the server could not be told. |
+
+### TomSessionClientException
+
+A renewal the server refused for a reason other than the session's end,
+keyed by the server's error key. Extends `TomException`.
+
+#### Constructors
+
+```dart
+TomSessionClientException(String key, String defaultUserMessage)
+```
+
+### TomStepUpDemand
+
+The server's step-up demand (`authentication.step_up.required`), as a client
+reads it from an error response: the operation needs a fresher or stronger
+authentication. A screen answers it with a step-up — the server's
+`beginStepUp`, then the second factor's pass 2 — and retries.
+
+#### Constructors
+
+```dart
+const TomStepUpDemand({String? acr, Duration? maxAge})
+```
+
+#### Properties
+
+| Property | Type | Description |
+| --- | --- | --- |
+| `acr` | `String?` | The authentication context class asked for (final). |
+| `maxAge` | `Duration?` | How recent the authentication must be (final). |
+
+#### Static Properties
+
+| Property | Type | Description |
+| --- | --- | --- |
+| `errorKey` | `String` | *(const)* `'authentication.step_up.required'`. |
+
+#### Static Methods
+
+| Method | Return Type | Description |
+| --- | --- | --- |
+| `fromResponseBody(String? body)` | `TomStepUpDemand?` | The demand an error response carries — the framework envelope's `errorKey` and its `details` (`acr`, `maxAge` in seconds) — or `null` when the body is no step-up demand. |
+
+#### Methods
+
+| Method | Return Type | Description |
+| --- | --- | --- |
+| `toString()` | `String` | The class and age asked for. |
+
+### TomStepUpRequiredError
+
+Thrown by a client when the server demanded a step-up, keyed
+`authentication.step_up.required`. Extends `TomException`.
+
+#### Constructors
+
+```dart
+TomStepUpRequiredError(TomStepUpDemand demand)
+```
+
+#### Properties
+
+| Property | Type | Description |
+| --- | --- | --- |
+| `demand` | `TomStepUpDemand` | What the server asked for (final). |
+
 ## Enums
 
 ### TomLoginFailure
@@ -2880,6 +3009,18 @@ How a pin came to be (enum): `start`, `pairing`, `trust`, `rotation`,
 
 How a presented key stands against the pins (enum): `pinned`, `rotated`,
 `unpinned`, `changed`.
+
+### TomSessionRenewal
+
+What a `TomSessionClient.renew` did.
+
+#### Values
+
+| Value | Meaning |
+| --- | --- |
+| `renewed` | A new pair and the next refresh token were stored. |
+| `noRefreshToken` | There was no refresh token to present; nothing changed. |
+| `sessionEnded` | The server refused for good (`login.error.session.*`); the session is over and the tokens were cleared. |
 
 ## Global Functions and Constants
 

@@ -67,7 +67,7 @@ drift apart.
 
 ## Class Hierarchy
 
-```
+```text
 TomException  (kernel)
     └── TomServerException
             ├── TomLoginException  (declared here; documented under Auth)
@@ -120,14 +120,16 @@ this one's id.
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `isolateName` | `final String` | The debug name of the isolate that **raised** this exception (falls back to `"unnamed isolate"`). It names the origin and is never updated: an exception raised in a pool worker and re-thrown in the main isolate still names the worker, which is the reading worth having — the workers are identical, so *which one* is what the message cannot say. It answers "where did this fail", not "where did this surface", and no hop is recorded. The name survives a `SendPort` hand-off within an isolate group. |
 | `clientThrow` | `final bool` | Whether this exception is safe to propagate to the client (default `true`). Fixed at construction — a catch site that must not surface a particular failure masks it in the response it builds. Read it through `clientMessage`, not by hand: the flag binds the value, not the handler. |
+| `clientDetails` | `Map<String, Object?>?` | *(getter)* What a client needs to act on this error beyond its key, sent in the error envelope as `details`; `null` (the default) sends nothing. Only a type written for the client overrides it — the step-up demand's class and age; an exception's `parameters` are never sent. |
+| `httpStatus` | `int?` | *(getter)* The status this error answers with when the endpoint's error handler maps none (`TomStatusMappingErrorHandler.statusFor`); `null` (the default) for `500`. |
 
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `clientMessage` | `String clientMessage(String maskedFallback)` | The message this exception may be shown to a client as: `defaultUserMessage` when `clientThrow` is true, `maskedFallback` when it is not. **Every response that carries a message reads it from here** — a handler reading `defaultUserMessage` directly breaks the thrower's promise by omission, and five types in the package set the flag `false` precisely because their messages describe server internals. The fallback is required and has no default: text belongs to the rendering tier, reached through a resource key. Only the *message* is masked; `key` stays on the wire for every exception. |
 | `toString` | `String toString()` | *(override)* The base `TomException` string extended with `isolateName`, the `clientThrow` flag, and — only when the exception was raised inside a request — a labelled ` request: <request-id>` segment. The segment is omitted entirely when `requestUuid` is null. |
 
@@ -144,7 +146,7 @@ abstract final class TomRequestCache
 #### Static Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `run` | `static Future<T> run<T>(FutureOr<T> Function() body)` | Runs `body` with a fresh cache on a zone of its own. |
 | `memo` | `static Future<V> memo<V>(Object key, Future<V> Function() compute)` | The value `compute` answers for `key`, computed once while the cache lasts; a concurrent lookup shares the pending result, a failed one is not kept. Outside `run`, computes every time. |
 | `invalidate` | `static void invalidate()` | Empties the current cache, if any. |
@@ -153,14 +155,14 @@ abstract final class TomRequestCache
 #### Static Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `isActive` | `static bool` | Whether the current zone has a cache. |
 | `bookkeepingTables` | `static const Set<String>` | The framework-owned tables at their default names — the tables `frameworkOwnedTables` lists. A write to one does not empty the cache. |
 
 ## Global Functions and Constants
 
 | Name | Signature | Description |
-| ---- | --------- | ----------- |
+| --- | --- | --- |
 | `tomErrorEnvelope` | `Map<String, Object?> tomErrorEnvelope(Object error)` | Renders `error` into the framework's wire error envelope — the single definition of what a Tom error looks like on the wire, and the fields of **every** error response the package produces. |
 | `tomProblemJsonMediaType` | `const String tomProblemJsonMediaType` | The media type of an RFC 9457 problem document, `application/problem+json`. |
 | `tomProblemJsonContextKey` | `const String tomProblemJsonContextKey` | The request context key (`tom.problemJson`) an endpoint sets to answer its errors as problem+json whatever the request asked for. The pipeline sets it for every endpoint of a `problemJson` service. |
@@ -233,8 +235,9 @@ The problem document's members:
   request it was raised in; absent otherwise.
 
 Then every envelope field (`errorType`, `errorKey`, `uuid`, `autoLog`,
-`requestUuid`, `clientThrow`, and an authentication failure's `loginFailure`)
-as an extension member, so a client reads them the same way in both formats.
+`requestUuid`, `clientThrow`, an authentication failure's `loginFailure`, and
+the `details` an exception written for the client carries) as an extension
+member, so a client reads them the same way in both formats.
 There is no `detail`.
 
 ```dart

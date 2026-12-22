@@ -385,6 +385,18 @@ void installTwoFactorPolicy() {
   );
 }
 
+/// Installs the server-side sessions: every completed sign-in opens one in
+/// `tom_session` (migration `[011]`, in auth_db through `main`), its tokens
+/// carry `sid`, `auth_time`, `acr` and `amr`, `/auth/refresh` renews it by a
+/// refresh token rotated on every use, and `/auth/logout` ends it.
+void installSessions() {
+  TomSessions.install(TomSessions(store: TomSqlSessionStore()));
+  tomLog.info(
+    'Server-side sessions installed: tom_session, refresh tokens rotated on '
+    'every use.',
+  );
+}
+
 /// Boots the HTTP server (fire-and-forget; the bound socket + open DB connection
 /// keep the isolate alive).
 Future<void> startServer(AuthServerConfiguration configuration) async {
@@ -442,6 +454,7 @@ Future<void> main(List<String> args) async {
   initializeBeanContext();
   installPasskeyRelyingParty();
   installTwoFactorPolicy();
+  installSessions();
 
   tomLog.setLogLevelByName(configuration.logLevel);
 

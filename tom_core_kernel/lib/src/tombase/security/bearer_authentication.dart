@@ -128,6 +128,9 @@ class TomBearerAuthentication {
   /// Raw authorization token string.
   String? _authorizationToken;
 
+  /// The refresh token of the server-side session, if the server gave one.
+  String? _refreshToken;
+
   // -------------------------------------------------------------------------
   // Static accessors
   // -------------------------------------------------------------------------
@@ -138,6 +141,37 @@ class TomBearerAuthentication {
   /// Gets the current authorization token string.
   static String? get authorizationToken =>
       bearerAuthentication._authorizationToken;
+
+  /// The refresh token of the server-side session the stored pair belongs to,
+  /// or `null` when the server keeps no sessions or none was stored.
+  ///
+  /// Good for one use: `TomSessionClient.refresh` presents it and stores the
+  /// one the server answers in its place.
+  static String? get refreshToken => bearerAuthentication._refreshToken;
+
+  /// Stores [refreshToken] beside the token pair — empty or `null` removes
+  /// it. [setTokens] leaves it as it is (a step-up or a second factor answers
+  /// a pair, not a new refresh token); [clearTokens] removes it.
+  static void setRefreshToken(String? refreshToken) =>
+      bearerAuthentication._refreshToken =
+          refreshToken == null || refreshToken.isEmpty ? null : refreshToken;
+
+  /// Whether the stored authorization token expires within [before] (now
+  /// by default) — the moment a client renews its session. `false` without a
+  /// stored token or an `exp` claim.
+  static bool renewalDue({
+    Duration before = const Duration(minutes: 1),
+    DateTime? now,
+  }) {
+    final exp =
+        bearerAuthentication._clientAuthorizationJwtToken?.payload?['exp'];
+    if (exp is! int) return false;
+    final expiresAt = DateTime.fromMillisecondsSinceEpoch(
+      exp * 1000,
+      isUtc: true,
+    );
+    return !(now ?? tomNow()).toUtc().add(before).isBefore(expiresAt);
+  }
 
   /// Gets the parsed authentication JWT token.
   static TomClientJwtToken? get clientJwtToken =>
@@ -196,6 +230,7 @@ class TomBearerAuthentication {
   /// back a stale identity.
   static void clearTokens() {
     var b = bearerAuthentication;
+    b._refreshToken = null;
     b._token = null;
     b._authorizationToken = null;
     b._clientJwtToken = null;

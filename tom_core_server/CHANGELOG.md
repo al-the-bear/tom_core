@@ -1,3 +1,15 @@
+## 1.40.0
+
+### Added
+
+- **The step-up demand reaches the client typed**: `TomStepUpRequiredException`
+  answers `403` (not `401`, which a client renews on) with the class and age
+  asked for in the error envelope's `details`.
+- `TomServerException.clientDetails` (sent as the envelope's `details`, only by
+  a type written for the client) and `TomServerException.httpStatus` (the
+  status `TomStatusMappingErrorHandler.statusFor` answers when no key mapping
+  names one).
+
 ## 1.39.0
 
 ### Added

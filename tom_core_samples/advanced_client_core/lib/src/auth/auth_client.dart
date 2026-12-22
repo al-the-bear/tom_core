@@ -1,5 +1,6 @@
-/// The auth server's `/auth/*` client: credential login, token refresh, and
-/// logout, with token storage through [TomBearerAuthentication].
+/// The auth server's `/auth/*` client: credential login, session renewal by
+/// refresh token, and logout on the server, with token storage through
+/// [TomBearerAuthentication].
 ///
 /// Pure JSON↔DTO mapping lives in the contract DTOs ([LoginRequest]/
 /// [LoginResult]); this client only sequences the HTTP call, maps a non-success
@@ -49,8 +50,9 @@ class AuthClientException extends TomException {
   });
 }
 
-/// Logs in, refreshes and logs out against the auth server, storing the token
-/// pair in [TomBearerAuthentication] on success.
+/// Logs in, renews and logs out against the auth server, storing the token
+/// pair and the session's refresh token in [TomBearerAuthentication] on
+/// success.
 class AuthClient {
   /// Base URL of the auth server, e.g. `http://localhost:8081` (no `/auth`
   /// suffix — the endpoint paths add it).
@@ -245,19 +247,48 @@ class AuthClient {
     return dtoFromJson<ResourceBundleDto>(response.jsonObject);
   }
 
-  /// Re-issues a fresh token pair for the currently stored session and stores
-  /// it. Requires a prior [login] (an authorization token must be present), else
-  /// throws `auth.no_token`.
+  /// Renews the server-side session by its refresh token
+  /// ([TomBearerAuthentication.refreshToken]) and stores the new pair with the
+  /// next refresh token — no sign-in again. The token presented is spent.
+  ///
+  /// Throws `auth.no_refresh_token` without a stored refresh token. A refusal
+  /// that ends the session (`login.error.session.*`, e.g. a refresh token
+  /// presented twice) clears the stored session before it throws, so the
+  /// next request goes out unauthenticated and the user signs in again.
   Future<LoginResult> refresh() async {
-    final response = await _send('authRefresh', headers: _bearerHeader());
-    final result = _requireLogin(response, 'auth.refresh.failed');
+    final refreshToken = TomBearerAuthentication.refreshToken;
+    if (refreshToken == null) {
+      throw AuthClientException(
+        'auth.no_refresh_token',
+        'No stored refresh token — log in first.',
+        statusCode: 0,
+      );
+    }
+    final response = await _send(
+      'authRefresh',
+      // The bearer names the session; it may have expired.
+      headers: _optionalBearerHeader(),
+      body: dtoToJsonString(RefreshRequest(refreshToken: refreshToken)),
+    );
+    if (!response.isSuccess) {
+      final key = _errorKey(response);
+      if (TomSessionClient.endsSession(key)) {
+        TomBearerAuthentication.clearTokens();
+      }
+      throw AuthClientException(
+        key ?? 'auth.refresh.failed',
+        'Session renewal refused (HTTP ${response.statusCode}).',
+        statusCode: response.statusCode,
+      );
+    }
+    final result = dtoFromJson<LoginResult>(response.jsonObject);
     _store(result);
     return result;
   }
 
-  /// Logs out: tells the server (best-effort — stateless JWTs have no session to
-  /// destroy) and then discards the local token pair so no later request carries
-  /// it. The local discard happens even if the server call fails.
+  /// Logs out: ends the session on the server (`/auth/logout`), then discards
+  /// the local token pair and refresh token so no later request carries them.
+  /// The local discard happens even if the server call fails.
   Future<void> logout() async {
     try {
       if (TomBearerAuthentication.authorizationToken != null) {
@@ -284,12 +315,26 @@ class AuthClient {
     return dtoFromJson<LoginResult>(response.jsonObject);
   }
 
-  /// Stores the token pair so subsequent requests can attach the bearer.
-  void _store(LoginResult result) => TomBearerAuthentication.setTokens(
-    result.authToken,
-    result.authzToken,
-    _decryptTokens,
-  );
+  /// Stores the token pair so subsequent requests can attach the bearer, and
+  /// the session's refresh token when the server answered one (an interim
+  /// result carries none and leaves it as it is).
+  void _store(LoginResult result) {
+    TomBearerAuthentication.setTokens(
+      result.authToken,
+      result.authzToken,
+      _decryptTokens,
+    );
+    if (result.refreshToken.isNotEmpty) {
+      TomBearerAuthentication.setRefreshToken(result.refreshToken);
+    }
+  }
+
+  /// The `Authorization: Bearer <authzToken>` header when a token is stored,
+  /// else none.
+  Map<String, String> _optionalBearerHeader() {
+    final token = TomBearerAuthentication.authorizationToken;
+    return token == null ? const {} : {'Authorization': 'Bearer $token'};
+  }
 
   /// The `Authorization: Bearer <authzToken>` header for an authenticated call,
   /// or throws when no session is stored.

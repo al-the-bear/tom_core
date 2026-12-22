@@ -8677,6 +8677,9 @@
           "authorizationToken": {
             "type": "string"
           },
+          "refreshToken": {
+            "type": "string"
+          },
           "requires2FA": {
             "type": "boolean"
           },
@@ -8701,6 +8704,7 @@
           "loginFailure",
           "authenticationToken",
           "authorizationToken",
+          "refreshToken",
           "requires2FA",
           "twoFactorType",
           "requires2FAEnrolment",

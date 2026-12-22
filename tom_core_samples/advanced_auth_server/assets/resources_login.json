@@ -4,6 +4,7 @@
     "intro": "Try alice, bob or carol (any non-empty password), dave to be challenged for a second factor, or erin to be offered one.",
     "username": { "label": "Username", "hint": "alice, bob, carol, dave or erin" },
     "password": { "label": "Password" },
+    "staySignedIn": { "label": "Stay signed in" },
     "submit": "Sign in"
   },
   "twoFactor": {

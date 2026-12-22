@@ -97,12 +97,18 @@ route and requires the client to follow.
   only works when the offer was skippable.
 - `loginResources()` — GETs the public `/auth/resources/login` bundle (no bearer,
   no prior login) for the sign-in screen's texts.
-- `refresh()` — POSTs `/auth/refresh` with the stored authorization token as the
-  bearer and re-stores the fresh pair. Throws `auth.no_token` if no session is
-  stored.
-- `logout()` — best-effort `/auth/logout`, then **always** discards the local
-  token pair (even if the server call fails), including a half-finished 2FA
-  challenge.
+- `refresh()` — renews the server-side session without signing in again:
+  POSTs `/auth/refresh` with the stored refresh token in the body (the bearer,
+  possibly expired, names the session) and stores the new pair with the next
+  refresh token. Each refresh token is good for one use; a refusal that ends
+  the session (`login.error.session.*`, e.g. a token presented twice) clears
+  the stored session. Throws `auth.no_refresh_token` without one.
+  `AuthorizedHttp` calls it once on a `401` and retries.
+- `logout()` — `/auth/logout`, which ends the session on the auth server, then
+  **always** discards the local tokens (even if the server call fails),
+  including a half-finished 2FA challenge.
+- A step-up demand (`403`, `authentication.step_up.required`) from either
+  server surfaces as the kernel's typed `TomStepUpRequiredError`.
 
 ```dart
 final auth = AuthClient(Uri.parse('http://localhost:8081'));

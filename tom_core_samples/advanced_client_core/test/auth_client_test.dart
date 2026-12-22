@@ -64,6 +64,7 @@ void main() {
               'password': 'alice-pass',
               'app': '',
               'org': '',
+              'staySignedIn': false,
             }),
           );
 
@@ -141,56 +142,83 @@ void main() {
     });
 
     group('refresh', () {
-      test(
-        'TC-22-05: sends the stored authzToken as the bearer and re-stores the new pair',
-        () async {
-          final first = _loginResponseFor('alice', suffix: '1');
-          final second = _loginResponseFor('alice', suffix: '2');
-          final transport = _FakeTransport([
-            HttpJsonResponse(200, jsonEncode(first)),
-            HttpJsonResponse(200, jsonEncode(second)),
-          ]);
-          final client = AuthClient(baseUri, transport: transport);
+      test('TC-22-05: presents the stored refresh token (with the bearer) and '
+          're-stores the new pair and the next refresh token', () async {
+        final first = _loginResponseFor('alice', suffix: '1');
+        final second = _loginResponseFor('alice', suffix: '2');
+        final transport = _FakeTransport([
+          HttpJsonResponse(200, jsonEncode(first)),
+          HttpJsonResponse(200, jsonEncode(second)),
+        ]);
+        final client = AuthClient(baseUri, transport: transport);
 
-          await client.login(LoginRequest(username: 'alice'));
-          await client.refresh();
+        await client.login(LoginRequest(username: 'alice'));
+        await client.refresh();
 
-          final refreshCall = transport.calls[1];
-          expect(refreshCall.method, equals('POST'));
-          expect(
-            refreshCall.uri,
-            equals(Uri.parse('http://localhost:8081/auth/refresh')),
-          );
-          expect(
-            refreshCall.headers['Authorization'],
-            equals('Bearer ${first['authzToken']}'),
-          );
-          // The fresh pair replaced the old one.
-          expect(
-            TomBearerAuthentication.authorizationToken,
-            equals(second['authzToken']),
-          );
-        },
-      );
+        final refreshCall = transport.calls[1];
+        expect(refreshCall.method, equals('POST'));
+        expect(
+          refreshCall.uri,
+          equals(Uri.parse('http://localhost:8081/auth/refresh')),
+        );
+        expect(
+          refreshCall.headers['Authorization'],
+          equals('Bearer ${first['authzToken']}'),
+        );
+        expect(
+          jsonDecode(refreshCall.body!)['refreshToken'],
+          equals('refresh1'),
+        );
+        // The fresh pair and the next refresh token replaced the old ones.
+        expect(
+          TomBearerAuthentication.authorizationToken,
+          equals(second['authzToken']),
+        );
+        expect(TomBearerAuthentication.refreshToken, equals('refresh2'));
+      });
 
-      test(
-        'TC-22-06: refresh without a stored token throws auth.no_token',
-        () async {
-          final transport = _FakeTransport([]);
-          final client = AuthClient(baseUri, transport: transport);
+      test('TC-22-07: a refusal that ends the session (a reused refresh token) '
+          'drops the session on the client', () async {
+        final transport = _FakeTransport([
+          HttpJsonResponse(200, jsonEncode(_loginResponseFor('alice'))),
+          HttpJsonResponse(
+            401,
+            '{"error":"login.error.session.refresh.reused"}',
+          ),
+        ]);
+        final client = AuthClient(baseUri, transport: transport);
+        await client.login(LoginRequest(username: 'alice'));
 
-          await expectLater(
-            client.refresh(),
-            throwsA(
-              isA<AuthClientException>()
-                  .having((e) => e.key, 'key', 'auth.no_token')
-                  .having((e) => e.statusCode, 'statusCode', 0),
+        await expectLater(
+          client.refresh(),
+          throwsA(
+            isA<AuthClientException>().having(
+              (e) => e.key,
+              'key',
+              'login.error.session.refresh.reused',
             ),
-          );
-          // The bearer-less refresh never reaches the transport.
-          expect(transport.calls, isEmpty);
-        },
-      );
+          ),
+        );
+        expect(TomBearerAuthentication.authorizationToken, isNull);
+        expect(TomBearerAuthentication.refreshToken, isNull);
+      });
+
+      test('TC-22-06: refresh without a stored refresh token throws '
+          'auth.no_refresh_token', () async {
+        final transport = _FakeTransport([]);
+        final client = AuthClient(baseUri, transport: transport);
+
+        await expectLater(
+          client.refresh(),
+          throwsA(
+            isA<AuthClientException>()
+                .having((e) => e.key, 'key', 'auth.no_refresh_token')
+                .having((e) => e.statusCode, 'statusCode', 0),
+          ),
+        );
+        // A refresh without a refresh token never reaches the transport.
+        expect(transport.calls, isEmpty);
+      });
     });
 
     group('loginResources', () {
@@ -347,6 +375,7 @@ Map<String, Object?> _loginResponseFor(String username, {String suffix = ''}) {
     'authToken': _makeJwt({...payload, 'kind': 'auth$suffix'}),
     'authzToken': _makeJwt({...payload, 'kind': 'authz$suffix'}),
     'expiresAt': '2026-06-28T12:34:56.000Z',
+    'refreshToken': 'refresh$suffix',
   };
 }
 

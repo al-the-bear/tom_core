@@ -40,7 +40,7 @@ lookups share (see [The Request Cache](#the-request-cache)).
 ## Overview
 
 | Type | Kind | Purpose |
-| ---- | ---- | ------- |
+| --- | --- | --- |
 | `TomServerException` | class | Base class for all server-raised exceptions; extends the kernel's `TomException` |
 | `TomLoginException` | class | A failed login, raised by the authentication services; extends `TomServerException` and adds a `TomLoginFailure` reason |
 | `tomErrorEnvelope` | function | Renders any error into the package's wire error body — the shape every error response uses |
@@ -139,7 +139,7 @@ three exceptions, each a reason a keyed server exception would be the *wrong*
 answer:
 
 | Category | When | Examples |
-| -------- | ---- | -------- |
+| --- | --- | --- |
 | `programmer error` | The caller's code is wrong, and no running system reaches the site: an argument or a lifecycle state checked at a public entry point. A key would tell a caller to branch on a mistake that is fixed by editing code. `ArgumentError` / `StateError`. | a framework table descriptor with no columns; a cache constructed with a negative size; a digest fed after close |
 | `parse contract` | A public parse function keeping Dart's own convention — `int.parse`, `DateTime.parse` — and throwing `FormatException`. The obligation moves to the caller: code that parses *data from outside the process* with one converts the `FormatException` into a keyed exception. | `parseSqlDate`, `parseSqlTimeOfDay`, `TomS3BlobStore.parseHttpDate` |
 | `kernel protocol` | A kernel type the kernel dispatches on, raised to speak that protocol. | `TomPermanentJobFailure`, the scheduler's "do not retry" |
@@ -177,7 +177,7 @@ in the package chains through this one constructor, so a parameter missing here
 is missing from every one of them — and three were.
 
 | Parameter | What it makes possible |
-| --------- | ---------------------- |
+| --- | --- |
 | `uuid` | An exception *reconstructed* from a wire representation keeps the identity its log line was written under. Generated when omitted, so nothing changes for a failure raised here. |
 | `requestUuid` | Correlation for an exception built outside the request zone — a worker isolate handed the id as a plain string, a deserialiser holding it as a field. Until it was forwarded, the zone was the only route. |
 | `serverCallError` | The kernel's slot for "this came from an HTTP call", in the package most likely to make outbound ones. `TomServerSelfLoginException` fills it, so a refused auth server reports the status and body rather than a sentence. |
@@ -333,7 +333,7 @@ must not be told more than it has earned. `TomLoginException` serves both by
 carrying two things:
 
 | Field | Audience | Shape |
-| ----- | -------- | ----- |
+| --- | --- | --- |
 | `key` | the server, and a message catalogue | free-form, as specific as the throw site likes (`login.error.2fa.enrolment-code-invalid`) |
 | `reason` | the client | a closed set of five values, switchable without matching strings |
 
@@ -354,7 +354,7 @@ throw TomLoginException(
 ### The five values, and the three that are missing
 
 | Value | The caller's remedy |
-| ----- | ------------------- |
+| --- | --- |
 | `accountProblem` | the account cannot authenticate — no such account, wrong credentials, or locked |
 | `secondFactorRequired` | a second factor is needed and has not been supplied or enrolled |
 | `secondFactorInvalid` | the factor supplied is not usable: wrong code, expired, already answered |
@@ -432,7 +432,10 @@ client that recognises nothing else can still log something specific.
 which is what a client branches on. `clientThrow` is added for a
 `TomServerException`, and `loginFailure` for a `TomLoginException` — the field
 that makes a login failure actionable without string-matching a key no type
-enumerates.
+enumerates. `details` is added for a `TomServerException` whose `clientDetails`
+names what a client needs to act on it — the step-up demand's class and age —
+and for no other: an exception's `parameters` may hold what only the server
+may see, so they are never sent.
 
 A field is **absent rather than null** when the error does not carry it, so its
 presence means something. A body with no `errorKey` came from something that is
@@ -494,7 +497,7 @@ not either, so switching format reveals nothing the other hides.
 ### Which format a response takes
 
 | Request | Body | `Content-Type` |
-| ------- | ---- | -------------- |
+| --- | --- | --- |
 | `Accept` lists `application/problem+json` (with a `q` above 0) | `tomProblemDetails` | `application/problem+json` |
 | served by an endpoint of a service declared with `problemJson: true` | `tomProblemDetails` | `application/problem+json` |
 | anything else | `tomErrorEnvelope` | `application/json` |
@@ -659,7 +662,7 @@ one.
 ## Dependencies
 
 | Dependency | Kind | Imported by | For |
-| ---------- | ---- | ----------- | --- |
+| --- | --- | --- | --- |
 | `dart:async` | dart | `request_cache.dart` | `Zone`, `runZoned`, `unawaited` — the cache is a zone value |
 | `dart:convert` | dart | `error_response.dart` | `jsonEncode`, the response body |
 | `dart:isolate` | dart | `server_exception.dart` | `Isolate.current` for the worker's debug name |

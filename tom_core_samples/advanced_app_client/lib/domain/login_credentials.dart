@@ -24,4 +24,8 @@ class LoginCredentials extends TomClass {
 
   /// The account's password (the in-memory demo accepts any non-empty value).
   late final password = TomString('');
+
+  /// Whether the user asked to stay signed in: the server's session then gets
+  /// its longer stay-signed-in limits.
+  late final staySignedIn = TomBool(false);
 }

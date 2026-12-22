@@ -45,6 +45,7 @@ The security module provides a comprehensive authentication and authorization sy
   - [Driving it from a client](#driving-it-from-a-client)
 - [Audit Reports](#audit-reports)
 - [Server Identity](#server-identity)
+- [Server-side Sessions, the Client Side](#server-side-sessions-the-client-side)
 - [Usage Examples](#usage-examples)
   - [Role-Based Access Control](#role-based-access-control)
   - [Entitlement-Based Access Control](#entitlement-based-access-control)
@@ -1654,6 +1655,49 @@ ML-KEM-768 + X25519 one-time keys in place. The words are `tom_crypto`'s
 default, or the Tom Secrets Manager's (`tsm-identity-v1`,
 `tsm-identity-change-v1`, `tsm-claim-v1`), under which its proofs, key-change
 statements, pin files and sealed claims read byte for byte.
+
+## Server-side Sessions, the Client Side
+
+A server keeping sessions (tom_core_server's `TomSessions`) answers a sign-in
+with a token pair and a refresh token (`TomAuthenticationResult.refreshToken`).
+`TomSessionClient` (`security/session_client.dart`) is the client that uses
+it, over a `TomSessionTransport` the application implements on its HTTP client
+(the server's refresh and logout):
+
+```dart
+final session = TomSessionClient(MySessionTransport(http));
+session.store(await signIn(...));        // the pair and the refresh token
+
+await session.renewIfDue();              // renew before the access token expires
+final status = await tomRunWithAuthRetry(
+  send: () => http.get(...),
+  statusOf: (r) => r.statusCode,
+  refresher: session,                    // renew once on a 401, and retry
+);
+
+await session.logout();                  // end the session on the server, then forget it
+```
+
+- **The refresh token is kept beside the pair.**
+  `TomBearerAuthentication.refreshToken` / `setRefreshToken`; `setTokens` leaves
+  it as it is (a second factor or a step-up answers a pair), `clearTokens`
+  removes it, and `renewalDue` says when the stored access token expires soon.
+- **Each renewal spends the token.** `renew` presents it and stores the new
+  pair with the next refresh token; its answer is a `TomSessionRenewal`:
+  `renewed`, `noRefreshToken`, or `sessionEnded` — the server refused for good
+  (`login.error.session.*`, e.g. a refresh token presented twice, which ends
+  the session on the server too), and the client cleared its tokens. Any other
+  refusal throws a `TomSessionClientException` with the server's key.
+- **Sign-out reaches the server.** `logout` ends the session on the server
+  before it clears the tokens, and clears them also when the server cannot be
+  told.
+- **The step-up demand is typed.** An operation that needs a fresher or
+  stronger authentication is refused `403` with the key
+  `authentication.step_up.required` and the class and age it asks for in the
+  error envelope's `details`. `TomStepUpDemand.fromResponseBody` reads it, and a
+  client throws `TomStepUpRequiredError` carrying it, so a screen runs the
+  step-up (the server's `beginStepUp`, then the second factor's pass 2) and
+  retries the operation.
 
 ## Usage Examples
 

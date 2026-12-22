@@ -93,6 +93,7 @@ void main() {
       () async {
         final authz0 = _makeJwt({'username': 'alice', 'userId': 2, 'v': 0});
         TomBearerAuthentication.setTokens(authz0, authz0, false);
+        TomBearerAuthentication.setRefreshToken('refresh0');
         final authz1 = _makeJwt({'username': 'alice', 'userId': 2, 'v': 1});
 
         final transport = _RoutingTransport({
@@ -128,6 +129,7 @@ void main() {
       () async {
         final authz0 = _makeJwt({'username': 'alice', 'userId': 2});
         TomBearerAuthentication.setTokens(authz0, authz0, false);
+        TomBearerAuthentication.setRefreshToken('refresh0');
         final authz1 = _makeJwt({'username': 'alice', 'userId': 2, 'v': 1});
 
         final transport = _RoutingTransport({
@@ -174,7 +176,8 @@ void main() {
     );
 
     test(
-      'TC-23-06: with no stored session the call goes out unauthenticated and a 401 surfaces the refresh failure',
+      'TC-23-06: with no stored session the call goes out unauthenticated and '
+      'its 401 stands: there is nothing to renew',
       () async {
         // No setTokens — there is no session to inject or to refresh.
         final transport = _RoutingTransport({
@@ -182,20 +185,44 @@ void main() {
         });
         final http = wrapperOver(transport);
 
+        final response = await http.send(method: 'GET', uri: appUri);
+        expect(response.statusCode, equals(401));
+        // The first attempt carried no Authorization header; no refresh token,
+        // so no /auth/refresh round-trip.
+        final firstCall = transport.callsTo(appPath).single;
+        expect(firstCall.headers.containsKey('Authorization'), isFalse);
+        expect(transport.callsTo(refreshPath), isEmpty);
+      },
+    );
+
+    test(
+      'TC-23-07: the step-up demand is thrown as the kernel\'s typed signal',
+      () async {
+        final authz = _makeJwt({'username': 'alice', 'userId': 2});
+        TomBearerAuthentication.setTokens(authz, authz, false);
+        final transport = _RoutingTransport({
+          appPath: [
+            HttpJsonResponse(
+              403,
+              jsonEncode({
+                'errorKey': 'authentication.step_up.required',
+                'details': {'acr': 'urn:tom:acr:2fa', 'maxAge': 300},
+              }),
+            ),
+          ],
+        });
+        final http = wrapperOver(transport);
+
         await expectLater(
-          http.send(method: 'GET', uri: appUri),
+          http.send(method: 'POST', uri: appUri),
           throwsA(
-            isA<AuthClientException>().having(
-              (e) => e.key,
-              'key',
-              'auth.no_token',
+            isA<TomStepUpRequiredError>().having(
+              (e) => e.demand.acr,
+              'acr',
+              'urn:tom:acr:2fa',
             ),
           ),
         );
-        // The first attempt carried no Authorization header; refresh aborted
-        // before any /auth/refresh round-trip.
-        final firstCall = transport.callsTo(appPath).single;
-        expect(firstCall.headers.containsKey('Authorization'), isFalse);
         expect(transport.callsTo(refreshPath), isEmpty);
       },
     );
@@ -216,6 +243,7 @@ Map<String, Object?> _loginBody(String authzToken) => {
   'authToken': _makeJwt({'username': 'alice', 'userId': 2, 'kind': 'auth'}),
   'authzToken': authzToken,
   'expiresAt': '2026-06-28T12:34:56.000Z',
+  'refreshToken': 'refresh1',
 };
 
 /// Builds an unsigned, undecrypted JWT whose middle segment carries [payload].

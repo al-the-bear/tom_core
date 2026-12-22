@@ -594,6 +594,9 @@ class TomAuthenticationResult {
   /// The `authorizationToken` member.
   String authorizationToken;
 
+  /// The `refreshToken` member.
+  String refreshToken;
+
   /// The `requires2FA` member.
   bool requires2FA;
 
@@ -615,6 +618,7 @@ class TomAuthenticationResult {
     required this.loginFailure,
     required this.authenticationToken,
     required this.authorizationToken,
+    required this.refreshToken,
     required this.requires2FA,
     required this.twoFactorType,
     required this.requires2FAEnrolment,
@@ -629,6 +633,7 @@ class TomAuthenticationResult {
         loginFailure: json['loginFailure'] as String,
         authenticationToken: json['authenticationToken'] as String,
         authorizationToken: json['authorizationToken'] as String,
+        refreshToken: json['refreshToken'] as String,
         requires2FA: json['requires2FA'] as bool,
         twoFactorType: json['twoFactorType'] as String,
         requires2FAEnrolment: json['requires2FAEnrolment'] as bool,
@@ -646,6 +651,7 @@ class TomAuthenticationResult {
     'loginFailure': loginFailure,
     'authenticationToken': authenticationToken,
     'authorizationToken': authorizationToken,
+    'refreshToken': refreshToken,
     'requires2FA': requires2FA,
     'twoFactorType': twoFactorType,
     'requires2FAEnrolment': requires2FAEnrolment,

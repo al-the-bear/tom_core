@@ -105,9 +105,12 @@ abstract class TomErrorHandler {
 /// }
 /// ```
 ///
-/// **It maps no status of its own**, and that is deliberate rather than
-/// unfinished. The framework cannot know an application's keys, and the two
-/// classifications it *does* make are already made elsewhere and differently:
+/// **It maps no key of its own**, and that is deliberate rather than
+/// unfinished. The framework cannot know an application's keys; an error
+/// type that answers one status wherever it is raised says so itself
+/// ([TomServerException.httpStatus] — the step-up demand's `403`), and the
+/// two classifications the framework makes otherwise are already made
+/// elsewhere and differently:
 /// an access denial answers `404` from
 /// [TomEndpointHandler.accessDeniedResponse], deliberately indistinguishable
 /// from a route that is not there, and a login failure is the authentication
@@ -125,13 +128,16 @@ abstract class TomStatusMappingErrorHandler extends TomErrorHandler {
   Map<String, int> get statusByErrorKey => const {};
 
   /// The status [error] answers with: [statusByErrorKey]'s entry for a
-  /// [TomException]'s key, else `500`.
+  /// [TomException]'s key, else the [TomServerException.httpStatus] the error
+  /// declares itself (the step-up demand's `403`), else `500`.
   ///
   /// `protected`-by-convention rather than private, so a subclass with a rule
   /// a map cannot express — a whole key family, say — extends it by calling
   /// `super.statusFor(error)` for everything else.
   int statusFor(Object error) =>
-      (error is TomException ? statusByErrorKey[error.key] : null) ?? 500;
+      (error is TomException ? statusByErrorKey[error.key] : null) ??
+      (error is TomServerException ? error.httpStatus : null) ??
+      500;
 
   @override
   Response handleErrorDefault(

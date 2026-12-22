@@ -157,9 +157,9 @@ request and exposes it through `GET /resource-roles`, which the client reads.
 | `POST /auth/enrol/skip` | public | Decline an *offered* factor and complete the login unchanged |
 | `GET /auth/resources/login` | public | The login screen's resource bundle — readable before a token exists |
 | `GET /openapi.json` | public | The server's OpenAPI 3.1 document — framework-mounted; see [OpenAPI document](#openapi-document) |
-| `POST /auth/refresh` | authenticated | Re-issue a fresh token pair |
+| `POST /auth/refresh` | public (bearer sent) | Renew the server-side session by its refresh token: a new pair and the next refresh token; a reused token ends the session |
 | `GET /auth/me` | authenticated | The caller's `UserDto` |
-| `POST /auth/logout` | authenticated | No-op (stateless JWT) |
+| `POST /auth/logout` | authenticated | End the server-side session (`tom_session`, migration `[011]`) |
 | `GET /admin/users` · `POST /admin/users` | admin | List / create users |
 | `PUT /admin/users` · `DELETE /admin/users/{id}` | admin | Update / delete a user |
 | `GET /admin/roles` · `POST /admin/roles` | admin | List / create roles |

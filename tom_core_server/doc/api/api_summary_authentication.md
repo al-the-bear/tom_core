@@ -7717,6 +7717,13 @@ The step-up demand, keyed `authentication.step_up.required`, its parameters the
 TomStepUpRequiredException({String? acr, Duration? maxAge})
 ```
 
+#### Properties
+
+| Property | Type | Description |
+| --- | --- | --- |
+| `clientDetails` | `Map<String, Object?>` | *(override)* `acr` and `maxAge`, sent in the error envelope as `details` for the kernel's `TomStepUpDemand`. |
+| `httpStatus` | `int` | *(override)* `403` — not `401`, which a client reads as an expired token to renew. |
+
 ### TomStepUp
 
 The step-up check an operation runs on the caller's token. Not constructible.

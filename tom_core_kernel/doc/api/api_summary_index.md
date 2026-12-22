@@ -14,7 +14,7 @@ declarations are omitted.
 ## Quick Navigation
 
 | Module | Summary | What it provides |
-| ------ | ------- | ---------------- |
+| --- | --- | --- |
 | Bean Locator | [api_summary_beanlocator.md](api_summary_beanlocator.md) | Component annotation and typed bean lookup/dependency injection. |
 | Clock | [api_summary_clock.md](api_summary_clock.md) | The clock a test installation controls: set, frozen, advanced and reset, honoured only with test support, shared by nodes through a clock file. |
 | Context | [api_summary_context.md](api_summary_context.md) | Zone-scoped typed execution context and ambient providers, the zone-carried tenant, W3C trace context and request id, and the tracing seam that records spans. |
@@ -41,7 +41,7 @@ declarations are omitted.
 ### Bean Locator (`lib/src/tombase/beanlocator/`)
 
 | Type | Kind | Description |
-| ---- | ---- | ----------- |
+| --- | --- | --- |
 | `TomBean<T>` | class | Typed handle that resolves a registered bean by type or name. |
 | `TomComponent` | class | Annotation marking a class as a locatable component. |
 | `TomNoInterface` | abstract class | Sentinel interface for an unspecified component interface. |
@@ -53,7 +53,7 @@ declarations are omitted.
 ### Clock (`lib/src/tombase/clock/`)
 
 | Type | Kind | Description |
-| ---- | ---- | ----------- |
+| --- | --- | --- |
 | `TomControllableClock` | class | A `TomClock` that can be set, advanced, frozen, resumed and reset; the actual time without test support. |
 | `TomClockSetting` | class | What the clock was set to: `at`, `setAt`, `frozen`. |
 | `TomClockSettingStore` | abstract class | Where the setting is kept. |
@@ -64,7 +64,7 @@ declarations are omitted.
 ### Context (`lib/src/tombase/context/`)
 
 | Type | Kind | Description |
-| ---- | ---- | ----------- |
+| --- | --- | --- |
 | `TomExecutionContext` | class | Typed, zone-scoped context of named `TomContextEntry` values. |
 | `TomContextEntry<T>` | class | A lazily-evaluated named context value. |
 | `TomZoneValues` | class | `Map`-like view over a zone's values used when running in context. |
@@ -85,7 +85,7 @@ declarations are omitted.
 ### HTTP Connection (`lib/src/tombase/http_connection/`)
 
 | Type | Kind | Description |
-| ---- | ---- | ----------- |
+| --- | --- | --- |
 | `TomServerCall` | class | A single server call (request/response envelope). |
 | `TomServerCallSpecs` | class | Static specification of a server call. |
 | `TomServerCallLoad` | class | Request payload of a server call. |
@@ -142,7 +142,7 @@ declarations are omitted.
 ### Isolate Pooling (`lib/src/tombase/isolate_pooling/`)
 
 | Type | Kind | Description |
-| ---- | ---- | ----------- |
+| --- | --- | --- |
 | `TomWorker` | class | An isolate worker. |
 | `TomWorkerPool` | class | A pool of workers dispatching commands. |
 | `TomCommandDispatcher` | abstract interface class | Dispatch-only view of a pool: `execute` and `close`. |
@@ -157,7 +157,7 @@ declarations are omitted.
 ### JSON (`lib/src/tombase/json/`)
 
 | Type | Kind | Description |
-| ---- | ---- | ----------- |
+| --- | --- | --- |
 | `TomJsonSerializable` | abstract class | `toJson()` contract for reflectable objects. |
 | `mergeMapsOneSided` | function | One-sided recursive map merge. |
 | `deepCopyJsonTree` | function | Deep copy of a JSON tree, sharing no map or list. |
@@ -177,7 +177,7 @@ declarations are omitted.
 ### Little Things (`lib/src/tombase/little_things/`)
 
 | Type | Kind | Description |
-| ---- | ---- | ----------- |
+| --- | --- | --- |
 | `TomException` | class | The kernel base exception (implements `TomLoggable`). |
 | `TomFormattingException` | class | Raised when a formatting function is given a value it cannot render. |
 | `getFromCurrentZone` | function | Reads the current zone's value for the exact key `T`. |
@@ -198,7 +198,7 @@ declarations are omitted.
 ### Logging (`lib/src/tombase/logging/`)
 
 | Type | Kind | Description |
-| ---- | ---- | ----------- |
+| --- | --- | --- |
 | `TomIsolateLogging` | class | Cross-isolate logging coordinator. |
 | `TomIsolateLogOutput` | class | Log output forwarding across isolates. |
 | `TomCreatorLogOutput` | class | Output that forwards to the creator isolate. |
@@ -220,7 +220,7 @@ declarations are omitted.
 ### Metrics (`lib/src/tombase/metrics/`)
 
 | Type | Kind | Description |
-| ---- | ---- | ----------- |
+| --- | --- | --- |
 | `TomMetricsException` | class | A misuse of the metrics API: an invalid name, a name registered as two kinds, a negative counter increment (extends `TomException`). |
 | `TomMetricKind` | enum | `counter`, `gauge`, `histogram` — how an instrument's points are read. |
 | `tomLatencyBuckets` | const | Bucket bounds in seconds for millisecond-to-second latencies. |
@@ -243,7 +243,7 @@ declarations are omitted.
 ### Observable (`lib/src/tombase/observable/`)
 
 | Type | Kind | Description |
-| ---- | ---- | ----------- |
+| --- | --- | --- |
 | `TomObservable` | class | Base observable with observer notification. |
 | `TomObserver<T>` | abstract class | Observer contract over a `TomObservable`. |
 | `TomFunctionObserver<T>` | class | Function-backed observer. |
@@ -266,7 +266,7 @@ declarations are omitted.
 ### Offline (`lib/src/tombase/offline/`)
 
 | Type | Kind | Description |
-| ---- | ---- | ----------- |
+| --- | --- | --- |
 | `TomOfflineException` | class | An offline-store failure, `offline.*` keys (extends `TomException`). |
 | `TomLocalStoreEngine` | abstract class | The device database contract an application implements: JSON documents in named collections, and all-or-nothing transactions. |
 | `TomMemoryLocalStoreEngine` | class | `TomLocalStoreEngine` in memory, for tests and session caches. |
@@ -296,7 +296,7 @@ declarations are omitted.
 ### Preferences (`lib/src/tombase/preferences/`)
 
 | Type | Kind | Description |
-| ---- | ---- | ----------- |
+| --- | --- | --- |
 | `TomUserPreferenceKeys` | class | Namespace of the preference keys the framework itself reads (`tom.timezone`, `tom.language`, `tom.country`, `tom.theme`). |
 | `TomUserPreferenceDto` | class | One stored preference on the wire: key, stored type name, JSON text, UTC write timestamp, origin (`user`, `role`, `deployment`). |
 | `TomUserPreferenceWriteRequest` | class | Write request — the DTO's value fields without the timestamp. |
@@ -321,7 +321,7 @@ declarations are omitted.
 ### Reflection (`lib/src/tombase/reflection/`)
 
 | Type | Kind | Description |
-| ---- | ---- | ----------- |
+| --- | --- | --- |
 | `TomReflector` | class | Kernel reflector (extends `Reflection`); JSON (de)serialization via mirrors. |
 | `TomReflectionInfo` | class | Reflection metadata helper over a reflector. |
 | `TomReflectorException` | class | Reflection failure (extends `TomException`). |
@@ -333,7 +333,7 @@ declarations are omitted.
 ### Resources (`lib/src/tombase/resources/`)
 
 | Type | Kind | Description |
-| ---- | ---- | ----------- |
+| --- | --- | --- |
 | `TomTextResourceProvider` | class | Provides localized text over a JSON tree with key fallback; `appResourcesRevision` announces bundle changes. |
 | `TomConfigResourceProvider` | class | Provides config values over a JSON tree. |
 | `TomResourceException` | class | Thrown when the resource providers are used outside their contract. |
@@ -367,7 +367,7 @@ declarations are omitted.
 ### Scheduling (`lib/src/tombase/scheduling/`)
 
 | Type | Kind | Description |
-| ---- | ---- | ----------- |
+| --- | --- | --- |
 | `TomSchedule` | abstract class | The "when" contract — `nextFireAfter` and nothing about jobs. |
 | `TomCronSchedule`, `TomCalendarSchedule`, `TomIntervalSchedule`, `TomOnceSchedule`, `TomEventSchedule` | class | Cron, month-grid, fixed-interval, one-shot and stream-driven schedules. |
 | `TomCalendarRule` | enum | `dayOfMonth`, `weekdayOfMonth`. |
@@ -404,7 +404,7 @@ declarations are omitted.
 ### Scope IDs (`lib/src/tombase/scope_ids/`)
 
 | Type | Kind | Description |
-| ---- | ---- | ----------- |
+| --- | --- | --- |
 | `TomScope` | abstract class | Scope identity contract with zone-current access and path building. |
 | `TomScopeBase` | class | Concrete `TomScope` using `TomScopeMixin`. |
 | `TomScopeMixin` | mixin | Adds scope identity/parenting to any `Object`. |
@@ -414,7 +414,7 @@ declarations are omitted.
 ### Security (`lib/src/tombase/security/`)
 
 | Type | Kind | Description |
-| ---- | ---- | ----------- |
+| --- | --- | --- |
 | `TomPrincipal` | class | An authenticated principal. |
 | `TomUser` | class | A user principal (const `guestUsername`). |
 | `TomGroup`, `TomRole`, `TomEntitlement` | class | Authorization subjects/grants. |
@@ -453,6 +453,8 @@ declarations are omitted.
 | `TomGradedAccess`, `TomNoAccess`, `TomPublicAccess`, `TomAuthenticatedAccess`, `TomGuestAccess`, `TomCustomAccess`, `TomEntitlementAccess`, `TomRoleAccess`, `TomGroupAccess`, `TomResourceKeyAccess` | class | Concrete access-control policies. |
 | `TomServerPrincipal` | class | The ambient server principal — the deployment's own identity, which caps every user's grants. |
 | `TomServerIdentityTrust`, `TomServerIdentityProof`, `TomServerIdentityException` | class | A client's check of a server's identity key, the proof it verifies, and why one is refused. |
+| `TomSessionClient`, `TomSessionTransport`, `TomSessionRenewal`, `TomSessionClientException` | class / interface / enum / class | The client side of a server-side session: renewal by refresh token, sign-out on the server. |
+| `TomStepUpDemand`, `TomStepUpRequiredError` | class | The server's step-up demand read from an error response, and the typed error a client throws with it. |
 | `TomServerIdentityFormat`, `TomServerIdentityChange` | class | The labels of the exchange; a key-change statement. |
 | `TomServerIdentityPin`, `TomServerIdentityPins`, `TomMemoryServerIdentityPins`, `TomServerIdentityPinFile` | class | The pinned servers: one pin, the store, in memory, in a file (`tom_core_kernel_io.dart`). |
 | `TomServerPinSource`, `TomServerPinVerdict` | enum | How a pin came to be; how a presented key stands. |
@@ -507,7 +509,7 @@ declarations are omitted.
 ### Settings (`lib/src/tombase/settings/`)
 
 | Type | Kind | Description |
-| ---- | ---- | ----------- |
+| --- | --- | --- |
 | `TomGetSettingsMessage` | class | Reflected request for client settings. |
 | `TomGetSettingsResult` | class | Reflected settings response (texts, roles, …). |
 | `TomFeatureFlags` | abstract final class | The flag API: `isEnabled`, `getString`, `getInt`, `getDouble`, `getObject`, `details`, through the installed `provider`; never throws. |
@@ -528,7 +530,7 @@ declarations are omitted.
 ### Shutdown Cleanup (`lib/src/tombase/shutdown_cleanup/`)
 
 | Type | Kind | Description |
-| ---- | ---- | ----------- |
+| --- | --- | --- |
 | `TomShutdownCleanup` | class | Coordinates ordered shutdown on process signals (`tom_core_kernel_io.dart`). |
 | `TomDisposable` | abstract class | `dispose()` contract. |
 | `TomClosable` | abstract class | `close()` contract. |
@@ -541,7 +543,7 @@ declarations are omitted.
 ### Timezoned (`lib/src/tombase/timezoned/`)
 
 | Type | Kind | Description |
-| ---- | ---- | ----------- |
+| --- | --- | --- |
 | `TomTimezoned` | class | Timezone-aware datetime (extends `DateTime`, stored UTC). |
 | `TomZonedDate` | class | Date-only timezone-aware value (`@D@`). |
 | `TomZonedTime` | class | Time-only timezone-aware value (`@T@`). |

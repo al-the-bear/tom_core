@@ -7,6 +7,7 @@ library;
 
 import 'dart:convert';
 
+import 'package:shelf/shelf.dart';
 import 'package:test/test.dart';
 import 'package:tom_core_server/tom_core_server.dart';
 
@@ -85,6 +86,29 @@ class _Totp implements Tom2FAService {
     Tom2FAContext context,
     Tom2FASubmission submission,
   ) async => submission.submitted == '424242';
+}
+
+/// The server's session endpoints, called in-process: the request's token is
+/// the one the client stores.
+class _ServerTransport implements TomSessionTransport {
+  _ServerTransport(this.server);
+
+  final TomAuthenticationServer server;
+
+  TomClientJwtToken? get _token {
+    final raw = TomBearerAuthentication.authorizationToken;
+    return raw == null ? null : TomClientJwtToken(raw);
+  }
+
+  @override
+  Future<TomAuthenticationResult> refresh(String refreshToken) =>
+      server.refresh(
+        TomAuthenticationMessage()..password = refreshToken,
+        token: _token,
+      );
+
+  @override
+  Future<void> logout() => server.logout(token: _token);
 }
 
 Matcher _failedWith(String key) =>
@@ -348,6 +372,56 @@ void main() {
       );
     },
   );
+
+  test('AS-13: a kernel session client renews by refresh token without '
+      'signing in again, drops the session on a reuse, and logs out on the '
+      'server', () async {
+    final client = TomSessionClient(_ServerTransport(server));
+    client.store(await signIn());
+    final first = TomBearerAuthentication.refreshToken!;
+    expect(await client.renew(), TomSessionRenewal.renewed);
+    expect(TomBearerAuthentication.refreshToken, isNot(first));
+    final sid = TomClientJwtToken(
+      TomBearerAuthentication.authorizationToken!,
+      decrypt: false,
+    ).payload!['sid'];
+    expect((await store.list(null)).single.id, sid);
+
+    // Signed out on the server: the session ends, the client forgets it.
+    await client.logout();
+    expect(
+      (await store.list(null, includeEnded: true)).single.endCause,
+      TomSessionEndCause.signOut,
+    );
+    expect(TomBearerAuthentication.refreshToken, isNull);
+
+    // A reused token: the server ends the session, the client drops it.
+    client.store(await signIn());
+    final spent = TomBearerAuthentication.refreshToken!;
+    await client.renew();
+    TomBearerAuthentication.setRefreshToken(spent);
+    expect(await client.renew(), TomSessionRenewal.sessionEnded);
+    expect(TomBearerAuthentication.authorizationToken, isNull);
+  });
+
+  test('AS-14: the step-up demand answers 403 with its class and age, read '
+      'back by the kernel as a typed demand', () async {
+    final response = const TomDefaultErrorHandler().handleErrorDefault(
+      TomStepUpRequiredException(
+        acr: TomAcr.multiFactor,
+        maxAge: const Duration(minutes: 5),
+      ),
+      StackTrace.current,
+      Request('GET', Uri.parse('http://localhost/secure')),
+      null,
+    );
+    expect(response.statusCode, 403);
+    final demand = TomStepUpDemand.fromResponseBody(
+      await response.readAsString(),
+    )!;
+    expect(demand.acr, TomAcr.multiFactor);
+    expect(demand.maxAge, const Duration(minutes: 5));
+  });
 
   group('key recovery', () {
     late TomMemory2FAEnrolmentStore enrolments;

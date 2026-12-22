@@ -99,6 +99,7 @@ class _LoginScreenState extends State<LoginScreen> {
         LoginRequest(
           username: _credentials.username.get(),
           password: _credentials.password.get(),
+          staySignedIn: _credentials.staySignedIn.get(),
         ),
       );
       // A login that owes a second factor — to answer or to set up — leaves the
@@ -148,6 +149,8 @@ class _LoginScreenState extends State<LoginScreen> {
     _form.username.widget,
     const SizedBox(height: 12),
     _form.password.widget,
+    const SizedBox(height: 8),
+    _form.staySignedIn.widget,
     const SizedBox(height: 16),
     // The rejected-credentials message, or — when the phase we just left was
     // the second factor's — the reason it ended. The flow panel's own error

@@ -177,6 +177,17 @@ class TomServerException extends TomException {
   String clientMessage(String maskedFallback) =>
       clientThrow ? defaultUserMessage : maskedFallback;
 
+  /// What a client needs to act on this error beyond its key, sent in the
+  /// error envelope as `details` — `null` (the default) sends nothing. Only a
+  /// type written for the client overrides it (the step-up demand's class
+  /// and age): the parameters of an exception are not sent, because they may
+  /// hold what only the server may see.
+  Map<String, Object?>? get clientDetails => null;
+
+  /// The HTTP status this error answers with when the endpoint's error
+  /// handler maps none, or `null` (the default) for `500`.
+  int? get httpStatus => null;
+
   /// Returns the base [TomException] string extended with the originating
   /// [isolateName], the [clientThrow] flag, and — for an exception raised
   /// inside a request — a labelled `request: <uuid>` segment.
@@ -246,6 +257,8 @@ Map<String, Object?> tomErrorEnvelope(Object error) {
   }
   if (error is TomServerException) {
     envelope['clientThrow'] = error.clientThrow;
+    final details = error.clientDetails;
+    if (details != null) envelope['details'] = details;
   }
   if (error is TomLoginException) {
     envelope['loginFailure'] = error.reason.name;

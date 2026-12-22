@@ -67,12 +67,13 @@ abstract class AuthApiService {
   /// the login screen needs no credentials to render itself.
   Future<ResourceBundleDto> loginResources();
 
-  /// `authRefresh` — `POST /auth/refresh` (authenticated). Issues a fresh token
-  /// pair for the still-valid caller.
-  Future<LoginResult> refresh();
+  /// `authRefresh` — `POST /auth/refresh` (public, with the bearer). Renews
+  /// the server-side session by its refresh token: a new pair and the next
+  /// refresh token; a token presented twice ends the session.
+  Future<LoginResult> refresh(RefreshRequest request);
 
-  /// `authLogout` — `POST /auth/logout` (authenticated). Invalidates the
-  /// caller's cached principal.
+  /// `authLogout` — `POST /auth/logout` (authenticated). Ends the caller's
+  /// server-side session.
   Future<void> logout();
 
   /// `authMe` — `GET /auth/me` (authenticated). Echoes the resolved principal.

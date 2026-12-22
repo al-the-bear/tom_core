@@ -1106,6 +1106,11 @@ class TomSessions {
 
 /// The step-up demand: an operation that needs a fresher or stronger
 /// authentication than the caller's token shows.
+///
+/// Answered `403` — not `401`, which a client reads as an expired token to
+/// renew; a renewal does not make an authentication fresher — with the class
+/// and age asked for in the error envelope's `details`, which the kernel's
+/// `TomStepUpDemand.fromResponseBody` reads.
 class TomStepUpRequiredException extends TomServerException {
   /// The demand for [acr] within [maxAge].
   TomStepUpRequiredException({String? acr, Duration? maxAge})
@@ -1117,6 +1122,12 @@ class TomStepUpRequiredException extends TomServerException {
           if (maxAge != null) 'maxAge': maxAge.inSeconds,
         },
       );
+
+  @override
+  Map<String, Object?> get clientDetails => {...?parameters};
+
+  @override
+  int get httpStatus => 403;
 }
 
 /// The step-up check an operation runs on the caller's token.

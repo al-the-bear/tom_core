@@ -23,7 +23,9 @@ an element is hidden, locked, read-only, or fully editable.
 | `TomUser` / `TomPrincipal` | Authenticated identity and its security context. |
 | `TomGroup` / `TomRole` / `TomEntitlement` | Authorization subjects a user can hold. |
 | `TomClientContext` | The language, country and timezone a principal carries when nothing better is known. Named once because they are compared as often as assigned: `noCountry` (`XX`) is a non-locale sentinel a locale key must drop, not a country. |
-| `TomBearerAuthentication` | Bearer-token authentication. |
+| `TomBearerAuthentication` | Bearer-token authentication: the stored pair, the session's refresh token beside it, and whether a renewal is due. |
+| `TomSessionClient` / `TomSessionTransport` / `TomSessionRenewal` / `TomSessionClientException` | The client side of a server-side session: renewal by refresh token (also as the auth retry's refresher), the session dropped when the server refuses a renewal for good, sign-out on the server. In `session_client.dart`. |
+| `TomStepUpDemand` / `TomStepUpRequiredError` | The server's step-up demand (`authentication.step_up.required`, its class and age) read from an error response, and the typed error a client throws with it. |
 | `TomTokenLifetimeException` | A token refused because it is not live — expired, without a readable `exp`, or with a `validUntil` more than two minutes from its `exp`. Raised before any principal is built. |
 | `TomAuthenticationMessage` / `TomAuthenticationResult` | Authentication request/response payloads. A failed result carries its key in `error` and its reason in `loginFailureReason`. |
 | `TomLoginFailure` | Why a login failed, as the closed set a client branches on — the same value the server's `TomLoginException` carries. |

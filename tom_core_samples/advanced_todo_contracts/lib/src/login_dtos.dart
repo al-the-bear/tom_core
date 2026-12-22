@@ -26,6 +26,10 @@ class LoginRequest {
   /// Organisation the login targets (tenant scoping).
   String org;
 
+  /// Whether the user asked to stay signed in: the server's session gets the
+  /// longer stay-signed-in limits.
+  bool staySignedIn;
+
   /// Creates a login request. All fields default to empty so a partially built
   /// form maps cleanly.
   LoginRequest({
@@ -33,10 +37,28 @@ class LoginRequest {
     this.password = '',
     this.app = '',
     this.org = '',
+    this.staySignedIn = false,
   });
 
   @override
   String toString() => 'LoginRequest($username, app: $app, org: $org)';
+}
+
+/// The refresh token posted to `POST /auth/refresh` to renew a session.
+///
+/// Public, not bearer-gated: the access token it renews may already have
+/// expired. The server spends the token and answers a new pair with the next
+/// refresh token; a token presented twice ends the session.
+@tomReflector
+class RefreshRequest {
+  /// The session's refresh token, from the last [LoginResult.refreshToken].
+  String refreshToken;
+
+  /// Creates a refresh request.
+  RefreshRequest({this.refreshToken = ''});
+
+  @override
+  String toString() => 'RefreshRequest(***)';
 }
 
 /// The second factor posted to `POST /auth/second-factor` to complete a login
@@ -286,6 +308,10 @@ class LoginResult {
   /// `TomBearerAuthentication.pendingTwoFactorEnrolment`.
   bool twoFactorEnrolmentSkippable;
 
+  /// The refresh token of the server-side session this login opened or this
+  /// renewal continued; empty for an interim result. Good for one use.
+  String refreshToken;
+
   /// Creates a login result. [user] defaults to an empty [UserDto] and
   /// [expiresAt] to the epoch so a reflection-built instance is fully
   /// initialised before its fields are filled.
@@ -299,6 +325,7 @@ class LoginResult {
     this.requires2FAEnrolment = false,
     List<Tom2FAMethodDescriptor>? availableTwoFactorMethods,
     this.twoFactorEnrolmentSkippable = false,
+    this.refreshToken = '',
   }) : user = user ?? UserDto(),
        availableTwoFactorMethods = availableTwoFactorMethods ?? [],
        expiresAt =

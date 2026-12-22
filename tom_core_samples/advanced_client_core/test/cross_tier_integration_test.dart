@@ -852,6 +852,69 @@ void main() {
           c.transport.close();
         }
       });
+
+      test('TC-37-11: a session is renewed by its refresh token without '
+          'signing in again, a reused refresh token ends it on both sides, and '
+          'logout ends it on the auth server', () async {
+        final clients = _liveClients();
+        try {
+          // --- Renewal: no second login. ---
+          final login = await clients.auth.login(_aliceLogin);
+          expect(login.refreshToken, isNotEmpty);
+          final firstRefresh = TomBearerAuthentication.refreshToken!;
+          final firstAuthz = TomBearerAuthentication.authorizationToken;
+          final renewed = await clients.auth.refresh();
+          expect(renewed.user.username, 'alice');
+          expect(TomBearerAuthentication.refreshToken, isNot(firstRefresh));
+          expect(TomBearerAuthentication.authorizationToken, isNot(firstAuthz));
+          // The renewed pair works against the app server.
+          await clients.app.listProjects(_aliceWorkspaceId);
+
+          // --- Reuse: the spent token ends the session, the client drops it. ---
+          TomBearerAuthentication.setRefreshToken(firstRefresh);
+          await expectLater(
+            clients.auth.refresh(),
+            throwsA(
+              isA<AuthClientException>().having(
+                (e) => e.key,
+                'key',
+                'login.error.session.refresh.reused',
+              ),
+            ),
+          );
+          expect(TomBearerAuthentication.authorizationToken, isNull);
+          expect(TomBearerAuthentication.refreshToken, isNull);
+
+          // --- Logout: the auth server ends the session. ---
+          await clients.auth.login(_aliceLogin);
+          final beforeLogout = TomBearerAuthentication.refreshToken!;
+          final bearer = TomBearerAuthentication.authorizationToken!;
+          await clients.auth.logout();
+          expect(TomBearerAuthentication.authorizationToken, isNull);
+          // The ended session renews nothing, whoever presents its token.
+          TomBearerAuthentication.setTokens(
+            TomBearerAuthentication.token ?? bearer,
+            bearer,
+            false,
+          );
+          TomBearerAuthentication.setRefreshToken(beforeLogout);
+          await expectLater(
+            clients.auth.refresh(),
+            throwsA(
+              isA<AuthClientException>().having(
+                (e) => e.key,
+                'key',
+                'login.error.session.ended',
+              ),
+            ),
+          );
+        } on SocketException catch (e) {
+          markTestSkipped(_skipMessage(e));
+          return;
+        } finally {
+          clients.transport.close();
+        }
+      });
     },
   );
 }

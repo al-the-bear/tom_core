@@ -25,6 +25,10 @@ class LoginForm extends TomForm<LoginCredentials> {
   /// resolves from `login.password.label` in the installed login bundle.
   late final TomFormStringInput password;
 
+  /// The stay-signed-in choice (`login.staySignedIn.label`), sent with the
+  /// login as `LoginRequest.staySignedIn`.
+  late final TomFormBoolCheckbox staySignedIn;
+
   /// Creates the fields (implementation half of the three-part split, G-UI-5).
   @override
   void createFormElements() {
@@ -41,5 +45,6 @@ class LoginForm extends TomForm<LoginCredentials> {
       obscureText: true,
       validators: [TomValidators.required()],
     );
+    staySignedIn = TomFormBoolCheckbox('staySignedIn', false, form: this);
   }
 }

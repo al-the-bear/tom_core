@@ -24,9 +24,9 @@ by `AdvancedAuthApiService` — the `@tomComponent` the endpoint pipeline routes
 | --- | --- | --- |
 | `POST /auth/login` | **public** | Verify credentials, issue the token pair, return a `LoginResult`. |
 | `POST /auth/second-factor` | **public** | Answer the challenge a `requires2FA` login came back with; on success returns the same token pair a 2FA-free login would have. See [Two-factor login](#two-factor-login-the-second-pass). |
-| `POST /auth/refresh` | authenticated | Re-issue a fresh token pair for the caller's already-authenticated principal. |
+| `POST /auth/refresh` | public (bearer sent) | Renew the server-side session by its refresh token (`RefreshRequest`): a new pair and the next refresh token; a token presented twice ends the session (`login.error.session.refresh.reused`). |
 | `GET /auth/me` | authenticated | Return the caller's `UserDto`. |
-| `POST /auth/logout` | authenticated | A no-op server-side (stateless JWTs), kept so clients have a logout to call. |
+| `POST /auth/logout` | authenticated | Ends the caller's server-side session: its tokens are refused by the auth server and its refresh token renews nothing. |
 
 The component is a deliberately thin boundary adapter. The real work splits across
 two collaborators (the same seam philosophy as the persistence stores):
@@ -42,8 +42,9 @@ two collaborators (the same seam philosophy as the persistence stores):
   wire `LoginResult`. Taking its collaborators by constructor is what lets the
   accept/reject/echo behaviour be unit-tested with no server, zone, or reflection.
 
-`refresh`, `me`, and `logout` recover the caller's principal from the **request
-zone** (`getFromCurrentZone<TomPrincipal>()`), which the server's authentication
+`me` and `logout` recover the caller from the **request zone**
+(`getFromCurrentZone<TomPrincipal>()`, and the bearer token itself for
+`logout`, which names the session to end), which the server's authentication
 middleware populates from the bearer token — *not* from the
 `TomBearerAuthentication` client-side singleton, which the server never fills.
 The contract-declared `TomAuthenticatedAccess` (`TomApiEndpoint.access`)
@@ -495,9 +496,10 @@ The Flutter-free `advanced_client_core` carries two cooperating pieces:
 
 **`AuthClient`** (`auth_client.dart`) sequences the `/auth/*` calls and owns token
 storage. On a successful `login` / `refresh` it stores the returned pair through
-`TomBearerAuthentication.setTokens(...)`, so every following request can attach the
-bearer; `logout` tells the server best-effort and then **always** discards the
-local pair (even if the server call fails) by replacing the singleton. It maps any
+`TomBearerAuthentication.setTokens(...)` and the session's refresh token through
+`setRefreshToken`, so every following request can attach the bearer and the next
+renewal has its token; `logout` ends the session on the auth server and then
+**always** discards the local tokens (even if the server call fails). It maps any
 non-success status to a typed `AuthClientException` carrying the HTTP status and
 the server's stable error key — so a UI can branch on the key without parsing a
 message, and a rejected login still never says *which* credential was wrong. It
@@ -515,7 +517,25 @@ above: the `JsonTransport` carries the call, and `AuthClient.refresh` re-mints t
 pair. The bearer is read from `TomBearerAuthentication` **fresh on every attempt**,
 which is what makes the retry transparently pick up a just-refreshed token.
 
-## Token refresh
+## Server-side sessions and token refresh
+
+The auth server installs `TomSessions` over `TomSqlSessionStore` at start
+(`installSessions`; the `tom_session` table is migration `[011]`), so every
+completed sign-in opens a session whose tokens carry `sid`, `auth_time`, `acr`
+and `amr`, and the login answers a **refresh token** (`LoginResult.refreshToken`)
+beside the pair. `/auth/refresh` takes it (`RefreshRequest`) instead of signing
+in again: the framework spends it, answers a new pair and the next refresh
+token, and ends the whole session when a spent token is presented again. The
+refused renewal answers `401` with its `login.error.session.*` key, and
+`AuthClient` then clears the stored session. `/auth/logout` ends the session on
+the auth server. The sign-in screen's **Stay signed in** choice
+(`LoginRequest.staySignedIn`) gives the session its longer stay-signed-in limits.
+The cross-tier runner's TC-37-11 asserts a renewal, a reuse and a logout end to
+end.
+
+The app server verifies the auth server's tokens with its public key and keeps
+no session of its own: an access token stays valid there until it expires,
+since the two servers share no invalidation channel.
 
 `AuthorizedHttp.send` attaches the current bearer and defers the recovery
 decision to the framework's pluggable policy (`tom_core_kernel`'s
@@ -526,8 +546,14 @@ and *exactly one* retry with the freshly stored bearer. If the retry is still 40
 the session is genuinely dead and the kernel throws `TomAuthExpiredException`
 (never loops); a refresh that itself fails surfaces its own `AuthClientException`.
 So a single token expiry is invisible to the caller, while a dead session surfaces
-as a typed error. `refresh` itself requires a prior login — with no stored
-authorization token it throws `auth.no_token`.
+as a typed error. `refresh` itself requires a stored refresh token — without one
+it throws `auth.no_refresh_token`, and the refresher answers that (and a session
+ended by the server) with `false`, so the original `401` stands.
+
+A **step-up demand** — `403` with `authentication.step_up.required` and the
+class and age asked for in the envelope's `details` — is not an expiry and
+triggers no refresh: `AuthorizedHttp.send` throws it as the kernel's typed
+`TomStepUpRequiredError`, so a screen runs the step-up and retries.
 
 ## Pre-login vs authenticated request paths
 

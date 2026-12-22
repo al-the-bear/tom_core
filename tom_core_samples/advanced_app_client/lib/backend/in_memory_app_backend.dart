@@ -112,6 +112,7 @@ class InMemoryAppBackend implements AppBackend {
     'login.username.label': 'Username',
     'login.username.hint': 'alice, bob, carol, dave or erin',
     'login.password.label': 'Password',
+    'login.staySignedIn.label': 'Stay signed in',
     'login.submit': 'Sign in',
     // The app's own chrome for the two-factor phase is one key: the app-bar
     // title, which belongs to the *screen*. Everything inside the phase is the

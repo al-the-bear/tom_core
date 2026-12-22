@@ -4525,6 +4525,10 @@ An operation that needs a fresher or stronger authentication calls
 `TomStepUp.require(acr: ..., maxAge: ...)`. It throws
 `TomStepUpRequiredException`, keyed `authentication.step_up.required`
 (`TomStepUp.requiredKey`), with the class and age asked for in its parameters.
+An endpoint answers it `403` — not `401`, which a client reads as an expired
+token to renew — with the class and age in the error envelope's `details`,
+which the kernel's `TomStepUpDemand.fromResponseBody` reads; a client throws it
+as the typed `TomStepUpRequiredError`.
 The client answers that key with `TomAuthenticationServer.beginStepUp`, which
 challenges the user's second factor. The answer goes through
 `authenticatePass2` into the same session: `auth_time` and `acr` are renewed,

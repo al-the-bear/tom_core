@@ -46,8 +46,8 @@ import '../resources/auth_resource_bundles.dart';
 /// counter, expiry, adaptor dispatch and — crucially — the guarantee that a
 /// completed pass 2 yields exactly the token a 2FA-free login would have, all
 /// live in the framework's single issuance point. [refresh] still encodes
-/// directly, because re-issuing for an already-authenticated principal is not a
-/// login and must not re-run the credential check.
+/// through the framework too: it spends the session's refresh token rather than
+/// re-running the credential check.
 class AuthTokenService {
   /// How long an issued token pair stays valid; also the [LoginResult.expiresAt]
   /// horizon. Matches `TomServerJwtToken`'s own default expiry, which is what
@@ -186,16 +186,26 @@ class AuthTokenService {
     );
   }
 
-  /// Re-issues a fresh token pair for an already-authenticated [principal]
-  /// (the `/auth/refresh` path). The principal's existing access-control
-  /// information is re-encoded; no definition-based inheritance resolution is
-  /// applied (the sample has none).
-  LoginResult refresh(TomPrincipal principal) => _issueFor(
-    principal,
-    null,
-    clientCountry: principal.clientCountry,
-    clientLanguage: principal.clientLanguage,
+  /// Renews the server-side session by its refresh token (the
+  /// `/auth/refresh` path): the framework spends the token, answers a new pair
+  /// and the next refresh token, and ends the session when a used token comes
+  /// back. [token] is the request's (possibly expired) bearer, which names the
+  /// session; throws [TomLoginException] with the framework's key
+  /// (`login.error.session.*`) when the renewal is refused.
+  Future<LoginResult> refresh(
+    RefreshRequest request, {
+    TomClientJwtToken? token,
+  }) async => _resultFor(
+    await _server.refresh(
+      _messageFor(LoginRequest(password: request.refreshToken)),
+      token: token,
+    ),
   );
+
+  /// Signs out on the server: ends the session [token] names, with its
+  /// application sessions, on every node.
+  Future<bool> logout({TomClientJwtToken? token}) =>
+      _server.logout(token: token);
 
   /// Projects an authenticated [principal] onto the password-free wire DTO.
   ///
@@ -213,43 +223,6 @@ class AuthTokenService {
     country: principal.country ?? '',
   );
 
-  /// Encodes [principal] (+ optional [acd]) into the authentication and
-  /// authorization JWTs and assembles the [LoginResult].
-  LoginResult _issueFor(
-    TomPrincipal principal,
-    TomAccessControlDefinition? acd, {
-    String? clientCountry,
-    String? clientLanguage,
-  }) {
-    final (
-      publicInfo,
-      privateInfo,
-    ) = TomBearerAuthentication.convertPrincipalToTokenPayload(
-      principal,
-      acd,
-      clientCountry,
-      clientLanguage,
-    );
-    final signing = TomJwtSigning.current..requireSigning();
-    final authToken = TomServerJwtToken(
-      publicInfo,
-      expiresIn: tokenLifetime,
-      audience: signing.audience,
-    ).getJWT(signing.issuer);
-    final authzToken = TomServerJwtToken(
-      publicInfo,
-      encryptedData: privateInfo,
-      expiresIn: tokenLifetime,
-      audience: signing.audience,
-    ).getJWT(signing.issuer);
-    return LoginResult(
-      user: userDtoOf(principal),
-      authToken: authToken,
-      authzToken: authzToken,
-      expiresAt: DateTime.now().toUtc().add(tokenLifetime),
-    );
-  }
-
   /// Maps a [LoginRequest] onto the framework's wire message. The single-tenant
   /// sample fixes the locale/client fields the multi-tenant UAM server resolves
   /// per request — the same single-tenant choice
@@ -264,7 +237,8 @@ class AuthTokenService {
         ..clientLanguage = 'en'
         ..clientCountry = 'US'
         ..clientTimezone = 'UTC'
-        ..client = 'web';
+        ..client = 'web'
+        ..staySignedIn = request.staySignedIn;
 
   /// Projects a framework [result] onto the wire [LoginResult], or throws the
   /// [TomLoginException] its stable error key describes.
@@ -292,6 +266,7 @@ class AuthTokenService {
       requires2FAEnrolment: result.requires2FAEnrolment,
       availableTwoFactorMethods: result.availableTwoFactorMethods,
       twoFactorEnrolmentSkippable: result.twoFactorEnrolmentSkippable,
+      refreshToken: result.refreshToken,
     );
   }
 
@@ -475,18 +450,26 @@ class AdvancedAuthApiService implements AuthApiService {
   Future<LoginResult> skipEnrolment(TwoFactorEnrolmentRequest request) =>
       _tokens.skipEnrolment(request);
 
-  @TomApiEndpointImplementation(apiId: 'auth', endpointId: 'authRefresh')
+  // A refused renewal answers 401 with the framework's key in the body, like
+  // a refused login: the client drops its session on `login.error.session.*`.
+  // The bearer may have expired — the request is then anonymous — and is read
+  // from the zone only to name the session.
+  @TomApiEndpointImplementation(
+    apiId: 'auth',
+    endpointId: 'authRefresh',
+    errorHandler: _loginErrorHandler,
+  )
   @override
-  Future<LoginResult> refresh() async =>
-      _tokens.refresh(getFromCurrentZone<TomPrincipal>()!);
+  Future<LoginResult> refresh(RefreshRequest request) =>
+      _tokens.refresh(request, token: getFromCurrentZone<TomClientJwtToken>());
 
   @TomApiEndpointImplementation(apiId: 'auth', endpointId: 'authLogout')
   @override
   Future<void> logout() async {
-    // Stateless bearer JWTs carry their own expiry, so there is no server-side
-    // session to destroy on logout; the client discards the token pair and it
-    // lapses on its own. Kept as an explicit endpoint so the contract's clients
-    // have a logout to call (and a future deny-list can hook in here).
+    // Ends the server-side session the bearer names (`TomSessions`, installed
+    // at start): its tokens are refused from then on and its refresh token
+    // renews nothing.
+    await _tokens.logout(token: getFromCurrentZone<TomClientJwtToken>());
   }
 
   @TomApiEndpointImplementation(apiId: 'auth', endpointId: 'authMe')

@@ -3424,6 +3424,16 @@
           "auth"
         ],
         "operationId": "authRefresh",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RefreshRequest"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "The result.",
@@ -3499,14 +3509,7 @@
             }
           }
         },
-        "security": [
-          {
-            "bearerAuth": []
-          },
-          {
-            "apiKeyAuth": []
-          }
-        ]
+        "security": []
       }
     },
     "/auth/resources/login": {
@@ -8659,13 +8662,17 @@
           },
           "org": {
             "type": "string"
+          },
+          "staySignedIn": {
+            "type": "boolean"
           }
         },
         "required": [
           "username",
           "password",
           "app",
-          "org"
+          "org",
+          "staySignedIn"
         ]
       },
       "LoginResult": {
@@ -8701,6 +8708,9 @@
           },
           "twoFactorEnrolmentSkippable": {
             "type": "boolean"
+          },
+          "refreshToken": {
+            "type": "string"
           }
         },
         "required": [
@@ -8712,7 +8722,19 @@
           "twoFactorType",
           "requires2FAEnrolment",
           "availableTwoFactorMethods",
-          "twoFactorEnrolmentSkippable"
+          "twoFactorEnrolmentSkippable",
+          "refreshToken"
+        ]
+      },
+      "RefreshRequest": {
+        "type": "object",
+        "properties": {
+          "refreshToken": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "refreshToken"
         ]
       },
       "ResourceBundleDto": {
@@ -8825,6 +8847,9 @@
           "authorizationToken": {
             "type": "string"
           },
+          "refreshToken": {
+            "type": "string"
+          },
           "requires2FA": {
             "type": "boolean"
           },
@@ -8849,6 +8874,7 @@
           "loginFailure",
           "authenticationToken",
           "authorizationToken",
+          "refreshToken",
           "requires2FA",
           "twoFactorType",
           "requires2FAEnrolment",
