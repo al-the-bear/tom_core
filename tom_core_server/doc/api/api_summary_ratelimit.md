@@ -118,7 +118,7 @@ A failure of rate limiting or its configuration, keyed
 `rate_limit.<area>.<condition>`.
 
 | Key | Meaning |
-| --- | ------- |
+| --- | --- |
 | `rate_limit.exceeded` | A request over a limit — the body of a `429` (`clientThrow: true`). |
 | `rate_limit.config.not_a_map` | `rateLimits` is not a map. |
 | `rate_limit.config.invalid_rule` | A rule that is not a map, with a `limit` or `windowSeconds` that is not a whole number, or with a limit or window that is not positive. |
@@ -169,7 +169,7 @@ whether `scope` is `address`.
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `name` | `String` | The rule's name — part of every counter's key, and named in the log line of a refusal (final). |
 | `scope` | `TomRateLimitScope` | What requests are counted by (final). |
 | `limit` | `int` | The requests allowed per `window` (final). |
@@ -182,13 +182,13 @@ whether `scope` is `address`.
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `appliesTo` | `bool appliesTo(String path)` | Whether the rule applies to a request for `path`: always with no `pathPrefixes`, otherwise when `path` starts with one. |
 
 #### Static Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `headerKey` | `static String? Function(Request request) headerKey(String name)` | A `keyOf` reading the request header `name`: its value, or null when the request has none or an empty one. |
 
 ### TomRateLimitDecision
@@ -229,7 +229,7 @@ cannot disagree about what a count means.
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `allowed` | `bool` | Whether the request is within the limit (final). |
 | `limit` | `int` | The rule's limit (final). |
 | `remaining` | `int` | How many more requests the window admits now (final). |
@@ -246,7 +246,7 @@ Counts requests per key.
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `hit` | `Future<TomRateLimitDecision> hit(String bucket, TomRateLimitRule rule)` | Counts one request for `bucket` under `rule` and decides it. The request is counted whether or not it is allowed. |
 
 ### TomMemoryRateLimiter
@@ -268,13 +268,13 @@ TomMemoryRateLimiter({DateTime Function()? clock})
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `size` | `int` | *(getter)* How many keys have a counter. Test-support. |
 
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `hit` | `Future<TomRateLimitDecision> hit(String bucket, TomRateLimitRule rule)` | *(override)* |
 | `clear` | `void clear()` | Discards every counter. Test-support. |
 
@@ -287,13 +287,13 @@ Which address a request came from. Statics only.
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `connectionInfoKey` | `static const String` | `'shelf.io.connection_info'` — the request context key shelf's server adapter stores the `HttpConnectionInfo` under. |
 
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `of` | `static String? of(Request request, {List<TomCidrRange> trustedProxies = const []})` | The client address of `request`, or `null` when it cannot be told. The socket's peer, unless the peer lies in one of `trustedProxies`: then `X-Forwarded-For` is read from the right, skipping addresses in a trusted range, and the first address no trusted proxy appended is the client. The header is never believed from an untrusted peer. |
 
 ### TomRateLimits
@@ -320,7 +320,7 @@ TomRateLimits({
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `configurationKey` | `static const String` | `'rateLimits'` — the configuration key the rules are read from. |
 | `current` | `static TomRateLimits?` | *(getter)* The installed limits, or `null` — no limits. |
 | `rules` | `List<TomRateLimitRule>` | The rules, each applied to every request it covers (final). |
@@ -332,13 +332,14 @@ TomRateLimits({
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `install` | `static void install(TomRateLimits limits)` | Installs `limits` for the request pipeline, replacing any installed. |
 | `reset` | `static void reset()` | Removes the installed limits. |
 | `fromConfiguration` | `static TomRateLimits? fromConfiguration([TomServerConfigResourceProvider? config])` | The limits the `rateLimits` key describes — `limiter` (`memory` or `sql` with `datasource`), `trustedProxies` (address ranges), `rules` (`name`, `per`, `limit`, `windowSeconds`, `paths`, `anonymousOnly`, `blocks`, and `header` for a `key` rule), `addressFilters` (`TomAddressFilters.fromSettings`) and `blocks` (`TomAddressBlocks.fromSettings`, its store the limiter's kind and data source unless the settings name others) — or `null` when the key is absent. Reads `TomServerConfigResourceProvider.getServerConfig()` unless one is passed. Throws the `rate_limit.config.*`, `rate_limit.address.*` and `rate_limit.blocks.*` keys. |
 | `bucketOf` | `String? bucketOf(TomRateLimitRule rule, Request request)` | The counter key of `request` under `rule` — `<rule>\|<tenant>/<username>` for `principal`, `<rule>\|<keyId>` for `apiKey`, `<rule>\|<address>` for `address`, `<rule>\|k:<SHA-256 of the key>` for `key` — or `null` when the rule does not count it. Reads the principal and `TomApiKeyIdentity` from the request zone. |
-| `check` | `Future<(TomRateLimitDecision?, TomRateLimitRule?)> check(Request request)` | Counts `request` against every rule that covers it, in order: the refusal of the first rule it exceeds, or, when none refuses, the decision with the fewest requests remaining. `(null, null)` when no rule counted it. A refusal by a rule with `blocks` (every `address` rule unless it says `blocks: false`) blocks the request's address when `blocks` are set; a store that cannot be written is logged and the request refused all the same. |
+| `check` | `Future<(TomRateLimitDecision?, TomRateLimitRule?)> check(Request request, {String? path, String? exceptPath})` | Counts `request` against every rule that covers it, in order: the refusal of the first rule it exceeds, or, when none refuses, the decision with the fewest requests remaining. `(null, null)` when no rule counted it. A refusal by a rule with `blocks` (every `address` rule unless it says `blocks: false`) blocks the request's address when `blocks` are set; a store that cannot be written is logged and the request refused all the same. `path` counts it as a request for that path instead of its own, and `exceptPath` leaves out the rules covering that path: a protocol binding is counted again under the rules of its operation's route that its own route did not already count it under. |
 | `headersOf` | `static Map<String, String> headersOf(TomRateLimitDecision decision)` | The `RateLimit-Limit`, `RateLimit-Remaining` and `RateLimit-Reset` headers describing `decision`; the reset in whole seconds, at least one. |
+| `refuse` | `static Response refuse(TomRateLimitDecision decision, TomRateLimitRule rule, Request request)` | The `429` refusing `request`, counted in `tom_rate_limit_refusals` (by rule and tenant) and logged; the middleware and a protocol binding both refuse through it. |
 | `tooManyRequests` | `static Response tooManyRequests(TomRateLimitDecision decision, TomRateLimitRule rule, [Request? request])` | The `429` refusing a request: `rate_limit.exceeded` (`clientThrow: true`) in the error format `request` asks for (`tomErrorResponse` — the envelope, or a problem document for an `Accept` naming `application/problem+json`), with `Retry-After` and the `RateLimit-*` headers. Without a request it is the envelope. |
 
 ### TomSqlRateLimiter
@@ -370,7 +371,7 @@ TomSqlRateLimiter(
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `datasource` | `TomDataSource` | The data source the counters live in (final). |
 | `table` | `String` | The counter table's name (final). |
 | `createSchema` | `bool` | Whether the limiter creates its table on first use (final). |
@@ -378,7 +379,7 @@ TomSqlRateLimiter(
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `ensureSchema` | `Future<void> ensureSchema()` | Creates the table when `createSchema` asks for it; once per limiter, however many first calls arrive together. |
 | `hit` | `Future<TomRateLimitDecision> hit(String bucket, TomRateLimitRule rule)` | *(override)* |
 | `deleteAll` | `Future<void> deleteAll()` | Deletes every counter. Test-support. |
@@ -391,7 +392,7 @@ One counter row, as `TomSqlRateLimiter` reads it back — reflected,
 #### Properties
 
 | Property | Type | Column | Description |
-| -------- | ---- | ------ | ----------- |
+| --- | --- | --- | --- |
 | `windowIndex` | `int` | `window_index` | The fixed window, in the rule's own window length. |
 | `hits` | `int` | `hits` | The requests counted in it. |
 
@@ -401,7 +402,7 @@ A failure reading an address range or the address settings, keyed
 `rate_limit.address.<condition>` and `rate_limit.blocks.<condition>`.
 
 | Key | Meaning |
-| --- | ------- |
+| --- | --- |
 | `rate_limit.address.invalid_range` | Text that is no address range, or a value of range settings that is not a list. |
 | `rate_limit.address.invalid_filters` | `rateLimits.addressFilters` is not a map, or has an unknown setting. |
 | `rate_limit.address.invalid_response` | A `response` other than `close` or `forbidden`. |
@@ -442,7 +443,7 @@ length outside 0–32 (IPv4) or 0–128 (IPv6).
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `text` | `String` | The range as written (final). |
 | `prefixLength` | `int` | The number of leading bits a member shares with the range (final). |
 | `isIPv6` | `bool` | *(getter)* Whether the range is an IPv6 range. |
@@ -450,7 +451,7 @@ length outside 0–32 (IPv4) or 0–128 (IPv6).
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `parseAll` | `static List<TomCidrRange> parseAll(Object? raw, String setting)` | The ranges a list of range texts names; `null` for none. Throws `rate_limit.address.invalid_range`, naming `setting`, for a value that is not a list and for an entry that is no range. |
 | `contains` | `bool contains(InternetAddress address)` | Whether `address` lies in the range; an address of the other family lies in none. |
 | `containsText` | `bool containsText(String text)` | Whether the address `text` lies in the range; an unparsable text lies in none. |
@@ -482,7 +483,7 @@ and `response` (`forbidden` by default, or `close`) — and throws
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `deny` | `List<TomCidrRange>` | The ranges refused (final). |
 | `allow` | `List<TomCidrRange>` | The ranges served; empty for every address not denied (final). |
 | `response` | `TomAddressRefusal` | How a refused request is answered (final). |
@@ -490,7 +491,7 @@ and `response` (`forbidden` by default, or `close`) — and throws
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `refusalOf` | `TomAddressRefusalReason? refusalOf(String? address)` | Why `address` is refused — `denied` or `notAllowed` — or `null` when it passes. An address that cannot be told or parsed passes with no allow ranges and is refused (`notAllowed`) with them. |
 
 ### TomAddressBlock
@@ -514,7 +515,7 @@ const TomAddressBlock({
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `address` | `String` | The blocked address, its canonical text (final). |
 | `count` | `int` | Which block this is within the policy's memory: 1 for the first (final). |
 | `until` | `DateTime` | When the block ends (final). |
@@ -524,7 +525,7 @@ const TomAddressBlock({
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `activeAt` | `bool activeAt(DateTime now)` | Whether the block still holds at `now`. |
 | `toString` | `String toString()` | *(override)* |
 
@@ -537,7 +538,7 @@ Where block records are kept.
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `find` | `Future<TomAddressBlock?> find(String address)` | The record of `address`, or `null`. |
 | `put` | `Future<void> put(TomAddressBlock block)` | Writes `block`, replacing the record of its address. |
 | `remove` | `Future<bool> remove(String address)` | Removes the record of `address`; whether there was one. |
@@ -553,7 +554,7 @@ A `TomAddressBlockStore` in this process: its blocks end with it.
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `find` | `Future<TomAddressBlock?> find(String address)` | *(override)* |
 | `put` | `Future<void> put(TomAddressBlock block)` | *(override)* |
 | `remove` | `Future<bool> remove(String address)` | *(override)* |
@@ -582,7 +583,7 @@ TomSqlAddressBlockStore(
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `datasource` | `TomDataSource` | The data source the blocks live in (final). |
 | `table` | `String` | The block table's name (final). |
 | `createSchema` | `bool` | Whether the store creates its table on first use (final). |
@@ -590,7 +591,7 @@ TomSqlAddressBlockStore(
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `ensureSchema` | `Future<void> ensureSchema()` | Creates the table when `createSchema` asks for it; once per store. |
 | `find` | `Future<TomAddressBlock?> find(String address)` | *(override)* |
 | `put` | `Future<void> put(TomAddressBlock block)` | *(override)* One replace of the address's row. |
@@ -607,7 +608,7 @@ One block row, as `TomSqlAddressBlockStore` reads it back — reflected,
 #### Properties
 
 | Property | Type | Column | Description |
-| -------- | ---- | ------ | ----------- |
+| --- | --- | --- | --- |
 | `address` | `String` | `address` | The blocked address. |
 | `blockCount` | `int` | `block_count` | Which block this is. |
 | `blockedUntil` | `String` | `blocked_until` | When the block ends, as the database returns it. |
@@ -640,7 +641,7 @@ duration or maximum that is not positive, or with a negative memory.
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `durations` | `List<Duration>` | How long the first, second, third ... block lasts (final). |
 | `memory` | `Duration` | How long a block counts towards the next one's length (final). |
 | `maximum` | `Duration` | The longest a block lasts (final). |
@@ -648,7 +649,7 @@ duration or maximum that is not positive, or with a negative memory.
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `durationOf` | `Duration durationOf(int count)` | How long the `count`th block (from 1) lasts: the `count`th duration, and past the list twice the one before, never longer than `maximum`. |
 
 ### TomAddressBlocks
@@ -692,7 +693,7 @@ when none is named) and `cacheSeconds` — and throws
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `policy` | `TomAddressBlockPolicy` | How long blocks last (final). |
 | `store` | `TomAddressBlockStore` | Where the blocks are kept (final). |
 | `response` | `TomAddressRefusal` | How a blocked address's request is answered (final). |
@@ -702,7 +703,7 @@ when none is named) and `cacheSeconds` — and throws
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `keyOf` | `static String? keyOf(String address)` | The canonical text records key `address` by — `2001:db8::9` for `2001:0db8:0:0::9`, the IPv4 address for one mapped into IPv6 — or `null` for text that is no address. |
 | `blockedUntil` | `Future<DateTime?> blockedUntil(String text)` | Until when the address is blocked, or `null` (text that is no address is never blocked). |
 | `block` | `Future<TomAddressBlock> block(String text, {String? rule})` | Blocks the address for exceeding `rule` (`null`: an operator's block): the next block of its escalation, the count starting again after the policy's memory; an address blocked already keeps its block unchanged. Counted in `tom_rate_limit_blocks`. Throws `rate_limit.blocks.invalid_address`. Every 100th block also runs `expire`. |
@@ -718,7 +719,7 @@ when none is named) and `cacheSeconds` — and throws
 What a rule counts requests by.
 
 | Value | Meaning |
-| ----- | ------- |
+| --- | --- |
 | `principal` | The signed-in user: a bearer token whose principal is authenticated, keyed by tenant and username. A request authenticated by an API key is not counted. |
 | `apiKey` | The API key a service account presented, keyed by key id. |
 | `address` | The client's address; by default only requests with no authenticated principal (`TomRateLimitRule.anonymousOnly`). |
@@ -727,7 +728,7 @@ What a rule counts requests by.
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `parse` | `static TomRateLimitScope parse(String raw)` | The scope named `raw`, ignoring case, `_`, `-` and spaces — so `apiKey`, `api-key` and `api_key` all read as `apiKey`. Throws `rate_limit.config.unknown_scope`. |
 
 ### TomAddressRefusal
@@ -735,14 +736,14 @@ What a rule counts requests by.
 How a server answers a request it refuses by its address.
 
 | Value | Meaning |
-| ----- | ------- |
+| --- | --- |
 | `close` | The connection is closed without an answer; a request that cannot be taken over (not served from a socket) is answered `403` instead. The default of blocks. |
 | `forbidden` | Answered `403 Forbidden` with `rate_limit.address.refused`. The default of the filters. |
 
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `parse` | `static TomAddressRefusal parse(Object? raw, String setting)` | The refusal named `raw`; throws `rate_limit.address.invalid_response` naming `setting`. |
 
 ### TomAddressRefusalReason
@@ -751,7 +752,7 @@ Why a request was refused by its address — the `reason` label of
 `tom_rate_limit_address_refusals`.
 
 | Value | Meaning |
-| ----- | ------- |
+| --- | --- |
 | `denied` | The address is in a deny range. |
 | `notAllowed` | Allow ranges are set and the address is in none. |
 | `blocked` | The address is blocked for exceeding a rate limit. |
@@ -759,7 +760,7 @@ Why a request was refused by its address — the `reason` label of
 ## Global Functions and Constants
 
 | Name | Signature | Description |
-| ---- | --------- | ----------- |
+| --- | --- | --- |
 | `tomRateLimitMiddleware` | `Middleware tomRateLimitMiddleware()` | The rate-limiting middleware `TomServer` installs inside the authentication middleware, where the principal and the API key are in the zone. A no-op while no limits are installed and for an `OPTIONS` request. A refused request is answered with `TomRateLimits.tooManyRequests`, passed the request so the refusal takes the error format it asks for, and logged at info level with the rule's name; an admitted one runs and its response gains `TomRateLimits.headersOf` the tightest decision. |
 | `tomRateLimitRefusalsMetric` | `const String` | `'tom_rate_limit_refusals'` — the counter `tomRateLimitMiddleware` adds one to for every refused request, labelled `rule` (the refusing rule's name) and `tenant`. See [metrics.md](../metrics.md#caches-and-rate-limits). |
 | `tomNoTenantLabel` | `const String` | `'none'` — the `tenant` label of a series recorded outside any tenant's context. |

@@ -402,6 +402,17 @@ class TomApiEndpoint<ReturnType, RequestType> {
   /// one shared policy can be referenced by many endpoints without re-stating it.
   final TomAccessControl? access;
 
+  /// The operation's other bindings: the same operation served again under
+  /// another method and path, with a protocol's response conventions
+  /// ([TomApiBinding]). Empty for an operation served by its contract alone.
+  ///
+  /// A binding is a second route to the **same** handler, never a second
+  /// handler: what the operation checks and does — its access policy, its
+  /// transaction, its audit, its rate limits — is the operation's, whichever
+  /// route reached it. A client of the contract never uses a binding; it is
+  /// for callers that speak the protocol's shape.
+  final List<TomApiBinding> bindings;
+
   /// Creates a new API endpoint with the specified configuration.
   TomApiEndpoint({
     required this.id,
@@ -426,8 +437,21 @@ class TomApiEndpoint<ReturnType, RequestType> {
     this.statusCodeResponseTypes,
     this.urlParameterMapping = const {},
     this.access,
+    this.bindings = const [],
   }) {
     this.requestTypes = requestTypes ?? [RequestType];
+    for (final binding in bindings) {
+      if (binding._endpoint != null) {
+        throw TomEndpointException(
+          'apis.binding.already_bound',
+          'Binding ${binding.method.name} ${binding.uri} is already a '
+              'binding of endpoint ${binding._endpoint!.id}; endpoint $id '
+              'needs one of its own.',
+          parameters: {'binding': binding.uri, 'endpoint': id},
+        );
+      }
+      binding._endpoint = this;
+    }
     if (ReturnType == dynamic) {
       responseType = Map<String, Object?>;
     }
@@ -543,4 +567,191 @@ class TomApiEndpoint<ReturnType, RequestType> {
   /// The route this endpoint is served at: its API's [TomApi.path], then
   /// [uri]. Throws like [api] when the endpoint has no parent API.
   String get path => '${api.path}${uri ?? ''}';
+}
+
+// =============================================================================
+// PROTOCOL BINDINGS
+// =============================================================================
+
+/// One more way to reach an operation: the operation of a [TomApiEndpoint]
+/// served again under [method] and [uri], with the response conventions of a
+/// resource protocol.
+///
+/// An operation contract has one shape — the operation's own route, the
+/// result in a `200`, the error envelope. A protocol often wants another for
+/// the **same** operation: `PUT /v1/things/{id}` answering `201` with a
+/// `Location` when it created the thing and `204` when it replaced it, an
+/// `ETag` with the version and `If-Match` turned into a `412` when the version
+/// moved, `406` when the caller accepts nothing the binding produces, and
+/// RFC 9457 problem documents for every error. A binding declares that shape
+/// beside the contract, in [TomApiEndpoint.bindings]; the server mounts it as a
+/// second route to the operation's handler, and the OpenAPI document lists it
+/// as one more operation.
+///
+/// ```dart
+/// TomApiEndpoint<ThingResult, SaveThingRequest>(
+///   id: 'saveThing',
+///   uri: '/saveThing',
+///   method: TomHttpMethod.post,
+///   bindings: [
+///     TomApiBinding(
+///       method: TomHttpMethod.put,
+///       uri: '/v1/things/{id}',
+///       status: 204,
+///       created: (result) => (result as ThingResult).created,
+///       location: '/v1/things/{id}',
+///       etagField: 'version',
+///       ifMatchField: 'expectedVersion',
+///     ),
+///   ],
+/// );
+/// ```
+///
+/// The binding adds a route and changes the response; it changes nothing the
+/// operation checks or does. Its access policy, transaction, audit, quorum and
+/// rate limits are the operation's, and a caller the operation refuses gets
+/// the same bare `404` on both routes.
+class TomApiBinding {
+  /// The statuses a binding may answer a success with: `200` with the result,
+  /// `201` with the result and a `Location`, `202` with the result, `204`
+  /// without a body.
+  static const Set<int> successStatuses = {200, 201, 202, 204};
+
+  /// A binding of [method] at [uri]; see the fields for the rest.
+  ///
+  /// Throws [TomEndpointException] for a declaration the server could not
+  /// serve: a [uri] that is not absolute, a method that is no request method
+  /// (`OPTIONS`, `CONNECT`, `ALL`), a [status] outside [successStatuses], or
+  /// a `201` (by [status] or [created]) without a [location].
+  TomApiBinding({
+    required this.method,
+    required this.uri,
+    this.id,
+    this.description,
+    this.urlParameterMapping = const {},
+    this.status = 200,
+    this.created,
+    this.location,
+    this.etagField,
+    this.ifMatchField,
+    this.produces = TomMimeType.json,
+    this.problemJson = true,
+    this.statusByErrorKey = const {},
+  }) {
+    if (!uri.startsWith('/')) {
+      _refuse('uri', "a binding's uri is an absolute path, not '$uri'");
+    }
+    if (method == TomHttpMethod.options ||
+        method == TomHttpMethod.connect ||
+        method == TomHttpMethod.all) {
+      _refuse('method', 'a binding answers one request method');
+    }
+    if (!successStatuses.contains(status)) {
+      _refuse('status', 'a success status is one of $successStatuses');
+    }
+    if ((status == 201 || created != null) && location == null) {
+      _refuse('location', 'a binding that answers 201 names its location');
+    }
+  }
+
+  Never _refuse(String field, String why) => throw TomEndpointException(
+    'apis.binding.invalid',
+    'Binding ${method.name} $uri: $why.',
+    parameters: {'binding': uri, 'field': field},
+  );
+
+  /// The operation this binding serves, set when the binding is given to a
+  /// [TomApiEndpoint].
+  TomApiEndpoint? _endpoint;
+
+  /// The HTTP method the binding answers.
+  final TomHttpMethod method;
+
+  /// The route the binding is served at, absolute: the operation's API path
+  /// is **not** prepended, because a protocol's paths are the protocol's
+  /// (`/v1/things/{id}`, `/scim/v2/Users/{id}`). Captures are written `{name}`.
+  final String uri;
+
+  /// The binding's operation id in an OpenAPI document; `null` for the
+  /// operation's id followed by the method (`saveThingPut`).
+  final String? id;
+
+  /// A description for the OpenAPI document; `null` for the operation's.
+  final String? description;
+
+  /// Binds the binding's URL parameters to request-DTO fields, under the rules
+  /// of [TomApiEndpoint.urlParameterMapping]: a path capture binds by its own
+  /// name unless mapped, a query parameter only when named here.
+  final Map<String, String> urlParameterMapping;
+
+  /// The status of a success: `200` (the default) or `202` with the result as
+  /// the body, `204` without a body, `201` with the result and a [location].
+  final int status;
+
+  /// Whether the operation's result says it created what it names: then the
+  /// binding answers `201` with the result and a `Location` header, and
+  /// [status] otherwise. `null` for a binding whose answer is always
+  /// [status] — how one `PUT` answers `201` for a new resource and `204` for
+  /// a replaced one.
+  final bool Function(Object? result)? created;
+
+  /// The `Location` of a `201`, a path template whose `{name}` captures are
+  /// filled from the result's fields, then from the request's path parameters
+  /// (`/v1/things/{id}`).
+  final String? location;
+
+  /// The result field holding the entity's version (its `@TomVersion`): each
+  /// success carries it as a strong `ETag` (`"3"`). `null` for none.
+  final String? etagField;
+
+  /// The request-DTO field an `If-Match` version is written into, for the
+  /// operation's optimistic locking to compare: a version the entity no
+  /// longer has then answers `412 Precondition Failed`. An `If-Match` the
+  /// binding cannot read as one version (a weak or several tags) answers
+  /// `412` without calling the operation; `*` imposes no version. `null`: the
+  /// binding reads no `If-Match`.
+  final String? ifMatchField;
+
+  /// The media type of the binding's success body; a request whose `Accept`
+  /// admits neither it nor anything matching it answers `406`.
+  final TomMimeType produces;
+
+  /// Whether the binding answers every error as an RFC 9457 problem document
+  /// (`application/problem+json`), whatever the request accepts. Default
+  /// `true`: a protocol binding speaks HTTP's error format.
+  final bool problemJson;
+
+  /// The status of an error key on this binding, before the operation's own
+  /// error handler is asked (`{'things.not_found': 404}`).
+  final Map<String, int> statusByErrorKey;
+
+  /// The operation this binding serves.
+  ///
+  /// Throws [TomEndpointException] when the binding was given to no endpoint.
+  TomApiEndpoint get endpoint {
+    final endpoint = _endpoint;
+    if (endpoint == null) {
+      throw TomEndpointException(
+        'apis.binding.endpoint_not_set',
+        'Binding ${method.name} $uri belongs to no endpoint.',
+        parameters: {'binding': uri},
+      );
+    }
+    return endpoint;
+  }
+
+  /// The binding's operation id: [id], or the operation's id followed by the
+  /// method (`saveThingPut`).
+  String get operationId {
+    if (id != null) return id!;
+    final name = method.name.toLowerCase();
+    return '${endpoint.id}${name[0].toUpperCase()}${name.substring(1)}';
+  }
+
+  /// Whether a binding answering a success with [status] carries the result as
+  /// a body (every status but `204`).
+  bool get answersWithBody => status != 204 || created != null;
+
+  @override
+  String toString() => 'TomApiBinding(${method.name} $uri)';
 }

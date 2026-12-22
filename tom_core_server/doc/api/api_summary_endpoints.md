@@ -57,6 +57,15 @@ decides which browser origins may read a response.
   - [TomIdempotency](#tomidempotency)
   - [TomCors](#tomcors)
   - [TomCorsException](#tomcorsexception)
+  - [TomBindingRefusalException](#tombindingrefusalexception)
+  - [TomIfMatch](#tomifmatch)
+  - [TomBindingResponses](#tombindingresponses)
+  - [TomBindingErrorHandler](#tombindingerrorhandler)
+  - [TomProtocolFeature](#tomprotocolfeature)
+  - [TomProtocolFeatures](#tomprotocolfeatures)
+  - [TomProtocolTransportContext](#tomprotocoltransportcontext)
+  - [TomOperationAnswer](#tomoperationanswer)
+  - [TomJsonLineTransport](#tomjsonlinetransport)
 - [Global Functions and Constants](#global-functions-and-constants)
 
 ## Overview
@@ -70,7 +79,9 @@ Source: `lib/src/tomserver/endpoints/endpoint_annotation.dart`,
 `lib/src/tomserver/endpoints/openapi_document_endpoint.dart`,
 `lib/src/tomserver/endpoints/idempotency.dart`,
 `lib/src/tomserver/endpoints/idempotency_sql.dart`,
-`lib/src/tomserver/endpoints/cors.dart`.
+`lib/src/tomserver/endpoints/cors.dart`,
+`lib/src/tomserver/endpoints/protocol_binding.dart`,
+`lib/src/tomserver/endpoints/protocol_feature.dart`.
 
 `endpoint_annotation.dart` defines the declarative surface: `@tomService` /
 `@TomApiImplementation` mark a class as a routable service, `@TomEndpoint`
@@ -139,6 +150,20 @@ cannot be used and a configuration of the wrong shape. `idempotency_sql.dart`
 declares the table once (`idempotencyTable`, `idempotencyTableDdl`,
 `defaultIdempotencyTable`), listed by `frameworkOwnedTables`.
 
+`protocol_binding.dart` is how a protocol binding answers: a registry
+operation's `TomApiEndpoint.bindings` are mounted by the router as second routes
+to the operation's handler (`TomMethodMetadata.forBinding`), and
+`TomBindingResponses` builds their `201` with a `Location`, `204` and `ETag`,
+refuses a `406` and an unreadable `If-Match` (`TomBindingRefusalException`,
+`TomIfMatch`), and `TomBindingErrorHandler` maps the operation's errors —
+a version conflict `412` with an `If-Match` — before its own handler.
+`protocol_feature.dart` is the protocol-feature extension point:
+`TomProtocolFeature` mounts routes, contributes authenticators and OpenAPI
+paths and starts a transport of its own, installed with `TomProtocolFeatures`;
+`TomProtocolTransportContext.invoke` calls a named operation through the
+server's whole pipeline (`TomOperationAnswer`), and `TomJsonLineTransport` is
+the basic non-HTTP transport.
+
 `cors.dart` decides which browser origins may call the server. `TomCors` is an
 allow-list, **empty by default**: a request whose `Origin` is on
 `TomCors.allowedOrigins` is answered with `Access-Control-Allow-Origin: <that
@@ -159,8 +184,9 @@ response. `TomCors.configure` sets `current` from the `cors` configuration key
 
 ```text
 TomErrorHandler  (abstract)
-    └── TomStatusMappingErrorHandler  (abstract)
-            └── TomDefaultErrorHandler
+    ├── TomStatusMappingErrorHandler  (abstract)
+    │       └── TomDefaultErrorHandler
+    └── TomBindingErrorHandler
 
 TomService
     └── TomApiImplementation
@@ -181,7 +207,17 @@ TomServerException  (little_things)
     ├── TomWebSocketException
     ├── TomFileSlotException
     ├── TomIdempotencyException
-    └── TomCorsException
+    ├── TomCorsException
+    └── TomBindingRefusalException
+
+TomProtocolFeature  (abstract)
+    └── TomJsonLineTransport
+
+TomProtocolFeatures  (abstract final)
+TomBindingResponses  (abstract final)
+TomProtocolTransportContext
+TomOperationAnswer
+TomIfMatch
 
 TomFileSlot  (abstract)
 
@@ -579,6 +615,8 @@ TomEndpointHandler({
 | `injectPathParameters` | `static void injectPathParameters(Map<String, dynamic> jsonBodyData, Request req, TomEndpoint endpoint)` | Folds the request's URL path parameters into `jsonBodyData` under the DTO field names declared by `endpoint.urlParameterMapping`. |
 | `injectQueryParameters` | `static void injectQueryParameters(Map<String, dynamic> jsonBodyData, Request req, TomEndpoint endpoint, {Set<String> declaredParameterNames = const {}})` | Folds query-string values into `jsonBodyData`, but only those the endpoint explicitly maps. A parameter that neither the mapping nor `declaredParameterNames` names is dropped and reported at **debug**, naming the endpoint and the parameter names — never their values, since a query string is where an OAuth `code` arrives. `declaredParameterNames` are the handler method's own parameter names, excluded because a bare primitive parameter binds from the query string by its own name several strategies earlier; reporting those would cry wolf on the documented case. |
 | `injectFormFields` | `static void injectFormFields(Map<String, dynamic> jsonBodyData, TomMultipartForm form, TomEndpoint endpoint)` | Folds a form body's text fields into `jsonBodyData`, narrowed by `endpoint.formFields` when it is non-empty. |
+| `decodePathParameter` | `static String decodePathParameter(String raw)` | A path capture as the caller meant it: `shelf_router` hands a capture over percent-encoded (`/things/t%201` captures `t%201`), so the pipeline decodes it before binding it — a capture that is not valid percent-encoding is taken as written. |
+| `injectIfMatch` | `static void injectIfMatch(Map<String, dynamic> jsonBodyData, Request req, TomApiBinding? binding)` | Writes the version of the request's `If-Match` into the request-DTO field `binding.ifMatchField`, after the body and the URL parameters, for the operation's optimistic locking to compare; nothing without one, for `If-Match: *`, or off a binding. |
 | `decodeJsonObjectBody` | `static Map<String, dynamic> decodeJsonObjectBody(String body, ClassMirror parameterMirror)` | Decodes a request body that must be a JSON object, raising `request_body_not_json` both for bytes that are not valid JSON and for JSON that is not an object. |
 
 #### Properties
@@ -593,6 +631,7 @@ TomEndpointHandler({
 | `methodName` | `String` | The method's own name, unqualified, as it appears in a resource key (`<Interface>.<methodName>`). |
 | `metadata` | `TomMethodMetadata` | The collected annotation metadata (endpoint, access, transaction, API). |
 | `declaresNoResult` | `late final bool` | Whether the endpoint's declaration promises the caller no result, so that the response body is empty whatever the invocation completes with. Read off the annotated declaration (`metadata.methodMirror`) rather than the implementation's mirror, which may narrow `Future<void>` to something that carries a value. |
+| `operationMethod` | `String?` | *(getter)* The method a binding's operation is routed by, for the policies keyed by an operation's route (session kinds, quorum); `null` off a binding. |
 | `shouldLogRequests` | `bool` | *(getter)* Whether this route logs. `TomEndpoint.logRequests` is three-state and `null` — the value for an endpoint that says nothing — defers to `globalSettingLogRequestsDefault`. Every logging decision in the pipeline reads this rather than the annotation, because reading the annotation collapses the third state into `false` and leaves the global setting governing nothing. |
 | `automaticProtectionKeys` | `(String container, String member)` | *(getter)* The resource-key pair an endpoint without an explicit key is protected under. Keyed on `interface` when the method is routed through one and on the contract's `implementation` when it is not; non-nullable, because there is no unprotectable endpoint. |
 | `quorumPermissions` | `List<String>` | *(getter)* The permissions a quorum rule may name this endpoint by: its `TomResourceKeyAccess` key when it has one, then the two keys of `automaticProtectionKeys`. |
@@ -605,7 +644,7 @@ TomEndpointHandler({
 | Method | Signature | Description |
 | --- | --- | --- |
 | `handlePreflight` | `Response handlePreflight(Request req)` | Answers a CORS preflight (`OPTIONS`) request: `204` with the `Access-Control-Allow-*` headers `TomCors.current` grants its origin — this endpoint's own `corsAllowedOrigins`, `corsAllowedMethods` and `corsAllowedHeaders` first — and none for an origin it does not admit, which the browser then refuses. |
-| `handleMethodCall` | `Future<Response> handleMethodCall(Request req)` | Runs the full request pipeline for this endpoint and returns the response. For an `@TomIdempotent` endpoint every request but the `OPTIONS` preflight goes through `TomIdempotency.handle` first, with the operation `"<METHOD> <uri>"`. |
+| `handleMethodCall` | `Future<Response> handleMethodCall(Request req)` | Runs the full request pipeline for this endpoint and returns the response. For an `@TomIdempotent` endpoint every request but the `OPTIONS` preflight goes through `TomIdempotency.handle` first, with the operation `"<METHOD> <uri>"`. On a binding's route it also counts the request under the rate limits of the operation's route, reads `If-Match`, refuses (after the access check) a `406` or an unreadable `If-Match`, and answers through `TomBindingResponses.success`. |
 | `withAllowedOrigin` | `Response withAllowedOrigin(Request request, Response response)` | `response` to `request` carrying the `Access-Control-Allow-Origin` (with `Vary: Origin`) `TomCors.current` grants the request's origin — this endpoint's `corsAllowedOrigins` first — unless a handler set one; unchanged when the origin is not admitted. `handleMethodCall` applies it to every response, an error included, so the browser hands the page what the preflight allowed it to send. |
 | `handleWebSocketCall` | `Future<Response> handleWebSocketCall(Request req)` | Serves a WebSocket handshake: enforces access, binds parameters *before* the upgrade, and runs the handler inside the captured request zone. Logs both outcomes and does so from two places, because they leave by two routes: a refused upgrade returns a response and is logged with its status, while an accepted one ends in `Request.hijack` — which throws `HijackException` by contract — so its line is written from the `catch` and the exception is rethrown. Catching it would leave shelf writing an ordinary reply over a socket the handshake has already claimed. |
 | `enforceAccess` | `Future<void> enforceAccess()` | Runs the access check and its denial audit; shared by the HTTP and WebSocket paths. Throws `tomEndpointAccessDeniedErrorKey` on a denial — an exception that does not leave the pipeline, since both callers turn it into `accessDeniedResponse`. |
@@ -712,6 +751,8 @@ TomMethodMetadata({
   TomApiEndpoint? apiEndpoint,
   TomWebSocketEndpoint? webSocket,
   bool problemJson = false,
+  TomApiBinding? binding,
+  TomEndpoint? operationEndpoint,
 })
 ```
 
@@ -731,6 +772,15 @@ TomMethodMetadata({
 | `api` | `TomApi?` | The resolved remote API, for registry-based endpoints. |
 | `apiEndpoint` | `TomApiEndpoint?` | The resolved remote-API endpoint, for registry-based endpoints. |
 | `problemJson` | `bool` | Whether the endpoint answers its errors as RFC 9457 problem documents whatever the request asks for — its service's `problemJson`. `TomEndpointHandler.handleMethodCall` then puts `tomProblemJsonContextKey: true` on the request context every error handler of the endpoint receives. |
+| `binding` | `TomApiBinding?` | The protocol binding this metadata serves, when the route is one of the operation's `TomApiEndpoint.bindings` rather than its contract. |
+| `operationEndpoint` | `TomEndpoint?` | The operation's own endpoint, on a binding's metadata; `null` for an operation's. |
+| `operation` | `TomEndpoint` | *(getter)* `operationEndpoint` on a binding, else `endpoint`: the route the policies keyed by an operation (session kinds, quorum, rate limits) read. |
+
+#### Methods
+
+| Method | Signature | Description |
+| --- | --- | --- |
+| `forBinding` | `TomMethodMetadata forBinding(TomApiBinding binding)` | The metadata of `binding`, a binding of this operation: the same method mirror, access, transaction, audit, idempotency and contract, with the binding's route, URL parameters and media type, its error handler a `TomBindingErrorHandler` over the operation's, and `problemJson` when the binding or the operation answers it. The router mounts one route per binding with it. |
 
 ### TomClassScanResult
 
@@ -1560,6 +1610,194 @@ TomCorsException(
 })
 ```
 
+### TomBindingRefusalException
+
+A binding refusing a request before its operation runs, answered with its
+`status` as a problem document.
+
+| Key | Status | Meaning |
+| --- | --- | --- |
+| `endpoint_pipeline.binding.not_acceptable` | `406` | The request's `Accept` admits nothing the binding produces. |
+| `endpoint_pipeline.binding.if_match_unreadable` | `412` | The `If-Match` names no single strong entity tag; the operation is not called. |
+
+- **Extends:** `TomServerException`
+
+#### Constructors
+
+```dart
+TomBindingRefusalException(
+  String key,
+  String defaultUserMessage, {
+  required int status,
+  Map<String, Object?>? parameters,
+})
+```
+
+#### Properties
+
+| Property | Type | Description |
+| --- | --- | --- |
+| `status` | `int` | The status the refusal answers with (final). |
+| `httpStatus` | `int` | *(getter)* `status`, which `TomStatusMappingErrorHandler.statusFor` honours. |
+
+### TomIfMatch
+
+What an `If-Match` header says to a binding: absent, `*` (`any`), one strong tag
+(`version`), or `unreadable` — a weak tag, several tags, an unquoted one.
+
+#### Static Members
+
+| Member | Signature | Description |
+| --- | --- | --- |
+| `absent` | `static const TomIfMatch absent` | No `If-Match` was sent. |
+| `parse` | `static TomIfMatch parse(String? header)` | Reads an `If-Match` value; a numeric tag's `version` is an `int`, any other its text. |
+| `of` | `static TomIfMatch of(Request request)` | The `If-Match` the pipeline read for `request` (under `tomBindingIfMatchContextKey`), `absent` when none. |
+
+#### Properties
+
+| Property | Type | Description |
+| --- | --- | --- |
+| `present` | `bool` | Whether the request carried an `If-Match`. |
+| `any` | `bool` | Whether it was `*`. |
+| `unreadable` | `bool` | Whether it named no single strong version. |
+| `version` | `Object?` | The version it named. |
+
+### TomBindingResponses
+
+The response conventions of a `TomApiBinding`.
+
+- **Kind:** abstract final class (static members only).
+
+#### Static Members
+
+| Member | Signature | Description |
+| --- | --- | --- |
+| `notAcceptableKey` | `static const String` | `'endpoint_pipeline.binding.not_acceptable'`. |
+| `ifMatchUnreadableKey` | `static const String` | `'endpoint_pipeline.binding.if_match_unreadable'`. |
+| `accepts` | `static bool accepts(String? accept, TomMimeType produces)` | Whether an `Accept` header admits `produces`: no header, or a media range of quality above zero that is `*/*`, its type with `/*`, or the type itself (parameters not compared). |
+| `refusalFor` | `static TomBindingRefusalException? refusalFor(TomApiBinding binding, Request request, TomIfMatch ifMatch)` | The `406` or the unreadable-`If-Match` `412` of a request, or `null` when it may go on. |
+| `success` | `static Response success(TomApiBinding binding, Object? result, String? rendered, Request request, {Map<String, String> headers = const {}})` | The success response: `201` with the result and a `Location` when `binding.created(result)` answers `true`, else `binding.status` (`204` without a body); the `ETag` from `binding.etagField` of the rendered result; the operation's fixed `headers`. |
+| `fillTemplate` | `static String fillTemplate(String template, Map<String, Object?> fields, Map<String, String> parameters)` | `template` with each `{name}` filled from `fields`, then from the request's path `parameters` (decoded), each escaped as one path segment. Throws `endpoint_pipeline.binding.location_unfilled` for a capture neither names. |
+
+### TomBindingErrorHandler
+
+The error handler of a binding's route: the binding's statuses first, then the
+operation's own handler. An error key in `TomApiBinding.statusByErrorKey`
+answers its status; a `TomOptimisticLockException` answers `412` when the
+request carried an `If-Match` and `409` when it did not; a
+`TomBindingRefusalException` its own status. Every other error, and every
+conversion error, is the operation's handler's.
+
+- **Extends:** `TomErrorHandler`
+
+#### Constructors
+
+```dart
+const TomBindingErrorHandler(TomApiBinding binding, TomErrorHandler operation)
+```
+
+#### Methods
+
+| Method | Signature | Description |
+| --- | --- | --- |
+| `statusFor` | `int? statusFor(Object error, Request request)` | The binding's status for `error`, or `null` when the operation's handler decides. |
+
+### TomProtocolFeature
+
+One standard protocol a server speaks (OIDC, SCIM, JWKS, SAML, or a non-HTTP
+transport). Every hook defaults to nothing.
+
+- **Kind:** abstract class.
+
+#### Properties and Methods
+
+| Member | Signature | Description |
+| --- | --- | --- |
+| `name` | `String get name` | Unique among the installed features. |
+| `mountRoutes` | `void mountRoutes(Router router)` | Mounts the feature's HTTP routes, after the annotated endpoints. |
+| `authenticators` | `List<TomRequestAuthenticator> get authenticators` | The authenticators of the feature's credentials, asked after the application's own. |
+| `openApiPaths` | `Map<String, Map<String, Object?>> get openApiPaths` | The feature's routes as OpenAPI path items, merged into the generated document. |
+| `start` | `Future<void> start(TomProtocolTransportContext context)` | Starts the feature's own transport once the server's socket is bound. |
+| `stop` | `Future<void> stop()` | Stops it when the server shuts down. |
+
+### TomProtocolFeatures
+
+The installed protocol features, process-wide.
+
+- **Kind:** abstract final class (static members only).
+
+#### Static Members
+
+| Member | Signature | Description |
+| --- | --- | --- |
+| `current` | `static List<TomProtocolFeature> get current` | The installed features, in order. |
+| `install` | `static void install(List<TomProtocolFeature> features)` | Installs them, replacing those before, and contributes their authenticators (`TomRequestAuthenticators.contribute`). Throws `protocol_feature.install.duplicate_name` for two of one name. |
+| `reset` | `static void reset()` | Removes them and their authenticators. |
+| `mountAll` | `static void mountAll(Router router)` | Mounts every feature's routes; `TomEndpointRouting.initializeRouter` calls it. |
+| `startAll` | `static Future<void> startAll(TomProtocolTransportContext context)` | Starts every transport in order; `TomServer.start` calls it once the socket is bound. |
+| `stopAll` | `static Future<void> stopAll()` | Stops every transport in reverse order, logging a failure and going on; `TomServer.shutdown` calls it. |
+
+### TomProtocolTransportContext
+
+What a feature's own transport reaches the server through.
+
+#### Constructors
+
+```dart
+TomProtocolTransportContext(Handler handler)
+```
+
+#### Properties and Methods
+
+| Member | Signature | Description |
+| --- | --- | --- |
+| `handler` | `Handler` | The server's whole request pipeline (final). |
+| `transportBase` | `static final Uri` | `http://tom-transport.invalid`, the host a transport's requests are addressed to; nothing resolves it. |
+| `invoke` | `Future<TomOperationAnswer> invoke(String apiId, String endpointId, {Object? body, String? authorization, Map<String, Object?> parameters = const {}, Map<String, String> headers = const {}, HttpConnectionInfo? connectionInfo})` | Calls a named operation of the API registry through `handler`: its method and route (`TomApiEndpoint.resolveUri` with `parameters`), the body as JSON unless a `String`, `authorization` as the `Authorization` header, `connectionInfo` as shelf's connection info. Throws `apis.api.not_found` / `apis.endpoint.not_found`. |
+
+### TomOperationAnswer
+
+The answer to `TomProtocolTransportContext.invoke`.
+
+#### Constructors
+
+```dart
+const TomOperationAnswer(int status, Map<String, String> headers, String body)
+```
+
+#### Properties
+
+| Property | Type | Description |
+| --- | --- | --- |
+| `status` | `int` | The HTTP status. |
+| `headers` | `Map<String, String>` | The response headers. |
+| `body` | `String` | The body as text. |
+| `json` | `Object?` | *(getter)* The body decoded as JSON, `null` when empty or not JSON. |
+
+### TomJsonLineTransport
+
+The basic non-HTTP transport: JSON lines over TCP, each a call of a named
+operation (`api`, `operation`, optional `id`, `token`, `parameters`, `body`),
+each answered `{"id", "status", "body"}` in order; a malformed line `400`, an
+unknown operation `404`, the connection kept open. No TLS; loopback by default.
+
+- **Extends:** `TomProtocolFeature` (`name` `jsonl`)
+
+#### Constructors
+
+```dart
+TomJsonLineTransport({int port = 0, InternetAddress? address})
+```
+
+#### Properties and Methods
+
+| Member | Signature | Description |
+| --- | --- | --- |
+| `port` | `int` | The port asked for; `0` picks a free one (final). |
+| `address` | `InternetAddress` | The address bound to; loopback by default (final). |
+| `boundPort` | `int? get boundPort` | The port it listens on once started. |
+| `answerLine` | `static Future<Map<String, Object?>> answerLine(String line, TomProtocolTransportContext context, [HttpConnectionInfo? peer])` | The answer to one request line, without a socket. |
+
 ## Global Functions and Constants
 
 | Name | Signature | Description |
@@ -1571,3 +1809,4 @@ TomCorsException(
 | `defaultIdempotencyTable` | `const String defaultIdempotencyTable` | `'tom_idempotency_key'`, the idempotency table's name when nothing overrides it. |
 | `idempotencyTable` | `TomFrameworkTable idempotencyTable(String table)` | The idempotency table, declared **once**: `tenant` (`VARCHAR(32)`), `principal` (`VARCHAR(150)`), `operation` and `idem_key` (`VARCHAR(191)`) as the composite primary key; `request_hash` (`VARCHAR(64)`), `state` (`VARCHAR(16)`); the response as `status` (`INT`), `headers` (`TEXT`, JSON) and `body` (`LONGTEXT`, base64), `NULL` until stored; `created_at` and `expires_at` (`DATETIME(6)`, UTC), the latter indexed for the purge. The DDL `TomSqlIdempotencyStore` issues, its statements and the schema the convergence guard compares all derive from it; listed by `frameworkOwnedTables`. |
 | `idempotencyTableDdl` | `String idempotencyTableDdl(String table)` | The `CREATE TABLE` for an idempotency table named `table` — what a deployment applies by hand for a renamed table, or when its database user may not run DDL and the store is constructed with `createSchema: false`. |
+| `tomBindingIfMatchContextKey` | `const String tomBindingIfMatchContextKey` | `'tom.binding.ifMatch'`, the request-context key under which the pipeline keeps a binding's `If-Match` once read (`TomIfMatch.of`). |

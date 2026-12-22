@@ -16,6 +16,7 @@ import '../authentication/sessions.dart';
 import '../little_things/error_response.dart';
 import '../little_things/request_cache.dart';
 import '../little_things/server_exception.dart';
+import '../ratelimit/rate_limit.dart';
 import '../server/server.dart';
 import '../transactions/transaction_manager.dart';
 
@@ -24,6 +25,8 @@ import 'endpoint_annotation.dart';
 import 'idempotency.dart';
 import 'endpoint_results.dart';
 import 'form_binding.dart';
+import 'protocol_binding.dart';
+import 'protocol_feature.dart';
 import 'web_socket_endpoint.dart';
 
 /// The error key a pre-invocation access denial is raised under.
@@ -306,8 +309,26 @@ class TomEndpointHandler {
   ) {
     final mapping = endpoint.urlParameterMapping;
     req.params.forEach((captureName, value) {
-      jsonBodyData[mapping[captureName] ?? captureName] = value;
+      jsonBodyData[mapping[captureName] ?? captureName] = decodePathParameter(
+        value,
+      );
     });
+  }
+
+  /// The value of a path capture as the caller meant it: `shelf_router`
+  /// hands a capture over as it stands in the URL, percent-encoded, so
+  /// `/things/t%201` captures `t%201`. Decoded here, so the value a client
+  /// escaped per segment (`TomApiEndpoint.resolveUri`) arrives as it sent it;
+  /// a capture that is not valid percent-encoding is taken as written.
+  static String decodePathParameter(String raw) {
+    if (!raw.contains('%')) return raw;
+    try {
+      return Uri.decodeComponent(raw);
+    } on ArgumentError {
+      return raw;
+    } on FormatException {
+      return raw;
+    }
   }
 
   /// Folds the request's *query-string* parameters into [jsonBodyData] under
@@ -457,6 +478,25 @@ class TomEndpointHandler {
   /// this one says the bytes never were a field map, that one says they were
   /// and the DTO refused a value inside them. A client can act differently on
   /// each, which is the whole reason for naming them separately.
+  /// Writes the version of the request's `If-Match` into the request-DTO
+  /// field [binding] names ([TomApiBinding.ifMatchField]), for the
+  /// operation's optimistic locking to compare; nothing for a request without
+  /// one, for `If-Match: *`, or off a binding.
+  ///
+  /// Written last, after the body and the URL parameters: the precondition
+  /// the caller states in the header is what the operation must compare, not
+  /// a version the body happened to carry.
+  static void injectIfMatch(
+    Map<String, dynamic> jsonBodyData,
+    Request req,
+    TomApiBinding? binding,
+  ) {
+    final field = binding?.ifMatchField;
+    if (field == null) return;
+    final version = TomIfMatch.of(req).version;
+    if (version != null) jsonBodyData[field] = version;
+  }
+
   static Map<String, dynamic> decodeJsonObjectBody(
     String body,
     ClassMirror parameterMirror,
@@ -752,7 +792,10 @@ class TomEndpointHandler {
       // `jsonBodyData.addAll(req.params)` below, but a primitive parameter has
       // no DTO to carry it — without this branch it would never be bound and the
       // invocation would fail with the wrong argument count.
-      final pathParam = req.params[pm.simpleName];
+      final rawPathParam = req.params[pm.simpleName];
+      final pathParam = rawPathParam == null
+          ? null
+          : decodePathParameter(rawPathParam);
       if (pathParam != null && isBindablePrimitive(pm.type.reflectedType)) {
         // Asked in this order deliberately: the predicate decides whether this
         // strategy applies at all, so past it an unparsable value is the
@@ -844,6 +887,7 @@ class TomEndpointHandler {
             },
           );
           injectPathParameters(jsonBodyData, req, metadata.endpoint);
+          injectIfMatch(jsonBodyData, req, metadata.binding);
           if (jsonBodyData.isNotEmpty) {
             try {
               // Builds the parameter or throws — there is no null result to
@@ -1067,6 +1111,27 @@ class TomEndpointHandler {
     return response.then((answer) => withAllowedOrigin(req, answer));
   }
 
+  /// The method a binding's operation is routed by, for the policies keyed
+  /// by an operation's route (session kinds, quorum); `null` off a binding,
+  /// where the request's own method is the operation's.
+  String? get operationMethod =>
+      metadata.binding == null ? null : metadata.operation.methods.first.name;
+
+  /// The `429` of a rate limit on the operation's route that a request to a
+  /// binding's route exceeds, or `null`: the rules covering the operation's
+  /// route and not the binding's (those the middleware counted already).
+  Future<Response?> _limitAsOperation(Request req) async {
+    final limits = TomRateLimits.current;
+    if (limits == null) return null;
+    final (decision, rule) = await limits.check(
+      req,
+      path: metadata.operation.uri,
+      exceptPath: req.requestedUri.path,
+    );
+    if (decision == null || decision.allowed) return null;
+    return TomRateLimits.refuse(decision, rule!, req);
+  }
+
   /// [response] to [request] carrying the `Access-Control-Allow-Origin`
   /// [TomCors.current] grants the request's origin (with this endpoint's own
   /// `corsAllowedOrigins` first), unless a handler set one itself.
@@ -1091,6 +1156,24 @@ class TomEndpointHandler {
   Future<Response> _handleMethodCallInScope(Request req) async {
     if (req.method == TomHttpMethod.options.name) return handlePreflight(req);
 
+    // A protocol binding is a second route to the operation: the rate limits
+    // of the operation's route count it too, before anything else of the
+    // operation runs, as the middleware counts the operation's own route.
+    final binding = metadata.binding;
+    if (binding != null) {
+      final limited = await _limitAsOperation(req);
+      if (limited != null) return limited;
+      if (binding.ifMatchField != null) {
+        req = req.change(
+          context: {
+            tomBindingIfMatchContextKey: TomIfMatch.parse(
+              req.headers['if-match'],
+            ),
+          },
+        );
+      }
+    }
+
     TomRequestLogInfo logInfo =
         req.context[TomRequestLogInfo.contextName] as TomRequestLogInfo;
     logInfo.shouldBeLogged = shouldLogRequests;
@@ -1111,10 +1194,24 @@ class TomEndpointHandler {
     // it as a denied one is.
     if (!TomSessionKinds.allows(
       getFromCurrentZone<TomClientJwtToken>(),
-      req.method,
-      metadata.endpoint.uri,
+      operationMethod ?? req.method,
+      metadata.operation.uri,
     )) {
       return accessDeniedResponse();
+    }
+
+    // What a binding refuses before its operation runs — an Accept it cannot
+    // serve, an If-Match it cannot read — is refused after the access check,
+    // so a caller the operation refuses learns nothing about the route.
+    if (binding != null) {
+      final refusal = TomBindingResponses.refusalFor(
+        binding,
+        req,
+        TomIfMatch.of(req),
+      );
+      if (refusal != null) {
+        return tomErrorResponse(refusal, status: refusal.status, request: req);
+      }
     }
 
     // An operation under an M-of-N quorum is held as a proposal and answered
@@ -1124,7 +1221,8 @@ class TomEndpointHandler {
     if (quorum != null) {
       final held = await quorum.holdIfRequired(
         req,
-        route: metadata.endpoint.uri,
+        route: metadata.operation.uri,
+        method: operationMethod,
         permissions: quorumPermissions,
       );
       if (held != null) return held;
@@ -1266,6 +1364,29 @@ class TomEndpointHandler {
           logInfo.hasBeenLogged = true;
         }
         return result;
+      }
+      // A binding answers in its protocol's shape: 201 with a Location, 204,
+      // an ETag — see TomBindingResponses.success.
+      if (binding != null) {
+        final Object? owed = declaresNoResult ? null : result;
+        final response = TomBindingResponses.success(
+          binding,
+          owed,
+          owed == null
+              ? null
+              : owed is String
+              ? owed
+              : tomReflectionInfo.convertToJsonString(owed),
+          req,
+          headers: metadata.endpoint.headers,
+        );
+        if (shouldLogRequests) {
+          tomLog.info(
+            "$reqId-${req.url}: HTTP/${req.protocolVersion} [${req.method}] /$reqId-${req.url} ${req.requestedUri} => ${response.statusCode} [binding ${binding.operationId}]",
+          );
+          logInfo.hasBeenLogged = true;
+        }
+        return response;
       }
       // What the caller is owed, which is not always what arrived: an endpoint
       // declaring no result answers with no body however its implementation
@@ -1929,6 +2050,8 @@ class TomEndpointRouting {
       serviceInstance ??= instantiateComponent(serviceType);
       createRoutesForClassMirror(serviceType, serviceInstance, router);
     }
+    // The protocol features' own routes, after every endpoint's.
+    TomProtocolFeatures.mountAll(router);
     return router;
   }
 
@@ -1977,6 +2100,29 @@ class TomEndpointRouting {
           metadata: mmd,
         );
         createRoutesForEndpoint(tep, router, teph, mmd, instanceClassMirror);
+        // Each protocol binding of the operation is a second route to the
+        // same method on the same instance, with the same metadata but its
+        // own route and response conventions — never a second handler.
+        for (final binding in mmd.apiEndpoint?.bindings ?? <TomApiBinding>[]) {
+          final bound = mmd.forBinding(binding);
+          createRoutesForEndpoint(
+            bound.endpoint,
+            router,
+            TomEndpointHandler(
+              // The operation's name: it is the audit trail's target, and an
+              // operation is audited alike on every route that reaches it.
+              name: teph.name,
+              instance: instanceMirror,
+              method: instanceMethodMirror,
+              interface: null,
+              implementation: instanceClassMirror,
+              methodName: mmd.methodMirror.simpleName,
+              metadata: bound,
+            ),
+            bound,
+            instanceClassMirror,
+          );
+        }
       }
     }
   }
@@ -2392,6 +2538,55 @@ class TomMethodMetadata {
   /// whatever the request asks for — its service's `problemJson`.
   bool problemJson;
 
+  /// The protocol binding this metadata serves, when the route is one of the
+  /// operation's [TomApiEndpoint.bindings] rather than its contract; see
+  /// [forBinding].
+  TomApiBinding? binding;
+
+  /// The operation's own endpoint, on a binding's metadata; `null` for an
+  /// operation's.
+  TomEndpoint? operationEndpoint;
+
+  /// The endpoint of the operation: [operationEndpoint] on a binding, else
+  /// [endpoint]. The policies keyed by an operation's route read it.
+  TomEndpoint get operation => operationEndpoint ?? endpoint;
+
+  /// The metadata of [binding], a binding of this operation: the same method,
+  /// access, transaction, audit, idempotency and contract, with the
+  /// binding's route, URL parameters, media type and error handler
+  /// ([TomBindingErrorHandler] over the operation's).
+  TomMethodMetadata forBinding(TomApiBinding binding) => TomMethodMetadata(
+    methodMirror: methodMirror,
+    endpoint: TomEndpoint<Object, Object>(
+      methods: [binding.method],
+      formFields: endpoint.formFields,
+      uri: binding.uri,
+      consumes: endpoint.consumes,
+      produces: binding.produces,
+      errorHandler: TomBindingErrorHandler(
+        binding,
+        endpoint.errorHandler ?? const TomDefaultErrorHandler(),
+      ),
+      logRequests: endpoint.logRequests,
+      headers: endpoint.headers,
+      corsAllowedOrigins: endpoint.corsAllowedOrigins,
+      corsAllowedMethods: endpoint.corsAllowedMethods,
+      corsAllowedHeaders: endpoint.corsAllowedHeaders,
+      urlParameterMapping: binding.urlParameterMapping,
+    ),
+    access: access,
+    transactionInfo: transactionInfo,
+    audited: audited,
+    idempotent: idempotent,
+    apiEndpointImplementation: apiEndpointImplementation,
+    apiImplementation: apiImplementation,
+    api: api,
+    apiEndpoint: apiEndpoint,
+    problemJson: binding.problemJson || problemJson,
+    binding: binding,
+    operationEndpoint: endpoint,
+  );
+
   /// Bundles the metadata for one endpoint method.
   TomMethodMetadata({
     required this.endpoint,
@@ -2406,6 +2601,8 @@ class TomMethodMetadata {
     this.api,
     this.apiEndpoint,
     this.problemJson = false,
+    this.binding,
+    this.operationEndpoint,
   });
 }
 

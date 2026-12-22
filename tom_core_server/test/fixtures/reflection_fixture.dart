@@ -1115,6 +1115,7 @@ const fixtureInlineAccess = TomRoleAccess(['fixture-inline-role']);
 /// Idempotent, so repeated calls across suites (and across `setUp`s within one)
 /// are harmless.
 void registerFixtureAccessApi() {
+  registerFixtureThingsApi();
   if (tomRemoteApis.apis.containsKey(fixtureAccessApiId)) return;
   tomRemoteApis[fixtureAccessApiId] = TomApi(
     id: fixtureAccessApiId,
@@ -3617,4 +3618,137 @@ class FixtureOrdersV2Server implements FixtureOrdersV2 {
     'The orders could not be read.',
     clientThrow: true,
   );
+}
+
+// =============================================================================
+// Protocol bindings: one operation served by its contract and as a resource.
+// =============================================================================
+
+/// The id of the API [FixtureThingsService] implements.
+const fixtureThingsApiId = 'fixture_things';
+
+/// The role [FixtureThingsService.saveThing] is served to.
+const fixtureThingsAccess = TomRoleAccess(['fixture-things-writer']);
+
+/// The request of `saveThing`: the thing, and the version the caller last saw
+/// (`If-Match` on the binding).
+@tomReflector
+class FixtureSaveThingRequest {
+  /// The thing's id; on the binding, the `{id}` of its route.
+  String id = '';
+
+  /// Its name.
+  String name = '';
+
+  /// The version the caller expects to replace; `null` for no precondition.
+  int? expectedVersion;
+
+  /// Creates an empty request; the pipeline fills the fields by reflection.
+  FixtureSaveThingRequest();
+}
+
+/// The result of `saveThing`.
+@tomReflector
+class FixtureThingResult {
+  /// The thing's id.
+  String id = '';
+
+  /// Its name.
+  String name = '';
+
+  /// Its version after the save (its `@TomVersion`).
+  int version = 0;
+
+  /// Whether this save created it.
+  bool created = false;
+
+  /// Creates an empty result.
+  FixtureThingResult();
+}
+
+/// Registers the things API: `saveThing` served by its contract,
+/// `POST /fixture-things/saveThing`, and bound as `PUT /v1/things/{id}` —
+/// `201` with a `Location` when it created the thing, `204` when it replaced
+/// it, the version as the `ETag` and `If-Match` compared by the operation.
+///
+/// Called by [registerFixtureAccessApi], so every test that boots a router
+/// registers it. Idempotent.
+void registerFixtureThingsApi() {
+  if (tomRemoteApis.apis.containsKey(fixtureThingsApiId)) return;
+  tomRemoteApis[fixtureThingsApiId] = TomApi(
+    id: fixtureThingsApiId,
+    uri: '/fixture-things',
+    endpoints: [
+      TomApiEndpoint<FixtureThingResult, FixtureSaveThingRequest>(
+        id: 'saveThing',
+        uri: '/saveThing',
+        method: TomHttpMethod.post,
+        access: fixtureThingsAccess,
+        bindings: [
+          TomApiBinding(
+            method: TomHttpMethod.put,
+            uri: '/v1/things/{id}',
+            status: 204,
+            created: (result) => (result as FixtureThingResult).created,
+            location: '/v1/things/{id}',
+            etagField: 'version',
+            ifMatchField: 'expectedVersion',
+            statusByErrorKey: const {'fixture.things.name_missing': 422},
+          ),
+        ],
+      ),
+    ],
+  );
+}
+
+/// The implementation of the things API: an in-memory store whose versions
+/// move on every save, refusing a stale expected version as the repository's
+/// optimistic locking does ([TomOptimisticLockException]).
+@tomReflector
+@tomComponent
+@TomApiImplementation(apiId: fixtureThingsApiId)
+class FixtureThingsService {
+  /// The service.
+  FixtureThingsService();
+
+  /// The stored things: id to (name, version).
+  static final Map<String, (String, int)> things = {};
+
+  /// How often [saveThing] ran.
+  static int calls = 0;
+
+  /// Creates or replaces a thing.
+  @TomAudited()
+  @TomApiEndpointImplementation(
+    apiId: fixtureThingsApiId,
+    endpointId: 'saveThing',
+  )
+  Future<FixtureThingResult> saveThing(FixtureSaveThingRequest request) async {
+    calls++;
+    if (request.name.isEmpty) {
+      throw TomServerException(
+        'fixture.things.name_missing',
+        'A thing has a name.',
+      );
+    }
+    final held = things[request.id];
+    final expected = request.expectedVersion;
+    if (expected != null && held?.$2 != expected) {
+      throw TomOptimisticLockException(
+        'crud_repository.save.version_conflict',
+        'The thing moved on.',
+        entity: 'FixtureThing',
+        id: request.id,
+        heldVersion: expected,
+        storedVersion: held?.$2,
+      );
+    }
+    final version = (held?.$2 ?? 0) + 1;
+    things[request.id] = (request.name, version);
+    return FixtureThingResult()
+      ..id = request.id
+      ..name = request.name
+      ..version = version
+      ..created = held == null;
+  }
 }

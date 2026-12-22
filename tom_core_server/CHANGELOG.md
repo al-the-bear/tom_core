@@ -1,3 +1,43 @@
+## 1.41.0
+
+### Added
+
+- **Protocol bindings** (`endpoints/protocol_binding.dart`): each
+  `TomApiBinding` of a registry endpoint (tom_core_kernel 1.23.0) is mounted as
+  a second route to the operation's handler (`TomMethodMetadata.forBinding`)
+  and answers in its protocol's shape — `201` with a `Location` and `204`
+  without a body (`TomBindingResponses.success`), the version as an `ETag`, an
+  `If-Match` written into the request DTO and a version conflict answered `412`
+  (`409` without an `If-Match`), `406` on an `Accept` admitting nothing it
+  produces and `412` on an `If-Match` naming no single strong tag
+  (`TomBindingRefusalException`: `endpoint_pipeline.binding.not_acceptable`,
+  `endpoint_pipeline.binding.if_match_unreadable`, both after the access
+  check), its mapped error statuses and RFC 9457 problem documents
+  (`TomBindingErrorHandler`, `TomIfMatch`). The operation's access policy,
+  transaction, audit target, idempotency, quorum, restricted-session allow-list
+  and rate limits apply on the binding's route as on the contract's; a refused
+  caller gets the same bare `404`.
+- **The protocol-feature extension point** (`endpoints/protocol_feature.dart`):
+  `TomProtocolFeature` mounts its routes after the endpoints, contributes its
+  request authenticators (`TomRequestAuthenticators.contribute`, asked after
+  the application's own) and its OpenAPI paths, and starts and stops a
+  transport of its own with the server (`TomProtocolFeatures`, installed
+  before `TomServer.start`). `TomProtocolTransportContext.invoke` calls a named
+  operation of the API registry through the server's whole pipeline;
+  `TomJsonLineTransport` is the basic non-HTTP transport (JSON lines over TCP,
+  loopback by default).
+- `TomRateLimits.check` takes `path` and `exceptPath`, and `TomRateLimits.refuse`
+  answers, counts and logs a refusal; `TomQuorum.holdIfRequired` takes the
+  `method` its rules match.
+
+### Fixed
+
+- **Path captures are bound percent-decoded**
+  (`TomEndpointHandler.decodePathParameter`): `shelf_router` hands a capture
+  over as it stands in the URL, so `/items/a%20b` bound `a%20b` — to a request
+  DTO, a primitive parameter and the file endpoint's slot — while a client
+  escapes each segment (`TomApiEndpoint.resolveUri`).
+
 ## 1.40.0
 
 ### Added

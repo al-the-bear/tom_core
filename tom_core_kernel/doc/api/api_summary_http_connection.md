@@ -26,6 +26,7 @@ resilience policies of outgoing calls (`TomResilientClient`,
     - [TomRemoteApis](#tomremoteapis)
     - [TomApi](#tomapi)
     - [TomApiEndpoint&lt;ReturnType, RequestType&gt;](#tomapiendpointreturntype-requesttype)
+    - [TomApiBinding](#tomapibinding)
     - [TomContentDisposition](#tomcontentdisposition)
     - [TomEndpointException](#tomendpointexception)
   - [HTTP Methods](#http-methods)
@@ -130,13 +131,14 @@ the caller's trace as a child span (`TomResilientClient.propagateTrace`).
 
 ## Class Hierarchy
 
-```
+```text
 Object
     ├── TomAuthRefresher  (abstract)
     ├── TomAuthRetryPolicy
     ├── TomRemoteApis
     ├── TomApi
     ├── TomApiEndpoint<ReturnType, RequestType>
+    ├── TomApiBinding
     ├── TomContentDisposition
     ├── TomHttpMethod
     ├── TomMimeType
@@ -198,7 +200,7 @@ its auth server's `/refresh` endpoint that stores a fresh token pair);
 ##### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `refresh` | `Future<bool> refresh()` | Attempts to obtain a fresh token; returns `true` when a new token was stored and the request is worth retrying, `false` when no refresh was possible. May throw its own typed error, which propagates unchanged. |
 
 #### TomAuthRetryPolicy
@@ -219,20 +221,20 @@ const TomAuthRetryPolicy({
 ##### Static Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `active` | `TomAuthRetryPolicy` | The policy in force: a registered `TomAuthRetryPolicy` bean if present, else `tomDefaultAuthRetryPolicy`. Resolved fresh on each access. |
 
 ##### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `expiryStatusCodes` | `Set<int>` | The HTTP status codes that mean "the bearer token has expired" and should trigger a refresh (defaults to `{401}`). |
 | `maxRefreshRetries` | `int` | How many times to refresh-and-retry before surfacing the failure (defaults to `1`). |
 
 ##### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `isAuthExpiry` | `bool isAuthExpiry(int statusCode)` | Whether `statusCode` should trigger a token refresh under this policy. |
 
 #### TomAuthExpiredException
@@ -256,7 +258,7 @@ TomAuthExpiredException(
 ##### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `statusCode` | `int` | The HTTP status that persisted after the refresh+retry (an expiry status). |
 
 ### API & Endpoint Definitions
@@ -275,32 +277,32 @@ TomRemoteApis()
 ##### Static Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `current` | `TomRemoteApis` | The singleton instance of the API registry. |
 
 ##### Static Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `registerApi` | `static void registerApi(TomApi api)` | Registers `api` with the global registry, keyed by its `TomApi.id`. |
 | `getApiById` | `static TomApi getApiById(String id)` | Retrieves an API by its unique identifier; throws if not found. |
 
 ##### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `apis` | `Map<String, TomApi>` | Map of registered APIs, keyed by their unique ID. |
 
 ##### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `register` | `void register(TomApi api)` | Registers `api` with this registry (keyed by `api.id`). |
 
 ##### Operators
 
 | Operator | Signature | Description |
-| -------- | --------- | ----------- |
+| --- | --- | --- |
 | `operator []` | `TomApi operator [](String apiId)` | Gets an API by ID; throws `TomEndpointException` if not found. |
 | `operator []=` | `void operator []=(String apiId, TomApi api)` | Registers an API under `apiId` using bracket notation. |
 
@@ -329,7 +331,7 @@ TomApi({
 ##### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `id` | `String` | Unique identifier for this API. |
 | `name` | `String?` | Human-readable name for this API. |
 | `description` | `String?` | Description of what this API does. |
@@ -344,7 +346,7 @@ TomApi({
 ##### Operators
 
 | Operator | Signature | Description |
-| -------- | --------- | ----------- |
+| --- | --- | --- |
 | `operator []` | `TomApiEndpoint operator [](String endpointId)` | Gets an endpoint by ID; throws `TomEndpointException` if not found. |
 | `operator []=` | `void operator []=(String endpointId, TomApiEndpoint endpoint)` | Registers an endpoint under `endpointId`, linking it to this API. |
 
@@ -387,13 +389,14 @@ TomApiEndpoint({
   Map<int, Type>? statusCodeResponseTypes,
   Map<String, String> urlParameterMapping = const {},
   TomAccessControl? access,
+  List<TomApiBinding> bindings = const [],
 })
 ```
 
 ##### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `id` | `String` | Unique identifier for this endpoint within its parent API. |
 | `uri` | `String?` | Relative URI path for this endpoint (appended to the API's base URI). |
 | `description` | `String?` | Human-readable description of what this endpoint does. |
@@ -417,13 +420,14 @@ TomApiEndpoint({
 | `statusCodeResponseTypes` | `Map<int, Type>?` | Maps HTTP status codes to response types for error handling. |
 | `urlParameterMapping` | `Map<String, String>` | Binds URL parameters — path captures *and* query-string parameters — to request-DTO field names. Keys are the name as it appears on the URL, values the field it is injected under. **The key decides which kind an entry is:** a key that appears as a `{capture}` in the endpoint's `uri` substitutes into the path; every other key is emitted as a query parameter, unless the path already carried its field — a path capture wins over a query parameter mapped to the same field, so two keys pointing at one field put the value in the path only. The two bind asymmetrically on purpose — a path capture that is *not* listed still binds under its own name, so an empty map suffices for an endpoint whose captures already match its field names, whereas a query parameter binds *only* when named here. There is no identity fallback for query parameters: a query string is whatever a caller chose to append, so an identity fallback would let any caller write any field of the request DTO. |
 | `access` | `TomAccessControl?` | The contract-side access policy the endpoint is served under (`null` = fall back to the server default or a handler annotation). |
+| `bindings` | `List<TomApiBinding>` | The operation's protocol bindings: the same operation served again under another method and path, with a protocol's response conventions. Each is given to this endpoint on construction; a binding already given to another endpoint throws `apis.binding.already_bound`. |
 | `api` | `TomApi` | The parent API; throws `TomEndpointException` if the endpoint has not been added to an API. |
 | `path` | `String` | *(getter)* The route this endpoint is served at: its API's `path`, then `uri`. Throws like `api` when the endpoint has no parent API. |
 
 ##### Methods
 
 | Method | Returns | Description |
-| ------ | ------- | ----------- |
+| --- | --- | --- |
 | `resolveUri(Uri baseUri, {Map<String, Object?> parameters = const {}})` | `Uri` | The address this endpoint is called at, built from its own declaration. |
 
 `resolveUri` is the **client-side inverse** of the binding the server pipeline
@@ -464,6 +468,64 @@ delete bind `/{key}` onto a request whose only field is the key, while the
 write, whose request also carries a type and a value, is a `PUT` at the bare
 collection.
 
+#### TomApiBinding
+
+One more way to reach an operation: the operation of a `TomApiEndpoint` served
+again under `method` and `uri`, with the response conventions of a resource
+protocol — `201` with a `Location` when it created what it names, `204` without
+a body, a strong `ETag` with the version, `If-Match` compared by the
+operation's optimistic locking (`412` when stale), `406` on an unacceptable
+`Accept`, RFC 9457 problem documents for every error. The server mounts each
+binding as a second route to the operation's handler, under the operation's
+access, transaction, audit and rate limits; the OpenAPI document lists it as
+one more operation (tom_core_server's `doc/endpoints.md`, *Protocol Bindings*).
+
+##### Constructors
+
+```dart
+TomApiBinding({
+  required TomHttpMethod method,
+  required String uri,
+  String? id,
+  String? description,
+  Map<String, String> urlParameterMapping = const {},
+  int status = 200,
+  bool Function(Object? result)? created,
+  String? location,
+  String? etagField,
+  String? ifMatchField,
+  TomMimeType produces = TomMimeType.json,
+  bool problemJson = true,
+  Map<String, int> statusByErrorKey = const {},
+})
+```
+
+Throws `TomEndpointException` (`apis.binding.invalid`) for a `uri` that is not
+absolute, `OPTIONS` / `CONNECT` / `ALL`, a `status` outside `successStatuses`,
+or a `201` (by `status` or `created`) without a `location`.
+
+##### Properties
+
+| Property | Type | Description |
+| --- | --- | --- |
+| `method` | `TomHttpMethod` | The HTTP method the binding answers. |
+| `uri` | `String` | The route, absolute: the API's path is not prepended. Captures are written `{name}`. |
+| `id` | `String?` | The binding's OpenAPI operation id; `null` for the operation's id followed by the method. |
+| `description` | `String?` | A description for the OpenAPI document; `null` for the operation's. |
+| `urlParameterMapping` | `Map<String, String>` | URL parameters to request-DTO fields, under the rules of `TomApiEndpoint.urlParameterMapping`. |
+| `status` | `int` | The status of a success: `200` (default), `202`, `204` (no body) or `201` (with `location`). |
+| `created` | `bool Function(Object? result)?` | When it answers `true` for the operation's result, the binding answers `201` with the result and a `Location`; `status` otherwise. |
+| `location` | `String?` | The `Location` of a `201`: a template filled from the result's fields, then the request's path parameters. |
+| `etagField` | `String?` | The result field holding the version, sent as a strong `ETag`. |
+| `ifMatchField` | `String?` | The request-DTO field an `If-Match` version is written into, for the operation's optimistic locking to compare. |
+| `produces` | `TomMimeType` | The media type of the success body; an `Accept` admitting nothing matching it answers `406`. |
+| `problemJson` | `bool` | Whether every error is an RFC 9457 problem document, whatever the request accepts (default `true`). |
+| `statusByErrorKey` | `Map<String, int>` | Statuses of error keys on this binding, asked before the operation's error handler. |
+| `endpoint` | `TomApiEndpoint` | *(getter)* The operation this binding serves; throws `apis.binding.endpoint_not_set` when it was given to no endpoint. |
+| `operationId` | `String` | *(getter)* `id`, or the operation's id followed by the method (`saveThingPut`). |
+| `answersWithBody` | `bool` | *(getter)* Whether a success carries the result as a body (every status but `204`, unless `created`). |
+| `successStatuses` | `static const Set<int>` | `{200, 201, 202, 204}`. |
+
 #### TomContentDisposition
 
 Constants for HTTP `Content-Disposition` header values, used to specify how
@@ -472,7 +534,7 @@ content should be handled by the client (particularly for file downloads).
 ##### Static Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `attachment` | `String` | Indicates the content should be downloaded as an attachment (`"attachment"`). |
 
 #### TomEndpointException
@@ -514,7 +576,7 @@ const TomHttpMethod(String name, [bool acceptsBody = true])
 ##### Static Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `methods` | `Map<String, TomHttpMethod>` | Map of all HTTP methods keyed by their uppercase name. |
 | `head` | `TomHttpMethod` | HTTP `HEAD` method — retrieves headers only. |
 | `get` | `TomHttpMethod` | HTTP `GET` method — retrieves a resource. |
@@ -530,14 +592,14 @@ const TomHttpMethod(String name, [bool acceptsBody = true])
 ##### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `name` | `String` | The uppercase name of the HTTP method (e.g. `"GET"`, `"POST"`). |
 | `acceptsBody` | `bool` | Whether this HTTP method typically accepts a request body. |
 
 ##### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `toString` | `String toString()` | *(override)* Renders `"<name>/<acceptsBody>"`. |
 
 ### MIME Types
@@ -580,7 +642,7 @@ media type is not `primary/sub` with both parts present.
 ##### Static Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `none` | `TomMimeType` | Placeholder for endpoints that don't consume a request body (`none/none`). |
 | `plainText` | `TomMimeType` | Plain text (`text/plain`). |
 | `ics` | `TomMimeType` | iCalendar (`text/calendar`). |
@@ -602,7 +664,7 @@ media type is not `primary/sub` with both parts present.
 ##### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `primaryType` | `String` | The primary type (e.g. `"application"`, `"text"`, `"image"`). |
 | `subType` | `String` | The subtype (e.g. `"json"`, `"html"`, `"png"`). |
 | `charset` | `String?` | Optional charset for text-based types (e.g. `"UTF-8"`). |
@@ -613,7 +675,7 @@ media type is not `primary/sub` with both parts present.
 ##### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `toHeaderValue` | `String toHeaderValue()` | The value to use for the `Content-Type` header (including charset and codecs when set). |
 | `isEqualType` | `bool isEqualType(TomMimeType other)` | Whether this MIME type has the same primary and sub type as `other` (ignores charset/codecs; case-insensitive, per RFC 2045 §5.1). |
 | `toString` | `String toString()` | *(override)* Human-readable rendering including charset and codecs. |
@@ -621,7 +683,7 @@ media type is not `primary/sub` with both parts present.
 ##### Operators
 
 | Operator | Signature | Description |
-| -------- | --------- | ----------- |
+| --- | --- | --- |
 | `operator ==` | `bool operator ==(Object other)` | *(override)* Whole-value equality: equal when primary type, subtype, charset **and** codecs all match. Parameters are part of identity because they change how the bytes are read. Media type and charset match case-insensitively (RFC 2045 §5.1); codecs do not, since an RFC 6381 codec string encodes profile and level as hex. Use `isEqualType` to match a declared constant against a real `content-type`, which carries parameters the declaration never named. |
 
 #### StaticFileMimetypeMapping
@@ -639,7 +701,7 @@ falls back to `application/octet-stream`.
 ##### Recognized Extensions
 
 | Extension | Media type | Extension | Media type |
-| --------- | ---------- | --------- | ---------- |
+| --- | --- | --- | --- |
 | `.txt` | `text/plain` | `.apng` | `image/apng` |
 | `.html`, `.htm` | `text/html` | `.avif` | `image/avif` |
 | `.css` | `text/css` | `.gif` | `image/gif` |
@@ -667,7 +729,7 @@ widely-seen `image/x-icon`.
 ##### Static Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `getMimeType` | `static TomMimeType? getMimeType(String extension)` | Gets the MIME type for a file `extension` (including the dot), or `null` if unrecognized. Matching is case-insensitive. |
 
 #### TomMimeTypeException
@@ -699,7 +761,7 @@ header field names to avoid typos and ensure consistency.
 ##### Static Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `contentType` | `String` | The `Content-Type` header field name. |
 | `contentDisposition` | `String` | The `Content-Disposition` header field name. |
 | `location` | `String` | The `Location` header field name — the target of a redirect (3xx) response. |
@@ -723,13 +785,13 @@ TomClientRemoteContext(Uri baseUri, [Uri? authenticationUri])
 ##### Static Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `current` | `TomClientRemoteContext?` | The context installed by the nearest enclosing `runWithContext`, falling back to the one set by `setCurrent`, or `null` if neither has run. Read-only — it decides which remote every subsequent call addresses, so it is written only through those two entry points. |
 
 ##### Static Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `setCurrent` | `static void setCurrent(TomClientRemoteContext context)` | Installs the process-wide context; may be called only once — a second call throws `TomClientRemoteContextException`. |
 | `runWithContext` | `static T runWithContext<T>(TomClientRemoteContext context, T Function() body)` | Runs `body` with `context` as `current`, restoring the previous one afterwards. The context rides on the `Zone`, so it follows `body` across `await` boundaries and the caller's continuation never sees it — but anything `body` schedules inherits the zone and still targets `context` whenever it later runs. The supported way to address a second remote — a tool talking to two servers, or a test exercising one. |
 | `resetCurrent` | `@visibleForTesting static void resetCurrent()` | Clears the context installed by `setCurrent`, so it may be called again. Test-only — tests need a clean process context per case; application code sets it once at startup and uses `runWithContext` for anything narrower. |
@@ -737,14 +799,14 @@ TomClientRemoteContext(Uri baseUri, [Uri? authenticationUri])
 ##### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `baseUri` | `Uri` | The base URI for all API requests. |
 | `authenticationUri` | `Uri` | The URI for authentication requests (defaults to `baseUri`). |
 
 ##### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `toString` | `String toString()` | *(override)* Renders `"TomClientRemoteContext <baseUri>"`. |
 
 #### TomClientRemoteContextException
@@ -796,7 +858,7 @@ TomServerCallSpecs(
 ##### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `method` | `String` | The HTTP method (`GET`, `POST`, `PUT`, `DELETE`, etc.). |
 | `url` | `Uri` | The full URL for the request. |
 | `followRedirects` | `bool?` | Whether to automatically follow HTTP redirects. |
@@ -844,7 +906,7 @@ TomServerCallLoad({
 All properties are final.
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `contentType` | `String?` | The `Content-Type` header value, applied to the request ahead of the body so the body is labelled with it. `null` lets the body choose: `text/plain` for `stringBody`, `application/x-www-form-urlencoded` for `bodyFields`, both carrying the `encoding`'s charset. |
 | `encoding` | `Encoding?` | Character encoding for the body. |
 | `stringBody` | `String?` | String body content (mutually exclusive with `byteBody` / `bodyFields`). |
@@ -875,7 +937,7 @@ TomServerCallError({
 ##### Static Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `jsonDecodingError` | `int` | Internal error code for JSON decoding failures (`1`). |
 | `noResponseError` | `int` | Internal error code when no response was received (`2`). Raised by `TomServerEndpoint.send` when the request never produced a response — a refused connection, an expired deadline, an aborted request. Such an error carries `statusCode` `0` and no body; the underlying failure is in `exception`. |
 | `serverError` | `int` | Internal error code for general server errors (`3`). Distinct from `noResponseError` because the two answer the same question differently — the server replied and the reply was a failure, versus there was no reply to read. They call for different handling and different retries. |
@@ -883,14 +945,14 @@ TomServerCallError({
 ##### Static Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `isSuccessStatusCode` | `static bool isSuccessStatusCode(int statusCode)` | Whether the status is in the 2xx range. The module's single definition of "the server accepted this" — `hasError` and `TomServerEndpoint.send` both read it rather than spelling the range again. |
 | `isNoContentStatusCode` | `static bool isNoContentStatusCode(int statusCode)` | Whether the status is defined to carry no body (`204`, `205`), so an empty response is the expected shape and there is nothing to deserialize. |
 
 ##### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `statusCode` | `int` | The HTTP status code from the server. |
 | `response` | `String?` | The raw response body as a string. |
 | `statusCodeResponse` | `Object?` | The deserialized body. On a success, the same object `send` returns as its result; on a failure whose status has a `statusCodeResponseTypes` entry, an instance of that type; on a failure with no entry, `null`. |
@@ -910,7 +972,7 @@ TomServerCallError({
 ##### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `toString` | `String toString()` | *(override)* Debug description of the error/response. |
 
 #### TomServerCall
@@ -927,7 +989,7 @@ TomServerCall(Client client, TomServerCallSpecs specs)
 ##### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `client` | `Client` | The HTTP client used for the request. |
 | `specs` | `TomServerCallSpecs` | The specification for this call. |
 | `abortTrigger` | `Completer<void>` | Completer used to trigger request abort. |
@@ -938,7 +1000,7 @@ TomServerCall(Client client, TomServerCallSpecs specs)
 ##### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `applySpecValues` | `void applySpecValues()` | Applies the specification values to the request. |
 | `applyLoadValues` | `void applyLoadValues(TomServerCallLoad load)` | Applies the payload values to the request. Writes whichever body `load` carries; because a load is immutable and validated on construction, it carries at most one and nothing is re-checked here. |
 | `reset` | `void reset({String? stringBody, Uint8List? byteBody, Map<String, String>? bodyFields})` | Resets the call for reuse, optionally with new body content. |
@@ -982,7 +1044,7 @@ from the scheme's default, so any other derivation dials an ordinary
 ##### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `client` | `Client?` | The cached HTTP client. |
 | `host` | `String` | The server hostname. |
 | `port` | `int` | The server port. |
@@ -991,7 +1053,7 @@ from the scheme's default, so any other derivation dials an ordinary
 ##### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `prepareCall` | `TomServerCall prepareCall(TomServerCallSpecs spec)` | Prepares a new server call with the given specification. |
 | `getClient` | `Client getClient()` | Gets or creates the HTTP client. |
 | `close` | `void close()` | Closes the HTTP client connection. |
@@ -1019,7 +1081,7 @@ TomHttpClientFactory()
 ##### Static Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `setGlobalHttpClientFactory` | `static void setGlobalHttpClientFactory(TomHttpClientAbstractFactory factory)` | Sets the global HTTP client factory used by instances without their own factory. The factory must produce a client; a plain `TomHttpClientFactory` only forwards, and forwards to itself. |
 | `initialize` | `static void initialize([TomHttpClientAbstractFactory? defaultFactory])` | Initializes the factory system, setting the global factory to `defaultFactory` or the default. One-shot: `defaultFactory` is ignored once anything has initialized, until `resetGlobalHttpClientFactory`. |
 | `resetGlobalHttpClientFactory` | `static void resetGlobalHttpClientFactory()` | Returns the factory system to its unconfigured state so a later `initialize` or `setGlobalHttpClientFactory` takes effect again. Restores the statics only — instances that already resolved keep their cached `instanceClientFactory`. |
@@ -1027,13 +1089,13 @@ TomHttpClientFactory()
 ##### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `instanceClientFactory` | `TomHttpClientAbstractFactory?` | Instance-specific client factory override. |
 
 ##### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `getClient` | `Client getClient()` | *(override)* Resolves an HTTP client by delegating to the instance factory, or to the global one when none is set. Throws `TomServerConnectionException` (`server.connect.client_factory_delegation_cycle`) if the delegation leads back to a factory already resolving. |
 
 #### TomHttpClientAbstractFactory
@@ -1055,7 +1117,7 @@ abstract interface class TomHttpClientAbstractFactory
 ##### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `getClient` | `Client getClient()` | *(abstract)* Creates and returns an HTTP client. |
 
 #### TomDefaultHttpClientFactory
@@ -1077,7 +1139,7 @@ TomDefaultHttpClientFactory()
 ##### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `getClient` | `Client getClient()` | *(override)* Returns `TomPlatformUtils.current.httpClient()` wrapped in a `TomResilientClient` that applies each destination's policy. |
 
 #### TomServerEndpoint&lt;T, R&gt;
@@ -1101,7 +1163,7 @@ TomServerEndpoint(
 ##### Static Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `createApiServerEndpoint` | `static TomServerEndpoint<requestType, responseType> createApiServerEndpoint<requestType extends Object, responseType extends Object>(TomApiEndpoint apiEndpoint, {Map<String, Object?> parameters = const {}, TomServerCallSpecs? specs, TomServerChannel? channel, Uri? baseUri})` | Creates a server endpoint from a `TomApiEndpoint` definition, configuring channel, specs, and error handling; throws `TomEndpointException` on a type-parameter mismatch. `baseUri` defaults to `TomClientRemoteContext.baseUri` — the API server. An authentication endpoint passes `TomClientRemoteContext.authenticationUri` explicitly. |
 
 The address comes from `TomApiEndpoint.resolveUri`, so the endpoint addresses
@@ -1116,7 +1178,7 @@ caller has then named the address outright, and `parameters` is unused.
 ##### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `channel` | `TomServerChannel` | The server channel for HTTP communication. |
 | `specs` | `TomServerCallSpecs` | The call specification. |
 | `statusCodeResponseTypes` | `Map<int, Type>?` | Maps *failing* status codes to the types their bodies carry. Consulted only when the response is not a 2xx, so declaring entries never diverts a success away from the endpoint's own response type. An entry is honoured whatever type it names, the endpoint's own response type included — a failing status never fills the result object, so such a body still arrives as `TomServerCallError.statusCodeResponse`. |
@@ -1124,7 +1186,7 @@ caller has then named the address outright, and `parameters` is unused.
 ##### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `send` | `Future<(R result, TomServerCallError? ts)> send(T load, [R? responseObject])` | Sends `load` and returns a `(response, error)` tuple; check `TomServerCallError.hasError` to determine success. Any 2xx is a success and its body is deserialized into `R` — except `204`/`205`, which have no body, so `R` keeps its defaults. A request that never yields a response (refused connection, expired deadline, abort) comes back through the same tuple as `internalError == noResponseError` with the underlying failure in `exception`, not as a throw past it. May throw `TomServerConnectionException` when the server requests a client rethrow. |
 
 #### TomServerConnectionException
@@ -1237,13 +1299,13 @@ afterwards cannot change what a retry uploads.
 ##### Static Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `guessMediaType` | `static String guessMediaType(String fileName)` | The media type for `fileName` via `StaticFileMimetypeMapping`, falling back to `application/octet-stream` — deliberately conservative, so an unknown extension becomes a binary blob rather than something a browser might render. |
 
 ##### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `fileName` | `String` | The *display* name; the server derives the storage key itself and keeps this only for `Content-Disposition` when serving the file back. |
 | `byteCount` | `int?` | Total size, or `null` when not known in advance — the upload is then sent chunked and progress is indeterminate. |
 | `mediaType` | `String` | The media type sent as `Content-Type` (defaults to `guessMediaType(fileName)`). |
@@ -1252,7 +1314,7 @@ afterwards cannot change what a retry uploads.
 ##### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `open` | `Stream<List<int>> open()` | Starts a fresh read of the file's bytes; every call returns an independent stream. |
 | `toString` | `String toString()` | *(override)* Renders name, media type and byte count. |
 
@@ -1290,7 +1352,7 @@ is a protocol error and throws `TomFileTransferException` keyed
 ##### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `key` | `String` | The server-generated storage key. |
 | `mediaType` | `String` | The media type the file was stored with. |
 | `byteCount` | `int` | The stored size in bytes. |
@@ -1302,14 +1364,14 @@ is a protocol error and throws `TomFileTransferException` keyed
 ##### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `toJson` | `Map<String, dynamic> toJson()` | The JSON descriptor; optional members are omitted rather than written as `null`, so a round trip through `fromJson` produces an equal object. |
 | `toString` | `String toString()` | *(override)* Renders key, media type, byte count and file name. |
 
 ##### Operators
 
 | Operator | Signature | Description |
-| -------- | --------- | ----------- |
+| --- | --- | --- |
 | `operator ==` | `bool operator ==(Object other)` | *(override)* Equal when every field matches. |
 
 #### TomTransferProgress
@@ -1327,7 +1389,7 @@ const TomTransferProgress(int transferred, int? total)
 ##### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `transferred` | `int` | Bytes moved so far. |
 | `total` | `int?` | Total bytes, or `null` when unknown. |
 | `isDeterminate` | `bool` | Whether a meaningful percentage can be shown; a UI should read this rather than guess, and fall back to a spinner when it is `false`. |
@@ -1336,7 +1398,7 @@ const TomTransferProgress(int transferred, int? total)
 ##### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `toString` | `String toString()` | *(override)* Renders `"TomTransferProgress(<transferred>/<total>)"`. |
 
 #### TomTransferCancellation
@@ -1349,14 +1411,14 @@ it already fired.
 ##### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `trigger` | `Future<void>` | The future that completes when `cancel` is called. |
 | `isCancelled` | `bool` | Whether cancellation has been requested. |
 
 ##### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `cancel` | `void cancel()` | Requests cancellation; does nothing if already cancelled. |
 | `throwIfCancelled` | `void throwIfCancelled()` | Throws `file_transfer.cancelled` when cancellation was already requested — used at the start of a transfer so a cancellation that arrived early produces the same error as one arriving mid-flight. |
 
@@ -1380,7 +1442,7 @@ const TomFileTransferClient()
 ##### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `upload` | `Future<TomFileMetadata> upload({required String slot, required TomFileSource source, void Function(TomTransferProgress progress)? onProgress, TomTransferCancellation? cancellation})` | Uploads `source` into `slot` and returns what the server stored. `onProgress` is called as bytes leave the client; `cancellation` aborts the request, completing the future with `file_transfer.cancelled`. |
 | `download` | `Stream<List<int>> download(String slot, {void Function(TomTransferProgress progress)? onProgress, TomTransferCancellation? cancellation})` | Streams the file stored in `slot`. Lazy — nothing is requested until the stream is listened to — and errors with `file_transfer.not_found` when the slot is empty. |
 | `describe` | `Future<TomFileMetadata?> describe(String slot)` | Describes the file in `slot`, or `null` when the slot is empty. Must not transfer the file's bytes, so a UI can show name, type and size without downloading anything. |
@@ -1398,7 +1460,7 @@ directly. Connections are pooled by a `TomServerChannel`.
 The wire contract — every operation addresses `<baseUri>/<slot>`:
 
 | Method | Request | Response |
-|--------|---------|----------|
+| --- | --- | --- |
 | `POST` | the file's bytes, `Content-Type`, optional `Content-Length`, `Content-Disposition` | `200`/`201` + JSON descriptor |
 | `GET` | — | `200` + the file's bytes, `404` when empty |
 | `HEAD` | — | `200` + descriptor headers, `404` when empty |
@@ -1431,7 +1493,7 @@ one.
 ##### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `baseUri` | `Uri` | The root slot paths are resolved against (trailing slash removed). |
 | `channel` | `TomServerChannel` | The channel providing the pooled HTTP client. |
 | `includeBearerAuthentication` | `bool` | Whether to send the bearer token from `TomBearerAuthentication`. Leave it on unless the endpoints are genuinely public — a file store is exactly the kind of endpoint that should not be. |
@@ -1440,7 +1502,7 @@ one.
 ##### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `uriForSlot` | `Uri uriForSlot(String slot)` | The URL for `slot`, with each path segment escaped individually so a slot cannot smuggle a `..` or a query string past the base URI. Throws `file_transfer.invalid_slot` for an empty slot or one containing `.` / `..` segments. |
 | `upload` | `Future<TomFileMetadata> upload({required String slot, required TomFileSource source, void Function(TomTransferProgress progress)? onProgress, TomTransferCancellation? cancellation})` | *(override)* `POST`s the streamed body and decodes the JSON descriptor from the response. |
 | `download` | `Stream<List<int>> download(String slot, {void Function(TomTransferProgress progress)? onProgress, TomTransferCancellation? cancellation})` | *(override)* `GET`s the slot and yields the response stream, translating an abort into `file_transfer.cancelled`. |
@@ -1466,7 +1528,7 @@ TomMemoryFileTransferClient({int chunkSize = 64 * 1024})
 ##### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `chunkSize` | `int` | How large the pieces handed to `onProgress` are; the default is small enough that a test observes several progress events for a modest payload. |
 | `slots` | `Iterable<String>` | The slots currently holding a file. |
 
@@ -1504,7 +1566,7 @@ calling code is deliberately not among them. The list is the whole contract:
 `file_transfer_test.dart` fails if it drifts from the keys actually thrown.
 
 | Key | Meaning |
-| --- | ------- |
+| --- | --- |
 | `file_transfer.not_found` | No file is stored in the requested slot. |
 | `file_transfer.cancelled` | The caller cancelled the transfer. |
 | `file_transfer.rejected` | The server refused the transfer (status code in `parameters['statusCode']`). |
@@ -1540,7 +1602,7 @@ TomHttpResilienceException(
 ##### Error keys
 
 | Key | Meaning |
-| --- | ------- |
+| --- | --- |
 | `http.client.timeout` | An attempt did not receive a response within the policy's timeout. `parameters`: `destination`, `timeoutMs`. |
 | `http.client.circuit_open` | The destination's circuit is open; the call was not sent. `parameters`: `destination`. |
 | `http.client.bulkhead_full` | The destination already has the most concurrent and queued calls the policy allows; the call was not sent. `parameters`: `destination`. |
@@ -1565,13 +1627,13 @@ const TomHttpRetryPolicy({
 ##### Static Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `none` | `static const TomHttpRetryPolicy` | A policy that never retries (`maxAttempts: 1`). |
 
 ##### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `maxAttempts` | `int` | The most attempts a call gets, the first included; `1` never retries. |
 | `initialBackoff` | `Duration` | The wait before the first retry; each further retry doubles it. |
 | `maxBackoff` | `Duration` | The longest wait between attempts, and the longest `Retry-After` honoured. |
@@ -1581,7 +1643,7 @@ const TomHttpRetryPolicy({
 ##### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `mayRetry` | `bool mayRetry(BaseRequest request)` | Whether `request` may be sent more than once: `maxAttempts > 1`, a buffered `Request`, and an idempotent method or an `Idempotency-Key` header. |
 | `backoffBefore` | `Duration backoffBefore(int nextAttempt, Random random, {Duration? retryAfter})` | The wait before attempt `nextAttempt` (2 for the first retry): half fixed, half random below `initialBackoff × 2^(nextAttempt−2)` capped at `maxBackoff` — or `retryAfter` when it is no longer than `maxBackoff`. |
 
@@ -1601,7 +1663,7 @@ const TomCircuitBreakerPolicy({
 ##### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `failureThreshold` | `int` | Consecutive failed attempts — an error, a timeout or a `5xx` — that open the circuit. |
 | `openDuration` | `Duration` | How long an open circuit refuses calls before letting one trial through. |
 
@@ -1618,7 +1680,7 @@ const TomBulkheadPolicy({int maxConcurrent = 32, int maxQueued = 64})
 ##### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `maxConcurrent` | `int` | Calls in flight at once; the next one waits in the queue. |
 | `maxQueued` | `int` | Calls waiting at once; beyond it a call is refused at once. |
 
@@ -1642,7 +1704,7 @@ const TomHttpResiliencePolicy({
 ##### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `timeout` | `Duration?` | How long one attempt may wait for its response's status and headers, for a request whose body is buffered (a `Request`). |
 | `streamedTimeout` | `Duration?` | The same for a request whose body is streamed (`StreamedRequest`, `MultipartRequest`) — an upload, answered only once the body has arrived; `null`, the default, waits forever. |
 | `retry` | `TomHttpRetryPolicy` | When failed attempts are repeated. |
@@ -1652,7 +1714,7 @@ const TomHttpResiliencePolicy({
 ##### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `merge` | `TomHttpResiliencePolicy merge(Map<Object?, Object?> map)` | This policy with the parts a configuration `map` names replaced (the keys of `TomHttpResilience.configure`, without `destinations`). Throws `http.client.config.invalid` for a value of the wrong shape. |
 
 #### TomCircuitBreaker
@@ -1671,14 +1733,14 @@ A closed breaker; `clock` defaults to `DateTime.now`.
 ##### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `policy` | `TomCircuitBreakerPolicy` | The thresholds this breaker applies; replaced when a call brings another policy. |
 | `state` | `TomCircuitState` | The current state; an open circuit whose open duration has passed reads as half-open. |
 
 ##### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `tryAcquire` | `bool tryAcquire()` | Whether a call may be sent now. Half-open, one call is let through as the trial and every other call is refused until it ends. |
 | `recordSuccess` | `void recordSuccess()` | Records a successful attempt: the failure count resets and the circuit closes. |
 | `recordFailure` | `void recordFailure()` | Records a failed attempt: a failed trial reopens the circuit, and the `failureThreshold`th consecutive failure opens it. |
@@ -1697,7 +1759,7 @@ TomBulkhead(TomBulkheadPolicy policy)
 ##### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `policy` | `TomBulkheadPolicy` | The limits this bulkhead applies; replaced when a call brings another policy. |
 | `active` | `int` | Calls holding a permit now. |
 | `queued` | `int` | Calls waiting for one. |
@@ -1705,7 +1767,7 @@ TomBulkhead(TomBulkheadPolicy policy)
 ##### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `acquire` | `Future<void Function()?> acquire()` | Takes a permit, waiting in the queue when every permit is taken, and answers the function that returns it — call it exactly once (further calls do nothing). Answers `null`, without waiting, when the queue is full too. A returned permit passes straight to the next waiting caller. |
 
 #### TomHttpResilience
@@ -1719,14 +1781,14 @@ abstract final class TomHttpResilience
 ##### Static Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `clock` | `static DateTime Function()` | The clock circuit breakers read; replaceable for tests. Default `DateTime.now`. |
 | `defaults` | `static TomHttpResiliencePolicy` | The policy of every destination without one of its own (getter and setter). Default `const TomHttpResiliencePolicy()`. |
 
 ##### Static Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `destinationOf` | `static String destinationOf(Uri uri)` | The destination `uri` belongs to: `scheme://host:port`, with `443` for `https` and `80` for `http` when the URL names no port. |
 | `setDestinationPolicy` | `static void setDestinationPolicy(String destination, TomHttpResiliencePolicy policy)` | Gives `destination` (`scheme://host[:port]`, or a URL on it) its own policy. |
 | `policyFor` | `static TomHttpResiliencePolicy policyFor(Uri uri)` | The policy calls to `uri` are made under: the destination's own, else `defaults`. |
@@ -1761,19 +1823,19 @@ uses it; without, `TomHttpResilience.policyFor` decides per destination.
 ##### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `policy` | `TomHttpResiliencePolicy?` | The policy of every call, or `null` to use the destination's. |
 
 ##### Static Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `propagateTrace` | `static void propagateTrace(BaseRequest request, {TomTraceContext? span})` | Adds the current trace to `request` as a new child span — `traceparent`, and `tracestate` when the trace carries one — so the callee continues it; a Tom server then takes the trace id as its request id. With `span`, the position of the client span the call is recorded in, that position is sent as it is, so the callee's span is a child of the call's. Adds nothing outside a trace, or when the request already names a `traceparent`. The request id itself is not sent: a callee believes a request-id header only from its own trusted proxies. |
 
 ##### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `send` | `Future<StreamedResponse> send(BaseRequest request)` | *(override)* With a tracer installed, opens the call's `client` span. Adds the trace (`propagateTrace`, the client span's position when there is one), then sends `request` under its policy. Throws `TomHttpResilienceException` (`http.client.circuit_open`, `http.client.bulkhead_full`, or `http.client.timeout` once the attempts run out), or the inner client's error; returns the last response when a retryable status outlasts the attempts. The bulkhead permit is held until the response body has been read, has failed or was cancelled. |
 | `close` | `void close()` | *(override)* Closes the inner client. |
 
@@ -1785,7 +1847,7 @@ Source: `lib/src/tombase/http_connection/resilience.dart`. Where a
 destination's circuit stands.
 
 | Value | Meaning |
-| ----- | ------- |
+| --- | --- |
 | `closed` | Calls go through; failures are counted. |
 | `open` | Calls are refused until the open duration has passed. |
 | `halfOpen` | One trial call goes through; its outcome closes or reopens the circuit. |
@@ -1795,13 +1857,13 @@ destination's circuit stands.
 ### Constants
 
 | Constant | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `tomDefaultAuthRetryPolicy` | `TomAuthRetryPolicy` | The zero-config default policy: a single `401` refreshes once and retries once. |
 
 ### Functions
 
 | Function | Signature | Description |
-| -------- | --------- | ----------- |
+| --- | --- | --- |
 | `tomRemoteApis` | `TomRemoteApis get tomRemoteApis` | Global accessor (getter) for the `TomRemoteApis` singleton. |
 | `tomRunWithAuthRetry` | `Future<R> tomRunWithAuthRetry<R>({required Future<R> Function() send, required int Function(R response) statusOf, required TomAuthRefresher refresher, TomAuthRetryPolicy? policy, String? Function(R response)? errorKeyOf})` | Runs `send` under the active refresh/retry policy: replays the request after refreshing the token on an expiry status, and throws `TomAuthExpiredException` when the status persists after the retries. |
 | `decodeFileDescriptor` | `TomFileMetadata decodeFileDescriptor(String body)` | Decodes the JSON descriptor body shared by the upload and describe responses; throws `file_transfer.invalid_descriptor` when the body is not valid JSON or not a JSON object. Extracted so both the HTTP client and any server implementing the wire contract read the same shape. |

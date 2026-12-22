@@ -1030,7 +1030,7 @@ TomQuorum({required TomQuorumPolicy policy, TomQuorumStore? store, Future<Respon
 | Method | Signature | Description |
 | --- | --- | --- |
 | `currentApprovers` | `Future<TomQuorumApproverSet> currentApprovers()` | The store's set, else the policy's. |
-| `holdIfRequired` | `Future<Response?> holdIfRequired(Request request, {required String route, Iterable<String> permissions = const []})` | The `202` holding [request], or `null` when no rule holds it or it is an approved run. |
+| `holdIfRequired` | `Future<Response?> holdIfRequired(Request request, {required String route, String? method, Iterable<String> permissions = const []})` | The `202` holding [request], or `null` when no rule holds it or it is an approved run. `method` matches the rules instead of the request's own: a protocol binding passes its operation's, so a rule naming the operation holds it on every route that reaches it. |
 | `propose` | `Future<TomQuorumProposal> propose({required TomQuorumProposalKind kind, required String method, required String uri, required String contentType, required List<int> body})` | Records and audits a proposal by the principal in the zone. |
 | `proposeApprovers` | `Future<TomQuorumProposal> proposeApprovers(TomQuorumApproverSet set)` | Proposes replacing the approver set. |
 | `proposal` | `Future<TomQuorumProposal> proposal(String id)` | The proposal, `expired` once lapsed; `quorum.proposal.unknown` (404). |

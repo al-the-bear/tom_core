@@ -2867,14 +2867,15 @@ certificate). Statics only.
 
 | Member | Type | Description |
 | --- | --- | --- |
-| `current` | `List<TomRequestAuthenticator>` | *(getter)* The installed authenticators, in order (empty: none). |
+| `current` | `List<TomRequestAuthenticator>` | *(getter)* The installed authenticators, in order (empty: none): the application's, then those protocol features contributed. |
 
 #### Static Methods
 
 | Method | Signature | Description |
 | --- | --- | --- |
 | `install` | `static void install(List<TomRequestAuthenticator> authenticators)` | Installs `authenticators`, asked in this order. |
-| `reset` | `static void reset()` | Removes them. |
+| `contribute` | `static void contribute(List<TomRequestAuthenticator> authenticators)` | Sets the authenticators protocol features contribute (`TomProtocolFeatures.install`), asked after the application's own; an application installing its own keeps them. |
+| `reset` | `static void reset()` | Removes them, the contributed ones included. |
 | `readsScheme` | `static bool readsScheme(String scheme)` | Whether an installed authenticator reads an `Authorization` header of `scheme`. |
 
 ### TomWorkloadIdentityCredential

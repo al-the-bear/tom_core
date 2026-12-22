@@ -116,15 +116,20 @@ class TomQuorum {
   /// protected by [permissions] as a proposal, or `null` when the request
   /// needs no quorum or is the run of an approved proposal.
   ///
+  /// [method] matches the rules instead of the request's own method: a
+  /// protocol binding passes its operation's, so a rule naming the operation
+  /// holds it on every route that reaches it.
+  ///
   /// Called by the endpoint pipeline after the endpoint's access check, in the
   /// requester's zone; the body is read here and kept canonical.
   Future<Response?> holdIfRequired(
     Request request, {
     required String route,
+    String? method,
     Iterable<String> permissions = const [],
   }) async {
     if (request.context[approvedContextKey] != null) return null;
-    if (policy.ruleFor(request.method, route, permissions) == null) {
+    if (policy.ruleFor(method ?? request.method, route, permissions) == null) {
       return null;
     }
     final contentType = request.headers['content-type'] ?? '';

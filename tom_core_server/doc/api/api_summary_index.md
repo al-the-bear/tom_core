@@ -21,7 +21,7 @@ documented here.
 | Configuration | [api_summary_configuration.md](api_summary_configuration.md) | Server config provider, typed config values, YAML resources, secret references substituted (the secrets port is `tom_core_secrets`), and the configured feature flags with their endpoint. |
 | Datasources | [api_summary_datasources.md](api_summary_datasources.md) | DB type system, SQL dialects, queries, MariaDB datasource/prepared statements, read replicas. |
 | Database Migration | [api_summary_db_migration.md](api_summary_db_migration.md) | Migration runner, versioning, rollback with down scripts, the record of the last run readiness reads, and the MariaDB and PostgreSQL migration adaptors. |
-| Endpoints | [api_summary_endpoints.md](api_summary_endpoints.md) | Service/endpoint annotations, routing, handler pipeline, error handling, and the three transports over it: HTML form bodies, redirects and WebSockets — plus the HTTP surface of file columns, idempotency keys that answer a retried request with the first one's response, and the CORS allow-list deciding which browser origins may read a response. |
+| Endpoints | [api_summary_endpoints.md](api_summary_endpoints.md) | Service/endpoint annotations, routing, handler pipeline, error handling, and the three transports over it: HTML form bodies, redirects and WebSockets — plus the HTTP surface of file columns, idempotency keys that answer a retried request with the first one's response, and the CORS allow-list deciding which browser origins may read a response; protocol bindings serving a registry operation again in a resource protocol's shape (`201`/`Location`, `204`, `ETag`/`If-Match`, `406`, problem+json), and the protocol-feature extension point with its basic non-HTTP transport. |
 | Export | [api_summary_export.md](api_summary_export.md) | Tabular results rendered to CSV, XLSX or PDF with charts, stored for later retrieval or sent by email, and the register of stored exports with a per-owner quota and a retention purge. |
 | File Storage | [api_summary_file_storage.md](api_summary_file_storage.md) | Streaming blob storage: one put/get contract over memory, directory, database, S3 and Google Cloud Storage backends, and a deduplicating store with a per-owner quota in front of any of them. |
 | Health Check | [api_summary_healthcheck.md](api_summary_healthcheck.md) | Health analyzer and health-check service/server — process-wide or per instance, with cooperative cancellation of a timed-out analysis — and the framework readiness checks `/ready` answers with by default — or `503 shutting down` once a graceful shutdown has begun. |
@@ -681,6 +681,16 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | `TomEndpointPipelineException` | class | Pipeline error. |
 | `TomCors` | final class | Which browser origins may read a response: an allow-list, empty by default; set from the `cors` key. |
 | `TomCorsException` | class | The `cors` settings cannot be applied (extends `TomServerException`). |
+| `TomBindingResponses` | abstract final class | How a protocol binding (`TomApiBinding`) answers: `201` with a `Location`, `204`, the `ETag`, the `406` and unreadable-`If-Match` refusals. |
+| `TomBindingErrorHandler` | class | A binding route's error handler: its mapped statuses, a version conflict as `412` / `409`, then the operation's handler. |
+| `TomIfMatch` | class | What an `If-Match` says to a binding: absent, `*`, one strong version, or unreadable. |
+| `TomBindingRefusalException` | class | A `406` or `412` a binding answers before its operation runs (extends `TomServerException`). |
+| `tomBindingIfMatchContextKey` | const | The request-context key holding a binding's `If-Match` once read. |
+| `TomProtocolFeature` | abstract class | A standard protocol as one feature: its routes, authenticators, OpenAPI paths and transport. |
+| `TomProtocolFeatures` | abstract final class | The installed protocol features: mounted, started and stopped with the server. |
+| `TomProtocolTransportContext` | class | What a feature's transport reaches the server through; `invoke` calls a named operation through the whole pipeline. |
+| `TomOperationAnswer` | class | The status, headers and body an invoked operation answered with. |
+| `TomJsonLineTransport` | class | The basic non-HTTP transport: JSON lines over TCP, one operation call per line. |
 | `TomMultipartForm` | class | A decoded HTML form body: its text fields and its uploaded files. |
 | `TomFormFile` | class | One uploaded file part: the bytes plus what the envelope claimed about them. |
 | `TomFormBindingException` | class | Form decode or bind failure; always caused by what the caller sent. |
@@ -1630,6 +1640,10 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | `TomAuthStateCodec` | Authorization |
 | `TomBaseServerConfiguration` | Configuration |
 | `TomBinaryOperator` | Object Persistence |
+| `TomBindingErrorHandler` | Endpoints |
+| `tomBindingIfMatchContextKey` | Endpoints |
+| `TomBindingRefusalException` | Endpoints |
+| `TomBindingResponses` | Endpoints |
 | `TomBlindIndex` | Object Persistence |
 | `TomBlindIndexNormalization` | Object Persistence |
 | `TomBlobChunkRow` | File Storage |
@@ -1893,6 +1907,7 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | `TomIdempotencyScope` | Endpoints |
 | `TomIdempotencyStore` | Endpoints |
 | `TomIdempotent` | Endpoints |
+| `TomIfMatch` | Endpoints |
 | `TomInbox` | Messaging |
 | `TomInboxException` | Messaging |
 | `TomInboxOutcome` | Messaging |
@@ -1924,6 +1939,7 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | `TomJobRunArchiveRow` | Scheduling |
 | `TomJobRunRow` | Scheduling |
 | `TomJobRunWindowRow` | Scheduling |
+| `TomJsonLineTransport` | Endpoints |
 | `TomJwe` | Authentication |
 | `TomJweException` | Authentication |
 | `TomJwksServer` | Authentication |
@@ -2069,6 +2085,7 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | `TomOpenApiServer` | Endpoints |
 | `TomOpenApiService` | Endpoints |
 | `TomOpenedSession` | Authentication |
+| `TomOperationAnswer` | Endpoints |
 | `TomOperator` | Datasources |
 | `TomOptimisticLockException` | Object Persistence |
 | `TomOrganizationFallback` | Authentication |
@@ -2109,6 +2126,9 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | `tomProblemDetails` | Little Things |
 | `tomProblemJsonContextKey` | Little Things |
 | `tomProblemJsonMediaType` | Little Things |
+| `TomProtocolFeature` | Endpoints |
+| `TomProtocolFeatures` | Endpoints |
+| `TomProtocolTransportContext` | Endpoints |
 | `TomPushCredential` | Messaging |
 | `TomPushExchange` | Messaging |
 | `TomPushGatewayAnswer` | Messaging |

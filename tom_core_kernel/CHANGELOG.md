@@ -1,3 +1,19 @@
+## 1.23.0
+
+### Added
+
+- **Protocol bindings** (`http_connection/endpoints_apis.dart`): a
+  `TomApiEndpoint` declares `bindings` — `TomApiBinding`s serving the same
+  operation again under another method and absolute path, with a resource
+  protocol's response conventions: a success `status` (`200`, `202`, `204`),
+  `201` with a `Location` template when `created(result)` says so, the version
+  of `etagField` as a strong `ETag`, an `If-Match` written into `ifMatchField`
+  for the operation's optimistic locking, `produces` for `406`, `problemJson`
+  (default on) and `statusByErrorKey`. A declaration a server could not serve is
+  refused under `apis.binding.invalid`; one binding given to two endpoints
+  under `apis.binding.already_bound`; `endpoint` of an unattached binding throws
+  `apis.binding.endpoint_not_set`. tom_core_server serves them.
+
 ## 1.22.0
 
 ### Added

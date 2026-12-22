@@ -28,6 +28,7 @@ import '../endpoints/cors.dart';
 import '../endpoints/endpoint_pipeline.dart';
 import '../endpoints/idempotency.dart';
 import '../endpoints/openapi_document_endpoint.dart';
+import '../endpoints/protocol_feature.dart';
 import '../healthcheck/framework_readiness.dart';
 import '../object_persistence/field_encryption.dart';
 import '../privacy/privacy.dart';
@@ -1123,6 +1124,10 @@ class TomServer {
       'Server listening on port ${server.port} ${server.address} ${securityContext != null ? "SSL" : "no SSL"} at ${tomNow().toLocal()}',
     );
     _hookShutdown(server);
+    // The protocol features' own transports, once the socket is bound: a
+    // transport reaches the operations through this pipeline, so its calls
+    // pass the same guard, authentication, limits and checks.
+    await TomProtocolFeatures.startAll(TomProtocolTransportContext(handler));
     return server;
   }
 
@@ -1137,9 +1142,14 @@ class TomServer {
 
   /// Shuts this server down gracefully: readiness off, no new requests, the
   /// requests and scheduled work in flight finished within the grace period,
-  /// leases released and pools closed. Idempotent. A signal runs it through
-  /// `tomShutdownCleanup`; calling it directly never ends the process.
-  Future<void> shutdown() => gracefulShutdown.shutdown();
+  /// leases released and pools closed — the protocol features' own
+  /// transports stopped first ([TomProtocolFeatures.stopAll]). Idempotent. A
+  /// signal runs it through `tomShutdownCleanup`; calling it directly never
+  /// ends the process.
+  Future<void> shutdown() async {
+    await TomProtocolFeatures.stopAll();
+    await gracefulShutdown.shutdown();
+  }
 
   /// Hands [server] to [gracefulShutdown] and registers it with
   /// `tomShutdownCleanup` for SIGTERM (where the platform can watch it) and

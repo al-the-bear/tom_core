@@ -46,6 +46,13 @@ method, and converts the result (or any error) into a `Response`.
   - [One request id per message](#one-request-id-per-message)
   - [What the trail says about a socket](#what-the-trail-says-about-a-socket)
 - [The OpenAPI Document](#the-openapi-document)
+- [Protocol Bindings](#protocol-bindings)
+  - [What a binding declares](#what-a-binding-declares)
+  - [What a binding answers](#what-a-binding-answers)
+  - [The operation's policies apply on every route](#the-operations-policies-apply-on-every-route)
+  - [Bindings in the OpenAPI document](#bindings-in-the-openapi-document)
+- [Protocol Features](#protocol-features)
+  - [A transport that is not HTTP](#a-transport-that-is-not-http)
 - [Request Logging](#request-logging)
   - [Who writes the line](#who-writes-the-line)
 - [Error Handling](#error-handling)
@@ -120,6 +127,20 @@ and served as a file:
 | --- | --- | --- |
 | `TomOpenApiService` | abstract class | The public route contract: `GET /openapi.json` |
 | `TomOpenApiServer` | class | Serves the file `globalSettingDocumentPath` names, read on every request; `404` with the error envelope (or a problem document, when asked) when none is configured or the file is missing |
+
+**Protocol bindings and features** — an operation served again in a protocol's
+shape, and a standard protocol as one installable feature:
+
+| Type | Kind | Purpose |
+| --- | --- | --- |
+| `TomBindingResponses` | abstract final class | How a `TomApiBinding` answers: `201` with a `Location`, `204`, the `ETag`, the `406` and unreadable-`If-Match` refusals. Statics only |
+| `TomBindingErrorHandler` | class | A binding's route's error handler: its mapped statuses and the `412` / `409` of a version conflict, then the operation's handler |
+| `TomIfMatch` | class | What an `If-Match` says: absent, `*`, one strong version, or unreadable |
+| `TomBindingRefusalException` | class | A `406` or `412` a binding answers before its operation runs |
+| `TomProtocolFeature` / `TomProtocolFeatures` | abstract class / abstract final class | A protocol's routes, authenticators, OpenAPI paths and transport; the installed ones |
+| `TomProtocolTransportContext` / `TomOperationAnswer` | class | What a feature's transport reaches the server through — `invoke` calls a named operation through the whole pipeline — and its answer |
+| `TomJsonLineTransport` | class | The basic non-HTTP transport: JSON lines over TCP, one operation call per line |
+| `tomBindingIfMatchContextKey` | const String | The request-context key holding a binding's `If-Match` once read |
 
 **Idempotency keys** — a retried request answered with the first one's stored
 response instead of running again:
@@ -1428,6 +1449,164 @@ The advanced sample's two HTTP servers publish theirs, and
 each served document to equal the committed file its client was generated
 from.
 
+## Protocol Bindings
+
+An operation contract has one shape: a registry endpoint (`TomApiEndpoint`) at
+its own route, its result in a `200`, its errors in the framework envelope. A
+protocol often needs another shape for the **same** operation — a resource
+answering `PUT /v1/things/{id}` with `201` and a `Location` when it created the
+thing and `204` when it replaced it, an `ETag` carrying the version, `If-Match`
+answered with `412` when the version moved on, `406` when the caller accepts
+nothing the resource produces, and RFC 9457 problem documents for every error. A
+**protocol binding** (`TomApiBinding`) declares that shape beside the contract, in
+the endpoint's `bindings`:
+
+```dart
+TomApiEndpoint<ThingResult, SaveThingRequest>(
+  id: 'saveThing',
+  uri: '/saveThing',
+  method: TomHttpMethod.post,
+  access: const TomRoleAccess(['things-writer']),
+  bindings: [
+    TomApiBinding(
+      method: TomHttpMethod.put,
+      uri: '/v1/things/{id}',
+      status: 204,
+      created: (result) => (result as ThingResult).created,
+      location: '/v1/things/{id}',
+      etagField: 'version',
+      ifMatchField: 'expectedVersion',
+      statusByErrorKey: const {'things.name_missing': 422},
+    ),
+  ],
+)
+```
+
+The router mounts each binding as a **second route to the operation's handler**
+— the same method on the same instance, never a second handler — so the
+contract's `POST /saveThing` and `PUT /v1/things/{id}` run one implementation.
+The binding is declared in the registry, where the generated client and the
+OpenAPI document read it too; the implementation's
+`@TomApiEndpointImplementation` does not change.
+
+### What a binding declares
+
+| Field | Meaning |
+| --- | --- |
+| `method`, `uri` | the route; `uri` is absolute — the API's path is **not** prepended — and captures are written `{name}` |
+| `urlParameterMapping` | URL parameters to request-DTO fields, under the rules of `TomApiEndpoint.urlParameterMapping` (a capture binds by its own name unless mapped; a query parameter only when named) |
+| `status` | the status of a success: `200` (default) or `202` with the result as the body, `204` without a body, `201` with a `location` |
+| `created`, `location` | when `created(result)` answers `true`, the success is `201` with the result and a `Location` filled from the result's fields, then the request's path parameters (`{id}`); `status` otherwise |
+| `etagField` | the result field holding the version (the entity's `@TomVersion`): every success carries it as a strong `ETag` (`"3"`) |
+| `ifMatchField` | the request-DTO field an `If-Match` version is written into, after the body and the URL parameters, for the operation's optimistic locking to compare |
+| `produces` | the media type of the success body; default JSON |
+| `problemJson` | every error as `application/problem+json`, whatever the request accepts; default `true` |
+| `statusByErrorKey` | statuses of error keys on this binding, asked before the operation's error handler |
+| `id`, `description` | the binding's operation id and description in the OpenAPI document; default the operation's id followed by the method (`saveThingPut`) and the operation's description |
+
+A declaration a server could not serve is refused when the endpoint is
+declared, under `apis.binding.invalid`: a relative `uri`, `OPTIONS`, `CONNECT`
+or `ALL`, a status outside `200`, `201`, `202`, `204`, or a `201` (by `status`
+or `created`) without a `location`. One binding given to two endpoints is
+`apis.binding.already_bound`.
+
+### What a binding answers
+
+| Request | Answer |
+| --- | --- |
+| a success the result says created | `201`, the result, `Location`, `ETag` |
+| any other success | `status` — `204` with the `ETag` and no body |
+| `Accept` admitting nothing the binding produces | `406`, `endpoint_pipeline.binding.not_acceptable` |
+| `If-Match` naming a version the entity no longer has | `412` — the operation's `TomOptimisticLockException` (`crud_repository.save.version_conflict`) |
+| `If-Match` naming no single strong tag (`W/"3"`, `"3", "4"`, `3`) | `412`, `endpoint_pipeline.binding.if_match_unreadable`, without calling the operation |
+| `If-Match: *` | no version is written; the operation decides |
+| a version conflict without an `If-Match` | `409`: the caller stated no precondition |
+| an error key in `statusByErrorKey` | its status |
+| any other error | what the operation's error handler answers |
+| a caller the operation refuses | the same bare `404` as on the contract's route |
+| a `201` whose `location` names a capture neither the result nor the request carries | the operation's error handler, given `endpoint_pipeline.binding.location_unfilled` |
+
+Every error is a problem document when the binding answers problem+json. The
+`406` and the unreadable `If-Match` are answered **after** the access check, so
+a caller the operation refuses learns nothing from a probe of the route.
+`Accept` matching reads media ranges with their quality: `*/*`, the produced
+type's `type/*`, or the type itself, at a quality above zero.
+
+### The operation's policies apply on every route
+
+A binding changes the route and the response, nothing the operation checks or
+does:
+
+- **Access:** the binding's route carries the operation's access policy and
+  its automatic protection keys; a denial is the same bare `404`.
+- **Transactions, idempotency:** the binding's metadata is the operation's
+  (`@TomTransactional`, `@TomIdempotent`).
+- **Audit:** an audited operation is recorded under the same target from
+  either route.
+- **Quorum and restricted sessions:** both are asked with the operation's
+  method and route, so a quorum rule naming the operation holds it on every
+  route that reaches it.
+- **Rate limits:** the middleware counts a request under the rules of its own
+  path; on a binding's route the handler then counts it under the rules of
+  the operation's route that did not already count it, so the operation is
+  limited alike on both routes and no request is counted twice by one rule.
+
+`TomEndpointRouting.routingInfo` lists the binding under its own route and
+method; its `TomMethodMetadata.binding` names the binding and
+`TomMethodMetadata.operation` the operation's endpoint.
+
+### Bindings in the OpenAPI document
+
+`tom_core_openapi` lists each binding as one more operation under its route,
+beside the contract's: its operation id, the operation's tag, security and
+`x-tom-access`, `x-tom-binding-of` naming the contract's operation, an `If-Match`
+header parameter when it reads one, and its responses — `201` with `Location`,
+its success status, the `ETag` header, `406`, `412`, its mapped statuses, and the
+errors of every operation, each a problem document when it answers
+problem+json.
+
+## Protocol Features
+
+A standard protocol a server speaks — OIDC, SCIM, JWKS, SAML, or one that is
+not HTTP at all — is one **protocol feature** (`TomProtocolFeature`), installed
+with `TomProtocolFeatures.install([...])` before the server starts. A feature
+overrides the hooks it has:
+
+| Hook | Called by | For |
+| --- | --- | --- |
+| `mountRoutes(router)` | `TomEndpointRouting.initializeRouter`, after every endpoint | the feature's HTTP routes |
+| `authenticators` | `TomProtocolFeatures.install`, contributed to `TomRequestAuthenticators` after the application's own | claiming the requests that carry the feature's credentials |
+| `openApiPaths` | `tom_core_openapi`'s generator | the feature's routes in the OpenAPI document; a route an endpoint already describes is refused (`openapi.document.duplicate_route`) |
+| `start(context)` | `TomServer.start`, once the socket is bound | a transport of the feature's own |
+| `stop()` | `TomServer.shutdown`, before the HTTP drain, in reverse order | stopping that transport |
+
+Two features of one name are refused (`protocol_feature.install.duplicate_name`).
+An application installing its own authenticators keeps the features'.
+
+### A transport that is not HTTP
+
+`start` receives a `TomProtocolTransportContext` over the server's whole
+pipeline. Its `invoke(apiId, endpointId, ...)` calls a named operation of the
+API registry as a request to its route — `parameters` filling the captures and
+query parameters, `authorization` as the `Authorization` header, the peer as the
+connection info — so a call from another transport passes the same address
+guard, authentication, rate limits, access check, transaction and audit as an
+HTTP request, and is refused with the same `404`.
+
+`TomJsonLineTransport` is the basic one: JSON lines over TCP, bound to the
+loopback address by default. A request line names `api` and `operation`, with
+an optional `id`, `token` (sent as a bearer token), `parameters` and `body`;
+each answer is a line `{"id", "status", "body"}` in request order. A malformed
+line is answered `400`, an operation the registry does not hold `404`, and the
+connection stays open. It carries no TLS: it is for a co-located peer — a
+sidecar, a gateway that terminates the real protocol — not the open network.
+
+```dart
+TomProtocolFeatures.install([TomJsonLineTransport(port: 7400)]);
+await TomServer(configuration).start();
+// {"id":1,"api":"things","operation":"saveThing","token":"…","body":{…}}
+```
+
 ## Request Logging
 
 `TomEndpoint.logRequests` is **three-state**, and the third state is the point
@@ -1762,7 +1941,7 @@ it means "nothing a caller can see", not "nothing at all".
 
 ## Verification
 
-Eight suites cover this module, split by what each needs.
+Ten suites cover this module, split by what each needs.
 
 `test/endpoints_error_keys_test.dart` pins the module's error vocabulary: each case reaches a raise with a real input and asserts the exact key, so a key the module stops raising, or raises for a different condition, fails by name. None needs a database.
 
@@ -1802,6 +1981,24 @@ asserting that the unversioned path is not mounted, and covers the error
 formats: the envelope for a request that does not ask, a problem document for
 one that does, the envelope for `q=0`, and a problem document whatever the
 request asks for from the `problemJson` service — plus `TomEndpoint.withUri`.
+
+`test/protocol_binding_test.dart` serves the fixture's `saveThing` by its
+contract and as `PUT /v1/things/{id}`: `201` with the `Location` and the
+`ETag`, `204` on a replacement with the current `If-Match`, `412` on a stale
+one and on one naming no single strong tag (the operation not called), `406`
+on an unacceptable `Accept`, a mapped error key's status and the `409` of a
+conflict without a precondition, all as problem documents; the same bare `404`
+on both routes for a refused caller; the binding's metadata sharing the
+operation's; one audit target from either route; a rate limit on the
+operation's route limiting the binding; and path captures bound
+percent-decoded.
+
+`test/protocol_feature_test.dart` covers the extension point: a feature's
+routes mounted after the endpoints, its authenticators asked after the
+application's, two features of one name refused, the transports started and
+stopped — and `TomJsonLineTransport` on a started `TomServer`, a call reaching
+the operation through the whole pipeline, a refused caller answered `404`, and
+malformed lines answered without closing the connection.
 
 `test/idempotency_test.dart` covers idempotency keys: `TomIdempotency.handle`
 over the memory store — a retry run once and answered with the first response,
@@ -1894,29 +2091,37 @@ record — checking each answer; `test/examples_test.dart` runs it too.
 - **OpenAPI document** (`openapi_document_endpoint.dart`) — `TomOpenApiService`
   and `TomOpenApiServer`, serving the build-generated document at
   `GET /openapi.json`; see [The OpenAPI Document](#the-openapi-document).
+- **Protocol bindings** (`protocol_binding.dart`) — `TomBindingResponses`,
+  `TomBindingErrorHandler`, `TomIfMatch`, `TomBindingRefusalException` and
+  `tomBindingIfMatchContextKey`: how a `TomApiBinding` answers; see
+  [Protocol Bindings](#protocol-bindings).
+- **Protocol features** (`protocol_feature.dart`) — `TomProtocolFeature`,
+  `TomProtocolFeatures`, `TomProtocolTransportContext`, `TomOperationAnswer` and
+  `TomJsonLineTransport`; see [Protocol Features](#protocol-features).
 
 ## Dependencies
 
 | Dependency | Kind | Imported by | For |
 | --- | --- | --- | --- |
-| `dart:async` | dart | `endpoint_pipeline.dart`, `file_endpoint.dart`, `idempotency.dart`, `web_socket_endpoint.dart` | `Future`, `Stream`, `StreamController`, `StreamSubscription`, `Zone`, `unawaited` |
+| `dart:async` | dart | `endpoint_pipeline.dart`, `file_endpoint.dart`, `idempotency.dart`, `protocol_feature.dart`, `web_socket_endpoint.dart` | `Future`, `Stream`, `StreamController`, `StreamSubscription`, `Zone`, `unawaited` |
 | `dart:collection` | dart | `endpoint_pipeline.dart` | `UnmodifiableListView`, `UnmodifiableMapView` — the read-only views of the routing tables |
-| `dart:convert` | dart | `endpoint_pipeline.dart`, `file_endpoint.dart`, `idempotency.dart` | `Encoding`, `json`, `jsonDecode`, `jsonEncode`, `utf8`, `base64Encode` / `base64Decode` (a stored response body) |
-| `dart:io` | dart | `openapi_document_endpoint.dart` | `File` — the generated document is read from disk |
+| `dart:convert` | dart | `endpoint_pipeline.dart`, `file_endpoint.dart`, `idempotency.dart`, `protocol_binding.dart`, `protocol_feature.dart` | `Encoding`, `json`, `jsonDecode`, `jsonEncode`, `utf8`, `base64Encode` / `base64Decode` (a stored response body), `LineSplitter` (the JSON-line transport) |
+| `dart:io` | dart | `openapi_document_endpoint.dart`, `protocol_feature.dart` | `File` — the generated document is read from disk; `ServerSocket`, `Socket`, `InternetAddress`, `HttpConnectionInfo` — the JSON-line transport and the peer it reports |
 | `dart:typed_data` | dart | `form_binding.dart` | `Uint8List` |
 | `crypto` | package | `idempotency.dart` | `sha256`, the fingerprint telling a retry from a different request under the same key |
-| `shelf` | package | 8 of 10 files | the HTTP `Request` / `Response` / `Router` types |
+| `shelf` | package | 10 of 12 files | the HTTP `Request` / `Response` / `Router` types |
 | `shelf_multipart` | package | `form_binding.dart` | decoding a `multipart/form-data` body into its parts |
-| `shelf_router` | package | `endpoint_pipeline.dart`, `file_endpoint.dart` | the HTTP `Request` / `Response` / `Router` types |
+| `shelf_router` | package | `endpoint_pipeline.dart`, `file_endpoint.dart`, `protocol_binding.dart`, `protocol_feature.dart` | the HTTP `Request` / `Response` / `Router` types |
 | `shelf_web_socket` | package | `endpoint_pipeline.dart` | the handshake upgrade and the channel a socket handler talks through |
-| `tom_core_kernel` | package | 8 of 10 files | `tomReflector` and the mirror types (annotation discovery, parameter binding, result conversion), `TomHttpMethod`, `TomMimeType`, `TomHeader`, `TomPrincipal`, `TomClientJwtToken`, `TomAccessControl`, `TomResourceKeyProtection`, `TomComponent`, `TomBean`, `tomRemoteApis` / `TomApi` / `TomApiEndpoint`, `TomExecutionContext`, `TomTenantContext` (the tenant an idempotency key is scoped to), `TomRequestId` (the request id the pipeline logs; `TomRequestId.runChild` for each message `serve` reads), `tomLog` |
+| `tom_core_kernel` | package | 10 of 12 files | `tomReflector` and the mirror types (annotation discovery, parameter binding, result conversion), `TomHttpMethod`, `TomMimeType`, `TomHeader`, `TomPrincipal`, `TomClientJwtToken`, `TomAccessControl`, `TomResourceKeyProtection`, `TomComponent`, `TomBean`, `tomRemoteApis` / `TomApi` / `TomApiEndpoint`, `TomExecutionContext`, `TomTenantContext` (the tenant an idempotency key is scoped to), `TomRequestId` (the request id the pipeline logs; `TomRequestId.runChild` for each message `serve` reads), `tomLog` |
 | `web_socket_channel` | package | `endpoint_pipeline.dart`, `web_socket_endpoint.dart` | the handshake upgrade and the channel a socket handler talks through |
 | [audit](audit.md) | module | `endpoint_pipeline.dart` | `TomAuditAction`, `TomAuditOutcome`, `TomAuditTrail`, `TomAudited` |
-| [authentication](authentication.md) | module | `endpoint_pipeline.dart` | `TomSessionKinds`, asked after the access check whether a restricted session (key recovery) may call the operation |
+| [authentication](authentication.md) | module | `endpoint_pipeline.dart`, `protocol_feature.dart` | `TomSessionKinds`, asked after the access check whether a restricted session (key recovery) may call the operation; `TomRequestAuthenticators` / `TomRequestAuthenticator`, to which a protocol feature contributes its authenticators |
 | [authorization](authorization.md) | module | `endpoint_pipeline.dart` | `TomQuorum`, asked after the access check whether a request is held for its quorum |
 | [datasources](datasources.md) | module | `endpoint_pipeline.dart`, `idempotency.dart`, `idempotency_sql.dart` | `TomReplicaRouting` (a `GET` or `HEAD` request runs as read-only work), `TomFrameworkTable` / `TomFrameworkColumn` / `TomFrameworkKey` (the table's declaration), `TomDataSourceInfo` (the store's data source, resolved by name per call), `TomSchemaProvisioning`, `sqlInstant` / `parseSqlInstant` |
 | [file_storage](file_storage.md) | module | `file_endpoint.dart` | `TomBlobRange`, `TomStorageException`, `TomStoredBlob` |
-| [little_things](little_things.md) | module | 8 of 10 files | `TomServerException`, `tomErrorEnvelope`, and `tomErrorResponse` / `tomProblemJsonContextKey` — the error response in the format the request asks for |
-| [object_persistence](object_persistence.md) | module | `file_endpoint.dart`, `idempotency.dart` | `TomAnnotationAnalyzer`, `TomColumnAuthorizationException`, `TomColumnInformation`, `TomDataScopeAuthorizationException`, `TomDbTable`, `TomDbColumn` (on `TomIdempotencyRow`), `TomFileReference` |
+| [little_things](little_things.md) | module | 9 of 12 files | `TomServerException`, `tomErrorEnvelope`, and `tomErrorResponse` / `tomProblemJsonContextKey` — the error response in the format the request asks for |
+| [object_persistence](object_persistence.md) | module | `file_endpoint.dart`, `idempotency.dart`, `protocol_binding.dart` | `TomAnnotationAnalyzer`, `TomColumnAuthorizationException`, `TomColumnInformation`, `TomDataScopeAuthorizationException`, `TomDbTable`, `TomDbColumn` (on `TomIdempotencyRow`), `TomFileReference`, `TomOptimisticLockException` (a binding's version conflict) |
+| [ratelimit](ratelimit.md) | module | `endpoint_pipeline.dart` | `TomRateLimits` — a binding's request counted under the rate limits of its operation's route, and refused through `TomRateLimits.refuse` |
 | [server](server.md) | module | `endpoint_pipeline.dart` | `TomRequestLogInfo` |
 | [transactions](transactions.md) | module | `endpoint_pipeline.dart` | `TomTransactionManager` / `TomTransaction` |

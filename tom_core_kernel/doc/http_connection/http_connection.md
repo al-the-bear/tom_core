@@ -62,7 +62,7 @@ The HTTP Connection module provides a comprehensive infrastructure for making HT
 ## Overview
 
 | Type | Kind | Purpose |
-| ---- | ---- | ------- |
+| --- | --- | --- |
 | `TomServerCall` | class | A single server call (request/response envelope). |
 | `TomServerCallSpecs` | class | Static specification of a server call. |
 | `TomServerCallLoad` | class | Request payload of a server call. |
@@ -77,6 +77,7 @@ The HTTP Connection module provides a comprehensive infrastructure for making HT
 | `TomRemoteApis` | class | Registry of remote API groups. |
 | `TomApi` | class | A remote API group. |
 | `TomApiEndpoint` | class | A typed remote API endpoint. |
+| `TomApiBinding` | class | One more route to an endpoint's operation, with a resource protocol's response conventions (`201`/`Location`, `204`, `ETag`/`If-Match`, `406`, problem+json). |
 | `TomEndpointException` | class | Endpoint failure (extends `TomException`). |
 | `TomContentDisposition` | class | Content-Disposition parsing/model. |
 | `TomHeader` | class | HTTP header name constants/model. |
@@ -112,7 +113,7 @@ The HTTP Connection module provides a comprehensive infrastructure for making HT
 The module is made up of ten files:
 
 | File | Description |
-|------|-------------|
+| --- | --- |
 | `auth_retry.dart` | The pluggable "expired token → refresh → retry once" policy for authenticated clients |
 | `endpoints_apis.dart` | API and endpoint definitions with type-safe configuration |
 | `file_transfer.dart` | The streaming file-transfer contract: sources, metadata, progress, cancellation, the client interface, and an in-memory implementation |
@@ -395,6 +396,39 @@ The template both sides resolve, `TomApiEndpoint.path` — the API's `path`
 addresses are two readings of one declaration rather than two spellings that
 have to be kept in step.
 
+#### Protocol Bindings
+
+An endpoint's `bindings` (`TomApiBinding`) serve the same operation again under
+another method and path, with a resource protocol's conventions — `201` with a
+`Location`, `204`, `ETag` / `If-Match` (`412`), `406`, problem+json errors:
+
+```dart
+TomApiEndpoint<ThingResult, SaveThingRequest>(
+  id: 'saveThing',
+  uri: '/saveThing',
+  method: TomHttpMethod.post,
+  bindings: [
+    TomApiBinding(
+      method: TomHttpMethod.put,
+      uri: '/v1/things/{id}',
+      status: 204,
+      created: (result) => (result as ThingResult).created,
+      location: '/v1/things/{id}',
+      etagField: 'version',
+      ifMatchField: 'expectedVersion',
+    ),
+  ],
+);
+```
+
+The declaration lives in the registry because the server, the OpenAPI document
+and a client all read it there; a Tom client of the contract keeps calling the
+operation's own route. A binding the server could not serve is refused when it
+is declared (`apis.binding.invalid`), one given to two endpoints too
+(`apis.binding.already_bound`), and `binding.endpoint` of an unattached one
+throws `apis.binding.endpoint_not_set`. What the server answers on a binding's
+route is tom_core_server's `doc/endpoints.md`, *Protocol Bindings*.
+
 `example/samples/http_connection/07_endpoint_call_example.dart` carries one
 declaration the whole way: it resolves the address, calls it against a loopback
 `HttpServer`, and asserts that the path the server *received* is the resolved
@@ -410,7 +444,7 @@ callers to consult — the module itself does not branch on it — and `trace` i
 the only method for which it is `false`:
 
 | Method | Description | `acceptsBody` |
-|--------|-------------|---------------|
+| --- | --- | --- |
 | `TomHttpMethod.get` | Retrieve a resource | `true` |
 | `TomHttpMethod.post` | Create a new resource | `true` |
 | `TomHttpMethod.put` | Replace a resource | `true` |
@@ -737,7 +771,7 @@ Four operations make up the contract, matching the server-side blob store one
 for one:
 
 | Operation | Purpose |
-|-----------|---------|
+| --- | --- |
 | `upload` | Streams a `TomFileSource` into a slot and returns the stored `TomFileMetadata`. |
 | `download` | Streams the file back; errors with `file_transfer.not_found` when the slot is empty. |
 | `describe` | Returns metadata without transferring bytes (answered from a `HEAD` response). |
@@ -1131,7 +1165,7 @@ first call.
 ### Turning Parts Off
 
 | Part | In the map | In code |
-| ---- | ---------- | ------- |
+| --- | --- | --- |
 | Timeout | `timeoutMs: 0` | `timeout: null` |
 | Timeout of streamed bodies (uploads) | absent, or `streamedTimeoutMs: 0` | `streamedTimeout: null` (the default) |
 | Retries | `retry: false` | `retry: TomHttpRetryPolicy.none` |
@@ -1145,7 +1179,7 @@ thirty seconds, `retry: true` the framework's three attempts.
 ### Defaults
 
 | Setting | Default | Map key |
-| ------- | ------- | ------- |
+| --- | --- | --- |
 | Timeout per attempt, buffered body | 30 s | `timeoutMs` |
 | Timeout per attempt, streamed body (upload) | none | `streamedTimeoutMs` |
 | Attempts, the first included | 3 | `retry.maxAttempts` |
@@ -1217,7 +1251,7 @@ Each refusal or abandoned attempt is a `TomHttpResilienceException`
 (extends `TomException`):
 
 | Key | Meaning |
-| --- | ------- |
+| --- | --- |
 | `http.client.timeout` | An attempt did not receive its status and headers within the timeout. |
 | `http.client.circuit_open` | The destination's circuit is open; the call was not sent. |
 | `http.client.bulkhead_full` | The destination already has the most concurrent and queued calls its policy allows; the call was not sent. |
@@ -1242,7 +1276,7 @@ The client records into `TomMetrics.registry` (see
 [Metrics](../metrics/metrics.md#series-the-framework-records)):
 
 | Series | Kind | Labels | Meaning |
-| ------ | ---- | ------ | ------- |
+| --- | --- | --- | --- |
 | `tom_http_client_attempts` | counter | `destination`, `outcome` | Attempts sent: `ok`, `retryable_status`, `error`. |
 | `tom_http_client_retries` | counter | `destination` | Attempts repeated. |
 | `tom_http_client_rejections` | counter | `destination`, `reason` | Calls refused without being sent: `circuit_open`, `bulkhead_full`. |
@@ -1274,7 +1308,7 @@ With a tracer installed (`TomTracing`, see
 attempts, with the OpenTelemetry HTTP attributes:
 
 | Attribute | Value |
-| --------- | ----- |
+| --- | --- |
 | `http.request.method` | The method. |
 | `url.full` | Scheme, host, port and path — never the query or user info, which may carry credentials. |
 | `server.address` | The host. |
@@ -1473,7 +1507,7 @@ TomApiEndpoint<PublicData, void>(
 
 ## Architecture
 
-```
+```text
 ┌─────────────────────────────────────────────────────────────┐
 │                      Application                             │
 ├─────────────────────────────────────────────────────────────┤
@@ -1504,7 +1538,7 @@ TomApiEndpoint<PublicData, void>(
 ## Dependencies
 
 | Dependency | Kind | Imported by | For |
-| ---------- | ---- | ----------- | --- |
+| --- | --- | --- | --- |
 | `dart:async` | dart | `file_transfer.dart`, `http_file_transfer.dart`, `remote_context.dart`, `resilience.dart`, `server_connection.dart` | `Completer`, `Future`, `Stream`, `StreamTransformer`, `TimeoutException`, `unawaited` |
 | `dart:collection` | dart | `resilience.dart` | `Queue`, the bulkhead's waiting calls |
 | `dart:convert` | dart | `endpoints_apis.dart`, `file_transfer.dart`, `http_file_transfer.dart`, `server_call_error.dart`, `server_connection.dart` | `Encoding`, `json`, `jsonDecode`, `jsonEncode` |

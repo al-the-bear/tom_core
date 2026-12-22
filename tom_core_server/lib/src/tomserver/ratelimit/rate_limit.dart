@@ -607,14 +607,24 @@ class TomRateLimits {
 
   /// Counts [request] against every rule that covers it: the refusal of the
   /// first rule it exceeds, or the decision closest to its limit when none.
+  ///
+  /// [path] counts it as a request for that path instead of its own, and
+  /// [exceptPath] leaves out the rules that cover that path. A protocol
+  /// binding passes both: its request is counted again under the rules of its
+  /// operation's route ([path]) that its own route ([exceptPath]) did not
+  /// already count it under, so an operation is limited alike on every route
+  /// that reaches it.
   Future<(TomRateLimitDecision?, TomRateLimitRule?)> check(
-    Request request,
-  ) async {
+    Request request, {
+    String? path,
+    String? exceptPath,
+  }) async {
     TomRateLimitDecision? tightest;
     TomRateLimitRule? tightestRule;
-    final path = request.requestedUri.path;
+    final checkedPath = path ?? request.requestedUri.path;
     for (final rule in rules) {
-      if (!rule.appliesTo(path)) continue;
+      if (!rule.appliesTo(checkedPath)) continue;
+      if (exceptPath != null && rule.appliesTo(exceptPath)) continue;
       final bucket = bucketOf(rule, request);
       if (bucket == null) continue;
       final decision = await limiter.hit(bucket, rule);
@@ -657,6 +667,31 @@ class TomRateLimits {
     'RateLimit-Reset':
         '${max(1, (decision.reset.inMilliseconds / 1000).ceil())}',
   };
+
+  /// The `429` refusing [request], which [rule] does not admit, counted in
+  /// [tomRateLimitRefusalsMetric] and logged; the middleware and a protocol
+  /// binding (limited under its operation's route) both refuse through it.
+  static Response refuse(
+    TomRateLimitDecision decision,
+    TomRateLimitRule rule,
+    Request request,
+  ) {
+    TomMetrics.registry
+        .counter(
+          tomRateLimitRefusalsMetric,
+          help: 'Requests refused by a rate limit, by rule and tenant.',
+        )
+        .add(1, {
+          'rule': rule.name,
+          'tenant': TomTenantContext.currentId ?? tomNoTenantLabel,
+        });
+    tomLog.info(
+      "Rate limit '${rule.name}' refused a request to "
+      '${request.requestedUri.path}; retry after '
+      '${decision.retryAfterSeconds}s.',
+    );
+    return tooManyRequests(decision, rule, request);
+  }
 
   /// The `429` refusing a request [rule] does not admit, in the error format
   /// [request] asks for ([tomErrorResponse]).
@@ -703,21 +738,7 @@ Middleware tomRateLimitMiddleware() =>
       final (decision, rule) = await limits.check(request);
       if (decision == null) return innerHandler(request);
       if (!decision.allowed) {
-        TomMetrics.registry
-            .counter(
-              tomRateLimitRefusalsMetric,
-              help: 'Requests refused by a rate limit, by rule and tenant.',
-            )
-            .add(1, {
-              'rule': rule!.name,
-              'tenant': TomTenantContext.currentId ?? tomNoTenantLabel,
-            });
-        tomLog.info(
-          "Rate limit '${rule.name}' refused a request to "
-          '${request.requestedUri.path}; retry after '
-          '${decision.retryAfterSeconds}s.',
-        );
-        return TomRateLimits.tooManyRequests(decision, rule, request);
+        return TomRateLimits.refuse(decision, rule!, request);
       }
       final response = await innerHandler(request);
       return response.change(headers: TomRateLimits.headersOf(decision));

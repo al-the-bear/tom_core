@@ -8155,6 +8155,8 @@ class After {}
           'api',
           'apiEndpoint',
           'problemJson',
+          'binding',
+          'operationEndpoint',
         ],
       );
       final metadata = _classSections.singleWhere(

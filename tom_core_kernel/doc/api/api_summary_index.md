@@ -100,6 +100,7 @@ declarations are omitted.
 | `TomRemoteApis` | class | Registry of remote API groups. |
 | `TomApi` | class | A remote API group. |
 | `TomApiEndpoint<ReturnType, RequestType>` | class | A typed remote API endpoint. |
+| `TomApiBinding` | class | One more route to an endpoint's operation, with a resource protocol's response conventions. |
 | `TomEndpointException` | class | Endpoint failure (extends `TomException`). |
 | `TomContentDisposition` | class | Content-Disposition parsing/model. |
 | `TomHeader` | class | HTTP header name constants/model. |

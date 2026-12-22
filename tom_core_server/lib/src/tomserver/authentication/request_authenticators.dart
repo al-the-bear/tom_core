@@ -162,20 +162,33 @@ abstract class TomRequestAuthenticator {
 /// The installed authenticators, process-wide.
 abstract final class TomRequestAuthenticators {
   static List<TomRequestAuthenticator> _current = const [];
+  static List<TomRequestAuthenticator> _contributed = const [];
 
   /// The installed authenticators, in the order they are asked (empty:
-  /// none).
-  static List<TomRequestAuthenticator> get current => _current;
+  /// none): the application's ([install]), then those protocol features
+  /// contributed ([contribute]).
+  static List<TomRequestAuthenticator> get current =>
+      _contributed.isEmpty ? _current : [..._current, ..._contributed];
 
   /// Installs [authenticators], asked in this order.
   static void install(List<TomRequestAuthenticator> authenticators) =>
       _current = List.unmodifiable(authenticators);
 
-  /// Removes them.
-  static void reset() => _current = const [];
+  /// Sets the authenticators protocol features contribute
+  /// (`TomProtocolFeatures.install`), asked after the application's own:
+  /// a feature claims its credentials this way, and an application installing
+  /// its own does not remove them.
+  static void contribute(List<TomRequestAuthenticator> authenticators) =>
+      _contributed = List.unmodifiable(authenticators);
+
+  /// Removes them, the contributed ones included.
+  static void reset() {
+    _current = const [];
+    _contributed = const [];
+  }
 
   /// Whether an installed authenticator reads an `Authorization` header of
   /// [scheme].
   static bool readsScheme(String scheme) =>
-      _current.any((a) => a.readsAuthorizationScheme(scheme.toLowerCase()));
+      current.any((a) => a.readsAuthorizationScheme(scheme.toLowerCase()));
 }

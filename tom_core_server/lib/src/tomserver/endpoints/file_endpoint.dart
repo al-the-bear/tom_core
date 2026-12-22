@@ -481,9 +481,14 @@ class TomFileEndpoint {
   /// reflected DTO because both directions must stream: a file large enough to
   /// be worth storing is large enough not to want in memory twice.
   static Future<Response> handle(Request request) async {
-    final table = request.params['entity'];
-    final id = request.params['id'];
-    final column = request.params['column'];
+    String? capture(String name) {
+      final raw = request.params[name];
+      return raw == null ? null : TomEndpointHandler.decodePathParameter(raw);
+    }
+
+    final table = capture('entity');
+    final id = capture('id');
+    final column = capture('column');
     if (table == null || id == null || column == null) {
       return _error(404, 'file_endpoint.unknown_slot', 'No such file slot.');
     }

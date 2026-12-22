@@ -18,7 +18,7 @@ replicas.
 ## Key types
 
 | Type | Responsibility |
-| ---- | -------------- |
+| --- | --- |
 | `TomEndpoint` | The method annotation: `methods`, `uri`, `formFields`, `consumes`/`produces`, `headers` (response direction only), CORS, `errorHandler`. |
 | `tomService` (`TomService`) · `TomApiImplementation` | Class **annotations**, not base classes — nothing is subclassed. `@tomService` marks a class whose `@TomEndpoint` methods *are* the declaration; `@TomApiImplementation(apiId: …)` marks a class serving an API declared in the `tomRemoteApis` registry. The scan reads a class's own metadata and never its supertypes, so an annotation is the only thing that puts a class on the route table. `@TomService(version: 2)` serves the service's inline endpoints under a `/v2` segment ahead of their URIs, so two versions of an API are two services mounted side by side (a registry API is versioned by `TomApi.version` instead); `problemJson: true` answers the errors of its endpoints as RFC 9457 problem documents whatever the request asks for. |
 | `TomEndpointRouting` | Scans annotations and assembles the request router; `TomEndpointRoutingInfo` (keyed by `TomEndpointRouteKey` — route *and* method) / `TomClassScanResult` / `TomMethodMetadata` hold the scan results. |
@@ -32,6 +32,8 @@ replicas.
 | `TomIdempotent` · `TomIdempotency` | Idempotency keys. `@TomIdempotent()` on an endpoint lets a client send an `Idempotency-Key`: the first request runs and its response is stored, a retry with the same key gets that response (`Idempotent-Replayed: true`) without running again, the same key for a different request answers `422`, and one still running `409`. A key is scoped to the tenant, the authenticated principal and the operation. |
 | `TomIdempotencyStore` · `TomMemoryIdempotencyStore` · `TomSqlIdempotencyStore` | Where the records are kept: in memory by default (one process), or in `tom_idempotency_key` (`idempotencyTable`) for a cluster — installed by `TomServer.start` when the `idempotency` configuration names a data source, which is resolved and placed per request — the table is a tenant table — so under tenancy a tenant's keys live in its own data source. |
 | `TomCors` · `TomCorsException` | The CORS allow-list of browser origins, **empty by default**: no cross-origin page may read a response until its origin is listed — exactly, with any port (`http://localhost:*`), or `*`. The preflight is answered `204` and every response carries the admitted origin; an endpoint's `corsAllowedOrigins` replaces the list for it. `TomCors.current` is set by `configure` from the `cors` key; a malformed value throws `endpoint.cors.config.invalid`. |
+| `TomBindingResponses` · `TomBindingErrorHandler` · `TomIfMatch` | Protocol bindings: a registry operation's `TomApiEndpoint.bindings` (kernel `TomApiBinding`) are mounted as second routes to the same handler, answering in a resource protocol's shape — `201` with a `Location`, `204`, an `ETag`, `If-Match` turned into `412`, `406` on an unacceptable `Accept`, problem+json errors — under the operation's access, transaction, audit, quorum and rate limits. |
+| `TomProtocolFeature` · `TomProtocolFeatures` · `TomJsonLineTransport` | The protocol-feature extension point: a standard protocol mounts its routes, contributes its request authenticators and OpenAPI paths, and starts a transport of its own with the server, which reaches named operations through the whole pipeline (`TomProtocolTransportContext.invoke`); `TomJsonLineTransport` is the basic non-HTTP one, JSON lines over TCP. |
 | `TomOpenApiService` · `TomOpenApiServer` | A framework endpoint: `GET /openapi.json`, public, serving the OpenAPI document the build generated with `tom_core_openapi`. The file comes from the `openApiDocument` setting; with none configured, or none on disk, the route answers `404` with the error envelope. |
 
 ## Quick start
@@ -113,8 +115,12 @@ them and the scan can see their annotations.
 `test/endpoints_pipeline_test.dart` serves it over a real socket,
 `test/endpoints_transport_test.dart` the transport and
 `test/endpoints_serialization_roundtrip_test.dart` the wire shapes,
-`test/api_versioning_test.dart` versioned services and the two error formats;
-`test/examples_test.dart` runs the example. Idempotency keys are described in
+`test/api_versioning_test.dart` versioned services and the two error formats,
+`test/protocol_binding_test.dart` an operation served by its contract and as a
+resource, `test/protocol_feature_test.dart` the protocol features and the
+JSON-line transport;
+`test/examples_test.dart` runs the example. Protocol bindings and features are
+described in [`doc/endpoints.md`](../../../../doc/endpoints.md#protocol-bindings). Idempotency keys are described in
 [`doc/endpoints.md`](../../../../doc/endpoints.md#idempotency-keys), shown by
 `example/endpoints/idempotency_example.dart` and covered by
 `test/idempotency_test.dart` and, against a database,
