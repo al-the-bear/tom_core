@@ -86,6 +86,7 @@ export 'src/tomserver/authentication/two_factor_delivered_code.dart';
 export 'src/tomserver/authentication/tenant_keys.dart';
 export 'src/tomserver/authentication/tenant_issuers.dart';
 export 'src/tomserver/authentication/tenant_key_encryption.dart';
+export 'src/tomserver/authentication/tenant_kek_material.dart';
 export 'src/tomserver/authentication/application_encryption_keys.dart';
 export 'src/tomserver/authentication/jwe.dart';
 export 'src/tomserver/authentication/saml_tenant_keys.dart';

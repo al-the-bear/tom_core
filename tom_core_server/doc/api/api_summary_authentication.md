@@ -173,6 +173,7 @@ they are held to.
   - [TomTenantKeyCheck](#tomtenantkeycheck)
   - [TomTenantKeyMaterial](#tomtenantkeymaterial)
   - [TomTenantKeys](#tomtenantkeys)
+  - [TomTenantEmergencyKey](#tomtenantemergencykey)
   - [TomTenantKekException](#tomtenantkekexception)
   - [TomTenantKekReference](#tomtenantkekreference)
   - [TomTenantKekRecord](#tomtenantkekrecord)
@@ -184,7 +185,15 @@ they are held to.
   - [TomTenantKekStatus](#tomtenantkekstatus)
   - [TomTenantKekUnavailable](#tomtenantkekunavailable)
   - [TomTenantKekCheck](#tomtenantkekcheck)
+  - [TomTenantKekReturn](#tomtenantkekreturn)
   - [TomTenantKeyEncryption](#tomtenantkeyencryption)
+  - [TomTenantKekMaterialKind](#tomtenantkekmaterialkind)
+  - [TomTenantKekMaterial](#tomtenantkekmaterial)
+  - [TomTenantKekMaterialStore](#tomtenantkekmaterialstore)
+  - [TomMemoryTenantKekMaterialStore](#tommemorytenantkekmaterialstore)
+  - [TomTenantKekMaterialRow](#tomtenantkekmaterialrow)
+  - [TomTenantKekMaterialRowRepository](#tomtenantkekmaterialrowrepository)
+  - [TomSqlTenantKekMaterialStore](#tomsqltenantkekmaterialstore)
   - [TomCompromisedKeys](#tomcompromisedkeys)
   - [TomMemoryCompromisedKeys](#tommemorycompromisedkeys)
   - [TomSqlCompromisedKeys](#tomsqlcompromisedkeys)
@@ -291,6 +300,7 @@ Sources: `lib/src/tomserver/authentication/authentication_server.dart`,
 `lib/src/tomserver/authentication/compromised_keys.dart`,
 `lib/src/tomserver/authentication/tenant_issuers.dart`,
 `lib/src/tomserver/authentication/tenant_key_encryption.dart`,
+`lib/src/tomserver/authentication/tenant_kek_material.dart`,
 `lib/src/tomserver/authentication/saml_tenant_keys.dart`,
 `lib/src/tomserver/authentication/self_signed_certificate.dart`,
 `lib/src/tomserver/authentication/xml_encryption.dart`,
@@ -5070,14 +5080,35 @@ TomTenantKeys(TomSqlDatasourceRepository<TomTenantSigningKey, int> repository, {
 | `verificationKeys` | `Future<List<TomJwtKey>> verificationKeys({TomTenantKeyPurpose purpose = TomTenantKeyPurpose.tokenSigning})` | The active, next and in-window retired keys, none compromised — what the tenant's JWKS publishes. |
 | `keyPairs` | `Future<List<(TomTenantKeyInfo, TomJwtSigningKey)>> keyPairs({TomTenantKeyPurpose purpose = TomTenantKeyPurpose.tokenSigning})` | The same keys with their private halves — what a roll-over publishes and what decrypts under either key. |
 | `withdrawRetiredKeys` | `Future<List<String>> withdrawRetiredKeys({TomTenantKeyPurpose purpose = TomTenantKeyPurpose.tokenSigning})` | Ends the window of every retired key of `purpose` now — the end of a roll-over's overlap; answers the ids withdrawn. |
-| `useTenantKeyEncryption` | `Future<void> useTenantKeyEncryption(TomTenantKekReference reference)` | Wraps the tenant's keys a second time by its own key-encryption key: records the reference, wraps a data key of the tenant's by it and seals every private key under it, in one transaction. |
+| `useTenantKeyEncryption` | `Future<void> useTenantKeyEncryption(TomTenantKekReference reference, {TomProtectedValue? credential, String? setBy})` | Wraps the tenant's keys a second time by its own key-encryption key: records the reference, wraps a data key of the tenant's by it and seals every private key under it, in one transaction. `credential`: the credential of an HSM key kind that takes one. |
+| `useTemporaryKey` | `Future<TomTenantEmergencyKey> useTemporaryKey({TomProtectedValue? key, String? setBy})` | Lets the emergency temporary key (`key`, or one generated) stand in while the tenant's own key cannot be used; every purpose whose active key no longer opens gets a new active key of its algorithm, and the unreadable keys are withdrawn. |
 | `stopTenantKeyEncryption` | `Future<void> stopTenantKeyEncryption()` | Opens every private key, stores it wrapped by the installation alone, removes the reference. |
+
+### TomTenantEmergencyKey
+
+What `TomTenantKeys.useTemporaryKey` did. In
+`authentication/tenant_keys.dart`.
+
+#### Constructors
+
+```dart
+const TomTenantEmergencyKey({required String fingerprint, required List<TomTenantKeyInfo> newKeys})
+```
+
+#### Properties
+
+| Property | Type | Description |
+| --- | --- | --- |
+| `fingerprint` | `String` | The SHA-256 of the emergency key, in hex (final). |
+| `newKeys` | `List<TomTenantKeyInfo>` | The new active keys, one per purpose whose key could no longer be read (final). |
 
 ### TomTenantKekException
 
 A failure of a tenant's key-encryption key: `tenant_kek.not_enabled`,
 `tenant_kek.credential_in_reference`, `tenant_kek.unknown_kind`,
-`tenant_kek.revoked`, `tenant_kek.unreachable`, `tenant_kek.unreadable`. In
+`tenant_kek.revoked`, `tenant_kek.unreachable`, `tenant_kek.unreadable`,
+`tenant_kek.credential_not_accepted`, `tenant_kek.no_material_store`,
+`tenant_kek.own_key_available`. In
 `authentication/tenant_key_encryption.dart`.
 
 - **Extends:** `TomServerException`
@@ -5098,9 +5129,10 @@ Where a tenant's key-encryption key is — never a credential (immutable).
 TomTenantKekReference({required String kind, required String id, Map<String, Object?> settings = const {}})
 ```
 
-Settings whose name looks like a credential (`secret`, `password`, `token`,
-`credential`, `accessKey`, `privateKey`, `apiKey`) are refused with
-`tenant_kek.credential_in_reference`.
+Settings whose name looks like a credential (it contains `secret`,
+`password`, `credential`, `accessKey`, `privateKey` or `apiKey`, or ends in
+`token` or `pin`) are refused with `tenant_kek.credential_in_reference`; a
+PKCS #11 `tokenLabel` is not one.
 
 #### Properties
 
@@ -5109,6 +5141,7 @@ Settings whose name looks like a credential (`secret`, `password`, `token`,
 | `kind` | `String` | The provider kind, registered with `TomKeyEncryptionKeyKinds` (final). |
 | `id` | `String` | The tenant's name for the key (final). |
 | `settings` | `Map<String, Object?>` | Where the key is, unmodifiable (final). |
+| `credential` | `TomProtectedValue?` | The credential of an HSM key kind, carried only while the key is built (`withCredential`); never in `toJson` (final). |
 
 #### Static Members
 
@@ -5121,6 +5154,7 @@ Settings whose name looks like a credential (`secret`, `password`, `token`,
 | Method | Signature | Description |
 | --- | --- | --- |
 | `toJson` | `Map<String, Object?> toJson()` | As stored. |
+| `withCredential` | `TomTenantKekReference withCredential(TomProtectedValue credential)` | This reference carrying `credential` for the build of its key. |
 
 ### TomTenantKekRecord
 
@@ -5129,7 +5163,7 @@ What a tenant's key-encryption key holds (immutable).
 #### Constructors
 
 ```dart
-const TomTenantKekRecord({required TomTenantKekReference reference, required String dataKeyId, required List<int> wrappedDataKey, required DateTime createdAt, DateTime? rewrappedAt})
+const TomTenantKekRecord({required TomTenantKekReference reference, required String dataKeyId, required List<int> wrappedDataKey, required DateTime createdAt, DateTime? rewrappedAt, TomTenantKekReference? standsInFor, DateTime? temporarySince, DateTime? ownKeyTriedAt, DateTime? ownKeyAnsweringSince})
 ```
 
 #### Properties
@@ -5141,6 +5175,17 @@ const TomTenantKekRecord({required TomTenantKekReference reference, required Str
 | `wrappedDataKey` | `List<int>` | The data key, wrapped by the key-encryption key (final). |
 | `createdAt` | `DateTime` | When the tenant's keys were first wrapped (final). |
 | `rewrappedAt` | `DateTime?` | When the data key was last re-wrapped (final). |
+| `standsInFor` | `TomTenantKekReference?` | While the emergency key wraps the data key (`reference` of kind `TomTenantKeyEncryption.temporaryKind`): the own key it stands in for (final). |
+| `temporarySince` | `DateTime?` | Since when the emergency key stands in (final). |
+| `ownKeyTriedAt` | `DateTime?` | When the own key was last tried meanwhile (final). |
+| `ownKeyAnsweringSince` | `DateTime?` | Since when the own key has answered without interruption meanwhile; `null` after a failed try (final). |
+| `isTemporary` | `bool` | Whether the emergency key wraps the data key (getter). |
+
+#### Methods
+
+| Method | Signature | Description |
+| --- | --- | --- |
+| `tried` | `TomTenantKekRecord tried(DateTime triedAt, DateTime? answeringSince)` | This record with the own key's last try at `triedAt`, answering since `answeringSince` (`null`: it failed). |
 
 ### TomTenantKekStore
 
@@ -5168,7 +5213,7 @@ table (`@TomTenantTable`, `@TomPrimaryReads`).
 #### Constructors
 
 ```dart
-TomTenantKekRow({int id = -1, String tenantId = '', String reference = '', String dataKeyId = '', String wrappedDataKey = '', DateTime? createdAt, DateTime? rewrappedAt})
+TomTenantKekRow({int id = -1, String tenantId = '', String reference = '', String dataKeyId = '', String wrappedDataKey = '', DateTime? createdAt, DateTime? rewrappedAt, String? standsInFor, DateTime? temporarySince, DateTime? ownKeyTriedAt, DateTime? ownKeyAnsweringSince})
 ```
 
 #### Properties
@@ -5182,6 +5227,10 @@ TomTenantKekRow({int id = -1, String tenantId = '', String reference = '', Strin
 | `wrappedDataKey` | `String` | The wrapped data key, base64. |
 | `createdAt` | `DateTime?` | When the tenant's keys were first wrapped. |
 | `rewrappedAt` | `DateTime?` | When the data key was last re-wrapped. |
+| `standsInFor` | `String?` | While the emergency key stands in: the own key's reference, JSON. |
+| `temporarySince` | `DateTime?` | Since when the emergency key stands in. |
+| `ownKeyTriedAt` | `DateTime?` | When the own key was last tried meanwhile. |
+| `ownKeyAnsweringSince` | `DateTime?` | Since when the own key has answered without interruption meanwhile. |
 
 #### Static Members
 
@@ -5255,7 +5304,7 @@ What `TomTenantKeyEncryption.check` answers (immutable).
 #### Constructors
 
 ```dart
-const TomTenantKekCheck({required String tenant, required TomTenantKekStatus status, TomTenantKekReference? reference, String? reason})
+const TomTenantKekCheck({required String tenant, required TomTenantKekStatus status, TomTenantKekReference? reference, String? reason, TomTenantKekReference? standsInFor, DateTime? temporarySince})
 ```
 
 #### Properties
@@ -5266,7 +5315,18 @@ const TomTenantKekCheck({required String tenant, required TomTenantKekStatus sta
 | `status` | `TomTenantKekStatus` | What was found (final). |
 | `reference` | `TomTenantKekReference?` | The key's reference, when the tenant holds one (final). |
 | `reason` | `String?` | Why it is not available (final). |
+| `standsInFor` | `TomTenantKekReference?` | While the emergency key stands in: the tenant's own key (final). |
+| `temporarySince` | `DateTime?` | Since when the emergency key stands in (final). |
+| `isTemporary` | `bool` | Whether the emergency key stands in (getter). |
 | `ok` | `bool` | Whether the tenant's keys can be used (getter). |
+
+### TomTenantKekReturn
+
+What `TomTenantKeyEncryption.tryReturn` did (enum): `notTemporary` (no
+emergency key stands in), `ownKeyFailing` (the own key failed; the stability
+period starts again at its next answer), `waiting` (it answers, not yet for the
+stability period), `returned` (the data key is wrapped by it again and the
+emergency key deleted).
 
 ### TomTenantKeyEncryption
 
@@ -5281,7 +5341,7 @@ keys are refused and the listeners are told.
 #### Constructors
 
 ```dart
-TomTenantKeyEncryption({required TomTenantKekStore store, Duration cacheTime = const Duration(minutes: 15), Duration renewBefore = const Duration(minutes: 2), Duration renewalInterval = const Duration(seconds: 30), Future<TomKeyEncryptionKey> Function(TomTenantKekReference reference)? keyFor, DateTime Function()? clock})
+TomTenantKeyEncryption({required TomTenantKekStore store, TomTenantKekMaterialStore? materials, Duration cacheTime = const Duration(minutes: 15), Duration renewBefore = const Duration(minutes: 2), Duration renewalInterval = const Duration(seconds: 30), Future<TomKeyEncryptionKey> Function(TomTenantKekReference reference)? keyFor, DateTime Function()? clock})
 ```
 
 #### Properties
@@ -5289,6 +5349,7 @@ TomTenantKeyEncryption({required TomTenantKekStore store, Duration cacheTime = c
 | Property | Type | Description |
 | --- | --- | --- |
 | `store` | `TomTenantKekStore` | Where the records are (final). |
+| `materials` | `TomTenantKekMaterialStore?` | Where credentials and emergency keys are kept, or `null`: neither can be used (final). |
 | `cacheTime` | `Duration` | How long an unwrapped data key is used (final). |
 | `renewBefore` | `Duration` | How much of `cacheTime` may be left when a background renewal starts (final). |
 | `renewalInterval` | `Duration` | How often `startRenewal` runs `renewDue` (final). |
@@ -5302,6 +5363,8 @@ TomTenantKeyEncryption({required TomTenantKekStore store, Duration cacheTime = c
 | `reset` | `static void reset()` | Stops its renewal and forgets it. Test support. |
 | `sealedPrefix` | `static const String sealedPrefix = 'tkek:v1:'` | The prefix of a sealed value. |
 | `rewrapJobName` | `static const String rewrapJobName = 'authentication.tenant_kek_rewrap'` | The re-wrap job's default name. |
+| `returnJobName` | `static const String returnJobName = 'authentication.tenant_kek_return'` | The default name of the job returning from emergency keys. |
+| `temporaryKind` | `static const String temporaryKind = 'tom-temporary'` | The kind of the reference naming the emergency key; no package registers it. |
 | `isSealed` | `static bool isSealed(String value)` | Whether `value` was sealed under a tenant's data key. |
 | `classify` | `static TomTenantKekStatus classify(Object error)` | `unreachable` for a network failure or a status of 500 or more in the error's chain, else `revoked`. |
 
@@ -5311,17 +5374,133 @@ TomTenantKeyEncryption({required TomTenantKekStore store, Duration cacheTime = c
 | --- | --- | --- |
 | `onUnavailable` | `void Function() onUnavailable(void Function(TomTenantKekUnavailable report) listener)` | Calls `listener` for every key found revoked or unreachable; answers its removal. |
 | `isEnabled` | `Future<bool> isEnabled(String tenant)` | Whether the tenant holds a key-encryption key. |
-| `enable` | `Future<void> enable(String tenant, TomTenantKekReference reference)` | A new data key, wrapped by the key and unwrapped again to prove it; recorded. |
-| `disable` | `Future<void> disable(String tenant)` | Removes the record. |
+| `enable` | `Future<void> enable(String tenant, TomTenantKekReference reference, {TomProtectedValue? credential, String? setBy})` | A new data key, wrapped by the key and unwrapped again to prove it; recorded. `credential` (a kind that takes one) is kept in `materials` once the data key is wrapped; `tenant_kek.credential_not_accepted`, `.no_material_store`. |
+| `disable` | `Future<void> disable(String tenant)` | Removes the record and the tenant's key material. |
 | `seal` | `Future<String> seal(String tenant, String keyId, String plaintext)` | AES-256-GCM under the tenant's data key, the tenant, data key and `keyId` bound. |
 | `open` | `Future<String> open(String tenant, String keyId, String sealed)` | The plaintext, with the cached data key or one unwrapped now; `tenant_kek.revoked` / `.unreachable` (reported), `.unreadable`, `.not_enabled`. |
 | `check` | `Future<TomTenantKekCheck> check(String tenant)` | Asks the key service now. |
-| `rewrap` | `Future<void> rewrap(String tenant, {TomTenantKekReference? to})` | Wraps the data key again by the same key (its current version) or by `to`. |
+| `rewrap` | `Future<void> rewrap(String tenant, {TomTenantKekReference? to, TomProtectedValue? credential, String? setBy})` | Wraps the data key again by the same key (its current version) or by `to` (with `credential` for an HSM key); while the emergency key stands in, by `to` or the own key, and the emergency key is deleted. A credential kept before is deleted when the new key takes none. |
+| `setTemporaryKey` | `Future<String> setTemporaryKey(String tenant, {TomProtectedValue? key, String? setBy})` | Lets an emergency key (`key`, 32 bytes, or one generated) stand in: kept in `materials`, wrapping a new data key (the same one when it replaces an emergency key); answers its fingerprint. `tenant_kek.not_enabled`, `.own_key_available`, `.no_material_store`. |
+| `tryReturn` | `Future<TomTenantKekReturn> tryReturn(String tenant, {required Duration stability})` | Tries the own key while an emergency key stands in, records the try, and goes back to it once it has answered for `stability`. |
+| `returnJob` | `TomJobDefinition returnJob({required TomSchedule schedule, required Duration Function(String tenant) stabilityFor, Future<void> Function(String tenant)? onReturned, String name = returnJobName, Duration timeout = const Duration(minutes: 10)})` | A job planned once per tenant running `tryReturn`; `onReturned` for each tenant that went back. |
 | `rewrapJob` | `TomJobDefinition rewrapJob({required TomSchedule schedule, String name = rewrapJobName, Duration timeout = const Duration(minutes: 10)})` | A job planned once per tenant that re-wraps the tenant in context. |
 | `renewDue` | `Future<void> renewDue()` | Unwraps again the cached data key of every tenant in use whose time ends within `renewBefore`; a failure keeps the key until its time ends and is reported. |
 | `startRenewal` | `void startRenewal()` | Runs `renewDue` every `renewalInterval`. |
 | `stopRenewal` | `void stopRenewal()` | Stops it. |
 | `forget` | `void forget([String? tenant])` | Forgets the cached data key of `tenant`, or of every tenant. |
+
+### TomTenantKekMaterialKind
+
+What a tenant's key material is (enum), in
+`authentication/tenant_kek_material.dart`: `temporaryKey` (the emergency key),
+`hsmCredential` (an HSM's credential).
+
+| Member | Signature | Description |
+| --- | --- | --- |
+| `wireName` | `final String wireName` | The value stored in the `kind` column. |
+| `parse` | `static TomTenantKekMaterialKind parse(String wireName)` | The kind stored as `wireName`. |
+
+### TomTenantKekMaterial
+
+One piece of a tenant's key material, in memory only (immutable); `toString`
+shows the mask.
+
+#### Constructors
+
+```dart
+const TomTenantKekMaterial({required TomTenantKekMaterialKind kind, required TomProtectedValue value, required DateTime setAt, String? setBy})
+```
+
+#### Properties
+
+| Property | Type | Description |
+| --- | --- | --- |
+| `kind` | `TomTenantKekMaterialKind` | What it is (final). |
+| `value` | `TomProtectedValue` | The secret; the reader disposes it (final). |
+| `fingerprint` | `String` | The SHA-256 of `value`, hex (getter). |
+| `setBy` | `String?` | Who set it (final). |
+| `setAt` | `DateTime` | When (final). |
+
+### TomTenantKekMaterialStore
+
+Where a tenant's key material is kept, at most one of each kind (abstract
+interface class).
+
+| Method | Signature | Description |
+| --- | --- | --- |
+| `read` | `Future<TomTenantKekMaterial?> read(String tenant, TomTenantKekMaterialKind kind)` | The tenant's material of `kind`, or `null`. |
+| `write` | `Future<void> write(String tenant, TomTenantKekMaterialKind kind, TomProtectedValue value, {String? setBy})` | Sets it, replacing the one before; `value` stays the caller's. |
+| `remove` | `Future<void> remove(String tenant, TomTenantKekMaterialKind kind)` | Deletes it. |
+
+### TomMemoryTenantKekMaterialStore
+
+`TomTenantKekMaterialStore` in memory, for one process and tests; removed values
+are wiped.
+
+- **Implements:** `TomTenantKekMaterialStore`
+
+### TomTenantKekMaterialRow
+
+A tenant's key material as stored: a row of `tom_tenant_key_material`, a tenant
+table (`@TomTenantTable`, `@TomPrimaryReads`), its `material` an `@TomEncrypted`
+column.
+
+#### Constructors
+
+```dart
+TomTenantKekMaterialRow({int id = -1, String tenantId = '', String kind = '', String material = '', String fingerprint = '', String? setBy, DateTime? setAt})
+```
+
+#### Properties
+
+| Property | Type | Description |
+| --- | --- | --- |
+| `id` | `int` | Surrogate primary key. |
+| `tenantId` | `String` | The tenant. |
+| `kind` | `String` | `TomTenantKekMaterialKind.wireName`. |
+| `material` | `String` | The material, base64, encrypted by the field keyring. |
+| `fingerprint` | `String` | Its SHA-256, hex. |
+| `setBy` | `String?` | Who set it. |
+| `setAt` | `DateTime?` | When. |
+
+#### Static Members
+
+| Member | Signature | Description |
+| --- | --- | --- |
+| `createTableSql` | `static const String createTableSql` | The table's DDL; the reference migration `[7]-create_tom_tenant_key_material.sql` reproduces it. |
+
+### TomTenantKekMaterialRowRepository
+
+The repository for `TomTenantKekMaterialRow`.
+
+- **Extends:** `TomSqlDatasourceRepository<TomTenantKekMaterialRow, int>`
+
+### TomSqlTenantKekMaterialStore
+
+`TomTenantKekMaterialStore` over `tom_tenant_key_material`, read and written in
+each tenant's own place.
+
+- **Implements:** `TomTenantKekMaterialStore`
+
+#### Constructors
+
+```dart
+TomSqlTenantKekMaterialStore([TomTenantKekMaterialRowRepository? repository])
+```
+
+#### Properties
+
+| Property | Type | Description |
+| --- | --- | --- |
+| `repository` | `TomTenantKekMaterialRowRepository` | The repository (final). |
+
+#### Methods
+
+| Method | Signature | Description |
+| --- | --- | --- |
+| `read` | `Future<TomTenantKekMaterial?> read(String tenant, TomTenantKekMaterialKind kind)` | *(override)* Reads and decrypts the tenant's row. |
+| `write` | `Future<void> write(String tenant, TomTenantKekMaterialKind kind, TomProtectedValue value, {String? setBy})` | *(override)* Saves it encrypted. |
+| `remove` | `Future<void> remove(String tenant, TomTenantKekMaterialKind kind)` | *(override)* Deletes it. |
 
 ### TomCompromisedKeys
 

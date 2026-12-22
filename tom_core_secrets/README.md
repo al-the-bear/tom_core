@@ -1,6 +1,6 @@
 # tom_core_secrets
 
-Published on pub.dev as [`tom_core_secrets` 1.1.0](https://pub.dev/packages/tom_core_secrets).
+Published on pub.dev as [`tom_core_secrets` 1.2.0](https://pub.dev/packages/tom_core_secrets).
 
 > **Attribution.** The Tom Framework is developed by Peter Nicolai Alexis Kyaw.
 > These packages are BSD-3-Clause licensed and published on pub.dev.
@@ -54,7 +54,7 @@ Secrets, in `tom_core_extensions`) and the Tom Secrets Manager's
 
 ```yaml
 dependencies:
-  tom_core_secrets: ^1.1.0
+  tom_core_secrets: ^1.2.0
 ```
 
 ```dart

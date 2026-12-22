@@ -138,10 +138,11 @@ class TomDirectoryBlobStore extends TomBlobStore {
       try {
         await lock.create(exclusive: true);
         break;
-      } on FileSystemException {
-        // Only an existing lock is waited for; a lock that cannot be created
-        // at all — a read-only directory, a full disk — is the write's failure.
-        if (!await lock.exists()) rethrow;
+      } on PathExistsException {
+        // Why the exception's type and not a look at the lock file: only a
+        // lock held at the instant of the create is waited for, and the holder
+        // may release it before any later look. Any other failure — a
+        // read-only directory, a full disk — is the write's, and propagates.
         final modified = await lock.lastModified().then<DateTime?>(
           (m) => m,
           onError: (Object _) => null,

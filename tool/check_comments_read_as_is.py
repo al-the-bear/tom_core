@@ -169,10 +169,10 @@ KNOWN_STEMS = frozenset(
     """
     abc address aes api arg argon arm avc base black code col command container data db
     dec demo ean ec ed element es
-    fade field flex form gcm gsm hs http image iso keepass layer legiondary level list map
+    fade field flex form gcm gsm hs http image iso keepass layer legiondary level libpkcs list map
     march material md mp
     name names oauth operant opt pass pdf person phase pkcs prefix python row rs rsa scope
-    scores sha shade sigusr spacer sqlite step street strongpass subtitle time
+    scores sha shade sigusr softhsm libsofthsm spacer sqlite step street strongpass subtitle time
     total tz ucs utf value west white win woff wrap xmlenc
     """.split()
 )

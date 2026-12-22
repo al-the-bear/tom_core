@@ -1,3 +1,50 @@
+## 1.38.0
+
+### Added
+
+- **A tenant's key material** (`authentication/tenant_kek_material.dart`): the
+  secret material of a tenant's own key arrangement the installation must hold
+  — the emergency temporary key and an HSM's credential —
+  (`TomTenantKekMaterial`, `TomTenantKekMaterialKind`), kept by a
+  `TomTenantKekMaterialStore`: in memory, or in `tom_tenant_key_material`, a
+  tenant table whose `material` is an encrypted column under the field keyring
+  (`TomSqlTenantKekMaterialStore`, reference migration tenant `[7]`), kept by a
+  restore.
+- **An HSM reached with a credential:** `TomTenantKeyEncryption.enable`,
+  `rewrap` and `TomTenantKeys.useTenantKeyEncryption` take `credential` for a
+  key kind registered with `takesCredential` (tom_core_secrets 1.2.0; a KMIP or
+  PKCS #11 HSM, `tom_core_pkcs11`'s `pkcs11`): kept in the tenant's key material
+  once the data key is wrapped, handed to the key's factory only while it is
+  built (`TomTenantKekReference.withCredential`), never in the reference;
+  `tenant_kek.credential_not_accepted`, `tenant_kek.no_material_store`.
+- **The emergency temporary key:** `TomTenantKeyEncryption.setTemporaryKey`
+  and `TomTenantKeys.useTemporaryKey` (`TomTenantEmergencyKey`) let a temporary
+  key stand in while the tenant's own key cannot be used — a new data key, new
+  active keys for every purpose whose key no longer opens, the unreadable ones
+  withdrawn; `tenant_kek.own_key_available`. `tryReturn`
+  (`TomTenantKekReturn`) and `returnJob` go back to the own key once it has
+  answered for a stability period; `check` reports it (`isTemporary`,
+  `standsInFor`, `temporarySince`), and the record keeps the state
+  (`TomTenantKekRecord.standsInFor`, `temporarySince`, `ownKeyTriedAt`,
+  `ownKeyAnsweringSince`, and the same columns of `tom_tenant_key_encryption_key`,
+  added to its reference migration tenant `[6]`).
+
+### Fixed
+
+- **The directory blob store's conditional write under contention:** a writer
+  that lost the race for a key's lock file was told `storage.blob.write_failed`
+  when the holder released the lock between its failed create and its look at
+  the file; it now waits on the lock whenever the create found it held
+  (`PathExistsException`) and is told `storage.precondition_failed` like every
+  other loser, while a directory that takes no lock file at all still fails at
+  once.
+
+### Changed
+
+- A reference setting is refused as a credential when its name contains
+  `secret`, `password`, `credential`, `accessKey`, `privateKey` or `apiKey`, or
+  ends in `token` or `pin`: a PKCS #11 `tokenLabel` is accepted.
+
 ## 1.37.0
 
 ### Added

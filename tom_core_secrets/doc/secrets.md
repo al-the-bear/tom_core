@@ -11,7 +11,7 @@ configuration uses it — sources, precedence, boot order — is
 ## Overview
 
 | Type | Kind | Purpose |
-| ---- | ---- | ------- |
+| --- | --- | --- |
 | `TomSecrets` | abstract final class | The registered providers and the secrets resolved through them: `load`, `resolve`, `current`, `substitute`; `refresh`, `watch` and `startRefresh` for rotation |
 | `TomSecretsProvider` | abstract class | A secret store, registered under the name references use |
 | `TomMapSecretsProvider` | class | A provider answering from a map — tests and local development; writable |
@@ -183,7 +183,7 @@ await store.deleteSecret('prod/old');
 ```
 
 | Member | What it does |
-| ------ | ------------ |
+| --- | --- |
 | `writer` | Who the provider writes as: every secret it writes carries the label `tom-writer` (`TomWritableSecretsProvider.writerLabel`) with it, whatever the labels given say. |
 | `putSecret(path, value, {labels})` | Stores `value` — a `String`, or a `Map<String, String>` of fields, kept as fields where the store has them and as JSON otherwise — as the new current version, creating the secret; its labels are set to `labels` plus the writer's. Answers `TomSecretWritten` (path, version). |
 | `deleteSecret(path)` | Deletes the secret with every version; answers whether there was one. |
@@ -213,9 +213,18 @@ abstract class TomKeyEncryptionKey {
 
 `TomKeyEncryptionKeyKinds.register(kind, factory)` registers a kind, replacing
 an earlier factory of it; `kinds` lists them and `factoryFor(kind)` answers one.
-`tom_core_secrets_providers` registers `aws-kms`, `azure-keyvault` and
-`vault-transit`. Registering `aes` or an empty kind throws
-`secrets.kek.kind_reserved`.
+`tom_core_secrets_providers` registers `aws-kms`, `azure-keyvault`, `gcp-kms`
+and `vault-transit`, `tom_core_pkcs11` registers `pkcs11`. Registering `aes` or
+an empty kind throws `secrets.kek.kind_reserved`.
+
+**A kind that takes a credential.** A key service is reached with the
+installation's workload identity, and no credential is kept. A KMIP or PKCS #11
+HSM that cannot trust one is the exception: its kind is registered with
+`takesCredential: true`, and whoever keeps the credential —
+`tom_core_server`'s tenant key-encryption key keeps an HSM's PIN in the
+tenant's own data source — hands it to the factory, when the key is built,
+under `TomKeyEncryptionKeyKinds.credentialSetting` as a `TomProtectedValue`.
+`takesCredential(kind)` says whether a kind takes one.
 
 ## Error keys
 
@@ -225,7 +234,7 @@ refresh, never in a request. A message names the reference or the path, never a
 secret's value.
 
 | Key | Raised by | When |
-| --- | --------- | ---- |
+| --- | --- | --- |
 | `secrets.reference.malformed` | `TomSecretReference.parse` | A reference without the `secret:` prefix, without a provider or path, or with an empty path or field. |
 | `secrets.reference.unresolved` | `TomSecrets.current`, `TomSecrets.substitute` | A reference that `load` or `resolve` never resolved. |
 | `secrets.provider.unknown` | `load`, `resolve` | No provider is registered under the reference's provider name. |
@@ -262,7 +271,7 @@ own, the configuration and a key kind in five checked steps;
 ## Dependencies
 
 | Dependency | Kind | Imported by | For |
-| ---------- | ---- | ----------- | --- |
+| --- | --- | --- | --- |
 | `dart:async` | dart | `secrets.dart` | `Timer`, for `startRefresh` |
 | `dart:convert` | dart | `secrets.dart` | `jsonDecode` / `jsonEncode`, for a field of a JSON secret |
 | `tom_core_kernel_base` | package | `secrets.dart` | `TomException`, the base of `TomSecretsException`; `tomLog` |

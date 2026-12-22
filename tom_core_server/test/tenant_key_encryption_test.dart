@@ -91,7 +91,13 @@ void main() {
 
   group('TomTenantKekReference', () {
     test('a credential in the settings is refused', () {
-      for (final setting in ['secretAccessKey', 'clientSecret', 'token']) {
+      for (final setting in [
+        'secretAccessKey',
+        'clientSecret',
+        'token',
+        'sessionToken',
+        'userPin',
+      ]) {
         expect(
           () => TomTenantKekReference(
             kind: 'aws-kms',
@@ -108,6 +114,15 @@ void main() {
           settings: {'kmsKeyId': 'alias/acme', 'region': 'eu-central-1'},
         ).settings,
         {'kmsKeyId': 'alias/acme', 'region': 'eu-central-1'},
+      );
+      // A PKCS #11 token's label names where the key is, not a credential.
+      expect(
+        TomTenantKekReference(
+          kind: 'pkcs11',
+          id: 'k',
+          settings: {'tokenLabel': 'acme', 'keyLabel': 'kek'},
+        ).settings,
+        {'tokenLabel': 'acme', 'keyLabel': 'kek'},
       );
     });
 

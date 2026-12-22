@@ -437,6 +437,22 @@ class TomTenantKeyMaterial {
   }
 }
 
+/// What [TomTenantKeys.useTemporaryKey] did: the emergency key's
+/// fingerprint and the keys made under it.
+class TomTenantEmergencyKey {
+  /// The result.
+  const TomTenantEmergencyKey({
+    required this.fingerprint,
+    required this.newKeys,
+  });
+
+  /// The SHA-256 of the emergency key, in hex.
+  final String fingerprint;
+
+  /// The new active keys, one per purpose whose key could no longer be read.
+  final List<TomTenantKeyInfo> newKeys;
+}
+
 /// A tenant's own keys: generated, imported, rotated and checked, kept in the
 /// tenant's own data source ([TomTenantSigningKey]) with the private half
 /// encrypted under the field keyring, and refused once the platform lists
@@ -691,13 +707,25 @@ class TomTenantKeys {
   /// reaches it — and every private key of the tenant is sealed under it, in
   /// one transaction. From then on the keys are used only while the tenant's
   /// key unwraps.
-  Future<void> useTenantKeyEncryption(TomTenantKekReference reference) async {
+  ///
+  /// [credential] is the credential of an HSM key kind that takes one
+  /// (`TomTenantKeyEncryption.enable`).
+  Future<void> useTenantKeyEncryption(
+    TomTenantKekReference reference, {
+    TomProtectedValue? credential,
+    String? setBy,
+  }) async {
     final encryption = _requireEncryption();
     await TomTransactionManager.runInTransaction((_) async {
       final plain = [
         for (final row in await _allRows()) (row, await _material(row)),
       ];
-      await encryption.enable(_tenant, reference);
+      await encryption.enable(
+        _tenant,
+        reference,
+        credential: credential,
+        setBy: setBy,
+      );
       for (final (row, material) in plain) {
         row.privateKeyJson = await encryption.seal(
           _tenant,
@@ -707,6 +735,77 @@ class TomTenantKeys {
         await repository.save(row);
       }
     });
+  }
+
+  /// Lets the emergency temporary key stand in while the tenant's own key
+  /// cannot be used (`TomTenantKeyEncryption.setTemporaryKey`): [key], or one
+  /// generated. The keys sealed under the own key can no longer be read, so
+  /// every purpose whose active key does not open gets a new active key of
+  /// the same algorithm, sealed under the temporary key and published at
+  /// once; the unreadable keys of that purpose are withdrawn (no overlap: they
+  /// can sign nothing). Set again while one stands in, the new key replaces
+  /// the old and the keys stay. The caller ends the tenant's sessions and
+  /// tells its partners of the new keys.
+  Future<TomTenantEmergencyKey> useTemporaryKey({
+    TomProtectedValue? key,
+    String? setBy,
+  }) async {
+    final encryption = _requireEncryption();
+    final fingerprint = await encryption.setTemporaryKey(
+      _tenant,
+      key: key,
+      setBy: setBy,
+    );
+    final replaced = await TomTransactionManager.runInTransaction((_) async {
+      final fresh = <TomTenantKeyInfo>[];
+      for (final purpose in TomTenantKeyPurpose.values) {
+        final unreadable = [
+          for (final row in await _rows(purpose))
+            if (!await _opens(row)) row,
+        ];
+        final active = unreadable.where(
+          (row) => row.state == TomTenantKeyState.active.name,
+        );
+        final algorithm = active.isEmpty
+            ? null
+            : TomJwtAlgorithm.parse(active.first.algorithm);
+        final now = tomNow();
+        for (final row in unreadable) {
+          if (row.state == TomTenantKeyState.next.name) {
+            await repository.deleteByQuerySentence('DELETE BY id = :id', {
+              'id': row.id,
+            });
+            continue;
+          }
+          row
+            ..state = TomTenantKeyState.retired.name
+            ..notAfter = now;
+          await repository.save(row);
+        }
+        if (algorithm != null) {
+          fresh.add(
+            TomTenantKeyInfo._of(
+              await _store(
+                TomTenantKeyMaterial.generate(algorithm),
+                purpose,
+                TomTenantKeyState.active,
+              ),
+            ),
+          );
+        }
+      }
+      return fresh;
+    });
+    return TomTenantEmergencyKey(fingerprint: fingerprint, newKeys: replaced);
+  }
+
+  Future<bool> _opens(TomTenantSigningKey row) async {
+    try {
+      await _material(row);
+      return true;
+    } on TomTenantKekException {
+      return false;
+    }
   }
 
   /// Ends the tenant's own key-encryption key: every private key is opened

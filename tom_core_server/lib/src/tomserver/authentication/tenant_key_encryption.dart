@@ -11,6 +11,9 @@
 /// | `tenant_kek.revoked` | The tenant's key refuses to unwrap: revoked, disabled or deleted, or access withdrawn. |
 /// | `tenant_kek.unreachable` | The tenant's key service does not answer. |
 /// | `tenant_kek.unreadable` | A sealed value that is not one, or does not open under the tenant's data key. |
+/// | `tenant_kek.credential_not_accepted` | A credential for a key kind that is reached with the workload identity, not registered as taking one. |
+/// | `tenant_kek.no_material_store` | A credential or an emergency key, with no `TomTenantKekMaterialStore` configured. |
+/// | `tenant_kek.own_key_available` | An emergency key while the tenant's own key still answers. |
 library;
 
 import 'dart:async';
@@ -27,8 +30,10 @@ import 'package:tom_core_secrets/tom_core_secrets.dart';
 import '../datasources/read_replicas.dart';
 import '../little_things/server_exception.dart';
 import '../object_persistence/crud_repository.dart';
+import '../object_persistence/field_encryption.dart';
 import '../object_persistence/persistence_annotations.dart';
 import '../tenancy/tenancy.dart';
+import 'tenant_kek_material.dart';
 
 /// A failure of a tenant's key-encryption key; the key says which.
 class TomTenantKekException extends TomServerException {
@@ -57,10 +62,12 @@ class TomTenantKekReference {
     required this.kind,
     required this.id,
     Map<String, Object?> settings = const {},
-  }) : settings = Map.unmodifiable(settings) {
+  }) : settings = Map.unmodifiable(settings),
+       credential = null {
     for (final key in settings.keys) {
       final lower = key.toLowerCase();
-      if (_credentialWords.any(lower.contains)) {
+      if (_credentialWords.any(lower.contains) ||
+          _credentialEndings.any(lower.endsWith)) {
         throw TomTenantKekException(
           'tenant_kek.credential_in_reference',
           "The setting '$key' of a tenant key-encryption key looks like a "
@@ -75,12 +82,16 @@ class TomTenantKekReference {
   static const List<String> _credentialWords = [
     'secret',
     'password',
-    'token',
     'credential',
     'accesskey',
     'privatekey',
     'apikey',
   ];
+
+  // Words that name a credential only at the end of a setting's name:
+  // `accessToken` and `userPin` are credentials, a PKCS #11 `tokenLabel` or
+  // `pinPolicy` is not.
+  static const List<String> _credentialEndings = ['token', 'pin'];
 
   /// The provider kind.
   final String kind;
@@ -90,6 +101,22 @@ class TomTenantKekReference {
 
   /// Where the key is.
   final Map<String, Object?> settings;
+
+  /// The credential of an HSM that cannot trust the workload identity, handed
+  /// to the key's factory when it is built ([withCredential]): never stored
+  /// with the reference, never in [toJson].
+  final TomProtectedValue? credential;
+
+  TomTenantKekReference._withCredential(
+    TomTenantKekReference of,
+    this.credential,
+  ) : kind = of.kind,
+      id = of.id,
+      settings = of.settings;
+
+  /// This reference carrying [credential] for the build of its key.
+  TomTenantKekReference withCredential(TomProtectedValue credential) =>
+      TomTenantKekReference._withCredential(this, credential);
 
   /// As stored.
   Map<String, Object?> toJson() => {
@@ -119,6 +146,10 @@ class TomTenantKekRecord {
     required this.wrappedDataKey,
     required this.createdAt,
     this.rewrappedAt,
+    this.standsInFor,
+    this.temporarySince,
+    this.ownKeyTriedAt,
+    this.ownKeyAnsweringSince,
   });
 
   /// Where the key-encryption key is.
@@ -135,6 +166,40 @@ class TomTenantKekRecord {
 
   /// When the data key was last re-wrapped, or `null`.
   final DateTime? rewrappedAt;
+
+  /// While the emergency temporary key wraps the data key ([reference] then
+  /// of kind [TomTenantKeyEncryption.temporaryKind]): the tenant's own key it
+  /// stands in for; `null` otherwise.
+  final TomTenantKekReference? standsInFor;
+
+  /// Since when the emergency key stands in.
+  final DateTime? temporarySince;
+
+  /// When the tenant's own key was last tried while the emergency key stands
+  /// in.
+  final DateTime? ownKeyTriedAt;
+
+  /// Since when the tenant's own key has answered without interruption while
+  /// the emergency key stands in; `null` after a failed try.
+  final DateTime? ownKeyAnsweringSince;
+
+  /// Whether the emergency temporary key wraps the data key.
+  bool get isTemporary => standsInFor != null;
+
+  /// This record with the own key's last try at [triedAt], answering since
+  /// [answeringSince] (`null`: it failed).
+  TomTenantKekRecord tried(DateTime triedAt, DateTime? answeringSince) =>
+      TomTenantKekRecord(
+        reference: reference,
+        dataKeyId: dataKeyId,
+        wrappedDataKey: wrappedDataKey,
+        createdAt: createdAt,
+        rewrappedAt: rewrappedAt,
+        standsInFor: standsInFor,
+        temporarySince: temporarySince,
+        ownKeyTriedAt: triedAt,
+        ownKeyAnsweringSince: answeringSince,
+      );
 }
 
 /// Where the tenants' key-encryption-key records are kept.
@@ -205,6 +270,22 @@ class TomTenantKekRow {
   @TomDbColumn(columnName: 'rewrapped_at')
   DateTime? rewrappedAt;
 
+  /// While the emergency key stands in: the own key's reference, JSON.
+  @TomDbColumn(columnName: 'stands_in_for')
+  String? standsInFor;
+
+  /// Since when the emergency key stands in.
+  @TomDbColumn(columnName: 'temporary_since')
+  DateTime? temporarySince;
+
+  /// When the own key was last tried meanwhile.
+  @TomDbColumn(columnName: 'own_key_tried_at')
+  DateTime? ownKeyTriedAt;
+
+  /// Since when the own key has answered without interruption meanwhile.
+  @TomDbColumn(columnName: 'own_key_answering_since')
+  DateTime? ownKeyAnsweringSince;
+
   /// Creates a row; every field defaults for the repository.
   TomTenantKekRow({
     this.id = -1,
@@ -214,6 +295,10 @@ class TomTenantKekRow {
     this.wrappedDataKey = '',
     this.createdAt,
     this.rewrappedAt,
+    this.standsInFor,
+    this.temporarySince,
+    this.ownKeyTriedAt,
+    this.ownKeyAnsweringSince,
   });
 
   /// The table's DDL; the reference migration
@@ -228,6 +313,10 @@ CREATE TABLE IF NOT EXISTS tom_tenant_key_encryption_key (
   wrapped_data_key TEXT NOT NULL,
   created_at DATETIME(6) NULL,
   rewrapped_at DATETIME(6) NULL,
+  stands_in_for TEXT NULL,
+  temporary_since DATETIME(6) NULL,
+  own_key_tried_at DATETIME(6) NULL,
+  own_key_answering_since DATETIME(6) NULL,
   PRIMARY KEY (id),
   UNIQUE KEY uq_tom_tenant_key_encryption_key (tenant_id)
 );''';
@@ -268,6 +357,14 @@ class TomSqlTenantKekStore implements TomTenantKekStore {
       wrappedDataKey: base64.decode(row.wrappedDataKey),
       createdAt: row.createdAt ?? DateTime.utc(2026),
       rewrappedAt: row.rewrappedAt,
+      standsInFor: row.standsInFor == null
+          ? null
+          : TomTenantKekReference.fromJson(
+              (jsonDecode(row.standsInFor!) as Map).cast<String, Object?>(),
+            ),
+      temporarySince: row.temporarySince,
+      ownKeyTriedAt: row.ownKeyTriedAt,
+      ownKeyAnsweringSince: row.ownKeyAnsweringSince,
     );
   });
 
@@ -280,7 +377,13 @@ class TomSqlTenantKekStore implements TomTenantKekStore {
           ..dataKeyId = record.dataKeyId
           ..wrappedDataKey = base64.encode(record.wrappedDataKey)
           ..createdAt = record.createdAt
-          ..rewrappedAt = record.rewrappedAt;
+          ..rewrappedAt = record.rewrappedAt
+          ..standsInFor = record.standsInFor == null
+              ? null
+              : jsonEncode(record.standsInFor!.toJson())
+          ..temporarySince = record.temporarySince
+          ..ownKeyTriedAt = record.ownKeyTriedAt
+          ..ownKeyAnsweringSince = record.ownKeyAnsweringSince;
         await repository.save(row);
       });
 
@@ -352,6 +455,8 @@ class TomTenantKekCheck {
     required this.status,
     this.reference,
     this.reason,
+    this.standsInFor,
+    this.temporarySince,
   });
 
   /// The tenant.
@@ -366,10 +471,36 @@ class TomTenantKekCheck {
   /// Why it is not available, when it is not.
   final String? reason;
 
+  /// While the emergency temporary key stands in: the tenant's own key.
+  final TomTenantKekReference? standsInFor;
+
+  /// Since when the emergency temporary key stands in.
+  final DateTime? temporarySince;
+
+  /// Whether the emergency temporary key stands in for the tenant's own key.
+  bool get isTemporary => standsInFor != null;
+
   /// Whether the tenant's keys can be used.
   bool get ok =>
       status == TomTenantKekStatus.available ||
       status == TomTenantKekStatus.notEnabled;
+}
+
+/// What [TomTenantKeyEncryption.tryReturn] did.
+enum TomTenantKekReturn {
+  /// No emergency key stands in for the tenant.
+  notTemporary,
+
+  /// The tenant's own key failed when tried; the stability period starts
+  /// again at its next answer.
+  ownKeyFailing,
+
+  /// The tenant's own key answers, not yet for the stability period.
+  waiting,
+
+  /// The tenant's own key answered for the stability period: the data key is
+  /// wrapped by it again and the emergency key is deleted.
+  returned,
 }
 
 class _CachedDataKey {
@@ -407,10 +538,28 @@ class _CachedDataKey {
 /// **A key cannot be lost, only revoked:** the wrapped data key is stored,
 /// and the tenant's key service holds the key; when the tenant grants access
 /// again, the keys open again.
+///
+/// **A credential.** A key of a kind registered as taking a credential
+/// (`TomKeyEncryptionKeyKinds.register(..., takesCredential: true)`: a KMIP
+/// or PKCS #11 HSM that cannot trust a workload identity) is reached with a
+/// credential the tenant grants, kept in [materials] — the tenant's own data
+/// source, encrypted by the installation's field keyring — and handed to the
+/// key's factory only when it is built. Any other kind refuses one.
+///
+/// **The emergency temporary key.** While the tenant's own key cannot be
+/// used, [setTemporaryKey] lets a temporary key — given, or generated —
+/// stand in: kept in [materials] as well, it wraps a new data key of the
+/// tenant (whose keys sealed under the old one stay unreadable until the own
+/// key answers; the caller makes new keys, `TomTenantKeys.useTemporaryKey`).
+/// [tryReturn] tries the own key on every call and goes back to it once it
+/// has answered for a stability period without interruption: the data key is
+/// re-wrapped by it and the temporary key deleted. A [rewrap] to a key of
+/// the tenant's own ends the temporary key at once.
 class TomTenantKeyEncryption {
   /// The tenants' key-encryption keys, recorded in [store].
   TomTenantKeyEncryption({
     required this.store,
+    this.materials,
     this.cacheTime = const Duration(minutes: 15),
     this.renewBefore = const Duration(minutes: 2),
     this.renewalInterval = const Duration(seconds: 30),
@@ -443,8 +592,19 @@ class TomTenantKeyEncryption {
   /// The default name of the re-wrap job.
   static const String rewrapJobName = 'authentication.tenant_kek_rewrap';
 
+  /// The default name of the job returning from emergency keys.
+  static const String returnJobName = 'authentication.tenant_kek_return';
+
+  /// The kind of the reference that names the emergency temporary key; no
+  /// provider package registers it.
+  static const String temporaryKind = 'tom-temporary';
+
   /// Where the records are.
   final TomTenantKekStore store;
+
+  /// Where credentials and emergency keys are kept, or `null`: neither can be
+  /// used (`tenant_kek.no_material_store`).
+  final TomTenantKekMaterialStore? materials;
 
   /// How long an unwrapped data key is used before it is unwrapped again.
   final Duration cacheTime;
@@ -485,10 +645,20 @@ class TomTenantKeyEncryption {
   /// wrapped by it — which proves the installation can reach it — and
   /// unwrapped again to prove it can open it. The caller re-seals the
   /// tenant's keys (`TomTenantKeys.useTenantKeyEncryption`).
-  Future<void> enable(String tenant, TomTenantKekReference reference) async {
+  ///
+  /// [credential] is the credential of an HSM key kind that takes one; it is
+  /// kept in [materials] (and the caller disposes its copy). Throws
+  /// `tenant_kek.credential_not_accepted` for any other kind.
+  Future<void> enable(
+    String tenant,
+    TomTenantKekReference reference, {
+    TomProtectedValue? credential,
+    String? setBy,
+  }) async {
+    _acceptCredential(reference, credential);
     final dataKeyId = _hex(16);
     final dataKey = _bytes(32);
-    final kek = await _build(reference);
+    final kek = await _buildNew(tenant, reference, credential);
     final wrapped = await _guard(
       tenant,
       () => kek.wrap(dataKey, keyId: _binding(tenant, dataKeyId)),
@@ -508,6 +678,7 @@ class TomTenantKeyEncryption {
         createdAt: tomNow(),
       ),
     );
+    await _keepCredential(tenant, reference, credential, setBy);
     _cache[tenant] = _CachedDataKey(
       dataKeyId,
       dataKey,
@@ -521,6 +692,12 @@ class TomTenantKeyEncryption {
   Future<void> disable(String tenant) async {
     await store.remove(tenant);
     _cache.remove(tenant);
+    final kept = materials;
+    if (kept != null) {
+      for (final kind in TomTenantKekMaterialKind.values) {
+        await kept.remove(tenant, kind);
+      }
+    }
   }
 
   /// [plaintext] sealed under [tenant]'s data key for [keyId]: AES-256-GCM,
@@ -596,6 +773,8 @@ class TomTenantKeyEncryption {
         tenant: tenant,
         status: TomTenantKekStatus.available,
         reference: record.reference,
+        standsInFor: record.standsInFor,
+        temporarySince: record.temporarySince,
       );
     } on TomTenantKekException catch (error) {
       return TomTenantKekCheck(
@@ -604,6 +783,8 @@ class TomTenantKeyEncryption {
             ? TomTenantKekStatus.unreachable
             : TomTenantKekStatus.revoked,
         reference: record.reference,
+        standsInFor: record.standsInFor,
+        temporarySince: record.temporarySince,
         // What the key service answered, as the report carries it.
         reason: '${error.rootException ?? error.key}',
       );
@@ -612,9 +793,20 @@ class TomTenantKeyEncryption {
 
   /// Re-wraps [tenant]'s data key: unwrapped by its key-encryption key and
   /// wrapped again — by the same key, which takes its current version after
-  /// the tenant rotated it, or by [to], the key the tenant moves to. The
-  /// tenant's sealed keys stay as they are: only the wrapping changes.
-  Future<void> rewrap(String tenant, {TomTenantKekReference? to}) async {
+  /// the tenant rotated it, or by [to], the key the tenant moves to (with
+  /// [credential] when [to] is an HSM key that takes one; a credential kept
+  /// for the key before is deleted when [to] takes none). The tenant's sealed
+  /// keys stay as they are: only the wrapping changes.
+  ///
+  /// While the emergency temporary key stands in, the data key is re-wrapped
+  /// by [to], or else by the own key it stands in for, and the temporary key
+  /// is deleted: the tenant is back on a key of its own.
+  Future<void> rewrap(
+    String tenant, {
+    TomTenantKekReference? to,
+    TomProtectedValue? credential,
+    String? setBy,
+  }) async {
     final record = await store.read(tenant);
     if (record == null) {
       throw TomTenantKekException(
@@ -623,9 +815,10 @@ class TomTenantKeyEncryption {
         parameters: {'tenant': tenant},
       );
     }
+    final reference = to ?? record.standsInFor ?? record.reference;
+    _acceptCredential(reference, credential);
     final dataKey = await _unwrap(tenant, record, report: true);
-    final reference = to ?? record.reference;
-    final kek = await _build(reference);
+    final kek = await _buildNew(tenant, reference, credential);
     final wrapped = await _guard(
       tenant,
       () => kek.wrap(dataKey, keyId: _binding(tenant, record.dataKeyId)),
@@ -641,7 +834,162 @@ class TomTenantKeyEncryption {
         rewrappedAt: tomNow(),
       ),
     );
+    if (record.isTemporary) {
+      await materials?.remove(tenant, TomTenantKekMaterialKind.temporaryKey);
+    }
+    // The credential of the key before served the unwrap; the new one (or
+    // none) is kept only once the data key is wrapped by its key.
+    if (credential != null) {
+      await _keepCredential(tenant, reference, credential, setBy);
+    } else if (!TomKeyEncryptionKeyKinds.takesCredential(reference.kind)) {
+      await materials?.remove(tenant, TomTenantKekMaterialKind.hsmCredential);
+    }
+    final cached = _cache[tenant];
+    if (cached != null) {
+      cached
+        ..key = dataKey
+        ..expiresAt = _clock().add(cacheTime);
+    }
   }
+
+  /// Lets an emergency temporary key stand in for [tenant]'s own key, which
+  /// cannot be used: [key] (32 bytes), or a key generated here. It is kept in
+  /// [materials] and wraps a new data key of the tenant — the keys sealed
+  /// under the old one stay unreadable, and the caller makes new ones
+  /// (`TomTenantKeys.useTemporaryKey`). Set again while one stands in, the new
+  /// key replaces the old and wraps the same data key. Answers the temporary
+  /// key's fingerprint (SHA-256 hex); [key] stays the caller's.
+  ///
+  /// Throws `tenant_kek.not_enabled` for a tenant without a key of its own,
+  /// `tenant_kek.own_key_available` while the own key still answers, and
+  /// `tenant_kek.no_material_store` without [materials].
+  Future<String> setTemporaryKey(
+    String tenant, {
+    TomProtectedValue? key,
+    String? setBy,
+  }) async {
+    final kept = _requireMaterials();
+    final record = await store.read(tenant);
+    if (record == null) {
+      throw TomTenantKekException(
+        'tenant_kek.not_enabled',
+        "Tenant '$tenant' holds no key of its own for an emergency key to "
+            'stand in for.',
+        parameters: {'tenant': tenant},
+      );
+    }
+    if (key != null && key.length != 32) {
+      throw TomTenantKekException(
+        'tenant_kek.unreadable',
+        'An emergency key has 32 bytes; this has ${key.length}.',
+        parameters: {'tenant': tenant},
+      );
+    }
+    final List<int> dataKey;
+    final String dataKeyId;
+    if (record.isTemporary) {
+      dataKey = await _unwrap(tenant, record, report: false);
+      dataKeyId = record.dataKeyId;
+    } else {
+      if (await _answers(tenant, record.reference)) {
+        throw TomTenantKekException(
+          'tenant_kek.own_key_available',
+          "The key of tenant '$tenant' answers; an emergency key stands in "
+              'only while it cannot be used.',
+          parameters: {'tenant': tenant},
+        );
+      }
+      dataKey = _bytes(32);
+      dataKeyId = _hex(16);
+    }
+    final temporary = key ?? TomProtectedValue.fromBytes(_bytes(32));
+    try {
+      await kept.write(
+        tenant,
+        TomTenantKekMaterialKind.temporaryKey,
+        temporary,
+        setBy: setBy,
+      );
+      final reference = TomTenantKekReference(
+        kind: temporaryKind,
+        id: 'temporary-${temporary.digest.substring(0, 16)}',
+      );
+      final kek = await _build(tenant, reference);
+      final wrapped = await kek.wrap(
+        dataKey,
+        keyId: _binding(tenant, dataKeyId),
+      );
+      final now = tomNow();
+      await store.write(
+        tenant,
+        TomTenantKekRecord(
+          reference: reference,
+          dataKeyId: dataKeyId,
+          wrappedDataKey: wrapped,
+          createdAt: record.createdAt,
+          rewrappedAt: now,
+          standsInFor: record.standsInFor ?? record.reference,
+          temporarySince: record.temporarySince ?? now,
+        ),
+      );
+      _cache[tenant] = _CachedDataKey(
+        dataKeyId,
+        Uint8List.fromList(dataKey),
+        _clock().add(cacheTime),
+        _clock(),
+      );
+      return temporary.digest;
+    } finally {
+      if (key == null) temporary.dispose();
+    }
+  }
+
+  /// While an emergency key stands in for [tenant]: tries the tenant's own
+  /// key (a wrap and an unwrap), records when and since when it has answered
+  /// without interruption, and once it has answered for [stability] goes back
+  /// to it — the data key re-wrapped by it, the emergency key deleted. The
+  /// caller ends the tenant's sessions on [TomTenantKekReturn.returned].
+  Future<TomTenantKekReturn> tryReturn(
+    String tenant, {
+    required Duration stability,
+  }) async {
+    final record = await store.read(tenant);
+    if (record == null || !record.isTemporary) {
+      return TomTenantKekReturn.notTemporary;
+    }
+    final now = _clock();
+    if (!await _answers(tenant, record.standsInFor!)) {
+      await store.write(tenant, record.tried(now, null));
+      return TomTenantKekReturn.ownKeyFailing;
+    }
+    final since = record.ownKeyAnsweringSince ?? now;
+    if (now.difference(since) < stability) {
+      await store.write(tenant, record.tried(now, since));
+      return TomTenantKekReturn.waiting;
+    }
+    await rewrap(tenant);
+    return TomTenantKekReturn.returned;
+  }
+
+  /// A scheduler job running [tryReturn] for every tenant on [schedule] —
+  /// every `keys.tenantKeyCacheMinutes`, say —, with the stability period
+  /// [stabilityFor] answers for the tenant (its own setting). [onReturned]
+  /// is called for each tenant that went back to its own key, to end its
+  /// sessions.
+  TomJobDefinition returnJob({
+    required TomSchedule schedule,
+    required Duration Function(String tenant) stabilityFor,
+    Future<void> Function(String tenant)? onReturned,
+    String name = returnJobName,
+    Duration timeout = const Duration(minutes: 10),
+  }) => TomJobDefinition(
+    name: name,
+    schedule: schedule,
+    body: (_) => _TomTenantKekReturnCommand(this, stabilityFor, onReturned),
+    tenants: schedule.isClockDriven ? const TomJobTenants() : null,
+    timeout: timeout,
+    requestsRecovery: true,
+  );
 
   /// A scheduler job re-wrapping every tenant's data key on [schedule]: it is
   /// planned once per tenant and re-wraps the tenant in context when it holds
@@ -745,7 +1093,7 @@ class TomTenantKeyEncryption {
     required bool report,
     bool renewal = false,
   }) async {
-    final kek = await _build(record.reference);
+    final kek = await _build(tenant, record.reference);
     return Uint8List.fromList(
       await _guard(
         tenant,
@@ -844,8 +1192,117 @@ class TomTenantKeyEncryption {
     return TomTenantKekStatus.revoked;
   }
 
-  Future<TomKeyEncryptionKey> _build(TomTenantKekReference reference) =>
-      _keyFor(reference);
+  /// The key [reference] names for [tenant]: the emergency key from
+  /// [materials]; a key of a kind that takes a credential with the
+  /// credential kept for the tenant; any other through [_keyFor].
+  Future<TomKeyEncryptionKey> _build(
+    String tenant,
+    TomTenantKekReference reference,
+  ) async {
+    if (reference.kind == temporaryKind) {
+      final temporary = await _requireMaterials().read(
+        tenant,
+        TomTenantKekMaterialKind.temporaryKey,
+      );
+      if (temporary == null) {
+        throw TomTenantKekException(
+          'tenant_kek.revoked',
+          "The emergency key of tenant '$tenant' is gone.",
+          parameters: {'tenant': tenant},
+        );
+      }
+      try {
+        return temporary.value.withRevealed<TomKeyEncryptionKey>(
+          (bytes) => TomAesKeyEncryptionKey(reference.id, bytes),
+        );
+      } finally {
+        temporary.value.dispose();
+      }
+    }
+    if (!TomKeyEncryptionKeyKinds.takesCredential(reference.kind)) {
+      return _keyFor(reference);
+    }
+    final credential = await materials?.read(
+      tenant,
+      TomTenantKekMaterialKind.hsmCredential,
+    );
+    if (credential == null) return _keyFor(reference);
+    return _keyFor(reference.withCredential(credential.value));
+  }
+
+  /// The key [reference] names for [tenant], built with [credential] when
+  /// one is given (the credential of a key not yet kept), else as [_build]
+  /// builds it.
+  Future<TomKeyEncryptionKey> _buildNew(
+    String tenant,
+    TomTenantKekReference reference,
+    TomProtectedValue? credential,
+  ) => credential == null
+      ? _build(tenant, reference)
+      : _keyFor(reference.withCredential(credential));
+
+  /// Refuses [credential] for a [reference] of a kind that takes none, and
+  /// any credential without [materials] to keep it in.
+  void _acceptCredential(
+    TomTenantKekReference reference,
+    TomProtectedValue? credential,
+  ) {
+    if (credential == null) return;
+    if (!TomKeyEncryptionKeyKinds.takesCredential(reference.kind)) {
+      throw TomTenantKekException(
+        'tenant_kek.credential_not_accepted',
+        "The key kind '${reference.kind}' is reached with the installation's "
+            'workload identity and takes no credential.',
+        parameters: {'kind': reference.kind},
+      );
+    }
+    _requireMaterials();
+  }
+
+  /// Keeps [credential] for [tenant]'s key [reference].
+  Future<void> _keepCredential(
+    String tenant,
+    TomTenantKekReference reference,
+    TomProtectedValue? credential,
+    String? setBy,
+  ) async {
+    if (credential == null) return;
+    await _requireMaterials().write(
+      tenant,
+      TomTenantKekMaterialKind.hsmCredential,
+      credential,
+      setBy: setBy,
+    );
+  }
+
+  /// Whether the key [reference] answers for [tenant]: a fresh key wrapped
+  /// and unwrapped under it.
+  Future<bool> _answers(String tenant, TomTenantKekReference reference) async {
+    try {
+      final kek = await _build(tenant, reference);
+      final probe = _bytes(32);
+      final binding = _binding(tenant, 'probe');
+      final back = await kek.unwrap(
+        await kek.wrap(probe, keyId: binding),
+        keyId: binding,
+      );
+      return tomConstantTimeBytesEquals(back, probe);
+    } on Object {
+      return false;
+    }
+  }
+
+  TomTenantKekMaterialStore _requireMaterials() {
+    final kept = materials;
+    if (kept == null) {
+      throw TomTenantKekException(
+        'tenant_kek.no_material_store',
+        'No TomTenantKekMaterialStore is configured: a credential or an '
+            'emergency key has nowhere to be kept.',
+      );
+    }
+    return kept;
+  }
 
   static Future<TomKeyEncryptionKey> _registeredKey(
     TomTenantKekReference reference,
@@ -858,7 +1315,11 @@ class TomTenantKeyEncryption {
         parameters: {'kind': reference.kind},
       );
     }
-    return factory(reference.id, reference.settings);
+    final credential = reference.credential;
+    return factory(reference.id, {
+      ...reference.settings,
+      TomKeyEncryptionKeyKinds.credentialSetting: ?credential,
+    });
   }
 
   static String _binding(String tenant, String dataKeyId) =>
@@ -874,6 +1335,32 @@ class TomTenantKeyEncryption {
   static String _hex(int length) => [
     for (final b in _bytes(length)) b.toRadixString(16).padLeft(2, '0'),
   ].join();
+}
+
+class _TomTenantKekReturnCommand extends TomCommand {
+  _TomTenantKekReturnCommand(
+    this._encryption,
+    this._stabilityFor,
+    this._onReturned,
+  );
+
+  final TomTenantKeyEncryption _encryption;
+  final Duration Function(String tenant) _stabilityFor;
+  final Future<void> Function(String tenant)? _onReturned;
+
+  @override
+  Future<Object?> execute() async {
+    final tenant = TomTenantContext.currentId;
+    if (tenant == null) return {'returned': false};
+    final outcome = await _encryption.tryReturn(
+      tenant,
+      stability: _stabilityFor(tenant),
+    );
+    if (outcome == TomTenantKekReturn.returned) {
+      await _onReturned?.call(tenant);
+    }
+    return {'tenant': tenant, 'outcome': outcome.name};
+  }
 }
 
 class _TomTenantKekRewrapCommand extends TomCommand {

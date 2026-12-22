@@ -6,7 +6,9 @@
 @Tags(['db'])
 library;
 
+import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:dart_jsonwebtoken/dart_jsonwebtoken.dart' as jwt;
 import 'package:path/path.dart' as p;
@@ -20,6 +22,7 @@ Matcher _throwsKey(String key) =>
     throwsA(isA<TomServerException>().having((e) => e.key, 'key', key));
 
 const String _kekTable = 'tom_tenant_key_encryption_key';
+const String _materialTable = 'tom_tenant_key_material';
 
 /// A tenant's key in a key service the test controls.
 class _TenantKey implements TomKeyEncryptionKey {
@@ -85,6 +88,22 @@ void main() async {
     Future<T> inTenant<T>(String tenant, Future<T> Function() body) =>
         tenancy.runFor(tenant, body);
 
+    /// The stored `material` values of [tenant], past every scope and the
+    /// decryption.
+    Future<List<String>> storedMaterial(String tenant) =>
+        tenancy.runFor(tenant, () async {
+          final datasource =
+              TomDataSourceInfo.route(
+                    TomDataSourceInfo.getBaseDataSourceInfo('main')!,
+                  ).datasource
+                  as TomSqlDatasource;
+          final result = await datasource.executeResult(
+            'SELECT material FROM $_materialTable WHERE tenant_id = :tenant',
+            {'tenant': tenant},
+          );
+          return [for (final row in result.rows) row.text('material')!];
+        });
+
     TomTenantKekReference reference(String id) => TomTenantKekReference(
       kind: 'test-kms',
       id: id,
@@ -124,7 +143,8 @@ void main() async {
         ..createSync(recursive: true)
         ..writeAsStringSync(
           '${dialect.translateCanonicalScript(TomTenantSigningKey.createTableSql)};\n'
-          '${dialect.translateCanonicalScript(TomTenantKekRow.createTableSql)};',
+          '${dialect.translateCanonicalScript(TomTenantKekRow.createTableSql)};\n'
+          '${dialect.translateCanonicalScript(TomTenantKekMaterialRow.createTableSql)};',
         );
       await TomFieldEncryption.install(
         TomFieldKeyring(
@@ -155,9 +175,30 @@ void main() async {
       for (final tenant in ['bkacme', 'bkglobex']) {
         await tenancy.migrateTenant(tenant);
       }
+      TomKeyEncryptionKeyKinds.register('test-db-hsm', (id, settings) async {
+        final pin =
+            settings[TomKeyEncryptionKeyKinds.credentialSetting]
+                as TomProtectedValue?;
+        return pin?.reveal() == '4711'
+            ? serviceKeys[id]!
+            : throw TomSecretsException(
+                'secrets.kek.failed',
+                'CKR_PIN_INCORRECT',
+                parameters: {'status': 401},
+              );
+      }, takesCredential: true);
       encryption = TomTenantKeyEncryption(
         store: TomSqlTenantKekStore(),
-        keyFor: (reference) async => serviceKeys[reference.id]!,
+        materials: TomSqlTenantKekMaterialStore(),
+        keyFor: (reference) async => reference.kind == 'test-db-hsm'
+            ? TomKeyEncryptionKeyKinds.factoryFor(reference.kind)!(
+                reference.id,
+                {
+                  TomKeyEncryptionKeyKinds.credentialSetting:
+                      ?reference.credential,
+                },
+              )
+            : serviceKeys[reference.id]!,
         clock: () => now,
       );
       encryption.onUnavailable(reports.add);
@@ -291,6 +332,123 @@ void main() async {
       serviceKeys['globex-kms']!.revoked = true;
       encryption.forget();
       await signedBy('bkglobex');
+      serviceKeys['globex-kms']!.revoked = false;
+    });
+
+    test('BK-7: while the tenant\'s key is revoked the emergency key stands '
+        'in: new keys of every use sign at once, the unreadable ones are '
+        'withdrawn; once the own key answers for the stability period the '
+        'tenant goes back to it', () async {
+      final before = await signedBy('bkacme');
+      final oldKid = jwt.JWT.decode(before).header!['kid'] as String;
+      serviceKeys['acme-kms']!.revoked = true;
+      encryption.forget();
+      await expectLater(signedBy('bkacme'), _throwsKey('tenant_kek.revoked'));
+
+      final emergency = await inTenant(
+        'bkacme',
+        () => keys.useTemporaryKey(setBy: 'admin-1'),
+      );
+      expect(emergency.newKeys.map((k) => k.purpose), [
+        TomTenantKeyPurpose.tokenSigning,
+      ]);
+      final token = await signedBy('bkacme');
+      final kid = jwt.JWT.decode(token).header!['kid'] as String;
+      expect(kid, emergency.newKeys.single.keyId);
+      jwt.JWT.verify(
+        token,
+        (await inTenant(
+          'bkacme',
+          () => keys.verificationKey(kid),
+        )).verificationKey,
+      );
+      await expectLater(
+        inTenant('bkacme', () => keys.verificationKey(oldKid)),
+        throwsA(isA<TomTenantKeyException>()),
+        reason: 'the unreadable key is withdrawn, no overlap',
+      );
+      final stored = await storedMaterial('bkacme');
+      expect(stored, hasLength(1));
+      final kept = await TomSqlTenantKekMaterialStore().read(
+        'bkacme',
+        TomTenantKekMaterialKind.temporaryKey,
+      );
+      expect(kept!.fingerprint, emergency.fingerprint);
+      expect(kept.setBy, 'admin-1');
+      expect(
+        stored.single,
+        isNot(contains(kept.value.withRevealed(base64.encode))),
+        reason: 'only ciphertext of the field keyring is stored',
+      );
+
+      const stability = Duration(hours: 1);
+      expect(
+        await encryption.tryReturn('bkacme', stability: stability),
+        TomTenantKekReturn.ownKeyFailing,
+      );
+      serviceKeys['acme-kms']!.revoked = false;
+      expect(
+        await encryption.tryReturn('bkacme', stability: stability),
+        TomTenantKekReturn.waiting,
+      );
+      now = now.add(stability);
+      expect(
+        await encryption.tryReturn('bkacme', stability: stability),
+        TomTenantKekReturn.returned,
+      );
+      expect(await storedMaterial('bkacme'), isEmpty);
+      expect((await encryption.check('bkacme')).isTemporary, isFalse);
+      encryption.forget();
+      expect(await signedBy('bkacme'), isNotEmpty);
+      serviceKeys['acme-kms']!.revoked = true;
+      encryption.forget();
+      await expectLater(
+        signedBy('bkacme'),
+        _throwsKey('tenant_kek.revoked'),
+        reason: 'the keys made under the emergency key are now the own key\'s',
+      );
+      serviceKeys['acme-kms']!.revoked = false;
+    });
+
+    test('BK-8: an HSM key reached with a credential kept in the tenant\'s '
+        'data source, as ciphertext only: the tenant signs, and stops when '
+        'the credential no longer opens the key', () async {
+      final hsm = TomTenantKekReference(
+        kind: 'test-db-hsm',
+        id: 'globex-kms',
+        settings: {'tokenLabel': 'globex', 'keyLabel': 'kek'},
+      );
+      await inTenant(
+        'bkglobex',
+        () => keys.useTenantKeyEncryption(
+          hsm,
+          credential: TomProtectedValue.fromBytes(
+            Uint8List.fromList(utf8.encode('4711')),
+          ),
+        ),
+      );
+      final stored = await storedMaterial('bkglobex');
+      expect(stored, hasLength(1));
+      expect(
+        stored.single,
+        isNot(contains(base64.encode(utf8.encode('4711')))),
+      );
+      expect(
+        await TomTenantTables.count(
+          main(),
+          _materialTable,
+          'tenant_id',
+          'bkglobex',
+        ),
+        0,
+        reason: 'a schema tenant\'s credential is in its own schema',
+      );
+      encryption.forget();
+      await signedBy('bkglobex');
+      serviceKeys['globex-kms']!.revoked = true;
+      encryption.forget();
+      await expectLater(signedBy('bkglobex'), _throwsKey('tenant_kek.revoked'));
+      serviceKeys['globex-kms']!.revoked = false;
     });
   }, skip: skipReason);
 }

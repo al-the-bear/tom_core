@@ -83,7 +83,7 @@ Never names a secret's value — only its reference or path.
 - **Extends:** `TomException` (`tom_core_kernel_base`)
 
 | `key` | Condition |
-| ----- | --------- |
+| --- | --- |
 | `secrets.reference.malformed` | A reference that is not `secret:<provider>:<path>[#<field>]`, or names an empty path or field. |
 | `secrets.reference.unresolved` | A reference `TomSecrets.load` or `resolve` never resolved, read through `current` or `substitute`. |
 | `secrets.provider.unknown` | No provider is registered under the reference's provider name. |
@@ -128,19 +128,19 @@ factory TomSecretReference.parse(String text)
 ```
 
 | Factory | Description |
-| ------- | ----------- |
+| --- | --- |
 | `parse` | Parses `text`. Throws `TomSecretsException` `secrets.reference.malformed` for text without the prefix, without a provider or path, or with an empty path or field. |
 
 #### Static Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `prefix` | `String` | The prefix every reference starts with, `secret:` (a `const`). |
 
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `provider` | `String` | The provider's registered name. |
 | `path` | `String` | Where the secret lives in the provider's own terms — a Vault API path, a secret id or ARN, a Key Vault secret name. |
 | `field` | `String?` | The member of a multi-valued secret to take, or `null` for the whole. |
@@ -149,19 +149,19 @@ factory TomSecretReference.parse(String text)
 #### Static Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `isReference` | `static bool isReference(Object? value)` | Whether `value` is a `String` starting with `prefix`. |
 
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `toString` | `String toString()` | The reference as written: `secret:<provider>:<path>[#<field>]`. The key `TomSecrets` stores values and watchers under. |
 
 #### Operators
 
 | Operator | Signature | Description |
-| -------- | --------- | ----------- |
+| --- | --- | --- |
 | `==` | `bool operator ==(Object other)` | Equal when `other` is a `TomSecretReference` with the same text. |
 
 ### TomSecretPayload
@@ -184,7 +184,7 @@ reads one field at a time.
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `data` | `Object` | The secret: a `String`, or a `Map<String, Object?>` for a secret with several members. |
 | `version` | `String?` | The store's version of the secret, when it reports one. |
 | `isField` | `bool` | Whether `data` is the value of the reference's field alone (`.field`). |
@@ -192,7 +192,7 @@ reads one field at a time.
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `valueOf` | `String valueOf(TomSecretReference reference)` | The value `reference` names. A `.field` payload is its `data`. Without a field, `data` must be a `String` (`secrets.field.required` otherwise). With a field, the member of a map — or of the JSON object a string decodes to — is taken; a member that is not a string is JSON-encoded; an absent one is `secrets.field.missing`. |
 
 ### TomSecretsProvider
@@ -212,13 +212,13 @@ abstract class TomSecretsProvider {
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `name` | `String` | *(getter)* The name references use for this store (`vault`, `aws`, `azure`, `local`). |
 
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `fetch` | `Future<TomSecretPayload> fetch(TomSecretReference reference)` | Reads the secret `reference` names: the whole secret at its path (`TomSecretPayload`, every field referenced at that path taken from it), or the value of exactly its field (`TomSecretPayload.field`; each other field of the path is then fetched on its own). Throws `TomSecretsException` — `secrets.fetch.not_found` for a secret the store does not hold, `secrets.fetch.failed` for anything else — and never puts the value in a message. |
 | `close` | `Future<void> close()` | Releases anything the provider holds open; the default holds nothing. Called by `TomSecrets.reset`. |
 
@@ -241,7 +241,7 @@ TomMapSecretsProvider(this.name, Map<String, Object> secrets, {this.writer = 'to
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `name` | `String` | The provider name references use. |
 | `writer` | `String` | Who it writes as. |
 | `secrets` | `Map<String, Object>` | The secrets, by path — a `String` or a map of members. Change them to simulate a rotation. |
@@ -250,7 +250,7 @@ TomMapSecretsProvider(this.name, Map<String, Object> secrets, {this.writer = 'to
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `fetch` | `Future<TomSecretPayload> fetch(TomSecretReference reference)` | The entry at the reference's path, with its version once written; `secrets.fetch.not_found` when there is none. |
 | `putSecret` | `Future<TomSecretWritten> putSecret(String path, Object value, {Map<String, String> labels = const {}})` | Stores a `String` or `Map<String, String>`; the next version. |
 | `deleteSecret` | `Future<bool> deleteSecret(String path)` | Removes it; whether there was one. |
@@ -264,7 +264,7 @@ A secret store that can be written — for synchronisation.
 - **Implements:** `TomSecretsProvider`
 
 | Member | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `writerLabel` | `static const String writerLabel = 'tom-writer'` | The label every write carries. |
 | `writer` | `String get writer` | Who this provider writes as. |
 | `putSecret` | `Future<TomSecretWritten> putSecret(String path, Object value, {Map<String, String> labels = const {}})` | The new current version (a `String` or `Map<String, String>`), the secret created when there is none, its labels `labels` plus the writer's. |
@@ -291,7 +291,7 @@ constructor.
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `cancel` | `void cancel()` | Stops the watcher being called. |
 
 ### TomSecretsRefresh
@@ -307,7 +307,7 @@ const TomSecretsRefresh({this.changed = const [], this.failed = const []})
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `changed` | `List<String>` | The references whose value changed. |
 | `failed` | `List<String>` | The references that could not be fetched, kept at their last value. |
 
@@ -346,14 +346,14 @@ abstract final class TomSecrets {
 #### Static Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `providers` | `Map<String, TomSecretsProvider>` | *(getter)* The registered providers, by name (unmodifiable). |
 | `references` | `Set<String>` | *(getter)* The references resolved so far (unmodifiable). |
 
 #### Static Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `register` | `static void register(TomSecretsProvider provider)` | Registers `provider` under its name, replacing one of that name. |
 | `load` | `static Future<void> load(Object? values)` | Resolves every reference `values` holds — strings anywhere in the tree — fetching each provider path once however many fields of it are named, and remembers the values. Throws `TomSecretsException` on the first reference it cannot resolve. |
 | `resolve` | `static Future<String> resolve(String reference)` | Resolves `reference` now and answers its value; fails as `load` does. |
@@ -381,13 +381,13 @@ key kind.
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `id` | `String` | *(getter)* The key's id, recorded with every data key it wraps. |
 
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `wrap` | `Future<List<int>> wrap(List<int> dataKey, {required String keyId})` | `dataKey`, wrapped; `keyId` is the data key's id, bound into the wrapping so a wrapped key cannot be passed off as another. |
 | `unwrap` | `Future<List<int>> unwrap(List<int> wrapped, {required String keyId})` | The data key `wrapped` holds; throws when it was not wrapped by this key for `keyId`. |
 
@@ -401,25 +401,33 @@ application-held AES key (`applicationKeyKind`) it builds itself.
 ```dart
 abstract final class TomKeyEncryptionKeyKinds {
   static const String applicationKeyKind = 'aes';
-  static void register(String kind, TomKeyEncryptionKeyFactory factory);
+  static const String credentialSetting = 'credential';
+  static void register(
+    String kind,
+    TomKeyEncryptionKeyFactory factory, {
+    bool takesCredential = false,
+  });
   static Iterable<String> get kinds;
   static TomKeyEncryptionKeyFactory? factoryFor(String kind);
+  static bool takesCredential(String kind);
 }
 ```
 
 #### Static Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `applicationKeyKind` | `String` | `'aes'` (a `const`): the kind of an application-held AES key, which the server builds itself and no package may register. |
+| `credentialSetting` | `String` | `'credential'` (a `const`): the setting a factory of a kind that takes a credential finds it under — a `TomProtectedValue` (tom_crypto), handed over when the key is built and never stored with the settings. |
 | `kinds` | `Iterable<String>` | *(getter)* The registered kinds, without `applicationKeyKind`. |
 
 #### Static Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
-| `register` | `static void register(String kind, TomKeyEncryptionKeyFactory factory)` | Lets a `fieldEncryption.keys` entry of `kind` build its key with `factory` — how a provider package offers a key held by its key-management service. Registering a kind again replaces its factory. Throws `TomSecretsException` `secrets.kek.kind_reserved` for `applicationKeyKind` or an empty kind. |
+| --- | --- | --- |
+| `register` | `static void register(String kind, TomKeyEncryptionKeyFactory factory, {bool takesCredential = false})` | Lets a `fieldEncryption.keys` entry of `kind` build its key with `factory` — how a provider package offers a key held by its key-management service. `takesCredential` marks a kind whose service cannot trust a workload identity (a KMIP or PKCS #11 HSM) and is reached with a credential, found under `credentialSetting`. Registering a kind again replaces its factory and its mark. Throws `TomSecretsException` `secrets.kek.kind_reserved` for `applicationKeyKind` or an empty kind. |
 | `factoryFor` | `static TomKeyEncryptionKeyFactory? factoryFor(String kind)` | The factory registered for `kind`, or `null` when none is. |
+| `takesCredential` | `static bool takesCredential(String kind)` | Whether `kind` was registered as taking a credential. |
 
 ### TomSecretsConfiguration
 
@@ -441,30 +449,30 @@ abstract interface class TomSecretsConfiguration {
 #### Factory Constructors
 
 | Constructor | Signature | Description |
-| ----------- | --------- | ----------- |
+| --- | --- | --- |
 | `from` | `factory TomSecretsConfiguration.from(Map<String, Object?> values)` | A configuration answering from `values`: the dotted path first, then the literal top-level key. For tests, and for a provider configured outside a server. |
 
 #### Static Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `source` | `TomSecretsConfiguration Function()?` | *(setter)* What `current` answers from; `null` removes it. `tom_core_server` installs its active configuration provider here as soon as one is supplied. |
 | `current` | `TomSecretsConfiguration` | *(getter)* The configuration a provider reads when it is given none: the installed `source`, asked on every read, or an empty configuration when none is installed. |
 
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `exists` | `bool exists(String key)` | Whether `key` is configured; a key configured as `null` exists. |
 | `get` | `Object? get(String key)` | The value of `key`. Gate on `exists` first: what an unknown key answers is the implementation's (the server's answers the key itself, `from`'s `null`). |
 
 ## Global Functions and Constants
 
 | Function | Signature | Description |
-| -------- | --------- | ----------- |
+| --- | --- | --- |
 | `tomWriterLabels` | `Map<String, String> tomWriterLabels(Map<String, String> labels, String writer)` | `labels` with the writer label set to `writer`. |
 | `tomLabelsMatch` | `bool tomLabelsMatch(Map<String, String> labels, Map<String, String> wanted)` | Whether `labels` holds every entry of `wanted`. |
 
 | Typedef | Definition | Source |
-| ------- | ---------- | ------ |
+| --- | --- | --- |
 | `TomKeyEncryptionKeyFactory` | `Future<TomKeyEncryptionKey> Function(String id, Map<String, Object?> settings)` — builds the key-encryption key `id` of a `fieldEncryption.keys` entry from the entry, for a kind registered with `TomKeyEncryptionKeyKinds.register` | `key_encryption_key.dart` |

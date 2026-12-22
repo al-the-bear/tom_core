@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.2.0
+
+### Added
+
+- **Key kinds that take a credential:** `TomKeyEncryptionKeyKinds.register`
+  takes `takesCredential` — a KMIP or PKCS #11 HSM that cannot trust a
+  workload identity — and `takesCredential(kind)` says whether a kind does;
+  its factory finds the credential, a `TomProtectedValue`, under
+  `TomKeyEncryptionKeyKinds.credentialSetting`.
+
 ## 1.1.0
 
 ### Added

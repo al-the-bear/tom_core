@@ -298,7 +298,16 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | `TomTenantKeyInfo` | class | A tenant key's public description. |
 | `TomTenantKeyCheck` | class | What a tenant key check finds. |
 | `TomTenantKeyPurpose` | enum | What a tenant key is for. |
-| `TomTenantKeyEncryption` | class | A tenant's own key-encryption key: sealing, the cache and its renewal, the check, the re-wrap. |
+| `TomTenantKeyEncryption` | class | A tenant's own key-encryption key: sealing, the cache and its renewal, the check, the re-wrap, an HSM's credential, the emergency key and the return. |
+| `TomTenantKekReturn` | enum | What a try to go back from the emergency key did. |
+| `TomTenantEmergencyKey` | class | The emergency key's fingerprint and the keys made under it. |
+| `TomTenantKekMaterial` | class | A tenant's key material — the emergency key, an HSM's credential — in memory. |
+| `TomTenantKekMaterialKind` | enum | `temporaryKey`, `hsmCredential`. |
+| `TomTenantKekMaterialStore` | abstract interface class | Where a tenant's key material is kept. |
+| `TomMemoryTenantKekMaterialStore` | class | The key material in memory. |
+| `TomSqlTenantKekMaterialStore` | class | The key material in `tom_tenant_key_material`. |
+| `TomTenantKekMaterialRow` | class | One row of key material, a tenant table with an encrypted column. |
+| `TomTenantKekMaterialRowRepository` | class | Its repository. |
 | `TomTenantKekReference` | class | Where a tenant's key-encryption key is; no credential. |
 | `TomTenantKekRecord` | class | A tenant's reference and wrapped data key. |
 | `TomTenantKekStore` | abstract interface class | Where the records are kept. |
@@ -1946,6 +1955,7 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | `TomMemoryScimStore` | Authentication |
 | `TomMemorySubjectKeyStore` | Privacy |
 | `TomMemorySuppressionList` | Messaging |
+| `TomMemoryTenantKekMaterialStore` | Authentication |
 | `TomMemoryTenantKekStore` | Authentication |
 | `TomMemoryTenantRegistry` | Tenancy |
 | `TomMemoryTotpStepStore` | Authentication |
@@ -2310,6 +2320,7 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | `TomSqlSuppressionList` | Messaging |
 | `TomSqlSyncLog` | Sync |
 | `TomSqlTableQualification` | Datasources |
+| `TomSqlTenantKekMaterialStore` | Authentication |
 | `TomSqlTenantKekStore` | Authentication |
 | `TomSqlTenantRegistry` | Tenancy |
 | `TomSqlTwoPhaseRecovery` | Datasources |
@@ -2359,6 +2370,7 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | `TomTenantBackup` | Tenancy |
 | `TomTenantColumn` | Tenancy |
 | `TomTenantData` | Tenancy |
+| `TomTenantEmergencyKey` | Authentication |
 | `TomTenantHeaderResolver` | Tenancy |
 | `TomTenantHostResolver` | Tenancy |
 | `TomTenantIsolation` | Tenancy |
@@ -2367,8 +2379,14 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | `TomTenantJwksService` | Authentication |
 | `TomTenantKekCheck` | Authentication |
 | `TomTenantKekException` | Authentication |
+| `TomTenantKekMaterial` | Authentication |
+| `TomTenantKekMaterialKind` | Authentication |
+| `TomTenantKekMaterialRow` | Authentication |
+| `TomTenantKekMaterialRowRepository` | Authentication |
+| `TomTenantKekMaterialStore` | Authentication |
 | `TomTenantKekRecord` | Authentication |
 | `TomTenantKekReference` | Authentication |
+| `TomTenantKekReturn` | Authentication |
 | `TomTenantKekRow` | Authentication |
 | `TomTenantKekRowRepository` | Authentication |
 | `TomTenantKekStatus` | Authentication |

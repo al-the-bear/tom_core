@@ -116,6 +116,16 @@ final List<_EntityPin> _entityPins = [
   ),
   (
     path: _migration(
+      'authentication',
+      _tenant,
+      '[7]-create_tom_tenant_key_material.sql',
+    ),
+    version: '7',
+    description: 'create_tom_tenant_key_material',
+    ddl: TomTenantKekMaterialRow.createTableSql,
+  ),
+  (
+    path: _migration(
       'authorization',
       _tenant,
       '[1]-create_tom_resource_grants.sql',

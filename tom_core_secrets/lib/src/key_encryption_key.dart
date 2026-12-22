@@ -43,15 +43,31 @@ abstract final class TomKeyEncryptionKeyKinds {
   /// and no package may register.
   static const String applicationKeyKind = 'aes';
 
+  /// The setting a factory of a kind that takes a credential finds the
+  /// credential under: a `TomProtectedValue` (tom_crypto), handed over when
+  /// the key is built and never stored with the settings.
+  static const String credentialSetting = 'credential';
+
   static final Map<String, TomKeyEncryptionKeyFactory> _factories = {};
+  static final Set<String> _credentialKinds = {};
 
   /// Lets a `fieldEncryption.keys` entry of [kind] build its key with
   /// [factory] — how a provider package offers a key held by its
   /// key-management service. Registering a kind again replaces its factory.
   ///
+  /// [takesCredential] marks a kind whose service cannot trust a workload
+  /// identity — a KMIP or PKCS #11 HSM — and is reached with a credential
+  /// instead: its factory finds it under [credentialSetting]. Every other
+  /// kind is reached with the installation's workload identity, and a
+  /// credential for it is refused by those who keep one.
+  ///
   /// Throws [TomSecretsException] under `secrets.kek.kind_reserved` for
   /// [applicationKeyKind] or an empty kind.
-  static void register(String kind, TomKeyEncryptionKeyFactory factory) {
+  static void register(
+    String kind,
+    TomKeyEncryptionKeyFactory factory, {
+    bool takesCredential = false,
+  }) {
     if (kind == applicationKeyKind || kind.isEmpty) {
       throw TomSecretsException(
         'secrets.kek.kind_reserved',
@@ -61,7 +77,15 @@ abstract final class TomKeyEncryptionKeyKinds {
       );
     }
     _factories[kind] = factory;
+    if (takesCredential) {
+      _credentialKinds.add(kind);
+    } else {
+      _credentialKinds.remove(kind);
+    }
   }
+
+  /// Whether [kind] was registered as taking a credential.
+  static bool takesCredential(String kind) => _credentialKinds.contains(kind);
 
   /// The registered kinds, without [applicationKeyKind].
   static Iterable<String> get kinds => _factories.keys;

@@ -40,6 +40,23 @@ void main() {
     expect(await key.unwrap(wrapped, keyId: 'd1'), [1, 2, 3]);
   });
 
+  test('a kind registered as taking a credential says so; registering it '
+      'again without the flag takes it back', () {
+    expect(TomKeyEncryptionKeyKinds.credentialSetting, 'credential');
+    TomKeyEncryptionKeyKinds.register(
+      'test-hsm',
+      (id, settings) async => _FixedKey(id),
+      takesCredential: true,
+    );
+    expect(TomKeyEncryptionKeyKinds.takesCredential('test-hsm'), isTrue);
+    TomKeyEncryptionKeyKinds.register(
+      'test-hsm',
+      (id, settings) async => _FixedKey(id),
+    );
+    expect(TomKeyEncryptionKeyKinds.takesCredential('test-hsm'), isFalse);
+    expect(TomKeyEncryptionKeyKinds.takesCredential('no-such-kms'), isFalse);
+  });
+
   test('an unregistered kind has no factory', () {
     expect(TomKeyEncryptionKeyKinds.factoryFor('no-such-kms'), isNull);
   });
