@@ -114,6 +114,12 @@ The security module provides a comprehensive authentication and authorization sy
 | `TomResourceKeyAccess` | class | Grants access based on resource key protection. |
 | `TomServerPrincipal` | class | The ambient server principal — the deployment's own identity, which caps every user's grants. |
 | `TomServerIdentityTrust` | final class | A client's check of a server's identity key: the proof verified, the key judged against the pins. |
+| `TomSessionClient` | class | The client side of a server-side session: renewal by refresh token (also as the auth retry's refresher), the session dropped when a renewal is refused for good, sign-out on the server. |
+| `TomSessionTransport` | abstract interface class | How a `TomSessionClient` reaches the server's refresh and logout; the application implements it. |
+| `TomSessionRenewal` | enum | What a renewal did: `renewed`, `noRefreshToken`, `sessionEnded`. |
+| `TomSessionClientException` | class | A renewal refused for a reason other than the session's end. |
+| `TomStepUpDemand` | class | The server's step-up demand, read from an error response: the class and age asked for. |
+| `TomStepUpRequiredError` | class | The typed error a client throws with a step-up demand. |
 | `TomServerIdentityProof` | final class | A server's answer to a client's nonce, its signature checked. |
 | `TomServerIdentityException` | final class | Why a server's identity was not accepted (proof invalid, unpinned, key changed, words mismatch). |
 | `TomServerIdentityFormat` | final class | The labels an identity exchange is bound to; the framework's or the Tom Secrets Manager's. |
@@ -1666,11 +1672,11 @@ it, over a `TomSessionTransport` the application implements on its HTTP client
 
 ```dart
 final session = TomSessionClient(MySessionTransport(http));
-session.store(await signIn(...));        // the pair and the refresh token
+session.store(await signIn(credentials)); // the pair and the refresh token
 
 await session.renewIfDue();              // renew before the access token expires
 final status = await tomRunWithAuthRetry(
-  send: () => http.get(...),
+  send: () => http.get(uri),
   statusOf: (r) => r.statusCode,
   refresher: session,                    // renew once on a 401, and retry
 );
@@ -2103,7 +2109,7 @@ disappears a few seconds after login, with nothing in the logs.
 | Dependency | Kind | Imported by | For |
 | --- | --- | --- | --- |
 | `dart:collection` | dart | `tom_authorization.dart` | `HashSet` |
-| `dart:convert` | dart | `catalogue_authorization.dart`, `server_identity.dart`, `server_identity_pin_file.dart`, `webauthn.dart` | `base64`, `base64Url`, `ascii`, `jsonEncode`, `jsonDecode`, `JsonEncoder`, `utf8` |
+| `dart:convert` | dart | `catalogue_authorization.dart`, `server_identity.dart`, `server_identity_pin_file.dart`, `session_client.dart`, `webauthn.dart` | `base64`, `base64Url`, `ascii`, `jsonEncode`, `jsonDecode`, `JsonEncoder`, `utf8` |
 | `dart:io` | dart | `server_identity_pin_file.dart` | `File`, `Platform`, `Process` (`chmod`): the pin file, its owner's alone; exported by `tom_core_kernel_io.dart` only |
 | `dart:math` | dart | `server_identity.dart`, `two_factor.dart` | `e`, `pow`; `Random.secure` for an identity exchange's nonce |
 | `dart:typed_data` | dart | `server_identity.dart`, `server_identity_pin_file.dart`, `two_factor.dart`, `webauthn.dart` | `Uint8List`, `ByteData` |
@@ -2112,9 +2118,9 @@ disappears a few seconds after login, with nothing in the logs.
 | `tom_basics` | package | `bearer_authentication.dart`, `server_identity.dart`, `server_identity_pin_file.dart`, `two_factor.dart` | `tomNow`, the framework clock a token's expiry and a second-factor code's time step and deadline are read against; `TomClock`, when a server identity pin was made |
 | `tom_crypto` | package | `bearer_authentication.dart`, `server_identity.dart` | `TomClientJwtToken`, the parsed form of both bearer tokens; `tomKeyWords` / `tomKeyNamedBy` (a server identity key's words), `TomHkdf`, `TomAead` and `tomConstantTimeBytesEquals` (a value sealed to its one-time key, keys compared) |
 | [context](../context/context.md) | module | `user_principal_aci.dart` | `TomTenantContext.qualify` — `TomPrincipal.qualifiedId`, the principal id qualified by its tenant |
-| [http_connection](../http_connection/http_connection.md) | module | `audit_reports_contract.dart`, `oauth_contract.dart` | `TomApi` / `TomApiEndpoint` and `TomHttpMethod`, for the external-identity and audit-report contracts |
+| [http_connection](../http_connection/http_connection.md) | module | `audit_reports_contract.dart`, `oauth_contract.dart`, `session_client.dart` | `TomApi` / `TomApiEndpoint` and `TomHttpMethod`, for the external-identity and audit-report contracts; `TomAuthRefresher`, which `TomSessionClient` implements |
 | [json](../json/json.md) | module | `audit_reports_contract.dart`, `catalogue_authorization.dart` | `TomJsonSerializable`, the JSON form each audit-report DTO carries itself; `lookupObjectInTree`, which reads a deferred grade's target in the authorization file |
-| [little_things](../little_things/little_things.md) | module | `access_controls.dart`, `bearer_authentication.dart`, `server_identity.dart`, `two_factor.dart` | `getFromCurrentZone<TomPrincipal>()` — how resource protection finds the ambient principal without being passed one; and `TomException`, which `TomTokenLifetimeException`, `TomProtectionSettingException` and `TomServerIdentityException` extend |
+| [little_things](../little_things/little_things.md) | module | `access_controls.dart`, `bearer_authentication.dart`, `server_identity.dart`, `session_client.dart`, `two_factor.dart` | `getFromCurrentZone<TomPrincipal>()` — how resource protection finds the ambient principal without being passed one; and `TomException`, which `TomTokenLifetimeException`, `TomProtectionSettingException` and `TomServerIdentityException` extend; `TomException`, the base of `TomSessionClientException` and `TomStepUpRequiredError` |
 | [reflection](../reflection/reflection.md) | module | `audit_reports_contract.dart`, `authentication_authorization.dart`, `oauth_contract.dart`, `two_factor.dart` | `@tomReflector` — the annotation on every DTO in this module, and hence the JSON round trip that carries them over the wire |
 | [resources](../resources/resources.md) | module | `catalogue_authorization.dart` | `TomResourceHierarchy`, `TomResourceSource` and `TomResourceContext`, which `TomCatalogueAuthorization.loadHierarchy` reads the authorization file through |
 | [scope_ids](../scope_ids/scope_ids.md) | module | `tom_authorization.dart` | `TomScope` path resolution for `TomAuthorizationGroup` |
