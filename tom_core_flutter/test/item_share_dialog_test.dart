@@ -255,6 +255,29 @@ void main() {
     });
   });
 
+  testWidgets('the dialog passes its notify to every share', (tester) async {
+    final sharing = InMemoryItemSharing(ownLevels: {'document:plan': 'manage'});
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: TomItemShareDialog(
+            client: sharing,
+            item: _plan,
+            itemName: 'Quarterly plan',
+            levels: documentLevels,
+            notify: false,
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await pick(tester, 'bob', 'Bob Baker');
+    await pick(tester, 'boa', 'Board');
+    await tester.tap(find.widgetWithText(FilledButton, 'Share'));
+    await tester.pumpAndSettle();
+    expect(sharing.notified, [false, false]);
+  });
+
   group('the example application', () {
     test('example.run() completes its assertions', () async {
       await example.run();
@@ -292,11 +315,10 @@ void main() {
         ['Bob Baker=edit', 'Board=edit'],
       );
       expect(access.last.subject.kind, TomPrincipalKind.group);
-      expect(
-        sharing.links['document:plan'],
-        Uri.parse('https://docs.example/document/plan'),
-        reason: 'the notification links to the item',
-      );
+      expect(sharing.notified, [
+        null,
+        null,
+      ], reason: "the dialog leaves notifying to the tenant's setting");
       expect(find.widgetWithText(ListTile, 'Bob Baker'), findsOneWidget);
       expect(find.widgetWithText(ListTile, 'Board'), findsOneWidget);
 

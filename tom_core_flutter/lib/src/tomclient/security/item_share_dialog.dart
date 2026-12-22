@@ -122,7 +122,7 @@ class TomItemShareDialog extends StatefulWidget {
     required this.levels,
     this.levelLabels = const {},
     this.texts = const TomItemShareTexts(),
-    this.itemLink,
+    this.notify,
     this.onClose,
   });
 
@@ -138,7 +138,7 @@ class TomItemShareDialog extends StatefulWidget {
     required List<String> levels,
     Map<String, String> levelLabels = const {},
     TomItemShareTexts texts = const TomItemShareTexts(),
-    Uri Function(TomItemRef item)? itemLink,
+    bool? notify,
   }) {
     Widget content(BuildContext context) => TomItemShareDialog(
       client: client,
@@ -147,7 +147,7 @@ class TomItemShareDialog extends StatefulWidget {
       levels: levels,
       levelLabels: levelLabels,
       texts: texts,
-      itemLink: itemLink,
+      notify: notify,
       onClose: () => Navigator.of(context).pop(),
     );
     if (MediaQuery.sizeOf(context).width < narrowWidth) {
@@ -188,9 +188,10 @@ class TomItemShareDialog extends StatefulWidget {
   /// The dialog's texts.
   final TomItemShareTexts texts;
 
-  /// Builds the link to the item that the subject's notification carries;
-  /// `null` sends none.
-  final Uri Function(TomItemRef item)? itemLink;
+  /// Whether the service notifies each subject shared with; `null` follows
+  /// the tenant's setting. The notification's link to the item is the one the
+  /// application gave when it registered the item.
+  final bool? notify;
 
   /// Called by the close button; `null` shows none.
   final VoidCallback? onClose;
@@ -273,7 +274,7 @@ class _TomItemShareDialogState extends State<TomItemShareDialog> {
         widget.item,
         subject,
         level,
-        link: widget.itemLink?.call(widget.item),
+        notify: widget.notify,
       );
     }
     if (mounted) setState(() => _picked = const []);

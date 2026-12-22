@@ -2,10 +2,12 @@
 ///
 /// A small in-memory authority plays Tom UAM: it knows who owns which document
 /// and who it was shared with, and writes every change to a change feed. The
-/// example asks it through [TomItemAuthorizationClient] — a level, a check by
+/// example registers a document with it, asks it through
+/// [TomItemAuthorizationClient] — a level, a check by
 /// the type's order, the same check answered from the cache — shares and
 /// revokes for the signed-in user, feeds the row scope from it, and follows the
-/// feed when another application revokes a share.
+/// feed when another application revokes a share; removing the document drops
+/// its cached answers.
 ///
 /// Run with `dart run example/item_authorization/item_authorization_example.dart`.
 /// Every step checks its own result and the run fails when one does not hold,
@@ -21,7 +23,8 @@ import '../_support/check.dart';
 
 /// Owners and direct user shares, the change feed, and a call counter.
 class _Authority implements TomItemAuthority {
-  final Map<String, String> owners = {'document:plan': 'alice'};
+  final Map<String, String> owners = {};
+  final Map<String, Uri?> links = {};
   final Map<String, TomItemAuthorizationRecord> shares = {};
   final List<TomItemAuthorizationChange> feed = [];
   int checks = 0;
@@ -33,6 +36,26 @@ class _Authority implements TomItemAuthority {
       if (share.item == item && share.subjectId == user) return share.level;
     }
     return null;
+  }
+
+  @override
+  Future<void> registerItem(
+    String itemKey,
+    String ownerId, {
+    String? parentKey,
+    String? label,
+    Uri? link,
+    String? idempotencyKey,
+  }) async {
+    owners[itemKey] = ownerId;
+    links[itemKey] = link;
+  }
+
+  @override
+  Future<void> removeItem(String itemKey) async {
+    owners.remove(itemKey);
+    links.remove(itemKey);
+    shares.removeWhere((_, share) => share.item == itemKey);
   }
 
   @override
@@ -137,6 +160,18 @@ Future<void> main() async {
   final alice = _user('alice');
   final bob = _user('bob');
 
+  // 0. The application registers the document when it creates it: owner,
+  //    name and the link a share's notification leads to.
+  await client.registerItem(
+    document,
+    'plan',
+    'alice',
+    label: 'Quarterly plan',
+    link: Uri.parse('https://docs.example/document/plan'),
+  );
+  print('0. registered                 => ${authority.owners}');
+  check(authority.owners['document:plan'] == 'alice', 'the plan is registered');
+
   // 1. The owner holds the strongest level; anyone else holds none.
   final owner = await client.levelOn(alice, document, 'plan');
   final other = await client.levelOn(bob, document, 'plan');
@@ -213,6 +248,14 @@ Future<void> main() async {
   final afterFeed = await client.levelOn(bob, document, 'plan');
   print('7. revoked elsewhere, polled  => $applied change, bob $afterFeed');
   check(applied == 1 && afterFeed == null, 'the feed drops the cached answer');
+
+  // 8. Deleting the document removes it from the authority and drops every
+  //    cached answer on it — Alice's "manage" included.
+  await client.levelOn(alice, document, 'plan');
+  await client.removeItem(document, 'plan');
+  final afterRemoval = await client.levelOn(alice, document, 'plan');
+  print('8. alice after the removal    => $afterRemoval');
+  check(afterRemoval == null, 'the removal drops the cached answers');
 
   TomItemAuthorizationCache.uninstall();
   TomDataScopeRegistry.resourceScopeSource = null;

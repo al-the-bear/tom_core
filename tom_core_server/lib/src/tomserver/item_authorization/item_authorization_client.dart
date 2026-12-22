@@ -299,6 +299,35 @@ class TomItemAuthorizationClient {
     return ids;
   }
 
+  /// Registers item [itemId] of [type] with the authority, owned by
+  /// [ownerId] — when the application creates it; see
+  /// [TomItemAuthority.registerItem]. [parentKey] is a parent's item key.
+  Future<void> registerItem(
+    TomItemType type,
+    String itemId,
+    String ownerId, {
+    String? parentKey,
+    String? label,
+    Uri? link,
+    String? idempotencyKey,
+  }) => authority.registerItem(
+    type.keyFor(itemId),
+    ownerId,
+    parentKey: parentKey,
+    label: label,
+    link: link,
+    idempotencyKey: idempotencyKey,
+  );
+
+  /// Removes item [itemId] of [type] from the authority — when the application
+  /// deletes it — and drops every subject's cached answers on it, the local
+  /// copies included, on every node.
+  Future<void> removeItem(TomItemType type, String itemId) async {
+    final key = type.keyFor(itemId);
+    await authority.removeItem(key);
+    await TomCacheInvalidator.invalidateItemAuthorization(key);
+  }
+
   /// Shares an item as the user [userToken] belongs to, and drops the
   /// subject's cached answers on it on every node.
   Future<TomItemAuthorizationRecord> share(

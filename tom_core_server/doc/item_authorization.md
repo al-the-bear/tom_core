@@ -19,6 +19,7 @@ change — its webhook and its change feed — is the cache module's
 - [Overview](#overview)
 - [The External-Authority Pattern](#the-external-authority-pattern)
 - [Two Kinds of Call](#two-kinds-of-call)
+- [Registering Items](#registering-items)
 - [Checking a Level](#checking-a-level)
 - [The Row Scope](#the-row-scope)
 - [The Local Copy](#the-local-copy)
@@ -37,7 +38,7 @@ change — its webhook and its change feed — is the cache module's
 ## Overview
 
 | Type | Kind | Purpose |
-| ---- | ---- | ------- |
+| --- | --- | --- |
 | `TomItemAuthority` | abstract interface class | The port to the authority, implemented by an adapter or a test fake |
 | `TomItemAuthorizationClient` | class | Checks and accessible-item queries, cached or from a local copy; the user's sharing acts; the feed follower |
 | `TomItemAuthorityScopeSource` | class | The `resource` row scope fed by the client |
@@ -76,7 +77,8 @@ and what was shared with them without the application storing either.
 Each operation of the port is one or the other:
 
 | Call | Credentials | Through the client |
-| ---- | ----------- | ------------------ |
+| --- | --- | --- |
+| `registerItem`, `removeItem` — an item made known to the authority, or removed | the application's | `registerItem`, `removeItem` |
 | `checkItemPermission` — the level on up to 100 items | the application's, naming the principal | `levelOn`, `levelsOn`, `allows` |
 | `queryAccessibleItems` — one page of the items of a type reached at a minimum level | the application's, naming the principal | `accessibleItemIds`, the row scope |
 | `readItemAuthorizationChanges` — the change feed since a cursor | the application's | `followChanges` |
@@ -88,6 +90,35 @@ acts carry the user's token, exchanged for the authority's item interface, so
 that the decision — never a level above the sharer's own — and its audit entry
 are the user's. A multi-tenant adapter reads the tenant from `TomTenantContext`
 and uses that tenant's credentials.
+
+## Registering Items
+
+An item can be shared only once the authority knows it. The application
+registers each item when it creates it — its key (`TomItemType.keyFor`), its
+owner, optionally the parent whose authorizations it inherits, its name as the
+authority shows it, and its link in the application, which a share's
+notification leads to — and removes it when it deletes it:
+
+```dart
+await client.registerItem(
+  document,
+  documentId,
+  ownerId,
+  parentKey: folder.keyFor(folderId),
+  label: 'Quarterly plan',
+  link: Uri.parse('https://docs.example/document/$documentId'),
+  idempotencyKey: 'create-$documentId',
+);
+// …
+await client.removeItem(document, documentId);
+```
+
+Both calls carry the application's credentials. `idempotencyKey` makes a
+repeated registration — a retry after a lost answer — register once;
+registering a registered item updates it. `removeItem` removes the item with its
+authorizations, and the client then drops every subject's cached answers on the
+item on every node, the local copies included, without waiting for the
+authority's report.
 
 ## Checking a Level
 
@@ -126,7 +157,7 @@ TomItemAuthorityScopeSource(client, [document, todo]).install();
 ```
 
 | Question | Keys answered |
-| -------- | ------------- |
+| --- | --- |
 | `readableResourceKeys` | for each type, the items at its weakest level that grants `read` or above |
 | `writableResourceKeys` | for each type, the items at its weakest level that grants `full` |
 
@@ -161,7 +192,7 @@ final readable = await client.accessibleItemIds(
 ```
 
 | Property | How it is |
-| -------- | --------- |
+| --- | --- |
 | Loaded | at sign-in by `loadCopy`, which the application calls from its own sign-in step; a copy not loaded then, or dropped since, is loaded when first needed |
 | Read from the authority | one accessible-item query per level of the type, weakest first, so each item ends at the strongest level that reaches it |
 | Held | in memory on each node, in the local-copy cache (`TomItemAuthorizationCache.copyCacheName`); never persisted |
@@ -185,6 +216,7 @@ final record = await client.share(
     subjectKind: TomShareSubjectKind.user,
     subjectId: colleagueId,
     level: 'comment',
+    notify: true, // null follows the tenant's setting
   ),
 );
 await client.change(userToken, record, level: 'view');
@@ -198,6 +230,10 @@ same change arrives later and drops them again, which is harmless. A refusal —
 a level above the sharer's own, a subject outside the tenant — is the
 authority's, and reaches the caller as the adapter's exception.
 
+`notify` says whether the authority notifies the subject; left `null`, the
+tenant's setting decides. The notification leads to the item through the link
+its registration gave, so a share carries no link of its own.
+
 `sharedWithMe` lists what was shared with the user, page by page. It is not
 cached: it is a list the user reads, not a decision.
 
@@ -208,7 +244,7 @@ own screens — reaches the cache in one of two ways, both described in the cach
 guide:
 
 | Path | Delay until every node stops granting |
-| ---- | ------------------------------------- |
+| --- | --- |
 | the `itemAuthorization.changed` webhook, through `TomItemAuthorizationWebhook` | the invalidation channel's bound |
 | the change feed, through the follower `client.followChanges()` returns | the poll interval plus the channel's bound |
 | neither | the cache's lifetime, five minutes by default |
@@ -235,7 +271,7 @@ each delivery to `TomItemAuthorizationWebhook.receive`.
 ## Limits
 
 | Limit | Value | Where |
-| ----- | ----- | ----- |
+| --- | --- | --- |
 | Items in one check call | 100 | `TomItemAuthority.maximumItemsPerCheck`; the client splits larger requests |
 | Items one accessible-item list may gather | 10,000 by default | `TomItemAuthorizationClient.maximumScopeItems`; beyond it the list is refused |
 | Items a local copy may hold per type | the same bound | refused at loading |
@@ -248,7 +284,7 @@ shortened scope would hide rows without saying so.
 ## Failure Keys
 
 | Key | Raised when |
-| --- | ----------- |
+| --- | --- |
 | `error.item_authority.scope_too_large` | `accessibleItemIds` gathers, or `loadCopy` loads for one type, more than `maximumScopeItems` ids. A `TomItemAuthorizationException` (`clientThrow: false`), carrying `itemType` and `maximum`. |
 
 ## Not Yet Implemented
@@ -268,7 +304,10 @@ and asked in chunks of at most 100, the type's order, undeclared levels,
 principals not signed in, acting for a delegator, an answer overtaken by a
 change; a share revoked or changed through the client and one revoked
 elsewhere and reported on the feed; group shares; the accessible-item lists,
-their pages, their invalidation and their limit; the local copy — loaded at
+their pages, their invalidation and their limit; registering an item (only a
+registered item can be shared), removing one — every subject's cached answers
+and the local copies dropped without the feed — and a share's `notify` reaching
+the authority; the local copy — loaded at
 sign-in with one query per level or on first use, answering checks and lists
 without asking, dropped by a change for its user or type and by a group change
 reported for the user on every item, not kept when overtaken by a change,
@@ -281,10 +320,12 @@ dart run example/item_authorization/item_authorization_example.dart
 ```
 
 `example/item_authorization/item_authorization_example.dart` walks the module
-in seven steps against a small in-memory authority — a level, a share for the
+in nine steps against a small in-memory authority — the document registered, a
+level, a share for the
 signed-in user, checks by the type's order, a check answered from the cache, the
 row scope, a revocation, and a revocation made elsewhere arriving through the
-change feed. Every step checks its own result, and `test/examples_test.dart`
+change feed, and the document removed with its cached answers. Every step
+checks its own result, and `test/examples_test.dart`
 runs it.
 
 ## Core Components
@@ -303,7 +344,7 @@ runs it.
 ## Dependencies
 
 | Dependency | Kind | Imported by | For |
-| ---------- | ---- | ----------- | --- |
+| --- | --- | --- | --- |
 | `tom_core_kernel` | package | `item_authority_scope_source.dart`, `item_authorization_client.dart` | `TomItemType` (levels and their grades), `TomPrincipal`, `TomAuthState` |
 | [cache](cache.md) | module | `item_authority.dart`, `item_authorization_client.dart` | `TomItemAuthorizationCache` (the answers), `TomCacheInvalidator` (dropping them on every node), `TomItemAuthorizationChangePage` and `TomItemAuthorizationFeedFollower` (the change feed) |
 | [little_things](little_things.md) | module | `item_authorization_client.dart` | `TomServerException`, the base of `TomItemAuthorizationException` |

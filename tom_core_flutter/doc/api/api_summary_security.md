@@ -827,10 +827,10 @@ interface; an application implements it over its service.
 
 | Method | Signature | Description |
 | --- | --- | --- |
-| `ownLevel` | `Future<String?> ownLevel(TomItemRef item)` | The level the signed-in user holds, or `null`; the dialog offers none above it. |
+| `ownLevel` | `Future<String?> ownLevel(TomItemRef item)` | The level the signed-in user holds, or `null`; the dialog offers none above it. Against Tom UAM: `listItemAuthorizations`' `callerLevel`, its refusal `UAM-403-ACCESS-DENIED` (the result envelope's error arm, inside a `2xx` response) answered as `null`. |
 | `searchSubjects` | `Future<List<TomPrincipalCandidate>> searchSubjects(String query, {required TomItemRef item})` | The users and groups the user may share with whose name, username or e-mail starts with `query`, at most 20. |
 | `accessTo` | `Future<List<TomItemAccessEntry>> accessTo(TomItemRef item)` | Who has access, at which level. |
-| `share` | `Future<TomItemAccessEntry> share(TomItemRef item, TomPrincipalCandidate subject, String level, {Uri? link})` | Shares the item; `link` leads to it, for the subject's notification. |
+| `share` | `Future<TomItemAccessEntry> share(TomItemRef item, TomPrincipalCandidate subject, String level, {bool? notify})` | Shares the item; `notify` says whether the service notifies the subject, `null` for the tenant's setting — the notification links to the item through its registration. |
 | `changeLevel` | `Future<TomItemAccessEntry> changeLevel(TomItemAccessEntry entry, String level)` | Changes an entry's level. |
 | `revoke` | `Future<void> revoke(TomItemAccessEntry entry)` | Revokes an entry. |
 
@@ -900,7 +900,7 @@ const TomItemShareDialog({
   required List<String> levels,
   Map<String, String> levelLabels = const {},
   TomItemShareTexts texts = const TomItemShareTexts(),
-  Uri Function(TomItemRef item)? itemLink,
+  bool? notify,
   VoidCallback? onClose,
 })
 ```
@@ -915,7 +915,7 @@ const TomItemShareDialog({
 | `levels` | `List<String>` | The item type's levels, weakest first. |
 | `levelLabels` | `Map<String, String>` | A display name per level. |
 | `texts` | `TomItemShareTexts` | The dialog's texts. |
-| `itemLink` | `Uri Function(TomItemRef item)?` | The link the subject's notification carries; `null` sends none. |
+| `notify` | `bool?` | Whether the service notifies each subject shared with; `null` for the tenant's setting. |
 | `onClose` | `VoidCallback?` | Called by the close button; `null` shows none. |
 | `narrowWidth` | `static const double` | `600`: below it `show` takes the full screen. |
 
@@ -923,7 +923,7 @@ const TomItemShareDialog({
 
 | Method | Signature | Description |
 | --- | --- | --- |
-| `show` | `static Future<void> show(BuildContext context, {required TomItemSharingClient client, required TomItemRef item, required String itemName, required List<String> levels, Map<String, String> levelLabels = const {}, TomItemShareTexts texts = const TomItemShareTexts(), Uri Function(TomItemRef item)? itemLink})` | Opens the dialog — a full-height bottom sheet below `narrowWidth`, a dialog of medium width otherwise — and completes when it is closed. |
+| `show` | `static Future<void> show(BuildContext context, {required TomItemSharingClient client, required TomItemRef item, required String itemName, required List<String> levels, Map<String, String> levelLabels = const {}, TomItemShareTexts texts = const TomItemShareTexts(), bool? notify})` | Opens the dialog — a full-height bottom sheet below `narrowWidth`, a dialog of medium width otherwise — and completes when it is closed. |
 | `createState` | `State<TomItemShareDialog> createState()` | *(override)* |
 
 ## Global Functions and Constants

@@ -10,9 +10,9 @@
 ///
 /// Two kinds of call cross it, with different credentials:
 ///
-/// - **the application's own questions** — checks, the accessible-item query,
-///   the change feed — are asked with the application's credentials and name
-///   the principal they are about;
+/// - **the application's own questions and acts** — registering and removing
+///   its items, checks, the accessible-item query, the change feed — are made
+///   with the application's credentials and name the principal they are about;
 /// - **the user's acts** — sharing, changing, revoking, listing what was shared
 ///   with them — carry the signed-in user's token, exchanged for the
 ///   authority's item interface, so that the decision and its audit entry are
@@ -90,6 +90,7 @@ class TomItemShareRequest {
     required this.level,
     this.validFrom,
     this.validTo,
+    this.notify,
     this.idempotencyKey,
   });
 
@@ -110,6 +111,11 @@ class TomItemShareRequest {
 
   /// When it ends, or `null` for never.
   final DateTime? validTo;
+
+  /// Whether the subject is notified of the share; `null` follows the
+  /// tenant's setting. The notification links to the item through the link
+  /// its registration gave ([TomItemAuthority.registerItem]).
+  final bool? notify;
 
   /// Makes a repeated request — a retry after a lost answer — share once.
   final String? idempotencyKey;
@@ -144,6 +150,26 @@ class TomSharedItemsPage {
 abstract interface class TomItemAuthority {
   /// The most items one [checkItemPermission] call may name.
   static const int maximumItemsPerCheck = 100;
+
+  /// Registers item [itemKey] (`<type>:<id>`, `TomItemType.keyFor`) with the
+  /// authority, owned by [ownerId], with the application's credentials. An item
+  /// can be shared only once it is registered. [parentKey] is the item whose
+  /// authorizations it inherits, [label] its name as the authority shows it,
+  /// [link] the address of the item in the application — what a share's
+  /// notification leads to. [idempotencyKey] makes a repeated call register
+  /// once; registering a registered item updates it.
+  Future<void> registerItem(
+    String itemKey,
+    String ownerId, {
+    String? parentKey,
+    String? label,
+    Uri? link,
+    String? idempotencyKey,
+  });
+
+  /// Removes item [itemKey] from the authority, with its authorizations, with
+  /// the application's credentials — when the application deletes the item.
+  Future<void> removeItem(String itemKey);
 
   /// The level [principalId] holds on each of [items] — at most
   /// [maximumItemsPerCheck] — in request order; `null` where it holds none or

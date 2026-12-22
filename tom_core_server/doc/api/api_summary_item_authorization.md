@@ -44,7 +44,7 @@ are readable, those at the weakest level granting `full` writable.
 
 ## Class Hierarchy
 
-```
+```text
 TomItemAuthorizationRecord
 
 TomItemShareRequest
@@ -80,7 +80,7 @@ const TomItemAuthorizationRecord({required String id, required String item, requ
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `id` | `String` | The authorization's id at the authority (final). |
 | `item` | `String` | The item key, `<type>:<id>` (final). |
 | `subjectKind` | `TomShareSubjectKind` | Whether `subjectId` is a user or a group (final). |
@@ -93,7 +93,7 @@ const TomItemAuthorizationRecord({required String id, required String item, requ
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `toString` | `String toString()` | *(override)* The id, subject, level and item, for a log line. |
 
 ### TomItemShareRequest
@@ -103,19 +103,20 @@ What a user asks for when sharing an item.
 #### Constructors
 
 ```dart
-const TomItemShareRequest({required String item, required TomShareSubjectKind subjectKind, required String subjectId, required String level, DateTime? validFrom, DateTime? validTo, String? idempotencyKey})
+const TomItemShareRequest({required String item, required TomShareSubjectKind subjectKind, required String subjectId, required String level, DateTime? validFrom, DateTime? validTo, bool? notify, String? idempotencyKey})
 ```
 
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `item` | `String` | The item key, `<type>:<id>` (final). |
 | `subjectKind` | `TomShareSubjectKind` | Whether `subjectId` is a user or a group (final). |
 | `subjectId` | `String` | The user or group (final). |
 | `level` | `String` | The level to give (final). |
 | `validFrom` | `DateTime?` | When the authorization starts, or `null` for at once (final). |
 | `validTo` | `DateTime?` | When it ends, or `null` for never (final). |
+| `notify` | `bool?` | Whether the subject is notified of the share; `null` follows the tenant's setting. The notification links to the item through its registration's link (final). |
 | `idempotencyKey` | `String?` | Makes a repeated request — a retry after a lost answer — share once (final). |
 
 ### TomAccessibleItemsPage
@@ -131,7 +132,7 @@ const TomAccessibleItemsPage({required List<String> itemIds, String? nextPage})
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `itemIds` | `List<String>` | The application's ids of the items, the part after `<type>:` (final). |
 | `nextPage` | `String?` | The token of the next page, or `null` on the last (final). |
 
@@ -148,7 +149,7 @@ const TomSharedItemsPage({required List<TomItemAuthorizationRecord> authorizatio
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `authorizations` | `List<TomItemAuthorizationRecord>` | The authorizations, each naming its item, level and validity (final). |
 | `nextPage` | `String?` | The token of the next page, or `null` on the last (final). |
 
@@ -162,13 +163,15 @@ from `TomTenantContext`.
 #### Static Members
 
 | Member | Type | Description |
-| ------ | ---- | ----------- |
+| --- | --- | --- |
 | `maximumItemsPerCheck` | `int` | 100: the most items one `checkItemPermission` call may name. |
 
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
+| `registerItem` | `Future<void> registerItem(String itemKey, String ownerId, {String? parentKey, String? label, Uri? link, String? idempotencyKey})` | Registers an item (`<type>:<id>`) owned by `ownerId`, with the parent it inherits from, its name and its link in the application; an item can be shared only once registered. `idempotencyKey` registers a repeated call once; registering a registered item updates it. Application credentials. |
+| `removeItem` | `Future<void> removeItem(String itemKey)` | Removes an item with its authorizations, when the application deletes it. Application credentials. |
 | `checkItemPermission` | `Future<List<String?>> checkItemPermission(String principalId, List<String> items, {String? actingFor})` | The level `principalId` holds on each of `items`, in request order; `null` for none or an unknown item. With `actingFor`, the levels reached acting for that delegator. Application credentials. |
 | `queryAccessibleItems` | `Future<TomAccessibleItemsPage> queryAccessibleItems(String principalId, String itemType, {required String minimumLevel, String? actingFor, String? page})` | One page of the ids of the items of `itemType` that `principalId` reaches at `minimumLevel` or above. Application credentials. |
 | `readItemAuthorizationChanges` | `Future<TomItemAuthorizationChangePage> readItemAuthorizationChanges(String? cursor)` | The changes since `cursor`, `null` for the current position; throws `TomItemAuthorizationFeedExpiredException` for a cursor the feed no longer holds. Application credentials. |
@@ -213,13 +216,13 @@ TomItemAuthorizationClient(TomItemAuthority authority, {int maximumScopeItems = 
 #### Static Members
 
 | Member | Type | Description |
-| ------ | ---- | ----------- |
+| --- | --- | --- |
 | `defaultMaximumScopeItems` | `int` | 10,000. |
 
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `authority` | `TomItemAuthority` | The authority asked (final). |
 | `maximumScopeItems` | `int` | The most item ids `accessibleItemIds` gathers — and a local copy holds per item type — before refusing (final). |
 | `copiedTypes` | `List<TomItemType>` | The item types answered from a local copy per signed-in user; the others are asked online (final, unmodifiable). |
@@ -227,12 +230,14 @@ TomItemAuthorizationClient(TomItemAuthority authority, {int maximumScopeItems = 
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `loadCopy` | `Future<void> loadCopy(TomPrincipal? principal)` | Loads the principal's local copy of every copied type, replacing what is held — one accessible-item query per level of the type; called at sign-in. Nothing for a principal that is not signed in; throws `TomItemAuthorizationException` when a type reaches more than `maximumScopeItems` items. |
 | `levelOn` | `Future<String?> levelOn(TomPrincipal? principal, TomItemType type, String itemId, {String? actingFor})` | The level `principal` holds on one item, or `null`. |
 | `levelsOn` | `Future<Map<String, String?>> levelsOn(TomPrincipal? principal, TomItemType type, List<String> itemIds, {String? actingFor})` | The level on each item, keyed by id in request order; for a copied type read from the local copy, otherwise cached answers used and the rest asked in calls of at most `maximumItemsPerCheck`; a level the type does not declare is none. |
 | `allows` | `Future<bool> allows(TomPrincipal? principal, TomItemType type, String itemId, String level, {String? actingFor})` | Whether the principal holds `level` or a stronger one; `ArgumentError` for an undeclared `level`. |
 | `accessibleItemIds` | `Future<List<String>> accessibleItemIds(TomPrincipal? principal, TomItemType type, {required String minimumLevel, String? actingFor})` | The ids of the items of `type` the principal reaches at `minimumLevel` or above, gathered page by page and cached, or read from the local copy for a copied type; throws `TomItemAuthorizationException` past `maximumScopeItems`, `ArgumentError` for an undeclared level. |
+| `registerItem` | `Future<void> registerItem(TomItemType type, String itemId, String ownerId, {String? parentKey, String? label, Uri? link, String? idempotencyKey})` | Registers item `itemId` of `type` (`type.keyFor(itemId)`) with the authority — when the application creates it. |
+| `removeItem` | `Future<void> removeItem(TomItemType type, String itemId)` | Removes the item from the authority — when the application deletes it — then drops every subject's cached answers on it, the local copies included, on every node. |
 | `share` | `Future<TomItemAuthorizationRecord> share(String userToken, TomItemShareRequest request)` | Shares as the user, then drops the subject's answers on the item on every node. |
 | `change` | `Future<TomItemAuthorizationRecord> change(String userToken, TomItemAuthorizationRecord authorization, {String? level, DateTime? validTo})` | Changes an authorization as the user, then drops the answers it affects. |
 | `revoke` | `Future<void> revoke(String userToken, TomItemAuthorizationRecord authorization)` | Revokes as the user, then drops the answers it affects. |
@@ -256,14 +261,14 @@ TomItemAuthorityScopeSource(TomItemAuthorizationClient client, Iterable<TomItemT
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `client` | `TomItemAuthorizationClient` | The client asked (final). |
 | `itemTypes` | `List<TomItemType>` | The item types whose items the scoped tables hold (final). |
 
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `install` | `void install()` | Installs the source behind the built-in `resource` scope kind. |
 | `readableResourceKeys` | `Future<List<Object?>> readableResourceKeys(TomPrincipal? principal)` | *(override)* Per type, the items at its weakest level granting `read`. |
 | `writableResourceKeys` | `Future<List<Object?>> writableResourceKeys(TomPrincipal? principal)` | *(override)* Per type, the items at its weakest level granting `full`; nothing for a type with no such level. |
@@ -275,7 +280,7 @@ TomItemAuthorityScopeSource(TomItemAuthorizationClient client, Iterable<TomItemT
 Whom an item is shared with.
 
 | Value | Meaning |
-| ----- | ------- |
+| --- | --- |
 | `user` | One user. |
 | `group` | A group; every member reaches the item. |
 

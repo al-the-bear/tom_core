@@ -57,8 +57,9 @@ class InMemoryItemSharing implements TomItemSharingClient {
   /// The signed-in user's level per item key.
   final Map<String, String> ownLevels;
 
-  /// The link the last share of each item sent, per item key.
-  final Map<String, Uri> links = {};
+  /// The `notify` each share asked for, in order (`null`: the tenant's
+  /// setting).
+  final List<bool?> notified = [];
 
   /// Who has access, per item key.
   final Map<String, List<TomItemAccessEntry>> access = {};
@@ -89,10 +90,10 @@ class InMemoryItemSharing implements TomItemSharingClient {
     TomItemRef item,
     TomPrincipalCandidate subject,
     String level, {
-    Uri? link,
+    bool? notify,
   }) async {
     _refuseAboveOwn(item, level);
-    if (link != null) links[item.key] = link;
+    notified.add(notify);
     final entries = access.putIfAbsent(item.key, () => []);
     entries.removeWhere((e) => e.subject == subject);
     final entry = TomItemAccessEntry(
@@ -171,9 +172,6 @@ class DocumentsApp extends StatelessWidget {
                     itemName: name,
                     levels: documentLevels,
                     levelLabels: documentLevelLabels,
-                    itemLink: (item) => Uri.parse(
-                      'https://docs.example/${item.type}/${item.id}',
-                    ),
                   ),
                 ),
               ),
@@ -201,13 +199,10 @@ Future<void> run() async {
   assert(board.kind == TomPrincipalKind.group);
 
   // Example 3: share with a user and with a group.
-  await sharing.share(
-    plan,
-    bob,
-    'edit',
-    link: Uri.parse('https://docs.example/document/plan'),
-  );
+  await sharing.share(plan, bob, 'edit', notify: true);
   await sharing.share(plan, board, 'view');
+  // Bob is told of it; the board follows the tenant's setting.
+  assert(sharing.notified.length == 2 && sharing.notified.first == true);
   final access = await sharing.accessTo(plan);
   for (final entry in access) {
     print('${entry.subject.displayName}: ${entry.level}');

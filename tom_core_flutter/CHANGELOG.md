@@ -1,3 +1,17 @@
+## 1.8.0
+
+### Changed
+
+- **Breaking**: `TomItemSharingClient.share` takes `notify` (whether the
+  service notifies the subject, `null` for the tenant's setting) instead of a
+  `link` — the item's link comes from its registration with the item
+  authorization service. `TomItemShareDialog` and `TomItemShareDialog.show` drop
+  `itemLink` and take `notify`, passed to every share.
+- `TomItemSharingClient.ownLevel` documents how it is answered against Tom
+  UAM's item interface: `listItemAuthorizations`' `callerLevel`, with the
+  refusal `UAM-403-ACCESS-DENIED` in the result envelope's error arm (inside a
+  `2xx` response) answered as `null`.
+
 ## 1.7.0
 
 ### Added

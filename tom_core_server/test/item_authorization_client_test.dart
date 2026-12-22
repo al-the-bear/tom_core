@@ -14,7 +14,10 @@ class _FakeUam implements TomItemAuthority {
   _FakeUam(this.types);
 
   final Map<String, TomItemType> types;
-  final Map<String, String> owners = {}; // item key → owner
+  final Map<String, String> owners = {}; // item key → owner (registered)
+  final Map<String, ({String? parent, String? label, Uri? link})>
+  registrations = {};
+  final List<bool?> notified = [];
   final Map<String, Set<String>> groups = {}; // group → members
   final Map<String, TomItemAuthorizationRecord> authorizations = {};
   final List<TomItemAuthorizationChange> feed = [];
@@ -103,6 +106,28 @@ class _FakeUam implements TomItemAuthority {
 
   String _user(String token) => token.substring('token-'.length);
 
+  @override
+  Future<void> registerItem(
+    String itemKey,
+    String ownerId, {
+    String? parentKey,
+    String? label,
+    Uri? link,
+    String? idempotencyKey,
+  }) async {
+    owners[itemKey] = ownerId;
+    registrations[itemKey] = (parent: parentKey, label: label, link: link);
+  }
+
+  /// Removes the item and its authorizations. Deliberately reports nothing
+  /// on the feed: the client must drop its answers on its own.
+  @override
+  Future<void> removeItem(String itemKey) async {
+    owners.remove(itemKey);
+    registrations.remove(itemKey);
+    authorizations.removeWhere((_, auth) => auth.item == itemKey);
+  }
+
   /// What Tom UAM does when anyone — this application or another — changes
   /// an authorization: it is recorded and reported on the feed.
   TomItemAuthorizationRecord put(TomItemAuthorizationRecord record) {
@@ -131,6 +156,10 @@ class _FakeUam implements TomItemAuthority {
     String userToken,
     TomItemShareRequest request,
   ) async {
+    if (!owners.containsKey(request.item)) {
+      throw StateError('UAM-404-ITEM-NOT-FOUND');
+    }
+    notified.add(request.notify);
     final sharer = _user(userToken);
     final own = level(sharer, request.item);
     final type = _typeOf(request.item);
@@ -623,6 +652,98 @@ void main() {
       await copying.loadCopy(null);
       await copying.loadCopy(_user('bob', authenticated: false));
       expect(uam.queryCalls, 0);
+    });
+  });
+
+  group('registering items', () {
+    test('IR-1: a registered item is owned and shareable; an unregistered one '
+        'cannot be shared', () async {
+      await client.registerItem(
+        document,
+        'c1',
+        'alice',
+        parentKey: document.keyFor('a1'),
+        label: 'Budget',
+        link: Uri.parse('https://docs.example/document/c1'),
+        idempotencyKey: 'create-c1',
+      );
+      expect(uam.registrations['document:c1'], (
+        parent: 'document:a1',
+        label: 'Budget',
+        link: Uri.parse('https://docs.example/document/c1'),
+      ));
+      expect(await client.levelOn(alice, document, 'c1'), 'manage');
+      await client.share(
+        'token-alice',
+        const TomItemShareRequest(
+          item: 'document:c1',
+          subjectKind: TomShareSubjectKind.user,
+          subjectId: 'bob',
+          level: 'view',
+        ),
+      );
+      expect(
+        () => client.share(
+          'token-alice',
+          const TomItemShareRequest(
+            item: 'document:never',
+            subjectKind: TomShareSubjectKind.user,
+            subjectId: 'bob',
+            level: 'view',
+          ),
+        ),
+        throwsStateError,
+      );
+    });
+
+    test('IR-2: removing an item drops every cached answer on it, without the '
+        'feed', () async {
+      await client.share(
+        'token-alice',
+        const TomItemShareRequest(
+          item: 'document:a1',
+          subjectKind: TomShareSubjectKind.user,
+          subjectId: 'bob',
+          level: 'edit',
+        ),
+      );
+      expect(await client.levelOn(bob, document, 'a1'), 'edit');
+      expect(await client.levelOn(alice, document, 'a1'), 'manage');
+      final feedLength = uam.feed.length;
+      uam.checkCalls.clear();
+      await client.removeItem(document, 'a1');
+      expect(uam.feed, hasLength(feedLength), reason: 'nothing on the feed');
+      expect(await client.levelOn(bob, document, 'a1'), isNull);
+      expect(await client.levelOn(alice, document, 'a1'), isNull);
+      expect(uam.checkCalls, hasLength(2), reason: 'both asked again');
+      expect(await client.levelOn(alice, document, 'a2'), 'manage');
+    });
+
+    test('IR-3: removing an item drops it from the local copies', () async {
+      final copying = TomItemAuthorizationClient(uam, copiedTypes: [document]);
+      uam.pageSize = 100;
+      await copying.loadCopy(alice);
+      expect(await copying.levelOn(alice, document, 'a1'), 'manage');
+      await copying.removeItem(document, 'a1');
+      expect(await copying.levelOn(alice, document, 'a1'), isNull);
+      expect(await copying.levelOn(alice, document, 'a2'), 'manage');
+    });
+
+    test('IR-4: a share carries notify to the authority; unset follows the '
+        "tenant's setting", () async {
+      for (final notify in [null, false, true]) {
+        await client.share(
+          'token-alice',
+          TomItemShareRequest(
+            item: 'document:a1',
+            subjectKind: TomShareSubjectKind.user,
+            subjectId: 'bob',
+            level: 'view',
+            notify: notify,
+          ),
+        );
+      }
+      expect(uam.notified, [null, false, true]);
     });
   });
 

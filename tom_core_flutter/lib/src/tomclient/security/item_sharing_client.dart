@@ -94,7 +94,14 @@ class TomItemAccessEntry {
 /// user.
 abstract interface class TomItemSharingClient {
   /// The level the signed-in user holds on [item], or `null` for none. The
-  /// dialog offers no level above it.
+  /// dialog offers no level above it, and none at all for `null`.
+  ///
+  /// Against Tom UAM's item interface this is `listItemAuthorizations`'
+  /// `callerLevel`. That operation answers in the result envelope of the
+  /// operation contract: a caller who may not share the item is refused in
+  /// the envelope's error arm with the code `UAM-403-ACCESS-DENIED` — inside a
+  /// `2xx` response, not as an HTTP `403` — and an implementation answers
+  /// `null` for it, so the dialog tells the user the item cannot be shared.
   Future<String?> ownLevel(TomItemRef item);
 
   /// The users and groups the signed-in user may share [item] with whose name,
@@ -108,13 +115,15 @@ abstract interface class TomItemSharingClient {
   /// Who has access to [item] and at which level.
   Future<List<TomItemAccessEntry>> accessTo(TomItemRef item);
 
-  /// Shares [item] with [subject] at [level]. [link] leads to the item in the
-  /// application, for the notification the service sends the subject.
+  /// Shares [item] with [subject] at [level]. [notify] says whether the
+  /// service notifies the subject — `null` follows the tenant's setting; the
+  /// notification links to the item through the link the application gave
+  /// when it registered the item.
   Future<TomItemAccessEntry> share(
     TomItemRef item,
     TomPrincipalCandidate subject,
     String level, {
-    Uri? link,
+    bool? notify,
   });
 
   /// Changes [entry]'s level to [level].

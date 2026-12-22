@@ -893,7 +893,7 @@ await TomItemShareDialog.show(
   itemName: 'Quarterly plan',
   levels: documentType.levels,
   levelLabels: const {'view': 'Can view', 'edit': 'Can edit'},
-  itemLink: (item) => Uri.parse('https://docs.example/${item.type}/${item.id}'),
+  notify: true, // null: the tenant's setting
 );
 ```
 
@@ -907,13 +907,22 @@ the widget itself can be placed in a screen of the application's own.
 sharing screen talk to the service the same way and a test talks to a fake:
 `ownLevel` (the level the signed-in user holds, or `null`), `searchSubjects`
 (users and groups the user may share with whose name starts with the query, at
-most 20), `accessTo`, `share` (with the link the subject's notification
-carries), `changeLevel` and `revoke`. Every call is the signed-in user's act,
+most 20), `accessTo`, `share` (with `notify`: whether the service notifies the
+subject, `null` for the tenant's setting — the notification's link to the item
+is the one the application gave when it registered the item), `changeLevel` and
+`revoke`. Every call is the signed-in user's act,
 made with the user's token; the implementation that speaks the service's item
 interface owns the token source, and the subject rules — never a level above
 the user's own, never a subject outside the tenant or the scope the tenant
 allows — are the service's, behind the interface. The adapter over a concrete
 service belongs to the application.
+
+Against Tom UAM's item interface, `ownLevel` is `listItemAuthorizations`'
+`callerLevel`. That operation answers in the result envelope of the operation
+contract; a caller who may not share the item is refused in the envelope's
+error arm with `UAM-403-ACCESS-DENIED` — inside a `2xx` response, not as an
+HTTP `403` — and the adapter answers `null` for it, so the dialog says the item
+cannot be shared.
 
 `TomItemRef` names the item as the kernel's item permissions do:
 `TomItemRef.of(type, id).key` is `type.keyFor(id)`, `<type>:<id>`, and

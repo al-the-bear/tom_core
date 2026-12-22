@@ -1,3 +1,23 @@
+## 1.42.0
+
+### Added
+
+- **Item registration on the item-authorization port**: `TomItemAuthority`
+  gains `registerItem(itemKey, ownerId, {parentKey, label, link,
+  idempotencyKey})` and `removeItem(itemKey)`, with the application's
+  credentials — an item can be shared only once the authority knows it, and
+  its link is the one a share's notification leads to.
+  `TomItemAuthorizationClient.registerItem(type, itemId, ownerId, …)` and
+  `removeItem(type, itemId)` call them; a removal drops every subject's cached
+  answers on the item, the local copies included, on every node.
+- `TomItemShareRequest.notify`: whether the subject is notified of the share,
+  `null` for the tenant's setting.
+
+### Changed
+
+- **Breaking for adapters**: an implementation of `TomItemAuthority` must
+  implement `registerItem` and `removeItem`.
+
 ## 1.41.1
 
 ### Fixed
