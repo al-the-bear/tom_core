@@ -7410,9 +7410,9 @@ The limits of ordinary, administrator and stay-signed-in sessions.
 
 ```dart
 const TomSessionSettings({
-  TomSessionLimits limits = 30 minutes idle, 12 hours absolute,
-  TomSessionLimits administratorLimits = 15 minutes idle, 8 hours absolute,
-  TomSessionLimits staySignedInLimits = 14 days idle, 30 days absolute,
+  TomSessionLimits limits = const TomSessionLimits(idle: Duration(minutes: 30), absolute: Duration(hours: 12)),
+  TomSessionLimits administratorLimits = const TomSessionLimits(idle: Duration(minutes: 15), absolute: Duration(hours: 8)),
+  TomSessionLimits staySignedInLimits = const TomSessionLimits(idle: Duration(days: 14), absolute: Duration(days: 30)),
 })
 factory TomSessionSettings.fromConfiguration(Object? config)
 ```

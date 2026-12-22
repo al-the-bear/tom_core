@@ -62,7 +62,7 @@ method, and converts the result (or any error) into a `Response`.
 ## Overview
 
 | Type | Kind | Purpose |
-| ---- | ---- | ------- |
+| --- | --- | --- |
 | `TomEndpoint` | class | Declares an HTTP endpoint inline on a method (route, methods, mime types, CORS, …) |
 | `TomApiEndpointImplementation` | class | Binds a method to an endpoint defined in the remote-API registry |
 | `TomEndpointBase` | abstract class | What the two annotations above share: each can produce the concrete `TomEndpoint` the pipeline routes |
@@ -88,7 +88,7 @@ rather than a subject of its own.
 buffered:
 
 | Type | Kind | Purpose |
-| ---- | ---- | ------- |
+| --- | --- | --- |
 | `TomFileSlots` / `TomFileSlot` | class / abstract class | The reflection-derived `<table>/<column>` slot registry, and one registered slot; the interface is where the entity's `<T, K>` generics stop |
 | `TomFileEndpoint` | class | The HTTP handler: POST / GET / HEAD / DELETE over a slot. Stateless — everything it needs is in the request and the registry |
 | `TomFileService` / `TomFileServer` | abstract class / class | Mounts that handler at `/files/{entity}/{id}/{column}`; one method for all four verbs, because the wire contract addresses one resource and varies only the method |
@@ -98,7 +98,7 @@ buffered:
 describing it, which a raw body cannot express:
 
 | Type | Kind | Purpose |
-| ---- | ---- | ------- |
+| --- | --- | --- |
 | `TomMultipartForm` | class | One decoded envelope: text parts for the request DTO, file parts for the handler's parameters |
 | `TomFormFile` | class | One file part — field, client file name, media type. All three are the caller's word and none is trusted |
 | `TomFormFileStorage` | extension | `TomFormFile.storeIn` — the join to the raw-body shape, through the *same* `TomFileSlot`, so exposure, row scope and column grade all apply unchanged |
@@ -108,7 +108,7 @@ describing it, which a raw body cannot express:
 **WebSockets** — a handshake the same annotations can declare:
 
 | Type | Kind | Purpose |
-| ---- | ---- | ------- |
+| --- | --- | --- |
 | `TomWebSocketEndpoint` | class | Declares a socket endpoint; it answers `GET` and nothing else, because that is what a handshake is |
 | `TomWebSocketConnection` | class | The live socket, attached at the moment the connection is accepted — so from inside a handler it is always live |
 | `TomWebSocketException` | class | A socket endpoint declared or used in a way the pipeline cannot serve |
@@ -117,7 +117,7 @@ describing it, which a raw body cannot express:
 and served as a file:
 
 | Type | Kind | Purpose |
-| ---- | ---- | ------- |
+| --- | --- | --- |
 | `TomOpenApiService` | abstract class | The public route contract: `GET /openapi.json` |
 | `TomOpenApiServer` | class | Serves the file `globalSettingDocumentPath` names, read on every request; `404` with the error envelope (or a problem document, when asked) when none is configured or the file is missing |
 
@@ -125,7 +125,7 @@ and served as a file:
 response instead of running again:
 
 | Type | Kind | Purpose |
-| ---- | ---- | ------- |
+| --- | --- | --- |
 | `TomIdempotent` | class | Method annotation: requests to the endpoint may carry an `Idempotency-Key`; optional `retention` |
 | `TomIdempotency` | abstract final class | The isolate's settings — header names, store, retention, in-progress timeout, clock — and `handle`, which answers one request. Statics only |
 | `TomIdempotencyStore` | abstract class | Where records are kept: `claim`, `complete`, `release`, `purgeExpired` |
@@ -194,7 +194,7 @@ the registry and the annotation only carries implementation-side overrides
 declarable**:
 
 | Constant | Mounted as |
-| -------- | ---------- |
+| --- | --- |
 | `get` `post` `put` `patch` `delete` | the ordinary verbs |
 | `head` `connect` `trace` | the same way, with no special handling |
 | `all` | one registration answering every verb |
@@ -259,7 +259,7 @@ The registry-backed style states the two directions separately, and only one of
 them is the server's business:
 
 | Contract field | Direction | Where it goes |
-| -------------- | --------- | ------------- |
+| --- | --- | --- |
 | `TomApiEndpoint.responseHeaders` | server → client | becomes `TomEndpoint.headers`, so the response carries it |
 | `TomApiEndpoint.requestHeaders` | client → server | read by `TomServerEndpoint` when a *client* calls the endpoint; the server reads it nowhere |
 
@@ -446,7 +446,7 @@ reflection error behind a failure travels as its root cause rather than being
 the only name for it:
 
 | Key | Raised when |
-| --- | ----------- |
+| --- | --- |
 | `endpoint_pipeline.handle_method_call.request_body_not_json` | the body is not JSON, or decodes to something other than an object |
 | `endpoint_pipeline.handle_method_call.parameter_instantiation_failed` | the body decoded, and building the parameter from it threw |
 | `endpoint_pipeline.handle_method_call.parameter_instantiation_invalid_type_in_context` | the request context holds an entry under the parameter's name that is neither of its type nor a map |
@@ -459,7 +459,7 @@ A query value reaches a handler by one of two routes, and they are not
 alternatives to each other:
 
 | The handler declares | Bound by | Needs `urlParameterMapping`? |
-| -------------------- | -------- | ---------------------------- |
+| --- | --- | --- |
 | a bare `String` / `num` / `bool` parameter | the primitive query strategy, by the parameter's own name | no |
 | a field of a request DTO | `injectQueryParameters`, under the mapped field name | **yes**, per parameter |
 
@@ -506,7 +506,7 @@ parameters, which is how Dart applies their defaults. Everything else fails the
 request with a `TomEndpointHandlerException` naming the parameter at fault:
 
 | Key | Raised when |
-| --- | ----------- |
+| --- | --- |
 | `endpoint_pipeline.bind_parameters.unparsable_url_value` | A **path variable or query value** whose parameter is a primitive the value will not parse as — `/items/abc` or `?count=abc` on an `int`. Names the parameter, the type, the source and the offending value. |
 | `endpoint_pipeline.bind_parameters.unbindable_parameter` | A **required** parameter that no strategy could supply. |
 | `endpoint_pipeline.bind_parameters.unbindable_optional_parameter` | An **optional** parameter was not bound, but one *after* it was — omitting it would slide the later value into its slot. |
@@ -521,7 +521,7 @@ An endpoint's policy can come from **two** places, and `getClassMethodMetadata`
 resolves them in this order:
 
 | Source | Written as | Applies |
-| ------ | ---------- | ------- |
+| --- | --- | --- |
 | The **handler** | a `TomAccessControl` annotation on the method | whenever present — the more local statement wins |
 | The **contract** | `TomApiEndpoint.access` on the registry entry | when the handler declares none |
 
@@ -611,7 +611,7 @@ abstract and takes no arguments: it is what the pipeline tests for, never what
 you write. Reach for the concrete subclass that names the intent:
 
 | Intent | Annotation |
-| ------ | ---------- |
+| --- | --- |
 | Anyone, including anonymous callers | `@TomPublicAccess()` |
 | Any authenticated principal | `@TomAuthenticatedAccess()` |
 | Guests (unauthenticated but admitted) | `@TomGuestAccess()` |
@@ -670,7 +670,7 @@ A key is held as `TomAccessControlInformation.holdsResourceKey` defines it, so
 Every endpoint has **two** keys:
 
 | Key | Grants |
-| --- | ------ |
+| --- | --- |
 | `<container>` | every endpoint of the interface/API |
 | `<container>.<member>` | that one endpoint |
 | `-<container>.<member>` | *revokes* that one endpoint from a granted container |
@@ -678,7 +678,7 @@ Every endpoint has **two** keys:
 The container/member **names** depend on how the endpoint is identified:
 
 | Endpoint | Container | Member |
-| -------- | --------- | ------ |
+| --- | --- | --- |
 | Method with `@TomApiEndpointImplementation` | the API id (`<apiId>`) | `<apiId>.<endpointId>` |
 | Any other endpoint | the Dart type it is routed through | `<Type>.<methodName>` |
 
@@ -735,7 +735,7 @@ request, so a changed policy reaches routes that are already mounted.
 An entry of `allowedOrigins` takes one of three forms:
 
 | Entry | Admits |
-| ----- | ------ |
+| --- | --- |
 | `https://app.example.com` | exactly that origin |
 | `http://localhost:*` | that scheme and host on any port — what a development client on a port of its own needs |
 | `*` | every origin, answered as `*` rather than as the caller's origin |
@@ -792,7 +792,7 @@ cors:
 ```
 
 | Setting | Default | Effect |
-| ------- | ------- | ------ |
+| --- | --- | --- |
 | `allowedOrigins` | none | The origins admitted, in the forms above |
 | `allowedMethods` | `GET, POST, PUT, PATCH, DELETE, HEAD` (`TomCors.defaultAllowedMethods`) | The methods a preflight admits |
 | `allowedHeaders` | `Origin, Content-Type, Accept, Authorization, X-API-Key, X-CSRF-Token, X-Request-Id, Idempotency-Key, traceparent, tracestate` (`TomCors.defaultAllowedHeaders`) | The request headers a preflight admits — by default what the framework's own clients send |
@@ -802,7 +802,7 @@ cors:
 `TomCors.configure` checks the whole value before applying any of it:
 
 | Key | Raised when |
-| --- | ----------- |
+| --- | --- |
 | `endpoint.cors.config.invalid` | The value is not a map, has an unknown key, an origin that is neither `*` nor `scheme://host` (optionally with `:port` or `:*`), `*` together with `allowCredentials`, a negative or non-integer `maxAgeSeconds`, or methods or headers that are not a comma-separated string. Raised by `TomCors.configure` as a `TomCorsException`; it stops the start. |
 
 The sample servers list `http://localhost:*` and `http://127.0.0.1:*` in their
@@ -908,7 +908,7 @@ The framework's own HTTP client already treats such a call as safe to repeat:
 ### What a request with a key gets
 
 | The key is … | Answer |
-| ------------ | ------ |
+| --- | --- |
 | new | the method runs; its response is stored and returned |
 | stored, for the same request | the stored response, with `Idempotent-Replayed: true`; the method does not run |
 | stored, for a different request | `422`, `endpoint.idempotency.key_reused` |
@@ -937,7 +937,7 @@ are signed in.
 ### What is stored
 
 | Response | Stored |
-| -------- | ------ |
+| --- | --- |
 | a status below 500 | yes — `2xx`, `3xx` and the `4xx` that describe the request, such as a `400` validation failure or a `404`, an [access denial](#a-denial-answers-404-and-says-nothing-else)'s included |
 | `401`, `403`, `408`, `409`, `425`, `429` | no — each says the request did not run (refused, or to be tried later), so storing it would replay a refusal after its cause is gone; the key is released |
 | a `5xx` | no — the key is released, and the retry runs |
@@ -982,7 +982,7 @@ removes them; a deployment calls it from a scheduled job.
 `TomIdempotency.store` decides where records are kept:
 
 | Store | Holds for |
-| ----- | --------- |
+| --- | --- |
 | `TomMemoryIdempotencyStore` (default) | one process — a retry that reaches another instance, or the same instance after a restart, runs again |
 | `TomSqlIdempotencyStore` | every instance sharing the database: a claim is a single insert against the table's primary key, and taking over an expired or abandoned claim a single conditional update, so two instances cannot both win a key |
 
@@ -1215,7 +1215,7 @@ Decoding fails the request as a `TomFormBindingException`, each cause with its
 key:
 
 | Key | Raised when |
-| --- | ----------- |
+| --- | --- |
 | `form_binding.malformed_multipart_body` | the multipart body cannot be decoded |
 | `form_binding.malformed_url_encoded_body` | the URL-encoded body cannot be decoded |
 | `form_binding.file_part_too_large` | a file part exceeds the ceiling; names the field and the limit |
@@ -1359,7 +1359,7 @@ An endpoint that declares `@TomAudited` contributes **two** records per
 conversation, and they are the two moments an auditor can act on:
 
 | Record | Written | Detail |
-| ------ | ------- | ------ |
+| --- | --- | --- |
 | acceptance | before the handler runs | `WebSocket connection accepted` |
 | close | when the handler returns | `WebSocket connection closed after 3.4s, 12 received, 5 sent` |
 | close (failed) | when the handler throws | the error, followed by the same shape |
@@ -1419,7 +1419,7 @@ resolves against the working directory.
 Both refusals are a `404` carrying the framework error envelope as JSON:
 
 | Key | When |
-| --- | ---- |
+| --- | --- |
 | `openapi.document.not_served` | `globalSettingDocumentPath` is `null` or empty — this server publishes no document |
 | `openapi.document.missing` | the configured path names no file; a warning naming the path is logged as well |
 
@@ -1434,7 +1434,7 @@ from.
 of it:
 
 | Value | Meaning |
-| ----- | ------- |
+| --- | --- |
 | `true` | This endpoint's requests are logged. |
 | `false` | They are not — however the global setting is configured. |
 | `null` (the default) | Defer to `TomEndpointHandler.globalSettingLogRequestsDefault` (itself `true`). |
@@ -1492,7 +1492,7 @@ Each endpoint has a `TomErrorHandler`. The pipeline calls a hook for each
 place a call can fail, and all three default to `handleErrorDefault`:
 
 | Hook | When |
-| ---- | ---- |
+| --- | --- |
 | `handleInvocationError` | the method threw |
 | `handleUnknownResultTypeError` | the method succeeded, but its result holds a type the converter has no rendering for — the reflection layer refused it with `reflector.type.not_annotated` (a class without `@tomReflector`, or a bare scalar where an object was expected) |
 | `handleConversionError` | rendering a result of a shape the converter knows failed for any other reason — a value JSON cannot encode, a rendering hook that threw |
@@ -1562,7 +1562,7 @@ Every framework error response is built by `tomErrorResponse` (in
 two formats carrying the same fields:
 
 | Request | Body | `Content-Type` |
-| ------- | ---- | -------------- |
+| --- | --- | --- |
 | `Accept` lists `application/problem+json` (with a `q` above 0) | `tomProblemDetails` — an RFC 9457 problem document | `application/problem+json` |
 | served by an endpoint of a service declared with `problemJson: true` | `tomProblemDetails` | `application/problem+json` |
 | anything else | `tomErrorEnvelope` | `application/json` |
@@ -1607,7 +1607,7 @@ map are kept statically for diagnostics. Conflicting annotations abort the build
 with `TomEndpointPipelineException`:
 
 | Key | Raised when |
-| --- | ----------- |
+| --- | --- |
 | `endpoint_pipeline.initialize_router.api_implementation_and_service_on_same_class` | a class carries both `@tomService` and `@TomApiImplementation` |
 | `endpoint_pipeline.get_class_method_metadata.multiple_endpoint_base_tags` | a method carries two endpoint annotations |
 | `endpoint_pipeline.get_class_method_metadata.multiple_transactional_tags` | a method carries two `@TomTransactional` |
@@ -1647,7 +1647,7 @@ A path alone does not identify a route, which is why the method is part of the
 key:
 
 | Declaration | Entries |
-| ----------- | ------- |
+| --- | --- |
 | `methods: [get, put, delete]` on one endpoint | three, sharing one handler |
 | `get` on one endpoint and `post` on another, same `uri` | two, with different handlers |
 | `@TomWebSocketEndpoint` | one, under `GET` — a handshake is a GET |
@@ -1858,13 +1858,13 @@ record — checking each answer; `test/examples_test.dart` runs it too.
   `Accept-Ranges: bytes`, without which a browser never asks for one.
   Every other refusal is a `{"key", "message"}` body as well:
 
-  | Status | Key | When |
-  | ------ | --- | ---- |
-  | `404` | `file_endpoint.unknown_slot` | the path names no registered table and column |
-  | `405` | `file_endpoint.method_not_allowed` | a method other than `POST`, `PUT`, `GET`, `HEAD` or `DELETE` |
-  | `400` | `file_endpoint.invalid_id` | the record id does not parse as the entity's key type |
-  | `404` | `file_endpoint.no_file` | `GET` or `HEAD` on a slot holding no file |
-  | `404` | `storage.file_reference.row_not_found`, `storage.file_reference.no_file`, `storage.file_reference.unknown_column` | the repository's own answers, passed through under their keys — a row the caller cannot see answers exactly as a row that is not there |
+| Status | Key | When |
+| --- | --- | --- |
+| `404` | `file_endpoint.unknown_slot` | the path names no registered table and column |
+| `405` | `file_endpoint.method_not_allowed` | a method other than `POST`, `PUT`, `GET`, `HEAD` or `DELETE` |
+| `400` | `file_endpoint.invalid_id` | the record id does not parse as the entity's key type |
+| `404` | `file_endpoint.no_file` | `GET` or `HEAD` on a slot holding no file |
+| `404` | `storage.file_reference.row_not_found`, `storage.file_reference.no_file`, `storage.file_reference.unknown_column` | the repository's own answers, passed through under their keys — a row the caller cannot see answers exactly as a row that is not there |
 
   An upload whose row then cannot describe the file it took is
   `file_endpoint.stored_file_not_readable`: the row and the store disagree, and
@@ -1874,6 +1874,7 @@ record — checking each answer; `test/examples_test.dart` runs it too.
   registered already (`file_endpoint.duplicate_slot`), or has two file columns
   answering to one name, which would let an exposed slot address a closed one
   (`file_endpoint.ambiguous_slot`).
+
 - **Form binding** (`form_binding.dart`) — `TomMultipartForm`, `TomFormFile`,
   `TomFormBindingException`, and the `tomConsumesForm` /
   `tomConsumesMultipartForm` predicates.
@@ -1897,7 +1898,7 @@ record — checking each answer; `test/examples_test.dart` runs it too.
 ## Dependencies
 
 | Dependency | Kind | Imported by | For |
-| ---------- | ---- | ----------- | --- |
+| --- | --- | --- | --- |
 | `dart:async` | dart | `endpoint_pipeline.dart`, `file_endpoint.dart`, `idempotency.dart`, `web_socket_endpoint.dart` | `Future`, `Stream`, `StreamController`, `StreamSubscription`, `Zone`, `unawaited` |
 | `dart:collection` | dart | `endpoint_pipeline.dart` | `UnmodifiableListView`, `UnmodifiableMapView` — the read-only views of the routing tables |
 | `dart:convert` | dart | `endpoint_pipeline.dart`, `file_endpoint.dart`, `idempotency.dart` | `Encoding`, `json`, `jsonDecode`, `jsonEncode`, `utf8`, `base64Encode` / `base64Decode` (a stored response body) |
@@ -1911,6 +1912,7 @@ record — checking each answer; `test/examples_test.dart` runs it too.
 | `tom_core_kernel` | package | 8 of 10 files | `tomReflector` and the mirror types (annotation discovery, parameter binding, result conversion), `TomHttpMethod`, `TomMimeType`, `TomHeader`, `TomPrincipal`, `TomClientJwtToken`, `TomAccessControl`, `TomResourceKeyProtection`, `TomComponent`, `TomBean`, `tomRemoteApis` / `TomApi` / `TomApiEndpoint`, `TomExecutionContext`, `TomTenantContext` (the tenant an idempotency key is scoped to), `TomRequestId` (the request id the pipeline logs; `TomRequestId.runChild` for each message `serve` reads), `tomLog` |
 | `web_socket_channel` | package | `endpoint_pipeline.dart`, `web_socket_endpoint.dart` | the handshake upgrade and the channel a socket handler talks through |
 | [audit](audit.md) | module | `endpoint_pipeline.dart` | `TomAuditAction`, `TomAuditOutcome`, `TomAuditTrail`, `TomAudited` |
+| [authentication](authentication.md) | module | `endpoint_pipeline.dart` | `TomSessionKinds`, asked after the access check whether a restricted session (key recovery) may call the operation |
 | [authorization](authorization.md) | module | `endpoint_pipeline.dart` | `TomQuorum`, asked after the access check whether a request is held for its quorum |
 | [datasources](datasources.md) | module | `endpoint_pipeline.dart`, `idempotency.dart`, `idempotency_sql.dart` | `TomReplicaRouting` (a `GET` or `HEAD` request runs as read-only work), `TomFrameworkTable` / `TomFrameworkColumn` / `TomFrameworkKey` (the table's declaration), `TomDataSourceInfo` (the store's data source, resolved by name per call), `TomSchemaProvisioning`, `sqlInstant` / `parseSqlInstant` |
 | [file_storage](file_storage.md) | module | `file_endpoint.dart` | `TomBlobRange`, `TomStorageException`, `TomStoredBlob` |

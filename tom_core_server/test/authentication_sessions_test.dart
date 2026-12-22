@@ -297,6 +297,58 @@ void main() {
     expect(TomAuthorizationCache.isRevoked(token), isTrue);
   });
 
+  test('AS-11: renewals and step-ups refused with their keys', () async {
+    final first = await signIn();
+    final token = TomClientJwtToken(first.authorizationToken);
+    // A token that is no live refresh token of this server.
+    expect(
+      await server.refresh(_message(password: 'x.0.y'), token: token),
+      _failedWith('login.error.session.refresh.invalid'),
+    );
+    // A renewal with no token of the session.
+    expect(
+      await server.refresh(_message(password: first.refreshToken)),
+      _failedWith('login.error.session.reauthorize'),
+    );
+    // A step-up for a user without a second factor, and without a session.
+    expect(
+      await server.beginStepUp(_message(), token: token),
+      _failedWith('login.error.step_up.no_factor'),
+    );
+    expect(
+      await server.beginStepUp(_message()),
+      _failedWith('login.error.step_up.no_session'),
+    );
+    // A key-recovery code step-up of an interactive session.
+    expect(
+      await server.stepUpWithKeyRecoveryCode(_message(), token: token),
+      _failedWith('login.error.step_up.refused'),
+    );
+    // Without sessions there is nothing to renew.
+    TomSessions.reset();
+    expect(
+      await server.refresh(_message(password: first.refreshToken)),
+      _failedWith('login.error.session.none'),
+    );
+  });
+
+  test(
+    'AS-12: a DPoP-bound family renewed with another key is refused',
+    () async {
+      final opened = await TomSessions.current!.open(
+        username: 'alice',
+        refreshKeyThumbprint: 'jkt-1',
+      );
+      expect(
+        await server.refresh(
+          _message(password: opened.refreshToken!),
+          keyThumbprint: 'jkt-2',
+        ),
+        _failedWith('login.error.session.refresh.key_mismatch'),
+      );
+    },
+  );
+
   group('key recovery', () {
     late TomMemory2FAEnrolmentStore enrolments;
     late List<String> codes;
