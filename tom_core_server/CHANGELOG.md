@@ -1,3 +1,18 @@
+## 1.45.0
+
+### Added
+
+- **Shared stores for the second-factor attempt record and send limiter**
+  (authentication): `TomSqlTwoFactorAttemptStore` keeps the answered interim
+  tokens in the new system table `tom_two_factor_attempt` (`twoFactorAttemptTable`),
+  `spend` being one insert whose primary key is the token's fingerprint, a
+  conflict read as `false`; `TomSqlTwoFactorSendLimiter` keeps each run of sent
+  codes in `tom_two_factor_send` (`twoFactorSendTable`), keyed by a SHA-256 of
+  channel and address, a claim recording the send with one conditional
+  statement on the run's revision. Reference migrations `[8]` and `[9]` in all
+  three dialects. `TomSqlAuthenticationStores.install` installs both with the
+  shared TOTP step, passkey and device-key challenge stores.
+
 ## 1.44.0
 
 ### Added

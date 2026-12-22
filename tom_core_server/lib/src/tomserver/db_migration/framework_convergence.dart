@@ -42,6 +42,8 @@ import '../audit/merkle_log_sql.dart';
 import '../audit/sql_audit_sql.dart';
 import '../audit_reports/audit_question_sql.dart';
 import '../authentication/key_challenge_sql.dart';
+import '../authentication/two_factor_attempts_sql.dart';
+import '../authentication/two_factor_send_limit_sql.dart';
 import '../authentication/two_factor_totp_steps_sql.dart';
 import '../authorization/quorum_sql.dart';
 import '../authentication/oauth_state_sql.dart';
@@ -111,6 +113,8 @@ List<TomFrameworkTable> frameworkOwnedTables({
   String oauthState = defaultOAuthStateTable,
   String keyChallenge = defaultKeyChallengeTable,
   String totpStep = defaultTotpStepTable,
+  String twoFactorAttempt = defaultTwoFactorAttemptTable,
+  String twoFactorSend = defaultTwoFactorSendTable,
   String quorumProposal = defaultQuorumProposalTable,
   String deliveryReport = defaultDeliveryReportTable,
   String suppression = defaultSuppressionTable,
@@ -149,6 +153,8 @@ List<TomFrameworkTable> frameworkOwnedTables({
   oauthStateTable(oauthState),
   keyChallengeTable(keyChallenge),
   totpStepTable(totpStep),
+  twoFactorAttemptTable(twoFactorAttempt),
+  twoFactorSendTable(twoFactorSend),
   quorumProposalTable(quorumProposal),
   deliveryReportTable(deliveryReport),
   suppressionTable(suppression),

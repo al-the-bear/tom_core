@@ -2,8 +2,10 @@
 /// database the DB suites run against: a code claimed through one node's
 /// store is refused through another's, a later step wins, a lapsed record is
 /// claimed again; a passkey challenge issued by one node is spent once on
-/// another; and [TomSqlAuthenticationStores.install] puts all three shared
-/// stores behind their seams.
+/// another; an interim two-factor token answered through one node refused
+/// through another; the pace of second-factor sends held across nodes; and
+/// [TomSqlAuthenticationStores.install] puts all five shared stores behind
+/// their seams.
 ///
 /// The whole file is `@Tags(['db'])` and skips itself when no database is
 /// reachable; `tool/run_db_tests.sh` starts one.
@@ -35,6 +37,12 @@ void main() async {
     );
     await datasource.executeCommand(
       'DROP TABLE IF EXISTS $defaultKeyChallengeTable',
+    );
+    await datasource.executeCommand(
+      'DROP TABLE IF EXISTS $defaultTwoFactorAttemptTable',
+    );
+    await datasource.executeCommand(
+      'DROP TABLE IF EXISTS $defaultTwoFactorSendTable',
     );
   });
 
@@ -140,8 +148,134 @@ void main() async {
     });
   }, skip: skipReason);
 
+  group('TomSqlTwoFactorAttemptStore', () {
+    setUp(() async => TomSqlTwoFactorAttemptStore(datasource).deleteAll());
+
+    Tom2FAAttempt attempt(String fingerprint, DateTime notAfter) =>
+        Tom2FAAttempt(
+          fingerprint: fingerprint,
+          username: 'alice',
+          challengeType: 'totp',
+          notAfter: notAfter,
+        );
+
+    test('TFD-1: a token answered through one node is refused through '
+        'another; another token is not', () async {
+      final nodeA = TomSqlTwoFactorAttemptStore(datasource);
+      final nodeB = TomSqlTwoFactorAttemptStore(datasource);
+      final later = tomNow().add(const Duration(minutes: 5));
+      expect(await nodeA.spend(attempt('fp-1', later)), isTrue);
+      expect(await nodeB.spend(attempt('fp-1', later)), isFalse);
+      expect(await nodeA.spend(attempt('fp-1', later)), isFalse);
+      expect(await nodeB.spend(attempt('fp-2', later)), isTrue);
+    });
+
+    test(
+      'TFD-2: four nodes answering one token at once: exactly one wins',
+      () async {
+        final later = tomNow().add(const Duration(minutes: 5));
+        for (var round = 0; round < 5; round++) {
+          final results = await Future.wait([
+            for (var node = 0; node < 4; node++)
+              TomSqlTwoFactorAttemptStore(
+                datasource,
+              ).spend(attempt('race-$round', later)),
+          ]);
+          expect(results.where((won) => won), hasLength(1), reason: '$results');
+        }
+      },
+    );
+
+    test('TFD-3: a record whose challenge lapsed refuses nothing and is '
+        'swept', () async {
+      final store = TomSqlTwoFactorAttemptStore(datasource);
+      final lapsed = tomNow().subtract(const Duration(seconds: 1));
+      expect(await store.spend(attempt('fp-old', lapsed)), isTrue);
+      final later = tomNow().add(const Duration(minutes: 5));
+      expect(await store.spend(attempt('fp-old', later)), isTrue);
+      expect(await store.spend(attempt('fp-old', later)), isFalse);
+      expect(await store.spend(attempt('fp-gone', lapsed)), isTrue);
+      expect(await store.expire(), 1);
+    });
+  }, skip: skipReason);
+
+  group('TomSqlTwoFactorSendLimiter', () {
+    setUp(() async => TomSqlTwoFactorSendLimiter(datasource).deleteAll());
+
+    Tom2FASend send(String destination) => Tom2FASend(
+      channel: 'sms',
+      destination: destination,
+      baseInterval: const Duration(seconds: 30),
+      maxInterval: const Duration(minutes: 10),
+    );
+
+    test('TFS-1: a send through one node paces the next through another, '
+        'the interval doubling; another destination is free', () async {
+      var now = DateTime.utc(2030, 1, 1, 12);
+      DateTime clock() => now;
+      final nodeA = TomSqlTwoFactorSendLimiter(datasource, clock: clock);
+      final nodeB = TomSqlTwoFactorSendLimiter(datasource, clock: clock);
+      expect(await nodeA.claim(send('+49 170 1')), isNull);
+      expect(
+        await nodeB.claim(send(' +49 170 1 ')),
+        const Duration(seconds: 30),
+        reason: 'the destination is trimmed, as the memory limiter keys it',
+      );
+      now = now.add(const Duration(seconds: 30));
+      expect(await nodeB.claim(send('+49 170 1')), isNull);
+      now = now.add(const Duration(seconds: 30));
+      expect(await nodeA.claim(send('+49 170 1')), const Duration(seconds: 30));
+      now = now.add(const Duration(seconds: 30));
+      expect(await nodeA.claim(send('+49 170 1')), isNull);
+      expect(await nodeB.claim(send('+49 170 2')), isNull);
+    });
+
+    test('TFS-2: four nodes sending to one destination at once: exactly one '
+        'is let through', () async {
+      final results = await Future.wait([
+        for (var node = 0; node < 4; node++)
+          TomSqlTwoFactorSendLimiter(datasource).claim(send('+49 170 3')),
+      ]);
+      expect(
+        results.where((wait) => wait == null),
+        hasLength(1),
+        reason: '$results',
+      );
+      expect(
+        results.whereType<Duration>().every((wait) => wait > Duration.zero),
+        isTrue,
+      );
+    });
+
+    test('TFS-3: a lapsed run starts again; reset forgets a run; the key is '
+        'a digest, not the destination', () async {
+      var now = DateTime.utc(2030, 1, 1, 12);
+      final limiter = TomSqlTwoFactorSendLimiter(datasource, clock: () => now);
+      expect(await limiter.claim(send('alice@example.com')), isNull);
+      now = now.add(const Duration(seconds: 30));
+      expect(await limiter.claim(send('alice@example.com')), isNull);
+      now = now.add(const Duration(minutes: 21));
+      expect(await limiter.claim(send('alice@example.com')), isNull);
+      expect(
+        await limiter.claim(send('alice@example.com')),
+        const Duration(seconds: 30),
+        reason: 'the lapsed run started again at one send',
+      );
+      await limiter.reset('sms', 'ALICE@example.com');
+      expect(await limiter.claim(send('alice@example.com')), isNull);
+      expect(
+        TomSqlTwoFactorSendLimiter.runKeyOf('sms', ' Alice@Example.com '),
+        TomSqlTwoFactorSendLimiter.runKeyOf('sms', 'alice@example.com'),
+      );
+      expect(
+        TomSqlTwoFactorSendLimiter.runKeyOf('sms', 'alice@example.com'),
+        matches(RegExp(r'^[0-9a-f]{64}$')),
+      );
+    });
+  }, skip: skipReason);
+
   test(
-    'SAS-1: install puts the three shared stores behind their seams',
+    'SAS-1: install puts the five shared stores behind their seams',
     () async {
       TomBean.resetBeanContext();
       TomSqlAuthenticationStores.install(datasource);
@@ -151,6 +285,8 @@ void main() async {
         isA<TomSqlPasskeyChallengeStore>(),
       );
       expect(TomKeyChallengeStore.resolve(), isA<TomSqlKeyChallengeStore>());
+      expect(Tom2FAAttemptStore.resolve(), isA<TomSqlTwoFactorAttemptStore>());
+      expect(Tom2FASendLimiter.resolve(), isA<TomSqlTwoFactorSendLimiter>());
       TomBean.resetBeanContext();
     },
     skip: skipReason,

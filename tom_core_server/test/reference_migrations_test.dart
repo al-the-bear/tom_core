@@ -309,6 +309,15 @@ final Map<String, String> _guardedElsewhere = {
   _migration('authentication', _system, '[7]-create_tom_totp_step.sql'):
       'descriptor table — framework_schema_test.dart converges the system '
       'tree against totpStepTable',
+  _migration(
+    'authentication',
+    _system,
+    '[8]-create_tom_two_factor_attempt.sql',
+  ): 'descriptor table — framework_schema_test.dart converges the system '
+      'tree against twoFactorAttemptTable',
+  _migration('authentication', _system, '[9]-create_tom_two_factor_send.sql'):
+      'descriptor table — framework_schema_test.dart converges the system '
+      'tree against twoFactorSendTable',
   _migration('audit', _system, '[4]-create_tom_merkle_leaf.sql'):
       'descriptor table — framework_schema_test.dart converges the system '
       'tree against merkleLeafTable',

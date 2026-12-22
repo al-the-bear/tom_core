@@ -42,6 +42,7 @@ they are held to.
   - [Tom2FAAttempt](#tom2faattempt)
   - [Tom2FAAttemptStore](#tom2faattemptstore)
   - [Tom2FAMemoryAttemptStore](#tom2famemoryattemptstore)
+  - [TomSqlTwoFactorAttemptStore](#tomsqltwofactorattemptstore)
   - [TomTotpStepStore](#tomtotpstepstore)
   - [TomMemoryTotpStepStore](#tommemorytotpstepstore)
   - [TomSqlTotpStepStore](#tomsqltotpstepstore)
@@ -49,6 +50,8 @@ they are held to.
   - [Tom2FASend](#tom2fasend)
   - [Tom2FASendLimiter](#tom2fasendlimiter)
   - [Tom2FAMemorySendLimiter](#tom2famemorysendlimiter)
+  - [TomSqlTwoFactorSendLimiter](#tomsqltwofactorsendlimiter)
+  - [TomTwoFactorSendRow](#tomtwofactorsendrow)
   - [Tom2FAEnrolmentStore](#tom2faenrolmentstore)
   - [TomMemory2FAEnrolmentStore](#tommemory2faenrolmentstore)
   - [Tom2FAEnrolmentLookup](#tom2faenrolmentlookup)
@@ -312,6 +315,8 @@ Sources: `lib/src/tomserver/authentication/authentication_server.dart`,
 `lib/src/tomserver/authentication/key_challenge_sql.dart`,
 `lib/src/tomserver/authentication/sql_authentication_stores.dart`,
 `lib/src/tomserver/authentication/two_factor_totp_steps_sql.dart`,
+`lib/src/tomserver/authentication/two_factor_attempts_sql.dart`,
+`lib/src/tomserver/authentication/two_factor_send_limit_sql.dart`,
 `lib/src/tomserver/authentication/key_signed_requests.dart`,
 `lib/src/tomserver/authentication/password_peppers.dart`,
 `lib/src/tomserver/authentication/server_self_login.dart`,
@@ -661,6 +666,16 @@ TomWebAuthnRegisteredCredential     (value)
 TomWebAuthnVerifiedAssertion        (value)
 TomWebAuthnSoftwareAuthenticator    (test double)
 
+Tom2FAAttemptStore  (abstract)
+    ├── Tom2FAMemoryAttemptStore     (implements, per-process, the default)
+    └── TomSqlTwoFactorAttemptStore  (implements, over tom_two_factor_attempt)
+
+Tom2FASendLimiter  (abstract)
+    ├── Tom2FAMemorySendLimiter      (implements, per-process, the default)
+    └── TomSqlTwoFactorSendLimiter   (implements, over tom_two_factor_send)
+
+TomTwoFactorSendRow  (@tomReflector, the tom_two_factor_send row)
+
 TomTotpStepStore  (abstract)
     ├── TomMemoryTotpStepStore  (implements, per-process, the default)
     └── TomSqlTotpStepStore     (implements, over tom_totp_step)
@@ -674,7 +689,7 @@ TomPasskeyChallengeStore  (abstract)
     ├── TomMemoryPasskeyChallengeStore  (implements, per-process, the default)
     └── TomSqlPasskeyChallengeStore     (implements, over tom_key_challenge, kind passkey)
 
-TomSqlAuthenticationStores  (installs the three shared stores)
+TomSqlAuthenticationStores  (installs the five shared stores)
 
 TomAuthenticationService  (abstract)
     └── TomPasskeyAuthenticationService  (implements, wraps a delegate)
@@ -1588,6 +1603,43 @@ Tom2FAMemoryAttemptStore()
 | `spend` | `Future<bool> spend(Tom2FAAttempt attempt)` | *(override)* Prunes lapsed records, then records the fingerprint if it is new. |
 | `clear` | `void clear()` | Discards every record. Test-support only. |
 
+### TomSqlTwoFactorAttemptStore
+
+The shared attempt store: one row per answered interim token in the system
+table `tom_two_factor_attempt`, keyed by its fingerprint. `spend` is one insert a row
+of the token refuses — read as `false` — so a token answered through one node
+is refused through every other; a record whose challenge lapsed is taken over
+by one conditional `UPDATE`. Every hundredth answer sweeps the lapsed rows.
+
+- **Implements:** `Tom2FAAttemptStore`
+
+#### Constructors
+
+```dart
+TomSqlTwoFactorAttemptStore(
+  TomDataSource datasource, {
+  String table = defaultTwoFactorAttemptTable,
+  bool createSchema = true,
+})
+```
+
+#### Properties
+
+| Property | Type | Description |
+| --- | --- | --- |
+| `datasource` | `TomDataSource` | The data source the attempts live in — its system data source (final). |
+| `table` | `String` | The attempt table's name (final). |
+| `createSchema` | `bool` | Whether the store creates its table on first use (final). |
+
+#### Methods
+
+| Method | Signature | Description |
+| --- | --- | --- |
+| `ensureSchema` | `Future<void> ensureSchema()` | Creates the table when `createSchema` asks for it; once per store. |
+| `spend` | `Future<bool> spend(Tom2FAAttempt attempt)` | *(override)* `true` for the one answer that recorded the fingerprint, or took over a lapsed record. |
+| `expire` | `Future<int> expire()` | Deletes the records whose challenge lapsed; answers how many. |
+| `deleteAll` | `Future<void> deleteAll()` | Deletes every row. Test support. |
+
 ### TomTotpStepStore
 
 Records the TOTP time step each account last signed in with, so a code is single
@@ -1799,6 +1851,68 @@ Tom2FAMemorySendLimiter({DateTime Function()? clock})
 | `claim` | `Future<Duration?> claim(Tom2FASend send)` | *(override)* Prunes lapsed runs, then allows and records the send, or answers the wait left. |
 | `reset` | `Future<void> reset(String channel, String destination)` | *(override)* Drops the address's run. |
 | `clear` | `void clear()` | Discards every run. Test-support only. |
+
+### TomSqlTwoFactorSendLimiter
+
+The shared send limiter: one row per run of codes sent to an address in the
+system table `tom_two_factor_send`, keyed by `runKeyOf` — a SHA-256 of channel and
+address, never the address. `claim` reads the run, computes the wait in Dart
+(`Tom2FASend.intervalAfter`), and records the send with one conditional
+statement: an insert a row refuses when there is none, else an `UPDATE ...
+WHERE revision = :revision`. A claim that loses the race reads the run again,
+at most five times, then answers the run's wait. Every hundredth claim sweeps
+the lapsed runs.
+
+- **Implements:** `Tom2FASendLimiter`
+
+#### Constructors
+
+```dart
+TomSqlTwoFactorSendLimiter(
+  TomDataSource datasource, {
+  String table = defaultTwoFactorSendTable,
+  bool createSchema = true,
+  DateTime Function()? clock,
+})
+```
+
+#### Static Methods
+
+| Method | Signature | Description |
+| --- | --- | --- |
+| `runKeyOf` | `static String runKeyOf(String channel, String destination)` | The run's key: SHA-256 of channel and the address trimmed and in lower case. |
+
+#### Properties
+
+| Property | Type | Description |
+| --- | --- | --- |
+| `datasource` | `TomDataSource` | The data source the runs live in — its system data source (final). |
+| `table` | `String` | The send table's name (final). |
+| `createSchema` | `bool` | Whether the limiter creates its table on first use (final). |
+
+#### Methods
+
+| Method | Signature | Description |
+| --- | --- | --- |
+| `ensureSchema` | `Future<void> ensureSchema()` | Creates the table when `createSchema` asks for it; once per limiter. |
+| `claim` | `Future<Duration?> claim(Tom2FASend send)` | *(override)* `null` when the send is allowed and recorded, else the wait left. |
+| `reset` | `Future<void> reset(String channel, String destination)` | *(override)* Drops the address's run. |
+| `expire` | `Future<int> expire()` | Deletes the runs that lapsed; answers how many. |
+| `deleteAll` | `Future<void> deleteAll()` | Deletes every row. Test support. |
+
+### TomTwoFactorSendRow
+
+One row of `tom_two_factor_send` as the data source maps it (`@tomReflector`,
+`@TomDbTable`).
+
+#### Properties
+
+| Property | Type | Description |
+| --- | --- | --- |
+| `sends` | `int` | `sends`. |
+| `lastSent` | `String` | `last_sent`, as the data source answers it. |
+| `notAfter` | `String` | `not_after`, as the data source answers it. |
+| `revision` | `int` | `revision`. |
 
 ### Tom2FAEnrolmentStore
 
@@ -2498,7 +2612,7 @@ One place to install the shared stores of authentication over one data source.
 
 | Method | Signature | Description |
 | --- | --- | --- |
-| `install` | `static void install(TomDataSource datasource, {bool createSchema = true})` | Installs `TomSqlTotpStepStore`, `TomSqlPasskeyChallengeStore` and `TomSqlKeyChallengeStore` as the beans of `TomTotpStepStore`, `TomPasskeyChallengeStore` and `TomKeyChallengeStore`; throws `TomBeanLocatorException` when one is installed already. |
+| `install` | `static void install(TomDataSource datasource, {bool createSchema = true})` | Installs `TomSqlTotpStepStore`, `TomSqlTwoFactorAttemptStore`, `TomSqlTwoFactorSendLimiter`, `TomSqlPasskeyChallengeStore` and `TomSqlKeyChallengeStore` as the beans of `TomTotpStepStore`, `Tom2FAAttemptStore`, `Tom2FASendLimiter`, `TomPasskeyChallengeStore` and `TomKeyChallengeStore`; throws `TomBeanLocatorException` when one is installed already. |
 
 ### TomPasskeyAuthenticationService
 
@@ -8071,6 +8185,8 @@ lockout and the sign-in policies are the application's. Not constructible.
 | `defaultOAuthStateTable` | `String` | `'tom_oauth_state'` — the pending-authorization table's default name |
 | `defaultKeyChallengeTable` | `String` | `'tom_key_challenge'` — the device-key challenge table's default name |
 | `defaultTotpStepTable` | `String` | `'tom_totp_step'` — the TOTP step table's default name |
+| `defaultTwoFactorAttemptTable` | `String` | `'tom_two_factor_attempt'` — the attempt table's default name |
+| `defaultTwoFactorSendTable` | `String` | `'tom_two_factor_send'` — the send table's default name |
 | `defaultTotpStepTable` | `String` | `'tom_totp_step'`. |
 | `defaultCompromisedKeyTable` | `String` | `'tom_compromised_key'` — the compromised-key list's default name |
 | `compromisedKeyTable(String table)` | `TomFrameworkTable` | The compromised-key list's declaration, a system table — `key_id` (`VARCHAR(64)`, primary key), `reason` (`VARCHAR(255)`), `compromised_at` (`DATETIME(6)`); listed by `frameworkOwnedTables` |
@@ -8080,6 +8196,8 @@ lockout and the sign-in policies are the application's. Not constructible.
 | `applicationEncryptionKeyTableDdl(String table)` | `String` | The `CREATE TABLE` of the table, for a deployment that applies DDL by hand |
 | `keyChallengeTable(String table)` | `TomFrameworkTable` | The challenge table's declaration — `kind` (`VARCHAR(16)`), `key_id` and `token` (`VARCHAR(191)`), `not_after` (`DATETIME(6)`), primary key `(kind, key_id, token)` and a key on `not_after` |
 | `totpStepTable(String table)` | `TomFrameworkTable` | The TOTP step table's declaration — `account` (`VARCHAR(191)`, primary key), `step` (`BIGINT`), `not_after` (`DATETIME(6)`) and a key on `not_after`; a system table |
+| `twoFactorAttemptTable(String table)` | `TomFrameworkTable` | The attempt table's declaration — `fingerprint` (`VARCHAR(64)`, primary key), `not_after` (`DATETIME(6)`) and a key on `not_after`; a system table |
+| `twoFactorSendTable(String table)` | `TomFrameworkTable` | The send table's declaration — `run_key` (`VARCHAR(64)`, primary key), `sends` (`INT`), `last_sent` and `not_after` (`DATETIME(6)`), `revision` (`BIGINT`) and a key on `not_after`; a system table |
 | `oauthStateTable(String table)` | `TomFrameworkTable` | The table's single column declaration; everything else — the DDL, the `SELECT` column lists, the `INSERT` — is derived from it |
 | `oauthStateTableDdl(String table)` | `String` | That declaration rendered as `CREATE TABLE IF NOT EXISTS`, for a start-up sequence that provisions without the store |
 | `defaultScimResourceTable` | `String` | `'tom_scim_resource'` — the SCIM resource table's default name |

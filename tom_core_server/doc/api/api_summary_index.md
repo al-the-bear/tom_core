@@ -195,7 +195,7 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | `TomPasskeyChallengeStore` | abstract class | The passkey sign-in challenges issued and not yet spent. |
 | `TomMemoryPasskeyChallengeStore` | class | The default passkey challenge store — a map in this process. |
 | `TomSqlPasskeyChallengeStore` | class | The passkey challenges in `tom_key_challenge` (kind `passkey`), shared by every node. |
-| `TomSqlAuthenticationStores` | abstract final class | Installs the shared TOTP step, passkey challenge and device-key challenge stores. |
+| `TomSqlAuthenticationStores` | abstract final class | Installs the shared TOTP step, attempt, send-limit, passkey challenge and device-key challenge stores. |
 | `TomPasskeyAuthenticationService` | class | Signs in with a passkey without a username; hands every other credential to its delegate. |
 | `TomKeyChallengeAuthentication` | abstract final class | Issues device-key challenges and verifies the answers. |
 | `TomKeyChallengeAuthenticationService` | class | Signs a device in by its own key; hands every other credential to its delegate. |
@@ -237,9 +237,14 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | `Tom2FAAttemptStore` | abstract class | Records that an interim token has been answered, so a replay cannot mint a fresh allowance. |
 | `Tom2FAAttempt` | class | One presentation of an interim token, as an attempt store is told about it. |
 | `Tom2FAMemoryAttemptStore` | class | The default attempt store — a map in this process. |
+| `TomSqlTwoFactorAttemptStore` | class | The answered interim tokens in `tom_two_factor_attempt`, shared by every node. |
+| `twoFactorAttemptTable` · `defaultTwoFactorAttemptTable` | function / constant | The `tom_two_factor_attempt` declaration and its default name. |
 | `Tom2FASend` | class | One request to send a delivered code, with the pace the service asks for. |
 | `Tom2FASendLimiter` | abstract class | Paces the codes sent to one address: each later code waits twice as long, up to a cap; proof ends the run. |
 | `Tom2FAMemorySendLimiter` | class | The default send limiter — a map in this process. |
+| `TomSqlTwoFactorSendLimiter` | class | The runs of sent codes in `tom_two_factor_send`, shared by every node. |
+| `TomTwoFactorSendRow` | class | One `tom_two_factor_send` row, as the data source maps it. |
+| `twoFactorSendTable` · `defaultTwoFactorSendTable` | function / constant | The `tom_two_factor_send` declaration and its default name. |
 | `TomMemory2FAEnrolmentStore` | class | In-memory enrolment store, for tests and dev servers. |
 | `TomPersistent2FAEnrolmentStore` | class | Enrolment store over a repository, with `secretData` encrypted at rest. |
 | `TomUserTwoFactorEnrolment` | class | The persisted row behind `TomPersistent2FAEnrolmentStore`. |
@@ -1398,6 +1403,8 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | `defaultSyncSequenceTable` | Sync |
 | `defaultTenantTable` | Tenancy |
 | `defaultTotpStepTable` | Authentication |
+| `defaultTwoFactorAttemptTable` | Authentication |
+| `defaultTwoFactorSendTable` | Authentication |
 | `deliveryReportTable` | Messaging |
 | `deliveryReportTableDdl` | Messaging |
 | `DoubleCol` | Object Persistence |
@@ -2409,6 +2416,8 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | `TomSqlTenantKekStore` | Authentication |
 | `TomSqlTenantRegistry` | Tenancy |
 | `TomSqlTotpStepStore` | Authentication |
+| `TomSqlTwoFactorAttemptStore` | Authentication |
+| `TomSqlTwoFactorSendLimiter` | Authentication |
 | `TomSqlTwoPhaseRecovery` | Datasources |
 | `TomSqlTypeFamily` | Datasources |
 | `TomSqlTypeFamilyCompatibility` | Database Migration |
@@ -2527,6 +2536,7 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | `TomTransactionResult` | Transactions |
 | `TomTransientDeliveryException` | Messaging |
 | `TomTwilioCallbackVerifier` | Messaging |
+| `TomTwoFactorSendRow` | Authentication |
 | `TomTwoPhaseRecoverable` | Transactions |
 | `TomTypedPersistenceBase` | Datasources |
 | `TomTypePersistenceInfo` | Datasources |
@@ -2573,6 +2583,8 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | `TomYaml` | Configuration |
 | `totpStepTable` | Authentication |
 | `TruthPredicate` | Object Persistence |
+| `twoFactorAttemptTable` | Authentication |
+| `twoFactorSendTable` | Authentication |
 | `unknownFrameworkColumns` | Datasources |
 | `verifyAgainstAnchor` | Audit |
 | `verifyAuditChain` | Audit |
