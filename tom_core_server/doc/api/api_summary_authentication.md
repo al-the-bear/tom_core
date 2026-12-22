@@ -44,6 +44,7 @@ they are held to.
   - [Tom2FAMemoryAttemptStore](#tom2famemoryattemptstore)
   - [TomTotpStepStore](#tomtotpstepstore)
   - [TomMemoryTotpStepStore](#tommemorytotpstepstore)
+  - [TomSqlTotpStepStore](#tomsqltotpstepstore)
   - [TomRecoveryCodes](#tomrecoverycodes)
   - [Tom2FASend](#tom2fasend)
   - [Tom2FASendLimiter](#tom2fasendlimiter)
@@ -69,6 +70,8 @@ they are held to.
   - [TomPasskeyCredential](#tompasskeycredential)
   - [TomPasskeyChallengeStore](#tompasskeychallengestore)
   - [TomMemoryPasskeyChallengeStore](#tommemorypasskeychallengestore)
+  - [TomSqlPasskeyChallengeStore](#tomsqlpasskeychallengestore)
+  - [TomSqlAuthenticationStores](#tomsqlauthenticationstores)
   - [TomPasskeyAuthenticationService](#tompasskeyauthenticationservice)
   - [TomDeviceKey](#tomdevicekey)
   - [TomDeviceKeyDirectory](#tomdevicekeydirectory)
@@ -307,6 +310,8 @@ Sources: `lib/src/tomserver/authentication/authentication_server.dart`,
 `lib/src/tomserver/authentication/passkey_sign_in.dart`,
 `lib/src/tomserver/authentication/key_challenge_sign_in.dart`,
 `lib/src/tomserver/authentication/key_challenge_sql.dart`,
+`lib/src/tomserver/authentication/sql_authentication_stores.dart`,
+`lib/src/tomserver/authentication/two_factor_totp_steps_sql.dart`,
 `lib/src/tomserver/authentication/key_signed_requests.dart`,
 `lib/src/tomserver/authentication/password_peppers.dart`,
 `lib/src/tomserver/authentication/server_self_login.dart`,
@@ -657,7 +662,8 @@ TomWebAuthnVerifiedAssertion        (value)
 TomWebAuthnSoftwareAuthenticator    (test double)
 
 TomTotpStepStore  (abstract)
-    └── TomMemoryTotpStepStore  (implements, per-process, the default)
+    ├── TomMemoryTotpStepStore  (implements, per-process, the default)
+    └── TomSqlTotpStepStore     (implements, over tom_totp_step)
 
 TomRecoveryCodes  (abstract final, static)
 
@@ -665,7 +671,10 @@ TomPasskeySignIn  (abstract final, static)
 TomPasskeyCredential  (value, the credential of a passkey login)
 
 TomPasskeyChallengeStore  (abstract)
-    └── TomMemoryPasskeyChallengeStore  (implements, per-process, the default)
+    ├── TomMemoryPasskeyChallengeStore  (implements, per-process, the default)
+    └── TomSqlPasskeyChallengeStore     (implements, over tom_key_challenge, kind passkey)
+
+TomSqlAuthenticationStores  (installs the three shared stores)
 
 TomAuthenticationService  (abstract)
     └── TomPasskeyAuthenticationService  (implements, wraps a delegate)
@@ -1635,6 +1644,43 @@ TomMemoryTotpStepStore()
 | `claim` | `Future<bool> claim(String account, int step, DateTime notAfter)` | *(override)* Prunes lapsed records, then accepts `step` only above the account's last. |
 | `clear` | `void clear()` | Discards every record. Test support only. |
 
+### TomSqlTotpStepStore
+
+The shared step store: one row per account in the system table
+`tom_totp_step`, so a code used on one node is refused on every other. A claim
+is an insert that a row of the account refuses, then one conditional `UPDATE`
+that only a higher step — or any step once the recorded one left the window —
+makes change a row. Every hundredth claim sweeps the lapsed rows.
+
+- **Implements:** `TomTotpStepStore`
+
+#### Constructors
+
+```dart
+TomSqlTotpStepStore(
+  TomDataSource datasource, {
+  String table = defaultTotpStepTable,
+  bool createSchema = true,
+})
+```
+
+#### Properties
+
+| Property | Type | Description |
+| --- | --- | --- |
+| `datasource` | `TomDataSource` | The data source the steps live in — its system data source (final). |
+| `table` | `String` | The step table's name (final). |
+| `createSchema` | `bool` | Whether the store creates its table on first use (final). |
+
+#### Methods
+
+| Method | Signature | Description |
+| --- | --- | --- |
+| `ensureSchema` | `Future<void> ensureSchema()` | Creates the table when `createSchema` asks for it; once per store. |
+| `claim` | `Future<bool> claim(String account, int step, DateTime notAfter)` | *(override)* `true` when `step` is above the account's recorded step, or the record left the window. |
+| `expire` | `Future<int> expire()` | Deletes the records whose step left the window; answers how many. |
+| `deleteAll` | `Future<void> deleteAll()` | Deletes every row. Test support. |
+
 ### TomRecoveryCodes
 
 Recovery codes: one-time codes shown once when made, the way back into an
@@ -2406,6 +2452,53 @@ TomMemoryPasskeyChallengeStore()
 | `issue` | `Future<void> issue(String challenge, DateTime notAfter)` | *(override)* |
 | `spend` | `Future<bool> spend(String challenge)` | *(override)* |
 | `clear` | `void clear()` | Discards every challenge. Test support only. |
+
+### TomSqlPasskeyChallengeStore
+
+The shared passkey challenge store: the sign-in challenges in the challenge
+table (`keyChallengeTable`, `tom_key_challenge`) under the kind `passkey`, so a
+challenge one node issued is answered on any other, once. A challenge is spent
+by one `DELETE`; every hundredth issue sweeps the lapsed passkey challenges.
+
+- **Implements:** `TomPasskeyChallengeStore`
+
+#### Constructors
+
+```dart
+TomSqlPasskeyChallengeStore(
+  TomDataSource datasource, {
+  String table = defaultKeyChallengeTable,
+  bool createSchema = true,
+})
+```
+
+#### Properties
+
+| Property | Type | Description |
+| --- | --- | --- |
+| `datasource` | `TomDataSource` | The data source the challenges live in — its system data source (final). |
+| `table` | `String` | The challenge table's name (final). |
+| `createSchema` | `bool` | Whether the store creates its table on first use (final). |
+
+#### Methods
+
+| Method | Signature | Description |
+| --- | --- | --- |
+| `ensureSchema` | `Future<void> ensureSchema()` | Creates the table when `createSchema` asks for it; once per store. |
+| `issue` | `Future<void> issue(String challenge, DateTime notAfter)` | *(override)* |
+| `spend` | `Future<bool> spend(String challenge)` | *(override)* One `DELETE`: `true` for the one answer that removed an issued, unlapsed challenge. |
+| `expire` | `Future<int> expire()` | Deletes the lapsed passkey challenges; answers how many. |
+| `deleteAll` | `Future<void> deleteAll()` | Deletes every passkey challenge. Test support. |
+
+### TomSqlAuthenticationStores
+
+One place to install the shared stores of authentication over one data source.
+
+#### Static Methods
+
+| Method | Signature | Description |
+| --- | --- | --- |
+| `install` | `static void install(TomDataSource datasource, {bool createSchema = true})` | Installs `TomSqlTotpStepStore`, `TomSqlPasskeyChallengeStore` and `TomSqlKeyChallengeStore` as the beans of `TomTotpStepStore`, `TomPasskeyChallengeStore` and `TomKeyChallengeStore`; throws `TomBeanLocatorException` when one is installed already. |
 
 ### TomPasskeyAuthenticationService
 
@@ -7977,6 +8070,8 @@ lockout and the sign-in policies are the application's. Not constructible.
 | `tomServerOwnerOnly` | `void tomServerOwnerOnly(String path)` | Makes a file its owner's alone (libc `chmod 600`; nothing on Windows); `server_identity.not_private` when it fails. In `authentication/server_identity.dart`. |
 | `defaultOAuthStateTable` | `String` | `'tom_oauth_state'` — the pending-authorization table's default name |
 | `defaultKeyChallengeTable` | `String` | `'tom_key_challenge'` — the device-key challenge table's default name |
+| `defaultTotpStepTable` | `String` | `'tom_totp_step'` — the TOTP step table's default name |
+| `defaultTotpStepTable` | `String` | `'tom_totp_step'`. |
 | `defaultCompromisedKeyTable` | `String` | `'tom_compromised_key'` — the compromised-key list's default name |
 | `compromisedKeyTable(String table)` | `TomFrameworkTable` | The compromised-key list's declaration, a system table — `key_id` (`VARCHAR(64)`, primary key), `reason` (`VARCHAR(255)`), `compromised_at` (`DATETIME(6)`); listed by `frameworkOwnedTables` |
 | `compromisedKeyTableDdl(String table)` | `String` | The `CREATE TABLE` of the list, for a deployment that applies DDL by hand |
@@ -7984,6 +8079,7 @@ lockout and the sign-in policies are the application's. Not constructible.
 | `applicationEncryptionKeyTable(String table)` | `TomFrameworkTable` | The table's declaration, a system table — `application` (`VARCHAR(255)`, primary key), `key_id` (`VARCHAR(64)`), `public_jwk` (`TEXT`), `registered_at` (`DATETIME(6)`); listed by `frameworkOwnedTables` |
 | `applicationEncryptionKeyTableDdl(String table)` | `String` | The `CREATE TABLE` of the table, for a deployment that applies DDL by hand |
 | `keyChallengeTable(String table)` | `TomFrameworkTable` | The challenge table's declaration — `kind` (`VARCHAR(16)`), `key_id` and `token` (`VARCHAR(191)`), `not_after` (`DATETIME(6)`), primary key `(kind, key_id, token)` and a key on `not_after` |
+| `totpStepTable(String table)` | `TomFrameworkTable` | The TOTP step table's declaration — `account` (`VARCHAR(191)`, primary key), `step` (`BIGINT`), `not_after` (`DATETIME(6)`) and a key on `not_after`; a system table |
 | `oauthStateTable(String table)` | `TomFrameworkTable` | The table's single column declaration; everything else — the DDL, the `SELECT` column lists, the `INSERT` — is derived from it |
 | `oauthStateTableDdl(String table)` | `String` | That declaration rendered as `CREATE TABLE IF NOT EXISTS`, for a start-up sequence that provisions without the store |
 | `defaultScimResourceTable` | `String` | `'tom_scim_resource'` — the SCIM resource table's default name |

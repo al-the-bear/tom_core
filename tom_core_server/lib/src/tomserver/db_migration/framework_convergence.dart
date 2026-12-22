@@ -42,6 +42,7 @@ import '../audit/merkle_log_sql.dart';
 import '../audit/sql_audit_sql.dart';
 import '../audit_reports/audit_question_sql.dart';
 import '../authentication/key_challenge_sql.dart';
+import '../authentication/two_factor_totp_steps_sql.dart';
 import '../authorization/quorum_sql.dart';
 import '../authentication/oauth_state_sql.dart';
 import '../authentication/scim_sql.dart';
@@ -109,6 +110,7 @@ List<TomFrameworkTable> frameworkOwnedTables({
   String merkleLeaf = defaultMerkleLeafTable,
   String oauthState = defaultOAuthStateTable,
   String keyChallenge = defaultKeyChallengeTable,
+  String totpStep = defaultTotpStepTable,
   String quorumProposal = defaultQuorumProposalTable,
   String deliveryReport = defaultDeliveryReportTable,
   String suppression = defaultSuppressionTable,
@@ -146,6 +148,7 @@ List<TomFrameworkTable> frameworkOwnedTables({
   merkleLeafTable(merkleLeaf),
   oauthStateTable(oauthState),
   keyChallengeTable(keyChallenge),
+  totpStepTable(totpStep),
   quorumProposalTable(quorumProposal),
   deliveryReportTable(deliveryReport),
   suppressionTable(suppression),

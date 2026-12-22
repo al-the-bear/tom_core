@@ -1,3 +1,18 @@
+## 1.44.0
+
+### Added
+
+- **Shared stores for the TOTP step record and passkey sign-in challenges**
+  (authentication): `TomSqlTotpStepStore` keeps the step each account last
+  signed in with in the new system table `tom_totp_step` (`totpStepTable`,
+  reference migration `[7]-create_tom_totp_step.sql` in all three dialects), so
+  a TOTP code is single use across a cluster — a claim is an insert a row
+  refuses, then one conditional `UPDATE` only a higher step or a lapsed record
+  changes. `TomSqlPasskeyChallengeStore` keeps passkey sign-in challenges in
+  `tom_key_challenge` under the kind `passkey`, spent by one `DELETE` on any
+  node. `TomSqlAuthenticationStores.install(datasource)` installs both and
+  `TomSqlKeyChallengeStore` behind their seams.
+
 ## 1.43.0
 
 ### Added

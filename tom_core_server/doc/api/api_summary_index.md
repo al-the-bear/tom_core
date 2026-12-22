@@ -159,6 +159,8 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | `TomWebAuthnSoftwareAuthenticator` | class | A passkey authenticator in software, for tests and bring-up only. |
 | `TomTotpStepStore` | abstract class | Records the TOTP time step each account last signed in with, so a code is single use. |
 | `TomMemoryTotpStepStore` | class | The default step store — a map in this process. |
+| `TomSqlTotpStepStore` | class | The step record in `tom_totp_step`, shared by every node. |
+| `totpStepTable` · `defaultTotpStepTable` | function / constant | The `tom_totp_step` declaration and its default name. |
 | `TomRecoveryCodes` | abstract final class | Makes, checks and spends a user's recovery codes: hashed, single use, regenerated as a set. |
 | `TomKeyRecoveryCodes` | abstract final class | The key-recovery one-time passwords of a holder of the tenant's key right: hashed, single use, revoked as a set. |
 | `TomOneTimeCodeSet` | class | A user's set of one-time codes stored as hashes — the storage of both code sets. |
@@ -192,6 +194,8 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | `TomPasskeyCredential` | class | A passkey's answer as the credential of a login. |
 | `TomPasskeyChallengeStore` | abstract class | The passkey sign-in challenges issued and not yet spent. |
 | `TomMemoryPasskeyChallengeStore` | class | The default passkey challenge store — a map in this process. |
+| `TomSqlPasskeyChallengeStore` | class | The passkey challenges in `tom_key_challenge` (kind `passkey`), shared by every node. |
+| `TomSqlAuthenticationStores` | abstract final class | Installs the shared TOTP step, passkey challenge and device-key challenge stores. |
 | `TomPasskeyAuthenticationService` | class | Signs in with a passkey without a username; hands every other credential to its delegate. |
 | `TomKeyChallengeAuthentication` | abstract final class | Issues device-key challenges and verifies the answers. |
 | `TomKeyChallengeAuthenticationService` | class | Signs a device in by its own key; hands every other credential to its delegate. |
@@ -1393,6 +1397,7 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | `defaultSyncChangeTable` | Sync |
 | `defaultSyncSequenceTable` | Sync |
 | `defaultTenantTable` | Tenancy |
+| `defaultTotpStepTable` | Authentication |
 | `deliveryReportTable` | Messaging |
 | `deliveryReportTableDdl` | Messaging |
 | `DoubleCol` | Object Persistence |
@@ -2354,6 +2359,7 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | `TomSqlAuditQuestionStore` | Audit Reports |
 | `TomSqlAuditSink` | Audit |
 | `TomSqlAuditTrailSource` | Audit Reports |
+| `TomSqlAuthenticationStores` | Authentication |
 | `tomSqlBindParams` | Datasources |
 | `tomSqlBindValue` | Datasources |
 | `TomSqlBlobLedger` | File Storage |
@@ -2384,6 +2390,7 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | `TomSqlMigrationException` | Database Migration |
 | `TomSqlOAuthStateStore` | Authentication |
 | `tomSqlOwnsBranch` | Datasources |
+| `TomSqlPasskeyChallengeStore` | Authentication |
 | `TomSqlPreparedStatement` | Datasources |
 | `TomSqlQuorumStore` | Authorization |
 | `TomSqlRateLimiter` | Rate Limiting |
@@ -2401,6 +2408,7 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | `TomSqlTenantKekMaterialStore` | Authentication |
 | `TomSqlTenantKekStore` | Authentication |
 | `TomSqlTenantRegistry` | Tenancy |
+| `TomSqlTotpStepStore` | Authentication |
 | `TomSqlTwoPhaseRecovery` | Datasources |
 | `TomSqlTypeFamily` | Datasources |
 | `TomSqlTypeFamilyCompatibility` | Database Migration |
@@ -2563,6 +2571,7 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | `TomXmlEncryption` | Authentication |
 | `TomXmlSignatureVerifier` | Authentication |
 | `TomYaml` | Configuration |
+| `totpStepTable` | Authentication |
 | `TruthPredicate` | Object Persistence |
 | `unknownFrameworkColumns` | Datasources |
 | `verifyAgainstAnchor` | Audit |

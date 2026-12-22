@@ -1,0 +1,158 @@
+/// The shared TOTP step store and passkey challenge store against the
+/// database the DB suites run against: a code claimed through one node's
+/// store is refused through another's, a later step wins, a lapsed record is
+/// claimed again; a passkey challenge issued by one node is spent once on
+/// another; and [TomSqlAuthenticationStores.install] puts all three shared
+/// stores behind their seams.
+///
+/// The whole file is `@Tags(['db'])` and skips itself when no database is
+/// reachable; `tool/run_db_tests.sh` starts one.
+@Tags(['db'])
+library;
+
+import 'package:test/test.dart';
+import 'package:tom_core_server/tom_core_server.dart';
+
+import 'fixtures/reflection_fixture.reflection.dart';
+import 'fixtures/test_database.dart';
+
+void main() async {
+  final reachable = await TestDatabase.isReachable();
+  final String? skipReason = reachable
+      ? null
+      : 'No ${TestDatabase.engine} server reachable on '
+            '${TestDatabase.host}:${TestDatabase.port} — start one with '
+            'tool/run_db_tests.sh or tool/run_db_tests_postgres.sh';
+
+  late TomDataSource datasource;
+
+  setUpAll(() async {
+    if (!reachable) return;
+    initializeReflection();
+    datasource = (await TestDatabase.register()).datasource;
+    await datasource.executeCommand(
+      'DROP TABLE IF EXISTS $defaultTotpStepTable',
+    );
+    await datasource.executeCommand(
+      'DROP TABLE IF EXISTS $defaultKeyChallengeTable',
+    );
+  });
+
+  tearDownAll(() async {
+    if (!reachable) return;
+    TomBean.resetBeanContext();
+    await TestDatabase.reset();
+  });
+
+  group('TomSqlTotpStepStore', () {
+    setUp(() async => TomSqlTotpStepStore(datasource).deleteAll());
+
+    test('TSD-1: a code claimed through one node is refused through another; '
+        'a later step wins once', () async {
+      final nodeA = TomSqlTotpStepStore(datasource);
+      final nodeB = TomSqlTotpStepStore(datasource);
+      final window = tomNow().add(const Duration(minutes: 2));
+      expect(await nodeA.claim('acme/u1', 1000, window), isTrue);
+      expect(await nodeB.claim('acme/u1', 1000, window), isFalse);
+      expect(
+        await nodeB.claim('acme/u1', 999, window),
+        isFalse,
+        reason: 'an older code in the window',
+      );
+      expect(await nodeB.claim('acme/u1', 1001, window), isTrue);
+      expect(await nodeA.claim('acme/u1', 1001, window), isFalse);
+      expect(
+        await nodeA.claim('globex/u1', 1000, window),
+        isTrue,
+        reason: 'another account',
+      );
+    });
+
+    test('TSD-2: two claims racing with one code: exactly one wins', () async {
+      final window = tomNow().add(const Duration(minutes: 2));
+      for (var round = 0; round < 5; round++) {
+        final results = await Future.wait([
+          for (var node = 0; node < 4; node++)
+            TomSqlTotpStepStore(
+              datasource,
+            ).claim('race/u1', 2000 + round, window),
+        ]);
+        expect(results.where((won) => won), hasLength(1), reason: '$results');
+      }
+    });
+
+    test('TSD-3: a record whose step left the window is claimed again and '
+        'swept', () async {
+      final store = TomSqlTotpStepStore(datasource);
+      final lapsed = tomNow().subtract(const Duration(seconds: 1));
+      expect(await store.claim('acme/u2', 3000, lapsed), isTrue);
+      final window = tomNow().add(const Duration(minutes: 2));
+      expect(await store.claim('acme/u2', 2999, window), isTrue);
+      expect(await store.claim('acme/u2', 2999, window), isFalse);
+      expect(await store.claim('acme/u3', 1, lapsed), isTrue);
+      expect(await store.expire(), 1);
+    });
+  }, skip: skipReason);
+
+  group('TomSqlPasskeyChallengeStore', () {
+    setUp(() async => TomSqlPasskeyChallengeStore(datasource).deleteAll());
+
+    test('PCD-1: a challenge issued by one node is spent once on another; a '
+        'lapsed or unknown one not at all', () async {
+      final nodeA = TomSqlPasskeyChallengeStore(datasource);
+      final nodeB = TomSqlPasskeyChallengeStore(datasource);
+      final later = tomNow().add(const Duration(minutes: 5));
+      await nodeA.issue('pk-1', later);
+      expect(await nodeB.spend('pk-1'), isTrue);
+      expect(await nodeA.spend('pk-1'), isFalse, reason: 'spent');
+      expect(await nodeA.spend('never'), isFalse);
+      await nodeA.issue('pk-2', tomNow().subtract(const Duration(seconds: 1)));
+      expect(await nodeB.spend('pk-2'), isFalse, reason: 'lapsed');
+      expect(await nodeB.expire(), 1);
+    });
+
+    test(
+      'PCD-2: two answers racing on one challenge: exactly one spends it',
+      () async {
+        final later = tomNow().add(const Duration(minutes: 5));
+        await TomSqlPasskeyChallengeStore(datasource).issue('pk-race', later);
+        final results = await Future.wait([
+          for (var node = 0; node < 4; node++)
+            TomSqlPasskeyChallengeStore(datasource).spend('pk-race'),
+        ]);
+        expect(results.where((spent) => spent), hasLength(1));
+      },
+    );
+
+    test('PCD-3: passkey challenges and device-key challenges share the table '
+        'without meeting', () async {
+      final later = tomNow().add(const Duration(minutes: 5));
+      await TomSqlKeyChallengeStore(datasource).issue('same', 'phone-1', later);
+      await TomSqlPasskeyChallengeStore(datasource).issue('same', later);
+      expect(
+        await TomSqlPasskeyChallengeStore(datasource).spend('same'),
+        isTrue,
+      );
+      expect(
+        await TomSqlKeyChallengeStore(datasource).spend('same', 'phone-1'),
+        isTrue,
+      );
+    });
+  }, skip: skipReason);
+
+  test(
+    'SAS-1: install puts the three shared stores behind their seams',
+    () async {
+      TomBean.resetBeanContext();
+      TomSqlAuthenticationStores.install(datasource);
+      expect(TomTotpStepStore.resolve(), isA<TomSqlTotpStepStore>());
+      expect(
+        TomPasskeyChallengeStore.resolve(),
+        isA<TomSqlPasskeyChallengeStore>(),
+      );
+      expect(TomKeyChallengeStore.resolve(), isA<TomSqlKeyChallengeStore>());
+      TomBean.resetBeanContext();
+    },
+    skip: skipReason,
+  );
+}
