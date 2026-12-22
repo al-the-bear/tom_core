@@ -20,8 +20,9 @@ said exactly that, one turn after it was written, with ``tcopen346``,
 ``tcopen347`` and ``tcopen348`` filed and unworked.
 
 The join is exact rather than heuristic. A completion document is named
-``<project>_<module>_{new,changes}.md`` and a todo carries ``scope.project`` and
-``scope.module``, so a document and a todo meet on one equality. Nothing here
+``<project>_<module>_{new,changes}.md`` and a todo carries its projects in
+``scope.projects`` and ``scope.module``, so a document and a todo meet on one
+equality: one of its projects with its module. Nothing here
 reads prose to decide what a document is about.
 
 **Two faults.**
@@ -134,8 +135,9 @@ def audit(extra: list[dict] | None = None) -> tuple[list[str], int]:
 
         for todo in every:
             scope = todo.get("scope") or {}
-            project, module = scope.get("project"), scope.get("module")
-            if not project or not module or f"{project}_{module}" != unit:
+            module = scope.get("module")
+            projects = scope.get("projects") or []
+            if not module or not any(f"{p}_{module}" == unit for p in projects):
                 continue
             if todo["status"] == "completed":
                 continue
@@ -163,7 +165,7 @@ def self_test() -> int:
     planted = {
         "id": "tcopen9998_zzzz_planted-by-the-self-test",
         "status": "not-started",
-        "scope": {"project": "tom_core_agentic", "module": "mcp_auth"},
+        "scope": {"projects": ["tom_core_agentic"], "module": "mcp_auth"},
     }
     checks = [
         (

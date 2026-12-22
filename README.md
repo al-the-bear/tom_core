@@ -2316,8 +2316,9 @@ after it was written, with three todos filed and unworked; two other sections
 said literally "Nothing." while four unclosed todos sat on their units.
 
 The join is an equality, not a heuristic. A completion document is named
-`<project>_<module>_{new,changes}.md` and a todo carries `scope.project` and
-`scope.module`, so nothing here reads prose to decide what a document is about.
+`<project>_<module>_{new,changes}.md` and a todo carries its projects in
+`scope.projects` and `scope.module`, so nothing here reads prose to decide what a
+document is about.
 `UNNAMED` is a todo open on the unit that the section never names; `PHANTOM` is
 an id the section names that the corpus does not contain.
 
