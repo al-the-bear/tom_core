@@ -44,6 +44,7 @@ The security module provides a comprehensive authentication and authorization sy
   - [The endpoints](#the-endpoints)
   - [Driving it from a client](#driving-it-from-a-client)
 - [Audit Reports](#audit-reports)
+- [The Item Authority API](#the-item-authority-api)
 - [Server Identity](#server-identity)
 - [Server-side Sessions, the Client Side](#server-side-sessions-the-client-side)
 - [Usage Examples](#usage-examples)
@@ -87,6 +88,21 @@ The security module provides a comprehensive authentication and authorization sy
 | `TomResourceRoleRegistry` | class | Maps role names to a `TomAuthState`. |
 | `TomItemType` | class | An item type with ordered permission levels, each mapped to a `TomAuthState`. |
 | `TomItemTypeRegistry` | class | The process-wide registry of item types. |
+| `TomItemAuthorityOperations` | abstract final class | The operation names of the item-authority API (`tomItemAuthorityApi`). |
+| `TomItemAuthorityErrorCodes` | abstract final class | The result envelope's error codes the client maps. |
+| `TomItemAuthorityApiClient` | class | A client of the item-authority API, free of Flutter and of the server. |
+| `TomItemAuthorityException` | class | The envelope's error arm: code, message key, parameters, request id. |
+| `TomItemAuthorityRefusedException` | class | `UAM-403-ACCESS-DENIED`. |
+| `TomItemAuthorityNotFoundException` | class | `UAM-404-NOT-FOUND`. |
+| `TomItemAuthorityConflictException` | class | `UAM-409-CONFLICT`. |
+| `TomItemAuthorityRateLimitedException` | class | `UAM-429-RATE-LIMITED` past the client's wait, with `retryAfter`. |
+| `TomItemAuthorityTransportException` | class | A non-`2xx` status or a body that is no result envelope. |
+| `TomRemoteItemAuthorization` | class | One item authorization as the authority answers it. |
+| `TomRemoteItemPage` | class | One page of item ids a principal reaches. |
+| `TomRemoteItemAuthorizationPage` | class | One page of authorizations, with the caller's own level. |
+| `TomRemoteItemChange` | class | One change of the authority's change feed. |
+| `TomRemoteItemChangePage` | class | One page of the change feed, with the next cursor. |
+| `TomRemoteShareSubject` | class | A user or group an item may be shared with. |
 | `TomItemPermissions` | abstract final class | The level a principal holds on an item, from its resource roles; statics only. |
 | `TomResourceRoleAdapter` | abstract class | Adapter supplying resource-role mappings. |
 | `TomCatalogueAuthorization` | class | An application's assembled authorization file (catalogue and policy) and its resolution rules. |
@@ -1604,6 +1620,67 @@ final body = TomAuditReportQueryRequest(
 ).toJson();
 ```
 
+## The Item Authority API
+
+`item_authority_api.dart` declares the item interface of an item
+authority — Tom UAM — and calls it without Flutter or a server.
+`tomItemAuthorityApi` holds the eleven operations of
+`TomItemAuthorityOperations`, each `POST /api/v1/<operation>` with a JSON
+object in and the operation contract's result envelope out, inside a `200`:
+
+```json
+{"ok": true,  "value": {"levels": ["edit", null]}}
+{"ok": false, "error": {"code": "UAM-403-ACCESS-DENIED", "messageKey": "...",
+                        "params": {}, "requestId": "...", "retryAfter": 30}}
+```
+
+`TomItemAuthorityApiClient` calls it with the bearer token its `token` source
+answers per request:
+
+```dart
+final client = TomItemAuthorityApiClient(
+  baseUri: Uri.parse('https://uam.example.com'),
+  token: () => TomBearerAuthentication.token,
+);
+final listing = await client.listItemAuthorizations('document:42');
+print(listing.callerLevel); // the caller's own level on the item
+```
+
+| Operation | Sends | Answers |
+| --- | --- | --- |
+| `checkItemPermission` | `principalId`, `itemRef` (a list, at most 100), `actingFor` | the `levels`, in request order (`none` read as `null`) |
+| `queryAccessibleItems` | `principalId`, `itemType`, `minimumLevel`, `actingFor`, `page` | `TomRemoteItemPage`: `items`, `nextPage` |
+| `readItemAuthorizationChanges` | `cursor` | `TomRemoteItemChangePage`: `changes`, `nextCursor` |
+| `registerItem` | `itemType`, `externalId`, `ownerId`, `parentExternalId`, `label`, `link`, `idempotencyKey` | — |
+| `removeItem` | `itemType`, `externalId` | — |
+| `shareItem` | `itemRef`, `subjectKind`, `subjectId`, `level`, `validFrom`, `validTo`, `notify`, `idempotencyKey` | the `itemAuthorization` |
+| `changeItemAuthorization` | `itemAuthorizationId`, `level`, `validTo` | the `itemAuthorization` |
+| `revokeItemAuthorization` | `itemAuthorizationId` | its `state` |
+| `listItemsSharedWithMe` | `itemType`, `page` | `items`, `nextPage` |
+| `listItemAuthorizations` | `itemRef`, `page` | `items`, `callerLevel`, `nextPage` |
+| `searchShareSubjects` | `query`, `itemRef`, `kinds` | the `subjects`: `id`, `displayName`, `kind` |
+
+The client takes items as keys, `<type>:<id>`, and sends each as the
+interface's `itemRef`, `{"itemType": "document", "externalId": "42"}`
+(`TomItemAuthorityApiClient.itemRefOf`); the change feed answers keys.
+
+The error arm is mapped by its code, never by the HTTP status:
+`UAM-403-ACCESS-DENIED` is a `TomItemAuthorityRefusedException`,
+`UAM-404-NOT-FOUND` a `TomItemAuthorityNotFoundException`, `UAM-409-CONFLICT`
+a `TomItemAuthorityConflictException`, any other code a
+`TomItemAuthorityException` — each carrying the `code`, the `messageKey` (the
+authority's error key), the `params` and the `requestId`.
+`UAM-429-RATE-LIMITED` is waited out for its `retryAfter` (seconds, or an
+instant) while that is at most `maximumRateLimitWait`, at most
+`maximumRateLimitRetries` times, and thrown as a
+`TomItemAuthorityRateLimitedException` past it. A status outside `2xx` or a body
+that is no envelope is a `TomItemAuthorityTransportException`.
+
+`tom_core_server`'s `TomHttpItemAuthority` and `tom_core_flutter`'s
+`TomHttpItemSharingClient` are built on this client: the server's with the
+application's client-credentials token per tenant, the Flutter one with the
+signed-in user's token.
+
 ## Server Identity
 
 A Tom server can hold an identity key of its own (`tom_core_server`'s
@@ -2108,19 +2185,21 @@ disappears a few seconds after login, with nothing in the logs.
 
 | Dependency | Kind | Imported by | For |
 | --- | --- | --- | --- |
+| `dart:async` | dart | `item_authority_api.dart` | `FutureOr`, the token source's answer |
 | `dart:collection` | dart | `tom_authorization.dart` | `HashSet` |
-| `dart:convert` | dart | `catalogue_authorization.dart`, `server_identity.dart`, `server_identity_pin_file.dart`, `session_client.dart`, `webauthn.dart` | `base64`, `base64Url`, `ascii`, `jsonEncode`, `jsonDecode`, `JsonEncoder`, `utf8` |
+| `dart:convert` | dart | `catalogue_authorization.dart`, `item_authority_api.dart`, `server_identity.dart`, `server_identity_pin_file.dart`, `session_client.dart`, `webauthn.dart` | `base64`, `base64Url`, `ascii`, `jsonEncode`, `jsonDecode`, `JsonEncoder`, `utf8` |
 | `dart:io` | dart | `server_identity_pin_file.dart` | `File`, `Platform`, `Process` (`chmod`): the pin file, its owner's alone; exported by `tom_core_kernel_io.dart` only |
 | `dart:math` | dart | `server_identity.dart`, `two_factor.dart` | `e`, `pow`; `Random.secure` for an identity exchange's nonce |
 | `dart:typed_data` | dart | `server_identity.dart`, `server_identity_pin_file.dart`, `two_factor.dart`, `webauthn.dart` | `Uint8List`, `ByteData` |
 | `crypto` | package | `server_identity.dart`, `two_factor.dart` | `Hmac`/`sha1`, the TOTP primitive; `sha256`, a server identity key's fingerprint and the salt of a sealed value |
+| `http` | package | `item_authority_api.dart` | `Client`, the item-authority client's transport |
 | `meta` | package | `access_controls.dart` | `@nonVirtual` only; no runtime behaviour |
-| `tom_basics` | package | `bearer_authentication.dart`, `server_identity.dart`, `server_identity_pin_file.dart`, `two_factor.dart` | `tomNow`, the framework clock a token's expiry and a second-factor code's time step and deadline are read against; `TomClock`, when a server identity pin was made |
+| `tom_basics` | package | `bearer_authentication.dart`, `item_authority_api.dart`, `server_identity.dart`, `server_identity_pin_file.dart`, `two_factor.dart` | `tomNow`, the framework clock a token's expiry and a second-factor code's time step and deadline are read against; `TomClock`, when a server identity pin was made |
 | `tom_crypto` | package | `bearer_authentication.dart`, `server_identity.dart` | `TomClientJwtToken`, the parsed form of both bearer tokens; `tomKeyWords` / `tomKeyNamedBy` (a server identity key's words), `TomHkdf`, `TomAead` and `tomConstantTimeBytesEquals` (a value sealed to its one-time key, keys compared) |
 | [context](../context/context.md) | module | `user_principal_aci.dart` | `TomTenantContext.qualify` — `TomPrincipal.qualifiedId`, the principal id qualified by its tenant |
-| [http_connection](../http_connection/http_connection.md) | module | `audit_reports_contract.dart`, `oauth_contract.dart`, `session_client.dart` | `TomApi` / `TomApiEndpoint` and `TomHttpMethod`, for the external-identity and audit-report contracts; `TomAuthRefresher`, which `TomSessionClient` implements |
+| [http_connection](../http_connection/http_connection.md) | module | `audit_reports_contract.dart`, `item_authority_api.dart`, `oauth_contract.dart`, `session_client.dart` | `TomApi` / `TomApiEndpoint` and `TomHttpMethod`, for the external-identity and audit-report contracts; `TomAuthRefresher`, which `TomSessionClient` implements |
 | [json](../json/json.md) | module | `audit_reports_contract.dart`, `catalogue_authorization.dart` | `TomJsonSerializable`, the JSON form each audit-report DTO carries itself; `lookupObjectInTree`, which reads a deferred grade's target in the authorization file |
-| [little_things](../little_things/little_things.md) | module | `access_controls.dart`, `bearer_authentication.dart`, `server_identity.dart`, `session_client.dart`, `two_factor.dart` | `getFromCurrentZone<TomPrincipal>()` — how resource protection finds the ambient principal without being passed one; and `TomException`, which `TomTokenLifetimeException`, `TomProtectionSettingException` and `TomServerIdentityException` extend; `TomException`, the base of `TomSessionClientException` and `TomStepUpRequiredError` |
+| [little_things](../little_things/little_things.md) | module | `access_controls.dart`, `bearer_authentication.dart`, `item_authority_api.dart`, `server_identity.dart`, `session_client.dart`, `two_factor.dart` | `getFromCurrentZone<TomPrincipal>()` — how resource protection finds the ambient principal without being passed one; and `TomException`, which `TomTokenLifetimeException`, `TomProtectionSettingException` and `TomServerIdentityException` extend; `TomException`, the base of `TomSessionClientException` and `TomStepUpRequiredError` |
 | [reflection](../reflection/reflection.md) | module | `audit_reports_contract.dart`, `authentication_authorization.dart`, `oauth_contract.dart`, `two_factor.dart` | `@tomReflector` — the annotation on every DTO in this module, and hence the JSON round trip that carries them over the wire |
 | [resources](../resources/resources.md) | module | `catalogue_authorization.dart` | `TomResourceHierarchy`, `TomResourceSource` and `TomResourceContext`, which `TomCatalogueAuthorization.loadHierarchy` reads the authorization file through |
 | [scope_ids](../scope_ids/scope_ids.md) | module | `tom_authorization.dart` | `TomScope` path resolution for `TomAuthorizationGroup` |

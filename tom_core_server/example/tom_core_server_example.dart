@@ -267,6 +267,11 @@ const List<TourStop> tour = [
         'is load-bearing, and the UTC instant encoding',
   ),
   TourStop(
+    'example/item_authorization/http_item_authority_example.dart',
+    'The item authority over HTTP: an address and credentials per tenant, '
+        'the user\'s token for the user\'s acts, refusals read by their code',
+  ),
+  TourStop(
     'example/item_authorization/item_authorization_example.dart',
     'Item authorizations kept by an external authority: checks cached until a '
         'change names them, sharing for the user, and the row scope',

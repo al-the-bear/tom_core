@@ -17,13 +17,16 @@ that asks and caches, and the row scope it feeds.
   - [TomItemAuthorizationException](#tomitemauthorizationexception)
   - [TomItemAuthorizationClient](#tomitemauthorizationclient)
   - [TomItemAuthorityScopeSource](#tomitemauthorityscopesource)
+  - [TomItemAuthorityConnection](#tomitemauthorityconnection)
+  - [TomHttpItemAuthorityException](#tomhttpitemauthorityexception)
+  - [TomHttpItemAuthority](#tomhttpitemauthority)
 - [Enums](#enums)
   - [TomShareSubjectKind](#tomsharesubjectkind)
 - [Global Functions and Constants](#global-functions-and-constants)
 
 ## Overview
 
-Sources: `lib/src/tomserver/item_authorization/item_authority.dart`, `lib/src/tomserver/item_authorization/item_authority_scope_source.dart`, `lib/src/tomserver/item_authorization/item_authorization_client.dart`.
+Sources: `lib/src/tomserver/item_authorization/http_item_authority.dart`, `lib/src/tomserver/item_authorization/item_authority.dart`, `lib/src/tomserver/item_authorization/item_authority_scope_source.dart`, `lib/src/tomserver/item_authorization/item_authorization_client.dart`.
 
 `TomItemAuthority` is the transport-neutral port to the authority. The
 application's own questions — `checkItemPermission` on up to 100 items,
@@ -42,6 +45,14 @@ for a delegator. `TomItemAuthorityScopeSource` feeds the `resource` row scope
 from the client: per item type, the items at the weakest level granting `read`
 are readable, those at the weakest level granting `full` writable.
 
+`TomHttpItemAuthority` is the port over Tom UAM's item interface, the kernel's
+`tomItemAuthorityApi`: per tenant the authority's address and the
+application's client credentials (`TomItemAuthorityConnection`); the
+application's calls with the tenant's client-credentials token, the user's acts
+with the user's token; the result envelope's error arm mapped by its code, and
+`UAM-409-CONFLICT` on the change feed turned into
+`TomItemAuthorizationFeedExpiredException`.
+
 ## Class Hierarchy
 
 ```text
@@ -56,7 +67,12 @@ TomSharedItemsPage
 TomItemAuthority  (interface)
 
 TomServerException  (little_things)
-    └── TomItemAuthorizationException
+    ├── TomItemAuthorizationException
+    └── TomHttpItemAuthorityException
+
+TomItemAuthorityConnection
+
+TomHttpItemAuthority  implements TomItemAuthority
 
 TomItemAuthorizationClient
 
@@ -272,6 +288,87 @@ TomItemAuthorityScopeSource(TomItemAuthorizationClient client, Iterable<TomItemT
 | `install` | `void install()` | Installs the source behind the built-in `resource` scope kind. |
 | `readableResourceKeys` | `Future<List<Object?>> readableResourceKeys(TomPrincipal? principal)` | *(override)* Per type, the items at its weakest level granting `read`. |
 | `writableResourceKeys` | `Future<List<Object?>> writableResourceKeys(TomPrincipal? principal)` | *(override)* Per type, the items at its weakest level granting `full`; nothing for a type with no such level. |
+
+### TomItemAuthorityConnection
+
+Where a tenant's item authority is and how the application signs in to it.
+Equal when every field is.
+
+#### Constructors
+
+```dart
+const TomItemAuthorityConnection({required Uri baseUri, required Uri tokenUri, required String clientId, required String clientSecret, String? scope})
+```
+
+#### Properties
+
+| Property | Type | Description |
+| --- | --- | --- |
+| `baseUri` | `Uri` | The authority's root; the API's `/api/v1` is appended (final). |
+| `tokenUri` | `Uri` | The token endpoint of the application's client-credentials grant (final). |
+| `clientId` | `String` | The application's client id (final). |
+| `clientSecret` | `String` | The application's client secret (final). |
+| `scope` | `String?` | The scopes the application asks for (final). |
+| `hashCode` | `int` | *(override)* Over every field. |
+
+#### Methods
+
+| Method | Signature | Description |
+| --- | --- | --- |
+| `operator ==` | `bool operator ==(Object other)` | *(override)* Every field equal. |
+
+### TomHttpItemAuthorityException
+
+`item_authorization.http.no_connection` — a tenant `connectionFor` answers
+`null` for (`tenant`) — and `item_authorization.http.item_key` — an item key
+that is not `<type>:<id>` (`item`).
+
+- **Extends:** `TomServerException`
+
+#### Constructors
+
+```dart
+TomHttpItemAuthorityException(String key, String defaultUserMessage, {Map<String, Object?>? parameters})
+```
+
+### TomHttpItemAuthority
+
+The `TomItemAuthority` over HTTP. Each call reads `TomTenantContext.currentId`
+and asks `connectionFor`; the application's calls carry the token of the
+tenant's `TomClientCredentialsGrant` (cached per tenant, asked again once after
+a `401`), the user's acts the token passed. Refusals are thrown as the kernel's
+`TomItemAuthorityApiClient` maps them; `UAM-409-CONFLICT` on
+`readItemAuthorizationChanges` is a `TomItemAuthorizationFeedExpiredException`.
+
+- **Implements:** `TomItemAuthority`
+
+#### Constructors
+
+```dart
+TomHttpItemAuthority({required TomItemAuthorityConnection? Function(String? tenantId) connectionFor, http.Client? client, Duration maximumRateLimitWait = const Duration(seconds: 10), Future<void> Function(Duration wait)? delay})
+TomHttpItemAuthority.single(TomItemAuthorityConnection connection, {http.Client? client, Duration maximumRateLimitWait = const Duration(seconds: 10), Future<void> Function(Duration wait)? delay})
+```
+
+#### Properties
+
+| Property | Type | Description |
+| --- | --- | --- |
+| `connectionFor` | `TomItemAuthorityConnection? Function(String? tenantId)` | The connection of a tenant, `null` for none (final). |
+| `maximumRateLimitWait` | `Duration` | The longest `retryAfter` a call waits out (final). |
+
+#### Methods
+
+| Method | Signature | Description |
+| --- | --- | --- |
+| `registerItem` | `Future<void> registerItem(String itemKey, String ownerId, {String? parentKey, String? label, Uri? link, String? idempotencyKey})` | *(override)* `registerItem` with `itemType`, `externalId`, `ownerId` and the parent's id as `parentExternalId`. |
+| `removeItem` | `Future<void> removeItem(String itemKey)` | *(override)* `removeItem` with `itemType` and `externalId`. |
+| `checkItemPermission` | `Future<List<String?>> checkItemPermission(String principalId, List<String> items, {String? actingFor})` | *(override)* The levels, in request order. |
+| `queryAccessibleItems` | `Future<TomAccessibleItemsPage> queryAccessibleItems(String principalId, String itemType, {required String minimumLevel, String? actingFor, String? page})` | *(override)* The page's `items` and `nextPage`. |
+| `readItemAuthorizationChanges` | `Future<TomItemAuthorizationChangePage> readItemAuthorizationChanges(String? cursor)` | *(override)* The changes after `cursor`; `UAM-409-CONFLICT` is the feed-expired exception. |
+| `shareItem` | `Future<TomItemAuthorizationRecord> shareItem(String userToken, TomItemShareRequest request)` | *(override)* With the user's token. |
+| `changeItemAuthorization` | `Future<TomItemAuthorizationRecord> changeItemAuthorization(String userToken, String authorizationId, {String? level, DateTime? validTo})` | *(override)* With the user's token. |
+| `revokeItemAuthorization` | `Future<void> revokeItemAuthorization(String userToken, String authorizationId)` | *(override)* With the user's token. |
+| `listItemsSharedWithMe` | `Future<TomSharedItemsPage> listItemsSharedWithMe(String userToken, {String? itemType, String? page})` | *(override)* With the user's token. |
 
 ## Enums
 

@@ -160,7 +160,7 @@ Future<void> main() async {
   final alice = _user('alice');
   final bob = _user('bob');
 
-  // 0. The application registers the document when it creates it: owner,
+  // 1. The application registers the document when it creates it: owner,
   //    name and the link a share's notification leads to.
   await client.registerItem(
     document,
@@ -169,16 +169,16 @@ Future<void> main() async {
     label: 'Quarterly plan',
     link: Uri.parse('https://docs.example/document/plan'),
   );
-  print('0. registered                 => ${authority.owners}');
+  print('1. registered                 => ${authority.owners}');
   check(authority.owners['document:plan'] == 'alice', 'the plan is registered');
 
-  // 1. The owner holds the strongest level; anyone else holds none.
+  // 2. The owner holds the strongest level; anyone else holds none.
   final owner = await client.levelOn(alice, document, 'plan');
   final other = await client.levelOn(bob, document, 'plan');
-  print('1. alice / bob on the plan    => $owner / $other');
+  print('2. alice / bob on the plan    => $owner / $other');
   check(owner == 'manage' && other == null, 'only the owner holds a level');
 
-  // 2. Alice shares the plan with Bob to comment on, with her own token.
+  // 3. Alice shares the plan with Bob to comment on, with her own token.
   final share = await client.share(
     'alice-token',
     TomItemShareRequest(
@@ -189,28 +189,28 @@ Future<void> main() async {
     ),
   );
   final shared = await client.levelOn(bob, document, 'plan');
-  print('2. bob after the share        => $shared');
+  print('3. bob after the share        => $shared');
   check(
     shared == 'comment',
     'the share drops the cached "none" and Bob reaches comment',
   );
 
-  // 3. Checks compare by the type's order.
+  // 4. Checks compare by the type's order.
   final mayComment = await client.allows(bob, document, 'plan', 'comment');
   final mayEdit = await client.allows(bob, document, 'plan', 'edit');
-  print('3. bob may comment / edit     => $mayComment / $mayEdit');
+  print('4. bob may comment / edit     => $mayComment / $mayEdit');
   check(mayComment && !mayEdit, 'comment is enough to comment and not to edit');
 
-  // 4. A repeated question is answered from the cache.
+  // 5. A repeated question is answered from the cache.
   final asked = authority.checks;
   await client.levelOn(bob, document, 'plan');
-  print('4. calls for a repeated check => ${authority.checks - asked}');
+  print('5. calls for a repeated check => ${authority.checks - asked}');
   check(authority.checks == asked, 'the cache answers');
 
-  // 5. The row scope shows Bob what was shared with him.
+  // 6. The row scope shows Bob what was shared with him.
   final readable = await source.readableResourceKeys(bob);
   final writable = await source.writableResourceKeys(bob);
-  print('5. bob reads / writes rows    => $readable / $writable');
+  print('6. bob reads / writes rows    => $readable / $writable');
   check(
     readable.length == 1 &&
         readable.single == 'document:plan' &&
@@ -218,14 +218,14 @@ Future<void> main() async {
     'comment admits the row to queries but not to writes',
   );
 
-  // 6. Revoking drops Bob's access at once.
+  // 7. Revoking drops Bob's access at once.
   await client.revoke('alice-token', share);
   final revoked = await client.levelOn(bob, document, 'plan');
   final rowsAfter = await source.readableResourceKeys(bob);
-  print('6. bob after the revocation   => $revoked, rows $rowsAfter');
+  print('7. bob after the revocation   => $revoked, rows $rowsAfter');
   check(revoked == null && rowsAfter.isEmpty, 'the revocation is in effect');
 
-  // 7. A change made elsewhere reaches the cache through the change feed.
+  // 8. A change made elsewhere reaches the cache through the change feed.
   final follower = client.followChanges();
   await follower.poll();
   final again = await client.share(
@@ -246,15 +246,15 @@ Future<void> main() async {
   );
   final applied = await follower.poll();
   final afterFeed = await client.levelOn(bob, document, 'plan');
-  print('7. revoked elsewhere, polled  => $applied change, bob $afterFeed');
+  print('8. revoked elsewhere, polled  => $applied change, bob $afterFeed');
   check(applied == 1 && afterFeed == null, 'the feed drops the cached answer');
 
-  // 8. Deleting the document removes it from the authority and drops every
+  // 9. Deleting the document removes it from the authority and drops every
   //    cached answer on it — Alice's "manage" included.
   await client.levelOn(alice, document, 'plan');
   await client.removeItem(document, 'plan');
   final afterRemoval = await client.levelOn(alice, document, 'plan');
-  print('8. alice after the removal    => $afterRemoval');
+  print('9. alice after the removal    => $afterRemoval');
   check(afterRemoval == null, 'the removal drops the cached answers');
 
   TomItemAuthorizationCache.uninstall();

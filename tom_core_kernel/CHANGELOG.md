@@ -1,3 +1,24 @@
+## 1.24.0
+
+### Added
+
+- **The item-authority API** (`security/item_authority_api.dart`):
+  `tomItemAuthorityApi` declares the item interface of an item authority (Tom
+  UAM) — the eleven operations of `TomItemAuthorityOperations`, each
+  `POST /api/v1/<operation>` answering the operation contract's result envelope
+  — and `TomItemAuthorityApiClient` calls it without Flutter or a server, with a
+  bearer token asked per request. The envelope's error arm is mapped by its
+  code, never by the HTTP status: `UAM-403-ACCESS-DENIED`
+  (`TomItemAuthorityRefusedException`, carrying the authority's error key),
+  `UAM-404-NOT-FOUND` (`TomItemAuthorityNotFoundException`), `UAM-409-CONFLICT`
+  (`TomItemAuthorityConflictException`), `UAM-429-RATE-LIMITED` waited out for
+  its `retryAfter` within `maximumRateLimitWait` and then a
+  `TomItemAuthorityRateLimitedException`; a non-`2xx` status is a
+  `TomItemAuthorityTransportException`. Its answers are
+  `TomRemoteItemAuthorization`, `TomRemoteItemPage`,
+  `TomRemoteItemAuthorizationPage` (with `callerLevel`), `TomRemoteItemChange`,
+  `TomRemoteItemChangePage` and `TomRemoteShareSubject`.
+
 ## 1.23.0
 
 ### Added

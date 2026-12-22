@@ -53,6 +53,7 @@ over its own camera plugin to read QR codes and barcodes.
 | `TomItemShareDialog` | class | The share dialog every Tom application embeds: find users and groups, give them a level, see who has access, change or revoke it |
 | `TomItemShareTexts` | class | The dialog's texts: English defaults, or the `item_share.*` resources |
 | `TomItemSharingClient` | abstract interface class | What the dialog asks the item authorization service, as the signed-in user |
+| `TomHttpItemSharingClient` | class | `TomItemSharingClient` over Tom UAM's item interface, with the user's token |
 | `TomItemRef` | class | An item of the application, its type and id; `key` is the resource key `TomItemType.keyFor` spells |
 | `TomItemAccessEntry` | class | One subject's access to an item: the subject, the level, when it ends |
 
@@ -914,15 +915,38 @@ is the one the application gave when it registered the item), `changeLevel` and
 made with the user's token; the implementation that speaks the service's item
 interface owns the token source, and the subject rules — never a level above
 the user's own, never a subject outside the tenant or the scope the tenant
-allows — are the service's, behind the interface. The adapter over a concrete
-service belongs to the application.
+allows — are the service's, behind the interface.
 
-Against Tom UAM's item interface, `ownLevel` is `listItemAuthorizations`'
-`callerLevel`. That operation answers in the result envelope of the operation
-contract; a caller who may not share the item is refused in the envelope's
-error arm with `UAM-403-ACCESS-DENIED` — inside a `2xx` response, not as an
-HTTP `403` — and the adapter answers `null` for it, so the dialog says the item
-cannot be shared.
+`TomHttpItemSharingClient` is the implementation over Tom UAM's item interface
+(the kernel's `tomItemAuthorityApi`, through `TomItemAuthorityApiClient`). It
+owns the user's token source, asked for every request, so an application wires
+the dialog with the authority's address and that source alone:
+
+```dart
+TomItemShareDialog.show(
+  context,
+  client: TomHttpItemSharingClient(
+    baseUri: Uri.parse('https://uam.example.com'),
+    userToken: () => TomBearerAuthentication.token,
+  ),
+  item: TomItemRef.of(documentType, document.id),
+  itemName: document.title,
+  levels: const ['view', 'comment', 'edit'],
+);
+```
+
+`ownLevel` is `listItemAuthorizations`' `callerLevel`. That operation answers
+in the result envelope of the operation contract; a caller who may not share
+the item is refused in the envelope's error arm with `UAM-403-ACCESS-DENIED` —
+inside a `2xx` response, not as an HTTP `403` — and the client answers `null`
+for it, so the dialog says the item cannot be shared. `accessTo` reads every
+page of `listItemAuthorizations`; `searchSubjects` is `searchShareSubjects`;
+`share`, `changeLevel` and `revoke` are `shareItem`, `changeItemAuthorization`
+and `revokeItemAuthorization`. Every other refusal is thrown as the kernel
+client maps it by the envelope's code — `TomItemAuthorityRefusedException`
+(carrying the authority's error key), `TomItemAuthorityNotFoundException`,
+`TomItemAuthorityRateLimitedException` once `retryAfter` exceeds
+`maximumRateLimitWait` — and the dialog shows it as `actionFailed`.
 
 `TomItemRef` names the item as the kernel's item permissions do:
 `TomItemRef.of(type, id).key` is `type.keyFor(id)`, `<type>:<id>`, and
@@ -971,11 +995,12 @@ shows the application.
 
 | Dependency | Kind | Imported by | For |
 | --- | --- | --- | --- |
-| `dart:async` | dart | `code_scanner.dart`, `item_share_dialog.dart`, `two_factor_totp_client.dart` | the one-second `Timer` behind the challenge panel's countdown; the scan stream's controller, subscription, completer and timeout `Timer`; `unawaited` for the share dialog's loads |
+| `dart:async` | dart | `code_scanner.dart`, `http_item_sharing_client.dart`, `item_share_dialog.dart`, `two_factor_totp_client.dart` | the one-second `Timer` behind the challenge panel's countdown; the scan stream's controller, subscription, completer and timeout `Timer`; `unawaited` for the share dialog's loads |
 | `dart:js_interop` | dart | `webauthn_platform_web.dart` | the browser's `navigator.credentials`, on the web only — selected by a conditional import |
 | `dart:js_interop_unsafe` | dart | `webauthn_platform_web.dart` | `setProperty` / `getProperty`, to set WebAuthn's binary fields as typed arrays |
 | `dart:typed_data` | dart | `webauthn_platform_web.dart` | `Uint8List`, converted to and from the browser's array buffers |
-| `flutter` | package | 8 of 12 files | `material` for the flow frame and the TOTP panels, which style their countdown and footnote lines from the ambient theme; `widgets` for the rest; `services` for the digits-only input formatter; `foundation`'s `@immutable` on the sharing types; `material` for the share dialog |
+| `flutter` | package | 8 of 13 files | `material` for the flow frame and the TOTP panels, which style their countdown and footnote lines from the ambient theme; `widgets` for the rest; `services` for the digits-only input formatter; `foundation`'s `@immutable` on the sharing types; `material` for the share dialog |
+| `http` | package | `http_item_sharing_client.dart` | `Client`, the transport a caller may hand `TomHttpItemSharingClient` |
 | `qr` | package | `qr_code_view.dart` | the pure-Dart QR encoder `TomQrCodeView` paints |
-| `tom_core_kernel` | package | 10 of 12 files | the wire types the controller surfaces (`Tom2FAPendingEnrolment`, `Tom2FAChallenge`, `Tom2FAMethodDescriptor` and its resource-key convention), `TomTextResourceProvider` for text lookup, `TomTotp` for the default code width, and the passkey wire types (`TomWebAuthnCreationOptions`, `TomWebAuthnRequestOptions`, the two responses, `TomBase64Url`), and `TomBean` and `TomException` for the code scanner's installation and its errors; `TomItemType` (an item's resource key) and `TomTextResourceProvider` for the share dialog's texts |
-| `tom_flutter_ui` | package | `item_share_dialog.dart`, `item_sharing_client.dart`, `two_factor_flow.dart`, `two_factor_totp_client.dart`, `two_factor_webauthn_client.dart` | `TomText`, `TomListTile`, `TomTextButton`, `TomSelectableText`, `TomTextField` and `TomFilledButton` — plus `TomUIIcons`, which resolves the chooser's icon names to drawable icons; `TomPrincipalPicker`, `TomPrincipalCandidate` and `TomPrincipalKind` for the share dialog's subjects |
+| `tom_core_kernel` | package | 11 of 13 files | the wire types the controller surfaces (`Tom2FAPendingEnrolment`, `Tom2FAChallenge`, `Tom2FAMethodDescriptor` and its resource-key convention), `TomTextResourceProvider` for text lookup, `TomTotp` for the default code width, and the passkey wire types (`TomWebAuthnCreationOptions`, `TomWebAuthnRequestOptions`, the two responses, `TomBase64Url`), and `TomBean` and `TomException` for the code scanner's installation and its errors; `TomItemType` (an item's resource key) and `TomTextResourceProvider` for the share dialog's texts; `TomItemAuthorityApiClient` and its exceptions for `TomHttpItemSharingClient` |
+| `tom_flutter_ui` | package | `http_item_sharing_client.dart`, `item_share_dialog.dart`, `item_sharing_client.dart`, `two_factor_flow.dart`, `two_factor_totp_client.dart`, `two_factor_webauthn_client.dart` | `TomText`, `TomListTile`, `TomTextButton`, `TomSelectableText`, `TomTextField` and `TomFilledButton` — plus `TomUIIcons`, which resolves the chooser's icon names to drawable icons; `TomPrincipalPicker`, `TomPrincipalCandidate` and `TomPrincipalKind` for the share dialog's subjects |

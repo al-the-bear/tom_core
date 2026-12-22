@@ -125,6 +125,7 @@ they are held to.
   - [TomOAuthStateStoreSettings](#tomoauthstatestoresettings)
   - [TomOAuthTokenTransport](#tomoauthtokentransport)
   - [TomHttpOAuthTokenTransport](#tomhttpoauthtokentransport)
+  - [TomClientCredentialsGrant](#tomclientcredentialsgrant)
   - [TomExternalIdentity](#tomexternalidentity)
   - [TomOAuthExchange](#tomoauthexchange)
   - [TomOAuthFlow](#tomoauthflow)
@@ -312,6 +313,7 @@ Sources: `lib/src/tomserver/authentication/authentication_server.dart`,
 `lib/src/tomserver/authentication/sign_in_organization.dart`,
 `lib/src/tomserver/authentication/oauth_provider.dart`,
 `lib/src/tomserver/authentication/oauth_flow.dart`,
+`lib/src/tomserver/authentication/client_credentials.dart`,
 `lib/src/tomserver/authentication/oauth_state_sql.dart`,
 `lib/src/tomserver/authentication/sql_oauth_state_store.dart`,
 `lib/src/tomserver/authentication/oauth_identity.dart`,
@@ -594,6 +596,8 @@ TomOAuthStateStore  (abstract)
 
 TomOAuthTokenTransport  (abstract)
     └── TomHttpOAuthTokenTransport  (implements)
+
+TomClientCredentialsGrant
 
 TomExternalIdentityStore  (abstract)
     ├── TomPersistentExternalIdentityStore  (implements)
@@ -3849,6 +3853,39 @@ every call is bounded by its destination's timeout and circuit breaker;
 `getJson` is retried after a connection failure, a timeout or a
 `429`/`502`/`503`/`504`, and `postForm` is sent once — an authorization code is
 single-use.
+
+### TomClientCredentialsGrant
+
+An access token of the client-credentials grant (RFC 6749 § 4.4) at
+`tokenUri`, cached until `renewBefore` ahead of its expiry; concurrent callers
+share one request. HTTP Basic by default, the credentials in the form with
+`credentialsInBody`. A failure throws `TomOAuthException`
+(`authentication.client_credentials.failed`).
+
+#### Constructors
+
+```dart
+TomClientCredentialsGrant({required Uri tokenUri, required String clientId, required String clientSecret, String? scope, String? audience, bool credentialsInBody = false, Duration renewBefore = const Duration(seconds: 60), http.Client? client})
+```
+
+#### Properties
+
+| Property | Type | Description |
+| --- | --- | --- |
+| `tokenUri` | `Uri` | The token endpoint (final). |
+| `clientId` | `String` | The client id (final). |
+| `clientSecret` | `String` | The client secret (final). |
+| `scope` | `String?` | The scopes asked for (final). |
+| `audience` | `String?` | The audience asked for (final). |
+| `credentialsInBody` | `bool` | Send the credentials in the form instead of HTTP Basic (final). |
+| `renewBefore` | `Duration` | How long before its expiry a token is renewed (final). |
+
+#### Methods
+
+| Method | Signature | Description |
+| --- | --- | --- |
+| `token` | `Future<String> token()` | The cached token, or a new one when none is cached or it is due. |
+| `invalidate` | `void invalidate()` | Drops the cached token, so the next `token` asks again. |
 
 ### TomExternalIdentity
 

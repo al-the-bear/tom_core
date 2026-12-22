@@ -506,6 +506,18 @@ declarations are omitted.
 | `TomAuditReportWritersDto` | class | The writers (hash chains) the audit trail holds records of. |
 | `TomAuditReportsApiService` | abstract class | The typed service interface behind [tomAuditReportsApi]; the server implements it. |
 | `registerTomAuditReportsApi` | function | Registers [tomAuditReportsApi] in the remote-API registry; idempotent. |
+| `tomItemAuthorityApi`, `tomItemAuthorityApiId` | constant | The item interface of an item authority (Tom UAM): eleven `POST /api/v1/<operation>` operations answering the result envelope; its registry id. |
+| `registerTomItemAuthorityApi` | function | Registers [tomItemAuthorityApi] in the remote-API registry; idempotent. |
+| `TomItemAuthorityOperations` | class | The operation names of the item-authority API. |
+| `TomItemAuthorityErrorCodes` | class | The result envelope's error codes the client maps. |
+| `TomItemAuthorityApiClient` | class | A client of the item-authority API, free of Flutter and of the server; maps the envelope's error arm by its code. |
+| `TomItemAuthorityException` | class | The envelope's error arm: code, message key, parameters, request id. |
+| `TomItemAuthorityRefusedException`, `TomItemAuthorityNotFoundException`, `TomItemAuthorityConflictException`, `TomItemAuthorityRateLimitedException` | class | `UAM-403-ACCESS-DENIED`, `UAM-404-NOT-FOUND`, `UAM-409-CONFLICT`, and `UAM-429-RATE-LIMITED` past the client's wait. |
+| `TomItemAuthorityTransportException` | class | A non-`2xx` status or a body that is no result envelope. |
+| `TomRemoteItemAuthorization` | class | One item authorization as the authority answers it. |
+| `TomRemoteItemPage`, `TomRemoteItemAuthorizationPage` | class | A page of item ids; a page of authorizations with the caller's own level. |
+| `TomRemoteItemChange`, `TomRemoteItemChangePage` | class | One change of the change feed; a page of them with the next cursor. |
+| `TomRemoteShareSubject` | class | A user or group an item may be shared with. |
 
 ### Settings (`lib/src/tombase/settings/`)
 

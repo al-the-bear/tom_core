@@ -10,7 +10,7 @@ the kernel API) and adds the Flutter-specific surface documented here.
 ## Quick Navigation
 
 | Module | Summary | What it provides |
-| ------ | ------- | ---------------- |
+| --- | --- | --- |
 | Configuration | [api_summary_configuration.md](api_summary_configuration.md) | Machine-scoped client settings (`TomBaseClientConfiguration`, `TomSetting`, stores) and their composition with the narrower preference scopes. |
 | Little Things | [api_summary_little_things.md](api_summary_little_things.md) | Client-side exception types (`TomClientException`, `TomClientUIException`). |
 | Preferences | [api_summary_preferences.md](api_summary_preferences.md) | Device-stored preferences (`TomDevicePreferences`, per-platform stores) and the account store's client (`TomUserPreferencesClient`). |
@@ -23,7 +23,7 @@ the kernel API) and adds the Flutter-specific surface documented here.
 ### Configuration (`lib/src/tomclient/configuration/`)
 
 | Type | Kind | Description |
-| ---- | ---- | ----------- |
+| --- | --- | --- |
 | `TomBaseClientConfiguration` | abstract class | Abstract holder of one install's machine-scoped settings. |
 | `TomSetting<T>` | class | One observable, addressable setting (`TomObject<T>` + key + baseline). |
 | `TomClientEnvironment` | abstract class | Where a setting's `envAlias` is looked up; the reader is replaceable. Statics only. |
@@ -40,14 +40,14 @@ the kernel API) and adds the Flutter-specific surface documented here.
 ### Little Things (`lib/src/tomclient/little_things/`)
 
 | Type | Kind | Description |
-| ---- | ---- | ----------- |
+| --- | --- | --- |
 | `TomClientException` | class | Client-side subtype of the kernel `TomException`. |
 | `TomClientUIException` | class | Client exception whose message is safe to show in the UI. |
 
 ### Preferences (`lib/src/tomclient/preferences/`)
 
 | Type | Kind | Description |
-| ---- | ---- | ----------- |
+| --- | --- | --- |
 | `TomDevicePreferences` | class | The device-preferences interface; typed `get` / `set`, `getPreferred` precedence, bean-resolved. |
 | `TomStoredDevicePreferences` | class | The shipped implementation — the typed API over a store. |
 | `TomDevicePreferenceStore` | class | Two-method (`read`/`write`) backend interface; the only platform-specific part. |
@@ -64,7 +64,7 @@ the kernel API) and adds the Flutter-specific surface documented here.
 ### Resources (`lib/src/tomclient/resources/`)
 
 | Type | Kind | Description |
-| ---- | ---- | ----------- |
+| --- | --- | --- |
 | `TomProperty<T>` | class | Typed config value resolved and cached at construction. |
 | `TomStringProperty` | class | `String` config property. |
 | `TomIntProperty` | class | `int` config property. |
@@ -76,7 +76,7 @@ the kernel API) and adds the Flutter-specific surface documented here.
 ### Runtime (`lib/src/tomclient/runtime/`)
 
 | Type | Kind | Description |
-| ---- | ---- | ----------- |
+| --- | --- | --- |
 | `clientPlatformUtils` | getter | The `TomPlatformUtils` for the current Flutter target — one instance per process, built on first read. |
 | `resetClientPlatformUtils` | function | *(`@visibleForTesting`)* Discards the built instance so the next read constructs again. |
 | `TomBadCertificatePolicy` | final class | The hosts whose unverified TLS certificate the native client accepts — both loopback families by default; replaceable, and a replacement is logged. |
@@ -85,7 +85,7 @@ the kernel API) and adds the Flutter-specific surface documented here.
 ### Security (`lib/src/tomclient/security/`)
 
 | Type | Kind | Description |
-| ---- | ---- | ----------- |
+| --- | --- | --- |
 | `Tom2FAFlowPanel` | class | Renders whichever stop of a second-factor login the controller reports — chooser, enrolment or challenge. |
 | `Tom2FAFlowController` | abstract class | The seam an application implements over its own auth client: five moves, two pieces of read-only state. |
 | `Tom2FAClientMechanism` | abstract class | One mechanism's client-side rendering, paired with its server adaptor by mechanism key alone. |
@@ -104,6 +104,7 @@ the kernel API) and adds the Flutter-specific surface documented here.
 | `TomItemShareDialog` | class | The share dialog: find users and groups, give them a level, see who has access, change or revoke it. |
 | `TomItemShareTexts` | class | The share dialog's texts: English defaults, or the `item_share.*` resources. |
 | `TomItemSharingClient` | abstract interface class | What the share dialog asks the item authorization service, as the signed-in user. |
+| `TomHttpItemSharingClient` | class | `TomItemSharingClient` over Tom UAM's item interface, with the user's token. |
 | `TomItemRef` | class | An item of the application; `key` is the resource key `TomItemType.keyFor` spells. |
 | `TomItemAccessEntry` | class | One subject's access to an item. |
 | `TomScannedCode` | class | One decoded code: payload, format, raw bytes, time read. |
@@ -114,7 +115,7 @@ the kernel API) and adds the Flutter-specific surface documented here.
 ## Alphabetical Type Index
 
 | Type | Module |
-| ---- | ------ |
+| --- | --- |
 | `clientPlatformUtils` | Runtime |
 | `coerceSettingValue` | Configuration |
 | `readPlatformEnvironment` | Configuration |
@@ -152,6 +153,7 @@ the kernel API) and adds the Flutter-specific surface documented here.
 | `TomFileClientConfigurationStore` | Configuration |
 | `TomFlutterPlatformUtils` | Runtime (internal — not exported) |
 | `TomIntProperty` | Resources |
+| `TomHttpItemSharingClient` | Security |
 | `TomItemAccessEntry` | Security |
 | `TomItemRef` | Security |
 | `TomItemShareDialog` | Security |

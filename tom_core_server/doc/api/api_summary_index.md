@@ -275,6 +275,7 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | `TomOAuthStateStoreSettings` | class | The `oauth.stateStore` block as data, and `createStore()` for what it names. |
 | `TomOAuthTokenTransport` | abstract class | The provider HTTP calls, so a test can stub the provider. |
 | `TomHttpOAuthTokenTransport` | class | The live transport to a provider's token and userinfo endpoints. |
+| `TomClientCredentialsGrant` | class | The OAuth 2.0 client-credentials grant: the server's own token for a service it calls as itself, cached. |
 | `TomExternalIdentity` | class | What the provider asserted: issuer, subject, username, display name, claims, groups and mapped roles. |
 | `TomExternalIdentityStore` | abstract class | The linking table: (issuer, subject) → local account. |
 | `TomPersistentExternalIdentityStore` | class | Linking table over a repository. |
@@ -828,6 +829,9 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | `TomAccessibleItemsPage` | class | One page of the items a principal reaches. |
 | `TomSharedItemsPage` | class | One page of the authorizations shared with the user. |
 | `TomItemAuthorizationException` | class | A row scope larger than the client may gather (extends `TomServerException`). |
+| `TomHttpItemAuthority` | class | The port over Tom UAM's item interface, with an address and client credentials per tenant. |
+| `TomItemAuthorityConnection` | class | A tenant's authority address and the application's client credentials. |
+| `TomHttpItemAuthorityException` | class | No connection for the tenant, or an item key that is not `<type>:<id>` (extends `TomServerException`). |
 
 ### Little Things (`lib/src/tomserver/little_things/`)
 
@@ -1698,6 +1702,7 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | `TomCidrRange` | Rate Limiting |
 | `TomClassScanResult` | Endpoints |
 | `TomClientAddress` | Rate Limiting |
+| `TomClientCredentialsGrant` | Authentication |
 | `TomColumnAuthorization` | Object Persistence |
 | `TomColumnAuthorizationException` | Object Persistence |
 | `TomColumnAuthResolver` | Object Persistence |
@@ -1897,6 +1902,8 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | `TomHistoryMeta` | Object Persistence |
 | `TomHttp1PushExchange` | Messaging |
 | `TomHttp2PushExchange` | Messaging |
+| `TomHttpItemAuthority` | Item Authorization |
+| `TomHttpItemAuthorityException` | Item Authorization |
 | `TomHttpOAuthTokenTransport` | Authentication |
 | `TomHttpServiceLoginTransport` | Authentication |
 | `TomIdempotency` | Endpoints |
@@ -1922,6 +1929,7 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | `tomInvalidationTopic` | Cache |
 | `TomIssuedApiKey` | Authentication |
 | `TomItemAuthority` | Item Authorization |
+| `TomItemAuthorityConnection` | Item Authorization |
 | `TomItemAuthorityScopeSource` | Item Authorization |
 | `TomItemAuthorizationCache` | Cache |
 | `TomItemAuthorizationChange` | Cache |

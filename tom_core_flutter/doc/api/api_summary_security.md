@@ -33,6 +33,7 @@ own camera plugin, with its test double.
   - [TomItemRef](#tomitemref)
   - [TomItemAccessEntry](#tomitemaccessentry)
   - [TomItemSharingClient](#tomitemsharingclient)
+  - [TomHttpItemSharingClient](#tomhttpitemsharingclient)
   - [TomItemShareTexts](#tomitemsharetexts)
   - [TomItemShareDialog](#tomitemsharedialog)
 - [Global Functions and Constants](#global-functions-and-constants)
@@ -56,16 +57,17 @@ selects between are not exported, and are listed under
 | `lib/src/tomclient/security/qr_code_view.dart` | `TomQrCodeView` |
 | `lib/src/tomclient/security/code_scanner.dart` | `TomCodeFormat`, `TomScannedCode`, `TomCodeScannerAvailability`, `TomCodeScannerException`, `TomCodeScanner`, `TomFakeCodeScanner` |
 | `lib/src/tomclient/security/item_sharing_client.dart` | `TomItemRef`, `TomItemAccessEntry`, `TomItemSharingClient` |
+| `lib/src/tomclient/security/http_item_sharing_client.dart` | `TomHttpItemSharingClient` |
 | `lib/src/tomclient/security/item_share_dialog.dart` | `TomItemShareTexts`, `TomItemShareDialog` |
 
-Twenty-four public types. The flow widget renders whichever stop of a second-factor
+Twenty-five public types. The flow widget renders whichever stop of a second-factor
 login the application's controller reports; per-mechanism rendering is resolved
 through a process-wide registry keyed by mechanism string. The code scanner is
 a contract only: the framework declares `TomCodeScanner` and ships no camera
 plugin, so an application implements it with an adapter over the plugin it
 chooses. The item share dialog shares an application's items with users and
-groups through `TomItemSharingClient`, the application's adapter over its item
-authorization service. See
+groups through `TomItemSharingClient`; `TomHttpItemSharingClient` implements it
+over Tom UAM's item interface with the user's token. See
 [`security.md`](../security.md) for the design and the integration narrative.
 
 ## Class Hierarchy
@@ -108,7 +110,8 @@ TomCodeScannerAvailability        (enum)
 StatefulWidget
     └── TomItemShareDialog
 
-TomItemSharingClient              (interface — implemented by the application)
+TomItemSharingClient              (interface)
+    └── TomHttpItemSharingClient  (implements — over Tom UAM's item interface)
 TomItemRef                        (value)
 TomItemAccessEntry                (value)
 TomItemShareTexts                 (value)
@@ -833,6 +836,39 @@ interface; an application implements it over its service.
 | `share` | `Future<TomItemAccessEntry> share(TomItemRef item, TomPrincipalCandidate subject, String level, {bool? notify})` | Shares the item; `notify` says whether the service notifies the subject, `null` for the tenant's setting — the notification links to the item through its registration. |
 | `changeLevel` | `Future<TomItemAccessEntry> changeLevel(TomItemAccessEntry entry, String level)` | Changes an entry's level. |
 | `revoke` | `Future<void> revoke(TomItemAccessEntry entry)` | Revokes an entry. |
+
+### TomHttpItemSharingClient
+
+The `TomItemSharingClient` over Tom UAM's item interface, through the kernel's
+`TomItemAuthorityApiClient`, with the signed-in user's token asked for every
+request. `ownLevel` is `listItemAuthorizations`' `callerLevel`, and its
+`UAM-403-ACCESS-DENIED` answers `null`; every other refusal is thrown as the
+kernel client maps it by the envelope's code.
+
+- **Implements:** `TomItemSharingClient`
+
+#### Constructors
+
+```dart
+TomHttpItemSharingClient({
+  required Uri baseUri,
+  required FutureOr<String?> Function() userToken,
+  http.Client? client,
+  Duration maximumRateLimitWait = const Duration(seconds: 10),
+})
+```
+
+#### Methods
+
+| Method | Signature | Description |
+| --- | --- | --- |
+| `ownLevel` | `Future<String?> ownLevel(TomItemRef item)` | *(override)* `listItemAuthorizations`' `callerLevel`; `null` for `UAM-403-ACCESS-DENIED`. |
+| `searchSubjects` | `Future<List<TomPrincipalCandidate>> searchSubjects(String query, {required TomItemRef item})` | *(override)* `searchShareSubjects`. |
+| `accessTo` | `Future<List<TomItemAccessEntry>> accessTo(TomItemRef item)` | *(override)* Every page of `listItemAuthorizations`. |
+| `share` | `Future<TomItemAccessEntry> share(TomItemRef item, TomPrincipalCandidate subject, String level, {bool? notify})` | *(override)* `shareItem`. |
+| `changeLevel` | `Future<TomItemAccessEntry> changeLevel(TomItemAccessEntry entry, String level)` | *(override)* `changeItemAuthorization`. |
+| `revoke` | `Future<void> revoke(TomItemAccessEntry entry)` | *(override)* `revokeItemAuthorization`. |
+| `close` | `void close()` | Closes the HTTP client. |
 
 ### TomItemShareTexts
 

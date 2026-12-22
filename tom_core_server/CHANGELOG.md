@@ -1,3 +1,26 @@
+## 1.43.0
+
+### Added
+
+- **`TomHttpItemAuthority`** (item_authorization): the `TomItemAuthority` over
+  Tom UAM's item interface, through the kernel's `TomItemAuthorityApiClient`.
+  Per tenant (`TomTenantContext`) `connectionFor` answers a
+  `TomItemAuthorityConnection` — the authority's address and the application's
+  client credentials; the application's calls carry that tenant's
+  client-credentials token (cached, asked again once after a `401`), the user's
+  acts the token passed. `UAM-409-CONFLICT` on the change feed is a
+  `TomItemAuthorizationFeedExpiredException`; the other error codes come back
+  as the kernel client maps them. A tenant without a connection and an item key
+  that is not `<type>:<id>` are refused (`TomHttpItemAuthorityException`,
+  `item_authorization.http.no_connection` / `.item_key`).
+- **`TomClientCredentialsGrant`** (authentication): the OAuth 2.0
+  client-credentials grant — the server's own token for a service it calls as
+  itself, HTTP Basic or the credentials in the form, cached until shortly
+  before it expires; a failure is a `TomOAuthException`
+  (`authentication.client_credentials.failed`).
+- `example/item_authorization/http_item_authority_example.dart` wires the
+  adapter for two tenants against a stand-in for Tom UAM.
+
 ## 1.42.0
 
 ### Added

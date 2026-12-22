@@ -105,6 +105,21 @@ per-principal-per-resource role resolution.
   - [TomSessionClientException](#tomsessionclientexception)
   - [TomStepUpDemand](#tomstepupdemand)
   - [TomStepUpRequiredError](#tomstepuprequirederror)
+  - [TomItemAuthorityOperations](#tomitemauthorityoperations)
+  - [TomItemAuthorityErrorCodes](#tomitemauthorityerrorcodes)
+  - [TomItemAuthorityException](#tomitemauthorityexception)
+  - [TomItemAuthorityRefusedException](#tomitemauthorityrefusedexception)
+  - [TomItemAuthorityNotFoundException](#tomitemauthoritynotfoundexception)
+  - [TomItemAuthorityConflictException](#tomitemauthorityconflictexception)
+  - [TomItemAuthorityRateLimitedException](#tomitemauthorityratelimitedexception)
+  - [TomItemAuthorityTransportException](#tomitemauthoritytransportexception)
+  - [TomRemoteItemAuthorization](#tomremoteitemauthorization)
+  - [TomRemoteItemPage](#tomremoteitempage)
+  - [TomRemoteItemAuthorizationPage](#tomremoteitemauthorizationpage)
+  - [TomRemoteItemChange](#tomremoteitemchange)
+  - [TomRemoteItemChangePage](#tomremoteitemchangepage)
+  - [TomRemoteShareSubject](#tomremotesharesubject)
+  - [TomItemAuthorityApiClient](#tomitemauthorityapiclient)
 - [Enums](#enums)
   - [TomLoginFailure](#tomloginfailure)
   - [TomWebAuthnUserVerification](#tomwebauthnuserverification)
@@ -124,7 +139,7 @@ per-principal-per-resource role resolution.
 
 ## Overview
 
-Sources: `lib/src/tombase/security/access_controls.dart`, `lib/src/tombase/security/audit_reports_contract.dart`, `lib/src/tombase/security/authentication_authorization.dart`, `lib/src/tombase/security/bearer_authentication.dart`, `lib/src/tombase/security/catalogue_authorization.dart`, `lib/src/tombase/security/item_permissions.dart`, `lib/src/tombase/security/oauth_contract.dart`, `lib/src/tombase/security/resource_role_authorization.dart`, `lib/src/tombase/security/server_identity.dart`, `lib/src/tombase/security/server_identity_pin_file.dart`, `lib/src/tombase/security/server_principal.dart`, `lib/src/tombase/security/session_client.dart`, `lib/src/tombase/security/tom_authorization.dart`, `lib/src/tombase/security/two_factor.dart`, `lib/src/tombase/security/user_principal_aci.dart`, `lib/src/tombase/security/webauthn.dart`.
+Sources: `lib/src/tombase/security/access_controls.dart`, `lib/src/tombase/security/audit_reports_contract.dart`, `lib/src/tombase/security/authentication_authorization.dart`, `lib/src/tombase/security/bearer_authentication.dart`, `lib/src/tombase/security/catalogue_authorization.dart`, `lib/src/tombase/security/item_authority_api.dart`, `lib/src/tombase/security/item_permissions.dart`, `lib/src/tombase/security/oauth_contract.dart`, `lib/src/tombase/security/resource_role_authorization.dart`, `lib/src/tombase/security/server_identity.dart`, `lib/src/tombase/security/server_identity_pin_file.dart`, `lib/src/tombase/security/server_principal.dart`, `lib/src/tombase/security/session_client.dart`, `lib/src/tombase/security/tom_authorization.dart`, `lib/src/tombase/security/two_factor.dart`, `lib/src/tombase/security/user_principal_aci.dart`, `lib/src/tombase/security/webauthn.dart`.
 
 `user_principal_aci.dart` holds the identity/authorization data model:
 `TomUser` (identity), `TomPrincipal` (authenticated session + context),
@@ -297,6 +312,23 @@ Object
 │   ├── TomMemoryServerIdentityPins          (implements)
 │   └── TomServerIdentityPinFile             (implements; tom_core_kernel_io)
 └── TomServerIdentityException               (extends TomException)
+
+(item authority API)
+├── TomItemAuthorityOperations               (abstract final)
+├── TomItemAuthorityErrorCodes               (abstract final)
+├── TomItemAuthorityApiClient
+├── TomRemoteItemAuthorization
+├── TomRemoteItemPage
+├── TomRemoteItemAuthorizationPage
+├── TomRemoteItemChange
+├── TomRemoteItemChangePage
+├── TomRemoteShareSubject
+├── TomItemAuthorityTransportException       (extends TomException)
+└── TomItemAuthorityException                (extends TomException)
+    ├── TomItemAuthorityRefusedException
+    ├── TomItemAuthorityNotFoundException
+    ├── TomItemAuthorityConflictException
+    └── TomItemAuthorityRateLimitedException
 
 (enums)
 ├── TomAuthState
@@ -2890,6 +2922,308 @@ TomStepUpRequiredError(TomStepUpDemand demand)
 | --- | --- | --- |
 | `demand` | `TomStepUpDemand` | What the server asked for (final). |
 
+### TomItemAuthorityOperations
+
+The eleven operations of `tomItemAuthorityApi`, each the endpoint id and the
+last segment of its path.
+
+#### Static Properties
+
+| Property | Type | Description |
+| --- | --- | --- |
+| `checkItemPermission` | `String` | The levels a principal holds on up to 100 items. |
+| `queryAccessibleItems` | `String` | One page of the items of a type a principal reaches. |
+| `readItemAuthorizationChanges` | `String` | The authorization changes after a cursor. |
+| `registerItem` | `String` | Registers an item of the application. |
+| `removeItem` | `String` | Removes an item of the application. |
+| `shareItem` | `String` | Shares an item, as the signed-in user. |
+| `changeItemAuthorization` | `String` | Changes an authorization, as the signed-in user. |
+| `revokeItemAuthorization` | `String` | Revokes an authorization, as the signed-in user. |
+| `listItemsSharedWithMe` | `String` | The authorizations shared with the signed-in user. |
+| `listItemAuthorizations` | `String` | Who has access to an item, and the caller's own level on it. |
+| `searchShareSubjects` | `String` | The users and groups an item may be shared with. |
+| `all` | `List<String>` | Every operation, in declaration order. |
+
+### TomItemAuthorityErrorCodes
+
+The result envelope's error codes the client maps.
+
+#### Static Properties
+
+| Property | Type | Description |
+| --- | --- | --- |
+| `accessDenied` | `String` | `UAM-403-ACCESS-DENIED`: the caller may not do it. |
+| `notFound` | `String` | `UAM-404-NOT-FOUND`: what the request names does not exist. |
+| `conflict` | `String` | `UAM-409-CONFLICT`: the request conflicts with the state — on the change feed, a cursor the feed no longer holds. |
+| `rateLimited` | `String` | `UAM-429-RATE-LIMITED`: too many requests; `retryAfter` says when to come back. |
+
+### TomItemAuthorityException
+
+The authority answered with the result envelope's error arm. Key
+`item_authority.error`; the subclasses below carry their own.
+
+- **Extends:** `TomException`
+
+#### Constructors
+
+```dart
+TomItemAuthorityException(String operation, String code, {String? messageKey, Map<String, Object?> params = const {}, String? requestId, String key = 'item_authority.error'})
+```
+
+#### Properties
+
+| Property | Type | Description |
+| --- | --- | --- |
+| `operation` | `String` | The operation that was refused (final). |
+| `code` | `String` | The envelope's error code (final). |
+| `messageKey` | `String?` | The envelope's message key — the authority's error key (final). |
+| `params` | `Map<String, Object?>` | The envelope's message parameters (final). |
+| `requestId` | `String?` | The authority's id of the request (final). |
+
+### TomItemAuthorityRefusedException
+
+`UAM-403-ACCESS-DENIED`, key `item_authority.access_denied`.
+
+- **Extends:** `TomItemAuthorityException`
+
+#### Constructors
+
+```dart
+TomItemAuthorityRefusedException(String operation, {String? messageKey, Map<String, Object?> params = const {}, String? requestId})
+```
+
+### TomItemAuthorityNotFoundException
+
+`UAM-404-NOT-FOUND`, key `item_authority.not_found`.
+
+- **Extends:** `TomItemAuthorityException`
+
+#### Constructors
+
+```dart
+TomItemAuthorityNotFoundException(String operation, {String? messageKey, Map<String, Object?> params = const {}, String? requestId})
+```
+
+### TomItemAuthorityConflictException
+
+`UAM-409-CONFLICT`, key `item_authority.conflict`.
+
+- **Extends:** `TomItemAuthorityException`
+
+#### Constructors
+
+```dart
+TomItemAuthorityConflictException(String operation, {String? messageKey, Map<String, Object?> params = const {}, String? requestId})
+```
+
+### TomItemAuthorityRateLimitedException
+
+`UAM-429-RATE-LIMITED` with a `retryAfter` beyond the client's bound, key
+`item_authority.rate_limited`.
+
+- **Extends:** `TomItemAuthorityException`
+
+#### Constructors
+
+```dart
+TomItemAuthorityRateLimitedException(String operation, {Duration? retryAfter, String? messageKey, Map<String, Object?> params = const {}, String? requestId})
+```
+
+#### Properties
+
+| Property | Type | Description |
+| --- | --- | --- |
+| `retryAfter` | `Duration?` | How long the authority asked to wait (final). |
+
+### TomItemAuthorityTransportException
+
+A non-`2xx` status or a body that is no result envelope, key
+`item_authority.transport`.
+
+- **Extends:** `TomException`
+
+#### Constructors
+
+```dart
+TomItemAuthorityTransportException(String operation, int? status, {String? errorKey, Object? rootException})
+```
+
+#### Properties
+
+| Property | Type | Description |
+| --- | --- | --- |
+| `operation` | `String` | The operation (final). |
+| `status` | `int?` | The HTTP status, `null` when nothing answered (final). |
+| `errorKey` | `String?` | The error key of tom_core's error envelope, when the body carried one (final). |
+
+### TomRemoteItemAuthorization
+
+One item authorization as the authority answers it.
+
+#### Constructors
+
+```dart
+const TomRemoteItemAuthorization({required String id, required String item, required String subjectKind, required String subjectId, required String level, String? subjectName, DateTime? validFrom, DateTime? validTo})
+factory TomRemoteItemAuthorization.fromJson(Map<String, Object?> json)
+```
+
+#### Properties
+
+| Property | Type | Description |
+| --- | --- | --- |
+| `id` | `String` | The authorization's id at the authority (final). |
+| `item` | `String` | The item key, `<type>:<id>` (final). |
+| `subjectKind` | `String` | `user` or `group` (final). |
+| `subjectId` | `String` | The user or group (final). |
+| `subjectName` | `String?` | The subject's display name, when given (final). |
+| `level` | `String` | The level (final). |
+| `validFrom` | `DateTime?` | When it starts (final). |
+| `validTo` | `DateTime?` | When it ends (final). |
+
+### TomRemoteItemPage
+
+One page of item ids a principal reaches.
+
+#### Constructors
+
+```dart
+const TomRemoteItemPage(List<String> items, {String? nextPage})
+```
+
+#### Properties
+
+| Property | Type | Description |
+| --- | --- | --- |
+| `items` | `List<String>` | The application's ids of the items (final). |
+| `nextPage` | `String?` | The next page's token, `null` on the last (final). |
+
+### TomRemoteItemAuthorizationPage
+
+One page of authorizations, with the caller's own level when the operation
+answers it.
+
+#### Constructors
+
+```dart
+const TomRemoteItemAuthorizationPage(List<TomRemoteItemAuthorization> items, {String? callerLevel, String? nextPage})
+```
+
+#### Properties
+
+| Property | Type | Description |
+| --- | --- | --- |
+| `items` | `List<TomRemoteItemAuthorization>` | The authorizations (final). |
+| `callerLevel` | `String?` | The caller's level on the item (`listItemAuthorizations`) (final). |
+| `nextPage` | `String?` | The next page's token (final). |
+
+### TomRemoteItemChange
+
+One change of the change feed.
+
+#### Constructors
+
+```dart
+const TomRemoteItemChange(String item, {String? subject, String? subjectKind})
+```
+
+#### Properties
+
+| Property | Type | Description |
+| --- | --- | --- |
+| `item` | `String` | The item key (final). |
+| `subject` | `String?` | The user or group, `null` for everyone (final). |
+| `subjectKind` | `String?` | `user` or `group` (final). |
+
+### TomRemoteItemChangePage
+
+One page of the change feed.
+
+#### Constructors
+
+```dart
+const TomRemoteItemChangePage(List<TomRemoteItemChange> changes, {required String nextCursor, bool hasMore = false})
+```
+
+#### Properties
+
+| Property | Type | Description |
+| --- | --- | --- |
+| `changes` | `List<TomRemoteItemChange>` | The changes, oldest first (final). |
+| `nextCursor` | `String` | The cursor to read on from (final). |
+| `hasMore` | `bool` | Whether more changes wait (final). |
+
+### TomRemoteShareSubject
+
+A user or group an item may be shared with.
+
+#### Constructors
+
+```dart
+const TomRemoteShareSubject({required String id, required String displayName, required String kind})
+```
+
+#### Properties
+
+| Property | Type | Description |
+| --- | --- | --- |
+| `id` | `String` | The user's or group's id (final). |
+| `displayName` | `String` | What the share dialog shows (final). |
+| `kind` | `String` | `user` or `group` (final). |
+
+### TomItemAuthorityApiClient
+
+A client of `tomItemAuthorityApi`, free of Flutter and of the server. Every
+request carries the bearer token `token` answers per request; the error arm is
+mapped by its code; `UAM-429-RATE-LIMITED` is retried after `retryAfter` at
+most `maximumRateLimitRetries` times while the wait is at most
+`maximumRateLimitWait`.
+
+#### Constructors
+
+```dart
+TomItemAuthorityApiClient({required Uri baseUri, required FutureOr<String?> Function() token, http.Client? client, Duration maximumRateLimitWait = const Duration(seconds: 10), int maximumRateLimitRetries = 2, Future<void> Function(Duration wait)? delay})
+```
+
+#### Properties
+
+| Property | Type | Description |
+| --- | --- | --- |
+| `baseUri` | `Uri` | The authority's root (final). |
+| `token` | `FutureOr<String?> Function()` | The bearer token of a request (final). |
+| `maximumRateLimitWait` | `Duration` | The longest `retryAfter` waited out (final). |
+| `maximumRateLimitRetries` | `int` | How often one call is retried after a rate limit (final). |
+
+#### Static Methods
+
+| Method | Signature | Description |
+| --- | --- | --- |
+| `retryAfterOf` | `static Duration? retryAfterOf(Object? value)` | Seconds as a number or text, or an instant measured from now; `null` otherwise. |
+| `itemRefOf` | `static Map<String, String> itemRefOf(String key)` | The `itemRef` of a key `<type>:<id>`: `{itemType, externalId}`; `FormatException` for a key without a type or an id. |
+
+#### Static Properties
+
+| Property | Type | Description |
+| --- | --- | --- |
+| `noLevel` | `String` | `'none'`, the level the authority answers for no level; read as `null`. |
+
+#### Methods
+
+| Method | Signature | Description |
+| --- | --- | --- |
+| `checkItemPermission` | `Future<List<String?>> checkItemPermission(String principalId, List<String> items, {String? actingFor})` | The levels, in request order. |
+| `queryAccessibleItems` | `Future<TomRemoteItemPage> queryAccessibleItems(String principalId, String itemType, {required String minimumLevel, String? actingFor, String? page})` | One page of item ids. |
+| `readItemAuthorizationChanges` | `Future<TomRemoteItemChangePage> readItemAuthorizationChanges(String? cursor)` | The changes after `cursor`. |
+| `registerItem` | `Future<void> registerItem(String itemType, String externalId, {String? ownerId, String? parentExternalId, String? label, Uri? link, String? idempotencyKey})` | Registers or updates an item. |
+| `removeItem` | `Future<void> removeItem(String itemType, String externalId)` | Removes an item with its authorizations. |
+| `shareItem` | `Future<TomRemoteItemAuthorization> shareItem(String item, {required String subjectKind, required String subjectId, required String level, DateTime? validFrom, DateTime? validTo, bool? notify, String? idempotencyKey})` | Shares an item. |
+| `changeItemAuthorization` | `Future<TomRemoteItemAuthorization> changeItemAuthorization(String authorizationId, {String? level, DateTime? validTo})` | Changes an authorization. |
+| `revokeItemAuthorization` | `Future<String?> revokeItemAuthorization(String authorizationId)` | Revokes an authorization; answers its state. |
+| `listItemsSharedWithMe` | `Future<TomRemoteItemAuthorizationPage> listItemsSharedWithMe({String? itemType, String? page})` | One page shared with the caller. |
+| `listItemAuthorizations` | `Future<TomRemoteItemAuthorizationPage> listItemAuthorizations(String item, {String? page})` | One page of who has access, with `callerLevel`. |
+| `searchShareSubjects` | `Future<List<TomRemoteShareSubject>> searchShareSubjects(String query, {required String item, List<String>? kinds})` | The users and groups an item may be shared with. |
+| `call` | `Future<Map<String, Object?>> call(String operation, Map<String, Object?> request)` | One operation; the envelope's `value`, or the mapped exception. |
+| `close` | `void close()` | Closes the HTTP client. |
+
 ## Enums
 
 ### TomLoginFailure
@@ -3033,6 +3367,7 @@ What a `TomSessionClient.renew` did.
 | `tomProtected` | `bool tomProtected(String resourceKey)` | Convenience shorthand for [TomResourceKeyProtection.isProtected], inheriting its precondition: while [TomResourceKeyProtection.globalSettingProtectionDefault] is `false` — its default — this always answers `false`, so a `if (!tomProtected(...))` guard always passes. |
 | `registerTomOAuthApi` | `void registerTomOAuthApi()` | Registers `tomOAuthApi` with the global `tomRemoteApis` registry. Idempotent, and called by both halves — a server before mounting the endpoints, a client before building a caller. Registration is explicit rather than implicit in a top-level initializer because a deployment that configures no providers should not carry the API in its registry. |
 | `tomAuthStateFromName` | `TomAuthState? tomAuthStateFromName(Object? name)` | Parses a grade as the authorization file writes it (`full`, `read`, `disabled`, `none`); null for anything else. |
+| `registerTomItemAuthorityApi` | `void registerTomItemAuthorityApi()` | Registers `tomItemAuthorityApi` with the global `tomRemoteApis` registry; idempotent. `TomItemAuthorityApiClient` calls it. |
 | `registerTomAuditReportsApi` | `void registerTomAuditReportsApi()` | Registers `tomAuditReportsApi` with the global `tomRemoteApis` registry. Idempotent; the server's endpoint pipeline calls it for every server (`registerFrameworkApis`), and a client calls it before building a caller. |
 | `tomServerIdentityNonce` | `Uint8List tomServerIdentityNonce()` | A fresh 32-byte nonce. |
 | `tomServerIdentityMessage` | `Uint8List tomServerIdentityMessage({required List<int> clientNonce, required List<int> serverNonce, required int serverStart, List<int> oneTimeKey = const []})` | What a server signs: both nonces, the start (8 bytes, big-endian), the one-time key. |
@@ -3053,6 +3388,8 @@ What a `TomSessionClient.renew` did.
 | `tomOAuthBeginEndpointId` | `String` | `'beginOAuthAuthorization'` — start an authorization-code flow for one provider. |
 | `tomOAuthCompleteEndpointId` | `String` | `'completeOAuthAuthorization'` — the provider's redirect target; completes the login. |
 | `tomOAuthApi` | `TomApi` | External-identity login, mounted at `/oauth`. Three endpoints: `GET /providers` → `List<TomOAuthProviderDto>`; `POST /authorize` (`TomOAuthAuthorizationRequest` → `TomOAuthAuthorizationDto`); `GET /callback` (`TomOAuthCallbackRequest` → `TomAuthenticationResult`, with `urlParameterMapping` binding `code`, `state`, `error` and `error_description` out of the query string). Every endpoint is `TomPublicAccess`, necessarily so: this is how a caller who is *not yet* authenticated becomes authenticated, exactly like `/login`. Public does not mean unguarded — the flow is protected by the single-use, server-issued, TTL-bounded `state` handle and the PKCE verifier, neither of which a caller supplies. Declared `final`, not `const` unlike the four endpoint ids above — `TomApi`'s constructor links each endpoint back to the api it belongs to, which is a run-time assignment. |
+| `tomItemAuthorityApiId` | `String` | `'itemAuthority'` — the id `tomItemAuthorityApi` is registered under. |
+| `tomItemAuthorityApi` | `TomApi` | The item interface of an item authority (Tom UAM): every operation of `TomItemAuthorityOperations` as `POST /api/v1/<operation>`, a JSON object in, the result envelope out. |
 | `tomAuditorRole` | `String` | `'auditor'` — the role every audit-report route requires. |
 | `tomAuditorAccess` | `TomRoleAccess` | `TomRoleAccess([tomAuditorRole])`, the access each endpoint of `tomAuditReportsApi` declares. |
 | `tomAuditReportsApiId` | `String` | `'tomAuditReports'` — the id `tomAuditReportsApi` is registered and bound under. |

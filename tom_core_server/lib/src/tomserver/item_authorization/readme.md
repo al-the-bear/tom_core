@@ -26,6 +26,8 @@ the cache module's (`TomItemAuthorizationCache`, `TomItemAuthorizationWebhook`,
 | `TomItemAuthorizationRecord` · `TomItemShareRequest` · `TomShareSubjectKind` | One authorization as the authority keeps it, a share as a user asks for it (with `notify`, `null` for the tenant's setting), and whether the subject is a user or a group. |
 | `TomAccessibleItemsPage` · `TomSharedItemsPage` | The pages the authority answers with. |
 | `TomItemAuthorizationException` | `error.item_authority.scope_too_large`: more accessible items than a row scope may hold, refused rather than cut short. |
+| `TomHttpItemAuthority` · `TomItemAuthorityConnection` | The port over Tom UAM's item interface (the kernel's `tomItemAuthorityApi`): per tenant the authority's address and the application's client credentials; the application's calls with the tenant's client-credentials token, the user's acts with the user's token; the result envelope's error arm mapped by its code (`UAM-409-CONFLICT` on the feed the feed-expired exception). |
+| `TomHttpItemAuthorityException` | `item_authorization.http.no_connection` (a tenant without a connection) and `item_authorization.http.item_key` (a key that is not `<type>:<id>`). |
 
 ## Quick start
 
@@ -37,7 +39,16 @@ Future<void> main() async {
   TomItemTypeRegistry.register(document);
   TomItemAuthorizationCache.install();
 
-  final client = TomItemAuthorizationClient(uamAdapter);
+  final client = TomItemAuthorizationClient(
+    TomHttpItemAuthority.single(
+      TomItemAuthorityConnection(
+        baseUri: Uri.parse('https://uam.example.com'),
+        tokenUri: Uri.parse('https://login.example.com/oauth2/token'),
+        clientId: 'documents-app',
+        clientSecret: uamClientSecret,
+      ),
+    ),
+  );
   TomItemAuthorityScopeSource(client, [document]).install();
   await client.followChanges().start();
 
@@ -48,9 +59,9 @@ Future<void> main() async {
 }
 ```
 
-> **A fragment, not a program.** `uamAdapter` stands for the deployment's
-> `TomItemAuthority` adapter, and `principal` and `documentId` for what a
-> request brings — none of which a standalone script has. It is shown whole
+> **A fragment, not a program.** `uamClientSecret` stands for the
+> application's secret at the authority, and `principal` and `documentId` for
+> what a request brings — none of which a standalone script has. It is shown whole
 > because the four steps belong to one start-up and mislead when shown apart.
 
 See [`doc/item_authorization.md`](../../../../doc/item_authorization.md) for the

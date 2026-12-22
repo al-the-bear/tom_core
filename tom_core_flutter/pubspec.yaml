@@ -1,6 +1,6 @@
 name: tom_core_flutter
 description: Flutter integration layer for the TOM framework — re-exports tom_core_kernel and adds Flutter widgets and client utilities.
-version: 1.8.0
+version: 1.9.0
 repository: https://github.com/al-the-bear/tom_core
 
 environment:
@@ -44,3 +44,6 @@ dev_dependencies:
   # against the file that declares them, which is path joining and
   # normalisation, not string concatenation.
   path: ^1.9.0
+  # Test-only: TomRecordingHttpClient plays the item authority's envelopes.
+  tom_core_test_support:
+    path: ../tom_core_test_support

@@ -38,7 +38,8 @@ whose auth client already handles refresh.
 | `TomFakeCodeScanner` | The test double: `emit` delivers a code to the running scan, `fail` makes the next scan end with an error, `listening` says whether "the camera is on". Its preview is keyed `tom-fake-code-scanner-preview`. |
 | `TomItemShareDialog` | The share dialog: find users and groups (tom_flutter_ui's `TomPrincipalPicker`), give them a level of the item's type, see who has access, change or revoke it. Offers no level above the user's own, shows a refusal rather than throwing, and takes the full screen on a narrow window (`show`). |
 | `TomItemShareTexts` | The dialog's texts, English by default; `fromResources()` reads the `item_share.*` keys of the installed text resources. |
-| `TomItemSharingClient` | What the dialog asks the item authorization service as the signed-in user — `ownLevel`, `searchSubjects`, `accessTo`, `share`, `changeLevel`, `revoke`. The application implements it over its service; the subject rules are the service's. |
+| `TomItemSharingClient` | What the dialog asks the item authorization service as the signed-in user — `ownLevel`, `searchSubjects`, `accessTo`, `share`, `changeLevel`, `revoke`. The subject rules are the service's. |
+| `TomHttpItemSharingClient` | `TomItemSharingClient` over Tom UAM's item interface (the kernel's `TomItemAuthorityApiClient`), owning the user's token source: `ownLevel` is `listItemAuthorizations`' `callerLevel`, `null` for its `UAM-403-ACCESS-DENIED`; other refusals thrown by their envelope code. |
 | `TomItemRef` · `TomItemAccessEntry` | The item shared — `key` is the resource key `TomItemType.keyFor` spells — and one subject's access to it. |
 
 ## Quick start

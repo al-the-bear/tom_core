@@ -1,3 +1,14 @@
+## 1.9.0
+
+### Added
+
+- **`TomHttpItemSharingClient`**: the `TomItemSharingClient` over Tom UAM's
+  item interface (the kernel's `TomItemAuthorityApiClient`), owning the user's
+  token source, so the share dialog is wired with the authority's address and
+  that source alone. `ownLevel` is `listItemAuthorizations`' `callerLevel`,
+  `null` for its `UAM-403-ACCESS-DENIED`; `accessTo` reads every page; other
+  refusals are thrown by their envelope code.
+
 ## 1.8.0
 
 ### Changed

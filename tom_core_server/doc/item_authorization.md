@@ -26,9 +26,10 @@ change — its webhook and its change feed — is the cache module's
 - [Sharing for the User](#sharing-for-the-user)
 - [How a Change Reaches the Cache](#how-a-change-reaches-the-cache)
 - [Starting Up](#starting-up)
+- [Over HTTP: Tom UAM's Item Interface](#over-http-tom-uams-item-interface)
 - [Limits](#limits)
 - [Failure Keys](#failure-keys)
-- [Not Yet Implemented](#not-yet-implemented)
+- [Status and Limitations](#status-and-limitations)
 - [Verification](#verification)
 - [Core Components](#core-components)
 - [Dependencies](#dependencies)
@@ -48,6 +49,9 @@ change — its webhook and its change feed — is the cache module's
 | `TomAccessibleItemsPage` | class | One page of the items a principal reaches |
 | `TomSharedItemsPage` | class | One page of the authorizations shared with the user |
 | `TomItemAuthorizationException` | class | A row scope larger than the client may gather |
+| `TomHttpItemAuthority` | class | The port over Tom UAM's item interface, per tenant |
+| `TomItemAuthorityConnection` | class | A tenant's authority address and the application's client credentials |
+| `TomHttpItemAuthorityException` | class | No connection for the tenant, or an item key that is not `<type>:<id>` |
 
 ## The External-Authority Pattern
 
@@ -268,6 +272,60 @@ application's sign-in step calls `client.loadCopy(principal)`.
 The webhook receiver is mounted by the application's own endpoint, which hands
 each delivery to `TomItemAuthorizationWebhook.receive`.
 
+## Over HTTP: Tom UAM's Item Interface
+
+`TomHttpItemAuthority` is the `TomItemAuthority` that speaks Tom UAM's item
+interface, `tom_core_kernel`'s `tomItemAuthorityApi`: one `POST
+/api/v1/<operation>` per operation, a JSON object in, the operation contract's
+result envelope out — `{"ok": true, "value": {...}}`, or
+`{"ok": false, "error": {"code", "messageKey", "params", "requestId",
+"retryAfter"}}`, both inside a `200`. The application wires it with an address
+and credentials per tenant and nothing else:
+
+```dart
+final authority = TomHttpItemAuthority(
+  connectionFor: (tenant) => TomItemAuthorityConnection(
+    baseUri: Uri.parse('https://uam.example.com'),
+    tokenUri: Uri.parse('https://login.example.com/oauth2/token'),
+    clientId: 'documents-app',
+    clientSecret: secrets['uam.$tenant'],
+  ),
+);
+final client = TomItemAuthorizationClient(authority);
+```
+
+`connectionFor` is asked with `TomTenantContext.currentId` on every call;
+`null` refuses the call (`item_authorization.http.no_connection`). One
+authority for every tenant is `TomHttpItemAuthority.single(connection)`.
+
+- **The application's calls** — registration, removal, checks, the
+  accessible-item query, the change feed — carry the token of the tenant's
+  client-credentials grant (`TomClientCredentialsGrant`, the authentication
+  module): asked once, cached per tenant until a minute before it expires, and
+  asked again once when the authority answers `401`.
+- **The user's acts** — share, change, revoke, shared with me — carry the token
+  the caller passes.
+
+The error arm is read by its code, never by the HTTP status, through the
+kernel's `TomItemAuthorityApiClient`:
+
+| Code | Becomes |
+| --- | --- |
+| `UAM-403-ACCESS-DENIED` | `TomItemAuthorityRefusedException`, carrying `code`, `messageKey` (the authority's error key), `params` and `requestId` |
+| `UAM-404-NOT-FOUND` | `TomItemAuthorityNotFoundException` |
+| `UAM-409-CONFLICT` | on the change feed, `TomItemAuthorizationFeedExpiredException`; elsewhere `TomItemAuthorityConflictException` |
+| `UAM-429-RATE-LIMITED` | waited out for `retryAfter` (seconds, or an instant) while that is at most `maximumRateLimitWait` (ten seconds), at most twice; past it `TomItemAuthorityRateLimitedException` with its `retryAfter` |
+| any other code | `TomItemAuthorityException` with the code |
+
+A status outside `2xx`, or a body that is no envelope, is a
+`TomItemAuthorityTransportException` with the status and the error key of
+tom_core's error envelope when it carried one.
+
+Items cross the port as keys, `<type>:<id>`; on the wire each is an
+`itemRef`, `{"itemType": ..., "externalId": ...}`, and `registerItem` and
+`removeItem` send `itemType` and `externalId` themselves, the parent as
+`parentExternalId`. The authority's level `none` is `null`.
+
 ## Limits
 
 | Limit | Value | Where |
@@ -285,14 +343,23 @@ shortened scope would hide rows without saying so.
 
 | Key | Raised when |
 | --- | --- |
+| `item_authorization.http.no_connection` | `TomHttpItemAuthority` was called for a tenant `connectionFor` answers `null` for. A `TomHttpItemAuthorityException`, carrying `tenant`. |
+| `item_authorization.http.item_key` | `registerItem` or `removeItem` was given a key that is not `<type>:<id>`. A `TomHttpItemAuthorityException`, carrying `item`. |
 | `error.item_authority.scope_too_large` | `accessibleItemIds` gathers, or `loadCopy` loads for one type, more than `maximumScopeItems` ids. A `TomItemAuthorizationException` (`clientThrow: false`), carrying `itemType` and `maximum`. |
 
-## Not Yet Implemented
+## Status and Limitations
 
-- **No adapter for Tom UAM's protocol.** `TomItemAuthority` is the port; the
-  adapter that speaks Tom UAM's item interface follows Tom UAM's interface
-  specification, which defines the paths and payloads.
-  <!-- unpinned: absence — no adapter for Tom UAM's protocol exists -->
+- **A parent is sent by its application id alone.** The interface's
+  `registerItem` takes `parentExternalId`, the application's id of the parent
+  item, so `TomHttpItemAuthority.registerItem` sends the id part of
+  `parentKey` and not its type: a parent of another item type than the item is
+  named as if it were of the item's own.
+  <!-- pinned: test/http_item_authority_test.dart › HA-5: registration, the accessible-item page and the change feed with the application token -->
+- **`ownerId` is sent although the interface does not list it.** The port's
+  `registerItem` names the item's owner; Tom UAM's `registerItem` declares no
+  owner member, so an authority that refuses unknown members refuses the
+  registration until the two agree.
+  <!-- pinned: test/http_item_authority_test.dart › HA-5: registration, the accessible-item page and the change feed with the application token -->
 
 ## Verification
 
@@ -314,6 +381,11 @@ reported for the user on every item, not kept when overtaken by a change,
 refused past the limit, bypassed when acting for a delegator; and the row
 scope's readable and writable keys, including after a revocation. The cache and the two report
 paths are covered by `test/item_authorization_invalidation_test.dart`.
+`test/http_item_authority_test.dart` runs `TomHttpItemAuthority` and the
+client-credentials grant over a recorded transport playing the authority's
+envelopes and its token endpoint: each tenant's calls at its own address with
+its own cached application token, a `401` asking the grant again, the user's
+acts with the user's token, and every error code's mapping.
 
 ```bash
 dart run example/item_authorization/item_authorization_example.dart
@@ -326,7 +398,11 @@ signed-in user, checks by the type's order, a check answered from the cache, the
 row scope, a revocation, and a revocation made elsewhere arriving through the
 change feed, and the document removed with its cached answers. Every step
 checks its own result, and `test/examples_test.dart`
-runs it.
+runs it. `example/item_authorization/http_item_authority_example.dart` wires
+`TomHttpItemAuthority` for two tenants against a stand-in for Tom UAM in five
+steps: a registration with the application token, a check per tenant, a share
+with the user's token, the change feed and its expired cursor, and a refusal
+read from the envelope's code.
 
 ## Core Components
 
@@ -340,12 +416,20 @@ runs it.
   **`TomShareSubjectKind`**, **`TomAccessibleItemsPage`**,
   **`TomSharedItemsPage`** — what crosses the port.
 - **`TomItemAuthorizationException`** — the refused row scope.
+- **`TomHttpItemAuthority`** — the port over Tom UAM's item interface;
+  `TomHttpItemAuthority.single`, `connectionFor`, `maximumRateLimitWait`.
+- **`TomItemAuthorityConnection`** — a tenant's authority address and the
+  application's client credentials.
+- **`TomHttpItemAuthorityException`** — no connection for the tenant, or an
+  item key that is not `<type>:<id>`.
 
 ## Dependencies
 
 | Dependency | Kind | Imported by | For |
 | --- | --- | --- | --- |
-| `tom_core_kernel` | package | `item_authority_scope_source.dart`, `item_authorization_client.dart` | `TomItemType` (levels and their grades), `TomPrincipal`, `TomAuthState` |
-| [cache](cache.md) | module | `item_authority.dart`, `item_authorization_client.dart` | `TomItemAuthorizationCache` (the answers), `TomCacheInvalidator` (dropping them on every node), `TomItemAuthorizationChangePage` and `TomItemAuthorizationFeedFollower` (the change feed) |
-| [little_things](little_things.md) | module | `item_authorization_client.dart` | `TomServerException`, the base of `TomItemAuthorizationException` |
+| `http` | package | `http_item_authority.dart` | `Client`, the transport the adapter's calls share |
+| `tom_core_kernel` | package | `http_item_authority.dart`, `item_authority_scope_source.dart`, `item_authorization_client.dart` | `TomItemType` (levels and their grades), `TomPrincipal`, `TomAuthState`; `TomItemAuthorityApiClient` and its exceptions, `TomTenantContext`, `TomResilientClient` |
+| [authentication](authentication.md) | module | `http_item_authority.dart` | `TomClientCredentialsGrant`, the application's token per tenant |
+| [cache](cache.md) | module | `http_item_authority.dart`, `item_authority.dart`, `item_authorization_client.dart` | `TomItemAuthorizationCache` (the answers), `TomCacheInvalidator` (dropping them on every node), `TomItemAuthorizationChangePage` and `TomItemAuthorizationFeedFollower` (the change feed) |
+| [little_things](little_things.md) | module | `http_item_authority.dart`, `item_authorization_client.dart` | `TomServerException`, the base of `TomItemAuthorizationException` and `TomHttpItemAuthorityException` |
 | [object_persistence](object_persistence.md) | module | `item_authority_scope_source.dart` | `TomResourceScopeSource` and `TomDataScopeRegistry`, the row-scope seam |

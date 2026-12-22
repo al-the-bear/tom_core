@@ -23,6 +23,7 @@ export 'src/tomclient/resources/tom_properties.dart';
 export 'src/tomclient/runtime/bad_certificate_policy.dart';
 export 'src/tomclient/runtime/platform_detection_client.dart';
 export 'src/tomclient/security/code_scanner.dart';
+export 'src/tomclient/security/http_item_sharing_client.dart';
 export 'src/tomclient/security/item_share_dialog.dart';
 export 'src/tomclient/security/item_sharing_client.dart';
 export 'src/tomclient/security/qr_code_view.dart';
