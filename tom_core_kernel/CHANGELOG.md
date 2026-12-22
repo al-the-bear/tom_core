@@ -1,3 +1,11 @@
+## 1.21.0
+
+### Added
+
+- **Server-side sessions, the wire side**: `TomAuthenticationResult.refreshToken`
+  carries the refresh token of the session a sign-in opened, and
+  `TomAuthenticationMessage.staySignedIn` asks for the stay-signed-in limits.
+
 ## 1.20.0
 
 ### Added

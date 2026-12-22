@@ -383,13 +383,27 @@ const _volatileClaims = {
 
 /// The identity claims of [jwt], with the volatile ones stripped — what must be
 /// *identical* between a completed pass 2 and a login that never needed one.
+///
+/// The authentication-context claims are stripped too: how the user proved
+/// who they are (`amr`, `acr`, `auth_time`) is exactly where a login with a
+/// second factor differs, and a session id is per sign-in.
 Map<String, dynamic> _identityClaims(String jwt) {
   final payload = Map<String, dynamic>.from(
     TomClientJwtToken(jwt, decrypt: false).payload ?? const {},
   );
-  payload.removeWhere((key, _) => _volatileClaims.contains(key));
+  payload.removeWhere(
+    (key, _) => _volatileClaims.contains(key) || _contextClaims.contains(key),
+  );
   return payload;
 }
+
+/// The claims that describe how and when a user authenticated.
+const _contextClaims = {
+  TomSessionClaims.amr,
+  TomSessionClaims.acr,
+  TomSessionClaims.authTime,
+  TomSessionClaims.sid,
+};
 
 // =============================================================================
 // TESTS

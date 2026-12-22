@@ -53,6 +53,14 @@ enum TomInvalidationKind {
   /// `<type>:<prefix>*` or `*`, and [TomCacheInvalidation.key] the subject, or
   /// `null` for every subject.
   item,
+
+  /// A server-side session ended: [TomCacheInvalidation.target] is its id
+  /// (the `sid` claim); every token naming it is refused.
+  session,
+
+  /// Every token of a tenant issued at or before the invalidation:
+  /// [TomCacheInvalidation.target] is the tenant id.
+  tenant,
 }
 
 /// One invalidation, as it travels between nodes.
@@ -73,6 +81,32 @@ class TomCacheInvalidation {
   }) => TomCacheInvalidation._(
     TomInvalidationKind.principal,
     username,
+    null,
+    (at ?? tomNow()).toUtc(),
+    origin ?? TomCacheInvalidator.nodeId,
+  );
+
+  /// Ends the server-side session [sessionId] (at [at], now by default).
+  factory TomCacheInvalidation.session(
+    String sessionId, {
+    DateTime? at,
+    String? origin,
+  }) => TomCacheInvalidation._(
+    TomInvalidationKind.session,
+    sessionId,
+    null,
+    (at ?? tomNow()).toUtc(),
+    origin ?? TomCacheInvalidator.nodeId,
+  );
+
+  /// Revokes [tenant]'s tokens issued at or before [at] (now by default).
+  factory TomCacheInvalidation.tenant(
+    String tenant, {
+    DateTime? at,
+    String? origin,
+  }) => TomCacheInvalidation._(
+    TomInvalidationKind.tenant,
+    tenant,
     null,
     (at ?? tomNow()).toUtc(),
     origin ?? TomCacheInvalidator.nodeId,
@@ -156,6 +190,13 @@ class TomCacheInvalidation {
 
   /// The node that raised it ([TomCacheInvalidator.nodeId] there).
   final String origin;
+
+  /// Whether this is a revocation a joining node must still apply — a
+  /// principal's, a session's or a tenant's — rather than a cache eviction.
+  bool get isRevocation =>
+      kind == TomInvalidationKind.principal ||
+      kind == TomInvalidationKind.session ||
+      kind == TomInvalidationKind.tenant;
 
   @override
   String toString() =>
@@ -257,6 +298,15 @@ abstract final class TomCacheInvalidator {
     ),
   );
 
+  /// Ends the server-side session [sessionId] on every node: every token
+  /// naming it in its `sid` claim is refused from then on.
+  static Future<void> endSession(String sessionId) =>
+      _raise(TomCacheInvalidation.session(sessionId));
+
+  /// Revokes, on every node, every token of [tenant] issued now or earlier.
+  static Future<void> revokeTenant(String tenant) =>
+      _raise(TomCacheInvalidation.tenant(tenant));
+
   /// Removes [key] from the cache named [cacheName] on every node — the
   /// current tenant's entry, in a tenant's context, as `TomCache` keys it.
   static Future<void> invalidateCacheEntry(String cacheName, String key) =>
@@ -336,6 +386,16 @@ abstract final class TomCacheInvalidator {
         TomItemAuthorizationCache.invalidateLocally(
           invalidation.target,
           invalidation.key,
+        );
+      case TomInvalidationKind.session:
+        TomAuthorizationCache.endSessionLocally(
+          invalidation.target,
+          invalidation.at,
+        );
+      case TomInvalidationKind.tenant:
+        TomAuthorizationCache.revokeTenantLocally(
+          invalidation.target,
+          invalidation.at,
         );
     }
   }

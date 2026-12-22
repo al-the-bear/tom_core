@@ -208,9 +208,30 @@ final class TomSessionCookie {
     ]);
   }
 
-  /// [response] deleting both cookies — a logout.
+  /// The cookie holding a server-side session's secret
+  /// (`TomSessions`): `HttpOnly`, the attributes of [name]'s.
+  static const String sessionSecretCookieName = 'tom_sid';
+
+  /// [response] setting the server-side session's cookie to [secret] — at
+  /// sign-in and after a step-up, which replace it
+  /// (`TomAuthenticationServer.sessionSecretOf`). The server keeps only its
+  /// hash.
+  Response attachSession(
+    Response response,
+    String secret, {
+    Duration? maxAge,
+  }) => _withCookies(response, [
+    _cookie(sessionSecretCookieName, secret, httpOnly: true, maxAge: maxAge),
+  ]);
+
+  /// The session secret [request] carries, or `null`.
+  String? sessionSecretOf(Request request) =>
+      cookiesOf(request)[sessionSecretCookieName];
+
+  /// [response] deleting the session's cookies — a logout.
   Response clear(Response response) => _withCookies(response, [
     _cookie(name, '', httpOnly: true, maxAge: Duration.zero),
+    _cookie(sessionSecretCookieName, '', httpOnly: true, maxAge: Duration.zero),
     _cookie(csrfCookieName, '', httpOnly: false, maxAge: Duration.zero),
   ]);
 

@@ -119,6 +119,10 @@ class TomAuthenticationMessage {
   /// This should be transmitted over secure channels only.
   String password = "";
 
+  /// Whether the user asked to stay signed in: a server keeping sessions
+  /// gives the session its longer stay-signed-in limits.
+  bool staySignedIn = false;
+
   /// The application identifier for multi-application deployments.
   String application = "";
 
@@ -304,6 +308,15 @@ class TomAuthenticationResult {
   /// Contains the user's access control information (ACI) including
   /// roles, groups, entitlements, and resource keys.
   String authorizationToken = "";
+
+  /// The refresh token of the server-side session the login opened; empty
+  /// when the server keeps no sessions, for an interim result, and for a
+  /// session kind that may not be renewed.
+  ///
+  /// Presented once to the server's refresh, which answers a new pair and a
+  /// new refresh token: each one is good for one use, and presenting a used
+  /// one ends the whole session.
+  String refreshToken = "";
 
   /// Indicates if two-factor authentication is required.
   ///

@@ -164,7 +164,7 @@ responses.
 #### Error keys
 
 | Key | Meaning |
-| --- | ------- |
+| --- | --- |
 | `authorization.cache.expired_principal` | A matching entry existed but its expiry had passed; it has been dropped, so the next read of the same token is a miss. The client should re-authorize. |
 | `authorization.cache.revoked_principal` | The principal's grants were revoked after the presented token was issued; any principal cached for it has been dropped. Raised whether or not anything was cached. The client should re-authorize. |
 | `authorization.cache.missing_expiry` | The token carries no readable `exp` claim -- absent, or not an integer -- so nothing was cached. |
@@ -212,7 +212,7 @@ TomAuthorizationCacheEntry(TomPrincipal authorizedPrincipal, DateTime deletionTi
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `deletionTime` | `final DateTime` | Instant after which the entry is expired and may be evicted; normally the `exp` of the token the principal was authorized under. |
 | `authorizedPrincipal` | `final TomPrincipal` | The principal resolved for the associated authentication token. |
 
@@ -237,7 +237,7 @@ can populate, so there is exactly one.
 #### Static Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `instance` | `TomAuthorizationCache` | The one cache the static API reads and writes; register it with `tomShutdownCleanup` for orderly shutdown. |
 | `evictionInterval` | `Duration` | How often the sweep runs when no other interval is asked for -- one hour. |
 | `isEvicting` | `bool` | Whether a sweep is currently running. |
@@ -246,19 +246,22 @@ can populate, so there is exactly one.
 #### Static Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `getPrincipal` | `static Future<TomPrincipal?> getPrincipal(TomClientJwtToken authenticationToken)` | Returns the cached principal, or `null` on a cache miss. Throws `TomAuthorizationCacheException` keyed `revoked_principal` when `isRevoked(authenticationToken)` holds — whether or not anything is cached for the token, since its own claims still list the revoked grants — dropping any entry cached for it. Throws `expired_principal` when the entry has expired, and removes that entry as part of the same read -- so the expiry is reported once and a second read of the same token is an ordinary miss. Called from a worker isolate the lookup is forwarded to the main isolate, and all three answers survive the trip -- a hit returns the principal, a miss returns `null`, an expiry rethrows -- so callers need no isolate-dependent handling. |
 | `storePrincipal` | `static Future<void> storePrincipal(TomClientJwtToken authenticationToken, TomPrincipal authorizedPrincipal)` | Stores the principal under the token, using the token's standard `exp` claim as expiry, and starts the eviction sweep if it is not already running. Throws `TomAuthorizationCacheException` (`missing_expiry` / `invalid_expiry`) when that claim is absent, is not an integer, or is an integer no clock can represent -- there is no fallback lifetime, because an invented one would keep a principal cached past the expiry of the token authorizing it. Nothing is cached in that case and the caller keeps resolving the principal per request. The future carries completion and failure only: a store either happens or throws, so there is nothing to branch on. |
 | `startEviction` | `static void startEviction({Duration interval = evictionInterval})` | Starts the sweep at `interval`, replacing any sweep already running -- so the postcondition "a sweep is running at this interval" holds whenever it returns. Rarely needed: a store starts one at the hourly default. For a server that wants a different interval, and for tests that cannot wait an hour. Not needed to control the sweep's zone: it is created in `Zone.root` whichever path starts it. |
 | `revokeLocally` | `static void revokeLocally(String username, DateTime at)` | Revokes, in this process, every token `username` holds that was issued at or before `at`: drops the user's cached principals and makes `getPrincipal` refuse such a token from now on. Of two revocations of one user the later instant is kept. Starts the sweep, which forgets a revocation once it is older than `revocationRetention`. This process only — a grant change calls `TomCacheInvalidator.revokePrincipal`, which calls this here and carries the revocation to every other node. Main isolate only. `username` is spelled as `TomTenantContext.qualify` spells it — the bare name in a deployment without tenancy, `tenant:<id>/<name>` for a tenant's account — which is what `isRevoked` compares against. |
 | `revokedAt` | `static DateTime? revokedAt(String username)` | When `username`'s grants were last revoked in this process, or `null`. A tenant's account is asked by its qualified name (`TomTenantContext.qualify`). |
-| `isRevoked` | `static bool isRevoked(TomClientJwtToken token)` | Whether `token` was issued at or before its user's last revocation. Compared in whole seconds, the precision of the token's `iat` claim, falling back to `nbf`: a token issued within the revocation's second counts as revoked — the safe direction to round — and a token carrying neither claim cannot show it was issued afterwards and counts as revoked too. A token with no `username` claim is never revoked by user. The `username` claim is qualified by the token's `tenant` claim first, so a token is compared against its own tenant's revocations only. |
+| `endSessionLocally` | `static void endSessionLocally(String sessionId, DateTime at)` | Refuses, in this process, every token naming the server-side session `sessionId` in its `sid` claim, whenever it was issued. Raised on every node by `TomCacheInvalidator.endSession`. |
+| `revokeTenantLocally` | `static void revokeTenantLocally(String tenant, DateTime at)` | Revokes, in this process, every token of `tenant` issued at or before `at`, and drops the tenant's cached principals. Raised on every node by `TomCacheInvalidator.revokeTenant`. |
+| `isSessionEnded` | `static bool isSessionEnded(String sessionId)` | Whether the session was ended, as far as this process knows. |
+| `isRevoked` | `static bool isRevoked(TomClientJwtToken token)` | Whether `token` was issued at or before its user's last revocation. Compared in whole seconds, the precision of the token's `iat` claim, falling back to `nbf`: a token issued within the revocation's second counts as revoked — the safe direction to round — and a token carrying neither claim cannot show it was issued afterwards and counts as revoked too. A token with no `username` claim is never revoked by user. The `username` claim is qualified by the token's `tenant` claim first, so a token is compared against its own tenant's revocations only. A token naming an ended session (`sid`) is revoked whenever it was issued, and a token of a revoked tenant like a user's. |
 | `stopEviction` | `static void stopEviction()` | Cancels the sweep; a no-op when none is running. Cached entries are left in place -- stopping the sweep suspends the bounding of the map, it does not invalidate its contents. Reads still reject expired entries and still drop the ones they reject, so a stopped cache sheds the tokens anyone asks about, just not the ones nobody does. |
 
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `dispose` | `void dispose()` | *(override)* Stops the sweep, drops every cached principal and forgets every revocation. Synchronous: cancelling a timer and clearing a map need nothing more. |
 
 ### TomAuthorizationCacheStoreMessage
@@ -278,7 +281,7 @@ TomAuthorizationCacheStoreMessage(
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `authenticationToken` | `TomClientJwtToken` | The token the principal is stored under. |
 | `authorizedPrincipal` | `TomPrincipal` | The principal to store. |
 
@@ -296,7 +299,7 @@ TomAuthorizationCacheRetrieveMessage(TomClientJwtToken authenticationToken)
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `authenticationToken` | `TomClientJwtToken` | The token whose cached principal is requested. |
 
 ### TomAuthorizationCacheExecutor
@@ -310,7 +313,7 @@ worker isolates, delegating to `TomAuthorizationCache`. Returns
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `execute` | `Object execute(Object command)` | *(override)* Dispatches store/retrieve messages to `TomAuthorizationCache`, returning the delegate's future rather than awaiting it -- so a creator-side failure (an expired entry on a retrieve, an unreadable `exp` on a store) reaches the asking worker as a throw. Returns `TomExecutor.noResult` otherwise. |
 
 ### TomAuthStateCodec
@@ -322,7 +325,7 @@ static; the class is not instantiable (private const constructor).
 #### Static Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `toStored` | `static String toStored(TomAuthState state)` | The canonical stored token for `state` (its `TomAuthState.name`). |
 | `fromStored` | `static TomAuthState fromStored(String? stored, {TomAuthState orElse = TomAuthState.none})` | Parses `stored` back to a `TomAuthState`; a null/unrecognised value yields `orElse` rather than throwing. |
 | `fromLegacyGranted` | `static TomAuthState fromLegacyGranted(bool granted)` | Bridges the legacy binary model: granted → `TomAuthState.full`, denied → `TomAuthState.none`. |
@@ -351,13 +354,13 @@ TomResourceGrant({
 #### Static Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `createTableSql` | `static const String` | The canonical DDL for the `tom_resource_grant` table. |
 
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `id` | `int` | Surrogate primary key (`-1` until persisted). |
 | `tenantId` | `String` | The row's tenant (`@TomTenantTable`): filled by the repository from the tenant in context and bound into every statement; `DEFAULT 'default'` leads the unique key. |
 | `roleName` | `String` | The role the grant applies to. |
@@ -367,7 +370,7 @@ TomResourceGrant({
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `toString` | `String toString()` | *(override)* `'TomResourceGrant(role, key -> level)'`. |
 
 ### TomGradedAccessControlInformation
@@ -396,13 +399,13 @@ The `fromGrants` factory folds duplicate keys to the most permissive grade
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `grades` | `Map<String, TomAuthState>` | Unmodifiable view of the explicit per-key grades. |
 
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `resolveState` | `TomAuthState resolveState(String resourceKey)` | The effective state for the key: the explicit grade when present, otherwise the binary fallback. |
 | `toGrants` | `List<TomResourceGrant> toGrants(String roleName)` | Materialises the explicit grades back into persistable grants for `roleName` (inverse of `fromGrants`). |
 
@@ -439,13 +442,13 @@ TomPrincipalDelegation({
 #### Static Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `createTableSql` | `static const String` | The canonical DDL for the `tom_principal_delegation` table; the delegate index covers `(delegate_id, revoked)` and the window columns are `DATETIME(6)`. |
 
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `id` | `int` | Surrogate primary key (`-1` until persisted). |
 | `tenantId` | `String` | The row's tenant (`@TomTenantTable`): filled by the repository from the tenant in context and bound into every statement; `DEFAULT 'default'`, indexed for that predicate. |
 | `delegatorId` | `String` | The principal whose roles are lent (A, the delegator). `@TomDataSubject()`: erasing the principal deletes the row. |
@@ -461,7 +464,7 @@ TomPrincipalDelegation({
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `isActiveAt` | `bool isActiveAt(DateTime now)` | Whether the delegation is in force at `now`: not revoked and within the validity window. |
 | `toString` | `String toString()` | *(override)* Human-readable summary of the delegation. |
 
@@ -474,7 +477,7 @@ The delegation-lookup seam the `TomDelegationResolver` reads through.
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `activeDelegationsForDelegate` | `Future<List<TomPrincipalDelegation>> activeDelegationsForDelegate(String delegateId, DateTime at)` | The delegations targeting `delegateId` that are **in force at** `at` — those `isActiveAt` admits; empty when none target them, or none of theirs is live at that instant. The instant is a parameter rather than a post-filter so an implementation can answer the question where the rows are. |
 
 ### TomDelegationResolver
@@ -495,7 +498,7 @@ TomDelegationResolver(
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `delegationStore` | `PrincipalDelegationStore` | The store active delegations are read through. |
 | `directResolver` | `TomPrincipalResourceRoleResolver` | Resolves a delegator's (and the delegate's own) direct C-5 roles. |
 | `strongerRole` | `String Function(String a, String b)` | Ranks two competing roles on one resource, returning the stronger. |
@@ -503,7 +506,7 @@ TomDelegationResolver(
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `resolveDelegatedRoles` | `Future<Map<String, String>> resolveDelegatedRoles(String delegateId, DateTime at)` | The `resourceKey → roleName` map received purely via delegations active at `at`. Costs one grant read per *distinct* delegator named by the active rows, not one per row; the reuse lasts only this call. |
 | `resolveEffectiveRoles` | `Future<Map<String, String>> resolveEffectiveRoles(String principalId, DateTime at)` | Direct grants merged with every delegated role, folded to the stronger role per resource. |
 | `resolveAdapter` | `Future<TomResourceRoleAdapter> resolveAdapter(String principalId, DateTime at)` | Resolves effective roles at `at` and wraps them in a kernel `TomResourceRoleAdapter`. |
@@ -526,14 +529,14 @@ const RepositoryPrincipalDelegationStore(
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `repository` | `TomSqlDatasourceRepository<TomPrincipalDelegation, int>` | The repository the store reads delegation rows through. |
 | `activeDelegationsQuery` | `static const String` | The query sentence the store runs — the SQL expression of `isActiveAt`. Named so a test can compile the real sentence rather than a copy of it. |
 
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `activeDelegationsForDelegate` | `Future<List<TomPrincipalDelegation>> activeDelegationsForDelegate(String delegateId, DateTime at)` | *(override)* Runs `activeDelegationsQuery`: the delegate, `revoked = false`, and both window bounds tested at the database, each admitting `NULL`. Only live rows come back. |
 
 ### InMemoryPrincipalDelegationStore
@@ -551,7 +554,7 @@ InMemoryPrincipalDelegationStore(List<TomPrincipalDelegation> delegations)
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `activeDelegationsForDelegate` | `Future<List<TomPrincipalDelegation>> activeDelegationsForDelegate(String delegateId, DateTime at)` | *(override)* Filters the seeded rows by delegate id **and** `isActiveAt(at)` — the same two filters the repository store pushes into SQL. |
 
 ### TomPrincipalResourceGrant
@@ -576,13 +579,13 @@ TomPrincipalResourceGrant({
 #### Static Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `createTableSql` | `static const String` | The canonical DDL for the `tom_principal_resource_grant` table. |
 
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `id` | `int` | Surrogate primary key (`-1` until persisted). |
 | `tenantId` | `String` | The row's tenant (`@TomTenantTable`): filled by the repository from the tenant in context and bound into every statement; `DEFAULT 'default'` leads the unique key. |
 | `principalId` | `String` | The principal the grant applies to, by its tenant-qualified id (`TomPrincipal.qualifiedId`). `@TomDataSubject()`: erasing the principal deletes the row. |
@@ -592,7 +595,7 @@ TomPrincipalResourceGrant({
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `toString` | `String toString()` | *(override)* `'TomPrincipalResourceGrant(principal, key -> role)'`. |
 
 ### PrincipalResourceGrantStore
@@ -604,7 +607,7 @@ The grant-lookup seam the `TomPrincipalResourceRoleResolver` reads through.
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `grantsForPrincipal` | `Future<List<TomPrincipalResourceGrant>> grantsForPrincipal(String principalId)` | Every grant for the principal; empty when they have none. |
 
 ### TomPrincipalResourceRoleResolver
@@ -624,21 +627,21 @@ TomPrincipalResourceRoleResolver(
 #### Static Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `foldRoles` | `static Map<String, String> foldRoles(Iterable<MapEntry<String, String>> entries, String Function(String a, String b) stronger)` | Folds `resourceKey → roleName` entries, collapsing duplicate resources to the stronger role. |
 | `registryStrength` | `static String registryStrength(String a, String b)` | Default strength ordering: the role with the wider registered `TomAuthState` wins. |
 
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `store` | `PrincipalResourceGrantStore` | The store the resolver loads grant rows through. |
 | `strongerRole` | `String Function(String a, String b)` | Ranks two competing roles on the same resource, returning the stronger. |
 
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `resolveResourceRoles` | `Future<Map<String, String>> resolveResourceRoles(String principalId)` | Loads the principal's grants and folds them into a `resourceKey → roleName` map. |
 | `resolveAdapter` | `Future<TomResourceRoleAdapter> resolveAdapter(String principalId)` | Resolves the principal's roles and wraps them in a kernel `TomResourceRoleAdapter`. |
 
@@ -660,13 +663,13 @@ const RepositoryPrincipalResourceGrantStore(
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `repository` | `TomSqlDatasourceRepository<TomPrincipalResourceGrant, int>` | The repository the store reads grant rows through. |
 
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `grantsForPrincipal` | `Future<List<TomPrincipalResourceGrant>> grantsForPrincipal(String principalId)` | *(override)* Queries `FIND BY principal_id = :principalId`. |
 
 ### InMemoryPrincipalResourceGrantStore
@@ -684,7 +687,7 @@ InMemoryPrincipalResourceGrantStore(List<TomPrincipalResourceGrant> grants)
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `grantsForPrincipal` | `Future<List<TomPrincipalResourceGrant>> grantsForPrincipal(String principalId)` | *(override)* Filters the seeded rows by principal id. |
 
 ### TomResourceDataScope
@@ -716,7 +719,7 @@ TomResourceDataScope(
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `delegationResolver` | `TomDelegationResolver` | Resolves the principal's effective per-resource roles — direct grants folded with the delegations active at `now`. |
 | `now` | `DateTime Function()` | The clock delegation validity is evaluated against; injectable for tests. Defaults to `DateTime.now`. |
 | `principalId` | `String Function(TomPrincipal)` | Maps the request's principal to the id the grant rows are keyed by. Defaults to `TomPrincipal.qualifiedId`, the principal id qualified by its tenant; a deployment keying grants by username or by an external subject claim overrides it. |
@@ -724,20 +727,20 @@ TomResourceDataScope(
 #### Static Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `install` | `static TomResourceDataScope install(TomDelegationResolver delegationResolver, {DateTime Function()? now, String Function(TomPrincipal)? principalId})` | Builds the source and registers it as `TomDataScopeRegistry.resourceScopeSource`. Returns it, so a caller that also wants to hold or assert on it need not rebuild it. |
 | `uninstall` | `static void uninstall()` | Clears the registered source, returning the `resource` scope to deny-all. |
 
 #### Static Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `isInstalled` | `static bool` | Whether a source is registered — and therefore whether the `resource` scope admits anything at all. |
 
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `readableResourceKeys` | `Future<List<Object?>> readableResourceKeys(TomPrincipal? principal)` | *(override)* The keys whose role is registered at `TomAuthState.read` or wider. A `null` principal resolves to no keys, so an unauthenticated query sees nothing. |
 | `writableResourceKeys` | `Future<List<Object?>> writableResourceKeys(TomPrincipal? principal)` | *(override)* The keys whose role is registered at `TomAuthState.full`. The narrower answer is what makes a viewer's shared project listable and openable but not modifiable — an out-of-scope write is rejected with `TomDataScopeAuthorizationException`. |
 
@@ -762,7 +765,7 @@ TomQuorumException(String key, String defaultUserMessage, {int status = 409, Map
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `status` | `int` | The HTTP status the endpoints answer it with. |
 
 ### TomQuorumApprover
@@ -784,7 +787,7 @@ key without its algorithm, or (from JSON) a key that is not base64.
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `id` | `String` | Its id in signatures. |
 | `publicKey` | `Uint8List?` | Its public key. |
 | `algorithm` | `String?` | The key's signature algorithm. |
@@ -793,7 +796,7 @@ key without its algorithm, or (from JSON) a key that is not base64.
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `toJson` | `Map<String, Object?> toJson()` | `id`, `publicKey` (base64), `algorithm`, `username`. |
 
 ### TomQuorumApproverSet
@@ -813,14 +816,14 @@ Throws `quorum.approvers.invalid` unless the ids are unique and
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `approvers` | `List<TomQuorumApprover>` | The approvers. |
 | `threshold` | `int` | How many must approve. |
 
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `byId` | `TomQuorumApprover? byId(String id)` | The approver with [id], or `null`. |
 | `toJson` | `Map<String, Object?> toJson()` | `threshold` and `approvers`. |
 
@@ -842,7 +845,7 @@ permission.
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `methods` | `Set<String>` | The methods, upper case; empty for every method. |
 | `path` | `String?` | The route pattern or prefix. |
 | `permission` | `String?` | The permission. |
@@ -850,7 +853,7 @@ permission.
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `matches` | `bool matches(String method, String route, Iterable<String> permissions)` | Whether it holds a request of [method] to [route] protected by [permissions]. |
 
 ### TomQuorumPolicy
@@ -871,7 +874,7 @@ TomQuorumPolicy({required List<TomQuorumRule> rules, required TomQuorumApproverS
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `rules` | `List<TomQuorumRule>` | The operations under the quorum. |
 | `approvers` | `TomQuorumApproverSet` | The approvers until a quorum records another set. |
 | `proposalLifetime` | `Duration` | How long a proposal waits for its signatures. |
@@ -880,7 +883,7 @@ TomQuorumPolicy({required List<TomQuorumRule> rules, required TomQuorumApproverS
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `ruleFor` | `TomQuorumRule? ruleFor(String method, String route, Iterable<String> permissions)` | The first rule that holds the request, or `null`. |
 
 ### TomQuorumStatus
@@ -907,7 +910,7 @@ factory TomQuorumSignature.fromJson(Map json)
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `approverId` | `String` | Who signed. |
 | `signature` | `String?` | The base64 signature; `null` for a signed-in username approver. |
 | `at` | `DateTime` | When. |
@@ -916,7 +919,7 @@ factory TomQuorumSignature.fromJson(Map json)
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `toJson` | `Map<String, Object?> toJson()` | Its JSON form. |
 
 ### TomQuorumProposal
@@ -933,14 +936,14 @@ factory TomQuorumProposal.fromJson(Map json)
 #### Static Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `approvalLabel` | `static const String` | `tom-quorum-approval-v1`, the first line of the approval message. |
 | `rejectionLabel` | `static const String` | `tom-quorum-rejection-v1`, the first line of the rejection message. |
 
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `id` · `kind` · `method` · `uri` · `contentType` · `body` | as declared | What it runs: the method, the URI with its query, the content type and the canonical body. |
 | `requester` · `requesterTenant` | `String` · `String?` | Who asked, in which tenant. |
 | `createdAt` · `expiresAt` | `DateTime` | When it was made and when it lapses. |
@@ -953,14 +956,14 @@ factory TomQuorumProposal.fromJson(Map json)
 #### Static Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `digestOf` | `static String digestOf({required String id, required TomQuorumProposalKind kind, required String method, required String uri, required String contentType, required List<int> body, required String requester, required DateTime expiresAt})` | The digest of those values. |
 | `canonicalBody` | `static Uint8List canonicalBody(String contentType, List<int> body)` | A JSON body with its keys sorted and no whitespace; any other body as it is. |
 
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `approvalsUnder` · `rejectionsUnder` | `Set<String> approvalsUnder(TomQuorumApproverSet set)` | The ids of the approvers of [set] that approved (rejected). |
 | `copyWith` | `TomQuorumProposal copyWith({TomQuorumStatus? status, List<TomQuorumSignature>? signatures, int? resultStatus, String? resultBody})` | The proposal changed, its version raised. |
 | `toJson` | `Map<String, Object?> toJson()` | Its JSON form, without the principal. |
@@ -970,7 +973,7 @@ factory TomQuorumProposal.fromJson(Map json)
 Where proposals and the approver set in force live.
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `insert` | `Future<void> insert(TomQuorumProposal proposal)` | Stores a new proposal. |
 | `find` | `Future<TomQuorumProposal?> find(String id)` | The proposal, or `null`. |
 | `list` | `Future<List<TomQuorumProposal>> list({TomQuorumStatus? status})` | The proposals, newest first. |
@@ -1000,7 +1003,7 @@ TomQuorum({required TomQuorumPolicy policy, TomQuorumStore? store, Future<Respon
 #### Static Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `approvedContextKey` | `static const String` | `tom.quorum.approved`: the request-context key of an approved request's run, which is not held again. |
 | `auditTarget` | `static const String` | `quorum.proposal`, the audit target of every step. |
 | `globalSettingExecutor` | `static Future<Response> Function(Request)?` | What runs an approved request; `TomServer.start` sets it to its router. |
@@ -1009,7 +1012,7 @@ TomQuorum({required TomQuorumPolicy policy, TomQuorumStore? store, Future<Respon
 #### Static Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `install` | `static void install(TomQuorum quorum)` | Installs it. |
 | `reset` | `static void reset()` | Removes it. |
 | `acceptedResponse` | `static Response acceptedResponse(TomQuorumProposal proposal, TomQuorumApproverSet approvers)` | The `202`: `proposalId`, `status`, `digest`, `expiresAt`, `threshold`, `approvers`, and `Location: /quorum/proposals/<id>`. |
@@ -1017,7 +1020,7 @@ TomQuorum({required TomQuorumPolicy policy, TomQuorumStore? store, Future<Respon
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `policy` | `TomQuorumPolicy` | The policy. |
 | `store` | `TomQuorumStore` | Where proposals live. |
 | `executor` | `Future<Response> Function(Request)?` | What runs an approved request. |
@@ -1025,7 +1028,7 @@ TomQuorum({required TomQuorumPolicy policy, TomQuorumStore? store, Future<Respon
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `currentApprovers` | `Future<TomQuorumApproverSet> currentApprovers()` | The store's set, else the policy's. |
 | `holdIfRequired` | `Future<Response?> holdIfRequired(Request request, {required String route, Iterable<String> permissions = const []})` | The `202` holding [request], or `null` when no rule holds it or it is an approved run. |
 | `propose` | `Future<TomQuorumProposal> propose({required TomQuorumProposalKind kind, required String method, required String uri, required String contentType, required List<int> body})` | Records and audits a proposal by the principal in the zone. |
@@ -1052,13 +1055,13 @@ TomSqlQuorumStore(TomDataSource datasource, {String table = defaultQuorumProposa
 #### Static Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `approverSetId` | `static const String` | `approver-set`, the id of the row holding the approver set. |
 
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `datasource` | `TomDataSource` | The system data source of the one given. |
 | `table` | `String` | The table's name. |
 | `createSchema` | `bool` | Whether it creates its table on first use. |
@@ -1066,7 +1069,7 @@ TomSqlQuorumStore(TomDataSource datasource, {String table = defaultQuorumProposa
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `ensureSchema` | `Future<void> ensureSchema()` | Creates the table when `createSchema` asks for it; once per store. |
 | `deleteAll` | `Future<void> deleteAll()` | Deletes every row. Test support. |
 
@@ -1097,18 +1100,18 @@ Answers from `TomQuorum.current`: `404 quorum.not_installed` without one, a
 #### Static Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `configurationKey` | `static const String` | `quorum`. |
 
 #### Static Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `fromConfiguration` | `static TomQuorum? fromConfiguration([TomServerConfigResourceProvider? config])` | The quorum the `quorum` key describes (`threshold`, `approvers`, `rules`, `lifetimeHours`, `store`, `datasource`), or `null` without it; `quorum.config.invalid` (500) for the wrong shape. |
 
 ## Global Functions and Constants
 
 | Name | Signature | Description |
-| ---- | --------- | ----------- |
+| --- | --- | --- |
 | `defaultQuorumProposalTable` | `const String defaultQuorumProposalTable = 'tom_quorum_proposal'` | The proposal table's default name. |
 | `quorumProposalTable` | `TomFrameworkTable quorumProposalTable(String table)` | The table's declaration: `id`, `kind`, `status`, `requester`, `created_at`, `expires_at`, `version`, `document`; a system table. |

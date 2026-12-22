@@ -74,7 +74,7 @@ as Tom UAM, and its webhook and change feed say when they changed.
 | `TomCacheRetrieveMessage` | class | Cross-isolate read, run in the main isolate |
 | `TomCacheInvalidator` | abstract final class | Cluster-wide entry point: revoke a principal, invalidate an entry or a cache on every node |
 | `TomCacheInvalidation` | class | One invalidation as it travels between nodes |
-| `TomInvalidationKind` | enum | `principal`, `cacheEntry`, `cache`, `item` |
+| `TomInvalidationKind` | enum | `principal`, `cacheEntry`, `cache`, `item`, `session`, `tenant` |
 | `TomInvalidationChannel` | abstract interface class | How invalidations reach the other nodes, and how fast (`stalenessBound`) |
 | `TomLocalInvalidationChannel` | class | The default channel for a single process; bound zero |
 | `TomSqlInvalidationChannel` | class | A channel over a table every node polls; bound is the poll interval. Also a `TomInvalidationLog` |
@@ -741,6 +741,8 @@ invalidator applies it in turn:
 | Call | On every node |
 | --- | --- |
 | `TomCacheInvalidator.revokePrincipal(username)` | refuses every token `username` holds that was issued now or earlier, and drops the principals cached for them |
+| `TomCacheInvalidator.endSession(sessionId)` | refuses every token naming the server-side session in its `sid` claim (`TomSessions.end`) |
+| `TomCacheInvalidator.revokeTenant(tenant)` | refuses every token of `tenant` issued now or earlier (`TomSessions.endAllForTenant`) |
 | `TomCacheInvalidator.invalidateCacheEntry(cacheName, key)` | removes `key` from the cache named `cacheName` |
 | `TomCacheInvalidator.invalidateCache(cacheName)` | empties the cache named `cacheName` — the current tenant's entries only, in a tenant's context |
 | `TomCacheInvalidator.invalidateItemAuthorization(item, subject: subject)` | drops the cached item-authorization answers on `item` for `subject`, or for every subject — see [Item-Authorization Answers](#item-authorization-answers) |
@@ -856,6 +858,8 @@ An invalidation is a `TomCacheInvalidation`: a `TomInvalidationKind`, a
 | `cacheEntry` | the cache name | `removeEntry(key)` on the cache registered under that name; `key` is already qualified by tenant when raised in one |
 | `cache` | the cache name; `key` the tenant when raised in one | `clear()` on the cache registered under that name — or, with a tenant, `removeWhere` over the keys qualified with it (`tenant:<id>/`) |
 | `item` | the item key, pattern `<type>:<prefix>*` or `*`, qualified by tenant when raised in one; `key` is the subject or `null` | `TomItemAuthorizationCache.invalidateLocally(target, key)` — drops the answers on the matching items for that subject, or for every subject |
+| `session` | the session id | `TomAuthorizationCache.endSessionLocally(target, at)` — every token naming the session is refused, whenever it was issued |
+| `tenant` | the tenant id | `TomAuthorizationCache.revokeTenantLocally(target, at)` — the tenant's tokens issued at or before `at` are refused, and its cached principals are dropped |
 
 A cache name nothing registered on this node is nothing to invalidate, and is
 skipped. `TomCache.clear()` is the same reset the clearance timer performs: the
@@ -935,10 +939,11 @@ whichever broker its adapter reaches.
 **The log, not the broker, is the memory.** How long a broker keeps a message
 differs per broker; the log holds exactly the revocation window.
 `TomInvalidationLog` is two methods: `record(invalidation)` and
-`revocationsInForce()`, the principal revocations raised within the log's
-retention, oldest first. `TomSqlInvalidationChannel` implements it over its
-table — `record` writes a row, `revocationsInForce` reads the `principal` rows
-within `retention` — so the SQL table serves as the bus channel's log without
+`revocationsInForce()`, the revocations — of principals, sessions and tenants
+(`TomCacheInvalidation.isRevocation`) — raised within the log's retention,
+oldest first. `TomSqlInvalidationChannel` implements it over its
+table — `record` writes a row, `revocationsInForce` reads the `principal`,
+`session` and `tenant` rows within `retention` — so the SQL table serves as the bus channel's log without
 polling. `TomMemoryInvalidationLog({retention, clock})` keeps the principal
 revocations of one process for `retention`
 (`TomAuthorizationCache.revocationRetention` by default).
@@ -1317,8 +1322,8 @@ skipped, the start-up catch-up of revocations in force, retention pruning, and
 a revoked item share that drops the cached answer on the reading node, and a
 grant revoked on one node refused on a second — a spawned isolate, whose
 static caches are its own — within the poll interval, and the table as the bus
-channel's log: principal revocations within the retention only, applied by a
-node starting later.
+channel's log: revocations within the retention only, applied by a node
+starting later.
 
 Cache epochs have two suites. `test/cache_epochs_test.dart` needs no database:
 the memory store's raises and tags, names too long, the age, the sweep that

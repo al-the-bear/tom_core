@@ -120,6 +120,15 @@ class TomAuthorizationCache implements TomDisposable {
   /// lifetime a deployment issues.
   final Map<String, DateTime> _revokedAt = {};
 
+  /// The server-side sessions ended, by session id (the `sid` claim): every
+  /// token naming one is refused, whenever it was issued. Kept like
+  /// [_revokedAt].
+  final Map<String, DateTime> _endedSessions = {};
+
+  /// Tenants all of whose tokens issued at or before the instant are revoked
+  /// (`TomSessions.endAllForTenant`), by tenant id.
+  final Map<String, DateTime> _tenantRevokedAt = {};
+
   /// How long a revocation is remembered. Default one day.
   ///
   /// A token that outlives this after a revocation is served with the grants it
@@ -208,6 +217,12 @@ class TomAuthorizationCache implements TomDisposable {
   void _evictExpired() {
     final DateTime now = tomNow();
     _revokedAt.removeWhere((_, at) => now.difference(at) > revocationRetention);
+    _endedSessions.removeWhere(
+      (_, at) => now.difference(at) > revocationRetention,
+    );
+    _tenantRevokedAt.removeWhere(
+      (_, at) => now.difference(at) > revocationRetention,
+    );
     final List<String> entriesToDelete = [
       for (final entry in _cache.entries)
         if (entry.value.deletionTime.isBefore(now)) entry.key,
@@ -232,6 +247,8 @@ class TomAuthorizationCache implements TomDisposable {
     _stopEviction();
     _cache.clear();
     _revokedAt.clear();
+    _endedSessions.clear();
+    _tenantRevokedAt.clear();
   }
 
   /// Revokes every token [username] holds that was issued at or before [at],
@@ -267,6 +284,32 @@ class TomAuthorizationCache implements TomDisposable {
     cache._ensureEviction();
   }
 
+  /// Refuses, in this process, every token naming the server-side session
+  /// [sessionId] in its `sid` claim — the session ended at [at]. Raised on
+  /// every node by `TomCacheInvalidator.endSession`.
+  static void endSessionLocally(String sessionId, DateTime at) {
+    _current._endedSessions[sessionId] ??= at.toUtc();
+    _current._ensureEviction();
+  }
+
+  /// Revokes, in this process, every token of [tenant] issued at or before
+  /// [at]. Raised on every node by `TomCacheInvalidator.revokeTenant`.
+  static void revokeTenantLocally(String tenant, DateTime at) {
+    final cache = _current;
+    final previous = cache._tenantRevokedAt[tenant];
+    if (previous == null || at.isAfter(previous)) {
+      cache._tenantRevokedAt[tenant] = at.toUtc();
+    }
+    cache._cache.removeWhere(
+      (_, entry) => entry.authorizedPrincipal.tenant == tenant,
+    );
+    cache._ensureEviction();
+  }
+
+  /// Whether the session [sessionId] was ended, as far as this process knows.
+  static bool isSessionEnded(String sessionId) =>
+      _current._endedSessions.containsKey(sessionId);
+
   /// When [username]'s grants were last revoked in this process, or `null`.
   static DateTime? revokedAt(String username) => _current._revokedAt[username];
 
@@ -279,19 +322,33 @@ class TomAuthorizationCache implements TomDisposable {
   /// no `iat` falls back to `nbf`, and one carrying neither cannot show it
   /// was issued afterwards and counts as revoked. A token naming no user is
   /// never revoked by user.
+  ///
+  /// A token naming a server-side session (`sid`) that was ended is revoked
+  /// whenever it was issued, and a token of a tenant whose tokens were
+  /// revoked ([revokeTenantLocally]) like a user's.
   static bool isRevoked(TomClientJwtToken token) {
     final payload = token.payload;
+    final sid = payload?['sid'];
+    if (sid is String && _current._endedSessions.containsKey(sid)) {
+      return true;
+    }
     final user = payload?['username'];
     final tenant = payload?['tenant'];
+    final issued = payload?['iat'] ?? payload?['nbf'];
+    bool issuedBy(DateTime? revoked) {
+      if (revoked == null) return false;
+      if (issued is! int) return true;
+      return issued <= revoked.millisecondsSinceEpoch ~/ 1000;
+    }
+
+    if (tenant is String && issuedBy(_current._tenantRevokedAt[tenant])) {
+      return true;
+    }
     final username = user is String
         ? TomTenantContext.qualify(user, tenant is String ? tenant : null)
         : null;
     if (username is! String) return false;
-    final revoked = _current._revokedAt[username];
-    if (revoked == null) return false;
-    final issued = payload?['iat'] ?? payload?['nbf'];
-    if (issued is! int) return true;
-    return issued <= revoked.millisecondsSinceEpoch ~/ 1000;
+    return issuedBy(_current._revokedAt[username]);
   }
 
   /// Returns the cached principal for [authenticationToken], or `null` if no

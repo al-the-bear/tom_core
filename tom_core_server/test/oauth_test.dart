@@ -3256,8 +3256,15 @@ void main() {
       // encrypted blob, which differ between any two tokens minted a moment
       // apart. What they carry is asserted below instead, from the decrypted
       // principal.
+      // `amr` differs by design — `fed` for an external login, `pwd` for a
+      // password — and is asserted on its own; `auth_time` is volatile.
+      expect(externalClaims[TomSessionClaims.amr], [TomAmr.federated]);
+      expect(passwordClaims[TomSessionClaims.amr], [TomAmr.password]);
       for (final key in passwordClaims.keys.where(
-        (k) => !_volatileClaims.contains(k),
+        (k) =>
+            !_volatileClaims.contains(k) &&
+            k != TomSessionClaims.amr &&
+            k != TomSessionClaims.authTime,
       )) {
         expect(
           externalClaims[key],

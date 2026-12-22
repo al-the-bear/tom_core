@@ -1552,6 +1552,7 @@ TomAuthenticationMessage()
 | `client` | `String` | Unique client identifier for session tracking. |
 | `userName` | `String` | The username for authentication (defaults to guest username). |
 | `password` | `String` | The password for authentication. |
+| `staySignedIn` | `bool` | Whether the user asked to stay signed in: a server keeping sessions gives the session its longer stay-signed-in limits. Defaults to `false`. |
 | `application` | `String` | The application identifier for multi-application deployments. |
 | `process` | `String` | The process identifier within the application. |
 | `organization` | `String` | The organization — a business unit within the tenant — the login is for. Not the tenant, which the server resolves from the request. |
@@ -1579,6 +1580,7 @@ TomAuthenticationResult([String error = ""])
 | `loginFailureReason` | `TomLoginFailure?` (getter/setter) | `loginFailure` as the enum; `null` on success or for a name this build does not know. Set wherever `error` is. |
 | `authenticationToken` | `String` | JWT token proving user identity. |
 | `authorizationToken` | `String` | JWT token containing authorization information (ACI). |
+| `refreshToken` | `String` | The refresh token of the server-side session the login opened; empty without sessions, for an interim result and for a session not renewed. Good for one use: the server's refresh answers a new pair and the next token, and a token presented again ends the session. |
 | `requires2FA` | `bool` | The user holds a factor and must now **use** it. |
 | `twoFactorType` | `String` | The type of 2FA required (e.g. `'totp'`, `'sms'`, `'email'`). |
 | `requires2FAEnrolment` | `bool` | The user holds no usable factor and must first **set one up**. Never true at the same time as [requires2FA], so a client written before enrolment existed cannot mistake one for the other. |

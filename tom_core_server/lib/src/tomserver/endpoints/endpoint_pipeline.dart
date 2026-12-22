@@ -12,6 +12,7 @@ import '../audit/audit_record.dart';
 import '../authorization/quorum.dart';
 import '../datasources/read_replicas.dart';
 import '../audit/audit_trail.dart';
+import '../authentication/sessions.dart';
 import '../little_things/error_response.dart';
 import '../little_things/request_cache.dart';
 import '../little_things/server_exception.dart';
@@ -1102,6 +1103,17 @@ class TomEndpointHandler {
       await enforceAccess();
     } on TomEndpointHandlerException catch (denial) {
       if (denial.key != tomEndpointAccessDeniedErrorKey) rethrow;
+      return accessDeniedResponse();
+    }
+
+    // A session of a restricted kind (key recovery) reaches only the
+    // operations its kind's allow-list names; every other one is hidden from
+    // it as a denied one is.
+    if (!TomSessionKinds.allows(
+      getFromCurrentZone<TomClientJwtToken>(),
+      req.method,
+      metadata.endpoint.uri,
+    )) {
       return accessDeniedResponse();
     }
 

@@ -33,6 +33,7 @@ import '../object_persistence/crud_repository.dart';
 import '../object_persistence/field_encryption.dart';
 import '../object_persistence/persistence_annotations.dart';
 import '../tenancy/tenancy.dart';
+import 'sessions.dart';
 import 'tenant_kek_material.dart';
 
 /// A failure of a tenant's key-encryption key; the key says which.
@@ -685,6 +686,18 @@ class TomTenantKeyEncryption {
       _clock().add(cacheTime),
       _clock(),
     );
+    await _keyChanged(tenant);
+  }
+
+  /// [tenant]'s own key was set, replaced, removed, stood in for or returned
+  /// to: every session and token of the tenant ends, on every node, with the
+  /// cause [TomSessionEndCause.tenantKeyChanged] handed on to the
+  /// applications — a key-recovery session included.
+  Future<void> _keyChanged(String tenant) async {
+    await TomSessions.current?.endAllForTenant(
+      tenant,
+      TomSessionEndCause.tenantKeyChanged,
+    );
   }
 
   /// Removes [tenant]'s key-encryption key; the caller has opened its keys
@@ -698,6 +711,7 @@ class TomTenantKeyEncryption {
         await kept.remove(tenant, kind);
       }
     }
+    await _keyChanged(tenant);
   }
 
   /// [plaintext] sealed under [tenant]'s data key for [keyId]: AES-256-GCM,
@@ -850,6 +864,13 @@ class TomTenantKeyEncryption {
         ..key = dataKey
         ..expiresAt = _clock().add(cacheTime);
     }
+    // Following the same key's rotation (the re-wrap job) is no change of
+    // key; a new key, or the way back from the emergency key, is.
+    if (record.isTemporary ||
+        reference.id != record.reference.id ||
+        reference.kind != record.reference.kind) {
+      await _keyChanged(tenant);
+    }
   }
 
   /// Lets an emergency temporary key stand in for [tenant]'s own key, which
@@ -938,6 +959,7 @@ class TomTenantKeyEncryption {
         _clock().add(cacheTime),
         _clock(),
       );
+      await _keyChanged(tenant);
       return temporary.digest;
     } finally {
       if (key == null) temporary.dispose();

@@ -9,6 +9,7 @@ import 'package:tom_core_kernel/tom_core_kernel.dart';
 
 import '../authentication/oauth_identity.dart';
 import '../authentication/oauth_tokens.dart';
+import '../authentication/session_sql.dart';
 import '../authentication/tenant_kek_material.dart';
 import '../authentication/tenant_key_encryption.dart';
 import '../authentication/tenant_keys.dart';
@@ -88,6 +89,7 @@ abstract final class TomTenancyStartup {
     TomTenantSigningKey,
     TomTenantKekRow,
     TomTenantKekMaterialRow,
+    TomSessionRow,
     TomUserTwoFactorEnrolment,
   };
 

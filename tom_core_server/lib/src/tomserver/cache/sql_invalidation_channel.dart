@@ -127,7 +127,7 @@ class TomSqlInvalidationChannel
     _lastSeenId = watermark.isEmpty ? 0 : watermark.single.id;
     final inForce = await datasource.executeQuery<TomCacheInvalidationRow>(
       'SELECT ${_rows.columnList} FROM $table '
-      "WHERE kind = 'principal' AND raised_at >= :cutoff AND id <= :last "
+      "WHERE kind IN ('principal', 'session', 'tenant') AND raised_at >= :cutoff AND id <= :last "
       'ORDER BY id',
       {'cutoff': tomSystemNow().subtract(retention), 'last': _lastSeenId},
     );
@@ -195,7 +195,7 @@ class TomSqlInvalidationChannel
     await ensureSchema();
     final rows = await datasource.executeQuery<TomCacheInvalidationRow>(
       'SELECT ${_rows.columnList} FROM $table '
-      "WHERE kind = 'principal' AND raised_at >= :cutoff ORDER BY id",
+      "WHERE kind IN ('principal', 'session', 'tenant') AND raised_at >= :cutoff ORDER BY id",
       {'cutoff': tomSystemNow().subtract(retention)},
     );
     return [for (final row in rows) row.toInvalidation()];

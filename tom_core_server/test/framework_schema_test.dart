@@ -140,6 +140,7 @@ void main() {
       TomTenantSigningKey,
       TomTenantKekRow,
       TomTenantKekMaterialRow,
+      TomSessionRow,
     ];
 
     test('every tree builds its descriptors and only tables of its kind', () {

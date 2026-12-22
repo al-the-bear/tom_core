@@ -55,80 +55,81 @@ import 'package:tom_core_server/src/tomserver/authentication/oauth_tokens.dart' 
 import 'package:tom_core_server/src/tomserver/authentication/saml_endpoints.dart' as prefix49;
 import 'package:tom_core_server/src/tomserver/authentication/scim_endpoints.dart' as prefix50;
 import 'package:tom_core_server/src/tomserver/authentication/server_identity_endpoints.dart' as prefix51;
-import 'package:tom_core_server/src/tomserver/authentication/sql_api_key_store.dart' as prefix52;
-import 'package:tom_core_server/src/tomserver/authentication/sql_oauth_state_store.dart' as prefix53;
-import 'package:tom_core_server/src/tomserver/authentication/sql_scim_store.dart' as prefix54;
-import 'package:tom_core_server/src/tomserver/authentication/tenant_kek_material.dart' as prefix55;
-import 'package:tom_core_server/src/tomserver/authentication/tenant_key_encryption.dart' as prefix56;
-import 'package:tom_core_server/src/tomserver/authentication/tenant_keys.dart' as prefix57;
-import 'package:tom_core_server/src/tomserver/authentication/two_factor.dart' as prefix58;
-import 'package:tom_core_server/src/tomserver/authentication/two_factor_delivered_code.dart' as prefix59;
-import 'package:tom_core_server/src/tomserver/authentication/two_factor_enrolment.dart' as prefix60;
-import 'package:tom_core_server/src/tomserver/authentication/two_factor_webauthn.dart' as prefix61;
-import 'package:tom_core_server/src/tomserver/authorization/graded_authorization.dart' as prefix62;
-import 'package:tom_core_server/src/tomserver/authorization/principal_delegation.dart' as prefix63;
-import 'package:tom_core_server/src/tomserver/authorization/principal_resource_grant.dart' as prefix64;
-import 'package:tom_core_server/src/tomserver/authorization/quorum_endpoints.dart' as prefix65;
-import 'package:tom_core_server/src/tomserver/authorization/quorum_sql.dart' as prefix66;
-import 'package:tom_core_server/src/tomserver/cache/sql_cache_epochs.dart' as prefix67;
-import 'package:tom_core_server/src/tomserver/cache/sql_invalidation_channel.dart' as prefix68;
-import 'package:tom_core_server/src/tomserver/configuration/base_server_configuration.dart' as prefix69;
-import 'package:tom_core_server/src/tomserver/configuration/feature_flags_server.dart' as prefix70;
-import 'package:tom_core_server/src/tomserver/datasources/datasource_initialization.dart' as prefix71;
-import 'package:tom_core_server/src/tomserver/datasources/mariadb_datasource.dart' as prefix72;
-import 'package:tom_core_server/src/tomserver/datasources/postgres_datasource.dart' as prefix73;
-import 'package:tom_core_server/src/tomserver/datasources/queries.dart' as prefix74;
-import 'package:tom_core_server/src/tomserver/datasources/read_replicas.dart' as prefix75;
-import 'package:tom_core_server/src/tomserver/datasources/sql_datasource.dart' as prefix76;
-import 'package:tom_core_server/src/tomserver/datasources/sql_dialects.dart' as prefix77;
-import 'package:tom_core_server/src/tomserver/datasources/types_operator.dart' as prefix78;
-import 'package:tom_core_server/src/tomserver/db_migration/framework_convergence.dart' as prefix79;
-import 'package:tom_core_server/src/tomserver/db_migration/mariadb_migration_adapter.dart' as prefix80;
-import 'package:tom_core_server/src/tomserver/db_migration/postgres_migration_adapter.dart' as prefix81;
-import 'package:tom_core_server/src/tomserver/db_migration/sql_migration_adaptor.dart' as prefix82;
-import 'package:tom_core_server/src/tomserver/db_migration/sqlite_migration_adapter.dart' as prefix83;
-import 'package:tom_core_server/src/tomserver/endpoints/endpoint_annotation.dart' as prefix84;
-import 'package:tom_core_server/src/tomserver/endpoints/file_endpoint.dart' as prefix85;
-import 'package:tom_core_server/src/tomserver/endpoints/form_binding.dart' as prefix86;
-import 'package:tom_core_server/src/tomserver/endpoints/idempotency.dart' as prefix87;
-import 'package:tom_core_server/src/tomserver/endpoints/openapi_document_endpoint.dart' as prefix88;
-import 'package:tom_core_server/src/tomserver/endpoints/web_socket_endpoint.dart' as prefix89;
-import 'package:tom_core_server/src/tomserver/export/export_register_sql.dart' as prefix90;
-import 'package:tom_core_server/src/tomserver/file_storage/blob_ledger_sql.dart' as prefix91;
-import 'package:tom_core_server/src/tomserver/file_storage/blob_store.dart' as prefix92;
-import 'package:tom_core_server/src/tomserver/file_storage/blob_store_backends.dart' as prefix93;
-import 'package:tom_core_server/src/tomserver/file_storage/database_blob_store.dart' as prefix94;
-import 'package:tom_core_server/src/tomserver/healthcheck/health_check.dart' as prefix95;
-import 'package:tom_core_server/src/tomserver/messaging/delivery_report_endpoint.dart' as prefix96;
-import 'package:tom_core_server/src/tomserver/messaging/inbox.dart' as prefix97;
-import 'package:tom_core_server/src/tomserver/messaging/sql_delivery_report_store.dart' as prefix98;
-import 'package:tom_core_server/src/tomserver/messaging/sql_suppression_list.dart' as prefix99;
-import 'package:tom_core_server/src/tomserver/notifications/notification_preferences_endpoint.dart' as prefix100;
-import 'package:tom_core_server/src/tomserver/object_persistence/crud_repository.dart' as prefix101;
-import 'package:tom_core_server/src/tomserver/object_persistence/entity_lifecycle.dart' as prefix102;
-import 'package:tom_core_server/src/tomserver/object_persistence/field_encryption.dart' as prefix103;
-import 'package:tom_core_server/src/tomserver/object_persistence/mariadb_repository.dart' as prefix104;
-import 'package:tom_core_server/src/tomserver/object_persistence/persistence_annotations.dart' as prefix105;
-import 'package:tom_core_server/src/tomserver/preferences/preference_default.dart' as prefix106;
-import 'package:tom_core_server/src/tomserver/preferences/user_preference.dart' as prefix107;
-import 'package:tom_core_server/src/tomserver/preferences/user_preferences_endpoints.dart' as prefix108;
-import 'package:tom_core_server/src/tomserver/privacy/personal_data.dart' as prefix109;
-import 'package:tom_core_server/src/tomserver/privacy/subject_keys.dart' as prefix110;
-import 'package:tom_core_server/src/tomserver/ratelimit/sql_address_block_store.dart' as prefix111;
-import 'package:tom_core_server/src/tomserver/ratelimit/sql_rate_limiter.dart' as prefix112;
-import 'package:tom_core_server/src/tomserver/scheduling/sql_job_store.dart' as prefix113;
-import 'package:tom_core_server/src/tomserver/scheduling/sql_lease_lock.dart' as prefix114;
-import 'package:tom_core_server/src/tomserver/scheduling/sql_scheduler_nodes.dart' as prefix115;
-import 'package:tom_core_server/src/tomserver/sync/sync.dart' as prefix116;
-import 'package:tom_core_server/src/tomserver/sync/sync_endpoint.dart' as prefix117;
-import 'package:tom_core_server/src/tomserver/tenancy/tenant_registry.dart' as prefix118;
-import 'package:tom_core_server/src/tomserver/transactions/saga.dart' as prefix119;
-import 'package:tom_core_server/src/tomserver/transactions/transaction_manager.dart' as prefix120;
-import 'package:tom_core_server/src/tomserver/transactions/transaction_recovery.dart' as prefix121;
-import 'package:tom_crypto/src/jwt_token.dart' as prefix122;
-import 'package:tom_reflection/src/reflection/mirrors.dart' as prefix123;
-import 'package:web_socket_channel/src/channel.dart' as prefix124;
-import 'reflection_fixture.dart' as prefix125;
+import 'package:tom_core_server/src/tomserver/authentication/session_sql.dart' as prefix52;
+import 'package:tom_core_server/src/tomserver/authentication/sql_api_key_store.dart' as prefix53;
+import 'package:tom_core_server/src/tomserver/authentication/sql_oauth_state_store.dart' as prefix54;
+import 'package:tom_core_server/src/tomserver/authentication/sql_scim_store.dart' as prefix55;
+import 'package:tom_core_server/src/tomserver/authentication/tenant_kek_material.dart' as prefix56;
+import 'package:tom_core_server/src/tomserver/authentication/tenant_key_encryption.dart' as prefix57;
+import 'package:tom_core_server/src/tomserver/authentication/tenant_keys.dart' as prefix58;
+import 'package:tom_core_server/src/tomserver/authentication/two_factor.dart' as prefix59;
+import 'package:tom_core_server/src/tomserver/authentication/two_factor_delivered_code.dart' as prefix60;
+import 'package:tom_core_server/src/tomserver/authentication/two_factor_enrolment.dart' as prefix61;
+import 'package:tom_core_server/src/tomserver/authentication/two_factor_webauthn.dart' as prefix62;
+import 'package:tom_core_server/src/tomserver/authorization/graded_authorization.dart' as prefix63;
+import 'package:tom_core_server/src/tomserver/authorization/principal_delegation.dart' as prefix64;
+import 'package:tom_core_server/src/tomserver/authorization/principal_resource_grant.dart' as prefix65;
+import 'package:tom_core_server/src/tomserver/authorization/quorum_endpoints.dart' as prefix66;
+import 'package:tom_core_server/src/tomserver/authorization/quorum_sql.dart' as prefix67;
+import 'package:tom_core_server/src/tomserver/cache/sql_cache_epochs.dart' as prefix68;
+import 'package:tom_core_server/src/tomserver/cache/sql_invalidation_channel.dart' as prefix69;
+import 'package:tom_core_server/src/tomserver/configuration/base_server_configuration.dart' as prefix70;
+import 'package:tom_core_server/src/tomserver/configuration/feature_flags_server.dart' as prefix71;
+import 'package:tom_core_server/src/tomserver/datasources/datasource_initialization.dart' as prefix72;
+import 'package:tom_core_server/src/tomserver/datasources/mariadb_datasource.dart' as prefix73;
+import 'package:tom_core_server/src/tomserver/datasources/postgres_datasource.dart' as prefix74;
+import 'package:tom_core_server/src/tomserver/datasources/queries.dart' as prefix75;
+import 'package:tom_core_server/src/tomserver/datasources/read_replicas.dart' as prefix76;
+import 'package:tom_core_server/src/tomserver/datasources/sql_datasource.dart' as prefix77;
+import 'package:tom_core_server/src/tomserver/datasources/sql_dialects.dart' as prefix78;
+import 'package:tom_core_server/src/tomserver/datasources/types_operator.dart' as prefix79;
+import 'package:tom_core_server/src/tomserver/db_migration/framework_convergence.dart' as prefix80;
+import 'package:tom_core_server/src/tomserver/db_migration/mariadb_migration_adapter.dart' as prefix81;
+import 'package:tom_core_server/src/tomserver/db_migration/postgres_migration_adapter.dart' as prefix82;
+import 'package:tom_core_server/src/tomserver/db_migration/sql_migration_adaptor.dart' as prefix83;
+import 'package:tom_core_server/src/tomserver/db_migration/sqlite_migration_adapter.dart' as prefix84;
+import 'package:tom_core_server/src/tomserver/endpoints/endpoint_annotation.dart' as prefix85;
+import 'package:tom_core_server/src/tomserver/endpoints/file_endpoint.dart' as prefix86;
+import 'package:tom_core_server/src/tomserver/endpoints/form_binding.dart' as prefix87;
+import 'package:tom_core_server/src/tomserver/endpoints/idempotency.dart' as prefix88;
+import 'package:tom_core_server/src/tomserver/endpoints/openapi_document_endpoint.dart' as prefix89;
+import 'package:tom_core_server/src/tomserver/endpoints/web_socket_endpoint.dart' as prefix90;
+import 'package:tom_core_server/src/tomserver/export/export_register_sql.dart' as prefix91;
+import 'package:tom_core_server/src/tomserver/file_storage/blob_ledger_sql.dart' as prefix92;
+import 'package:tom_core_server/src/tomserver/file_storage/blob_store.dart' as prefix93;
+import 'package:tom_core_server/src/tomserver/file_storage/blob_store_backends.dart' as prefix94;
+import 'package:tom_core_server/src/tomserver/file_storage/database_blob_store.dart' as prefix95;
+import 'package:tom_core_server/src/tomserver/healthcheck/health_check.dart' as prefix96;
+import 'package:tom_core_server/src/tomserver/messaging/delivery_report_endpoint.dart' as prefix97;
+import 'package:tom_core_server/src/tomserver/messaging/inbox.dart' as prefix98;
+import 'package:tom_core_server/src/tomserver/messaging/sql_delivery_report_store.dart' as prefix99;
+import 'package:tom_core_server/src/tomserver/messaging/sql_suppression_list.dart' as prefix100;
+import 'package:tom_core_server/src/tomserver/notifications/notification_preferences_endpoint.dart' as prefix101;
+import 'package:tom_core_server/src/tomserver/object_persistence/crud_repository.dart' as prefix102;
+import 'package:tom_core_server/src/tomserver/object_persistence/entity_lifecycle.dart' as prefix103;
+import 'package:tom_core_server/src/tomserver/object_persistence/field_encryption.dart' as prefix104;
+import 'package:tom_core_server/src/tomserver/object_persistence/mariadb_repository.dart' as prefix105;
+import 'package:tom_core_server/src/tomserver/object_persistence/persistence_annotations.dart' as prefix106;
+import 'package:tom_core_server/src/tomserver/preferences/preference_default.dart' as prefix107;
+import 'package:tom_core_server/src/tomserver/preferences/user_preference.dart' as prefix108;
+import 'package:tom_core_server/src/tomserver/preferences/user_preferences_endpoints.dart' as prefix109;
+import 'package:tom_core_server/src/tomserver/privacy/personal_data.dart' as prefix110;
+import 'package:tom_core_server/src/tomserver/privacy/subject_keys.dart' as prefix111;
+import 'package:tom_core_server/src/tomserver/ratelimit/sql_address_block_store.dart' as prefix112;
+import 'package:tom_core_server/src/tomserver/ratelimit/sql_rate_limiter.dart' as prefix113;
+import 'package:tom_core_server/src/tomserver/scheduling/sql_job_store.dart' as prefix114;
+import 'package:tom_core_server/src/tomserver/scheduling/sql_lease_lock.dart' as prefix115;
+import 'package:tom_core_server/src/tomserver/scheduling/sql_scheduler_nodes.dart' as prefix116;
+import 'package:tom_core_server/src/tomserver/sync/sync.dart' as prefix117;
+import 'package:tom_core_server/src/tomserver/sync/sync_endpoint.dart' as prefix118;
+import 'package:tom_core_server/src/tomserver/tenancy/tenant_registry.dart' as prefix119;
+import 'package:tom_core_server/src/tomserver/transactions/saga.dart' as prefix120;
+import 'package:tom_core_server/src/tomserver/transactions/transaction_manager.dart' as prefix121;
+import 'package:tom_core_server/src/tomserver/transactions/transaction_recovery.dart' as prefix122;
+import 'package:tom_crypto/src/jwt_token.dart' as prefix123;
+import 'package:tom_reflection/src/reflection/mirrors.dart' as prefix124;
+import 'package:web_socket_channel/src/channel.dart' as prefix125;
+import 'reflection_fixture.dart' as prefix126;
 import 'package:tom_core_kernel/src/tom_core_kernel.reflection_segment.dart' as segment0;
 import 'package:tom_core_kernel_base/src/tom_core_kernel_base.reflection_segment.dart' as segment1;
 import 'package:tom_core_server/src/tom_core_server.reflection_segment.dart' as segment2;
@@ -148,7 +149,7 @@ import 'package:tom_reflection/tom_reflection.dart' as r show Reflection;
 final _data = <r.Reflection, r.ReflectorData>{
   const prefix29.TomReflector(): r.ReflectorData(
     <m.TypeMirror>[
-      r.NonGenericClassMirrorImpl<prefix125.FixtureApiService>(
+      r.NonGenericClassMirrorImpl<prefix126.FixtureApiService>(
         r'FixtureApiService',
         r'.FixtureApiService',
         134218247,
@@ -168,10 +169,10 @@ final _data = <r.Reflection, r.ReflectorData>{
         0,
         0,
         const <int>[],
-        const <Object>[prefix29.tomReflector, prefix84.tomService],
+        const <Object>[prefix29.tomReflector, prefix85.tomService],
         null
       ),
-      r.NonGenericClassMirrorImpl<prefix125.FixtureUnreadableFieldHolder>(
+      r.NonGenericClassMirrorImpl<prefix126.FixtureUnreadableFieldHolder>(
         r'FixtureUnreadableFieldHolder',
         r'.FixtureUnreadableFieldHolder',
         134217735,
@@ -184,7 +185,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         {},
         {},
         {
-          r'': (bool b) => () => b ? prefix125.FixtureUnreadableFieldHolder() : null
+          r'': (bool b) => () => b ? prefix126.FixtureUnreadableFieldHolder() : null
         },
         0,
         1,
@@ -192,7 +193,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         const <Object>[prefix29.tomReflector],
         null
       ),
-      r.NonGenericClassMirrorImpl<prefix125.FixtureUploadRequest>(
+      r.NonGenericClassMirrorImpl<prefix126.FixtureUploadRequest>(
         r'FixtureUploadRequest',
         r'.FixtureUploadRequest',
         134217735,
@@ -204,14 +205,14 @@ final _data = <r.Reflection, r.ReflectorData>{
         95,
         {},
         {},
-        {r'': (bool b) => () => b ? prefix125.FixtureUploadRequest() : null},
+        {r'': (bool b) => () => b ? prefix126.FixtureUploadRequest() : null},
         0,
         2,
         const <int>[],
         const <Object>[prefix29.tomReflector],
         null
       ),
-      r.NonGenericClassMirrorImpl<prefix125.FixtureParseRequest>(
+      r.NonGenericClassMirrorImpl<prefix126.FixtureParseRequest>(
         r'FixtureParseRequest',
         r'.FixtureParseRequest',
         134217735,
@@ -223,14 +224,14 @@ final _data = <r.Reflection, r.ReflectorData>{
         95,
         {},
         {},
-        {r'': (bool b) => () => b ? prefix125.FixtureParseRequest() : null},
+        {r'': (bool b) => () => b ? prefix126.FixtureParseRequest() : null},
         0,
         3,
         const <int>[],
         const <Object>[prefix29.tomReflector],
         null
       ),
-      r.NonGenericClassMirrorImpl<prefix125.FixtureEchoObservableDto>(
+      r.NonGenericClassMirrorImpl<prefix126.FixtureEchoObservableDto>(
         r'FixtureEchoObservableDto',
         r'.FixtureEchoObservableDto',
         134217735,
@@ -243,7 +244,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         {},
         {},
         {
-          r'': (bool b) => () => b ? prefix125.FixtureEchoObservableDto() : null
+          r'': (bool b) => () => b ? prefix126.FixtureEchoObservableDto() : null
         },
         0,
         4,
@@ -251,7 +252,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         const <Object>[prefix29.tomReflector],
         null
       ),
-      r.NonGenericClassMirrorImpl<prefix125.FixtureEchoInterfaceDto>(
+      r.NonGenericClassMirrorImpl<prefix126.FixtureEchoInterfaceDto>(
         r'FixtureEchoInterfaceDto',
         r'.FixtureEchoInterfaceDto',
         134217735,
@@ -264,8 +265,8 @@ final _data = <r.Reflection, r.ReflectorData>{
         {},
         {},
         {
-          r'': (bool b) => () => b ? prefix125.FixtureEchoInterfaceDto() : null,
-          r'fromJson': (bool b) => (json) => b ? prefix125.FixtureEchoInterfaceDto.fromJson(json) : null
+          r'': (bool b) => () => b ? prefix126.FixtureEchoInterfaceDto() : null,
+          r'fromJson': (bool b) => (json) => b ? prefix126.FixtureEchoInterfaceDto.fromJson(json) : null
         },
         0,
         5,
@@ -273,7 +274,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         const <Object>[prefix29.tomReflector],
         null
       ),
-      r.NonGenericClassMirrorImpl<prefix125.FixtureEchoMethodDto>(
+      r.NonGenericClassMirrorImpl<prefix126.FixtureEchoMethodDto>(
         r'FixtureEchoMethodDto',
         r'.FixtureEchoMethodDto',
         134217735,
@@ -286,8 +287,8 @@ final _data = <r.Reflection, r.ReflectorData>{
         {},
         {},
         {
-          r'': (bool b) => () => b ? prefix125.FixtureEchoMethodDto() : null,
-          r'fromJson': (bool b) => (json) => b ? prefix125.FixtureEchoMethodDto.fromJson(json) : null
+          r'': (bool b) => () => b ? prefix126.FixtureEchoMethodDto() : null,
+          r'fromJson': (bool b) => (json) => b ? prefix126.FixtureEchoMethodDto.fromJson(json) : null
         },
         0,
         6,
@@ -295,7 +296,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         const <Object>[prefix29.tomReflector],
         null
       ),
-      r.NonGenericClassMirrorImpl<prefix125.FixtureEchoHookDto>(
+      r.NonGenericClassMirrorImpl<prefix126.FixtureEchoHookDto>(
         r'FixtureEchoHookDto',
         r'.FixtureEchoHookDto',
         134217735,
@@ -307,14 +308,14 @@ final _data = <r.Reflection, r.ReflectorData>{
         95,
         {},
         {},
-        {r'': (bool b) => () => b ? prefix125.FixtureEchoHookDto() : null},
+        {r'': (bool b) => () => b ? prefix126.FixtureEchoHookDto() : null},
         0,
         7,
         const <int>[],
         const <Object>[prefix29.tomReflector],
         null
       ),
-      r.NonGenericClassMirrorImpl<prefix125.FixtureEchoPlainDto>(
+      r.NonGenericClassMirrorImpl<prefix126.FixtureEchoPlainDto>(
         r'FixtureEchoPlainDto',
         r'.FixtureEchoPlainDto',
         134217735,
@@ -326,14 +327,14 @@ final _data = <r.Reflection, r.ReflectorData>{
         95,
         {},
         {},
-        {r'': (bool b) => () => b ? prefix125.FixtureEchoPlainDto() : null},
+        {r'': (bool b) => () => b ? prefix126.FixtureEchoPlainDto() : null},
         0,
         8,
         const <int>[],
         const <Object>[prefix29.tomReflector],
         null
       ),
-      r.NonGenericClassMirrorImpl<prefix125.FixtureApiServer>(
+      r.NonGenericClassMirrorImpl<prefix126.FixtureApiServer>(
         r'FixtureApiServer',
         r'.FixtureApiServer',
         134217735,
@@ -354,28 +355,28 @@ final _data = <r.Reflection, r.ReflectorData>{
         const <int>[447, 448, 449, 450, 451, 452, 453, 454, 455, 456, 457],
         95,
         {
-          r'transactionalArrivals': () => prefix125.FixtureApiServer.transactionalArrivals,
-          r'transactionalRelease': () => prefix125.FixtureApiServer.transactionalRelease,
-          r'transactionalParticipant': () => prefix125.FixtureApiServer.transactionalParticipant,
-          r'transactionalWriteRelease': () => prefix125.FixtureApiServer.transactionalWriteRelease,
-          r'transactionalWriteParked': () => prefix125.FixtureApiServer.transactionalWriteParked,
-          r'ordersPlaced': () => prefix125.FixtureApiServer.ordersPlaced
+          r'transactionalArrivals': () => prefix126.FixtureApiServer.transactionalArrivals,
+          r'transactionalRelease': () => prefix126.FixtureApiServer.transactionalRelease,
+          r'transactionalParticipant': () => prefix126.FixtureApiServer.transactionalParticipant,
+          r'transactionalWriteRelease': () => prefix126.FixtureApiServer.transactionalWriteRelease,
+          r'transactionalWriteParked': () => prefix126.FixtureApiServer.transactionalWriteParked,
+          r'ordersPlaced': () => prefix126.FixtureApiServer.ordersPlaced
         },
         {
-          r'transactionalRelease=': (dynamic value) => prefix125.FixtureApiServer.transactionalRelease = value,
-          r'transactionalParticipant=': (dynamic value) => prefix125.FixtureApiServer.transactionalParticipant = value,
-          r'transactionalWriteRelease=': (dynamic value) => prefix125.FixtureApiServer.transactionalWriteRelease = value,
-          r'transactionalWriteParked=': (dynamic value) => prefix125.FixtureApiServer.transactionalWriteParked = value,
-          r'ordersPlaced=': (dynamic value) => prefix125.FixtureApiServer.ordersPlaced = value
+          r'transactionalRelease=': (dynamic value) => prefix126.FixtureApiServer.transactionalRelease = value,
+          r'transactionalParticipant=': (dynamic value) => prefix126.FixtureApiServer.transactionalParticipant = value,
+          r'transactionalWriteRelease=': (dynamic value) => prefix126.FixtureApiServer.transactionalWriteRelease = value,
+          r'transactionalWriteParked=': (dynamic value) => prefix126.FixtureApiServer.transactionalWriteParked = value,
+          r'ordersPlaced=': (dynamic value) => prefix126.FixtureApiServer.ordersPlaced = value
         },
-        {r'': (bool b) => () => b ? prefix125.FixtureApiServer() : null},
+        {r'': (bool b) => () => b ? prefix126.FixtureApiServer() : null},
         0,
         9,
         const <int>[0],
         const <Object>[prefix29.tomReflector, prefix10.tomComponent],
         null
       ),
-      r.NonGenericClassMirrorImpl<prefix125.FixtureAccessApiService>(
+      r.NonGenericClassMirrorImpl<prefix126.FixtureAccessApiService>(
         r'FixtureAccessApiService',
         r'.FixtureAccessApiService',
         134217735,
@@ -387,18 +388,18 @@ final _data = <r.Reflection, r.ReflectorData>{
         95,
         {},
         {},
-        {r'': (bool b) => () => b ? prefix125.FixtureAccessApiService() : null},
+        {r'': (bool b) => () => b ? prefix126.FixtureAccessApiService() : null},
         0,
         10,
         const <int>[],
         const <Object>[
           prefix29.tomReflector,
           prefix10.tomComponent,
-          const prefix84.TomApiImplementation(apiId: prefix125.fixtureAccessApiId)
+          const prefix85.TomApiImplementation(apiId: prefix126.fixtureAccessApiId)
         ],
         null
       ),
-      r.NonGenericClassMirrorImpl<prefix125.TodoApi>(
+      r.NonGenericClassMirrorImpl<prefix126.TodoApi>(
         r'TodoApi',
         r'.TodoApi',
         134218247,
@@ -414,10 +415,10 @@ final _data = <r.Reflection, r.ReflectorData>{
         0,
         11,
         const <int>[],
-        const <Object>[prefix29.tomReflector, prefix84.tomService],
+        const <Object>[prefix29.tomReflector, prefix85.tomService],
         null
       ),
-      r.NonGenericClassMirrorImpl<prefix125.TodoApiServer>(
+      r.NonGenericClassMirrorImpl<prefix126.TodoApiServer>(
         r'TodoApiServer',
         r'.TodoApiServer',
         134217735,
@@ -429,14 +430,14 @@ final _data = <r.Reflection, r.ReflectorData>{
         95,
         {},
         {},
-        {r'': (bool b) => () => b ? prefix125.TodoApiServer() : null},
+        {r'': (bool b) => () => b ? prefix126.TodoApiServer() : null},
         0,
         12,
         const <int>[11],
         const <Object>[prefix29.tomReflector, prefix10.tomComponent],
         null
       ),
-      r.NonGenericClassMirrorImpl<prefix125.GreetingService>(
+      r.NonGenericClassMirrorImpl<prefix126.GreetingService>(
         r'GreetingService',
         r'.GreetingService',
         134218247,
@@ -452,10 +453,10 @@ final _data = <r.Reflection, r.ReflectorData>{
         0,
         13,
         const <int>[],
-        const <Object>[prefix29.tomReflector, prefix84.tomService],
+        const <Object>[prefix29.tomReflector, prefix85.tomService],
         null
       ),
-      r.NonGenericClassMirrorImpl<prefix125.GreetingServer>(
+      r.NonGenericClassMirrorImpl<prefix126.GreetingServer>(
         r'GreetingServer',
         r'.GreetingServer',
         134217735,
@@ -467,14 +468,14 @@ final _data = <r.Reflection, r.ReflectorData>{
         95,
         {},
         {},
-        {r'': (bool b) => () => b ? prefix125.GreetingServer() : null},
+        {r'': (bool b) => () => b ? prefix126.GreetingServer() : null},
         0,
         14,
         const <int>[13],
         const <Object>[prefix29.tomReflector, prefix10.tomComponent],
         null
       ),
-      r.NonGenericClassMirrorImpl<prefix125.GreetingRequest>(
+      r.NonGenericClassMirrorImpl<prefix126.GreetingRequest>(
         r'GreetingRequest',
         r'.GreetingRequest',
         134217735,
@@ -486,14 +487,14 @@ final _data = <r.Reflection, r.ReflectorData>{
         95,
         {},
         {},
-        {r'': (bool b) => () => b ? prefix125.GreetingRequest() : null},
+        {r'': (bool b) => () => b ? prefix126.GreetingRequest() : null},
         0,
         15,
         const <int>[],
         const <Object>[prefix29.tomReflector],
         null
       ),
-      r.NonGenericClassMirrorImpl<prefix125.GreetingResponse>(
+      r.NonGenericClassMirrorImpl<prefix126.GreetingResponse>(
         r'GreetingResponse',
         r'.GreetingResponse',
         134217735,
@@ -506,7 +507,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         {},
         {},
         {
-          r'': (bool b) => ([greeting = '']) => b ? prefix125.GreetingResponse(greeting) : null
+          r'': (bool b) => ([greeting = '']) => b ? prefix126.GreetingResponse(greeting) : null
         },
         0,
         16,
@@ -514,7 +515,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         const <Object>[prefix29.tomReflector],
         null
       ),
-      r.NonGenericClassMirrorImpl<prefix125.FixtureConflictingAccessService>(
+      r.NonGenericClassMirrorImpl<prefix126.FixtureConflictingAccessService>(
         r'FixtureConflictingAccessService',
         r'.FixtureConflictingAccessService',
         134217735,
@@ -527,7 +528,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         {},
         {},
         {
-          r'': (bool b) => () => b ? prefix125.FixtureConflictingAccessService() : null
+          r'': (bool b) => () => b ? prefix126.FixtureConflictingAccessService() : null
         },
         0,
         17,
@@ -535,7 +536,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         const <Object>[prefix29.tomReflector],
         null
       ),
-      r.NonGenericClassMirrorImpl<prefix125.FixtureDoubleAuditedService>(
+      r.NonGenericClassMirrorImpl<prefix126.FixtureDoubleAuditedService>(
         r'FixtureDoubleAuditedService',
         r'.FixtureDoubleAuditedService',
         134217735,
@@ -548,7 +549,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         {},
         {},
         {
-          r'': (bool b) => () => b ? prefix125.FixtureDoubleAuditedService() : null
+          r'': (bool b) => () => b ? prefix126.FixtureDoubleAuditedService() : null
         },
         0,
         18,
@@ -556,7 +557,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         const <Object>[prefix29.tomReflector],
         null
       ),
-      r.NonGenericClassMirrorImpl<prefix125.FixtureDoubleTransactionalService>(
+      r.NonGenericClassMirrorImpl<prefix126.FixtureDoubleTransactionalService>(
         r'FixtureDoubleTransactionalService',
         r'.FixtureDoubleTransactionalService',
         134217735,
@@ -569,7 +570,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         {},
         {},
         {
-          r'': (bool b) => () => b ? prefix125.FixtureDoubleTransactionalService() : null
+          r'': (bool b) => () => b ? prefix126.FixtureDoubleTransactionalService() : null
         },
         0,
         19,
@@ -577,7 +578,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         const <Object>[prefix29.tomReflector],
         null
       ),
-      r.NonGenericClassMirrorImpl<prefix125.FixtureDoubleEndpointService>(
+      r.NonGenericClassMirrorImpl<prefix126.FixtureDoubleEndpointService>(
         r'FixtureDoubleEndpointService',
         r'.FixtureDoubleEndpointService',
         134217735,
@@ -590,7 +591,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         {},
         {},
         {
-          r'': (bool b) => () => b ? prefix125.FixtureDoubleEndpointService() : null
+          r'': (bool b) => () => b ? prefix126.FixtureDoubleEndpointService() : null
         },
         0,
         20,
@@ -598,7 +599,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         const <Object>[prefix29.tomReflector],
         null
       ),
-      r.NonGenericClassMirrorImpl<prefix125.FixtureUnimplementedApiService>(
+      r.NonGenericClassMirrorImpl<prefix126.FixtureUnimplementedApiService>(
         r'FixtureUnimplementedApiService',
         r'.FixtureUnimplementedApiService',
         134217735,
@@ -611,7 +612,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         {},
         {},
         {
-          r'': (bool b) => () => b ? prefix125.FixtureUnimplementedApiService() : null
+          r'': (bool b) => () => b ? prefix126.FixtureUnimplementedApiService() : null
         },
         0,
         21,
@@ -619,7 +620,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         const <Object>[prefix29.tomReflector],
         null
       ),
-      r.NonGenericClassMirrorImpl<prefix125.FixtureEmptyComponentReference>(
+      r.NonGenericClassMirrorImpl<prefix126.FixtureEmptyComponentReference>(
         r'FixtureEmptyComponentReference',
         r'.FixtureEmptyComponentReference',
         134217735,
@@ -632,18 +633,18 @@ final _data = <r.Reflection, r.ReflectorData>{
         {},
         {},
         {
-          r'': (bool b) => () => b ? prefix125.FixtureEmptyComponentReference() : null
+          r'': (bool b) => () => b ? prefix126.FixtureEmptyComponentReference() : null
         },
         0,
         22,
         const <int>[],
         const <Object>[
           prefix29.tomReflector,
-          const prefix84.TomComponentReference()
+          const prefix85.TomComponentReference()
         ],
         null
       ),
-      r.NonGenericClassMirrorImpl<prefix125.FixtureOverspecifiedComponentReference>(
+      r.NonGenericClassMirrorImpl<prefix126.FixtureOverspecifiedComponentReference>(
         r'FixtureOverspecifiedComponentReference',
         r'.FixtureOverspecifiedComponentReference',
         134217735,
@@ -656,21 +657,21 @@ final _data = <r.Reflection, r.ReflectorData>{
         {},
         {},
         {
-          r'': (bool b) => () => b ? prefix125.FixtureOverspecifiedComponentReference() : null
+          r'': (bool b) => () => b ? prefix126.FixtureOverspecifiedComponentReference() : null
         },
         0,
         23,
         const <int>[],
         const <Object>[
           prefix29.tomReflector,
-          const prefix84.TomComponentReference(
+          const prefix85.TomComponentReference(
             componentName: 'fixtureApiServer',
-            referencedType: prefix125.FixtureApiServer
+            referencedType: prefix126.FixtureApiServer
           )
         ],
         null
       ),
-      r.NonGenericClassMirrorImpl<prefix125.FixtureDoubleComponentReference>(
+      r.NonGenericClassMirrorImpl<prefix126.FixtureDoubleComponentReference>(
         r'FixtureDoubleComponentReference',
         r'.FixtureDoubleComponentReference',
         134217735,
@@ -683,23 +684,23 @@ final _data = <r.Reflection, r.ReflectorData>{
         {},
         {},
         {
-          r'': (bool b) => () => b ? prefix125.FixtureDoubleComponentReference() : null
+          r'': (bool b) => () => b ? prefix126.FixtureDoubleComponentReference() : null
         },
         0,
         24,
         const <int>[],
         const <Object>[
           prefix29.tomReflector,
-          const prefix84.TomComponentReference(
-            referencedType: prefix125.FixtureApiServer
+          const prefix85.TomComponentReference(
+            referencedType: prefix126.FixtureApiServer
           ),
-          const prefix84.TomComponentReference(
-            referencedType: prefix125.FixtureApiServer
+          const prefix85.TomComponentReference(
+            referencedType: prefix126.FixtureApiServer
           )
         ],
         null
       ),
-      r.NonGenericClassMirrorImpl<prefix125.FixtureRequiredConfig>(
+      r.NonGenericClassMirrorImpl<prefix126.FixtureRequiredConfig>(
         r'FixtureRequiredConfig',
         r'.FixtureRequiredConfig',
         134217735,
@@ -712,7 +713,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         {},
         {},
         {
-          r'': (bool b) => (args) => b ? prefix125.FixtureRequiredConfig(args) : null
+          r'': (bool b) => (args) => b ? prefix126.FixtureRequiredConfig(args) : null
         },
         0,
         25,
@@ -720,7 +721,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         const <Object>[prefix29.tomReflector],
         null
       ),
-      r.NonGenericClassMirrorImpl<prefix125.FixtureSectionConfig>(
+      r.NonGenericClassMirrorImpl<prefix126.FixtureSectionConfig>(
         r'FixtureSectionConfig',
         r'.FixtureSectionConfig',
         134217735,
@@ -733,7 +734,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         {},
         {},
         {
-          r'': (bool b) => (args) => b ? prefix125.FixtureSectionConfig(args) : null
+          r'': (bool b) => (args) => b ? prefix126.FixtureSectionConfig(args) : null
         },
         0,
         26,
@@ -741,7 +742,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         const <Object>[prefix29.tomReflector],
         null
       ),
-      r.NonGenericClassMirrorImpl<prefix125.FixtureServerConfig>(
+      r.NonGenericClassMirrorImpl<prefix126.FixtureServerConfig>(
         r'FixtureServerConfig',
         r'.FixtureServerConfig',
         134217735,
@@ -755,14 +756,14 @@ final _data = <r.Reflection, r.ReflectorData>{
         95,
         {},
         {},
-        {r'': (bool b) => () => b ? prefix125.FixtureServerConfig() : null},
+        {r'': (bool b) => () => b ? prefix126.FixtureServerConfig() : null},
         0,
         27,
         const <int>[],
         const <Object>[prefix29.tomReflector],
         null
       ),
-      r.NonGenericClassMirrorImpl<prefix125.FixtureTaskRecord>(
+      r.NonGenericClassMirrorImpl<prefix126.FixtureTaskRecord>(
         r'FixtureTaskRecord',
         r'.FixtureTaskRecord',
         134217735,
@@ -776,13 +777,13 @@ final _data = <r.Reflection, r.ReflectorData>{
         95,
         {},
         {},
-        {r'': (bool b) => () => b ? prefix125.FixtureTaskRecord() : null},
+        {r'': (bool b) => () => b ? prefix126.FixtureTaskRecord() : null},
         0,
         28,
         const <int>[],
         const <Object>[
           prefix29.tomReflector,
-          const prefix105.TomDbTable(
+          const prefix106.TomDbTable(
             datasource: 'tom_core_server_test',
             table: 'fixture_task',
             primaryKeyFields: const ['id']
@@ -790,7 +791,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         ],
         null
       ),
-      r.NonGenericClassMirrorImpl<prefix125.FixtureTag>(
+      r.NonGenericClassMirrorImpl<prefix126.FixtureTag>(
         r'FixtureTag',
         r'.FixtureTag',
         134217735,
@@ -802,13 +803,13 @@ final _data = <r.Reflection, r.ReflectorData>{
         95,
         {},
         {},
-        {r'': (bool b) => () => b ? prefix125.FixtureTag() : null},
+        {r'': (bool b) => () => b ? prefix126.FixtureTag() : null},
         0,
         29,
         const <int>[],
         const <Object>[
           prefix29.tomReflector,
-          const prefix105.TomDbTable(
+          const prefix106.TomDbTable(
             datasource: 'tom_core_server_test',
             table: 'fixture_tag',
             primaryKeyFields: const ['id']
@@ -816,7 +817,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         ],
         null
       ),
-      r.NonGenericClassMirrorImpl<prefix125.FixtureTagLink>(
+      r.NonGenericClassMirrorImpl<prefix126.FixtureTagLink>(
         r'FixtureTagLink',
         r'.FixtureTagLink',
         134217735,
@@ -828,13 +829,13 @@ final _data = <r.Reflection, r.ReflectorData>{
         95,
         {},
         {},
-        {r'': (bool b) => () => b ? prefix125.FixtureTagLink() : null},
+        {r'': (bool b) => () => b ? prefix126.FixtureTagLink() : null},
         0,
         30,
         const <int>[],
         const <Object>[
           prefix29.tomReflector,
-          const prefix105.TomDbTable(
+          const prefix106.TomDbTable(
             datasource: 'tom_core_server_test',
             table: 'fixture_tag_link',
             primaryKeyFields: const ['id']
@@ -842,7 +843,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         ],
         null
       ),
-      r.NonGenericClassMirrorImpl<prefix125.FixtureTaskLabel>(
+      r.NonGenericClassMirrorImpl<prefix126.FixtureTaskLabel>(
         r'FixtureTaskLabel',
         r'.FixtureTaskLabel',
         134217735,
@@ -854,13 +855,13 @@ final _data = <r.Reflection, r.ReflectorData>{
         95,
         {},
         {},
-        {r'': (bool b) => () => b ? prefix125.FixtureTaskLabel() : null},
+        {r'': (bool b) => () => b ? prefix126.FixtureTaskLabel() : null},
         0,
         31,
         const <int>[],
         const <Object>[
           prefix29.tomReflector,
-          const prefix105.TomDbTable(
+          const prefix106.TomDbTable(
             datasource: 'tom_core_server_test',
             table: 'fixture_task_label',
             primaryKeyFields: const ['taskId', 'label']
@@ -868,7 +869,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         ],
         null
       ),
-      r.NonGenericClassMirrorImpl<prefix125.FixtureKeylessRecord>(
+      r.NonGenericClassMirrorImpl<prefix126.FixtureKeylessRecord>(
         r'FixtureKeylessRecord',
         r'.FixtureKeylessRecord',
         134217735,
@@ -880,13 +881,13 @@ final _data = <r.Reflection, r.ReflectorData>{
         95,
         {},
         {},
-        {r'': (bool b) => () => b ? prefix125.FixtureKeylessRecord() : null},
+        {r'': (bool b) => () => b ? prefix126.FixtureKeylessRecord() : null},
         0,
         32,
         const <int>[],
         const <Object>[
           prefix29.tomReflector,
-          const prefix105.TomDbTable(
+          const prefix106.TomDbTable(
             datasource: 'tom_core_server_test',
             table: 'fixture_keyless',
             primaryKeyFields: const []
@@ -894,7 +895,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         ],
         null
       ),
-      r.NonGenericClassMirrorImpl<prefix125.FixtureTaggedRecord>(
+      r.NonGenericClassMirrorImpl<prefix126.FixtureTaggedRecord>(
         r'FixtureTaggedRecord',
         r'.FixtureTaggedRecord',
         134217735,
@@ -906,13 +907,13 @@ final _data = <r.Reflection, r.ReflectorData>{
         95,
         {},
         {},
-        {r'': (bool b) => () => b ? prefix125.FixtureTaggedRecord() : null},
+        {r'': (bool b) => () => b ? prefix126.FixtureTaggedRecord() : null},
         0,
         33,
         const <int>[],
         const <Object>[
           prefix29.tomReflector,
-          const prefix105.TomDbTable(
+          const prefix106.TomDbTable(
             datasource: 'tom_core_server_test',
             table: 'fixture_tagged',
             primaryKeyFields: const ['id']
@@ -920,7 +921,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         ],
         null
       ),
-      r.NonGenericClassMirrorImpl<prefix125.FixtureUntaggedRecord>(
+      r.NonGenericClassMirrorImpl<prefix126.FixtureUntaggedRecord>(
         r'FixtureUntaggedRecord',
         r'.FixtureUntaggedRecord',
         134217735,
@@ -932,13 +933,13 @@ final _data = <r.Reflection, r.ReflectorData>{
         95,
         {},
         {},
-        {r'': (bool b) => () => b ? prefix125.FixtureUntaggedRecord() : null},
+        {r'': (bool b) => () => b ? prefix126.FixtureUntaggedRecord() : null},
         0,
         34,
         const <int>[],
         const <Object>[
           prefix29.tomReflector,
-          const prefix105.TomDbTable(
+          const prefix106.TomDbTable(
             datasource: 'tom_core_server_test',
             table: 'fixture_tagged',
             primaryKeyFields: const ['id']
@@ -946,7 +947,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         ],
         null
       ),
-      r.NonGenericClassMirrorImpl<prefix125.FixtureTenantNote>(
+      r.NonGenericClassMirrorImpl<prefix126.FixtureTenantNote>(
         r'FixtureTenantNote',
         r'.FixtureTenantNote',
         134217735,
@@ -958,14 +959,14 @@ final _data = <r.Reflection, r.ReflectorData>{
         95,
         {},
         {},
-        {r'': (bool b) => () => b ? prefix125.FixtureTenantNote() : null},
+        {r'': (bool b) => () => b ? prefix126.FixtureTenantNote() : null},
         0,
         35,
         const <int>[],
         const <Object>[
           prefix29.tomReflector,
-          const prefix105.TomTenantTable(),
-          const prefix105.TomDbTable(
+          const prefix106.TomTenantTable(),
+          const prefix106.TomDbTable(
             datasource: 'tom_core_server_test',
             table: 'fixture_tenant_note',
             primaryKeyFields: const ['id']
@@ -973,7 +974,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         ],
         null
       ),
-      r.NonGenericClassMirrorImpl<prefix125.FixtureSystemNote>(
+      r.NonGenericClassMirrorImpl<prefix126.FixtureSystemNote>(
         r'FixtureSystemNote',
         r'.FixtureSystemNote',
         134217735,
@@ -985,13 +986,13 @@ final _data = <r.Reflection, r.ReflectorData>{
         95,
         {},
         {},
-        {r'': (bool b) => () => b ? prefix125.FixtureSystemNote() : null},
+        {r'': (bool b) => () => b ? prefix126.FixtureSystemNote() : null},
         0,
         36,
         const <int>[],
         const <Object>[
           prefix29.tomReflector,
-          const prefix105.TomDbTable(
+          const prefix106.TomDbTable(
             datasource: 'tom_core_server_test',
             table: 'fixture_system_note',
             primaryKeyFields: const ['id']
@@ -999,7 +1000,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         ],
         null
       ),
-      r.NonGenericClassMirrorImpl<prefix125.FixtureMixedReferenceRecord>(
+      r.NonGenericClassMirrorImpl<prefix126.FixtureMixedReferenceRecord>(
         r'FixtureMixedReferenceRecord',
         r'.FixtureMixedReferenceRecord',
         134217735,
@@ -1012,15 +1013,15 @@ final _data = <r.Reflection, r.ReflectorData>{
         {},
         {},
         {
-          r'': (bool b) => () => b ? prefix125.FixtureMixedReferenceRecord() : null
+          r'': (bool b) => () => b ? prefix126.FixtureMixedReferenceRecord() : null
         },
         0,
         37,
         const <int>[],
-        const <Object>[prefix29.tomReflector, const prefix105.TomTenantTable()],
+        const <Object>[prefix29.tomReflector, const prefix106.TomTenantTable()],
         null
       ),
-      r.NonGenericClassMirrorImpl<prefix125.FixtureTenantSyncNote>(
+      r.NonGenericClassMirrorImpl<prefix126.FixtureTenantSyncNote>(
         r'FixtureTenantSyncNote',
         r'.FixtureTenantSyncNote',
         134217735,
@@ -1034,14 +1035,14 @@ final _data = <r.Reflection, r.ReflectorData>{
         95,
         {},
         {},
-        {r'': (bool b) => () => b ? prefix125.FixtureTenantSyncNote() : null},
+        {r'': (bool b) => () => b ? prefix126.FixtureTenantSyncNote() : null},
         0,
         38,
         const <int>[],
         const <Object>[
           prefix29.tomReflector,
-          const prefix105.TomTenantTable(),
-          const prefix105.TomDbTable(
+          const prefix106.TomTenantTable(),
+          const prefix106.TomDbTable(
             datasource: 'tom_core_server_test',
             table: 'fixture_tenant_sync_note',
             primaryKeyFields: const ['id']
@@ -1049,7 +1050,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         ],
         null
       ),
-      r.NonGenericClassMirrorImpl<prefix125.FixtureTenantVisit>(
+      r.NonGenericClassMirrorImpl<prefix126.FixtureTenantVisit>(
         r'FixtureTenantVisit',
         r'.FixtureTenantVisit',
         134217735,
@@ -1063,15 +1064,15 @@ final _data = <r.Reflection, r.ReflectorData>{
         95,
         {},
         {},
-        {r'': (bool b) => () => b ? prefix125.FixtureTenantVisit() : null},
+        {r'': (bool b) => () => b ? prefix126.FixtureTenantVisit() : null},
         0,
         39,
         const <int>[],
         const <Object>[
           prefix29.tomReflector,
-          const prefix105.TomTenantTable(),
-          const prefix109.TomRetention(field: 'at', days: 7),
-          const prefix105.TomDbTable(
+          const prefix106.TomTenantTable(),
+          const prefix110.TomRetention(field: 'at', days: 7),
+          const prefix106.TomDbTable(
             datasource: 'tom_core_server_test',
             table: 'fixture_tenant_visit',
             primaryKeyFields: const ['id']
@@ -1079,7 +1080,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         ],
         null
       ),
-      r.NonGenericClassMirrorImpl<prefix125.FixtureTenantDocument>(
+      r.NonGenericClassMirrorImpl<prefix126.FixtureTenantDocument>(
         r'FixtureTenantDocument',
         r'.FixtureTenantDocument',
         134217735,
@@ -1093,14 +1094,14 @@ final _data = <r.Reflection, r.ReflectorData>{
         95,
         {},
         {},
-        {r'': (bool b) => () => b ? prefix125.FixtureTenantDocument() : null},
+        {r'': (bool b) => () => b ? prefix126.FixtureTenantDocument() : null},
         0,
         40,
         const <int>[],
         const <Object>[
           prefix29.tomReflector,
-          const prefix105.TomTenantTable(),
-          const prefix105.TomDbTable(
+          const prefix106.TomTenantTable(),
+          const prefix106.TomDbTable(
             datasource: 'tom_core_server_test',
             table: 'fixture_tenant_document',
             primaryKeyFields: const ['id']
@@ -1108,7 +1109,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         ],
         null
       ),
-      r.NonGenericClassMirrorImpl<prefix125.FixtureVersionedDoc>(
+      r.NonGenericClassMirrorImpl<prefix126.FixtureVersionedDoc>(
         r'FixtureVersionedDoc',
         r'.FixtureVersionedDoc',
         134217735,
@@ -1120,13 +1121,13 @@ final _data = <r.Reflection, r.ReflectorData>{
         95,
         {},
         {},
-        {r'': (bool b) => () => b ? prefix125.FixtureVersionedDoc() : null},
+        {r'': (bool b) => () => b ? prefix126.FixtureVersionedDoc() : null},
         0,
         41,
         const <int>[],
         const <Object>[
           prefix29.tomReflector,
-          const prefix105.TomDbTable(
+          const prefix106.TomDbTable(
             datasource: 'tom_core_server_test',
             table: 'fixture_versioned_doc',
             primaryKeyFields: const ['id']
@@ -1134,7 +1135,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         ],
         null
       ),
-      r.NonGenericClassMirrorImpl<prefix125.FixtureSyncNote>(
+      r.NonGenericClassMirrorImpl<prefix126.FixtureSyncNote>(
         r'FixtureSyncNote',
         r'.FixtureSyncNote',
         134217735,
@@ -1148,22 +1149,22 @@ final _data = <r.Reflection, r.ReflectorData>{
         95,
         {},
         {},
-        {r'': (bool b) => () => b ? prefix125.FixtureSyncNote() : null},
+        {r'': (bool b) => () => b ? prefix126.FixtureSyncNote() : null},
         0,
         42,
         const <int>[],
         const <Object>[
           prefix29.tomReflector,
-          const prefix105.TomDbTable(
+          const prefix106.TomDbTable(
             datasource: 'tom_core_server_test',
             table: 'fixture_sync_note',
             primaryKeyFields: const ['id']
           ),
-          const prefix105.TomDbScope(field: 'owner_id', scope: 'owner')
+          const prefix106.TomDbScope(field: 'owner_id', scope: 'owner')
         ],
         null
       ),
-      r.NonGenericClassMirrorImpl<prefix125.FixtureTwoVersionsRecord>(
+      r.NonGenericClassMirrorImpl<prefix126.FixtureTwoVersionsRecord>(
         r'FixtureTwoVersionsRecord',
         r'.FixtureTwoVersionsRecord',
         134217735,
@@ -1176,14 +1177,14 @@ final _data = <r.Reflection, r.ReflectorData>{
         {},
         {},
         {
-          r'': (bool b) => () => b ? prefix125.FixtureTwoVersionsRecord() : null
+          r'': (bool b) => () => b ? prefix126.FixtureTwoVersionsRecord() : null
         },
         0,
         43,
         const <int>[],
         const <Object>[
           prefix29.tomReflector,
-          const prefix105.TomDbTable(
+          const prefix106.TomDbTable(
             datasource: 'tom_core_server_test',
             table: 'fixture_two_versions',
             primaryKeyFields: const ['id']
@@ -1191,7 +1192,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         ],
         null
       ),
-      r.NonGenericClassMirrorImpl<prefix125.FixtureTextVersionRecord>(
+      r.NonGenericClassMirrorImpl<prefix126.FixtureTextVersionRecord>(
         r'FixtureTextVersionRecord',
         r'.FixtureTextVersionRecord',
         134217735,
@@ -1204,14 +1205,14 @@ final _data = <r.Reflection, r.ReflectorData>{
         {},
         {},
         {
-          r'': (bool b) => () => b ? prefix125.FixtureTextVersionRecord() : null
+          r'': (bool b) => () => b ? prefix126.FixtureTextVersionRecord() : null
         },
         0,
         44,
         const <int>[],
         const <Object>[
           prefix29.tomReflector,
-          const prefix105.TomDbTable(
+          const prefix106.TomDbTable(
             datasource: 'tom_core_server_test',
             table: 'fixture_text_version',
             primaryKeyFields: const ['id']
@@ -1219,7 +1220,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         ],
         null
       ),
-      r.NonGenericClassMirrorImpl<prefix125.FixtureReadOnlyVersionRecord>(
+      r.NonGenericClassMirrorImpl<prefix126.FixtureReadOnlyVersionRecord>(
         r'FixtureReadOnlyVersionRecord',
         r'.FixtureReadOnlyVersionRecord',
         134217735,
@@ -1232,14 +1233,14 @@ final _data = <r.Reflection, r.ReflectorData>{
         {},
         {},
         {
-          r'': (bool b) => () => b ? prefix125.FixtureReadOnlyVersionRecord() : null
+          r'': (bool b) => () => b ? prefix126.FixtureReadOnlyVersionRecord() : null
         },
         0,
         45,
         const <int>[],
         const <Object>[
           prefix29.tomReflector,
-          const prefix105.TomDbTable(
+          const prefix106.TomDbTable(
             datasource: 'tom_core_server_test',
             table: 'fixture_read_only_version',
             primaryKeyFields: const ['id']
@@ -1247,7 +1248,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         ],
         null
       ),
-      r.NonGenericClassMirrorImpl<prefix125.FixtureSecretRecord>(
+      r.NonGenericClassMirrorImpl<prefix126.FixtureSecretRecord>(
         r'FixtureSecretRecord',
         r'.FixtureSecretRecord',
         134217735,
@@ -1259,14 +1260,14 @@ final _data = <r.Reflection, r.ReflectorData>{
         95,
         {},
         {},
-        {r'': (bool b) => () => b ? prefix125.FixtureSecretRecord() : null},
+        {r'': (bool b) => () => b ? prefix126.FixtureSecretRecord() : null},
         0,
         46,
         const <int>[],
         const <Object>[
           prefix29.tomReflector,
           const prefix35.TomAudited(redact: const ['secret']),
-          const prefix105.TomDbTable(
+          const prefix106.TomDbTable(
             datasource: 'tom_core_server_test',
             table: 'fixture_secret',
             primaryKeyFields: const ['id']
@@ -1274,7 +1275,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         ],
         null
       ),
-      r.NonGenericClassMirrorImpl<prefix125.FixtureDocumentRecord>(
+      r.NonGenericClassMirrorImpl<prefix126.FixtureDocumentRecord>(
         r'FixtureDocumentRecord',
         r'.FixtureDocumentRecord',
         134217735,
@@ -1288,13 +1289,13 @@ final _data = <r.Reflection, r.ReflectorData>{
         95,
         {},
         {},
-        {r'': (bool b) => () => b ? prefix125.FixtureDocumentRecord() : null},
+        {r'': (bool b) => () => b ? prefix126.FixtureDocumentRecord() : null},
         0,
         47,
         const <int>[],
         const <Object>[
           prefix29.tomReflector,
-          const prefix105.TomDbTable(
+          const prefix106.TomDbTable(
             datasource: 'tom_core_server_test',
             table: 'fixture_document',
             primaryKeyFields: const ['id']
@@ -1302,7 +1303,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         ],
         null
       ),
-      r.NonGenericClassMirrorImpl<prefix125.FixtureProtectedRecord>(
+      r.NonGenericClassMirrorImpl<prefix126.FixtureProtectedRecord>(
         r'FixtureProtectedRecord',
         r'.FixtureProtectedRecord',
         134217735,
@@ -1314,13 +1315,13 @@ final _data = <r.Reflection, r.ReflectorData>{
         95,
         {},
         {},
-        {r'': (bool b) => () => b ? prefix125.FixtureProtectedRecord() : null},
+        {r'': (bool b) => () => b ? prefix126.FixtureProtectedRecord() : null},
         0,
         48,
         const <int>[],
         const <Object>[
           prefix29.tomReflector,
-          const prefix105.TomDbTable(
+          const prefix106.TomDbTable(
             datasource: 'tom_core_server_test',
             table: 'fixture_protected',
             primaryKeyFields: const ['id']
@@ -1328,7 +1329,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         ],
         null
       ),
-      r.NonGenericClassMirrorImpl<prefix125.FixtureScopedDocumentRecord>(
+      r.NonGenericClassMirrorImpl<prefix126.FixtureScopedDocumentRecord>(
         r'FixtureScopedDocumentRecord',
         r'.FixtureScopedDocumentRecord',
         134217735,
@@ -1343,23 +1344,23 @@ final _data = <r.Reflection, r.ReflectorData>{
         {},
         {},
         {
-          r'': (bool b) => () => b ? prefix125.FixtureScopedDocumentRecord() : null
+          r'': (bool b) => () => b ? prefix126.FixtureScopedDocumentRecord() : null
         },
         0,
         49,
         const <int>[],
         const <Object>[
           prefix29.tomReflector,
-          const prefix105.TomDbTable(
+          const prefix106.TomDbTable(
             datasource: 'tom_core_server_test',
             table: 'fixture_scoped_document',
             primaryKeyFields: const ['id']
           ),
-          const prefix105.TomDbScope(field: 'owner_id', scope: 'owner')
+          const prefix106.TomDbScope(field: 'owner_id', scope: 'owner')
         ],
         null
       ),
-      r.NonGenericClassMirrorImpl<prefix125.FixtureResourceRecord>(
+      r.NonGenericClassMirrorImpl<prefix126.FixtureResourceRecord>(
         r'FixtureResourceRecord',
         r'.FixtureResourceRecord',
         134217735,
@@ -1371,13 +1372,13 @@ final _data = <r.Reflection, r.ReflectorData>{
         95,
         {},
         {},
-        {r'': (bool b) => () => b ? prefix125.FixtureResourceRecord() : null},
+        {r'': (bool b) => () => b ? prefix126.FixtureResourceRecord() : null},
         0,
         50,
         const <int>[],
         const <Object>[
           prefix29.tomReflector,
-          const prefix105.TomDbTable(
+          const prefix106.TomDbTable(
             datasource: 'tom_core_server_test',
             table: 'fixture_resource_document',
             primaryKeyFields: const ['id']
@@ -1385,7 +1386,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         ],
         null
       ),
-      r.NonGenericClassMirrorImpl<prefix125.FixtureFileSlotRecord>(
+      r.NonGenericClassMirrorImpl<prefix126.FixtureFileSlotRecord>(
         r'FixtureFileSlotRecord',
         r'.FixtureFileSlotRecord',
         134217735,
@@ -1400,13 +1401,13 @@ final _data = <r.Reflection, r.ReflectorData>{
         95,
         {},
         {},
-        {r'': (bool b) => () => b ? prefix125.FixtureFileSlotRecord() : null},
+        {r'': (bool b) => () => b ? prefix126.FixtureFileSlotRecord() : null},
         0,
         51,
         const <int>[],
         const <Object>[
           prefix29.tomReflector,
-          const prefix105.TomDbTable(
+          const prefix106.TomDbTable(
             datasource: 'tom_core_server_test',
             table: 'fixture_file_slot',
             primaryKeyFields: const ['id']
@@ -1414,7 +1415,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         ],
         null
       ),
-      r.NonGenericClassMirrorImpl<prefix125.FixtureAmbiguousSlotRecord>(
+      r.NonGenericClassMirrorImpl<prefix126.FixtureAmbiguousSlotRecord>(
         r'FixtureAmbiguousSlotRecord',
         r'.FixtureAmbiguousSlotRecord',
         134217735,
@@ -1427,14 +1428,14 @@ final _data = <r.Reflection, r.ReflectorData>{
         {},
         {},
         {
-          r'': (bool b) => () => b ? prefix125.FixtureAmbiguousSlotRecord() : null
+          r'': (bool b) => () => b ? prefix126.FixtureAmbiguousSlotRecord() : null
         },
         0,
         52,
         const <int>[],
         const <Object>[
           prefix29.tomReflector,
-          const prefix105.TomDbTable(
+          const prefix106.TomDbTable(
             datasource: 'tom_core_server_test',
             table: 'fixture_ambiguous_slot',
             primaryKeyFields: const ['id']
@@ -1442,7 +1443,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         ],
         null
       ),
-      r.NonGenericClassMirrorImpl<prefix125.FixtureUnmappedFileRecord>(
+      r.NonGenericClassMirrorImpl<prefix126.FixtureUnmappedFileRecord>(
         r'FixtureUnmappedFileRecord',
         r'.FixtureUnmappedFileRecord',
         134217735,
@@ -1455,7 +1456,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         {},
         {},
         {
-          r'': (bool b) => () => b ? prefix125.FixtureUnmappedFileRecord() : null
+          r'': (bool b) => () => b ? prefix126.FixtureUnmappedFileRecord() : null
         },
         0,
         53,
@@ -1463,7 +1464,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         const <Object>[prefix29.tomReflector],
         null
       ),
-      r.NonGenericClassMirrorImpl<prefix125.FixtureExportRecord>(
+      r.NonGenericClassMirrorImpl<prefix126.FixtureExportRecord>(
         r'FixtureExportRecord',
         r'.FixtureExportRecord',
         134217735,
@@ -1478,14 +1479,14 @@ final _data = <r.Reflection, r.ReflectorData>{
         95,
         {},
         {},
-        {r'': (bool b) => () => b ? prefix125.FixtureExportRecord() : null},
+        {r'': (bool b) => () => b ? prefix126.FixtureExportRecord() : null},
         0,
         54,
         const <int>[],
         const <Object>[
           prefix29.tomReflector,
           const prefix35.TomAudited(redact: const ['secret']),
-          const prefix105.TomDbTable(
+          const prefix106.TomDbTable(
             datasource: 'tom_core_server_test',
             table: 'fixture_export',
             primaryKeyFields: const ['id']
@@ -1493,7 +1494,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         ],
         null
       ),
-      r.NonGenericClassMirrorImpl<prefix125.FixtureExportRecordV2>(
+      r.NonGenericClassMirrorImpl<prefix126.FixtureExportRecordV2>(
         r'FixtureExportRecordV2',
         r'.FixtureExportRecordV2',
         134217735,
@@ -1508,14 +1509,14 @@ final _data = <r.Reflection, r.ReflectorData>{
         95,
         {},
         {},
-        {r'': (bool b) => () => b ? prefix125.FixtureExportRecordV2() : null},
+        {r'': (bool b) => () => b ? prefix126.FixtureExportRecordV2() : null},
         0,
         55,
         const <int>[],
         const <Object>[
           prefix29.tomReflector,
           const prefix35.TomAudited(redact: const ['secret']),
-          const prefix105.TomDbTable(
+          const prefix106.TomDbTable(
             datasource: 'tom_core_server_test',
             table: 'fixture_export_v2',
             primaryKeyFields: const ['id']
@@ -1523,7 +1524,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         ],
         null
       ),
-      r.NonGenericClassMirrorImpl<prefix125.FixtureColumnTypeRecord>(
+      r.NonGenericClassMirrorImpl<prefix126.FixtureColumnTypeRecord>(
         r'FixtureColumnTypeRecord',
         r'.FixtureColumnTypeRecord',
         134217735,
@@ -1538,13 +1539,13 @@ final _data = <r.Reflection, r.ReflectorData>{
         95,
         {},
         {},
-        {r'': (bool b) => () => b ? prefix125.FixtureColumnTypeRecord() : null},
+        {r'': (bool b) => () => b ? prefix126.FixtureColumnTypeRecord() : null},
         0,
         56,
         const <int>[],
         const <Object>[
           prefix29.tomReflector,
-          const prefix105.TomDbTable(
+          const prefix106.TomDbTable(
             datasource: 'tom_core_server_test',
             table: 'fixture_column_type',
             primaryKeyFields: const ['id']
@@ -1552,7 +1553,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         ],
         null
       ),
-      r.NonGenericClassMirrorImpl<prefix125.FixtureUnauditedRecord>(
+      r.NonGenericClassMirrorImpl<prefix126.FixtureUnauditedRecord>(
         r'FixtureUnauditedRecord',
         r'.FixtureUnauditedRecord',
         134217735,
@@ -1564,7 +1565,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         95,
         {},
         {},
-        {r'': (bool b) => () => b ? prefix125.FixtureUnauditedRecord() : null},
+        {r'': (bool b) => () => b ? prefix126.FixtureUnauditedRecord() : null},
         0,
         57,
         const <int>[],
@@ -1574,7 +1575,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         ],
         null
       ),
-      r.NonGenericClassMirrorImpl<prefix125.FixtureAmountRecord>(
+      r.NonGenericClassMirrorImpl<prefix126.FixtureAmountRecord>(
         r'FixtureAmountRecord',
         r'.FixtureAmountRecord',
         134217735,
@@ -1588,13 +1589,13 @@ final _data = <r.Reflection, r.ReflectorData>{
         95,
         {},
         {},
-        {r'': (bool b) => () => b ? prefix125.FixtureAmountRecord() : null},
+        {r'': (bool b) => () => b ? prefix126.FixtureAmountRecord() : null},
         0,
         58,
         const <int>[],
         const <Object>[
           prefix29.tomReflector,
-          const prefix105.TomDbTable(
+          const prefix106.TomDbTable(
             datasource: 'tom_core_server_test',
             table: 'fixture_amount',
             primaryKeyFields: const ['id']
@@ -1602,7 +1603,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         ],
         null
       ),
-      r.NonGenericClassMirrorImpl<prefix125.FixtureAmountSummary>(
+      r.NonGenericClassMirrorImpl<prefix126.FixtureAmountSummary>(
         r'FixtureAmountSummary',
         r'.FixtureAmountSummary',
         134217735,
@@ -1614,14 +1615,14 @@ final _data = <r.Reflection, r.ReflectorData>{
         95,
         {},
         {},
-        {r'': (bool b) => () => b ? prefix125.FixtureAmountSummary() : null},
+        {r'': (bool b) => () => b ? prefix126.FixtureAmountSummary() : null},
         0,
         59,
         const <int>[],
         const <Object>[prefix29.tomReflector],
         null
       ),
-      r.NonGenericClassMirrorImpl<prefix125.FixtureAmountObservable>(
+      r.NonGenericClassMirrorImpl<prefix126.FixtureAmountObservable>(
         r'FixtureAmountObservable',
         r'.FixtureAmountObservable',
         134217735,
@@ -1633,14 +1634,14 @@ final _data = <r.Reflection, r.ReflectorData>{
         144,
         {},
         {},
-        {r'': (bool b) => () => b ? prefix125.FixtureAmountObservable() : null},
+        {r'': (bool b) => () => b ? prefix126.FixtureAmountObservable() : null},
         0,
         60,
         const <int>[],
         const <Object>[prefix29.tomReflector],
         null
       ),
-      r.NonGenericClassMirrorImpl<prefix125.FixtureNullableObservable>(
+      r.NonGenericClassMirrorImpl<prefix126.FixtureNullableObservable>(
         r'FixtureNullableObservable',
         r'.FixtureNullableObservable',
         134217735,
@@ -1653,7 +1654,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         {},
         {},
         {
-          r'': (bool b) => () => b ? prefix125.FixtureNullableObservable() : null
+          r'': (bool b) => () => b ? prefix126.FixtureNullableObservable() : null
         },
         0,
         61,
@@ -1661,7 +1662,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         const <Object>[prefix29.tomReflector],
         null
       ),
-      r.NonGenericClassMirrorImpl<prefix125.FixtureNullableRecord>(
+      r.NonGenericClassMirrorImpl<prefix126.FixtureNullableRecord>(
         r'FixtureNullableRecord',
         r'.FixtureNullableRecord',
         134217735,
@@ -1673,13 +1674,13 @@ final _data = <r.Reflection, r.ReflectorData>{
         144,
         {},
         {},
-        {r'': (bool b) => () => b ? prefix125.FixtureNullableRecord() : null},
+        {r'': (bool b) => () => b ? prefix126.FixtureNullableRecord() : null},
         0,
         62,
         const <int>[],
         const <Object>[
           prefix29.tomReflector,
-          const prefix105.TomDbTable(
+          const prefix106.TomDbTable(
             datasource: 'tom_core_server_test',
             table: 'fixture_nullable',
             primaryKeyFields: const ['id']
@@ -1687,7 +1688,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         ],
         null
       ),
-      r.NonGenericClassMirrorImpl<prefix125.FixtureOptionalColumnRecord>(
+      r.NonGenericClassMirrorImpl<prefix126.FixtureOptionalColumnRecord>(
         r'FixtureOptionalColumnRecord',
         r'.FixtureOptionalColumnRecord',
         134217735,
@@ -1703,14 +1704,14 @@ final _data = <r.Reflection, r.ReflectorData>{
         {},
         {},
         {
-          r'': (bool b) => () => b ? prefix125.FixtureOptionalColumnRecord() : null
+          r'': (bool b) => () => b ? prefix126.FixtureOptionalColumnRecord() : null
         },
         0,
         63,
         const <int>[],
         const <Object>[
           prefix29.tomReflector,
-          const prefix105.TomDbTable(
+          const prefix106.TomDbTable(
             datasource: 'tom_core_server_test',
             table: 'fixture_nullable',
             primaryKeyFields: const ['id']
@@ -1718,7 +1719,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         ],
         null
       ),
-      r.NonGenericClassMirrorImpl<prefix125.FixtureRekeyedNullableRecord>(
+      r.NonGenericClassMirrorImpl<prefix126.FixtureRekeyedNullableRecord>(
         r'FixtureRekeyedNullableRecord',
         r'.FixtureRekeyedNullableRecord',
         134217735,
@@ -1731,14 +1732,14 @@ final _data = <r.Reflection, r.ReflectorData>{
         {},
         {},
         {
-          r'': (bool b) => () => b ? prefix125.FixtureRekeyedNullableRecord() : null
+          r'': (bool b) => () => b ? prefix126.FixtureRekeyedNullableRecord() : null
         },
         0,
         64,
         const <int>[],
         const <Object>[
           prefix29.tomReflector,
-          const prefix105.TomDbTable(
+          const prefix106.TomDbTable(
             datasource: 'tom_core_server_test',
             table: 'fixture_nullable',
             primaryKeyFields: const ['name']
@@ -1746,7 +1747,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         ],
         null
       ),
-      r.NonGenericClassMirrorImpl<prefix125.FixtureDisplayPreference>(
+      r.NonGenericClassMirrorImpl<prefix126.FixtureDisplayPreference>(
         r'FixtureDisplayPreference',
         r'.FixtureDisplayPreference',
         134217735,
@@ -1759,7 +1760,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         {},
         {},
         {
-          r'': (bool b) => () => b ? prefix125.FixtureDisplayPreference() : null
+          r'': (bool b) => () => b ? prefix126.FixtureDisplayPreference() : null
         },
         0,
         65,
@@ -1767,7 +1768,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         const <Object>[prefix29.tomReflector],
         null
       ),
-      r.NonGenericClassMirrorImpl<prefix125.FixtureSettingsDatasource>(
+      r.NonGenericClassMirrorImpl<prefix126.FixtureSettingsDatasource>(
         r'FixtureSettingsDatasource',
         r'.FixtureSettingsDatasource',
         134217735,
@@ -1780,18 +1781,18 @@ final _data = <r.Reflection, r.ReflectorData>{
         {},
         {},
         {
-          r'': (bool b) => () => b ? prefix125.FixtureSettingsDatasource() : null
+          r'': (bool b) => () => b ? prefix126.FixtureSettingsDatasource() : null
         },
         0,
         66,
         const <int>[],
         const <Object>[
           prefix29.tomReflector,
-          const prefix71.TomDatasourceDriver('fixture_settings')
+          const prefix72.TomDatasourceDriver('fixture_settings')
         ],
         null
       ),
-      r.NonGenericClassMirrorImpl<prefix125.FixtureSingleSchemaDatasource>(
+      r.NonGenericClassMirrorImpl<prefix126.FixtureSingleSchemaDatasource>(
         r'FixtureSingleSchemaDatasource',
         r'.FixtureSingleSchemaDatasource',
         134217735,
@@ -1804,18 +1805,18 @@ final _data = <r.Reflection, r.ReflectorData>{
         {},
         {},
         {
-          r'': (bool b) => () => b ? prefix125.FixtureSingleSchemaDatasource() : null
+          r'': (bool b) => () => b ? prefix126.FixtureSingleSchemaDatasource() : null
         },
         0,
         67,
         const <int>[],
         const <Object>[
           prefix29.tomReflector,
-          const prefix71.TomDatasourceDriver('fixture_single_schema')
+          const prefix72.TomDatasourceDriver('fixture_single_schema')
         ],
         null
       ),
-      r.NonGenericClassMirrorImpl<prefix125.FixtureTemporalRecord>(
+      r.NonGenericClassMirrorImpl<prefix126.FixtureTemporalRecord>(
         r'FixtureTemporalRecord',
         r'.FixtureTemporalRecord',
         134217735,
@@ -1830,13 +1831,13 @@ final _data = <r.Reflection, r.ReflectorData>{
         95,
         {},
         {},
-        {r'': (bool b) => () => b ? prefix125.FixtureTemporalRecord() : null},
+        {r'': (bool b) => () => b ? prefix126.FixtureTemporalRecord() : null},
         0,
         68,
         const <int>[],
         const <Object>[
           prefix29.tomReflector,
-          const prefix105.TomDbTable(
+          const prefix106.TomDbTable(
             datasource: 'tom_core_server_test',
             table: 'fixture_temporal',
             primaryKeyFields: const ['id']
@@ -1844,7 +1845,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         ],
         null
       ),
-      r.NonGenericClassMirrorImpl<prefix125.FixtureBlobStoreBackend>(
+      r.NonGenericClassMirrorImpl<prefix126.FixtureBlobStoreBackend>(
         r'FixtureBlobStoreBackend',
         r'.FixtureBlobStoreBackend',
         134217735,
@@ -1854,18 +1855,18 @@ final _data = <r.Reflection, r.ReflectorData>{
         const <int>[819, 820, 822],
         const <int>[821, 823],
         147,
-        {r'lastLabel': () => prefix125.FixtureBlobStoreBackend.lastLabel},
+        {r'lastLabel': () => prefix126.FixtureBlobStoreBackend.lastLabel},
         {
-          r'lastLabel=': (dynamic value) => prefix125.FixtureBlobStoreBackend.lastLabel = value
+          r'lastLabel=': (dynamic value) => prefix126.FixtureBlobStoreBackend.lastLabel = value
         },
-        {r'': (bool b) => () => b ? prefix125.FixtureBlobStoreBackend() : null},
+        {r'': (bool b) => () => b ? prefix126.FixtureBlobStoreBackend() : null},
         0,
         69,
         const <int>[],
         const <Object>[prefix29.tomReflector],
         null
       ),
-      r.NonGenericClassMirrorImpl<prefix125.FixtureColumnGetterRecord>(
+      r.NonGenericClassMirrorImpl<prefix126.FixtureColumnGetterRecord>(
         r'FixtureColumnGetterRecord',
         r'.FixtureColumnGetterRecord',
         134217735,
@@ -1878,7 +1879,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         {},
         {},
         {
-          r'': (bool b) => () => b ? prefix125.FixtureColumnGetterRecord() : null
+          r'': (bool b) => () => b ? prefix126.FixtureColumnGetterRecord() : null
         },
         0,
         70,
@@ -1886,7 +1887,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         const <Object>[prefix29.tomReflector],
         null
       ),
-      r.NonGenericClassMirrorImpl<prefix125.FixtureReferenceMethodRecord>(
+      r.NonGenericClassMirrorImpl<prefix126.FixtureReferenceMethodRecord>(
         r'FixtureReferenceMethodRecord',
         r'.FixtureReferenceMethodRecord',
         134217735,
@@ -1899,7 +1900,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         {},
         {},
         {
-          r'': (bool b) => () => b ? prefix125.FixtureReferenceMethodRecord() : null
+          r'': (bool b) => () => b ? prefix126.FixtureReferenceMethodRecord() : null
         },
         0,
         71,
@@ -1907,7 +1908,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         const <Object>[prefix29.tomReflector],
         null
       ),
-      r.NonGenericClassMirrorImpl<prefix125.FixtureTablelessColumnRecord>(
+      r.NonGenericClassMirrorImpl<prefix126.FixtureTablelessColumnRecord>(
         r'FixtureTablelessColumnRecord',
         r'.FixtureTablelessColumnRecord',
         134217735,
@@ -1920,7 +1921,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         {},
         {},
         {
-          r'': (bool b) => () => b ? prefix125.FixtureTablelessColumnRecord() : null
+          r'': (bool b) => () => b ? prefix126.FixtureTablelessColumnRecord() : null
         },
         0,
         72,
@@ -1928,7 +1929,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         const <Object>[prefix29.tomReflector],
         null
       ),
-      r.NonGenericClassMirrorImpl<prefix125.FixturePatient>(
+      r.NonGenericClassMirrorImpl<prefix126.FixturePatient>(
         r'FixturePatient',
         r'.FixturePatient',
         134217735,
@@ -1943,13 +1944,13 @@ final _data = <r.Reflection, r.ReflectorData>{
         95,
         {},
         {},
-        {r'': (bool b) => () => b ? prefix125.FixturePatient() : null},
+        {r'': (bool b) => () => b ? prefix126.FixturePatient() : null},
         0,
         73,
         const <int>[],
         const <Object>[
           prefix29.tomReflector,
-          const prefix105.TomDbTable(
+          const prefix106.TomDbTable(
             datasource: 'tom_core_server_test',
             table: 'fixture_patient',
             primaryKeyFields: const ['id']
@@ -1957,7 +1958,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         ],
         null
       ),
-      r.NonGenericClassMirrorImpl<prefix125.FixtureEncryptedNumberRecord>(
+      r.NonGenericClassMirrorImpl<prefix126.FixtureEncryptedNumberRecord>(
         r'FixtureEncryptedNumberRecord',
         r'.FixtureEncryptedNumberRecord',
         134217735,
@@ -1970,14 +1971,14 @@ final _data = <r.Reflection, r.ReflectorData>{
         {},
         {},
         {
-          r'': (bool b) => () => b ? prefix125.FixtureEncryptedNumberRecord() : null
+          r'': (bool b) => () => b ? prefix126.FixtureEncryptedNumberRecord() : null
         },
         0,
         74,
         const <int>[],
         const <Object>[
           prefix29.tomReflector,
-          const prefix105.TomDbTable(
+          const prefix106.TomDbTable(
             datasource: 'tom_core_server_test',
             table: 'fixture_encrypted_number',
             primaryKeyFields: const ['id']
@@ -1985,7 +1986,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         ],
         null
       ),
-      r.NonGenericClassMirrorImpl<prefix125.FixtureEncryptedKeyRecord>(
+      r.NonGenericClassMirrorImpl<prefix126.FixtureEncryptedKeyRecord>(
         r'FixtureEncryptedKeyRecord',
         r'.FixtureEncryptedKeyRecord',
         134217735,
@@ -1998,14 +1999,14 @@ final _data = <r.Reflection, r.ReflectorData>{
         {},
         {},
         {
-          r'': (bool b) => () => b ? prefix125.FixtureEncryptedKeyRecord() : null
+          r'': (bool b) => () => b ? prefix126.FixtureEncryptedKeyRecord() : null
         },
         0,
         75,
         const <int>[],
         const <Object>[
           prefix29.tomReflector,
-          const prefix105.TomDbTable(
+          const prefix106.TomDbTable(
             datasource: 'tom_core_server_test',
             table: 'fixture_encrypted_key',
             primaryKeyFields: const ['code']
@@ -2013,7 +2014,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         ],
         null
       ),
-      r.NonGenericClassMirrorImpl<prefix125.FixtureStrayIndexRecord>(
+      r.NonGenericClassMirrorImpl<prefix126.FixtureStrayIndexRecord>(
         r'FixtureStrayIndexRecord',
         r'.FixtureStrayIndexRecord',
         134217735,
@@ -2025,13 +2026,13 @@ final _data = <r.Reflection, r.ReflectorData>{
         95,
         {},
         {},
-        {r'': (bool b) => () => b ? prefix125.FixtureStrayIndexRecord() : null},
+        {r'': (bool b) => () => b ? prefix126.FixtureStrayIndexRecord() : null},
         0,
         76,
         const <int>[],
         const <Object>[
           prefix29.tomReflector,
-          const prefix105.TomDbTable(
+          const prefix106.TomDbTable(
             datasource: 'tom_core_server_test',
             table: 'fixture_stray_index',
             primaryKeyFields: const ['id']
@@ -2039,7 +2040,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         ],
         null
       ),
-      r.NonGenericClassMirrorImpl<prefix125.FixtureBothAnnotationsRecord>(
+      r.NonGenericClassMirrorImpl<prefix126.FixtureBothAnnotationsRecord>(
         r'FixtureBothAnnotationsRecord',
         r'.FixtureBothAnnotationsRecord',
         134217735,
@@ -2052,14 +2053,14 @@ final _data = <r.Reflection, r.ReflectorData>{
         {},
         {},
         {
-          r'': (bool b) => () => b ? prefix125.FixtureBothAnnotationsRecord() : null
+          r'': (bool b) => () => b ? prefix126.FixtureBothAnnotationsRecord() : null
         },
         0,
         77,
         const <int>[],
         const <Object>[
           prefix29.tomReflector,
-          const prefix105.TomDbTable(
+          const prefix106.TomDbTable(
             datasource: 'tom_core_server_test',
             table: 'fixture_both_annotations',
             primaryKeyFields: const ['id']
@@ -2067,7 +2068,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         ],
         null
       ),
-      r.NonGenericClassMirrorImpl<prefix125.FixtureMember>(
+      r.NonGenericClassMirrorImpl<prefix126.FixtureMember>(
         r'FixtureMember',
         r'.FixtureMember',
         134217735,
@@ -2079,13 +2080,13 @@ final _data = <r.Reflection, r.ReflectorData>{
         95,
         {},
         {},
-        {r'': (bool b) => () => b ? prefix125.FixtureMember() : null},
+        {r'': (bool b) => () => b ? prefix126.FixtureMember() : null},
         0,
         78,
         const <int>[],
         const <Object>[
           prefix29.tomReflector,
-          const prefix105.TomDbTable(
+          const prefix106.TomDbTable(
             datasource: 'tom_core_server_test',
             table: 'fixture_member',
             primaryKeyFields: const ['id']
@@ -2093,7 +2094,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         ],
         null
       ),
-      r.NonGenericClassMirrorImpl<prefix125.FixturePost>(
+      r.NonGenericClassMirrorImpl<prefix126.FixturePost>(
         r'FixturePost',
         r'.FixturePost',
         134217735,
@@ -2108,18 +2109,18 @@ final _data = <r.Reflection, r.ReflectorData>{
         95,
         {},
         {},
-        {r'': (bool b) => () => b ? prefix125.FixturePost() : null},
+        {r'': (bool b) => () => b ? prefix126.FixturePost() : null},
         0,
         79,
         const <int>[],
         const <Object>[
           prefix29.tomReflector,
-          const prefix109.TomRetention(
+          const prefix110.TomRetention(
             field: 'createdAt',
             days: 30,
-            action: prefix109.TomErasure.anonymize
+            action: prefix110.TomErasure.anonymize
           ),
-          const prefix105.TomDbTable(
+          const prefix106.TomDbTable(
             datasource: 'tom_core_server_test',
             table: 'fixture_post',
             primaryKeyFields: const ['id']
@@ -2127,7 +2128,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         ],
         null
       ),
-      r.NonGenericClassMirrorImpl<prefix125.FixtureVisit>(
+      r.NonGenericClassMirrorImpl<prefix126.FixtureVisit>(
         r'FixtureVisit',
         r'.FixtureVisit',
         134217735,
@@ -2139,14 +2140,14 @@ final _data = <r.Reflection, r.ReflectorData>{
         95,
         {},
         {},
-        {r'': (bool b) => () => b ? prefix125.FixtureVisit() : null},
+        {r'': (bool b) => () => b ? prefix126.FixtureVisit() : null},
         0,
         80,
         const <int>[],
         const <Object>[
           prefix29.tomReflector,
-          const prefix109.TomRetention(field: 'at', days: 7),
-          const prefix105.TomDbTable(
+          const prefix110.TomRetention(field: 'at', days: 7),
+          const prefix106.TomDbTable(
             datasource: 'tom_core_server_test',
             table: 'fixture_visit',
             primaryKeyFields: const ['id']
@@ -2154,7 +2155,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         ],
         null
       ),
-      r.NonGenericClassMirrorImpl<prefix125.FixtureAmbiguousPersonal>(
+      r.NonGenericClassMirrorImpl<prefix126.FixtureAmbiguousPersonal>(
         r'FixtureAmbiguousPersonal',
         r'.FixtureAmbiguousPersonal',
         134217735,
@@ -2169,14 +2170,14 @@ final _data = <r.Reflection, r.ReflectorData>{
         {},
         {},
         {
-          r'': (bool b) => () => b ? prefix125.FixtureAmbiguousPersonal() : null
+          r'': (bool b) => () => b ? prefix126.FixtureAmbiguousPersonal() : null
         },
         0,
         81,
         const <int>[],
         const <Object>[
           prefix29.tomReflector,
-          const prefix105.TomDbTable(
+          const prefix106.TomDbTable(
             datasource: 'tom_core_server_test',
             table: 'fixture_ambiguous_personal',
             primaryKeyFields: const ['id']
@@ -2184,7 +2185,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         ],
         null
       ),
-      r.NonGenericClassMirrorImpl<prefix125.FixtureDateSubject>(
+      r.NonGenericClassMirrorImpl<prefix126.FixtureDateSubject>(
         r'FixtureDateSubject',
         r'.FixtureDateSubject',
         134217735,
@@ -2196,13 +2197,13 @@ final _data = <r.Reflection, r.ReflectorData>{
         95,
         {},
         {},
-        {r'': (bool b) => () => b ? prefix125.FixtureDateSubject() : null},
+        {r'': (bool b) => () => b ? prefix126.FixtureDateSubject() : null},
         0,
         82,
         const <int>[],
         const <Object>[
           prefix29.tomReflector,
-          const prefix105.TomDbTable(
+          const prefix106.TomDbTable(
             datasource: 'tom_core_server_test',
             table: 'fixture_date_subject',
             primaryKeyFields: const ['id']
@@ -2210,7 +2211,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         ],
         null
       ),
-      r.NonGenericClassMirrorImpl<prefix125.FixtureTextRetention>(
+      r.NonGenericClassMirrorImpl<prefix126.FixtureTextRetention>(
         r'FixtureTextRetention',
         r'.FixtureTextRetention',
         134217735,
@@ -2222,14 +2223,14 @@ final _data = <r.Reflection, r.ReflectorData>{
         95,
         {},
         {},
-        {r'': (bool b) => () => b ? prefix125.FixtureTextRetention() : null},
+        {r'': (bool b) => () => b ? prefix126.FixtureTextRetention() : null},
         0,
         83,
         const <int>[],
         const <Object>[
           prefix29.tomReflector,
-          const prefix109.TomRetention(field: 'label', days: 3),
-          const prefix105.TomDbTable(
+          const prefix110.TomRetention(field: 'label', days: 3),
+          const prefix106.TomDbTable(
             datasource: 'tom_core_server_test',
             table: 'fixture_text_retention',
             primaryKeyFields: const ['id']
@@ -2237,7 +2238,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         ],
         null
       ),
-      r.NonGenericClassMirrorImpl<prefix125.FixtureReplicaNote>(
+      r.NonGenericClassMirrorImpl<prefix126.FixtureReplicaNote>(
         r'FixtureReplicaNote',
         r'.FixtureReplicaNote',
         134217735,
@@ -2249,13 +2250,13 @@ final _data = <r.Reflection, r.ReflectorData>{
         95,
         {},
         {},
-        {r'': (bool b) => () => b ? prefix125.FixtureReplicaNote() : null},
+        {r'': (bool b) => () => b ? prefix126.FixtureReplicaNote() : null},
         0,
         84,
         const <int>[],
         const <Object>[
           prefix29.tomReflector,
-          const prefix105.TomDbTable(
+          const prefix106.TomDbTable(
             datasource: 'tom_core_server_test',
             table: 'fixture_replica_note',
             primaryKeyFields: const ['id']
@@ -2263,7 +2264,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         ],
         null
       ),
-      r.NonGenericClassMirrorImpl<prefix125.FixturePinnedNote>(
+      r.NonGenericClassMirrorImpl<prefix126.FixturePinnedNote>(
         r'FixturePinnedNote',
         r'.FixturePinnedNote',
         134217735,
@@ -2275,14 +2276,14 @@ final _data = <r.Reflection, r.ReflectorData>{
         95,
         {},
         {},
-        {r'': (bool b) => () => b ? prefix125.FixturePinnedNote() : null},
+        {r'': (bool b) => () => b ? prefix126.FixturePinnedNote() : null},
         0,
         85,
         const <int>[],
         const <Object>[
           prefix29.tomReflector,
-          const prefix75.TomPrimaryReads(),
-          const prefix105.TomDbTable(
+          const prefix76.TomPrimaryReads(),
+          const prefix106.TomDbTable(
             datasource: 'tom_core_server_test',
             table: 'fixture_replica_note',
             primaryKeyFields: const ['id']
@@ -2290,7 +2291,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         ],
         null
       ),
-      r.NonGenericClassMirrorImpl<prefix125.FixtureSoftNote>(
+      r.NonGenericClassMirrorImpl<prefix126.FixtureSoftNote>(
         r'FixtureSoftNote',
         r'.FixtureSoftNote',
         134217735,
@@ -2304,15 +2305,15 @@ final _data = <r.Reflection, r.ReflectorData>{
         95,
         {},
         {},
-        {r'': (bool b) => () => b ? prefix125.FixtureSoftNote() : null},
+        {r'': (bool b) => () => b ? prefix126.FixtureSoftNote() : null},
         0,
         86,
         const <int>[],
         const <Object>[
           prefix29.tomReflector,
-          const prefix102.TomSoftDelete(field: 'deletedAt'),
-          const prefix102.TomHistory(table: 'fixture_soft_note_history'),
-          const prefix105.TomDbTable(
+          const prefix103.TomSoftDelete(field: 'deletedAt'),
+          const prefix103.TomHistory(table: 'fixture_soft_note_history'),
+          const prefix106.TomDbTable(
             datasource: 'tom_core_server_test',
             table: 'fixture_soft_note',
             primaryKeyFields: const ['id']
@@ -2320,7 +2321,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         ],
         null
       ),
-      r.NonGenericClassMirrorImpl<prefix125.FixtureHookedNote>(
+      r.NonGenericClassMirrorImpl<prefix126.FixtureHookedNote>(
         r'FixtureHookedNote',
         r'.FixtureHookedNote',
         134217735,
@@ -2332,13 +2333,13 @@ final _data = <r.Reflection, r.ReflectorData>{
         95,
         {},
         {},
-        {r'': (bool b) => () => b ? prefix125.FixtureHookedNote() : null},
+        {r'': (bool b) => () => b ? prefix126.FixtureHookedNote() : null},
         0,
         87,
         const <int>[],
         const <Object>[
           prefix29.tomReflector,
-          const prefix105.TomDbTable(
+          const prefix106.TomDbTable(
             datasource: 'tom_core_server_test',
             table: 'fixture_hooked_note',
             primaryKeyFields: const ['id']
@@ -2346,7 +2347,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         ],
         null
       ),
-      r.NonGenericClassMirrorImpl<prefix125.FixtureBadSoftNote>(
+      r.NonGenericClassMirrorImpl<prefix126.FixtureBadSoftNote>(
         r'FixtureBadSoftNote',
         r'.FixtureBadSoftNote',
         134217735,
@@ -2358,14 +2359,14 @@ final _data = <r.Reflection, r.ReflectorData>{
         95,
         {},
         {},
-        {r'': (bool b) => () => b ? prefix125.FixtureBadSoftNote() : null},
+        {r'': (bool b) => () => b ? prefix126.FixtureBadSoftNote() : null},
         0,
         88,
         const <int>[],
         const <Object>[
           prefix29.tomReflector,
-          const prefix102.TomSoftDelete(field: 'text'),
-          const prefix105.TomDbTable(
+          const prefix103.TomSoftDelete(field: 'text'),
+          const prefix106.TomDbTable(
             datasource: 'tom_core_server_test',
             table: 'fixture_hooked_note',
             primaryKeyFields: const ['id']
@@ -2373,7 +2374,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         ],
         null
       ),
-      r.NonGenericClassMirrorImpl<prefix125.FixtureContextTaggedRecord>(
+      r.NonGenericClassMirrorImpl<prefix126.FixtureContextTaggedRecord>(
         r'FixtureContextTaggedRecord',
         r'.FixtureContextTaggedRecord',
         134217735,
@@ -2386,14 +2387,14 @@ final _data = <r.Reflection, r.ReflectorData>{
         {},
         {},
         {
-          r'': (bool b) => () => b ? prefix125.FixtureContextTaggedRecord() : null
+          r'': (bool b) => () => b ? prefix126.FixtureContextTaggedRecord() : null
         },
         0,
         89,
         const <int>[],
         const <Object>[
           prefix29.tomReflector,
-          const prefix105.TomDbTable(
+          const prefix106.TomDbTable(
             datasource: 'tom_core_server_test',
             table: 'fixture_tagged',
             primaryKeyFields: const ['id']
@@ -2401,7 +2402,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         ],
         null
       ),
-      r.NonGenericClassMirrorImpl<prefix125.FixtureRelatedTag>(
+      r.NonGenericClassMirrorImpl<prefix126.FixtureRelatedTag>(
         r'FixtureRelatedTag',
         r'.FixtureRelatedTag',
         134217735,
@@ -2413,13 +2414,13 @@ final _data = <r.Reflection, r.ReflectorData>{
         95,
         {},
         {},
-        {r'': (bool b) => () => b ? prefix125.FixtureRelatedTag() : null},
+        {r'': (bool b) => () => b ? prefix126.FixtureRelatedTag() : null},
         0,
         90,
         const <int>[],
         const <Object>[
           prefix29.tomReflector,
-          const prefix105.TomDbTable(
+          const prefix106.TomDbTable(
             datasource: 'tom_core_server_test',
             table: 'fixture_tag',
             primaryKeyFields: const ['id']
@@ -2427,7 +2428,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         ],
         null
       ),
-      r.NonGenericClassMirrorImpl<prefix125.FixtureOrdersV1>(
+      r.NonGenericClassMirrorImpl<prefix126.FixtureOrdersV1>(
         r'FixtureOrdersV1',
         r'.FixtureOrdersV1',
         134218247,
@@ -2445,11 +2446,11 @@ final _data = <r.Reflection, r.ReflectorData>{
         const <int>[],
         const <Object>[
           prefix29.tomReflector,
-          const prefix84.TomService(version: 1)
+          const prefix85.TomService(version: 1)
         ],
         null
       ),
-      r.NonGenericClassMirrorImpl<prefix125.FixtureOrdersV1Server>(
+      r.NonGenericClassMirrorImpl<prefix126.FixtureOrdersV1Server>(
         r'FixtureOrdersV1Server',
         r'.FixtureOrdersV1Server',
         134217735,
@@ -2461,14 +2462,14 @@ final _data = <r.Reflection, r.ReflectorData>{
         95,
         {},
         {},
-        {r'': (bool b) => () => b ? prefix125.FixtureOrdersV1Server() : null},
+        {r'': (bool b) => () => b ? prefix126.FixtureOrdersV1Server() : null},
         0,
         92,
         const <int>[91],
         const <Object>[prefix29.tomReflector, prefix10.tomComponent],
         null
       ),
-      r.NonGenericClassMirrorImpl<prefix125.FixtureOrdersV2>(
+      r.NonGenericClassMirrorImpl<prefix126.FixtureOrdersV2>(
         r'FixtureOrdersV2',
         r'.FixtureOrdersV2',
         134218247,
@@ -2486,11 +2487,11 @@ final _data = <r.Reflection, r.ReflectorData>{
         const <int>[],
         const <Object>[
           prefix29.tomReflector,
-          const prefix84.TomService(version: 2, problemJson: true)
+          const prefix85.TomService(version: 2, problemJson: true)
         ],
         null
       ),
-      r.NonGenericClassMirrorImpl<prefix125.FixtureOrdersV2Server>(
+      r.NonGenericClassMirrorImpl<prefix126.FixtureOrdersV2Server>(
         r'FixtureOrdersV2Server',
         r'.FixtureOrdersV2Server',
         134217735,
@@ -2502,7 +2503,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         95,
         {},
         {},
-        {r'': (bool b) => () => b ? prefix125.FixtureOrdersV2Server() : null},
+        {r'': (bool b) => () => b ? prefix126.FixtureOrdersV2Server() : null},
         0,
         94,
         const <int>[93],
@@ -2570,7 +2571,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         const [],
         null
       ),
-      r.NonGenericClassMirrorImpl<prefix86.TomFormFile>(
+      r.NonGenericClassMirrorImpl<prefix87.TomFormFile>(
         r'TomFormFile',
         r'.TomFormFile',
         134217735,
@@ -2583,7 +2584,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         {},
         {},
         {
-          r'': (bool b) => ({field, bytes, fileName, mediaType}) => b ? prefix86.TomFormFile(
+          r'': (bool b) => ({field, bytes, fileName, mediaType}) => b ? prefix87.TomFormFile(
             bytes: bytes,
             field: field,
             fileName: fileName,
@@ -2754,7 +2755,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         const [],
         null
       ),
-      r.NonGenericClassMirrorImpl<prefix89.TomWebSocketConnection>(
+      r.NonGenericClassMirrorImpl<prefix90.TomWebSocketConnection>(
         r'TomWebSocketConnection',
         r'.TomWebSocketConnection',
         134217735,
@@ -2771,7 +2772,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         95,
         {},
         {},
-        {r'': (bool b) => () => b ? prefix89.TomWebSocketConnection() : null},
+        {r'': (bool b) => () => b ? prefix90.TomWebSocketConnection() : null},
         6,
         104,
         const <int>[],
@@ -3188,7 +3189,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         const <int>[138],
         113
       ),
-      r.NonGenericClassMirrorImpl<prefix120.TomTransactionParticipant>(
+      r.NonGenericClassMirrorImpl<prefix121.TomTransactionParticipant>(
         r'TomTransactionParticipant',
         r'.TomTransactionParticipant',
         134218247,
@@ -3353,7 +3354,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         const [],
         null
       ),
-      r.NonGenericClassMirrorImpl<prefix122.TomClientJwtToken>(
+      r.NonGenericClassMirrorImpl<prefix123.TomClientJwtToken>(
         r'TomClientJwtToken',
         r'.TomClientJwtToken',
         134217735,
@@ -3369,16 +3370,16 @@ final _data = <r.Reflection, r.ReflectorData>{
         const <int>[1469, 1474],
         95,
         {
-          r'globalSettingShowContentInToString': () => prefix122.TomClientJwtToken.globalSettingShowContentInToString
+          r'globalSettingShowContentInToString': () => prefix123.TomClientJwtToken.globalSettingShowContentInToString
         },
         {
-          r'globalSettingShowContentInToString=': (dynamic value) => prefix122.TomClientJwtToken.globalSettingShowContentInToString = value
+          r'globalSettingShowContentInToString=': (dynamic value) => prefix123.TomClientJwtToken.globalSettingShowContentInToString = value
         },
         {
           r'': (bool b) => (
             token,
             {signingConfiguration, decrypt = true}
-          ) => b ? prefix122.TomClientJwtToken(
+          ) => b ? prefix123.TomClientJwtToken(
             token,
             decrypt: decrypt,
             signingConfiguration: signingConfiguration
@@ -3685,7 +3686,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         const [],
         null
       ),
-      r.GenericClassMirrorImpl<prefix123.ClassMirror>(
+      r.GenericClassMirrorImpl<prefix124.ClassMirror>(
         r'ClassMirror',
         r'tom_reflection.mirrors.ClassMirror',
         134218247,
@@ -4244,8 +4245,8 @@ final _data = <r.Reflection, r.ReflectorData>{
         101,
         const <int>[],
         const <Object>[
-          const prefix105.TomEntityId(),
-          const prefix105.TomDbColumn(columnName: 'id', isReadOnly: true)
+          const prefix106.TomEntityId(),
+          const prefix106.TomDbColumn(columnName: 'id', isReadOnly: true)
         ]
       ),
       r.VariableMirrorImpl(
@@ -4257,7 +4258,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         99,
         99,
         const <int>[],
-        const <Object>[const prefix105.TomDbColumn(columnName: 'title')]
+        const <Object>[const prefix106.TomDbColumn(columnName: 'title')]
       ),
       r.VariableMirrorImpl(
         r'priority',
@@ -4268,7 +4269,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         101,
         101,
         const <int>[],
-        const <Object>[const prefix105.TomDbColumn(columnName: 'priority')]
+        const <Object>[const prefix106.TomDbColumn(columnName: 'priority')]
       ),
       r.VariableMirrorImpl(
         r'done',
@@ -4279,7 +4280,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         103,
         103,
         const <int>[],
-        const <Object>[const prefix105.TomDbColumn(columnName: 'done')]
+        const <Object>[const prefix106.TomDbColumn(columnName: 'done')]
       ),
       r.VariableMirrorImpl(
         r'id',
@@ -4291,8 +4292,8 @@ final _data = <r.Reflection, r.ReflectorData>{
         101,
         const <int>[],
         const <Object>[
-          const prefix105.TomEntityId(),
-          const prefix105.TomDbColumn(columnName: 'id', isReadOnly: true)
+          const prefix106.TomEntityId(),
+          const prefix106.TomDbColumn(columnName: 'id', isReadOnly: true)
         ]
       ),
       r.VariableMirrorImpl(
@@ -4304,7 +4305,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         99,
         99,
         const <int>[],
-        const <Object>[const prefix105.TomDbColumn(columnName: 'name')]
+        const <Object>[const prefix106.TomDbColumn(columnName: 'name')]
       ),
       r.VariableMirrorImpl(
         r'id',
@@ -4316,8 +4317,8 @@ final _data = <r.Reflection, r.ReflectorData>{
         101,
         const <int>[],
         const <Object>[
-          const prefix105.TomEntityId(),
-          const prefix105.TomDbColumn(columnName: 'id', isReadOnly: true)
+          const prefix106.TomEntityId(),
+          const prefix106.TomDbColumn(columnName: 'id', isReadOnly: true)
         ]
       ),
       r.VariableMirrorImpl(
@@ -4329,7 +4330,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         101,
         101,
         const <int>[],
-        const <Object>[const prefix105.TomDbColumn(columnName: 'tagged_id')]
+        const <Object>[const prefix106.TomDbColumn(columnName: 'tagged_id')]
       ),
       r.VariableMirrorImpl(
         r'tagId',
@@ -4340,7 +4341,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         101,
         101,
         const <int>[],
-        const <Object>[const prefix105.TomDbColumn(columnName: 'tag_id')]
+        const <Object>[const prefix106.TomDbColumn(columnName: 'tag_id')]
       ),
       r.VariableMirrorImpl(
         r'taskId',
@@ -4352,8 +4353,8 @@ final _data = <r.Reflection, r.ReflectorData>{
         101,
         const <int>[],
         const <Object>[
-          const prefix105.TomEntityId(),
-          const prefix105.TomDbColumn(columnName: 'task_id')
+          const prefix106.TomEntityId(),
+          const prefix106.TomDbColumn(columnName: 'task_id')
         ]
       ),
       r.VariableMirrorImpl(
@@ -4366,8 +4367,8 @@ final _data = <r.Reflection, r.ReflectorData>{
         99,
         const <int>[],
         const <Object>[
-          const prefix105.TomEntityId(),
-          const prefix105.TomDbColumn(columnName: 'label')
+          const prefix106.TomEntityId(),
+          const prefix106.TomDbColumn(columnName: 'label')
         ]
       ),
       r.VariableMirrorImpl(
@@ -4379,7 +4380,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         99,
         99,
         const <int>[],
-        const <Object>[const prefix105.TomDbColumn(columnName: 'note')]
+        const <Object>[const prefix106.TomDbColumn(columnName: 'note')]
       ),
       r.VariableMirrorImpl(
         r'label',
@@ -4390,7 +4391,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         99,
         99,
         const <int>[],
-        const <Object>[const prefix105.TomDbColumn(columnName: 'label')]
+        const <Object>[const prefix106.TomDbColumn(columnName: 'label')]
       ),
       r.VariableMirrorImpl(
         r'id',
@@ -4402,8 +4403,8 @@ final _data = <r.Reflection, r.ReflectorData>{
         101,
         const <int>[],
         const <Object>[
-          const prefix105.TomEntityId(),
-          const prefix105.TomDbColumn(columnName: 'id', isReadOnly: true)
+          const prefix106.TomEntityId(),
+          const prefix106.TomDbColumn(columnName: 'id', isReadOnly: true)
         ]
       ),
       r.VariableMirrorImpl(
@@ -4415,7 +4416,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         99,
         99,
         const <int>[],
-        const <Object>[const prefix105.TomDbColumn(columnName: 'label')]
+        const <Object>[const prefix106.TomDbColumn(columnName: 'label')]
       ),
       r.VariableMirrorImpl(
         r'tags',
@@ -4427,11 +4428,11 @@ final _data = <r.Reflection, r.ReflectorData>{
         112,
         const <int>[29],
         const <Object>[
-          const prefix105.TomReference(
-            targetEntity: prefix125.FixtureTag,
+          const prefix106.TomReference(
+            targetEntity: prefix126.FixtureTag,
             keyType: int,
-            repositoryType: prefix125.FixtureTagRepository,
-            joinEntity: prefix125.FixtureTagLink,
+            repositoryType: prefix126.FixtureTagRepository,
+            joinEntity: prefix126.FixtureTagLink,
             leftSideColumns: const [
               'FixtureTagLink.taggedId=FixtureTaggedRecord.id'
             ],
@@ -4449,8 +4450,8 @@ final _data = <r.Reflection, r.ReflectorData>{
         101,
         const <int>[],
         const <Object>[
-          const prefix105.TomEntityId(),
-          const prefix105.TomDbColumn(columnName: 'id', isReadOnly: true)
+          const prefix106.TomEntityId(),
+          const prefix106.TomDbColumn(columnName: 'id', isReadOnly: true)
         ]
       ),
       r.VariableMirrorImpl(
@@ -4462,7 +4463,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         99,
         99,
         const <int>[],
-        const <Object>[const prefix105.TomDbColumn(columnName: 'label')]
+        const <Object>[const prefix106.TomDbColumn(columnName: 'label')]
       ),
       r.VariableMirrorImpl(
         r'tags',
@@ -4474,11 +4475,11 @@ final _data = <r.Reflection, r.ReflectorData>{
         112,
         const <int>[29],
         const <Object>[
-          const prefix105.TomReference(
-            targetEntity: prefix125.FixtureTag,
+          const prefix106.TomReference(
+            targetEntity: prefix126.FixtureTag,
             keyType: int,
-            repositoryType: prefix125.FixtureTagRepository,
-            joinEntity: prefix125.FixtureTagLink,
+            repositoryType: prefix126.FixtureTagRepository,
+            joinEntity: prefix126.FixtureTagLink,
             leftSideColumns: const [
               'FixtureTagLink.taggedId=FixtureUntaggedRecord.id'
             ],
@@ -4496,8 +4497,8 @@ final _data = <r.Reflection, r.ReflectorData>{
         101,
         const <int>[],
         const <Object>[
-          const prefix105.TomEntityId(),
-          const prefix105.TomDbColumn(columnName: 'id', isReadOnly: true)
+          const prefix106.TomEntityId(),
+          const prefix106.TomDbColumn(columnName: 'id', isReadOnly: true)
         ]
       ),
       r.VariableMirrorImpl(
@@ -4509,7 +4510,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         99,
         99,
         const <int>[],
-        const <Object>[const prefix105.TomDbColumn(columnName: 'tenant_id')]
+        const <Object>[const prefix106.TomDbColumn(columnName: 'tenant_id')]
       ),
       r.VariableMirrorImpl(
         r'text',
@@ -4520,7 +4521,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         99,
         99,
         const <int>[],
-        const <Object>[const prefix105.TomDbColumn(columnName: 'text')]
+        const <Object>[const prefix106.TomDbColumn(columnName: 'text')]
       ),
       r.VariableMirrorImpl(
         r'id',
@@ -4532,8 +4533,8 @@ final _data = <r.Reflection, r.ReflectorData>{
         101,
         const <int>[],
         const <Object>[
-          const prefix105.TomEntityId(),
-          const prefix105.TomDbColumn(columnName: 'id', isReadOnly: true)
+          const prefix106.TomEntityId(),
+          const prefix106.TomDbColumn(columnName: 'id', isReadOnly: true)
         ]
       ),
       r.VariableMirrorImpl(
@@ -4545,7 +4546,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         99,
         99,
         const <int>[],
-        const <Object>[const prefix105.TomDbColumn(columnName: 'text')]
+        const <Object>[const prefix106.TomDbColumn(columnName: 'text')]
       ),
       r.VariableMirrorImpl(
         r'tags',
@@ -4557,11 +4558,11 @@ final _data = <r.Reflection, r.ReflectorData>{
         112,
         const <int>[29],
         const <Object>[
-          const prefix105.TomReference(
-            targetEntity: prefix125.FixtureTag,
+          const prefix106.TomReference(
+            targetEntity: prefix126.FixtureTag,
             keyType: int,
-            repositoryType: prefix125.FixtureTagRepository,
-            joinEntity: prefix125.FixtureTagLink,
+            repositoryType: prefix126.FixtureTagRepository,
+            joinEntity: prefix126.FixtureTagLink,
             leftSideColumns: const [
               'FixtureTagLink.taggedId=FixtureMixedReferenceRecord.id'
             ],
@@ -4579,8 +4580,8 @@ final _data = <r.Reflection, r.ReflectorData>{
         99,
         const <int>[],
         const <Object>[
-          const prefix105.TomEntityId(),
-          const prefix105.TomDbColumn(columnName: 'id')
+          const prefix106.TomEntityId(),
+          const prefix106.TomDbColumn(columnName: 'id')
         ]
       ),
       r.VariableMirrorImpl(
@@ -4592,7 +4593,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         99,
         99,
         const <int>[],
-        const <Object>[const prefix105.TomDbColumn(columnName: 'tenant_id')]
+        const <Object>[const prefix106.TomDbColumn(columnName: 'tenant_id')]
       ),
       r.VariableMirrorImpl(
         r'version',
@@ -4604,8 +4605,8 @@ final _data = <r.Reflection, r.ReflectorData>{
         101,
         const <int>[],
         const <Object>[
-          const prefix105.TomVersion(),
-          const prefix105.TomDbColumn(columnName: 'version')
+          const prefix106.TomVersion(),
+          const prefix106.TomDbColumn(columnName: 'version')
         ]
       ),
       r.VariableMirrorImpl(
@@ -4617,7 +4618,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         99,
         99,
         const <int>[],
-        const <Object>[const prefix105.TomDbColumn(columnName: 'text')]
+        const <Object>[const prefix106.TomDbColumn(columnName: 'text')]
       ),
       r.VariableMirrorImpl(
         r'id',
@@ -4629,8 +4630,8 @@ final _data = <r.Reflection, r.ReflectorData>{
         101,
         const <int>[],
         const <Object>[
-          const prefix105.TomEntityId(),
-          const prefix105.TomDbColumn(columnName: 'id', isReadOnly: true)
+          const prefix106.TomEntityId(),
+          const prefix106.TomDbColumn(columnName: 'id', isReadOnly: true)
         ]
       ),
       r.VariableMirrorImpl(
@@ -4642,7 +4643,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         99,
         99,
         const <int>[],
-        const <Object>[const prefix105.TomDbColumn(columnName: 'tenant_id')]
+        const <Object>[const prefix106.TomDbColumn(columnName: 'tenant_id')]
       ),
       r.VariableMirrorImpl(
         r'visitorId',
@@ -4654,8 +4655,8 @@ final _data = <r.Reflection, r.ReflectorData>{
         101,
         const <int>[],
         const <Object>[
-          const prefix109.TomDataSubject(),
-          const prefix105.TomDbColumn(columnName: 'visitor_id')
+          const prefix110.TomDataSubject(),
+          const prefix106.TomDbColumn(columnName: 'visitor_id')
         ]
       ),
       r.VariableMirrorImpl(
@@ -4667,7 +4668,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         109,
         109,
         const <int>[],
-        const <Object>[const prefix105.TomDbColumn(columnName: 'at')]
+        const <Object>[const prefix106.TomDbColumn(columnName: 'at')]
       ),
       r.VariableMirrorImpl(
         r'id',
@@ -4679,8 +4680,8 @@ final _data = <r.Reflection, r.ReflectorData>{
         101,
         const <int>[],
         const <Object>[
-          const prefix105.TomEntityId(),
-          const prefix105.TomDbColumn(columnName: 'id', isReadOnly: true)
+          const prefix106.TomEntityId(),
+          const prefix106.TomDbColumn(columnName: 'id', isReadOnly: true)
         ]
       ),
       r.VariableMirrorImpl(
@@ -4692,7 +4693,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         99,
         99,
         const <int>[],
-        const <Object>[const prefix105.TomDbColumn(columnName: 'tenant_id')]
+        const <Object>[const prefix106.TomDbColumn(columnName: 'tenant_id')]
       ),
       r.VariableMirrorImpl(
         r'attachment',
@@ -4704,8 +4705,8 @@ final _data = <r.Reflection, r.ReflectorData>{
         99,
         const <int>[],
         const <Object>[
-          const prefix105.TomFileReference(keyPrefix: 'fixture/tenant_document'),
-          const prefix105.TomDbColumn(columnName: 'attachment')
+          const prefix106.TomFileReference(keyPrefix: 'fixture/tenant_document'),
+          const prefix106.TomDbColumn(columnName: 'attachment')
         ]
       ),
       r.VariableMirrorImpl(
@@ -4718,8 +4719,8 @@ final _data = <r.Reflection, r.ReflectorData>{
         99,
         const <int>[],
         const <Object>[
-          const prefix105.TomEncrypted(),
-          const prefix105.TomDbColumn(columnName: 'secret')
+          const prefix106.TomEncrypted(),
+          const prefix106.TomDbColumn(columnName: 'secret')
         ]
       ),
       r.VariableMirrorImpl(
@@ -4732,8 +4733,8 @@ final _data = <r.Reflection, r.ReflectorData>{
         101,
         const <int>[],
         const <Object>[
-          const prefix105.TomEntityId(),
-          const prefix105.TomDbColumn(columnName: 'id', isReadOnly: true)
+          const prefix106.TomEntityId(),
+          const prefix106.TomDbColumn(columnName: 'id', isReadOnly: true)
         ]
       ),
       r.VariableMirrorImpl(
@@ -4746,8 +4747,8 @@ final _data = <r.Reflection, r.ReflectorData>{
         101,
         const <int>[],
         const <Object>[
-          const prefix105.TomVersion(),
-          const prefix105.TomDbColumn(columnName: 'version')
+          const prefix106.TomVersion(),
+          const prefix106.TomDbColumn(columnName: 'version')
         ]
       ),
       r.VariableMirrorImpl(
@@ -4759,7 +4760,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         99,
         99,
         const <int>[],
-        const <Object>[const prefix105.TomDbColumn(columnName: 'title')]
+        const <Object>[const prefix106.TomDbColumn(columnName: 'title')]
       ),
       r.VariableMirrorImpl(
         r'id',
@@ -4771,8 +4772,8 @@ final _data = <r.Reflection, r.ReflectorData>{
         99,
         const <int>[],
         const <Object>[
-          const prefix105.TomEntityId(),
-          const prefix105.TomDbColumn(columnName: 'id')
+          const prefix106.TomEntityId(),
+          const prefix106.TomDbColumn(columnName: 'id')
         ]
       ),
       r.VariableMirrorImpl(
@@ -4785,8 +4786,8 @@ final _data = <r.Reflection, r.ReflectorData>{
         101,
         const <int>[],
         const <Object>[
-          const prefix105.TomVersion(),
-          const prefix105.TomDbColumn(columnName: 'version')
+          const prefix106.TomVersion(),
+          const prefix106.TomDbColumn(columnName: 'version')
         ]
       ),
       r.VariableMirrorImpl(
@@ -4798,7 +4799,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         99,
         99,
         const <int>[],
-        const <Object>[const prefix105.TomDbColumn(columnName: 'owner_id')]
+        const <Object>[const prefix106.TomDbColumn(columnName: 'owner_id')]
       ),
       r.VariableMirrorImpl(
         r'text',
@@ -4809,7 +4810,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         99,
         99,
         const <int>[],
-        const <Object>[const prefix105.TomDbColumn(columnName: 'text')]
+        const <Object>[const prefix106.TomDbColumn(columnName: 'text')]
       ),
       r.VariableMirrorImpl(
         r'id',
@@ -4821,8 +4822,8 @@ final _data = <r.Reflection, r.ReflectorData>{
         101,
         const <int>[],
         const <Object>[
-          const prefix105.TomEntityId(),
-          const prefix105.TomDbColumn(columnName: 'id', isReadOnly: true)
+          const prefix106.TomEntityId(),
+          const prefix106.TomDbColumn(columnName: 'id', isReadOnly: true)
         ]
       ),
       r.VariableMirrorImpl(
@@ -4835,8 +4836,8 @@ final _data = <r.Reflection, r.ReflectorData>{
         101,
         const <int>[],
         const <Object>[
-          const prefix105.TomVersion(),
-          const prefix105.TomDbColumn(columnName: 'version')
+          const prefix106.TomVersion(),
+          const prefix106.TomDbColumn(columnName: 'version')
         ]
       ),
       r.VariableMirrorImpl(
@@ -4849,8 +4850,8 @@ final _data = <r.Reflection, r.ReflectorData>{
         101,
         const <int>[],
         const <Object>[
-          const prefix105.TomVersion(),
-          const prefix105.TomDbColumn(columnName: 'revision')
+          const prefix106.TomVersion(),
+          const prefix106.TomDbColumn(columnName: 'revision')
         ]
       ),
       r.VariableMirrorImpl(
@@ -4863,8 +4864,8 @@ final _data = <r.Reflection, r.ReflectorData>{
         101,
         const <int>[],
         const <Object>[
-          const prefix105.TomEntityId(),
-          const prefix105.TomDbColumn(columnName: 'id', isReadOnly: true)
+          const prefix106.TomEntityId(),
+          const prefix106.TomDbColumn(columnName: 'id', isReadOnly: true)
         ]
       ),
       r.VariableMirrorImpl(
@@ -4877,8 +4878,8 @@ final _data = <r.Reflection, r.ReflectorData>{
         99,
         const <int>[],
         const <Object>[
-          const prefix105.TomVersion(),
-          const prefix105.TomDbColumn(columnName: 'version')
+          const prefix106.TomVersion(),
+          const prefix106.TomDbColumn(columnName: 'version')
         ]
       ),
       r.VariableMirrorImpl(
@@ -4891,8 +4892,8 @@ final _data = <r.Reflection, r.ReflectorData>{
         101,
         const <int>[],
         const <Object>[
-          const prefix105.TomEntityId(),
-          const prefix105.TomDbColumn(columnName: 'id', isReadOnly: true)
+          const prefix106.TomEntityId(),
+          const prefix106.TomDbColumn(columnName: 'id', isReadOnly: true)
         ]
       ),
       r.VariableMirrorImpl(
@@ -4905,8 +4906,8 @@ final _data = <r.Reflection, r.ReflectorData>{
         101,
         const <int>[],
         const <Object>[
-          const prefix105.TomVersion(),
-          const prefix105.TomDbColumn(columnName: 'version', isReadOnly: true)
+          const prefix106.TomVersion(),
+          const prefix106.TomDbColumn(columnName: 'version', isReadOnly: true)
         ]
       ),
       r.VariableMirrorImpl(
@@ -4919,8 +4920,8 @@ final _data = <r.Reflection, r.ReflectorData>{
         101,
         const <int>[],
         const <Object>[
-          const prefix105.TomEntityId(),
-          const prefix105.TomDbColumn(columnName: 'id', isReadOnly: true)
+          const prefix106.TomEntityId(),
+          const prefix106.TomDbColumn(columnName: 'id', isReadOnly: true)
         ]
       ),
       r.VariableMirrorImpl(
@@ -4932,7 +4933,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         99,
         99,
         const <int>[],
-        const <Object>[const prefix105.TomDbColumn(columnName: 'label')]
+        const <Object>[const prefix106.TomDbColumn(columnName: 'label')]
       ),
       r.VariableMirrorImpl(
         r'secret',
@@ -4943,7 +4944,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         99,
         99,
         const <int>[],
-        const <Object>[const prefix105.TomDbColumn(columnName: 'secret')]
+        const <Object>[const prefix106.TomDbColumn(columnName: 'secret')]
       ),
       r.VariableMirrorImpl(
         r'id',
@@ -4955,8 +4956,8 @@ final _data = <r.Reflection, r.ReflectorData>{
         101,
         const <int>[],
         const <Object>[
-          const prefix105.TomEntityId(),
-          const prefix105.TomDbColumn(columnName: 'id', isReadOnly: true)
+          const prefix106.TomEntityId(),
+          const prefix106.TomDbColumn(columnName: 'id', isReadOnly: true)
         ]
       ),
       r.VariableMirrorImpl(
@@ -4968,7 +4969,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         99,
         99,
         const <int>[],
-        const <Object>[const prefix105.TomDbColumn(columnName: 'title')]
+        const <Object>[const prefix106.TomDbColumn(columnName: 'title')]
       ),
       r.VariableMirrorImpl(
         r'attachment',
@@ -4980,8 +4981,8 @@ final _data = <r.Reflection, r.ReflectorData>{
         99,
         const <int>[],
         const <Object>[
-          const prefix105.TomDbColumn(columnName: 'attachment'),
-          const prefix105.TomFileReference(keyPrefix: 'fixture/attachment')
+          const prefix106.TomDbColumn(columnName: 'attachment'),
+          const prefix106.TomFileReference(keyPrefix: 'fixture/attachment')
         ]
       ),
       r.VariableMirrorImpl(
@@ -4994,11 +4995,11 @@ final _data = <r.Reflection, r.ReflectorData>{
         99,
         const <int>[],
         const <Object>[
-          const prefix105.TomDbColumn(
+          const prefix106.TomDbColumn(
             columnName: 'secret_attachment',
             authKey: 'fixture.document.secret_attachment'
           ),
-          const prefix105.TomFileReference(
+          const prefix106.TomFileReference(
             keyPrefix: 'fixture/secret',
             cascadeDelete: false
           )
@@ -5014,8 +5015,8 @@ final _data = <r.Reflection, r.ReflectorData>{
         101,
         const <int>[],
         const <Object>[
-          const prefix105.TomEntityId(),
-          const prefix105.TomDbColumn(columnName: 'id', isReadOnly: true)
+          const prefix106.TomEntityId(),
+          const prefix106.TomDbColumn(columnName: 'id', isReadOnly: true)
         ]
       ),
       r.VariableMirrorImpl(
@@ -5027,7 +5028,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         99,
         99,
         const <int>[],
-        const <Object>[const prefix105.TomDbColumn(columnName: 'name')]
+        const <Object>[const prefix106.TomDbColumn(columnName: 'name')]
       ),
       r.VariableMirrorImpl(
         r'salary',
@@ -5040,7 +5041,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         const <int>[],
         const <Object>[
           const prefix30.TomProtectedField('fixture.protected.salary'),
-          const prefix105.TomDbColumn(columnName: 'salary')
+          const prefix106.TomDbColumn(columnName: 'salary')
         ]
       ),
       r.VariableMirrorImpl(
@@ -5053,8 +5054,8 @@ final _data = <r.Reflection, r.ReflectorData>{
         101,
         const <int>[],
         const <Object>[
-          const prefix105.TomEntityId(),
-          const prefix105.TomDbColumn(columnName: 'id', isReadOnly: true)
+          const prefix106.TomEntityId(),
+          const prefix106.TomDbColumn(columnName: 'id', isReadOnly: true)
         ]
       ),
       r.VariableMirrorImpl(
@@ -5066,7 +5067,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         99,
         99,
         const <int>[],
-        const <Object>[const prefix105.TomDbColumn(columnName: 'owner_id')]
+        const <Object>[const prefix106.TomDbColumn(columnName: 'owner_id')]
       ),
       r.VariableMirrorImpl(
         r'title',
@@ -5077,7 +5078,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         99,
         99,
         const <int>[],
-        const <Object>[const prefix105.TomDbColumn(columnName: 'title')]
+        const <Object>[const prefix106.TomDbColumn(columnName: 'title')]
       ),
       r.VariableMirrorImpl(
         r'attachment',
@@ -5089,8 +5090,8 @@ final _data = <r.Reflection, r.ReflectorData>{
         99,
         const <int>[],
         const <Object>[
-          const prefix105.TomDbColumn(columnName: 'attachment'),
-          const prefix105.TomFileReference(
+          const prefix106.TomDbColumn(columnName: 'attachment'),
+          const prefix106.TomFileReference(
             keyPrefix: 'fixture/scoped',
             exposed: true
           )
@@ -5106,8 +5107,8 @@ final _data = <r.Reflection, r.ReflectorData>{
         101,
         const <int>[],
         const <Object>[
-          const prefix105.TomEntityId(),
-          const prefix105.TomDbColumn(columnName: 'id', isReadOnly: true)
+          const prefix106.TomEntityId(),
+          const prefix106.TomDbColumn(columnName: 'id', isReadOnly: true)
         ]
       ),
       r.VariableMirrorImpl(
@@ -5119,7 +5120,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         99,
         99,
         const <int>[],
-        const <Object>[const prefix105.TomDbColumn(columnName: 'resource_key')]
+        const <Object>[const prefix106.TomDbColumn(columnName: 'resource_key')]
       ),
       r.VariableMirrorImpl(
         r'title',
@@ -5130,7 +5131,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         99,
         99,
         const <int>[],
-        const <Object>[const prefix105.TomDbColumn(columnName: 'title')]
+        const <Object>[const prefix106.TomDbColumn(columnName: 'title')]
       ),
       r.VariableMirrorImpl(
         r'id',
@@ -5142,8 +5143,8 @@ final _data = <r.Reflection, r.ReflectorData>{
         101,
         const <int>[],
         const <Object>[
-          const prefix105.TomEntityId(),
-          const prefix105.TomDbColumn(columnName: 'id', isReadOnly: true)
+          const prefix106.TomEntityId(),
+          const prefix106.TomDbColumn(columnName: 'id', isReadOnly: true)
         ]
       ),
       r.VariableMirrorImpl(
@@ -5155,7 +5156,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         99,
         99,
         const <int>[],
-        const <Object>[const prefix105.TomDbColumn(columnName: 'title')]
+        const <Object>[const prefix106.TomDbColumn(columnName: 'title')]
       ),
       r.VariableMirrorImpl(
         r'poster',
@@ -5167,8 +5168,8 @@ final _data = <r.Reflection, r.ReflectorData>{
         99,
         const <int>[],
         const <Object>[
-          const prefix105.TomDbColumn(columnName: 'poster'),
-          const prefix105.TomFileReference(
+          const prefix106.TomDbColumn(columnName: 'poster'),
+          const prefix106.TomFileReference(
             keyPrefix: 'fixture/poster',
             exposed: true
           )
@@ -5184,11 +5185,11 @@ final _data = <r.Reflection, r.ReflectorData>{
         99,
         const <int>[],
         const <Object>[
-          const prefix105.TomDbColumn(
+          const prefix106.TomDbColumn(
             columnName: 'graded_poster',
             authKey: 'fixture.file_slot.graded_poster'
           ),
-          const prefix105.TomFileReference(
+          const prefix106.TomFileReference(
             keyPrefix: 'fixture/graded',
             exposed: true
           )
@@ -5204,8 +5205,8 @@ final _data = <r.Reflection, r.ReflectorData>{
         99,
         const <int>[],
         const <Object>[
-          const prefix105.TomDbColumn(columnName: 'internal_notes'),
-          const prefix105.TomFileReference(keyPrefix: 'fixture/internal')
+          const prefix106.TomDbColumn(columnName: 'internal_notes'),
+          const prefix106.TomFileReference(keyPrefix: 'fixture/internal')
         ]
       ),
       r.VariableMirrorImpl(
@@ -5218,8 +5219,8 @@ final _data = <r.Reflection, r.ReflectorData>{
         101,
         const <int>[],
         const <Object>[
-          const prefix105.TomEntityId(),
-          const prefix105.TomDbColumn(columnName: 'id', isReadOnly: true)
+          const prefix106.TomEntityId(),
+          const prefix106.TomDbColumn(columnName: 'id', isReadOnly: true)
         ]
       ),
       r.VariableMirrorImpl(
@@ -5232,8 +5233,8 @@ final _data = <r.Reflection, r.ReflectorData>{
         99,
         const <int>[],
         const <Object>[
-          const prefix105.TomDbColumn(columnName: 'dossier'),
-          const prefix105.TomFileReference(keyPrefix: 'fixture/ambiguous/closed')
+          const prefix106.TomDbColumn(columnName: 'dossier'),
+          const prefix106.TomFileReference(keyPrefix: 'fixture/ambiguous/closed')
         ]
       ),
       r.VariableMirrorImpl(
@@ -5246,8 +5247,8 @@ final _data = <r.Reflection, r.ReflectorData>{
         99,
         const <int>[],
         const <Object>[
-          const prefix105.TomDbColumn(columnName: 'public_dossier'),
-          const prefix105.TomFileReference(
+          const prefix106.TomDbColumn(columnName: 'public_dossier'),
+          const prefix106.TomFileReference(
             keyPrefix: 'fixture/ambiguous/open',
             exposed: true
           )
@@ -5274,7 +5275,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         99,
         const <int>[],
         const <Object>[
-          const prefix105.TomFileReference(
+          const prefix106.TomFileReference(
             keyPrefix: 'fixture/unmapped',
             exposed: true
           )
@@ -5290,8 +5291,8 @@ final _data = <r.Reflection, r.ReflectorData>{
         101,
         const <int>[],
         const <Object>[
-          const prefix105.TomEntityId(),
-          const prefix105.TomDbColumn(columnName: 'id', isReadOnly: true)
+          const prefix106.TomEntityId(),
+          const prefix106.TomDbColumn(columnName: 'id', isReadOnly: true)
         ]
       ),
       r.VariableMirrorImpl(
@@ -5303,7 +5304,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         99,
         99,
         const <int>[],
-        const <Object>[const prefix105.TomDbColumn(columnName: 'title')]
+        const <Object>[const prefix106.TomDbColumn(columnName: 'title')]
       ),
       r.VariableMirrorImpl(
         r'amount',
@@ -5314,7 +5315,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         115,
         115,
         const <int>[],
-        const <Object>[const prefix105.TomDbColumn(columnName: 'amount')]
+        const <Object>[const prefix106.TomDbColumn(columnName: 'amount')]
       ),
       r.VariableMirrorImpl(
         r'done',
@@ -5325,7 +5326,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         103,
         103,
         const <int>[],
-        const <Object>[const prefix105.TomDbColumn(columnName: 'done')]
+        const <Object>[const prefix106.TomDbColumn(columnName: 'done')]
       ),
       r.VariableMirrorImpl(
         r'createdAt',
@@ -5336,7 +5337,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         109,
         109,
         const <int>[],
-        const <Object>[const prefix105.TomDbColumn(columnName: 'created_at')]
+        const <Object>[const prefix106.TomDbColumn(columnName: 'created_at')]
       ),
       r.VariableMirrorImpl(
         r'tagDay',
@@ -5347,7 +5348,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         139,
         139,
         const <int>[],
-        const <Object>[const prefix105.TomDbColumn(columnName: 'tag_day')]
+        const <Object>[const prefix106.TomDbColumn(columnName: 'tag_day')]
       ),
       r.VariableMirrorImpl(
         r'remindAt',
@@ -5358,7 +5359,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         140,
         140,
         const <int>[],
-        const <Object>[const prefix105.TomDbColumn(columnName: 'remind_at')]
+        const <Object>[const prefix106.TomDbColumn(columnName: 'remind_at')]
       ),
       r.VariableMirrorImpl(
         r'secret',
@@ -5369,7 +5370,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         99,
         99,
         const <int>[],
-        const <Object>[const prefix105.TomDbColumn(columnName: 'secret')]
+        const <Object>[const prefix106.TomDbColumn(columnName: 'secret')]
       ),
       r.VariableMirrorImpl(
         r'attachment',
@@ -5381,8 +5382,8 @@ final _data = <r.Reflection, r.ReflectorData>{
         99,
         const <int>[],
         const <Object>[
-          const prefix105.TomDbColumn(columnName: 'attachment'),
-          const prefix105.TomFileReference(keyPrefix: 'fixture/export')
+          const prefix106.TomDbColumn(columnName: 'attachment'),
+          const prefix106.TomFileReference(keyPrefix: 'fixture/export')
         ]
       ),
       r.VariableMirrorImpl(
@@ -5395,8 +5396,8 @@ final _data = <r.Reflection, r.ReflectorData>{
         101,
         const <int>[],
         const <Object>[
-          const prefix105.TomEntityId(),
-          const prefix105.TomDbColumn(columnName: 'id', isReadOnly: true)
+          const prefix106.TomEntityId(),
+          const prefix106.TomDbColumn(columnName: 'id', isReadOnly: true)
         ]
       ),
       r.VariableMirrorImpl(
@@ -5408,7 +5409,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         99,
         99,
         const <int>[],
-        const <Object>[const prefix105.TomDbColumn(columnName: 'title')]
+        const <Object>[const prefix106.TomDbColumn(columnName: 'title')]
       ),
       r.VariableMirrorImpl(
         r'amount',
@@ -5419,7 +5420,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         115,
         115,
         const <int>[],
-        const <Object>[const prefix105.TomDbColumn(columnName: 'amount')]
+        const <Object>[const prefix106.TomDbColumn(columnName: 'amount')]
       ),
       r.VariableMirrorImpl(
         r'done',
@@ -5430,7 +5431,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         103,
         103,
         const <int>[],
-        const <Object>[const prefix105.TomDbColumn(columnName: 'done')]
+        const <Object>[const prefix106.TomDbColumn(columnName: 'done')]
       ),
       r.VariableMirrorImpl(
         r'createdAt',
@@ -5441,7 +5442,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         109,
         109,
         const <int>[],
-        const <Object>[const prefix105.TomDbColumn(columnName: 'created_at')]
+        const <Object>[const prefix106.TomDbColumn(columnName: 'created_at')]
       ),
       r.VariableMirrorImpl(
         r'tagDay',
@@ -5452,7 +5453,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         139,
         139,
         const <int>[],
-        const <Object>[const prefix105.TomDbColumn(columnName: 'tag_day')]
+        const <Object>[const prefix106.TomDbColumn(columnName: 'tag_day')]
       ),
       r.VariableMirrorImpl(
         r'remindAt',
@@ -5463,7 +5464,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         140,
         140,
         const <int>[],
-        const <Object>[const prefix105.TomDbColumn(columnName: 'remind_at')]
+        const <Object>[const prefix106.TomDbColumn(columnName: 'remind_at')]
       ),
       r.VariableMirrorImpl(
         r'secret',
@@ -5474,7 +5475,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         99,
         99,
         const <int>[],
-        const <Object>[const prefix105.TomDbColumn(columnName: 'secret')]
+        const <Object>[const prefix106.TomDbColumn(columnName: 'secret')]
       ),
       r.VariableMirrorImpl(
         r'attachment',
@@ -5486,8 +5487,8 @@ final _data = <r.Reflection, r.ReflectorData>{
         99,
         const <int>[],
         const <Object>[
-          const prefix105.TomDbColumn(columnName: 'attachment'),
-          const prefix105.TomFileReference(keyPrefix: 'fixture/export')
+          const prefix106.TomDbColumn(columnName: 'attachment'),
+          const prefix106.TomFileReference(keyPrefix: 'fixture/export')
         ]
       ),
       r.VariableMirrorImpl(
@@ -5499,7 +5500,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         99,
         99,
         const <int>[],
-        const <Object>[const prefix105.TomDbColumn(columnName: 'owner')]
+        const <Object>[const prefix106.TomDbColumn(columnName: 'owner')]
       ),
       r.VariableMirrorImpl(
         r'id',
@@ -5511,8 +5512,8 @@ final _data = <r.Reflection, r.ReflectorData>{
         101,
         const <int>[],
         const <Object>[
-          const prefix105.TomEntityId(),
-          const prefix105.TomDbColumn(columnName: 'id', isReadOnly: true)
+          const prefix106.TomEntityId(),
+          const prefix106.TomDbColumn(columnName: 'id', isReadOnly: true)
         ]
       ),
       r.VariableMirrorImpl(
@@ -5524,7 +5525,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         99,
         99,
         const <int>[],
-        const <Object>[const prefix105.TomDbColumn(columnName: 'label')]
+        const <Object>[const prefix106.TomDbColumn(columnName: 'label')]
       ),
       r.VariableMirrorImpl(
         r'legacyRank',
@@ -5536,9 +5537,9 @@ final _data = <r.Reflection, r.ReflectorData>{
         99,
         const <int>[],
         const <Object>[
-          const prefix105.TomDbColumn(
+          const prefix106.TomDbColumn(
             columnName: 'legacy_rank',
-            columnType: prefix78.TomDbInt
+            columnType: prefix79.TomDbInt
           )
         ]
       ),
@@ -5552,7 +5553,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         101,
         const <int>[],
         const <Object>[
-          const prefix105.TomDbColumn(
+          const prefix106.TomDbColumn(
             columnName: 'legacy_flag',
             columnType: bool
           )
@@ -5568,7 +5569,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         99,
         const <int>[],
         const <Object>[
-          const prefix105.TomDbColumn(columnName: 'span', columnType: Duration)
+          const prefix106.TomDbColumn(columnName: 'span', columnType: Duration)
         ]
       ),
       r.VariableMirrorImpl(
@@ -5592,8 +5593,8 @@ final _data = <r.Reflection, r.ReflectorData>{
         101,
         const <int>[],
         const <Object>[
-          const prefix105.TomEntityId(),
-          const prefix105.TomDbColumn(columnName: 'id', isReadOnly: true)
+          const prefix106.TomEntityId(),
+          const prefix106.TomDbColumn(columnName: 'id', isReadOnly: true)
         ]
       ),
       r.VariableMirrorImpl(
@@ -5605,7 +5606,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         99,
         99,
         const <int>[],
-        const <Object>[const prefix105.TomDbColumn(columnName: 'label')]
+        const <Object>[const prefix106.TomDbColumn(columnName: 'label')]
       ),
       r.VariableMirrorImpl(
         r'amount',
@@ -5616,7 +5617,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         115,
         115,
         const <int>[],
-        const <Object>[const prefix105.TomDbColumn(columnName: 'amount')]
+        const <Object>[const prefix106.TomDbColumn(columnName: 'amount')]
       ),
       r.VariableMirrorImpl(
         r'quantity',
@@ -5627,7 +5628,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         101,
         101,
         const <int>[],
-        const <Object>[const prefix105.TomDbColumn(columnName: 'quantity')]
+        const <Object>[const prefix106.TomDbColumn(columnName: 'quantity')]
       ),
       r.VariableMirrorImpl(
         r'total',
@@ -5738,8 +5739,8 @@ final _data = <r.Reflection, r.ReflectorData>{
         145,
         const <int>[],
         const <Object>[
-          const prefix105.TomEntityId(),
-          const prefix105.TomDbColumn(columnName: 'id', isReadOnly: true)
+          const prefix106.TomEntityId(),
+          const prefix106.TomDbColumn(columnName: 'id', isReadOnly: true)
         ]
       ),
       r.VariableMirrorImpl(
@@ -5751,7 +5752,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         143,
         143,
         const <int>[],
-        const <Object>[const prefix105.TomDbColumn(columnName: 'name')]
+        const <Object>[const prefix106.TomDbColumn(columnName: 'name')]
       ),
       r.VariableMirrorImpl(
         r'ratio',
@@ -5762,7 +5763,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         144,
         144,
         const <int>[],
-        const <Object>[const prefix105.TomDbColumn(columnName: 'ratio')]
+        const <Object>[const prefix106.TomDbColumn(columnName: 'ratio')]
       ),
       r.VariableMirrorImpl(
         r'quantity',
@@ -5773,7 +5774,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         145,
         145,
         const <int>[],
-        const <Object>[const prefix105.TomDbColumn(columnName: 'quantity')]
+        const <Object>[const prefix106.TomDbColumn(columnName: 'quantity')]
       ),
       r.VariableMirrorImpl(
         r'active',
@@ -5784,7 +5785,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         146,
         146,
         const <int>[],
-        const <Object>[const prefix105.TomDbColumn(columnName: 'active')]
+        const <Object>[const prefix106.TomDbColumn(columnName: 'active')]
       ),
       r.VariableMirrorImpl(
         r'occurredAt',
@@ -5795,7 +5796,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         147,
         147,
         const <int>[],
-        const <Object>[const prefix105.TomDbColumn(columnName: 'occurred_at')]
+        const <Object>[const prefix106.TomDbColumn(columnName: 'occurred_at')]
       ),
       r.VariableMirrorImpl(
         r'id',
@@ -5807,8 +5808,8 @@ final _data = <r.Reflection, r.ReflectorData>{
         101,
         const <int>[],
         const <Object>[
-          const prefix105.TomEntityId(),
-          const prefix105.TomDbColumn(columnName: 'id', isReadOnly: true)
+          const prefix106.TomEntityId(),
+          const prefix106.TomDbColumn(columnName: 'id', isReadOnly: true)
         ]
       ),
       r.VariableMirrorImpl(
@@ -5820,7 +5821,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         99,
         99,
         const <int>[],
-        const <Object>[const prefix105.TomDbColumn(columnName: 'name')]
+        const <Object>[const prefix106.TomDbColumn(columnName: 'name')]
       ),
       r.VariableMirrorImpl(
         r'ratio',
@@ -5831,7 +5832,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         115,
         115,
         const <int>[],
-        const <Object>[const prefix105.TomDbColumn(columnName: 'ratio')]
+        const <Object>[const prefix106.TomDbColumn(columnName: 'ratio')]
       ),
       r.VariableMirrorImpl(
         r'quantity',
@@ -5842,7 +5843,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         101,
         101,
         const <int>[],
-        const <Object>[const prefix105.TomDbColumn(columnName: 'quantity')]
+        const <Object>[const prefix106.TomDbColumn(columnName: 'quantity')]
       ),
       r.VariableMirrorImpl(
         r'active',
@@ -5853,7 +5854,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         103,
         103,
         const <int>[],
-        const <Object>[const prefix105.TomDbColumn(columnName: 'active')]
+        const <Object>[const prefix106.TomDbColumn(columnName: 'active')]
       ),
       r.VariableMirrorImpl(
         r'occurredAt',
@@ -5864,7 +5865,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         109,
         109,
         const <int>[],
-        const <Object>[const prefix105.TomDbColumn(columnName: 'occurred_at')]
+        const <Object>[const prefix106.TomDbColumn(columnName: 'occurred_at')]
       ),
       r.VariableMirrorImpl(
         r'name',
@@ -5875,7 +5876,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         99,
         99,
         const <int>[],
-        const <Object>[const prefix105.TomDbColumn(columnName: 'name')]
+        const <Object>[const prefix106.TomDbColumn(columnName: 'name')]
       ),
       r.VariableMirrorImpl(
         r'quantity',
@@ -5886,7 +5887,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         101,
         101,
         const <int>[],
-        const <Object>[const prefix105.TomDbColumn(columnName: 'quantity')]
+        const <Object>[const prefix106.TomDbColumn(columnName: 'quantity')]
       ),
       r.VariableMirrorImpl(
         r'theme',
@@ -5942,8 +5943,8 @@ final _data = <r.Reflection, r.ReflectorData>{
         101,
         const <int>[],
         const <Object>[
-          const prefix105.TomEntityId(),
-          const prefix105.TomDbColumn(columnName: 'id', isReadOnly: true)
+          const prefix106.TomEntityId(),
+          const prefix106.TomDbColumn(columnName: 'id', isReadOnly: true)
         ]
       ),
       r.VariableMirrorImpl(
@@ -5955,7 +5956,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         99,
         99,
         const <int>[],
-        const <Object>[const prefix105.TomDbColumn(columnName: 'label')]
+        const <Object>[const prefix106.TomDbColumn(columnName: 'label')]
       ),
       r.VariableMirrorImpl(
         r'dueOn',
@@ -5966,7 +5967,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         139,
         139,
         const <int>[],
-        const <Object>[const prefix105.TomDbColumn(columnName: 'due_on')]
+        const <Object>[const prefix106.TomDbColumn(columnName: 'due_on')]
       ),
       r.VariableMirrorImpl(
         r'remindAt',
@@ -5977,7 +5978,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         140,
         140,
         const <int>[],
-        const <Object>[const prefix105.TomDbColumn(columnName: 'remind_at')]
+        const <Object>[const prefix106.TomDbColumn(columnName: 'remind_at')]
       ),
       r.VariableMirrorImpl(
         r'occurredAt',
@@ -5988,7 +5989,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         109,
         109,
         const <int>[],
-        const <Object>[const prefix105.TomDbColumn(columnName: 'occurred_at')]
+        const <Object>[const prefix106.TomDbColumn(columnName: 'occurred_at')]
       ),
       r.VariableMirrorImpl(
         r'label',
@@ -6021,7 +6022,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         99,
         99,
         const <int>[],
-        const <Object>[const prefix105.TomDbColumn(columnName: 'name')]
+        const <Object>[const prefix106.TomDbColumn(columnName: 'name')]
       ),
       r.VariableMirrorImpl(
         r'id',
@@ -6033,8 +6034,8 @@ final _data = <r.Reflection, r.ReflectorData>{
         101,
         const <int>[],
         const <Object>[
-          const prefix105.TomEntityId(),
-          const prefix105.TomDbColumn(columnName: 'id', isReadOnly: true)
+          const prefix106.TomEntityId(),
+          const prefix106.TomDbColumn(columnName: 'id', isReadOnly: true)
         ]
       ),
       r.VariableMirrorImpl(
@@ -6047,8 +6048,8 @@ final _data = <r.Reflection, r.ReflectorData>{
         99,
         const <int>[],
         const <Object>[
-          const prefix105.TomEncrypted(),
-          const prefix105.TomDbColumn(columnName: 'name')
+          const prefix106.TomEncrypted(),
+          const prefix106.TomDbColumn(columnName: 'name')
         ]
       ),
       r.VariableMirrorImpl(
@@ -6061,8 +6062,8 @@ final _data = <r.Reflection, r.ReflectorData>{
         99,
         const <int>[],
         const <Object>[
-          const prefix105.TomEncrypted(),
-          const prefix105.TomDbColumn(columnName: 'email')
+          const prefix106.TomEncrypted(),
+          const prefix106.TomDbColumn(columnName: 'email')
         ]
       ),
       r.VariableMirrorImpl(
@@ -6075,8 +6076,8 @@ final _data = <r.Reflection, r.ReflectorData>{
         99,
         const <int>[],
         const <Object>[
-          const prefix105.TomBlindIndex('email'),
-          const prefix105.TomDbColumn(columnName: 'email_bidx')
+          const prefix106.TomBlindIndex('email'),
+          const prefix106.TomDbColumn(columnName: 'email_bidx')
         ]
       ),
       r.VariableMirrorImpl(
@@ -6088,7 +6089,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         99,
         99,
         const <int>[],
-        const <Object>[const prefix105.TomDbColumn(columnName: 'ward')]
+        const <Object>[const prefix106.TomDbColumn(columnName: 'ward')]
       ),
       r.VariableMirrorImpl(
         r'id',
@@ -6100,8 +6101,8 @@ final _data = <r.Reflection, r.ReflectorData>{
         101,
         const <int>[],
         const <Object>[
-          const prefix105.TomEntityId(),
-          const prefix105.TomDbColumn(columnName: 'id', isReadOnly: true)
+          const prefix106.TomEntityId(),
+          const prefix106.TomDbColumn(columnName: 'id', isReadOnly: true)
         ]
       ),
       r.VariableMirrorImpl(
@@ -6114,8 +6115,8 @@ final _data = <r.Reflection, r.ReflectorData>{
         101,
         const <int>[],
         const <Object>[
-          const prefix105.TomEncrypted(),
-          const prefix105.TomDbColumn(columnName: 'amount')
+          const prefix106.TomEncrypted(),
+          const prefix106.TomDbColumn(columnName: 'amount')
         ]
       ),
       r.VariableMirrorImpl(
@@ -6128,9 +6129,9 @@ final _data = <r.Reflection, r.ReflectorData>{
         99,
         const <int>[],
         const <Object>[
-          const prefix105.TomEntityId(),
-          const prefix105.TomEncrypted(),
-          const prefix105.TomDbColumn(columnName: 'code')
+          const prefix106.TomEntityId(),
+          const prefix106.TomEncrypted(),
+          const prefix106.TomDbColumn(columnName: 'code')
         ]
       ),
       r.VariableMirrorImpl(
@@ -6143,8 +6144,8 @@ final _data = <r.Reflection, r.ReflectorData>{
         101,
         const <int>[],
         const <Object>[
-          const prefix105.TomEntityId(),
-          const prefix105.TomDbColumn(columnName: 'id', isReadOnly: true)
+          const prefix106.TomEntityId(),
+          const prefix106.TomDbColumn(columnName: 'id', isReadOnly: true)
         ]
       ),
       r.VariableMirrorImpl(
@@ -6156,7 +6157,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         99,
         99,
         const <int>[],
-        const <Object>[const prefix105.TomDbColumn(columnName: 'email')]
+        const <Object>[const prefix106.TomDbColumn(columnName: 'email')]
       ),
       r.VariableMirrorImpl(
         r'emailIndex',
@@ -6168,8 +6169,8 @@ final _data = <r.Reflection, r.ReflectorData>{
         99,
         const <int>[],
         const <Object>[
-          const prefix105.TomBlindIndex('email'),
-          const prefix105.TomDbColumn(columnName: 'email_bidx')
+          const prefix106.TomBlindIndex('email'),
+          const prefix106.TomDbColumn(columnName: 'email_bidx')
         ]
       ),
       r.VariableMirrorImpl(
@@ -6182,8 +6183,8 @@ final _data = <r.Reflection, r.ReflectorData>{
         101,
         const <int>[],
         const <Object>[
-          const prefix105.TomEntityId(),
-          const prefix105.TomDbColumn(columnName: 'id', isReadOnly: true)
+          const prefix106.TomEntityId(),
+          const prefix106.TomDbColumn(columnName: 'id', isReadOnly: true)
         ]
       ),
       r.VariableMirrorImpl(
@@ -6196,9 +6197,9 @@ final _data = <r.Reflection, r.ReflectorData>{
         99,
         const <int>[],
         const <Object>[
-          const prefix105.TomEncrypted(),
-          const prefix105.TomBlindIndex('email'),
-          const prefix105.TomDbColumn(columnName: 'email')
+          const prefix106.TomEncrypted(),
+          const prefix106.TomBlindIndex('email'),
+          const prefix106.TomDbColumn(columnName: 'email')
         ]
       ),
       r.VariableMirrorImpl(
@@ -6211,8 +6212,8 @@ final _data = <r.Reflection, r.ReflectorData>{
         101,
         const <int>[],
         const <Object>[
-          const prefix105.TomEntityId(),
-          const prefix105.TomDbColumn(columnName: 'id', isReadOnly: true)
+          const prefix106.TomEntityId(),
+          const prefix106.TomDbColumn(columnName: 'id', isReadOnly: true)
         ]
       ),
       r.VariableMirrorImpl(
@@ -6225,8 +6226,8 @@ final _data = <r.Reflection, r.ReflectorData>{
         101,
         const <int>[],
         const <Object>[
-          const prefix109.TomDataSubject(),
-          const prefix105.TomDbColumn(columnName: 'user_id')
+          const prefix110.TomDataSubject(),
+          const prefix106.TomDbColumn(columnName: 'user_id')
         ]
       ),
       r.VariableMirrorImpl(
@@ -6239,8 +6240,8 @@ final _data = <r.Reflection, r.ReflectorData>{
         99,
         const <int>[],
         const <Object>[
-          const prefix109.TomPersonal(),
-          const prefix105.TomDbColumn(columnName: 'email')
+          const prefix110.TomPersonal(),
+          const prefix106.TomDbColumn(columnName: 'email')
         ]
       ),
       r.VariableMirrorImpl(
@@ -6253,8 +6254,8 @@ final _data = <r.Reflection, r.ReflectorData>{
         101,
         const <int>[],
         const <Object>[
-          const prefix105.TomEntityId(),
-          const prefix105.TomDbColumn(columnName: 'id', isReadOnly: true)
+          const prefix106.TomEntityId(),
+          const prefix106.TomDbColumn(columnName: 'id', isReadOnly: true)
         ]
       ),
       r.VariableMirrorImpl(
@@ -6267,10 +6268,10 @@ final _data = <r.Reflection, r.ReflectorData>{
         101,
         const <int>[],
         const <Object>[
-          const prefix109.TomDataSubject(
-            onErasure: prefix109.TomErasure.anonymize
+          const prefix110.TomDataSubject(
+            onErasure: prefix110.TomErasure.anonymize
           ),
-          const prefix105.TomDbColumn(columnName: 'author_id')
+          const prefix106.TomDbColumn(columnName: 'author_id')
         ]
       ),
       r.VariableMirrorImpl(
@@ -6283,8 +6284,8 @@ final _data = <r.Reflection, r.ReflectorData>{
         101,
         const <int>[],
         const <Object>[
-          const prefix109.TomDataSubject(onErasure: prefix109.TomErasure.unlink),
-          const prefix105.TomDbColumn(columnName: 'editor_id')
+          const prefix110.TomDataSubject(onErasure: prefix110.TomErasure.unlink),
+          const prefix106.TomDbColumn(columnName: 'editor_id')
         ]
       ),
       r.VariableMirrorImpl(
@@ -6297,11 +6298,11 @@ final _data = <r.Reflection, r.ReflectorData>{
         99,
         const <int>[],
         const <Object>[
-          const prefix109.TomPersonal(
+          const prefix110.TomPersonal(
             subject: 'authorId',
             replacement: '[removed]'
           ),
-          const prefix105.TomDbColumn(columnName: 'body')
+          const prefix106.TomDbColumn(columnName: 'body')
         ]
       ),
       r.VariableMirrorImpl(
@@ -6313,7 +6314,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         99,
         99,
         const <int>[],
-        const <Object>[const prefix105.TomDbColumn(columnName: 'title')]
+        const <Object>[const prefix106.TomDbColumn(columnName: 'title')]
       ),
       r.VariableMirrorImpl(
         r'createdAt',
@@ -6324,7 +6325,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         109,
         109,
         const <int>[],
-        const <Object>[const prefix105.TomDbColumn(columnName: 'created_at')]
+        const <Object>[const prefix106.TomDbColumn(columnName: 'created_at')]
       ),
       r.VariableMirrorImpl(
         r'id',
@@ -6336,8 +6337,8 @@ final _data = <r.Reflection, r.ReflectorData>{
         101,
         const <int>[],
         const <Object>[
-          const prefix105.TomEntityId(),
-          const prefix105.TomDbColumn(columnName: 'id', isReadOnly: true)
+          const prefix106.TomEntityId(),
+          const prefix106.TomDbColumn(columnName: 'id', isReadOnly: true)
         ]
       ),
       r.VariableMirrorImpl(
@@ -6350,8 +6351,8 @@ final _data = <r.Reflection, r.ReflectorData>{
         101,
         const <int>[],
         const <Object>[
-          const prefix109.TomDataSubject(),
-          const prefix105.TomDbColumn(columnName: 'visitor_id')
+          const prefix110.TomDataSubject(),
+          const prefix106.TomDbColumn(columnName: 'visitor_id')
         ]
       ),
       r.VariableMirrorImpl(
@@ -6363,7 +6364,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         109,
         109,
         const <int>[],
-        const <Object>[const prefix105.TomDbColumn(columnName: 'at')]
+        const <Object>[const prefix106.TomDbColumn(columnName: 'at')]
       ),
       r.VariableMirrorImpl(
         r'id',
@@ -6375,8 +6376,8 @@ final _data = <r.Reflection, r.ReflectorData>{
         101,
         const <int>[],
         const <Object>[
-          const prefix105.TomEntityId(),
-          const prefix105.TomDbColumn(columnName: 'id', isReadOnly: true)
+          const prefix106.TomEntityId(),
+          const prefix106.TomDbColumn(columnName: 'id', isReadOnly: true)
         ]
       ),
       r.VariableMirrorImpl(
@@ -6389,8 +6390,8 @@ final _data = <r.Reflection, r.ReflectorData>{
         101,
         const <int>[],
         const <Object>[
-          const prefix109.TomDataSubject(),
-          const prefix105.TomDbColumn(columnName: 'a_id')
+          const prefix110.TomDataSubject(),
+          const prefix106.TomDbColumn(columnName: 'a_id')
         ]
       ),
       r.VariableMirrorImpl(
@@ -6403,8 +6404,8 @@ final _data = <r.Reflection, r.ReflectorData>{
         101,
         const <int>[],
         const <Object>[
-          const prefix109.TomDataSubject(),
-          const prefix105.TomDbColumn(columnName: 'b_id')
+          const prefix110.TomDataSubject(),
+          const prefix106.TomDbColumn(columnName: 'b_id')
         ]
       ),
       r.VariableMirrorImpl(
@@ -6417,8 +6418,8 @@ final _data = <r.Reflection, r.ReflectorData>{
         99,
         const <int>[],
         const <Object>[
-          const prefix109.TomPersonal(),
-          const prefix105.TomDbColumn(columnName: 'note')
+          const prefix110.TomPersonal(),
+          const prefix106.TomDbColumn(columnName: 'note')
         ]
       ),
       r.VariableMirrorImpl(
@@ -6431,8 +6432,8 @@ final _data = <r.Reflection, r.ReflectorData>{
         101,
         const <int>[],
         const <Object>[
-          const prefix105.TomEntityId(),
-          const prefix105.TomDbColumn(columnName: 'id', isReadOnly: true)
+          const prefix106.TomEntityId(),
+          const prefix106.TomDbColumn(columnName: 'id', isReadOnly: true)
         ]
       ),
       r.VariableMirrorImpl(
@@ -6445,8 +6446,8 @@ final _data = <r.Reflection, r.ReflectorData>{
         109,
         const <int>[],
         const <Object>[
-          const prefix109.TomDataSubject(),
-          const prefix105.TomDbColumn(columnName: 'born')
+          const prefix110.TomDataSubject(),
+          const prefix106.TomDbColumn(columnName: 'born')
         ]
       ),
       r.VariableMirrorImpl(
@@ -6459,8 +6460,8 @@ final _data = <r.Reflection, r.ReflectorData>{
         101,
         const <int>[],
         const <Object>[
-          const prefix105.TomEntityId(),
-          const prefix105.TomDbColumn(columnName: 'id', isReadOnly: true)
+          const prefix106.TomEntityId(),
+          const prefix106.TomDbColumn(columnName: 'id', isReadOnly: true)
         ]
       ),
       r.VariableMirrorImpl(
@@ -6472,7 +6473,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         99,
         99,
         const <int>[],
-        const <Object>[const prefix105.TomDbColumn(columnName: 'label')]
+        const <Object>[const prefix106.TomDbColumn(columnName: 'label')]
       ),
       r.VariableMirrorImpl(
         r'id',
@@ -6484,8 +6485,8 @@ final _data = <r.Reflection, r.ReflectorData>{
         101,
         const <int>[],
         const <Object>[
-          const prefix105.TomEntityId(),
-          const prefix105.TomDbColumn(columnName: 'id', isReadOnly: true)
+          const prefix106.TomEntityId(),
+          const prefix106.TomDbColumn(columnName: 'id', isReadOnly: true)
         ]
       ),
       r.VariableMirrorImpl(
@@ -6497,7 +6498,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         99,
         99,
         const <int>[],
-        const <Object>[const prefix105.TomDbColumn(columnName: 'text')]
+        const <Object>[const prefix106.TomDbColumn(columnName: 'text')]
       ),
       r.VariableMirrorImpl(
         r'id',
@@ -6509,8 +6510,8 @@ final _data = <r.Reflection, r.ReflectorData>{
         101,
         const <int>[],
         const <Object>[
-          const prefix105.TomEntityId(),
-          const prefix105.TomDbColumn(columnName: 'id', isReadOnly: true)
+          const prefix106.TomEntityId(),
+          const prefix106.TomDbColumn(columnName: 'id', isReadOnly: true)
         ]
       ),
       r.VariableMirrorImpl(
@@ -6522,7 +6523,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         99,
         99,
         const <int>[],
-        const <Object>[const prefix105.TomDbColumn(columnName: 'text')]
+        const <Object>[const prefix106.TomDbColumn(columnName: 'text')]
       ),
       r.VariableMirrorImpl(
         r'id',
@@ -6534,8 +6535,8 @@ final _data = <r.Reflection, r.ReflectorData>{
         101,
         const <int>[],
         const <Object>[
-          const prefix105.TomEntityId(),
-          const prefix105.TomDbColumn(columnName: 'id', isReadOnly: true)
+          const prefix106.TomEntityId(),
+          const prefix106.TomDbColumn(columnName: 'id', isReadOnly: true)
         ]
       ),
       r.VariableMirrorImpl(
@@ -6548,8 +6549,8 @@ final _data = <r.Reflection, r.ReflectorData>{
         101,
         const <int>[],
         const <Object>[
-          const prefix105.TomVersion(),
-          const prefix105.TomDbColumn(columnName: 'version')
+          const prefix106.TomVersion(),
+          const prefix106.TomDbColumn(columnName: 'version')
         ]
       ),
       r.VariableMirrorImpl(
@@ -6561,7 +6562,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         99,
         99,
         const <int>[],
-        const <Object>[const prefix105.TomDbColumn(columnName: 'text')]
+        const <Object>[const prefix106.TomDbColumn(columnName: 'text')]
       ),
       r.VariableMirrorImpl(
         r'deletedAt',
@@ -6572,7 +6573,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         109,
         109,
         const <int>[],
-        const <Object>[const prefix105.TomDbColumn(columnName: 'deleted_at')]
+        const <Object>[const prefix106.TomDbColumn(columnName: 'deleted_at')]
       ),
       r.VariableMirrorImpl(
         r'id',
@@ -6584,8 +6585,8 @@ final _data = <r.Reflection, r.ReflectorData>{
         101,
         const <int>[],
         const <Object>[
-          const prefix105.TomEntityId(),
-          const prefix105.TomDbColumn(columnName: 'id', isReadOnly: true)
+          const prefix106.TomEntityId(),
+          const prefix106.TomDbColumn(columnName: 'id', isReadOnly: true)
         ]
       ),
       r.VariableMirrorImpl(
@@ -6597,7 +6598,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         99,
         99,
         const <int>[],
-        const <Object>[const prefix105.TomDbColumn(columnName: 'text')]
+        const <Object>[const prefix106.TomDbColumn(columnName: 'text')]
       ),
       r.VariableMirrorImpl(
         r'stamp',
@@ -6608,7 +6609,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         99,
         99,
         const <int>[],
-        const <Object>[const prefix105.TomDbColumn(columnName: 'stamp')]
+        const <Object>[const prefix106.TomDbColumn(columnName: 'stamp')]
       ),
       r.VariableMirrorImpl(
         r'id',
@@ -6620,8 +6621,8 @@ final _data = <r.Reflection, r.ReflectorData>{
         101,
         const <int>[],
         const <Object>[
-          const prefix105.TomEntityId(),
-          const prefix105.TomDbColumn(columnName: 'id', isReadOnly: true)
+          const prefix106.TomEntityId(),
+          const prefix106.TomDbColumn(columnName: 'id', isReadOnly: true)
         ]
       ),
       r.VariableMirrorImpl(
@@ -6633,7 +6634,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         99,
         99,
         const <int>[],
-        const <Object>[const prefix105.TomDbColumn(columnName: 'text')]
+        const <Object>[const prefix106.TomDbColumn(columnName: 'text')]
       ),
       r.VariableMirrorImpl(
         r'id',
@@ -6645,8 +6646,8 @@ final _data = <r.Reflection, r.ReflectorData>{
         101,
         const <int>[],
         const <Object>[
-          const prefix105.TomEntityId(),
-          const prefix105.TomDbColumn(columnName: 'id', isReadOnly: true)
+          const prefix106.TomEntityId(),
+          const prefix106.TomDbColumn(columnName: 'id', isReadOnly: true)
         ]
       ),
       r.VariableMirrorImpl(
@@ -6659,11 +6660,11 @@ final _data = <r.Reflection, r.ReflectorData>{
         112,
         const <int>[29],
         const <Object>[
-          const prefix105.TomReference(
-            targetEntity: prefix125.FixtureTag,
+          const prefix106.TomReference(
+            targetEntity: prefix126.FixtureTag,
             keyType: int,
-            repositoryType: prefix125.FixtureTagRepository,
-            joinEntity: prefix125.FixtureTagLink,
+            repositoryType: prefix126.FixtureTagRepository,
+            joinEntity: prefix126.FixtureTagLink,
             leftSideColumns: const [
               'FixtureTagLink.taggedId=FixtureContextTaggedRecord.id'
             ],
@@ -6682,8 +6683,8 @@ final _data = <r.Reflection, r.ReflectorData>{
         101,
         const <int>[],
         const <Object>[
-          const prefix105.TomEntityId(),
-          const prefix105.TomDbColumn(columnName: 'id', isReadOnly: true)
+          const prefix106.TomEntityId(),
+          const prefix106.TomDbColumn(columnName: 'id', isReadOnly: true)
         ]
       ),
       r.VariableMirrorImpl(
@@ -6696,11 +6697,11 @@ final _data = <r.Reflection, r.ReflectorData>{
         112,
         const <int>[29],
         const <Object>[
-          const prefix105.TomReference(
-            targetEntity: prefix125.FixtureTag,
+          const prefix106.TomReference(
+            targetEntity: prefix126.FixtureTag,
             keyType: int,
-            repositoryType: prefix125.FixtureTagRepository,
-            joinEntity: prefix125.FixtureTagLink,
+            repositoryType: prefix126.FixtureTagRepository,
+            joinEntity: prefix126.FixtureTagLink,
             leftSideColumns: const [
               'FixtureTagLink.taggedId=FixtureRelatedTag.id'
             ],
@@ -7930,7 +7931,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         const prefix29.TomReflector(),
         const <Object>[
           const prefix30.TomPublicAccess(),
-          const prefix84.TomEndpoint(
+          const prefix85.TomEndpoint(
             methods: const [prefix11.TomHttpMethod.get],
             uri: '/fixture/health',
             produces: prefix25.TomMimeType.json,
@@ -7950,7 +7951,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         const prefix29.TomReflector(),
         const <Object>[
           const prefix30.TomPublicAccess(),
-          const prefix84.TomEndpoint(
+          const prefix85.TomEndpoint(
             methods: const [
               prefix11.TomHttpMethod.get, prefix11.TomHttpMethod.post
             ],
@@ -7971,7 +7972,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         const <int>[],
         const prefix29.TomReflector(),
         const <Object>[
-          const prefix84.TomEndpoint(
+          const prefix85.TomEndpoint(
             methods: const [prefix11.TomHttpMethod.get],
             uri: '/fixture/unguarded',
             produces: prefix25.TomMimeType.json,
@@ -7991,7 +7992,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         const prefix29.TomReflector(),
         const <Object>[
           const prefix30.TomPublicAccess(),
-          const prefix84.TomEndpoint(
+          const prefix85.TomEndpoint(
             methods: const [prefix11.TomHttpMethod.get],
             uri: '/fixture/default_logging',
             produces: prefix25.TomMimeType.json
@@ -8010,7 +8011,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         const prefix29.TomReflector(),
         const <Object>[
           const prefix30.TomPublicAccess(),
-          const prefix84.TomEndpoint(
+          const prefix85.TomEndpoint(
             methods: const [prefix11.TomHttpMethod.get],
             uri: '/fixture/default_logging_response',
             produces: prefix25.TomMimeType.json
@@ -8029,7 +8030,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         const prefix29.TomReflector(),
         const <Object>[
           const prefix30.TomPublicAccess(),
-          const prefix84.TomEndpoint(
+          const prefix85.TomEndpoint(
             methods: const [prefix11.TomHttpMethod.get],
             uri: '/fixture/default_logging_error',
             produces: prefix25.TomMimeType.json
@@ -8049,7 +8050,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         const <Object>[
           const prefix35.TomAudited(),
           const prefix30.TomPublicAccess(),
-          const prefix84.TomEndpoint(
+          const prefix85.TomEndpoint(
             methods: const [prefix11.TomHttpMethod.get],
             uri: '/fixture/audited',
             produces: prefix25.TomMimeType.json,
@@ -8070,7 +8071,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         const <Object>[
           const prefix35.TomAudited(enabled: false),
           const prefix30.TomPublicAccess(),
-          const prefix84.TomEndpoint(
+          const prefix85.TomEndpoint(
             methods: const [prefix11.TomHttpMethod.get],
             uri: '/fixture/audit_disabled',
             produces: prefix25.TomMimeType.json,
@@ -8089,8 +8090,8 @@ final _data = <r.Reflection, r.ReflectorData>{
         const <int>[],
         const prefix29.TomReflector(),
         const <Object>[
-          const prefix87.TomIdempotent(),
-          const prefix84.TomEndpoint(
+          const prefix88.TomIdempotent(),
+          const prefix85.TomEndpoint(
             methods: const [prefix11.TomHttpMethod.post],
             uri: '/fixture/orders',
             produces: prefix25.TomMimeType.json,
@@ -8110,7 +8111,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         const prefix29.TomReflector(),
         const <Object>[
           const prefix30.TomPublicAccess(),
-          const prefix84.TomEndpoint(
+          const prefix85.TomEndpoint(
             methods: const [prefix11.TomHttpMethod.post],
             uri: '/fixture/upload',
             consumes: prefix25.TomMimeType.multipartFormData,
@@ -8131,7 +8132,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         const prefix29.TomReflector(),
         const <Object>[
           const prefix30.TomPublicAccess(),
-          const prefix84.TomEndpoint(
+          const prefix85.TomEndpoint(
             methods: const [prefix11.TomHttpMethod.post],
             uri: '/fixture/upload_declared',
             consumes: prefix25.TomMimeType.multipartFormData,
@@ -8153,7 +8154,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         const prefix29.TomReflector(),
         const <Object>[
           const prefix30.TomPublicAccess(),
-          const prefix84.TomEndpoint(
+          const prefix85.TomEndpoint(
             methods: const [prefix11.TomHttpMethod.post],
             uri: '/fixture/parse',
             consumes: prefix25.TomMimeType.json,
@@ -8174,7 +8175,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         const prefix29.TomReflector(),
         const <Object>[
           const prefix30.TomPublicAccess(),
-          const prefix84.TomEndpoint(
+          const prefix85.TomEndpoint(
             methods: const [prefix11.TomHttpMethod.post],
             uri: '/fixture/echo_observable',
             consumes: prefix25.TomMimeType.json,
@@ -8195,7 +8196,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         const prefix29.TomReflector(),
         const <Object>[
           const prefix30.TomPublicAccess(),
-          const prefix84.TomEndpoint(
+          const prefix85.TomEndpoint(
             methods: const [prefix11.TomHttpMethod.post],
             uri: '/fixture/echo_interface',
             consumes: prefix25.TomMimeType.json,
@@ -8216,7 +8217,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         const prefix29.TomReflector(),
         const <Object>[
           const prefix30.TomPublicAccess(),
-          const prefix84.TomEndpoint(
+          const prefix85.TomEndpoint(
             methods: const [prefix11.TomHttpMethod.post],
             uri: '/fixture/echo_method',
             consumes: prefix25.TomMimeType.json,
@@ -8237,7 +8238,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         const prefix29.TomReflector(),
         const <Object>[
           const prefix30.TomPublicAccess(),
-          const prefix84.TomEndpoint(
+          const prefix85.TomEndpoint(
             methods: const [prefix11.TomHttpMethod.post],
             uri: '/fixture/echo_hook',
             consumes: prefix25.TomMimeType.json,
@@ -8258,7 +8259,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         const prefix29.TomReflector(),
         const <Object>[
           const prefix30.TomPublicAccess(),
-          const prefix84.TomEndpoint(
+          const prefix85.TomEndpoint(
             methods: const [prefix11.TomHttpMethod.post],
             uri: '/fixture/echo_plain',
             consumes: prefix25.TomMimeType.json,
@@ -8279,7 +8280,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         const prefix29.TomReflector(),
         const <Object>[
           const prefix30.TomPublicAccess(),
-          const prefix84.TomEndpoint(
+          const prefix85.TomEndpoint(
             methods: const [prefix11.TomHttpMethod.post],
             uri: '/fixture/echo_list',
             consumes: prefix25.TomMimeType.json,
@@ -8300,7 +8301,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         const prefix29.TomReflector(),
         const <Object>[
           const prefix30.TomPublicAccess(),
-          const prefix84.TomEndpoint(
+          const prefix85.TomEndpoint(
             methods: const [prefix11.TomHttpMethod.post],
             uri: '/fixture/echo_map',
             consumes: prefix25.TomMimeType.json,
@@ -8321,7 +8322,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         const prefix29.TomReflector(),
         const <Object>[
           const prefix30.TomPublicAccess(),
-          const prefix84.TomEndpoint(
+          const prefix85.TomEndpoint(
             methods: const [prefix11.TomHttpMethod.get],
             uri: '/fixture/pair',
             logRequests: false
@@ -8340,7 +8341,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         const prefix29.TomReflector(),
         const <Object>[
           const prefix30.TomPublicAccess(),
-          const prefix84.TomEndpoint(
+          const prefix85.TomEndpoint(
             methods: const [prefix11.TomHttpMethod.get],
             uri: '/fixture/anonymous/{name}',
             logRequests: false
@@ -8359,7 +8360,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         const prefix29.TomReflector(),
         const <Object>[
           const prefix30.TomPublicAccess(),
-          const prefix84.TomEndpoint(
+          const prefix85.TomEndpoint(
             methods: const [prefix11.TomHttpMethod.get],
             uri: '/fixture/typed/{id}',
             logRequests: false
@@ -8378,7 +8379,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         const prefix29.TomReflector(),
         const <Object>[
           const prefix30.TomPublicAccess(),
-          const prefix84.TomEndpoint(
+          const prefix85.TomEndpoint(
             methods: const [prefix11.TomHttpMethod.get],
             uri: '/fixture/optional_tail',
             logRequests: false
@@ -8397,7 +8398,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         const prefix29.TomReflector(),
         const <Object>[
           const prefix30.TomPublicAccess(),
-          const prefix84.TomEndpoint(
+          const prefix85.TomEndpoint(
             methods: const [prefix11.TomHttpMethod.get],
             uri: '/fixture/optional_gap',
             logRequests: false
@@ -8416,7 +8417,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         const prefix29.TomReflector(),
         const <Object>[
           const prefix30.TomPublicAccess(),
-          const prefix84.TomEndpoint(
+          const prefix85.TomEndpoint(
             methods: const [prefix11.TomHttpMethod.get],
             uri: '/fixture/named_tail',
             logRequests: false
@@ -8435,7 +8436,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         const prefix29.TomReflector(),
         const <Object>[
           const prefix30.TomPublicAccess(),
-          const prefix84.TomEndpoint(
+          const prefix85.TomEndpoint(
             methods: const [prefix11.TomHttpMethod.get],
             uri: '/fixture/moved',
             logRequests: false
@@ -8454,7 +8455,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         const prefix29.TomReflector(),
         const <Object>[
           const prefix30.TomPublicAccess(),
-          const prefix84.TomEndpoint(
+          const prefix85.TomEndpoint(
             methods: const [prefix11.TomHttpMethod.delete],
             uri: '/fixture/silent',
             logRequests: false
@@ -8473,7 +8474,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         const prefix29.TomReflector(),
         const <Object>[
           const prefix30.TomPublicAccess(),
-          const prefix84.TomEndpoint(
+          const prefix85.TomEndpoint(
             methods: const [prefix11.TomHttpMethod.delete],
             uri: '/fixture/silent_renderable',
             logRequests: false
@@ -8492,7 +8493,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         const prefix29.TomReflector(),
         const <Object>[
           const prefix30.TomPublicAccess(),
-          const prefix84.TomEndpoint(
+          const prefix85.TomEndpoint(
             methods: const [prefix11.TomHttpMethod.get],
             uri: '/fixture/unencodable',
             logRequests: false
@@ -8511,8 +8512,8 @@ final _data = <r.Reflection, r.ReflectorData>{
         const prefix29.TomReflector(),
         const <Object>[
           const prefix30.TomPublicAccess(),
-          const prefix84.TomTransactional(isReadOnly: true),
-          const prefix84.TomEndpoint(
+          const prefix85.TomTransactional(isReadOnly: true),
+          const prefix85.TomEndpoint(
             methods: const [prefix11.TomHttpMethod.get],
             uri: '/fixture/transactional',
             produces: prefix25.TomMimeType.json,
@@ -8532,8 +8533,8 @@ final _data = <r.Reflection, r.ReflectorData>{
         const prefix29.TomReflector(),
         const <Object>[
           const prefix30.TomPublicAccess(),
-          const prefix84.TomTransactional(),
-          const prefix84.TomEndpoint(
+          const prefix85.TomTransactional(),
+          const prefix85.TomEndpoint(
             methods: const [prefix11.TomHttpMethod.get],
             uri: '/fixture/transactional_write',
             produces: prefix25.TomMimeType.json,
@@ -8553,7 +8554,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         const prefix29.TomReflector(),
         const <Object>[
           const prefix30.TomPublicAccess(),
-          const prefix84.TomEndpoint(
+          const prefix85.TomEndpoint(
             methods: const [
               prefix11.TomHttpMethod.get, prefix11.TomHttpMethod.put,
               prefix11.TomHttpMethod.delete
@@ -8576,7 +8577,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         const prefix29.TomReflector(),
         const <Object>[
           const prefix30.TomPublicAccess(),
-          const prefix84.TomEndpoint(
+          const prefix85.TomEndpoint(
             methods: const [prefix11.TomHttpMethod.get],
             uri: '/fixture/split_route',
             produces: prefix25.TomMimeType.json,
@@ -8596,7 +8597,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         const prefix29.TomReflector(),
         const <Object>[
           const prefix30.TomPublicAccess(),
-          const prefix84.TomEndpoint(
+          const prefix85.TomEndpoint(
             methods: const [prefix11.TomHttpMethod.post],
             uri: '/fixture/split_route',
             produces: prefix25.TomMimeType.json,
@@ -8616,7 +8617,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         const prefix29.TomReflector(),
         const <Object>[
           const prefix30.TomPublicAccess(),
-          const prefix84.TomEndpoint(
+          const prefix85.TomEndpoint(
             methods: const [prefix11.TomHttpMethod.get],
             uri: '/fixture/inline_headers',
             produces: prefix25.TomMimeType.json,
@@ -8637,7 +8638,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         const prefix29.TomReflector(),
         const <Object>[
           const prefix30.TomPublicAccess(),
-          const prefix84.TomEndpoint(
+          const prefix85.TomEndpoint(
             methods: const [prefix11.TomHttpMethod.get],
             uri: '/fixture/cors_origin',
             produces: prefix25.TomMimeType.json,
@@ -8658,7 +8659,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         const prefix29.TomReflector(),
         const <Object>[
           const prefix30.TomPublicAccess(),
-          const prefix84.TomEndpoint(
+          const prefix85.TomEndpoint(
             methods: const [prefix11.TomHttpMethod.get],
             uri: '/fixture/cors_full',
             produces: prefix25.TomMimeType.json,
@@ -8681,7 +8682,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         const prefix29.TomReflector(),
         const <Object>[
           const prefix30.TomPublicAccess(),
-          const prefix89.TomWebSocketEndpoint(uri: '/fixture/socket')
+          const prefix90.TomWebSocketEndpoint(uri: '/fixture/socket')
         ]
       ),
       r.MethodMirrorImpl(
@@ -8697,7 +8698,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         const <Object>[
           const prefix30.TomPublicAccess(),
           const prefix35.TomAudited(),
-          const prefix89.TomWebSocketEndpoint(uri: '/fixture/audited_socket')
+          const prefix90.TomWebSocketEndpoint(uri: '/fixture/audited_socket')
         ]
       ),
       r.MethodMirrorImpl(
@@ -8712,7 +8713,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         const prefix29.TomReflector(),
         const <Object>[
           const prefix30.TomResourceKeyAccess('ticker'),
-          const prefix89.TomWebSocketEndpoint(uri: '/fixture/ticker')
+          const prefix90.TomWebSocketEndpoint(uri: '/fixture/ticker')
         ]
       ),
       r.MethodMirrorImpl(
@@ -9489,8 +9490,8 @@ final _data = <r.Reflection, r.ReflectorData>{
         const <int>[],
         const prefix29.TomReflector(),
         const <Object>[
-          const prefix84.TomApiEndpointImplementation(
-            apiId: prefix125.fixtureAccessApiId,
+          const prefix85.TomApiEndpointImplementation(
+            apiId: prefix126.fixtureAccessApiId,
             endpointId: 'contractGated'
           )
         ]
@@ -9507,8 +9508,8 @@ final _data = <r.Reflection, r.ReflectorData>{
         const prefix29.TomReflector(),
         const <Object>[
           const prefix30.TomRoleAccess(const ['fixture-handler-role']),
-          const prefix84.TomApiEndpointImplementation(
-            apiId: prefix125.fixtureAccessApiId,
+          const prefix85.TomApiEndpointImplementation(
+            apiId: prefix126.fixtureAccessApiId,
             endpointId: 'overridden'
           )
         ]
@@ -9525,7 +9526,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         const prefix29.TomReflector(),
         const <Object>[
           const prefix30.TomRoleAccess(const ['fixture-inline-role']),
-          const prefix84.TomEndpoint(
+          const prefix85.TomEndpoint(
             methods: const [prefix11.TomHttpMethod.get],
             uri: '/fixture-access/inline',
             produces: prefix25.TomMimeType.json
@@ -9544,8 +9545,8 @@ final _data = <r.Reflection, r.ReflectorData>{
         const prefix29.TomReflector(),
         const <Object>[
           const prefix30.TomPublicAccess(),
-          const prefix84.TomApiEndpointImplementation(
-            apiId: prefix125.fixtureAccessApiId,
+          const prefix85.TomApiEndpointImplementation(
+            apiId: prefix126.fixtureAccessApiId,
             endpointId: 'headerDeclaring'
           )
         ]
@@ -9574,7 +9575,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         const prefix29.TomReflector(),
         const <Object>[
           const prefix30.TomPublicAccess(),
-          const prefix84.TomEndpoint(
+          const prefix85.TomEndpoint(
             methods: const [prefix11.TomHttpMethod.get],
             uri: '/todos'
           )
@@ -9628,7 +9629,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         const prefix29.TomReflector(),
         const <Object>[
           const prefix30.TomPublicAccess(),
-          const prefix84.TomEndpoint(
+          const prefix85.TomEndpoint(
             uri: '/greet',
             methods: const [prefix11.TomHttpMethod.post]
           )
@@ -9711,7 +9712,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         const <Object>[
           const prefix30.TomRoleAccess(const ['fixture-first-role']),
           const prefix30.TomPublicAccess(),
-          const prefix84.TomEndpoint(
+          const prefix85.TomEndpoint(
             methods: const [prefix11.TomHttpMethod.get],
             uri: '/fixture-access/conflicting',
             produces: prefix25.TomMimeType.json
@@ -9743,7 +9744,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         const <Object>[
           const prefix35.TomAudited(),
           const prefix35.TomAudited(enabled: false),
-          const prefix84.TomEndpoint(
+          const prefix85.TomEndpoint(
             methods: const [prefix11.TomHttpMethod.get],
             uri: '/fixture-malformed/audited'
           )
@@ -9772,9 +9773,9 @@ final _data = <r.Reflection, r.ReflectorData>{
         const <int>[],
         const prefix29.TomReflector(),
         const <Object>[
-          const prefix84.TomTransactional(isReadOnly: true),
-          const prefix84.TomTransactional(),
-          const prefix84.TomEndpoint(
+          const prefix85.TomTransactional(isReadOnly: true),
+          const prefix85.TomTransactional(),
+          const prefix85.TomEndpoint(
             methods: const [prefix11.TomHttpMethod.get],
             uri: '/fixture-malformed/transactional'
           )
@@ -9803,11 +9804,11 @@ final _data = <r.Reflection, r.ReflectorData>{
         const <int>[],
         const prefix29.TomReflector(),
         const <Object>[
-          const prefix84.TomEndpoint(
+          const prefix85.TomEndpoint(
             methods: const [prefix11.TomHttpMethod.get],
             uri: '/fixture-malformed/first'
           ),
-          const prefix84.TomEndpoint(
+          const prefix85.TomEndpoint(
             methods: const [prefix11.TomHttpMethod.get],
             uri: '/fixture-malformed/second'
           )
@@ -9836,8 +9837,8 @@ final _data = <r.Reflection, r.ReflectorData>{
         const <int>[],
         const prefix29.TomReflector(),
         const <Object>[
-          const prefix84.TomApiEndpointImplementation(
-            apiId: prefix125.fixtureAccessApiId,
+          const prefix85.TomApiEndpointImplementation(
+            apiId: prefix126.fixtureAccessApiId,
             endpointId: 'contractGated'
           )
         ]
@@ -10795,7 +10796,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         const <int>[],
         const <int>[],
         const prefix29.TomReflector(),
-        const <Object>[const prefix105.TomDbColumn(columnName: 'label')]
+        const <Object>[const prefix106.TomDbColumn(columnName: 'label')]
       ),
       r.MethodMirrorImpl(
         r'',
@@ -10820,11 +10821,11 @@ final _data = <r.Reflection, r.ReflectorData>{
         const <int>[],
         const prefix29.TomReflector(),
         const <Object>[
-          const prefix105.TomReference(
-            targetEntity: prefix125.FixtureTag,
+          const prefix106.TomReference(
+            targetEntity: prefix126.FixtureTag,
             keyType: int,
-            repositoryType: prefix125.FixtureTagRepository,
-            joinEntity: prefix125.FixtureTagLink,
+            repositoryType: prefix126.FixtureTagRepository,
+            joinEntity: prefix126.FixtureTagLink,
             leftSideColumns: const [
               'FixtureTagLink.taggedId=FixtureReferenceMethodRecord.id'
             ],
@@ -11186,7 +11187,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         const prefix29.TomReflector(),
         const <Object>[
           const prefix30.TomPublicAccess(),
-          const prefix84.TomEndpoint(uri: '/fixture/orders')
+          const prefix85.TomEndpoint(uri: '/fixture/orders')
         ]
       ),
       r.MethodMirrorImpl(
@@ -11201,7 +11202,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         const prefix29.TomReflector(),
         const <Object>[
           const prefix30.TomPublicAccess(),
-          const prefix84.TomEndpoint(uri: '/fixture/orders/failing')
+          const prefix85.TomEndpoint(uri: '/fixture/orders/failing')
         ]
       ),
       r.MethodMirrorImpl(
@@ -11264,7 +11265,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         const prefix29.TomReflector(),
         const <Object>[
           const prefix30.TomPublicAccess(),
-          const prefix84.TomEndpoint(uri: '/fixture/orders')
+          const prefix85.TomEndpoint(uri: '/fixture/orders')
         ]
       ),
       r.MethodMirrorImpl(
@@ -11279,7 +11280,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         const prefix29.TomReflector(),
         const <Object>[
           const prefix30.TomPublicAccess(),
-          const prefix84.TomEndpoint(uri: '/fixture/orders/failing')
+          const prefix85.TomEndpoint(uri: '/fixture/orders/failing')
         ]
       ),
       r.MethodMirrorImpl(
@@ -29453,111 +29454,111 @@ final _data = <r.Reflection, r.ReflectorData>{
       )
     ],
     <Type>[
-      prefix125.FixtureApiService,
-      prefix125.FixtureUnreadableFieldHolder,
-      prefix125.FixtureUploadRequest,
-      prefix125.FixtureParseRequest,
-      prefix125.FixtureEchoObservableDto,
-      prefix125.FixtureEchoInterfaceDto,
-      prefix125.FixtureEchoMethodDto,
-      prefix125.FixtureEchoHookDto,
-      prefix125.FixtureEchoPlainDto,
-      prefix125.FixtureApiServer,
-      prefix125.FixtureAccessApiService,
-      prefix125.TodoApi,
-      prefix125.TodoApiServer,
-      prefix125.GreetingService,
-      prefix125.GreetingServer,
-      prefix125.GreetingRequest,
-      prefix125.GreetingResponse,
-      prefix125.FixtureConflictingAccessService,
-      prefix125.FixtureDoubleAuditedService,
-      prefix125.FixtureDoubleTransactionalService,
-      prefix125.FixtureDoubleEndpointService,
-      prefix125.FixtureUnimplementedApiService,
-      prefix125.FixtureEmptyComponentReference,
-      prefix125.FixtureOverspecifiedComponentReference,
-      prefix125.FixtureDoubleComponentReference,
-      prefix125.FixtureRequiredConfig,
-      prefix125.FixtureSectionConfig,
-      prefix125.FixtureServerConfig,
-      prefix125.FixtureTaskRecord,
-      prefix125.FixtureTag,
-      prefix125.FixtureTagLink,
-      prefix125.FixtureTaskLabel,
-      prefix125.FixtureKeylessRecord,
-      prefix125.FixtureTaggedRecord,
-      prefix125.FixtureUntaggedRecord,
-      prefix125.FixtureTenantNote,
-      prefix125.FixtureSystemNote,
-      prefix125.FixtureMixedReferenceRecord,
-      prefix125.FixtureTenantSyncNote,
-      prefix125.FixtureTenantVisit,
-      prefix125.FixtureTenantDocument,
-      prefix125.FixtureVersionedDoc,
-      prefix125.FixtureSyncNote,
-      prefix125.FixtureTwoVersionsRecord,
-      prefix125.FixtureTextVersionRecord,
-      prefix125.FixtureReadOnlyVersionRecord,
-      prefix125.FixtureSecretRecord,
-      prefix125.FixtureDocumentRecord,
-      prefix125.FixtureProtectedRecord,
-      prefix125.FixtureScopedDocumentRecord,
-      prefix125.FixtureResourceRecord,
-      prefix125.FixtureFileSlotRecord,
-      prefix125.FixtureAmbiguousSlotRecord,
-      prefix125.FixtureUnmappedFileRecord,
-      prefix125.FixtureExportRecord,
-      prefix125.FixtureExportRecordV2,
-      prefix125.FixtureColumnTypeRecord,
-      prefix125.FixtureUnauditedRecord,
-      prefix125.FixtureAmountRecord,
-      prefix125.FixtureAmountSummary,
-      prefix125.FixtureAmountObservable,
-      prefix125.FixtureNullableObservable,
-      prefix125.FixtureNullableRecord,
-      prefix125.FixtureOptionalColumnRecord,
-      prefix125.FixtureRekeyedNullableRecord,
-      prefix125.FixtureDisplayPreference,
-      prefix125.FixtureSettingsDatasource,
-      prefix125.FixtureSingleSchemaDatasource,
-      prefix125.FixtureTemporalRecord,
-      prefix125.FixtureBlobStoreBackend,
-      prefix125.FixtureColumnGetterRecord,
-      prefix125.FixtureReferenceMethodRecord,
-      prefix125.FixtureTablelessColumnRecord,
-      prefix125.FixturePatient,
-      prefix125.FixtureEncryptedNumberRecord,
-      prefix125.FixtureEncryptedKeyRecord,
-      prefix125.FixtureStrayIndexRecord,
-      prefix125.FixtureBothAnnotationsRecord,
-      prefix125.FixtureMember,
-      prefix125.FixturePost,
-      prefix125.FixtureVisit,
-      prefix125.FixtureAmbiguousPersonal,
-      prefix125.FixtureDateSubject,
-      prefix125.FixtureTextRetention,
-      prefix125.FixtureReplicaNote,
-      prefix125.FixturePinnedNote,
-      prefix125.FixtureSoftNote,
-      prefix125.FixtureHookedNote,
-      prefix125.FixtureBadSoftNote,
-      prefix125.FixtureContextTaggedRecord,
-      prefix125.FixtureRelatedTag,
-      prefix125.FixtureOrdersV1,
-      prefix125.FixtureOrdersV1Server,
-      prefix125.FixtureOrdersV2,
-      prefix125.FixtureOrdersV2Server,
+      prefix126.FixtureApiService,
+      prefix126.FixtureUnreadableFieldHolder,
+      prefix126.FixtureUploadRequest,
+      prefix126.FixtureParseRequest,
+      prefix126.FixtureEchoObservableDto,
+      prefix126.FixtureEchoInterfaceDto,
+      prefix126.FixtureEchoMethodDto,
+      prefix126.FixtureEchoHookDto,
+      prefix126.FixtureEchoPlainDto,
+      prefix126.FixtureApiServer,
+      prefix126.FixtureAccessApiService,
+      prefix126.TodoApi,
+      prefix126.TodoApiServer,
+      prefix126.GreetingService,
+      prefix126.GreetingServer,
+      prefix126.GreetingRequest,
+      prefix126.GreetingResponse,
+      prefix126.FixtureConflictingAccessService,
+      prefix126.FixtureDoubleAuditedService,
+      prefix126.FixtureDoubleTransactionalService,
+      prefix126.FixtureDoubleEndpointService,
+      prefix126.FixtureUnimplementedApiService,
+      prefix126.FixtureEmptyComponentReference,
+      prefix126.FixtureOverspecifiedComponentReference,
+      prefix126.FixtureDoubleComponentReference,
+      prefix126.FixtureRequiredConfig,
+      prefix126.FixtureSectionConfig,
+      prefix126.FixtureServerConfig,
+      prefix126.FixtureTaskRecord,
+      prefix126.FixtureTag,
+      prefix126.FixtureTagLink,
+      prefix126.FixtureTaskLabel,
+      prefix126.FixtureKeylessRecord,
+      prefix126.FixtureTaggedRecord,
+      prefix126.FixtureUntaggedRecord,
+      prefix126.FixtureTenantNote,
+      prefix126.FixtureSystemNote,
+      prefix126.FixtureMixedReferenceRecord,
+      prefix126.FixtureTenantSyncNote,
+      prefix126.FixtureTenantVisit,
+      prefix126.FixtureTenantDocument,
+      prefix126.FixtureVersionedDoc,
+      prefix126.FixtureSyncNote,
+      prefix126.FixtureTwoVersionsRecord,
+      prefix126.FixtureTextVersionRecord,
+      prefix126.FixtureReadOnlyVersionRecord,
+      prefix126.FixtureSecretRecord,
+      prefix126.FixtureDocumentRecord,
+      prefix126.FixtureProtectedRecord,
+      prefix126.FixtureScopedDocumentRecord,
+      prefix126.FixtureResourceRecord,
+      prefix126.FixtureFileSlotRecord,
+      prefix126.FixtureAmbiguousSlotRecord,
+      prefix126.FixtureUnmappedFileRecord,
+      prefix126.FixtureExportRecord,
+      prefix126.FixtureExportRecordV2,
+      prefix126.FixtureColumnTypeRecord,
+      prefix126.FixtureUnauditedRecord,
+      prefix126.FixtureAmountRecord,
+      prefix126.FixtureAmountSummary,
+      prefix126.FixtureAmountObservable,
+      prefix126.FixtureNullableObservable,
+      prefix126.FixtureNullableRecord,
+      prefix126.FixtureOptionalColumnRecord,
+      prefix126.FixtureRekeyedNullableRecord,
+      prefix126.FixtureDisplayPreference,
+      prefix126.FixtureSettingsDatasource,
+      prefix126.FixtureSingleSchemaDatasource,
+      prefix126.FixtureTemporalRecord,
+      prefix126.FixtureBlobStoreBackend,
+      prefix126.FixtureColumnGetterRecord,
+      prefix126.FixtureReferenceMethodRecord,
+      prefix126.FixtureTablelessColumnRecord,
+      prefix126.FixturePatient,
+      prefix126.FixtureEncryptedNumberRecord,
+      prefix126.FixtureEncryptedKeyRecord,
+      prefix126.FixtureStrayIndexRecord,
+      prefix126.FixtureBothAnnotationsRecord,
+      prefix126.FixtureMember,
+      prefix126.FixturePost,
+      prefix126.FixtureVisit,
+      prefix126.FixtureAmbiguousPersonal,
+      prefix126.FixtureDateSubject,
+      prefix126.FixtureTextRetention,
+      prefix126.FixtureReplicaNote,
+      prefix126.FixturePinnedNote,
+      prefix126.FixtureSoftNote,
+      prefix126.FixtureHookedNote,
+      prefix126.FixtureBadSoftNote,
+      prefix126.FixtureContextTaggedRecord,
+      prefix126.FixtureRelatedTag,
+      prefix126.FixtureOrdersV1,
+      prefix126.FixtureOrdersV1Server,
+      prefix126.FixtureOrdersV2,
+      prefix126.FixtureOrdersV2Server,
       Object,
       prefix18.TomJobBase,
       prefix12.TomCommand,
-      prefix86.TomFormFile,
+      prefix87.TomFormFile,
       String,
       prefix6.Request,
       int,
       num,
       bool,
-      prefix89.TomWebSocketConnection,
+      prefix90.TomWebSocketConnection,
       Invocation,
       prefix0.Future,
       Type,
@@ -29567,19 +29568,19 @@ final _data = <r.Reflection, r.ReflectorData>{
       Iterable,
       List,
       prefix0.Completer,
-      prefix120.TomTransactionParticipant,
+      prefix121.TomTransactionParticipant,
       double,
       StackTrace,
       prefix5.IResultSet,
       prefix17.TomJobRun,
-      prefix122.TomClientJwtToken,
+      prefix123.TomClientJwtToken,
       prefix32.TomPrincipal,
       prefix7.Response,
       Set,
       prefix23.TomWebAuthnUserVerification,
       prefix23.TomWebAuthnResidentKey,
       prefix31.TomAuthState,
-      prefix123.ClassMirror,
+      prefix124.ClassMirror,
       prefix0.Stream,
       Enum,
       prefix2.Random,
@@ -29587,11 +29588,11 @@ final _data = <r.Reflection, r.ReflectorData>{
       prefix9.TomLogOutput,
       prefix0.FutureOr,
       prefix28.TomString,
-      const m.TypeValue<List<prefix120.TomTransaction?>>().type,
-      prefix120.TomTransaction,
+      const m.TypeValue<List<prefix121.TomTransaction?>>().type,
+      prefix121.TomTransaction,
       const m.TypeValue<prefix0.Completer<void>>().type,
-      const m.TypeValue<List<prefix125.FixtureTag>>().type,
-      const m.TypeValue<List<prefix125.FixtureTag>>().type,
+      const m.TypeValue<List<prefix126.FixtureTag>>().type,
+      const m.TypeValue<List<prefix126.FixtureTag>>().type,
       prefix33.TomZonedDate,
       prefix33.TomZonedTime,
       prefix28.TomDouble,
@@ -29607,7 +29608,7 @@ final _data = <r.Reflection, r.ReflectorData>{
       const r.FakeType(r'dart.core._StringStackTrace'),
       prefix17.TomJobRunState,
       const m.TypeValue<Map<String, Object?>>().type,
-      prefix122.TomJwtConfiguration,
+      prefix123.TomJwtConfiguration,
       prefix4.JWT,
       const m.TypeValue<Map<String, dynamic>>().type,
       prefix32.TomAccessControlInformation,
@@ -29617,12 +29618,12 @@ final _data = <r.Reflection, r.ReflectorData>{
       const m.TypeValue<List<prefix31.TomAuthState>>().type,
       const m.TypeValue<prefix0.Future<Map<String, Object>>>().type,
       const m.TypeValue<prefix0.Future<prefix7.Response>>().type,
-      const m.TypeValue<prefix0.Future<prefix125.FixtureEchoObservableDto>>().type,
-      const m.TypeValue<prefix0.Future<prefix125.FixtureEchoInterfaceDto>>().type,
-      const m.TypeValue<prefix0.Future<prefix125.FixtureEchoMethodDto>>().type,
-      const m.TypeValue<prefix0.Future<prefix125.FixtureEchoHookDto>>().type,
-      const m.TypeValue<prefix0.Future<prefix125.FixtureEchoPlainDto>>().type,
-      const m.TypeValue<prefix0.Future<List<prefix125.FixtureEchoInterfaceDto>>>().type,
+      const m.TypeValue<prefix0.Future<prefix126.FixtureEchoObservableDto>>().type,
+      const m.TypeValue<prefix0.Future<prefix126.FixtureEchoInterfaceDto>>().type,
+      const m.TypeValue<prefix0.Future<prefix126.FixtureEchoMethodDto>>().type,
+      const m.TypeValue<prefix0.Future<prefix126.FixtureEchoHookDto>>().type,
+      const m.TypeValue<prefix0.Future<prefix126.FixtureEchoPlainDto>>().type,
+      const m.TypeValue<prefix0.Future<List<prefix126.FixtureEchoInterfaceDto>>>().type,
       const m.TypeValue<prefix0.Future<Map<String, dynamic>>>().type,
       const m.TypeValue<prefix0.Future<Object>>().type,
       const m.TypeValue<prefix0.Future<void>>().type,
@@ -29630,8 +29631,8 @@ final _data = <r.Reflection, r.ReflectorData>{
       const m.TypeValue<prefix0.Future<int>>().type,
       const m.TypeValue<prefix0.Future<List<String>>>().type,
       const m.TypeValue<Iterable<String>>().type,
-      prefix77.TomStandardSqlDialect,
-      prefix92.TomBlobStore,
+      prefix78.TomStandardSqlDialect,
+      prefix93.TomBlobStore,
       const m.TypeValue<prefix0.Future<Object?>>().type,
       const m.TypeValue<prefix0.Stream<List<int>>>().type,
       const m.TypeValue<List<String>>().type,
@@ -29694,13 +29695,13 @@ final _data = <r.Reflection, r.ReflectorData>{
       const r.FakeType(r'dart.core.Map<T, V>'),
       const r.FakeType(r'dart.core.Map<T, T>'),
       Function,
-      const m.TypeValue<prefix123.ClassMirror<dynamic>>().type,
-      const m.TypeValue<List<prefix123.ClassMirror<dynamic>>>().type,
-      prefix123.DeclarationMirror,
-      const m.TypeValue<Map<String, prefix123.DeclarationMirror>>().type,
-      prefix123.MethodMirror,
-      const m.TypeValue<Map<String, prefix123.MethodMirror>>().type,
-      const m.TypeValue<prefix123.ClassMirror<dynamic>>().type,
+      const m.TypeValue<prefix124.ClassMirror<dynamic>>().type,
+      const m.TypeValue<List<prefix124.ClassMirror<dynamic>>>().type,
+      prefix124.DeclarationMirror,
+      const m.TypeValue<Map<String, prefix124.DeclarationMirror>>().type,
+      prefix124.MethodMirror,
+      const m.TypeValue<Map<String, prefix124.MethodMirror>>().type,
+      const m.TypeValue<prefix124.ClassMirror<dynamic>>().type,
       const r.FakeType(r'tom_reflection.mirrors.ClassMirror<T>'),
       const r.FakeType(r'dart.async.Stream<T>'),
       const r.FakeType(r'dart.async.Stream<T>'),
@@ -29733,7 +29734,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         void Function(prefix8.StreamChannel<List<int>>)
       )>().type,
       const m.TypeValue<num Function(String)>().type,
-      prefix124.WebSocketChannel,
+      prefix125.WebSocketChannel,
       const m.TypeValue<prefix0.FutureOr<void> Function(dynamic)>().type,
       const m.TypeValue<Iterable<Object?>>().type,
       const m.TypeValue<Map<Symbol, Object?>>().type,
@@ -29781,8 +29782,8 @@ final _data = <r.Reflection, r.ReflectorData>{
       const m.TypeValue<bool Function(dynamic)>().type,
       const m.TypeValue<dynamic Function(int)>().type,
       const r.FakeType(r'dart.async.FutureOr<T>'),
-      prefix120.TomTransaction,
-      prefix122.TomJwtConfiguration,
+      prefix121.TomTransaction,
+      prefix123.TomJwtConfiguration,
       prefix32.TomClientLimitsInformation,
       prefix32.TomAccessControlInformation,
       prefix32.TomUser,
@@ -30461,13 +30462,13 @@ final _data = <r.Reflection, r.ReflectorData>{
     ],
     [],
     externalTypes: <Type>[
-      prefix28.TomClass, prefix69.TomBaseServerConfiguration,
-      prefix72.MariaDbDatasource, prefix93.TomBlobStoreBackend,
+      prefix28.TomClass, prefix70.TomBaseServerConfiguration,
+      prefix73.MariaDbDatasource, prefix94.TomBlobStoreBackend,
       prefix28.TomString, prefix33.TomZonedDate, prefix33.TomZonedTime,
       prefix28.TomDouble, prefix28.TomInt, prefix28.TomNString,
       prefix28.TomNDouble, prefix28.TomNInt, prefix28.TomNBool,
-      prefix28.TomNDateTime, prefix77.TomStandardSqlDialect,
-      prefix92.TomBlobStore, prefix120.TomTransaction
+      prefix28.TomNDateTime, prefix78.TomStandardSqlDialect,
+      prefix93.TomBlobStore, prefix121.TomTransaction
     ]
   )
 };

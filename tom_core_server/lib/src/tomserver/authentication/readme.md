@@ -417,6 +417,11 @@ platform, each answering a `TomWorkloadIdentity`.
 | `TomApiKeyStore` · `TomMemoryApiKeyStore` · `TomSqlApiKeyStore` · `TomServiceAccountRow` · `TomApiKeyRow` | Where accounts and key records live: per process, or rows of `tom_service_account` and `tom_api_key` every node shares. In `api_keys.dart` and `sql_api_key_store.dart`. |
 | `serviceAccountTable` · `apiKeyTable` · `defaultServiceAccountTable` · `defaultApiKeyTable` | The two tables' declarations and default names. In `sql_api_key_store.dart`. |
 | `TomSessionCookie` · `TomSameSite` · `TomSessionCookieException` | A browser session's access token in an `HttpOnly` cookie (`attach`, `clear`), with a page-readable CSRF token beside it. Once `TomSessionCookie.current` is installed from the `sessionCookie` key, the request pipeline reads the cookie from a request without an `Authorization` header and holds an unsafe method to the double-submit check (`checkCsrf`), answering `403` otherwise. In `session_cookie.dart`. |
+| `TomSessions` · `TomSessionRecord` · `TomSessionStore` · `TomMemorySessionStore` · `TomSqlSessionStore` · `TomSessionRow` · `TomSessionRowRepository` | Server-side sessions: every completed sign-in opens one (`sid`, `auth_time`, `acr`, `amr` in its tokens, `TomSessionClaims`, `TomAcr`, `TomAmr`); its cookie secret (`TomSessionCookie.attachSession`) and refresh token are kept as hashes only, in memory or in `tom_session`, a tenant table. In `sessions.dart` and `session_sql.dart`. |
+| `TomSessionSettings` · `TomSessionLimits` · `TomSessionKind` · `TomSessionEndCause` · `TomOpenedSession` · `TomRefreshedSession` · `TomSessionException` | The idle and absolute limits (`sessions` key; administrator and stay-signed-in limits of their own), what a session may do, why it ended, and what opening and renewing answer: the refresh token is rotated on every use, a reused one ends the session (`refreshReuse`), a DPoP-bound family keeps its key thumbprint. |
+| `TomSessionEnded` · `TomLogoutTokenDelivery` | An ended session with exactly the application sessions that ended with it, handed on to the applications; `logoutTokenClaims` gives a back-channel logout token's claims with the opaque `sid`. |
+| `TomStepUp` · `TomStepUpRequiredException` · `TomSessionKinds` | The step-up check an operation runs (`authentication.step_up.required`), answered by `TomAuthenticationServer.beginStepUp` into the same session; and the allow-list of operations of a restricted session kind, checked by the endpoint pipeline. |
+| `TomKeyRecoverySignIn` · `TomKeyRecoveryCredential` · `TomKeyRecoveryCodes` · `TomOneTimeCodeSet` | The key-recovery sign-in (`TomAuthenticationServer.authenticateKeyRecovery`): while a tenant's own key cannot be used, a holder of the key right signs in with its password and a one-time password of its set into a `keyRecovery` session signed by a key of its own. The right, the lockout and the sign-in policies are the application's hooks. In `key_recovery_session.dart`; the code sets in `two_factor_recovery_codes.dart`. |
 
 ### Error keys raised by the token signing
 
@@ -479,6 +484,14 @@ platform, each answering a `TomWorkloadIdentity`.
 | --- | --- | --- |
 | `authentication.session_cookie.config.invalid` | `TomSessionCookieException` | The `sessionCookie` settings have a value of the wrong shape, or `SameSite=None` without `Secure`. |
 | `authentication.csrf.rejected` | `TomSessionCookieException` (403) | A cookie-authenticated request with an unsafe method failed the CSRF check: no or a mismatched `X-CSRF-Token`, or a foreign `Origin` the CORS policy does not admit. |
+
+### Error keys raised by server-side sessions
+
+| Key | Exception | Meaning |
+| --- | --- | --- |
+| `session.unknown` · `session.ended` · `session.refresh.invalid` · `session.refresh.reused` · `session.refresh.key_mismatch` · `session.single_sign_on.refused` · `session.config.invalid` | `TomSessionException` | A session or refresh token not known, ended, reused or bound to another key; single sign-on from a key-recovery session; a `sessions` setting that is no positive number. A renewal answers them as `login.error.session.*`. |
+| `authentication.step_up.required` | `TomStepUpRequiredException` | The operation needs a fresher or stronger authentication (`acr`, `maxAge` in its parameters). |
+| `login.error.key_recovery.not_needed` · `.invalid` · `.no_right` · `.code_invalid` · `.blocked` | `TomLoginException` | A key-recovery sign-in refused: the tenant's key can be used, a malformed submission, no key right (the holder's codes are revoked), a wrong or used code, a sign-in policy's block (its key in `policyKey`). |
 
 ## Quick start
 

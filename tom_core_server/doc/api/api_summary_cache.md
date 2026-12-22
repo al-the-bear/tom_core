@@ -464,6 +464,8 @@ factory TomCacheInvalidation.principal(String username, {DateTime? at, String? o
 factory TomCacheInvalidation.cacheEntry(String cacheName, String key, {DateTime? at, String? origin})
 factory TomCacheInvalidation.cache(String cacheName, {String? tenant, DateTime? at, String? origin})
 factory TomCacheInvalidation.item(String item, {String? subject, DateTime? at, String? origin})
+factory TomCacheInvalidation.session(String sessionId, {DateTime? at, String? origin})
+factory TomCacheInvalidation.tenant(String tenant, {DateTime? at, String? origin})
 factory TomCacheInvalidation.fromParts({required String kind, required String target, String? key, required DateTime at, required String origin})
 ```
 
@@ -483,6 +485,7 @@ throws `ArgumentError` for a `kind` name no `TomInvalidationKind` carries.
 | `key` | `String?` | The entry key of a `cacheEntry` invalidation, the subject of an `item` invalidation; `null` otherwise. |
 | `at` | `DateTime` | When the invalidation was raised, in UTC. For a principal, tokens issued at or before it are revoked. |
 | `origin` | `String` | The node that raised it — `TomCacheInvalidator.nodeId` there. |
+| `isRevocation` | `bool` | Whether it is a revocation a joining node must still apply — a principal's, a session's or a tenant's — rather than a cache eviction (getter). |
 
 #### Methods
 
@@ -567,6 +570,8 @@ Callable from any isolate: a worker forwards the call to the main isolate as a
 | Method | Signature | Description |
 | --- | --- | --- |
 | `install` | `static Future<void> install(TomInvalidationChannel channel)` | Installs `channel`, stops the one it replaces and starts the new one with `apply` as its delivery callback. Called once at start-up, before serving requests, so the revocations still in force reach this node before it answers anyone. |
+| `endSession` | `static Future<void> endSession(String sessionId)` | Ends the server-side session on every node: every token naming it in its `sid` claim is refused from then on. |
+| `revokeTenant` | `static Future<void> revokeTenant(String tenant)` | Revokes, on every node, every token of `tenant` issued now or earlier. |
 | `revokePrincipal` | `static Future<void> revokePrincipal(String username)` | Revokes, on every node, the tokens `username` holds that were issued now or earlier, and drops the principals cached for them. In a tenant's context, revokes that tenant's `username` only — the name travels qualified (`TomTenantContext.qualify`), because another tenant's account of the same name is a different person. |
 | `invalidateCacheEntry` | `static Future<void> invalidateCacheEntry(String cacheName, String key)` | Removes `key` from the cache named `cacheName` on every node — the current tenant's entry, in a tenant's context, qualified as `TomCache` keys it. |
 | `invalidateCache` | `static Future<void> invalidateCache(String cacheName)` | Empties the cache named `cacheName` on every node — in a tenant's context only that tenant's entries, so one tenant's invalidation does not empty another's. |
@@ -666,7 +671,7 @@ is registered under that name.
 | `poll` | `Future<void> poll()` | Reads up to 1000 rows above the last one seen and delivers those whose `origin` is not this node; prunes rows older than `retention` at most once per `retention / 24`. A poll still running when the next is due is not overlapped; a failure is logged at warning level and the next poll retries from the same row. Runs on the timer, and is callable directly. |
 | `publish` | `Future<void> publish(TomCacheInvalidation invalidation)` | *(override)* `record`: the other nodes read the row at their next poll. |
 | `record` | `Future<void> record(TomCacheInvalidation invalidation)` | *(override, `TomInvalidationLog`)* Ensures the schema and inserts the invalidation as a row; a failure propagates. |
-| `revocationsInForce` | `Future<List<TomCacheInvalidation>> revocationsInForce()` | *(override, `TomInvalidationLog`)* Ensures the schema and reads the `principal` rows raised within `retention`, in id order. |
+| `revocationsInForce` | `Future<List<TomCacheInvalidation>> revocationsInForce()` | *(override, `TomInvalidationLog`)* Ensures the schema and reads the `principal`, `session` and `tenant` rows raised within `retention`, in id order. |
 | `stop` | `Future<void> stop()` | *(override)* Cancels the poll timer and drops the delivery callback. |
 
 ### TomCacheInvalidationRow
@@ -884,7 +889,7 @@ tests. Source: `bus_invalidation_channel.dart`.
 | Method | Signature | Description |
 | --- | --- | --- |
 | `record` | `Future<void> record(TomCacheInvalidation invalidation)` | Remembers `invalidation`. |
-| `revocationsInForce` | `Future<List<TomCacheInvalidation>> revocationsInForce()` | The principal revocations raised within the log's retention — the ones still in force — oldest first. |
+| `revocationsInForce` | `Future<List<TomCacheInvalidation>> revocationsInForce()` | The revocations — of principals, sessions and tenants — raised within the log's retention, the ones still in force, oldest first. |
 
 ### TomMemoryInvalidationLog
 
@@ -1225,6 +1230,8 @@ What a `TomCacheInvalidation` invalidates.
 | `cacheEntry` | One entry of a named cache; `target` is the cache name and `key` the entry key. |
 | `cache` | Every entry of a named cache; `target` is the cache name, `key` the tenant whose entries alone go, or `null` for every entry. |
 | `item` | The cached item-authorization answers an item and a subject name; `target` is the tenant-qualified item key, pattern `<type>:<prefix>*` or `*`, and `key` the subject, or `null` for every subject. |
+| `session` | A server-side session ended; `target` is its id (the `sid` claim), and every token naming it is refused. |
+| `tenant` | Every token of a tenant issued at or before the invalidation; `target` is the tenant id. |
 
 ## Global Functions and Constants
 

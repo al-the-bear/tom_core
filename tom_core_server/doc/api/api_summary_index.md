@@ -14,7 +14,7 @@ documented here.
 | --- | --- | --- |
 | Audit | [api_summary_audit.md](api_summary_audit.md) | Attributable, tamper-evident records: the hash-chained trail, its sinks, and signed anchors. |
 | Audit Reports | [api_summary_audit_reports.md](api_summary_audit_reports.md) | Questions asked of the audit trail across its writers, saved questions, their scheduled deliveries, and the `/audit-reports` API. |
-| Authentication | [api_summary_authentication.md](api_summary_authentication.md) | Login and two-factor services, adaptors, the policy deciding who owes a factor, enrolment and its stores, the authentication server, the server's own self-login, and external identity: the OAuth / OpenID Connect handshake and SAML 2.0 single sign-on, their pending-authorization stores, role mapping, and the linking table; and user provisioning over SCIM 2.0 — the service, its stores and endpoints, and the directory that resolves single sign-on to provisioned accounts; service accounts with their API keys and stores; and browser sessions held in an `HttpOnly` cookie, with the CSRF check they are held to. |
+| Authentication | [api_summary_authentication.md](api_summary_authentication.md) | Login and two-factor services, adaptors, the policy deciding who owes a factor, enrolment and its stores, the authentication server, the server's own self-login, and external identity: the OAuth / OpenID Connect handshake and SAML 2.0 single sign-on, their pending-authorization stores, role mapping, and the linking table; and user provisioning over SCIM 2.0 — the service, its stores and endpoints, and the directory that resolves single sign-on to provisioned accounts; service accounts with their API keys and stores; and browser sessions held in an `HttpOnly` cookie, with the CSRF check they are held to; and server-side sessions — refresh-token rotation with reuse detection, logout and the end of a principal's or a tenant's sessions on every node, step-up, and the key-recovery session. |
 | Authorization | [api_summary_authorization.md](api_summary_authorization.md) | Authorization cache, graded access, principal delegation and resource grants, and M-of-N quorum approval: its policy, approvers, proposals, stores, endpoints and configuration. |
 | Cache | [api_summary_cache.md](api_summary_cache.md) | Isolate-backed server cache, its command messages, cross-node invalidation, cache epochs and item-authorization answers. |
 | Command Line | [api_summary_cmdline.md](api_summary_cmdline.md) | CLI argument parsing (`TomArgs`) and `.env` file loading (`TomEnvFile`). |
@@ -160,6 +160,32 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | `TomTotpStepStore` | abstract class | Records the TOTP time step each account last signed in with, so a code is single use. |
 | `TomMemoryTotpStepStore` | class | The default step store — a map in this process. |
 | `TomRecoveryCodes` | abstract final class | Makes, checks and spends a user's recovery codes: hashed, single use, regenerated as a set. |
+| `TomKeyRecoveryCodes` | abstract final class | The key-recovery one-time passwords of a holder of the tenant's key right: hashed, single use, revoked as a set. |
+| `TomOneTimeCodeSet` | class | A user's set of one-time codes stored as hashes — the storage of both code sets. |
+| `TomSessions` | class | The server-side sessions: opened at sign-in, renewed by rotated refresh tokens, stepped up, listed and ended on every node. |
+| `TomSessionRecord` | class | What the server knows of one sign-in: methods, times, client, device, acting-for, limits, end and cause. |
+| `TomSessionStore` | abstract interface class | Where session records live. |
+| `TomMemorySessionStore` | class | Session records in memory. |
+| `TomSqlSessionStore` | class | Session records in `tom_session`, a tenant table. |
+| `TomSessionRow` | class | A session as stored in `tom_session`. |
+| `TomSessionRowRepository` | class | The repository for `TomSessionRow`. |
+| `TomSessionSettings` | class | The idle and absolute limits of ordinary, administrator and stay-signed-in sessions (`sessions` key). |
+| `TomSessionLimits` | class | An idle and an absolute limit. |
+| `TomSessionKind` | enum | What a session may do: interactive, or key recovery. |
+| `TomSessionEndCause` | enum | Why a session ended. |
+| `TomOpenedSession` | class | A session with its cookie secret and refresh token, in plain text only now. |
+| `TomRefreshedSession` | class | A rotated refresh token: the session and its next token. |
+| `TomSessionEnded` | class | An ended session with exactly the application sessions that ended with it. |
+| `TomLogoutTokenDelivery` | abstract interface class | Where the end of a session is handed on to the applications. |
+| `TomSessionClaims` | abstract final class | The claims a session puts into its tokens: `sid`, `auth_time`, `acr`, `amr`. |
+| `TomAcr` | abstract final class | The authentication context classes the framework assigns. |
+| `TomAmr` | abstract final class | The authentication methods references (RFC 8176) the framework writes. |
+| `TomStepUp` | abstract final class | The step-up check of an operation. |
+| `TomStepUpRequiredException` | class | The typed step-up demand, `authentication.step_up.required` (extends `TomServerException`). |
+| `TomSessionKinds` | abstract final class | The allow-list of operations of each restricted session kind. |
+| `TomSessionException` | class | A session failure (extends `TomServerException`). |
+| `TomKeyRecoverySignIn` | abstract final class | The hooks of a key-recovery sign-in: the key right, the lockout, the sign-in policies. |
+| `TomKeyRecoveryCredential` | class | A key-recovery sign-in's password and one-time password. |
 | `Tom2FAEnrolmentLookup` | abstract class | What an enrolment store implements to find an enrolment by its id alone. |
 | `Tom2FALocatedEnrolment` | class | An enrolment together with the principal it belongs to. |
 | `TomPasskeySignIn` | abstract final class | Passkeys as a sign-in of their own: discoverable registration, request options without a username. |
@@ -1499,6 +1525,7 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | `Tom2FASubmission` | Authentication |
 | `tom2FATokenFingerprint` | Authentication |
 | `TomAccessibleItemsPage` | Item Authorization |
+| `TomAcr` | Authentication |
 | `TomAddressBlock` | Rate Limiting |
 | `TomAddressBlockPolicy` | Rate Limiting |
 | `TomAddressBlockRow` | Rate Limiting |
@@ -1514,6 +1541,7 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | `TomAesKeyEncryptionKey` | Object Persistence |
 | `TomAggregate` | Object Persistence |
 | `TomAggregateFunction` | Datasources |
+| `TomAmr` | Authentication |
 | `TomAnnotationAnalyzer` | Object Persistence |
 | `TomAnnotationAnalyzerException` | Object Persistence |
 | `TomAnnotationAnalyzerSyntaxException` | Object Persistence |
@@ -1912,6 +1940,9 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | `TomKeyChallengeAuthenticationService` | Authentication |
 | `TomKeyChallengeCredential` | Authentication |
 | `TomKeyChallengeStore` | Authentication |
+| `TomKeyRecoveryCodes` | Authentication |
+| `TomKeyRecoveryCredential` | Authentication |
+| `TomKeyRecoverySignIn` | Authentication |
 | `TomKeySignedRequests` | Authentication |
 | `TomLeaseRow` | Scheduling |
 | `TomLiteralSelect` | Datasources |
@@ -1919,6 +1950,7 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | `TomLocalizedTextResources` | Resources |
 | `tomLoggingMiddleware` | Server |
 | `TomLoginException` | Authentication |
+| `TomLogoutTokenDelivery` | Authentication |
 | `TomMemory2FAEnrolmentStore` | Authentication |
 | `TomMemory2FAGraceStore` | Authentication |
 | `TomMemoryAddressBlockStore` | Rate Limiting |
@@ -1953,6 +1985,7 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | `TomMemoryRateLimiter` | Rate Limiting |
 | `TomMemorySagaStore` | Transactions |
 | `TomMemoryScimStore` | Authentication |
+| `TomMemorySessionStore` | Authentication |
 | `TomMemorySubjectKeyStore` | Privacy |
 | `TomMemorySuppressionList` | Messaging |
 | `TomMemoryTenantKekMaterialStore` | Authentication |
@@ -2032,8 +2065,10 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | `TomOAuthTokenStore` | Authentication |
 | `TomOAuthTokenTransport` | Authentication |
 | `TomObjectClockSettingStore` | Server |
+| `TomOneTimeCodeSet` | Authentication |
 | `TomOpenApiServer` | Endpoints |
 | `TomOpenApiService` | Endpoints |
+| `TomOpenedSession` | Authentication |
 | `TomOperator` | Datasources |
 | `TomOptimisticLockException` | Object Persistence |
 | `TomOrganizationFallback` | Authentication |
@@ -2126,6 +2161,7 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | `tomReencryptionJobName` | Object Persistence |
 | `TomReencryptionReport` | Object Persistence |
 | `TomReference` | Object Persistence |
+| `TomRefreshedSession` | Authentication |
 | `TomReplicaRouting` | Datasources |
 | `TomRepository` | Object Persistence |
 | `TomRepositoryBlobReferences` | Object Persistence |
@@ -2238,10 +2274,23 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | `TomServiceCredential` | Authentication |
 | `TomServiceLoginResponse` | Authentication |
 | `TomServiceLoginTransport` | Authentication |
+| `TomSessionClaims` | Authentication |
 | `TomSessionCookie` | Authentication |
 | `TomSessionCookieException` | Authentication |
+| `TomSessionEndCause` | Authentication |
+| `TomSessionEnded` | Authentication |
+| `TomSessionException` | Authentication |
+| `TomSessionKind` | Authentication |
+| `TomSessionKinds` | Authentication |
+| `TomSessionLimits` | Authentication |
+| `TomSessionRecord` | Authentication |
+| `TomSessionRow` | Authentication |
+| `TomSessionRowRepository` | Authentication |
+| `TomSessions` | Authentication |
+| `TomSessionSettings` | Authentication |
 | `TomSessionSigningKey` | Authentication |
 | `TomSessionSigningKeys` | Authentication |
+| `TomSessionStore` | Authentication |
 | `TomSharedItemsPage` | Item Authorization |
 | `TomSharedSecretCallbackVerifier` | Messaging |
 | `TomShareSubjectKind` | Item Authorization |
@@ -2316,6 +2365,7 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | `TomSqlSagaStore` | Transactions |
 | `TomSqlSchedulerNodes` | Scheduling |
 | `TomSqlScimStore` | Authentication |
+| `TomSqlSessionStore` | Authentication |
 | `TomSqlSubjectKeyStore` | Privacy |
 | `TomSqlSuppressionList` | Messaging |
 | `TomSqlSyncLog` | Sync |
@@ -2330,6 +2380,8 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | `TomStatementOutcome` | Datasources |
 | `TomStaticPushCredential` | Messaging |
 | `TomStatusMappingErrorHandler` | Endpoints |
+| `TomStepUp` | Authentication |
+| `TomStepUpRequiredException` | Authentication |
 | `TomStorageException` | File Storage |
 | `TomStoredBlob` | File Storage |
 | `TomStoredExport` | Export |

@@ -35,6 +35,9 @@ import 'two_factor.dart';
 import 'two_factor_enrolment.dart';
 
 /// Makes, checks and spends a user's recovery codes.
+///
+/// The set of [mechanismType]; [TomKeyRecoveryCodes] is a second set of the
+/// same kind, the one-time passwords of a key-recovery sign-in.
 abstract final class TomRecoveryCodes {
   /// The enrolment type the hashed set is stored under.
   static const String mechanismType = 'recovery_code';
@@ -43,10 +46,91 @@ abstract final class TomRecoveryCodes {
   static const String enrolmentId = mechanismType;
 
   /// The key of the hash list in [Tom2FAEnrolment.secretData].
-  static const String codeHashesKey = 'codeHashes';
+  static const String codeHashesKey = TomOneTimeCodeSet.codeHashesKey;
+
+  static final TomOneTimeCodeSet _set = TomOneTimeCodeSet(mechanismType);
 
   /// How many codes a set holds.
-  static int globalSettingCount = 10;
+  static int get globalSettingCount => _set.count;
+  static set globalSettingCount(int count) => _set.count = count;
+
+  /// Makes a fresh set of [globalSettingCount] codes for [context]'s principal,
+  /// stores their hashes in place of any set held before, and returns the
+  /// codes — the only time they exist in plain text. Show them once.
+  ///
+  /// Throws `login.error.2fa.no-enrolment-store` when no
+  /// [Tom2FAEnrolmentStore] is installed: a code that cannot be stored would
+  /// be one the user writes down and can never use.
+  static Future<List<String>> regenerate(Tom2FAContext context) =>
+      _set.regenerate(context);
+
+  /// How many unused codes [context]'s principal holds; 0 without a set or
+  /// without a store.
+  static Future<int> remaining(Tom2FAContext context) =>
+      _set.remaining(context);
+
+  /// Whether [submitted] is one of [context]'s principal's unused codes; when
+  /// it is, it is removed, so it never works again.
+  ///
+  /// The code is read as typed on paper: case, spaces and hyphens do not
+  /// matter.
+  static Future<bool> consume(Tom2FAContext context, String submitted) =>
+      _set.consume(context, submitted);
+
+  /// The hash a code is stored as: SHA-256, hex, of the code with case,
+  /// spaces and hyphens removed.
+  static String hash(String code) => TomOneTimeCodeSet.hash(code);
+
+  /// [code] as it is hashed: upper case, without spaces and hyphens.
+  static String normalise(String code) => TomOneTimeCodeSet.normalise(code);
+}
+
+/// The one-time passwords of a key-recovery sign-in
+/// (`TomKeyRecoverySignIn`): a set of the holder's own, stored hashed like
+/// [TomRecoveryCodes] under [mechanismType], each good for one use, the whole
+/// set revoked at once when the holder loses the tenant's key right.
+abstract final class TomKeyRecoveryCodes {
+  /// The enrolment type the hashed set is stored under.
+  static const String mechanismType = 'key_recovery_code';
+
+  static final TomOneTimeCodeSet _set = TomOneTimeCodeSet(mechanismType);
+
+  /// How many codes a set holds.
+  static int get globalSettingCount => _set.count;
+  static set globalSettingCount(int count) => _set.count = count;
+
+  /// Makes a fresh set for [context]'s principal in place of any held
+  /// before and returns the codes, the only time they exist in plain text.
+  static Future<List<String>> regenerate(Tom2FAContext context) =>
+      _set.regenerate(context);
+
+  /// How many unused codes [context]'s principal holds.
+  static Future<int> remaining(Tom2FAContext context) =>
+      _set.remaining(context);
+
+  /// Whether [submitted] is one of the unused codes; a match is spent.
+  static Future<bool> consume(Tom2FAContext context, String submitted) =>
+      _set.consume(context, submitted);
+
+  /// Revokes the holder's whole set: no code of it works any more.
+  static Future<void> revoke(Tom2FAContext context) => _set.revoke(context);
+}
+
+/// A set of one-time codes of one user, stored as their hashes in the user's
+/// [Tom2FAEnrolmentStore] as the single enrolment of [mechanismType] — the
+/// storage of [TomRecoveryCodes] and [TomKeyRecoveryCodes].
+class TomOneTimeCodeSet {
+  /// The set stored under [mechanismType], [count] codes when made.
+  TomOneTimeCodeSet(this.mechanismType, {this.count = 10});
+
+  /// The enrolment type (and id) the hashed set is stored under.
+  final String mechanismType;
+
+  /// How many codes a set holds.
+  int count;
+
+  /// The key of the hash list in [Tom2FAEnrolment.secretData].
+  static const String codeHashesKey = 'codeHashes';
 
   /// The alphabet of a code: RFC 4648 base32 without the padding, so a code
   /// read aloud or typed from paper has no case to get wrong.
@@ -59,43 +143,31 @@ abstract final class TomRecoveryCodes {
   /// in this process cannot both be answered before either removed it.
   static final Map<String, Completer<void>> _inProgress = {};
 
-  /// Makes a fresh set of [globalSettingCount] codes for [context]'s principal,
-  /// stores their hashes in place of any set held before, and returns the
-  /// codes — the only time they exist in plain text. Show them once.
-  ///
-  /// Throws `login.error.2fa.no-enrolment-store` when no
-  /// [Tom2FAEnrolmentStore] is installed: a code that cannot be stored would
-  /// be one the user writes down and can never use.
-  static Future<List<String>> regenerate(Tom2FAContext context) async {
+  /// A fresh set in place of any held before; the codes in plain text.
+  Future<List<String>> regenerate(Tom2FAContext context) async {
     final store = _requireStore();
-    final codes = [for (var i = 0; i < globalSettingCount; i++) _newCode()];
-    await store.store(
-      context,
-      Tom2FAEnrolment(
-        type: mechanismType,
-        enrolmentId: enrolmentId,
-        secretData: {
-          codeHashesKey: [for (final code in codes) hash(code)],
-        },
-      ),
-    );
+    final codes = [for (var i = 0; i < count; i++) _newCode()];
+    await _write(store, context, [for (final code in codes) hash(code)]);
     return codes;
   }
 
-  /// How many unused codes [context]'s principal holds; 0 without a set or
-  /// without a store.
-  static Future<int> remaining(Tom2FAContext context) async =>
+  /// How many unused codes [context]'s principal holds.
+  Future<int> remaining(Tom2FAContext context) async =>
       (await _hashesOf(context)).length;
 
-  /// Whether [submitted] is one of [context]'s principal's unused codes; when
-  /// it is, it is removed, so it never works again.
-  ///
-  /// The code is read as typed on paper: case, spaces and hyphens do not
-  /// matter.
-  static Future<bool> consume(Tom2FAContext context, String submitted) async {
+  /// Removes the whole set.
+  Future<void> revoke(Tom2FAContext context) async {
+    final store = Tom2FAEnrolmentStore.resolve();
+    if (store == null) return;
+    await store.remove(context, mechanismType);
+  }
+
+  /// Whether [submitted] is one of the unused codes; a match is removed.
+  Future<bool> consume(Tom2FAContext context, String submitted) async {
     final store = Tom2FAEnrolmentStore.resolve();
     if (store == null) return false;
-    final account = Tom2FAEnrolmentStore.principalKeyOf(context);
+    final account =
+        '$mechanismType/${Tom2FAEnrolmentStore.principalKeyOf(context)}';
     final submittedHash = hash(submitted);
 
     // Serialised per account in this process: the read and the write below
@@ -116,15 +188,7 @@ abstract final class TomRecoveryCodes {
         (stored) => _constantTimeEquals(stored, submittedHash),
       );
       if (match < 0) return false;
-      final left = [...hashes]..removeAt(match);
-      await store.store(
-        context,
-        Tom2FAEnrolment(
-          type: mechanismType,
-          enrolmentId: enrolmentId,
-          secretData: {codeHashesKey: left},
-        ),
-      );
+      await _write(store, context, [...hashes]..removeAt(match));
       return true;
     } finally {
       _inProgress.remove(account);
@@ -141,7 +205,20 @@ abstract final class TomRecoveryCodes {
   static String normalise(String code) =>
       code.toUpperCase().replaceAll(RegExp(r'[\s-]'), '');
 
-  static Future<List<String>> _hashesOf(Tom2FAContext context) async {
+  Future<void> _write(
+    Tom2FAEnrolmentStore store,
+    Tom2FAContext context,
+    List<String> hashes,
+  ) => store.store(
+    context,
+    Tom2FAEnrolment(
+      type: mechanismType,
+      enrolmentId: mechanismType,
+      secretData: {codeHashesKey: hashes},
+    ),
+  );
+
+  Future<List<String>> _hashesOf(Tom2FAContext context) async {
     final store = Tom2FAEnrolmentStore.resolve();
     if (store == null) return const [];
     for (final enrolment in await store.enrolmentsFor(context)) {
@@ -157,7 +234,7 @@ abstract final class TomRecoveryCodes {
     if (store == null) {
       throw TomLoginException(
         'login.error.2fa.no-enrolment-store',
-        'Recovery codes need a Tom2FAEnrolmentStore, and none is installed',
+        'One-time codes need a Tom2FAEnrolmentStore, and none is installed',
         reason: TomLoginFailure.providerError,
       );
     }

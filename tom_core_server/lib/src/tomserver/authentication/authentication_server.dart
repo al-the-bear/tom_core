@@ -2,11 +2,14 @@ import 'package:tom_core_kernel/tom_core_kernel.dart';
 
 import '../audit/audit_record.dart';
 import '../audit/audit_trail.dart';
+import '../authorization/authorization_cache.dart';
 import '../little_things/server_exception.dart';
 import '../preferences/user_preferences_service.dart';
 import 'jwt_keys.dart';
-import 'application_encryption_keys.dart';
+import 'key_recovery_session.dart';
+import 'sessions.dart';
 import 'tenant_issuers.dart';
+import 'application_encryption_keys.dart';
 import 'sign_in_organization.dart';
 import 'key_challenge_sign_in.dart';
 import 'workload_identity_sign_in.dart';
@@ -415,7 +418,19 @@ class TomAuthenticationServer {
       final accepted = await verify(challenge, context, token);
 
       if (accepted) {
-        return await _issueTokens(principal, null, m, twoFactorSatisfied: true);
+        final stepUp = token.payload?[TomSessionClaims.stepUpSession];
+        return await _issueTokens(
+          principal,
+          null,
+          m,
+          twoFactorSatisfied: true,
+          methods: [
+            ..._methodsOf(token),
+            TomAmr.forSecondFactor(challenge.type),
+          ],
+          stepUpSession: stepUp is String ? stepUp : null,
+          stepUpMethod: challenge.type,
+        );
       }
 
       if (consumed.isExhausted) {
@@ -428,12 +443,15 @@ class TomAuthenticationServer {
 
       // Retry: hand back the same challenge with the attempt spent, so the next
       // submission is counted against a token the client cannot roll back.
+      final stepUp = token.payload?[TomSessionClaims.stepUpSession];
       final retry = await _issueTokens(
         principal,
         null,
         m,
         challenge: consumed,
         twoFactorVerification: _verificationDataOf(token),
+        methods: _methodsOf(token),
+        stepUpSession: stepUp is String ? stepUp : null,
       );
       retry.error = 'login.error.2fa.invalid-code';
       retry.loginFailureReason = TomLoginFailure.secondFactorInvalid;
@@ -528,10 +546,14 @@ class TomAuthenticationServer {
   /// a password login would have produced for it. See the module readme: the day
   /// this method issues its own tokens, the two copies start to drift, and the
   /// copy that drifts is the one that stops asking for a second factor.
+  ///
+  /// [method] is the authentication methods reference (`amr`) the
+  /// credential proves; federated unless the caller knows better.
   Future<TomAuthenticationResult> authenticateExternal(
     TomAuthenticationMessage m,
-    Object credential,
-  ) async {
+    Object credential, {
+    String method = TomAmr.federated,
+  }) async {
     final authData = TomAuthenticationData(
       client: m.client,
       username: m.userName,
@@ -546,7 +568,7 @@ class TomAuthenticationServer {
     try {
       final authInfo = await globalSettingUserAuthenticationService
           .authenticateUser(authData);
-      return await _completeLogin(authInfo, m);
+      return await _completeLogin(authInfo, m, method: method);
     } catch (ex, s) {
       return _failedResult(ex, s);
     }
@@ -571,7 +593,11 @@ class TomAuthenticationServer {
   /// challenge.
   Future<TomAuthenticationResult> authenticatePasskey(
     TomAuthenticationMessage m,
-  ) => authenticateExternal(m, TomPasskeyCredential(m.password));
+  ) => authenticateExternal(
+    m,
+    TomPasskeyCredential(m.password),
+    method: TomAmr.hardwareKey,
+  );
 
   /// A fresh single-use challenge for the device key [keyId]
   /// ([TomKeyChallengeAuthentication.beginChallenge]). The device signs
@@ -598,7 +624,7 @@ class TomAuthenticationServer {
         StackTrace.current,
       );
     }
-    return authenticateExternal(m, credential);
+    return authenticateExternal(m, credential, method: TomAmr.hardwareKey);
   }
 
   /// Signs a workload in by its platform identity: an AWS signed
@@ -641,8 +667,9 @@ class TomAuthenticationServer {
   /// second catch here would make the failure path two places as well.
   Future<TomAuthenticationResult> _completeLogin(
     TomAuthenticationInfo resolved,
-    TomAuthenticationMessage m,
-  ) async {
+    TomAuthenticationMessage m, {
+    String method = TomAmr.password,
+  }) async {
     // The organization first: the 2FA policy and every right below are the
     // settled organization's.
     final authInfo = await _settleOrganization(resolved);
@@ -652,12 +679,18 @@ class TomAuthenticationServer {
         authInfo.acd,
         m,
         twoFactorSatisfied: true,
+        methods: [method, TomAmr.multiFactor],
       );
     }
     final context = _contextFor(authInfo.principal, m);
     final decision = await Tom2FAPolicy.resolve().decideFor(context);
     if (decision.isSatisfiedWithoutFactor) {
-      return _issueTokens(authInfo.principal, authInfo.acd, m);
+      return _issueTokens(
+        authInfo.principal,
+        authInfo.acd,
+        m,
+        methods: [method],
+      );
     }
 
     // The first mechanism the policy permits *and* this deployment has an
@@ -681,7 +714,7 @@ class TomAuthenticationServer {
     // challenge path, the second is what forces enrolment.
     final enrolled = await _usableEnrolments(context, offerable);
     if (enrolled != null && enrolled.isEmpty) {
-      return _offerEnrolment(authInfo, m, decision, offerable);
+      return _offerEnrolment(authInfo, m, decision, offerable, method);
     }
 
     // The user's primary factor among the permitted ones — not simply the
@@ -713,6 +746,7 @@ class TomAuthenticationServer {
       m,
       challenge: challenge,
       twoFactorVerification: spec.verificationData,
+      methods: [method],
     );
   }
 
@@ -789,6 +823,7 @@ class TomAuthenticationServer {
         info.acd,
         m,
         twoFactorSatisfied: true,
+        session: await _zoneSession(),
       );
       await TomAuditTrail.recordAction(
         action: TomAuditAction.execute,
@@ -1035,7 +1070,13 @@ class TomAuthenticationServer {
         existing.isEmpty ? confirmed.copyWith(isPrimary: true) : confirmed,
       );
 
-      return await _issueTokens(principal, null, m, twoFactorSatisfied: true);
+      return await _issueTokens(
+        principal,
+        null,
+        m,
+        twoFactorSatisfied: true,
+        methods: [..._methodsOf(token), TomAmr.forSecondFactor(confirmed.type)],
+      );
     } catch (ex, s) {
       return _failedResult(ex, s);
     }
@@ -1080,7 +1121,13 @@ class TomAuthenticationServer {
         }
       }
 
-      return await _issueTokens(principal, null, m, twoFactorSatisfied: true);
+      return await _issueTokens(
+        principal,
+        null,
+        m,
+        twoFactorSatisfied: true,
+        methods: _methodsOf(token),
+      );
     } catch (ex, s) {
       return _failedResult(ex, s);
     }
@@ -1131,6 +1178,7 @@ class TomAuthenticationServer {
     TomAuthenticationMessage m,
     Tom2FADecision decision,
     List<String> offerable,
+    String method,
   ) async {
     final enrollable = [
       for (final type in offerable)
@@ -1160,6 +1208,7 @@ class TomAuthenticationServer {
         skippable: optional || onGrace,
         skipSpendsGrace: onGrace,
       ),
+      methods: [method],
     );
   }
 
@@ -1235,6 +1284,12 @@ class TomAuthenticationServer {
     Map<String, Object?>? twoFactorVerification,
     Tom2FAEnrolmentState? enrolment,
     bool twoFactorSatisfied = false,
+    List<String>? methods,
+    String? stepUpSession,
+    String? stepUpMethod,
+    TomSessionRecord? session,
+    String? refreshToken,
+    TomSessionKind sessionKind = TomSessionKind.interactive,
   }) async {
     _bindTenant(principal);
     await _applyStoredTimezone(principal, m);
@@ -1265,35 +1320,106 @@ class TomAuthenticationServer {
       if (secret != null) privateInfo.addAll(secret);
     }
 
+    final interim = challenge != null || enrolment != null;
+    final proved =
+        methods ?? _methodsOf(getFromCurrentZone<TomClientJwtToken>());
+    publicInfo[TomSessionClaims.amr] = proved;
+    TomOpenedSession? opened;
+    if (interim) {
+      // A step-up answers its challenge into the session it steps up.
+      if (stepUpSession != null) {
+        publicInfo[TomSessionClaims.stepUpSession] = stepUpSession;
+      }
+    } else if (principal.username != TomUser.guestUsername) {
+      final secondFactor =
+          twoFactorSatisfied &&
+          (proved.length > 1 || proved.contains(TomAmr.multiFactor));
+      final sessions = TomSessions.current;
+      var current = session;
+      if (current == null && sessions != null) {
+        opened = stepUpSession != null
+            ? await sessions.stepUp(
+                stepUpSession,
+                method: stepUpMethod ?? TomAmr.oneTimePassword,
+              )
+            : await sessions.open(
+                username: principal.username,
+                methods: proved,
+                acr: secondFactor ? TomAcr.multiFactor : TomAcr.singleFactor,
+                secondFactor: secondFactor,
+                kind: sessionKind,
+                administrator:
+                    globalSettingIsAdministrator?.call(principal) ?? false,
+                staySignedIn: m.staySignedIn,
+                client: m.client.isEmpty ? null : m.client,
+              );
+        current = opened.session;
+      }
+      final authTime = current?.authTime ?? tomNow();
+      publicInfo[TomSessionClaims.authTime] =
+          authTime.toUtc().millisecondsSinceEpoch ~/ 1000;
+      publicInfo[TomSessionClaims.acr] =
+          current?.acr ??
+          (secondFactor ? TomAcr.multiFactor : TomAcr.singleFactor);
+      if (current != null) {
+        publicInfo[TomSessionClaims.amr] = current.methods;
+        publicInfo[TomSessionClaims.sid] = current.id;
+        if (current.kind != TomSessionKind.interactive) {
+          publicInfo[TomSessionClaims.kind] = current.kind.name;
+        }
+      }
+      session = current;
+    }
+
     var result = TomAuthenticationResult();
+    result.refreshToken = refreshToken ?? opened?.refreshToken ?? '';
+    if (opened != null) _sessionSecrets[result] = opened.secret;
     // Issuer and audience are the configured ones (`installJwtSigning`), the
     // same the inbound check requires; a verify-only server refuses here.
     // A tenant with an issuer of its own (TomTenantIssuers) signs with its
     // own key under its own issuer and audience.
     final tenant = principal.tenant;
-    final tenantSigning = tenant == null
-        ? null
-        : await TomTenantIssuers.current?.signingFor(tenant);
     final String issuer;
     final String? audience;
-    if (tenantSigning != null) {
-      issuer = tenantSigning.issuer;
-      audience = tenantSigning.audience;
+    final TomJwtConfiguration? signingConfiguration;
+    if (session != null && session.kind == TomSessionKind.keyRecovery) {
+      // A key-recovery session signs with a key of its own, published
+      // nowhere: no application can verify its tokens, and the tenant's own
+      // keys, which cannot be read, are not needed.
+      final issuers = TomTenantIssuers.current;
+      final signing = TomJwtSigning.current;
+      final tenantIssuer = tenant == null ? null : issuers?.issuerFor(tenant);
+      issuer = tenantIssuer ?? signing.issuer;
+      audience = tenantIssuer == null
+          ? signing.audience
+          : issuers!.audienceFor(tenant!);
+      signingConfiguration = TomSessionSigningKeys.current
+          .create(session.id, lifetime: session.absoluteLimit)
+          .configuration;
     } else {
-      final signing = TomJwtSigning.current..requireSigning();
-      issuer = signing.issuer;
-      audience = signing.audience;
+      final tenantSigning = tenant == null
+          ? null
+          : await TomTenantIssuers.current?.signingFor(tenant);
+      if (tenantSigning != null) {
+        issuer = tenantSigning.issuer;
+        audience = tenantSigning.audience;
+      } else {
+        final signing = TomJwtSigning.current..requireSigning();
+        issuer = signing.issuer;
+        audience = signing.audience;
+      }
+      signingConfiguration = tenantSigning?.configuration;
     }
     result.authenticationToken = TomServerJwtToken(
       publicInfo,
       audience: audience,
-      signingConfiguration: tenantSigning?.configuration,
+      signingConfiguration: signingConfiguration,
     ).getJWT(issuer);
     final authorization = TomServerJwtToken(
       publicInfo,
       encryptedData: privateInfo,
       audience: audience,
-      signingConfiguration: tenantSigning?.configuration,
+      signingConfiguration: signingConfiguration,
     ).getJWT(issuer);
     // An application that registered an encryption key receives its
     // authorization token encrypted to it (a JWE around the signed JWT).
@@ -1315,6 +1441,393 @@ class TomAuthenticationServer {
       result.twoFactorEnrolmentSkippable = enrolment.skippable;
     }
     return result;
+  }
+
+  /// The authentication methods (`amr`) [token] records, or a password when
+  /// it records none.
+  static List<String> _methodsOf(TomClientJwtToken? token) {
+    final amr = token?.payload?[TomSessionClaims.amr];
+    if (amr is List && amr.isNotEmpty) return [for (final a in amr) '$a'];
+    return const [TomAmr.password];
+  }
+
+  /// The live session the request's token names, or `null` without sessions
+  /// or without a `sid`.
+  static Future<TomSessionRecord?> _zoneSession([
+    TomClientJwtToken? token,
+  ]) async {
+    final sessions = TomSessions.current;
+    final sid = (token ?? getFromCurrentZone<TomClientJwtToken>())
+        ?.payload?[TomSessionClaims.sid];
+    if (sessions == null || sid is! String) return null;
+    return sessions.requireLive(sid);
+  }
+
+  static final Expando<String> _sessionSecrets = Expando('session secret');
+
+  /// The cookie secret of the session [result] opened or stepped up, or
+  /// `null`: what `TomSessionCookie.attachSession` sets on the response.
+  /// Held beside the result, never in it, so it does not travel in the body.
+  static String? sessionSecretOf(TomAuthenticationResult result) =>
+      _sessionSecrets[result];
+
+  /// Answers whether [principal] signs in as an administrator — the
+  /// administrator limits of `TomSessionSettings`. Tom UAM's check; `null`:
+  /// nobody does.
+  static bool Function(TomPrincipal principal)? globalSettingIsAdministrator;
+
+  /// Resolves the principal of a session being renewed ([refresh]): its
+  /// current identity and grants. `null`: the principal the presented token
+  /// carries, refused when its grants were revoked since.
+  static Future<TomAuthenticationInfo> Function(TomSessionRecord session)?
+  globalSettingSessionPrincipalResolver;
+
+  /// Renews a session: [TomAuthenticationMessage.password] carries its
+  /// refresh token, which is spent; the result carries a new token pair and
+  /// the next refresh token ([TomSessions.refresh]: a reused token ends the
+  /// session, a DPoP-bound family needs [keyThumbprint]).
+  ///
+  /// The principal is [globalSettingSessionPrincipalResolver]'s answer, else
+  /// the one [token] (the request's) carries — it must name the session, and
+  /// is refused (`login.error.session.reauthorize`) when the user's grants
+  /// were revoked after it was issued.
+  Future<TomAuthenticationResult> refresh(
+    TomAuthenticationMessage m, {
+    String? keyThumbprint,
+    TomClientJwtToken? token,
+  }) async {
+    try {
+      final sessions = _requireSessions();
+      final TomRefreshedSession refreshed;
+      try {
+        refreshed = await sessions.refresh(
+          m.password,
+          keyThumbprint: keyThumbprint,
+        );
+      } on TomSessionException catch (ex) {
+        throw _refusedRenewal(ex);
+      }
+      final session = refreshed.session;
+      final resolver = globalSettingSessionPrincipalResolver;
+      if (resolver != null) {
+        final info = await resolver(session);
+        return await _issueTokens(
+          info.principal,
+          info.acd,
+          m,
+          twoFactorSatisfied: true,
+          session: session,
+          refreshToken: refreshed.refreshToken,
+        );
+      }
+      final presented = token ?? getFromCurrentZone<TomClientJwtToken>();
+      final sid = presented?.payload?[TomSessionClaims.sid];
+      if (presented == null ||
+          sid != session.id ||
+          TomAuthorizationCache.isRevoked(presented)) {
+        throw TomLoginException(
+          'login.error.session.reauthorize',
+          'The session is renewed only with its own token, issued after the '
+              "user's grants last changed.",
+          reason: TomLoginFailure.accountProblem,
+        );
+      }
+      return await _issueTokens(
+        TomBearerAuthentication.convertTokenPayloadToPrincipal(presented),
+        null,
+        m,
+        twoFactorSatisfied: true,
+        session: session,
+        refreshToken: refreshed.refreshToken,
+      );
+    } catch (ex, s) {
+      return _failedResult(ex, s);
+    }
+  }
+
+  /// Signs out on the server: ends the session [token] (the request's)
+  /// names ([TomSessionEndCause.signOut]) with its application sessions, on
+  /// every node. Answers whether a session ended.
+  Future<bool> logout({TomClientJwtToken? token}) async {
+    final sessions = TomSessions.current;
+    final sid = (token ?? getFromCurrentZone<TomClientJwtToken>())
+        ?.payload?[TomSessionClaims.sid];
+    if (sessions == null || sid is! String) return false;
+    await sessions.end(sid, TomSessionEndCause.signOut);
+    return true;
+  }
+
+  /// "Sign out everywhere": ends every session of the user [token] (the
+  /// request's) names; answers how many.
+  Future<int> logoutEverywhere({TomClientJwtToken? token}) async {
+    final sessions = TomSessions.current;
+    final user = (token ?? getFromCurrentZone<TomClientJwtToken>())
+        ?.payload?['username'];
+    if (sessions == null || user is! String) return 0;
+    return sessions.endAllFor(user, TomSessionEndCause.signOut);
+  }
+
+  /// Begins a step-up of the session [token] (the request's) names: a
+  /// challenge for the user's second factor, answered through
+  /// [authenticatePass2], which steps the session up ([TomSessions.stepUp]:
+  /// `auth_time` and `acr` renewed, the cookie secret replaced, the method
+  /// recorded) instead of opening another. A user with no second factor is
+  /// refused `login.error.step_up.no_factor` — in a key-recovery session the
+  /// step-up is then [stepUpWithKeyRecoveryCode].
+  Future<TomAuthenticationResult> beginStepUp(
+    TomAuthenticationMessage m, {
+    TomClientJwtToken? token,
+  }) async {
+    try {
+      final presented = token ?? getFromCurrentZone<TomClientJwtToken>();
+      final session = await _zoneSession(presented);
+      if (presented == null || session == null) {
+        throw TomLoginException(
+          'login.error.step_up.no_session',
+          'A step-up needs a signed-in session.',
+          reason: TomLoginFailure.accountProblem,
+        );
+      }
+      final principal = TomBearerAuthentication.convertTokenPayloadToPrincipal(
+        presented,
+      );
+      final context = _contextFor(principal, m);
+      final enrolled = await _secondFactorsOf(context);
+      if (enrolled.isEmpty) {
+        throw TomLoginException(
+          'login.error.step_up.no_factor',
+          'The user has no second factor to step up with.',
+          reason: TomLoginFailure.secondFactorRequired,
+        );
+      }
+      final type = _primaryOf(enrolled).type;
+      final adaptor = Tom2FARegistry.lookup(type)!;
+      final spec = await adaptor.issueChallenge(context);
+      return await _issueTokens(
+        principal,
+        null,
+        m,
+        challenge: Tom2FAChallenge(
+          type: type,
+          hint: spec.hint,
+          attemptsAllowed: spec.attemptsAllowed,
+          expiresAt: tomNow().add(spec.validity),
+          clientData: spec.clientData,
+        ),
+        twoFactorVerification: spec.verificationData,
+        methods: session.methods,
+        stepUpSession: session.id,
+      );
+    } catch (ex, s) {
+      return _failedResult(ex, s);
+    }
+  }
+
+  /// The user's enrolled second factors this deployment can challenge —
+  /// the recovery sets excluded.
+  Future<List<Tom2FAEnrolment>> _secondFactorsOf(Tom2FAContext context) async {
+    final store = Tom2FAEnrolmentStore.resolve();
+    if (store == null) return const [];
+    return [
+      for (final enrolment in await store.enrolmentsFor(context))
+        if (enrolment.type != TomRecoveryCodes.mechanismType &&
+            enrolment.type != TomKeyRecoveryCodes.mechanismType &&
+            Tom2FARegistry.lookup(enrolment.type) != null)
+          enrolment,
+    ];
+  }
+
+  /// Signs in for key recovery (`TomKeyRecoverySignIn`): while the tenant's
+  /// own key cannot be used, by the password of an account holding the
+  /// tenant's key right and one of its key-recovery one-time passwords,
+  /// both in [TomAuthenticationMessage.password] in their submission form
+  /// ([TomKeyRecoveryCredential.toSubmission]).
+  ///
+  /// The session is of [TomSessionKind.keyRecovery]: an administrator's
+  /// limits, no refresh token and no single sign-on, its tokens signed by a
+  /// key made for it alone and accepted only by the operations
+  /// [TomSessionKinds] allows it. Refusals:
+  /// `login.error.key_recovery.not_needed` (the tenant's key can be used, or
+  /// no tenant), `.invalid` (a malformed submission), `.no_right` (the
+  /// holder's set is revoked then), `.code_invalid` (counted as a wrong
+  /// second-factor code), and `.blocked` (a sign-in policy's block outcome,
+  /// its own key in the parameter `policyKey`).
+  Future<TomAuthenticationResult> authenticateKeyRecovery(
+    TomAuthenticationMessage m,
+  ) async {
+    try {
+      final tenant = TomTenantContext.currentId;
+      if (tenant == null || !await TomKeyRecoverySignIn.keyUnusable(tenant)) {
+        throw TomKeyRecoverySignIn.refused(
+          'not_needed',
+          'Key recovery opens only while the tenant\'s own key cannot be used.',
+        );
+      }
+      final credential = TomKeyRecoveryCredential.fromSubmission(m.password);
+      if (credential == null) {
+        throw TomKeyRecoverySignIn.refused(
+          'invalid',
+          'The key-recovery submission is malformed.',
+        );
+      }
+      final authInfo = await globalSettingUserAuthenticationService
+          .authenticateUser(
+            TomAuthenticationData(
+              client: m.client,
+              username: m.userName,
+              organization: m.organization,
+              application: m.application,
+              process: m.process,
+              language: m.clientLanguage,
+              country: m.clientCountry,
+              key: credential.password,
+              timezone: m.clientTimezone,
+            ),
+          );
+      final principal = authInfo.principal;
+      _bindTenant(principal);
+      final context = _contextFor(principal, m);
+      if (!await TomKeyRecoverySignIn.holdsKeyRight(principal)) {
+        await TomKeyRecoveryCodes.revoke(context);
+        throw TomKeyRecoverySignIn.refused(
+          'no_right',
+          'The account does not hold the tenant\'s key right.',
+        );
+      }
+      if (!await TomKeyRecoveryCodes.consume(context, credential.code)) {
+        await TomKeyRecoverySignIn.wrongCode(principal);
+        throw TomKeyRecoverySignIn.refused(
+          'code_invalid',
+          'The key-recovery one-time password is not valid.',
+          reason: TomLoginFailure.secondFactorInvalid,
+        );
+      }
+      final blocked = await TomKeyRecoverySignIn.signInPolicyBlock(principal);
+      if (blocked != null) {
+        throw TomLoginException(
+          'login.error.key_recovery.blocked',
+          'A sign-in policy blocks this key-recovery sign-in.',
+          reason: TomLoginFailure.accountProblem,
+          parameters: {'policyKey': blocked},
+        );
+      }
+      final sessions = _requireSessions();
+      final opened = await sessions.open(
+        username: principal.username,
+        methods: const [TomAmr.password, TomAmr.oneTimePassword],
+        acr: TomAcr.multiFactor,
+        secondFactor: true,
+        kind: TomSessionKind.keyRecovery,
+        administrator: true,
+        client: m.client.isEmpty ? null : m.client,
+        refresh: false,
+      );
+      return await _issueTokens(
+        principal,
+        authInfo.acd,
+        m,
+        twoFactorSatisfied: true,
+        session: opened.session,
+      ).then((result) {
+        _sessionSecrets[result] = opened.secret;
+        return result;
+      });
+    } catch (ex, s) {
+      return _failedResult(ex, s);
+    }
+  }
+
+  /// Steps a key-recovery session up with another of the holder's
+  /// key-recovery one-time passwords ([TomAuthenticationMessage.password]),
+  /// for a holder with no enrolled second factor — one who has one steps up
+  /// with it ([beginStepUp], `login.error.step_up.factor_required` here).
+  /// The session records `key_recovery_code` as the method that met it; a
+  /// wrong code counts as a wrong second-factor code.
+  Future<TomAuthenticationResult> stepUpWithKeyRecoveryCode(
+    TomAuthenticationMessage m, {
+    TomClientJwtToken? token,
+  }) async {
+    try {
+      final presented = token ?? getFromCurrentZone<TomClientJwtToken>();
+      final session = await _zoneSession(presented);
+      if (presented == null ||
+          session == null ||
+          session.kind != TomSessionKind.keyRecovery) {
+        throw TomLoginException(
+          'login.error.step_up.refused',
+          'Only a key-recovery session steps up with a key-recovery code.',
+          reason: TomLoginFailure.accountProblem,
+        );
+      }
+      final principal = TomBearerAuthentication.convertTokenPayloadToPrincipal(
+        presented,
+      );
+      final context = _contextFor(principal, m);
+      if ((await _secondFactorsOf(context)).isNotEmpty) {
+        throw TomLoginException(
+          'login.error.step_up.factor_required',
+          'The holder steps up with an enrolled second factor.',
+          reason: TomLoginFailure.secondFactorRequired,
+        );
+      }
+      if (!await TomKeyRecoveryCodes.consume(context, m.password)) {
+        await TomKeyRecoverySignIn.wrongCode(principal);
+        throw TomKeyRecoverySignIn.refused(
+          'code_invalid',
+          'The key-recovery one-time password is not valid.',
+          reason: TomLoginFailure.secondFactorInvalid,
+        );
+      }
+      return await _issueTokens(
+        principal,
+        null,
+        m,
+        twoFactorSatisfied: true,
+        methods: session.methods,
+        stepUpSession: session.id,
+        stepUpMethod: TomKeyRecoveryCodes.mechanismType,
+      );
+    } catch (ex, s) {
+      return _failedResult(ex, s);
+    }
+  }
+
+  /// The login refusal of a renewal the sessions refused: `session.<x>`
+  /// answered as `login.error.session.<x>`.
+  static TomLoginException _refusedRenewal(TomSessionException refusal) =>
+      switch (refusal.key) {
+        'session.refresh.reused' => TomLoginException(
+          'login.error.session.refresh.reused',
+          'A used refresh token was presented again; the session is ended.',
+          reason: TomLoginFailure.accountProblem,
+        ),
+        'session.refresh.key_mismatch' => TomLoginException(
+          'login.error.session.refresh.key_mismatch',
+          'The refresh token is bound to another key.',
+          reason: TomLoginFailure.accountProblem,
+        ),
+        'session.ended' => TomLoginException(
+          'login.error.session.ended',
+          'The session ended.',
+          reason: TomLoginFailure.accountProblem,
+        ),
+        _ => TomLoginException(
+          'login.error.session.refresh.invalid',
+          'The refresh token is not a live token of this server.',
+          reason: TomLoginFailure.accountProblem,
+        ),
+      };
+
+  static TomSessions _requireSessions() {
+    final sessions = TomSessions.current;
+    if (sessions == null) {
+      throw TomLoginException(
+        'login.error.session.none',
+        'No TomSessions is installed: this server keeps no sessions.',
+        reason: TomLoginFailure.providerError,
+      );
+    }
+    return sessions;
   }
 
   /// Resolves [principal]'s effective timezone before it is minted into a

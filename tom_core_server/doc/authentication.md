@@ -113,6 +113,17 @@ access rules as a user.
   - [The CSRF check](#the-csrf-check)
   - [The `sessionCookie` key](#the-sessioncookie-key)
   - [Session cookie failure keys](#session-cookie-failure-keys)
+- [Server-side Sessions](#server-side-sessions)
+  - [The session record](#the-session-record)
+  - [The claims](#the-claims)
+  - [Renewal and reuse detection](#renewal-and-reuse-detection)
+  - [Ending sessions](#ending-sessions)
+  - [Application sessions and the logout tokens](#application-sessions-and-the-logout-tokens)
+  - [Step-up](#step-up)
+  - [Key-recovery sessions](#key-recovery-sessions)
+  - [When a tenant's keys change](#when-a-tenants-keys-change)
+  - [The `sessions` key](#the-sessions-key)
+  - [Session failure keys](#session-failure-keys)
 - [Tenant Keys](#tenant-keys)
   - [Generating, importing and rotating](#generating-importing-and-rotating)
   - [Where the keys live](#where-the-keys-live)
@@ -214,6 +225,21 @@ access rules as a user.
 | `TomTotpStepStore` | abstract class | Records the TOTP time step each account last signed in with, so a code is single use |
 | `TomMemoryTotpStepStore` | class | The default step store — a map in this process |
 | `TomRecoveryCodes` | abstract final class | Makes, checks and spends a user's recovery codes: hashed, single use, regenerated as a set |
+| `TomKeyRecoveryCodes` | abstract final class | The key-recovery one-time passwords of a holder of the tenant's key right: hashed, single use, revoked as a set |
+| `TomOneTimeCodeSet` | class | A user's set of one-time codes stored as hashes in the enrolment store — the storage of both code sets |
+| `TomSessions` | class | The server-side sessions: opens, renews, steps up, lists and ends them, on every node |
+| `TomSessionRecord` | class | What the server knows of one sign-in: methods, times, client, device, acting-for, limits, end and cause |
+| `TomSessionStore` · `TomMemorySessionStore` · `TomSqlSessionStore` | abstract interface class / class / class | Where session records live: in memory, or in `tom_session` |
+| `TomSessionRow` · `TomSessionRowRepository` | class / class | A session as stored in `tom_session`, a tenant table, and its repository |
+| `TomSessionSettings` · `TomSessionLimits` | class / class | The idle and absolute limits of ordinary, administrator and stay-signed-in sessions (`sessions` key) |
+| `TomSessionKind` · `TomSessionEndCause` | enum / enum | What a session may do, and why it ended |
+| `TomOpenedSession` · `TomRefreshedSession` | class / class | A session with the secrets that exist in plain text only now |
+| `TomSessionEnded` · `TomLogoutTokenDelivery` | class / abstract interface class | An ended session with its application sessions, and where the end is handed on to the applications |
+| `TomSessionClaims` · `TomAcr` · `TomAmr` | abstract final classes | The claims a session puts into its tokens, the context classes and the method references |
+| `TomStepUp` · `TomStepUpRequiredException` | abstract final class / class | The step-up check of an operation and its typed demand, `authentication.step_up.required` |
+| `TomSessionKinds` | abstract final class | The allow-list of operations of each restricted session kind |
+| `TomSessionException` | class | A session failure: unknown, ended, a refresh token refused or reused |
+| `TomKeyRecoverySignIn` · `TomKeyRecoveryCredential` | abstract final class / class | The hooks of a key-recovery sign-in (the key right, the lockout, the sign-in policies) and its credential |
 | `Tom2FAEnrolmentLookup` | abstract class | What an enrolment store implements to find an enrolment by its id alone |
 | `Tom2FALocatedEnrolment` | class | An enrolment together with the principal it belongs to |
 | `TomPasskeySignIn` | abstract final class | Passkeys as a sign-in of their own: discoverable registration, request options without a username |
@@ -2115,7 +2141,9 @@ key is lost answers the pending challenge with one through
 `TomAuthenticationServer.authenticateRecoveryCode`: the same token checks and
 attempt counting as the challenged factor, and the code is removed when it signs
 in. Case, spaces and hyphens do not matter. The recovery set is never the factor
-a login is challenged for.
+a login is challenged for. Its storage, `TomOneTimeCodeSet`, also keeps the
+key-recovery one-time passwords (`TomKeyRecoveryCodes`, see
+[Key-recovery sessions](#key-recovery-sessions)).
 
 ### Password peppers
 
@@ -4276,6 +4304,7 @@ it no request is authenticated by a cookie, whatever cookies it carries.
 | --- | --- | --- |
 | `name` (`tom_session`) | the access token | `HttpOnly; Secure; SameSite=Strict; Path=/` |
 | `csrfCookieName` (`tom_csrf`) | a random CSRF token, 32 bytes base64url | `Secure; SameSite=Strict; Path=/` — readable by the page, which copies it into the `X-CSRF-Token` header |
+| `sessionSecretCookieName` (`tom_sid`) | a server-side session's secret, set by `attachSession` at sign-in and step-up ([Server-side Sessions](#server-side-sessions)) | `HttpOnly; Secure; SameSite=Strict; Path=/` |
 
 `Secure`, `SameSite` (`TomSameSite.strict`, `lax` or `none`), `Path` and
 `Domain` are configured once and apply to both cookies. `SameSite=Strict` is the
@@ -4366,6 +4395,231 @@ embedding application installs `TomSessionCookie.current` directly.
 | `authentication.csrf.rejected` | `TomSessionCookie.checkCsrf` | A cookie-authenticated request with an unsafe method failed the CSRF check; answered `403`. |
 
 Each is a `TomSessionCookieException`, which extends `TomServerException`.
+
+## Server-side Sessions
+
+Without sessions a sign-in yields a token pair and nothing else: the server
+holds no record of it, renewal means signing in again, and a client's logout
+is forgetting its tokens. With `TomSessions` installed every completed sign-in
+opens a session record, and the server can renew it, step it up, list it and
+end it.
+
+```dart
+TomSessions.install(
+  TomSessions(
+    store: TomSqlSessionStore(),              // tom_session, a tenant table
+    settings: TomSessionSettings.fromConfiguration(config['sessions']),
+    delivery: myLogoutTokenDelivery,          // optional
+    applicationSessionLimit: (application) => 3,
+  ),
+);
+```
+
+### The session record
+
+A `TomSessionRecord` holds what the server knows of one sign-in: the user and
+tenant, how they authenticated (`methods`, the `amr` values, and `acr`), when
+(`authTime`, and `secondFactorAt` for the last second factor), the client and
+device, the principal acted for, its kind, its idle and absolute limits, and,
+once it ended, when and why (`endCause`). Its `id` is an opaque random value,
+the `sid` claim of its tokens.
+
+Two secrets belong to a session, and the server keeps only their SHA-256
+hashes:
+
+- **The cookie secret**, made at sign-in and replaced at every step-up.
+  `TomAuthenticationServer.sessionSecretOf(result)` holds it beside the result,
+  not in it, and `TomSessionCookie.attachSession` sets it as the `HttpOnly`
+  cookie `tom_sid`. `TomSessions.bySecret` finds the session by it.
+- **The refresh token**, `TomAuthenticationResult.refreshToken`.
+
+`TomSqlSessionStore` keeps the records in `tom_session`, a tenant table
+(reference migration `[8]-create_tom_session.sql` of this module's tenant
+tree), and `TomMemorySessionStore` keeps them in one process.
+
+### The claims
+
+Every token a sign-in mints carries:
+
+| Claim | Holds |
+| --- | --- |
+| `auth_time` | When the user last authenticated, in seconds since the epoch |
+| `acr` | `urn:tom:acr:1fa` (`TomAcr.singleFactor`) or `urn:tom:acr:2fa` (`TomAcr.multiFactor`) |
+| `amr` | The methods (RFC 8176): `pwd`, `otp`, `hwk`, `sms`, `fed`, `mfa` (`TomAmr`) |
+| `sid` | The session's id, with sessions installed |
+| `skind` | The session kind, when it is not interactive |
+
+`auth_time` and `acr` are minted with or without sessions. `amr` is minted on
+interim tokens too, so the factor proved in pass 2 is added to the method of
+pass 1.
+
+### Renewal and reuse detection
+
+`TomAuthenticationServer.refresh` takes the refresh token in
+`TomAuthenticationMessage.password` and answers a new token pair and the next
+refresh token. Each refresh token is good for one use. Every session's family
+of tokens counts its generations, and a token of an earlier generation
+presented again is a reuse: the session ends (`refreshReuse`), on every node,
+and `login.error.session.refresh.reused` is answered. Two presentations of one
+token that race rotate it once (an optimistic-locking version on the row); the
+loser is treated as a reuse.
+
+A family bound to a DPoP key keeps the key's thumbprint (`jkt`) across every
+rotation and is renewed only by a request naming the same thumbprint
+(`keyThumbprint`).
+
+The principal of the new pair comes from
+`globalSettingSessionPrincipalResolver` when one is installed, which reads the
+user's current grants. Without one it comes from the token the request
+presents, which must name the session and must not have been revoked since it
+was issued (`login.error.session.reauthorize`).
+
+### Ending sessions
+
+| Call | Ends |
+| --- | --- |
+| `TomAuthenticationServer.logout` | The session the request's token names (`signOut`) |
+| `TomAuthenticationServer.logoutEverywhere` | Every session of that user (`signOut`) |
+| `TomSessions.end(sid, cause)` | One session, with its application sessions |
+| `TomSessions.endAllFor(username, cause)` | Every session of a user in the tenant in context |
+| `TomSessions.endAllForTenant(tenant, cause)` | Every session of a tenant, and every token of the tenant issued until then |
+| `TomSessions.endApplication(application)` | Every application session of a disabled or removed client (`clientRemoved`) |
+
+An end is recorded with its cause, `TomSessionEndCause`: `signOut`,
+`idleTimeout`, `absoluteTimeout`, `revoked`, `frozen`, `deleted`, `suspended`,
+`restored`, `refreshReuse`, `signInPolicy`, `keyCompromised`,
+`tenantKeyChanged`, `providerLogout`, `concurrentLimit`, `clientRemoved` and
+`passwordChanged`. A session's secrets are cleared at its end, and its
+session-only signing key ends.
+
+Every node refuses an ended session's tokens within the invalidation channel's
+bound. `TomCacheInvalidator.endSession` carries the end, and
+`TomCacheInvalidator.revokeTenant` carries a tenant's end. Both are kept with
+the principal revocations, so a node that joins later applies them too.
+
+A session that passed its idle or absolute limit is ended with that cause the
+next time it is used: renewed, found by its secret, or touched.
+
+### Application sessions and the logout tokens
+
+`TomSessions.openApplicationSession` opens a session of one application under
+a live session (single sign-on). It has its own `sid` and its own refresh
+family, and records the session index of a SAML sign-on (`samlSessionIndex`).
+When the application's concurrent-session limit is reached, the user's oldest
+session of that application ends (`concurrentLimit`).
+
+Each end is handed to the installed `TomLogoutTokenDelivery` as a
+`TomSessionEnded`. It carries exactly the application sessions that ended:
+
+- every one under a session that ended;
+- the one session, when an application session ended alone (a limit, a
+  disabled client).
+
+`TomSessionEnded.logoutTokenClaims` gives the claims of an OpenID Connect
+back-channel logout token for one of them, with the opaque `sid`; the delivery
+signs and sends it.
+
+### Step-up
+
+An operation that needs a fresher or stronger authentication calls
+`TomStepUp.require(acr: ..., maxAge: ...)`. It throws
+`TomStepUpRequiredException`, keyed `authentication.step_up.required`
+(`TomStepUp.requiredKey`), with the class and age asked for in its parameters.
+The client answers that key with `TomAuthenticationServer.beginStepUp`, which
+challenges the user's second factor. The answer goes through
+`authenticatePass2` into the same session: `auth_time` and `acr` are renewed,
+the method is added to `amr` and recorded as `stepUpMethod`, the cookie secret
+is replaced, and the `sid` stays.
+
+### Key-recovery sessions
+
+While a tenant's own key cannot be used, an account holding the tenant's key
+right can sign in for key recovery. Its credentials are its password and one
+of its key-recovery one-time passwords, `TomKeyRecoveryCodes`, which are
+stored hashed like recovery codes and good for one use each. Both travel in
+`TomAuthenticationMessage.password` as `TomKeyRecoveryCredential`.
+`TomAuthenticationServer.authenticateKeyRecovery` checks, in order:
+
+1. The tenant's own key cannot be used: its check fails, or the emergency key
+   stands in (`TomKeyRecoverySignIn.globalSettingKeyUnusable` decides
+   otherwise); else `login.error.key_recovery.not_needed`.
+2. The password, through the configured authentication service.
+3. The key right, `globalSettingHoldsKeyRight`, which is the application's
+   check. Without it the holder's whole set of codes is revoked and
+   `login.error.key_recovery.no_right` is answered;
+   `TomKeyRecoverySignIn.revokeHolder` does the same when the right is
+   withdrawn.
+4. The one-time password. A wrong one is counted towards the lockout
+   (`globalSettingWrongCode`) and answered `login.error.key_recovery.code_invalid`.
+5. The tenant's sign-in policies (`globalSettingSignInPolicy`). A block
+   outcome is answered `login.error.key_recovery.blocked`, the policy's own
+   key in the parameter `policyKey`. The one-time password meets a factor
+   requirement.
+
+The session is of kind `keyRecovery`:
+
+- It has an administrator's limits, no refresh token and no application
+  sessions.
+- Its tokens are signed by a key made for it alone (`TomSessionSigningKeys`),
+  which is in no published key set, so no application accepts them.
+- It reaches only the operations its kind's allow-list names
+  (`TomSessionKinds.allow(TomSessionKind.keyRecovery, ['POST /tenant-keys/*'])`);
+  every other endpoint answers as it does to a denied request.
+- It ends at sign-out, at its limits, and when the tenant's keys change.
+
+A step-up inside it is met by one of the holder's enrolled second factors
+(`beginStepUp`). A holder without one uses another one-time password of the
+set (`stepUpWithKeyRecoveryCode`). The session records which method met the
+last step-up.
+
+### When a tenant's keys change
+
+Setting, replacing or removing a tenant's own key, letting the emergency key
+stand in, and going back to the own key all end every session of the tenant
+with the cause `tenantKeyChanged`. They also revoke every token of the tenant,
+on every node, and the cause is handed on to the applications. Re-wrapping by
+the same key, which follows that key's own rotation, ends nothing.
+
+### The `sessions` key
+
+| Key | Default | Meaning |
+| --- | --- | --- |
+| `idleMinutes` | 30 | Idle limit of an ordinary session |
+| `absoluteHours` | 12 | Absolute limit of an ordinary session |
+| `administratorIdleMinutes` | 15 | Idle limit of an administrator's and every key-recovery session |
+| `administratorAbsoluteHours` | 8 | Their absolute limit |
+| `staySignedInIdleDays` | 14 | Idle limit when the user asked to stay signed in (`TomAuthenticationMessage.staySignedIn`) |
+| `staySignedInAbsoluteDays` | 30 | Absolute limit then |
+
+A value that is no positive number is refused (`session.config.invalid`). Who
+is an administrator is `TomAuthenticationServer.globalSettingIsAdministrator`'s
+answer.
+
+### Session failure keys
+
+| Key | Meaning |
+| --- | --- |
+| `session.unknown` | No session of that id or secret |
+| `session.ended` | The session ended, or passed a limit now |
+| `session.refresh.invalid` | Not a live refresh token of this server |
+| `session.refresh.reused` | A used refresh token was presented again; the session is ended |
+| `session.refresh.key_mismatch` | A DPoP-bound family renewed with another key |
+| `session.single_sign_on.refused` | A key-recovery session opens no application session |
+| `session.config.invalid` | A `sessions` setting that is no positive number |
+| `authentication.step_up.required` | The operation needs a step-up |
+| `login.error.session.none` | No `TomSessions` is installed |
+| `login.error.session.reauthorize` | A renewal without its own, unrevoked token |
+| `login.error.step_up.no_session` | A step-up without a session |
+| `login.error.step_up.no_factor` | A step-up for a user without a second factor |
+| `login.error.step_up.refused` | A key-recovery code step-up outside a key-recovery session |
+| `login.error.step_up.factor_required` | A key-recovery code step-up by a holder with a second factor |
+| `login.error.key_recovery.not_needed` | The tenant's key can be used, or there is no tenant |
+| `login.error.key_recovery.invalid` | A malformed key-recovery submission |
+| `login.error.key_recovery.no_right` | The account does not hold the key right |
+| `login.error.key_recovery.code_invalid` | A wrong or used key-recovery code |
+| `login.error.key_recovery.blocked` | A sign-in policy blocks it (`policyKey`) |
+
+A renewal answers a `session.*` failure as `login.error.session.*`.
 
 ## Tenant Keys
 
@@ -5299,6 +5553,13 @@ and `TomSessionCookieException` both refusals. See
 [Browser Sessions in a Cookie](#browser-sessions-in-a-cookie).
 
 ## Status and Limitations
+
+- **A renewal without a principal resolver re-issues the grants of the token
+  presented.** The server keeps no copy of a principal's grants with its
+  session, so unless `globalSettingSessionPrincipalResolver` reads them
+  afresh, a renewal re-issues what the presented token carries — and refuses
+  a token issued before the user's grants were revoked.
+  <!-- pinned: test/authentication_sessions_test.dart › AS-3: a refresh renews the pair and rotates the token; a reused refresh token revokes the family and the next request is refused -->
 
 - **`TomDummyAuthenticationService` is for scaffolding only** — it grants any
   non-`GUEST` login. Replace it before any test or production use.

@@ -20,7 +20,8 @@ abstract interface class TomInvalidationLog {
   /// Remembers [invalidation].
   Future<void> record(TomCacheInvalidation invalidation);
 
-  /// The principal revocations raised within the log's retention — the ones
+  /// The revocations — of principals, sessions and tenants — raised within
+  /// the log's retention, the ones
   /// still in force — oldest first.
   Future<List<TomCacheInvalidation>> revocationsInForce();
 }
@@ -42,7 +43,7 @@ class TomMemoryInvalidationLog implements TomInvalidationLog {
 
   @override
   Future<void> record(TomCacheInvalidation invalidation) async {
-    if (invalidation.kind == TomInvalidationKind.principal) {
+    if (invalidation.isRevocation) {
       _revocations.add(invalidation);
     }
   }

@@ -1,3 +1,47 @@
+## 1.39.0
+
+### Added
+
+- **Server-side sessions** (`authentication/sessions.dart`,
+  `authentication/session_sql.dart`): `TomSessions` opens a session for every
+  completed sign-in (`TomSessionRecord`: methods, `auth_time`, the last second
+  factor, client, device, acting-for, kind, limits), kept by a
+  `TomSessionStore` — in memory, or in `tom_session`, a tenant table
+  (`TomSqlSessionStore`, reference migration tenant `[8]`) — with its cookie
+  secret and refresh token as hashes only. Tokens carry `sid`, `auth_time`,
+  `acr` and `amr` (`TomSessionClaims`, `TomAcr`, `TomAmr`); `auth_time` and
+  `acr` also without sessions.
+- **Refresh-token rotation** (`TomAuthenticationServer.refresh`): a new pair
+  and the next token on every use; a reused token ends the session
+  (`refreshReuse`) on every node; a DPoP-bound family keeps its key
+  thumbprint across rotations.
+- **Ending sessions**: `logout`, `logoutEverywhere`, `TomSessions.end`,
+  `endAllFor`, `endAllForTenant` (every token of the tenant revoked too) and
+  `endApplication`, each recorded with a `TomSessionEndCause` and refused on
+  every node through new invalidation kinds (`TomCacheInvalidator.endSession`,
+  `revokeTenant`), kept with the principal revocations. Application sessions
+  under a session (single sign-on, the per-application concurrent limit, the
+  SAML session index) and the hand-over of each end to a
+  `TomLogoutTokenDelivery` (`TomSessionEnded.logoutTokenClaims` with the
+  opaque `sid`). Idle and absolute limits from the `sessions` key, with
+  administrator and stay-signed-in limits of their own.
+- **Step-up**: `TomStepUp.require` raises `authentication.step_up.required`
+  (`TomStepUpRequiredException`), answered by `beginStepUp` into the same
+  session — `auth_time` and `acr` renewed, the cookie secret replaced
+  (`TomSessionCookie.attachSession`, cookie `tom_sid`), the method recorded.
+- **Key-recovery sessions** (`authentication/key_recovery_session.dart`):
+  `authenticateKeyRecovery` while a tenant's own key cannot be used, by the
+  password of a holder of the key right and a key-recovery one-time password
+  (`TomKeyRecoveryCodes`, stored like recovery codes in `TomOneTimeCodeSet`);
+  a `keyRecovery` session signed by a key of its own, without refresh token or
+  single sign-on, reaching only the operations `TomSessionKinds` allows it
+  (checked by the endpoint pipeline); step-up by a second factor or another
+  code (`stepUpWithKeyRecoveryCode`). The right, the lockout and the sign-in
+  policies are hooks (`TomKeyRecoverySignIn`).
+- **A change of a tenant's own key** — set, replaced, removed, stood in for by
+  the emergency key, returned to — ends every session and token of the tenant
+  (`tenantKeyChanged`); the re-wrap by the same key ends nothing.
+
 ## 1.38.0
 
 ### Added

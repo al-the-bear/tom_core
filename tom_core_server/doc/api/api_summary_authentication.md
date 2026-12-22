@@ -255,6 +255,32 @@ they are held to.
   - [TomSessionCookie](#tomsessioncookie)
   - [TomSameSite](#tomsamesite)
   - [TomSessionCookieException](#tomsessioncookieexception)
+  - [TomKeyRecoveryCodes](#tomkeyrecoverycodes)
+  - [TomOneTimeCodeSet](#tomonetimecodeset)
+  - [TomSessionEndCause](#tomsessionendcause)
+  - [TomSessionKind](#tomsessionkind)
+  - [TomSessionClaims](#tomsessionclaims)
+  - [TomAcr](#tomacr)
+  - [TomAmr](#tomamr)
+  - [TomSessionLimits](#tomsessionlimits)
+  - [TomSessionSettings](#tomsessionsettings)
+  - [TomSessionException](#tomsessionexception)
+  - [TomSessionRecord](#tomsessionrecord)
+  - [TomSessionStore](#tomsessionstore)
+  - [TomMemorySessionStore](#tommemorysessionstore)
+  - [TomOpenedSession](#tomopenedsession)
+  - [TomRefreshedSession](#tomrefreshedsession)
+  - [TomSessionEnded](#tomsessionended)
+  - [TomLogoutTokenDelivery](#tomlogouttokendelivery)
+  - [TomSessions](#tomsessions)
+  - [TomStepUpRequiredException](#tomstepuprequiredexception)
+  - [TomStepUp](#tomstepup)
+  - [TomSessionKinds](#tomsessionkinds)
+  - [TomSessionRow](#tomsessionrow)
+  - [TomSessionRowRepository](#tomsessionrowrepository)
+  - [TomSqlSessionStore](#tomsqlsessionstore)
+  - [TomKeyRecoveryCredential](#tomkeyrecoverycredential)
+  - [TomKeyRecoverySignIn](#tomkeyrecoverysignin)
 - [Global Functions and Constants](#global-functions-and-constants)
 
 ## Overview
@@ -270,6 +296,9 @@ Sources: `lib/src/tomserver/authentication/authentication_server.dart`,
 `lib/src/tomserver/authentication/two_factor_attempts.dart`,
 `lib/src/tomserver/authentication/two_factor_totp_steps.dart`,
 `lib/src/tomserver/authentication/two_factor_recovery_codes.dart`,
+`lib/src/tomserver/authentication/sessions.dart`,
+`lib/src/tomserver/authentication/session_sql.dart`,
+`lib/src/tomserver/authentication/key_recovery_session.dart`,
 `lib/src/tomserver/authentication/two_factor_send_limit.dart`,
 `lib/src/tomserver/authentication/two_factor_delivered_code.dart`,
 `lib/src/tomserver/authentication/two_factor_webauthn.dart`,
@@ -518,6 +547,19 @@ attribute. `TomSessionCookie.configure` sets `current` from the `sessionCookie`
 key and throws a `TomSessionCookieException` keyed
 `authentication.session_cookie.config.invalid` for a value of the wrong shape.
 
+With `TomSessions` installed every completed sign-in opens a server-side
+session (`TomSessionRecord`, kept by a `TomSessionStore` — in memory or in
+`tom_session`) whose `sid`, `auth_time`, `acr` and `amr` (`TomSessionClaims`)
+its tokens carry; its cookie secret and refresh token are kept as hashes only.
+`TomAuthenticationServer.refresh` rotates the refresh token on every use and
+ends the session when a used one returns; `logout`, `TomSessions.end`,
+`endAllFor` and `endAllForTenant` end sessions on every node with a
+`TomSessionEndCause`, handed to a `TomLogoutTokenDelivery` with the application
+sessions under them. `TomStepUp.require` raises the typed step-up demand,
+answered by `beginStepUp`. A key-recovery session (`TomKeyRecoverySignIn`,
+`TomKeyRecoveryCodes`) opens while a tenant's own key cannot be used, signs
+with a key of its own and reaches only what `TomSessionKinds` allows it.
+
 ## Class Hierarchy
 
 ```text
@@ -737,6 +779,19 @@ TomApiKeyIdentity          (standalone, immutable)
 TomApiKeys                 (standalone, statics hold the installed one)
 TomServiceAccountRow       (@tomReflector, @TomDbTable row type)
 TomApiKeyRow               (@tomReflector, @TomDbTable row type)
+
+TomSessions                (standalone, statics hold the installed one)
+TomSessionRecord           (standalone, mutable)
+TomSessionStore            (interface)
+    ├── TomMemorySessionStore
+    └── TomSqlSessionStore
+TomSessionRow              (@tomReflector, @TomDbTable row type)
+TomSessionEndCause · TomSessionKind (enum)
+TomLogoutTokenDelivery     (interface)
+TomServerException  (little_things)
+    ├── TomSessionException
+    └── TomStepUpRequiredException
+TomOneTimeCodeSet          (standalone; the storage of the two code sets)
 
 TomSessionCookie           (final, statics hold the installed one)
 TomSameSite                (enum)
@@ -3039,6 +3094,14 @@ organization within a session.
 | `switchAuditTarget` | `static const String` | `'session.organizationSwitched'` — the audit target a switch of the sign-in organization is recorded under. |
 | `globalSettingUserAuthenticationService` | `TomAuthenticationService` | The service used for authenticated-user logins (pass 1). Defaults to `TomDummyAuthenticationService()`. |
 | `globalSettingGuestAuthenticationService` | `TomAuthenticationService` | The service used for guest logins. Defaults to `TomDummyAuthenticationService()`. |
+| `globalSettingIsAdministrator` | `bool Function(TomPrincipal principal)?` | Whether a principal signs in as an administrator — the administrator session limits. `null`: nobody does. |
+| `globalSettingSessionPrincipalResolver` | `Future<TomAuthenticationInfo> Function(TomSessionRecord session)?` | Resolves a renewed session's current principal and grants; `null`: the presented token's. |
+
+#### Static Methods
+
+| Method | Signature | Description |
+| --- | --- | --- |
+| `sessionSecretOf` | `static String? sessionSecretOf(TomAuthenticationResult result)` | The cookie secret of the session `result` opened or stepped up — held beside the result, never in it — for `TomSessionCookie.attachSession`. |
 
 #### Constructors
 
@@ -3056,8 +3119,14 @@ The implicit default constructor.
 | `authenticatePass1` | `Future<TomAuthenticationResult> authenticatePass1(TomAuthenticationMessage m)` | First pass: validates user credentials via `globalSettingUserAuthenticationService` and issues tokens on success. |
 | `authenticatePass2` | `Future<TomAuthenticationResult> authenticatePass2(TomAuthenticationMessage m, {TomClientJwtToken? challengeToken})` | Second pass: answers the challenge issued by pass 1. The submitted factor travels in `m.password`; the challenge is recovered from the interim token the client presents as its bearer (`challengeToken` overrides that lookup, defaulting to the request zone's token). Returns the completed token pair, a re-issued interim token with `login.error.2fa.invalid-code`, or a failed result carrying `login.error.2fa.attempts-exhausted` / `.expired` / `.no-challenge` / `.unsupported-mechanism`. |
 | `authenticateUser` | `Future<TomAuthenticationResult> authenticateUser(TomAuthenticationMessage m, bool guestLogin)` | Runs a login: builds `TomAuthenticationData`, delegates to the guest or user service per `guestLogin`, and encodes the principal into the authentication/authorization JWTs of the result. What follows a verified credential is the policy's to decide and not the principal's: the server asks `Tom2FAPolicy.resolve().decideFor(context)` once, and a decision that `isSatisfiedWithoutFactor` completes the login here. Otherwise it challenges the user's primary enrolled mechanism among those the decision permits — or offers enrolment instead, when a `Tom2FAEnrolmentStore` is installed and the user has none — and returns an interim token either way. Fails on `login.error.2fa.unsupported-mechanism` when no mechanism the decision permits has an adaptor in `Tom2FARegistry`. The default policy `TomPrincipalFlag2FAPolicy` reads `requires2FA` and `twoFactorType` off the principal, so a deployment that installs none keeps the pre-policy behaviour; one that installs `TomRole2FAPolicy` gets a second factor for principals whose `requires2FA` is false. |
-| `authenticateExternal` | `Future<TomAuthenticationResult> authenticateExternal(TomAuthenticationMessage m, Object credential)` | Authenticates a login whose credential was established by an external identity provider, and completes it exactly as a password login does. `credential` travels in `TomAuthenticationData.key` — the slot a password would occupy — and is verified by `globalSettingUserAuthenticationService`, which a deployment offering external identity wraps in a `TomOAuthAuthenticationService`. Adds no second way to authenticate: the 2FA policy, the enrolment offer, the stored-timezone resolution and the claim set all come from the same continuation `authenticateUser` reaches, so this method raises no error keys of its own. |
+| `authenticateExternal` | `Future<TomAuthenticationResult> authenticateExternal(TomAuthenticationMessage m, Object credential, {String method = TomAmr.federated})` | Authenticates a login whose credential was established by an external identity provider, and completes it exactly as a password login does. `credential` travels in `TomAuthenticationData.key` — the slot a password would occupy — and is verified by `globalSettingUserAuthenticationService`, which a deployment offering external identity wraps in a `TomOAuthAuthenticationService`. Adds no second way to authenticate: the 2FA policy, the enrolment offer, the stored-timezone resolution and the claim set all come from the same continuation `authenticateUser` reaches, so this method raises no error keys of its own. |
 | `authenticateRecoveryCode` | `Future<TomAuthenticationResult> authenticateRecoveryCode(TomAuthenticationMessage m, {TomClientJwtToken? challengeToken})` | Answers a pending challenge with a recovery code (`TomRecoveryCodes`) instead of the challenged factor, the code in `m.password`. Everything else is `authenticatePass2`'s — one answer per token, a wrong code spends an attempt and re-issues the token, an accepted code completes the login and is used up. |
+| `refresh` | `Future<TomAuthenticationResult> refresh(TomAuthenticationMessage m, {String? keyThumbprint, TomClientJwtToken? token})` | Renews a session by the refresh token in `m.password`: a new pair and the next refresh token (`TomSessions.refresh`). The principal is `globalSettingSessionPrincipalResolver`'s, else the presented token's, which must name the session and not be revoked (`login.error.session.reauthorize`). A session failure is answered `login.error.session.*`; `login.error.session.none` without sessions. |
+| `logout` | `Future<bool> logout({TomClientJwtToken? token})` | Ends the session the token (the request's) names (`signOut`) on every node; whether one ended. |
+| `logoutEverywhere` | `Future<int> logoutEverywhere({TomClientJwtToken? token})` | Ends every session of the token's user; how many. |
+| `beginStepUp` | `Future<TomAuthenticationResult> beginStepUp(TomAuthenticationMessage m, {TomClientJwtToken? token})` | A challenge for the user's second factor, answered through `authenticatePass2` into the same session. `login.error.step_up.no_session`, `login.error.step_up.no_factor`. |
+| `authenticateKeyRecovery` | `Future<TomAuthenticationResult> authenticateKeyRecovery(TomAuthenticationMessage m)` | The key-recovery sign-in: password and one-time password in `m.password` (`TomKeyRecoveryCredential`); a `keyRecovery` session signed by a key of its own, without refresh token. `login.error.key_recovery.not_needed`, `.invalid`, `.no_right`, `.code_invalid`, `.blocked` (a sign-in policy's key in `policyKey`). |
+| `stepUpWithKeyRecoveryCode` | `Future<TomAuthenticationResult> stepUpWithKeyRecoveryCode(TomAuthenticationMessage m, {TomClientJwtToken? token})` | Steps a key-recovery session up with another one-time password, for a holder without a second factor (`login.error.step_up.factor_required` otherwise, `login.error.step_up.refused` outside such a session). |
 | `beginPasskeySignIn` | `Future<TomWebAuthnRequestOptions> beginPasskeySignIn()` | `TomPasskeySignIn.beginSignIn`: the request options of a passkey sign-in without a username. |
 | `beginKeyChallenge` | `Future<TomKeyChallenge> beginKeyChallenge(String keyId)` | `TomKeyChallengeAuthentication.beginChallenge`: a single-use challenge for the device key `keyId`. |
 | `authenticateKeyChallenge` | `Future<TomAuthenticationResult> authenticateKeyChallenge(TomAuthenticationMessage m)` | Signs in with a device's answer (in `m.password`, `TomKeyChallengeCredential.toSubmission`), handed through `authenticateExternal`; a malformed answer is `login.error.device-key.invalid`. |
@@ -7092,6 +7161,7 @@ const TomSessionCookie({
 | --- | --- | --- |
 | `configurationKey` | `String` | `'sessionCookie'`, the configuration key `configure` reads (const). |
 | `current` | `TomSessionCookie?` | The installed settings, or `null` when no request is authenticated by a cookie — the default; set by `configure`. |
+| `sessionSecretCookieName` | `String` | `'tom_sid'` — the cookie holding a server-side session's secret (const). |
 
 #### Static Methods
 
@@ -7105,7 +7175,9 @@ const TomSessionCookie({
 | Method | Signature | Description |
 | --- | --- | --- |
 | `attach` | `Response attach(Response response, String accessToken, {Duration? maxAge})` | `response` setting the session cookie to `accessToken` and the CSRF cookie to a fresh random token (32 bytes, base64url), both expiring after `maxAge` — a browser session when `null`. Appends to the `Set-Cookie` headers the response carries. |
-| `clear` | `Response clear(Response response)` | `response` deleting both cookies (`Max-Age=0`) — a logout. |
+| `attachSession` | `Response attachSession(Response response, String secret, {Duration? maxAge})` | `response` setting the server-side session's cookie `tom_sid` to `secret` (`HttpOnly`), at sign-in and step-up. |
+| `sessionSecretOf` | `String? sessionSecretOf(Request request)` | The session secret `request` carries, or `null`. |
+| `clear` | `Response clear(Response response)` | `response` deleting the session's cookies (`Max-Age=0`) — a logout. |
 | `tokenOf` | `String? tokenOf(Request request)` | The access token `request`'s session cookie holds, or `null`. |
 | `checkCsrf` | `void checkCsrf(Request request)` | Throws `authentication.csrf.rejected` (`clientThrow: true`, its `reason` parameter `missing_token`, `token_mismatch` or `foreign_origin`) unless the cookie-authenticated `request` passes the double-submit check: the `csrfHeader` value equal to the CSRF cookie, compared in constant time, and an `Origin`, when present, that is the server's own or one `TomCors.current` admits. A safe method — `GET`, `HEAD`, `OPTIONS`, `TRACE` — always passes. |
 
@@ -7150,6 +7222,700 @@ TomSessionCookieException(
   bool clientThrow = true,
 })
 ```
+
+### TomKeyRecoveryCodes
+
+The key-recovery one-time passwords of a holder of the tenant's key right: a
+set stored hashed like `TomRecoveryCodes`, under the enrolment type
+`key_recovery_code`, each good for one use, the whole set revoked at once
+when the holder loses the right. Not constructible.
+
+#### Static Properties
+
+| Property | Type | Description |
+| --- | --- | --- |
+| `mechanismType` | `String` | `'key_recovery_code'` — the enrolment type of the set. |
+| `globalSettingCount` | `int` | How many codes a set holds. Defaults to `10`. |
+
+#### Static Methods
+
+| Method | Signature | Description |
+| --- | --- | --- |
+| `regenerate` | `static Future<List<String>> regenerate(Tom2FAContext context)` | A fresh set in place of any held before; the codes in plain text, this once. |
+| `remaining` | `static Future<int> remaining(Tom2FAContext context)` | How many unused codes the principal holds. |
+| `consume` | `static Future<bool> consume(Tom2FAContext context, String submitted)` | Whether `submitted` is one of the unused codes; a match is spent. |
+| `revoke` | `static Future<void> revoke(Tom2FAContext context)` | Removes the whole set. |
+
+### TomOneTimeCodeSet
+
+A user's set of one-time codes, stored as their SHA-256 hashes in the
+`Tom2FAEnrolmentStore` as the single enrolment of `mechanismType` — the
+storage of `TomRecoveryCodes` and `TomKeyRecoveryCodes`.
+
+#### Constructors
+
+```dart
+TomOneTimeCodeSet(String mechanismType, {int count = 10})
+```
+
+#### Properties
+
+| Property | Type | Description |
+| --- | --- | --- |
+| `mechanismType` | `String` | The enrolment type (and id) the set is stored under (final). |
+| `count` | `int` | How many codes a set holds. |
+
+#### Static Properties
+
+| Property | Type | Description |
+| --- | --- | --- |
+| `codeHashesKey` | `String` | `'codeHashes'` — the hash list in `Tom2FAEnrolment.secretData`. |
+
+#### Static Methods
+
+| Method | Signature | Description |
+| --- | --- | --- |
+| `hash` | `static String hash(String code)` | SHA-256, hex, of `normalise(code)`. |
+| `normalise` | `static String normalise(String code)` | Upper case, without spaces and hyphens. |
+
+#### Methods
+
+| Method | Signature | Description |
+| --- | --- | --- |
+| `regenerate` | `Future<List<String>> regenerate(Tom2FAContext context)` | `count` fresh codes (`ABCD-EFGH-IJKL-MNOP`, 80 random bits) in place of the set; `login.error.2fa.no-enrolment-store` without a store. |
+| `remaining` | `Future<int> remaining(Tom2FAContext context)` | How many unused codes the principal holds. |
+| `revoke` | `Future<void> revoke(Tom2FAContext context)` | Removes the whole set. |
+| `consume` | `Future<bool> consume(Tom2FAContext context, String submitted)` | Whether `submitted` is an unused code; a match is removed. Serialised per account and set in this process. |
+
+### TomSessionEndCause
+
+Why a session ended — the values Tom UAM's `SessionEndCause` carries.
+
+| Value | Meaning |
+| --- | --- |
+| `signOut` | The user signed out, "sign out everywhere" included. |
+| `idleTimeout` | The idle limit passed. |
+| `absoluteTimeout` | The absolute limit passed. |
+| `revoked` | Ended from the session list, by its user or an administrator. |
+| `frozen` | The account was frozen. |
+| `deleted` | The account was deleted. |
+| `suspended` | The tenant or the account was suspended. |
+| `restored` | The tenant or the account was restored. |
+| `refreshReuse` | A used refresh token was presented again. |
+| `signInPolicy` | A sign-in policy ended it. |
+| `keyCompromised` | A key it depended on was reported compromised. |
+| `tenantKeyChanged` | The tenant's own key was renewed, the emergency key set, or the tenant went back to its own key. |
+| `providerLogout` | The external identity provider signed the user out. |
+| `concurrentLimit` | The application's concurrent-session limit ended the oldest session. |
+| `clientRemoved` | The application was disabled or removed. |
+| `passwordChanged` | The password was changed. |
+
+#### Static Methods
+
+| Method | Signature | Description |
+| --- | --- | --- |
+| `tryParse` | `static TomSessionEndCause? tryParse(String? name)` | The cause named `name`, or `null`. |
+
+### TomSessionKind
+
+What a session may do.
+
+| Value | Meaning |
+| --- | --- |
+| `interactive` | An ordinary sign-in: every operation its grants allow. |
+| `keyRecovery` | A key-recovery sign-in: only the operations `TomSessionKinds` allows it, signed by a key of its own, never renewed, never single sign-on. |
+
+#### Static Methods
+
+| Method | Signature | Description |
+| --- | --- | --- |
+| `parse` | `static TomSessionKind parse(String? name)` | The kind named `name`, `interactive` when unknown. |
+
+### TomSessionClaims
+
+The claims a session puts into its tokens. Not constructible.
+
+#### Static Properties
+
+| Property | Type | Description |
+| --- | --- | --- |
+| `sid` | `String` | `'sid'` — the session's opaque id. |
+| `authTime` | `String` | `'auth_time'` — when the user last authenticated, seconds since the epoch. |
+| `acr` | `String` | `'acr'` — the authentication context class. |
+| `amr` | `String` | `'amr'` — the authentication methods references (RFC 8176). |
+| `kind` | `String` | `'skind'` — the session kind, when not interactive. |
+| `stepUpSession` | `String` | `'stepup_sid'` — the session an interim step-up token belongs to. |
+
+### TomAcr
+
+The authentication context classes the framework assigns. Not constructible.
+
+#### Static Properties
+
+| Property | Type | Description |
+| --- | --- | --- |
+| `singleFactor` | `String` | `'urn:tom:acr:1fa'`. |
+| `multiFactor` | `String` | `'urn:tom:acr:2fa'`. |
+
+#### Static Methods
+
+| Method | Signature | Description |
+| --- | --- | --- |
+| `rank` | `static int rank(String? acr)` | `2` for multi-factor, `1` for single-factor, `0` for a class the framework does not know. |
+
+### TomAmr
+
+The authentication methods references (RFC 8176) the framework writes. Not
+constructible.
+
+#### Static Properties
+
+| Property | Type | Description |
+| --- | --- | --- |
+| `password` | `String` | `'pwd'`. |
+| `oneTimePassword` | `String` | `'otp'`. |
+| `hardwareKey` | `String` | `'hwk'` — a passkey, a security key, a device key. |
+| `sms` | `String` | `'sms'`. |
+| `federated` | `String` | `'fed'` — a sign-in from another identity provider. |
+| `multiFactor` | `String` | `'mfa'`. |
+
+#### Static Methods
+
+| Method | Signature | Description |
+| --- | --- | --- |
+| `forSecondFactor` | `static String forSecondFactor(String type)` | The reference of a second-factor mechanism: `hwk` for `webauthn` and `passkey`, `sms` for `sms`, `otp` otherwise. |
+
+### TomSessionLimits
+
+An idle and an absolute limit.
+
+#### Constructors
+
+```dart
+const TomSessionLimits({required Duration idle, required Duration absolute})
+```
+
+#### Properties
+
+| Property | Type | Description |
+| --- | --- | --- |
+| `idle` | `Duration` | How long the session may go unused (final). |
+| `absolute` | `Duration` | How long it may last at most (final). |
+
+### TomSessionSettings
+
+The limits of ordinary, administrator and stay-signed-in sessions.
+
+#### Constructors
+
+```dart
+const TomSessionSettings({
+  TomSessionLimits limits = 30 minutes idle, 12 hours absolute,
+  TomSessionLimits administratorLimits = 15 minutes idle, 8 hours absolute,
+  TomSessionLimits staySignedInLimits = 14 days idle, 30 days absolute,
+})
+factory TomSessionSettings.fromConfiguration(Object? config)
+```
+
+`fromConfiguration` reads the `sessions` key's map: `idleMinutes`,
+`absoluteHours`, `administratorIdleMinutes`, `administratorAbsoluteHours`,
+`staySignedInIdleDays`, `staySignedInAbsoluteDays`; a value that is no
+positive number is refused (`session.config.invalid`).
+
+#### Properties
+
+| Property | Type | Description |
+| --- | --- | --- |
+| `limits` | `TomSessionLimits` | An ordinary session's (final). |
+| `administratorLimits` | `TomSessionLimits` | An administrator's session's, and every key-recovery session's (final). |
+| `staySignedInLimits` | `TomSessionLimits` | A session the user asked to stay signed in (final). |
+
+#### Static Properties
+
+| Property | Type | Description |
+| --- | --- | --- |
+| `configurationKey` | `String` | `'sessions'`. |
+
+#### Methods
+
+| Method | Signature | Description |
+| --- | --- | --- |
+| `limitsFor` | `TomSessionLimits limitsFor({required TomSessionKind kind, required bool administrator, required bool staySignedIn})` | The administrator limits for an administrator or a key-recovery session, else the stay-signed-in or the ordinary limits. |
+
+### TomSessionException
+
+A session failure: `session.unknown`, `session.ended`,
+`session.refresh.invalid`, `session.refresh.reused`,
+`session.refresh.key_mismatch`, `session.single_sign_on.refused`,
+`session.config.invalid`.
+
+#### Constructors
+
+```dart
+TomSessionException(
+  String key,
+  String defaultUserMessage, {
+  Map<String, Object?>? parameters,
+  StackTrace? stack,
+  Object? rootException,
+  bool autoLog = false,
+  bool clientThrow = true,
+})
+```
+
+### TomSessionRecord
+
+What the server knows of one sign-in. Mutable like a row; a store keeps its
+own `copy`.
+
+#### Constructors
+
+```dart
+TomSessionRecord({
+  required String id,
+  required String? tenant,
+  required String username,
+  required TomSessionKind kind,
+  required List<String> methods,
+  required String acr,
+  required DateTime authTime,
+  required Duration idleLimit,
+  required Duration absoluteLimit,
+  required DateTime createdAt,
+  required DateTime lastSeenAt,
+  bool administrator = false,
+  bool staySignedIn = false,
+  DateTime? secondFactorAt,
+  String? stepUpMethod,
+  String? client,
+  String? device,
+  String? actingFor,
+  String? parent,
+  String? application,
+  String? samlSessionIndex,
+  String? secretHash,
+  String? refreshFamily,
+  int refreshGeneration = 0,
+  String? refreshHash,
+  String? refreshKeyThumbprint,
+  DateTime? endedAt,
+  TomSessionEndCause? endCause,
+})
+```
+
+#### Properties
+
+| Property | Type | Description |
+| --- | --- | --- |
+| `id` | `String` | The opaque session id: the `sid` of its tokens and of the ID and logout tokens (final). |
+| `tenant` | `String?` | The tenant, `null` without tenancy (final). |
+| `username` | `String` | The user (final). |
+| `kind` | `TomSessionKind` | What the session may do (final). |
+| `administrator` | `bool` | An administrator's session. |
+| `staySignedIn` | `bool` | The user asked to stay signed in. |
+| `methods` | `List<String>` | How the user authenticated (`amr`). |
+| `acr` | `String` | The authentication context class. |
+| `authTime` | `DateTime` | When the user last authenticated: sign-in and each step-up. |
+| `secondFactorAt` | `DateTime?` | When a second factor was last proved. |
+| `stepUpMethod` | `String?` | The method that met the last step-up. |
+| `client` | `String?` | The client signed in from. |
+| `device` | `String?` | The device signed in from. |
+| `actingFor` | `String?` | The principal acted for. |
+| `parent` | `String?` | For an application session: the session it runs under. |
+| `application` | `String?` | For an application session: the application. |
+| `samlSessionIndex` | `String?` | The SAML session index of a SAML sign-on. |
+| `secretHash` | `String?` | The SHA-256 of the cookie secret, hex; `null` once ended. |
+| `refreshFamily` | `String?` | The refresh-token family; `null` for a session not renewed. |
+| `refreshGeneration` | `int` | The generation of the family's live token. |
+| `refreshHash` | `String?` | The SHA-256 of the family's live token. |
+| `refreshKeyThumbprint` | `String?` | The DPoP key thumbprint the family is bound to, kept across rotations. |
+| `idleLimit` | `Duration` | How long it may go unused. |
+| `absoluteLimit` | `Duration` | How long it may last. |
+| `createdAt` | `DateTime` | When it was opened (final). |
+| `lastSeenAt` | `DateTime` | When it was last used. |
+| `endedAt` | `DateTime?` | When it ended. |
+| `endCause` | `TomSessionEndCause?` | Why it ended. |
+| `isEnded` | `bool` | Whether it ended (getter). |
+| `isApplicationSession` | `bool` | Whether it runs under a `parent` (getter). |
+| `idleExpiresAt` | `DateTime` | `lastSeenAt` plus `idleLimit` (getter). |
+| `absoluteExpiresAt` | `DateTime` | `createdAt` plus `absoluteLimit` (getter). |
+
+#### Methods
+
+| Method | Signature | Description |
+| --- | --- | --- |
+| `limitPassedAt` | `TomSessionEndCause? limitPassedAt(DateTime now)` | `absoluteTimeout` or `idleTimeout` when that limit passed at `now`, else `null`. |
+| `copy` | `TomSessionRecord copy()` | A copy. |
+| `toString` | `String toString()` | The id, kind, user, tenant and end — never a secret. |
+
+### TomSessionStore
+
+Where session records live. Every call names the tenant; a store of tenant
+tables reads and writes in that tenant's place.
+
+#### Methods
+
+| Method | Signature | Description |
+| --- | --- | --- |
+| `insert` | `Future<void> insert(TomSessionRecord record)` | Stores a new record. |
+| `update` | `Future<void> update(TomSessionRecord record)` | Replaces the stored record of its id. |
+| `rotateRefresh` | `Future<bool> rotateRefresh(TomSessionRecord record, int expectedGeneration)` | Replaces it only while its refresh generation is still `expectedGeneration`; whether it did. |
+| `read` | `Future<TomSessionRecord?> read(String? tenant, String id)` | The record `id`, or `null`. |
+| `readBySecretHash` | `Future<TomSessionRecord?> readBySecretHash(String? tenant, String secretHash)` | The record of a cookie secret's hash. |
+| `readByRefreshFamily` | `Future<TomSessionRecord?> readByRefreshFamily(String? tenant, String family)` | The record holding a refresh family. |
+| `list` | `Future<List<TomSessionRecord>> list(String? tenant, {String? username, String? parent, String? application, bool includeEnded = false})` | The live records, narrowed; with `includeEnded` the ended ones too; oldest first. |
+
+### TomMemorySessionStore
+
+`TomSessionStore` in memory: one process, and tests. Implements every method of
+`TomSessionStore`: `insert`, `update`, `rotateRefresh`, `read`,
+`readBySecretHash`, `readByRefreshFamily`, `list`.
+
+### TomOpenedSession
+
+A session just opened or stepped up, with the secrets that exist in plain text
+only now.
+
+#### Constructors
+
+```dart
+const TomOpenedSession(TomSessionRecord session, String secret, String? refreshToken)
+```
+
+#### Properties
+
+| Property | Type | Description |
+| --- | --- | --- |
+| `session` | `TomSessionRecord` | The record (final). |
+| `secret` | `String` | The cookie secret (final). |
+| `refreshToken` | `String?` | The refresh token; `null` for a session not renewed (final). |
+
+### TomRefreshedSession
+
+A refresh token rotated.
+
+#### Constructors
+
+```dart
+const TomRefreshedSession(TomSessionRecord session, String refreshToken)
+```
+
+#### Properties
+
+| Property | Type | Description |
+| --- | --- | --- |
+| `session` | `TomSessionRecord` | The record (final). |
+| `refreshToken` | `String` | The family's next token; the one presented is spent (final). |
+
+### TomSessionEnded
+
+A session that ended, handed to the `TomLogoutTokenDelivery`: the session and
+exactly the application sessions that ended with it. An application session
+that ended alone is its own `session` and its only application session.
+
+#### Constructors
+
+```dart
+const TomSessionEnded({
+  required TomSessionRecord session,
+  required List<TomSessionRecord> applicationSessions,
+  required TomSessionEndCause cause,
+})
+```
+
+#### Properties
+
+| Property | Type | Description |
+| --- | --- | --- |
+| `session` | `TomSessionRecord` | The session that ended (final). |
+| `applicationSessions` | `List<TomSessionRecord>` | The application sessions that ended with it (final). |
+| `cause` | `TomSessionEndCause` | Why (final). |
+| `applications` | `Set<String>` | The applications to tell (getter). |
+
+#### Static Methods
+
+| Method | Signature | Description |
+| --- | --- | --- |
+| `logoutTokenClaims` | `static Map<String, Object?> logoutTokenClaims(TomSessionRecord applicationSession, {required String issuer, DateTime? now})` | The claims of an OpenID Connect back-channel logout token for one application session: `iss`, `aud` (the application), `iat`, `jti`, `sub`, the opaque `sid` and the logout event. The caller signs it. |
+
+### TomLogoutTokenDelivery
+
+Where the end of a session is handed on to the applications.
+
+#### Methods
+
+| Method | Signature | Description |
+| --- | --- | --- |
+| `deliver` | `Future<void> deliver(TomSessionEnded ended)` | Delivers it. A failure is logged; the session stays ended. |
+
+### TomSessions
+
+The installation's sessions: opens, renews, steps up, lists and ends them.
+Installed once; `TomAuthenticationServer` then opens a session for every
+completed sign-in.
+
+#### Constructors
+
+```dart
+TomSessions({
+  required TomSessionStore store,
+  TomSessionSettings settings = const TomSessionSettings(),
+  TomLogoutTokenDelivery? delivery,
+  int? Function(String application)? applicationSessionLimit,
+  DateTime Function()? clock,
+})
+```
+
+#### Properties
+
+| Property | Type | Description |
+| --- | --- | --- |
+| `store` | `TomSessionStore` | The records (final). |
+| `settings` | `TomSessionSettings` | The limits (final). |
+| `delivery` | `TomLogoutTokenDelivery?` | Where ends are handed on (final). |
+| `applicationSessionLimit` | `int? Function(String application)?` | An application's concurrent-session limit per user (final). |
+
+#### Static Properties
+
+| Property | Type | Description |
+| --- | --- | --- |
+| `current` | `TomSessions?` | The installed sessions, or `null` when the server keeps none. |
+
+#### Static Methods
+
+| Method | Signature | Description |
+| --- | --- | --- |
+| `install` | `static void install(TomSessions sessions)` | Installs them. |
+| `reset` | `static void reset()` | Removes them. Test support. |
+| `hashOf` | `static String hashOf(String secret)` | SHA-256, hex: how secrets and refresh tokens are kept. |
+
+#### Methods
+
+| Method | Signature | Description |
+| --- | --- | --- |
+| `open` | `Future<TomOpenedSession> open({required String username, List<String> methods = const [TomAmr.password], String acr = TomAcr.singleFactor, bool secondFactor = false, TomSessionKind kind = TomSessionKind.interactive, bool administrator = false, bool staySignedIn = false, String? client, String? device, String? actingFor, bool refresh = true, String? refreshKeyThumbprint})` | Opens a session in the tenant in context; a refresh family unless `refresh` is false or the kind is not interactive, bound to `refreshKeyThumbprint` when given. |
+| `openApplicationSession` | `Future<TomOpenedSession> openApplicationSession({required String parent, required String application, String? samlSessionIndex, String? refreshKeyThumbprint})` | An application session under the live `parent`, with its own `sid` and family; over the application's limit the user's oldest one ends (`concurrentLimit`). `session.single_sign_on.refused` under a key-recovery session. |
+| `requireLive` | `Future<TomSessionRecord> requireLive(String id)` | The live session; a session past a limit is ended with that cause. `session.unknown`, `session.ended`. |
+| `bySecret` | `Future<TomSessionRecord> bySecret(String secret)` | The live session of a cookie secret, marked used. |
+| `touch` | `Future<TomSessionRecord> touch(String id)` | Marks the live session used now. |
+| `stepUp` | `Future<TomOpenedSession> stepUp(String id, {required String method, String acr = TomAcr.multiFactor})` | `auth_time` and the second factor become now, the class `acr`, `method` is recorded and added to `methods`, the cookie secret is replaced; the `sid` stays. |
+| `refresh` | `Future<TomRefreshedSession> refresh(String refreshToken, {String? keyThumbprint})` | Rotates the family: the next token, the presented one spent. A reused token ends the session (`refreshReuse`) and throws `session.refresh.reused`; a bound family needs its thumbprint (`session.refresh.key_mismatch`); else `session.refresh.invalid` or `session.ended`. |
+| `end` | `Future<void> end(String id, TomSessionEndCause cause)` | Ends it with its application sessions, records the cause, clears the secrets, ends its tokens on every node (`TomCacheInvalidator.endSession`) and its session key, and hands it to `delivery`. |
+| `endAllFor` | `Future<int> endAllFor(String username, TomSessionEndCause cause)` | Ends every live session of the user in the tenant in context; how many. |
+| `endAllForTenant` | `Future<int> endAllForTenant(String tenant, TomSessionEndCause cause)` | Ends every live session of the tenant and revokes every token of it issued until now on every node (`TomCacheInvalidator.revokeTenant`); how many sessions. |
+| `endApplication` | `Future<int> endApplication(String application, {TomSessionEndCause cause = TomSessionEndCause.clientRemoved})` | Ends every application session of the application, each handed on alone; how many. |
+| `listFor` | `Future<List<TomSessionRecord>> listFor(String username, {bool includeEnded = false})` | The user's sessions in the tenant in context, oldest first. |
+
+### TomStepUpRequiredException
+
+The step-up demand, keyed `authentication.step_up.required`, its parameters the
+`acr` and the `maxAge` (seconds) asked for.
+
+#### Constructors
+
+```dart
+TomStepUpRequiredException({String? acr, Duration? maxAge})
+```
+
+### TomStepUp
+
+The step-up check an operation runs on the caller's token. Not constructible.
+
+#### Static Properties
+
+| Property | Type | Description |
+| --- | --- | --- |
+| `requiredKey` | `String` | `'authentication.step_up.required'`. |
+
+#### Static Methods
+
+| Method | Signature | Description |
+| --- | --- | --- |
+| `require` | `static void require({TomClientJwtToken? token, String? acr, Duration? maxAge, DateTime? now})` | Throws `TomStepUpRequiredException` unless the token (the request's by default) shows a class of at least `acr` (`TomAcr.rank`) and an `auth_time` within `maxAge`. |
+
+### TomSessionKinds
+
+The allow-list of operations of each session kind other than interactive. An
+interactive session may call every operation, a session of a kind with no
+allow-list none. Not constructible.
+
+#### Static Methods
+
+| Method | Signature | Description |
+| --- | --- | --- |
+| `allow` | `static void allow(TomSessionKind kind, Iterable<String> operations)` | Allows `METHOD /route` (the route pattern), `* /route` for every method, a route ending in `/*` for every route below it. |
+| `reset` | `static void reset()` | Forgets every allow-list. Test support. |
+| `kindOf` | `static TomSessionKind kindOf(TomClientJwtToken? token)` | The kind of the token's session (`skind`). |
+| `allows` | `static bool allows(TomClientJwtToken? token, String method, String route)` | Whether the token's session may call it; the endpoint pipeline answers a refusal as a denied request. |
+
+### TomSessionRow
+
+A session as stored: a row of `tom_session`, a tenant table (`@tomReflector`,
+`@TomTenantTable`, `@TomPrimaryReads`). The secrets are hashes;
+`version` makes two rotations of one refresh token conflict.
+
+#### Constructors
+
+```dart
+TomSessionRow({
+  int id = -1,
+  String tenantId = '',
+  int version = 0,
+  String sid = '',
+  String username = '',
+  String kind = '',
+  bool administrator = false,
+  bool staySignedIn = false,
+  String methods = '',
+  String acr = '',
+  DateTime? authTime,
+  DateTime? secondFactorAt,
+  String? stepUpMethod,
+  String? client,
+  String? device,
+  String? actingFor,
+  String? parentSid,
+  String? application,
+  String? samlSessionIndex,
+  String? secretHash,
+  String? refreshFamily,
+  int refreshGeneration = 0,
+  String? refreshHash,
+  String? refreshKeyThumbprint,
+  int idleSeconds = 0,
+  int absoluteSeconds = 0,
+  DateTime? createdAt,
+  DateTime? lastSeenAt,
+  DateTime? endedAt,
+  String? endCause,
+})
+```
+
+#### Properties
+
+| Property | Type | Description |
+| --- | --- | --- |
+| `id` | `int` | Surrogate key (`id`). |
+| `tenantId` | `String` | `tenant_id`, filled by the repository. |
+| `version` | `int` | `version`, the optimistic-locking version (`@TomVersion`). |
+| `sid` | `String` | `sid`. |
+| `username` | `String` | `username`. |
+| `kind` | `String` | `kind`, `TomSessionKind.name`. |
+| `administrator` | `bool` | `administrator`. |
+| `staySignedIn` | `bool` | `stay_signed_in`. |
+| `methods` | `String` | `methods`, comma-separated. |
+| `acr` | `String` | `acr`. |
+| `authTime` | `DateTime?` | `auth_time`. |
+| `secondFactorAt` | `DateTime?` | `second_factor_at`. |
+| `stepUpMethod` | `String?` | `step_up_method`. |
+| `client` | `String?` | `client`. |
+| `device` | `String?` | `device`. |
+| `actingFor` | `String?` | `acting_for`. |
+| `parentSid` | `String?` | `parent_sid`. |
+| `application` | `String?` | `application`. |
+| `samlSessionIndex` | `String?` | `saml_session_index`. |
+| `secretHash` | `String?` | `secret_hash`. |
+| `refreshFamily` | `String?` | `refresh_family`. |
+| `refreshGeneration` | `int` | `refresh_generation`. |
+| `refreshHash` | `String?` | `refresh_hash`. |
+| `refreshKeyThumbprint` | `String?` | `refresh_jkt`. |
+| `idleSeconds` | `int` | `idle_seconds`. |
+| `absoluteSeconds` | `int` | `absolute_seconds`. |
+| `createdAt` | `DateTime?` | `created_at`. |
+| `lastSeenAt` | `DateTime?` | `last_seen_at`. |
+| `endedAt` | `DateTime?` | `ended_at`. |
+| `endCause` | `String?` | `end_cause`, `TomSessionEndCause.name`. |
+
+#### Static Properties
+
+| Property | Type | Description |
+| --- | --- | --- |
+| `createTableSql` | `String` | The DDL; the reference migration `[8]-create_tom_session.sql` reproduces it. |
+
+#### Methods
+
+| Method | Signature | Description |
+| --- | --- | --- |
+| `toRecord` | `TomSessionRecord toRecord(String? tenant)` | The record the row holds. |
+| `take` | `void take(TomSessionRecord record)` | Takes the record's values, all but the surrogate key and the version. |
+
+### TomSessionRowRepository
+
+The repository for `TomSessionRow` (`TomSqlDatasourceRepository<TomSessionRow, int>`).
+
+### TomSqlSessionStore
+
+`TomSessionStore` over `tom_session`, read and written in each tenant's place
+under the installed `TomTenancy`; `rotateRefresh` saves under the row's
+version, and a conflict answers `false`. Implements `insert`, `update`,
+`rotateRefresh`, `read`, `readBySecretHash`, `readByRefreshFamily` and `list`.
+
+#### Constructors
+
+```dart
+TomSqlSessionStore([TomSessionRowRepository? repository])
+```
+
+#### Properties
+
+| Property | Type | Description |
+| --- | --- | --- |
+| `repository` | `TomSessionRowRepository` | The repository (final). |
+
+### TomKeyRecoveryCredential
+
+What a key-recovery sign-in presents.
+
+#### Constructors
+
+```dart
+const TomKeyRecoveryCredential({required String password, required String code})
+```
+
+#### Properties
+
+| Property | Type | Description |
+| --- | --- | --- |
+| `password` | `String` | The account's password (final). |
+| `code` | `String` | A key-recovery one-time password (final). |
+
+#### Static Methods
+
+| Method | Signature | Description |
+| --- | --- | --- |
+| `fromSubmission` | `static TomKeyRecoveryCredential? fromSubmission(String submission)` | The credential of the submission form, or `null` when malformed. |
+
+#### Methods
+
+| Method | Signature | Description |
+| --- | --- | --- |
+| `toSubmission` | `String toSubmission()` | JSON `{"password": ..., "code": ...}`, carried in `TomAuthenticationMessage.password`. |
+
+### TomKeyRecoverySignIn
+
+The hooks and checks of a key-recovery sign-in
+(`TomAuthenticationServer.authenticateKeyRecovery`). The key right, the
+lockout and the sign-in policies are the application's. Not constructible.
+
+#### Static Properties
+
+| Property | Type | Description |
+| --- | --- | --- |
+| `globalSettingHoldsKeyRight` | `Future<bool> Function(TomPrincipal principal)?` | Whether the principal holds the tenant's key right; `null`: nobody does. |
+| `globalSettingWrongCode` | `Future<void> Function(TomPrincipal principal)?` | Counts a wrong code towards the lockout. |
+| `globalSettingSignInPolicy` | `Future<String?> Function(TomPrincipal principal)?` | The tenant's sign-in policies: a block key or `null`; a factor requirement is met. |
+| `globalSettingKeyUnusable` | `Future<bool> Function(String tenant)?` | Whether the tenant's own key cannot be used; `null`: `TomTenantKeyEncryption.current` decides. |
+
+#### Static Methods
+
+| Method | Signature | Description |
+| --- | --- | --- |
+| `holdsKeyRight` | `static Future<bool> holdsKeyRight(TomPrincipal principal)` | The hook's answer, `false` without one. |
+| `wrongCode` | `static Future<void> wrongCode(TomPrincipal principal)` | Counts a wrong code. |
+| `signInPolicyBlock` | `static Future<String?> signInPolicyBlock(TomPrincipal principal)` | A sign-in policy's block key, or `null`. |
+| `keyUnusable` | `static Future<bool> keyUnusable(String tenant)` | The hook's answer, else whether the tenant's key check fails or the emergency key stands in. |
+| `revokeHolder` | `static Future<void> revokeHolder(Tom2FAContext context)` | The holder lost the right: its set of codes is revoked and its key-recovery sessions end (`revoked`). |
+| `refused` | `static TomLoginException refused(String suffix, String message, {TomLoginFailure reason = TomLoginFailure.accountProblem})` | A refusal keyed `login.error.key_recovery.<suffix>`. |
 
 ## Global Functions and Constants
 
