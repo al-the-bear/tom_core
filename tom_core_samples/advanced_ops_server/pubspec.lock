@@ -946,7 +946,7 @@ packages:
       path: "../../tom_core_kernel"
       relative: true
     source: path
-    version: "1.20.0"
+    version: "1.21.0"
   tom_core_kernel_base:
     dependency: transitive
     description:
@@ -981,7 +981,7 @@ packages:
       path: "../../tom_core_server"
       relative: true
     source: path
-    version: "1.38.0"
+    version: "1.39.0"
   tom_core_test_support:
     dependency: "direct dev"
     description:
