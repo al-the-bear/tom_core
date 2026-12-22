@@ -371,14 +371,14 @@ packages:
       path: "../../tom_core_flutter"
       relative: true
     source: path
-    version: "1.8.0"
+    version: "1.9.0"
   tom_core_kernel:
     dependency: transitive
     description:
       path: "../../tom_core_kernel"
       relative: true
     source: path
-    version: "1.23.0"
+    version: "1.24.0"
   tom_core_kernel_base:
     dependency: transitive
     description:
