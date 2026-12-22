@@ -980,11 +980,17 @@ class _Check {
     }
   }
 
-  static final RegExp _sentence = RegExp(r'[A-Za-z]{2,}[^ ]* +[^ ]*[A-Za-z]');
-  static final RegExp _word = RegExp(r'^[A-Z][a-z]+[.…!?:]*$');
+  // Letters of any script, so `Größe ändern`, `Français` and `Español` are
+  // found as `Save as` and `Save` are.
+  static final RegExp _sentence = RegExp(
+    r'\p{L}{2,}[^ ]* +[^ ]*\p{L}',
+    unicode: true,
+  );
+  static final RegExp _word = RegExp(r'^\p{Lu}\p{Ll}+[.…!?:]*$', unicode: true);
 
   /// A heuristic: two words with a space between, or one capitalised word
-  /// (`Save`, `Cancel…`). Ids, paths, keys and patterns have neither.
+  /// (`Save`, `Cancel…`, `Größe`, `Français`), in any script that has
+  /// letter case. Ids, paths, keys and patterns have neither.
   bool _looksUserVisible(String text) {
     final trimmed = text.trim();
     if (trimmed.isEmpty) return false;

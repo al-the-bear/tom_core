@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.8.2
+
+### Changed
+
+- **The literal check reads letters of any script:** a single capitalised word
+  with accents or umlauts (`Français`, `Español`, `Größe`) is reported as a
+  user-visible literal, as `Save` is, and so is a sentence of such words; the
+  word pattern was ASCII only.
+
 ## 0.8.1
 
 ### Changed

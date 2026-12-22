@@ -203,7 +203,8 @@ without texts of its own: it needs no entry, and is still declared for
 authorization when it is interactive.
 
 **User-visible literals** are told by a heuristic (two words with a space
-between, or one capitalised word); literals that are arguments of log,
+between, or one capitalised word, letters of any script: `Save`, `Größe`,
+`Français`); literals that are arguments of log,
 trail, assertion, error and exception, key, `RegExp` and `Uri` calls
 (`defaultNonUserCalls`, extended with `nonUserCalls`) are not reported, nor
 `import` URIs. What is left and is still not translated goes into

@@ -41,6 +41,22 @@ void main() {
     );
   });
 
+  test('a user-visible literal with letters beyond ASCII is reported: single '
+      'words with accents and umlauts, and a sentence', () {
+    final report = checkTextCoverage(
+      'unicode_demo',
+      packageRoot: 'test/fixtures/unicode_demo',
+    );
+    expect(
+      [
+        for (final f in report.ofKind(TextCoverageKind.literal))
+          f.message.split('"')[1],
+      ],
+      ['Deutsch', 'Français', 'Español', 'Türkçe', 'Größe', 'Größe ändern'],
+      reason: 'lower case, an id and a key are not reported',
+    );
+  });
+
   test('key directives are left out, as the built tree leaves them out', () {
     final report = checkTextCoverage(
       'directive_demo',
