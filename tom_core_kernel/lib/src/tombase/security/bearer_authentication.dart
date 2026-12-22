@@ -520,6 +520,7 @@ class TomBearerAuthentication {
         entitlements: strListFrom(secret, "entitlements"),
         resourceKeys: strListFrom(secret, "resourceKeys"),
         resourceRoles: strMapFrom(secret, "resourceRoles"),
+        dataScopedGrants: strListFrom(secret, "dataScopedGrants"),
       ),
       cli: TomClientLimitsInformation(
         enabledModules: strListFrom(payload, "subscription_enabledModules"),
@@ -579,7 +580,7 @@ class TomBearerAuthentication {
   ///
   /// **Replacement, stated in the name and enforced by the signature.** Every
   /// collection is set to exactly what this call is given, so what a caller
-  /// passes is the set the principal ends up with, never a delta. All five are
+  /// passes is the set the principal ends up with, never a delta. All six are
   /// `required` and named: none can be left out, and none can be transposed
   /// with its neighbour — four adjacent `List<String>` parameters
   /// distinguished only by position would grant the wrong things at run time
@@ -596,12 +597,14 @@ class TomBearerAuthentication {
   /// - [entitlements]: The entitlements it should end up with
   /// - [resourceKeys]: The resource keys it should end up with
   /// - [resourceRoles]: The per-resource role map (`resourceKey → roleName`)
+  /// - [dataScopedGrants]: The data-scoped grants, each as its text
   static void replacePrincipalAci({
     required List<String> groups,
     required List<String> roles,
     required List<String> entitlements,
     required List<String> resourceKeys,
     required Map<String, String> resourceRoles,
+    required List<String> dataScopedGrants,
   }) {
     var principal = getPrincipal();
     principal.aci = TomAccessControlInformation(
@@ -610,6 +613,7 @@ class TomBearerAuthentication {
       entitlements: entitlements,
       resourceKeys: resourceKeys,
       resourceRoles: resourceRoles,
+      dataScopedGrants: dataScopedGrants,
     );
   }
 
@@ -853,6 +857,10 @@ class TomBearerAuthentication {
       "entitlements": aci.entitlements,
       "resourceKeys": aci.resourceKeys,
       "resourceRoles": aci.resourceRoles,
+      // Data-scoped grants travel as their text, and only when there are any:
+      // a token without them stays as small as it was.
+      if (aci.dataScopedGrants.isNotEmpty)
+        "dataScopedGrants": aci.dataScopedGrants,
     };
 
     // Only ever present on an interim token: once the factor is verified the

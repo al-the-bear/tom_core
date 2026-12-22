@@ -39,6 +39,7 @@
 library;
 
 import '../context/tenant_context.dart';
+import 'data_scoped_grants.dart';
 
 // =============================================================================
 // CLIENT CONTEXT DEFAULTS
@@ -165,6 +166,14 @@ class TomAccessControlInformation {
   /// yields [TomAuthState.none] (no fallback to the global roles).
   Map<String, String> get resourceRoles => Map.unmodifiable(_resourceRoles);
 
+  final List<String> _dataScopedGrants = [];
+
+  /// Unmodifiable list of the principal's data-scoped grants, each as its
+  /// text — `orders.region:{north,east}.amount:<=10000` — the way the
+  /// authorization token carries it. [holdsDataScopedKey] reads them; the
+  /// language is `data_scoped_grants.dart`'s.
+  List<String> get dataScopedGrants => List.unmodifiable(_dataScopedGrants);
+
   /// Creates access control information.
   ///
   /// All collections are optional and default to empty.
@@ -174,12 +183,14 @@ class TomAccessControlInformation {
     List<String> resourceKeys = const [],
     List<String> groups = const [],
     Map<String, String> resourceRoles = const {},
+    List<String> dataScopedGrants = const [],
   }) {
     if (roles.isNotEmpty) _roles.addAll(roles);
     if (entitlements.isNotEmpty) _entitlements.addAll(entitlements);
     if (resourceKeys.isNotEmpty) _resourceKeys.addAll(resourceKeys);
     if (groups.isNotEmpty) _groups.addAll(groups);
     if (resourceRoles.isNotEmpty) _resourceRoles.addAll(resourceRoles);
+    if (dataScopedGrants.isNotEmpty) _dataScopedGrants.addAll(dataScopedGrants);
   }
 
   /// Whether one of the [resourceKeys] grants covers [resourceKey].
@@ -210,6 +221,25 @@ class TomAccessControlInformation {
       if (_resourceKeyGrantCovers(grant, resourceKey)) return true;
     }
     return false;
+  }
+
+  /// Whether the principal may reach the data [values] names on the
+  /// parameterized key [key] — `holdsDataScopedKey('orders', {'region':
+  /// 'east', 'amount': 8000})`.
+  ///
+  /// Permitted when a resource-key grant covers [key] itself
+  /// ([holdsResourceKey]: `orders`, `*`), which binds no parameter, or when any
+  /// of [dataScopedGrants] for [key] covers every value
+  /// ([TomDataScopedGrant.covers]). A data-scoped grant that does not parse
+  /// covers nothing. The declaration of [key] is [TomDataScopedKeys]'.
+  ///
+  /// Throws [TomDataScopedGrantException] for a [key] no declaration names
+  /// (`security.data_scoped_grant.undeclared_key`) and for a value missing or outside
+  /// its parameter's type (`security.data_scoped_grant.invalid_value`), whatever is
+  /// granted.
+  bool holdsDataScopedKey(String key, Map<String, Object?> values) {
+    final covered = TomDataScopedKeys.anyCovers(_dataScopedGrants, key, values);
+    return covered || holdsResourceKey(key);
   }
 
   @override
@@ -491,6 +521,10 @@ class TomAccessControlDefinition {
       // them; carry the user-provided map so the completed ACI (and thus the
       // minted bearer token) keeps the C-5 resource roles.
       resourceRoles: userProvided.resourceRoles,
+      // Data-scoped grants are given to the principal with their bindings and
+      // inherit through nothing, so they pass through as the resource roles
+      // do.
+      dataScopedGrants: userProvided.dataScopedGrants,
     );
   }
 

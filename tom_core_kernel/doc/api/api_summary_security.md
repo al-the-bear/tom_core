@@ -120,6 +120,19 @@ per-principal-per-resource role resolution.
   - [TomRemoteItemChangePage](#tomremoteitemchangepage)
   - [TomRemoteShareSubject](#tomremotesharesubject)
   - [TomItemAuthorityApiClient](#tomitemauthorityapiclient)
+  - [TomParameterizedResourceKey](#tomparameterizedresourcekey)
+  - [TomResourceParameter](#tomresourceparameter)
+  - [TomParameterBinding](#tomparameterbinding)
+  - [TomAnyBinding](#tomanybinding)
+  - [TomValueBinding](#tomvaluebinding)
+  - [TomSetBinding](#tomsetbinding)
+  - [TomComparisonBinding](#tomcomparisonbinding)
+  - [TomRangeBinding](#tomrangebinding)
+  - [TomDataScopedGrant](#tomdatascopedgrant)
+  - [TomDataScopedKeys](#tomdatascopedkeys)
+  - [TomDataScopedGrantConformance](#tomdatascopedgrantconformance)
+  - [TomDataScopedGrantCase](#tomdatascopedgrantcase)
+  - [TomDataScopedGrantException](#tomdatascopedgrantexception)
 - [Enums](#enums)
   - [TomLoginFailure](#tomloginfailure)
   - [TomWebAuthnUserVerification](#tomwebauthnuserverification)
@@ -132,6 +145,8 @@ per-principal-per-resource role resolution.
   - [TomServerPinSource](#tomserverpinsource)
   - [TomServerPinVerdict](#tomserverpinverdict)
   - [TomSessionRenewal](#tomsessionrenewal)
+  - [TomResourceParameterType](#tomresourceparametertype)
+  - [TomComparisonOperator](#tomcomparisonoperator)
 - [Global Functions and Constants](#global-functions-and-constants)
   - [Functions](#functions)
   - [Constants](#constants)
@@ -139,7 +154,7 @@ per-principal-per-resource role resolution.
 
 ## Overview
 
-Sources: `lib/src/tombase/security/access_controls.dart`, `lib/src/tombase/security/audit_reports_contract.dart`, `lib/src/tombase/security/authentication_authorization.dart`, `lib/src/tombase/security/bearer_authentication.dart`, `lib/src/tombase/security/catalogue_authorization.dart`, `lib/src/tombase/security/item_authority_api.dart`, `lib/src/tombase/security/item_permissions.dart`, `lib/src/tombase/security/oauth_contract.dart`, `lib/src/tombase/security/resource_role_authorization.dart`, `lib/src/tombase/security/server_identity.dart`, `lib/src/tombase/security/server_identity_pin_file.dart`, `lib/src/tombase/security/server_principal.dart`, `lib/src/tombase/security/session_client.dart`, `lib/src/tombase/security/tom_authorization.dart`, `lib/src/tombase/security/two_factor.dart`, `lib/src/tombase/security/user_principal_aci.dart`, `lib/src/tombase/security/webauthn.dart`.
+Sources: `lib/src/tombase/security/access_controls.dart`, `lib/src/tombase/security/audit_reports_contract.dart`, `lib/src/tombase/security/authentication_authorization.dart`, `lib/src/tombase/security/bearer_authentication.dart`, `lib/src/tombase/security/catalogue_authorization.dart`, `lib/src/tombase/security/data_scoped_grants.dart` (forwarding tom_core_kernel_base's), `lib/src/tombase/security/item_authority_api.dart`, `lib/src/tombase/security/item_permissions.dart`, `lib/src/tombase/security/oauth_contract.dart`, `lib/src/tombase/security/resource_role_authorization.dart`, `lib/src/tombase/security/server_identity.dart`, `lib/src/tombase/security/server_identity_pin_file.dart`, `lib/src/tombase/security/server_principal.dart`, `lib/src/tombase/security/session_client.dart`, `lib/src/tombase/security/tom_authorization.dart`, `lib/src/tombase/security/two_factor.dart`, `lib/src/tombase/security/user_principal_aci.dart`, `lib/src/tombase/security/webauthn.dart`.
 
 `user_principal_aci.dart` holds the identity/authorization data model:
 `TomUser` (identity), `TomPrincipal` (authenticated session + context),
@@ -355,6 +370,7 @@ TomAccessControlInformation({
   List<String> resourceKeys = const [],
   List<String> groups = const [],
   Map<String, String> resourceRoles = const {},
+  List<String> dataScopedGrants = const [],
 })
 ```
 
@@ -367,12 +383,14 @@ TomAccessControlInformation({
 | `entitlements` | `List<String>` | Unmodifiable list of entitlements granted to the user. |
 | `resourceKeys` | `List<String>` | Unmodifiable list of resource-key grants: exact keys, `prefix.*` and `*` patterns. Read it through `holdsResourceKey`, not by membership. |
 | `resourceRoles` | `Map<String, String>` | Unmodifiable `resourceKey → roleName` map giving the principal's role on each individual resource (C-5). |
+| `dataScopedGrants` | `List<String>` | Unmodifiable list of the principal's data-scoped grants, each as its text (`orders.region:{north,east}.amount:<=10000`), as the token carries them. |
 
 #### Methods
 
 | Method | Return Type | Description |
 | --- | --- | --- |
 | `holdsResourceKey(String resourceKey)` | `bool` | Whether a `resourceKeys` grant covers `resourceKey`. `user.email` covers exactly that key; `user.*` covers every key under `user.` (`user.email`, `user.address.city`) but neither `user` nor `username`; `*` covers every key **except a revocation** — one beginning with `-`, which the server's endpoint pipeline uses to withdraw one member of a granted container, and which is held only by name or by a revocation pattern such as `-Orders.*`. A `*` anywhere but the last segment is an ordinary character. The one rule every reader of the grant list uses. |
+| `holdsDataScopedKey(String key, Map<String, Object?> values)` | `bool` | Whether the principal may reach `values` on the parameterized key `key`: a resource-key grant of the key itself, or any `dataScopedGrants` entry of the key covering every value. Throws `TomDataScopedGrantException` for an undeclared key or a missing or mistyped value. |
 | `toString()` | `String` | *(override)* Summary of counts of roles, entitlements, resource keys, groups, and resource roles. |
 
 ### TomClientLimitsInformation
@@ -1664,7 +1682,7 @@ TomBearerAuthentication()
 | `checkTokenLifetime(TomClientJwtToken token, {DateTime? now})` | `void` | Throws [TomTokenLifetimeException] unless `token` is live at `now` (the current time when omitted). **`exp` decides**: the registered JWT claim, in epoch seconds, exclusive — a token is dead from its `exp` instant on. A token without a readable integer `exp` is refused (`security.token.missing_expiry`); there is no default lifetime. `validUntil` is optional but, when present, must parse as an instant within [tokenExpiryAgreement] of `exp` (an offset-less value is read in this process's zone). |
 | `getPrincipal()` | `TomPrincipal` | The session's principal — the live object `replacePrincipalAci` and `replaceClientLimits` update. Throws [StateError] when there is no session, its only failure: a corrupt token surfaces at `setTokens`, not here as a degraded guest identity. |
 | `tryGetPrincipal()` | `TomPrincipal?` | The non-throwing sibling: the session's principal, or `null` when there is none. Never throws. |
-| `replacePrincipalAci({required List<String> groups, required List<String> roles, required List<String> entitlements, required List<String> resourceKeys, required Map<String, String> resourceRoles})` | `void` | Refreshes the current principal's ACI without re-authentication. **Replaces** it: each collection becomes exactly what is passed, so a caller supplies the whole set rather than a delta. All five are required and named, which closes the two silent failures the shape otherwise invites — an omitted `resourceRoles` clearing every per-resource grant, and two identically typed lists swapped by position granting the wrong things. Clearing one is spelled `const []` / `const {}`. |
+| `replacePrincipalAci({required List<String> groups, required List<String> roles, required List<String> entitlements, required List<String> resourceKeys, required Map<String, String> resourceRoles, required List<String> dataScopedGrants})` | `void` | Refreshes the current principal's ACI without re-authentication. **Replaces** it: each collection becomes exactly what is passed, so a caller supplies the whole set rather than a delta. All six are required and named, which closes the two silent failures the shape otherwise invites — an omitted `resourceRoles` clearing every per-resource grant, and two identically typed lists swapped by position granting the wrong things. Clearing one is spelled `const []` / `const {}`. |
 | `replaceClientLimits({required List<String> enabledModules, required Map<String, int> quotas})` | `void` | Replaces the current principal's client limits with exactly what is passed — the sibling of `replacePrincipalAci`, for values already in hand (a server push). Does not re-mint the token. |
 | `refreshClientLimits()` | `Future<bool>` | Asks the installed [TomClientLimitsProvider] for the current principal's limits and replaces them with the answer. `false` when no provider is installed or it had no answer; a provider failure propagates to the caller. |
 | `convertPrincipalToTokenPayload(TomPrincipal principal, TomAccessControlDefinition? definition, String? clientCountry, String? clientLanguage, {Tom2FAChallenge? challenge, Map<String, Object?>? twoFactorVerification, bool twoFactorSatisfied = false})` | `(Map<String, Object?>, Map<String, Object?>)` | Converts a principal to the public and private JWT payloads. The **public** one — readable by any token holder — carries only what identifies the session: `username`, `userId`, `userTimezone`, the `tenant`, the organization/application/process context and ids, `clientId`, locale, the subscription claims and the second-factor claims. The **private** (encrypted) one carries every personal field — names, email, phone, mobile, address, city, postcode, state/region, `attributes`, each redacted by `protectFor` against the subject's own `tom.user.<field>` keys — beside the context and the ACI. The two second-factor parameters are **not** independent — a `challenge` decides both. Supplying one projects its claims, which include `requires2FA: "true"` unconditionally: `twoFactorSatisfied` is consulted only when there is *no* challenge, so `(challenge: c, twoFactorSatisfied: true)` still yields an interim token. That is the fail-safe direction — forgetting a parameter produces an unusable token, never an over-privileged one. `twoFactorVerification` is written into the private payload **only alongside a `challenge`**, and is silently dropped without one, so a mechanism secret cannot outlive the challenge it was minted for. With no challenge, `requires2FA` is `"true"` exactly when the principal owes a factor and `twoFactorSatisfied` is `false`. |
@@ -3224,6 +3242,285 @@ TomItemAuthorityApiClient({required Uri baseUri, required FutureOr<String?> Func
 | `call` | `Future<Map<String, Object?>> call(String operation, Map<String, Object?> request)` | One operation; the envelope's `value`, or the mapped exception. |
 | `close` | `void close()` | Closes the HTTP client. |
 
+### TomParameterizedResourceKey
+
+A resource key with typed parameters: `orders.{region}.{amount}` is `key`
+`orders` with the parameters `region` and `amount`. Refuses
+(`security.data_scoped_grant.invalid_declaration`) an empty key, one holding
+`:`, `*` or `{`, no parameter, and a parameter declared twice.
+
+#### Constructors
+
+```dart
+TomParameterizedResourceKey(String key, List<TomResourceParameter> parameters)
+```
+
+#### Properties
+
+| Property | Type | Description |
+| --- | --- | --- |
+| `key` | `String` | The key without its parameters (final). |
+| `parameters` | `List<TomResourceParameter>` | Its parameters, in declaration order (final). |
+| `declaration` | `String` | The declaration as a manifest writes it, `orders.{region}.{amount}`. |
+
+#### Methods
+
+| Method | Signature | Description |
+| --- | --- | --- |
+| `parameter` | `TomResourceParameter? parameter(String name)` | The parameter `name`, or `null`. |
+| `toString` | `String toString()` | *(override)* `declaration`. |
+
+### TomResourceParameter
+
+One typed parameter. A name is a letter followed by letters, digits or `_`; an
+enumeration declares its `values`, and only an enumeration does; a value may not
+hold a character the language reserves (`{ } , : * < >` or `..`).
+
+#### Constructors
+
+```dart
+TomResourceParameter(String name, TomResourceParameterType type, {List<String> values = const []})
+TomResourceParameter.enumeration(String name, List<String> values)
+TomResourceParameter.string(String name)
+TomResourceParameter.integer(String name)
+TomResourceParameter.decimal(String name)
+TomResourceParameter.date(String name)
+```
+
+#### Properties
+
+| Property | Type | Description |
+| --- | --- | --- |
+| `name` | `String` | The parameter's name (final). |
+| `type` | `TomResourceParameterType` | Its type (final). |
+| `values` | `List<String>` | The domain of an enumeration; empty otherwise (final). |
+
+#### Methods
+
+| Method | Signature | Description |
+| --- | --- | --- |
+| `literal` | `Comparable<Object>? literal(String text)` | `text` as a value of the parameter, or `null` when it is none. |
+| `checkValue` | `Comparable<Object> checkValue(Object? value)` | A check value — text, a number for an integer or decimal, a `DateTime` for a date — as a value of the parameter; `security.data_scoped_grant.invalid_value` otherwise. |
+
+### TomParameterBinding
+
+How a grant binds one parameter. Sealed: `TomAnyBinding`, `TomValueBinding`,
+`TomSetBinding`, `TomComparisonBinding`, `TomRangeBinding`.
+
+#### Static Methods
+
+| Method | Signature | Description |
+| --- | --- | --- |
+| `parse` | `static TomParameterBinding parse(String text, TomResourceParameter parameter)` | Reads a binding; `security.data_scoped_grant.invalid_binding` for a value outside the type, an empty set, a comparison or range on a parameter that is neither a number nor a date, a reversed range. |
+
+#### Properties
+
+| Property | Type | Description |
+| --- | --- | --- |
+| `text` | `String` | The binding as a grant writes it. |
+
+#### Methods
+
+| Method | Signature | Description |
+| --- | --- | --- |
+| `covers` | `bool covers(Comparable<Object> value)` | Whether a value, read as the parameter's type, meets the binding. |
+| `toString` | `String toString()` | *(override)* `text`. |
+
+### TomAnyBinding
+
+`*`: covers every value.
+
+- **Extends:** `TomParameterBinding`
+
+#### Constructors
+
+```dart
+const TomAnyBinding()
+```
+
+#### Properties
+
+| Property | Type | Description |
+| --- | --- | --- |
+| `text` | `String` | *(override)* `*`. |
+
+#### Methods
+
+| Method | Signature | Description |
+| --- | --- | --- |
+| `covers` | `bool covers(Comparable<Object> value)` | *(override)* Always `true`. |
+
+### TomValueBinding
+
+One value. Made by `TomParameterBinding.parse`.
+
+- **Extends:** `TomParameterBinding`
+
+#### Properties
+
+| Property | Type | Description |
+| --- | --- | --- |
+| `value` | `Comparable<Object>` | The value (final). |
+| `text` | `String` | *(override)* The value as written (final). |
+
+#### Methods
+
+| Method | Signature | Description |
+| --- | --- | --- |
+| `covers` | `bool covers(Comparable<Object> value)` | *(override)* Equal to `value`. |
+
+### TomSetBinding
+
+A set of values, `{north,east,south}`. Made by `TomParameterBinding.parse`.
+
+- **Extends:** `TomParameterBinding`
+
+#### Properties
+
+| Property | Type | Description |
+| --- | --- | --- |
+| `values` | `List<Comparable<Object>>` | The values (final). |
+| `text` | `String` | *(override)* `{a,b,c}`. |
+
+#### Methods
+
+| Method | Signature | Description |
+| --- | --- | --- |
+| `covers` | `bool covers(Comparable<Object> value)` | *(override)* Equal to one of `values`. |
+
+### TomComparisonBinding
+
+One comparison on a number or date, `<=10000`. Made by
+`TomParameterBinding.parse`.
+
+- **Extends:** `TomParameterBinding`
+
+#### Properties
+
+| Property | Type | Description |
+| --- | --- | --- |
+| `operator` | `TomComparisonOperator` | The operator (final). |
+| `bound` | `Comparable<Object>` | The value compared with (final). |
+| `text` | `String` | *(override)* The operator and the bound as written. |
+
+#### Methods
+
+| Method | Signature | Description |
+| --- | --- | --- |
+| `covers` | `bool covers(Comparable<Object> value)` | *(override)* The comparison holds. |
+
+### TomRangeBinding
+
+A closed range on a number or date, both bounds included, `1000..5000`. Made
+by `TomParameterBinding.parse`.
+
+- **Extends:** `TomParameterBinding`
+
+#### Properties
+
+| Property | Type | Description |
+| --- | --- | --- |
+| `low` | `Comparable<Object>` | The lower bound (final). |
+| `high` | `Comparable<Object>` | The upper bound (final). |
+| `text` | `String` | *(override)* `low..high` as written. |
+
+#### Methods
+
+| Method | Signature | Description |
+| --- | --- | --- |
+| `covers` | `bool covers(Comparable<Object> value)` | *(override)* Between the bounds, both included. |
+
+### TomDataScopedGrant
+
+A grant of a parameterized key with every parameter bound.
+
+#### Constructors
+
+```dart
+factory TomDataScopedGrant.parse(String grant, [TomParameterizedResourceKey? declaration])
+```
+
+#### Properties
+
+| Property | Type | Description |
+| --- | --- | --- |
+| `declaration` | `TomParameterizedResourceKey` | The declaration it binds (final). |
+| `bindings` | `Map<String, TomParameterBinding>` | The binding of each parameter, by name (final). |
+| `key` | `String` | The key granted. |
+| `text` | `String` | The grant as the token carries it, parameters in declaration order. |
+
+#### Methods
+
+| Method | Signature | Description |
+| --- | --- | --- |
+| `covers` | `bool covers(Map<String, Object?> values)` | Whether the values meet the binding of every parameter; `security.data_scoped_grant.invalid_value` for a missing or mistyped value. |
+| `toString` | `String toString()` | *(override)* `text`. |
+
+### TomDataScopedKeys
+
+The application's parameterized keys, process-wide.
+
+#### Static Properties
+
+| Property | Type | Description |
+| --- | --- | --- |
+| `declarations` | `List<TomParameterizedResourceKey>` | Every declaration. |
+
+#### Static Methods
+
+| Method | Signature | Description |
+| --- | --- | --- |
+| `declare` | `static void declare(TomParameterizedResourceKey key)` | Declares a key; a later declaration replaces it. |
+| `declarationOf` | `static TomParameterizedResourceKey? declarationOf(String key)` | The declaration of a key, or `null`. |
+| `declarationFor` | `static TomParameterizedResourceKey? declarationFor(String grant)` | The declaration a grant's text binds — the longest declared key followed by a `<parameter>:` segment — or `null`. |
+| `anyCovers` | `static bool anyCovers(Iterable<String> grants, String key, Map<String, Object?> values)` | Whether one of the grants of `key` covers the values; a grant that does not parse covers nothing; an undeclared key or an invalid value is refused. |
+| `reset` | `static void reset()` | Removes every declaration — for tests. |
+
+### TomDataScopedGrantConformance
+
+The cases every evaluator of data-scoped grants answers alike — this library
+and Tom UAM's server.
+
+#### Static Properties
+
+| Property | Type | Description |
+| --- | --- | --- |
+| `declarations` | `List<TomParameterizedResourceKey>` | `orders.{region}.{amount}` and `invoices.{created}.{lines}.{customer}`. |
+| `cases` | `List<TomDataScopedGrantCase>` | The cases: checks and their answers, grants and the key they are refused with. |
+
+### TomDataScopedGrantCase
+
+One conformance case.
+
+#### Properties
+
+| Property | Type | Description |
+| --- | --- | --- |
+| `grant` | `String` | The grant's text (final). |
+| `values` | `Map<String, Object?>` | The values checked, for a check case (final). |
+| `permitted` | `bool?` | Whether the check is permitted; `null` for a refusal (final). |
+| `refusedWith` | `String?` | The exception key the grant is refused with; `null` for a check (final). |
+
+#### Methods
+
+| Method | Signature | Description |
+| --- | --- | --- |
+| `toString` | `String toString()` | *(override)* The case in one line. |
+
+### TomDataScopedGrantException
+
+A declaration, grant or check value the binding language refuses:
+`security.data_scoped_grant.invalid_declaration`, `.undeclared_key`,
+`.invalid_grant`, `.invalid_binding`, `.invalid_value`.
+
+- **Extends:** `TomException`
+
+#### Constructors
+
+```dart
+TomDataScopedGrantException(String key, String defaultUserMessage, {Map<String, Object?>? parameters})
+```
+
 ## Enums
 
 ### TomLoginFailure
@@ -3355,6 +3652,37 @@ What a `TomSessionClient.renew` did.
 | `renewed` | A new pair and the next refresh token were stored. |
 | `noRefreshToken` | There was no refresh token to present; nothing changed. |
 | `sessionEnded` | The server refused for good (`login.error.session.*`); the session is over and the tokens were cleared. |
+
+### TomResourceParameterType
+
+The type of a `TomResourceParameter`.
+
+| Value | Description |
+| --- | --- |
+| `enumeration` | One of a declared list of values. |
+| `string` | Any text. |
+| `integer` | A whole number, of any size. |
+| `decimal` | A decimal number, compared exactly. |
+| `date` | A calendar date, `YYYY-MM-DD`. |
+
+| Property | Type | Description |
+| --- | --- | --- |
+| `isOrdered` | `bool` | Whether a comparison or a range may bind it: integer, decimal, date. |
+
+### TomComparisonOperator
+
+The operators of a `TomComparisonBinding`.
+
+| Value | Description |
+| --- | --- |
+| `atMost` | `<=` |
+| `atLeast` | `>=` |
+| `below` | `<` |
+| `above` | `>` |
+
+| Property | Type | Description |
+| --- | --- | --- |
+| `symbol` | `String` | How a grant writes it (final). |
 
 ## Global Functions and Constants
 

@@ -1,6 +1,6 @@
 # tom_core_kernel_base
 
-Published on pub.dev as [`tom_core_kernel_base` 1.3.0](https://pub.dev/packages/tom_core_kernel_base).
+Published on pub.dev as [`tom_core_kernel_base` 1.4.0](https://pub.dev/packages/tom_core_kernel_base).
 
 > **Attribution.** The Tom Framework is developed by Peter Nicolai Alexis Kyaw.
 > These packages are BSD-3-Clause licensed and published on pub.dev.
@@ -57,7 +57,7 @@ declared once, here.
 
 ```yaml
 dependencies:
-  tom_core_kernel_base: ^1.3.0
+  tom_core_kernel_base: ^1.4.0
 ```
 
 ```dart

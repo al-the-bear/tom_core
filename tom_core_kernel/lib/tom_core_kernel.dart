@@ -101,6 +101,7 @@ export 'src/tombase/security/authentication_authorization.dart';
 export 'src/tombase/security/bearer_authentication.dart';
 export 'src/tombase/security/session_client.dart';
 export 'src/tombase/security/catalogue_authorization.dart';
+export 'src/tombase/security/data_scoped_grants.dart';
 export 'src/tombase/security/oauth_contract.dart';
 export 'src/tombase/security/item_authority_api.dart';
 export 'src/tombase/security/item_permissions.dart';

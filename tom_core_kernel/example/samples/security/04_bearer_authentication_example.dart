@@ -509,6 +509,7 @@ class BearerAuthenticationExample {
       entitlements: ['feature.billing.view'],
       resourceKeys: ['user.phone'],
       resourceRoles: const {},
+      dataScopedGrants: const [],
     );
 
     final after = TomBearerAuthentication.getPrincipal();

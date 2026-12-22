@@ -1,3 +1,18 @@
+## 1.4.0
+
+### Added
+
+- **Data-scoped grants** (`security/data_scoped_grants.dart`): a resource key
+  with typed parameters (`TomParameterizedResourceKey`, `TomResourceParameter`:
+  enumeration, string, integer, decimal, date), declared in
+  `TomDataScopedKeys`; a grant binding each parameter to one value, `*`, a set,
+  one comparison or a closed range (`orders.region:{north,east}.amount:<=10000`),
+  parsed with `TomDataScopedGrant.parse`, which refuses a binding outside its
+  type (`TomDataScopedGrantException`, `security.data_scoped_grant.*`);
+  `TomAccessControlInformation.dataScopedGrants` and `holdsDataScopedKey`, the
+  local check; `TomDataScopedGrantConformance`, the cases every evaluator —
+  Tom UAM's server included — answers alike.
+
 ## 1.3.0
 
 ### Changed

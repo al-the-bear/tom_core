@@ -44,6 +44,7 @@ The security module provides a comprehensive authentication and authorization sy
   - [The endpoints](#the-endpoints)
   - [Driving it from a client](#driving-it-from-a-client)
 - [Audit Reports](#audit-reports)
+- [Data-Scoped Grants](#data-scoped-grants)
 - [The Item Authority API](#the-item-authority-api)
 - [Server Identity](#server-identity)
 - [Server-side Sessions, the Client Side](#server-side-sessions-the-client-side)
@@ -88,6 +89,21 @@ The security module provides a comprehensive authentication and authorization sy
 | `TomResourceRoleRegistry` | class | Maps role names to a `TomAuthState`. |
 | `TomItemType` | class | An item type with ordered permission levels, each mapped to a `TomAuthState`. |
 | `TomItemTypeRegistry` | class | The process-wide registry of item types. |
+| `TomParameterizedResourceKey` | class | A resource key with typed parameters, `orders.{region}.{amount}`. |
+| `TomResourceParameter` | class | One typed parameter of a parameterized key: an enumeration, a string, an integer, a decimal or a date. |
+| `TomResourceParameterType` | enum | `enumeration`, `string`, `integer`, `decimal`, `date`; `isOrdered` for the types a comparison or range may bind. |
+| `TomParameterBinding` | sealed class | How a grant binds one parameter; `parse` refuses a binding outside the type. |
+| `TomAnyBinding` | class | `*`: every value. |
+| `TomValueBinding` | class | One value. |
+| `TomSetBinding` | class | A set of values, `{north,east,south}`. |
+| `TomComparisonOperator` | enum | `<=`, `>=`, `<`, `>`. |
+| `TomComparisonBinding` | class | One comparison on a number or date, `<=10000`. |
+| `TomRangeBinding` | class | A closed range on a number or date, `1000..5000`. |
+| `TomDataScopedGrant` | class | A grant of a parameterized key with every parameter bound; `parse`, `covers`, `text`. |
+| `TomDataScopedKeys` | abstract final class | The application's declared parameterized keys, and `anyCovers` over a grant list. |
+| `TomDataScopedGrantConformance` | abstract final class | The cases every evaluator of data-scoped grants answers alike. |
+| `TomDataScopedGrantCase` | class | One conformance case: a grant refused at parse time, or a check and its answer. |
+| `TomDataScopedGrantException` | class | A declaration, grant or check value the binding language refuses (`security.data_scoped_grant.*`). |
 | `TomItemAuthorityOperations` | abstract final class | The operation names of the item-authority API (`tomItemAuthorityApi`). |
 | `TomItemAuthorityErrorCodes` | abstract final class | The result envelope's error codes the client maps. |
 | `TomItemAuthorityApiClient` | class | A client of the item-authority API, free of Flutter and of the server. |
@@ -1620,6 +1636,67 @@ final body = TomAuditReportQueryRequest(
 ).toJson();
 ```
 
+## Data-Scoped Grants
+
+`data_scoped_grants.dart` (in `tom_core_kernel_base`) is the binding language of
+data-scoped rights (Tom UAM, FR-29, BQ-427): a resource key with typed
+parameters, granted with each parameter bound to what the grantee may reach.
+The application declares its parameterized keys, as its manifest does, with the
+type of each parameter:
+
+```dart
+TomDataScopedKeys.declare(TomParameterizedResourceKey('orders', [
+  TomResourceParameter.enumeration('region', ['north', 'east', 'south']),
+  TomResourceParameter.decimal('amount'),
+])); // orders.{region}.{amount}
+```
+
+A grant writes the key followed by one `<parameter>:<binding>` segment per
+parameter: `orders.region:{north,east}.amount:<=10000`. Per parameter exactly
+one of:
+
+| Binding | Example | Parameter types |
+| --- | --- | --- |
+| one value | `region:north` | every type |
+| any value | `region:*` | every type |
+| a set of values | `region:{north,east,south}` | every type |
+| one comparison (`<`, `<=`, `>`, `>=`) | `amount:<=10000`, `created:>=2026-01-01` | integer, decimal, date |
+| a closed range, both bounds included | `amount:1000..5000` | integer, decimal, date |
+
+There is nothing more: no combination of parameters, no negation, no functions,
+no reference to other data. Integers and decimals compare exactly (`1.50`
+equals `1.5`); dates are `YYYY-MM-DD`. `TomDataScopedGrant.parse` refuses a
+grant at parse time with a `TomDataScopedGrantException`:
+
+| Key | When |
+| --- | --- |
+| `security.data_scoped_grant.undeclared_key` | no declaration names the grant's key, or a check names an undeclared key |
+| `security.data_scoped_grant.invalid_grant` | the text is not the key followed by exactly one binding per declared parameter |
+| `security.data_scoped_grant.invalid_binding` | a value outside its type (an enumeration value not declared, a number that is none, a date that does not exist), an empty set, a comparison or range on an enumeration or string, a range whose lower bound exceeds its upper bound |
+| `security.data_scoped_grant.invalid_value` | a check value missing, or outside its parameter's type |
+| `security.data_scoped_grant.invalid_declaration` | a parameterized key or parameter that cannot be declared |
+
+The authorization token carries the principal's grants as their text,
+`TomAccessControlInformation.dataScopedGrants` (the encrypted payload's
+`dataScopedGrants`, present only when there are any), and the check is local:
+
+```dart
+aci.holdsDataScopedKey('orders', {'region': 'east', 'amount': 8000});
+```
+
+It permits the values when any of the principal's grants of the key covers
+every one of them, or when a resource-key grant covers the key itself
+(`orders`, `*`), which binds no parameter. A grant of the key that does not
+parse covers nothing. A check value is a value of its parameter's type: text as
+a grant writes it, a number for an integer or decimal, a `DateTime` (its
+calendar date) for a date; a missing or mistyped one is refused whatever is
+granted.
+
+`TomDataScopedGrantConformance` is the table of cases — its `declarations` and
+`cases`, each a grant refused with a key or a check permitted or not — that
+every evaluator answers alike: this library's suite runs it, and Tom UAM's
+server, which refuses an invalid grant when it is given, runs the same table.
+
 ## The Item Authority API
 
 `item_authority_api.dart` declares the item interface of an item
@@ -1876,6 +1953,7 @@ TomBearerAuthentication.replacePrincipalAci(
   entitlements: ['new-entitlement'],
   resourceKeys: ['new-resource-key'],
   resourceRoles: {'project.apollo': 'owner'},
+  dataScopedGrants: ['orders.region:north.amount:<=10000'],
 );
 ```
 
@@ -1893,7 +1971,7 @@ token's signature but not its lifetime, so an expired token still reaches a
 renewal endpoint — it just authenticates nobody.
 
 `replacePrincipalAci` **replaces** the ACI rather than merging into it, so pass
-the full set the principal should end up with, not a delta. All five are
+the full set the principal should end up with, not a delta. All six are
 required and named, so the two ways to get this wrong silently are both
 compile errors: none can be omitted, and none can be transposed with the
 identically typed collection beside it. Clearing one is still available — say
@@ -2166,6 +2244,7 @@ void refreshPermissions() async {
     entitlements: newAci.entitlements,
     resourceKeys: newAci.resourceKeys,
     resourceRoles: newAci.resourceRoles,
+    dataScopedGrants: newAci.dataScopedGrants,
   );
 }
 ```
@@ -2199,7 +2278,7 @@ disappears a few seconds after login, with nothing in the logs.
 | [context](../context/context.md) | module | `user_principal_aci.dart` | `TomTenantContext.qualify` — `TomPrincipal.qualifiedId`, the principal id qualified by its tenant |
 | [http_connection](../http_connection/http_connection.md) | module | `audit_reports_contract.dart`, `item_authority_api.dart`, `oauth_contract.dart`, `session_client.dart` | `TomApi` / `TomApiEndpoint` and `TomHttpMethod`, for the external-identity and audit-report contracts; `TomAuthRefresher`, which `TomSessionClient` implements |
 | [json](../json/json.md) | module | `audit_reports_contract.dart`, `catalogue_authorization.dart` | `TomJsonSerializable`, the JSON form each audit-report DTO carries itself; `lookupObjectInTree`, which reads a deferred grade's target in the authorization file |
-| [little_things](../little_things/little_things.md) | module | `access_controls.dart`, `bearer_authentication.dart`, `item_authority_api.dart`, `server_identity.dart`, `session_client.dart`, `two_factor.dart` | `getFromCurrentZone<TomPrincipal>()` — how resource protection finds the ambient principal without being passed one; and `TomException`, which `TomTokenLifetimeException`, `TomProtectionSettingException` and `TomServerIdentityException` extend; `TomException`, the base of `TomSessionClientException` and `TomStepUpRequiredError` |
+| [little_things](../little_things/little_things.md) | module | 7 of 18 files | `getFromCurrentZone<TomPrincipal>()` — how resource protection finds the ambient principal without being passed one; and `TomException`, which `TomTokenLifetimeException`, `TomProtectionSettingException` and `TomServerIdentityException` extend; `TomException`, the base of `TomSessionClientException` and `TomStepUpRequiredError` |
 | [reflection](../reflection/reflection.md) | module | `audit_reports_contract.dart`, `authentication_authorization.dart`, `oauth_contract.dart`, `two_factor.dart` | `@tomReflector` — the annotation on every DTO in this module, and hence the JSON round trip that carries them over the wire |
 | [resources](../resources/resources.md) | module | `catalogue_authorization.dart` | `TomResourceHierarchy`, `TomResourceSource` and `TomResourceContext`, which `TomCatalogueAuthorization.loadHierarchy` reads the authorization file through |
 | [scope_ids](../scope_ids/scope_ids.md) | module | `tom_authorization.dart` | `TomScope` path resolution for `TomAuthorizationGroup` |

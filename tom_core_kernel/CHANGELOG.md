@@ -1,3 +1,21 @@
+## 1.25.0
+
+### Added
+
+- **Data-scoped grants** (security, from tom_core_kernel_base 1.4.0):
+  `TomParameterizedResourceKey`, `TomDataScopedGrant` and the binding language
+  of Tom UAM's data-scoped rights (one value, `*`, a set, one comparison or a
+  closed range per parameter, typed by its declaration), the principal's
+  `TomAccessControlInformation.dataScopedGrants` with `holdsDataScopedKey`, and
+  `TomDataScopedGrantConformance`, the cases every evaluator answers alike.
+- The authorization token carries the data-scoped grants (`dataScopedGrants` in
+  the encrypted payload, only when there are any).
+
+### Changed
+
+- **Breaking**: `TomBearerAuthentication.replacePrincipalAci` takes the
+  required `dataScopedGrants`, like the other five collections.
+
 ## 1.24.0
 
 ### Added

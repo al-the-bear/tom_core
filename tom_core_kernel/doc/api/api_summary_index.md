@@ -505,6 +505,21 @@ declarations are omitted.
 | `TomAuditReportResultDto` | class | The answer to a question: the matching records across the writers asked, newest first. |
 | `TomAuditReportWritersDto` | class | The writers (hash chains) the audit trail holds records of. |
 | `TomAuditReportsApiService` | abstract class | The typed service interface behind [tomAuditReportsApi]; the server implements it. |
+| `TomParameterizedResourceKey` | class | A resource key with typed parameters, `orders.{region}.{amount}`. |
+| `TomResourceParameter` | class | One typed parameter of a parameterized key: an enumeration, a string, an integer, a decimal or a date. |
+| `TomResourceParameterType` | enum | `enumeration`, `string`, `integer`, `decimal`, `date`; `isOrdered` for the types a comparison or range may bind. |
+| `TomParameterBinding` | sealed class | How a grant binds one parameter; `parse` refuses a binding outside the type. |
+| `TomAnyBinding` | class | `*`: every value. |
+| `TomValueBinding` | class | One value. |
+| `TomSetBinding` | class | A set of values, `{north,east,south}`. |
+| `TomComparisonOperator` | enum | `<=`, `>=`, `<`, `>`. |
+| `TomComparisonBinding` | class | One comparison on a number or date, `<=10000`. |
+| `TomRangeBinding` | class | A closed range on a number or date, `1000..5000`. |
+| `TomDataScopedGrant` | class | A grant of a parameterized key with every parameter bound; `parse`, `covers`, `text`. |
+| `TomDataScopedKeys` | abstract final class | The application's declared parameterized keys, and `anyCovers` over a grant list. |
+| `TomDataScopedGrantConformance` | abstract final class | The cases every evaluator of data-scoped grants answers alike. |
+| `TomDataScopedGrantCase` | class | One conformance case: a grant refused at parse time, or a check and its answer. |
+| `TomDataScopedGrantException` | class | A declaration, grant or check value the binding language refuses (`security.data_scoped_grant.*`). |
 | `registerTomAuditReportsApi` | function | Registers [tomAuditReportsApi] in the remote-API registry; idempotent. |
 | `tomItemAuthorityApi`, `tomItemAuthorityApiId` | constant | The item interface of an item authority (Tom UAM): eleven `POST /api/v1/<operation>` operations answering the result envelope; its registry id. |
 | `registerTomItemAuthorityApi` | function | Registers [tomItemAuthorityApi] in the remote-API registry; idempotent. |

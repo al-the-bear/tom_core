@@ -2885,6 +2885,75 @@ void main() {
         },
       );
 
+      test('DS-T1: carries data-scoped grants through the token, and a '
+          'principal without any carries no claim', () {
+        TomDataScopedKeys.declare(
+          TomParameterizedResourceKey('orders', [
+            TomResourceParameter.enumeration('region', [
+              'north',
+              'east',
+              'south',
+            ]),
+            TomResourceParameter.decimal('amount'),
+          ]),
+        );
+        addTearDown(TomDataScopedKeys.reset);
+        const grants = [
+          'orders.region:{north,east,south}.amount:*',
+          'orders.region:north.amount:<=10000',
+        ];
+        final principal = createTestPrincipal(username: 'alice');
+        principal.aci = TomAccessControlInformation(dataScopedGrants: grants);
+
+        final (
+          publicInfo,
+          privateInfo,
+        ) = TomBearerAuthentication.convertPrincipalToTokenPayload(
+          principal,
+          null,
+          'US',
+          'en',
+        );
+        expect(privateInfo['dataScopedGrants'], grants);
+        expect(publicInfo.containsKey('dataScopedGrants'), isFalse);
+
+        // Through JSON, as the token's encrypted payload travels.
+        final token = _FakeClientJwtToken(
+          payload: publicInfo,
+          secretData: (jsonDecode(jsonEncode(privateInfo)) as Map)
+              .cast<String, Object?>(),
+        );
+        final restored = TomBearerAuthentication.convertTokenPayloadToPrincipal(
+          token,
+        );
+        expect(restored.aci.dataScopedGrants, grants);
+        expect(
+          restored.aci.holdsDataScopedKey('orders', {
+            'region': 'north',
+            'amount': 8000,
+          }),
+          isTrue,
+        );
+        expect(
+          restored.aci.holdsDataScopedKey('orders', {
+            'region': 'east',
+            'amount': 12000,
+          }),
+          isTrue,
+        );
+
+        final (
+          _,
+          bare,
+        ) = TomBearerAuthentication.convertPrincipalToTokenPayload(
+          createTestPrincipal(username: 'bob'),
+          null,
+          'US',
+          'en',
+        );
+        expect(bare.containsKey('dataScopedGrants'), isFalse);
+      });
+
       test('a guest username round-trips as not authenticated', () {
         final guest = createTestPrincipal(
           authenticated: false,
@@ -3411,6 +3480,7 @@ void main() {
           entitlements: ['feature.x'],
           resourceKeys: ['key.y'],
           resourceRoles: {'project.apollo': 'owner'},
+          dataScopedGrants: const [],
         );
 
         final aci = TomBearerAuthentication.getPrincipal().aci;
@@ -3440,6 +3510,7 @@ void main() {
           entitlements: ['feature.x'],
           resourceKeys: ['key.y'],
           resourceRoles: {'project.apollo': 'owner'},
+          dataScopedGrants: const [],
         );
         expect(
           TomBearerAuthentication.getPrincipal().aci.resourceRoles,
@@ -3452,6 +3523,7 @@ void main() {
           entitlements: ['feature.x'],
           resourceKeys: ['key.y'],
           resourceRoles: const {},
+          dataScopedGrants: const [],
         );
 
         expect(
