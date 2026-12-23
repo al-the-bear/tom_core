@@ -12,7 +12,7 @@ declarations are omitted.
 ## Quick Navigation
 
 | Module | Summary | What it provides |
-| ------ | ------- | ---------------- |
+| --- | --- | --- |
 | Cloud Credentials | [api_summary_cloud_credentials.md](api_summary_cloud_credentials.md) | AWS Signature Version 4 with its credentials and their source, the Google service-account access token, the exception a credential raises, and the workload-identity verifiers. |
 
 ## Modules
@@ -20,7 +20,7 @@ declarations are omitted.
 ### Cloud Credentials (`lib/src/`)
 
 | Type | Kind | Description |
-| ---- | ---- | ----------- |
+| --- | --- | --- |
 | `TomAwsCredentials` | class | An AWS key pair, optionally with a session token. |
 | `TomAwsCredentialsSource` | typedef | Supplies the credentials for each request. |
 | `TomAwsRoleCredentials` | class | The credentials of the AWS role this process runs under (an ECS task's or an EC2 instance's), cached until shortly before they expire. |
@@ -31,7 +31,7 @@ declarations are omitted.
 | `TomAwsSts` · `TomAwsTemporaryCredentials` | class | STS calls and their temporary credentials. |
 | `TomAwsAssumedRoleCredentials` · `TomAwsWebIdentityCredentials` | class | Renewing sources: an assumed role, a web identity (IRSA). |
 | `TomAwsProfiles` · `TomAwsProfile` | class | The shared AWS files' profiles as sources. |
-| `TomAzureCredential` · `TomAzureClientSecretCredential` · `TomAzureManagedIdentityCredential` · `TomAzureStaticTokenCredential` | class | The Entra ID token of an Azure request. |
+| `TomAzureCredential` · `TomAzureClientSecretCredential` · `TomAzureWorkloadIdentityCredential` · `TomAzureManagedIdentityCredential` · `TomAzureStaticTokenCredential` | class | The Entra ID token of an Azure request; `TomAzureCredential.fromEnvironment` is the default chain. |
 | `TomWorkloadIdentity` | class | A workload's identity as verified. |
 | `TomWorkloadPlatform` | class | The platform names. |
 | `TomWorkloadIdentityVerifier` | class | Verifies one platform's proofs. |
@@ -47,3 +47,4 @@ declarations are omitted.
 | `tomClaimAt` | function | A claim at a path. |
 | `tomAwsSessionName` · `tomReadTextFile` | function | A valid role session name; a token file's text. |
 | `tomAzureKeyVaultScope` · `tomAzureKeyVaultResource` | constant | Key Vault's scope and resource. |
+| `tomAzureScopeOf` | function | A resource's Entra ID scope. |

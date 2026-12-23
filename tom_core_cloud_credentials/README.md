@@ -44,8 +44,12 @@ nothing else:
   Identity Center or `credential_process`); `TomAwsRoleCredentials` serves
   EKS Pod Identity too.
 - **Azure** — `TomAzureClientSecretCredential`,
-  `TomAzureManagedIdentityCredential` and `TomAzureStaticTokenCredential`
-  answer the Entra ID token of a request, for Key Vault or any other API.
+  `TomAzureWorkloadIdentityCredential` (AKS workload identity: the pod's own
+  identity from its projected token), `TomAzureManagedIdentityCredential`
+  (the user-assigned identity `AZURE_CLIENT_ID` names, or the host's) and
+  `TomAzureStaticTokenCredential` answer the Entra ID token of a request, for
+  Key Vault or any other API; `TomAzureCredential.fromEnvironment` picks
+  workload identity when the pod carries its variables.
 - `TomCloudCredentialException` — what a credential raises when it cannot
   supply one, transient or permanent.
 
@@ -76,7 +80,7 @@ so a server names these types through its own import. `tom_core_message_bus_aws`
 
 ```yaml
 dependencies:
-  tom_core_cloud_credentials: ^1.4.0
+  tom_core_cloud_credentials: ^1.5.0
 ```
 
 ```dart

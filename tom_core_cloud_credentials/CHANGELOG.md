@@ -1,3 +1,31 @@
+## 1.5.0
+
+### Added
+
+- **AKS workload identity** (`azure_credentials.dart`):
+  `TomAzureWorkloadIdentityCredential` exchanges the service account token the
+  cluster projects into the pod (`AZURE_FEDERATED_TOKEN_FILE`, read again for
+  every exchange) as a JWT-bearer client assertion at
+  `<authority>/<tenant>/oauth2/v2.0/token` for a token of the pod's own
+  identity (`AZURE_CLIENT_ID`, `AZURE_TENANT_ID`, `AZURE_AUTHORITY_HOST`),
+  cached until shortly before it expires; `fromEnvironment` answers `null`
+  without the variables. An unreadable or empty token file is
+  `cloud_credentials.azure.federated_token_unreadable`.
+- `TomAzureCredential.fromEnvironment`, the default chain: workload identity
+  when its variables are set, else the managed identity. `tomAzureScopeOf`.
+
+### Changed
+
+- `TomAzureManagedIdentityCredential`'s `clientId` defaults to
+  `AZURE_CLIENT_ID` in `environment`, so on AKS it asks for the user-assigned
+  identity the variable names instead of the node pool's.
+
+### Fixed
+
+- A credential failure raised while fetching a token (an unreadable federated
+  token file) is passed on as it is, not re-labelled as a transient
+  "cannot be reached".
+
 ## 1.4.0
 
 ### Added

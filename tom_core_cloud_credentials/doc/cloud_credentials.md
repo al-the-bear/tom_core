@@ -10,7 +10,7 @@ the [API summary](api/api_summary_cloud_credentials.md).
 ## Overview
 
 | Type | Kind | Purpose |
-| ---- | ---- | ------- |
+| --- | --- | --- |
 | `TomAwsV4Signer` | class | Signs an HTTP request with AWS Signature Version 4. |
 | `TomAwsCredentials` | class | An access key pair, optionally with a session token. |
 | `TomAwsCredentialsSource` | typedef | Supplies the credentials of each request: static keys, or a role's temporary credentials. |
@@ -20,7 +20,7 @@ the [API summary](api/api_summary_cloud_credentials.md).
 | `TomAwsAssumedRoleCredentials` · `TomAwsWebIdentityCredentials` | class | Renewing sources: a role assumed with another source's credentials; a role assumed with a web identity token (IRSA). |
 | `TomAwsProfiles` · `TomAwsProfile` | class | The shared `~/.aws/credentials` and `~/.aws/config` files' profiles as sources. |
 | `TomAzureCredential` | abstract class | The Entra ID bearer token of an Azure request. |
-| `TomAzureClientSecretCredential` · `TomAzureManagedIdentityCredential` · `TomAzureStaticTokenCredential` | class | A service principal's, the host's managed identity's, or a given token. |
+| `TomAzureClientSecretCredential` · `TomAzureWorkloadIdentityCredential` · `TomAzureManagedIdentityCredential` · `TomAzureStaticTokenCredential` | class | A service principal's, a pod's AKS workload identity's, the host's managed identity's, or a given token; `TomAzureCredential.fromEnvironment` is the default chain. |
 | `TomWorkloadIdentity` | class | A workload's identity as verified: platform, account, principal, attributes, until when, single use. |
 | `TomWorkloadIdentityVerifier` | abstract class | Verifies one platform's proofs into a `TomWorkloadIdentity`. |
 | `TomAwsIdentityProof` · `TomAwsCallerIdentityVerifier` | abstract final class / class | A signed, unsent `sts:GetCallerIdentity` request as proof; checked and answered by STS. |
@@ -86,7 +86,7 @@ final credentials = await role.current(); // or role.source as a source
 `us-east-1`, the regional one otherwise, or an endpoint given:
 
 | Call | Signed with | Answers |
-| ---- | ----------- | ------- |
+| --- | --- | --- |
 | `assumeRole` | the caller's credentials (SigV4, service `sts`) | the role session's credentials, `assumedRoleArn`, `assumedRoleId`; `externalId`, a session `policy`, a second factor (`serialNumber`, `tokenCode`) |
 | `getSessionToken` | an IAM user's long-lived keys | the user's temporary credentials, optionally after a second factor |
 | `assumeRoleWithWebIdentity` | nothing — the web identity token is the proof | the role session's credentials, the token's `subject` and `audience` |
@@ -139,8 +139,27 @@ the portal API, `credential_process` running a program.
   (`tomAzureKeyVaultResource` by default): App Service, Functions and
   Container Apps through `IDENTITY_ENDPOINT` and `IDENTITY_HEADER`, a VM
   through the instance metadata endpoint; `clientId` picks a user-assigned
-  identity;
+  identity, and defaults to `AZURE_CLIENT_ID` in `environment`;
+- `TomAzureWorkloadIdentityCredential` — a pod's own identity under AKS
+  workload identity: the service account token the cluster projects into
+  `tokenFile`, exchanged as a client assertion
+  (`client_assertion_type=urn:ietf:params:oauth:client-assertion-type:jwt-bearer`)
+  at `<authorityHost><tenantId>/oauth2/v2.0/token` for a token of `scope`, as
+  the application `clientId`. The file is read again for every exchange,
+  because the kubelet rotates it; an unreadable or empty file is
+  `cloud_credentials.azure.federated_token_unreadable`, permanent.
+  `fromEnvironment` reads the variables AKS injects
+  (`AZURE_FEDERATED_TOKEN_FILE`, `AZURE_CLIENT_ID`, `AZURE_TENANT_ID`,
+  optionally `AZURE_AUTHORITY_HOST`) and answers `null` without the first
+  three;
 - `TomAzureStaticTokenCredential` — a token obtained elsewhere.
+
+`TomAzureCredential.fromEnvironment(environment, resource: ...)` is the default
+chain: workload identity when its variables are set, else the managed identity
+— the user-assigned one `AZURE_CLIENT_ID` names. On AKS this is the difference
+between the pod's own identity and the node pool's, which every pod on the node
+could use. `tomAzureScopeOf(resource)` turns a resource into its scope
+(`<resource>/.default`).
 
 A token is kept until five minutes before it expires (half its lifetime when
 that is ten minutes or less); `invalidate` drops it after a `401`.
@@ -188,7 +207,7 @@ the platform vouches. Each platform's verifier answers the same
 `TomWorkloadIdentity`:
 
 | Platform | `account` | `principal` | Attributes |
-| -------- | --------- | ----------- | ---------- |
+| --- | --- | --- | --- |
 | `aws` (signed request) | account id | the caller's ARN | `arn`, `userId`; an assumed role's `roleArn`, `roleName`, `sessionName` |
 | `aws` (instance document) | `accountId` | `arn:aws:ec2:<region>:<account>:instance/<id>` | `instanceId`, `region`, `availabilityZone`, `imageId`, `instanceType`, `privateIp`, `pendingTime` |
 | `gcp` | project id | the service account's e-mail (else `sub`) | `email`, `subject`, `authorizedParty`; an instance's `projectNumber`, `zone`, `instanceId`, `instanceName` |
@@ -276,7 +295,7 @@ A credential that cannot supply what is asked raises a
 again later, or report a configuration that will keep failing.
 
 | Key | Transient | When |
-| --- | --------- | ---- |
+| --- | --- | --- |
 | `cloud_credentials.service_account.bad_json` | no | The key file is not JSON with `client_email` and `private_key`. |
 | `cloud_credentials.service_account.bad_key` | no | The private key is not an RSA private key in PEM form. |
 | `cloud_credentials.service_account.unavailable` | yes | The token endpoint could not be reached, or answered 408, 425, 429 or 5xx. |
@@ -305,7 +324,7 @@ the one and not the other.
 ## Dependencies
 
 | Dependency | Kind | Imported by | For |
-| ---------- | ---- | ----------- | --- |
+| --- | --- | --- | --- |
 | `dart:convert` | dart | `aws_identity.dart`, `aws_role_credentials.dart`, `aws_sts.dart`, `aws_v4_signer.dart`, `azure_credentials.dart`, `google_metadata_credential.dart`, `google_service_account_credential.dart`, `identity_token.dart`, `kubernetes_identity.dart` | UTF-8 of the signed strings; key files, token answers, proofs, key sets and tokens as JSON; base64 |
 | `dart:io` | dart | `io_files.dart` | `File`: a projected or authorization token file read (`tomReadTextFile`, the default of every `readFile`) |
 | `dart:typed_data` | dart | `aws_identity.dart`, `identity_token.dart` | The bytes of signatures and DER |

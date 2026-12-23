@@ -79,8 +79,9 @@ TomAwsAssumedRoleCredentials  (a renewing source)
 TomAwsWebIdentityCredentials  (a renewing source)
 TomAwsProfiles · TomAwsProfile
 TomAzureCredential  (abstract)
-    ├── TomAzureClientSecretCredential     (through a private caching base)
-    ├── TomAzureManagedIdentityCredential  (through a private caching base)
+    ├── TomAzureClientSecretCredential      (through a private caching base)
+    ├── TomAzureWorkloadIdentityCredential  (through a private caching base)
+    ├── TomAzureManagedIdentityCredential   (through a private caching base)
     └── TomAzureStaticTokenCredential
 TomWorkloadIdentity
 TomWorkloadPlatform  (constants)
@@ -121,7 +122,7 @@ const TomAwsCredentials({
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `accessKeyId` | `String` | The public key id (final). |
 | `secretAccessKey` | `String` | The secret used to derive the signing key; never transmitted (final). |
 | `sessionToken` | `String?` | The session token accompanying temporary credentials, or `null` (final). |
@@ -178,7 +179,7 @@ const TomAwsV4Signer({
 #### Static Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `algorithm` | `static const String` | The algorithm identifier that opens the string to sign: `AWS4-HMAC-SHA256`. |
 | `unsignedPayload` | `static const String` | The payload hash to send when the body is not hashed in advance (`UNSIGNED-PAYLOAD`), permitted by S3 over TLS. |
 | `emptyPayloadHash` | `static const String` | The SHA-256 of the empty string — the payload hash of every bodyless request, precomputed because it appears in most of them. |
@@ -186,7 +187,7 @@ const TomAwsV4Signer({
 #### Static Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `canonicalPath` | `static String canonicalPath(Uri uri)` | The canonical (percent-encoded, slash-preserving) path; an empty path canonicalises to `/` and every segment is encoded with the unreserved-character set. |
 | `canonicalQuery` | `static String canonicalQuery(Uri uri)` | The canonical query string: every parameter encoded and sorted, values included even when empty (`?uploads` signs as `uploads=`). A repeated name contributes all of its values, sorted among themselves (`?x=2&x=1` → `x=1&x=2`) — read from `queryParametersAll`, because `queryParameters` keeps only the last value of a repeated name and signing a subset of what is sent yields `SignatureDoesNotMatch`. Encoded before sorting, so the order is over the bytes the server re-derives. |
 | `encodeRfc3986` | `static String encodeRfc3986(String value)` | Percent-encodes `value` leaving only the RFC 3986 unreserved characters — stricter than `Uri.encodeComponent`, which leaves `!`, `*`, `'`, `(` and `)` alone. |
@@ -195,7 +196,7 @@ const TomAwsV4Signer({
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `credentials` | `TomAwsCredentials` | The credentials to sign with (final). |
 | `region` | `String` | The region the credential scope names, e.g. `eu-central-1` (final). |
 | `service` | `String` | The service the credential scope names (final). |
@@ -203,7 +204,7 @@ const TomAwsV4Signer({
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `signedHeaders` | `Map<String, String> signedHeaders({required String method, required Uri uri, required Map<String, String> headers, required String payloadHash, DateTime? now})` | The headers to send with a signed request: the caller's own headers plus `host`, `x-amz-date`, `x-amz-content-sha256`, the optional `x-amz-security-token`, and `authorization`. `now` is injectable so a test can assert against a published vector; it defaults to the current UTC time. |
 | `signingKey` | `List<int> signingKey(String dateStamp)` | The date-scoped signing key for `dateStamp` (`YYYYMMDD`), derived by HMAC-ing date, region, service and terminator in turn so a leaked key is scoped to one day, region and service. |
 
@@ -254,26 +255,26 @@ RSA private key is refused with `cloud_credentials.service_account.bad_key`.
 #### Factory Constructors
 
 | Constructor | Signature | Description |
-| ----------- | --------- | ----------- |
+| --- | --- | --- |
 | `fromJson` | `factory TomGoogleServiceAccountCredential.fromJson(String serviceAccountJson, {required String scope, http.Client? httpClient, DateTime Function()? now})` | Reads the JSON key file Google issues: `client_email`, `private_key`, `token_uri`, `project_id`. A file missing either of the first two, or not JSON, is refused with `cloud_credentials.service_account.bad_json`. |
 
 #### Static Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `cloudPlatformScope` | `static const String` | `https://www.googleapis.com/auth/cloud-platform`, the scope of every Google Cloud API the account is granted. |
 | `defaultTokenUri` | `static final Uri` | `https://oauth2.googleapis.com/token`, used when the key file names no endpoint. |
 
 #### Static Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `isTransientHttpStatus` | `static bool isTransientHttpStatus(int status)` | Whether a status from the token endpoint may pass on its own: 408, 425, 429 or 5xx. |
 
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `clientEmail` | `String` | The service account's email, the assertion's issuer (final). |
 | `tokenUri` | `Uri` | Where the assertion is exchanged (final). |
 | `scope` | `String` | The scope requested (final). |
@@ -283,7 +284,7 @@ RSA private key is refused with `cloud_credentials.service_account.bad_key`.
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `token` | `Future<String> token()` | The current access token, minting one when there is none or it is about to expire. Throws `TomCloudCredentialException`: transient (`unavailable`) when the endpoint cannot be reached or answers a transient status, permanent (`refused`) when it refuses the assertion or answers 200 without a token. |
 | `invalidate` | `void invalidate()` | Discards the cached token, so the next `token` mints a fresh one, for a service that rejected it. |
 
@@ -295,7 +296,7 @@ authorized with; `isTransient` says whether trying again can succeed.
 - **Extends:** `TomException`
 
 | Key | Transient | Raised when |
-| --- | --------- | ----------- |
+| --- | --- | --- |
 | `cloud_credentials.service_account.bad_json` | no | The key file is not JSON with `client_email` and `private_key`. |
 | `cloud_credentials.service_account.bad_key` | no | The private key is not an RSA private key in PEM form. |
 | `cloud_credentials.service_account.unavailable` | yes | The token endpoint could not be reached, or answered 408, 425, 429 or 5xx. |
@@ -318,7 +319,7 @@ TomCloudCredentialException(
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `isTransient` | `bool` | Whether trying again can succeed (final). |
 | `statusCode` | `int?` | The HTTP status the token endpoint answered, when it answered (final). |
 
@@ -373,14 +374,21 @@ durationSeconds = 3600, clock})` — the token read at every renewal;
 ### TomAzureCredential
 
 Abstract: `Future<String> token(http.Client client)`, `void invalidate()`.
+Static `fromEnvironment(environment, {resource = tomAzureKeyVaultResource,
+readFile, clock})`: the default chain — `TomAzureWorkloadIdentityCredential`
+when `AZURE_FEDERATED_TOKEN_FILE`, `AZURE_CLIENT_ID` and `AZURE_TENANT_ID` are
+set, else `TomAzureManagedIdentityCredential`.
 
 | Implementation | Constructor |
 | --- | --- |
 | `TomAzureClientSecretCredential` | `({tenantId, clientId, clientSecret, scope = tomAzureKeyVaultScope, authorityHost, clock})` |
-| `TomAzureManagedIdentityCredential` | `({clientId, resource = tomAzureKeyVaultResource, endpoint, identityHeader, environment, clock})` |
+| `TomAzureWorkloadIdentityCredential` | `({tenantId, clientId, tokenFile, scope = tomAzureKeyVaultScope, authorityHost, readFile, clock})`; static `fromEnvironment(environment, {scope, readFile, clock})`, `null` without the three variables. The token file is read for every exchange. |
+| `TomAzureManagedIdentityCredential` | `({clientId, resource = tomAzureKeyVaultResource, endpoint, identityHeader, environment, clock})`; `clientId` defaults to `AZURE_CLIENT_ID` in `environment`. |
 | `TomAzureStaticTokenCredential` | `(value)` |
 
-A failure is `cloud_credentials.azure.token_failed`.
+A failure is `cloud_credentials.azure.token_failed`; an unreadable or empty
+federated token file `cloud_credentials.azure.federated_token_unreadable`
+(permanent).
 
 ### TomWorkloadIdentity
 
@@ -522,4 +530,5 @@ Checks an EC2 instance identity document's RSA-2048 PKCS#7 signature
 | `tomAwsSessionName(text)` | A role session name STS accepts, made from any text. |
 | `tomReadTextFile(path)` | A file's text, from disk: the default of every `readFile`. |
 | `tomAzureKeyVaultScope` · `tomAzureKeyVaultResource` | Constants: Key Vault's scope and resource. |
+| `tomAzureScopeOf(resource)` | A resource's Entra ID scope, `<resource>/.default`. |
 | `tomClaimAt(claims, path)` | A claim at a path of segments (`['kubernetes.io', 'namespace']`) as text, or `null`. |
