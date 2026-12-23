@@ -19,7 +19,8 @@
 #  4. deploys k8s/overlays/kind: the production configuration (`env: prod`,
 #     real keys, no demo data). Every rollout must become ready, which proves
 #     the servers boot under prod against empty databases, migrate them, and
-#     pass their probes;
+#     pass their probes; the auth and app servers must log that they hash
+#     passwords and sign tokens natively (tom_core_native_crypto);
 #  5. restarts the app server while polling it about ten times a second, and
 #     fails if a request was refused: the graceful shutdown and the readiness
 #     probe hand traffic over without a gap;
@@ -155,6 +156,21 @@ wait_rollouts() {
 log "Deploying the production configuration (overlays/kind, env: prod)"
 kubectl --context "$CONTEXT_NAME" apply -k "$SCRIPT_DIR/k8s/overlays/kind"
 wait_rollouts
+
+# The auth and app servers install tom_core_native_crypto; TomServer.start
+# logs which implementation hashes passwords and signs tokens. A bundle whose
+# libsodium or BoringSSL did not load would still serve, at the pure-Dart cost,
+# so the line is checked here.
+log "Checking the servers hash and sign natively"
+NATIVE_LINE='Password hashing: native; RS256/ES256 token signing: native.'
+for deployment in auth-server app-server; do
+  line="$(kc logs "deployment/$deployment" 2>/dev/null | grep -m1 'Password hashing:' || true)"
+  echo "  $deployment: ${line:-no crypto line in the log}"
+  if [[ "$line" != *"$NATIVE_LINE"* ]]; then
+    echo "$deployment does not hash and sign natively." >&2
+    exit 1
+  fi
+done
 
 # 5. A rolling restart must not refuse a request.
 log "Restarting the app server under load"

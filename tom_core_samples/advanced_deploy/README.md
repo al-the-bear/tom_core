@@ -7,7 +7,7 @@ same files deploy the sample to a local [kind](https://kind.sigs.k8s.io/)
 cluster, where its integration suites run against them.
 
 | File | What it is |
-| ---- | ---------- |
+| --- | --- |
 | `Dockerfile` | One multi-stage build for every server, parameterised by `PACKAGE` and `ENTRY` |
 | `Dockerfile.dockerignore` | The allow-list of the build context: the packages the servers depend on by path |
 | `k8s/base/` | The production deployment: namespace, configuration, two MariaDB StatefulSets, three server Deployments, their Services |
@@ -24,7 +24,11 @@ its committed reflection seed compiled in. `dart build cli` and not
 `dart compile exe`, because the auth and app servers use tom_core_native_crypto,
 whose build hooks bundle libsodium (compiled from source, so the build stage
 installs `build-essential`) and BoringSSL (downloaded prebuilt), and
-`dart compile exe` refuses packages with build hooks. The runtime stage is
+`dart compile exe` refuses packages with build hooks. The build prints
+`package:boring could not tree-shake its native library for linux_arm64, so it
+bundles the pre-built dynamic library` (the link hook finds no C toolchain it
+is configured for): the image carries BoringSSL's whole prebuilt library
+instead of a tree-shaken one, which works and is only larger. The runtime stage is
 `scratch` holding:
 
 - the executable, as `/app/bin/server`, and the native libraries beside it in
@@ -34,7 +38,7 @@ installs `build-essential`) and BoringSSL (downloaded prebuilt), and
 - the package's `assets/`, `database_migrations/` and `openapi/`, which the
   boot reads relative to its working directory `/app`.
 
-It runs as the unprivileged user 65532. An image is about 25 MB.
+It runs as the unprivileged user 65532. An image is 26 to 30 MB.
 
 ```bash
 # from the directory holding core/, reflection/ and core_extension/ (tom_ai)
@@ -44,10 +48,14 @@ docker build -f core/tom_core_samples/advanced_deploy/Dockerfile \
   -t advanced-app-server:1.0 .
 ```
 
-The context is `tom_ai`, not the package, because the servers depend on
-`tom_core_kernel`, `tom_core_server`, `tom_reflection_generator` and
-`tom_core_openapi` by path. `Dockerfile.dockerignore` admits only those
-packages and the sample's own. It leaves out `.dart_tool`, `pubspec.lock`,
+The context is `tom_ai`, not the package, because the servers depend on their
+framework by path: `tom_core_kernel`, `tom_core_kernel_base`,
+`tom_core_cloud_credentials`, `tom_core_message_bus`, `tom_core_secrets`,
+`tom_core_server`, `tom_reflection_generator`, `tom_core_openapi` and
+`tom_core_native_crypto`. `dart pub get` resolves development dependencies
+too, so the ops server's `tom_core_test_support` and what it takes by path
+(`basics/tom_test_support`, `basics/tom_github_api`) are admitted as well.
+`Dockerfile.dockerignore` admits only those packages and the sample's own. It leaves out `.dart_tool`, `pubspec.lock`,
 tests, examples and documents, so the image is resolved and built from what a
 clone holds. An application whose dependencies are hosted builds from its own
 directory and needs neither.
@@ -62,7 +70,7 @@ therefore configure everything through the environment. The images carry no
 configuration a deployment has to change.
 
 | Source | Holds |
-| ------ | ----- |
+| --- | --- |
 | ConfigMap `advanced-config` | `env` (the runtime environment), `LOG_LEVEL`, `JWT_ISSUER`, `JWT_AUDIENCE`, the shutdown timings, the database hosts, names and users |
 | Secret `advanced-db-credentials` | `auth-password`, `auth-root-password`, `app-password`, `app-root-password` |
 | Secret `advanced-jwt-keys` | `signing-private.pem`, `signing-public.pem`, `payload-private.pem`, `payload-public.pem` |
@@ -78,7 +86,7 @@ key-encryption key with `openssl rand -base64 32`.
 The keys are split by server:
 
 | Server | Signing keys | Payload pair | Can issue tokens |
-| ------ | ------------ | ------------ | ---------------- |
+| --- | --- | --- | --- |
 | Auth server | The private signing key, a file (`JWT_SIGNING_KEY_FILE`) | Both PEMs (`JWT_RSA_PRIV_KEY`, `JWT_RSA_PUB_KEY`) | Yes |
 | App server | Only the public signing key (`JWT_VERIFICATION_KEY_FILES`) | Both PEMs | No; it verifies the auth server's tokens |
 
@@ -101,7 +109,7 @@ instead and drops the StatefulSets.
 Services, auth on 8081 and app on 8080. Their probes:
 
 | Probe | Path | Means |
-| ----- | ---- | ----- |
+| --- | --- | --- |
 | Startup | `/health` | Gives the boot, migrations included, up to two minutes |
 | Liveness | `/health` | The process answers |
 | Readiness | `/ready` | The data sources answer and the server is not shutting down |
@@ -136,7 +144,7 @@ The servers record spans when `tracing` is on and export them over OTLP/HTTP —
 to the receiver their metrics are pushed to. Three variables configure it:
 
 | Variable | Field | Effect |
-| -------- | ----- | ------ |
+| --- | --- | --- |
 | `TRACING` | `tracing` | `true` records a span per request, SQL statement, transaction, outgoing call, job run and outbox delivery; off by default |
 | `OTLP_ENDPOINT` | `otlpEndpoint` | The receiver's base URL; spans go to `<OTLP_ENDPOINT>/v1/traces`. A server with `TRACING=true` and no endpoint refuses to start |
 | `TRACING_SAMPLE_PERCENT` | `tracingSamplePercent` | The percentage of new traces recorded, 0 to 100, default 100; a request from a traced caller follows the caller's decision |
@@ -182,7 +190,9 @@ host ports 8080, 8081, 3307 and 3308 free. The script:
 3. Creates both Secrets from freshly generated passwords and keys.
 4. Deploys `overlays/kind`, the production configuration, and waits for every
    rollout. This proves the servers boot under `prod` with real keys against
-   empty databases and pass their probes.
+   empty databases and pass their probes. The auth and app servers' logs must
+   say `Password hashing: native; RS256/ES256 token signing: native.`: their
+   libsodium and BoringSSL loaded from the image.
 5. Restarts the app server while polling it about ten times a second, and
    fails if any request is refused during the handover.
 6. Deploys `overlays/kind-demo` and restarts the servers, which apply the
