@@ -956,6 +956,10 @@ built at start-up serves every tenant. A data source registered under no name
 | `tom_message_suppression` | `TomSqlSuppressionList` | system | a nullable `tenant` column |
 | `tom_oauth_state` | `TomSqlOAuthStateStore` | system | a `tenant` column; every read and the completion name the tenant in context |
 | `tom_key_challenge` | `TomSqlKeyChallengeStore` | system | none — a challenge belongs to a key, and the key's directory answers its tenant |
+| `tom_totp_step` | `TomSqlTotpStepStore` | system | none — keyed by the account's qualified principal id, which names its tenant |
+| `tom_two_factor_attempt` | `TomSqlTwoFactorAttemptStore` | system | none — keyed by a digest of the interim token; a token is answered once whatever its tenant |
+| `tom_two_factor_send` | `TomSqlTwoFactorSendLimiter` | system | none — keyed by a digest of channel and address; an address is paced for every tenant |
+| `tom_workload_proof` | `TomSqlWorkloadReplayGuard` | system | none — a workload proof is spent for the whole deployment |
 | `tom_quorum_proposal` | `TomSqlQuorumStore` | system | none — the quorum is the deployment's; a proposal records its requester's tenant and runs in it |
 | `tom_rate_limit` | `TomSqlRateLimiter` | system | none — a `principal` rule's counter key already names the tenant |
 | `tom_rate_limit_block` | `TomSqlAddressBlockStore` | system | none — a blocked address is blocked for every tenant |

@@ -51,6 +51,7 @@ import '../authentication/scim_sql.dart';
 import '../authentication/sql_api_key_store.dart';
 import '../authentication/application_encryption_keys.dart';
 import '../authentication/compromised_keys.dart';
+import '../authentication/workload_replay_guard_sql.dart';
 import '../cache/cache_epoch_sql.dart';
 import '../cache/invalidation_sql.dart';
 import '../datasources/datasource_initialization.dart';
@@ -115,6 +116,7 @@ List<TomFrameworkTable> frameworkOwnedTables({
   String totpStep = defaultTotpStepTable,
   String twoFactorAttempt = defaultTwoFactorAttemptTable,
   String twoFactorSend = defaultTwoFactorSendTable,
+  String workloadProof = defaultWorkloadProofTable,
   String quorumProposal = defaultQuorumProposalTable,
   String deliveryReport = defaultDeliveryReportTable,
   String suppression = defaultSuppressionTable,
@@ -155,6 +157,7 @@ List<TomFrameworkTable> frameworkOwnedTables({
   totpStepTable(totpStep),
   twoFactorAttemptTable(twoFactorAttempt),
   twoFactorSendTable(twoFactorSend),
+  workloadProofTable(workloadProof),
   quorumProposalTable(quorumProposal),
   deliveryReportTable(deliveryReport),
   suppressionTable(suppression),

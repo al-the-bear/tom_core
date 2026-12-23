@@ -1,3 +1,26 @@
+## 1.46.0
+
+### Added
+
+- **A shared replay guard for workload identity proofs** (authentication):
+  `TomSqlWorkloadReplayGuard` keeps the single-use proofs already accepted —
+  AWS's signed `sts:GetCallerIdentity` request, under `aws:<signature>` — in the
+  new system table `tom_workload_proof` (`workloadProofTable`, reference
+  migration `[10]-create_tom_workload_proof.sql` in all three dialects), so a
+  proof one node accepted is refused by every other within its window; a claim
+  is one insert whose primary key is the proof id, a conflict read as refused.
+  `TomWorkloadReplayGuards.resolve()` answers the installed
+  `TomWorkloadReplayGuard` (or one per process), the guard to build
+  `TomAwsCallerIdentityVerifier` with; `TomSqlAuthenticationStores.install`
+  installs it with the other shared stores.
+
+### Fixed
+
+- `TomRequestCache.bookkeepingTables` lists `tom_totp_step`,
+  `tom_two_factor_attempt` and `tom_two_factor_send` (and the new
+  `tom_workload_proof`), so a write to one of them no longer empties the
+  request's cache.
+
 ## 1.45.0
 
 ### Added

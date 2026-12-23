@@ -239,6 +239,9 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | `Tom2FAMemoryAttemptStore` | class | The default attempt store — a map in this process. |
 | `TomSqlTwoFactorAttemptStore` | class | The answered interim tokens in `tom_two_factor_attempt`, shared by every node. |
 | `twoFactorAttemptTable` · `defaultTwoFactorAttemptTable` | function / constant | The `tom_two_factor_attempt` declaration and its default name. |
+| `TomSqlWorkloadReplayGuard` | class | The single-use workload proofs already accepted, in `tom_workload_proof`, shared by every node. |
+| `TomWorkloadReplayGuards` | abstract final class | Resolves the installed `TomWorkloadReplayGuard`, else one per process. |
+| `workloadProofTable` · `defaultWorkloadProofTable` | function / constant | The `tom_workload_proof` declaration and its default name. |
 | `Tom2FASend` | class | One request to send a delivered code, with the pace the service asks for. |
 | `Tom2FASendLimiter` | abstract class | Paces the codes sent to one address: each later code waits twice as long, up to a cap; proof ends the run. |
 | `Tom2FAMemorySendLimiter` | class | The default send limiter — a map in this process. |
@@ -1405,6 +1408,7 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | `defaultTotpStepTable` | Authentication |
 | `defaultTwoFactorAttemptTable` | Authentication |
 | `defaultTwoFactorSendTable` | Authentication |
+| `defaultWorkloadProofTable` | Authentication |
 | `deliveryReportTable` | Messaging |
 | `deliveryReportTableDdl` | Messaging |
 | `DoubleCol` | Object Persistence |
@@ -2421,6 +2425,7 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | `TomSqlTwoPhaseRecovery` | Datasources |
 | `TomSqlTypeFamily` | Datasources |
 | `TomSqlTypeFamilyCompatibility` | Database Migration |
+| `TomSqlWorkloadReplayGuard` | Authentication |
 | `TomStandardSqlDialect` | Datasources |
 | `TomStatementOutcome` | Datasources |
 | `TomStaticPushCredential` | Messaging |
@@ -2576,6 +2581,7 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | `TomWorkloadIdentityPolicy` | Authentication |
 | `TomWorkloadIdentityRule` | Authentication |
 | `TomWorkloadIdentityRules` | Authentication |
+| `TomWorkloadReplayGuards` | Authentication |
 | `TomXlsxRenderer` | Export |
 | `TomXmlDsig` | Authentication |
 | `TomXmlEncryption` | Authentication |
@@ -2589,3 +2595,4 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | `verifyAgainstAnchor` | Audit |
 | `verifyAuditChain` | Audit |
 | `verifyBearerToken` | Authentication |
+| `workloadProofTable` | Authentication |

@@ -88,7 +88,7 @@ them run against a live server.
 ### The migration engine
 
 | Type | Kind | Purpose |
-| ---- | ---- | ------- |
+| --- | --- | --- |
 | `TomDbMigrations` | class | The orchestrator; `migrateAll(root)` migrates the system schema, then every tenant by its type; `migrateTenant(id)` migrates one tenant's target, as `TomTenancy.addTenant` does when it onboards |
 | `TomDbMigrator` | abstract class | The per-database migrator contract (`initializeMigration` / `applyMigration` / `reset`, and `withMigrationLock` / `repair` / `rollback`) |
 | `TomMigrationRepair` | enum | What `repair` does with a migration recorded as failed: `remove` it or `markResolved` |
@@ -116,7 +116,7 @@ them run against a live server.
 ### The convergence checks
 
 | Type | Kind | Purpose |
-| ---- | ---- | ------- |
+| --- | --- | --- |
 | `TomSchemaConvergenceCheck` | class | The comparison: entity model against migration chain |
 | `TomEntitySchemaReader` | class | Reads the schema the `@TomDbTable` entity classes expect |
 | `TomSchemaConvergenceReport` | class | What one `<datasource>/<schema>` pair was checked against, and how it disagreed |
@@ -133,7 +133,7 @@ Both halves compare through one vocabulary, so a difference between them is a
 real disagreement rather than two spellings of the same thing.
 
 | Type | Kind | Purpose |
-| ---- | ---- | ------- |
+| --- | --- | --- |
 | `TomSchemaDdlReader` | class | Replays a chain of artifacts into the schema it produces |
 | `TomMigrationArtifact` | class | One migration artifact as the reader consumes it — a basename and its SQL |
 | `TomDdlReplayResult` | class | That schema, together with whatever would not replay |
@@ -291,7 +291,7 @@ did not create.
 Two classes are therefore skipped, and only two:
 
 | Skipped | Why |
-| ------- | --- |
+| --- | --- |
 | Any **dot-file** — `.DS_Store`, `.gitkeep`, `.gitignore`, the swap file an editor leaves beside the migration it has open | A dot-file is hidden by convention on every platform this runs on, which is as close as a file system comes to saying "not content" |
 | The fixed list `readme.md`, `thumbs.db`, `desktop.ini`, matched case-insensitively | Each is written by something other than the author of the chain: a file explorer, or a person documenting the directory |
 
@@ -506,7 +506,7 @@ hold different opinions about whether the tree being absent is a failure.
 Three things are deliberately **not** errors:
 
 | Case | Behaviour | Why |
-| ---- | --------- | --- |
+| --- | --- | --- |
 | The root exists but is empty | No migrations run; no reports | "Nothing to migrate yet" is a legitimate state for a project whose migrations have not been written. |
 | The root has no `system/` or no `tenant/` | That tree is not applied | A deployment without tenants has no `tenant/`; one whose system schema a DBA provisions may have no `system/`. |
 | A datasource directory holds no schema sub-directories | Nothing runs | Same reason; the walk simply has no schemas to visit. |
@@ -604,7 +604,7 @@ The SQL adaptors take the lock through the data source's
 [session lock](datasources.md#session-locks), `TomSqlDatasource.withSessionLock`:
 
 | Database | Lock | Name |
-| -------- | ---- | ---- |
+| --- | --- | --- |
 | MariaDB | `GET_LOCK(name, 0)` / `RELEASE_LOCK(name)` | `tom_db_migration:<databaseName>` |
 | PostgreSQL | `pg_try_advisory_lock(hashtextextended(name, 0))` / `pg_advisory_unlock(…)` | the same name, hashed into the advisory lock's number |
 
@@ -666,7 +666,7 @@ Per target, its tenants are set `migrating` in the registry
 `tenancy.tenant.unavailable` (503) meanwhile — and then:
 
 | Outcome | Status | Also recorded |
-| ------- | ------ | ------------- |
+| --- | --- | --- |
 | every migration applied | `active` — a `suspended` tenant stays `suspended` | the highest version applied per data source, `TomTenantRegistry.setMigrated(id, '<datasource>', version)` |
 | a migration failed | `migration-failed`, the error as its status detail — refused with `tenancy.tenant.migration_failed` (503) and not routed | — |
 
@@ -700,7 +700,7 @@ await TomDbMigrations.migrateAll('migrations', tenant: 'initech');
 Migration is a deployment step, started in one of three ways:
 
 | How | What runs |
-| --- | --------- |
+| --- | --- |
 | `--migrate` on a start script (`TomDbMigrations.migrateFromArgs`) | `migrateAll` of the configured root; the script exits, non-zero when a target failed |
 | `--migrate-tenant=<id>` | that tenant's target alone |
 | `migrations.onStart: true` in the server configuration | `migrateAll` in `TomServer.start`, before the transaction recovery — a failing system schema fails the start, a failing tenant is recorded and the start goes on |
@@ -734,7 +734,7 @@ Every `migrateAll` call records each target's run in `TomDbMigrations.runs`, a
 first:
 
 | `state` | When | Also set |
-| ------- | ---- | -------- |
+| --- | --- | --- |
 | `running` | the target's migration has started and not ended | `startedAt` |
 | `succeeded` | it applied every migration | `startedAt`, `finishedAt` |
 | `failed` | it failed | `startedAt`, `finishedAt`, `error` (the error as text) |
@@ -762,7 +762,7 @@ environment — and compares it with what each schema has recorded
 (`TomSchemaVersionCheck`, its `TomSchemaSkew`):
 
 | Skew | When | Served |
-| ---- | ---- | ------ |
+| --- | --- | --- |
 | `current` | every history is at the code's version | yes |
 | `behind` | a history is below the code's version, or was never migrated | no — the code expects tables the schema does not have yet |
 | `aheadCompatible` | a history is above the code's version, and every migration in between is marked expand | yes — the schema only grew |
@@ -817,7 +817,7 @@ marked expand, and the ops server is not judged by the app server's migrations
 below its own.
 
 | The system schema | At start |
-| ----------------- | -------- |
+| --- | --- |
 | behind the code | refused with `db_migration.schema.system_behind`, naming each history's code and recorded versions — or, with `onBehind: wait`, waited for up to `waitSeconds` (a release job migrating meanwhile) before refusing |
 | ahead, by expand migrations only | started, the skew logged |
 | ahead, by a migration not marked expand | refused with `db_migration.schema.system_ahead`, naming the versions and what the schema requires |
@@ -846,7 +846,7 @@ version. Each node compares them with its type's tree
 registry, and after `migrateAll` migrated the tenant:
 
 | The tenant's schema | Its requests |
-| ------------------- | ------------ |
+| --- | --- |
 | behind the code | refused, 503 `tenancy.tenant.schema_behind` |
 | ahead, by expand migrations only | served |
 | ahead, by a migration not marked expand | refused, 503 `tenancy.tenant.schema_ahead` |
@@ -895,7 +895,7 @@ What differs is the versioning table's DDL (`versioningTableDdl`), how a
 script runs (`applyScript`) and how a down script runs (`revertScript`):
 
 | `type` | Adaptor | A script runs | A failed script | A failed down script |
-| ------ | ------- | ------------- | --------------- | -------------------- |
+| --- | --- | --- | --- | --- |
 | `mariadb`, `mariadb_xa` | `MariadbMigrationAdaptor` | statement by statement | its statements so far stay applied, and it is recorded with `success = 0` | its statements so far stay done, and the migration stays recorded |
 | `postgresql`, `postgresql_xa` | `PostgresMigrationAdaptor` | statement by statement, with the version row, inside one transaction | rolled back entirely, and nothing is recorded | rolled back entirely; the migration stays applied and recorded |
 | `sqlite` | `SqliteMigrationAdaptor` | statement by statement — a trigger's `BEGIN … END` body as one — with the version row, inside one transaction | rolled back entirely, and nothing is recorded | rolled back entirely; the migration stays applied and recorded |
@@ -919,7 +919,7 @@ from — `mariadb_migration.` / `mariadb_migration_adapter.` for MariaDB,
 Each keeps a `<schema>_versioning` table per schema:
 
 | Column | Meaning |
-| ------ | ------- |
+| --- | --- |
 | `installedRank` | auto-increment insertion order (primary key) |
 | `version` | the migration version number |
 | `description` | the description from the file name |
@@ -1039,7 +1039,7 @@ Every module that owns framework tables ships its reference migrations under
 ([The Framework's Own Tables](#the-frameworks-own-tables)):
 
 | Tree | Holds | Applied |
-| ---- | ----- | ------- |
+| --- | --- | --- |
 | `system/main/tomcore/` | the module's system tables | once, to the system schema |
 | `tenant/default/main/` | the module's tenant tables | where each tenant's data lives — every tenant type's tree holds them |
 
@@ -1157,7 +1157,7 @@ comparison.
 The distinction is not pedantry: the two facts call for opposite responses.
 
 | Stored value | Key | What it means | What to do |
-| ------------ | --- | ------------- | ---------- |
+| --- | --- | --- | --- |
 | a digest, but a different one | `checksum_mismatch` | the script was edited after it was applied | find the edit |
 | not a digest at all | `checksum_unreadable` | the row was not written by `applyMigration` | recompute it from the row's `script` |
 
@@ -1218,7 +1218,7 @@ history left behind.
 The two actions answer what the operator did to the schema:
 
 | Action | The operator | The record | The next run |
-| ------ | ------------ | ---------- | ------------ |
+| --- | --- | --- | --- |
 | `TomMigrationRepair.remove` (`--repair-action=remove`) | undid what the script left behind, and may have corrected the script | deleted | applies the migration again, from the script file as it is then |
 | `TomMigrationRepair.markResolved` (`--repair-action=resolve`) | finished by hand what the script set out to do | kept, with `success = 1` | skips the migration, as applied |
 
@@ -1272,7 +1272,7 @@ way.
 ### What repair refuses
 
 | Key | When |
-| --- | ---- |
+| --- | --- |
 | `db_migration.repair.invalid_arguments` | `repairFromArgs` was given a malformed `--repair-migration` or `--repair-action` |
 | `db_migration.migration.no_datasource_info_found` | no data source is registered under the name |
 | `db_migration.migration.no_migrator_found_for_datasource_type` | no migrator is registered for the data source's `type` |
@@ -1395,7 +1395,7 @@ this way.
 ### What a rollback refuses
 
 | Key | When |
-| --- | ---- |
+| --- | --- |
 | `db_migration.rollback.invalid_arguments` | `rollbackFromArgs` was given a malformed `--rollback-migrations` |
 | `db_migration.rollback.invalid_target` | `toVersion` is below `-1` |
 | `db_migration.migration.no_datasource_info_found` | no data source is registered under the name |
@@ -1492,7 +1492,7 @@ conditionally.
 That gives one rule, applied identically in every direction:
 
 | Statement | Unguarded | Guarded |
-| --------- | --------- | ------- |
+| --- | --- | --- |
 | `CREATE TABLE` of a table the chain already has | reported | `IF NOT EXISTS` → silent no-op |
 | `ADD COLUMN` of a column the table already has | reported | `IF NOT EXISTS` → silent no-op |
 | `ALTER TABLE` on a table the chain does not have | reported | — |
@@ -1542,6 +1542,7 @@ The framework's tables — `tom_job_run`, `tom_lease`, `tom_scheduler_node`,
 `tom_job_pause`, `tom_job_run_archive`,
 `tom_blob`, `tom_blob_chunk`, `tom_blob_ledger`, `tom_blob_content`,
 `tom_audit_trail`, `tom_merkle_leaf`, `tom_audit_question`, `tom_oauth_state`, `tom_key_challenge`,
+`tom_totp_step`, `tom_two_factor_attempt`, `tom_two_factor_send`, `tom_workload_proof`,
 `tom_quorum_proposal`,
 `tom_service_account`, `tom_api_key`, `tom_rate_limit`,
 `tom_rate_limit_block`, `tom_scim_resource`, `tom_delivery_report`, `tom_message_suppression`,
@@ -1560,7 +1561,7 @@ Each is declared exactly once, as a **`TomFrameworkTable`** descriptor
 with types and nullability, and its keys. Everything else is derived from it:
 
 | Derived from the descriptor | By |
-| --------------------------- | -- |
+| --- | --- |
 | The `CREATE TABLE IF NOT EXISTS` each store issues on first use, in the connected database's words | `create(datasource)` / `createStatements(dialect)` |
 | The canonical `CREATE TABLE` this check reads | `createTableDdl` |
 | The column list of every `SELECT` the store issues | `columnList` / `columnsOf([…])` |
@@ -1689,7 +1690,7 @@ signatures say so. **A `Future` here means a database is involved** — nothing
 else does:
 
 | Synchronous | Asynchronous |
-| ----------- | ------------ |
+| --- | --- |
 | `TomSchemaConvergenceCheck.checkAll` / `checkSchema` / `readChain` / `verify` | `TomDbMigrations.migrateAll` / `migrateDataSource` / `migrateTree` |
 | `TomFrameworkSchemaCheck.verifyChain` / `verifyRowTypes` | `TomDbMigrator.applyMigration` / `initializeMigration` |
 | `TomSchemaDdlReader.replay`, `TomDbMigrations.collectMigrationFiles` / `collectDownMigrationFiles` / `isDownMigration` | `TomFrameworkSchemaCheck.verifyLive` |
@@ -1727,7 +1728,7 @@ The escaping rules it implements are the ones MariaDB actually has, which are
 not uniform across the three quote characters:
 
 | Quote | `''` doubling | `\'` backslash |
-| ----- | ------------- | -------------- |
+| --- | --- | --- |
 | `'` string literal | yes | yes |
 | `"` string literal | yes | yes |
 | `` ` `` identifier | yes | **no** |
@@ -2033,7 +2034,7 @@ here it cannot drift silently.
 ## Dependencies
 
 | Dependency | Kind | Imported by | For |
-| ---------- | ---- | ----------- | --- |
+| --- | --- | --- | --- |
 | `dart:async` | dart | `sql_migration_adaptor.dart` | `Future` |
 | `dart:convert` | dart | `sql_migration_adaptor.dart` | `utf8` |
 | `dart:io` | dart | `db_migration.dart`, `schema_convergence.dart` | walking the migration directory tree |

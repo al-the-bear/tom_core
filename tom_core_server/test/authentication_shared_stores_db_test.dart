@@ -3,8 +3,9 @@
 /// store is refused through another's, a later step wins, a lapsed record is
 /// claimed again; a passkey challenge issued by one node is spent once on
 /// another; an interim two-factor token answered through one node refused
-/// through another; the pace of second-factor sends held across nodes; and
-/// [TomSqlAuthenticationStores.install] puts all five shared stores behind
+/// through another; the pace of second-factor sends held across nodes; a
+/// workload identity proof accepted by one node refused by another; and
+/// [TomSqlAuthenticationStores.install] puts all six shared stores behind
 /// their seams.
 ///
 /// The whole file is `@Tags(['db'])` and skips itself when no database is
@@ -12,6 +13,8 @@
 @Tags(['db'])
 library;
 
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:test/test.dart';
 import 'package:tom_core_server/tom_core_server.dart';
 
@@ -43,6 +46,9 @@ void main() async {
     );
     await datasource.executeCommand(
       'DROP TABLE IF EXISTS $defaultTwoFactorSendTable',
+    );
+    await datasource.executeCommand(
+      'DROP TABLE IF EXISTS $defaultWorkloadProofTable',
     );
   });
 
@@ -274,8 +280,114 @@ void main() async {
     });
   }, skip: skipReason);
 
+  group('TomSqlWorkloadReplayGuard', () {
+    setUp(() async => TomSqlWorkloadReplayGuard(datasource).deleteAll());
+
+    test('WRG-1: a proof accepted through one node is refused through '
+        'another; another proof is not', () async {
+      final nodeA = TomSqlWorkloadReplayGuard(datasource);
+      final nodeB = TomSqlWorkloadReplayGuard(datasource);
+      final later = tomNow().add(const Duration(minutes: 10));
+      expect(await nodeA.claim('aws:sig-1', later), isTrue);
+      expect(await nodeB.claim('aws:sig-1', later), isFalse);
+      expect(await nodeA.claim('aws:sig-1', later), isFalse);
+      expect(await nodeB.claim('aws:sig-2', later), isTrue);
+    });
+
+    test(
+      'WRG-2: four nodes presenting one proof at once: exactly one accepts it',
+      () async {
+        final later = tomNow().add(const Duration(minutes: 10));
+        for (var round = 0; round < 5; round++) {
+          final results = await Future.wait([
+            for (var node = 0; node < 4; node++)
+              TomSqlWorkloadReplayGuard(
+                datasource,
+              ).claim('aws:race-$round', later),
+          ]);
+          expect(results.where((won) => won), hasLength(1), reason: '$results');
+        }
+      },
+    );
+
+    test('WRG-3: a record that lapsed refuses nothing and is swept', () async {
+      var now = DateTime.utc(2030, 1, 1, 12);
+      final guard = TomSqlWorkloadReplayGuard(datasource, clock: () => now);
+      final notAfter = now.add(const Duration(minutes: 10));
+      expect(await guard.claim('aws:old', notAfter), isTrue);
+      expect(await guard.claim('aws:gone', notAfter), isTrue);
+      now = notAfter;
+      final next = now.add(const Duration(minutes: 10));
+      expect(await guard.claim('aws:old', next), isTrue);
+      expect(await guard.claim('aws:old', next), isFalse);
+      expect(await guard.expire(), 1, reason: 'aws:gone lapsed');
+    });
+
+    test(
+      'WRG-4: an AWS signed request one node accepted is refused by '
+      'another node whose verifier is built with the resolved guard',
+      () async {
+        TomBean.resetBeanContext();
+        TomBean.withType<TomWorkloadReplayGuard>(
+          TomSqlWorkloadReplayGuard(datasource),
+        );
+        final now = tomNow();
+        final sts = Uri.parse('https://sts.eu-central-1.amazonaws.com/');
+        var stsCalls = 0;
+        final fakeSts = MockClient((request) async {
+          stsCalls++;
+          return http.Response(
+            '<GetCallerIdentityResponse><GetCallerIdentityResult>'
+            '<Arn>arn:aws:sts::123456789012:assumed-role/app/i-0abc</Arn>'
+            '<UserId>AROADEMO:i-0abc</UserId><Account>123456789012</Account>'
+            '</GetCallerIdentityResult></GetCallerIdentityResponse>',
+            200,
+          );
+        });
+        TomAwsCallerIdentityVerifier node() => TomAwsCallerIdentityVerifier(
+          serverId: 'app.example',
+          regions: {'eu-central-1'},
+          endpoints: {sts},
+          replayGuard: TomWorkloadReplayGuards.resolve(),
+          httpClient: fakeSts,
+          clock: () => now,
+        );
+        final proof = TomAwsIdentityProof.create(
+          credentials: const TomAwsCredentials(
+            accessKeyId: 'AKIADEMOCALLER',
+            secretAccessKey: 'demo-caller-secret',
+          ),
+          serverId: 'app.example',
+          region: 'eu-central-1',
+          endpoint: sts,
+          now: now,
+        );
+        final nodeA = node();
+        final nodeB = node();
+        expect((await nodeA.verify(proof)).account, '123456789012');
+        await expectLater(
+          nodeB.verify(proof),
+          throwsA(
+            isA<TomWorkloadIdentityException>().having(
+              (e) => e.reason,
+              'reason',
+              'replayed',
+            ),
+          ),
+        );
+        expect(stsCalls, 1, reason: 'the replay is refused before STS sees it');
+        TomBean.resetBeanContext();
+        expect(
+          TomWorkloadReplayGuards.resolve(),
+          same(TomWorkloadReplayGuards.shared),
+          reason: 'without an installed guard, the process-wide one',
+        );
+      },
+    );
+  }, skip: skipReason);
+
   test(
-    'SAS-1: install puts the five shared stores behind their seams',
+    'SAS-1: install puts the six shared stores behind their seams',
     () async {
       TomBean.resetBeanContext();
       TomSqlAuthenticationStores.install(datasource);
@@ -287,6 +399,10 @@ void main() async {
       expect(TomKeyChallengeStore.resolve(), isA<TomSqlKeyChallengeStore>());
       expect(Tom2FAAttemptStore.resolve(), isA<TomSqlTwoFactorAttemptStore>());
       expect(Tom2FASendLimiter.resolve(), isA<TomSqlTwoFactorSendLimiter>());
+      expect(
+        TomWorkloadReplayGuards.resolve(),
+        isA<TomSqlWorkloadReplayGuard>(),
+      );
       TomBean.resetBeanContext();
     },
     skip: skipReason,

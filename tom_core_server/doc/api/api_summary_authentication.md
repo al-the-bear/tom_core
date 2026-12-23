@@ -101,6 +101,8 @@ they are held to.
   - [TomWorkloadAdmitted](#tomworkloadadmitted)
   - [TomWorkloadIdentityAuthentication](#tomworkloadidentityauthentication)
   - [TomWorkloadIdentityAuthenticationService](#tomworkloadidentityauthenticationservice)
+  - [TomWorkloadReplayGuards](#tomworkloadreplayguards)
+  - [TomSqlWorkloadReplayGuard](#tomsqlworkloadreplayguard)
   - [TomPasswordPepperConfiguration](#tompasswordpepperconfiguration)
   - [TomAuthenticationInfo](#tomauthenticationinfo)
   - [TomDummyAuthenticationService](#tomdummyauthenticationservice)
@@ -317,6 +319,7 @@ Sources: `lib/src/tomserver/authentication/authentication_server.dart`,
 `lib/src/tomserver/authentication/two_factor_totp_steps_sql.dart`,
 `lib/src/tomserver/authentication/two_factor_attempts_sql.dart`,
 `lib/src/tomserver/authentication/two_factor_send_limit_sql.dart`,
+`lib/src/tomserver/authentication/workload_replay_guard_sql.dart`,
 `lib/src/tomserver/authentication/key_signed_requests.dart`,
 `lib/src/tomserver/authentication/password_peppers.dart`,
 `lib/src/tomserver/authentication/server_self_login.dart`,
@@ -461,7 +464,10 @@ check an AWS, Google, Azure or Kubernetes proof, a `TomWorkloadIdentityPolicy`
 results are cached until the verification lapses. The provider is a request
 authenticator for `Authorization: Workload <platform> <proof>`;
 `authenticateWorkloadIdentity` signs a workload in through a
-`TomWorkloadIdentityAuthenticationService`.
+`TomWorkloadIdentityAuthenticationService`. A single-use proof — AWS's signed
+request — is spent once across a cluster when its verifier is built with
+`TomWorkloadReplayGuards.resolve()` and `TomSqlWorkloadReplayGuard` is
+installed.
 
 Four mechanisms ship. `TomWebAuthn2FAService` (passkeys) verifies a signature
 by a key that never leaves the user's authenticator, against the origin the
@@ -675,6 +681,12 @@ Tom2FASendLimiter  (abstract)
     └── TomSqlTwoFactorSendLimiter   (implements, over tom_two_factor_send)
 
 TomTwoFactorSendRow  (@tomReflector, the tom_two_factor_send row)
+
+TomWorkloadReplayGuard  (abstract, tom_core_cloud_credentials)
+    ├── TomMemoryWorkloadReplayGuard  (implements, per-process, the default)
+    └── TomSqlWorkloadReplayGuard     (implements, over tom_workload_proof)
+
+TomWorkloadReplayGuards  (abstract final, resolve)
 
 TomTotpStepStore  (abstract)
     ├── TomMemoryTotpStepStore  (implements, per-process, the default)
@@ -2612,7 +2624,7 @@ One place to install the shared stores of authentication over one data source.
 
 | Method | Signature | Description |
 | --- | --- | --- |
-| `install` | `static void install(TomDataSource datasource, {bool createSchema = true})` | Installs `TomSqlTotpStepStore`, `TomSqlTwoFactorAttemptStore`, `TomSqlTwoFactorSendLimiter`, `TomSqlPasskeyChallengeStore` and `TomSqlKeyChallengeStore` as the beans of `TomTotpStepStore`, `Tom2FAAttemptStore`, `Tom2FASendLimiter`, `TomPasskeyChallengeStore` and `TomKeyChallengeStore`; throws `TomBeanLocatorException` when one is installed already. |
+| `install` | `static void install(TomDataSource datasource, {bool createSchema = true})` | Installs `TomSqlTotpStepStore`, `TomSqlTwoFactorAttemptStore`, `TomSqlTwoFactorSendLimiter`, `TomSqlPasskeyChallengeStore`, `TomSqlKeyChallengeStore` and `TomSqlWorkloadReplayGuard` as the beans of `TomTotpStepStore`, `Tom2FAAttemptStore`, `Tom2FASendLimiter`, `TomPasskeyChallengeStore`, `TomKeyChallengeStore` and `TomWorkloadReplayGuard`; throws `TomBeanLocatorException` when one is installed already. |
 
 ### TomPasskeyAuthenticationService
 
@@ -3212,6 +3224,55 @@ const TomWorkloadIdentityAuthenticationService({
 | --- | --- |
 | `authentication`, `delegate`, `satisfiesSecondFactor` | (final). |
 | `authenticateUser(authData)` | *(override)* Admits the workload and answers its principal, in its tenant; any other credential goes to `delegate`, or is refused with `login.error.workload-identity.credential-not-supported`. |
+
+### TomWorkloadReplayGuards
+
+Resolves the `TomWorkloadReplayGuard` a workload identity verifier is built
+with (`TomAwsCallerIdentityVerifier(replayGuard: TomWorkloadReplayGuards.resolve())`).
+
+| Member | Signature | Description |
+| --- | --- | --- |
+| `shared` | `static final TomMemoryWorkloadReplayGuard shared` | The process-wide guard `resolve` falls back to. |
+| `resolve` | `static TomWorkloadReplayGuard resolve()` | The bean installed as `TomWorkloadReplayGuard` (`TomSqlAuthenticationStores.install` installs `TomSqlWorkloadReplayGuard`), else `shared`. Never null. |
+
+### TomSqlWorkloadReplayGuard
+
+The shared replay guard: one row per accepted single-use workload proof in the
+system table `tom_workload_proof`, keyed by the id its verifier claims it under
+(`aws:<signature>`). `claim` is one insert a row of the proof refuses — read as
+`false` — so a proof accepted through one node is refused through every other;
+a record whose `not_after` passed is taken over by one conditional `UPDATE`.
+Every hundredth claim sweeps the lapsed rows.
+
+- **Implements:** `TomWorkloadReplayGuard` (`tom_core_cloud_credentials`)
+
+#### Constructors
+
+```dart
+TomSqlWorkloadReplayGuard(
+  TomDataSource datasource, {
+  String table = defaultWorkloadProofTable,
+  bool createSchema = true,
+  DateTime Function()? clock,
+})
+```
+
+#### Properties
+
+| Property | Type | Description |
+| --- | --- | --- |
+| `datasource` | `TomDataSource` | The data source the spent proofs live in — its system data source (final). |
+| `table` | `String` | The spent-proof table's name (final). |
+| `createSchema` | `bool` | Whether the guard creates its table on first use (final). |
+
+#### Methods
+
+| Method | Signature | Description |
+| --- | --- | --- |
+| `ensureSchema` | `Future<void> ensureSchema()` | Creates the table when `createSchema` asks for it; once per guard. |
+| `claim` | `Future<bool> claim(String proofId, DateTime notAfter)` | *(override)* `true` for the one claim that recorded the proof, or took over a lapsed record. |
+| `expire` | `Future<int> expire()` | Deletes the records that lapsed; answers how many. |
+| `deleteAll` | `Future<void> deleteAll()` | Deletes every row. Test support. |
 
 ### TomPasswordPepperConfiguration
 
@@ -8187,7 +8248,7 @@ lockout and the sign-in policies are the application's. Not constructible.
 | `defaultTotpStepTable` | `String` | `'tom_totp_step'` — the TOTP step table's default name |
 | `defaultTwoFactorAttemptTable` | `String` | `'tom_two_factor_attempt'` — the attempt table's default name |
 | `defaultTwoFactorSendTable` | `String` | `'tom_two_factor_send'` — the send table's default name |
-| `defaultTotpStepTable` | `String` | `'tom_totp_step'`. |
+| `defaultWorkloadProofTable` | `String` | `'tom_workload_proof'` — the spent-proof table's default name |
 | `defaultCompromisedKeyTable` | `String` | `'tom_compromised_key'` — the compromised-key list's default name |
 | `compromisedKeyTable(String table)` | `TomFrameworkTable` | The compromised-key list's declaration, a system table — `key_id` (`VARCHAR(64)`, primary key), `reason` (`VARCHAR(255)`), `compromised_at` (`DATETIME(6)`); listed by `frameworkOwnedTables` |
 | `compromisedKeyTableDdl(String table)` | `String` | The `CREATE TABLE` of the list, for a deployment that applies DDL by hand |
@@ -8198,6 +8259,7 @@ lockout and the sign-in policies are the application's. Not constructible.
 | `totpStepTable(String table)` | `TomFrameworkTable` | The TOTP step table's declaration — `account` (`VARCHAR(191)`, primary key), `step` (`BIGINT`), `not_after` (`DATETIME(6)`) and a key on `not_after`; a system table |
 | `twoFactorAttemptTable(String table)` | `TomFrameworkTable` | The attempt table's declaration — `fingerprint` (`VARCHAR(64)`, primary key), `not_after` (`DATETIME(6)`) and a key on `not_after`; a system table |
 | `twoFactorSendTable(String table)` | `TomFrameworkTable` | The send table's declaration — `run_key` (`VARCHAR(64)`, primary key), `sends` (`INT`), `last_sent` and `not_after` (`DATETIME(6)`), `revision` (`BIGINT`) and a key on `not_after`; a system table |
+| `workloadProofTable(String table)` | `TomFrameworkTable` | The spent-proof table's declaration — `proof_id` (`VARCHAR(191)`, primary key), `not_after` (`DATETIME(6)`) and a key on `not_after`; a system table |
 | `oauthStateTable(String table)` | `TomFrameworkTable` | The table's single column declaration; everything else — the DDL, the `SELECT` column lists, the `INSERT` — is derived from it |
 | `oauthStateTableDdl(String table)` | `String` | That declaration rendered as `CREATE TABLE IF NOT EXISTS`, for a start-up sequence that provisions without the store |
 | `defaultScimResourceTable` | `String` | `'tom_scim_resource'` — the SCIM resource table's default name |
