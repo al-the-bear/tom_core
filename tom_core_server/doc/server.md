@@ -530,6 +530,26 @@ checks the header itself. A request with no header is still `noCredentials`.
 `TomScimProvisioning.install` claims `/scim/v2/` and `reset` releases it (see
 [authentication.md](authentication.md#enabling-scim)).
 
+The same holds for a public endpoint whose callers present an identity token of
+*another* issuer as `Authorization: Bearer <token>` — an OIDC token of a cloud
+platform or a Kubernetes cluster that the handler verifies against the trusts
+it holds. Unclaimed, the token is verified as this deployment's own, refused
+(`unreadableToken`) and logged as `Rejected a bearer token: ...` on every call.
+Claimed, it reaches the handler as it arrived, with no principal in the zone
+and nothing logged:
+
+```dart
+TomEndpointCredentials.claim('/v1/keys');   // the handler verifies the token
+```
+
+A claim matches path prefixes: `/v1/keys` also claims `/v1/keys/rotate` and
+`/v1/keysets`, so claim the narrowest prefix that covers the endpoint.
+`test/endpoint_credentials_test.dart` (EC-1 to EC-3) runs it through
+`tomDefaultAuthenticationMiddleware`: a foreign token on a claimed path reaches
+the handler with no warning, the same token on an unclaimed path is refused and
+logged without the token, and a token of this deployment still authenticates on
+an unclaimed path.
+
 Claim a prefix only for endpoints that do check the header — a claimed path is
 unauthenticated as far as the framework knows, so an endpoint under it that
 relies on the framework's principal sees none.
