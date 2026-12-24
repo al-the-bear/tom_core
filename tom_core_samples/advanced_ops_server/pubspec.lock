@@ -609,10 +609,10 @@ packages:
     dependency: transitive
     description:
       name: petitparser
-      sha256: "2f1564aadb14215e478563b5406cb80729d022158c01dc50c96013c2f7eb4790"
+      sha256: e26319313eacfffd9bd6050936e8f737348774320a1413df686c5568abfa14f8
       url: "https://pub.dev"
     source: hosted
-    version: "7.1.0"
+    version: "7.3.0"
   platform:
     dependency: transitive
     description:
@@ -793,10 +793,10 @@ packages:
     dependency: transitive
     description:
       name: sodium
-      sha256: ecfcfc444ba1651c9b58cb3a84c6d925ab86c6206e40ab1ce0f5d674207d15d2
+      sha256: "1079a4be3ce47559028941ead6aba18dae07dd35d0a2f51121086a886c62343c"
       url: "https://pub.dev"
     source: hosted
-    version: "4.1.2+1"
+    version: "4.1.5+4"
   source_map_stack_trace:
     dependency: transitive
     description:
@@ -1008,9 +1008,10 @@ packages:
   tom_github_api:
     dependency: transitive
     description:
-      path: "../../../basics/tom_github_api"
-      relative: true
-    source: path
+      name: tom_github_api
+      sha256: "40d62eed8b63f9c66fcab5a6df549b3c9f00fc451265c4f4ba5b1c048721992e"
+      url: "https://pub.dev"
+    source: hosted
     version: "1.8.0"
   tom_reflection:
     dependency: "direct main"
@@ -1023,9 +1024,10 @@ packages:
   tom_test_support:
     dependency: transitive
     description:
-      path: "../../../basics/tom_test_support"
-      relative: true
-    source: path
+      name: tom_test_support
+      sha256: "2a197673dbb97bab7d553cb0b45c5c13c890418e601f5e8209ebcaf802081727"
+      url: "https://pub.dev"
+    source: hosted
     version: "0.10.0"
   tuple:
     dependency: transitive
@@ -1143,10 +1145,10 @@ packages:
     dependency: transitive
     description:
       name: xml
-      sha256: "0fe8cc98946def31cbcbc8734aa4067031e6f65ea3a78a508060bfed2200bfeb"
+      sha256: e50aca797a31e0cc84de6fad87088c28adc6ea9f0cc41528c4218024e2253f59
       url: "https://pub.dev"
     source: hosted
-    version: "7.1.0"
+    version: "7.2.0"
   yaml:
     dependency: transitive
     description:
@@ -1164,4 +1166,4 @@ packages:
     source: hosted
     version: "2.2.4"
 sdks:
-  dart: ">=3.13.3 <4.0.0"
+  dart: ">=3.14.0 <4.0.0"
