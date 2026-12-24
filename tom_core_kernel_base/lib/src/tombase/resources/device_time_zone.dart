@@ -10,20 +10,21 @@ library;
 import 'package:tom_basics/tom_basics.dart' show tomNow;
 
 import '../timezoned/timezones.dart';
-import 'platform_time_zone_io.dart'
+import 'platform_time_zone_stub.dart'
     if (dart.library.js_interop) 'platform_time_zone_web.dart'
     as platform;
 import 'tom_resource_context.dart';
 
 /// The IANA id of the device's zone.
 ///
-/// [platformId] (default: the id the system names: the browser's, `TZ`,
-/// `/etc/localtime`) is taken when the time-zone database knows it and its
-/// offsets agree with Dart's local time at [now] (default the framework's
-/// clock) and half a year later, so daylight saving counts too. Otherwise
-/// (Windows names its zones otherwise, a stale `TZ`) the first zone the
-/// database holds with the same two offsets; `UTC` when none matches. The
-/// database must be set up ([tomSetupTimezones]).
+/// [platformId] (default: the id the browser names; none on a desktop or a
+/// phone, where the package reads no system file) is taken when the
+/// time-zone database knows it and its offsets agree with Dart's local time
+/// in every week of the year from [now] (default the framework's clock), so
+/// daylight saving and the day it starts count too. Otherwise the first zone
+/// the database holds with the same offsets in every one of those weeks: a
+/// time formats alike in it and in the zone the system names; `UTC` when
+/// none matches. The database must be set up ([tomSetupTimezones]).
 String tomDeviceTimeZone({
   String? Function() platformId = platform.tomPlatformTimeZoneId,
   DateTime? now,
@@ -56,10 +57,16 @@ Future<void> tomSetReaderTimeZone([String? id]) async {
   TomResourceContext.setTimeZone(id ?? tomDeviceTimeZone());
 }
 
-/// [now] and half a year later, as local times.
+/// [now] and noon of the same weekday in each of the 52 weeks after it, as
+/// local times: zones whose daylight saving starts on different Sundays
+/// differ in at least one of them.
 List<DateTime> _sampleInstants(DateTime now) {
   final local = now.toLocal();
-  return [local, DateTime(local.year, local.month + 6, local.day, 12)];
+  return [
+    local,
+    for (var week = 1; week <= 52; week++)
+      DateTime(local.year, local.month, local.day + 7 * week, 12),
+  ];
 }
 
 /// Whether [zone] has Dart's local offset at each of [instants].

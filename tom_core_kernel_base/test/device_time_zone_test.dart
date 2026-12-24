@@ -4,14 +4,14 @@
 import 'package:test/test.dart';
 import 'package:tom_core_kernel_base/tom_core_kernel_base.dart';
 
-/// Whether [id]'s offsets agree with Dart's local time now and in half a
-/// year.
+/// Whether [id]'s offsets agree with Dart's local time on every day of the
+/// coming year.
 bool _agreesWithDevice(String id) {
   final zone = TomTimezone.fromName(id)!;
   final now = DateTime.now();
   return [
-    now,
-    DateTime(now.year, now.month + 6, now.day, 12),
+    for (var day = 0; day <= 366; day++)
+      DateTime(now.year, now.month, now.day + day, 12),
   ].every((t) => zone.getUtcOffsetOn(t.toUtc()) == t.timeZoneOffset.inMinutes);
 }
 
@@ -25,11 +25,14 @@ void main() {
   tearDown(() => TomResourceContext.setTimeZone(null));
 
   group('tomDeviceTimeZone', () {
-    test('DTZ-1: the zone the system names agrees with Dart\'s local time', () {
-      final id = tomDeviceTimeZone();
-      expect(TomResourceContext.knownTimeZone(id), isNotNull, reason: id);
-      expect(_agreesWithDevice(id), isTrue, reason: id);
-    });
+    test(
+      'DTZ-1: the device\'s zone agrees with Dart\'s local time all year',
+      () {
+        final id = tomDeviceTimeZone();
+        expect(TomResourceContext.knownTimeZone(id), isNotNull, reason: id);
+        expect(_agreesWithDevice(id), isTrue, reason: id);
+      },
+    );
 
     test('DTZ-2: an id that disagrees with the device, an unknown one or '
         'none gives way to a zone that agrees', () {

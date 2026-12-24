@@ -1,3 +1,16 @@
+## 1.5.1
+
+### Fixed
+
+- **No `dart:io` in the package again** (`resources/device_time_zone.dart`):
+  1.5.0 read the zone the system names from `TZ`, `/etc/localtime` and
+  `/etc/timezone` through `dart:io`, which the supply-chain rule forbids.
+  On a desktop or a phone `tomDeviceTimeZone` now finds the device's zone by
+  its offsets alone, checked in every week of the coming year, so the day
+  daylight saving starts counts too: a time formats alike in the zone found
+  and in the one the system names. In a browser it still takes the zone the
+  browser names.
+
 ## 1.5.0
 
 ### Added
