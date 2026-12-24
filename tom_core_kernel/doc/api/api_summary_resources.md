@@ -40,6 +40,7 @@ loader functions.
 ## Overview
 
 Sources: `lib/src/tombase/resources/tom_file_resource_source.dart`,
+`lib/src/tombase/resources/device_time_zone.dart`,
 `lib/src/tombase/resources/tom_resource_context.dart`,
 `lib/src/tombase/resources/tom_resource_hierarchy.dart`,
 `lib/src/tombase/resources/tom_resource_provider.dart`,
@@ -692,6 +693,8 @@ application: `rootBundle.loadString` in Flutter,
 | Name | Declaration | Description |
 | ---- | ----------- | ----------- |
 | `fillTextParams` | `String fillTextParams(String text, Map<String, Object?>? params, {String Function(Object? value)? valueToText})` | `text` rendered with `params` in the text language: each `${name}` replaced by its value (shown as `valueToText` answers, default `toString()`), every other marker carried out. A parameter without a value stays as written; an inserted value is never rendered again; braces without a prefix are text. The text has no key, so it cannot import relative to itself. |
+| `tomDeviceTimeZone` | `String tomDeviceTimeZone({String? Function() platformId, DateTime? now})` | The IANA id of the device's zone: the id the platform names (`platformId`; the browser's, none on a desktop or a phone) when its offsets agree with Dart's local time in every week of the year from `now` (default the framework's clock), else the first zone of the database that does, else `UTC`. The database must be set up. |
+| `tomSetReaderTimeZone` | `Future<void> tomSetReaderTimeZone([String? id])` | Sets up the time-zone database and sets the reader's zone (`TomResourceContext.setTimeZone`) to `id`, by default `tomDeviceTimeZone()`: what a client awaits beside its text install, before its first widget. |
 | `TomTextLookup` | `typedef TomTextLookup = String? Function(String key)` | Answers the text stored under a key, or `null`: where the engine finds imported texts. |
 | `TomTextHierarchyLookup` | `typedef TomTextHierarchyLookup = String? Function(String key, String stem)` | Answers the text under a key of the named hierarchy `stem` (`@{key@tom_default}`), or `null`. |
 | `TomTextFunction` | `typedef TomTextFunction = Object? Function(List<Object?> args, TomTextFunctionContext context)` | A function a text calls by name; as a filter it receives the value on its left first. |

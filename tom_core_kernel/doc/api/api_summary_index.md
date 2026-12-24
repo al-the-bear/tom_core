@@ -339,6 +339,8 @@ declarations are omitted.
 | `TomConfigResourceProvider` | class | Provides config values over a JSON tree. |
 | `TomResourceException` | class | Thrown when the resource providers are used outside their contract. |
 | `TomTexts` | class | The texts of a component that is no widget, read by id under the scope it was constructed in, with `${name}` parameters filled. |
+| `tomDeviceTimeZone` | function | The IANA id of the device's zone, the one Dart's local time reads. |
+| `tomSetReaderTimeZone` | function | Sets the reader's zone to the device's (or the id given) after setting up the time-zone database. |
 | `fillTextParams` | function | Renders a text that is at hand with a parameter map, in the text language; a parameter without a value stays as written. |
 | `TomTextTemplate` | class | A text of the resource language, parsed once: `${name}`, `#{context}`, `@{key}` imports, functions, `%{if}` / `%{for}`. |
 | `TomTextPolicy` | class | What a text may use under a policy: `userText`, `standalone`. |

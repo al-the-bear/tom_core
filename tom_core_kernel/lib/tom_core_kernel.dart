@@ -80,6 +80,7 @@ export 'src/tombase/preferences/notification_preferences_contract.dart';
 export 'src/tombase/preferences/user_preference_codec.dart';
 export 'src/tombase/preferences/user_preference_keys.dart';
 export 'src/tombase/preferences/user_preferences_contract.dart';
+export 'src/tombase/resources/device_time_zone.dart';
 export 'src/tombase/resources/tom_resource_context.dart';
 export 'src/tombase/resources/tom_resource_hierarchy.dart';
 export 'src/tombase/resources/tom_resource_provider.dart';

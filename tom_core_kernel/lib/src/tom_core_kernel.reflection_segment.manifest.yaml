@@ -6,7 +6,7 @@ package: 'tom_core_kernel'
 segment: 'lib/src/tom_core_kernel.reflection_segment.dart'
 generatorVersion: '2.1.1'
 runtimeVersion: '1.2.1'
-sourcesHash: 'b965aaecbec9faffc0dd3f491eee19ae477edd322d5735f6b46779f4400a294a'
+sourcesHash: '4e015dc5c81cf9710fbc5f7526c83bdd6197424cae4b3068f6d0c4a99e041e18'
 foreignDeclarationsHash: '0cb7cd9aa04e7195efa4b8ea65677dc1b74e68e47ec65232386932e501e7bcc4'
 foreignDeclarations:
   'constant dart:core#override': 'e0dee0a13fbfc247471ded0bdbc68388b1fe429f70be5bfc9ae9469dad8fcb52'

@@ -1,3 +1,12 @@
+## 1.26.0
+
+### Added
+
+- **The reader's time zone from the device** (resources, from
+  tom_core_kernel_base 1.5.1): `tomDeviceTimeZone`, the zone whose wall clock
+  Dart's local time reads, and `tomSetReaderTimeZone`, which sets the reader's
+  zone to it (or to the id given) after setting up the time-zone database.
+
 ## 1.25.0
 
 ### Added

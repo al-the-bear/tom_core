@@ -386,12 +386,23 @@ Doors open ${doors|zone:reader:${day}|time}.             # a wall time on a day
 The reader's zone is set by code, never by a text or the configuration:
 
 ```dart
-// A client: the device's zone at start, the user's choice from the settings.
+// A client: the device's zone at start, beside its text install ...
+await tomSetReaderTimeZone();
+// ... and the user's choice from the settings.
 TomResourceContext.setTimeZone('Asia/Tokyo');   // null: back to UTC
 
 // A server, per request or per recipient.
 TomResourceContext.run({'timeZone': user.timeZone}, () => sendReminder());
 ```
+
+`tomSetReaderTimeZone` (`tom_core_kernel_base`) sets up the time-zone database
+and sets the zone `tomDeviceTimeZone` finds: the one whose wall clock Dart's
+local time reads, so a time a text formats and a local `DateTime` agree. In a
+browser it takes the zone the browser names when its offsets agree with the
+local time in every week of the coming year; on a desktop or a phone, where
+the package reads no system file, the first zone of the database whose
+offsets agree in every one of those weeks, so a time formats as in the zone
+the system names.
 
 `setTimeZone` refuses a zone the database does not know, and announces the
 change like `setLocale`, so the texts are shown again. The announcement bumps
