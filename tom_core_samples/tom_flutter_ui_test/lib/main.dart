@@ -8,8 +8,11 @@
 /// - Authorization/Resources: Widget authorization and resource demos
 library;
 
-import 'package:flutter/material.dart';
-import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:cupertino_ui/cupertino_ui.dart'
+    show GlobalCupertinoLocalizations;
+import 'package:flutter_localizations/flutter_localizations.dart'
+    show GlobalWidgetsLocalizations;
 import 'package:tom_core_kernel/tom_core_kernel.dart';
 
 import 'acl_demos/acl_demos.dart';

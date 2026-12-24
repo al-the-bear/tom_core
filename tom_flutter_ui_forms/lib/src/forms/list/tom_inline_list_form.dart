@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:tom_core_kernel_base/tom_core_kernel_base.dart';
 
 import '../../widget_base/tom_construction_helpers.dart';
@@ -113,14 +113,14 @@ class TomInlineListForm<TItem extends TomClass, TForm extends TomForm<TItem>>
     this.toolbarBuilder,
     this.emptyBuilder,
     this.rowSeparatorBuilder,
-    EdgeInsetsGeometry? padding,
+    this._padding,
     this.crossAxisAlignment = CrossAxisAlignment.stretch,
     this.reorderable = false,
     this.onReorder,
     this.proxyDecorator,
     this.showRowMoveButtons = false,
     this.rowMoveButtonsPosition = TomRowMoveButtonsPosition.trailing,
-  }) : _padding = padding {
+  }) {
     _resolvedPadding = _padding ?? TomCtr.edgeInsets(basePath, 'padding');
     _resolvedEmptyText = TomCtr.textOrNull(basePath, 'empty', params);
   }

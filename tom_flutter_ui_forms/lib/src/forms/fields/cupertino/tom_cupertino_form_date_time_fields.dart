@@ -16,8 +16,9 @@
 /// [cupertinoFieldDecoration] for visual parity with the string-picker tiles.
 library;
 
-import 'package:flutter/cupertino.dart';
-import 'package:flutter/material.dart' show DateTimeRange, TimeOfDay, Theme;
+import 'package:cupertino_ui/cupertino_ui.dart';
+import 'package:material_ui/material_ui.dart'
+    show DateTimeRange, TimeOfDay, Theme;
 
 import '../../tom_form_labels.dart';
 

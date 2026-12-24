@@ -1,6 +1,6 @@
 library;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Resolves a `cs.*` token string to a concrete [Color] from the supplied
 /// [ColorScheme]. Token names are case-insensitive and mirror Flutter's

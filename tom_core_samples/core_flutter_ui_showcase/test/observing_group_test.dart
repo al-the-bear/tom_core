@@ -10,7 +10,7 @@
 import 'package:core_flutter_ui_showcase/common/showcase_section.dart';
 import 'package:core_flutter_ui_showcase/common/showcase_texts.dart';
 import 'package:core_flutter_ui_showcase/groups/observing_group.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tom_core_kernel/tom_core_kernel.dart';
 import 'package:tom_flutter_ui/tom_flutter_ui.dart';

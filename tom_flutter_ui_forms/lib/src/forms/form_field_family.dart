@@ -43,7 +43,7 @@ library;
 
 import 'dart:typed_data';
 
-import 'package:flutter/material.dart' show DateTimeRange, TimeOfDay;
+import 'package:material_ui/material_ui.dart' show DateTimeRange, TimeOfDay;
 import 'package:tom_core_kernel_base/tom_core_kernel_base.dart';
 
 import 'fields/cupertino/tom_cupertino_form_bool_fields.dart';

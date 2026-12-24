@@ -3,7 +3,7 @@ description: >-
   The Flutter widget library of the Tom Framework: authorization-aware,
   resource-bound, observable widgets, a declarative form system, the Tom
   Action system, and a fluent row-based layout engine over tom_core_kernel.
-version: 1.20.0
+version: 2.0.0
 repository: https://github.com/al-the-bear/tom_core
 
 environment:
@@ -13,6 +13,8 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
+  material_ui: ^1.14.0
+  cupertino_ui: ^1.1.8
   tom_core_kernel:
     path: ../tom_core_kernel
   # The form system, the widget base, actions, groups, theming and resource

@@ -13,8 +13,8 @@ library;
 // Demonstration example: console output is intentional.
 // ignore_for_file: avoid_print
 
-import 'package:flutter/cupertino.dart';
-import 'package:flutter/material.dart';
+import 'package:cupertino_ui/cupertino_ui.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:tom_flutter_ui_forms/tom_flutter_ui_forms.dart';
 
 void run() {

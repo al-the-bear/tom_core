@@ -3,7 +3,7 @@
 /// Manages locale selection and persistence via SharedPreferences.
 library;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// Supported locales for the demo application.

@@ -13,7 +13,7 @@ Flutter's `ValueListenable` contract (`TomValueListenableObserver`).
 ## Key types
 
 | Type | Responsibility |
-| ---- | -------------- |
+| --- | --- |
 | `TomObserving` | A `StatefulWidget` whose `builder` constructs Tom widgets; it follows every `TomObservable` in their `params` (top level, inside plain maps and lists; a `TomClass`, `TomList` or `TomMap` as a whole), every entry of `observe`, and `TomTextResourceProvider.appResourcesRevision` (a language or time-zone switch), and builds again when one changes. The builder runs in the scope current when the widget was constructed; the followed set is renewed after every build and released on dispose. |
 | `TomObservingWidget<T extends TomObservable>` | A `StatefulWidget` that registers as a `TomObserver` on its `subState` and re-invokes its `builder` on every notification. An optional `child` is built **once** by the parent and handed to the builder on every rebuild — the hoisting escape hatch `ValueListenableBuilder` and `AnimatedBuilder` also provide, for the part of a subtree that does not depend on the observable. Takes a `key`, which is how a caller chooses between migrating the registration (same key) and starting over with a fresh `State` (different key). |
 | `TomObservingWidgetState<T>` | The backing `State` that holds the observer registration. |
@@ -22,7 +22,7 @@ Flutter's `ValueListenable` contract (`TomValueListenableObserver`).
 ## Quick start
 
 ```dart
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:tom_core_kernel/tom_core_kernel.dart';
 import 'package:tom_flutter_ui/tom_flutter_ui.dart';
 

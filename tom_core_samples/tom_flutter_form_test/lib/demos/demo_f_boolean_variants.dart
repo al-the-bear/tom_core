@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 // `>>` (observer registration) is an extension on TomObservable, so the
 // declaring library has to be imported even though no type is named from it.
 // import 'package:tom_core_kernel/tom_core_kernel.dart';

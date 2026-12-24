@@ -13,7 +13,7 @@ import 'dart:convert';
 
 // `services.dart` re-exports `dart:ui`, so it carries both `rootBundle` and
 // the `Size` used to widen the test viewport.
-import 'package:flutter/material.dart' show FilledButton;
+import 'package:material_ui/material_ui.dart' show FilledButton;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tom_core_kernel/tom_core_kernel.dart';

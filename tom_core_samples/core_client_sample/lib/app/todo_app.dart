@@ -6,7 +6,7 @@
 /// pure function of session state rather than imperative routing.
 library;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../api/live_todo_read_client.dart';
 import '../screens/login_screen.dart';

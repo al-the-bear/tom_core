@@ -8,7 +8,7 @@
 /// (`AdminShellScreen`), not off this root.
 library;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../screens/admin_login_screen.dart';
 import '../screens/admin_shell_screen.dart';

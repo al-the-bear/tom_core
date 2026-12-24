@@ -35,7 +35,7 @@
 /// every row in its own `TomErrorBoundary` with a compact fallback.
 library;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:tom_flutter_ui/tom_flutter_ui.dart';
 
 import '../common/demo_scaffold.dart';

@@ -49,7 +49,7 @@ doing kernel work rather than UI work, and imports
 Twenty-seven names, in four groups.
 
 | Group | Names | Why |
-| ----- | ----- | --- |
+| --- | --- | --- |
 | Authorization | `TomAuthState`, `TomAuthorizable`, `TomAuthorizationGroup`, `AuthGroupMode`, `TomAuthorizationAdapter`, `TomAuthorization`, `TomAuthorizer`, `TomAuthorizerStrategy`, `TomUIStateController` | The four-state model every Tom widget resolves against, plus the adapter, groups and controllers that feed it. Every Tom widget implements `TomAuthorizable`; `tomGroup:`, `authorizer:` and `uiStateController:` are constructor parameters. |
 | Scopes | `TomScope`, `TomScopeBase`, `TomScopeMixin` | `scope:` is a parameter on every Tom widget, `TomScreenElementsProviderBase` mixes `TomScopeMixin` in, and `TomScopeBase` is the only concrete `TomScope` there is. |
 | Observables | `TomObservable`, `TomObservableObservation`, `TomObserver`, `TomFunctionObserver`, `TomObject`, `TomClass`, `TomList`, `TomListLifecycleListener`, `TomObservableEnum` | `TomField` extends `TomObject`, `TomListForm` extends `TomObservable` and implements `TomListLifecycleListener`, the list forms bind a `TomList` of a `TomClass`, and observing any of them takes a `TomObserver`. `TomObservableObservation` is the extension declaring `>>`, the kernel's documented way to register an observer and get back the `TomFunctionObserver` you must retain; an extension reaches a consumer only if its own name is shown, so exporting that return type without the operator leaves `field >> (_) => …` undefined on a `TomField`. |
@@ -103,7 +103,7 @@ fails to compile if that ever stops being true.
 A `show` list can fail in two directions, and each has its own guard.
 
 | Direction | Guard | What it catches |
-| --------- | ----- | --------------- |
+| --- | --- | --- |
 | A kernel type reaches a public signature without reaching the bridge | [`tool/check_kernel_bridge.py`](../../tool/check_kernel_bridge.py) | Exactly the `TomScope` gap. It collects the kernel's public top-level type names, scans every declaration position under `lib/` (brace depth ≤ 1, so a method body never counts), and exits 1 naming each type and its sites. |
 | A bridged name does not actually resolve through the barrel | [`test/kernel_types_test.dart`](../test/kernel_types_test.dart) | A consumer's-eye view: the file imports **only** the package barrel and Flutter, never `package:tom_core_kernel/...` and never a `lib/src/` path, and uses each bridged type. A name missing from the list is unnameable there and the file stops compiling. |
 
@@ -120,7 +120,7 @@ imports `tom_flutter_ui` alone, and keeps the kernel import as a comment saying
 why it is absent:
 
 ```dart
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 // import 'package:tom_core_kernel/tom_core_kernel.dart';
 // Not imported: tom_flutter_ui re-exports every kernel type this file uses
 // through its kernel bridge (tom_flutter_ui/lib/src/kernel_types.dart).

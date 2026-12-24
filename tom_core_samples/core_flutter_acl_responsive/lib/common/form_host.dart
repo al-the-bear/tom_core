@@ -12,7 +12,7 @@
 /// declare. `form_host_test.dart` pins both paths.
 library;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:tom_flutter_ui/tom_flutter_ui.dart';
 
 /// A stateful preview that creates [create] inside the [scopeId] scope, runs

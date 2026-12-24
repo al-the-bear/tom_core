@@ -28,7 +28,7 @@
 /// error card is shown.
 library;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/scheduler.dart';
 
 /// Builder signature for the fallback UI rendered when an error is

@@ -6,7 +6,7 @@
 import 'package:core_flutter_acl_sample/common/chrome_texts.dart';
 import 'package:core_flutter_acl_sample/common/showcase_cell.dart';
 import 'package:core_flutter_acl_sample/common/showcase_section.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tom_core_kernel/tom_core_kernel.dart';
 

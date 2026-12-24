@@ -11,7 +11,7 @@
 library;
 
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart' show DateTimeRange, TimeOfDay;
+import 'package:material_ui/material_ui.dart' show DateTimeRange, TimeOfDay;
 import 'package:tom_core_kernel/tom_core_kernel.dart';
 import 'package:tom_flutter_ui/tom_flutter_ui.dart';
 

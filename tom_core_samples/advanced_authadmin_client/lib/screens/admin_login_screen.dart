@@ -28,7 +28,7 @@
 library;
 
 import 'package:advanced_todo_contracts/advanced_todo_contracts.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:tom_core_kernel/tom_core_kernel.dart';
 import 'package:tom_flutter_ui/tom_flutter_ui.dart';
 

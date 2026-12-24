@@ -6,7 +6,7 @@
 /// routing back to login) is state-driven rather than imperative navigation.
 library;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../screens/board_screen.dart';
 import '../screens/login_screen.dart';

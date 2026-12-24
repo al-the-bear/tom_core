@@ -14,6 +14,7 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
+  material_ui: ^1.14.0
 
   # The ACL/table + forms widgets the admin screens and grant-matrix grid reuse.
   tom_flutter_ui:

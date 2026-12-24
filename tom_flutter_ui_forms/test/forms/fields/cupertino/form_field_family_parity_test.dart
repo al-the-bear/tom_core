@@ -12,8 +12,8 @@
 /// shows up as one half of a pair failing, which names the culprit precisely.
 library;
 
-import 'package:flutter/cupertino.dart';
-import 'package:flutter/material.dart';
+import 'package:cupertino_ui/cupertino_ui.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tom_core_kernel_base/tom_core_kernel_base.dart';
 import 'package:tom_flutter_ui_forms/tom_flutter_ui_forms.dart';

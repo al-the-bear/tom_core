@@ -4,7 +4,7 @@
 
 import 'package:core_flutter_acl_responsive/common/showcase_cell.dart';
 import 'package:core_flutter_acl_responsive/common/showcase_section.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'overflow_tolerance.dart';

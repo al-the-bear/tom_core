@@ -38,7 +38,7 @@ Cupertino sibling changes the rendering without touching the model.
 ## Overview
 
 | Symbol | Kind | Purpose |
-| ------ | ---- | ------- |
+| --- | --- | --- |
 | `TomForm<T extends TomClass>` | abstract class | Owns fields and the bind/save/discard/validate lifecycle; is a `TomScreenElementsProvider`, `TomActionController`, and `TomFormEventSource`. |
 | `TomField<T>` | abstract class | A single value with dirty tracking (`get`/`set`/`commit`/`reset`), validation state, and 5-layer authorization; renders via its `widget` getter. |
 | `TomValidators` | class | Built-in `required`/`email`/`minLength`/`maxLength`/`pattern`/`min`/`max`/`minItems`/`maxItems`/`compose` rules, each a static factory. |
@@ -103,7 +103,7 @@ hidden, shown read-only, or made interactive without the form knowing why. Five
 layers apply, in this order:
 
 | # | Layer | Effect on the state so far |
-| - | ----- | -------------------------- |
+| --- | --- | --- |
 | 1 | The field's own resource, `TomAuthorization.resolveAuth(basePath)` | the starting state |
 | 2 | Its `TomAuthorizationGroup`, via `applyMode` | narrows (`controlsWidest`, the default), replaces (`controlsAll`) or widens (`controlsNarrowest`) |
 | 3 | The form's resource, under `<scopePath>.<formId>` | always narrows |
@@ -186,7 +186,7 @@ A validator never carries a message, only a key. The built-ins emit these, with
 the bound value in `params` where there is one:
 
 | Rule | Error key | `params` |
-| ---- | --------- | -------- |
+| --- | --- | --- |
 | `TomValidators.required()` | `error.required` | — |
 | `TomValidators.minLength(n)` | `error.minLength` | `min` |
 | `TomValidators.maxLength(n)` | `error.maxLength` | `max` |
@@ -608,11 +608,13 @@ not solve.
 ## Dependencies
 
 | Dependency | Kind | Imported by | For |
-| ---------- | ---- | ----------- | --- |
+| --- | --- | --- | --- |
 | `dart:async` | dart | 18 of 75 files | `Future`, `FutureOr`, `Stream`, `StreamController`, `StreamSubscription`, `Timer` |
 | `dart:io` | dart | `files/file_opener_io.dart` | `File`, `FileSystemException` |
 | `dart:typed_data` | dart | `fields/tom_form_file_field.dart`, `files/tom_file_transfer_controller.dart`, `form_field_family.dart` | `Uint8List` |
-| `flutter` | package | 52 of 75 files | `widgets.dart`, `material.dart`, `cupertino.dart`, `services.dart` and `foundation.dart` — both design languages, plus the input formatters |
+| `cupertino_ui` | package | 10 of 75 files | the Cupertino field widgets |
+| `flutter` | package | 12 of 75 files | `widgets.dart`, `services.dart` and `foundation.dart` — the input formatters and the framework below the design languages |
+| `material_ui` | package | 43 of 75 files | the Material field widgets and `InputDecoration` |
 | `tom_core_kernel_base` | package | 43 of 75 files | `TomClass`/reflection, `TomScope`, `TomObject`/observables, and the authorization types (`TomAuthState`, `TomAuthorizer`, `TomUIStateController`, …) |
 | [actions](actions.md) | module | `tom_form.dart` | `TomAction`, `TomActionController` |
 | [resource_auth](resource_auth.md) | module | `style/tom_form_style_scope.dart` | `TomUIColors` |

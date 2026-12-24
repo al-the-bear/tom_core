@@ -24,7 +24,7 @@ public type or static this table does not name. It gives each member its
 which the same test holds to the same barrel.
 
 | Type | Responsibility |
-| ---- | -------------- |
+| --- | --- |
 | `TomWidgetSurface` | The four members every Tom wrapper adds over its Flutter widget — `tomId`, `tomGroup`, `basePath`, `effectiveAuthState` |
 | `TomNodeBase` / `TomPolicyNodeBase` | Base widget classes carrying `tomId` + authorization |
 | `TomFamilyBase` | The common supertype of the family bases below; it declares no members of its own |
@@ -62,7 +62,7 @@ answers the key back — a missing label renders as its own path, which is how y
 spot one on screen — `…OrNull` answers `null`, and `…OrFail` throws.
 
 | Member | Answers |
-| ------ | ------- |
+| --- | --- |
 | `text` / `textOrNull` / `textOrFail` | A `String` |
 | `color` / `colorOrFail` | A `Color`, resolved through `TomUIColors` |
 | `icon` / `iconOrFail` | An `IconData`, resolved through `TomUIIcons` |
@@ -106,7 +106,7 @@ resource path — they are read as part of a larger map: `parseEdgeInsets` and
 ## Quick start
 
 ```dart
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:tom_flutter_ui/tom_flutter_ui.dart';
 import 'package:tom_core_kernel/tom_core_kernel.dart';
 

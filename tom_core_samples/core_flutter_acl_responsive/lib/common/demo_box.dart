@@ -8,7 +8,7 @@
 /// `core_flutter_acl_sample`.
 library;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:tom_flutter_ui/tom_flutter_ui.dart';
 
 /// Builds a labelled box tinted with [color]. The box itself is a

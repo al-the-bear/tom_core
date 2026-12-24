@@ -48,7 +48,7 @@ library;
 
 import 'package:advanced_client_core/advanced_client_core.dart';
 import 'package:advanced_todo_domain/advanced_todo_domain.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:tom_core_flutter/tom_core_flutter.dart';
 
 import 'app/app.dart';

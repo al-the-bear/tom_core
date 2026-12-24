@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:tom_core_kernel_base/tom_core_kernel_base.dart';
 
 import '../../widget_base/tom_construction_helpers.dart';
@@ -162,18 +162,17 @@ class TomExpandableListForm<
     this.toolbarBuilder,
     this.emptyBuilder,
     this.rowSeparatorBuilder,
-    TomExpansionPolicy? policy,
+    this._policy,
     this.controller,
     this.initialExpanded,
     this.onBeforeChange,
     this.onExpansionChanged,
-    EdgeInsetsGeometry? padding,
+    this._padding,
     this.crossAxisAlignment = CrossAxisAlignment.stretch,
     this.reorderable = false,
     this.onReorder,
     this.proxyDecorator,
-  }) : _policy = policy,
-       _padding = padding {
+  }) {
     _resolvedPadding = _padding ?? TomCtr.edgeInsets(basePath, 'padding');
     _resolvedEmptyText = TomCtr.textOrNull(basePath, 'empty', params);
     _resolvedPolicy = _policy ?? _resolvePolicyResource(basePath);

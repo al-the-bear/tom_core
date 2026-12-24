@@ -13,7 +13,7 @@
 /// client — and drives [DocumentsApp], the same sharing through the dialog.
 library;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:tom_core_flutter/tom_core_flutter.dart';
 import 'package:tom_flutter_ui/tom_flutter_ui.dart';
 

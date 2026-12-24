@@ -49,7 +49,7 @@ library;
 // Material, not widgets: the frame styles its title, error line and footnotes
 // from the ambient `Theme`, which lives in material. The mechanism panels below
 // stay on `widgets.dart` — they have no such need.
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:tom_core_kernel/tom_core_kernel.dart';
 import 'package:tom_flutter_ui/tom_flutter_ui.dart';
 

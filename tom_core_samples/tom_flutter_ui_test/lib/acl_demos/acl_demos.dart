@@ -3,7 +3,7 @@
 /// This library contains all ACL demo screens split into one file per demo.
 library;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:tom_flutter_ui/tom_flutter_ui.dart';
 
 export 'acl_demos.dart'

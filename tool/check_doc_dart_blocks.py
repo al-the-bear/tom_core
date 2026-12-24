@@ -160,7 +160,8 @@ is left unchecked and the limit is printed.
 **Which context a sample is read in.** A Flutter package's samples build
 `Text`, `Column` and `Colors` without importing them, as every sample leaves
 out `dart:async`, so a package that depends on Flutter is read with
-`package:flutter/material.dart` as well. An application has no barrel of its
+`package:material_ui/material_ui.dart` (the Material library every Flutter
+package here imports) as well. An application has no barrel of its
 own -- `tom_flutter_ui_test` is one -- and its documents are about the
 libraries it demonstrates, so it is read against the barrels of the `tom_*`
 packages it depends on. Three more shapes are a sample's, not a fault: a block
@@ -525,7 +526,7 @@ KERNEL = "tom_core_kernel"
 KERNEL_IO = "package:tom_core_kernel/tom_core_kernel_io.dart"
 
 #: The library a Flutter package's samples are written against.
-FLUTTER_MATERIAL = "package:flutter/material.dart"
+MATERIAL_UI = "package:material_ui/material_ui.dart"
 
 
 def context_packages(package: Path) -> list[str]:
@@ -566,7 +567,7 @@ def context_packages(package: Path) -> list[str]:
         # A widget sample builds `Text`, `Column`, `Colors` without importing
         # them, exactly as it leaves out `dart:async`; a Flutter package's
         # documents are written against the material library.
-        names.append(FLUTTER_MATERIAL)
+        names.append(MATERIAL_UI)
     return names
 
 
@@ -1233,7 +1234,7 @@ def self_test() -> int:
     """
     package = REPO_ROOT / "tom_flutter_ui"
     context = context_packages(package)
-    if context != ["tom_flutter_ui", KERNEL, FLUTTER_MATERIAL]:
+    if context != ["tom_flutter_ui", KERNEL, MATERIAL_UI]:
         print(f"self-test: tom_flutter_ui's context is {context}; the kernel "
               "barrel or the material library is missing", file=sys.stderr)
         return 1
@@ -1276,7 +1277,7 @@ def self_test() -> int:
         ("self_test_missing_name", build(missing, "top", context)),
         ("self_test_widget_context", build(widget, "top", context)),
         ("self_test_widget_no_material",
-         build(widget, "top", [p for p in context if p != FLUTTER_MATERIAL])),
+         build(widget, "top", [p for p in context if p != MATERIAL_UI])),
         ("self_test_quote", quote),
     ])
     found = analyze(scratch)
@@ -1289,8 +1290,11 @@ def self_test() -> int:
     expectations = [
         ("self_test_kernel_context", not codes["self_test_kernel_context"],
          "a kernel-only name is not resolved in the harness context"),
+        # Dart 3.14's analyzer reports an unresolved annotation as
+        # `undefined_identifier`; earlier ones said `undefined_annotation`.
         ("self_test_own_barrel_only",
-         "undefined_annotation" in codes["self_test_own_barrel_only"],
+         bool({"undefined_annotation", "undefined_identifier"}.intersection(
+             codes["self_test_own_barrel_only"])),
          "the probe resolves against tom_flutter_ui's barrel alone, so it "
          "does not show the kernel import doing anything"),
         ("self_test_missing_name", bool(codes["self_test_missing_name"]),

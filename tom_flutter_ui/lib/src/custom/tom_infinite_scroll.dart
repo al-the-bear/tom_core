@@ -52,7 +52,7 @@
 ///   [TomInfiniteScroll.emptyBuilder].
 library;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'tom_empty_state.dart';
 import 'tom_skeleton_loader.dart';

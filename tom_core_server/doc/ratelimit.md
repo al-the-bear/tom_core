@@ -54,7 +54,7 @@ authentication module: see
 ## Overview
 
 | Type | Kind | Purpose |
-| ---- | ---- | ------- |
+| --- | --- | --- |
 | `TomRateLimits` | class | The configured rules, the limiter that counts for them and the trusted proxies; installed once per process |
 | `TomRateLimitRule` | class | One limit: at most `limit` requests per `window` per key of its scope, optionally on some paths only |
 | `TomRateLimitScope` | enum | `principal`, `apiKey` or `address` — what a rule counts requests by |
@@ -140,7 +140,7 @@ rateLimits:
 ```
 
 | Key | Default | Meaning |
-| --- | ------- | ------- |
+| --- | --- | --- |
 | `limiter` | `memory` | `memory` counts in this process; `sql` counts in the `tom_rate_limit` table of `datasource`. |
 | `datasource` | — | With `limiter: sql`, the registered data source the counter table lives in. |
 | `trustedProxies` | none | The address ranges (CIDR; a bare address is a range of one) whose `X-Forwarded-For` header is read — see [The Client Address](#the-client-address). |
@@ -209,7 +209,7 @@ Each rule keys a request by what its scope names, and a request the scope does
 not name is not counted by that rule:
 
 | Scope | Counts | Key | Not counted |
-| ----- | ------ | --- | ----------- |
+| --- | --- | --- | --- |
 | `principal` | requests by a signed-in user — a bearer token whose principal is authenticated | `<rule>\|<tenant>/<username>`, or `<rule>\|<username>` outside tenancy | anonymous requests, and requests authenticated by an API key |
 | `apiKey` | requests a service account's API key authenticated | `<rule>\|<keyId>` | every request not authenticated by a key |
 | `address` | requests by client address | `<rule>\|<address>` | with `anonymousOnly` (the default), requests with an authenticated principal; and requests whose address cannot be told |
@@ -312,7 +312,7 @@ have both passed are pruned as the limiter is written.
 node shares, so a limit is one limit across the cluster:
 
 | Column | Type | Meaning |
-| ------ | ---- | ------- |
+| --- | --- | --- |
 | `bucket` | `VARCHAR(191)` | The counter key, naming the rule |
 | `rule` | `VARCHAR(64)` | The rule's name, for the sweep |
 | `window_index` | `BIGINT` | The fixed window, in the rule's own window length |
@@ -368,7 +368,7 @@ writes is no limit. A request whose address cannot be told — no connection
 information — is not counted by an address rule.
 
 | Peer | `X-Forwarded-For` | Address |
-| ---- | ----------------- | ------- |
+| --- | --- | --- |
 | `203.0.113.9`, not trusted | anything | `203.0.113.9` |
 | `10.0.0.2`, trusted | `198.51.100.4` | `198.51.100.4` |
 | `10.0.0.2`, trusted | `1.2.3.4, 198.51.100.4` | `198.51.100.4` — the leftmost entry is whatever the client wrote |
@@ -430,7 +430,7 @@ once the window allows, while the denial-of-service windows beside it (10 a
 second, 120 a minute) still block.
 
 | Block | Lasts (defaults) |
-| ----- | ---------------- |
+| --- | --- |
 | 1st | 24 hours |
 | 2nd | 48 hours |
 | 3rd | 7 days |
@@ -451,7 +451,9 @@ caller's requests are not counted by the rule and never block their address.
 
 Addresses are keyed by their canonical text (`TomAddressBlocks.keyOf`):
 `2001:0db8:0:0::9` and `2001:db8::9` are one record, and an IPv4 address mapped into
-IPv6 is its IPv4 address. Text that is no address is never blocked.
+IPv6 is its IPv4 address. Text that is no address is never blocked — an IPv4
+octet with a leading zero (`010.1.1.1`) among it, which an octal reader takes for
+another address.
 
 ### Where blocks live
 
@@ -461,7 +463,7 @@ they end with it. `TomSqlAddressBlockStore` keeps them in the
 lifts no block** and a block taken on one node holds on all of them:
 
 | Column | Type | Meaning |
-| ------ | ---- | ------- |
+| --- | --- | --- |
 | `address` | `VARCHAR(64)` | The address, its canonical text; the primary key |
 | `block_count` | `INT` | Which block of the escalation this is |
 | `blocked_until` | `DATETIME(6)` | When the block ends |
@@ -567,7 +569,7 @@ uncounted.
 No rule is enabled by default. For a typical API, start with:
 
 | Rule | Scope | Limit | Why |
-| ---- | ----- | ----- | --- |
+| --- | --- | --- | --- |
 | signed-in users | `principal` | 100 per minute | A person working through a UI rarely exceeds one request a second sustained; a script under a user's token does, and should be a service account instead. |
 | service accounts | `apiKey` | 600 per minute | An integration batches; ten a second is room for a nightly import without letting one runaway job starve the server. |
 | anonymous callers | `address` | 60 per minute | The login, public pages and a provider's redirect. Low, because anonymous traffic is where scraping and credential stuffing come from, and anonymousOnly lifts the office behind one address off it once its people sign in. |
@@ -584,7 +586,7 @@ codes belong to the authentication module — see
 ## Failure Keys
 
 | Key | Raised by | Meaning |
-| --- | --------- | ------- |
+| --- | --- | --- |
 | `rate_limit.exceeded` | the middleware | A request over a limit; the body of the `429` (`clientThrow: true`). |
 | `rate_limit.config.not_a_map` | `TomRateLimits.fromConfiguration` | `rateLimits` is not a map. |
 | `rate_limit.config.invalid_rule` | `TomRateLimitRule`, `fromConfiguration` | A rule that is not a map, has a `limit` or `windowSeconds` that is not a whole number, or a limit or window that is not positive. |
@@ -715,7 +717,7 @@ runs it.
 ## Dependencies
 
 | Dependency | Kind | Imported by | For |
-| ---------- | ---- | ----------- | --- |
+| --- | --- | --- | --- |
 | `dart:convert` | dart | `rate_limit.dart` | `utf8`, the bytes of a key rule's key before it is hashed |
 | `dart:io` | dart | `address_blocks.dart`, `address_ranges.dart`, `rate_limit.dart` | `HttpConnectionInfo`, the socket peer shelf's adapter records, and `InternetAddress`, which parses an address and its raw bytes |
 | `dart:math` | dart | `address_blocks.dart`, `rate_limit.dart` | `max`, for the remaining count, the whole-second headers and a block's place in the policy |
