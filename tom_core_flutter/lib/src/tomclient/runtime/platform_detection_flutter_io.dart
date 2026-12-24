@@ -48,9 +48,11 @@ class TomFlutterPlatformUtils extends TomFlutterPlatformUtilsBase {
         // was built has to take effect on that client too, or hardening an
         // application would depend on the order its clients happened to be
         // created in.
-        ..badCertificateCallback =
-            (X509Certificate cert, String host, int port) =>
-                TomBadCertificatePolicy.allows(host),
+        ..badCertificateCallback = (
+          X509Certificate cert,
+          String host,
+          int port,
+        ) => TomBadCertificatePolicy.allows(host),
     );
   }
 

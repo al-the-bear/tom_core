@@ -622,9 +622,8 @@ class _FileUploadWidgetState extends State<_FileUploadWidget>
 
   @override
   Future<void> showFileRejected(String errorKey) async {
-    ScaffoldMessenger.maybeOf(
-      context,
-    )?.showSnackBar(SnackBar(content: Text(rejectionMessage(errorKey))));
+    ScaffoldMessenger.maybeOf(context)
+        ?.showSnackBar(SnackBar(content: Text(rejectionMessage(errorKey))));
   }
 
   @override
@@ -751,9 +750,8 @@ class _FileDropzoneWidgetState extends State<_FileDropzoneWidget>
 
   @override
   Future<void> showFileRejected(String errorKey) async {
-    ScaffoldMessenger.maybeOf(
-      context,
-    )?.showSnackBar(SnackBar(content: Text(rejectionMessage(errorKey))));
+    ScaffoldMessenger.maybeOf(context)
+        ?.showSnackBar(SnackBar(content: Text(rejectionMessage(errorKey))));
   }
 
   @override
@@ -910,9 +908,8 @@ class _FileThumbnailWidgetState extends State<_FileThumbnailWidget>
 
   @override
   Future<void> showFileRejected(String errorKey) async {
-    ScaffoldMessenger.maybeOf(
-      context,
-    )?.showSnackBar(SnackBar(content: Text(rejectionMessage(errorKey))));
+    ScaffoldMessenger.maybeOf(context)
+        ?.showSnackBar(SnackBar(content: Text(rejectionMessage(errorKey))));
   }
 
   @override

@@ -470,9 +470,9 @@ class _CupertinoLookupSheetBodyState<T>
                   const Spacer(),
                   Text(
                     widget.title,
-                    style: CupertinoTheme.of(
-                      context,
-                    ).textTheme.navTitleTextStyle,
+                    style: CupertinoTheme.of(context)
+                        .textTheme
+                        .navTitleTextStyle,
                   ),
                   const Spacer(),
                   const SizedBox(width: 64),
@@ -516,9 +516,9 @@ class _CupertinoLookupSheetBodyState<T>
                         if (it.description != null)
                           Text(
                             it.description!,
-                            style: CupertinoTheme.of(
-                              ctx,
-                            ).textTheme.tabLabelTextStyle,
+                            style: CupertinoTheme.of(ctx)
+                                .textTheme
+                                .tabLabelTextStyle,
                             overflow: TextOverflow.ellipsis,
                           ),
                       ],

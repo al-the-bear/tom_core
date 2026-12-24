@@ -6,7 +6,8 @@ repository: https://github.com/al-the-bear/tom_core
 environment:
   # Raised to match tom_flutter_ui, which this package now depends on for the
   # widgets its second-factor panels are built from.
-  sdk: ^3.11.0
+  sdk: ^3.14.0
+  flutter: ">=3.50.0"
 
 # Add regular dependencies here.
 dependencies:

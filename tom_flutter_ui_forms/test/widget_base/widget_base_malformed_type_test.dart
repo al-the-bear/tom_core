@@ -108,31 +108,28 @@ void main() {
       expect(deco!.labelText, 'Name');
     });
 
-    test(
-      'parseInputDecoration({contentPadding: {all: String}}) skips padding',
-      () {
-        // Paired with a usable key, because an unreadable `contentPadding` is now
-        // absent rather than zero — and "absent" is only visible next to a
-        // sibling that survived the same call.
-        late InputDecoration? deco;
-        expect(
-          () => deco = TomStyleResolvers.parseInputDecoration({
-            'contentPadding': {'all': 'x'},
-            'labelText': 'Name',
-          }),
-          returnsNormally,
-        );
-        expect(
-          deco!.contentPadding,
-          isNull,
-          reason:
-              'a padding nothing could be read out of is not a padding of '
-              'zero — the decoration must leave the field unset so Flutter '
-              'applies its own default',
-        );
-        expect(deco!.labelText, 'Name');
-      },
-    );
+    test('parseInputDecoration({contentPadding: {all: String}}) skips padding', () {
+      // Paired with a usable key, because an unreadable `contentPadding` is now
+      // absent rather than zero — and "absent" is only visible next to a
+      // sibling that survived the same call.
+      late InputDecoration? deco;
+      expect(
+        () => deco = TomStyleResolvers.parseInputDecoration({
+          'contentPadding': {'all': 'x'},
+          'labelText': 'Name',
+        }),
+        returnsNormally,
+      );
+      expect(
+        deco!.contentPadding,
+        isNull,
+        reason:
+            'a padding nothing could be read out of is not a padding of '
+            'zero — the decoration must leave the field unset so Flutter '
+            'applies its own default',
+      );
+      expect(deco!.labelText, 'Name');
+    });
 
     test(
       'parseInputDecoration({contentPadding: {all: String}}) alone is null',

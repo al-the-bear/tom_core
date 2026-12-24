@@ -34,40 +34,36 @@ void main() {
     );
   });
 
-  test(
-    '(a) two TomForms bound to the same Customer share saves via binding observer',
-    () async {
-      final customer = Customer();
-      customer.fullName.set('Ada Lovelace');
-      customer.email.set('ada@example.com');
+  test('(a) two TomForms bound to the same Customer share saves via binding observer', () async {
+    final customer = Customer();
+    customer.fullName.set('Ada Lovelace');
+    customer.email.set('ada@example.com');
 
-      final formA = CustomerDetailForm();
-      final formB = CustomerDetailForm();
-      formA.bind(customer);
-      formB.bind(customer);
+    final formA = CustomerDetailForm();
+    final formB = CustomerDetailForm();
+    formA.bind(customer);
+    formB.bind(customer);
 
-      expect(formA.fullName.get(), 'Ada Lovelace');
-      expect(formB.fullName.get(), 'Ada Lovelace');
+    expect(formA.fullName.get(), 'Ada Lovelace');
+    expect(formB.fullName.get(), 'Ada Lovelace');
 
-      // Edit scaffold A's form, then save → write-through to the customer.
-      formA.fullName.set('Ada EDITED-A');
-      final ok = await formA.save();
-      expect(ok, isTrue, reason: 'save should succeed for valid data');
+    // Edit scaffold A's form, then save → write-through to the customer.
+    formA.fullName.set('Ada EDITED-A');
+    final ok = await formA.save();
+    expect(ok, isTrue, reason: 'save should succeed for valid data');
 
-      // Customer now holds the new value (writeback).
-      expect(customer.fullName.get(), 'Ada EDITED-A');
+    // Customer now holds the new value (writeback).
+    expect(customer.fullName.get(), 'Ada EDITED-A');
 
-      // Form B is bound to the SAME customer — the binding observer
-      // installed by `bind()` must have re-snapshotted form B from the
-      // customer so its fields show the new value too.
-      expect(
-        formB.fullName.get(),
-        'Ada EDITED-A',
-        reason:
-            'Form B must reflect external mutation via the binding observer',
-      );
-    },
-  );
+    // Form B is bound to the SAME customer — the binding observer
+    // installed by `bind()` must have re-snapshotted form B from the
+    // customer so its fields show the new value too.
+    expect(
+      formB.fullName.get(),
+      'Ada EDITED-A',
+      reason: 'Form B must reflect external mutation via the binding observer',
+    );
+  });
 
   testWidgets(
     '(a) Demo H-A: editing in scaffold A and saving updates scaffold B detail',

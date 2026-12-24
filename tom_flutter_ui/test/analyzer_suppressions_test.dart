@@ -32,12 +32,13 @@ final _ignore = RegExp(r'//\s*ignore(?:_for_file)?\s*:\s*([\w, ]+)');
 /// one would be undone by the next build.
 const _generated = ['.reflection.dart', '.g.dart', '.freezed.dart'];
 
-List<File> _shippedSources() => Directory('lib')
-    .listSync(recursive: true)
-    .whereType<File>()
-    .where((f) => f.path.endsWith('.dart'))
-    .where((f) => !_generated.any(f.path.endsWith))
-    .toList();
+List<File> _shippedSources() =>
+    Directory('lib')
+        .listSync(recursive: true)
+        .whereType<File>()
+        .where((f) => f.path.endsWith('.dart'))
+        .where((f) => !_generated.any(f.path.endsWith))
+        .toList();
 
 List<_Suppression> _suppressions() {
   final out = <_Suppression>[];

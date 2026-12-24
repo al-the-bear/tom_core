@@ -397,9 +397,8 @@ void main() {
       // Scanned from the source rather than called, because the claim is
       // about which members *exist*: a sixth variant added without a thought
       // for the rule would pass every behavioural test in this file.
-      final source = File(
-        'lib/src/widget_base/tom_construction_helpers.dart',
-      ).readAsStringSync();
+      final source = File('lib/src/widget_base/tom_construction_helpers.dart')
+          .readAsStringSync();
       final declared = RegExp(
         r'^  static\s+[\w<>?,\s]+?\s(\w+)\(',
         multiLine: true,

@@ -988,9 +988,9 @@ class TomStyleResolvers {
     if (map == null || map.isEmpty) return null;
 
     final fontFamily = _asString(map['fontFamily']);
-    final fontFamilyFallback = _asList(
-      map['fontFamilyFallback'],
-    )?.whereType<String>().toList();
+    final fontFamilyFallback = _asList(map['fontFamilyFallback'])
+        ?.whereType<String>()
+        .toList();
     final fontSize = _parseDouble(map['fontSize']);
     final height = _parseDouble(map['height']);
     final leading = _parseDouble(map['leading']);

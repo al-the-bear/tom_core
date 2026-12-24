@@ -143,9 +143,8 @@ class _DialogDemoContentState extends TomState<_DialogDemoContent> {
             ),
             child: TomText(
               text: _alertResult,
-              style: Theme.of(
-                context,
-              ).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.bold),
+              style: Theme.of(context).textTheme.bodyMedium
+                  ?.copyWith(fontWeight: FontWeight.bold),
             ),
           ),
           TomSizedBox(height: 16),
@@ -303,9 +302,8 @@ class _DialogDemoContentState extends TomState<_DialogDemoContent> {
             ),
             child: TomText(
               text: _simpleDialogResult,
-              style: Theme.of(
-                context,
-              ).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.bold),
+              style: Theme.of(context).textTheme.bodyMedium
+                  ?.copyWith(fontWeight: FontWeight.bold),
             ),
           ),
           TomSizedBox(height: 16),
@@ -369,9 +367,8 @@ class _DialogDemoContentState extends TomState<_DialogDemoContent> {
             ),
             child: TomText(
               text: _bottomSheetResult,
-              style: Theme.of(
-                context,
-              ).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.bold),
+              style: Theme.of(context).textTheme.bodyMedium
+                  ?.copyWith(fontWeight: FontWeight.bold),
             ),
           ),
           TomSizedBox(height: 16),
@@ -452,9 +449,8 @@ class _DialogDemoContentState extends TomState<_DialogDemoContent> {
             ),
             child: TomText(
               text: _modalSheetResult,
-              style: Theme.of(
-                context,
-              ).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.bold),
+              style: Theme.of(context).textTheme.bodyMedium
+                  ?.copyWith(fontWeight: FontWeight.bold),
             ),
           ),
           TomSizedBox(height: 16),
@@ -556,9 +552,8 @@ class _DialogDemoContentState extends TomState<_DialogDemoContent> {
           TomSizedBox(height: 4),
           TomText(
             text: 'Shown: $_snackBarCount',
-            style: Theme.of(
-              context,
-            ).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.bold),
+            style: Theme.of(context).textTheme.bodyMedium
+                ?.copyWith(fontWeight: FontWeight.bold),
           ),
           TomSizedBox(height: 16),
           TomRow(
@@ -628,9 +623,8 @@ class _DialogDemoContentState extends TomState<_DialogDemoContent> {
           TomSizedBox(height: 4),
           TomText(
             text: _bannerVisible ? 'Banner visible' : 'Banner hidden',
-            style: Theme.of(
-              context,
-            ).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.bold),
+            style: Theme.of(context).textTheme.bodyMedium
+                ?.copyWith(fontWeight: FontWeight.bold),
           ),
           TomSizedBox(height: 16),
           TomRow(
@@ -650,18 +644,16 @@ class _DialogDemoContentState extends TomState<_DialogDemoContent> {
                               TomTextButton(
                                 label: 'DISMISS',
                                 onPressed: () {
-                                  ScaffoldMessenger.of(
-                                    context,
-                                  ).hideCurrentMaterialBanner();
+                                  ScaffoldMessenger.of(context)
+                                      .hideCurrentMaterialBanner();
                                   setState(() => _bannerVisible = false);
                                 },
                               ),
                               TomTextButton(
                                 label: 'UPDATE',
                                 onPressed: () {
-                                  ScaffoldMessenger.of(
-                                    context,
-                                  ).hideCurrentMaterialBanner();
+                                  ScaffoldMessenger.of(context)
+                                      .hideCurrentMaterialBanner();
                                   setState(() => _bannerVisible = false);
                                 },
                               ),
@@ -676,9 +668,8 @@ class _DialogDemoContentState extends TomState<_DialogDemoContent> {
                 tomId: 'banner.hide',
                 onPressed: _bannerVisible
                     ? () {
-                        ScaffoldMessenger.of(
-                          context,
-                        ).hideCurrentMaterialBanner();
+                        ScaffoldMessenger.of(context)
+                            .hideCurrentMaterialBanner();
                         setState(() => _bannerVisible = false);
                       }
                     : null,
@@ -1030,9 +1021,8 @@ class _DialogDemoContentState extends TomState<_DialogDemoContent> {
                 text:
                     'Type: $_aclDialogType | '
                     'Dismissible: $_aclBarrierDismissible',
-                style: Theme.of(
-                  context,
-                ).textTheme.bodySmall?.copyWith(fontFamily: 'monospace'),
+                style: Theme.of(context).textTheme.bodySmall
+                    ?.copyWith(fontFamily: 'monospace'),
               ),
             ),
           )

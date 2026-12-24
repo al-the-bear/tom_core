@@ -34,12 +34,11 @@ import 'package:flutter/scheduler.dart';
 /// Builder signature for the fallback UI rendered when an error is
 /// caught. Receives the captured [FlutterErrorDetails] plus a
 /// `retry` closure that resets the boundary and re-attempts the build.
-typedef TomErrorBoundaryFallbackBuilder =
-    Widget Function(
-      BuildContext context,
-      FlutterErrorDetails details,
-      VoidCallback retry,
-    );
+typedef TomErrorBoundaryFallbackBuilder = Widget Function(
+  BuildContext context,
+  FlutterErrorDetails details,
+  VoidCallback retry,
+);
 
 /// Inline error boundary — catches build errors inside [child] and
 /// renders a fallback UI.

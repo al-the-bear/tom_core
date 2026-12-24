@@ -271,9 +271,8 @@ class _AskScreenState extends State<AskScreen>
     try {
       await widget.backend.save(question);
       if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text('Saved "${question.name}".')));
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text('Saved "${question.name}".')));
       }
     } on Object catch (error) {
       setState(() => _error = '$error');
@@ -590,9 +589,8 @@ class _QuestionsScreenState extends State<QuestionsScreen> {
       await action();
       await _load();
       if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text(done)));
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(done)));
       }
     } on Object catch (error) {
       if (mounted) setState(() => _error = '$error');

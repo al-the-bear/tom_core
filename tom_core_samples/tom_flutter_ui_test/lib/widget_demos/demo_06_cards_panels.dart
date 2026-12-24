@@ -644,9 +644,8 @@ class _CardPanelDemoContentState extends TomState<_CardPanelDemoContent> {
           ),
           TomText(
             text: value,
-            style: Theme.of(
-              context,
-            ).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w500),
+            style: Theme.of(context).textTheme.bodyMedium
+                ?.copyWith(fontWeight: FontWeight.w500),
           ),
         ],
       ),
@@ -780,9 +779,8 @@ class _CardPanelDemoContentState extends TomState<_CardPanelDemoContent> {
         padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
         child: TomText(
           text: body,
-          style: Theme.of(context).textTheme.bodySmall?.copyWith(
-            color: Theme.of(context).colorScheme.onSurfaceVariant,
-          ),
+          style: Theme.of(context).textTheme.bodySmall
+              ?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
         ),
       ),
       isExpanded: _faqExpanded[index],
@@ -1033,9 +1031,8 @@ class _CardPanelDemoContentState extends TomState<_CardPanelDemoContent> {
           .append(
             TomText(
               text: '${_aclElevation.round()}dp',
-              style: Theme.of(
-                context,
-              ).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.bold),
+              style: Theme.of(context).textTheme.bodyMedium
+                  ?.copyWith(fontWeight: FontWeight.bold),
             ),
             dist: 8,
           )

@@ -42,9 +42,8 @@ class GroupsScreen extends StatelessWidget {
       subtitleOf: (group) {
         // A count text: one entry per plural form of the language, chosen
         // by Tom Core (`admin.groups.memberCount.one` / `.other`).
-        return TomTexts(
-          TomScope.defaultScope,
-        ).count('admin.groups.memberCount', group.memberUserIds.length);
+        return TomTexts(TomScope.defaultScope)
+            .count('admin.groups.memberCount', group.memberUserIds.length);
       },
       onCreate: _create,
       onEdit: _edit,

@@ -239,9 +239,8 @@ class TomPaginatedDataTable extends TomTableBase {
     required this.source,
   }) : onSelectAll = ScopeCapture(scope: scope).wrap1n(onSelectAll),
        onPageChanged = ScopeCapture(scope: scope).wrap1n(onPageChanged),
-       onRowsPerPageChanged = ScopeCapture(
-         scope: scope,
-       ).wrap1n(onRowsPerPageChanged) {
+       onRowsPerPageChanged = ScopeCapture(scope: scope)
+           .wrap1n(onRowsPerPageChanged) {
     _resolvedSortColumnIndex =
         sortColumnIndex ?? TomCtr.intVal(basePath, 'sortColumnIndex');
     _resolvedSortAscending =

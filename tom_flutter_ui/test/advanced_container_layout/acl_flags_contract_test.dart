@@ -162,13 +162,15 @@ Map<String, int> _documentedFlags() {
     if (!trimmed.startsWith('|')) continue;
     final cells = trimmed.split('|');
     if (cells.length < 3) continue;
-    final names = RegExp(
-      r'`([A-Za-z_][A-Za-z0-9_]*)`',
-    ).allMatches(cells[1]).map((m) => m.group(1)!).toList();
+    final names = RegExp(r'`([A-Za-z_][A-Za-z0-9_]*)`')
+        .allMatches(cells[1])
+        .map((m) => m.group(1)!)
+        .toList();
     if (names.isEmpty) continue; // header or separator row
-    final bits = RegExp(
-      r'\d+',
-    ).allMatches(cells[2]).map((m) => int.parse(m.group(0)!)).toList();
+    final bits = RegExp(r'\d+')
+        .allMatches(cells[2])
+        .map((m) => int.parse(m.group(0)!))
+        .toList();
     expect(
       bits.length,
       names.length,

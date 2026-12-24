@@ -201,9 +201,9 @@ class _NavigationDemoContentState extends TomState<_NavigationDemoContent>
               controller: _tabController,
               indicatorColor: Theme.of(context).colorScheme.primary,
               labelColor: Theme.of(context).colorScheme.primary,
-              unselectedLabelColor: Theme.of(
-                context,
-              ).colorScheme.onPrimaryContainer,
+              unselectedLabelColor: Theme.of(context)
+                  .colorScheme
+                  .onPrimaryContainer,
               tabs: [
                 TomTab(tomId: 'tabBar.iconTab.photos', icon: Icon(Icons.photo)),
                 TomTab(
@@ -698,16 +698,16 @@ class _NavigationDemoContentState extends TomState<_NavigationDemoContent>
                             children: [
                               DrawerHeader(
                                 decoration: BoxDecoration(
-                                  color: Theme.of(
-                                    context,
-                                  ).colorScheme.primaryContainer,
+                                  color: Theme.of(context)
+                                      .colorScheme
+                                      .primaryContainer,
                                 ),
                                 child: Center(
                                   child: TomText(
                                     text: 'Drawer Demo',
-                                    style: Theme.of(
-                                      context,
-                                    ).textTheme.titleLarge,
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .titleLarge,
                                   ),
                                 ),
                               ),

@@ -120,9 +120,10 @@ void main() {
     source = file.readAsStringSync();
 
     final ctor = _sliceAfter(source, 'const AclComponent(', '{');
-    declaredFields = RegExp(
-      r'this\.(\w+)',
-    ).allMatches(ctor).map((m) => m.group(1)!).toSet();
+    declaredFields = RegExp(r'this\.(\w+)')
+        .allMatches(ctor)
+        .map((m) => m.group(1)!)
+        .toSet();
   });
 
   /// Every class in this unit that carries a hand-restated `copyWith`.
@@ -151,9 +152,10 @@ void main() {
 
       setUp(() {
         final ctor = _sliceAfter(source, copier.ctor, '{');
-        fields = RegExp(
-          r'this\.(\w+)',
-        ).allMatches(ctor).map((m) => m.group(1)!).toSet();
+        fields = RegExp(r'this\.(\w+)')
+            .allMatches(ctor)
+            .map((m) => m.group(1)!)
+            .toSet();
         // `this.x` is unambiguous, so the constructor needs no stripping —
         // but assert the two sides were parsed the same way round.
         expect(fields, isNotEmpty);
@@ -172,9 +174,10 @@ void main() {
         final params = _withoutNestedParens(
           _sliceAfter(source, '${copier.type} copyWith(', '{'),
         );
-        final names = RegExp(
-          r'(\w+)\s*,',
-        ).allMatches(params).map((m) => m.group(1)!).toSet();
+        final names = RegExp(r'(\w+)\s*,')
+            .allMatches(params)
+            .map((m) => m.group(1)!)
+            .toSet();
 
         expect(names, fields);
       });

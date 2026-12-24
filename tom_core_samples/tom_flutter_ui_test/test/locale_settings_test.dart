@@ -100,32 +100,29 @@ void main() {
       expect(service.locale, enUs);
     });
 
-    test(
-      'is idempotent: a second initialize neither re-loads nor re-notifies',
-      () async {
-        // First init seeds de_DE from prefs and notifies once.
-        SharedPreferences.setMockInitialValues({'app_locale': 'de_DE'});
-        final service = LocaleSettingsService();
-        var notifyCount = 0;
-        service.addListener(() => notifyCount++);
+    test('is idempotent: a second initialize neither re-loads nor re-notifies', () async {
+      // First init seeds de_DE from prefs and notifies once.
+      SharedPreferences.setMockInitialValues({'app_locale': 'de_DE'});
+      final service = LocaleSettingsService();
+      var notifyCount = 0;
+      service.addListener(() => notifyCount++);
 
-        await service.initialize();
-        expect(notifyCount, 1);
-        expect(service.locale, deDe);
+      await service.initialize();
+      expect(notifyCount, 1);
+      expect(service.locale, deDe);
 
-        // Change the underlying store, then re-initialize: the early-return must
-        // keep the already-loaded locale and emit no further notification.
-        SharedPreferences.setMockInitialValues({'app_locale': 'ja_JP'});
-        await service.initialize();
+      // Change the underlying store, then re-initialize: the early-return must
+      // keep the already-loaded locale and emit no further notification.
+      SharedPreferences.setMockInitialValues({'app_locale': 'ja_JP'});
+      await service.initialize();
 
-        expect(notifyCount, 1, reason: 'second initialize must not re-notify');
-        expect(
-          service.locale,
-          deDe,
-          reason: 'second initialize must not re-load',
-        );
-      },
-    );
+      expect(notifyCount, 1, reason: 'second initialize must not re-notify');
+      expect(
+        service.locale,
+        deDe,
+        reason: 'second initialize must not re-load',
+      );
+    });
   });
 
   group('LocaleSettingsService.setLocale', () {

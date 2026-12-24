@@ -210,9 +210,8 @@ void main() {
       // below pins that by building one and watching it throw. Asserting the
       // line's position as well would pin member order, which is not the
       // property and which no mutation of behaviour can violate.
-      final source = File(
-        'lib/src/custom/tom_empty_state.dart',
-      ).readAsStringSync();
+      final source = File('lib/src/custom/tom_empty_state.dart')
+          .readAsStringSync();
       expect(
         RegExp(r'TomCtr\.resolvePath\(').allMatches(source).length,
         1,

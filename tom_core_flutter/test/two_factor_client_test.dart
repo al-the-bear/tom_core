@@ -1176,9 +1176,8 @@ void main() {
 
     /// The `final` fields [className] declares, read out of the module source.
     Set<String> fieldsOf(String className) {
-      final source = File(
-        'lib/src/tomclient/security/two_factor_client.dart',
-      ).readAsStringSync();
+      final source = File('lib/src/tomclient/security/two_factor_client.dart')
+          .readAsStringSync();
       final start = source.indexOf('class $className {');
       expect(start, isNot(-1), reason: '$className is no longer declared');
       final body = source.substring(start, source.indexOf('\n}', start));
@@ -1231,9 +1230,8 @@ void main() {
         'Tom2FAEnrolmentPanelContext',
         'Tom2FAChallengePanelContext',
       ]) {
-        final source = File(
-          'lib/src/tomclient/security/two_factor_client.dart',
-        ).readAsStringSync();
+        final source = File('lib/src/tomclient/security/two_factor_client.dart')
+            .readAsStringSync();
         final start = source.indexOf('class $className {');
         final body = source.substring(start, source.indexOf('\n}', start));
         final maps = RegExp(
@@ -1441,9 +1439,8 @@ void main() {
       // route into the registry". These three assertions are that sentence:
       // nothing else inserts, nothing here reflects, and the build generates no
       // mirrors for this module — which is what a scan would need.
-      final source = File(
-        'lib/src/tomclient/security/two_factor_client.dart',
-      ).readAsStringSync();
+      final source = File('lib/src/tomclient/security/two_factor_client.dart')
+          .readAsStringSync();
 
       // One insertion site. `reset` clears and the readers read; an `[…] =`
       // anywhere else would be a second way in.

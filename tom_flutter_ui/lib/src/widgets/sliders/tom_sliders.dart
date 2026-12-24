@@ -63,9 +63,8 @@ class TomSlider extends TomSliderBase {
   }) : onChanged = ScopeCapture(scope: scope).wrap1n(onChanged),
        onChangeStart = ScopeCapture(scope: scope).wrap1n(onChangeStart),
        onChangeEnd = ScopeCapture(scope: scope).wrap1n(onChangeEnd),
-       semanticFormatterCallback = ScopeCapture(
-         scope: scope,
-       ).wrap1n(semanticFormatterCallback) {
+       semanticFormatterCallback = ScopeCapture(scope: scope)
+           .wrap1n(semanticFormatterCallback) {
     _resolvedLabel = label ?? TomCtr.textOrNull(basePath, 'label', params);
     _resolvedMin = TomCtr.doubleVal(basePath, 'min') ?? min;
     _resolvedMax = TomCtr.doubleVal(basePath, 'max') ?? max;
@@ -147,9 +146,8 @@ class TomRangeSlider extends TomSliderBase {
   }) : onChanged = ScopeCapture(scope: scope).wrap1n(onChanged),
        onChangeStart = ScopeCapture(scope: scope).wrap1n(onChangeStart),
        onChangeEnd = ScopeCapture(scope: scope).wrap1n(onChangeEnd),
-       semanticFormatterCallback = ScopeCapture(
-         scope: scope,
-       ).wrap1n(semanticFormatterCallback) {
+       semanticFormatterCallback = ScopeCapture(scope: scope)
+           .wrap1n(semanticFormatterCallback) {
     _resolvedMin = TomCtr.doubleVal(basePath, 'min') ?? min;
     _resolvedMax = TomCtr.doubleVal(basePath, 'max') ?? max;
     _resolvedDivisions = divisions ?? TomCtr.intVal(basePath, 'divisions');

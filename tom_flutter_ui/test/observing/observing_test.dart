@@ -1392,9 +1392,8 @@ void main() {
       // The row is checked on its own because the file-wide check above passes
       // as soon as the prose elsewhere is right. The table is what a reader
       // scanning for the signature actually reads.
-      final summary = File(
-        'doc/api/api_summary_observing.md',
-      ).readAsStringSync();
+      final summary = File('doc/api/api_summary_observing.md')
+          .readAsStringSync();
       final row = RegExp(
         r'^\| `removeListener` \|.*$',
         multiLine: true,

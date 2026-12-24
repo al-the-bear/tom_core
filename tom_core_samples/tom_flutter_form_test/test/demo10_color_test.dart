@@ -6,6 +6,7 @@
 library;
 
 import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -199,9 +200,9 @@ void main() {
 
         await pumpField(tester, _purple);
         await tester.pump();
-        final purpleFloating = _textField(
-          tester,
-        ).decoration!.floatingLabelStyle;
+        final purpleFloating = _textField(tester)
+            .decoration!
+            .floatingLabelStyle;
         print('Purple floatingLabelStyle.color = ${purpleFloating?.color}');
         expect(
           purpleFloating?.color,

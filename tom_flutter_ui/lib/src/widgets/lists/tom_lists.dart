@@ -498,9 +498,8 @@ class TomListWheelScrollView extends TomListBase {
     this.restorationId,
     this.scrollBehavior,
     required this.childDelegate,
-  }) : onSelectedItemChanged = ScopeCapture(
-         scope: scope,
-       ).wrap1n(onSelectedItemChanged) {
+  }) : onSelectedItemChanged = ScopeCapture(scope: scope)
+           .wrap1n(onSelectedItemChanged) {
     _resolvedDiameterRatio =
         diameterRatio ??
         TomCtr.doubleVal(basePath, 'diameterRatio') ??

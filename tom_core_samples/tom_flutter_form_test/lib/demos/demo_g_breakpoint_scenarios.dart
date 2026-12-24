@@ -296,9 +296,8 @@ class _DemoGBreakpointScenariosState extends State<DemoGBreakpointScenarios> {
           width: 70,
           child: Text(
             k,
-            style: Theme.of(
-              context,
-            ).textTheme.bodySmall?.copyWith(fontFamily: 'monospace'),
+            style: Theme.of(context).textTheme.bodySmall
+                ?.copyWith(fontFamily: 'monospace'),
           ),
         ),
         Expanded(child: Text(v, style: Theme.of(context).textTheme.bodySmall)),

@@ -163,8 +163,9 @@ enum TomFilePickKind {
 ///
 /// Returns an empty list when the user cancels; the registry turns that into
 /// the `null` a [TomFilePicker] contract expects.
-typedef TomPlatformFilePicker =
-    Future<List<TomPickedFile>> Function(TomFilePickRequest request);
+typedef TomPlatformFilePicker = Future<List<TomPickedFile>> Function(
+  TomFilePickRequest request,
+);
 
 // ===========================================================================
 // The registry

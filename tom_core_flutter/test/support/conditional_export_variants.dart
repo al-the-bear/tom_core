@@ -59,9 +59,9 @@ String sourceWithoutComments(String source) {
 
 /// Whether [file] *declares* [className]'s constructor `const` — as code, not
 /// as prose in a comment.
-bool declaresConstConstructor(String file, String className) => RegExp(
-  '\\bconst\\s+$className\\s*\\(',
-).hasMatch(sourceWithoutComments(File(file).readAsStringSync()));
+bool declaresConstConstructor(String file, String className) =>
+    RegExp('\\bconst\\s+$className\\s*\\(')
+        .hasMatch(sourceWithoutComments(File(file).readAsStringSync()));
 
 /// The contents of [markdown]'s fenced ` ```dart ` blocks, joined.
 ///
@@ -77,9 +77,8 @@ String fencedDartOf(String markdown) => RegExp(
 /// Whether the API summary at [summaryPath] *states* [className]'s constructor
 /// `const`, judged by its signature blocks alone.
 bool summaryDeclaresConstConstructor(String summaryPath, String className) =>
-    RegExp(
-      '\\bconst\\s+$className\\s*\\(',
-    ).hasMatch(fencedDartOf(File(summaryPath).readAsStringSync()));
+    RegExp('\\bconst\\s+$className\\s*\\(')
+        .hasMatch(fencedDartOf(File(summaryPath).readAsStringSync()));
 
 /// The public member names [file] declares at class level.
 Set<String> publicMembersOf(String file) {

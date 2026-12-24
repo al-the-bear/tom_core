@@ -207,9 +207,8 @@ class _AnimatedDemoContentState extends TomState<_AnimatedDemoContent>
                   ),
                   boxShadow: [
                     BoxShadow(
-                      color: Theme.of(context).colorScheme.shadow.withValues(
-                        alpha: _containerExpanded ? 0.4 : 0.2,
-                      ),
+                      color: Theme.of(context).colorScheme.shadow
+                          .withValues(alpha: _containerExpanded ? 0.4 : 0.2),
                       blurRadius: _containerExpanded ? 16 : 8,
                       offset: Offset(0, _containerExpanded ? 8 : 4),
                     ),
@@ -337,9 +336,9 @@ class _AnimatedDemoContentState extends TomState<_AnimatedDemoContent>
                         Text(
                           'Day Mode',
                           style: TextStyle(
-                            color: Theme.of(
-                              context,
-                            ).colorScheme.onPrimaryContainer,
+                            color: Theme.of(context)
+                                .colorScheme
+                                .onPrimaryContainer,
                           ),
                         ),
                       ],
@@ -364,9 +363,9 @@ class _AnimatedDemoContentState extends TomState<_AnimatedDemoContent>
                         Text(
                           'Night Mode',
                           style: TextStyle(
-                            color: Theme.of(
-                              context,
-                            ).colorScheme.onInverseSurface,
+                            color: Theme.of(context)
+                                .colorScheme
+                                .onInverseSurface,
                           ),
                         ),
                       ],
@@ -528,9 +527,8 @@ class _AnimatedDemoContentState extends TomState<_AnimatedDemoContent>
                 Positioned.fill(
                   child: CustomPaint(
                     painter: _GridPainter(
-                      color: Theme.of(
-                        context,
-                      ).colorScheme.outlineVariant.withValues(alpha: 0.3),
+                      color: Theme.of(context).colorScheme.outlineVariant
+                          .withValues(alpha: 0.3),
                     ),
                   ),
                 ),
@@ -551,9 +549,8 @@ class _AnimatedDemoContentState extends TomState<_AnimatedDemoContent>
                         borderRadius: BorderRadius.circular(12),
                         boxShadow: [
                           BoxShadow(
-                            color: Theme.of(
-                              context,
-                            ).colorScheme.shadow.withValues(alpha: 0.3),
+                            color: Theme.of(context).colorScheme.shadow
+                                .withValues(alpha: 0.3),
                             blurRadius: 8,
                             offset: const Offset(0, 4),
                           ),
@@ -624,9 +621,9 @@ class _AnimatedDemoContentState extends TomState<_AnimatedDemoContent>
                                 decoration: BoxDecoration(
                                   color: _alignment == alignments[row * 3 + col]
                                       ? Theme.of(context).colorScheme.primary
-                                      : Theme.of(
-                                          context,
-                                        ).colorScheme.surfaceContainerHighest,
+                                      : Theme.of(context)
+                                            .colorScheme
+                                            .surfaceContainerHighest,
                                   borderRadius: BorderRadius.circular(4),
                                 ),
                               ),
@@ -800,8 +797,7 @@ class _AnimatedDemoContentState extends TomState<_AnimatedDemoContent>
                         if (_sizeExpanded) ...[
                           TomSizedBox(height: 8),
                           TomText(
-                            text:
-                                'This additional content appears when expanded, and AnimatedSize smoothly animates the height change.',
+                            text: 'This additional content appears when expanded, and AnimatedSize smoothly animates the height change.',
                             style: Theme.of(context).textTheme.bodySmall,
                           ),
                         ],
@@ -1562,8 +1558,7 @@ class _AnimatedDemoContentState extends TomState<_AnimatedDemoContent>
           ),
           TomSizedBox(height: 8),
           TomText(
-            text:
-                'Hero animations create smooth transitions between shared elements.',
+            text: 'Hero animations create smooth transitions between shared elements.',
             style: Theme.of(context).textTheme.bodySmall,
           ),
           TomSizedBox(height: 16),

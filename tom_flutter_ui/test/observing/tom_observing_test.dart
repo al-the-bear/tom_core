@@ -161,9 +161,8 @@ void main() {
         ];
       }
 
-      final source = File(
-        'lib/src/widgets/labels/tom_labels.dart',
-      ).readAsStringSync();
+      final source = File('lib/src/widgets/labels/tom_labels.dart')
+          .readAsStringSync();
       expect(
         parametersOf(source, 'TomObsText'),
         parametersOf(source, 'TomText'),

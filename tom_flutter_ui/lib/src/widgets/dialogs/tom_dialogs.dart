@@ -1021,9 +1021,8 @@ class TomDialogs {
     Offset? anchorPoint,
     TraversalEdgeBehavior? traversalEdgeBehavior,
   }) {
-    final wrappedBuilder = ScopeCapture(
-      scope: _findScopeFromContext(context),
-    ).wrap1(builder);
+    final wrappedBuilder = ScopeCapture(scope: _findScopeFromContext(context))
+        .wrap1(builder);
     return material.showDialog<T>(
       context: context,
       builder: wrappedBuilder,
@@ -1060,9 +1059,8 @@ class TomDialogs {
     AnimationController? transitionAnimationController,
     Offset? anchorPoint,
   }) {
-    final wrappedBuilder = ScopeCapture(
-      scope: _findScopeFromContext(context),
-    ).wrap1(builder);
+    final wrappedBuilder = ScopeCapture(scope: _findScopeFromContext(context))
+        .wrap1(builder);
     return material.showModalBottomSheet<T>(
       context: context,
       builder: wrappedBuilder,
@@ -1697,9 +1695,8 @@ class TomTimePickerDialog extends TomDialogBase {
     this.initialEntryMode = TimePickerEntryMode.dial,
     this.orientation,
     EntryModeChangeCallback? onEntryModeChanged,
-  }) : onEntryModeChanged = ScopeCapture(
-         scope: scope,
-       ).wrap1n(onEntryModeChanged) {
+  }) : onEntryModeChanged = ScopeCapture(scope: scope)
+           .wrap1n(onEntryModeChanged) {
     _resolvedCancelText =
         cancelText ?? TomCtr.textOrNull(basePath, 'cancel', params);
     _resolvedConfirmText =

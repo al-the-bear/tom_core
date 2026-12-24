@@ -683,26 +683,23 @@ void main() {
       });
     });
 
-    test(
-      'but the install cannot create one: back to baseline removes the key',
-      () async {
-        final store = TomMemoryClientConfigurationStore({'client.retries': 9});
-        final config = _TestConfiguration(store: store);
-        await config.load();
+    test('but the install cannot create one: back to baseline removes the key', () async {
+      final store = TomMemoryClientConfigurationStore({'client.retries': 9});
+      final config = _TestConfiguration(store: store);
+      await config.load();
 
-        config.retries | 3;
-        await config.save();
+      config.retries | 3;
+      await config.save();
 
-        expect(
-          await store.read(),
-          isEmpty,
-          reason:
-              'a value equal to the baseline is no override, so setting it is '
-              'dropping the override; if this keeps the key, the module has '
-              'gained the ability to pin a value and its documentation is wrong',
-        );
-      },
-    );
+      expect(
+        await store.read(),
+        isEmpty,
+        reason:
+            'a value equal to the baseline is no override, so setting it is '
+            'dropping the override; if this keeps the key, the module has '
+            'gained the ability to pin a value and its documentation is wrong',
+      );
+    });
 
     test('and the holder is not reported as dirty before that save', () async {
       // `hasUnsavedChanges` agrees with `isOverridden` and with `save()` about
@@ -762,26 +759,23 @@ void main() {
   });
 
   group('two holders over one store location', () {
-    test(
-      'a key the saving holder does not declare is carried forward',
-      () async {
-        // The protection that does exist, and the reason `save()` re-reads
-        // instead of seeding from its own snapshot: a key written by anyone else
-        // since this holder loaded is still in the store when it looks.
-        final store = TomMemoryClientConfigurationStore();
-        final config = _TestConfiguration(store: store);
-        await config.load();
-        await store.update((_) => {'client.fromAnotherBuild': 'keep'});
+    test('a key the saving holder does not declare is carried forward', () async {
+      // The protection that does exist, and the reason `save()` re-reads
+      // instead of seeding from its own snapshot: a key written by anyone else
+      // since this holder loaded is still in the store when it looks.
+      final store = TomMemoryClientConfigurationStore();
+      final config = _TestConfiguration(store: store);
+      await config.load();
+      await store.update((_) => {'client.fromAnotherBuild': 'keep'});
 
-        config.retries | 9;
-        await config.save();
+      config.retries | 9;
+      await config.save();
 
-        expect(await store.read(), {
-          'client.fromAnotherBuild': 'keep',
-          'client.retries': 9,
-        });
-      },
-    );
+      expect(await store.read(), {
+        'client.fromAnotherBuild': 'keep',
+        'client.retries': 9,
+      });
+    });
 
     test(
       'a key both holders declare is kept by the holder that did not touch it',
@@ -1806,24 +1800,21 @@ void main() {
       },
     );
 
-    test(
-      'overlapping updates through separate stores over one file all land',
-      () async {
-        // Two holders that each construct their own store over the same path
-        // must still take turns: the exclusion is the file's, not the instance's.
-        Future<void> bump(String key) =>
-            TomFileClientConfigurationStore(path).update(
-              (current) => {...current, key: ((current[key] as int?) ?? 0) + 1},
-            );
-        await Future.wait([
-          for (var i = 0; i < 10; i++) ...[bump('client.a'), bump('client.b')],
-        ]);
-        expect(await TomFileClientConfigurationStore(path).read(), {
-          'client.a': 10,
-          'client.b': 10,
-        });
-      },
-    );
+    test('overlapping updates through separate stores over one file all land', () async {
+      // Two holders that each construct their own store over the same path
+      // must still take turns: the exclusion is the file's, not the instance's.
+      Future<void> bump(String key) => TomFileClientConfigurationStore(path)
+          .update(
+            (current) => {...current, key: ((current[key] as int?) ?? 0) + 1},
+          );
+      await Future.wait([
+        for (var i = 0; i < 10; i++) ...[bump('client.a'), bump('client.b')],
+      ]);
+      expect(await TomFileClientConfigurationStore(path).read(), {
+        'client.a': 10,
+        'client.b': 10,
+      });
+    });
 
     test('overlapping updates from separate isolates all land', () async {
       // The case an operating-system file lock misses: it belongs to the
@@ -2000,9 +1991,9 @@ void main() {
       // Conditioned on the pubspec rather than hard-coding the answer: if
       // `tom_code_specs` ever becomes a dependency, pointing at its
       // annotations stops being a dead end and this guard stops objecting.
-      final dependsOnCodeSpecs = File(
-        'pubspec.yaml',
-      ).readAsStringSync().contains('tom_code_specs');
+      final dependsOnCodeSpecs = File('pubspec.yaml')
+          .readAsStringSync()
+          .contains('tom_code_specs');
       if (dependsOnCodeSpecs) return;
 
       final offenders = <String>[
@@ -2032,23 +2023,24 @@ void main() {
     /// A markdown bullet list has no blank lines inside it, so a top-level `- `
     /// also starts a new paragraph: in a list the unit a reader takes as one
     /// statement is the bullet, not the whole list.
-    List<String> validationParagraphsOf(String path) => File(path)
-        .readAsStringSync()
-        .split('\n')
-        .fold<List<List<String>>>([[]], (acc, line) {
-          final trimmed = line.trim();
-          if (trimmed.isEmpty || trimmed == '///') {
-            acc.add([]);
-          } else if (line.startsWith('- ')) {
-            acc.add([line]);
-          } else {
-            acc.last.add(line);
-          }
-          return acc;
-        })
-        .map((lines) => lines.join('\n'))
-        .where((p) => p.toLowerCase().contains('validation'))
-        .toList();
+    List<String> validationParagraphsOf(String path) =>
+        File(path)
+            .readAsStringSync()
+            .split('\n')
+            .fold<List<List<String>>>([[]], (acc, line) {
+              final trimmed = line.trim();
+              if (trimmed.isEmpty || trimmed == '///') {
+                acc.add([]);
+              } else if (line.startsWith('- ')) {
+                acc.add([line]);
+              } else {
+                acc.last.add(line);
+              }
+              return acc;
+            })
+            .map((lines) => lines.join('\n'))
+            .where((p) => p.toLowerCase().contains('validation'))
+            .toList();
 
     test('both artefacts say the caller owns per-field constraints', () {
       // The replacement for the deflection has to actually say something. A

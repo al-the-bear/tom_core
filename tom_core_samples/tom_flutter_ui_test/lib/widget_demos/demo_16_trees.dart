@@ -319,9 +319,9 @@ class _TreesDemoContentState extends TomState<_TreesDemoContent>
                                   size: 20,
                                   color: hasChildren
                                       ? Colors.amber.shade700
-                                      : Theme.of(
-                                          context,
-                                        ).colorScheme.onSurfaceVariant,
+                                      : Theme.of(context)
+                                            .colorScheme
+                                            .onSurfaceVariant,
                                 ),
                                 const SizedBox(width: 8),
                                 Text(
@@ -826,12 +826,10 @@ class _TreesDemoContentState extends TomState<_TreesDemoContent>
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
                 colors: [
-                  Theme.of(
-                    context,
-                  ).colorScheme.primaryContainer.withValues(alpha: 0.3),
-                  Theme.of(
-                    context,
-                  ).colorScheme.secondaryContainer.withValues(alpha: 0.3),
+                  Theme.of(context).colorScheme.primaryContainer
+                      .withValues(alpha: 0.3),
+                  Theme.of(context).colorScheme.secondaryContainer
+                      .withValues(alpha: 0.3),
                 ],
               ),
             ),

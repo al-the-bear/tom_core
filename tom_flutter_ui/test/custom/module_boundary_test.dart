@@ -40,12 +40,13 @@ extension on FileSystemEntity {
 const _module = 'lib/src/custom';
 
 /// Every `.dart` file under [dir], generated output aside.
-List<File> _sources(String dir) => Directory(dir)
-    .listSync(recursive: true)
-    .whereType<File>()
-    .where((f) => f.posixPath.endsWith('.dart'))
-    .where((f) => !f.posixPath.endsWith('.reflection.dart'))
-    .toList();
+List<File> _sources(String dir) =>
+    Directory(dir)
+        .listSync(recursive: true)
+        .whereType<File>()
+        .where((f) => f.posixPath.endsWith('.dart'))
+        .where((f) => !f.posixPath.endsWith('.reflection.dart'))
+        .toList();
 
 /// The `import`/`export` targets of [file], as written.
 Iterable<String> _directives(File file) => RegExp(

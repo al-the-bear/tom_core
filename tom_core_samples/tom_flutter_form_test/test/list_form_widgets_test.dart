@@ -278,8 +278,7 @@ void main() {
         expect(
           upX,
           greaterThan(bodyX),
-          reason:
-              'trailing (default) must place the move buttons right of the row body',
+          reason: 'trailing (default) must place the move buttons right of the row body',
         );
       },
     );
@@ -575,8 +574,7 @@ void main() {
         expect(
           gestureInWidget,
           findsNothing,
-          reason:
-              'opt-in only — without draggableSplitter the gap is a plain SizedBox',
+          reason: 'opt-in only — without draggableSplitter the gap is a plain SizedBox',
         );
       },
     );
@@ -723,8 +721,7 @@ void main() {
         expect(
           wraps,
           findsOneWidget,
-          reason:
-              'Toolbar must render a single Wrap so children flow inline when there is room',
+          reason: 'Toolbar must render a single Wrap so children flow inline when there is room',
         );
 
         final moveUpFinder = find.byTooltip('Move up');
@@ -804,8 +801,7 @@ void main() {
         expect(
           wraps,
           findsOneWidget,
-          reason:
-              'Only the Add/Remove group is visible — the toolbar must render a single Wrap',
+          reason: 'Only the Add/Remove group is visible — the toolbar must render a single Wrap',
         );
 
         // No move buttons → no inner move-buttons Row should exist.

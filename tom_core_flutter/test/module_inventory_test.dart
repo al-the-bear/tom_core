@@ -21,11 +21,12 @@ import 'package:flutter_test/flutter_test.dart';
 /// each asserts set *equality*, so drift fails in both directions.
 void main() {
   /// The modules that exist — the one authority every other list answers to.
-  Set<String> liveModules() => Directory('lib/src/tomclient')
-      .listSync()
-      .whereType<Directory>()
-      .map((d) => d.uri.pathSegments[d.uri.pathSegments.length - 2])
-      .toSet();
+  Set<String> liveModules() =>
+      Directory('lib/src/tomclient')
+          .listSync()
+          .whereType<Directory>()
+          .map((d) => d.uri.pathSegments[d.uri.pathSegments.length - 2])
+          .toSet();
 
   final guidePath = '_agent_guidelines/refactoring_guide.md';
   final guide = File(guidePath).readAsStringSync();
@@ -65,9 +66,10 @@ void main() {
     // (`camera/`, `forms/`, `localstorage/`, `qrcode/`). An entry for a module
     // that no longer exists is therefore history and correct. A live module
     // with no entry is the fault — it reads as never having been visited.
-    final listed = RegExp(
-      r'Per-module pass — `([a-z_]+)/`',
-    ).allMatches(guide).map((m) => m.group(1)!).toSet();
+    final listed = RegExp(r'Per-module pass — `([a-z_]+)/`')
+        .allMatches(guide)
+        .map((m) => m.group(1)!)
+        .toSet();
     final missing = liveModules().difference(listed);
     expect(
       missing,
@@ -93,9 +95,10 @@ void main() {
           'no spelled-out form for ${liveModules().length} modules — extend '
           '_numberWords',
     );
-    final claimed = RegExp(
-      '\\*\\*(${_numberWords.values.join('|')})\\*\\*',
-    ).allMatches(guide).map((m) => m.group(1)!).toSet();
+    final claimed = RegExp('\\*\\*(${_numberWords.values.join('|')})\\*\\*')
+        .allMatches(guide)
+        .map((m) => m.group(1)!)
+        .toSet();
     expect(
       claimed,
       anyOf(isEmpty, equals({expected})),

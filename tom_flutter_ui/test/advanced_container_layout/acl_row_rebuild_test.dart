@@ -29,9 +29,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:tom_flutter_ui/tom_flutter_ui.dart';
 
 void main() {
-  final source = File(
-    'lib/src/advanced_container_layout/acl_container.dart',
-  ).readAsStringSync();
+  final source = File('lib/src/advanced_container_layout/acl_container.dart')
+      .readAsStringSync();
 
   group('AclRow.copyWith is the only way a pass rebuilds a row', () {
     test('no layout pass constructs an AclRow directly', () {

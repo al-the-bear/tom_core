@@ -7,9 +7,8 @@ class CharacterWidthSizingDemo extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final monoStyle = Theme.of(
-      context,
-    ).textTheme.bodyMedium?.copyWith(fontFamily: 'monospace');
+    final monoStyle = Theme.of(context).textTheme.bodyMedium
+        ?.copyWith(fontFamily: 'monospace');
     final charWidth = _measureWidthInChars(context, 1, style: monoStyle);
 
     return Column(

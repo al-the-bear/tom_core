@@ -447,9 +447,8 @@ class _TablesDemoContentState extends TomState<_TablesDemoContent> {
       child: TomText(
         text: text,
         style: isHeader
-            ? Theme.of(
-                context,
-              ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold)
+            ? Theme.of(context).textTheme.titleSmall
+                  ?.copyWith(fontWeight: FontWeight.bold)
             : Theme.of(context).textTheme.bodyMedium,
       ),
     );

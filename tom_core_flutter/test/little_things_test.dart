@@ -690,12 +690,13 @@ void main() {
 
     /// The readme's paragraphs, each with its hard wrapping flowed back into a
     /// single line so a phrase that straddles a line break still matches.
-    List<String> paragraphs() => File(readmePath)
-        .readAsStringSync()
-        .split(RegExp(r'\n\s*\n'))
-        .map((p) => p.replaceAll(RegExp(r'\s+'), ' ').trim())
-        .where((p) => p.isNotEmpty)
-        .toList();
+    List<String> paragraphs() =>
+        File(readmePath)
+            .readAsStringSync()
+            .split(RegExp(r'\n\s*\n'))
+            .map((p) => p.replaceAll(RegExp(r'\s+'), ' ').trim())
+            .where((p) => p.isNotEmpty)
+            .toList();
 
     test('it still names the general role the directory plays', () {
       // Checked separately from the paragraph below: a readme that dropped the
@@ -796,9 +797,8 @@ void main() {
       // ever inserted or removed, this fails rather than silently blessing a
       // diagram that no longer describes anything.
       final summary = File(summaryPath).readAsStringSync();
-      final hierarchy = RegExp(
-        r'## Class Hierarchy\n+```\n([\s\S]*?)```',
-      ).firstMatch(summary);
+      final hierarchy = RegExp(r'## Class Hierarchy\n+```\n([\s\S]*?)```')
+          .firstMatch(summary);
       expect(hierarchy, isNotNull, reason: 'no class hierarchy block');
 
       final bases = <String>[];
@@ -807,9 +807,9 @@ void main() {
           final source = type.startsWith('TomClient')
               ? File(sourcePath).readAsStringSync()
               : kernel;
-          final extends_ = RegExp(
-            'class $type extends (\\w+)',
-          ).firstMatch(source)?.group(1);
+          final extends_ = RegExp('class $type extends (\\w+)')
+              .firstMatch(source)
+              ?.group(1);
           if (extends_ == null) break;
           bases.add(extends_);
           type = extends_;

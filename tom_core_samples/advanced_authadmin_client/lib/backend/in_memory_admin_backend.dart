@@ -129,8 +129,7 @@ class InMemoryAdminBackend implements AdminBackend {
     'login.password.label': 'Password',
     'login.submit': 'Sign in',
     'adminLogin.title': 'Advanced Todo — Admin sign in',
-    'adminLogin.intro':
-        'Sign in as admin (password pw). A non-admin (alice, bob, carol) is rejected.',
+    'adminLogin.intro': 'Sign in as admin (password pw). A non-admin (alice, bob, carol) is rejected.',
     'adminLogin.username.label': 'Username',
     'adminLogin.username.hint': 'admin',
     'adminLogin.password.label': 'Password',

@@ -55,8 +55,9 @@ class TomPrincipalCandidate {
 /// Answers the candidates whose name, username or e-mail starts with
 /// [query]. The picker calls it only for queries of at least
 /// [TomPrincipalPicker.minimumQueryLength] characters.
-typedef TomPrincipalSearch =
-    Future<List<TomPrincipalCandidate>> Function(String query);
+typedef TomPrincipalSearch = Future<List<TomPrincipalCandidate>> Function(
+  String query,
+);
 
 /// A search field that finds users and groups through an injected [search]
 /// and shows the picked ones as chips.

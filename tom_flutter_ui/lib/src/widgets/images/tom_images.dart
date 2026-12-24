@@ -257,12 +257,10 @@ class TomCircleAvatar extends TomImageBase {
     this.radius,
     this.minRadius,
     this.maxRadius,
-  }) : onBackgroundImageError = ScopeCapture(
-         scope: scope,
-       ).wrap2n(onBackgroundImageError),
-       onForegroundImageError = ScopeCapture(
-         scope: scope,
-       ).wrap2n(onForegroundImageError) {
+  }) : onBackgroundImageError = ScopeCapture(scope: scope)
+           .wrap2n(onBackgroundImageError),
+       onForegroundImageError = ScopeCapture(scope: scope)
+           .wrap2n(onForegroundImageError) {
     _resolvedBackgroundColor =
         backgroundColor ?? TomCtr.color(basePath, 'backgroundColor');
     _resolvedForegroundColor =

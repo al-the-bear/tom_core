@@ -514,9 +514,8 @@ class _ProfileFormScreenState extends State<ProfileFormScreen>
     if (errors.isEmpty) {
       if (await form.save()) {
         if (mounted) {
-          ScaffoldMessenger.of(
-            context,
-          ).showSnackBar(const SnackBar(content: Text('Profile saved!')));
+          ScaffoldMessenger.of(context)
+              .showSnackBar(const SnackBar(content: Text('Profile saved!')));
         }
       }
     }

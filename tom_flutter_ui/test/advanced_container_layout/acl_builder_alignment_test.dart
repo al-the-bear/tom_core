@@ -60,28 +60,25 @@ void main() {
       },
     );
 
-    test(
-      'an explicit override equal to the previous default is still preserved',
-      () {
-        // This is the case a naive "value == previousDefault" heuristic would get
-        // wrong: the row was explicitly set to left (the construction-time
-        // default), so a later default change must NOT clobber it.
-        final acl = AclBuilder()
-            .append(const Text('a'))
-            .setRowHorizontalAlignment(AclRowAlignment.left)
-            .setAclDefaultRowHorizontalAlignment(AclRowAlignment.center)
-            .newRow()
-            .append(const Text('b'))
-            .build();
+    test('an explicit override equal to the previous default is still preserved', () {
+      // This is the case a naive "value == previousDefault" heuristic would get
+      // wrong: the row was explicitly set to left (the construction-time
+      // default), so a later default change must NOT clobber it.
+      final acl = AclBuilder()
+          .append(const Text('a'))
+          .setRowHorizontalAlignment(AclRowAlignment.left)
+          .setAclDefaultRowHorizontalAlignment(AclRowAlignment.center)
+          .newRow()
+          .append(const Text('b'))
+          .build();
 
-        expect(
-          acl.rows[0].alignment,
-          AclRowAlignment.left,
-          reason: 'an explicit left override must not be treated as inherited',
-        );
-        expect(acl.rows[1].alignment, AclRowAlignment.center);
-      },
-    );
+      expect(
+        acl.rows[0].alignment,
+        AclRowAlignment.left,
+        reason: 'an explicit left override must not be treated as inherited',
+      );
+      expect(acl.rows[1].alignment, AclRowAlignment.center);
+    });
 
     test('a default set before any append still reaches the first row', () {
       final acl = AclBuilder()

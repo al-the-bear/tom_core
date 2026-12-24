@@ -294,9 +294,8 @@ void main() {
   // family (`family.stringInput('name', ...)`) knows its keys.
   test('ftk-07: each factory method builds the classes the map names, read '
       'from its source', () {
-    final source = File(
-      'lib/src/forms/form_field_family.dart',
-    ).readAsStringSync();
+    final source = File('lib/src/forms/form_field_family.dart')
+        .readAsStringSync();
     final methods = RegExp(
       r'^  [A-Za-z][A-Za-z<>?, ]* ([a-z][A-Za-z]*)(?:<[^>]*>)?\(',
       multiLine: true,

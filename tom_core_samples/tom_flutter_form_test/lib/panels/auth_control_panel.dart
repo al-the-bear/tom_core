@@ -175,9 +175,8 @@ class AuthControlPanel extends StatelessWidget {
             children: [
               SelectableText(
                 entry.key,
-                style: Theme.of(
-                  context,
-                ).textTheme.bodySmall?.copyWith(fontFamily: 'monospace'),
+                style: Theme.of(context).textTheme.bodySmall
+                    ?.copyWith(fontFamily: 'monospace'),
               ),
               _buildAuthDropdown(
                 context,

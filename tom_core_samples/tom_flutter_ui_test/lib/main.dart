@@ -230,8 +230,7 @@ class AclDemosTab extends StatelessWidget {
         ),
         DemoTile(
           title: 'Reference Constraints',
-          description:
-              'same-size plus left/right/center/vertical alignment to references',
+          description: 'same-size plus left/right/center/vertical alignment to references',
           screen: ReferenceConstraintsDemo(),
         ),
         DemoTile(
@@ -242,20 +241,17 @@ class AclDemosTab extends StatelessWidget {
         ),
         DemoTile(
           title: 'Mixed Placement Playground',
-          description:
-              'Cross-row alignment combined with regular rows, sameSize, expandX',
+          description: 'Cross-row alignment combined with regular rows, sameSize, expandX',
           screen: MixedPlacementPlaygroundDemo(),
         ),
         DemoTile(
           title: 'Responsive Layout',
-          description:
-              'Shrink/grow between preferred and minimum sizes as the window resizes',
+          description: 'Shrink/grow between preferred and minimum sizes as the window resizes',
           screen: ResponsiveConvenienceDemo(),
         ),
         DemoTile(
           title: 'Character Width Sizing',
-          description:
-              'setPWidthInChars / setMWidthInChars / setXWidthInChars for character-based field widths',
+          description: 'setPWidthInChars / setMWidthInChars / setXWidthInChars for character-based field widths',
           screen: CharacterWidthSizingDemo(),
         ),
         DemoTile(
@@ -291,8 +287,7 @@ class AclDemosTab extends StatelessWidget {
         ),
         DemoTile(
           title: 'Comprehensive Form',
-          description:
-              '2-column form with gap slots, gap rows, separators, cross-row alignment',
+          description: '2-column form with gap slots, gap rows, separators, cross-row alignment',
           screen: ComprehensiveFormDemo(),
         ),
         DemoTile(
@@ -328,8 +323,7 @@ class AclDemosTab extends StatelessWidget {
         ),
         DemoTile(
           title: 'Inline Component Variants',
-          description:
-              'Different components shown within the same row at different widths',
+          description: 'Different components shown within the same row at different widths',
           screen: InlineVariantsDemo(),
         ),
       ],
@@ -469,8 +463,7 @@ class WidgetDemosTab extends StatelessWidget {
           'demo14',
           () => DemoTile(
             title: 'Progress Indicators',
-            description:
-                'CircularProgressIndicator, LinearProgressIndicator, RefreshIndicator',
+            description: 'CircularProgressIndicator, LinearProgressIndicator, RefreshIndicator',
             screen: ProgressDemo(),
           ),
         ),
@@ -540,8 +533,7 @@ class WidgetDemosTab extends StatelessWidget {
           'demo22',
           () => DemoTile(
             title: 'Extension Widgets',
-            description:
-                'AppBar, NavigationDestination, TableCell, CupertinoTabView, RefreshProgressIndicator',
+            description: 'AppBar, NavigationDestination, TableCell, CupertinoTabView, RefreshProgressIndicator',
             screen: ExtensionWidgetsDemo(),
           ),
         ),
@@ -549,8 +541,7 @@ class WidgetDemosTab extends StatelessWidget {
           'demo23',
           () => DemoTile(
             title: 'Builders, Clips & Base',
-            description:
-                'FutureBuilder, StreamBuilder, LayoutBuilder, Clips, Opacity, RawChip, EditableText',
+            description: 'FutureBuilder, StreamBuilder, LayoutBuilder, Clips, Opacity, RawChip, EditableText',
             screen: BuildersClipsDemo(),
           ),
         ),
@@ -558,8 +549,7 @@ class WidgetDemosTab extends StatelessWidget {
           'demo24',
           () => DemoTile(
             title: 'Containers & Layout',
-            description:
-                'Scaffold, DecoratedBox, Transform, Flow, CustomPaint, GridTile, Slivers',
+            description: 'Scaffold, DecoratedBox, Transform, Flow, CustomPaint, GridTile, Slivers',
             screen: ContainersLayoutDemo(),
           ),
         ),
@@ -581,8 +571,7 @@ class WidgetDemosTab extends StatelessWidget {
           'demo26',
           () => DemoTile(
             title: 'Scope & Action',
-            description:
-                'TomScreenElementsProviderBase, nested scopes, reusable widget trees',
+            description: 'TomScreenElementsProviderBase, nested scopes, reusable widget trees',
             screen: ScopeActionDemo(),
           ),
         ),
@@ -645,8 +634,7 @@ class FormsActionsTab extends StatelessWidget {
       children: const [
         DemoTile(
           title: 'Forms Overview',
-          description:
-              'TomForm field types: email, password, text, int, double — with validation',
+          description: 'TomForm field types: email, password, text, int, double — with validation',
           screen: FormsOverviewDemo(),
         ),
         DemoTile(
@@ -708,8 +696,7 @@ class AuthorizationResourcesTab extends StatelessWidget {
           'demo28',
           () => DemoTile(
             title: 'Authorization',
-            description:
-                'Widget visibility, readonly state, group authorization, TomAuthorizationGroup',
+            description: 'Widget visibility, readonly state, group authorization, TomAuthorizationGroup',
             screen: AuthorizationDemo(),
           ),
         ),

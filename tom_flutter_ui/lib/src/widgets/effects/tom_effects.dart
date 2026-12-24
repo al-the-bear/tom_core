@@ -205,9 +205,8 @@ class TomSelectableRegion extends TomEffectBase {
     ValueChanged<SelectedContent?>? onSelectionChanged,
     this.contextMenuBuilder,
     this.magnifierConfiguration = TextMagnifierConfiguration.disabled,
-  }) : onSelectionChanged = ScopeCapture(
-         scope: scope,
-       ).wrap1n(onSelectionChanged);
+  }) : onSelectionChanged = ScopeCapture(scope: scope)
+           .wrap1n(onSelectionChanged);
 
   @override
   Widget buildContent(BuildContext context) {
@@ -247,9 +246,8 @@ class TomSelectionArea extends TomEffectBase {
     this.magnifierConfiguration,
     ValueChanged<SelectedContent?>? onSelectionChanged,
     required this.child,
-  }) : onSelectionChanged = ScopeCapture(
-         scope: scope,
-       ).wrap1n(onSelectionChanged);
+  }) : onSelectionChanged = ScopeCapture(scope: scope)
+           .wrap1n(onSelectionChanged);
 
   static Widget _defaultContextMenuBuilder(
     BuildContext context,

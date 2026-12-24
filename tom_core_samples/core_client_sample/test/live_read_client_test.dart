@@ -173,18 +173,15 @@ void main() {
       },
     );
 
-    test(
-      'CCS-LIVE-10: a trailing slash on the base URL is normalised',
-      () async {
-        // The URL comes from a `--dart-define`, typed by a person; `…:8080/` and
-        // `…:8080` must address the same routes, not `//todos`.
-        routes['/todos'] = (200, <Object?>[]);
-        final slashed = live('${base()}//');
-        expect(slashed.baseUrl, base());
-        await slashed.fetchTodos();
-        expect(requested, ['/todos']);
-      },
-    );
+    test('CCS-LIVE-10: a trailing slash on the base URL is normalised', () async {
+      // The URL comes from a `--dart-define`, typed by a person; `…:8080/` and
+      // `…:8080` must address the same routes, not `//todos`.
+      routes['/todos'] = (200, <Object?>[]);
+      final slashed = live('${base()}//');
+      expect(slashed.baseUrl, base());
+      await slashed.fetchTodos();
+      expect(requested, ['/todos']);
+    });
 
     test('CCS-LIVE-11: close() closes the injected client', () async {
       routes['/health'] = (200, {'status': 'ok'});

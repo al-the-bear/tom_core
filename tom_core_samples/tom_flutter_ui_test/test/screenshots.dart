@@ -87,9 +87,8 @@ void main() {
 
       final outDir = Directory('test/screenshots');
       if (!outDir.existsSync()) outDir.createSync(recursive: true);
-      File(
-        '${outDir.path}/$slug.png',
-      ).writeAsBytesSync(byteData.buffer.asUint8List());
+      File('${outDir.path}/$slug.png')
+          .writeAsBytesSync(byteData.buffer.asUint8List());
 
       for (final overflow in mount.overflows) {
         debugPrint('screenshot · $slug: $overflow (see the banner in the PNG)');

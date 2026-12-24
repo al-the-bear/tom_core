@@ -14,12 +14,11 @@ import 'package:tom_flutter_ui/tom_flutter_ui.dart';
 /// [p] are the texts' parameters (`TomWidgetSurface.params`): every wrapper
 /// takes them, so the registry can show that each renders its texts with
 /// them.
-typedef TomWidgetFactory =
-    TomWidgetSurface Function(
-      String id,
-      TomScope? s, [
-      Map<String, Object?>? p,
-    ]);
+typedef TomWidgetFactory = TomWidgetSurface Function(
+  String id,
+  TomScope? s, [
+  Map<String, Object?>? p,
+]);
 
 /// Every widget `lib/src/widgets/` exports, and how to build one.
 ///
@@ -1159,9 +1158,9 @@ const _gridDelegate = SliverGridDelegateWithFixedCrossAxisCount(
   crossAxisCount: 1,
 );
 
-Shader _shader(Rect bounds) => const LinearGradient(
-  colors: [Color(0xFF000000), Color(0xFF000000)],
-).createShader(bounds);
+Shader _shader(Rect bounds) =>
+    const LinearGradient(colors: [Color(0xFF000000), Color(0xFF000000)])
+        .createShader(bounds);
 
 Iterable<int> _options(TextEditingValue value) => const <int>[];
 

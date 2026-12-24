@@ -126,54 +126,41 @@ class TomGestureDetector extends TomInteractionBase {
        onTapDown = ScopeCapture(scope: scope).wrap1n(onTapDown),
        onTapUp = ScopeCapture(scope: scope).wrap1n(onTapUp),
        onSecondaryTap = ScopeCapture(scope: scope).wrap0n(onSecondaryTap),
-       onSecondaryTapDown = ScopeCapture(
-         scope: scope,
-       ).wrap1n(onSecondaryTapDown),
+       onSecondaryTapDown = ScopeCapture(scope: scope)
+           .wrap1n(onSecondaryTapDown),
        onSecondaryTapUp = ScopeCapture(scope: scope).wrap1n(onSecondaryTapUp),
-       onSecondaryTapCancel = ScopeCapture(
-         scope: scope,
-       ).wrap0n(onSecondaryTapCancel),
+       onSecondaryTapCancel = ScopeCapture(scope: scope)
+           .wrap0n(onSecondaryTapCancel),
        onTertiaryTapDown = ScopeCapture(scope: scope).wrap1n(onTertiaryTapDown),
        onTertiaryTapUp = ScopeCapture(scope: scope).wrap1n(onTertiaryTapUp),
-       onTertiaryTapCancel = ScopeCapture(
-         scope: scope,
-       ).wrap0n(onTertiaryTapCancel),
+       onTertiaryTapCancel = ScopeCapture(scope: scope)
+           .wrap0n(onTertiaryTapCancel),
        onDoubleTap = ScopeCapture(scope: scope).wrap0n(onDoubleTap),
        onLongPress = ScopeCapture(scope: scope).wrap0n(onLongPress),
        onLongPressStart = ScopeCapture(scope: scope).wrap1n(onLongPressStart),
-       onLongPressMoveUpdate = ScopeCapture(
-         scope: scope,
-       ).wrap1n(onLongPressMoveUpdate),
+       onLongPressMoveUpdate = ScopeCapture(scope: scope)
+           .wrap1n(onLongPressMoveUpdate),
        onLongPressUp = ScopeCapture(scope: scope).wrap0n(onLongPressUp),
        onLongPressEnd = ScopeCapture(scope: scope).wrap1n(onLongPressEnd),
-       onVerticalDragDown = ScopeCapture(
-         scope: scope,
-       ).wrap1n(onVerticalDragDown),
-       onVerticalDragStart = ScopeCapture(
-         scope: scope,
-       ).wrap1n(onVerticalDragStart),
-       onVerticalDragUpdate = ScopeCapture(
-         scope: scope,
-       ).wrap1n(onVerticalDragUpdate),
+       onVerticalDragDown = ScopeCapture(scope: scope)
+           .wrap1n(onVerticalDragDown),
+       onVerticalDragStart = ScopeCapture(scope: scope)
+           .wrap1n(onVerticalDragStart),
+       onVerticalDragUpdate = ScopeCapture(scope: scope)
+           .wrap1n(onVerticalDragUpdate),
        onVerticalDragEnd = ScopeCapture(scope: scope).wrap1n(onVerticalDragEnd),
-       onVerticalDragCancel = ScopeCapture(
-         scope: scope,
-       ).wrap0n(onVerticalDragCancel),
-       onHorizontalDragDown = ScopeCapture(
-         scope: scope,
-       ).wrap1n(onHorizontalDragDown),
-       onHorizontalDragStart = ScopeCapture(
-         scope: scope,
-       ).wrap1n(onHorizontalDragStart),
-       onHorizontalDragUpdate = ScopeCapture(
-         scope: scope,
-       ).wrap1n(onHorizontalDragUpdate),
-       onHorizontalDragEnd = ScopeCapture(
-         scope: scope,
-       ).wrap1n(onHorizontalDragEnd),
-       onHorizontalDragCancel = ScopeCapture(
-         scope: scope,
-       ).wrap0n(onHorizontalDragCancel),
+       onVerticalDragCancel = ScopeCapture(scope: scope)
+           .wrap0n(onVerticalDragCancel),
+       onHorizontalDragDown = ScopeCapture(scope: scope)
+           .wrap1n(onHorizontalDragDown),
+       onHorizontalDragStart = ScopeCapture(scope: scope)
+           .wrap1n(onHorizontalDragStart),
+       onHorizontalDragUpdate = ScopeCapture(scope: scope)
+           .wrap1n(onHorizontalDragUpdate),
+       onHorizontalDragEnd = ScopeCapture(scope: scope)
+           .wrap1n(onHorizontalDragEnd),
+       onHorizontalDragCancel = ScopeCapture(scope: scope)
+           .wrap0n(onHorizontalDragCancel),
        onPanDown = ScopeCapture(scope: scope).wrap1n(onPanDown),
        onPanStart = ScopeCapture(scope: scope).wrap1n(onPanStart),
        onPanUpdate = ScopeCapture(scope: scope).wrap1n(onPanUpdate),
@@ -184,9 +171,8 @@ class TomGestureDetector extends TomInteractionBase {
        onScaleEnd = ScopeCapture(scope: scope).wrap1n(onScaleEnd),
        onForcePressStart = ScopeCapture(scope: scope).wrap1n(onForcePressStart),
        onForcePressPeak = ScopeCapture(scope: scope).wrap1n(onForcePressPeak),
-       onForcePressUpdate = ScopeCapture(
-         scope: scope,
-       ).wrap1n(onForcePressUpdate),
+       onForcePressUpdate = ScopeCapture(scope: scope)
+           .wrap1n(onForcePressUpdate),
        onForcePressEnd = ScopeCapture(scope: scope).wrap1n(onForcePressEnd) {
     _resolvedExcludeFromSemantics =
         excludeFromSemantics ??
@@ -354,15 +340,12 @@ class TomInkWell extends TomInteractionBase {
        onTapCancel = ScopeCapture(scope: scope).wrap0n(onTapCancel),
        onSecondaryTap = ScopeCapture(scope: scope).wrap0n(onSecondaryTap),
        onSecondaryTapUp = ScopeCapture(scope: scope).wrap1n(onSecondaryTapUp),
-       onSecondaryTapDown = ScopeCapture(
-         scope: scope,
-       ).wrap1n(onSecondaryTapDown),
-       onSecondaryTapCancel = ScopeCapture(
-         scope: scope,
-       ).wrap0n(onSecondaryTapCancel),
-       onHighlightChanged = ScopeCapture(
-         scope: scope,
-       ).wrap1n(onHighlightChanged),
+       onSecondaryTapDown = ScopeCapture(scope: scope)
+           .wrap1n(onSecondaryTapDown),
+       onSecondaryTapCancel = ScopeCapture(scope: scope)
+           .wrap0n(onSecondaryTapCancel),
+       onHighlightChanged = ScopeCapture(scope: scope)
+           .wrap1n(onHighlightChanged),
        onHover = ScopeCapture(scope: scope).wrap1n(onHover),
        onFocusChange = ScopeCapture(scope: scope).wrap1n(onFocusChange) {
     _resolvedFocusColor = focusColor ?? TomCtr.color(basePath, 'focusColor');
@@ -521,9 +504,8 @@ class TomInkResponse extends TomInteractionBase {
        onTapCancel = ScopeCapture(scope: scope).wrap0n(onTapCancel),
        onDoubleTap = ScopeCapture(scope: scope).wrap0n(onDoubleTap),
        onLongPress = ScopeCapture(scope: scope).wrap0n(onLongPress),
-       onHighlightChanged = ScopeCapture(
-         scope: scope,
-       ).wrap1n(onHighlightChanged),
+       onHighlightChanged = ScopeCapture(scope: scope)
+           .wrap1n(onHighlightChanged),
        onHover = ScopeCapture(scope: scope).wrap1n(onHover),
        onFocusChange = ScopeCapture(scope: scope).wrap1n(onFocusChange) {
     _resolvedContainedInkWell =
@@ -655,9 +637,8 @@ class TomDraggable<T extends Object> extends TomInteractionBase {
     this.allowedButtonsFilter = true,
   }) : onDragStarted = ScopeCapture(scope: scope).wrap0n(onDragStarted),
        onDragUpdate = ScopeCapture(scope: scope).wrap1n(onDragUpdate),
-       onDraggableCanceled = ScopeCapture(
-         scope: scope,
-       ).wrap2n(onDraggableCanceled),
+       onDraggableCanceled = ScopeCapture(scope: scope)
+           .wrap2n(onDraggableCanceled),
        onDragEnd = ScopeCapture(scope: scope).wrap1n(onDragEnd),
        onDragCompleted = ScopeCapture(scope: scope).wrap0n(onDragCompleted) {
     _resolvedMaxSimultaneousDrags =
@@ -734,12 +715,10 @@ class TomDragTarget<T extends Object> extends TomInteractionBase {
     DragTargetMove<T>? onMove,
     this.hitTestBehavior,
   }) : builder = ScopeCapture(scope: scope).wrap3(builder),
-       onWillAcceptWithDetails = ScopeCapture(
-         scope: scope,
-       ).wrap1n(onWillAcceptWithDetails),
-       onAcceptWithDetails = ScopeCapture(
-         scope: scope,
-       ).wrap1n(onAcceptWithDetails),
+       onWillAcceptWithDetails = ScopeCapture(scope: scope)
+           .wrap1n(onWillAcceptWithDetails),
+       onAcceptWithDetails = ScopeCapture(scope: scope)
+           .wrap1n(onAcceptWithDetails),
        onLeave = ScopeCapture(scope: scope).wrap1n(onLeave),
        onMove = ScopeCapture(scope: scope).wrap1n(onMove) {
     _resolvedHitTestBehavior =
@@ -818,9 +797,8 @@ class TomLongPressDraggable<T extends Object> extends TomInteractionBase {
     this.delay = kLongPressTimeout,
   }) : onDragStarted = ScopeCapture(scope: scope).wrap0n(onDragStarted),
        onDragUpdate = ScopeCapture(scope: scope).wrap1n(onDragUpdate),
-       onDraggableCanceled = ScopeCapture(
-         scope: scope,
-       ).wrap2n(onDraggableCanceled),
+       onDraggableCanceled = ScopeCapture(scope: scope)
+           .wrap2n(onDraggableCanceled),
        onDragEnd = ScopeCapture(scope: scope).wrap1n(onDragEnd),
        onDragCompleted = ScopeCapture(scope: scope).wrap0n(onDragCompleted) {
     _resolvedMaxSimultaneousDrags =

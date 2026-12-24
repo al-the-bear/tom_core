@@ -1126,9 +1126,8 @@ class TomSegmentedButton<T extends Object> extends TomButtonBase {
     this.style,
     this.showSelectedIcon = true,
     this.selectedIcon,
-  }) : onSelectionChanged = ScopeCapture(
-         scope: scope,
-       ).wrap1n(onSelectionChanged) {
+  }) : onSelectionChanged = ScopeCapture(scope: scope)
+           .wrap1n(onSelectionChanged) {
     _resolvedStyle = style ?? _resolveStyle();
   }
 

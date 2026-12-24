@@ -215,9 +215,9 @@ class _ProgressDemoContentState extends TomState<_ProgressDemoContent>
                 children: [
                   TomCircularProgressIndicator(
                     value: 0.25,
-                    backgroundColor: Theme.of(
-                      context,
-                    ).colorScheme.surfaceContainerHighest,
+                    backgroundColor: Theme.of(context)
+                        .colorScheme
+                        .surfaceContainerHighest,
                   ),
                   TomSizedBox(height: 8),
                   TomText(
@@ -231,9 +231,9 @@ class _ProgressDemoContentState extends TomState<_ProgressDemoContent>
                 children: [
                   TomCircularProgressIndicator(
                     value: 0.5,
-                    backgroundColor: Theme.of(
-                      context,
-                    ).colorScheme.surfaceContainerHighest,
+                    backgroundColor: Theme.of(context)
+                        .colorScheme
+                        .surfaceContainerHighest,
                     color: Theme.of(context).colorScheme.secondary,
                   ),
                   TomSizedBox(height: 8),
@@ -248,9 +248,9 @@ class _ProgressDemoContentState extends TomState<_ProgressDemoContent>
                 children: [
                   TomCircularProgressIndicator(
                     value: 0.75,
-                    backgroundColor: Theme.of(
-                      context,
-                    ).colorScheme.surfaceContainerHighest,
+                    backgroundColor: Theme.of(context)
+                        .colorScheme
+                        .surfaceContainerHighest,
                     color: Theme.of(context).colorScheme.tertiary,
                   ),
                   TomSizedBox(height: 8),
@@ -265,9 +265,9 @@ class _ProgressDemoContentState extends TomState<_ProgressDemoContent>
                 children: [
                   TomCircularProgressIndicator(
                     value: 1.0,
-                    backgroundColor: Theme.of(
-                      context,
-                    ).colorScheme.surfaceContainerHighest,
+                    backgroundColor: Theme.of(context)
+                        .colorScheme
+                        .surfaceContainerHighest,
                     color: Colors.green,
                   ),
                   TomSizedBox(height: 8),
@@ -319,9 +319,9 @@ class _ProgressDemoContentState extends TomState<_ProgressDemoContent>
                     value: 0.7,
                     strokeWidth: 8,
                     strokeCap: StrokeCap.butt,
-                    backgroundColor: Theme.of(
-                      context,
-                    ).colorScheme.surfaceContainerHighest,
+                    backgroundColor: Theme.of(context)
+                        .colorScheme
+                        .surfaceContainerHighest,
                   ),
                   TomSizedBox(height: 8),
                   TomText(
@@ -336,9 +336,9 @@ class _ProgressDemoContentState extends TomState<_ProgressDemoContent>
                     value: 0.7,
                     strokeWidth: 8,
                     strokeCap: StrokeCap.round,
-                    backgroundColor: Theme.of(
-                      context,
-                    ).colorScheme.surfaceContainerHighest,
+                    backgroundColor: Theme.of(context)
+                        .colorScheme
+                        .surfaceContainerHighest,
                   ),
                   TomSizedBox(height: 8),
                   TomText(
@@ -353,9 +353,9 @@ class _ProgressDemoContentState extends TomState<_ProgressDemoContent>
                     value: 0.7,
                     strokeWidth: 8,
                     strokeCap: StrokeCap.square,
-                    backgroundColor: Theme.of(
-                      context,
-                    ).colorScheme.surfaceContainerHighest,
+                    backgroundColor: Theme.of(context)
+                        .colorScheme
+                        .surfaceContainerHighest,
                   ),
                   TomSizedBox(height: 8),
                   TomText(
@@ -405,9 +405,8 @@ class _ProgressDemoContentState extends TomState<_ProgressDemoContent>
           TomSizedBox(height: 8),
           TomLinearProgressIndicator(
             color: Theme.of(context).colorScheme.secondary,
-            backgroundColor: Theme.of(
-              context,
-            ).colorScheme.secondary.withValues(alpha: 0.2),
+            backgroundColor: Theme.of(context).colorScheme.secondary
+                .withValues(alpha: 0.2),
           ),
           TomSizedBox(height: 16),
 
@@ -420,9 +419,8 @@ class _ProgressDemoContentState extends TomState<_ProgressDemoContent>
           TomLinearProgressIndicator(
             minHeight: 12,
             color: Theme.of(context).colorScheme.tertiary,
-            backgroundColor: Theme.of(
-              context,
-            ).colorScheme.tertiary.withValues(alpha: 0.2),
+            backgroundColor: Theme.of(context).colorScheme.tertiary
+                .withValues(alpha: 0.2),
           ),
           TomSizedBox(height: 24),
 
@@ -439,9 +437,8 @@ class _ProgressDemoContentState extends TomState<_ProgressDemoContent>
               TomExpanded(
                 child: TomLinearProgressIndicator(
                   value: _linearProgress,
-                  backgroundColor: Theme.of(
-                    context,
-                  ).colorScheme.primary.withValues(alpha: 0.2),
+                  backgroundColor: Theme.of(context).colorScheme.primary
+                      .withValues(alpha: 0.2),
                 ),
               ),
               TomSizedBox(width: 12),
@@ -504,9 +501,9 @@ class _ProgressDemoContentState extends TomState<_ProgressDemoContent>
             value: 0.6,
             minHeight: 8,
             borderRadius: BorderRadius.circular(4),
-            backgroundColor: Theme.of(
-              context,
-            ).colorScheme.surfaceContainerHighest,
+            backgroundColor: Theme.of(context)
+                .colorScheme
+                .surfaceContainerHighest,
           ),
           TomSizedBox(height: 12),
 
@@ -519,9 +516,9 @@ class _ProgressDemoContentState extends TomState<_ProgressDemoContent>
             value: 0.6,
             minHeight: 16,
             borderRadius: BorderRadius.circular(8),
-            backgroundColor: Theme.of(
-              context,
-            ).colorScheme.surfaceContainerHighest,
+            backgroundColor: Theme.of(context)
+                .colorScheme
+                .surfaceContainerHighest,
             color: Theme.of(context).colorScheme.secondary,
           ),
           TomSizedBox(height: 12),
@@ -535,9 +532,9 @@ class _ProgressDemoContentState extends TomState<_ProgressDemoContent>
             value: 0.6,
             minHeight: 24,
             borderRadius: BorderRadius.circular(12),
-            backgroundColor: Theme.of(
-              context,
-            ).colorScheme.surfaceContainerHighest,
+            backgroundColor: Theme.of(context)
+                .colorScheme
+                .surfaceContainerHighest,
             color: Theme.of(context).colorScheme.tertiary,
           ),
         ],
@@ -558,9 +555,9 @@ class _ProgressDemoContentState extends TomState<_ProgressDemoContent>
         TomExpanded(
           child: TomLinearProgressIndicator(
             value: value,
-            backgroundColor: Theme.of(
-              context,
-            ).colorScheme.surfaceContainerHighest,
+            backgroundColor: Theme.of(context)
+                .colorScheme
+                .surfaceContainerHighest,
           ),
         ),
       ],

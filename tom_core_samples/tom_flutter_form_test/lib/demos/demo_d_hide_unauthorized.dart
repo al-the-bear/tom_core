@@ -602,9 +602,8 @@ class _DemoDHideUnauthorizedState extends State<DemoDHideUnauthorized> {
         children: [
           SelectableText(
             label,
-            style: Theme.of(
-              context,
-            ).textTheme.bodySmall?.copyWith(fontFamily: 'monospace'),
+            style: Theme.of(context).textTheme.bodySmall
+                ?.copyWith(fontFamily: 'monospace'),
           ),
           DropdownButton<TomAuthState>(
             isExpanded: true,

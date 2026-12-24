@@ -1001,9 +1001,8 @@ class _ScrollableDemoContentState extends TomState<_ScrollableDemoContent>
           .append(
             TomText(
               text: '${(_aclSheetSize * 100).round()}%',
-              style: Theme.of(
-                context,
-              ).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.bold),
+              style: Theme.of(context).textTheme.bodyMedium
+                  ?.copyWith(fontWeight: FontWeight.bold),
             ),
             dist: 8,
           )
@@ -1070,9 +1069,9 @@ class _ScrollableDemoContentState extends TomState<_ScrollableDemoContent>
                               'Sheet: ${(_aclSheetSize * 100).round()}% '
                               '${_aclSnap ? "(snap)" : "(free)"}',
                           style: TextStyle(
-                            color: Theme.of(
-                              context,
-                            ).colorScheme.onPrimaryContainer,
+                            color: Theme.of(context)
+                                .colorScheme
+                                .onPrimaryContainer,
                             fontWeight: FontWeight.bold,
                             fontSize: 12,
                           ),

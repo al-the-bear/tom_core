@@ -1038,9 +1038,8 @@ class TomCupertinoPicker extends TomSelectBase {
     required this.children,
     this.selectionOverlay = const CupertinoPickerDefaultSelectionOverlay(),
     this.looping = false,
-  }) : onSelectedItemChanged = ScopeCapture(
-         scope: scope,
-       ).wrap1(onSelectedItemChanged) {
+  }) : onSelectedItemChanged = ScopeCapture(scope: scope)
+           .wrap1(onSelectedItemChanged) {
     _resolvedDiameterRatio =
         diameterRatio ?? TomCtr.doubleVal(basePath, 'diameterRatio');
     _resolvedBackgroundColor =

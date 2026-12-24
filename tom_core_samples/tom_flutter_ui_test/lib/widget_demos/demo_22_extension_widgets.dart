@@ -141,9 +141,9 @@ class _ExtensionWidgetsDemoContentState
                 centerTitle: true,
                 elevation: 4,
                 backgroundColor: Theme.of(context).colorScheme.primaryContainer,
-                foregroundColor: Theme.of(
-                  context,
-                ).colorScheme.onPrimaryContainer,
+                foregroundColor: Theme.of(context)
+                    .colorScheme
+                    .onPrimaryContainer,
                 leading: IconButton(
                   icon: const Icon(Icons.menu),
                   onPressed: () {},
@@ -347,9 +347,8 @@ class _ExtensionWidgetsDemoContentState
               // Header row
               TableRow(
                 decoration: BoxDecoration(
-                  color: Theme.of(
-                    context,
-                  ).colorScheme.primaryContainer.withValues(alpha: 0.3),
+                  color: Theme.of(context).colorScheme.primaryContainer
+                      .withValues(alpha: 0.3),
                 ),
                 children: [
                   TomTableCell(
@@ -556,9 +555,8 @@ class _ExtensionWidgetsDemoContentState
               TomContainer(
                 padding: const EdgeInsets.all(16),
                 decoration: BoxDecoration(
-                  color: Theme.of(
-                    context,
-                  ).colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),
+                  color: Theme.of(context).colorScheme.surfaceContainerHighest
+                      .withValues(alpha: 0.5),
                   borderRadius: BorderRadius.circular(12),
                   border: Border.all(
                     color: Theme.of(context).colorScheme.outlineVariant,
