@@ -1,3 +1,15 @@
+## 1.6.0
+
+### Changed
+
+- `TomAwsIdentityProof.create` signs a fresh random header `x-tom-nonce`
+  (16 bytes, base64url; `TomAwsIdentityProof.nonceHeader`) into every proof.
+  Two proofs signed in the same second with the same credentials therefore
+  differ, and `TomAwsCallerIdentityVerifier`'s replay guard no longer refuses
+  the second as `replayed`; a program that proves itself per request can send
+  several in one second. STS ignores the unknown signed header; a proof
+  without it is still accepted.
+
 ## 1.5.0
 
 ### Added

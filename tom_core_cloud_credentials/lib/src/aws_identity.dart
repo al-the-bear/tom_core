@@ -22,6 +22,7 @@
 library;
 
 import 'dart:convert';
+import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
@@ -45,6 +46,16 @@ abstract final class TomAwsIdentityProof {
   /// The header naming the server the proof is meant for; signed in.
   static const String serverIdHeader = 'x-tom-server-id';
 
+  /// The header carrying a fresh random nonce (16 bytes, base64url); signed
+  /// in. Signature Version 4 dates have one-second resolution, so without it
+  /// two proofs signed in the same second with the same credentials would be
+  /// the same request, and a verifier's replay guard would refuse the second.
+  /// STS ignores a signed `x-` header it does not know; a verifier of a proof
+  /// without the nonce still accepts it.
+  static const String nonceHeader = 'x-tom-nonce';
+
+  static final Random _random = Random.secure();
+
   /// The request's body.
   static const String body = 'Action=GetCallerIdentity&Version=2011-06-15';
 
@@ -62,7 +73,8 @@ abstract final class TomAwsIdentityProof {
 
   /// A proof for the server [serverId], signed with [credentials] for STS in
   /// [region] (at [endpoint], default [endpointOf] the region), at [now]
-  /// (default the current time).
+  /// (default the current time). Every proof carries a fresh [nonceHeader],
+  /// so two made in the same second differ.
   static String create({
     required TomAwsCredentials credentials,
     required String serverId,
@@ -79,7 +91,11 @@ abstract final class TomAwsIdentityProof {
         ).signedHeaders(
           method: 'POST',
           uri: url,
-          headers: {'content-type': contentType, serverIdHeader: serverId},
+          headers: {
+            'content-type': contentType,
+            serverIdHeader: serverId,
+            nonceHeader: _nonce(),
+          },
           payloadHash: TomAwsV4Signer.hashPayload(utf8.encode(body)),
           now: now ?? tomNow(),
         );
@@ -91,6 +107,11 @@ abstract final class TomAwsIdentityProof {
     });
     return base64Url.encode(utf8.encode(json)).replaceAll('=', '');
   }
+
+  /// 16 random bytes, base64url without padding.
+  static String _nonce() => base64Url
+      .encode(List<int>.generate(16, (_) => _random.nextInt(256)))
+      .replaceAll('=', '');
 }
 
 /// Verifies signed `sts:GetCallerIdentity` requests ([TomAwsIdentityProof]).

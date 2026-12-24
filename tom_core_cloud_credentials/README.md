@@ -80,7 +80,7 @@ so a server names these types through its own import. `tom_core_message_bus_aws`
 
 ```yaml
 dependencies:
-  tom_core_cloud_credentials: ^1.5.0
+  tom_core_cloud_credentials: ^1.6.0
 ```
 
 ```dart

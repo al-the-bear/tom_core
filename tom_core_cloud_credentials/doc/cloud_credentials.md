@@ -225,8 +225,13 @@ The caller signs `POST Action=GetCallerIdentity&Version=2011-06-15` to STS
 with its own credentials — any IAM principal — and sends the signed request
 instead of sending it to STS (`TomAwsIdentityProof.create`, the proof
 base64url of `{method, url, headers, body}`). The header `x-tom-server-id`,
-naming the server, is signed in. `TomAwsCallerIdentityVerifier` checks, before
-anything goes out:
+naming the server, is signed in, and so is `x-tom-nonce`, 16 fresh random
+bytes (base64url). Signature Version 4 dates have one-second resolution, so
+without the nonce two proofs signed in the same second with the same
+credentials would be the same request, and the replay guard below would refuse
+the second. STS ignores a signed `x-` header it does not know, and the verifier
+forwards every header, so a verifier accepts proofs with and without the nonce.
+`TomAwsCallerIdentityVerifier` checks, before anything goes out:
 
 - the URL is one of its accepted STS `endpoints` (the only place it ever
   sends a proof: no request goes where the caller says);

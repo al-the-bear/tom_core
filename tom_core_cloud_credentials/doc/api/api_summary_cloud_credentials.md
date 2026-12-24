@@ -443,9 +443,9 @@ Static: the caller's signed, unsent `sts:GetCallerIdentity` request as proof
 
 | Member | Description |
 | --- | --- |
-| `create({credentials, serverId, region, endpoint, now})` | `String`: the proof for `serverId`, signed in as `x-tom-server-id`. |
+| `create({credentials, serverId, region, endpoint, now})` | `String`: the proof for `serverId`, signed in as `x-tom-server-id`, with a fresh random `x-tom-nonce` signed in, so two proofs of one second differ. |
 | `endpointOf(region)` | `Uri`: the global endpoint for `us-east-1`, else the regional one. |
-| `serverIdHeader`, `body`, `contentType` | The constants of the request. |
+| `serverIdHeader`, `nonceHeader`, `body`, `contentType` | The constants of the request (`x-tom-server-id`, `x-tom-nonce`, the body, its content type). |
 
 ### TomAwsCallerIdentityVerifier
 

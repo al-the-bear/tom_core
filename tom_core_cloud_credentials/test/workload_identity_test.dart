@@ -702,6 +702,64 @@ void main() {
       expect(id.expiresAt, now.add(const Duration(minutes: 5)));
     });
 
+    test(
+      'WI-06n: two proofs signed in the same second differ by their '
+      'nonce and are both accepted; a proof without a nonce still is',
+      () async {
+        final v = verifier();
+        final first = proof();
+        final second = proof();
+        expect(second, isNot(first));
+        Map<String, Object?> headersOf(String p) =>
+            (jsonDecode(utf8.decode(base64Url.decode(base64Url.normalize(p))))
+                    as Map)['headers']
+                as Map<String, Object?>;
+        final nonce = headersOf(first)[TomAwsIdentityProof.nonceHeader];
+        expect(base64Url.decode(base64Url.normalize('$nonce')), hasLength(16));
+        expect(
+          '${headersOf(first)['authorization']}',
+          contains(TomAwsIdentityProof.nonceHeader),
+          reason: 'the nonce is signed',
+        );
+        expect((await v.verify(first)).account, '123456789012');
+        expect((await v.verify(second)).account, '123456789012');
+        expect(stsCalls, 2);
+
+        // An older caller's proof: the same request without the nonce.
+        final legacyHeaders =
+            TomAwsV4Signer(
+              credentials: caller,
+              region: 'eu-central-1',
+              service: 'sts',
+            ).signedHeaders(
+              method: 'POST',
+              uri: sts,
+              headers: {
+                'content-type': TomAwsIdentityProof.contentType,
+                TomAwsIdentityProof.serverIdHeader: 'tsm.example',
+              },
+              payloadHash: TomAwsV4Signer.hashPayload(
+                utf8.encode(TomAwsIdentityProof.body),
+              ),
+              now: now,
+            );
+        final legacy = base64Url
+            .encode(
+              utf8.encode(
+                jsonEncode({
+                  'method': 'POST',
+                  'url': sts.toString(),
+                  'headers': legacyHeaders,
+                  'body': TomAwsIdentityProof.body,
+                }),
+              ),
+            )
+            .replaceAll('=', '');
+        expect((await v.verify(legacy)).account, '123456789012');
+        await expectLater(v.verify(legacy), throwsA(_refusedFor('replayed')));
+      },
+    );
+
     test('WI-06: a replayed request is refused before STS sees it', () async {
       final v = verifier();
       final p = proof();
