@@ -4843,7 +4843,9 @@ await TomTenancy.current!.runFor('acme', () => keys.useTenantKeyEncryption(
 - **The reference, never a credential.** `TomTenantKekReference` names the
   key's kind — one a provider package registered with
   `TomKeyEncryptionKeyKinds` (`aws-kms`, `vault-transit`, `azure-keyvault`,
-  `gcp-kms` in `tom_core_secrets_providers`) — and where it is; settings that
+  `gcp-kms` in `tom_core_secrets_providers`; `tsm`, a key the tenant holds in
+  its Tom Secrets Manager, in `tom_secrets_provider`'s `tenant_keys.dart`) —
+  and where it is; settings that
   look like a credential are refused (`tenant_kek.credential_in_reference`).
   The key service is reached with the installation's workload identity (AWS web
   identity or Pod Identity, Azure managed identity, the GCP metadata server),
