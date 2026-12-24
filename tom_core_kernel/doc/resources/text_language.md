@@ -48,7 +48,7 @@ delivered without the prefix and nothing in it is read
 ([Raw texts](#raw-texts)).
 
 | Marker | Meaning |
-| ------ | ------- |
+| --- | --- |
 | `${name}` | A parameter the code passes. `${order.total}` reads into a map, a list or a reflected object. |
 | `#{name}` | A value of the resource context: `#{language}`, `#{country}`, `#{stage}`. |
 | `@{key}` | The text at another key, rendered with the same parameters. |
@@ -66,7 +66,7 @@ Dear @{salutation.${gender}, salutation.other} ${lastName},
 ## Where a text is rendered
 
 | Reader | Renders |
-| ------ | ------- |
+| --- | --- |
 | `TomTexts.text(id, params: …)`, `textOrNull`, `count` | the text of `id` under the scope the `TomTexts` was constructed in |
 | `TomCtr.text(path, suffix, params)`, `textOrNull`, `textOrFail` (`tom_flutter_ui`) | a widget's text |
 | `TomLocalizedTextResources.textOrNull(key, locale: …, parameters: …)` (`tom_core_server`) | a text for one recipient's locale |
@@ -160,7 +160,7 @@ TomResourceContext.run({'language': 'fr', 'tenant': 'acme'}, () => handle());
 `@{key}` is replaced by the text at `key`, rendered with the same parameters.
 
 | Form | Reads |
-| ---- | ----- |
+| --- | --- |
 | `@{common.save}` | the text at `common.save` |
 | `@{.signature}` | a sibling: the text beside this one (`mail.body` → `mail.signature`) |
 | `@{..footer}` | one level further up (`mail.parts.body` → `mail.footer`); each further dot one more |
@@ -239,7 +239,7 @@ A filter is skipped for a missing value, which stays missing. `default`,
 `count`, `option`, `personName` and the predicates are called for it.
 
 | Function | Result |
-| -------- | ------ |
+| --- | --- |
 | `upper`, `lower`, `capitalize`, `trim` | the text in upper case, in lower case, with its first letter in upper case, without surrounding space |
 | `cut:n`, `cut:n:'…'` | at most n characters, cut at the last space before the limit; the second argument is appended when something was cut |
 | `cutBytes:n`, `cutBytes:n:encoding` | as many whole characters as fit into n bytes of UTF-8 (the default), ISO 8859-1 (`cutBytes:n:'iso-8859-1'`) or ASCII (`cutBytes:n:ascii`) |
@@ -306,7 +306,7 @@ way because the application runs in Switzerland. The locale data is
 language it does not know as English.
 
 | Function | Result | `en` | `de` |
-| -------- | ------ | ---- | ---- |
+| --- | --- | --- | --- |
 | `number` | the locale's decimal format | `1,234,567.891` | `1.234.567,891` |
 | `number:'#,##0.00'` | a pattern: the digits from it, the symbols from the locale | `1,234,567.89` | `1.234.567,89` |
 | `number:compact`, `number:compactLong` | the short forms | `1.23M`, `1.23 million` | `1,23 Mio.`, `1,23 Millionen` |
@@ -426,7 +426,7 @@ Call us%{if ${phone}} on ${phone}%{endif}.
 A condition is written in the first subset of the expression language:
 
 | Form | Holds when |
-| ---- | ---------- |
+| --- | --- |
 | `${name}`, `#{name}`, `@{key}` | the value is set: not missing, not `false`, not blank, not an empty list. `0` is set. |
 | `!…` | the condition after it does not hold |
 | `a == b`, `a != b` | the two values, as texts, are equal or not |
@@ -509,7 +509,7 @@ typed, a string the code builds. It runs there under a **policy** that says
 what the text may use, and no resource is read.
 
 | Policy | For | Allowed | Not allowed |
-| ------ | --- | ------- | ----------- |
+| --- | --- | --- | --- |
 | `TomTextPolicy.userText` | text a user typed | parameters by plain name (`${name}`), the text, escaping, list, predicate, name, count, number, date and time-zone functions, `%{if}` over those, doubled-prefix literals | imports `@{…}`, context values `#{…}`, member paths `${a.b}`, the lookup functions `t`, `exists`, `config`, `option`, the application's own functions, scripts `!{ }`, repetitions `%{for}` |
 | `TomTextPolicy.standalone` | any string, without the resource system | everything else: context values, member paths, repetitions, the application's functions | imports `@{…}`, the lookup functions, scripts `!{ }` |
 
@@ -564,7 +564,7 @@ shown with its raw markers. The exception names the resource key of the text
 (`kind`, the last segment of its key `resources.text_template.<kind>`):
 
 | Kind | Cause |
-| ---- | ----- |
+| --- | --- |
 | `malformed_marker` | a marker that is not closed, has no name, or holds something unexpected |
 | `unknown_directive` | a `%{…}` that is none of `if`, `elseif`, `else`, `endif`, `for`, `endfor` |
 | `unbalanced_block` | an `if` or `for` that is not closed, or closed without being open |
@@ -629,7 +629,7 @@ Every stem is read in the locale chain of the language and country, the
 reference first and the most specific last, a later file winning:
 
 | Language, country | Files of the stem `forge_app` |
-| ----------------- | ----------------------------- |
+| --- | --- |
 | `de`, none | `forge_app`, `forge_app_de` |
 | `de`, `CH` | `forge_app`, `forge_app_de`, `forge_app_de_CH` |
 
@@ -649,7 +649,7 @@ request (`TomResourceContext.run`) picks its own.
 ### Values that begin with `@`
 
 | Value | Meaning |
-| ----- | ------- |
+| --- | --- |
 | `"@ref:buttons.ok"` | The value at that key: a text or a whole subtree. Resolved after all merging, so a later stem that changes the target shows through. `@ref:.sibling` and `@ref:..up.one` are relative to the key that holds it; `@ref:key@tom_default` reads the named hierarchy. Alternatives are tried in order, the first that exists taken: `@ref:a.x, a.y`. |
 | `"@ref:.salutation.${gender}, .salutation.other"` | A **deferred reference**: its path holds `${…}` or `#{…}`, so it is resolved at each read, not when the tree is built ([Deferred references](#deferred-references)). |
 | `"@file:mails/welcome.tpl"` | The file's content as a text, relative to the file that names it. It is a text like any other, so it may hold `${…}` markers. |
@@ -666,7 +666,7 @@ error; other values that begin with `@` (`@D@…`, an e-mail address) are text.
 A named hierarchy also serves as a profile that other trees take parts of:
 
 | To take from the profile `stem` | Write |
-| ------------------------------- | ----- |
+| --- | --- |
 | the entries of the subtree at `path`, the map's own keys winning | `"...": "@ref:path@stem"`, or the key `"x@path@stem": "..."` |
 | one entry `keyName` of it | `"keyName": "@ref:path.keyName@stem"`, or `"keyName@path@stem": "@"` |
 | the whole subtree | `"keyName": "@ref:path@stem"`, or `"keyName@path@stem": "="` |
@@ -682,7 +682,7 @@ nothing is kept: the next load reads the sources again, and the trees built
 before stay as they were. Its `kind` is one of:
 
 | Kind | Cause |
-| ---- | ----- |
+| --- | --- |
 | `missing_target` | an `@ref:` whose key does not exist |
 | `missing_file` | an `@file:` or `@tree:` whose file does not exist |
 | `cycle` | a reference that leads back to itself, a file that includes itself, a tree that holds itself |
@@ -705,7 +705,7 @@ one `@`, or two around an empty part (`support@example.com`,
 The value names the mode:
 
 | Value | Mode | Writes |
-| ----- | ---- | ------ |
+| --- | --- | --- |
 | `"..."` | spread, local wins | the subtree's entries into the holding map; a key the map has stays |
 | `"...!"` | spread, source wins | the same; the subtree's entry replaces the map's |
 | `"@"` | take one | `<name>` = the subtree's entry `<name>` (a missing entry is `missing_target`) |

@@ -153,7 +153,7 @@ Thrown when the providers are used outside their contract — currently one
 condition on each: a lookup before a bundle was installed.
 
 | Key | Raised by | Condition |
-| --- | --------- | --------- |
+| --- | --- | --- |
 | `resources.text_provider.not_installed` | `TomTextResourceProvider.getAppResources` | No text bundle installed. |
 | `resources.config_provider.not_installed` | `TomConfigResourceProvider.getAppConfig` | No configuration bundle installed. |
 
@@ -184,7 +184,7 @@ TomTextResourceProvider.from(Map<String, dynamic> resources)
 #### Static Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `loader` | `Map<String, dynamic> Function()?` | Optional loader consulted by the default constructor — *every* construction, not just the singleton's. Declares how to build a bundle; setting it installs nothing, and it stays set until something assigns `null`, so later locally-scoped providers are populated from it too. Synchronous by design — see [Loading from an asynchronous source](#loading-from-an-asynchronous-source). |
 | `appResourcesRevision` | `TomInt` | Observable revision counter, incremented whenever the installed bundle changes. Observe it to re-derive text computed from the bundle (see `TomObservableEnum`). |
 | `isAppResourceProviderInstalled` | `bool` | Whether a text provider is installed (static getter). Asks without throwing or logging — `getAppResources` throws an exception that logs itself as an error, because reading before the install is a bootstrap bug and asking is not. For code that installs an empty bundle when the application brought none, or falls back to built-in wording. |
@@ -192,7 +192,7 @@ TomTextResourceProvider.from(Map<String, dynamic> resources)
 #### Static Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `setAppResourceProvider` | `static void setAppResourceProvider(TomTextResourceProvider provider)` | Installs `provider` as the application-wide text resource provider and bumps `appResourcesRevision`. |
 | `getAppResources` | `static TomTextResourceProvider getAppResources()` | Returns the installed application-wide provider. Throws `TomResourceException` (`resources.text_provider.not_installed`) if `setAppResourceProvider` has not run. |
 | `notifyAppResourcesChanged` | `static void notifyAppResourcesChanged()` | Bumps `appResourcesRevision`. Call after mutating the installed provider's `resources` map in place. A manual contract by design: `resources` hands out the live map, because a read-only view would either leave nested values writable or, as a deep copy, drop the element type of stored collections. |
@@ -203,7 +203,7 @@ TomTextResourceProvider.from(Map<String, dynamic> resources)
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `resources` | `Map<String, dynamic>` | The map containing all text resources, possibly nested for dot-notation access; for a provider over a hierarchy, the tree of the current context. Assigning a new map replaces the hierarchy and, on the *installed* provider, bumps `appResourcesRevision`; in-place mutation cannot be detected. |
 | `hierarchy` | `TomResourceHierarchy?` | The hierarchy the provider reads, or `null` for one built from a map. |
 | `tree` | `TomResourceTree?` | The tree the lookups read now, or `null` for one built from a map. |
@@ -211,7 +211,7 @@ TomTextResourceProvider.from(Map<String, dynamic> resources)
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `exists` | `bool exists(String s)` | Whether a String value exists at path `s` (flat key or dot path). |
 | `existsObject` | `bool existsObject(String s)` | Whether any value (String or non-String UI value) exists at path `s`. |
 | `getObject` | `Object getObject(String s)` | Returns the value at path `s` (any type), or the key `s` itself if not found. |
@@ -261,14 +261,14 @@ TomConfigResourceProvider.from(Map<String, dynamic> resources)
 #### Static Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `loader` | `Map<String, dynamic> Function()?` | Optional loader consulted by the default constructor — *every* construction, not just the singleton's. Declares how to build a bundle; setting it installs nothing, and it stays set until something assigns `null`, so later locally-scoped providers are populated from it too. Synchronous by design — see [Loading from an asynchronous source](#loading-from-an-asynchronous-source). |
 | `isAppConfigProviderInstalled` | `bool` | Whether a configuration provider is installed (static getter); asks without throwing or logging, where `getAppConfig` throws. |
 
 #### Static Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `setAppConfigProvider` | `static void setAppConfigProvider(TomConfigResourceProvider provider)` | Installs `provider` as the application-wide configuration provider. Announces nothing — no configuration revision exists, and `appResourcesRevision` is not bumped; reads after the call see the new provider, values captured earlier do not. |
 | `clearAppConfigProvider` | `@visibleForTesting static void clearAppConfigProvider()` | Returns the process to the un-bootstrapped state. |
 | `getAppConfig` | `static TomConfigResourceProvider getAppConfig()` | Returns the installed application-wide provider. Throws `TomResourceException` (`resources.config_provider.not_installed`) if `setAppConfigProvider` has not run. |
@@ -277,14 +277,14 @@ TomConfigResourceProvider.from(Map<String, dynamic> resources)
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `resources` | `Map<String, dynamic>` | The map containing all configuration values, possibly nested for dot-notation access; for a provider over a hierarchy, the tree of the current context. Assigning a map replaces the hierarchy. Values are never rendered as texts. |
 | `hierarchy` | `TomResourceHierarchy?` | The hierarchy the provider reads, or `null` for one built from a map. |
 
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `prepare` | `Future<TomResourceTree?> prepare({TomResourceContext? context})` | Loads the tree for `context` (default: the current one); `null` for a provider built from a map. |
 | `exists` | `bool exists(String s)` | Whether any value exists at path `s` (flat key or dot path). |
 | `getObject` | `Object getObject(String s)` | Returns the value at path `s` (any type), or the key `s` itself — **as a `String`** — if not found. A direct `as int` therefore throws on a miss, and so does `as int?`. |
@@ -319,7 +319,7 @@ provider, looked up at each read (`getAppResources`, which throws
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `scope` | `TomScope` | The scope the texts are read under. |
 | `provider` | `TomTextResourceProvider` | The provider a lookup reads. |
 | `scopePath` | `String` | The scope's path (`workbench.explorer`; empty at the root scope). |
@@ -327,7 +327,7 @@ provider, looked up at each read (`getAppResources`, which throws
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `path` | `String path(String id)` | The full resource path of `id` under the scope, by `TomScope.joinPath`. |
 | `text` | `String text(String id, {Map<String, Object?>? params, String Function(Object? value)? valueToText})` | The text of `id`, rendered with `params`; a missing text is its full path. |
 | `textOrNull` | `String? textOrNull(String id, {Map<String, Object?>? params, String Function(Object? value)? valueToText})` | The text of `id`, rendered with `params`, or `null` when there is none. |
@@ -354,7 +354,7 @@ Parses `source`, or answers the template kept from the last time. Throws a
 #### Static Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `scriptEvaluator` | `TomTextScriptEvaluator?` | The evaluator of `!{ … }` markers, or `null` when the application has none. |
 | `rawPrefix` | `static const String` | `@raw:`: a text that begins with it is delivered without it, unrendered. |
 | `referencePrefix` | `static const String` | `@ref:`: a reference. One left in a built tree is deferred (markers in its path) and is resolved at each read. |
@@ -362,7 +362,7 @@ Parses `source`, or answers the template kept from the last time. Throws a
 #### Static Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `renderText` | `static String renderText(String source, {String? key, Map<String, Object?>? params, TomTextLookup? lookup, TomTextHierarchyLookup? hierarchyLookup, TomResourceContext? context, String? language, String? country, String Function(Object? value)? valueToText, TomTextPolicy? policy})` | Parses `source` (once) and renders it. A text without a marker is answered as it is; a raw text (`@raw:…`) as the text after its prefix. With `policy`, a marker it does not allow throws `forbidden_marker`. |
 | `renderTextOrNull` | `static String? renderTextOrNull(String source, {String? key, Map<String, Object?>? params, TomTextLookup? lookup, TomTextHierarchyLookup? hierarchyLookup, TomResourceContext? context, String? language, String? country, String Function(Object? value)? valueToText, TomTextPolicy? policy})` | As `renderText`, but null for a reference (`@ref:…`) none of whose alternatives exists, where `renderText` answers `key`: what a reader answering null for a missing text renders with. |
 | `referenceTargets` | `static List<({String key, String? stem})> referenceTargets(String reference, {String? key, Map<String, Object?> params = const {}, TomResourceContext? context})` | The keys a reference names, in order, built from `params` and the context's values; an alternative a missing value is built from is left out. Relative alternatives are relative to `key`. |
@@ -377,7 +377,7 @@ Parses `source`, or answers the template kept from the last time. Throws a
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `source` | `String` | The text as written. |
 | `isPlain` | `bool` | Whether the text has no marker at all. |
 | `isRaw` | `bool` | Whether the text is a raw text (`@raw:…`). |
@@ -390,7 +390,7 @@ Parses `source`, or answers the template kept from the last time. Throws a
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `findings` | `List<TomTextFinding> findings(TomTextPolicy policy)` | What `policy` does not allow in the text, in order. |
 | `render` | `String render({String? key, Map<String, Object?>? params, TomTextLookup? lookup, TomTextHierarchyLookup? hierarchyLookup, TomResourceContext? context, String? language, String? country, String Function(Object? value)? valueToText, TomTextPolicy? policy})` | Renders the text; with `policy`, a marker it does not allow throws `forbidden_marker` first. `key` is the resource key it was read from (relative imports start there, errors name it); `lookup` finds imported texts (default: the application's provider, when installed), `hierarchyLookup` those of a named hierarchy (`@{key@stem}`; without it such an import is a `hierarchy_unavailable` error); `context` defaults to `TomResourceContext.current`; `language` overrides its language and `country` its country. Another language than the context's drops the context's country unless `country` names one. Language and country are the locale numbers and dates are formatted for. |
 
@@ -402,7 +402,7 @@ Raised when a text cannot be parsed or rendered. Its key is
 - **Extends:** `TomException`
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `kind` | `String` | One of `malformed_marker`, `unknown_directive`, `unbalanced_block`, `unknown_function`, `function_failed`, `import_cycle`, `relative_import_without_key`, `hierarchy_unavailable`, `unreadable_member`, `not_a_list`, `expression_reserved`, `script_evaluator_missing`, `forbidden_marker`. |
 | `detail` | `String` | The problem in words, without the place. |
 | `textKey` | `String?` | The resource key of the text, or `null` for a text rendered without one. |
@@ -416,7 +416,7 @@ What a text may use when it is rendered with a policy or cleaned with
 never allowed.
 
 | Member | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `userText` | `static const TomTextPolicy` | Text a user typed: plain parameters, the formatting and text functions, `%{if}` over those. Not: imports, context values, member paths, `t` / `exists` / `config` / `option`, the application's functions, scripts, `%{for}`. |
 | `standalone` | `static const TomTextPolicy` | Any string without the resource system: everything but imports, the lookup functions and scripts. |
 | `name` | `final String name` | `userText` or `standalone`. |
@@ -430,7 +430,7 @@ never allowed.
 A marker a policy does not allow, or a text that does not parse.
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `kind` | `String` | `import`, `context_value`, `member_path`, `function`, `script`, `loop`, `malformed`. |
 | `detail` | `String` | The finding in words (`the import @{secret}`). |
 | `position` | `int` | The offset of the marker. |
@@ -440,7 +440,7 @@ A marker a policy does not allow, or a text that does not parse.
 What `TomTextTemplate.sanitize` answers.
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `text` | `String` | The text with every forbidden marker escaped. |
 | `findings` | `List<TomTextFinding>` | What was escaped, in order. |
 | `changed` | `bool` | Whether anything was escaped. |
@@ -452,7 +452,7 @@ predicates (`%{if matches(…)}`) or values. The built-in functions are listed i
 the language reference.
 
 | Static | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `register` | `static void register(String name, TomTextFunction function, {bool handlesMissing = false})` | Registers `function` under `name` (an identifier), replacing a function of that name. With `handlesMissing` it is also called, as a filter, for a missing value. |
 | `unregister` | `static bool unregister(String name)` | Removes the function; answers whether there was one. |
 | `isRegistered` | `static bool isRegistered(String name)` | Whether a function of that name is registered. |
@@ -469,7 +469,7 @@ the language reference.
 What a `TomTextFunction` knows about the text that calls it.
 
 | Member | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `key` | `final String? key` | The resource key of the text that is rendered, or `null`. |
 | `params` | `final Map<String, Object?> params` | The parameters the code passed. |
 | `context` | `final Map<String, Object?> context` | The context values. |
@@ -484,7 +484,7 @@ What a `TomTextFunction` knows about the text that calls it.
 The plural form a count takes in a language, by the CLDR plural rules.
 
 | Static | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `forms` | `static const List<String> forms` | `zero`, `one`, `two`, `few`, `many`, `other`. |
 | `languages` | `static List<String> get languages` | The languages the table has a rule for. |
 | `formsOf` | `static List<String> formsOf(String language)` | The forms a count text of that language needs; `one` and `other` for a language without a rule. |
@@ -496,7 +496,7 @@ The values every lookup can read (`#{name}` in a text): set once for an
 application, or for one request in a zone.
 
 | Member | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `of` | `factory TomResourceContext.of(Map<String, Object?> values)` | A context of exactly `values`, neither the application's nor a request's. |
 | `current` | `static TomResourceContext get current` | The application's values with those of every `run` around the caller laid over them. |
 | `setApplication` | `static void setApplication(Map<String, Object?> values)` | Sets the application's values, replacing those set before and keeping the locale and the time zone unless `values` names them. Announces the change like a new text bundle. |
@@ -522,7 +522,7 @@ application, or for one request in a zone.
 application installs one as `TomTextTemplate.scriptEvaluator`.
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `evaluate` | `Object? evaluate(String script, TomTextScriptScope scope)` | The value of `script`; it is shown as a parameter of that value would be. |
 
 ### TomTextScriptScope
@@ -537,7 +537,7 @@ database or a remote server is a source an application writes; files on disk
 and Flutter assets are sources outside the kernel.
 
 | Member | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `name` | `String get name` | The name errors use for the source. |
 | `loadTree` | `Future<TomResourceDocument?> loadTree(String stem, String? locale)` | The tree of `stem` in `locale` (`de`, `de_CH`; `null` for the reference), or `null`. By default the file `<stem>[_<locale>]` with `.json`, `.yaml` or `.yml`, read through `loadFile`. |
 | `loadFile` | `Future<TomResourceFile?> loadFile(String path)` | The file at `path`, or `null`. |
@@ -552,7 +552,7 @@ Resource files held in memory, by path: a tree (`Map`) or a text (`String`,
 parsed by its extension when a tree is asked for).
 
 | Member | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | constructor | `TomMemoryResourceSource(Map<String, Object> files, {String name = 'memory'})` | The files, by path. |
 | `put` | `void put(String path, Object content)` | Adds or replaces a file. |
 | `remove` | `void remove(String path)` | Removes a file. |
@@ -562,7 +562,7 @@ parsed by its extension when a tree is asked for).
 Several sources asked in order; the first that has a tree or file answers.
 
 | Member | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | constructor | `TomChainedResourceSource(List<TomResourceSource> sources)` | The chain, the first asked first. |
 | `sources` | `final List<TomResourceSource> sources` | The sources; unmodifiable. |
 
@@ -575,7 +575,7 @@ platform-neutral barrel. Resource files under a directory: a stem
 every other failure is raised.
 
 | Member | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | constructor | `TomFileResourceSource([String root = '.', String? name])` | The files under `root`; `name` defaults to `files:<root>`. |
 | `root` | `final String root` | The directory paths are read relative to. |
 
@@ -600,7 +600,7 @@ deletes; then the `@` directives are resolved. A failure throws a
 `TomResourceStructureException` and keeps nothing.
 
 | Member | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | constructor | `TomResourceHierarchy(List<String> stems, {required TomResourceSource source, bool localized = true})` | The stems, the last winning. |
 | `localized` | `final bool localized` | Whether each stem is read with its locale chain. `false` reads one file per stem and builds one tree per context path whatever the locale: configuration and authorization files. |
 | `stems` | `final List<String> stems` | The stems; unmodifiable. |
@@ -627,7 +627,7 @@ parameters). The providers' `getObject`, `getObjectOrNull`, `existsObject` and
 `TomConfigResourceProvider` read through it.
 
 | Member | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `isDeferred` | `static bool isDeferred(Object? value)` | Whether `value` is a `@ref:` text left in a built tree. |
 | `resolve` | `static Object? resolve(String reference, {required String key, required Object? Function(String key, String? stem) lookup, Map<String, Object?> params = const {}, TomResourceContext? context})` | The value of the first alternative that exists through `lookup` (one that is itself deferred is followed), or null. A reference leading back to itself throws `TomResourceStructureException` (`cycle`) naming the chain. |
 
@@ -636,7 +636,7 @@ parameters). The providers' `getObject`, `getObjectOrNull`, `existsObject` and
 A resource tree resolved for one locale and context path.
 
 | Member | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `values` | `final Map<String, dynamic> values` | The merged, resolved tree. |
 | `language`, `country` | `final String language`, `final String? country` | The locale it was resolved for. |
 | `contextPath` | `final List<String> contextPath` | The context path its context stems were chosen by. |
@@ -653,7 +653,7 @@ A structural directive that cannot be resolved. Error key
 `resources.structure.<kind>`.
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `kind` | `String` | `missing_target`, `missing_file`, `cycle`, `not_a_map`, `unreadable_file` or `malformed_directive`. |
 | `detail` | `String` | The problem in words, without the place. |
 | `resourceKey` | `String?` | The resource key that holds the directive (`key@stem` in a named hierarchy). |
@@ -691,7 +691,7 @@ application: `rootBundle.loadString` in Flutter,
 ## Global Functions and Constants
 
 | Name | Declaration | Description |
-| ---- | ----------- | ----------- |
+| --- | --- | --- |
 | `fillTextParams` | `String fillTextParams(String text, Map<String, Object?>? params, {String Function(Object? value)? valueToText})` | `text` rendered with `params` in the text language: each `${name}` replaced by its value (shown as `valueToText` answers, default `toString()`), every other marker carried out. A parameter without a value stays as written; an inserted value is never rendered again; braces without a prefix are text. The text has no key, so it cannot import relative to itself. |
 | `tomDeviceTimeZone` | `String tomDeviceTimeZone({String? Function() platformId, DateTime? now})` | The IANA id of the device's zone: the id the platform names (`platformId`; the browser's, none on a desktop or a phone) when its offsets agree with Dart's local time in every week of the year from `now` (default the framework's clock), else the first zone of the database that does, else `UTC`. The database must be set up. |
 | `tomSetReaderTimeZone` | `Future<void> tomSetReaderTimeZone([String? id])` | Sets up the time-zone database and sets the reader's zone (`TomResourceContext.setTimeZone`) to `id`, by default `tomDeviceTimeZone()`: what a client awaits beside its text install, before its first widget. |
