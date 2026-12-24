@@ -34,6 +34,7 @@ export 'src/tombase/observable/tom_observable_enum.dart';
 export 'src/tombase/observable/tom_observable_objects.dart';
 export 'src/tombase/reflection/reflection.dart';
 export 'src/tombase/reflection/reflection_info.dart';
+export 'src/tombase/resources/device_time_zone.dart';
 export 'src/tombase/resources/tom_resource_context.dart';
 export 'src/tombase/resources/tom_resource_hierarchy.dart';
 export 'src/tombase/resources/tom_resource_provider.dart';

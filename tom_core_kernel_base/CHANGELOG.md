@@ -1,3 +1,17 @@
+## 1.5.0
+
+### Added
+
+- **The reader's time zone from the device** (`resources/device_time_zone.dart`):
+  `tomDeviceTimeZone` answers the IANA id of the zone whose wall clock Dart's
+  local time reads: the id the system names (the browser's, `TZ`,
+  `/etc/localtime`) when its offsets agree with the local time now and half a
+  year later, else the first zone of the database that does, else `UTC`.
+  `tomSetReaderTimeZone` sets up the time-zone database and sets the reader's
+  zone (`TomResourceContext.setTimeZone`) to it, or to the id given: what a
+  composition root awaits beside its text install, so a time a text formats
+  reads in the device's zone.
+
 ## 1.4.0
 
 ### Added
