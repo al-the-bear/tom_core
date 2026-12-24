@@ -328,7 +328,7 @@ reaches, after a generator upgrade, and before a release;
 one.
 
 | Tool | What it does |
-| ---- | ------------ |
+| --- | --- |
 | [`tool/check_gates.py`](tool/check_gates.py) | Runs every gate below, and every gate's `--self-test`, and holds each to its recorded fault count |
 | [`tool/run_suites.py`](tool/run_suites.py) | Runs every package suite and the gate suite, with a per-suite verdict and one exit status |
 | [`tool/sweep_reflection_seeds.py`](tool/sweep_reflection_seeds.py) | Runs the shared `reflectiongenerator --check` in every package with a seed or a segment and reports each FRESH, STALE, FAILED or NOT MEASURED; `--status` names what changed since the last sweep |
@@ -385,7 +385,7 @@ one.
 | [`tool/check_suite_figures.py`](tool/check_suite_figures.py) | Holds the sample suite's figures, their embed sites and the `assets/README.md` inventory to one another and to the figure convention |
 | [`tool/check_barrel_exports.py`](tool/check_barrel_exports.py) | Finds a Dart file beside a barrel that no barrel reaches and no marker declares |
 | [`tool/check_kernel_bridge.py`](tool/check_kernel_bridge.py) | Audits the kernel bridge registrations against the types the bridge declares |
-| [`tool/check_demo_counts.py`](tool/check_demo_counts.py) | Pins the demo screen/tile counts printed in `tom_flutter_ui_test/README.md` to the source |
+| [`tool/check_demo_counts.py`](tool/check_demo_counts.py) | Requires every demo tile of `tom_flutter_ui_test/lib/main.dart` to be declared by a demo folder; the README's counts are its `docs.figures` markers |
 | [`tool/check_pubspec_boilerplate.py`](tool/check_pubspec_boilerplate.py) | Finds pubspecs still carrying a `flutter create` / `dart create` placeholder description or its tutorial commentary |
 | [`tool/check_doc_source_paths.py`](tool/check_doc_source_paths.py) | Checks that every `**Source:**` pointer in documentation names a path that exists |
 | [`tool/check_doc_links.py`](tool/check_doc_links.py) | Finds markdown links that open nothing, references that point at nothing, and links from a package's documentation into `_agent_guidelines/` |
@@ -1932,11 +1932,15 @@ explicitly rather than passed silently.
 python3 tool/check_demo_counts.py      # the whole repository
 ```
 
-Pins the demo counts in `tom_flutter_ui_test/README.md` to `lib/`. A demo can be
-counted two ways that are both correct — screens declared in `lib/`, tiles
-offered by `lib/main.dart` — and three separate filings had each restated an
-unchecked number. The counts live between `<!-- demo-counts:begin -->` markers
-so the check compares a table, not prose.
+Requires every tile `tom_flutter_ui_test/lib/main.dart` offers to name a screen
+class one of the three demo folders declares (`ORPHAN`), and the folders to exist
+(`MISSING`). The counts table in `tom_flutter_ui_test/README.md` checks itself:
+each cell and both totals carry a `<!-- figure: ... -->` marker that
+`buildkit :check` (rule `docs.figures`) recounts from `lib/` — screens declared in
+a folder, tiles offered by `lib/main.dart` attributed to the folder declaring
+their class. A demo can be counted two ways that are both correct, and three
+separate filings had each restated an unchecked number; a tile no folder declares
+is counted in no row, which is why that one fault stays here.
 
 ```bash
 python3 tool/check_pubspec_boilerplate.py                  # the whole repository
@@ -2391,9 +2395,11 @@ an inventory that misses a figure — and the "adding a figure" checklist in
 `tom_core_samples/assets/README.md` has four manual steps, the last of which,
 registering the figure, is the one that gets skipped.
 
-`ORPHAN`, `DANGLING` and `INVENTORY` are those three; the inventory is compared
-in both directions, and each row's "Embedded by" links must be exactly the
-documents that embed the figure. `SITE`, `ALT` and `SVG` hold the convention:
+`ORPHAN`, `DANGLING` and `INVENTORY` are those three. That the inventory has
+one row per figure and none extra is its own
+`<!-- index: files architecture/*.svg as stem -->` marker, judged by
+`buildkit :check` (rule `docs.index`); `INVENTORY` requires each row's
+"Embedded by" links to be exactly the documents that embed the figure. `SITE`, `ALT` and `SVG` hold the convention:
 the `<!-- Figure: … -->` comment above each embed and the
 `Text / mermaid equivalent` disclosure below it, alt text that is a sentence
 rather than a label, and a `viewBox` and opening description comment on every

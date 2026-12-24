@@ -23,8 +23,10 @@ server has them, `blobstores_default.yaml` and its text bundles (`resources_*.js
 Each figure has one subject and is embedded from the chapter that argues it; two
 are also embedded in the suite overview or an appendix.
 
+<!-- index: files architecture/*.svg as stem -->
+
 | Figure | Draws | Embedded by |
-| ------ | ----- | ----------- |
+| --- | --- | --- |
 | `advanced_01_layering` | four horizontal bands with every dependency arrow pointing down | [01](../README_advanced_01_architecture.md) |
 | `advanced_02_jwt_shared_key` | the auth server signs, the client carries, the app server verifies — one shared key | [01](../README_advanced_01_architecture.md) |
 | `advanced_03_grant_propagation` | an admin's grant edit reaching an end-user's per-field grades, and a share revealing a project to a second user | [01](../README_advanced_01_architecture.md) |
@@ -34,6 +36,8 @@ are also embedded in the suite overview or an appendix.
 | `advanced_07_request_lifecycle` | the two round-trips: login plus roles map, then bearer-authenticated reads with local grading | [01](../README_advanced_01_architecture.md), [A3](../README_advanced_A3_request_lifecycle.md) |
 | `advanced_08_domain_ownership` | the containment chain `Workspace → Project → TodoList → TodoItem` with `User` and `Share` as satellites | [03](../README_advanced_03_domain_reflection.md) |
 | `advanced_09_grade_data_path` | a grant row becoming the grade a single field renders at | [A1](../README_advanced_A1_authorization_state_machine.md) |
+
+<!-- /index -->
 
 ## Three representations of every figure
 
@@ -98,8 +102,9 @@ some a note explaining a layout decision where it is made.
 Name it `advanced_<nn>_<subject>.svg`, where `<nn>` orders it within the
 narrative, not by creation date.
 
-Every step is checked: `tom_ai/core/tool/check_suite_figures.py` fails when a
-figure is embedded nowhere, an embed names a missing file, this table disagrees
-with the tree or with who embeds what, an embed site lacks its comment or its
-disclosure, alt text is a label rather than a sentence, or an SVG lacks its
-`viewBox` or opening comment.
+Every step is checked. The table's `<!-- index: ... -->` marker makes
+`buildkit :check` (rule `docs.index`) fail when the table lacks a figure or lists
+one that is not there. `tom_ai/core/tool/check_suite_figures.py` fails when a
+figure is embedded nowhere, an embed names a missing file, a row disagrees with
+who embeds what, an embed site lacks its comment or its disclosure, alt text is a
+label rather than a sentence, or an SVG lacks its `viewBox` or opening comment.

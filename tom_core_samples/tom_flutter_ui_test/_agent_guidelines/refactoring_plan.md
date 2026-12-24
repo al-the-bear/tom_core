@@ -24,7 +24,7 @@ tab, and by `ComplexAuthDemo` in `lib/forms_demos/phase2_demos.dart`.
 ## App Structure
 
 | Folder / file | Role |
-| ------------- | ---- |
+| --- | --- |
 | `lib/acl_demos/` | Demos of the Advanced Container Layout engine (26 screens + 4 support files) |
 | `lib/widget_demos/` | Demos of the `tom_flutter_ui` widget catalogue (28 screens) |
 | `lib/forms_demos/` | Demos of the form widgets and bindings (5 screens across 2 files) |
@@ -39,8 +39,9 @@ The remaining `doc/*.md` notes (`widget_demo.md` and
 catalogue.
 
 Demo counts are deliberately stated as **screens and tiles separately** — see
-the counts table in `README.md`, which `tool/check_demo_counts.py` holds to the
-source. A bare demo count is ambiguous even when correct, because one screen can
+the counts table in `README.md`, whose `<!-- figure: ... -->` markers
+`buildkit :check` (rule `docs.figures`) recounts from the source. A bare demo
+count is ambiguous even when correct, because one screen can
 be listed on two tabs.
 
 ---
@@ -111,7 +112,7 @@ both commands, `dart analyze` exit 0, `flutter analyze` exit 1.
 ## Guidelines References
 
 | Guideline | Location |
-| --------- | -------- |
+| --- | --- |
 | Clean Code | [`dart/clean_code_principles.md`](../../../../../_agent_guidelines/dart/clean_code_principles.md) |
 | Coding Guidelines | [`dart/coding_guidelines.md`](../../../../../_agent_guidelines/dart/coding_guidelines.md) |
 | Documentation | [`documentation_guidelines.md`](../../../../../../../../../_agent_guidelines/documentation_guidelines.md) |

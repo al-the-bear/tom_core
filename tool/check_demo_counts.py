@@ -1,42 +1,36 @@
 #!/usr/bin/env python3
-"""Check that a document's demo counts match the demo app's source.
+"""Check that every demo tile the demo app offers is declared by a demo folder.
 
 Run from anywhere::
 
     python3 tool/check_demo_counts.py
 
-Exits non-zero when a registered document and `tom_flutter_ui_test/lib`
-disagree about how many demos there are, so it can gate a build.
+Exits non-zero when ``tom_flutter_ui_test/lib/main.dart`` offers a tile whose
+screen class no demo folder declares (``ORPHAN``), or a demo folder is missing
+(``MISSING``), so it can gate a build.
 
-**Why this exists.** Three separate defects were filed against this one number.
-A completion document claimed 55 demo screens and a gate over all 55 while its
-own source-layout table said otherwise; a README said "27 widget showcases" two
-lines above a table saying `demo_01...demo_28`; and the 1.0.0 changelog entry
-claimed 27 ACL demos when the tab had listed 26 since before that entry was
-written. Each was repaired by hand, and each repair restated a number that
-nothing checks -- so the fourth was only a matter of time.
+**Where the counts are checked.** The counts table of
+``tom_core_samples/tom_flutter_ui_test/README.md`` carries a
+``<!-- figure: ... -->`` marker in every cell and in both totals, and
+``buildkit :check`` (rule ``docs.figures``) recounts them from ``lib/``: screens
+per folder as the distinct ``Demo`` classes it declares, tiles per folder as the
+``screen:`` arguments of ``main.dart`` among them. A tile that no folder declares
+is counted in no row, so the marker cannot see it; that is this script's part.
 
-**The trap in every one of them is the same**, and it is not carelessness: a
-demo can be *counted* two ways that are both correct. `demo_21_resource_
-resolution.dart` is one screen listed on two tabs, so the app declares 59 screens
-and offers 60 tiles. `lib/widget_demos/` holds 28 screens but its tab lists 27,
-because `demo_28_authorization.dart` is surfaced from Authorization/Resources.
-A bare count is therefore ambiguous *even when it is right*, and a reader who
-recomputes it from a different starting point concludes the document is wrong.
-So this gate checks both numbers side by side and forces a document to say which
-it means.
+**Why the counts are checked at all.** Three separate defects were filed against
+this one number, each repaired by restating a number nothing checked. A demo can
+be *counted* two ways that are both correct: ``demo_21_resource_resolution.dart``
+is one screen listed on two tabs, so the app declares 59 screens and offers 60
+tiles, and ``lib/widget_demos/`` holds 28 screens while its tab lists 27. So the
+table states both numbers side by side.
 
 **What a screen is.** A top-level class whose name ends in ``Demo``, declared
-under one of the three demo folders. That is the app's own convention and it is
-exact: the four support files in `lib/acl_demos/` (the barrel, `demo_helpers`,
-`expanding_box`, `resizable_box`) declare no such class, and `lib/forms_demos/`
-packs five of them into two files -- which is why counting *files* gets the
-forms row wrong and counting classes does not.
+under one of the three demo folders: the app's own convention. ``lib/forms_demos/``
+packs five of them into two files, which is why counting files gets that row
+wrong and counting classes does not.
 
-**What a tile is.** A ``screen:`` argument in a ``DemoTile`` in `lib/main.dart`,
-attributed to the folder its class is declared in. Counting tiles rather than
-trusting the tab structure means a demo that moves between tabs, or is listed
-twice, changes the number here and fails the document that did not follow.
+**What a tile is.** A ``screen:`` argument in a ``DemoTile`` in ``lib/main.dart``,
+attributed to the folder its class is declared in.
 """
 
 from __future__ import annotations
@@ -51,21 +45,12 @@ from gate_report import report_faults
 REPO_ROOT = Path(__file__).resolve().parent.parent
 APP = REPO_ROOT / "tom_core_samples" / "tom_flutter_ui_test"
 
-# Document label -> the lib/ folder it counts. The label is what has to appear
-# in the document's table, so it reads as prose rather than as a path.
+# Group label (the README table's row) -> the lib/ folder it counts.
 GROUPS: dict[str, str] = {
     "ACL Demos": "acl_demos",
     "Widget Demos": "widget_demos",
     "Forms/Actions": "forms_demos",
 }
-
-# Documents carrying a counts table, relative to REPO_ROOT.
-DOCUMENTS: list[str] = [
-    "tom_core_samples/tom_flutter_ui_test/README.md",
-]
-
-BEGIN = "<!-- demo-counts:begin -->"
-END = "<!-- demo-counts:end -->"
 
 SCREEN_CLASS = re.compile(r"^class ([A-Za-z0-9_]*Demo)\b", re.MULTILINE)
 TILE_SCREEN = re.compile(r"screen:\s*([A-Za-z0-9_]+)\s*\(")
@@ -115,65 +100,8 @@ def source_counts() -> tuple[dict[str, Counts], list[str]]:
     return {label: Counts(screens[label], tiles[label]) for label in GROUPS}, faults
 
 
-def documented(doc: Path) -> tuple[dict[str, Counts], str | None]:
-    """Rows of the document's counts table: `| Group | Screens | Tiles |`."""
-    text = doc.read_text(encoding="utf-8")
-    if BEGIN not in text or END not in text:
-        return {}, f"no {BEGIN} / {END} block"
-    block = text.split(BEGIN, 1)[1].split(END, 1)[0]
-
-    claimed: dict[str, Counts] = {}
-    for line in block.splitlines():
-        if not line.lstrip().startswith("|"):
-            continue
-        cells = [cell.strip() for cell in line.split("|")]
-        if len(cells) < 5:
-            continue
-        label = cells[1].strip("*` ")
-        if label not in GROUPS:
-            continue
-        try:
-            claimed[label] = Counts(int(cells[2]), int(cells[3]))
-        except ValueError:
-            return {}, f"row {label!r} does not carry two integers"
-    return claimed, None
-
-
 def main() -> int:
     actual, faults = source_counts()
-
-    for doc_rel in sorted(DOCUMENTS):
-        doc = REPO_ROOT / doc_rel
-        if not doc.exists():
-            print(f"{doc_rel}: MISSING document")
-            faults.append(doc_rel)
-            continue
-
-        claimed, error = documented(doc)
-        if error:
-            print(f"{doc_rel}: {error}")
-            faults.append(doc_rel)
-            continue
-
-        for label in GROUPS:
-            if label not in claimed:
-                print(f"{doc_rel}: UNLISTED   {label} has no row")
-                faults.append(label)
-                continue
-            if claimed[label].screens != actual[label].screens:
-                print(
-                    f"{doc_rel}: MISMATCH   {label} claims "
-                    f"{claimed[label].screens} screens; lib declares "
-                    f"{actual[label].screens}"
-                )
-                faults.append(label)
-            if claimed[label].tiles != actual[label].tiles:
-                print(
-                    f"{doc_rel}: MISMATCH   {label} claims "
-                    f"{claimed[label].tiles} tiles; main.dart offers "
-                    f"{actual[label].tiles}"
-                )
-                faults.append(label)
 
     total = Counts(
         sum(c.screens for c in actual.values()), sum(c.tiles for c in actual.values())
@@ -181,7 +109,6 @@ def main() -> int:
     print()
     print(f"demo screens declared : {total.screens}")
     print(f"demo tiles offered    : {total.tiles}")
-    print(f"documents audited     : {len(DOCUMENTS)}")
     print(f"faults                : {len(faults)}")
     return report_faults(len(faults))
 

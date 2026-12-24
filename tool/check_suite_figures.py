@@ -23,9 +23,11 @@ facts about files, so they are checked as facts:
 ``DANGLING``
     An embed whose ``assets/architecture/...`` path resolves to no file.
 ``INVENTORY``
-    The figure table in ``assets/README.md`` disagrees with the tree: a figure
-    with no row, a row for a figure that does not exist, or a row whose
-    "Embedded by" links are not exactly the documents that embed it.
+    A row of the figure table in ``assets/README.md`` whose "Embedded by" links
+    are not exactly the documents that embed its figure. Whether the table has
+    a row for every figure and none for a figure that does not exist is the
+    table's own ``<!-- index: files architecture/*.svg as stem -->`` marker,
+    judged by ``buildkit :check`` (rule ``docs.index``).
 ``SITE``
     An embed site missing one of its three parts: the ``<!-- Figure: ... -->``
     comment directly above the image, and the
@@ -154,10 +156,8 @@ def inventory_faults(embedded_by: dict[Path, set[Path]]) -> list[str]:
             if m.group(1).startswith("advanced_")}
     faults = []
     stems = {svg.stem: svg.resolve() for svg in figures()}
-    for stem in sorted(set(stems) - set(rows)):
-        faults.append(f"INVENTORY {stem} has no row in {rel(INVENTORY)}")
-    for stem in sorted(set(rows) - set(stems)):
-        faults.append(f"INVENTORY {rel(INVENTORY)} lists {stem}, which is not in assets/architecture/")
+    # The rows themselves (one per figure, none extra) are the docs.index
+    # marker's; this compares the links of the rows that name a figure.
     for stem in sorted(set(rows) & set(stems)):
         listed = {(INVENTORY.parent / t).resolve()
                   for t in LINK_TARGET.findall(rows[stem])}
@@ -186,7 +186,7 @@ def self_test() -> int:
     plants = [
         ("DANGLING", lambda: edit(chapter, "advanced_06_token_refresh.svg", "advanced_06_token_refreshed.svg")),
         ("ORPHAN", lambda: orphan.write_text('<svg viewBox="0 0 1 1">\n  <!-- x -->\n</svg>\n', encoding="utf8")),
-        ("INVENTORY", lambda: edit(INVENTORY, "| `advanced_08_domain_ownership` |", "| `advanced_08_domain_owner` |")),
+        ("INVENTORY", lambda: edit(INVENTORY, "[03](../README_advanced_03_domain_reflection.md) |", "[01](../README_advanced_01_architecture.md) |")),
         ("SITE", lambda: edit(chapter, DISCLOSURE, "<details><summary>Mermaid</summary>")),
         ("ALT", lambda: edit(chapter, "![Token refresh:", "![Token refresh.](assets/architecture/advanced_06_token_refresh.svg) ![Token refresh:")),
         ("SVG", lambda: edit(figure, 'viewBox="', 'data-box="')),

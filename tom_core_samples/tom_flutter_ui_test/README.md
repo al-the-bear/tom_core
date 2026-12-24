@@ -30,22 +30,20 @@ by name, for exactly this reason.
 
 Because a demo can be counted two ways that are both correct, the counts are
 given as a pair — screens declared in `lib/`, tiles offered by `lib/main.dart` —
-and checked against the source by `tool/check_demo_counts.py`. A tile is
+and every cell carries a `<!-- figure: ... -->` marker that `buildkit :check`
+(rule `docs.figures`) recounts from the source; `tool/check_demo_counts.py`
+requires every tile to belong to a demo folder. A tile is
 attributed to the folder that declares its screen class, so the two
 Authorization/Resources tiles appear in the Widget Demos row rather than in a
 row of their own:
 
-<!-- demo-counts:begin -->
-
 | Group | Screens | Tiles | Declared in |
 | --- | --- | --- | --- |
-| ACL Demos | 26 | 26 | `lib/acl_demos/` |
-| Widget Demos | 28 | 29 | `lib/widget_demos/` |
-| Forms/Actions | 5 | 5 | `lib/forms_demos/` |
+| ACL Demos | <!-- figure name=acl: distinct /^class ([A-Za-z0-9_]*Demo)\b/ in lib/acl_demos/**.dart -->26 | <!-- figure name=aclTiles: captures /screen:\s*([A-Za-z0-9_]+)\s*\(/ in lib/main.dart among distinct /^class ([A-Za-z0-9_]*Demo)\b/ in lib/acl_demos/**.dart -->26 | `lib/acl_demos/` |
+| Widget Demos | <!-- figure name=widget: distinct /^class ([A-Za-z0-9_]*Demo)\b/ in lib/widget_demos/**.dart -->28 | <!-- figure name=widgetTiles: captures /screen:\s*([A-Za-z0-9_]+)\s*\(/ in lib/main.dart among distinct /^class ([A-Za-z0-9_]*Demo)\b/ in lib/widget_demos/**.dart -->29 | `lib/widget_demos/` |
+| Forms/Actions | <!-- figure name=forms: distinct /^class ([A-Za-z0-9_]*Demo)\b/ in lib/forms_demos/**.dart -->5 | <!-- figure name=formsTiles: captures /screen:\s*([A-Za-z0-9_]+)\s*\(/ in lib/main.dart among distinct /^class ([A-Za-z0-9_]*Demo)\b/ in lib/forms_demos/**.dart -->5 | `lib/forms_demos/` |
 
-<!-- demo-counts:end -->
-
-That is **59 demo screens and 60 demo tiles**. A screen is a top-level class
+That is **<!-- figure: sum acl widget forms -->59 demo screens and <!-- figure: sum aclTiles widgetTiles formsTiles -->60 demo tiles**. A screen is a top-level class
 whose name ends in `Demo`; counting files instead gets the Forms/Actions row
 wrong, because `lib/forms_demos/` packs its five demos into two files.
 
