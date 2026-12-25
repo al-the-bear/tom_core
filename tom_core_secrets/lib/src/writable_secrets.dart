@@ -20,6 +20,7 @@ class TomSecretListing {
   const TomSecretListing({
     required this.path,
     this.labels = const {},
+    this.annotations = const {},
     this.version,
     this.updated,
   });
@@ -29,6 +30,12 @@ class TomSecretListing {
 
   /// Its labels (tags).
   final Map<String, String> labels;
+
+  /// Its annotations, where the store keeps them beside the labels (a
+  /// Kubernetes Secret); empty for a store that has none. Unlike a label, an
+  /// annotation holds any text (a reference, a version), so a reader sees it
+  /// without reading the secret again.
+  final Map<String, String> annotations;
 
   /// Its current version, when the listing says.
   final String? version;

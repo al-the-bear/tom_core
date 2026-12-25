@@ -280,8 +280,9 @@ Failures: `secrets.write.denied`, `.invalid`, `.unsupported`, `.not_found`,
 
 ### TomSecretListing
 
-`const TomSecretListing({required String path, Map<String, String> labels = const {}, String? version, DateTime? updated})`
-— a secret as a listing answers it; `writer` is its `tom-writer` label.
+`const TomSecretListing({required String path, Map<String, String> labels = const {}, Map<String, String> annotations = const {}, String? version, DateTime? updated})`
+— a secret as a listing answers it; `annotations` where the store keeps them
+(a Kubernetes Secret), else empty; `writer` is its `tom-writer` label.
 
 ### TomSecretSubscription
 
