@@ -15,13 +15,9 @@ import 'tom_selectable_source.dart';
 /// once.
 abstract class _BundleLabelledEnumSource<E extends Enum, V>
     extends TomSelectableSource<V> {
-  _BundleLabelledEnumSource(
-    List<E> values, {
-    TomScope? scope,
-    bool Function(E value)? isEnabled,
-  }) : values = List<E>.unmodifiable(values),
-       scope = scope ?? TomScope.current,
-       _isEnabled = isEnabled;
+  _BundleLabelledEnumSource(List<E> values, {TomScope? scope, this._isEnabled})
+    : values = List<E>.unmodifiable(values),
+      scope = scope ?? TomScope.current;
 
   /// The offered enum values, in declaration order. Unmodifiable.
   final List<E> values;

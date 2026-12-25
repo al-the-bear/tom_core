@@ -18,7 +18,7 @@ import 'package:advanced_app_client/forms/login_form.dart';
 import 'package:advanced_app_client/forms/todo_item_form.dart';
 import 'package:advanced_app_client/reflection_seed.dart'
     show initializeReflection;
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tom_core_kernel/tom_core_kernel.dart';
 import 'package:tom_flutter_ui/tom_flutter_ui.dart';
@@ -54,33 +54,30 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  testWidgets(
-    'TC-10-01: LoginForm labels/hints resolve from the login.* bundle, not '
-    'overrides',
-    (tester) async {
-      installBundle(const {
-        'login.username.label': 'Username [srv]',
-        'login.username.hint': 'alice, bob or carol [srv]',
-        'login.password.label': 'Password [srv]',
-      });
-      // Built unscoped: formId 'login' *is* the base path, so fields self-address
-      // as login.username / login.password — the keys the bundle serves.
-      final form = LoginForm();
-      expect(form.basePath, 'login');
-      expect(form.username.basePath, 'login.username');
-      expect(form.password.basePath, 'login.password');
+  testWidgets('TC-10-01: LoginForm labels/hints resolve from the login.* bundle, not '
+      'overrides', (tester) async {
+    installBundle(const {
+      'login.username.label': 'Username [srv]',
+      'login.username.hint': 'alice, bob or carol [srv]',
+      'login.password.label': 'Password [srv]',
+    });
+    // Built unscoped: formId 'login' *is* the base path, so fields self-address
+    // as login.username / login.password — the keys the bundle serves.
+    final form = LoginForm();
+    expect(form.basePath, 'login');
+    expect(form.username.basePath, 'login.username');
+    expect(form.password.basePath, 'login.password');
 
-      await pumpFields(tester, [form.username, form.password]);
+    await pumpFields(tester, [form.username, form.password]);
 
-      expect(find.textContaining('Username [srv]'), findsWidgets);
-      expect(find.textContaining('alice, bob or carol [srv]'), findsWidgets);
-      expect(find.textContaining('Password [srv]'), findsWidgets);
-      // A leftover override would have rendered the bare strings it carried.
-      expect(find.text('Username'), findsNothing);
-      expect(find.text('Password'), findsNothing);
-      form.dispose();
-    },
-  );
+    expect(find.textContaining('Username [srv]'), findsWidgets);
+    expect(find.textContaining('alice, bob or carol [srv]'), findsWidgets);
+    expect(find.textContaining('Password [srv]'), findsWidgets);
+    // A leftover override would have rendered the bare strings it carried.
+    expect(find.text('Username'), findsNothing);
+    expect(find.text('Password'), findsNothing);
+    form.dispose();
+  });
 
   testWidgets(
     'TC-10-02: TodoItemForm labels resolve from the todo.item.* bundle',

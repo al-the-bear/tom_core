@@ -16,7 +16,7 @@ configuration uses it — sources, precedence, boot order — is
 | `TomSecretsProvider` | abstract class | A secret store, registered under the name references use |
 | `TomMapSecretsProvider` | class | A provider answering from a map — tests and local development; writable |
 | `TomWritableSecretsProvider` | abstract class | A store that can also be written: `putSecret`, `deleteSecret`, `listSecrets`, every write labelled with its `writer` |
-| `TomSecretWritten` · `TomSecretListing` | class | What a write did (path, version); a secret as a listing answers it (path, labels, version, updated, writer) |
+| `TomSecretWritten` · `TomSecretListing` | class | What a write did (path, version); a secret as a listing answers it (path, labels, annotations, version, updated, writer) |
 | `tomWriterLabels` · `tomLabelsMatch` | function | A write's labels with the writer's set; whether labels hold every wanted entry |
 | `TomSecretReference` | class | A parsed `secret:<provider>:<path>[#<field>]` reference |
 | `TomSecretPayload` | class | What a provider read: the whole secret at a path, or one field's value |

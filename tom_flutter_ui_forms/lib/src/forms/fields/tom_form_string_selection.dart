@@ -2,7 +2,7 @@ library;
 
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:tom_core_kernel_base/tom_core_kernel_base.dart';
 
 import '../decoration/tom_generic_field_decoration_mixin.dart';

@@ -41,7 +41,7 @@ This document specifies 20 comprehensive demo views that showcase all 292 wrappe
 
 ### File Structure
 
-```
+```text
 tom_flutter_ui/
 ├── example/
 │   ├── lib/
@@ -66,7 +66,7 @@ Each demo file follows a consistent structure:
 /// Widgets covered: <List of Tom widget classes>
 /// Lines: ~2000
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:tom_flutter_ui/tom_flutter_ui.dart';
 
 class DemoXXPage extends StatefulWidget {
@@ -161,7 +161,7 @@ class DemoCard extends StatelessWidget {
 ## Demo Views Overview
 
 | # | Demo Name | Widget Family | Widgets Covered | Key Features | Done | Implemented on |
-|---|-----------|--------------|-----------------|--------------|:----:|----------------|
+| --- | --- | --- | --- | --- | :---: | --- |
 | 1 | Button Showcase | Button | 12 | All button variants, states, sizes, icons | ✅ | 2026-03-24 |
 | 2 | Text Input Gallery | Input | 7 | Text fields, search, autocomplete, Cupertino | ✅ | 2026-03-24 |
 | 3 | Selection Controls | Select | 6 | Dropdowns, menus, pickers, segments | ✅ | 2026-03-24 |
@@ -199,7 +199,7 @@ A comprehensive showcase of all button types with interactive states, customizat
 
 #### 1.1 Primary Buttons (~400 lines)
 
-```
+```text
 ┌─────────────────────────────────────────────────────────────┐
 │  PRIMARY BUTTONS                                            │
 │  The main action buttons in Material Design 3               │
@@ -235,6 +235,7 @@ A comprehensive showcase of all button types with interactive states, customizat
 ```
 
 **Widgets demonstrated:**
+
 - `TomElevatedButton` — default, disabled, loading states
 - `TomFilledButton` — filled and tonal variants
 - Size variations (small, medium, large)
@@ -242,7 +243,7 @@ A comprehensive showcase of all button types with interactive states, customizat
 
 #### 1.2 Secondary Buttons (~300 lines)
 
-```
+```text
 ┌─────────────────────────────────────────────────────────────┐
 │  SECONDARY BUTTONS                                          │
 │  Lower emphasis actions and alternatives                    │
@@ -268,12 +269,13 @@ A comprehensive showcase of all button types with interactive states, customizat
 ```
 
 **Widgets demonstrated:**
+
 - `TomTextButton` — text-only, with icon, link styles
 - `TomOutlinedButton` — outlined variants, custom borders
 
 #### 1.3 Icon & FAB Buttons (~400 lines)
 
-```
+```text
 ┌─────────────────────────────────────────────────────────────┐
 │  ICON BUTTONS & FLOATING ACTION BUTTONS                     │
 │  Compact and prominent action buttons                       │
@@ -309,12 +311,13 @@ A comprehensive showcase of all button types with interactive states, customizat
 ```
 
 **Widgets demonstrated:**
+
 - `TomIconButton` — all variants (standard, filled, outlined, tonal)
 - `TomFloatingActionButton` — regular, small, large, extended
 
 #### 1.4 Menu & Segment Buttons (~400 lines)
 
-```
+```text
 ┌─────────────────────────────────────────────────────────────┐
 │  MENU & SEGMENTED BUTTONS                                   │
 │  Grouped selections and menu interactions                   │
@@ -357,6 +360,7 @@ A comprehensive showcase of all button types with interactive states, customizat
 ```
 
 **Widgets demonstrated:**
+
 - `TomSegmentedButton` — single/multi select, icons
 - `TomMenuItemButton` — menu items with icons
 - `TomSubmenuButton` — nested submenus
@@ -364,7 +368,7 @@ A comprehensive showcase of all button types with interactive states, customizat
 
 #### 1.5 Specialized Buttons (~300 lines)
 
-```
+```text
 ┌─────────────────────────────────────────────────────────────┐
 │  SPECIALIZED BUTTONS                                        │
 │  Context-specific button widgets                            │
@@ -397,6 +401,7 @@ A comprehensive showcase of all button types with interactive states, customizat
 ```
 
 **Widgets demonstrated:**
+
 - `TomBackButton`, `TomCloseButton` — navigation controls
 - `TomExpandIcon` — animated expand/collapse
 - `TomCupertinoButton` — iOS-style buttons
@@ -405,6 +410,7 @@ A comprehensive showcase of all button types with interactive states, customizat
 #### 1.6 Button States & Interactions (~200 lines)
 
 Interactive demo showing:
+
 - Hover states
 - Press/tap feedback
 - Focus indicators
@@ -423,7 +429,7 @@ Interactive demo showing:
 
 #### 2.1 Standard Text Fields (~500 lines)
 
-```
+```text
 ┌─────────────────────────────────────────────────────────────┐
 │  STANDARD TEXT FIELDS                                       │
 │  Core text input components for forms and data entry        │
@@ -470,13 +476,14 @@ Interactive demo showing:
 ```
 
 **Widgets demonstrated:**
+
 - `TomTextField` — all decoration variants
 - `TomTextFormField` — form validation integration
 - Input decorations, prefix/suffix icons and widgets
 
 #### 2.2 Special Input Types (~400 lines)
 
-```
+```text
 ┌─────────────────────────────────────────────────────────────┐
 │  SPECIAL INPUT TYPES                                        │
 │  Numeric, password, and constrained inputs                  │
@@ -510,6 +517,7 @@ Interactive demo showing:
 ```
 
 **Features demonstrated:**
+
 - Password visibility toggle
 - Password strength indicator
 - Input formatters (phone, credit card)
@@ -517,7 +525,7 @@ Interactive demo showing:
 
 #### 2.3 Search & Autocomplete (~400 lines)
 
-```
+```text
 ┌─────────────────────────────────────────────────────────────┐
 │  SEARCH & AUTOCOMPLETE                                      │
 │  Smart input with suggestions and search functionality      │
@@ -569,13 +577,14 @@ Interactive demo showing:
 ```
 
 **Widgets demonstrated:**
+
 - `TomSearchBar` — M3 search bar with trailing actions
 - `TomSearchAnchor` — expandable search view
 - `TomAutocomplete` — type-ahead suggestions
 
 #### 2.4 Cupertino Text Inputs (~350 lines)
 
-```
+```text
 ┌─────────────────────────────────────────────────────────────┐
 │  CUPERTINO TEXT INPUTS                                      │
 │  iOS-style input components                                 │
@@ -616,13 +625,14 @@ Interactive demo showing:
 ```
 
 **Widgets demonstrated:**
+
 - `TomCupertinoTextField` — iOS text fields
 - `TomCupertinoSearchTextField` — iOS search bar
 - `TomCupertinoTextFormFieldRow` — iOS form row style
 
 #### 2.5 Date & Time Pickers (~350 lines)
 
-```
+```text
 ┌─────────────────────────────────────────────────────────────┐
 │  DATE & TIME PICKERS                                        │
 │  Date and time input components                             │
@@ -682,6 +692,7 @@ Interactive demo showing:
 ```
 
 **Widgets demonstrated:**
+
 - `TomCalendarDatePicker` — inline calendar
 - `TomInputDatePickerFormField` — text date entry
 - `TomYearPicker` — year grid selection
@@ -700,7 +711,7 @@ Interactive demo showing:
 
 #### 3.1 Dropdown Menus (~500 lines)
 
-```
+```text
 ┌─────────────────────────────────────────────────────────────┐
 │  DROPDOWN MENUS                                             │
 │  Selection from a list of options                           │
@@ -768,6 +779,7 @@ Interactive demo showing:
 ```
 
 **Widgets demonstrated:**
+
 - `TomDropdownButton` — classic dropdown
 - `TomDropdownButtonFormField` — form integration
 - `TomDropdownMenu` — M3 dropdown with text field
@@ -776,7 +788,7 @@ Interactive demo showing:
 
 #### 3.2 Popup Menus (~400 lines)
 
-```
+```text
 ┌─────────────────────────────────────────────────────────────┐
 │  POPUP MENUS                                                │
 │  Context menus and action menus                             │
@@ -827,6 +839,7 @@ Interactive demo showing:
 ```
 
 **Widgets demonstrated:**
+
 - `TomPopupMenuButton` — popup trigger
 - `TomPopupMenuItem` — menu items
 - `TomCheckedPopupMenuItem` — checkable items
@@ -834,7 +847,7 @@ Interactive demo showing:
 
 #### 3.3 Menu Anchors (~300 lines)
 
-```
+```text
 ┌─────────────────────────────────────────────────────────────┐
 │  MENU ANCHORS                                               │
 │  Flexible menu positioning                                  │
@@ -864,13 +877,14 @@ Interactive demo showing:
 ```
 
 **Widgets demonstrated:**
+
 - `TomMenuAnchor` — menu positioning
 - `TomCheckboxMenuButton` — checkbox in menu
 - `TomRadioMenuButton` — radio in menu
 
 #### 3.4 Segmented Controls (~400 lines)
 
-```
+```text
 ┌─────────────────────────────────────────────────────────────┐
 │  SEGMENTED CONTROLS                                         │
 │  Grouped selection options                                  │
@@ -912,6 +926,7 @@ Interactive demo showing:
 ```
 
 **Widgets demonstrated:**
+
 - `TomCupertinoSlidingSegmentedControl` — iOS sliding segments
 - `TomCupertinoSegmentedControl` — classic iOS segments
 - `TomCupertinoPicker` — iOS wheel picker
@@ -928,7 +943,7 @@ Interactive demo showing:
 
 #### 4.1 Switch Controls (~400 lines)
 
-```
+```text
 ┌─────────────────────────────────────────────────────────────┐
 │  SWITCH CONTROLS                                            │
 │  Binary on/off toggles                                      │
@@ -976,13 +991,14 @@ Interactive demo showing:
 ```
 
 **Widgets demonstrated:**
+
 - `TomSwitch` — Material switch variants
 - `TomSwitchListTile` — switch in list context
 - `TomCupertinoSwitch` — iOS switch
 
 #### 4.2 Checkbox Controls (~400 lines)
 
-```
+```text
 ┌─────────────────────────────────────────────────────────────┐
 │  CHECKBOX CONTROLS                                          │
 │  Multi-select and boolean options                           │
@@ -1030,13 +1046,14 @@ Interactive demo showing:
 ```
 
 **Widgets demonstrated:**
+
 - `TomCheckbox` — standard checkbox
 - `TomCheckboxListTile` — checkbox list tile
 - `TomCupertinoCheckbox` — iOS checkbox
 
 #### 4.3 Radio Controls (~400 lines)
 
-```
+```text
 ┌─────────────────────────────────────────────────────────────┐
 │  RADIO CONTROLS                                             │
 │  Single selection from multiple options                     │
@@ -1081,13 +1098,14 @@ Interactive demo showing:
 ```
 
 **Widgets demonstrated:**
+
 - `TomRadio` — standard radio button
 - `TomRadioListTile` — radio list tile
 - `TomCupertinoRadio` — iOS radio
 
 #### 4.4 Toggle Button Groups (~400 lines)
 
-```
+```text
 ┌─────────────────────────────────────────────────────────────┐
 │  TOGGLE BUTTON GROUPS                                       │
 │  Grouped toggle selections                                  │
@@ -1128,6 +1146,7 @@ Interactive demo showing:
 ```
 
 **Widgets demonstrated:**
+
 - `TomToggleButtons` — grouped toggle selection
 - Single and multi-select modes
 - Vertical and horizontal layouts
@@ -1145,7 +1164,7 @@ Interactive demo showing:
 
 #### 5.1 Basic Sliders (~500 lines)
 
-```
+```text
 ┌─────────────────────────────────────────────────────────────┐
 │  BASIC SLIDERS                                              │
 │  Single-value continuous selection                          │
@@ -1181,6 +1200,7 @@ Interactive demo showing:
 ```
 
 **Widgets demonstrated:**
+
 - `TomSlider` — all variants
 - Continuous vs. discrete (divisions)
 - Value labels
@@ -1188,7 +1208,7 @@ Interactive demo showing:
 
 #### 5.2 Range Sliders (~500 lines)
 
-```
+```text
 ┌─────────────────────────────────────────────────────────────┐
 │  RANGE SLIDERS                                              │
 │  Dual-value range selection                                 │
@@ -1223,13 +1243,14 @@ Interactive demo showing:
 ```
 
 **Widgets demonstrated:**
+
 - `TomRangeSlider` — dual-thumb range selection
 - Price, age, time range examples
 - Value labels and overlays
 
 #### 5.3 Cupertino Sliders (~400 lines)
 
-```
+```text
 ┌─────────────────────────────────────────────────────────────┐
 │  CUPERTINO SLIDERS                                          │
 │  iOS-style slider controls                                  │
@@ -1256,13 +1277,14 @@ Interactive demo showing:
 ```
 
 **Widgets demonstrated:**
+
 - `TomCupertinoSlider` — iOS slider
 - With min/max icons
 - Custom active/inactive colors
 
 #### 5.4 Slider Applications (~400 lines)
 
-```
+```text
 ┌─────────────────────────────────────────────────────────────┐
 │  SLIDER APPLICATIONS                                        │
 │  Real-world slider use cases                                │
@@ -1297,6 +1319,7 @@ Interactive demo showing:
 ```
 
 **Applications demonstrated:**
+
 - Audio player progress/volume
 - RGB color picker
 - Image adjustments
@@ -1314,7 +1337,7 @@ Interactive demo showing:
 
 #### 6.1 Cards (~500 lines)
 
-```
+```text
 ┌─────────────────────────────────────────────────────────────┐
 │  MATERIAL CARDS                                             │
 │  Content containers with elevation                          │
@@ -1360,6 +1383,7 @@ Interactive demo showing:
 ```
 
 **Widgets demonstrated:**
+
 - `TomCard` — elevated, outlined, filled variants
 - Product card composition
 - Action cards with buttons
@@ -1367,7 +1391,7 @@ Interactive demo showing:
 
 #### 6.2 Expansion Tiles (~500 lines)
 
-```
+```text
 ┌─────────────────────────────────────────────────────────────┐
 │  EXPANSION TILES                                            │
 │  Expandable content sections                                │
@@ -1414,6 +1438,7 @@ Interactive demo showing:
 ```
 
 **Widgets demonstrated:**
+
 - `TomExpansionTile` — expandable sections
 - `TomCupertinoExpansionTile` — iOS variant
 - Nested expansion tiles
@@ -1421,7 +1446,7 @@ Interactive demo showing:
 
 #### 6.3 Expansion Panel Lists (~500 lines)
 
-```
+```text
 ┌─────────────────────────────────────────────────────────────┐
 │  EXPANSION PANEL LISTS                                      │
 │  Accordion-style panel groups                               │
@@ -1458,13 +1483,14 @@ Interactive demo showing:
 ```
 
 **Widgets demonstrated:**
+
 - `TomExpansionPanelList` — grouped panels
 - Accordion behavior
 - Custom expand/collapse callbacks
 
 #### 6.4 Material & Ink (~300 lines)
 
-```
+```text
 ┌─────────────────────────────────────────────────────────────┐
 │  MATERIAL & INK                                             │
 │  Material Design surface widgets                            │
@@ -1502,6 +1528,7 @@ Interactive demo showing:
 ```
 
 **Widgets demonstrated:**
+
 - `TomMaterial` — surface properties
 - `TomInk` — ink decorations
 - Elevation and shadow effects
@@ -1518,7 +1545,7 @@ Interactive demo showing:
 
 #### 7.1 Flex Layouts (~500 lines)
 
-```
+```text
 ┌─────────────────────────────────────────────────────────────┐
 │  FLEX LAYOUTS                                               │
 │  Column, Row, and flex children                             │
@@ -1569,6 +1596,7 @@ Interactive demo showing:
 ```
 
 **Widgets demonstrated:**
+
 - `TomColumn`, `TomRow` — flex layouts
 - `TomExpanded`, `TomFlexible` — flex children
 - `TomSpacer` — flexible spacer
@@ -1577,7 +1605,7 @@ Interactive demo showing:
 
 #### 7.2 Stack & Positioned (~400 lines)
 
-```
+```text
 ┌─────────────────────────────────────────────────────────────┐
 │  STACK LAYOUTS                                              │
 │  Layered positioning                                        │
@@ -1624,13 +1652,14 @@ Interactive demo showing:
 ```
 
 **Widgets demonstrated:**
+
 - `TomStack` — layered children
 - `TomPositioned`, `TomPositionedDirectional` — absolute positioning
 - `TomIndexedStack` — single visible child
 
 #### 7.3 Size & Constraint Widgets (~500 lines)
 
-```
+```text
 ┌─────────────────────────────────────────────────────────────┐
 │  SIZE & CONSTRAINT WIDGETS                                  │
 │  Controlling widget dimensions                              │
@@ -1676,6 +1705,7 @@ Interactive demo showing:
 ```
 
 **Widgets demonstrated:**
+
 - `TomSizedBox`, `TomConstrainedBox` — explicit sizing
 - `TomFractionallySizedBox` — percentage sizing
 - `TomAspectRatio` — maintain aspect ratio
@@ -1685,7 +1715,7 @@ Interactive demo showing:
 
 #### 7.4 Alignment & Spacing (~400 lines)
 
-```
+```text
 ┌─────────────────────────────────────────────────────────────┐
 │  ALIGNMENT & SPACING                                        │
 │  Positioning and spacing utilities                          │
@@ -1737,6 +1767,7 @@ Interactive demo showing:
 ```
 
 **Widgets demonstrated:**
+
 - `TomCenter`, `TomAlign` — alignment wrappers
 - `TomPadding` — spacing wrapper
 - `TomBaseline` — text baseline alignment
@@ -1754,7 +1785,7 @@ Interactive demo showing:
 
 #### 8.1 Basic Scroll Views (~500 lines)
 
-```
+```text
 ┌─────────────────────────────────────────────────────────────┐
 │  BASIC SCROLL VIEWS                                         │
 │  Single-child scrollable containers                         │
@@ -1791,15 +1822,14 @@ Interactive demo showing:
 ```
 
 **Widgets demonstrated:**
+
 - `TomSingleChildScrollView` — basic scrolling
 - `TomScrollbar`, `TomCupertinoScrollbar` — scroll indicators
 - Scroll physics customization
 
-
-
 #### 8.2 Nested Scroll Views (~400 lines)
 
-```
+```text
 ┌─────────────────────────────────────────────────────────────┐
 │  NESTED SCROLL VIEWS                                        │
 │  Coordinated scrolling between header and body              │
@@ -1831,12 +1861,13 @@ Interactive demo showing:
 ```
 
 **Widgets demonstrated:**
+
 - `TomNestedScrollView` — header/body coordination
 - Pinned tab bar with scrollable content
 
 #### 8.3 Draggable & Interactive (~500 lines)
 
-```
+```text
 ┌─────────────────────────────────────────────────────────────┐
 │  DRAGGABLE & INTERACTIVE CONTAINERS                         │
 │  User-resizable and zoomable containers                     │
@@ -1879,12 +1910,13 @@ Interactive demo showing:
 ```
 
 **Widgets demonstrated:**
+
 - `TomDraggableScrollableSheet` — resizable bottom sheet
 - `TomInteractiveViewer` — pan and zoom
 
 #### 8.4 Carousel & Visibility (~400 lines)
 
-```
+```text
 ┌─────────────────────────────────────────────────────────────┐
 │  CAROUSEL & VISIBILITY                                      │
 │  Content carousels and visibility control                   │
@@ -1918,6 +1950,7 @@ Interactive demo showing:
 ```
 
 **Widgets demonstrated:**
+
 - `TomCarouselView` — horizontal carousel
 - `TomVisibility`, `TomOffstage` — show/hide control
 - `TomSafeArea` — device safe area insets
@@ -2100,6 +2133,7 @@ const sampleColors = [/* ... */];
 ### Documentation
 
 Each widget showcase should include:
+
 - Widget name and class
 - Brief description
 - Key properties demonstrated
@@ -2108,6 +2142,7 @@ Each widget showcase should include:
 ### Testing
 
 Create corresponding test files:
+
 - `demo_01_buttons_test.dart`
 - Widget tests for interactive elements
 - Golden tests for visual regression

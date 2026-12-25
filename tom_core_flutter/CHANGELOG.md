@@ -1,3 +1,14 @@
+## 2.0.0
+
+### Changed — Flutter 3.50 and the standalone Material library
+
+- Requires Dart `^3.14.0` and Flutter `>=3.50.0`, and `tom_flutter_ui` 2.0.0.
+- Built on `package:material_ui` instead of the SDK's
+  `package:flutter/material.dart`; its widgets (the second-factor panels, the
+  item share dialog) take `material_ui`'s types, so an application imports
+  `material_ui` too. An application still on the SDK's Material library stays
+  on 1.x.
+
 ## 1.9.0
 
 ### Added

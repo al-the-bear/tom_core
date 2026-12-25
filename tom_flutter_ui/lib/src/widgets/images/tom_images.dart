@@ -1,7 +1,7 @@
 import 'dart:io';
 import 'dart:ui';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:tom_core_kernel/tom_core_kernel.dart';
 
 import '../../resource_auth/tom_icons.dart';
@@ -257,12 +257,10 @@ class TomCircleAvatar extends TomImageBase {
     this.radius,
     this.minRadius,
     this.maxRadius,
-  }) : onBackgroundImageError = ScopeCapture(
-         scope: scope,
-       ).wrap2n(onBackgroundImageError),
-       onForegroundImageError = ScopeCapture(
-         scope: scope,
-       ).wrap2n(onForegroundImageError) {
+  }) : onBackgroundImageError = ScopeCapture(scope: scope)
+           .wrap2n(onBackgroundImageError),
+       onForegroundImageError = ScopeCapture(scope: scope)
+           .wrap2n(onForegroundImageError) {
     _resolvedBackgroundColor =
         backgroundColor ?? TomCtr.color(basePath, 'backgroundColor');
     _resolvedForegroundColor =

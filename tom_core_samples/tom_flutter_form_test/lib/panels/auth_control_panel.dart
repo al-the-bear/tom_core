@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:tom_core_kernel/tom_core_kernel.dart';
 
 import 'info_panel.dart';
@@ -175,9 +175,8 @@ class AuthControlPanel extends StatelessWidget {
             children: [
               SelectableText(
                 entry.key,
-                style: Theme.of(
-                  context,
-                ).textTheme.bodySmall?.copyWith(fontFamily: 'monospace'),
+                style: Theme.of(context).textTheme.bodySmall
+                    ?.copyWith(fontFamily: 'monospace'),
               ),
               _buildAuthDropdown(
                 context,

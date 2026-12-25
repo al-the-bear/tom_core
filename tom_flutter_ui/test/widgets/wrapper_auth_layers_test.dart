@@ -17,7 +17,7 @@
 //     decision at all. A wrapper that accepts neither implements one layer of
 //     four while presenting the surface of a widget that implements all of
 //     them.
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tom_flutter_ui/tom_flutter_ui.dart';
 

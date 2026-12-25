@@ -33,3 +33,49 @@ tom_reflection_generator:
   # and holds only the classes no segment holds
   # (tom_reflection_generator 1.12.0).
   reflection_segment: true
+
+checks:
+  settings:
+    # A SCREAMING_SNAKE_CASE environment variable sets the lowerCamel field of
+    # the server configuration (doc/configuration.md § Source Precedence):
+    # JWT_ALGORITHM is jwtAlgorithm. The fields are the configuration class's
+    # typed fields.
+    docs.config-reference:
+      keySources:
+        - files: src/tomserver/configuration/base_server_configuration.dart
+          patterns:
+            - '^  (?:late\s+)?(?:String|int|bool|double|Duration|List<\w+>)\??\s+([a-z]\w*)(?:\s*=[^;]*)?;'
+          case: screaming-snake
+      # args holds the command line the configuration was built from; it is
+      # derived, not configured, so ARGS sets nothing (doc/configuration.md
+      # § The Server Configuration Base).
+      ignore: [ARGS]
+  exceptions:
+    - rule: docs.config-reference
+      path: doc/configuration.md
+      match: SCREAMING_SNAKE_CASE
+      reason: "the convention's own name, in the heading of the section that explains it and its table-of-contents entry, not a variable"
+    - rule: docs.config-reference
+      path: doc/configuration.md
+      match: SCREAMING__DOUBLE
+      reason: "the convention's example of a name it leaves alone, not a variable"
+    - rule: docs.config-reference
+      path: doc/configuration.md
+      match: TSM_RUNTIME_DIR
+      reason: "read by the separate package tom_secrets_provider (its TomLocalSecretsProvider); the table lists the provider libraries a server may register"
+    - rule: docs.api-names
+      path: doc/audit.md
+      match: TomS3AuditAnchorStore
+      reason: "the section explains why no S3 anchor store ships and none will"
+    - rule: docs.api-names
+      path: doc/messaging.md
+      match: TomSmsConnection
+      reason: "the section explains why there is no SMS connection interface, as there is for SMTP"
+    - rule: docs.api-names
+      path: doc/messaging.md
+      match: TomTwilioProtocol
+      reason: "the section explains why no vendor preset ships as library API"
+    - rule: docs.api-names
+      path: doc/messaging.md
+      match: TomVonageProtocol
+      reason: "the section explains why no vendor preset ships as library API"

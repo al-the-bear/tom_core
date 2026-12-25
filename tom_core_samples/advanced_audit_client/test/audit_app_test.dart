@@ -3,7 +3,7 @@
 // three actions.
 import 'package:advanced_audit_client/app.dart';
 import 'package:advanced_audit_client/backend.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 Future<void> _signIn(

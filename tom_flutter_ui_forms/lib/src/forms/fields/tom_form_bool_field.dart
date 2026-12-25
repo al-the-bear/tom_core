@@ -6,7 +6,7 @@
 /// the way each binds to its Flutter widget in `tom_ui_widgets_forms.md` §8.
 library;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:tom_core_kernel_base/tom_core_kernel_base.dart';
 
 import '../../widget_base/tom_construction_helpers.dart';

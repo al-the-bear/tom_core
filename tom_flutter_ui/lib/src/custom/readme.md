@@ -20,7 +20,7 @@ What they do share with the rest of the package is the authorization and
 resource systems, but only where each one genuinely needs them:
 
 | Consumes | Widgets |
-| -------- | ------- |
+| --- | --- |
 | the kernel's `TomAuthorization` / `TomAuthState` | `TomAuthGuard`, `TomAuthTreeView`, `TomChoiceGroup`, `TomPrincipalPicker` |
 | resources, via `TomCtr` from [`widget_base`](../widget_base/readme.md) — and only when given a `tomId` | `TomEmptyState`, `TomPrincipalPicker` |
 | neither — pure presentation | `TomErrorBoundary`, `TomLoadingOverlay`, `TomSkeletonLoader`, `TomInfiniteScroll` |
@@ -35,7 +35,7 @@ Every type `tom_custom_widgets.dart` exports, the nine widgets first and then
 the models and signatures they take:
 
 | Type | Responsibility |
-| ---- | -------------- |
+| --- | --- |
 | `TomAuthGuard` | Renders / elides / locks a `child` by the `tomId`'s authorization state |
 | `TomAuthTreeView` | Tree view whose nodes honour authorization |
 | `TomEmptyState` | Title / description / optional action for empty collections |
@@ -60,7 +60,7 @@ the models and signatures they take:
 ## Static entry points
 
 | Member | Purpose |
-| ------ | ------- |
+| --- | --- |
 | `TomAuthGuard.resolveAuthState` | The guard's decision without a widget tree — `@visibleForTesting` |
 | `TomErrorBoundary.debugReleaseGlobalHook` | Hands `ErrorWidget.builder` back and forgets every mounted boundary. The count that owns that slot is process-wide, so a boundary whose `dispose` never runs would otherwise hold it for the rest of the process. `@visibleForTesting`; an application never needs it |
 | `TomPrincipalPicker.defaultMinimumQueryLength` / `defaultMaximumResults` / `defaultDebounce` | The picker's defaults: three characters, twenty results, 300 ms |
@@ -76,7 +76,7 @@ a `TomTextResourceProvider` becomes mandatory: an uninstalled lookup throws
 rather than bootstrapping itself.
 
 ```dart
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:tom_flutter_ui/tom_flutter_ui.dart';
 
 void buildComposites() {
@@ -104,7 +104,7 @@ void buildComposites() {
 ## Where the rest is written down
 
 | Document | Answers |
-| -------- | ------- |
+| --- | --- |
 | [`doc/custom.md`](../../../doc/custom.md) | What each composite is for, the shared authorization contract, and how the eight differ. |
 | [`doc/api/api_summary_custom.md`](../../../doc/api/api_summary_custom.md) | The symbol-level mirror: every exported type with a section, every public constructor parameter, and every public static. |
 

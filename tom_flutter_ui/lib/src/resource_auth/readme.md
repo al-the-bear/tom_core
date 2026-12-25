@@ -15,7 +15,7 @@ All thirteen types the module exports. The colour and icon halves are
 deliberate mirrors of each other, so every row names both.
 
 | Type | Responsibility |
-| ---- | -------------- |
+| --- | --- |
 | `TomUIColors` / `TomUIIcons` | Static colour / icon namespaces resolved through an adapter |
 | `TomUIColorAdapter` / `TomUIIconAdapter` | The pluggable adapter contracts |
 | `TomAllColorsAdapter` / `TomAllIconsAdapter` | The default adapters: registrations first, then the full Material **and** Cupertino tables. Both families' registration entry points live here |
@@ -27,7 +27,7 @@ deliberate mirrors of each other, so every row names both.
 ## Entry points, by lifecycle stage
 
 | Stage | Colours | Icons | Configuration |
-| ----- | ------- | ----- | ------------- |
+| --- | --- | --- | --- |
 | Install | `TomUIColors.adapter =` | `TomUIIcons.adapter =` | `TomConfigProvider.initialize` of a `TomConfigProvider.create` |
 | Inspect | `TomUIColors.adapter` | `TomUIIcons.adapter` | `TomConfigProvider.current` |
 | Resolve | `TomUIColors.resolveColor` | `TomUIIcons.resolveIcon` | `TomConfigProvider.current`, then `feature<T>` / `isEnabled` / `environment` / `platform` |
@@ -73,7 +73,7 @@ through whichever adapter is installed when it is asked for.
 ## Quick start
 
 ```dart
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:tom_flutter_ui/tom_flutter_ui.dart';
 
 void wireResources() {

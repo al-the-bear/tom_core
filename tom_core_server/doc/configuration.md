@@ -383,6 +383,31 @@ promises, and the invocation is what survives. Treat it as sensitive: the
 command line is one of the channels a deployment uses to supply a secret, so log
 individual fields rather than this list.
 
+The base's own fields. Each is set by its configuration key or by its
+environment name (*Source Precedence* below); the handler and middleware hooks
+are code and have no key.
+
+| Setting | Environment name | Type | Default | What it decides |
+| --- | --- | --- | --- | --- |
+| `appId` | `APP_ID` | `String` | `""` | The server's own name, wherever several servers meet; `tomAppId` reports it process-wide. A server with a fixed name states it in its constructor. |
+| `port` | `PORT` | `int` | `0` | The bind port. `0` is the unconfigured sentinel a subclass constructor replaces with its own default. |
+| `host` | `HOST` | `String` | `""` | The bind host; empty listens on every IPv4 interface. |
+| `listenToAnyIp` | `LISTEN_TO_ANY_IP` | `bool` | `false` | Binds every interface whatever `host` says (a container whose inherited host does not exist inside it). |
+| `noSsl` | `NO_SSL` | `bool` | `false` | Binds plain HTTP instead of TLS, behind a TLS-terminating proxy; `certificateChain` and `privateKey` are then never read. |
+| `certificateChain` | `CERTIFICATE_CHAIN` | `String` | a self-signed `localhost` chain | The PEM certificate chain TLS binds with. The default's key is public: a deployment overrides both together. |
+| `privateKey` | `PRIVATE_KEY` | `String` | its key, public | The PEM private key of `certificateChain`. **A credential**, never logged. |
+| `serverHeader` | `SERVER_HEADER` | `String` | `""` | The `Server` response header; empty sends none. |
+| `poweredByHeader` | `POWERED_BY_HEADER` | `String` | `tom` | The `X-Powered-By` response header; empty sends none. |
+| `autoCompress` | `AUTO_COMPRESS` | `bool` | `true` | Whether the server compresses responses it judges compressible; `false` leaves Dart's own default (a proxy that compresses already). |
+| `isolateCount` | `ISOLATE_COUNT` | `int` | `10` | The worker isolates the deployment runs: above `1` the socket is bound shared; the application's boot starts the pool. `0`: no pool. |
+| `isolateLogging` | `ISOLATE_LOGGING` | `bool` | `true` | Whether the application's boot moves logging into an isolate of its own (`TomIsolateLogging.startIsolatedLogging`). |
+| `logLevel` | `LOG_LEVEL` | `String` | `""` | The global log level by name (`INFO`, `DEBUG`, `PRODUCTION`, ...), applied by the application's boot; empty leaves the level as it is. |
+| `logLevelExceptions` | `LOG_LEVEL_EXCEPTIONS` | `String` | `""` | Per-logger overrides of the global level, `name1=level1,name2=level2`. |
+| `databaseMigrationsDirectory` | `DATABASE_MIGRATIONS_DIRECTORY` | `String` | `./database_migrations` | The migration root, relative to the working directory unless absolute. |
+
+`args` has no environment name: it is not configured but derived, as the
+paragraph above says.
+
 > The default `certificateChain` / `privateKey` are a throwaway self-signed
 > `localhost` pair for local development and **must be overridden in
 > production**; a boot that serves TLS with either half still at its default
@@ -754,15 +779,15 @@ feature grants, which cap every user's grants (the `min(user, server)` meet in
 presents that identity. All default to `null`; a deployment that leaves them
 unset runs uncapped, exactly as every server built before self-login existed.
 
-| Setting | Type | What it decides |
-| --- | --- | --- |
-| `authServerLoginUri` | `String?` | Absolute URI of the auth server's login endpoint, e.g. `https://auth.example.com/auth/login`. Deployment-specific but not secret. Blank disables self-login. |
-| `serviceAccountName` | `String?` | The login name of this deployment's service account. Blank disables self-login. |
-| `serviceAccountCredential` | `String?` | The service account's secret. **Secret-bearing** — supplied out of band, never authored. |
-| `serviceAccountOrganization` | `String?` | Organization presented with the deployment's own login; `null` for a single-tenant deployment. |
-| `serviceAccountApplication` | `String?` | Application the deployment logs into; `null` when the auth server does not scope service logins by application. |
-| `serviceAccountProcess` | `String?` | Process within the application; `null` when unscoped. |
-| `serviceAccountClient` | `String?` | Client identifier the login originates from; `null` when unscoped. |
+| Setting | Environment name | Type | What it decides |
+| --- | --- | --- | --- |
+| `authServerLoginUri` | `AUTH_SERVER_LOGIN_URI` | `String?` | Absolute URI of the auth server's login endpoint, e.g. `https://auth.example.com/auth/login`. Deployment-specific but not secret. Blank disables self-login. |
+| `serviceAccountName` | `SERVICE_ACCOUNT_NAME` | `String?` | The login name of this deployment's service account. Blank disables self-login. |
+| `serviceAccountCredential` | `SERVICE_ACCOUNT_CREDENTIAL` | `String?` | The service account's secret. **Secret-bearing** — supplied out of band, never authored. |
+| `serviceAccountOrganization` | `SERVICE_ACCOUNT_ORGANIZATION` | `String?` | Organization presented with the deployment's own login; `null` for a single-tenant deployment. |
+| `serviceAccountApplication` | `SERVICE_ACCOUNT_APPLICATION` | `String?` | Application the deployment logs into; `null` when the auth server does not scope service logins by application. |
+| `serviceAccountProcess` | `SERVICE_ACCOUNT_PROCESS` | `String?` | Process within the application; `null` when unscoped. |
+| `serviceAccountClient` | `SERVICE_ACCOUNT_CLIENT` | `String?` | Client identifier the login originates from; `null` when unscoped. |
 
 See `authentication/server_self_login.dart`.
 
@@ -771,17 +796,17 @@ See `authentication/server_self_login.dart`.
 The declarations behind `TomSmtpSettings.fromConfiguration`. Nine settings, all
 optional.
 
-| Setting | Type | Default | What it decides |
-| --- | --- | --- | --- |
-| `smtpHost` | `String?` | `null` | The mail server's host name. Blank means this deployment sends no mail. |
-| `smtpPort` | `int` | `0` | The mail server's port. `0` is the unconfigured sentinel, letting the transport pick the default that goes with `smtpSecurity` (25, 587 or 465). |
-| `smtpSecurity` | `String` | `startTls` | How the connection is secured: `none`, `startTls` or `implicitTls`. An unrecognised value refuses the start (`messaging.smtp.unknown_security`): a typo in the setting that decides whether a password crosses the network in the clear is named, not guessed at. |
-| `smtpUsername` | `String?` | `null` | The login name presented to the mail server. Blank for an unauthenticated relay. |
-| `smtpPassword` | `String?` | `null` | The mail server password. **Secret-bearing.** Supplying `smtpUsername` without it is rejected when the settings are built, so the omission surfaces at startup naming the setting rather than as a `535` on the first notification. |
-| `smtpFromAddress` | `String?` | `null` | The address mail is sent from when a message does not name its own. Effectively mandatory for a deployment that actually sends: most relays require an envelope sender they are authorised for. |
-| `smtpFromName` | `String?` | `null` | The display name shown beside `smtpFromAddress`; `null` sends the bare address. |
-| `smtpClientName` | `String` | `localhost` | The name announced in `EHLO`. Some relays check that it resolves. |
-| `smtpAllowInsecureCertificate` | `bool` | `false` | Whether to accept a mail server certificate that does not validate. It should stay `false` in any deployment. It exists because self-signed certificates are common on internal relays, and a developer who cannot turn this on will set `smtpSecurity` to `none` instead — which is strictly worse, since that sends `smtpPassword` in the clear. |
+| Setting | Environment name | Type | Default | What it decides |
+| --- | --- | --- | --- | --- |
+| `smtpHost` | `SMTP_HOST` | `String?` | `null` | The mail server's host name. Blank means this deployment sends no mail. |
+| `smtpPort` | `SMTP_PORT` | `int` | `0` | The mail server's port. `0` is the unconfigured sentinel, letting the transport pick the default that goes with `smtpSecurity` (25, 587 or 465). |
+| `smtpSecurity` | `SMTP_SECURITY` | `String` | `startTls` | How the connection is secured: `none`, `startTls` or `implicitTls`. An unrecognised value refuses the start (`messaging.smtp.unknown_security`): a typo in the setting that decides whether a password crosses the network in the clear is named, not guessed at. |
+| `smtpUsername` | `SMTP_USERNAME` | `String?` | `null` | The login name presented to the mail server. Blank for an unauthenticated relay. |
+| `smtpPassword` | `SMTP_PASSWORD` | `String?` | `null` | The mail server password. **Secret-bearing.** Supplying `smtpUsername` without it is rejected when the settings are built, so the omission surfaces at startup naming the setting rather than as a `535` on the first notification. |
+| `smtpFromAddress` | `SMTP_FROM_ADDRESS` | `String?` | `null` | The address mail is sent from when a message does not name its own. Effectively mandatory for a deployment that actually sends: most relays require an envelope sender they are authorised for. |
+| `smtpFromName` | `SMTP_FROM_NAME` | `String?` | `null` | The display name shown beside `smtpFromAddress`; `null` sends the bare address. |
+| `smtpClientName` | `SMTP_CLIENT_NAME` | `String` | `localhost` | The name announced in `EHLO`. Some relays check that it resolves. |
+| `smtpAllowInsecureCertificate` | `SMTP_ALLOW_INSECURE_CERTIFICATE` | `bool` | `false` | Whether to accept a mail server certificate that does not validate. It should stay `false` in any deployment. It exists because self-signed certificates are common on internal relays, and a developer who cannot turn this on will set `smtpSecurity` to `none` instead — which is strictly worse, since that sends `smtpPassword` in the clear. |
 
 See `messaging/smtp_transport.dart` and `doc/messaging.md`.
 
@@ -794,15 +819,15 @@ credential, as whom. A particular vendor's field names, body format and error
 codes live in a `TomSmsGatewayProtocol`, which is code the deployment supplies
 rather than configuration.
 
-| Setting | Type | Default | What it decides |
-| --- | --- | --- | --- |
-| `smsEndpoint` | `String?` | `null` | The gateway's submit URL. Blank means this deployment sends no SMS. Must be `http` or `https`; anything else is rejected when the settings are built, so a typo surfaces at startup rather than as an unroutable request at 03:00. |
-| `smsApiKey` | `String?` | `null` | The gateway credential. **Secret-bearing.** |
-| `smsApiSecret` | `String?` | `null` | The second half of a two-part credential. **Secret-bearing.** Required only by `smsAuthScheme` `basic`, where `smsApiKey` is the user and this is the password. |
-| `smsSenderId` | `String?` | `null` | The sender shown to the recipient — a short code, a long number, or an alphanumeric sender id where the destination country permits one. A message may override it through its metadata. |
-| `smsAuthScheme` | `String` | `bearer` | How the credential is presented: `none`, `bearer` or `basic`. An unrecognised value refuses the start (`messaging.sms.unknown_auth_scheme`). Gateways that want the key *in the payload* use `none` and name the field on the protocol. |
-| `smsTimeoutSeconds` | `int` | `30` | How long to wait for the gateway before treating the attempt as deferred. A timeout is transient — the message may well have been accepted — so the honest answer is to retry and let the message id deduplicate. |
-| `smsMaxSegments` | `int` | `3` | The most segments one message may occupy, or `0` for no cap. Segmentation is invisible at composition time: one extra sentence, or a parameter with an umlaut in it, can quietly triple the cost of every message. Over the cap fails *permanently* — a message too long now is too long on the retry. |
+| Setting | Environment name | Type | Default | What it decides |
+| --- | --- | --- | --- | --- |
+| `smsEndpoint` | `SMS_ENDPOINT` | `String?` | `null` | The gateway's submit URL. Blank means this deployment sends no SMS. Must be `http` or `https`; anything else is rejected when the settings are built, so a typo surfaces at startup rather than as an unroutable request at 03:00. |
+| `smsApiKey` | `SMS_API_KEY` | `String?` | `null` | The gateway credential. **Secret-bearing.** |
+| `smsApiSecret` | `SMS_API_SECRET` | `String?` | `null` | The second half of a two-part credential. **Secret-bearing.** Required only by `smsAuthScheme` `basic`, where `smsApiKey` is the user and this is the password. |
+| `smsSenderId` | `SMS_SENDER_ID` | `String?` | `null` | The sender shown to the recipient — a short code, a long number, or an alphanumeric sender id where the destination country permits one. A message may override it through its metadata. |
+| `smsAuthScheme` | `SMS_AUTH_SCHEME` | `String` | `bearer` | How the credential is presented: `none`, `bearer` or `basic`. An unrecognised value refuses the start (`messaging.sms.unknown_auth_scheme`). Gateways that want the key *in the payload* use `none` and name the field on the protocol. |
+| `smsTimeoutSeconds` | `SMS_TIMEOUT_SECONDS` | `int` | `30` | How long to wait for the gateway before treating the attempt as deferred. A timeout is transient — the message may well have been accepted — so the honest answer is to retry and let the message id deduplicate. |
+| `smsMaxSegments` | `SMS_MAX_SEGMENTS` | `int` | `3` | The most segments one message may occupy, or `0` for no cap. Segmentation is invisible at composition time: one extra sentence, or a parameter with an umlaut in it, can quietly triple the cost of every message. Over the cap fails *permanently* — a message too long now is too long on the retry. |
 
 See `messaging/sms_transport.dart` and `doc/messaging.md`.
 

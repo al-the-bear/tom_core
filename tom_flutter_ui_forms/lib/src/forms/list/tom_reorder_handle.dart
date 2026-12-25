@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../widget_base/tom_construction_helpers.dart';
 import '../../widget_base/tom_family_base.dart';
@@ -57,16 +57,12 @@ class TomReorderHandle extends TomImageBase {
     super.authorizer,
     super.uiStateController,
     required this.index,
-    IconData? icon,
-    double? size,
-    Color? color,
-    String? tooltip,
-    EdgeInsetsGeometry? padding,
-  }) : _icon = icon,
-       _size = size,
-       _color = color,
-       _tooltip = tooltip,
-       _padding = padding {
+    this._icon,
+    this._size,
+    this._color,
+    this._tooltip,
+    this._padding,
+  }) {
     _resolvedIcon =
         _icon ?? TomCtr.icon(basePath, 'icon') ?? Icons.drag_indicator;
     _resolvedSize = _size ?? TomCtr.doubleVal(basePath, 'size') ?? 18.0;

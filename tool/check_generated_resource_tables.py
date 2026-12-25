@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Hold `tom_flutter_ui_forms`' generated resource tables to the installed Flutter SDK.
+"""Hold `tom_flutter_ui_forms`' generated resource tables to the Material library it resolves.
 
 Run from anywhere::
 
@@ -11,11 +11,15 @@ differs, 2 when no Flutter SDK can be found (NOT MEASURED -- never clean).
 
 **What is checked.** `tom_flutter_ui_forms/lib/src/resource_auth/tom_icons_generated.dart`
 and `tom_colors_generated.dart` are written by `tool/generate_icons.dart` and
-`tool/generate_colors.dart`, which read the Flutter SDK's own icon and colour
-declarations. Both generators emit no timestamp and format their output, so a
-regeneration reproduces the committed file byte for byte unless the SDK moved.
+`tool/generate_colors.dart`, which read the icon and colour declarations of
+`material_ui` and `cupertino_ui` -- the standalone Material and Cupertino
+libraries the package imports, as `tom_flutter_ui_forms` resolves them (its
+`.dart_tool/package_config.json`). Both generators emit no timestamp and
+format their output, so a regeneration reproduces the committed file byte for
+byte unless those libraries moved.
 The table's header tests in `test/resource_auth/resource_auth_test.dart` hold a
-header to the entries below it; only regenerating holds the entries to the SDK.
+header to the entries below it; only regenerating holds the entries to the
+libraries.
 
 This gate regenerates both tables into a scratch directory -- the generators
 write to `lib/src/resource_auth/` relative to their working directory, so they
@@ -23,7 +27,7 @@ are run with the scratch directory as that -- and compares each with the
 committed file. The fault count is the number of differing lines, added plus
 removed, so one more icon is one more fault rather than "the file differs".
 
-**What a difference means.** A stale table is the SDK moving, which is
+**What a difference means.** A stale table is the Material library moving, which is
 information rather than damage: an icon Flutter removed is a resource key that
 no longer resolves. The remedy is to regenerate with the command each
 generator's header names and to read the diff for removed keys before
@@ -68,7 +72,7 @@ CANNOT_RUN = 2
 
 
 def flutter_root() -> Path | None:
-    """The Flutter SDK the tables are judged against, or None."""
+    """The Flutter SDK whose `dart` runs the generators, or None."""
     candidates: list[Path] = []
     if os.environ.get("FLUTTER_ROOT"):
         candidates.append(Path(os.environ["FLUTTER_ROOT"]))

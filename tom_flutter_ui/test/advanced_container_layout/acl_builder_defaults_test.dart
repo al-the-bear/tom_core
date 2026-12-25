@@ -21,7 +21,7 @@ library;
 
 import 'dart:io';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tom_flutter_ui/tom_flutter_ui.dart';
 
@@ -399,9 +399,10 @@ void main() {
       // added to AclBuilder and never exercised here is a documented default
       // nothing checks — the condition that let setAclDefaultRowGap document
       // 0 while the field held 8.
-      final declared = RegExp(
-        r'\bAclBuilder\s+(setAclDefault\w*)\s*\(',
-      ).allMatches(aclBuilderSource()).map((m) => m.group(1)!).toSet();
+      final declared = RegExp(r'\bAclBuilder\s+(setAclDefault\w*)\s*\(')
+          .allMatches(aclBuilderSource())
+          .map((m) => m.group(1)!)
+          .toSet();
       expect(
         declared,
         isNotEmpty,

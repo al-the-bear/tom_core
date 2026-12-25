@@ -1,5 +1,5 @@
-import 'package:flutter/cupertino.dart';
-import 'package:flutter/material.dart';
+import 'package:cupertino_ui/cupertino_ui.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:tom_core_kernel/tom_core_kernel.dart';
 
 import '../../groups/tom_group_membership.dart';
@@ -1126,9 +1126,8 @@ class TomSegmentedButton<T extends Object> extends TomButtonBase {
     this.style,
     this.showSelectedIcon = true,
     this.selectedIcon,
-  }) : onSelectionChanged = ScopeCapture(
-         scope: scope,
-       ).wrap1n(onSelectionChanged) {
+  }) : onSelectionChanged = ScopeCapture(scope: scope)
+           .wrap1n(onSelectionChanged) {
     _resolvedStyle = style ?? _resolveStyle();
   }
 

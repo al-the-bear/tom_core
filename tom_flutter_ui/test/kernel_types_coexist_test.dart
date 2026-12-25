@@ -43,9 +43,9 @@ final _declaration = RegExp(
 /// The `lib/` root of [package], read from the package config so the check
 /// works under any checkout layout.
 Directory _packageLib(String package) {
-  final config =
-      jsonDecode(File('.dart_tool/package_config.json').readAsStringSync())
-          as Map<String, dynamic>;
+  final config = jsonDecode(
+    File('.dart_tool/package_config.json').readAsStringSync(),
+  ) as Map<String, dynamic>;
   final entry = (config['packages'] as List)
       .cast<Map<String, dynamic>>()
       .firstWhere((p) => p['name'] == package);
@@ -102,9 +102,8 @@ void main() {
     // first place.
     // This package's own types and those of the forms package it re-exports;
     // the kernel's, its slim base's (which the kernel re-exports), and theirs.
-    final ui = _publicTypesIn(
-      Directory('lib/src'),
-    ).union(_publicTypesIn(_packageLib('tom_flutter_ui_forms')));
+    final ui = _publicTypesIn(Directory('lib/src'))
+        .union(_publicTypesIn(_packageLib('tom_flutter_ui_forms')));
     final reachable = _publicTypesIn(_packageLib('tom_core_kernel'))
         .union(_publicTypesIn(_packageLib('tom_core_kernel_base')))
         .union(_publicTypesIn(_packageLib('tom_basics')))

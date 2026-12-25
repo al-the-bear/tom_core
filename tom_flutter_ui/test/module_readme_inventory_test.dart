@@ -140,9 +140,9 @@ final _bareTomType = RegExp(r'^Tom[A-Z]\w*$');
 /// README alone names twenty-five kernel types, and a hand-kept list of them
 /// would rot exactly like the table it is meant to guard.
 Directory _packageLib(String name) {
-  final config =
-      jsonDecode(File('.dart_tool/package_config.json').readAsStringSync())
-          as Map<String, dynamic>;
+  final config = jsonDecode(
+    File('.dart_tool/package_config.json').readAsStringSync(),
+  ) as Map<String, dynamic>;
   final entry = (config['packages'] as List)
       .cast<Map<String, dynamic>>()
       .firstWhere((p) => p['name'] == name);
@@ -856,9 +856,9 @@ void main() {
           .whereType<Directory>()
           .map((d) => d.path.split(Platform.pathSeparator).last)
           .where(
-            (m) => File(
-              'lib/src/$m/${_moduleBarrels[m] ?? '$m.dart'}',
-            ).existsSync(),
+            (m) =>
+                File('lib/src/$m/${_moduleBarrels[m] ?? '$m.dart'}')
+                    .existsSync(),
           )
           .toSet();
       expect(

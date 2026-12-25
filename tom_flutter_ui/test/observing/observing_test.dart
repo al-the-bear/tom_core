@@ -1,6 +1,6 @@
 import 'dart:io';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tom_core_kernel/tom_core_kernel.dart';
 import 'package:tom_flutter_ui/tom_flutter_ui.dart';
@@ -1392,9 +1392,8 @@ void main() {
       // The row is checked on its own because the file-wide check above passes
       // as soon as the prose elsewhere is right. The table is what a reader
       // scanning for the signature actually reads.
-      final summary = File(
-        'doc/api/api_summary_observing.md',
-      ).readAsStringSync();
+      final summary = File('doc/api/api_summary_observing.md')
+          .readAsStringSync();
       final row = RegExp(
         r'^\| `removeListener` \|.*$',
         multiLine: true,

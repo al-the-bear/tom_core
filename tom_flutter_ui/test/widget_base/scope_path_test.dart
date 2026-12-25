@@ -59,12 +59,13 @@ final _scopePathDeclaration = RegExp(r'\bString\s+getScopePath\s*\(');
 /// implementation — only executable code can drift. A class that *implements*
 /// the method is likewise not reading a scope path, so its signature line does
 /// not count; the calls in its body still do.
-int _scopePathCalls(String path) => moduleSource(path)
-    .readAsLinesSync()
-    .where((line) => !line.trimLeft().startsWith('//'))
-    .where((line) => line.contains('getScopePath()'))
-    .where((line) => !_scopePathDeclaration.hasMatch(line))
-    .length;
+int _scopePathCalls(String path) =>
+    moduleSource(path)
+        .readAsLinesSync()
+        .where((line) => !line.trimLeft().startsWith('//'))
+        .where((line) => line.contains('getScopePath()'))
+        .where((line) => !_scopePathDeclaration.hasMatch(line))
+        .length;
 
 void main() {
   group('TomScopePath composition', () {

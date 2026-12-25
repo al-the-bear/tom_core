@@ -14,7 +14,7 @@
 /// so every row's value is visible without scrolling.
 library;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 // import 'package:tom_core_kernel/tom_core_kernel.dart';
 // Not imported: tom_flutter_ui re-exports every kernel type this file uses
 // through its kernel bridge (tom_flutter_ui/lib/src/kernel_types.dart).

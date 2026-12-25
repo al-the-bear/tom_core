@@ -22,18 +22,21 @@ tom_core_samples/
   advanced_app_server/           secured task-manager API         (HTTP 8080, app_db 3308)
   advanced_app_client/           end-user Flutter app (board + sharing + field grades)
   advanced_authadmin_client/     administrator Flutter console (users/roles/groups/grants)
+  advanced_audit_client/         the auditor's Flutter app (audit questions, saved reports)
   advanced_ops_server/           scheduled back-office work       (no port, app_db 3308, auth_db 3307)
   advanced_openapi_client/       clients generated from the two servers' OpenAPI documents
 ```
 
 Each package is an ordinary Dart/Flutter package with its own `pubspec.yaml`,
-`README.md`, and `LICENSE`. The two clients are Flutter packages (they depend on
+`README.md`, and `LICENSE`. The three clients are Flutter packages (they depend on
 the Flutter SDK plus `tom_flutter_ui` / `tom_core_flutter`); the other seven are
 plain Dart packages.
 
 ## Pubspec wiring
 
-Every package targets **Dart SDK `^3.10.0`** and is marked
+The three Flutter clients target **Dart SDK `^3.14.0`** / **Flutter `>=3.50.0`**
+and import `package:material_ui`; the plain Dart packages target **Dart SDK
+`^3.10.0`** or higher. Every package is marked
 **`publish_to: none`** (see below). The Tom dependencies are wired by **relative
 `path:`** within the monorepo — `tom_core_kernel` / `tom_core_server` /
 `tom_flutter_ui` resolve to `../../<pkg>` (two levels up out of
@@ -80,7 +83,7 @@ built (and its reflection generated) after the packages it imports:
 5. `advanced_app_client` and `advanced_authadmin_client` (need `advanced_client_core` + contracts)
 6. `advanced_ops_server` (needs **both** servers, because it reuses their repositories)
 
-`dart pub get` (or `flutter pub get` for the two clients) in each package resolves
+`dart pub get` (or `flutter pub get` for the three clients) in each package resolves
 the relative paths; running it bottom-up avoids resolving against a
 not-yet-fetched sibling.
 
@@ -95,12 +98,13 @@ prevents an accidental `dart pub publish`.
 
 ## Reflection generation
 
-Seven of the ten packages reflect types; each has **exactly one reflection entry
+Nine of the ten packages reflect types (all but `advanced_openapi_client`); each has **exactly one reflection entry
 point**, named under `generate_for` in the `tom_reflection_generator:` section
 of its `buildkit.yaml`, from which the generator emits a sibling `<entry>.reflection.dart`. Only
 real entry-points (the servers' `bin/` and the clients' `lib/`) ship a **runtime**
-seed; the two **libraries** carry a seed only for their own tests, rooted under
-`test/` (G-REFL-1/2):
+seed; the three **libraries** carry a seed only for their own tests — the two
+model libraries rooted under `test/` (G-REFL-1/2), `advanced_client_core` under
+`lib/` beside the reflection segment its consumers link against:
 
 | Package | Entry point | Generated output | Kind |
 | --- | --- | --- | --- |
@@ -110,10 +114,9 @@ seed; the two **libraries** carry a seed only for their own tests, rooted under
 | `advanced_app_server` | `bin/app_server_start.dart` | `bin/app_server_start.reflection.dart` | runtime |
 | `advanced_app_client` | `lib/reflection_seed.dart` | `lib/reflection_seed.reflection.dart` | runtime |
 | `advanced_authadmin_client` | `lib/reflection_seed.dart` | `lib/reflection_seed.reflection.dart` | runtime |
+| `advanced_audit_client` | `lib/reflection_seed.dart` | `lib/reflection_seed.reflection.dart` | runtime |
+| `advanced_client_core` | `lib/reflection_seed.dart` | `lib/reflection_seed.reflection.dart` (and its segment) | test-only |
 | `advanced_ops_server` | `bin/ops_server_start.dart` | `bin/ops_server_start.reflection.dart` | runtime |
-
-(`advanced_client_core` reflects nothing of its own — it consumes the combined
-client seed.)
 
 **The single-seed rule.** The generated `initializeReflection()` *assigns* the
 reflection data (last writer wins), so **exactly one seed's `initializeReflection()`

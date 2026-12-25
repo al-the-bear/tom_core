@@ -148,9 +148,8 @@ void main() {
       );
       expect(updated.title.get(), 'Draft the landing copy (revised)');
 
-      final reread = (await backend.listItems(
-        'l-1',
-      )).firstWhere((i) => i.id.get() == 'i-1');
+      final reread = (await backend.listItems('l-1'))
+          .firstWhere((i) => i.id.get() == 'i-1');
       expect(reread.statusValue, TodoStatus.inReview);
     });
 
@@ -217,36 +216,31 @@ void main() {
   });
 
   group('share (cross-user access)', () {
-    test(
-      'TC-26-14: sharing a project grants the grantee visibility + grade',
-      () async {
-        // Before: carol sees nothing.
-        await loginAs('carol');
-        expect(await backend.listWorkspaces(), isEmpty);
+    test('TC-26-14: sharing a project grants the grantee visibility + grade', () async {
+      // Before: carol sees nothing.
+      await loginAs('carol');
+      expect(await backend.listWorkspaces(), isEmpty);
 
-        // The owner shares the project with carol as a viewer.
-        await loginAs('alice');
-        await backend.share(
-          ShareRequest(
-            resourceType: 'project',
-            resourceId: 'p-1',
-            granteeUserId: 'u-carol',
-            projectRole: ProjectRole.viewer,
-          ),
-        );
+      // The owner shares the project with carol as a viewer.
+      await loginAs('alice');
+      await backend.share(
+        ShareRequest(
+          resourceType: 'project',
+          resourceId: 'p-1',
+          granteeUserId: 'u-carol',
+          projectRole: ProjectRole.viewer,
+        ),
+      );
 
-        // After: carol now sees the workspace and holds the viewer role on the
-        // shared project and its items — the client narrows that into the viewer
-        // field matrix (status disabled, estimate masked, the rest read-only).
-        await loginAs('carol');
-        expect((await backend.listWorkspaces()).map((w) => w.id.get()), [
-          'w-1',
-        ]);
-        final roles = await backend.resourceRoles();
-        expect(roles['project:p-1'], 'viewer');
-        expect(roles['item:i-1'], 'viewer');
-      },
-    );
+      // After: carol now sees the workspace and holds the viewer role on the
+      // shared project and its items — the client narrows that into the viewer
+      // field matrix (status disabled, estimate masked, the rest read-only).
+      await loginAs('carol');
+      expect((await backend.listWorkspaces()).map((w) => w.id.get()), ['w-1']);
+      final roles = await backend.resourceRoles();
+      expect(roles['project:p-1'], 'viewer');
+      expect(roles['item:i-1'], 'viewer');
+    });
 
     test('TC-26-15: only the owner may share', () async {
       await loginAs('bob'); // editor, not owner

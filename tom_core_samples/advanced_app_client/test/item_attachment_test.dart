@@ -41,7 +41,7 @@ import 'package:advanced_todo_domain/advanced_todo_domain.dart'
         ProjectRole,
         projectRoleAttachmentGrades,
         registerProjectRoleVocabulary;
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tom_core_kernel/tom_core_kernel.dart';
 import 'package:tom_flutter_ui/tom_flutter_ui.dart';
@@ -295,30 +295,27 @@ void main() {
     );
   });
 
-  testWidgets(
-    'TC-D13-02: without the resource-role registry the attachment collapses '
-    'entirely',
-    (tester) async {
-      // The closed-safe floor, and the thing the composition exists to preserve:
-      // the attachment's state is the item's *resource ceiling* narrowed by the
-      // role's grade, so an unresolvable ceiling closes the field no matter what
-      // the grade map says. Dropping the registry is how a real deployment reaches
-      // that state (a role name the vocabulary does not know), and the answer must
-      // be "no field", not "an owner's field".
-      TomResourceRoleRegistry.reset();
+  testWidgets('TC-D13-02: without the resource-role registry the attachment collapses '
+      'entirely', (tester) async {
+    // The closed-safe floor, and the thing the composition exists to preserve:
+    // the attachment's state is the item's *resource ceiling* narrowed by the
+    // role's grade, so an unresolvable ceiling closes the field no matter what
+    // the grade map says. Dropping the registry is how a real deployment reaches
+    // that state (a role name the vocabulary does not know), and the answer must
+    // be "no field", not "an owner's field".
+    TomResourceRoleRegistry.reset();
 
-      await openDetail(tester, 'alice');
+    await openDetail(tester, 'alice');
 
-      expect(
-        find.text('Attachment'),
-        findsNothing,
-        reason:
-            'resource state `none` hides the field, exactly as it hides an '
-            'ungraded form field',
-      );
-      expect(find.text('Choose file…'), findsNothing);
-    },
-  );
+    expect(
+      find.text('Attachment'),
+      findsNothing,
+      reason:
+          'resource state `none` hides the field, exactly as it hides an '
+          'ungraded form field',
+    );
+    expect(find.text('Choose file…'), findsNothing);
+  });
 
   testWidgets('TC-D12-06: the board paperclips exactly the items with a file', (
     tester,

@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'example_h_a_master_detail.dart';
 import 'example_h_b_expandable_rows.dart';

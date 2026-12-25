@@ -1,6 +1,6 @@
 # tom_flutter_ui
 
-Published on pub.dev as [`tom_flutter_ui` 1.20.0](https://pub.dev/packages/tom_flutter_ui).
+Published on pub.dev as [`tom_flutter_ui` 2.0.0](https://pub.dev/packages/tom_flutter_ui).
 
 > Part of the Tom Framework. © Peter Nicolai Alexis Kyaw — BSD 3-Clause
 > licensed.
@@ -47,7 +47,10 @@ Or:
 flutter pub add tom_flutter_ui --path ../tom_flutter_ui
 ```
 
-It is on pub.dev (`tom_flutter_ui: ^1.20.0`). It targets **Dart SDK `^3.11.0`** / **Flutter `>=1.17.0`** and
+It is on pub.dev (`tom_flutter_ui: ^2.0.0`). It targets **Dart SDK `^3.14.0`** / **Flutter `>=3.50.0`**, builds on
+[`material_ui`](https://pub.dev/packages/material_ui) / [`cupertino_ui`](https://pub.dev/packages/cupertino_ui) — the standalone
+Material and Cupertino libraries, whose types are distinct from the SDK's
+`package:flutter/material.dart` ones, so an application imports them too — and
 depends on the sibling [`tom_core_kernel`](../tom_core_kernel/README.md) (state,
 security, resources, reflection) and on
 [`tom_flutter_ui_forms`](../tom_flutter_ui_forms/README.md), which holds the
@@ -70,7 +73,7 @@ The general-purpose widget toolkit — every common Flutter widget given a Tom
 wrapper that adds `tomId`, authorization, and resource resolution.
 
 | Type | What it is |
-| ---- | ---------- |
+| --- | --- |
 | `TomElevatedButton`, `TomTextButton`, `TomIconButton` | Authorization-aware buttons |
 | `TomText`, `TomRichText`, `TomBadge`, `TomChip` | Resource-bound display widgets |
 | `TomCard`, `TomListTile`, `TomColumn`, `TomCenter`, `TomAlign` | Containers & layout |
@@ -87,7 +90,7 @@ A fluent, row-based layout engine modelled on the Java Swing
 authorization integration.
 
 | Type | Responsibility |
-| ---- | -------------- |
+| --- | --- |
 | `AclBuilder` | Fluent builder — `append`, `newRow`, sizing, growth, variants |
 | `Acl` / `AclLayout` / `AclContainer` | The rendered layout widgets |
 | `AclFlags` | `expandX` / `expandY` / `expand` growth flags |
@@ -103,7 +106,7 @@ sources, the form event bus, the Material+Cupertino style/decoration system, and
 the full field catalogue behind a `TomFormFieldFamily` factory.
 
 | Type | Responsibility |
-| ---- | -------------- |
+| --- | --- |
 | `TomForm<T>` | The form base — bind / save / discard, validation, authorization |
 | `TomFormFieldFamily` | Factory selecting the Material or Cupertino concrete per field |
 | `TomFormStyle`, `TomFormStyleScope` | Presets (`material3`, `compact`, `bordered`) + inherited scoping |
@@ -137,7 +140,7 @@ and download with progress, cancel and retry over the kernel's
 ### Theming (`theme/`)
 
 | Type | Responsibility |
-| ---- | -------------- |
+| --- | --- |
 | `TomTheme`, `TomThemeScope` | The Tom theme and its inherited scope |
 | `TomStateStyle` | The treatment of a withheld authorization state; the theme carries one per state (`read`, `disabled`) |
 | `TomButtonVariants` | Button style-variant set |
@@ -145,7 +148,7 @@ and download with progress, cancel and retry over the kernel's
 ### Resource & configuration inputs (`resource_auth/`)
 
 | Type | Responsibility |
-| ---- | -------------- |
+| --- | --- |
 | `TomUIColors`, `TomUIIcons` | Resource-resolved colour / icon namespaces |
 | `TomUIColorAdapter`, `TomUIIconAdapter` | The pluggable resource adapter contracts |
 | `TomAllColorsAdapter`, `TomAllIconsAdapter`, and the `MaterialOnly…` / `CupertinoOnly…` pairs | Full and single-family adapters for each namespace |
@@ -162,7 +165,7 @@ both barrels into one library is legal — the config enums above are named
 `TomPlatform` that `tom_basics` (and so the kernel barrel) already declares.
 
 | Group | Types |
-| ----- | ----- |
+| --- | --- |
 | Authorization | `TomAuthState`, `TomAuthorizable`, `TomAuthorizationGroup`, `AuthGroupMode`, `TomAuthorizationAdapter`, `TomAuthorization`, `TomAuthorizer`, `TomAuthorizerStrategy`, `TomUIStateController` |
 | Scopes | `TomScope`, `TomScopeBase`, `TomScopeMixin` — the type of `scope:` on every Tom widget |
 | Observables | `TomObservable`, `TomObserver`, `TomFunctionObserver`, `TomObject`, `TomClass`, `TomList`, `TomListLifecycleListener`, `TomObservableEnum` |
@@ -178,7 +181,7 @@ Kernel observables driving rebuilds, so a screen follows its model without
 `setState` plumbing:
 
 | Type | Responsibility |
-| ---- | -------------- |
+| --- | --- |
 | `TomObserving` | Rebuilds its builder's Tom widgets when an observable in their `params`, in its `observe` list or the resource context (language, time zone) changes |
 | `TomObsText` | A `TomText` that follows its own `params` the same way |
 | `TomObservingWidget` | Rebuilds a builder when one observable notifies |
@@ -190,7 +193,7 @@ The behavioural counterpart to widgets — typed, authorization-aware actions wi
 atomic transactions, undo/redo history, composites, and widget triggers.
 
 | Type | Responsibility |
-| ---- | -------------- |
+| --- | --- |
 | `TomAction`, `TomSimpleAction`, `TomCompositeAction` | The action base & primitives |
 | `TomActionController`, `TomActionContext` | Action registry (canonical-path prefix) & per-invocation context |
 | `TomActionTransaction`, `TomUndoHistory`, `TomUndoRedoContext` | Atomicity & undo/redo |
@@ -200,7 +203,7 @@ atomic transactions, undo/redo history, composites, and widget triggers.
 ### Foundation & groups (`widget_base/`, `groups/`, `custom/`)
 
 | Type | Responsibility |
-| ---- | -------------- |
+| --- | --- |
 | `TomNodeBase`, `TomPolicyNodeBase`, `TomFamilyBase` | The widget / family base classes |
 | `TomStatelessWidget`, `TomStatefulWidget`, `TomState` | Construction-time helpers |
 | `TomScreenElementsProviderBase`, `TomStyleResolvers`, `TomCtr` | Element provider & resolvers |
@@ -215,7 +218,7 @@ The general widget kit renders with nothing but an app-level resource provider �
 no reflection or codegen required:
 
 ```dart
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:tom_core_kernel/tom_core_kernel.dart';
 import 'package:tom_flutter_ui/tom_flutter_ui.dart';
 
@@ -254,7 +257,7 @@ Run it with `flutter run example/gallery_demo.dart` for the full gallery.
 ## Example projects
 
 | Sample | Demonstrates |
-| ------ | ------------ |
+| --- | --- |
 | [`example/gallery_demo.dart`](example/gallery_demo.dart) | A single `runApp` demo paging the three pillars — widget kit, custom composites, and the form feature set (lifecycle, four authorization states, authorizers, nesting, validation) |
 | [`example/widgets/`](example/widgets) | Per-widget usage snippets for the general kit |
 | [`example/advanced_container_layout/`](example/advanced_container_layout) | ACL sizing, growth, borders, variants, breakpoints |
@@ -340,7 +343,7 @@ transaction onto the application's `TomUndoHistory`.
 
 ## Architecture
 
-```
+```text
 tom_flutter_ui
 ├── widget_base/                 # TomNodeBase / TomPolicyNodeBase / TomFamilyBase,
 │                                #   scope widgets, screen-elements provider, resolvers
@@ -362,7 +365,7 @@ icons, configuration) and `theme` (appearance). `forms`, `widgets`, and
 `advanced_container_layout` are the three feature surfaces an app composes.
 
 | Type | Responsibility |
-| ---- | -------------- |
+| --- | --- |
 | `TomNodeBase` / `TomPolicyNodeBase` | Base widget classes carrying `tomId` + authorization |
 | `TomFamilyBase` | Common supertype of the 20 family bases; a widget's family is the base it extends |
 | `TomForm<T>` | The form data model + lifecycle |
@@ -375,7 +378,7 @@ icons, configuration) and `theme` (appearance). `forms`, `widgets`, and
 
 ## Ecosystem
 
-```
+```text
         tom_core_kernel  (state · security · resources · reflection)
                  │
    ┌─────────────┼──────────────────────┐
@@ -415,7 +418,7 @@ tooling rather than part of this package's documentation.
 
 ## Status
 
-- **Version:** 1.20.0 (on pub.dev)
+- **Version:** 2.0.0 (on pub.dev; Flutter 3.50, material_ui)
 - **Tests:** run with `flutter test`. No count is given: a count is a claim
   nothing checks, and every added test would be a README edit nobody makes. The
   version above is checked, because a wrong one is the claim that actively

@@ -205,8 +205,7 @@ void main() {
         expect(
           f.isDirty,
           isFalse,
-          reason:
-              'value back to initialValue (null) — isDirty resets per current contract',
+          reason: 'value back to initialValue (null) — isDirty resets per current contract',
         );
       });
 

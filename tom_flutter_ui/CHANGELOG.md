@@ -1,3 +1,17 @@
+## 2.0.0
+
+### Changed — Flutter 3.50 and the standalone Material library
+
+- Requires Dart `^3.14.0` and Flutter `>=3.50.0`, and `tom_flutter_ui_forms`
+  2.0.0.
+- Built on `package:material_ui` / `package:cupertino_ui` instead of the SDK's
+  `package:flutter/material.dart` / `package:flutter/cupertino.dart`. Their
+  types are distinct from the SDK's: an application passes a `ThemeData` or an
+  `Icons` constant from `material_ui`, so it imports `material_ui` too. An
+  application still on the SDK's Material library stays on 1.x.
+- Constructors that kept a nullable argument in a private field take it as a
+  private initializing formal; the parameter keeps its public name.
+
 ## 1.20.0
 
 ### Changed

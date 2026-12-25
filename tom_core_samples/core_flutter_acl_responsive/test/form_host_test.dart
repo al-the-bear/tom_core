@@ -18,7 +18,7 @@ import 'package:core_flutter_acl_responsive/common/form_host.dart';
 // `reflection_seed` re-exports the domain entities and the forms bound to them,
 // which is how the sibling suites reach `CompanyProfile` and `CompanyForm`.
 import 'package:core_flutter_acl_responsive/reflection_seed.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tom_core_kernel/tom_core_kernel.dart';
 import 'package:tom_flutter_ui/tom_flutter_ui.dart';
@@ -79,32 +79,33 @@ void main() {
     await tester.pump();
   }
 
-  testWidgets('with no bind the host renders the form at its declared defaults', (
-    tester,
-  ) async {
-    late final CompanyForm form;
-    await pumpHost(
-      tester,
-      scopeId: 'formHostUnbound',
-      capture: (f) => form = f,
-    );
+  testWidgets(
+    'with no bind the host renders the form at its declared defaults',
+    (tester) async {
+      late final CompanyForm form;
+      await pumpHost(
+        tester,
+        scopeId: 'formHostUnbound',
+        capture: (f) => form = f,
+      );
 
-    // `CompanyForm` declares every field with `''`; `CompanyProfile` seeds real
-    // values. Reading empty here is therefore the positive evidence that no
-    // entity was involved — the host constructs none of its own.
-    expect(form.name.get(), isEmpty);
-    expect(form.taxId.get(), isEmpty);
-    expect(form.website.get(), isEmpty);
-    expect(
-      find.text('Acme Corporation'),
-      findsNothing,
-      reason: 'no entity was supplied, so no entity value can be on screen',
-    );
+      // `CompanyForm` declares every field with `''`; `CompanyProfile` seeds real
+      // values. Reading empty here is therefore the positive evidence that no
+      // entity was involved — the host constructs none of its own.
+      expect(form.name.get(), isEmpty);
+      expect(form.taxId.get(), isEmpty);
+      expect(form.website.get(), isEmpty);
+      expect(
+        find.text('Acme Corporation'),
+        findsNothing,
+        reason: 'no entity was supplied, so no entity value can be on screen',
+      );
 
-    // The point of the unbound path is that it *renders*. A form that threw
-    // without a binding would make the optionality of `bind` a lie.
-    expect(find.byType(TextField), findsNWidgets(3));
-  });
+      // The point of the unbound path is that it *renders*. A form that threw
+      // without a binding would make the optionality of `bind` a lie.
+      expect(find.byType(TextField), findsNWidgets(3));
+    },
+  );
 
   testWidgets('the caller-supplied bind seeds every field from its entity', (
     tester,

@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'acl_container.dart';
 import 'acl_device_context.dart';
@@ -125,26 +125,17 @@ class AclBuilder {
   AclDirection? _direction;
 
   AclBuilder({
-    String? title,
-    Widget? titleWidget,
-    AclBorderStyle borderStyle = const AclBorderStyle.none(),
-    AclBorderStyle? focusedBorderStyle,
-    EdgeInsetsGeometry padding = EdgeInsets.zero,
-    Color? backgroundColor,
-    TextStyle? titleStyle,
-    AclTitlePosition titlePosition = AclTitlePosition.topLeft,
-    AclTitleBorderAlign titleBorderAlign = AclTitleBorderAlign.bottom,
-    double titleVerticalOffset = 0.0,
-  }) : _title = title,
-       _titleWidget = titleWidget,
-       _borderStyle = borderStyle,
-       _focusedBorderStyle = focusedBorderStyle,
-       _padding = padding,
-       _backgroundColor = backgroundColor,
-       _titleStyle = titleStyle,
-       _titlePosition = titlePosition,
-       _titleBorderAlign = titleBorderAlign,
-       _titleVerticalOffset = titleVerticalOffset {
+    this._title,
+    this._titleWidget,
+    this._borderStyle = const AclBorderStyle.none(),
+    this._focusedBorderStyle,
+    this._padding = EdgeInsets.zero,
+    this._backgroundColor,
+    this._titleStyle,
+    this._titlePosition = AclTitlePosition.topLeft,
+    this._titleBorderAlign = AclTitleBorderAlign.bottom,
+    this._titleVerticalOffset = 0.0,
+  }) {
     _currentRow.alignment = _defaultRowHorizontalAlignment;
     _rows.add(_currentRow);
   }

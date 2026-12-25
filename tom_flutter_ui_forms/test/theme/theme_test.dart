@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 // The public barrel, not `src/`, on purpose: every claim below is then made
 // against the path the documentation tells consumers to import. Reaching into

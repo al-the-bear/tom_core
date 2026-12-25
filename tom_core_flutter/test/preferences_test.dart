@@ -729,18 +729,21 @@ void main() {
     String plainTextOf(String file) =>
         File(file).readAsStringSync().replaceAll(RegExp(r'[*`\[\]]'), '');
 
-    test('every artefact says the list read() returns belongs to the store', () {
-      for (final artefact in artefacts) {
-        expect(
-          plainTextOf(artefact),
-          contains('belongs to the store'),
-          reason:
-              '$artefact does not say who owns the list read() returns, '
-              'which is what tells a backend author they need no defensive copy '
-              'and tells a caller they may not modify it',
-        );
-      }
-    });
+    test(
+      'every artefact says the list read() returns belongs to the store',
+      () {
+        for (final artefact in artefacts) {
+          expect(
+            plainTextOf(artefact),
+            contains('belongs to the store'),
+            reason:
+                '$artefact does not say who owns the list read() returns, '
+                'which is what tells a backend author they need no defensive copy '
+                'and tells a caller they may not modify it',
+          );
+        }
+      },
+    );
 
     test(
       'every artefact says the list given to write() belongs to the caller',
@@ -2125,26 +2128,23 @@ void main() {
     });
 
     group('failures', () {
-      test(
-        'a rejected call fails loudly rather than reading as absent',
-        () async {
-          // A 500 is the server saying it is broken. Answering `null` here would
-          // let an application paper a broken deployment over with a default and
-          // never learn that its user's preferences are unreachable.
-          transport.answer(statusCode: 500, body: 'Internal server error');
+      test('a rejected call fails loudly rather than reading as absent', () async {
+        // A 500 is the server saying it is broken. Answering `null` here would
+        // let an application paper a broken deployment over with a default and
+        // never learn that its user's preferences are unreachable.
+        transport.answer(statusCode: 500, body: 'Internal server error');
 
-          expect(
-            build().get<String>('tom.theme'),
-            throwsA(
-              isA<TomUserPreferencesClientException>().having(
-                (error) => error.key,
-                'key',
-                'preferences.client.rejected',
-              ),
+        expect(
+          build().get<String>('tom.theme'),
+          throwsA(
+            isA<TomUserPreferencesClientException>().having(
+              (error) => error.key,
+              'key',
+              'preferences.client.rejected',
             ),
-          );
-        },
-      );
+          ),
+        );
+      });
 
       test(
         'readPreference throws for a miss, because its result is not nullable',

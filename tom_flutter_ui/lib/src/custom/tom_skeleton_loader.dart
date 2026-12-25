@@ -16,7 +16,7 @@
 /// `Row` of `SizedBox`, etc.).
 library;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Shimmering skeleton placeholder for async-loading surfaces.
 class TomSkeletonLoader extends StatefulWidget {

@@ -879,7 +879,7 @@ void main() {
       expect(await store.read('node-b'), hasLength(1));
       expect((await store.latest('node-a'))!.entryCount, 3);
       expect(await store.latest('node-c'), isNull);
-      store.close();
+      await store.close();
     });
   });
 
@@ -893,7 +893,7 @@ void main() {
       final store = TomFileAuditAnchorStore(directory: dir);
       await store.append(_anchorAt(_chain(2)));
       await store.append(_anchorAt(_chain(5)));
-      store.close();
+      await store.close();
 
       final reopened = TomFileAuditAnchorStore(directory: dir);
       final anchors = await reopened.read('node-a');

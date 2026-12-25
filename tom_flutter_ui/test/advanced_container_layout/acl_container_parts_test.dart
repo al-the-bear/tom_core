@@ -101,9 +101,8 @@ void main() {
   test('every part of the directory is reachable from the barrel', () {
     // The split must not have orphaned anything. Every `.dart` file here is
     // either exported by the module barrel, or a part of something that is.
-    final barrel = File(
-      '$_dir/advanced_container_layout.dart',
-    ).readAsStringSync();
+    final barrel = File('$_dir/advanced_container_layout.dart')
+        .readAsStringSync();
     final exported = RegExp(
       r"^export '([^']+)';",
       multiLine: true,

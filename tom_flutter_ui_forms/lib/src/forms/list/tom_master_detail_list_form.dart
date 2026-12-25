@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:tom_core_kernel_base/tom_core_kernel_base.dart';
 
 import '../../widget_base/tom_construction_helpers.dart';
@@ -92,19 +92,15 @@ class TomMasterDetailListForm<
     required this.masterBuilder,
     required this.detailBuilder,
     this.emptyDetailBuilder,
-    double? masterPaneWidth,
-    double? gap,
-    EdgeInsetsGeometry? padding,
+    this._masterPaneWidth,
+    this._gap,
+    this._padding,
     this.guardUnsavedSelectionChange = true,
     this.initialSelectedIndex,
     this.draggableSplitter = false,
-    double? minMasterPaneWidth,
-    double? maxMasterPaneWidth,
-  }) : _masterPaneWidth = masterPaneWidth,
-       _gap = gap,
-       _padding = padding,
-       _minMasterPaneWidth = minMasterPaneWidth,
-       _maxMasterPaneWidth = maxMasterPaneWidth {
+    this._minMasterPaneWidth,
+    this._maxMasterPaneWidth,
+  }) {
     _resolvedMasterPaneWidth =
         _masterPaneWidth ??
         TomCtr.doubleVal(basePath, 'masterPaneWidth') ??

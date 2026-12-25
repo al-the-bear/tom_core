@@ -63,7 +63,7 @@ lookup and the plain data models — is what the example demonstrates.
 ## Overview
 
 | Widget | Kind | What it does |
-| ------ | ---- | ------------ |
+| --- | --- | --- |
 | `TomAuthGuard` | class | Hide / disable a `child` by the `TomAuthState` resolved from a `tomId`. |
 | `TomAuthTreeView` / `TomAuthTreeNode` | classes | A tree where every node resolves its own auth; a `disabled` node **caps** its whole subtree. |
 | `TomChoiceGroup` / `TomChoiceGroupItem` | classes | A radio group whose whole selection is gated by one resource key. |
@@ -91,7 +91,7 @@ the same four-outcome contract below; the fourth that resolves one,
 [Picking users and groups](#picking-users-and-groups):
 
 | State | Treatment |
-| ----- | --------- |
+| --- | --- |
 | `none` | removed from the tree (`SizedBox.shrink`, or `hiddenBuilder`) |
 | `disabled` | rendered, faded to `disabledOpacity`, pointer-blocked |
 | `read` | rendered, pointer-blocked (content visible, not interactive) |
@@ -103,7 +103,7 @@ not merely un-styled. **What differs is the extent of the block**, which
 follows from how many keys each widget has:
 
 | Widget | Blocked region | Opt-out |
-| ------ | -------------- | ------- |
+| --- | --- | --- |
 | `TomAuthGuard` | the whole `child` subtree — one key governs it | `blockPointerOnRead: false` leaves `read` interactive |
 | `TomChoiceGroup` | the whole group — one key governs the selection; each `Radio` is also `enabled: false` | none |
 | `TomAuthTreeView` | **each node's own row only** | none |
@@ -157,7 +157,7 @@ which is the distinction the widget exists to draw: without it a tree offers
 nothing a list of `TomAuthGuard`s does not. What a node passes down depends on the state it lands on:
 
 | Node's effective state | Rendered as | Passed to children |
-| ---------------------- | ----------- | ------------------ |
+| --- | --- | --- |
 | `none` | removed, subtree never built | — |
 | `disabled` | faded, non-interactive | `disabled` — the subtree is capped |
 | `read` | rendered, non-interactive | `full` — children judged on their own keys |
@@ -366,9 +366,10 @@ TomAuthState.full.narrow(TomAuthState.disabled);  // disabled — the tree's cap
 ## Dependencies
 
 | Dependency | Kind | Imported by | For |
-| ---------- | ---- | ----------- | --- |
+| --- | --- | --- | --- |
 | `dart:async` | dart | `tom_principal_picker.dart` | `Timer`, which holds a query back until it has rested |
-| `flutter` | package | 9 of 10 files | `widgets.dart` and `material.dart` |
+| `flutter` | package | `tom_auth_guard.dart`, `tom_error_boundary.dart` | `widgets.dart` and `foundation.dart` |
+| `material_ui` | package | 8 of 10 files | the Material widgets the kit composes (`Material`, `ListTile`, `Icons`, ...) |
 | `tom_core_kernel` | package | `tom_auth_guard.dart`, `tom_auth_tree.dart`, `tom_empty_state.dart`, `tom_choice_group.dart`, `tom_principal_picker.dart` | `TomAuthState`, `TomAuthorization`, `TomScope`, and the resource provider used by `TomEmptyState` and `TomPrincipalPicker` |
 | [widget_base](widget_base.md) | module | `tom_auth_guard.dart`, `tom_auth_tree.dart`, `tom_empty_state.dart`, `tom_choice_group.dart`, `tom_principal_picker.dart` | `TomScopePath` (the scope-qualified auth key) and the `TomCtr` resource resolvers (used by `TomEmptyState` and `TomPrincipalPicker`) |
 

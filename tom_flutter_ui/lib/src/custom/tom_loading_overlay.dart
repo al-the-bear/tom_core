@@ -14,7 +14,7 @@
 /// to thread a `Size` through.
 library;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Full-surface loading indicator overlay.
 class TomLoadingOverlay extends StatelessWidget {

@@ -63,7 +63,7 @@ direction — so this index is complete by construction rather than by review.
 ### Building and rendering
 
 | Symbol | Kind | Purpose |
-| ------ | ---- | ------- |
+| --- | --- | --- |
 | `AclBuilder` | class | Fluent builder; `build()` returns an `Acl` widget. |
 | `AclBuilderSizing` / `AclBuilderAlignment` / `AclBuilderChrome` / `AclBuilderIdentity` / `AclBuilderResponsive` | extension | `AclBuilder`'s method families, one per part of the `acl_builder` library: sizing (including the `expandX()` shorthands), alignment (including `setRowAlignCenter()` and its siblings), container defaults and chrome, ids and groups, responsive variants. They are part of the builder's API and need no import of their own |
 | `Acl` | class | The built layout: an `AclLayout` that additionally draws a [container title](#container-titles). |
@@ -74,7 +74,7 @@ direction — so this index is complete by construction rather than by review.
 ### Sizing, flags and alignment
 
 | Symbol | Kind | Purpose |
-| ------ | ---- | ------- |
+| --- | --- | --- |
 | `AclFlags` | class | AWT-style attribute bit constants (`expandX`, `expandY`, …). |
 | `AclRowAlignment` | enum | Horizontal row packing (`left` / `center` / `right`). |
 | `AclRowCrossAlignment` | enum | Vertical placement of a component within its row (`top` / `center` / `bottom`). |
@@ -83,7 +83,7 @@ direction — so this index is complete by construction rather than by review.
 ### Container chrome
 
 | Symbol | Kind | Purpose |
-| ------ | ---- | ------- |
+| --- | --- | --- |
 | `AclBorderStyle` | class | A [container border](#container-borders): kind, colour, line width, rounding, inner insets. |
 | `AclBorderKind` | enum | Which edges that border draws — `none`, `solid`, `solidDouble`, and the per-side and per-axis variants. |
 | `AclTitlePosition` | enum | Where the [title](#container-titles) label sits: `topLeft` / `topCenter` / `topRight`. |
@@ -95,7 +95,7 @@ direction — so this index is complete by construction rather than by review.
 ### Flow containers
 
 | Symbol | Kind | Purpose |
-| ------ | ---- | ------- |
+| --- | --- | --- |
 | `AclFlowContainer` | class | Generates rows from a flat child list and renders them through an `AclContainer` it composes — not a subclass of one. |
 | `AclFlowKind` | enum | `wrap` / `grid` — the two row-generation rules. |
 | `aclWrapRows` / `aclGridRows` | function | The pure row generators behind those rules. |
@@ -104,7 +104,7 @@ direction — so this index is complete by construction rather than by review.
 ### Responsive behaviour
 
 | Symbol | Kind | Purpose |
-| ------ | ---- | ------- |
+| --- | --- | --- |
 | `AclVariant` / `AclRowBreakpoint` | class | Responsive layout overrides keyed by width. |
 | `AclDeviceContext` | class | Snapshot of device/layout environment + static resolvers. |
 | `AclVariantDetector` | typedef | `bool Function(AclDeviceContext, Acl?, BuildContext)`. |
@@ -113,7 +113,7 @@ direction — so this index is complete by construction rather than by review.
 ### Identity, groups and direction
 
 | Symbol | Kind | Purpose |
-| ------ | ---- | ------- |
+| --- | --- | --- |
 | `AclScope` | class | Propagates container/component/row/group id paths. |
 | `AclGroupVisibilityController` | abstract class | Drives a named group's `visible`/`hidden`/`disabled` state. |
 | `AclGroupVisibilityMode` | enum | The three states that controller publishes. |
@@ -191,7 +191,7 @@ match and do not.
 `AclFlags` mirrors the Java AWT constants as composable bits:
 
 | Flag | Bit | Meaning | Set with | Read with |
-| ---- | --- | ------- | -------- | --------- |
+| --- | --- | --- | --- | --- |
 | `expandX` / `expandY` | 1 / 2 | Claim the row's surplus width / fill the row height. | `expandX()` / `expandY()` | `.expandX` / `.expandY` |
 | `expand` | 3 | `expandX \| expandY`. | `expand()` | — |
 | `gapElement` | 4 | The component is an elastic spacer, not content — **its child is never built**. | `gap()` | `.isGap` |
@@ -328,7 +328,7 @@ where it belonged: outside, it was silently doing nothing on the branch the
 author was not thinking about.
 
 | Situation | Slot width |
-| --------- | ---------- |
+| --- | --- |
 | Surplus available, one slot | All of the surplus. |
 | Surplus available, several slots | `surplus × weight / Σ weights`. |
 | No surplus (row already full) | 0 — the slot collapses, content is never pushed out. |
@@ -373,7 +373,7 @@ or when the container is [scrollable on Y](#scrolling), a gap row stops
 competing for space and becomes fixed instead:
 
 | Gap row | Fixed height |
-| ------- | ------------ |
+| --- | --- |
 | With a `separator` | `max(9, minSize)` — enough for the line plus 4 px above and below. |
 | Without one | `minSize`, and the row disappears entirely at the default `minSize: 0`. |
 
@@ -395,7 +395,7 @@ gapRow(separator: const AclSeparator(
 ```
 
 | Field | Type | Default | Meaning |
-| ----- | ---- | ------- | ------- |
+| --- | --- | --- | --- |
 | `style` | `AclSeparatorStyle` | `single` | `single` draws one line; `doubleLine` draws two, separated by `lineWidth × 2`. |
 | `color` | `Color?` | `null` | Falls back to the ambient `Theme.dividerColor`, so a separator follows the theme unless told otherwise. |
 | `lineWidth` | `double` | `1.0` | Thickness of each line. |
@@ -419,7 +419,7 @@ AclBuilder().setAclBorderStyle(const AclBorderStyle.solid()).append(field).build
 ```
 
 | Field | Type | Default | Meaning |
-| ----- | ---- | ------- | ------- |
+| --- | --- | --- | --- |
 | `kind` | `AclBorderKind` | `none` | Which edges are drawn (below). |
 | `color` | `Color` | `0xFF9E9E9E` | Line colour. |
 | `lineWidth` | `double` | `1.0` | Line thickness. |
@@ -474,7 +474,7 @@ Every constructor argument has a matching setter — `setAclTitle`,
 `setAclTitleBorderAlign` and `setAclTitleVerticalOffset`:
 
 | Setting | Type | Default | Meaning |
-| ------- | ---- | ------- | ------- |
+| --- | --- | --- | --- |
 | `title` | `String?` | `null` | The label text. |
 | `titleWidget` | `Widget?` | `null` | An arbitrary label widget. When set it **wins over `title`** — a checkbox or an icon + text row, say. |
 | `titleStyle` | `TextStyle?` | `null` | Applied to `title`; defaults to `bodyMedium` at `w600`. Ignored when `titleWidget` is used. |
@@ -523,7 +523,7 @@ and takes its natural content size instead, wrapping the content in a
 because there is no longer a fixed extent to distribute:
 
 | Axis | What changes |
-| ---- | ------------ |
+| --- | --- |
 | `setAclScrollableX()` | `gap()` slots receive **zero width**, and an `expandX` component takes its preferred or intrinsic width rather than a share of the row. |
 | `setAclScrollableY()` | Gap rows stop being elastic and take the fixed heights described under [gap rows](#gap-rows-and-separators) — a separator still draws, a pure spacing row survives only via `minSize`. |
 
@@ -584,7 +584,7 @@ the result through an ordinary `AclContainer`. `AclFlowKind` names the two
 rules:
 
 | Kind | Rule |
-| ---- | ---- |
+| --- | --- |
 | `wrap` | Fill a row until the next component no longer fits, then break. |
 | `grid` | Break every `columns` components, each cell the same width. |
 
@@ -743,7 +743,7 @@ builds one from a `BuildContext`, but the **classification logic is pure and
 static** — testable with no widget tree:
 
 | Resolver | Rule |
-| -------- | ---- |
+| --- | --- |
 | `resolveFormFactor(width)` | `< 600` → phone, `< 1024` → tablet, else desktop. |
 | `resolveDensity(visualDensity)` | avg of the two axes: `≤ −1.5` compact, `≤ −0.5` comfortable, else standard. |
 | `resolveInputMode(platform)` | iOS/Android → touch; desktop → pointer. The web is not consulted: a browser reports the platform it is running on, and a phone browser is a touch device. |
@@ -801,7 +801,7 @@ the container and `setRowIdScope` for the current row, decides whether that id
 is added to the paths of everything **beneath** it:
 
 | Value | Meaning |
-| ----- | ------- |
+| --- | --- |
 | `false` (default) | Layout container / layout row. The id addresses this container or row for its *own* authorization, and does not appear in descendant paths. |
 | `true` | Identity container / identity row. The id is prepended to every descendant path. |
 
@@ -872,7 +872,7 @@ They run too late to rebuild a row, so they can only skip a widget. A denied
 component and a denied row consequently reclaim different things:
 
 | Denied element | Reclaimed | Left behind |
-| -------------- | --------- | ----------- |
+| --- | --- | --- |
 | **Component** | Its width only — the child becomes a `SizedBox.shrink()`. | **Both** neighbouring gaps. Its own `gapBefore` has already been emitted when the gate fires, and the next component emits its own as usual, so the two end up adjacent. |
 | **Row** | The row's height **and its own `gapBefore`** — the gate returns before the gap is emitted. | The next row's own `gapBefore`. |
 
@@ -889,7 +889,7 @@ four cases against one fixture.
 ### What the container does with each state
 
 | State | What the container does |
-| ----- | ----------------------- |
+| --- | --- |
 | `none` | Removed, by whichever of the two mechanisms applies — see above. |
 | `disabled` | Wrapped in the theme's `disabledStyle` — by default `AbsorbPointer` + `Opacity(0.38)`: visible, dimmed, and inert. Geometry is untouched. |
 | `read` | Wrapped in the theme's `readonlyStyle` — by default `AbsorbPointer` + `Opacity(0.6)`: the value stays readable, dimmed, and inert. Geometry is untouched. |
@@ -953,9 +953,10 @@ top of it.
 ## Dependencies
 
 | Dependency | Kind | Imported by | For |
-| ---------- | ---- | ----------- | --- |
+| --- | --- | --- | --- |
 | `dart:math` | dart | `acl_container.dart` | `max`, `min` |
-| `flutter` | package | `acl_builder.dart`, `acl_container.dart`, `acl_device_context.dart`, `acl_flow.dart`, `acl_group_visibility.dart`, `acl_scope.dart` | `widgets.dart`, `material.dart`, `rendering.dart` and `foundation.dart` — the layout engine reaches down to the render layer |
+| `flutter` | package | `acl_container.dart`, `acl_device_context.dart`, `acl_flow.dart`, `acl_group_visibility.dart`, `acl_scope.dart` | `widgets.dart` and `rendering.dart` — the layout and the render objects the flow lays out |
+| `material_ui` | package | `acl_builder.dart`, `acl_container.dart`, `acl_device_context.dart` | the Material borders and theme a titled group draws |
 | `tom_core_kernel` | package | `acl_container.dart` | `TomAuthorizable` / `TomAuthState` for the authorization-aware hiding |
 | [theme](theme.md) | module | `acl_container.dart` | `TomThemeScope` |
 

@@ -24,3 +24,10 @@ tom_reflection_generator:
   generate_for:
     - test/preferences_test.dart
     - example/reflection_seed.dart
+
+checks:
+  exceptions:
+    - rule: docs.api-names
+      path: doc/review_findings.md
+      match: TomClient2FAAdaptor
+      reason: "a historical record of the review of 10 January 2026; its note says the type has since been deleted (1.2.1)"

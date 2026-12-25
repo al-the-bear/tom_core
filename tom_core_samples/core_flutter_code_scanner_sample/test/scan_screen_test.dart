@@ -4,7 +4,7 @@
 library;
 
 import 'package:core_flutter_code_scanner_sample/scan_screen.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tom_core_flutter/tom_core_flutter.dart';
 

@@ -29,7 +29,7 @@
 /// `read` parent is the only one that can see it.
 library;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 // The package barrel, not `src/custom/tom_auth_tree.dart`, and not only for
 // consistency with the five sibling suites: importing the library directly

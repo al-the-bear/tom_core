@@ -15,11 +15,11 @@
 ///    tap, and ignore taps when read-only.
 library;
 
-import 'package:flutter/cupertino.dart';
+import 'package:cupertino_ui/cupertino_ui.dart';
 // `DateTimeRange` lives in the Material library even though the range picker
 // itself is pure Cupertino — it is the value type, not a widget. Imported
 // narrowly so the rest of the file stays honestly Cupertino-only.
-import 'package:flutter/material.dart' show DateTimeRange;
+import 'package:material_ui/material_ui.dart' show DateTimeRange;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tom_core_kernel_base/tom_core_kernel_base.dart';
 import 'package:tom_flutter_ui_forms/tom_flutter_ui_forms.dart';

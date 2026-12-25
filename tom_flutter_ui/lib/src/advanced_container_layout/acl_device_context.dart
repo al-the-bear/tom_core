@@ -1,5 +1,5 @@
 import 'package:flutter/foundation.dart' show kIsWeb;
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'acl_container.dart';
 
@@ -21,12 +21,11 @@ enum AclDensity { compact, comfortable, standard }
 /// Returns `true` when the variant should be shown for the current context.
 /// The [acl] parameter is the nearest ancestor [Acl] widget, or `null` if
 /// the layout was created via [AclLayout] directly.
-typedef AclVariantDetector =
-    bool Function(
-      AclDeviceContext deviceContext,
-      Acl? acl,
-      BuildContext context,
-    );
+typedef AclVariantDetector = bool Function(
+  AclDeviceContext deviceContext,
+  Acl? acl,
+  BuildContext context,
+);
 
 // ── AclDeviceContext ─────────────────────────────────────────────────────────
 

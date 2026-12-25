@@ -5,7 +5,7 @@
 /// were bound to, so what you see is the real form machinery, not a mock-up.
 library;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../common/form_host.dart';
 import '../common/showcase_cell.dart';

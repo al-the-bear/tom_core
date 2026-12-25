@@ -10,7 +10,7 @@
 library;
 
 import 'package:flutter/gestures.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:tom_flutter_ui/tom_flutter_ui.dart';
 
 /// ScrollBehavior that allows mouse drag for desktop/web platforms.
@@ -1001,9 +1001,8 @@ class _ScrollableDemoContentState extends TomState<_ScrollableDemoContent>
           .append(
             TomText(
               text: '${(_aclSheetSize * 100).round()}%',
-              style: Theme.of(
-                context,
-              ).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.bold),
+              style: Theme.of(context).textTheme.bodyMedium
+                  ?.copyWith(fontWeight: FontWeight.bold),
             ),
             dist: 8,
           )
@@ -1070,9 +1069,9 @@ class _ScrollableDemoContentState extends TomState<_ScrollableDemoContent>
                               'Sheet: ${(_aclSheetSize * 100).round()}% '
                               '${_aclSnap ? "(snap)" : "(free)"}',
                           style: TextStyle(
-                            color: Theme.of(
-                              context,
-                            ).colorScheme.onPrimaryContainer,
+                            color: Theme.of(context)
+                                .colorScheme
+                                .onPrimaryContainer,
                             fontWeight: FontWeight.bold,
                             fontSize: 12,
                           ),

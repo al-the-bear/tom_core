@@ -725,9 +725,9 @@ void main() {
       for (final file in docs) {
         // Soft wraps split these spans across lines, so match on the joined
         // text and report the file rather than a line that may not exist.
-        final joined = File(
-          file.path,
-        ).readAsStringSync().replaceAll(RegExp(r'\s*\n\s*'), ' ');
+        final joined = File(file.path)
+            .readAsStringSync()
+            .replaceAll(RegExp(r'\s*\n\s*'), ' ');
         for (final m in pattern.allMatches(joined)) {
           offences.add(
             '${file.path}\n'

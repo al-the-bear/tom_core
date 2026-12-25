@@ -324,7 +324,8 @@ class TomAddressBlocks {
 
   /// [address] as the records key it — its canonical text (`2001:db8::9`
   /// for `2001:0db8:0:0::9`, the IPv4 address for one mapped into IPv6) — or
-  /// `null` for text that is no address.
+  /// `null` for text that is no address, an IPv4 octet with a leading zero
+  /// (`010.1.1.1`) among it.
   static String? keyOf(String address) {
     final parsed = InternetAddress.tryParse(address.trim());
     if (parsed == null) return null;
