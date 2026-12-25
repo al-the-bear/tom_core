@@ -21,7 +21,7 @@ one (`TomValueListenableObserver`).
 ## Overview
 
 | Type | Kind | Purpose |
-| ---- | ---- | ------- |
+| --- | --- | --- |
 | `TomObserving` | class | A `StatefulWidget` whose builder's Tom widgets follow the observables in their `params`, its `observe` list and the resource context. |
 | `TomObservingWidget` | class | A `StatefulWidget` that rebuilds its subtree whenever the bound `TomObservable` notifies. |
 | `TomObservingWidgetState` | class | `State` managing the observer lifecycle. |
@@ -106,7 +106,7 @@ diffed by Flutter like any other widget, and the part that cannot change is
 hoisted through `child`.
 
 | Parameter | Type | Meaning |
-| --------- | ---- | ------- |
+| --- | --- | --- |
 | `key` | `Key?` | Standard widget key — and the lever that selects between the two behaviours below |
 | `subState` | `T` | The observable whose notifications drive the rebuild |
 | `builder` | `Widget Function(T state, Widget? child)` | Builds the subtree from the current observable and the hoisted `child` |
@@ -192,7 +192,7 @@ inner `TomText`'s, unless `scope` names one. It lives in `widgets/` beside
 #### Choosing `TomObsText` or `TomObserving`
 
 | Shows | Use |
-| ----- | --- |
+| --- | --- |
 | one text | `TomObsText` in place of the `TomText`: the same parameters, nothing to wrap |
 | several Tom widgets of one model (a card, a row of a form, a summary) | one `TomObserving` around them |
 | something a widget reads outside its `params` (`~flag ? … : …`, a `TomText(text: '${~name}')`) | `TomObserving` with the observable in `observe:` |
@@ -206,7 +206,7 @@ counter builds the card.
 #### What is not followed
 
 | Not followed | Why | Instead |
-| ------------ | --- | ------- |
+| --- | --- | --- |
 | a function value, `params: {'count': () => items.length}` | it is called when the text reads it; what it reads is not known | name `items` in `observe:` |
 | a value read in the builder rather than passed in `params` (`~name`, `name.get()`) | nothing reports it | name it in `observe:` |
 | the widgets a child's `build` constructs later: a `TomListView.builder`'s items, your own widget whose `build` constructs `TomText`s | they are constructed after the builder returns, outside the collection | a `TomObserving` (or `TomObsText`) inside that `build`, or `observe:` |
@@ -259,15 +259,16 @@ beyond a single build must be disposed**.
   paths runs is Flutter's ordinary element-reuse decision, and `key` is how a
   caller makes it:
 
-  | The parent rebuilds with | Flutter | This widget |
-  | ------------------------ | ------- | ----------- |
-  | the same key (or none) | reuses the element | `didUpdateWidget` migrates the registration; the `State` is kept |
-  | a different key | builds a new element | `initState` registers afresh; the old `State` is disposed and deregisters |
+| The parent rebuilds with | Flutter | This widget |
+| --- | --- | --- |
+| the same key (or none) | reuses the element | `didUpdateWidget` migrates the registration; the `State` is kept |
+| a different key | builds a new element | `initState` registers afresh; the old `State` is disposed and deregisters |
 
   The second is the normal wish when a list row rebinds to an unrelated model: a
   clean `State`, not a migrated one. It is also what lets the widget be used in a
   keyed or reorderable list at all, which is why `key` is worth naming here rather
   than leaving as boilerplate.
+
 - **An adaptor is bound to one observable, for life.** `observable` is `final`:
   the constructor registers against that observable and nothing moves the
   registration. A settable field would produce an adaptor that reports one
@@ -389,8 +390,9 @@ beyond a single build must be disposed**.
 ## Dependencies
 
 | Dependency | Kind | Imported by | For |
-| ---------- | ---- | ----------- | --- |
+| --- | --- | --- | --- |
 | `dart:collection` | dart | `tom_observation_set.dart` | `LinkedHashSet.identity`, `UnmodifiableSetView`: the followed set, by identity |
-| `flutter` | package | `tom_observing.dart`, `tom_observing_widget.dart`, `tom_value_listenable_observer.dart` | `StatefulWidget`/`State`, `ValueListenable`, and the frame phase a notification arrives in |
+| `flutter` | package | `tom_observing.dart`, `tom_value_listenable_observer.dart` | `StatefulWidget`/`State`, `ValueListenable`, and the frame phase a notification arrives in |
+| `material_ui` | package | `tom_observing_widget.dart` | the widgets an observing builder returns |
 | `tom_core_kernel` | package | `tom_observation_set.dart`, `tom_observing.dart`, `tom_observing_widget.dart`, `tom_value_listenable_observer.dart` | `TomObservable` and `TomObserver`, the observation primitives these adapters bridge; `TomScope`; `TomTextResourceProvider.appResourcesRevision` |
 | [widget_base](widget_base.md) | module | `tom_observing.dart` | `TomObservedParams`, the collector the Tom widgets report their `params` to |

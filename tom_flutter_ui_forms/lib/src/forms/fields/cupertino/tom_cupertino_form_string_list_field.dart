@@ -17,7 +17,7 @@ library;
 
 import 'dart:async';
 
-import 'package:flutter/cupertino.dart';
+import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:tom_core_kernel_base/tom_core_kernel_base.dart';
 
 import '../../../widget_base/tom_construction_helpers.dart';

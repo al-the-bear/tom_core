@@ -25,8 +25,7 @@ dependencies:
     path: ../tom_core_server
   # The Docker check (docker.dart): which of the CLI and the daemon is
   # missing, for the skip reasons.
-  tom_test_support:
-    path: ../../basics/tom_test_support
+  tom_test_support: ^0.10.0
 
 dev_dependencies:
   lints: ^6.0.0

@@ -52,7 +52,7 @@
 ///   [TomInfiniteScroll.emptyBuilder].
 library;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'tom_empty_state.dart';
 import 'tom_skeleton_loader.dart';
@@ -66,8 +66,11 @@ import 'tom_skeleton_loader.dart';
 typedef TomPageFetcher<T> = Future<List<T>> Function(int page, int pageSize);
 
 /// Builds a single list tile from an item.
-typedef TomInfiniteScrollItemBuilder<T> =
-    Widget Function(BuildContext context, T item, int index);
+typedef TomInfiniteScrollItemBuilder<T> = Widget Function(
+  BuildContext context,
+  T item,
+  int index,
+);
 
 /// Where a page failure is being reported.
 ///
@@ -90,13 +93,12 @@ enum TomInfiniteScrollErrorPlacement {
 /// [retry] re-issues the page that failed — the cursor does not advance past
 /// a failure — and [placement] says whether the result is taking the surface
 /// or sitting at the end of the list.
-typedef TomInfiniteScrollErrorBuilder =
-    Widget Function(
-      BuildContext context,
-      Object error,
-      VoidCallback retry,
-      TomInfiniteScrollErrorPlacement placement,
-    );
+typedef TomInfiniteScrollErrorBuilder = Widget Function(
+  BuildContext context,
+  Object error,
+  VoidCallback retry,
+  TomInfiniteScrollErrorPlacement placement,
+);
 
 /// List wrapper with pagination, observable page fetcher, and
 /// empty / error / loading-state hooks.

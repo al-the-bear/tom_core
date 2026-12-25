@@ -11,7 +11,7 @@
 import 'package:core_flutter_form_showcase/showcase_app.dart';
 import 'package:core_flutter_form_showcase/common/chrome_texts.dart';
 import 'package:core_flutter_form_showcase/common/code_block.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tom_core_kernel/tom_core_kernel.dart';

@@ -7,7 +7,7 @@ library;
 
 import 'dart:ui' as ui;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart' show ContentSensitivity;
 import 'package:tom_flutter_ui/tom_flutter_ui.dart';
 
@@ -668,9 +668,8 @@ class _EffectsDemoContentState extends TomState<_EffectsDemoContent> {
                     Text(
                       'Mode: ${_shaderBlendMode.name}',
                       style: TextStyle(
-                        color: Theme.of(
-                          context,
-                        ).colorScheme.onPrimary.withValues(alpha: 0.8),
+                        color: Theme.of(context).colorScheme.onPrimary
+                            .withValues(alpha: 0.8),
                         fontSize: 12,
                       ),
                     ),
@@ -795,9 +794,8 @@ class _EffectsDemoContentState extends TomState<_EffectsDemoContent> {
                 TomContainer(
                   padding: const EdgeInsets.all(12),
                   decoration: BoxDecoration(
-                    color: Theme.of(
-                      context,
-                    ).colorScheme.primaryContainer.withValues(alpha: 0.3),
+                    color: Theme.of(context).colorScheme.primaryContainer
+                        .withValues(alpha: 0.3),
                     borderRadius: BorderRadius.circular(8),
                     border: Border.all(
                       color: Theme.of(context).colorScheme.primary,
@@ -1004,9 +1002,8 @@ class _EffectsDemoContentState extends TomState<_EffectsDemoContent> {
                     TomContainer(
                       padding: const EdgeInsets.all(12),
                       decoration: BoxDecoration(
-                        color: _getSensitivityColor(
-                          _sensitivity,
-                        ).withValues(alpha: 0.1),
+                        color: _getSensitivityColor(_sensitivity)
+                            .withValues(alpha: 0.1),
                         borderRadius: BorderRadius.circular(8),
                         border: Border.all(
                           color: _getSensitivityColor(_sensitivity),

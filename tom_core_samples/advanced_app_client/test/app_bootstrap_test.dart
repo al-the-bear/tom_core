@@ -144,25 +144,22 @@ void main() {
       expect(TomAuthorization.resolveAuth('item:unknown'), TomAuthState.full);
     });
 
-    test(
-      'login snapshots grants + installs the adapter; logout resets both',
-      () async {
-        final session = AppSession(InMemoryAppBackend());
+    test('login snapshots grants + installs the adapter; logout resets both', () async {
+      final session = AppSession(InMemoryAppBackend());
 
-        await session.login(aliceLogin);
+      await session.login(aliceLogin);
 
-        // The snapshot carries the principal's role on each accessible resource…
-        expect(session.resourceRoles['item:i-1'], 'owner');
-        // …and the installed adapter resolves it through the registry (owner→full),
-        // while an ungranted resource resolves closed-safe (none).
-        expect(TomAuthorization.resolveAuth('item:i-1'), TomAuthState.full);
-        expect(TomAuthorization.resolveAuth('item:unknown'), TomAuthState.none);
+      // The snapshot carries the principal's role on each accessible resource…
+      expect(session.resourceRoles['item:i-1'], 'owner');
+      // …and the installed adapter resolves it through the registry (owner→full),
+      // while an ungranted resource resolves closed-safe (none).
+      expect(TomAuthorization.resolveAuth('item:i-1'), TomAuthState.full);
+      expect(TomAuthorization.resolveAuth('item:unknown'), TomAuthState.none);
 
-        await session.logout();
-        // Cleared: no snapshot, and the adapter is reset back to permissive.
-        expect(session.resourceRoles, isEmpty);
-        expect(TomAuthorization.resolveAuth('item:unknown'), TomAuthState.full);
-      },
-    );
+      await session.logout();
+      // Cleared: no snapshot, and the adapter is reset back to permissive.
+      expect(session.resourceRoles, isEmpty);
+      expect(TomAuthorization.resolveAuth('item:unknown'), TomAuthState.full);
+    });
   });
 }

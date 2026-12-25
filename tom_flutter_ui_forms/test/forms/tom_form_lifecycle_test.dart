@@ -524,9 +524,12 @@ void main() {
 
         form.dispose();
 
+        // A disposed notifier refuses a listener. Since Flutter 3.50
+        // `ChangeNotifier` is `package:listen`'s, which says so with a
+        // `StateError` (it was a `FlutterError`).
         expect(
           () => nested.validationListenable.addListener(() {}),
-          throwsFlutterError,
+          throwsStateError,
         );
       });
     });

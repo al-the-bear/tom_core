@@ -38,7 +38,7 @@ import 'package:advanced_todo_contracts/advanced_todo_contracts.dart';
 // role→state vocabulary registrar the tests need.
 import 'package:advanced_todo_domain/advanced_todo_domain.dart'
     show ProjectRole, registerProjectRoleVocabulary;
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tom_core_kernel/tom_core_kernel.dart';
 import 'package:tom_flutter_ui/tom_flutter_ui.dart';
@@ -287,41 +287,42 @@ void main() {
     },
   );
 
-  testWidgets('TC-30-05: field labels are server-bundle-driven (sentinel proof)', (
-    tester,
-  ) async {
-    // Sign in as the owner (every field `full`, so all seven render), but
-    // replace the installed full bundle with sentinel label values distinct from
-    // both the canned strings and the bare tomId fallback. With the form
-    // carrying no overrides the only source of a field's label is this
-    // provider, so the sentinels rendering proves the labels are bundle-driven.
-    await openDetail(
-      tester,
-      'alice',
-      bundleOverride: {
-        'todo.item.title.label': 'Title [srv]',
-        'todo.item.status.label': 'Status [srv]',
-        'todo.item.priority.label': 'Priority [srv]',
-        'todo.item.assigneeId.label': 'Assignee [srv]',
-        'todo.item.dueDate.label': 'Due date [srv]',
-        'todo.item.estimate.label': 'Estimate [srv]',
-        'todo.item.description.label': 'Description [srv]',
-      },
-    );
+  testWidgets(
+    'TC-30-05: field labels are server-bundle-driven (sentinel proof)',
+    (tester) async {
+      // Sign in as the owner (every field `full`, so all seven render), but
+      // replace the installed full bundle with sentinel label values distinct from
+      // both the canned strings and the bare tomId fallback. With the form
+      // carrying no overrides the only source of a field's label is this
+      // provider, so the sentinels rendering proves the labels are bundle-driven.
+      await openDetail(
+        tester,
+        'alice',
+        bundleOverride: {
+          'todo.item.title.label': 'Title [srv]',
+          'todo.item.status.label': 'Status [srv]',
+          'todo.item.priority.label': 'Priority [srv]',
+          'todo.item.assigneeId.label': 'Assignee [srv]',
+          'todo.item.dueDate.label': 'Due date [srv]',
+          'todo.item.estimate.label': 'Estimate [srv]',
+          'todo.item.description.label': 'Description [srv]',
+        },
+      );
 
-    expect(find.textContaining('Title [srv]'), findsWidgets);
-    expect(find.textContaining('Status [srv]'), findsWidgets);
-    expect(find.textContaining('Priority [srv]'), findsWidgets);
-    expect(find.textContaining('Assignee [srv]'), findsWidgets);
-    expect(find.textContaining('Due date [srv]'), findsWidgets);
-    expect(find.textContaining('Estimate [srv]'), findsWidgets);
-    expect(find.textContaining('Description [srv]'), findsWidgets);
+      expect(find.textContaining('Title [srv]'), findsWidgets);
+      expect(find.textContaining('Status [srv]'), findsWidgets);
+      expect(find.textContaining('Priority [srv]'), findsWidgets);
+      expect(find.textContaining('Assignee [srv]'), findsWidgets);
+      expect(find.textContaining('Due date [srv]'), findsWidgets);
+      expect(find.textContaining('Estimate [srv]'), findsWidgets);
+      expect(find.textContaining('Description [srv]'), findsWidgets);
 
-    // Neither the canned bundle value nor the bare tomId fallback renders — the
-    // label resolves through the installed provider, nothing else.
-    expect(find.text('Title'), findsNothing);
-    expect(find.text('title'), findsNothing);
-  });
+      // Neither the canned bundle value nor the bare tomId fallback renders — the
+      // label resolves through the installed provider, nothing else.
+      expect(find.text('Title'), findsNothing);
+      expect(find.text('title'), findsNothing);
+    },
+  );
 
   // ---------------------------------------------------------------------------
   // The two child sections: the comment thread and the checklist.

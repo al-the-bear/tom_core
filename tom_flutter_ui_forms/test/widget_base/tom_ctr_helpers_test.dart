@@ -1,6 +1,6 @@
 import 'dart:io';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tom_core_kernel_base/tom_core_kernel_base.dart';
 import 'package:tom_flutter_ui_forms/tom_flutter_ui_forms.dart';
@@ -397,9 +397,8 @@ void main() {
       // Scanned from the source rather than called, because the claim is
       // about which members *exist*: a sixth variant added without a thought
       // for the rule would pass every behavioural test in this file.
-      final source = File(
-        'lib/src/widget_base/tom_construction_helpers.dart',
-      ).readAsStringSync();
+      final source = File('lib/src/widget_base/tom_construction_helpers.dart')
+          .readAsStringSync();
       final declared = RegExp(
         r'^  static\s+[\w<>?,\s]+?\s(\w+)\(',
         multiLine: true,

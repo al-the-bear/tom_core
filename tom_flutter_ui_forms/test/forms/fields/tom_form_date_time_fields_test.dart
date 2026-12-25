@@ -24,7 +24,7 @@
 ///    per concrete type.
 library;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tom_core_kernel_base/tom_core_kernel_base.dart';
 import 'package:tom_flutter_ui_forms/tom_flutter_ui_forms.dart';
@@ -141,9 +141,8 @@ void main() {
       // Pinned because it is the visible symptom of pairing a date pattern
       // with a time field.
       expect(
-        TomDateTimeFormat(
-          'YYYY-MM-DD HH:mm',
-        ).formatTime(const TimeOfDay(hour: 9, minute: 3)),
+        TomDateTimeFormat('YYYY-MM-DD HH:mm')
+            .formatTime(const TimeOfDay(hour: 9, minute: 3)),
         'YYYY-MM-DD 09:03',
       );
     });
@@ -226,15 +225,13 @@ void main() {
 
     test('YY expands into the 2000s', () {
       expect(
-        TomDateTimeFormat(
-          'YY-MM-DD',
-        ).parseDate('26-05-07', firstDate: _first, lastDate: _last),
+        TomDateTimeFormat('YY-MM-DD')
+            .parseDate('26-05-07', firstDate: _first, lastDate: _last),
         DateTime(2026, 5, 7),
       );
       expect(
-        TomDateTimeFormat(
-          'YY-MM-DD',
-        ).parseDate('99-01-01', firstDate: _first, lastDate: _last),
+        TomDateTimeFormat('YY-MM-DD')
+            .parseDate('99-01-01', firstDate: _first, lastDate: _last),
         DateTime(2099, 1, 1),
       );
     });
@@ -987,9 +984,9 @@ void main() {
     test('resolves the format from resource → constructor → 24 h default', () {
       expect(build().resolvedFormat.pattern, 'HH:mm');
       expect(
-        build(
-          format: TomDateTimeFormat.time24WithSeconds,
-        ).resolvedFormat.pattern,
+        build(format: TomDateTimeFormat.time24WithSeconds)
+            .resolvedFormat
+            .pattern,
         'HH:mm:ss',
       );
 
@@ -997,9 +994,9 @@ void main() {
         TomTextResourceProvider.from({'start.timeFormat': 'H:mm'}),
       );
       expect(
-        build(
-          format: TomDateTimeFormat.time24WithSeconds,
-        ).resolvedFormat.pattern,
+        build(format: TomDateTimeFormat.time24WithSeconds)
+            .resolvedFormat
+            .pattern,
         'H:mm',
       );
     });

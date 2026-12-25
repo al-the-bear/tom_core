@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tom_core_kernel_base/tom_core_kernel_base.dart';
 import 'package:tom_flutter_ui_forms/tom_flutter_ui_forms.dart';
@@ -244,22 +244,20 @@ void main() {
 
   group('TomStyleResolvers.parseDecoration', () {
     test('builds a BoxDecoration with colour, radius and border', () {
-      final dec =
-          TomStyleResolvers.parseDecoration({
-                'color': '#ABCDEF',
-                'borderRadius': 4,
-                'border': {'color': '#000000', 'width': 2},
-              })
-              as BoxDecoration;
+      final dec = TomStyleResolvers.parseDecoration({
+        'color': '#ABCDEF',
+        'borderRadius': 4,
+        'border': {'color': '#000000', 'width': 2},
+      }) as BoxDecoration;
       expect(dec.color, const Color(0xFFABCDEF));
       expect(dec.borderRadius, BorderRadius.circular(4));
       expect(dec.border, isNotNull);
     });
 
     test('circle shape drops the border radius', () {
-      final dec =
-          TomStyleResolvers.parseDecoration({'shape': 'circle'})
-              as BoxDecoration;
+      final dec = TomStyleResolvers.parseDecoration({
+        'shape': 'circle',
+      }) as BoxDecoration;
       expect(dec.shape, BoxShape.circle);
       expect(dec.borderRadius, isNull);
     });

@@ -1,5 +1,5 @@
 import 'package:flutter/gestures.dart';
-import 'package:flutter/cupertino.dart';
+import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter/rendering.dart';
 import 'package:tom_core_kernel/tom_core_kernel.dart';
 
@@ -70,7 +70,7 @@ class TomListView extends TomListBase {
     this.padding,
     this.itemExtent,
     this.prototypeItem,
-    List<Widget> children = const <Widget>[],
+    List<Widget> this._children = const <Widget>[],
     this.cacheExtent,
     this.semanticChildCount,
     this.dragStartBehavior = DragStartBehavior.start,
@@ -80,8 +80,7 @@ class TomListView extends TomListBase {
     this.addAutomaticKeepAlives = true,
     this.addRepaintBoundaries = true,
     this.addSemanticIndexes = true,
-  }) : _children = children,
-       _childrenDelegate = null {
+  }) : _childrenDelegate = null {
     _initResolvedFields();
   }
 
@@ -195,7 +194,7 @@ class TomListView extends TomListBase {
     this.padding,
     this.itemExtent,
     this.prototypeItem,
-    required SliverChildDelegate childrenDelegate,
+    required SliverChildDelegate this._childrenDelegate,
     this.cacheExtent,
     this.semanticChildCount,
     this.dragStartBehavior = DragStartBehavior.start,
@@ -205,8 +204,7 @@ class TomListView extends TomListBase {
     this.addAutomaticKeepAlives = true,
     this.addRepaintBoundaries = true,
     this.addSemanticIndexes = true,
-  }) : _children = null,
-       _childrenDelegate = childrenDelegate {
+  }) : _children = null {
     _initResolvedFields();
   }
 
@@ -498,9 +496,8 @@ class TomListWheelScrollView extends TomListBase {
     this.restorationId,
     this.scrollBehavior,
     required this.childDelegate,
-  }) : onSelectedItemChanged = ScopeCapture(
-         scope: scope,
-       ).wrap1n(onSelectedItemChanged) {
+  }) : onSelectedItemChanged = ScopeCapture(scope: scope)
+           .wrap1n(onSelectedItemChanged) {
     _resolvedDiameterRatio =
         diameterRatio ??
         TomCtr.doubleVal(basePath, 'diameterRatio') ??

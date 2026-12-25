@@ -60,10 +60,9 @@ class TomListForm<TItem extends TomClass, TForm extends TomForm<TItem>>
         TomListLifecycleListener {
   TomListForm({
     required this.listId,
-    required TForm Function(int index) formFactory,
+    required this._formFactory,
     TomForm? parentForm,
-  }) : _formFactory = formFactory,
-       _parentForm = parentForm {
+  }) : _parentForm = parentForm {
     // Auto-register so the parent's validate / save / discard / isDirty
     // / isValid / unbind fan out into this list. `TomListForm` extends
     // `TomObservable` (not `TomObject`), so the parent's reflectable

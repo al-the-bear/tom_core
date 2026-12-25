@@ -33,7 +33,7 @@
 ///  - (f) `_GroupStateAdapter.resolveAuth` routing group ids to auth states.
 library;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tom_core_kernel/tom_core_kernel.dart';
 // TomFieldWidgetAdapter is not exported from the public barrel — it is the

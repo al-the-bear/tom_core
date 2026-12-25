@@ -8,8 +8,8 @@
 /// TomCupertinoDatePicker, TomCupertinoTimerPicker.
 library;
 
-import 'package:flutter/cupertino.dart';
-import 'package:flutter/material.dart';
+import 'package:cupertino_ui/cupertino_ui.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:tom_flutter_ui/tom_flutter_ui.dart';
 
 // =============================================================================
@@ -514,9 +514,8 @@ class _InputsDemoContentState extends TomState<_InputsDemoContent> {
                 TomIcon(tomId: 'calendar.selectedIcon'),
                 TomSizedBox(width: 8),
                 TomText(
-                  text: MaterialLocalizations.of(
-                    context,
-                  ).formatShortDate(_selectedDate),
+                  text: MaterialLocalizations.of(context)
+                      .formatShortDate(_selectedDate),
                   style: Theme.of(context).textTheme.titleMedium,
                 ),
               ],
@@ -660,9 +659,8 @@ class _InputsDemoContentState extends TomState<_InputsDemoContent> {
           .append(TomText(tomId: 'aclDatePicker.label'), dist: 8)
           .append(
             TomText(
-              text: MaterialLocalizations.of(
-                context,
-              ).formatShortDate(_selectedDate),
+              text: MaterialLocalizations.of(context)
+                  .formatShortDate(_selectedDate),
               style: Theme.of(context).textTheme.titleMedium,
             ),
             dist: 16,

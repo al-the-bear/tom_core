@@ -53,7 +53,7 @@ pointers — so one class describes both and the theme carries one instance per
 state. The style composes its effects in a fixed order:
 
 | Field | Default | Effect (`apply`) |
-| ----- | ------- | ---------------- |
+| --- | --- | --- |
 | `colorOverlay` | `null` | `ColorFiltered` (`BlendMode.srcATop`) when set |
 | `opacity` | `0.6` (`readonly`) / `0.38` (`disabled`) | `Opacity` when `< 1.0`; must be within `0.0`..`1.0` |
 | `absorbPointers` | `true` | `AbsorbPointer` |
@@ -156,7 +156,7 @@ concept, it just derives standard `ButtonStyle`s from a `ColorScheme` so a
 caller can pass them straight to a button's `style`:
 
 | Variant | Built from | Intended use |
-| ------- | ---------- | ------------ |
+| --- | --- | --- |
 | `primary` | `ElevatedButton.styleFrom` (primary / onPrimary) | Main action |
 | `secondary` | `OutlinedButton.styleFrom` (primary foreground) | Supporting action |
 | `auxiliary` | `TextButton.styleFrom` (onSurfaceVariant) | Subtle utility action |
@@ -210,7 +210,7 @@ A value is found by a dotted path in the brightness's section, then in
 `shared`; a missing value answers `null`, so the caller keeps its default.
 
 | Builder | Reads | Builds |
-| ------- | ----- | ------ |
+| --- | --- | --- |
 | `colorScheme(brightness, fallbackSeed:)` | `colorScheme.seed`, any `ColorScheme` role (`primary`, `surface`, `outlineVariant`, ...) | `ColorScheme.fromSeed` with the named roles replaced |
 | `textTheme(brightness, base)` | `textTheme.<role>`, a text style map | `base` with each named role merged |
 | `themeData(brightness, fallbackSeed:)` | the above and `visualDensity` | the `ThemeData`; the application adds its component themes with `copyWith` |
@@ -271,8 +271,9 @@ family-keyed theme would apply in some places and silently not in others.
 ## Dependencies
 
 | Dependency | Kind | Imported by | For |
-| ---------- | ---- | ----------- | --- |
-| `flutter` | package | `tom_state_style.dart`, `tom_style_variants.dart`, `tom_theme.dart` | `widgets.dart` and `material.dart` — `InheritedWidget` and the `ButtonStyle` / `ColorScheme` the variants build |
+| --- | --- | --- | --- |
+| `flutter` | package | `tom_state_style.dart`, `tom_theme.dart` | `widgets.dart` — `InheritedWidget` |
+| `material_ui` | package | `tom_style_variants.dart` | the `ButtonStyle` / `ColorScheme` the variants build |
 | `tom_core_kernel_base` | package | `tom_theme.dart` | `TomAuthState`, the enum `TomTheme.applyAuthState` switches over |
 
 > Because the barrel pulls in `flutter/material` (→ `dart:ui`), code that

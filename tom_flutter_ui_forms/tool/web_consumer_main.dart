@@ -5,7 +5,7 @@
 // forms-only consumer resolves. It uses what a settings screen takes from the
 // package: a field built through `TomFormFieldFamily`, its validation, and a
 // caption from `TomFormLabels`.
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:tom_flutter_ui_forms/tom_flutter_ui_forms.dart';
 
 void main() {

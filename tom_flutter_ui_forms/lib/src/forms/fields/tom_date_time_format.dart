@@ -35,7 +35,7 @@ library;
 //   That resource key takes priority over the constructor parameter.
 // ---------------------------------------------------------------------------
 
-import 'package:flutter/material.dart' show TimeOfDay;
+import 'package:material_ui/material_ui.dart' show TimeOfDay;
 
 /// Format and parse engine for text-input date/time fields.
 ///

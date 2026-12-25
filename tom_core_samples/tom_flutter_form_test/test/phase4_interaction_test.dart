@@ -18,7 +18,7 @@ library;
 
 import 'dart:convert';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tom_core_kernel/tom_core_kernel.dart';
@@ -83,8 +83,7 @@ void main() {
       expect(
         findLookupTextField(),
         findsOneWidget,
-        reason:
-            'Lookup field should render its selected value through a read-only TextField',
+        reason: 'Lookup field should render its selected value through a read-only TextField',
       );
     },
   );
@@ -109,8 +108,7 @@ void main() {
       expect(
         hasLargeIcon,
         isTrue,
-        reason:
-            'Search dialog leading icon should be sized >=22 px (was default ~18)',
+        reason: 'Search dialog leading icon should be sized >=22 px (was default ~18)',
       );
       // The dialog filter TextField should sit inside an OutlineInputBorder
       // (not the dense underline that drew the icon on the divider line
@@ -126,8 +124,7 @@ void main() {
       expect(
         filterTf.decoration?.border,
         isA<OutlineInputBorder>(),
-        reason:
-            'Dialog filter input must be outlined so the icon sits inside the input box',
+        reason: 'Dialog filter input must be outlined so the icon sits inside the input box',
       );
     },
   );

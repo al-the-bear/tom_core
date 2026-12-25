@@ -38,7 +38,7 @@ data** resolved here.
 ## Overview
 
 | Symbol | Kind | Purpose |
-| ------ | ---- | ------- |
+| --- | --- | --- |
 | `TomUIColorAdapter` | abstract class | Contract: resolve a colour `name` → `Color?`, plus `colorExists`. |
 | `TomUIColors` | class | Global colour resolver; delegates to the installed adapter. |
 | `TomAllColorsAdapter` | class | Resolves named (`mRed`, `cSystemBlue`), hex (`#RGB`, `#ARGB`, `#RRGGBB`, `#AARRGGBB` — alpha first), and `rgb()/rgba()` colours; supports custom registration. |
@@ -269,9 +269,11 @@ registering overrides, with zero widget changes.
 ## Dependencies
 
 | Dependency | Kind | Imported by | For |
-| ---------- | ---- | ----------- | --- |
+| --- | --- | --- | --- |
 | `dart:ui` | dart | `tom_colors.dart` | `Color`, `IconData`, and the generated palettes/icon sets |
-| `flutter` | package | `tom_colors_generated.dart`, `tom_icons.dart`, `tom_icons_generated.dart` | `widgets.dart`, `material.dart` and `cupertino.dart` — the icon and colour tables name both design languages |
+| `cupertino_ui` | package | `tom_colors_generated.dart`, `tom_icons_generated.dart` | `CupertinoColors` and `CupertinoIcons`, their Cupertino half |
+| `flutter` | package | `tom_icons.dart` | `widgets.dart` — `IconData` |
+| `material_ui` | package | `tom_colors_generated.dart`, `tom_icons_generated.dart` | `Colors` and `Icons`, the Material half of the icon and colour tables |
 
 No kernel dependency, and none on any other module of this package: the two
 rows above are the whole of it, and the rest of what a file here imports is its

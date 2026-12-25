@@ -17,7 +17,7 @@
 /// session clears the principal and the shell rebuilds onto login uniformly.
 library;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:tom_flutter_ui/tom_flutter_ui.dart';
 
 import '../app/admin_session.dart';

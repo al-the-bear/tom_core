@@ -393,9 +393,8 @@ void main() {
       // what can be checked is the property the guarantee rests on: the
       // callback body is a live call into the policy, not a captured list.
       final body = overrideBodies(
-        File(
-          'lib/src/tomclient/runtime/platform_detection_flutter_io.dart',
-        ).readAsStringSync(),
+        File('lib/src/tomclient/runtime/platform_detection_flutter_io.dart')
+            .readAsStringSync(),
         'TomFlutterPlatformUtils',
       )['httpClient'];
 
@@ -519,9 +518,9 @@ void main() {
           'lib/src/tomclient/runtime/platform_detection_$variant.dart',
         ).readAsStringSync();
         expect(
-          RegExp(
-            r'String getIsolateName\(\) => "([^"]*)"',
-          ).firstMatch(source)?.group(1),
+          RegExp(r'String getIsolateName\(\) => "([^"]*)"')
+              .firstMatch(source)
+              ?.group(1),
           name,
           reason:
               'the $variant variant no longer answers "$name"; the documents '
@@ -573,9 +572,9 @@ void main() {
         r'^class (\w+)',
         multiLine: true,
       ).firstMatch(source)?.group(1);
-      final rendered = RegExp(
-        r'String toString\(\) => "([^"]*)"',
-      ).firstMatch(source)?.group(1);
+      final rendered = RegExp(r'String toString\(\) => "([^"]*)"')
+          .firstMatch(source)
+          ?.group(1);
       expect(declared, isNotNull, reason: '$path declares no class');
       expect(
         rendered,
@@ -664,9 +663,8 @@ void main() {
       const types = ['TomPlatformUtils', 'TomFallbackPlatformUtils'];
 
       final basics = File.fromUri(
-        packageLibUri(
-          'tom_basics',
-        ).resolve('src/runtime/platform_neutral.dart'),
+        packageLibUri('tom_basics')
+            .resolve('src/runtime/platform_neutral.dart'),
       ).readAsStringSync();
       for (final type in types) {
         expect(
@@ -883,9 +881,9 @@ void main() {
         // something that is.
         // Whitespace-collapsed: the sentences are wrapped, so the phrases this
         // looks for are split across lines in the file.
-        final runtimeDoc = File(
-          'doc/runtime.md',
-        ).readAsStringSync().replaceAll(RegExp(r'\s+'), ' ');
+        final runtimeDoc = File('doc/runtime.md')
+            .readAsStringSync()
+            .replaceAll(RegExp(r'\s+'), ' ');
 
         expect(
           RegExp(
@@ -898,9 +896,8 @@ void main() {
               'exported surface; it and the API summary would disagree',
         );
         expect(
-          RegExp(
-            r'TomBadCertificatePolicy.{0,600}?(exported|published)',
-          ).hasMatch(runtimeDoc),
+          RegExp(r'TomBadCertificatePolicy.{0,600}?(exported|published)')
+              .hasMatch(runtimeDoc),
           isTrue,
           reason:
               'doc/runtime.md no longer says the certificate policy is part of '
@@ -927,9 +924,9 @@ void main() {
 
     const variants = ['flutter_io', 'neutral', 'web'];
 
-    String variantSource(String variant) => File(
-      'lib/src/tomclient/runtime/platform_detection_$variant.dart',
-    ).readAsStringSync();
+    String variantSource(String variant) =>
+        File('lib/src/tomclient/runtime/platform_detection_$variant.dart')
+            .readAsStringSync();
 
     /// The `@override` members of each variant, by member name then variant.
     Map<String, Map<String, String>> variantMembers() {
@@ -947,9 +944,8 @@ void main() {
 
     /// The `@override` members of the shared base.
     Map<String, String> baseMembers() => overrideBodies(
-      File(
-        'lib/src/tomclient/runtime/platform_detection_base.dart',
-      ).readAsStringSync(),
+      File('lib/src/tomclient/runtime/platform_detection_base.dart')
+          .readAsStringSync(),
       'TomFlutterPlatformUtilsBase',
     );
 
@@ -1037,12 +1033,12 @@ void main() {
 
       /// The sentence in [path] that enumerates the per-variant differences.
       String differenceSentence(String path) {
-        final text = File(
-          path,
-        ).readAsStringSync().replaceAll(RegExp(r'\s+'), ' ');
-        final sentence = RegExp(
-          r'differ in [^.]*\.',
-        ).firstMatch(text)?.group(0);
+        final text = File(path)
+            .readAsStringSync()
+            .replaceAll(RegExp(r'\s+'), ' ');
+        final sentence = RegExp(r'differ in [^.]*\.')
+            .firstMatch(text)
+            ?.group(0);
         expect(
           sentence,
           isNotNull,
@@ -1122,9 +1118,9 @@ void main() {
       // not hypothetical: drawing the base took the per-variant count from
       // thirteen to four at the same moment as it put nine on the base.
       for (final path in documents) {
-        final text = File(
-          path,
-        ).readAsStringSync().replaceAll(RegExp(r'\s+'), ' ');
+        final text = File(path)
+            .readAsStringSync()
+            .replaceAll(RegExp(r'\s+'), ' ');
         expect(
           text,
           contains('differ in ${words[perVariant]} members'),
@@ -1150,9 +1146,8 @@ void main() {
       // forms, `=> print(s);` here against `{ print(s); }` there, so only a
       // comparison that reduces both to their expression sees it.
       final base = File.fromUri(
-        packageLibUri(
-          'tom_basics',
-        ).resolve('src/runtime/platform_neutral.dart'),
+        packageLibUri('tom_basics')
+            .resolve('src/runtime/platform_neutral.dart'),
       ).readAsStringSync();
       final inherited = overrideBodies(base, 'TomFallbackPlatformUtils');
       expect(
@@ -1370,9 +1365,9 @@ void main() {
               '$path has no single variant-table row saying the neutral '
               'fallback throws',
         );
-        final named = RegExp(
-          r'throws `(\w+)`',
-        ).firstMatch(row.single)?.group(1);
+        final named = RegExp(r'throws `(\w+)`')
+            .firstMatch(row.single)
+            ?.group(1);
         expect(
           named,
           thrown,

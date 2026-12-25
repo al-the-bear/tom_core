@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../resource_auth/tom_colors.dart';
 import 'tom_construction_helpers.dart';
@@ -988,9 +988,9 @@ class TomStyleResolvers {
     if (map == null || map.isEmpty) return null;
 
     final fontFamily = _asString(map['fontFamily']);
-    final fontFamilyFallback = _asList(
-      map['fontFamilyFallback'],
-    )?.whereType<String>().toList();
+    final fontFamilyFallback = _asList(map['fontFamilyFallback'])
+        ?.whereType<String>()
+        .toList();
     final fontSize = _parseDouble(map['fontSize']);
     final height = _parseDouble(map['height']);
     final leading = _parseDouble(map['leading']);

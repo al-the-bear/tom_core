@@ -982,7 +982,7 @@ Seven packages are triaged to zero and gated: `tom_core_kernel`,
 carries no ` ```dart ` fence, and a gated package with nothing to read exits
 unmeasured. The sample
 packages under `tom_core_samples/` are not read by this gate. A Flutter
-package's samples are read with `package:flutter/material.dart`, so this gate
+package's samples are read with `package:material_ui/material_ui.dart`, so this gate
 needs the Flutter SDK on PATH.
 
 A sample is analyzed with its own package's barrel imported and, when the

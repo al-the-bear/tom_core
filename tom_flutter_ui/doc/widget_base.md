@@ -50,7 +50,7 @@ implements it and adds the fourth member.
 
 ## The node hierarchy
 
-```
+```text
 TomWidgetSurface                   tomId + tomGroup + basePath + effectiveAuthState
    │
 StatelessWidget
@@ -138,7 +138,7 @@ an authorizer that overrides it, and a controller that cannot widen it back.
 The resolved state selects the render path:
 
 | `TomAuthState` | Rendered as |
-| -------------- | ----------- |
+| --- | --- |
 | `none` | `SizedBox.shrink()` — removed from layout |
 | `disabled` | `buildDisabled` — the `disabledStyle` from the nearest `TomThemeScope` (default: `AbsorbPointer` + 0.38 opacity) |
 | `read` | `buildReadonly` — the `readonlyStyle` from the nearest `TomThemeScope` (default: `AbsorbPointer` + 0.6 opacity) |
@@ -243,7 +243,7 @@ manual registration.
   passing `scope: this` to child widgets nests them under the provider's path.
   Nesting providers chains scopes automatically:
 
-  ```
+  ```text
   demo23.order.submit
   demo23.order.details.name
   ```
@@ -269,7 +269,7 @@ its neighbours would read a bundle belonging to something else while rendering
 perfectly.
 
 | Method | Parent | Id | Returns |
-| ------ | ------ | -- | ------- |
+| --- | --- | --- | --- |
 | `join(parentPath, tomId)` | `String` | `String` | `String` |
 | `qualify(tomId, [scope])` | `TomScope?` | `String` | `String` |
 | `resolve(tomId, [scope])` | `TomScope?` | `String?` | `String?` |
@@ -306,7 +306,7 @@ interpolating a scope path into an id.
 `suffix` appended with a dot (`text(path, 'label')` → key `path.label`).
 
 | Group | Methods |
-| ----- | ------- |
+| --- | --- |
 | Path | `resolvePath(tomId, [scope])` (forwards to [`TomScopePath.resolve`](#path-composition-tomscopepath)), `childTomId(tomId, suffix)` |
 | Text | `text`, `textOrNull`, `textOrFail`, `exists` |
 | Colour | `color`, `colorOrFail` (resolved via `TomUIColors`) |
@@ -354,7 +354,7 @@ there is no key to look up at all; or there is a key and nothing is installed at
 it. **They agree on the first and disagree on the second.**
 
 | Variant | No `tomId` | Key present, resource absent | Resource present but unusable |
-| ------- | ---------- | ---------------------------- | ----------------------------- |
+| --- | --- | --- | --- |
 | `textOrFail` | throws `StateError` | **returns the key**, e.g. `'w.label'` | — (any resource reads as text) |
 | `colorOrFail` | throws `StateError` | throws `StateError` | throws `StateError` |
 | `iconOrFail` | throws `StateError` | throws `StateError` | throws `StateError` |
@@ -484,7 +484,7 @@ scalar or list form yields exactly what the direct `parse…` call does, and
 does the same for the two `TomCtr` resolves.
 
 | Resolver | Parses |
-| -------- | ------ |
+| --- | --- |
 | `parseTextStyle` / `resolveTextStyle` | `TextStyle` (font, colour, decoration, overflow) |
 | `parseButtonStyle` / `resolveButtonStyle` | `ButtonStyle` (colours wrapped in `WidgetStatePropertyAll`, sizes, padding) |
 | `parseInputDecoration` / `resolveInputDecoration` | `InputDecoration` (texts, colours, nested styles) |
@@ -532,7 +532,7 @@ rather than skipped, because a `Size` has no partially-populated form — and ea
 of the three completes differently, so there is no single default that would do:
 
 | Resource | Yields | Why |
-| -------- | ------ | --- |
+| --- | --- | --- |
 | `minimumSize: {height: 40}` | `Size(0, 40)` | An unspecified minimum is no minimum. |
 | `maximumSize: {height: 40}` | `Size(Infinity, 40)` | An unspecified maximum is no maximum. |
 | `fixedSize: {height: 40}` | *discarded* | Neither `0` nor `Infinity` is what "fixed" means. |
@@ -564,10 +564,11 @@ asserted the same way for every entry in it.
 ## Dependencies
 
 | Dependency | Kind | Imported by | For |
-| ---------- | ---- | ----------- | --- |
+| --- | --- | --- | --- |
 | `dart:async` | dart | `tom_observed_params.dart` | `runZoned` and `Zone`: the collecting zone `TomObservedParams.collect` runs its body in |
 | `dart:collection` | dart | `tom_observed_params.dart` | identity sets for the collected observables and the walked maps and lists |
-| `flutter` | package | `tom_authorization_scope.dart`, `tom_construction_helpers.dart`, `tom_node_base.dart`, `tom_policy_node_base.dart`, `tom_scope_widgets.dart`, `tom_style_resolvers.dart` | `widgets.dart` and `material.dart` — the base classes every Tom widget extends; `scheduler.dart`, the frame phase a refresh arrives in |
+| `flutter` | package | `tom_authorization_scope.dart`, `tom_node_base.dart`, `tom_policy_node_base.dart`, `tom_scope_widgets.dart` | `widgets.dart` — the widget and element base the nodes build on |
+| `material_ui` | package | `tom_construction_helpers.dart`, `tom_style_resolvers.dart` | the Material types resources resolve to (`TextStyle` themes, `EdgeInsets` helpers, colours) |
 | `tom_core_kernel_base` | package | 10 of 14 files | `TomScope`, `TomAuthorization`, `TomAuthState`, `TomAuthorizable`, `TomAuthorizationGroup`, `TomAuthorizer`, `TomTextResourceProvider` |
 | [groups](groups.md) | module | `tom_node_base.dart` | `TomStatelessGroupMemberElement`, which holds a node's group membership while it is mounted |
 | [resource_auth](resource_auth.md) | module | `tom_construction_helpers.dart`, `tom_style_resolvers.dart` | `TomUIColors`, `TomUIIcons` |

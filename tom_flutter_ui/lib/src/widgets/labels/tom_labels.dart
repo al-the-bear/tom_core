@@ -1,5 +1,5 @@
 import 'package:flutter/gestures.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/rendering.dart';
 import 'package:tom_core_kernel/tom_core_kernel.dart';
 
@@ -392,9 +392,8 @@ class TomSelectableText extends TomLabelBase {
     this.selectionControls,
     SelectionChangedCallback? onSelectionChanged,
   }) : onTap = ScopeCapture(scope: scope).wrap0n(onTap),
-       onSelectionChanged = ScopeCapture(
-         scope: scope,
-       ).wrap2n(onSelectionChanged) {
+       onSelectionChanged = ScopeCapture(scope: scope)
+           .wrap2n(onSelectionChanged) {
     _resolvedText =
         text ?? TomCtr.textOrFail(basePath, 'label', params: params);
     _resolvedCursorColor = cursorColor ?? TomCtr.color(basePath, 'cursorColor');

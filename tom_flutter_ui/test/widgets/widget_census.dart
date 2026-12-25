@@ -34,11 +34,12 @@ final declarationPattern = RegExp(
 final _extendsClause = RegExp(r'extends\s+(\w+)');
 
 /// The text of every Dart file under `lib/src/widgets/`.
-Iterable<String> widgetKitSources() => Directory('lib/src/widgets')
-    .listSync(recursive: true)
-    .whereType<File>()
-    .where((f) => f.path.endsWith('.dart'))
-    .map((f) => f.readAsStringSync());
+Iterable<String> widgetKitSources() =>
+    Directory('lib/src/widgets')
+        .listSync(recursive: true)
+        .whereType<File>()
+        .where((f) => f.path.endsWith('.dart'))
+        .map((f) => f.readAsStringSync());
 
 /// Every Tom class declared under `lib/src/widgets/`, name → clause.
 Map<String, String> widgetKitClasses() {
@@ -61,12 +62,12 @@ String? parentIn(String? clause) =>
 /// copy of the catalogue it is guarding — adding a family base makes it a
 /// family base here too, with no edit.
 Set<String> familyBases() {
-  final source = moduleSource(
-    'lib/src/widget_base/tom_family_base.dart',
-  ).readAsStringSync();
-  return RegExp(
-    r'class\s+(Tom\w+Base)\s+extends\s+TomFamilyBase',
-  ).allMatches(source).map((m) => m.group(1)!).toSet();
+  final source = moduleSource('lib/src/widget_base/tom_family_base.dart')
+      .readAsStringSync();
+  return RegExp(r'class\s+(Tom\w+Base)\s+extends\s+TomFamilyBase')
+      .allMatches(source)
+      .map((m) => m.group(1)!)
+      .toSet();
 }
 
 /// The types under `widgets/` that are not widgets: a route, a static facade,

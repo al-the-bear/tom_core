@@ -92,7 +92,7 @@ All UI data flow builds on the Tom observable state system (`tom_core_kernel`). 
 The Tom observable system uses a classic Observer pattern with weak-reference-based listener storage, preventing memory leaks without requiring manual unsubscription. Observable values (`TomObject<T>`), domain objects (`TomClass`), and collections (`TomList<E>`, `TomMap<K,V>`) notify registered observers when their state changes. `TomClass` supports hierarchical change propagation — observing a parent notifies you of any descendant change.
 
 | Type | Purpose |
-|------|---------|
+| --- | --- |
 | `TomObservable` | Base class — any object that notifies observers of state changes |
 | `TomObject<T>` | Single observable value of type T |
 | `TomClass` | Observable domain object with named members — child changes propagate upward |
@@ -147,7 +147,7 @@ Developers set plain IDs. In the current implementation:
 - **Action and controller paths** go through the same rule, with the controller id as an extra segment — `TomAction.canonicalPath` produces `<scopePath>.<controllerId>.<actionId>`.
 
 | Scope | Set as | Resolved as |
-|-------|--------|-------------|
+| --- | --- | --- |
 | Scope provider | `'checkout'` | `checkout` |
 | Element provider | `'shipping'` | `shipping` |
 | Form | `'addressForm'` | `addressForm` |
@@ -162,14 +162,14 @@ Developers set plain IDs. In the current implementation:
 
 IDs compose into a canonical path that describes the element’s position in the scope hierarchy:
 
-```
+```text
 <scope1>.<scope2>.<form>.<widget>
 <scope1>.<scope2>.<controllerId>.<actionId>
 ```
 
 Segments are omitted when not present (no scope, no form, etc.).
 
-```
+```text
 checkout.shipping.addressForm.street
 orderMgmt.submitOrder
 admin.orderMgmt.delete
@@ -244,7 +244,7 @@ Each provides `checkAccessibility(TomPrincipal?)` → `bool`.
 Authorization controls four states (implemented as `TomAuthState` enum in `tom_core_kernel`):
 
 | State | Effect |
-|-------|--------|
+| --- | --- |
 | **none** | Widget is hidden (as if it doesn't exist) |
 | **disabled** | Widget is visible but greyed out, no content shown. Indicates data may exist but cannot be accessed. |
 | **read** | Widget shows current value/state in read-only mode |
@@ -330,7 +330,7 @@ checkout.shipping: false
 
 For a widget `street` inside scope `checkout.shipping`:
 
-```
+```text
 1. checkout.shipping.street          ← most specific
 2. shipping.street                   ← parent scope + widget
 3. checkout.street                   ← outer scope + widget
@@ -339,7 +339,7 @@ For a widget `street` inside scope `checkout.shipping`:
 
 For actions, the hierarchy respects controller scope:
 
-```
+```text
 1. admin.orderMgmt.delete             ← scope + controller + action
 2. orderMgmt.delete                   ← controller + action
 3. admin.delete                       ← scope + action
@@ -362,7 +362,7 @@ Resources are locale-aware (language + region) and process-context-aware (e.g., 
 
 The widget's canonical ID path (§3) forms the base. The widget appends internal suffixes for each piece it needs:
 
-```
+```text
 checkout.mainForm.emailField.label
 checkout.mainForm.emailField.hint
 checkout.mainForm.emailField.error.required
@@ -438,12 +438,13 @@ Groups provide semantic control over entire UI regions without requiring individ
 
 Group IDs follow the canonical path pattern, extending from scopes:
 
-```
+```text
 <scope>.<groupId>
 <scope1>.<scope2>.<groupId>
 ```
 
 **Examples:**
+
 - `orders.orderForm.shippingPanel`
 - `settings.profileCard.avatarSection`
 - `dashboard.quickActions` (scope-level group)
@@ -568,7 +569,7 @@ graph TB
 Tom widgets use **two patterns** depending on whether Flutter's type system requires type preservation:
 
 | Pattern | When to Use | Type Identity |
-|---------|-------------|---------------|
+| --- | --- | --- |
 | **Composition wrapper** (default) | Most widgets — no `is`-checks from parents | `TomElevatedButton` is NOT `ElevatedButton` |
 | **Extension with mixin** | Widgets with `is`-checks or hard type constraints | `TomTab` IS `Tab` — passes all type checks |
 
@@ -626,14 +627,16 @@ class TomElevatedButton extends TomButtonBase {
 ```
 
 **Key points:**
+
 - `tomId` and `tomGroup` are inherited from `TomFamilyBase` via `super`
 - Authorization (`checkHidden`) and auth state styling are handled by the base class `build()` method
 - Use `resolveResource(suffix)` for resource lookup (uses `basePath` resolved at construction from `TomScope`)
 - Only `buildContent()` needs implementation — returns the Flutter widget
 
 **Family base classes:**
+
 | Base Class | Widget Family | Examples |
-|------------|--------------|----------|
+| --- | --- | --- |
 | `TomButtonBase` | Buttons | ElevatedButton, TextButton, IconButton |
 | `TomInputBase` | Text inputs | TextField, TextFormField |
 | `TomSelectBase` | Selection | DropdownButton, PopupMenuButton |
@@ -708,7 +711,7 @@ List<Tab> tabs = [TomTab(tomId: 'home', text: 'Home')]; // ✓
 These widgets MUST use the extension pattern due to Flutter's type constraints:
 
 | Widget | Reason | Base Class |
-|--------|--------|------------|
+| --- | --- | --- |
 | `FilterChip`, `ChoiceChip`, `ActionChip`, `InputChip`, `RawChip` | Hard type constraints in chip parents | StatelessWidget |
 | `Tab` | `TabBar` does `is Tab` to extract icon/text | StatefulWidget |
 | `NavigationDestination` | `NavigationBar(destinations: List<NavigationDestination>)` | StatelessWidget |
@@ -776,7 +779,7 @@ mixin TomWidgetMixin on Widget implements TomAuthorizable {
 The mixin provides:
 
 | Member | Purpose |
-|--------|---------|
+| --- | --- |
 | `tomId` | Abstract — each widget declares its ID |
 | `tomGroup` | Optional group membership (defaults to `null`) |
 | `authorizer` | Optional per-widget auth modifier |
@@ -793,7 +796,7 @@ The following patterns apply to widgets that **require extension** (see table ab
 Flutter widgets requiring extension fall into three categories by base class. Each category uses the mixin differently:
 
 | Category | Base Class | Build Method | Auth Enforcement |
-|----------|------------|--------------|------------------|
+| --- | --- | --- | --- |
 | **StatelessWidget** | `StatelessWidget` | `build()` in Widget | Override `build()`, check visibility |
 | **StatefulWidget** | `StatefulWidget` | `build()` in State | State accesses `widget.checkHidden()` |
 | **ParentDataWidget** | `ParentDataWidget` | No build — parent reads properties | Parent container filters children |
@@ -1049,6 +1052,7 @@ class OrderScreenProvider extends TomScreenElementsProviderBase {
 ```
 
 With an outer zone `'demo'`, resulting paths:
+
 - `demo.order.submit`
 - `demo.order.details.nameField`
 
@@ -1103,7 +1107,7 @@ class AclScope extends InheritedWidget {
 Widgets are organized into families with common behavior:
 
 | Family | Purpose |
-|--------|---------|
+| --- | --- |
 | **Button** | Action triggers with press/tap callbacks |
 | **Input** | Text and value entry with editing callbacks |
 | **Select** | Selection from options (dropdown, segmented, etc.) |
@@ -1137,7 +1141,7 @@ Each family has a specific base class (e.g., `TomButtonBase`, `TomInputBase`) th
 Families derived from Flutter widgets. **Wrapped widgets have no direct state binding** — they expose the same callback-based API as their Flutter originals (`onChanged`, `onPressed`, `value`, `controller`). Connection to observable state is handled externally through adapters (see §8).
 
 | Family | Flutter Widgets |
-|--------|----------------|
+| --- | --- |
 | Button | `ElevatedButton`, `FilledButton`, `FilledButton.tonal`, `TextButton`, `OutlinedButton`, `IconButton`, `FloatingActionButton`, `MenuItemButton`, `SubmenuButton`, `SegmentedButton`, `DropdownMenuEntry` (as action), `BackButton`, `CloseButton` |
 | Input | `TextField`, `TextFormField`, `EditableText`, `Autocomplete`, `SearchBar`, `SearchAnchor`, `CupertinoTextField` |
 | Select | `DropdownButton`, `DropdownButtonFormField`, `DropdownMenu`, `PopupMenuButton`, `MenuAnchor`, `CupertinoSlidingSegmentedControl` |
@@ -1159,7 +1163,7 @@ Families derived from Flutter widgets. **Wrapped widgets have no direct state bi
 Remaining Flutter SDK widgets not yet wrapped, grouped by the same family taxonomy. These are candidates for future wrapping to enable Tom Authorization and Resources. Scanned from Flutter 3.41.4 (`widgets/`, `material/`, `cupertino/` libraries) using **transitive subclass analysis** (includes widgets that extend other widgets, not just direct `Widget`/`StatelessWidget`/`StatefulWidget` subclasses). Excludes theme widgets (`*Theme extends InheritedTheme`), framework infrastructure (`Builder`, `Navigator`, `Router`, `Focus`, etc.), `State` classes, `Raw*` low-level variants, and debug/platform-specific widgets.
 
 | Family | Flutter Widgets (not yet wrapped) |
-|--------|----------------------------------|
+| --- | --- |
 | Button | `CupertinoButton`, `CupertinoActionSheetAction`, `CupertinoDialogAction`, `CupertinoContextMenuAction`, `CheckboxMenuButton`, `RadioMenuButton`, `MenuBar`, `ExpandIcon`, `SnackBarAction`, `MaterialButton`, `ButtonBar` (deprecated) |
 | Input | `CalendarDatePicker`, `CupertinoDatePicker`, `CupertinoSearchTextField`, `CupertinoTimerPicker`, `CupertinoTextFormFieldRow` (extends FormField), `DropdownMenuFormField` (extends FormField), `InputDatePickerFormField`, `YearPicker`, `Form` |
 | Select | `CupertinoPicker`, `CupertinoSegmentedControl`, `RadioGroup`, `PopupMenuItem` (extends PopupMenuEntry), `PopupMenuDivider` (extends PopupMenuEntry), `CheckedPopupMenuItem` (extends PopupMenuItem) |
@@ -1190,10 +1194,10 @@ Form widgets are a **separate widget set**, purpose-built for the `TomForm<T>` s
 Each value type needs its own widget subclass because rendering, input method, parsing, and validation differ per type.
 
 | Form Widget | Field Type | Value Type (Dart) | Description |
-|------------|-----------|-------------------|-------------|
+| --- | --- | --- | --- |
 | **Text / numeric** | | | |
 | `TomFormStringInput` | `TomFormStringField` | `String` / `String?` | Single-line text input with validation |
-| `TomFormMultilineStringInput` | `TomFormStringField` | `String` / `String?` | Multi-line text area with validation |
+| `TomFormStringInput` with `maxLines` | `TomFormStringField` | `String` / `String?` | Multi-line text area with validation: a string input given more than one line |
 | `TomFormIntInput` | `TomFormIntField` | `int` / `int?` | Integer input — numeric keyboard, `int.tryParse` |
 | `TomFormDoubleInput` | `TomFormDoubleField` | `double` / `double?` | Decimal input — numeric keyboard, `double.tryParse` |
 | **Boolean / selection** | | | |
@@ -1208,8 +1212,8 @@ Each value type needs its own widget subclass because rendering, input method, p
 | `TomFormTimePicker` | `TomFormTimeField` | `ZonedTime` / `ZonedTime?` | Timezone-aware time-only picker |
 | `TomFormDateTimePicker` | `TomFormDateTimeField` | `ZonedDateTime` / `ZonedDateTime?` | Combined date and time picker |
 | `TomFormDateRangePicker` | `TomFormDateRangeField` | `TomDateRange` | From-date / to-date pair |
-| `TomFormTimeRangePicker` | `TomFormTimeRangeField` | `TomTimeRange` | From-time / to-time pair |
-| `TomFormDateTimeRangePicker` | `TomFormDateTimeRangeField` | `TomDateTimeRange` | From-datetime / to-datetime pair |
+| — (no widget ships; compose two `TomFormTimePicker`s) | `TomFormTimeRangeField` (abstract) | `TomTimeOfDayRange` | From-time / to-time pair |
+| — (no widget ships; compose two `TomFormDateTimePicker`s) | `TomFormDateTimeRangeField` (abstract) | `DateTimeRange` | From-datetime / to-datetime pair |
 | **Search / lookup** | | | |
 | `TomFormSearchInput<T>` | `TomFormSearchField<T>` | `T` / `T?` | Type-ahead search with datasource, returns selected item |
 | `TomFormLookupDialog<T>` | `TomFormLookupField<T>` | `T` / `T?` | Lookup via dialog/panel with datasource, returns selected item |
@@ -1501,7 +1505,7 @@ Validation is always async with four states: `TomValidationPristine` (initial �
 
 Forms provide standard actions:
 
-```
+```text
 orderForm.save       — validates + commits (undoable)
 orderForm.discard    — resets edit state
 orderForm.validate   — validates without committing
@@ -1509,9 +1513,9 @@ orderForm.validate   — validates without committing
 
 ### Field anatomy and styling
 
-All new field implementations use `TomFieldDecorationMixin` for a standard anatomy (label, error, description rows). Styling is configured via `TomFormStyle` and delivered through `TomFormStyleScope` (InheritedWidget). See [tom_ui_widgets_forms.md](tom_ui_widgets_forms.md) §10 for full anatomy specification.
+Every field family draws the standard anatomy (label, error, description rows) through its decoration mixin — `TomStringInputDecorationMixin`, `TomDropdownDecorationMixin`, `TomGenericFieldDecorationMixin` — over the shared helpers of `tom_field_anatomy.dart`. Styling is configured via `TomFormStyle` and delivered through `TomFormStyleScope` (InheritedWidget). See [tom_ui_widgets_forms.md](tom_ui_widgets_forms.md) §10 for full anatomy specification.
 
-```
+```text
 ┌────────────────────────────────────────────┐
 │  [label]                        [info] [?] │  label row
 ├────────────────────────────────────────────┤
@@ -1536,7 +1540,7 @@ Actions are the behavioral counterpart to widgets. An action is a named, authori
 ### Core properties
 
 | Property | Description |
-|----------|-------------|
+| --- | --- |
 | ID | Plain string (no prefix). Used for authorization, resources, and debug. |
 | Resources | Label, tooltip, icon, confirmation text — same adapter/fallback as widgets. |
 | Group | Optional — shared with widgets for collective visibility. |
@@ -1636,7 +1640,7 @@ class ArchiveOrderAction extends TomAction<OrderActionContext, Order> {
 ```
 
 | UI Flow Type | Purpose | Returns |
-|-------------|---------|---------|
+| --- | --- | --- |
 | `TomConfirmation` | Yes/no dialog | `bool` |
 | `TomFilePicker` | File/directory selection | `List<File>?` |
 | `TomInputField` | Single text input | `String?` |
@@ -1697,7 +1701,7 @@ class TomActionTrigger<TContext extends TomActionContext,
 ```
 
 | Trigger Type | Examples |
-|-------------|---------|
+| --- | --- |
 | UI | Button tap, menu entry, keyboard shortcut, swipe |
 | Timed | Scheduled, delay, periodic |
 | Event | Push notification, WebSocket, file change |
@@ -1762,7 +1766,7 @@ class TomActionTransaction {
 ### Registration tiers
 
 | Tier | Registration Point | Scope |
-|------|-------------------|-------|
+| --- | --- | --- |
 | Global | App startup | Available everywhere (logout, navigate, theme) |
 | Screen | Screen element provider | Available on that screen (CRUD, screen actions) |
 | Form | Form mount | Available while form is active (save, discard, validate) |
@@ -1878,7 +1882,7 @@ Widget buildLoginScreen(BuildContext context) {
 **Builder API:**
 
 | Method | Purpose |
-|--------|---------|
+| --- | --- |
 | `.append((p) => p.widget)` | Add a widget to the current row |
 | `.append((p) => p.field.widget)` | Add a form field — `TomField.widget` is its rendered form |
 | `.newRow(dist: n)` | Start a new row with spacing |
@@ -1980,7 +1984,7 @@ with it. Both are catalogued in Appendix A.1 of
 
 ### Master-detail pattern
 
-```
+```text
 ┌──────────────────┬────────────────────────┐
 │  List / Tree     │  Detail Form           │
 │  ▸ Record A      │  [firstName] [lastName] │
@@ -2105,7 +2109,7 @@ Tom UI does **not** build a parallel theming system. Flutter's `ThemeData`, `Col
 Tom adds only what Flutter's theming does not cover:
 
 | Tom Concern | Why Flutter doesn't cover it |
-|-------------|------------------------------|
+| --- | --- |
 | **Withheld-state styles** | Authorization-driven visual treatment of `read` and `disabled` (§4) — not Material concepts |
 
 Everything else — colors, typography, shapes, elevation, disabled styling, dark/light mode, per-widget theme data — is handled by Flutter's `Theme` widget and `ThemeData`.
@@ -2171,7 +2175,7 @@ Authorization and resources are application-wide singletons — they don't vary 
 Widgets — especially buttons — often need to express semantic roles (primary action, destructive action, etc.). Tom provides convenience factory classes that produce **standard Flutter style objects** from the current `ColorScheme`. There is no new enum or mapping system — these are simply helpers that derive styles and let callers pass them directly to the widget's existing `style` / `decoration` parameter.
 
 | Variant | Purpose | Typical Use |
-|---------|---------|-------------|
+| --- | --- | --- |
 | **Primary** | Main action, one per screen region | `TomButtonVariants.of(context).primary` |
 | **Secondary** | Supporting action | `TomButtonVariants.of(context).secondary` |
 | **Auxiliary** | Tertiary or utility action | `TomButtonVariants.of(context).auxiliary` |
@@ -2356,6 +2360,11 @@ They remain separate but compose in the same build path. A widget's label comes 
 
 The debug view is a development-only tool for validating authorization, resources, groups, and actions at runtime.
 
+> **Intended — not yet built.** No debug view, collector or snapshot type is in
+> `tom_flutter_ui`; this section sketches the design, which
+> [debug_and_inspection_system.md](debug_and_inspection_system.md) proposes in
+> full.
+
 ### Reflection-powered inspection
 
 With `tom_reflection`, debug tooling can inspect far more than the widget tree alone. Reflection enables deep analysis of **any** `@tomReflector`-annotated class — including controllers, element providers, state trees, and form definitions — without those classes implementing debug-specific methods.
@@ -2363,7 +2372,7 @@ With `tom_reflection`, debug tooling can inspect far more than the widget tree a
 **What reflection gives debug tooling:**
 
 | Target | Inspection |
-|--------|------------|
+| --- | --- |
 | **State tree** | All members, current values, types, annotations — traversable without manual code |
 | **Element providers** | All declared widgets, their IDs, types, bindings — discovered from field declarations |
 | **Action controllers** | All registered actions, their types, controller back-references — discovered from fields |
@@ -2405,7 +2414,7 @@ All data is collected from live instances via the base class hierarchy and refle
 ### Seven debug views
 
 | View | Purpose |
-|------|---------|
+| --- | --- |
 | **Authorization** | ID, full path, effective auth state, source, lookup hierarchy per widget/action |
 | **Resources** | Key root segments, requested suffixes, fallback chain with hit/miss, resolved values |
 | **Auth Trace** | Full resolution flow for a selected widget — raw result, group effect, context restrictions, reason chain |

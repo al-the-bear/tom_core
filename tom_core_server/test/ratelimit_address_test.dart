@@ -358,7 +358,11 @@ void main() {
       expect(await blocks.blockedUntil('2001:db8::9'), isNotNull);
       await blocks.block('::ffff:192.0.2.1');
       expect(await blocks.blockedUntil('192.0.2.1'), isNotNull);
-      expect(TomAddressBlocks.keyOf('010.1.1.1'), '10.1.1.1');
+      // An IPv4 octet with a leading zero is no address (Dart 3.14 refuses
+      // it): an octal reader takes `010` for 8, so keying it as 10 would
+      // name another caller than a proxy reading the same text.
+      expect(TomAddressBlocks.keyOf('010.1.1.1'), isNull);
+      expect(TomAddressBlocks.keyOf('10.1.1.1'), '10.1.1.1');
       expect(await blocks.blockedUntil('not an address'), isNull);
       expect(
         () => blocks.block('not an address'),

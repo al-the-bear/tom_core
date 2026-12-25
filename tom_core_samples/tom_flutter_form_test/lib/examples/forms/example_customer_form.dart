@@ -21,9 +21,8 @@ import '../../state/phase2a_state.dart';
 /// 'a' → 'b'.
 @tomReflector
 class ExampleCustomerForm extends TomForm<Customer> {
-  ExampleCustomerForm({required TomFormFieldFamily family})
-    : _family = family,
-      super(formId: 'exampleCustomer');
+  ExampleCustomerForm({required this._family})
+    : super(formId: 'exampleCustomer');
 
   final TomFormFieldFamily _family;
 

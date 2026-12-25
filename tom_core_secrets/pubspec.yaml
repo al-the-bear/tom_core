@@ -5,7 +5,7 @@ description: >-
   implements, key-encryption keys for field encryption, and the configuration
   a provider reads, without the server. The stores are
   tom_core_secrets_providers.
-version: 1.2.0
+version: 1.3.0
 repository: https://github.com/al-the-bear/tom_core
 
 environment:

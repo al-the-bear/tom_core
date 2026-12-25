@@ -90,9 +90,8 @@ String _numberWord(int n) {
 
 void main() {
   group('TomStyleResolvers layering', () {
-    final source = File(
-      'lib/src/widget_base/tom_style_resolvers.dart',
-    ).readAsStringSync();
+    final source = File('lib/src/widget_base/tom_style_resolvers.dart')
+        .readAsStringSync();
 
     final bodies = _membersOf(source);
 
@@ -271,12 +270,10 @@ void main() {
   /// than bodies also catches the case the comment could not — copies that have
   /// already diverged.
   group('TomCtr and TomStyleResolvers do not each hold their own helper', () {
-    final helpers = File(
-      'lib/src/widget_base/tom_construction_helpers.dart',
-    ).readAsStringSync();
-    final resolvers = File(
-      'lib/src/widget_base/tom_style_resolvers.dart',
-    ).readAsStringSync();
+    final helpers = File('lib/src/widget_base/tom_construction_helpers.dart')
+        .readAsStringSync();
+    final resolvers = File('lib/src/widget_base/tom_style_resolvers.dart')
+        .readAsStringSync();
 
     final inTomCtr = _membersOf(helpers).keys.toSet();
     final inResolvers = _membersOf(resolvers).keys.toSet();

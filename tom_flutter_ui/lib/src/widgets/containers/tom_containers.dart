@@ -1,6 +1,6 @@
-import 'package:flutter/cupertino.dart';
+import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter/gestures.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:tom_core_kernel/tom_core_kernel.dart';
@@ -173,9 +173,8 @@ class TomExpansionTile extends TomContainerBase {
     this.children = const [],
     this.dense = false,
     this.showTrailingIcon = true,
-  }) : onExpansionChanged = ScopeCapture(
-         scope: scope,
-       ).wrap1n(onExpansionChanged) {
+  }) : onExpansionChanged = ScopeCapture(scope: scope)
+           .wrap1n(onExpansionChanged) {
     _resolvedTitle =
         titleText ??
         TomCtr.textOrFail(
@@ -3056,9 +3055,8 @@ class TomNestedScrollView extends TomContainerBase {
     this.clipBehavior = Clip.hardEdge,
     this.restorationId,
     this.scrollBehavior,
-  }) : headerSliverBuilder = ScopeCapture(
-         scope: scope,
-       ).wrap2(headerSliverBuilder) {
+  }) : headerSliverBuilder = ScopeCapture(scope: scope)
+           .wrap2(headerSliverBuilder) {
     _resolvedFloatHeaderSlivers =
         floatHeaderSlivers ??
         TomCtr.boolVal(basePath, 'floatHeaderSlivers') ??
@@ -3346,12 +3344,10 @@ class TomInteractiveViewer extends TomContainerBase {
     this.alignment,
     required this.child,
   }) : onInteractionEnd = ScopeCapture(scope: scope).wrap1n(onInteractionEnd),
-       onInteractionStart = ScopeCapture(
-         scope: scope,
-       ).wrap1n(onInteractionStart),
-       onInteractionUpdate = ScopeCapture(
-         scope: scope,
-       ).wrap1n(onInteractionUpdate) {
+       onInteractionStart = ScopeCapture(scope: scope)
+           .wrap1n(onInteractionStart),
+       onInteractionUpdate = ScopeCapture(scope: scope)
+           .wrap1n(onInteractionUpdate) {
     _resolvedBoundaryMargin =
         boundaryMargin ??
         TomCtr.edgeInsets(basePath, 'boundaryMargin') ??

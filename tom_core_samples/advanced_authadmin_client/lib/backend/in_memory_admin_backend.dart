@@ -30,7 +30,7 @@ class InMemoryAdminBackend implements AdminBackend {
   /// [TomMemoryFileTransferClient] — the shape the console installs offline,
   /// where nobody is holding it.
   ///
-  /// [twoFactorUsernames] enrols the named accounts in TOTP. It defaults to
+  /// [_twoFactorUsernames] enrols the named accounts in TOTP. It defaults to
   /// **empty**, because the live `auth_db` enrols no administrator and this
   /// backend's job is to mirror it — an offline console that demanded a code the
   /// real one does not would teach the wrong thing. It is a parameter rather
@@ -39,9 +39,8 @@ class InMemoryAdminBackend implements AdminBackend {
   /// work, and this is what lets a test prove it does without a server.
   InMemoryAdminBackend({
     TomFileTransferClient? files,
-    Set<String> twoFactorUsernames = const {},
-  }) : files = files ?? TomMemoryFileTransferClient(),
-       _twoFactorUsernames = twoFactorUsernames {
+    this._twoFactorUsernames = const {},
+  }) : files = files ?? TomMemoryFileTransferClient() {
     _seed();
   }
 
@@ -129,8 +128,7 @@ class InMemoryAdminBackend implements AdminBackend {
     'login.password.label': 'Password',
     'login.submit': 'Sign in',
     'adminLogin.title': 'Advanced Todo — Admin sign in',
-    'adminLogin.intro':
-        'Sign in as admin (password pw). A non-admin (alice, bob, carol) is rejected.',
+    'adminLogin.intro': 'Sign in as admin (password pw). A non-admin (alice, bob, carol) is rejected.',
     'adminLogin.username.label': 'Username',
     'adminLogin.username.hint': 'admin',
     'adminLogin.password.label': 'Password',

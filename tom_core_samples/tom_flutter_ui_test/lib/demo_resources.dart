@@ -425,14 +425,12 @@ class _DemoResources {
     // Demo 02: ACL Layout Section
     // ==========================================================================
     'demo02.section.acl.title.label': 'ACL Layout (RTL/LTR)',
-    'demo02.section.acl.subtitle.label':
-        'Using AclBuilder — toggle LTR/RTL in the app bar to see layout direction change',
+    'demo02.section.acl.subtitle.label': 'Using AclBuilder — toggle LTR/RTL in the app bar to see layout direction change',
 
     // ACL Text Fields Card
     'demo02.aclTextField.icon': 'mViewQuilt',
     'demo02.aclTextField.title.label': 'ACL Text Field Layout',
-    'demo02.aclTextField.description.label':
-        'Form fields using AclBuilder for responsive left-to-right/right-to-left layout.',
+    'demo02.aclTextField.description.label': 'Form fields using AclBuilder for responsive left-to-right/right-to-left layout.',
     'demo02.aclTextField.nameLabel.label': 'Name:',
     'demo02.aclTextField.name.label': 'Full Name',
     'demo02.aclTextField.name.hint': 'Enter your full name',
@@ -470,8 +468,7 @@ class _DemoResources {
     'demo03.section.cupertino.subtitle.label':
         'iOS-style sliding and classic segmented controls',
     'demo03.section.acl.title.label': 'ACL Layout (RTL/LTR)',
-    'demo03.section.acl.subtitle.label':
-        'Using AclBuilder — toggle LTR/RTL in the app bar to see layout direction change',
+    'demo03.section.acl.subtitle.label': 'Using AclBuilder — toggle LTR/RTL in the app bar to see layout direction change',
 
     // ==========================================================================
     // Demo 03: TomDropdownButton Card
@@ -1579,8 +1576,7 @@ class _DemoResources {
     'demo10.paginatedTable.title.label': 'TomPaginatedDataTable',
     'demo10.paginatedTable.description.label':
         'Paginated data table for large datasets with navigation controls.',
-    'demo10.paginatedTable.infoLabel.label':
-        'Use pagination controls to navigate through data. Supports row-per-page selection.',
+    'demo10.paginatedTable.infoLabel.label': 'Use pagination controls to navigate through data. Supports row-per-page selection.',
     'demo10.paginatedTable.header.label': 'Product Inventory',
     'demo10.paginatedTable.col.id.label': 'ID',
     'demo10.paginatedTable.col.name.label': 'Product',
@@ -1594,8 +1590,7 @@ class _DemoResources {
     'demo10.table.title.label': 'TomTable',
     'demo10.table.description.label':
         'Low-level table widget for custom grid layouts with borders.',
-    'demo10.table.infoLabel.label':
-        'TomTable provides fine-grained control over table structure and styling.',
+    'demo10.table.infoLabel.label': 'TomTable provides fine-grained control over table structure and styling.',
 
     // ==========================================================================
     // Demo 10: TomGridView Card
@@ -1613,8 +1608,7 @@ class _DemoResources {
     'demo10.reorderable.title.label': 'TomReorderableListView',
     'demo10.reorderable.description.label':
         'Drag-and-drop reorderable list with AclBuilder controls.',
-    'demo10.reorderable.infoLabel.label':
-        'Drag items by the handle to reorder. The current order is shown below.',
+    'demo10.reorderable.infoLabel.label': 'Drag items by the handle to reorder. The current order is shown below.',
     'demo10.reorderable.reset.label': 'Reset Order',
 
     // ==========================================================================
@@ -1626,8 +1620,7 @@ class _DemoResources {
     'demo11.section.text.subtitle.label':
         'TomText widget with various typography styles and text formatting.',
     'demo11.section.rich.title.label': 'Rich & Selectable Text',
-    'demo11.section.rich.subtitle.label':
-        'TomRichText for styled spans and TomSelectableText for user selection.',
+    'demo11.section.rich.subtitle.label': 'TomRichText for styled spans and TomSelectableText for user selection.',
     'demo11.section.badge.title.label': 'Badges',
     'demo11.section.badge.subtitle.label':
         'TomBadge for notification counts and status indicators.',
@@ -1635,14 +1628,12 @@ class _DemoResources {
     'demo11.section.listTile.subtitle.label':
         'TomListTile for structured list items with icons and actions.',
     'demo11.section.chips.title.label': 'Chips',
-    'demo11.section.chips.subtitle.label':
-        'Chip variants for tags, filters, choices, and actions with ACL support.',
+    'demo11.section.chips.subtitle.label': 'Chip variants for tags, filters, choices, and actions with ACL support.',
 
     // Demo Card: Text Styles
     'demo11.text.icon.icon': 'mTextFields',
     'demo11.text.title.label': 'TomText',
-    'demo11.text.description.label':
-        'Text widget with tomId-based resource resolution and typography styles.',
+    'demo11.text.description.label': 'Text widget with tomId-based resource resolution and typography styles.',
     'demo11.text.display.label': 'Display Text',
     'demo11.text.headline.label': 'Headline Text',
     'demo11.text.titleStyle.label': 'Title Text',
@@ -1654,32 +1645,27 @@ class _DemoResources {
     'demo11.text.error.label': 'Error Color',
     'demo11.text.italic.label': 'Italic Style',
     'demo11.text.underline.label': 'Underlined',
-    'demo11.text.overflow.label':
-        'This is a very long text that will be truncated with an ellipsis when it overflows the available width.',
+    'demo11.text.overflow.label': 'This is a very long text that will be truncated with an ellipsis when it overflows the available width.',
 
     // Demo Card: Rich Text
     'demo11.richText.icon.icon': 'mFormatColorText',
     'demo11.richText.title.label': 'TomRichText',
-    'demo11.richText.description.label':
-        'Rich text with multiple styles, colors, and formatting in a single text block.',
+    'demo11.richText.description.label': 'Rich text with multiple styles, colors, and formatting in a single text block.',
 
     // Demo Card: Selectable Text
     'demo11.selectableText.icon.icon': 'mSelectAll',
     'demo11.selectableText.title.label': 'TomSelectableText',
-    'demo11.selectableText.description.label':
-        'Text that users can select and copy. Supports custom cursors and styling.',
+    'demo11.selectableText.description.label': 'Text that users can select and copy. Supports custom cursors and styling.',
     'demo11.selectableText.basic.label':
         'This text can be selected and copied. Try highlighting it!',
     'demo11.selectableText.cursor.label':
         'Text with custom cursor color and width for better visibility.',
-    'demo11.selectableText.multiline.label':
-        'Multi-line selectable text that wraps across multiple lines. This demonstrates how TomSelectableText handles longer content that spans several lines while maintaining selectability throughout the entire block.',
+    'demo11.selectableText.multiline.label': 'Multi-line selectable text that wraps across multiple lines. This demonstrates how TomSelectableText handles longer content that spans several lines while maintaining selectability throughout the entire block.',
 
     // Demo Card: Badges
     'demo11.badge.icon.icon': 'mNotifications',
     'demo11.badge.title.label': 'TomBadge',
-    'demo11.badge.description.label':
-        'Badges for displaying counts, notifications, and status indicators on icons.',
+    'demo11.badge.description.label': 'Badges for displaying counts, notifications, and status indicators on icons.',
     'demo11.badge.dot.button.icon': 'mAccountCircle',
     'demo11.badge.custom.feature.label': 'Feature',
     'demo11.badge.custom.product.label': 'Product',
@@ -1687,14 +1673,12 @@ class _DemoResources {
     // Demo Card: List Tiles
     'demo11.listTile.icon.icon': 'mList',
     'demo11.listTile.title.label': 'TomListTile',
-    'demo11.listTile.description.label':
-        'List tiles for displaying items with icons, titles, subtitles, and trailing widgets.',
+    'demo11.listTile.description.label': 'List tiles for displaying items with icons, titles, subtitles, and trailing widgets.',
 
     // Demo Card: Basic Chip
     'demo11.chip.icon.icon': 'mLabel',
     'demo11.chip.title.label': 'TomChip',
-    'demo11.chip.description.label':
-        'Basic chips for displaying tags and labels with optional avatars and delete actions.',
+    'demo11.chip.description.label': 'Basic chips for displaying tags and labels with optional avatars and delete actions.',
 
     // Demo Card: Filter Chip
     'demo11.filterChip.icon.icon': 'mFilterList',
@@ -1719,8 +1703,7 @@ class _DemoResources {
     // Demo Card: Input Chip
     'demo11.inputChip.icon.icon': 'mInput',
     'demo11.inputChip.title.label': 'TomInputChip',
-    'demo11.inputChip.description.label':
-        'Input chips for user-entered tags with select and delete support. ACL-aware layout.',
+    'demo11.inputChip.description.label': 'Input chips for user-entered tags with select and delete support. ACL-aware layout.',
     'demo11.inputChip.instruction.label': 'Manage your tags (supports RTL):',
 
     // ==========================================================================
@@ -1741,8 +1724,7 @@ class _DemoResources {
     'demo12.section.fadeIn.subtitle.label':
         'TomFadeInImage for smooth placeholder-to-image transitions.',
     'demo12.section.animated.title.label': 'Animated Icons & Effects',
-    'demo12.section.animated.subtitle.label':
-        'TomAnimatedIcon and TomImageFiltered for dynamic effects with ACL support.',
+    'demo12.section.animated.subtitle.label': 'TomAnimatedIcon and TomImageFiltered for dynamic effects with ACL support.',
 
     // Demo Card: Icons
     'demo12.icon.icon.icon': 'mAutoAwesome',
@@ -1761,8 +1743,7 @@ class _DemoResources {
     // Demo Card: Network Images
     'demo12.networkImage.icon.icon': 'mImage',
     'demo12.networkImage.title.label': 'TomNetworkImage',
-    'demo12.networkImage.description.label':
-        'Network image loading with placeholder, error handling, and fit modes.',
+    'demo12.networkImage.description.label': 'Network image loading with placeholder, error handling, and fit modes.',
     'demo12.networkImage.examplesLabel.label': 'Network Image Examples',
     'demo12.networkImage.fitModesLabel.label': 'Image Fit Modes',
 
@@ -1781,8 +1762,7 @@ class _DemoResources {
     'demo12.fadeInImage.title.label': 'TomFadeInImage',
     'demo12.fadeInImage.description.label':
         'Smooth fade transition from placeholder to loaded image.',
-    'demo12.fadeInImage.descriptionLabel.label':
-        'Images fade in smoothly from a placeholder as they load from the network.',
+    'demo12.fadeInImage.descriptionLabel.label': 'Images fade in smoothly from a placeholder as they load from the network.',
 
     // Demo Card: Animated Icons
     'demo12.animatedIcon.icon.icon': 'mAnimation',
@@ -2039,8 +2019,7 @@ class _DemoResources {
     // Demo 15: List Views - Section Headers
     // ==========================================================================
     'demo15.section.basic.title.label': 'Basic ListView',
-    'demo15.section.basic.subtitle.label':
-        'Standard list views with static children, builder pattern, and separators',
+    'demo15.section.basic.subtitle.label': 'Standard list views with static children, builder pattern, and separators',
     'demo15.section.animated.title.label': 'Animated Lists',
     'demo15.section.animated.subtitle.label':
         'Lists with animated item insertion and removal',
@@ -2056,8 +2035,7 @@ class _DemoResources {
     // ==========================================================================
     'demo15.listview.icon.icon': 'mList',
     'demo15.listview.title.label': 'TomListView',
-    'demo15.listview.description.label':
-        'Scrollable list with multiple construction patterns: static children, builder, and separated.',
+    'demo15.listview.description.label': 'Scrollable list with multiple construction patterns: static children, builder, and separated.',
     'demo15.listview.staticLabel.label': 'Static Children',
     'demo15.listview.builderLabel.label': 'Builder Pattern (Lazy)',
     'demo15.listview.separatedLabel.label': 'Separated with Dividers',
@@ -2145,8 +2123,7 @@ class _DemoResources {
     // ==========================================================================
     'demo16.treeView.icon.icon': 'mAccountTree',
     'demo16.treeView.title.label': 'TomTreeView',
-    'demo16.treeView.description.label':
-        'Simple tree view with recursive nodes, expand/collapse, and custom content.',
+    'demo16.treeView.description.label': 'Simple tree view with recursive nodes, expand/collapse, and custom content.',
     'demo16.treeView.basicLabel.label': 'Basic Tree Structure',
     'demo16.treeView.hint.label':
         'Tap nodes to select, tap expand icons to show/hide children',
@@ -2156,10 +2133,8 @@ class _DemoResources {
     // ==========================================================================
     'demo16.treeSliver.icon.icon': 'mLayers',
     'demo16.treeSliver.title.label': 'TomTreeSliver',
-    'demo16.treeSliver.description.label':
-        'High-performance sliver-based tree for large datasets with lazy loading.',
-    'demo16.treeSliver.descriptionText.label':
-        'TreeSliver builds nodes on-demand for efficient memory usage with large trees.',
+    'demo16.treeSliver.description.label': 'High-performance sliver-based tree for large datasets with lazy loading.',
+    'demo16.treeSliver.descriptionText.label': 'TreeSliver builds nodes on-demand for efficient memory usage with large trees.',
     'demo16.treeSliver.expandAll.label': 'Expand All',
     'demo16.treeSliver.expandAll.icon': 'mUnfoldMore',
     'demo16.treeSliver.collapseAll.label': 'Collapse All',
@@ -2172,8 +2147,7 @@ class _DemoResources {
     // ==========================================================================
     'demo16.expansionTile.icon.icon': 'mExpandMore',
     'demo16.expansionTile.title.label': 'TomExpansionTile',
-    'demo16.expansionTile.description.label':
-        'Collapsible sections for settings, menus, and nested content hierarchies.',
+    'demo16.expansionTile.description.label': 'Collapsible sections for settings, menus, and nested content hierarchies.',
     'demo16.expansionTile.basicLabel.label': 'Settings Style',
     'demo16.expansionTile.nestedLabel.label': 'Deeply Nested Hierarchy',
 
@@ -2230,8 +2204,7 @@ class _DemoResources {
     // CustomScrollView Card
     'demo17.customScroll.icon.icon': 'mViewList',
     'demo17.customScroll.title.label': 'CustomScrollView Basics',
-    'demo17.customScroll.description.label':
-        'CustomScrollView is the foundation for sliver-based scrolling with composable sliver children.',
+    'demo17.customScroll.description.label': 'CustomScrollView is the foundation for sliver-based scrolling with composable sliver children.',
     'demo17.customScroll.basicLabel.label':
         'Basic CustomScrollView with SliverAppBar and SliverList',
     'demo17.customScroll.hint.label':
@@ -2240,8 +2213,7 @@ class _DemoResources {
     // Pinned AppBar Card
     'demo17.pinnedAppBar.icon.icon': 'mPushPin',
     'demo17.pinnedAppBar.title.label': 'Pinned SliverAppBar',
-    'demo17.pinnedAppBar.description.label':
-        'SliverAppBar with pinned=true stays visible at the top when scrolling.',
+    'demo17.pinnedAppBar.description.label': 'SliverAppBar with pinned=true stays visible at the top when scrolling.',
     'demo17.pinnedAppBar.demoLabel.label':
         'Pinned AppBar with gradient and actions',
     'demo17.pinnedAppBar.hint.label':
@@ -2250,8 +2222,7 @@ class _DemoResources {
     // Floating AppBar Card
     'demo17.floatingAppBar.icon.icon': 'mVerticalAlignTop',
     'demo17.floatingAppBar.title.label': 'Floating SliverAppBar',
-    'demo17.floatingAppBar.description.label':
-        'SliverAppBar with floating=true reappears immediately when scrolling up.',
+    'demo17.floatingAppBar.description.label': 'SliverAppBar with floating=true reappears immediately when scrolling up.',
     'demo17.floatingAppBar.demoLabel.label':
         'Floating AppBar - scrolls away, returns on scroll up',
     'demo17.floatingAppBar.hint.label':
@@ -2260,8 +2231,7 @@ class _DemoResources {
     // Snap AppBar Card
     'demo17.snapAppBar.icon.icon': 'mTouchApp',
     'demo17.snapAppBar.title.label': 'Snap SliverAppBar',
-    'demo17.snapAppBar.description.label':
-        'SliverAppBar with snap=true (requires floating) animates to fully show/hide.',
+    'demo17.snapAppBar.description.label': 'SliverAppBar with snap=true (requires floating) animates to fully show/hide.',
     'demo17.snapAppBar.demoLabel.label': 'Snap AppBar with stretch effect',
     'demo17.snapAppBar.hint.label':
         'Partial scrolls snap to fully visible or hidden state',
@@ -2269,8 +2239,7 @@ class _DemoResources {
     // SliverList Card
     'demo17.sliverList.icon.icon': 'mList',
     'demo17.sliverList.title.label': 'SliverList Types',
-    'demo17.sliverList.description.label':
-        'Different SliverList variants for various performance and sizing needs.',
+    'demo17.sliverList.description.label': 'Different SliverList variants for various performance and sizing needs.',
     'demo17.sliverList.typesLabel.label':
         'Regular, Fixed Extent, and Prototype Extent lists',
     'demo17.sliverList.hint.label':
@@ -2307,8 +2276,7 @@ class _DemoResources {
     // Pinned/Floating Headers Card
     'demo17.pinnedFloating.icon.icon': 'mVerticalSplit',
     'demo17.pinnedFloating.title.label': 'Pinned & Floating Headers',
-    'demo17.pinnedFloating.description.label':
-        'PinnedHeaderSliver stays at top; FloatingHeader reappears on scroll up.',
+    'demo17.pinnedFloating.description.label': 'PinnedHeaderSliver stays at top; FloatingHeader reappears on scroll up.',
     'demo17.pinnedFloating.demoLabel.label': 'Multiple header types in action',
     'demo17.pinnedFloating.hint.label':
         'Notice how each header type behaves differently on scroll',
@@ -2316,8 +2284,7 @@ class _DemoResources {
     // Groups Card
     'demo17.groups.icon.icon': 'mViewColumn',
     'demo17.groups.title.label': 'Sliver Groups',
-    'demo17.groups.description.label':
-        'SliverMainAxisGroup for sequential slivers; SliverCrossAxisGroup for side-by-side.',
+    'demo17.groups.description.label': 'SliverMainAxisGroup for sequential slivers; SliverCrossAxisGroup for side-by-side.',
     'demo17.groups.demoLabel.label': 'Main axis and cross axis group examples',
     'demo17.groups.hint.label':
         'Groups help organize slivers with pinned headers per section',
@@ -2325,8 +2292,7 @@ class _DemoResources {
     // Decorated Card
     'demo17.decorated.icon.icon': 'mAutoAwesome',
     'demo17.decorated.title.label': 'Decorated Slivers',
-    'demo17.decorated.description.label':
-        'DecoratedSliver adds decorations; SliverPadding adds spacing around slivers.',
+    'demo17.decorated.description.label': 'DecoratedSliver adds decorations; SliverPadding adds spacing around slivers.',
     'demo17.decorated.demoLabel.label':
         'Gradient, border, and shadow decorations',
     'demo17.decorated.hint.label':
@@ -2377,8 +2343,7 @@ class _DemoResources {
     // AnimatedContainer Card
     'demo18.animatedContainer.icon.icon': 'mAutoAwesome',
     'demo18.animatedContainer.title.label': 'AnimatedContainer',
-    'demo18.animatedContainer.description.label':
-        'Automatically animates changes to size, color, decoration, padding, and more.',
+    'demo18.animatedContainer.description.label': 'Automatically animates changes to size, color, decoration, padding, and more.',
     'demo18.animatedContainer.demoLabel.label':
         'Tap the container to see animated property changes',
     'demo18.animatedContainer.hint.label':
@@ -2571,16 +2536,14 @@ class _DemoResources {
     // ColorFilter Card
     'demo19.colorFilter.icon.icon': 'mColorLens',
     'demo19.colorFilter.title.label': 'ColorFiltered',
-    'demo19.colorFilter.description.label':
-        'Applies color matrix transformations for effects like grayscale, sepia, and invert.',
+    'demo19.colorFilter.description.label': 'Applies color matrix transformations for effects like grayscale, sepia, and invert.',
     'demo19.colorFilter.hint.label':
         'Color matrices can create complex visual effects',
 
     // ShaderMask Card
     'demo19.shaderMask.icon.icon': 'mGradient',
     'demo19.shaderMask.title.label': 'ShaderMask',
-    'demo19.shaderMask.description.label':
-        'Applies a shader as a mask, enabling gradient fades and custom effects.',
+    'demo19.shaderMask.description.label': 'Applies a shader as a mask, enabling gradient fades and custom effects.',
     'demo19.shaderMask.hint.label':
         'Different blend modes create different visual results',
 
@@ -2603,8 +2566,7 @@ class _DemoResources {
     // SensitiveContent Card
     'demo19.sensitiveContent.icon.icon': 'mSecurity',
     'demo19.sensitiveContent.title.label': 'SensitiveContent',
-    'demo19.sensitiveContent.description.label':
-        'Flags content for special OS handling of sensitive data like passwords.',
+    'demo19.sensitiveContent.description.label': 'Flags content for special OS handling of sensitive data like passwords.',
     'demo19.sensitiveContent.hint.label':
         'Platform may hide content in app switcher or screenshots',
 
@@ -2636,8 +2598,7 @@ class _DemoResources {
     'demo20.gestureDetector.title.label': 'GestureDetector',
     'demo20.gestureDetector.description.label':
         'Detects taps, drags, pans, scales, and other touch/mouse gestures.',
-    'demo20.gestureDetector.hint.label':
-        'Supports single tap, double tap, long press, pan, scale, and force press',
+    'demo20.gestureDetector.hint.label': 'Supports single tap, double tap, long press, pan, scale, and force press',
 
     // InkWell Card
     'demo20.inkWell.icon.icon': 'mWaterDrop',
@@ -2682,8 +2643,7 @@ class _DemoResources {
     // IgnorePointer Card
     'demo20.ignorePointer.icon.icon': 'mVisibilityOff',
     'demo20.ignorePointer.title.label': 'IgnorePointer',
-    'demo20.ignorePointer.description.label':
-        'Makes child widgets invisible to pointer events, passing them through.',
+    'demo20.ignorePointer.description.label': 'Makes child widgets invisible to pointer events, passing them through.',
     'demo20.ignorePointer.hint.label':
         'Unlike AbsorbPointer, events pass to widgets behind',
 
@@ -2721,8 +2681,7 @@ class _DemoResources {
     'demo21.section.toggle.subtitle.label':
         'activeColor, checkColor from resources',
     'demo21.section.lookup.title.label': 'Lookup Type Coverage',
-    'demo21.section.lookup.subtitle.label':
-        'explicit checks for text/color/icon/double/int/bool/edgeInsets/list/map',
+    'demo21.section.lookup.subtitle.label': 'explicit checks for text/color/icon/double/int/bool/edgeInsets/list/map',
 
     // --- Introduction Card ---
     'demo21.intro.icon.icon': 'mAutoAwesome',
@@ -2740,8 +2699,7 @@ class _DemoResources {
     'demo21.paddingDemo.icon.icon': 'mPadding',
     'demo21.paddingDemo.title.label': 'TomContainer with Padding',
     'demo21.paddingDemo.subtitle.label': 'padding resolved from resources',
-    'demo21.paddingDemo.info.label':
-        'Resource: demo21.paddedBox.padding → {left: 24, top: 16, right: 24, bottom: 16}',
+    'demo21.paddingDemo.info.label': 'Resource: demo21.paddedBox.padding → {left: 24, top: 16, right: 24, bottom: 16}',
     'demo21.paddedBox.content.label': 'Padded content',
 
     'demo21.sizeDemo.icon.icon': 'mAspectRatio',
@@ -2762,8 +2720,7 @@ class _DemoResources {
     'demo21.textStyleDemo.icon.icon': 'mTextFormat',
     'demo21.textStyleDemo.title.label': 'TomAnimatedDefaultTextStyle',
     'demo21.textStyleDemo.subtitle.label': 'style resolved from resources',
-    'demo21.textStyleDemo.info.label':
-        'Resources resolve fontSize, fontWeight, fontStyle, color, letterSpacing',
+    'demo21.textStyleDemo.info.label': 'Resources resolve fontSize, fontWeight, fontStyle, color, letterSpacing',
     'demo21.styledText1.content.label': 'Large Bold Blue',
     'demo21.styledText2.content.label': 'Italic Purple with Spacing',
     'demo21.styledText3.content.label': 'Medium Green Underlined',
@@ -2793,8 +2750,7 @@ class _DemoResources {
     'demo21.containerColorDemo.title.label': 'TomContainer Colors',
     'demo21.containerColorDemo.subtitle.label':
         'color resolved from resources (hex, named, int)',
-    'demo21.containerColorDemo.info.label':
-        'Resources: colorBox1=#D32F2F, colorBox2=mTeal700, colorBox3=0xFF5E35B1',
+    'demo21.containerColorDemo.info.label': 'Resources: colorBox1=#D32F2F, colorBox2=mTeal700, colorBox3=0xFF5E35B1',
     'demo21.colorBox1.content.label': 'HEX',
     'demo21.colorBox2.content.label': 'NAME',
     'demo21.colorBox3.content.label': 'INT',
@@ -2804,8 +2760,7 @@ class _DemoResources {
     'demo21.progressColorDemo.title.label': 'Progress Indicator Colors',
     'demo21.progressColorDemo.subtitle.label':
         'color, backgroundColor from resources',
-    'demo21.progressColorDemo.info.label':
-        'Resources: demo21.progress1.color → #9C27B0, backgroundColor → #E1BEE7',
+    'demo21.progressColorDemo.info.label': 'Resources: demo21.progress1.color → #9C27B0, backgroundColor → #E1BEE7',
 
     // --- Card Elevation Section ---
     'demo21.elevationDemo.icon.icon': 'mLayers',
@@ -2842,8 +2797,7 @@ class _DemoResources {
     'demo21.toggleDemo.title.label': 'Switch & Checkbox Colors',
     'demo21.toggleDemo.subtitle.label':
         'activeColor, trackColor from resources',
-    'demo21.toggleDemo.info.label':
-        'Resources include active + inactive switch colors and checkbox side styling.',
+    'demo21.toggleDemo.info.label': 'Resources include active + inactive switch colors and checkbox side styling.',
     'demo21.switch1.label.label': 'Green switch',
     'demo21.switch2.label.label': 'Blue switch',
     'demo21.checkbox1.label.label': 'Purple checkbox',
@@ -3227,8 +3181,7 @@ const _demo25SectionResources = <String, String>{
   'demo25.section.labelExtras.subtitle.label':
       'AboutListTile, Banner, MenuAcceleratorLabel',
   'demo25.section.navExtras.title.label': 'Navigation Extras',
-  'demo25.section.navExtras.subtitle.label':
-      'Breadcrumb, DrawerHeader, FlexibleSpaceBar, TabPageSelector, Cupertino nav',
+  'demo25.section.navExtras.subtitle.label': 'Breadcrumb, DrawerHeader, FlexibleSpaceBar, TabPageSelector, Cupertino nav',
   'demo25.section.imageExtras.title.label': 'Image Extras',
   'demo25.section.imageExtras.subtitle.label':
       'AssetImage, FileImage, InkImage reference',
@@ -3318,8 +3271,7 @@ const _demo25PickerResources = <String, String>{
 
 const _demo26SectionResources = <String, String>{
   'demo26.section.basic.title.label': 'Basic Provider',
-  'demo26.section.basic.subtitle.label':
-      'Widgets created once in a TomScreenElementsProviderBase, reused across rebuilds',
+  'demo26.section.basic.subtitle.label': 'Widgets created once in a TomScreenElementsProviderBase, reused across rebuilds',
   'demo26.section.nested.title.label': 'Nested Scope Chains',
   'demo26.section.nested.subtitle.label':
       'Providers nesting inside providers — scopes chain automatically',
@@ -3368,8 +3320,7 @@ const _demo26CardResources = <String, String>{
 const _demo26WidgetResources = <String, String>{
   // BasicSectionProvider: demo26.basic.*
   'demo26.basic.title.label': 'Basic Section',
-  'demo26.basic.description.label':
-      'This section demonstrates widgets created inside a TomScreenElementsProviderBase. All widgets resolve resources under demo26.basic.',
+  'demo26.basic.description.label': 'This section demonstrates widgets created inside a TomScreenElementsProviderBase. All widgets resolve resources under demo26.basic.',
   'demo26.basic.action.label': 'Action',
   'demo26.basic.info.label': 'Info',
   // DetailsSectionProvider: demo26.basic.details.*
@@ -3399,17 +3350,14 @@ const _demo26WidgetResources = <String, String>{
 
 const _demo27SectionResources = <String, String>{
   'demo27.section.login.title.label': 'Simple Login Form',
-  'demo27.section.login.subtitle.label':
-      'Login form using scoped provider — all fields resolve under demo27.login',
+  'demo27.section.login.subtitle.label': 'Login form using scoped provider — all fields resolve under demo27.login',
   'demo27.section.contact.title.label': 'Multi-Section Contact Form',
-  'demo27.section.contact.subtitle.label':
-      'Nested providers for personal info and address, laid out with TomAclBuilder',
+  'demo27.section.contact.subtitle.label': 'Nested providers for personal info and address, laid out with TomAclBuilder',
   'demo27.section.settings.title.label': 'Settings Form',
   'demo27.section.settings.subtitle.label':
       'Mixed input types: text fields and switches in a scoped provider',
   'demo27.section.aclForm.title.label': 'Form with ACL Layout',
-  'demo27.section.aclForm.subtitle.label':
-      'Top-level TomAclBuilder accessing nested sub-provider fields via dot navigation',
+  'demo27.section.aclForm.subtitle.label': 'Top-level TomAclBuilder accessing nested sub-provider fields via dot navigation',
 };
 
 const _demo27CardResources = <String, String>{
@@ -3485,11 +3433,9 @@ const _demo28SectionResources = <String, String>{
   'demo28.section.perWidget.subtitle.label':
       'Individual widgets hidden or made readonly based on their resource path',
   'demo28.section.groups.title.label': 'Group Authorization',
-  'demo28.section.groups.subtitle.label':
-      'TomAuthorizationGroup controls collective visibility for premium vs. basic features',
+  'demo28.section.groups.subtitle.label': 'TomAuthorizationGroup controls collective visibility for premium vs. basic features',
   'demo28.section.sectionLevel.title.label': 'Section-Level Authorization',
-  'demo28.section.sectionLevel.subtitle.label':
-      'TomAclBuilder applies authorization to the entire container and its children',
+  'demo28.section.sectionLevel.subtitle.label': 'TomAclBuilder applies authorization to the entire container and its children',
   'demo28.section.states.title.label': 'Auth State Visualization',
   'demo28.section.states.subtitle.label':
       'Live view of resolved TomAuthState for each resource path',
@@ -3506,8 +3452,7 @@ const _demo28CardResources = <String, String>{
       'View, Edit, Delete buttons with individual auth state control',
   'demo28.card.groups.icon': 'mGroup',
   'demo28.card.groups.title.label': 'Feature Groups',
-  'demo28.card.groups.description.label':
-      'Premium and basic feature chips controlled by TomAuthorizationGroup visibility',
+  'demo28.card.groups.description.label': 'Premium and basic feature chips controlled by TomAuthorizationGroup visibility',
   'demo28.card.sectionLevel.icon': 'mSecurity',
   'demo28.card.sectionLevel.title.label': 'Profile Section',
   'demo28.card.sectionLevel.description.label':

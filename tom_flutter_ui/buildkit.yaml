@@ -14,3 +14,42 @@ natures: [tom-framework, tom-flutter]
 tom_reflection_generator:
   generate_for:
     - test/support/observing_fixtures.dart
+
+checks:
+  exceptions:
+    # Each document below names types that do not ship, on purpose and saying
+    # so: proposals, records of what was replaced, and passages explaining why
+    # a type was not built. The counts cover exactly the names they hold now,
+    # so a drifted name in the same document is still reported.
+    - rule: docs.api-names
+      path: doc/container_widget_resources_authorization.md
+      count: 43
+      reason: "a design specification, partially implemented: the names stand in its reconciliation tables (§0.1 renamed, §0.2 proposed) and its appendix (A.1 intended, A.2 abandoned), or in sections marked Intended — not yet built"
+    - rule: docs.api-names
+      path: doc/formstyle_migration.md
+      count: 15
+      reason: "the record of a completed migration: it names the mixins and legacy types the migration replaced"
+    - rule: docs.api-names
+      path: doc/debug_and_inspection_system.md
+      count: 6
+      reason: "a proposal, not yet built: it names the debug overlay, its configuration and the collectors it designs"
+    - rule: docs.api-names
+      path: doc/tom_ui_widgets_forms.md
+      count: 13
+      reason: "the names stand in passages recording what was planned and never built (the per-format input classes, the value-type observables, the Cupertino naming)"
+    - rule: docs.api-names
+      path: doc/tom_ui_design_architecture.md
+      count: 7
+      reason: "the UI-flow types (TomConfirmation, TomInputField, TomChoiceList), the data sources and edit buffer, and the debug snapshot are in sections marked Intended — not yet built"
+    - rule: docs.api-names
+      path: doc/tom_observable_state_management.md
+      count: 4
+      reason: "TomLabel, TomPanel and TomMenuItem are stated as proposed names that do not ship; TomListenableMixin is a design alternative the document weighs"
+    - rule: docs.api-names
+      path: doc/tom_ui_flutter_widgets.md
+      count: 2
+      reason: "TomResourceText and TomPermissionBadge are rows of proposed widgets the document declines (subsumed by TomText; application content)"
+    - rule: docs.api-names
+      path: doc/custom.md
+      count: 1
+      reason: "says why the widget is deliberately not named TomRadioGroup"

@@ -60,60 +60,61 @@ import 'package:tom_core_server/src/tomserver/authentication/tenant_keys.dart' a
 import 'package:tom_core_server/src/tomserver/authentication/two_factor.dart' as prefix54;
 import 'package:tom_core_server/src/tomserver/authentication/two_factor_delivered_code.dart' as prefix55;
 import 'package:tom_core_server/src/tomserver/authentication/two_factor_enrolment.dart' as prefix56;
-import 'package:tom_core_server/src/tomserver/authentication/two_factor_webauthn.dart' as prefix57;
-import 'package:tom_core_server/src/tomserver/authorization/graded_authorization.dart' as prefix58;
-import 'package:tom_core_server/src/tomserver/authorization/principal_delegation.dart' as prefix59;
-import 'package:tom_core_server/src/tomserver/authorization/principal_resource_grant.dart' as prefix60;
-import 'package:tom_core_server/src/tomserver/authorization/quorum_endpoints.dart' as prefix61;
-import 'package:tom_core_server/src/tomserver/authorization/quorum_sql.dart' as prefix62;
-import 'package:tom_core_server/src/tomserver/cache/sql_cache_epochs.dart' as prefix63;
-import 'package:tom_core_server/src/tomserver/cache/sql_invalidation_channel.dart' as prefix64;
-import 'package:tom_core_server/src/tomserver/configuration/base_server_configuration.dart' as prefix65;
-import 'package:tom_core_server/src/tomserver/configuration/feature_flags_server.dart' as prefix66;
-import 'package:tom_core_server/src/tomserver/datasources/datasource_initialization.dart' as prefix67;
-import 'package:tom_core_server/src/tomserver/datasources/mariadb_datasource.dart' as prefix68;
-import 'package:tom_core_server/src/tomserver/datasources/postgres_datasource.dart' as prefix69;
-import 'package:tom_core_server/src/tomserver/datasources/queries.dart' as prefix70;
-import 'package:tom_core_server/src/tomserver/datasources/sql_datasource.dart' as prefix71;
-import 'package:tom_core_server/src/tomserver/db_migration/framework_convergence.dart' as prefix72;
-import 'package:tom_core_server/src/tomserver/db_migration/mariadb_migration_adapter.dart' as prefix73;
-import 'package:tom_core_server/src/tomserver/db_migration/postgres_migration_adapter.dart' as prefix74;
-import 'package:tom_core_server/src/tomserver/db_migration/sql_migration_adaptor.dart' as prefix75;
-import 'package:tom_core_server/src/tomserver/db_migration/sqlite_migration_adapter.dart' as prefix76;
-import 'package:tom_core_server/src/tomserver/endpoints/file_endpoint.dart' as prefix77;
-import 'package:tom_core_server/src/tomserver/endpoints/idempotency.dart' as prefix78;
-import 'package:tom_core_server/src/tomserver/endpoints/openapi_document_endpoint.dart' as prefix79;
-import 'package:tom_core_server/src/tomserver/export/export_register_sql.dart' as prefix80;
-import 'package:tom_core_server/src/tomserver/file_storage/blob_ledger_sql.dart' as prefix81;
-import 'package:tom_core_server/src/tomserver/file_storage/blob_store_backends.dart' as prefix82;
-import 'package:tom_core_server/src/tomserver/file_storage/database_blob_store.dart' as prefix83;
-import 'package:tom_core_server/src/tomserver/healthcheck/health_check.dart' as prefix84;
-import 'package:tom_core_server/src/tomserver/messaging/delivery_report_endpoint.dart' as prefix85;
-import 'package:tom_core_server/src/tomserver/messaging/inbox.dart' as prefix86;
-import 'package:tom_core_server/src/tomserver/messaging/sql_delivery_report_store.dart' as prefix87;
-import 'package:tom_core_server/src/tomserver/messaging/sql_suppression_list.dart' as prefix88;
-import 'package:tom_core_server/src/tomserver/notifications/notification_preferences_endpoint.dart' as prefix89;
-import 'package:tom_core_server/src/tomserver/object_persistence/crud_repository.dart' as prefix90;
-import 'package:tom_core_server/src/tomserver/object_persistence/entity_lifecycle.dart' as prefix91;
-import 'package:tom_core_server/src/tomserver/object_persistence/field_encryption.dart' as prefix92;
-import 'package:tom_core_server/src/tomserver/object_persistence/mariadb_repository.dart' as prefix93;
-import 'package:tom_core_server/src/tomserver/object_persistence/persistence_annotations.dart' as prefix94;
-import 'package:tom_core_server/src/tomserver/preferences/preference_default.dart' as prefix95;
-import 'package:tom_core_server/src/tomserver/preferences/user_preference.dart' as prefix96;
-import 'package:tom_core_server/src/tomserver/preferences/user_preferences_endpoints.dart' as prefix97;
-import 'package:tom_core_server/src/tomserver/privacy/subject_keys.dart' as prefix98;
-import 'package:tom_core_server/src/tomserver/ratelimit/sql_address_block_store.dart' as prefix99;
-import 'package:tom_core_server/src/tomserver/ratelimit/sql_rate_limiter.dart' as prefix100;
-import 'package:tom_core_server/src/tomserver/scheduling/sql_job_store.dart' as prefix101;
-import 'package:tom_core_server/src/tomserver/scheduling/sql_lease_lock.dart' as prefix102;
-import 'package:tom_core_server/src/tomserver/scheduling/sql_scheduler_nodes.dart' as prefix103;
-import 'package:tom_core_server/src/tomserver/sync/sync.dart' as prefix104;
-import 'package:tom_core_server/src/tomserver/sync/sync_endpoint.dart' as prefix105;
-import 'package:tom_core_server/src/tomserver/tenancy/tenant_registry.dart' as prefix106;
-import 'package:tom_core_server/src/tomserver/transactions/saga.dart' as prefix107;
-import 'package:tom_core_server/src/tomserver/transactions/transaction_recovery.dart' as prefix108;
-import 'package:tom_crypto/src/jwt_token.dart' as prefix109;
-import 'package:tom_reflection/src/reflection/mirrors.dart' as prefix110;
+import 'package:tom_core_server/src/tomserver/authentication/two_factor_send_limit_sql.dart' as prefix57;
+import 'package:tom_core_server/src/tomserver/authentication/two_factor_webauthn.dart' as prefix58;
+import 'package:tom_core_server/src/tomserver/authorization/graded_authorization.dart' as prefix59;
+import 'package:tom_core_server/src/tomserver/authorization/principal_delegation.dart' as prefix60;
+import 'package:tom_core_server/src/tomserver/authorization/principal_resource_grant.dart' as prefix61;
+import 'package:tom_core_server/src/tomserver/authorization/quorum_endpoints.dart' as prefix62;
+import 'package:tom_core_server/src/tomserver/authorization/quorum_sql.dart' as prefix63;
+import 'package:tom_core_server/src/tomserver/cache/sql_cache_epochs.dart' as prefix64;
+import 'package:tom_core_server/src/tomserver/cache/sql_invalidation_channel.dart' as prefix65;
+import 'package:tom_core_server/src/tomserver/configuration/base_server_configuration.dart' as prefix66;
+import 'package:tom_core_server/src/tomserver/configuration/feature_flags_server.dart' as prefix67;
+import 'package:tom_core_server/src/tomserver/datasources/datasource_initialization.dart' as prefix68;
+import 'package:tom_core_server/src/tomserver/datasources/mariadb_datasource.dart' as prefix69;
+import 'package:tom_core_server/src/tomserver/datasources/postgres_datasource.dart' as prefix70;
+import 'package:tom_core_server/src/tomserver/datasources/queries.dart' as prefix71;
+import 'package:tom_core_server/src/tomserver/datasources/sql_datasource.dart' as prefix72;
+import 'package:tom_core_server/src/tomserver/db_migration/framework_convergence.dart' as prefix73;
+import 'package:tom_core_server/src/tomserver/db_migration/mariadb_migration_adapter.dart' as prefix74;
+import 'package:tom_core_server/src/tomserver/db_migration/postgres_migration_adapter.dart' as prefix75;
+import 'package:tom_core_server/src/tomserver/db_migration/sql_migration_adaptor.dart' as prefix76;
+import 'package:tom_core_server/src/tomserver/db_migration/sqlite_migration_adapter.dart' as prefix77;
+import 'package:tom_core_server/src/tomserver/endpoints/file_endpoint.dart' as prefix78;
+import 'package:tom_core_server/src/tomserver/endpoints/idempotency.dart' as prefix79;
+import 'package:tom_core_server/src/tomserver/endpoints/openapi_document_endpoint.dart' as prefix80;
+import 'package:tom_core_server/src/tomserver/export/export_register_sql.dart' as prefix81;
+import 'package:tom_core_server/src/tomserver/file_storage/blob_ledger_sql.dart' as prefix82;
+import 'package:tom_core_server/src/tomserver/file_storage/blob_store_backends.dart' as prefix83;
+import 'package:tom_core_server/src/tomserver/file_storage/database_blob_store.dart' as prefix84;
+import 'package:tom_core_server/src/tomserver/healthcheck/health_check.dart' as prefix85;
+import 'package:tom_core_server/src/tomserver/messaging/delivery_report_endpoint.dart' as prefix86;
+import 'package:tom_core_server/src/tomserver/messaging/inbox.dart' as prefix87;
+import 'package:tom_core_server/src/tomserver/messaging/sql_delivery_report_store.dart' as prefix88;
+import 'package:tom_core_server/src/tomserver/messaging/sql_suppression_list.dart' as prefix89;
+import 'package:tom_core_server/src/tomserver/notifications/notification_preferences_endpoint.dart' as prefix90;
+import 'package:tom_core_server/src/tomserver/object_persistence/crud_repository.dart' as prefix91;
+import 'package:tom_core_server/src/tomserver/object_persistence/entity_lifecycle.dart' as prefix92;
+import 'package:tom_core_server/src/tomserver/object_persistence/field_encryption.dart' as prefix93;
+import 'package:tom_core_server/src/tomserver/object_persistence/mariadb_repository.dart' as prefix94;
+import 'package:tom_core_server/src/tomserver/object_persistence/persistence_annotations.dart' as prefix95;
+import 'package:tom_core_server/src/tomserver/preferences/preference_default.dart' as prefix96;
+import 'package:tom_core_server/src/tomserver/preferences/user_preference.dart' as prefix97;
+import 'package:tom_core_server/src/tomserver/preferences/user_preferences_endpoints.dart' as prefix98;
+import 'package:tom_core_server/src/tomserver/privacy/subject_keys.dart' as prefix99;
+import 'package:tom_core_server/src/tomserver/ratelimit/sql_address_block_store.dart' as prefix100;
+import 'package:tom_core_server/src/tomserver/ratelimit/sql_rate_limiter.dart' as prefix101;
+import 'package:tom_core_server/src/tomserver/scheduling/sql_job_store.dart' as prefix102;
+import 'package:tom_core_server/src/tomserver/scheduling/sql_lease_lock.dart' as prefix103;
+import 'package:tom_core_server/src/tomserver/scheduling/sql_scheduler_nodes.dart' as prefix104;
+import 'package:tom_core_server/src/tomserver/sync/sync.dart' as prefix105;
+import 'package:tom_core_server/src/tomserver/sync/sync_endpoint.dart' as prefix106;
+import 'package:tom_core_server/src/tomserver/tenancy/tenant_registry.dart' as prefix107;
+import 'package:tom_core_server/src/tomserver/transactions/saga.dart' as prefix108;
+import 'package:tom_core_server/src/tomserver/transactions/transaction_recovery.dart' as prefix109;
+import 'package:tom_crypto/src/jwt_token.dart' as prefix110;
+import 'package:tom_reflection/src/reflection/mirrors.dart' as prefix111;
 import 'package:tom_core_kernel/src/tom_core_kernel.reflection_segment.dart' as segment0;
 import 'package:tom_core_kernel_base/src/tom_core_kernel_base.reflection_segment.dart' as segment1;
 import 'package:tom_core_server/src/tom_core_server.reflection_segment.dart' as segment2;
@@ -151,7 +152,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         const <int>[],
         const <Object>[
           prefix27.tomReflector,
-          const prefix94.TomDbTable(
+          const prefix95.TomDbTable(
             datasource: 'main',
             table: 'mt_plan',
             primaryKeyFields: const ['code']
@@ -179,8 +180,8 @@ final _data = <r.Reflection, r.ReflectorData>{
         const <int>[],
         const <Object>[
           prefix27.tomReflector,
-          const prefix94.TomTenantTable(),
-          const prefix94.TomDbTable(
+          const prefix95.TomTenantTable(),
+          const prefix95.TomDbTable(
             datasource: 'main',
             table: 'mt_invoice',
             primaryKeyFields: const ['id']
@@ -206,8 +207,8 @@ final _data = <r.Reflection, r.ReflectorData>{
         const <int>[],
         const <Object>[
           prefix27.tomReflector,
-          const prefix94.TomTenantTable(),
-          const prefix94.TomDbTable(
+          const prefix95.TomTenantTable(),
+          const prefix95.TomDbTable(
             datasource: 'main',
             table: 'mt_contract',
             primaryKeyFields: const ['id']
@@ -233,7 +234,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         const <int>[],
         const <Object>[
           prefix27.tomReflector,
-          const prefix94.TomDbTable(
+          const prefix95.TomDbTable(
             datasource: 'main',
             table: 'mt_review_report',
             primaryKeyFields: const ['id']
@@ -967,7 +968,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         const [],
         null
       ),
-      r.NonGenericClassMirrorImpl<prefix109.TomClientJwtToken>(
+      r.NonGenericClassMirrorImpl<prefix110.TomClientJwtToken>(
         r'TomClientJwtToken',
         r'.TomClientJwtToken',
         134217735,
@@ -981,16 +982,16 @@ final _data = <r.Reflection, r.ReflectorData>{
         const <int>[571, 576],
         4,
         {
-          r'globalSettingShowContentInToString': () => prefix109.TomClientJwtToken.globalSettingShowContentInToString
+          r'globalSettingShowContentInToString': () => prefix110.TomClientJwtToken.globalSettingShowContentInToString
         },
         {
-          r'globalSettingShowContentInToString=': (dynamic value) => prefix109.TomClientJwtToken.globalSettingShowContentInToString = value
+          r'globalSettingShowContentInToString=': (dynamic value) => prefix110.TomClientJwtToken.globalSettingShowContentInToString = value
         },
         {
           r'': (bool b) => (
             token,
             {signingConfiguration, decrypt = true}
-          ) => b ? prefix109.TomClientJwtToken(
+          ) => b ? prefix110.TomClientJwtToken(
             token,
             decrypt: decrypt,
             signingConfiguration: signingConfiguration
@@ -1372,7 +1373,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         const [],
         null
       ),
-      r.GenericClassMirrorImpl<prefix110.ClassMirror>(
+      r.GenericClassMirrorImpl<prefix111.ClassMirror>(
         r'ClassMirror',
         r'tom_reflection.mirrors.ClassMirror',
         134218247,
@@ -1561,8 +1562,8 @@ final _data = <r.Reflection, r.ReflectorData>{
         7,
         const <int>[],
         const <Object>[
-          const prefix94.TomEntityId(),
-          const prefix94.TomDbColumn(columnName: 'code')
+          const prefix95.TomEntityId(),
+          const prefix95.TomDbColumn(columnName: 'code')
         ]
       ),
       r.VariableMirrorImpl(
@@ -1574,7 +1575,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         7,
         7,
         const <int>[],
-        const <Object>[const prefix94.TomDbColumn(columnName: 'name')]
+        const <Object>[const prefix95.TomDbColumn(columnName: 'name')]
       ),
       r.VariableMirrorImpl(
         r'monthlyCents',
@@ -1585,7 +1586,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         8,
         8,
         const <int>[],
-        const <Object>[const prefix94.TomDbColumn(columnName: 'monthly_cents')]
+        const <Object>[const prefix95.TomDbColumn(columnName: 'monthly_cents')]
       ),
       r.VariableMirrorImpl(
         r'id',
@@ -1597,8 +1598,8 @@ final _data = <r.Reflection, r.ReflectorData>{
         7,
         const <int>[],
         const <Object>[
-          const prefix94.TomEntityId(),
-          const prefix94.TomDbColumn(columnName: 'id')
+          const prefix95.TomEntityId(),
+          const prefix95.TomDbColumn(columnName: 'id')
         ]
       ),
       r.VariableMirrorImpl(
@@ -1610,7 +1611,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         7,
         7,
         const <int>[],
-        const <Object>[const prefix94.TomDbColumn(columnName: 'tenant_id')]
+        const <Object>[const prefix95.TomDbColumn(columnName: 'tenant_id')]
       ),
       r.VariableMirrorImpl(
         r'planCode',
@@ -1621,7 +1622,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         7,
         7,
         const <int>[],
-        const <Object>[const prefix94.TomDbColumn(columnName: 'plan_code')]
+        const <Object>[const prefix95.TomDbColumn(columnName: 'plan_code')]
       ),
       r.VariableMirrorImpl(
         r'amountCents',
@@ -1632,7 +1633,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         8,
         8,
         const <int>[],
-        const <Object>[const prefix94.TomDbColumn(columnName: 'amount_cents')]
+        const <Object>[const prefix95.TomDbColumn(columnName: 'amount_cents')]
       ),
       r.VariableMirrorImpl(
         r'id',
@@ -1644,8 +1645,8 @@ final _data = <r.Reflection, r.ReflectorData>{
         7,
         const <int>[],
         const <Object>[
-          const prefix94.TomEntityId(),
-          const prefix94.TomDbColumn(columnName: 'id')
+          const prefix95.TomEntityId(),
+          const prefix95.TomDbColumn(columnName: 'id')
         ]
       ),
       r.VariableMirrorImpl(
@@ -1657,7 +1658,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         7,
         7,
         const <int>[],
-        const <Object>[const prefix94.TomDbColumn(columnName: 'tenant_id')]
+        const <Object>[const prefix95.TomDbColumn(columnName: 'tenant_id')]
       ),
       r.VariableMirrorImpl(
         r'title',
@@ -1668,7 +1669,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         7,
         7,
         const <int>[],
-        const <Object>[const prefix94.TomDbColumn(columnName: 'title')]
+        const <Object>[const prefix95.TomDbColumn(columnName: 'title')]
       ),
       r.VariableMirrorImpl(
         r'id',
@@ -1680,8 +1681,8 @@ final _data = <r.Reflection, r.ReflectorData>{
         7,
         const <int>[],
         const <Object>[
-          const prefix94.TomEntityId(),
-          const prefix94.TomDbColumn(columnName: 'id')
+          const prefix95.TomEntityId(),
+          const prefix95.TomDbColumn(columnName: 'id')
         ]
       ),
       r.VariableMirrorImpl(
@@ -1693,7 +1694,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         7,
         7,
         const <int>[],
-        const <Object>[const prefix94.TomDbColumn(columnName: 'tenant')]
+        const <Object>[const prefix95.TomDbColumn(columnName: 'tenant')]
       ),
       r.VariableMirrorImpl(
         r'contracts',
@@ -1704,7 +1705,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         8,
         8,
         const <int>[],
-        const <Object>[const prefix94.TomDbColumn(columnName: 'contracts')]
+        const <Object>[const prefix95.TomDbColumn(columnName: 'contracts')]
       ),
       r.VariableMirrorImpl(
         r'run',
@@ -16408,7 +16409,7 @@ final _data = <r.Reflection, r.ReflectorData>{
       prefix16.TomJobRun,
       prefix0.Future,
       prefix6.Request,
-      prefix109.TomClientJwtToken,
+      prefix110.TomClientJwtToken,
       prefix29.TomPrincipal,
       Duration,
       prefix7.Response,
@@ -16417,14 +16418,14 @@ final _data = <r.Reflection, r.ReflectorData>{
       prefix28.TomAuthState,
       StackTrace,
       prefix5.IResultSet,
-      prefix110.ClassMirror,
+      prefix111.ClassMirror,
       prefix0.Stream,
       prefix0.FutureOr,
       prefix16.TomJobRunState,
       const m.TypeValue<Map<String, Object?>>().type,
       Uri,
       const m.TypeValue<Map<String, Object>>().type,
-      prefix109.TomJwtConfiguration,
+      prefix110.TomJwtConfiguration,
       prefix3.JWT,
       const m.TypeValue<Map<String, dynamic>>().type,
       prefix29.TomAccessControlInformation,
@@ -16494,13 +16495,13 @@ final _data = <r.Reflection, r.ReflectorData>{
       const r.FakeType(r'dart.core.Map<T, V>'),
       const r.FakeType(r'dart.core.Map<T, T>'),
       Function,
-      const m.TypeValue<prefix110.ClassMirror<dynamic>>().type,
-      const m.TypeValue<List<prefix110.ClassMirror<dynamic>>>().type,
-      prefix110.DeclarationMirror,
-      const m.TypeValue<Map<String, prefix110.DeclarationMirror>>().type,
-      prefix110.MethodMirror,
-      const m.TypeValue<Map<String, prefix110.MethodMirror>>().type,
-      const m.TypeValue<prefix110.ClassMirror<dynamic>>().type,
+      const m.TypeValue<prefix111.ClassMirror<dynamic>>().type,
+      const m.TypeValue<List<prefix111.ClassMirror<dynamic>>>().type,
+      prefix111.DeclarationMirror,
+      const m.TypeValue<Map<String, prefix111.DeclarationMirror>>().type,
+      prefix111.MethodMirror,
+      const m.TypeValue<Map<String, prefix111.MethodMirror>>().type,
+      const m.TypeValue<prefix111.ClassMirror<dynamic>>().type,
       const r.FakeType(r'tom_reflection.mirrors.ClassMirror<T>'),
       const r.FakeType(r'dart.async.Stream<T>'),
       const r.FakeType(r'dart.async.Stream<T>'),
@@ -16584,7 +16585,7 @@ final _data = <r.Reflection, r.ReflectorData>{
       const m.TypeValue<void Function(
         void Function(prefix8.StreamChannel<List<int>>)
       )>().type,
-      prefix109.TomJwtConfiguration,
+      prefix110.TomJwtConfiguration,
       prefix29.TomClientLimitsInformation,
       prefix29.TomAccessControlInformation,
       prefix29.TomUser,

@@ -3,16 +3,18 @@ description: >-
   The declarative form system of the Tom Framework and the widget base it
   stands on: form fields in Material and Cupertino, labels, styling,
   validation, the Tom Action system and theming, over tom_core_kernel_base.
-version: 1.1.0
+version: 2.0.0
 repository: https://github.com/al-the-bear/tom_core
 
 environment:
-  sdk: ^3.11.0
-  flutter: ">=1.17.0"
+  sdk: ^3.14.0
+  flutter: ">=3.50.0"
 
 dependencies:
   flutter:
     sdk: flutter
+  material_ui: ^1.14.0
+  cupertino_ui: ^1.1.8
   # The kernel's slim base: observables, the text resources, scopes and the
   # authorization model, without the kernel's crypto and HTTP dependencies.
   tom_core_kernel_base:
@@ -28,6 +30,10 @@ dependencies:
   # mirrors; `meta`'s come through Flutter, and a library under lib/ declares
   # what it imports.
   meta: ^1.9.0
+  # On Flutter 3.50 `ChangeNotifier` and `Listenable` are declared in
+  # `listen` (Flutter re-exports them), and the segment imports the library
+  # that declares them.
+  listen: ^1.0.1
   # Cupertino icon font — declared here so any consumer of the Cupertino field
   # widgets pulls the font in transitively (the CupertinoIcons.ttf is what
   # every CupertinoIcons.* IconData binds to). Without it, icons render as

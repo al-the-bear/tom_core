@@ -48,7 +48,7 @@ the family table.
 ## Overview
 
 | Concern | Where it comes from | Pure-logic? |
-| ------- | ------------------- | ----------- |
+| --- | --- | --- |
 | Widget family (`widget is TomButtonBase`, …) | the family base the widget extends (one per family, all `TomFamilyBase`) | yes |
 | `tomId` → `basePath` (scope-prefixed) | `TomNodeBase` | yes |
 | `effectiveAuthState` (resource + authorizer + UI-state + group) | `TomPolicyNodeBase` | yes |
@@ -87,7 +87,7 @@ sources so this paragraph cannot drift from them.
 ## Family catalogue
 
 | Family | Base | Representative widgets |
-| ------ | ---- | ---------------------- |
+| --- | --- | --- |
 | `button` | `TomButtonBase` | `TomElevatedButton`, `TomTextButton`, `TomOutlinedButton`, `TomFilledButton`, `TomIconButton`, `TomFloatingActionButton`, `TomSegmentedButton`, `TomMenuBar` |
 | `input` | `TomInputBase` | `TomTextField`, `TomTextFormField`, `TomSearchBar`, `TomAutocomplete`, `TomSearchAnchor`, `TomCupertinoTextField` |
 | `select` | `TomSelectBase` | `TomDropdownButton`, `TomPopupMenuButton`, `TomDropdownMenu`, `TomMenuAnchor`, `TomCupertinoPicker` |
@@ -167,7 +167,7 @@ a static facade, no state — over `ScaffoldMessenger`. Every method forwards to
 the ambient messenger:
 
 | Method | Behaviour |
-| ------ | --------- |
+| --- | --- |
 | `showSnackBar(context, snackBar)` | `ScaffoldMessenger.of` — **throws** when none is in scope. |
 | `showSnackBarIfPresent(context, snackBar)` | `ScaffoldMessenger.maybeOf` — a no-op returning `null` instead. |
 | `showMessage(context, message)` | Wraps the string in a `TomSnackBar`/`TomText`, the one-line case. |
@@ -444,10 +444,12 @@ narrowing layers.
 ## Dependencies
 
 | Dependency | Kind | Imported by | For |
-| ---------- | ---- | ----------- | --- |
+| --- | --- | --- | --- |
 | `dart:io` | dart | `images/tom_images.dart` | `File` |
 | `dart:ui` | dart | `effects/tom_effects.dart`, `images/tom_images.dart`, `inputs/tom_inputs.dart` | `Color`, `Image`, `ImageFilter`, `Offset`, `Radius`, `Rect` |
-| `flutter` | package | 23 of 24 files | the underlying widgets every wrapper delegates to |
+| `cupertino_ui` | package | 10 of 24 files | the Cupertino widgets the wrappers delegate to |
+| `flutter` | package | 13 of 24 files | `widgets.dart`, `services.dart` and `rendering.dart` — the framework widgets every wrapper delegates to |
+| `material_ui` | package | 20 of 24 files | the Material widgets the wrappers delegate to |
 | `tom_core_kernel` | package | 22 of 24 files | `TomAuthState`, `TomAuthorization`, `TomAuthorizationGroup`, `TomScope`, `TomTextResourceProvider`, and the authorizer/UI-state types |
 | [advanced_container_layout](advanced_container_layout.md) | module | `containers/acl/tom_acl.dart` | `AclBorderKind`, `AclBorderStyle`, `AclBuilder`, `AclDensity`, `AclDirection`, `AclFormFactor` |
 | [groups](groups.md) | module | 8 of 24 files | `TomAuthGate`, `TomWidgetMixin` |

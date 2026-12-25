@@ -10,7 +10,7 @@
 /// TomSliverVisibility.
 library;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:tom_flutter_ui/tom_flutter_ui.dart';
 
 // =============================================================================
@@ -168,12 +168,12 @@ class _SliversDemoContentState extends TomState<_SliversDemoContent>
                 // Basic SliverAppBar
                 TomSliverAppBar(
                   titleText: 'Basic CustomScrollView',
-                  backgroundColor: Theme.of(
-                    context,
-                  ).colorScheme.primaryContainer,
-                  foregroundColor: Theme.of(
-                    context,
-                  ).colorScheme.onPrimaryContainer,
+                  backgroundColor: Theme.of(context)
+                      .colorScheme
+                      .primaryContainer,
+                  foregroundColor: Theme.of(context)
+                      .colorScheme
+                      .onPrimaryContainer,
                   expandedHeight: 80,
                 ),
                 // Basic list content
@@ -323,12 +323,12 @@ class _SliversDemoContentState extends TomState<_SliversDemoContent>
                   titleText: 'Floating AppBar',
                   floating: true,
                   expandedHeight: 100,
-                  backgroundColor: Theme.of(
-                    context,
-                  ).colorScheme.tertiaryContainer,
-                  foregroundColor: Theme.of(
-                    context,
-                  ).colorScheme.onTertiaryContainer,
+                  backgroundColor: Theme.of(context)
+                      .colorScheme
+                      .tertiaryContainer,
+                  foregroundColor: Theme.of(context)
+                      .colorScheme
+                      .onTertiaryContainer,
                   leading: const Icon(Icons.menu),
                   actions: [
                     IconButton(
@@ -395,12 +395,12 @@ class _SliversDemoContentState extends TomState<_SliversDemoContent>
                   snap: true,
                   expandedHeight: 120,
                   stretch: true,
-                  backgroundColor: Theme.of(
-                    context,
-                  ).colorScheme.secondaryContainer,
-                  foregroundColor: Theme.of(
-                    context,
-                  ).colorScheme.onSecondaryContainer,
+                  backgroundColor: Theme.of(context)
+                      .colorScheme
+                      .secondaryContainer,
+                  foregroundColor: Theme.of(context)
+                      .colorScheme
+                      .onSecondaryContainer,
                   flexibleSpace: FlexibleSpaceBar(
                     stretchModes: const [
                       StretchMode.zoomBackground,
@@ -472,9 +472,9 @@ class _SliversDemoContentState extends TomState<_SliversDemoContent>
                 TomSliverToBoxAdapter(
                   child: Container(
                     padding: const EdgeInsets.all(12),
-                    color: Theme.of(
-                      context,
-                    ).colorScheme.surfaceContainerHighest,
+                    color: Theme.of(context)
+                        .colorScheme
+                        .surfaceContainerHighest,
                     child: const Text(
                       'Regular SliverList',
                       style: TextStyle(fontWeight: FontWeight.bold),
@@ -486,23 +486,20 @@ class _SliversDemoContentState extends TomState<_SliversDemoContent>
                     ListTile(
                       leading: const Icon(Icons.looks_one),
                       title: const Text('Static Item 1'),
-                      tileColor: Theme.of(
-                        context,
-                      ).colorScheme.primaryContainer.withValues(alpha: 0.3),
+                      tileColor: Theme.of(context).colorScheme.primaryContainer
+                          .withValues(alpha: 0.3),
                     ),
                     ListTile(
                       leading: const Icon(Icons.looks_two),
                       title: const Text('Static Item 2'),
-                      tileColor: Theme.of(
-                        context,
-                      ).colorScheme.primaryContainer.withValues(alpha: 0.3),
+                      tileColor: Theme.of(context).colorScheme.primaryContainer
+                          .withValues(alpha: 0.3),
                     ),
                     ListTile(
                       leading: const Icon(Icons.looks_3),
                       title: const Text('Static Item 3'),
-                      tileColor: Theme.of(
-                        context,
-                      ).colorScheme.primaryContainer.withValues(alpha: 0.3),
+                      tileColor: Theme.of(context).colorScheme.primaryContainer
+                          .withValues(alpha: 0.3),
                     ),
                   ]),
                 ),
@@ -511,9 +508,9 @@ class _SliversDemoContentState extends TomState<_SliversDemoContent>
                 TomSliverToBoxAdapter(
                   child: Container(
                     padding: const EdgeInsets.all(12),
-                    color: Theme.of(
-                      context,
-                    ).colorScheme.surfaceContainerHighest,
+                    color: Theme.of(context)
+                        .colorScheme
+                        .surfaceContainerHighest,
                     child: const Text(
                       'SliverFixedExtentList (50px each)',
                       style: TextStyle(fontWeight: FontWeight.bold),
@@ -540,9 +537,9 @@ class _SliversDemoContentState extends TomState<_SliversDemoContent>
                 TomSliverToBoxAdapter(
                   child: Container(
                     padding: const EdgeInsets.all(12),
-                    color: Theme.of(
-                      context,
-                    ).colorScheme.surfaceContainerHighest,
+                    color: Theme.of(context)
+                        .colorScheme
+                        .surfaceContainerHighest,
                     child: const Text(
                       'SliverPrototypeExtentList',
                       style: TextStyle(fontWeight: FontWeight.bold),
@@ -557,9 +554,9 @@ class _SliversDemoContentState extends TomState<_SliversDemoContent>
                   delegate: SliverChildBuilderDelegate(
                     (context, index) => ListTile(
                       leading: CircleAvatar(
-                        backgroundColor: Theme.of(
-                          context,
-                        ).colorScheme.tertiaryContainer,
+                        backgroundColor: Theme.of(context)
+                            .colorScheme
+                            .tertiaryContainer,
                         child: Text('${index + 1}'),
                       ),
                       title: Text('Prototype Item ${index + 1}'),
@@ -610,9 +607,9 @@ class _SliversDemoContentState extends TomState<_SliversDemoContent>
                 TomSliverAppBar(
                   titleText: 'Grid Gallery',
                   backgroundColor: Theme.of(context).colorScheme.inverseSurface,
-                  foregroundColor: Theme.of(
-                    context,
-                  ).colorScheme.onInverseSurface,
+                  foregroundColor: Theme.of(context)
+                      .colorScheme
+                      .onInverseSurface,
                   pinned: true,
                 ),
                 TomSliverPadding(
@@ -846,9 +843,8 @@ class _SliversDemoContentState extends TomState<_SliversDemoContent>
             const SizedBox(height: 4),
             Text(
               value,
-              style: Theme.of(
-                context,
-              ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
+              style: Theme.of(context).textTheme.titleMedium
+                  ?.copyWith(fontWeight: FontWeight.bold),
             ),
             Text(label, style: Theme.of(context).textTheme.bodySmall),
           ],
@@ -1035,9 +1031,8 @@ class _SliversDemoContentState extends TomState<_SliversDemoContent>
                   delegate: SliverChildBuilderDelegate(
                     (context, index) => ListTile(
                       title: Text('Section A - Item ${index + 1}'),
-                      tileColor: Theme.of(
-                        context,
-                      ).colorScheme.primaryContainer.withValues(alpha: 0.2),
+                      tileColor: Theme.of(context).colorScheme.primaryContainer
+                          .withValues(alpha: 0.2),
                     ),
                     childCount: 5,
                   ),
@@ -1070,9 +1065,10 @@ class _SliversDemoContentState extends TomState<_SliversDemoContent>
                   delegate: SliverChildBuilderDelegate(
                     (context, index) => ListTile(
                       title: Text('Section B - Item ${index + 1}'),
-                      tileColor: Theme.of(
-                        context,
-                      ).colorScheme.secondaryContainer.withValues(alpha: 0.2),
+                      tileColor: Theme.of(context)
+                          .colorScheme
+                          .secondaryContainer
+                          .withValues(alpha: 0.2),
                     ),
                     childCount: 5,
                   ),
@@ -1108,9 +1104,8 @@ class _SliversDemoContentState extends TomState<_SliversDemoContent>
                   delegate: SliverChildBuilderDelegate(
                     (context, index) => ListTile(
                       title: Text('Section C - Item ${index + 1}'),
-                      tileColor: Theme.of(
-                        context,
-                      ).colorScheme.tertiaryContainer.withValues(alpha: 0.2),
+                      tileColor: Theme.of(context).colorScheme.tertiaryContainer
+                          .withValues(alpha: 0.2),
                     ),
                     childCount: 8,
                   ),
@@ -1169,9 +1164,9 @@ class _SliversDemoContentState extends TomState<_SliversDemoContent>
                 TomSliverToBoxAdapter(
                   child: Container(
                     padding: const EdgeInsets.all(12),
-                    color: Theme.of(
-                      context,
-                    ).colorScheme.surfaceContainerHighest,
+                    color: Theme.of(context)
+                        .colorScheme
+                        .surfaceContainerHighest,
                     child: Text(
                       'SliverMainAxisGroup (sequential)',
                       style: Theme.of(context).textTheme.labelLarge,
@@ -1214,9 +1209,9 @@ class _SliversDemoContentState extends TomState<_SliversDemoContent>
                         minHeight: 40,
                         maxHeight: 40,
                         child: Container(
-                          color: Theme.of(
-                            context,
-                          ).colorScheme.secondaryContainer,
+                          color: Theme.of(context)
+                              .colorScheme
+                              .secondaryContainer,
                           alignment: Alignment.centerLeft,
                           padding: const EdgeInsets.symmetric(horizontal: 16),
                           child: const Text('Group B Header'),
@@ -1239,9 +1234,9 @@ class _SliversDemoContentState extends TomState<_SliversDemoContent>
                 TomSliverToBoxAdapter(
                   child: Container(
                     padding: const EdgeInsets.all(12),
-                    color: Theme.of(
-                      context,
-                    ).colorScheme.surfaceContainerHighest,
+                    color: Theme.of(context)
+                        .colorScheme
+                        .surfaceContainerHighest,
                     child: Text(
                       'SliverCrossAxisGroup (side-by-side)',
                       style: Theme.of(context).textTheme.labelLarge,
@@ -1259,9 +1254,9 @@ class _SliversDemoContentState extends TomState<_SliversDemoContent>
                             height: 50,
                             margin: const EdgeInsets.all(2),
                             decoration: BoxDecoration(
-                              color: Theme.of(
-                                context,
-                              ).colorScheme.primaryContainer,
+                              color: Theme.of(context)
+                                  .colorScheme
+                                  .primaryContainer,
                               borderRadius: BorderRadius.circular(4),
                             ),
                             alignment: Alignment.center,
@@ -1279,9 +1274,9 @@ class _SliversDemoContentState extends TomState<_SliversDemoContent>
                             height: 50,
                             margin: const EdgeInsets.all(2),
                             decoration: BoxDecoration(
-                              color: Theme.of(
-                                context,
-                              ).colorScheme.tertiaryContainer,
+                              color: Theme.of(context)
+                                  .colorScheme
+                                  .tertiaryContainer,
                               borderRadius: BorderRadius.circular(4),
                             ),
                             alignment: Alignment.center,
@@ -1367,9 +1362,8 @@ class _SliversDemoContentState extends TomState<_SliversDemoContent>
                       borderRadius: BorderRadius.circular(12),
                       boxShadow: [
                         BoxShadow(
-                          color: Theme.of(
-                            context,
-                          ).colorScheme.shadow.withValues(alpha: 0.2),
+                          color: Theme.of(context).colorScheme.shadow
+                              .withValues(alpha: 0.2),
                           blurRadius: 8,
                           offset: const Offset(0, 4),
                         ),
@@ -1520,17 +1514,17 @@ class _SliversDemoContentState extends TomState<_SliversDemoContent>
                         children: [
                           Icon(
                             Icons.looks_one,
-                            color: Theme.of(
-                              context,
-                            ).colorScheme.onPrimaryContainer,
+                            color: Theme.of(context)
+                                .colorScheme
+                                .onPrimaryContainer,
                           ),
                           const SizedBox(width: 8),
                           Text(
                             'Sliver 1 - Toggleable',
                             style: TextStyle(
-                              color: Theme.of(
-                                context,
-                              ).colorScheme.onPrimaryContainer,
+                              color: Theme.of(context)
+                                  .colorScheme
+                                  .onPrimaryContainer,
                             ),
                           ),
                         ],
@@ -1553,17 +1547,17 @@ class _SliversDemoContentState extends TomState<_SliversDemoContent>
                         children: [
                           Icon(
                             Icons.looks_two,
-                            color: Theme.of(
-                              context,
-                            ).colorScheme.onSecondaryContainer,
+                            color: Theme.of(context)
+                                .colorScheme
+                                .onSecondaryContainer,
                           ),
                           const SizedBox(width: 8),
                           Text(
                             'Sliver 2 - Maintains state',
                             style: TextStyle(
-                              color: Theme.of(
-                                context,
-                              ).colorScheme.onSecondaryContainer,
+                              color: Theme.of(context)
+                                  .colorScheme
+                                  .onSecondaryContainer,
                             ),
                           ),
                         ],
@@ -1589,9 +1583,9 @@ class _SliversDemoContentState extends TomState<_SliversDemoContent>
                 TomSliverToBoxAdapter(
                   child: Container(
                     height: 60,
-                    color: Theme.of(
-                      context,
-                    ).colorScheme.surfaceContainerHighest,
+                    color: Theme.of(context)
+                        .colorScheme
+                        .surfaceContainerHighest,
                     alignment: Alignment.center,
                     child: const Text('Always Visible Footer'),
                   ),

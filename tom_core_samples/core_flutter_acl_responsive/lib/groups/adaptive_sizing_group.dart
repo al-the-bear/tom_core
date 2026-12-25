@@ -7,7 +7,7 @@
 /// reflows. Each cell pins a width to show the two regimes side by side.
 library;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:tom_flutter_ui/tom_flutter_ui.dart';
 
 import '../common/demo_box.dart';

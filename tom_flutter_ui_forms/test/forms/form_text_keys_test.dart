@@ -1,7 +1,7 @@
 import 'dart:io';
 
-import 'package:flutter/cupertino.dart';
-import 'package:flutter/material.dart';
+import 'package:cupertino_ui/cupertino_ui.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tom_core_kernel_base/tom_core_kernel_base.dart';
 import 'package:tom_flutter_ui_forms/tom_flutter_ui_forms.dart';
@@ -294,9 +294,8 @@ void main() {
   // family (`family.stringInput('name', ...)`) knows its keys.
   test('ftk-07: each factory method builds the classes the map names, read '
       'from its source', () {
-    final source = File(
-      'lib/src/forms/form_field_family.dart',
-    ).readAsStringSync();
+    final source = File('lib/src/forms/form_field_family.dart')
+        .readAsStringSync();
     final methods = RegExp(
       r'^  [A-Za-z][A-Za-z<>?, ]* ([a-z][A-Za-z]*)(?:<[^>]*>)?\(',
       multiLine: true,

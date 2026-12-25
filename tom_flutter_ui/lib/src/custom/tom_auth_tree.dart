@@ -42,7 +42,7 @@
 /// `full` one.
 library;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:tom_core_kernel/tom_core_kernel.dart';
 
 import '../widget_base/tom_scope_path.dart';

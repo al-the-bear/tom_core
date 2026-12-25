@@ -1,6 +1,5 @@
 import 'package:flutter/gestures.dart';
-import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:tom_core_kernel/tom_core_kernel.dart';
 
 import '../../groups/tom_auth_gate.dart';
@@ -239,9 +238,8 @@ class TomPaginatedDataTable extends TomTableBase {
     required this.source,
   }) : onSelectAll = ScopeCapture(scope: scope).wrap1n(onSelectAll),
        onPageChanged = ScopeCapture(scope: scope).wrap1n(onPageChanged),
-       onRowsPerPageChanged = ScopeCapture(
-         scope: scope,
-       ).wrap1n(onRowsPerPageChanged) {
+       onRowsPerPageChanged = ScopeCapture(scope: scope)
+           .wrap1n(onRowsPerPageChanged) {
     _resolvedSortColumnIndex =
         sortColumnIndex ?? TomCtr.intVal(basePath, 'sortColumnIndex');
     _resolvedSortAscending =

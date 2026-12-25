@@ -4,8 +4,8 @@
 /// Widgets covered: TomSlider, TomRangeSlider, TomCupertinoSlider.
 library;
 
-import 'package:flutter/cupertino.dart';
-import 'package:flutter/material.dart';
+import 'package:cupertino_ui/cupertino_ui.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:tom_flutter_ui/tom_flutter_ui.dart';
 
 // =============================================================================
@@ -253,9 +253,8 @@ class _SliderDemoContentState extends TomState<_SliderDemoContent> {
           TomCenter(
             child: TomText(
               text: '${(_customTrackValue * 100).round()}%',
-              style: Theme.of(
-                context,
-              ).textTheme.bodyMedium?.copyWith(color: Colors.teal),
+              style: Theme.of(context).textTheme.bodyMedium
+                  ?.copyWith(color: Colors.teal),
             ),
           ),
 
@@ -435,9 +434,8 @@ class _SliderDemoContentState extends TomState<_SliderDemoContent> {
           TomCenter(
             child: TomText(
               text: '${(_cupertinoCustom * 100).round()}%',
-              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                color: CupertinoColors.activeBlue,
-              ),
+              style: Theme.of(context).textTheme.bodyMedium
+                  ?.copyWith(color: CupertinoColors.activeBlue),
             ),
           ),
           TomSizedBox(height: 20),
@@ -458,9 +456,8 @@ class _SliderDemoContentState extends TomState<_SliderDemoContent> {
                 width: 50,
                 child: TomText(
                   text: '${(_cupertinoDisplay * 100).round()}%',
-                  style: Theme.of(
-                    context,
-                  ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold),
+                  style: Theme.of(context).textTheme.titleSmall
+                      ?.copyWith(fontWeight: FontWeight.bold),
                 ),
               ),
             ],
@@ -489,9 +486,8 @@ class _SliderDemoContentState extends TomState<_SliderDemoContent> {
           // Now playing info
           TomText(
             tomId: 'audioPlayer.nowPlaying',
-            style: Theme.of(
-              context,
-            ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold),
+            style: Theme.of(context).textTheme.titleSmall
+                ?.copyWith(fontWeight: FontWeight.bold),
           ),
           TomSizedBox(height: 4),
           TomText(
@@ -614,9 +610,8 @@ class _SliderDemoContentState extends TomState<_SliderDemoContent> {
                             '${(previewColor.g * 255.0).round().clamp(0, 255).toRadixString(16).padLeft(2, '0')}'
                             '${(previewColor.b * 255.0).round().clamp(0, 255).toRadixString(16).padLeft(2, '0')}'
                         .toUpperCase(),
-                style: Theme.of(
-                  context,
-                ).textTheme.bodySmall?.copyWith(fontFamily: 'monospace'),
+                style: Theme.of(context).textTheme.bodySmall
+                    ?.copyWith(fontFamily: 'monospace'),
               ),
             ],
           ),
@@ -637,10 +632,8 @@ class _SliderDemoContentState extends TomState<_SliderDemoContent> {
           width: 20,
           child: TomText(
             text: label,
-            style: Theme.of(context).textTheme.titleSmall?.copyWith(
-              fontWeight: FontWeight.bold,
-              color: color,
-            ),
+            style: Theme.of(context).textTheme.titleSmall
+                ?.copyWith(fontWeight: FontWeight.bold, color: color),
           ),
         ),
         TomText(text: '0', style: Theme.of(context).textTheme.bodySmall),
@@ -674,10 +667,8 @@ class _SliderDemoContentState extends TomState<_SliderDemoContent> {
               ),
               child: TomText(
                 text: '${value.round()}',
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  fontWeight: FontWeight.bold,
-                  color: color,
-                ),
+                style: Theme.of(context).textTheme.bodySmall
+                    ?.copyWith(fontWeight: FontWeight.bold, color: color),
               ),
             ),
           ),
@@ -773,9 +764,8 @@ class _SliderDemoContentState extends TomState<_SliderDemoContent> {
           width: 50,
           child: TomText(
             text: value >= 0 ? '+${value.round()}' : '${value.round()}',
-            style: Theme.of(
-              context,
-            ).textTheme.bodySmall?.copyWith(fontWeight: FontWeight.bold),
+            style: Theme.of(context).textTheme.bodySmall
+                ?.copyWith(fontWeight: FontWeight.bold),
           ),
         ),
       ],
@@ -807,9 +797,8 @@ class _SliderDemoContentState extends TomState<_SliderDemoContent> {
           .append(
             TomText(
               text: '${_aclSlider.round()}',
-              style: Theme.of(
-                context,
-              ).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.bold),
+              style: Theme.of(context).textTheme.bodyMedium
+                  ?.copyWith(fontWeight: FontWeight.bold),
             ),
             dist: 8,
           )
@@ -845,9 +834,8 @@ class _SliderDemoContentState extends TomState<_SliderDemoContent> {
           .append(
             TomText(
               text: '${(_aclCupertino * 100).round()}%',
-              style: Theme.of(
-                context,
-              ).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.bold),
+              style: Theme.of(context).textTheme.bodyMedium
+                  ?.copyWith(fontWeight: FontWeight.bold),
             ),
             dist: 8,
           )

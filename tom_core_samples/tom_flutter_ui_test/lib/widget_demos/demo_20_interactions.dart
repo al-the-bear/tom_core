@@ -6,7 +6,7 @@
 /// TomIgnorePointer, TomMouseRegion.
 library;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:tom_flutter_ui/tom_flutter_ui.dart';
 
 // =============================================================================
@@ -350,12 +350,10 @@ class _InteractionsDemoContentState extends TomState<_InteractionsDemoContent> {
                   // Optional highlight callback
                 },
                 borderRadius: BorderRadius.circular(12),
-                splashColor: Theme.of(
-                  context,
-                ).colorScheme.primary.withValues(alpha: 0.2),
-                highlightColor: Theme.of(
-                  context,
-                ).colorScheme.primary.withValues(alpha: 0.1),
+                splashColor: Theme.of(context).colorScheme.primary
+                    .withValues(alpha: 0.2),
+                highlightColor: Theme.of(context).colorScheme.primary
+                    .withValues(alpha: 0.1),
                 child: TomContainer(
                   padding: const EdgeInsets.all(16),
                   decoration: BoxDecoration(
@@ -432,9 +430,9 @@ class _InteractionsDemoContentState extends TomState<_InteractionsDemoContent> {
                       decoration: BoxDecoration(
                         color: _inkResponsePressed
                             ? Colors.blue.withValues(alpha: 0.2)
-                            : Theme.of(
-                                context,
-                              ).colorScheme.surfaceContainerHighest,
+                            : Theme.of(context)
+                                  .colorScheme
+                                  .surfaceContainerHighest,
                         shape: BoxShape.circle,
                       ),
                       child: const Icon(Icons.lens_blur, size: 32),
@@ -451,9 +449,9 @@ class _InteractionsDemoContentState extends TomState<_InteractionsDemoContent> {
                       width: 80,
                       height: 80,
                       decoration: BoxDecoration(
-                        color: Theme.of(
-                          context,
-                        ).colorScheme.surfaceContainerHighest,
+                        color: Theme.of(context)
+                            .colorScheme
+                            .surfaceContainerHighest,
                         borderRadius: BorderRadius.circular(8),
                       ),
                       child: const Icon(Icons.crop_square, size: 32),
@@ -464,9 +462,9 @@ class _InteractionsDemoContentState extends TomState<_InteractionsDemoContent> {
                     width: 80,
                     height: 80,
                     decoration: BoxDecoration(
-                      color: Theme.of(
-                        context,
-                      ).colorScheme.surfaceContainerHighest,
+                      color: Theme.of(context)
+                          .colorScheme
+                          .surfaceContainerHighest,
                       borderRadius: BorderRadius.circular(8),
                       border: Border.all(
                         color: Theme.of(context).colorScheme.outline,
@@ -648,9 +646,9 @@ class _InteractionsDemoContentState extends TomState<_InteractionsDemoContent> {
                               size: 32,
                               color: isHovering
                                   ? _draggedColor
-                                  : Theme.of(
-                                      context,
-                                    ).colorScheme.onSurfaceVariant,
+                                  : Theme.of(context)
+                                        .colorScheme
+                                        .onSurfaceVariant,
                             ),
                             TomSizedBox(height: 8),
                             TomText(
@@ -660,9 +658,9 @@ class _InteractionsDemoContentState extends TomState<_InteractionsDemoContent> {
                               style: TextStyle(
                                 color: isHovering
                                     ? _draggedColor
-                                    : Theme.of(
-                                        context,
-                                      ).colorScheme.onSurfaceVariant,
+                                    : Theme.of(context)
+                                          .colorScheme
+                                          .onSurfaceVariant,
                               ),
                             ),
                           ],
@@ -757,12 +755,11 @@ class _InteractionsDemoContentState extends TomState<_InteractionsDemoContent> {
                     height: 100,
                     decoration: BoxDecoration(
                       color: isHovering
-                          ? Theme.of(
-                              context,
-                            ).colorScheme.primary.withValues(alpha: 0.2)
-                          : Theme.of(
-                              context,
-                            ).colorScheme.surfaceContainerHighest,
+                          ? Theme.of(context).colorScheme.primary
+                                .withValues(alpha: 0.2)
+                          : Theme.of(context)
+                                .colorScheme
+                                .surfaceContainerHighest,
                       borderRadius: BorderRadius.circular(12),
                       border: Border.all(
                         color: isHovering
@@ -879,9 +876,9 @@ class _InteractionsDemoContentState extends TomState<_InteractionsDemoContent> {
                     width: double.infinity,
                     padding: const EdgeInsets.all(16),
                     decoration: BoxDecoration(
-                      color: Theme.of(
-                        context,
-                      ).colorScheme.surfaceContainerHighest,
+                      color: Theme.of(context)
+                          .colorScheme
+                          .surfaceContainerHighest,
                       borderRadius: BorderRadius.circular(12),
                     ),
                     child: TomWrap(
@@ -1144,12 +1141,10 @@ class _InteractionsDemoContentState extends TomState<_InteractionsDemoContent> {
                 gradient: LinearGradient(
                   colors: _isHovering
                       ? [
-                          Theme.of(
-                            context,
-                          ).colorScheme.primary.withValues(alpha: 0.1),
-                          Theme.of(
-                            context,
-                          ).colorScheme.secondary.withValues(alpha: 0.1),
+                          Theme.of(context).colorScheme.primary
+                              .withValues(alpha: 0.1),
+                          Theme.of(context).colorScheme.secondary
+                              .withValues(alpha: 0.1),
                         ]
                       : [
                           Theme.of(context).colorScheme.surfaceContainerHighest,
@@ -1187,9 +1182,9 @@ class _InteractionsDemoContentState extends TomState<_InteractionsDemoContent> {
                           style: TextStyle(
                             color: _isHovering
                                 ? Theme.of(context).colorScheme.primary
-                                : Theme.of(
-                                    context,
-                                  ).colorScheme.onSurfaceVariant,
+                                : Theme.of(context)
+                                      .colorScheme
+                                      .onSurfaceVariant,
                           ),
                         ),
                       ],
@@ -1203,9 +1198,8 @@ class _InteractionsDemoContentState extends TomState<_InteractionsDemoContent> {
                         width: 16,
                         height: 16,
                         decoration: BoxDecoration(
-                          color: Theme.of(
-                            context,
-                          ).colorScheme.primary.withValues(alpha: 0.5),
+                          color: Theme.of(context).colorScheme.primary
+                              .withValues(alpha: 0.5),
                           shape: BoxShape.circle,
                           border: Border.all(
                             color: Theme.of(context).colorScheme.primary,

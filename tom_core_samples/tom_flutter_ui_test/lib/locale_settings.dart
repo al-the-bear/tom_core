@@ -3,7 +3,7 @@
 /// Manages locale selection and persistence via SharedPreferences.
 library;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// Supported locales for the demo application.
@@ -164,9 +164,9 @@ class LanguageSelectorButton extends StatelessWidget {
                 title: Text(option.displayName),
                 subtitle: Text(option.code),
                 selected: isSelected,
-                selectedTileColor: Theme.of(
-                  context,
-                ).colorScheme.primaryContainer,
+                selectedTileColor: Theme.of(context)
+                    .colorScheme
+                    .primaryContainer,
                 onTap: () {
                   localeService.setLocale(option.locale);
                   Navigator.of(context).pop();

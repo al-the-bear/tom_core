@@ -29,7 +29,7 @@ library;
 
 import 'dart:io';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tom_core_kernel/tom_core_kernel.dart';
 import 'package:tom_flutter_ui/tom_flutter_ui.dart';
@@ -210,9 +210,8 @@ void main() {
       // below pins that by building one and watching it throw. Asserting the
       // line's position as well would pin member order, which is not the
       // property and which no mutation of behaviour can violate.
-      final source = File(
-        'lib/src/custom/tom_empty_state.dart',
-      ).readAsStringSync();
+      final source = File('lib/src/custom/tom_empty_state.dart')
+          .readAsStringSync();
       expect(
         RegExp(r'TomCtr\.resolvePath\(').allMatches(source).length,
         1,

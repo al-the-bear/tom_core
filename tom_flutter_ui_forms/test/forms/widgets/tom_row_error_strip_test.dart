@@ -25,7 +25,7 @@
 /// when a translation is missing rather than rendering a blank bullet.
 library;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tom_flutter_ui_forms/tom_flutter_ui_forms.dart';
 

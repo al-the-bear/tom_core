@@ -1,6 +1,6 @@
-import 'package:flutter/cupertino.dart';
+import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter/gestures.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:tom_core_kernel/tom_core_kernel.dart';
 
 import '../../groups/tom_group_membership.dart';
@@ -78,9 +78,8 @@ class TomNavigationRail extends TomNavigationBase {
     this.selectedIconTheme,
     this.unselectedIconTheme,
     this.extended = false,
-  }) : onDestinationSelected = ScopeCapture(
-         scope: scope,
-       ).wrap1n(onDestinationSelected) {
+  }) : onDestinationSelected = ScopeCapture(scope: scope)
+           .wrap1n(onDestinationSelected) {
     _resolvedSelectedIndex =
         selectedIndex ?? TomCtr.intVal(basePath, 'selectedIndex');
     _resolvedBackgroundColor =
@@ -199,9 +198,8 @@ class TomNavigationBar extends TomNavigationBase {
     this.height,
     this.labelTextStyle,
     this.overlayColor,
-  }) : onDestinationSelected = ScopeCapture(
-         scope: scope,
-       ).wrap1n(onDestinationSelected) {
+  }) : onDestinationSelected = ScopeCapture(scope: scope)
+           .wrap1n(onDestinationSelected) {
     _resolvedSelectedIndex =
         TomCtr.intVal(basePath, 'selectedIndex') ?? selectedIndex;
     _resolvedBackgroundColor =
@@ -446,9 +444,8 @@ class TomNavigationDrawer extends TomNavigationBase {
     this.indicatorColor,
     this.indicatorShape,
     this.tilePadding,
-  }) : onDestinationSelected = ScopeCapture(
-         scope: scope,
-       ).wrap1n(onDestinationSelected) {
+  }) : onDestinationSelected = ScopeCapture(scope: scope)
+           .wrap1n(onDestinationSelected) {
     _resolvedSelectedIndex =
         selectedIndex ?? TomCtr.intVal(basePath, 'selectedIndex');
     _resolvedBackgroundColor =

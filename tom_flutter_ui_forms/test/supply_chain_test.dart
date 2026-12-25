@@ -78,9 +78,8 @@ void main() {
         if (uris.contains('dart:io')) file,
     ];
     expect(importers, [p.normalize(ioHalf)]);
-    final opener = File(
-      'lib/src/forms/files/file_opener.dart',
-    ).readAsStringSync();
+    final opener = File('lib/src/forms/files/file_opener.dart')
+        .readAsStringSync();
     expect(
       opener,
       contains("if (dart.library.io) 'file_opener_io.dart'"),

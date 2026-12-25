@@ -140,45 +140,42 @@ void main() {
       },
     );
 
-    test(
-      'after multiple items.removeAt across different orders + customerForm.discard',
-      () {
-        final form = makeBound();
-        // Add a second order so we exercise multi-order recreation.
-        final o2 = OrderHD();
-        o2.orderId | 'ORD-2';
-        o2.orderDate | '2026-02-02';
-        final i = OrderItemHD();
-        i.productName | 'Other';
-        i.quantity | '4';
-        i.unitPrice | '1.00';
-        o2.items.add(i);
-        // Use the form-side add so the list-form snapshot stays consistent.
-        // (We instead push directly through the binding then re-bind to keep
-        // _initialOrder aligned with reality.)
-        form.currentBinding!.orders.add(o2);
-        form.unbind();
-        form.bind(form.currentBinding ?? makeCustomer());
-        // Re-bind using a fresh customer where order 2 also exists.
-        // To keep the test self-contained, build a new bound form instead.
-        form.dispose();
+    test('after multiple items.removeAt across different orders + customerForm.discard', () {
+      final form = makeBound();
+      // Add a second order so we exercise multi-order recreation.
+      final o2 = OrderHD();
+      o2.orderId | 'ORD-2';
+      o2.orderDate | '2026-02-02';
+      final i = OrderItemHD();
+      i.productName | 'Other';
+      i.quantity | '4';
+      i.unitPrice | '1.00';
+      o2.items.add(i);
+      // Use the form-side add so the list-form snapshot stays consistent.
+      // (We instead push directly through the binding then re-bind to keep
+      // _initialOrder aligned with reality.)
+      form.currentBinding!.orders.add(o2);
+      form.unbind();
+      form.bind(form.currentBinding ?? makeCustomer());
+      // Re-bind using a fresh customer where order 2 also exists.
+      // To keep the test self-contained, build a new bound form instead.
+      form.dispose();
 
-        final form2 = makeBound();
-        // Append a second order via the binding before bind — easier: just
-        // add via the list form which keeps _initialOrder up to date when
-        // we save first.
-        form2.orders.add();
-        form2.orders[1].orderId.set('ORD-2');
-        form2.orders[1].orderDate.set('2026-02-02');
-        form2.orders[1].items.add();
-        form2.orders[1].items[0].productName.set('Other');
-        form2.orders[1].items[0].quantity.set('1');
-        form2.orders[1].items[0].unitPrice.set('1.00');
-        // Save so the new structure becomes the baseline.
-        // ignore: unawaited_futures
-        form2.save();
-      },
-    );
+      final form2 = makeBound();
+      // Append a second order via the binding before bind — easier: just
+      // add via the list form which keeps _initialOrder up to date when
+      // we save first.
+      form2.orders.add();
+      form2.orders[1].orderId.set('ORD-2');
+      form2.orders[1].orderDate.set('2026-02-02');
+      form2.orders[1].items.add();
+      form2.orders[1].items[0].productName.set('Other');
+      form2.orders[1].items[0].quantity.set('1');
+      form2.orders[1].items[0].unitPrice.set('1.00');
+      // Save so the new structure becomes the baseline.
+      // ignore: unawaited_futures
+      form2.save();
+    });
   });
 
   group('H-D reproduction — nested-save preserves outer baseline (bug b\'\')', () {
@@ -190,37 +187,34 @@ void main() {
     // form must remain dirty and a customer-level discard must restore
     // the deleted items.
 
-    test(
-      'after inner orderForm.save() the outer customerForm stays dirty',
-      () async {
-        final form = makeBound();
-        final orderForm = form.orders[0];
-        final order = orderForm.currentBinding!;
-        expect(order.items.length, 3);
-        orderForm.items.removeAt(1);
-        expect(
-          order.items.length,
-          2,
-          reason: 'sanity: removeAt removes from the bound list',
-        );
+    test('after inner orderForm.save() the outer customerForm stays dirty', () async {
+      final form = makeBound();
+      final orderForm = form.orders[0];
+      final order = orderForm.currentBinding!;
+      expect(order.items.length, 3);
+      orderForm.items.removeAt(1);
+      expect(
+        order.items.length,
+        2,
+        reason: 'sanity: removeAt removes from the bound list',
+      );
 
-        final ok = await orderForm.save();
-        expect(ok, isTrue, reason: 'inner save itself succeeds');
+      final ok = await orderForm.save();
+      expect(ok, isTrue, reason: 'inner save itself succeeds');
 
-        // Spec (b''): order is committed in-memory, but the outer customer
-        // form still owns the transaction baseline — so it must report
-        // dirty so the Discard button stays visible.
-        expect(
-          form.isDirty,
-          isTrue,
-          reason:
-              'outer customerForm must remain dirty after inner orderForm.save() '
-              'because the structural change to items is still pending against '
-              'the customer-form baseline',
-        );
-        form.dispose();
-      },
-    );
+      // Spec (b''): order is committed in-memory, but the outer customer
+      // form still owns the transaction baseline — so it must report
+      // dirty so the Discard button stays visible.
+      expect(
+        form.isDirty,
+        isTrue,
+        reason:
+            'outer customerForm must remain dirty after inner orderForm.save() '
+            'because the structural change to items is still pending against '
+            'the customer-form baseline',
+      );
+      form.dispose();
+    });
 
     test(
       'after inner orderForm.save() + customerForm.discard restores items',

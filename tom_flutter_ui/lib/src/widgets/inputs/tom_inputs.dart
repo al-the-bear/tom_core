@@ -1,8 +1,8 @@
 import 'dart:ui';
 
-import 'package:flutter/cupertino.dart';
+import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter/gestures.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:tom_core_kernel/tom_core_kernel.dart';
 
@@ -291,9 +291,8 @@ class TomTextField extends TomInputBase {
   }) : onChanged = ScopeCapture(scope: scope).wrap1n(onChanged),
        onEditingComplete = ScopeCapture(scope: scope).wrap0n(onEditingComplete),
        onSubmitted = ScopeCapture(scope: scope).wrap1n(onSubmitted),
-       onAppPrivateCommand = ScopeCapture(
-         scope: scope,
-       ).wrap2n(onAppPrivateCommand),
+       onAppPrivateCommand = ScopeCapture(scope: scope)
+           .wrap2n(onAppPrivateCommand),
        onTap = ScopeCapture(scope: scope).wrap0n(onTap),
        onTapOutside = ScopeCapture(scope: scope).wrap1n(onTapOutside),
        buildCounter = buildCounter == null
@@ -799,9 +798,8 @@ class TomSearchAnchor extends TomInputBase {
   }) : builder = builder != null
            ? ScopeCapture(scope: scope).wrap2(builder)
            : null,
-       suggestionsBuilder = ScopeCapture(
-         scope: scope,
-       ).wrap2(suggestionsBuilder) {
+       suggestionsBuilder = ScopeCapture(scope: scope)
+           .wrap2(suggestionsBuilder) {
     _resolvedHint =
         viewHintText ??
         (tomId != null
@@ -955,9 +953,8 @@ class TomEditableText extends TomInputBase {
     this.rendererIgnoresPointer = false,
     this.enableInteractiveSelection = true,
     this.clipBehavior = Clip.hardEdge,
-  }) : onSelectionChanged = ScopeCapture(
-         scope: scope,
-       ).wrap2n(onSelectionChanged),
+  }) : onSelectionChanged = ScopeCapture(scope: scope)
+           .wrap2n(onSelectionChanged),
        onChanged = ScopeCapture(scope: scope).wrap1n(onChanged),
        onEditingComplete = ScopeCapture(scope: scope).wrap0n(onEditingComplete),
        onSubmitted = ScopeCapture(scope: scope).wrap1n(onSubmitted) {
@@ -1438,9 +1435,8 @@ class TomCupertinoTimerPicker extends TomInputBase {
     this.backgroundColor,
     this.itemExtent,
     required ValueChanged<Duration> onTimerDurationChanged,
-  }) : onTimerDurationChanged = ScopeCapture(
-         scope: scope,
-       ).wrap1(onTimerDurationChanged) {
+  }) : onTimerDurationChanged = ScopeCapture(scope: scope)
+           .wrap1(onTimerDurationChanged) {
     _resolvedBackgroundColor =
         backgroundColor ?? TomCtr.color(basePath, 'backgroundColor');
     _resolvedItemExtent =
@@ -1489,9 +1485,8 @@ class TomFormClassic extends TomInputBase {
     this.canPop,
     PopInvokedWithResultCallback<Object?>? onPopInvokedWithResult,
   }) : onChanged = ScopeCapture(scope: scope).wrap0n(onChanged),
-       onPopInvokedWithResult = ScopeCapture(
-         scope: scope,
-       ).wrap2n(onPopInvokedWithResult);
+       onPopInvokedWithResult = ScopeCapture(scope: scope)
+           .wrap2n(onPopInvokedWithResult);
 
   @override
   Widget buildContent(BuildContext context) {

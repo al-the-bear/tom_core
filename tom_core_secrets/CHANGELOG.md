@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.3.0
+
+### Added
+
+- `TomSecretListing.annotations`: a listed secret's annotations, where the
+  store keeps them beside its labels (a Kubernetes Secret), else empty. An
+  annotation holds what a label cannot (a reference with slashes, a value
+  longer than 63), so a reader sees it without a second read.
+
 ## 1.2.0
 
 ### Added

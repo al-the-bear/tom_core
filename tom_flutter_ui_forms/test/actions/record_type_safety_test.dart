@@ -40,9 +40,11 @@ void main() {
   ///
   /// The prose explains what the code no longer does, so it names the very
   /// things these assertions require to be absent.
-  String codeOf(String path) => File(
-    path,
-  ).readAsLinesSync().where((l) => !l.trimLeft().startsWith('//')).join('\n');
+  String codeOf(String path) =>
+      File(path)
+          .readAsLinesSync()
+          .where((l) => !l.trimLeft().startsWith('//'))
+          .join('\n');
 
   final transaction = codeOf('lib/src/actions/tom_action_transaction.dart');
   final action = codeOf('lib/src/actions/tom_action.dart');

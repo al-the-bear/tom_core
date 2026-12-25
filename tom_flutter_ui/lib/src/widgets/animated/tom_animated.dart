@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:tom_core_kernel/tom_core_kernel.dart';
 
 import '../../groups/tom_auth_gate.dart';
@@ -87,7 +87,7 @@ class TomAnimatedBuilder extends TomAnimatedBase {
   final TransitionBuilder builder;
   final Widget? child;
 
-  /// Creates TomAnimatedBuilder with [listenable] parameter.
+  /// Creates TomAnimatedBuilder with [_listenable] parameter.
   TomAnimatedBuilder({
     super.key,
     super.tomId,
@@ -96,13 +96,11 @@ class TomAnimatedBuilder extends TomAnimatedBase {
     super.scope,
     super.authorizer,
     super.uiStateController,
-    Listenable? listenable,
-    Listenable? animation,
+    this._listenable,
+    this._animation,
     required TransitionBuilder builder,
     this.child,
-  }) : _listenable = listenable,
-       _animation = animation,
-       builder = ScopeCapture(scope: scope).wrap2(builder);
+  }) : builder = ScopeCapture(scope: scope).wrap2(builder);
 
   Listenable get effectiveListenable {
     final anim = _animation ?? _listenable;

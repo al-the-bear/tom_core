@@ -2,7 +2,7 @@
 /// [TomCodeScanner] and shows the scan screen.
 library;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:tom_core_flutter/tom_core_flutter.dart';
 
 import 'mobile_scanner_code_scanner.dart';

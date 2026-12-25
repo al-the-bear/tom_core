@@ -16,8 +16,8 @@ library;
 
 import 'dart:async';
 
-import 'package:flutter/cupertino.dart';
-import 'package:flutter/material.dart'
+import 'package:cupertino_ui/cupertino_ui.dart';
+import 'package:material_ui/material_ui.dart'
     show Autocomplete, Divider, Material, Theme;
 import 'package:tom_core_kernel_base/tom_core_kernel_base.dart';
 
@@ -470,9 +470,9 @@ class _CupertinoLookupSheetBodyState<T>
                   const Spacer(),
                   Text(
                     widget.title,
-                    style: CupertinoTheme.of(
-                      context,
-                    ).textTheme.navTitleTextStyle,
+                    style: CupertinoTheme.of(context)
+                        .textTheme
+                        .navTitleTextStyle,
                   ),
                   const Spacer(),
                   const SizedBox(width: 64),
@@ -516,9 +516,9 @@ class _CupertinoLookupSheetBodyState<T>
                         if (it.description != null)
                           Text(
                             it.description!,
-                            style: CupertinoTheme.of(
-                              ctx,
-                            ).textTheme.tabLabelTextStyle,
+                            style: CupertinoTheme.of(ctx)
+                                .textTheme
+                                .tabLabelTextStyle,
                             overflow: TextOverflow.ellipsis,
                           ),
                       ],

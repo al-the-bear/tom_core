@@ -9,7 +9,7 @@
 library;
 
 import 'package:advanced_todo_contracts/advanced_todo_contracts.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:tom_core_kernel/tom_core_kernel.dart' show TomScope, TomTexts;
 import 'package:tom_flutter_ui/tom_flutter_ui.dart';
 
@@ -42,9 +42,8 @@ class GroupsScreen extends StatelessWidget {
       subtitleOf: (group) {
         // A count text: one entry per plural form of the language, chosen
         // by Tom Core (`admin.groups.memberCount.one` / `.other`).
-        return TomTexts(
-          TomScope.defaultScope,
-        ).count('admin.groups.memberCount', group.memberUserIds.length);
+        return TomTexts(TomScope.defaultScope)
+            .count('admin.groups.memberCount', group.memberUserIds.length);
       },
       onCreate: _create,
       onEdit: _edit,

@@ -13,11 +13,12 @@ import '../example/resources/resources_example.dart' as example;
 /// beginning of a line — because elsewhere it closes a generic, and a
 /// normaliser that removed those would make `TomProperty<List<dynamic>>`
 /// unsearchable in exactly the documents that have to show it.
-String plainTextOf(String file) => File(file)
-    .readAsStringSync()
-    .replaceAll(RegExp(r'^\s*>', multiLine: true), ' ')
-    .replaceAll(RegExp(r'[*`\[\]]'), ' ')
-    .replaceAll(RegExp(r'\s+'), ' ');
+String plainTextOf(String file) =>
+    File(file)
+        .readAsStringSync()
+        .replaceAll(RegExp(r'^\s*>', multiLine: true), ' ')
+        .replaceAll(RegExp(r'[*`\[\]]'), ' ')
+        .replaceAll(RegExp(r'\s+'), ' ');
 
 /// Tests for the resources module (`TomProperty` and its typed subclasses).
 ///
@@ -473,36 +474,33 @@ void main() {
       );
     });
 
-    test(
-      'a key configured as null takes the default rather than staying null',
-      () {
-        // The other half of the collapse, and the more surprising half: over a
-        // nullable `T` a caller can write `null` as a deliberate default, but
-        // they cannot write it as a deliberate *value* — a configured `null` is
-        // read as no value at all and the fallback wins. So an explicit `null` in
-        // the config file can never override a non-null default, whatever the
-        // author of that file intended by writing it.
-        installConfig({'app.region': null});
-        expect(
-          TomStringProperty.withDefault('app.region', 'fallback').get(),
-          'fallback',
-        );
-        expect(
-          TomProperty<String?>.withDefault('app.region', 'fallback').get(),
-          'fallback',
-        );
+    test('a key configured as null takes the default rather than staying null', () {
+      // The other half of the collapse, and the more surprising half: over a
+      // nullable `T` a caller can write `null` as a deliberate default, but
+      // they cannot write it as a deliberate *value* — a configured `null` is
+      // read as no value at all and the fallback wins. So an explicit `null` in
+      // the config file can never override a non-null default, whatever the
+      // author of that file intended by writing it.
+      installConfig({'app.region': null});
+      expect(
+        TomStringProperty.withDefault('app.region', 'fallback').get(),
+        'fallback',
+      );
+      expect(
+        TomProperty<String?>.withDefault('app.region', 'fallback').get(),
+        'fallback',
+      );
 
-        // Nested spelling, same answer — the collapse is in the resolver, not in
-        // the flat-key leg.
-        installConfig({
-          'app': <String, dynamic>{'region': null},
-        });
-        expect(
-          TomStringProperty.withDefault('app.region', 'fallback').get(),
-          'fallback',
-        );
-      },
-    );
+      // Nested spelling, same answer — the collapse is in the resolver, not in
+      // the flat-key leg.
+      installConfig({
+        'app': <String, dynamic>{'region': null},
+      });
+      expect(
+        TomStringProperty.withDefault('app.region', 'fallback').get(),
+        'fallback',
+      );
+    });
 
     test('the provider map is the recourse when the distinction matters', () {
       // The escape hatch the module itself does not offer. `resources` is
@@ -668,9 +666,11 @@ void main() {
     /// point: a message split across adjacent literals is one string in the
     /// log and several in the source, so the search that finds it in one does
     /// not find it in the other.
-    List<String> thrownMessagesOf(String file) => RegExp(
-      '''throw TomPropertyException\\(\\s*'[^']*',\\s*"([^"]*)"''',
-    ).allMatches(File(file).readAsStringSync()).map((m) => m[1]!).toList();
+    List<String> thrownMessagesOf(String file) =>
+        RegExp('''throw TomPropertyException\\(\\s*'[^']*',\\s*"([^"]*)"''')
+            .allMatches(File(file).readAsStringSync())
+            .map((m) => m[1]!)
+            .toList();
 
     /// [text] with runs of whitespace collapsed, so a document may re-wrap a
     /// long line without breaking a match. Code and emphasis markers go too,

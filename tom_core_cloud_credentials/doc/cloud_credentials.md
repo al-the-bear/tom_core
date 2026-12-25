@@ -5,7 +5,8 @@ Framework: AWS Signature Version 4 from an access key pair, temporary AWS
 credentials from STS, the Entra ID token of an Azure request, and a Google
 OAuth 2.0 access token from a service-account key; and other parties' workload
 identities — AWS, Google, Azure, Kubernetes — verified. The member-by-member reference is
-the [API summary](api/api_summary_cloud_credentials.md).
+the [API summary](api/api_summary_cloud_credentials.md). The environment variables each credential reads are
+listed in [Configuration](configuration.md).
 
 ## Overview
 

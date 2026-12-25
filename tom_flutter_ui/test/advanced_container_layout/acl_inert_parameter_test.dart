@@ -50,11 +50,12 @@ void main() {
     multiLine: true,
   );
 
-  List<File> dartFilesUnder(String dir) => Directory(dir)
-      .listSync(recursive: true)
-      .whereType<File>()
-      .where((f) => f.path.endsWith('.dart'))
-      .toList();
+  List<File> dartFilesUnder(String dir) =>
+      Directory(dir)
+          .listSync(recursive: true)
+          .whereType<File>()
+          .where((f) => f.path.endsWith('.dart'))
+          .toList();
 
   test('no public field of the unit is stored without being read', () {
     final unit = dartFilesUnder('lib/src/advanced_container_layout');

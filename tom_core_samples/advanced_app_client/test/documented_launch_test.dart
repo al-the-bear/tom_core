@@ -137,9 +137,10 @@ void main() {
       // What the step generates stays out of version control, or following
       // the README once leaves a tree full of scaffolding to commit by
       // accident.
-      final ignored = File(
-        '.gitignore',
-      ).readAsLinesSync().map((line) => line.trim()).toSet();
+      final ignored = File('.gitignore')
+          .readAsLinesSync()
+          .map((line) => line.trim())
+          .toSet();
       for (final generated in const [
         '.metadata',
         'android/',

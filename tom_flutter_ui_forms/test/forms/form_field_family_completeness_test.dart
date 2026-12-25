@@ -64,11 +64,12 @@ Map<String, _Declaration> _declarationsIn(Iterable<File> files) => {
       ),
 };
 
-List<File> _dartFiles(String dir, {required bool recursive}) => Directory(dir)
-    .listSync(recursive: recursive)
-    .whereType<File>()
-    .where((f) => f.path.endsWith('.dart'))
-    .toList();
+List<File> _dartFiles(String dir, {required bool recursive}) =>
+    Directory(dir)
+        .listSync(recursive: recursive)
+        .whereType<File>()
+        .where((f) => f.path.endsWith('.dart'))
+        .toList();
 
 /// The kind each public concrete class belongs to, by class name.
 ///

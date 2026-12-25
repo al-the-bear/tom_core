@@ -1,5 +1,5 @@
-import 'package:flutter/cupertino.dart';
-import 'package:flutter/material.dart';
+import 'package:cupertino_ui/cupertino_ui.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:tom_core_kernel/tom_core_kernel.dart';
 
 import '../../groups/tom_group_membership.dart';
@@ -1038,9 +1038,8 @@ class TomCupertinoPicker extends TomSelectBase {
     required this.children,
     this.selectionOverlay = const CupertinoPickerDefaultSelectionOverlay(),
     this.looping = false,
-  }) : onSelectedItemChanged = ScopeCapture(
-         scope: scope,
-       ).wrap1(onSelectedItemChanged) {
+  }) : onSelectedItemChanged = ScopeCapture(scope: scope)
+           .wrap1(onSelectedItemChanged) {
     _resolvedDiameterRatio =
         diameterRatio ?? TomCtr.doubleVal(basePath, 'diameterRatio');
     _resolvedBackgroundColor =

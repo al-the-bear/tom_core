@@ -8,11 +8,13 @@ publish_to: none
 version: 1.0.0+1
 
 environment:
-  sdk: ^3.10.0
+  sdk: ^3.14.0
+  flutter: ">=3.50.0"
 
 dependencies:
   flutter:
     sdk: flutter
+  material_ui: ^1.14.0
 
   # The forms framework (TomForm, the field widgets, the four-state authorizer)
   # the login/board/detail screens are built from.
