@@ -58,6 +58,10 @@ String? selectedRuntimeEnvironmentName(
 /// Whether the active runtime environment is a development or test one, or
 /// development mode is on (`TOM_DEV_MODE=TRUE`, [TomDevMode]).
 ///
+/// Under a runtime environment that is neither a development nor a test one
+/// (whatever its name), `TOM_DEV_MODE` is ignored with a warning: only
+/// `TomDevMode.enabled = true` set in code relaxes anything there.
+///
 /// The question the server asks before it relaxes something for convenience:
 /// signing with the bundled sample keys, or booting with resource-key grants
 /// unenforced without a warning. It is tom_basics'

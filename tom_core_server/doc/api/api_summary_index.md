@@ -541,7 +541,7 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | `TomConfigurationException` | class | A property failed the cast to `T` (extends `TomServerException`). |
 | `tomAppId` | top-level getter | The current application id, read from the active configuration's `appId`. |
 | `selectedRuntimeEnvironmentName` | top-level function | Which runtime environment the deployment selected, read before the configuration exists: command line, then `.env`, then the OS environment. |
-| `isDevelopmentOrTestRuntime` | top-level function | Whether the current runtime environment is a development or test one, or development mode (`TOM_DEV_MODE`) is on; a boot that declared none and is not in development mode is neither. |
+| `isDevelopmentOrTestRuntime` | top-level function | Whether the current runtime environment is a development or test one, or development mode is on (`TOM_DEV_MODE` is ignored under an environment that is neither development nor test); a boot that declared none and is not in development mode is neither. |
 | `TomFeatureFlagsServer` | class | The `featureFlags` configuration key, installed as the flag provider, and the `GET /feature-flags` endpoint. |
 
 ### Datasources (`lib/src/tomserver/datasources/`)

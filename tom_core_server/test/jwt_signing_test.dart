@@ -270,6 +270,27 @@ void main() {
       );
     });
 
+    test('TOM_DEV_MODE=TRUE does not let a production server boot on the '
+        'bundled keys; development mode set in code does', () {
+      // Environment names are free, so the flags decide: a deployment that
+      // runs as production keeps refusing although a stray TOM_DEV_MODE=TRUE
+      // was left in its image or pod spec.
+      final realReader = TomDevMode.environmentReader;
+      addTearDown(() {
+        TomDevMode.environmentReader = realReader;
+        TomDevMode.enabled = null;
+      });
+      TomDevMode.environmentReader = () => 'TRUE';
+      selectEnvironment(development: false);
+      expect(TomDevMode.isVariableIgnored, isTrue);
+      expect(
+        () => installJwtSigning(_JwtConfig()),
+        throwsA(isA<TomSigningKeyException>()),
+      );
+      TomDevMode.enabled = true;
+      expect(installJwtSigning(_JwtConfig()).isDummy, isTrue);
+    });
+
     test('a fully configured server boots in production', () {
       // The mirror of the refusal, and the reason the guard is on the key
       // material rather than on the environment: production is exactly where a

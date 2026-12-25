@@ -1,3 +1,14 @@
+## 1.46.1
+
+### Changed
+
+- **`TOM_DEV_MODE` no longer lets a production server boot on the bundled
+  signing keys.** `installJwtSigning` and `isDevelopmentOrTestRuntime` follow
+  tom_basics 3.8.0 (through tom_crypto 1.15.1, now the lowest accepted): under
+  a runtime environment that is neither a development nor a test one, whatever
+  its name, the variable is ignored with a warning, and an unconfigured server
+  refuses to start; only `TomDevMode.enabled = true` set in code relaxes it.
+
 ## 1.46.0
 
 ### Added

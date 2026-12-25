@@ -769,7 +769,11 @@ passphrase as the HS256 secret, and the RSA pair as the payload-encryption
 pair. That fallback is a scaffolding convenience and is treated as one:
 
 - **Outside a development or test environment, and outside development mode
-  (`TOM_DEV_MODE=TRUE`, tom_basics' `TomDevMode`), it is refused.** Any unset
+  (`TOM_DEV_MODE=TRUE`, tom_basics' `TomDevMode`), it is refused.** The
+  variable is ignored, with a warning, under an environment that is neither a
+  development nor a test one: a server running as production does not take the
+  sample keys because a stray `TOM_DEV_MODE=TRUE` was left in its image; only
+  `TomDevMode.enabled = true` set in code would. Any unset
   field makes the boot throw `TomSigningKeyException`, naming the fields and the
   environment variables that would fill them. A server that would have signed
   with a published key does not start.

@@ -86,7 +86,7 @@ and serves to clients.
 | `TomYaml` | class | Loads YAML files with `${VAR:default}` substitution |
 | `tomAppId` | getter | Process-wide application id, read from the active configuration's `appId` |
 | `selectedRuntimeEnvironmentName` | function | Which runtime environment this deployment selected, read before any configuration exists: command line, then `.env`, then the OS environment |
-| `isDevelopmentOrTestRuntime` | function | Whether the current runtime environment is development or test, or development mode (`TOM_DEV_MODE`) is on; a boot that declared none and is not in development mode is neither |
+| `isDevelopmentOrTestRuntime` | function | Whether the current runtime environment is development or test, or development mode is on; a boot that declared none and is not in development mode is neither. `TOM_DEV_MODE` is ignored under an environment that is neither development nor test; only `TomDevMode.enabled = true` in code counts there |
 | `TomFeatureFlagsServer` | class | The feature flags of the `featureFlags` key, installed at start, and the `GET /feature-flags` endpoint serving a client the ones it may read |
 
 The secret references of [Secret References](#secret-references) are resolved
