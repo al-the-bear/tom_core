@@ -1,3 +1,21 @@
+## 1.46.2
+
+### Changed
+
+- **The committed development TLS pair is refused outside development.**
+  `certificateChain` and `privateKey` default to a self-signed `localhost` pair
+  whose private key is published in this package. `TomServer.start` now checks
+  it first, before anything is configured, migrated or bound
+  (`TomServer.checkDevelopmentTlsMaterial`, replacing
+  `warnOnDevelopmentTlsMaterial`): outside a development or test runtime a
+  server that would serve TLS with either half refuses to start with the new
+  `TomDevelopmentTlsException` (`server.tls.development_pair`, `parameters`:
+  `fields`); inside one it warns as before. Development is decided as for the
+  JWT sample keys (`isDevelopmentOrTestRuntime`): the runtime environment's
+  flags, whatever its name, or `TomDevMode.enabled = true` set in code;
+  `TOM_DEV_MODE` is ignored under a production environment. A server behind a
+  TLS-terminating proxy sets `noSsl`, and is neither refused nor warned.
+
 ## 1.46.1
 
 ### Changed

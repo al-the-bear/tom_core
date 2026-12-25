@@ -1226,6 +1226,7 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | `TomTlsConnectionInfo` | class | The connection of a TLS request, with the client certificate it presented. |
 | `TomMutualTlsClientFactory` | class | The outgoing framework client presenting this service's certificate. |
 | `TomMutualTlsException` | class | The `mutualTls` settings cannot be applied, or a path that requires a client certificate was reached without one (extends `TomServerException`). |
+| `TomDevelopmentTlsException` | class | The server would serve TLS with the development pair committed to this package outside a development or test runtime (extends `TomServerException`). |
 | `noopHandler` | function | A handler returning a fixed status. |
 | `TomGracefulShutdown` | class | What the server does between SIGTERM and exiting: readiness off, new requests refused, work in flight finished, leases released, pools closed. |
 | `TomServerClock` | abstract final class | The framework's clock in a server: a `TomControllableClock` over the clock file or a clock object in object storage, honoured only with `testSupport`; the alert and audit entry for a clock setting found without it. |
@@ -1806,6 +1807,7 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | `TomDeliveryReportService` | Messaging |
 | `TomDeliveryReportStore` | Messaging |
 | `TomDeliveryState` | Messaging |
+| `TomDevelopmentTlsException` | Server |
 | `TomDeviceKey` | Authentication |
 | `TomDeviceKeyDirectory` | Authentication |
 | `TomDirectoryBlobStore` | File Storage |

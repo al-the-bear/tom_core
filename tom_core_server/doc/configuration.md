@@ -22,7 +22,7 @@ and serves to clients.
     - [The chained cause of a bad cast](#the-chained-cause-of-a-bad-cast)
 - [The Server Configuration Base](#the-server-configuration-base)
   - [Unknown settings refuse the start](#unknown-settings-refuse-the-start)
-  - [The development TLS pair announces itself](#the-development-tls-pair-announces-itself)
+  - [The development TLS pair is refused outside development](#the-development-tls-pair-is-refused-outside-development)
   - [Requiring a setting](#requiring-a-setting)
   - [Recommending a setting](#recommending-a-setting)
   - [Naming the application](#naming-the-application)
@@ -394,7 +394,7 @@ are code and have no key.
 | `host` | `HOST` | `String` | `""` | The bind host; empty listens on every IPv4 interface. |
 | `listenToAnyIp` | `LISTEN_TO_ANY_IP` | `bool` | `false` | Binds every interface whatever `host` says (a container whose inherited host does not exist inside it). |
 | `noSsl` | `NO_SSL` | `bool` | `false` | Binds plain HTTP instead of TLS, behind a TLS-terminating proxy; `certificateChain` and `privateKey` are then never read. |
-| `certificateChain` | `CERTIFICATE_CHAIN` | `String` | a self-signed `localhost` chain | The PEM certificate chain TLS binds with. The default's key is public: a deployment overrides both together. |
+| `certificateChain` | `CERTIFICATE_CHAIN` | `String` | a self-signed `localhost` chain | The PEM certificate chain TLS binds with. The default's key is public: a deployment overrides both together; outside a development or test runtime a server with either at its default refuses to start. |
 | `privateKey` | `PRIVATE_KEY` | `String` | its key, public | The PEM private key of `certificateChain`. **A credential**, never logged. |
 | `serverHeader` | `SERVER_HEADER` | `String` | `""` | The `Server` response header; empty sends none. |
 | `poweredByHeader` | `POWERED_BY_HEADER` | `String` | `tom` | The `X-Powered-By` response header; empty sends none. |
@@ -410,8 +410,9 @@ paragraph above says.
 
 > The default `certificateChain` / `privateKey` are a throwaway self-signed
 > `localhost` pair for local development and **must be overridden in
-> production**; a boot that serves TLS with either half still at its default
-> [says so in the log](#the-development-tls-pair-announces-itself). The JWT
+> production**; a boot that would serve TLS with either half still at its
+> default [refuses to start outside development, and warns inside
+> it](#the-development-tls-pair-is-refused-outside-development). The JWT
 > fields are the server's token signing configuration — algorithm, key files,
 > issuer, audience and the payload-encryption pair — read by `installJwtSigning`
 > (see [JWT Signing Keys](#jwt-signing-keys)); all of them default to `null`,
@@ -478,42 +479,56 @@ its own, public for a configuration composed some other way, and
 supplied (`TomRecommendedField`) is still only warned about
 (`settingWarnings(values)`).
 
-### The development TLS pair announces itself
+### The development TLS pair is refused outside development
 
 `certificateChain` and `privateKey` default to a complete self-signed
 `localhost` certificate and its RSA key, both committed to this repository. They
 stay: a development machine has to be able to speak HTTPS without a certificate
-authority. What has changed is that a boot serving them is no longer silent —
-`TomServer.start` warns before it builds the `SecurityContext`:
+authority. But the key is published, so a server serving it authenticates itself
+with a key anyone can read, and a man in the middle can impersonate it.
+`TomServer.start` therefore checks the pair first, before it configures,
+migrates or binds anything (`TomServer.checkDevelopmentTlsMaterial`):
+
+- **Outside a development or test runtime it refuses to start** with
+  `TomDevelopmentTlsException` (`server.tls.development_pair`), naming the
+  fields still at their default in its `fields` parameter.
+- **Inside one it warns**, every time:
 
 ```text
 WARN  TLS is enabled and the certificate chain and the private key is still the
 development pair committed to tom_core_server. Its private key is published, so
-this server authenticates itself with a key anyone can read. Set
+this server authenticates itself with a key anyone can read; allowed only
+because this is a development or test runtime, and refused anywhere else. Set
 certificateChain and privateKey for any deployment that is not a local
 development machine.
 ```
 
-**Either half triggers it**, and the message names which. A default
-`privateKey` is the danger — the key is public. A default `certificateChain`
-beside an overridden key is a different fault with the same remedy: the pair
-does not match, so the socket fails to bind, and hearing that before the bind is
-cheaper than reading the error afterwards.
+**How the server knows it is in development.** By the current `TomRuntime`
+environment's flags, not its name — names are chosen freely, so a deployment
+calling its environment `live` or `customer-a` is production as much as one
+calling it `prod`. The rule is `isDevelopmentOrTestRuntime`, which is tom_basics'
+`TomDevMode.permitsDevelopmentFallbacks` and the rule tom_crypto's JWT sample
+keys follow too:
 
-A plaintext server (`noSsl`) is silent, because nothing is served over TLS and a
-warning that does not apply is the kind that teaches an operator to ignore the
-ones that do.
+| The process | The development pair |
+| --- | --- |
+| Its environment has `isDevelopment` or `isTest` | Permitted, with the warning |
+| `TomDevMode.enabled = true` set in code | Permitted, with the warning |
+| Any other environment, whatever its name | Refused; `TOM_DEV_MODE=TRUE` is ignored there |
+| No environment set, no development mode | Refused |
 
-**Nothing refuses to start.** A refusal would cost every local run that serves
-TLS an extra opt-in setting, and a deployment that reads its logs has been told.
-`TomBaseServerConfiguration.usesDevelopmentTlsMaterial` is the condition on its
-own, for a deployment that would rather refuse than warn:
+**How the server knows it is the development pair.** By comparing each field
+with the very constants it defaults to
+(`TomBaseServerConfiguration.developmentCertificateChain` /
+`developmentPrivateKey`; `usesDevelopmentTlsMaterial` is the condition on its
+own). **Either half triggers it**, and the refusal and the warning name which. A
+default `privateKey` is the danger — the key is public. A default
+`certificateChain` beside an overridden key is a different fault with the same
+remedy: the pair does not match, so the socket would fail to bind.
 
-```dart
-if (configuration.usesDevelopmentTlsMaterial) {
-  throw StateError('refusing to start with the development certificate');
-}
-```
+A plaintext server (`noSsl`) is neither refused nor warned: nothing is served
+over TLS. That is the setting for a server behind a TLS-terminating proxy or
+ingress, as the advanced sample's servers are.
 
 ### Requiring a setting
 
@@ -2015,16 +2030,14 @@ server only.
   `TomConfig` built against one provider and read after another was installed,
   which the API cannot distinguish from an intentional snapshot.
   <!-- pinned: test/configuration_test.dart › a TomConfig does not observe a provider installed later -->
-- **Nothing refuses to start on the checked-in TLS pair.** `certificateChain`
-  and `privateKey` default to a throwaway `localhost` certificate committed to
-  this repository — convenient for local development, and worthless as
-  authentication anywhere else, since its private key is public. A boot that
-  serves TLS with either half still at its default now [warns every
-  time](#the-development-tls-pair-announces-itself), but it does start:
-  refusing would cost every local TLS run an opt-in setting. Overriding both in
-  production is still the deployment's responsibility, and
-  `usesDevelopmentTlsMaterial` is the condition for one that would rather
-  refuse.
+- **The checked-in TLS pair is a default, refused outside development.**
+  `certificateChain` and `privateKey` default to a throwaway `localhost`
+  certificate committed to this repository — convenient for local development,
+  and worthless as authentication anywhere else, since its private key is
+  public. A boot that would serve TLS with either half still at its default
+  [refuses to start outside a development or test
+  runtime](#the-development-tls-pair-is-refused-outside-development) and warns
+  inside one; `usesDevelopmentTlsMaterial` is the condition on its own.
   <!-- pinned: test/configuration_test.dart › the default TLS material is the checked-in self-signed pair -->
 - **The JWT key material defaults to nothing, deliberately.**
   `jwtSigningKeyFile`, `jwtVerificationKeyFiles`, `jwtSharedSecretKey`,

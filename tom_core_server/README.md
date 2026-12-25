@@ -1,6 +1,6 @@
 # tom_core_server
 
-Published on pub.dev as [`tom_core_server` 1.46.1](https://pub.dev/packages/tom_core_server).
+Published on pub.dev as [`tom_core_server` 1.46.2](https://pub.dev/packages/tom_core_server).
 
 > **Attribution.** The Tom Framework is developed by Peter Nicolai Alexis Kyaw.
 > These packages are BSD-3-Clause licensed and published on pub.dev.
@@ -130,6 +130,7 @@ added.
 | Type | Responsibility |
 | --- | --- |
 | `TomServer` | The shelf-based HTTP host and its middleware pipeline; `logFormat: json` writes one JSON log line per entry, and the `httpClient` block sets the timeout, retry, circuit-breaker and bulkhead policies of every outgoing framework call (`configureHttpClients`) |
+| `TomDevelopmentTlsException` / `TomServer.checkDevelopmentTlsMaterial` | The TLS pair `certificateChain` / `privateKey` default to is committed to this repository, so its key is public: outside a development or test runtime (decided by the runtime environment's flags, not its name) a server that would serve TLS with either half refuses to start (`server.tls.development_pair`); inside one it warns. A server behind a TLS-terminating proxy sets `noSsl` |
 | `TomGracefulShutdown` / `TomServer.shutdown` | What the server does between SIGTERM (or SIGINT) and exiting: `/ready` answers `503`, the listener closes, a new request is refused with `503` and `Connection: close`, the requests and scheduled runs in flight get the grace period (`shutdownGracePeriodSeconds`) to finish, then the outboxes and schedulers release their leases and the data sources close their pools |
 | `tomRequestContextMiddleware` / `tomRequestIdHeader` / `TomRequestIdPolicy` | Every request's correlation ids: the caller's W3C `traceparent` continued with a span of the server's own, and a request id — the trace id, or a trusted proxy's `X-Request-Id` (`requestIds` key) — echoed as `X-Request-Id`; carried as `request_id`, `trace_id` and `span_id` on every structured log line it writes |
 | `TomSecurityHeaders` / `tomSecurityHeadersMiddleware` | The security headers every response carries unless it sets its own — HSTS on HTTPS, a deny-all `Content-Security-Policy`, `nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer` — configured by the `securityHeaders` block |
@@ -574,7 +575,7 @@ application that publishes or subscribes imports it itself. See the
 
 ## Status
 
-- **Version:** 1.46.1
+- **Version:** 1.46.2
 - **Tests:** run with `testkit :test` or `dart test`. Part of the suite is
   tagged `db` and skips unless a live database is reachable. The same suites
   run against both databases: `tool/run_db_tests.sh` brings up a throwaway

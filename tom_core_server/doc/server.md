@@ -56,7 +56,7 @@ authenticates a calling service; see
 | --- | --- | --- |
 | `TomServer` | class | Composes the pipeline and binds the socket |
 | `TomGracefulShutdown` | class | What the server does between SIGTERM and exiting: readiness off, new requests refused, work in flight finished, leases released, pools closed |
-| `tomProbePaths` | const Set<String> | `health` and `ready`, the paths a draining server keeps answering |
+| `tomProbePaths` | `const Set<String>` | `health` and `ready`, the paths a draining server keeps answering |
 | `TomRequestLogInfo` | class | Per-request logging state in the request context |
 | `TomCredentialOutcome` | enum | Why a request carries the credentials it does |
 | `TomEndpointCredentials` | abstract final class | The path prefixes whose `Authorization` header belongs to the endpoint, which `extractAuthentication` leaves unread. Statics only |
@@ -73,6 +73,7 @@ authenticates a calling service; see
 | `TomMutualTls` | final class | Mutual TLS: the client CA, the certificates that name service principals, the paths only services may call. `current` is set by `configure` from the `mutualTls` key |
 | `TomTlsConnectionInfo` | class | The connection of a TLS request, with the client certificate it presented |
 | `TomMutualTlsClientFactory` | class | The outgoing framework client presenting this service's own certificate |
+| `TomDevelopmentTlsException` | class | The server would serve TLS with the development pair committed to this package outside a development or test runtime — `server.tls.development_pair`, `parameters`: `fields` |
 | `TomMutualTlsException` | class | The `mutualTls` settings cannot be applied — `server.mutual_tls.config.invalid` — or a path that requires a client certificate was reached without one — `server.mutual_tls.required` |
 | `tomDefaultAuthenticationMiddleware` | function | Extracts credentials and publishes request zone values |
 | `tomLoggingMiddleware` | function | Emits the one-shot access-log line, prefixed with the application id |
@@ -90,7 +91,10 @@ final socket = await server.start();       // completes when it is listening
 
 `TomServer` reads everything it needs from the configuration: the service
 credential (below), TLS material (`certificateChain` / `privateKey`, unless
-`noSsl`), the listen address (`host`, or any-IPv4 when empty or
+`noSsl`; before anything else `start()` refuses to serve TLS with the
+development pair committed to this package outside a development or test
+runtime, `server.tls.development_pair`, and warns inside one — see
+[configuration.md](configuration.md#the-development-tls-pair-is-refused-outside-development)), the listen address (`host`, or any-IPv4 when empty or
 `listenToAnyIp`), the `port`, `isolateCount` (sockets are `shared` when more
 than one), `autoCompress`, the `serverHeader` / `poweredByHeader`,
 `openApiDocument`, the generated OpenAPI document `GET /openapi.json` serves

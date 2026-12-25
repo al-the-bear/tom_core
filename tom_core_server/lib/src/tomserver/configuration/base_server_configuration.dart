@@ -435,10 +435,10 @@ utj3flRQDLaDAl91lySpAjUp9aM8
   /// **The default is a throwaway self-signed `localhost` pair committed to
   /// this repository, and its private key is public.** It exists so a
   /// development machine can speak HTTPS without a certificate authority.
-  /// Nothing refuses to start when a deployment leaves it in place, so
-  /// overriding this and [privateKey] together is the deployment's
-  /// responsibility — a server still serving this chain in production is
-  /// authenticating itself with a key anyone can read.
+  /// Outside a development or test runtime [TomServer.start] refuses to serve
+  /// TLS with either half of it ([TomServer.checkDevelopmentTlsMaterial],
+  /// `server.tls.development_pair`); inside one it warns. A deployment sets
+  /// this and [privateKey] together, or [noSsl] when a proxy terminates TLS.
   ///
   /// Supplied as PEM text rather than a path, which is what lets a container
   /// inject it through the environment; the bytes are handed to
@@ -483,7 +483,7 @@ utj3flRQDLaDAl91lySpAjUp9aM8
   ///
   /// It says nothing about whether TLS is *served* — [noSsl] answers that, and
   /// a plaintext server carrying the default pair is not doing anything wrong.
-  /// [TomServer.warnOnDevelopmentTlsMaterial] puts the two questions together.
+  /// [TomServer.checkDevelopmentTlsMaterial] puts the two questions together.
   /// A method rather than a getter, and on this class that is a distinction
   /// the documentation rests on: the `Properties` table of
   /// `api_summary_configuration.md` is the list of **knobs a deployment sets**,

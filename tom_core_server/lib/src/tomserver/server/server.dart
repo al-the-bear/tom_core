@@ -801,6 +801,34 @@ class TomRequestLogInfo {
 /// all come from the configuration. The error and authentication-error handlers
 /// translate thrown exceptions into JSON error responses and default to
 /// [errorHandler] unless overridden on the configuration.
+/// Thrown by [TomServer.start] when it would serve TLS with the development
+/// pair committed to tom_core_server outside a development or test runtime.
+///
+/// Key `server.tls.development_pair`; `parameters` carries `fields`, the
+/// comma-separated fields still at the development default
+/// (`certificateChain`, `privateKey`). The pair's private key is published in
+/// this repository, so a server serving it authenticates itself with a key
+/// anyone can read: refused as tom_crypto refuses its published JWT sample keys,
+/// under the same rule (`TomDevMode.permitsDevelopmentFallbacks`).
+///
+/// [clientThrow] is `false`: raised during the start, before anything is
+/// migrated or bound, so the failure is a server that did not start.
+class TomDevelopmentTlsException extends TomServerException {
+  /// Creates the refusal for the [fields] still at the development default.
+  TomDevelopmentTlsException(List<String> fields)
+    : super(
+        'server.tls.development_pair',
+        'TLS is enabled and ${fields.join(' and ')} '
+            '${fields.length == 1 ? 'is' : 'are'} still the development pair '
+            'committed to tom_core_server, whose private key is published. '
+            'Set certificateChain and privateKey (CERTIFICATE_CHAIN, '
+            'PRIVATE_KEY), set noSsl when a proxy terminates TLS, or run under '
+            'a development or test environment.',
+        parameters: {'fields': fields.join(', ')},
+        clientThrow: false,
+      );
+}
+
 class TomServer {
   /// The configuration that drives binding, TLS, and pipeline composition.
   TomBaseServerConfiguration configuration;
@@ -896,7 +924,11 @@ class TomServer {
   /// because the bound socket keeps the isolate alive on its own. What changes
   /// is that ignoring it is now a choice rather than the only option.
   Future<HttpServer> start() async {
-    // First, so every outgoing call the start makes — the deployment's own
+    // Before anything is configured, migrated or bound: a server that would
+    // serve the published development TLS key outside development does not
+    // start at all.
+    checkDevelopmentTlsMaterial();
+    // Then, so every outgoing call the start makes — the deployment's own
     // login included — runs under the configured policies.
     configureHttpClients();
     // Next, so the start's own outgoing calls and SQL are traced too.
@@ -916,7 +948,6 @@ class TomServer {
     warnOnUnenforcedResourceKeys();
 
     if (!configuration.noSsl) {
-      warnOnDevelopmentTlsMaterial();
       securityContext = SecurityContext()
         ..useCertificateChainBytes(utf8.encode(configuration.certificateChain))
         ..usePrivateKeyBytes(utf8.encode(configuration.privateKey));
@@ -1495,41 +1526,62 @@ class TomServer {
     metricsExporter = exporter;
   }
 
-  /// Warns when this server is about to serve TLS with the checked-in
-  /// development pair.
+  /// Refuses, or warns, when this server is about to serve TLS with the
+  /// checked-in development pair.
   ///
   /// The pair stays a field default — a development machine has to be able to
-  /// speak HTTPS without a certificate authority — so the boot says so instead,
-  /// every time, rather than serving a published key in silence. Nothing
-  /// refuses to start: an opt-in flag would cost every local TLS run an extra
-  /// setting, and a deployment that reads its logs has been told.
+  /// speak HTTPS without a certificate authority. Its private key is published,
+  /// so:
   ///
-  /// Silent when [TomBaseServerConfiguration.noSsl] is set, because nothing is
-  /// served over TLS and a warning that does not apply is the kind that teaches
-  /// an operator to ignore the ones that do.
+  /// - **outside a development or test runtime** it throws
+  ///   [TomDevelopmentTlsException], naming the fields still at their default.
+  ///   "Development" is decided by the runtime environment's flags, not its
+  ///   name: [isDevelopmentOrTestRuntime], which is
+  ///   `TomDevMode.permitsDevelopmentFallbacks` — the rule the JWT sample keys
+  ///   follow. `TOM_DEV_MODE` does not relax it under a production
+  ///   environment; `TomDevMode.enabled = true` set in code does.
+  /// - **inside one** it warns, every time, rather than serving a published key
+  ///   in silence.
   ///
-  /// Public and separate from [start] for the reason the rest of `start()` is
-  /// not tested here: it binds a socket and returns nothing, so a property of
-  /// the boot is otherwise unobservable. This one can be asked directly.
-  void warnOnDevelopmentTlsMaterial() {
+  /// Silent when [TomBaseServerConfiguration.noSsl] is set (a proxy
+  /// terminates TLS, or the server speaks plain HTTP): nothing is served over
+  /// TLS, and a warning that does not apply is the kind that teaches an
+  /// operator to ignore the ones that do.
+  ///
+  /// Called first in [start], before anything is configured, migrated or
+  /// bound. Public and separate from it because `start()` binds a socket, so a
+  /// property of the boot is otherwise unobservable; this one can be asked
+  /// directly.
+  void checkDevelopmentTlsMaterial() {
     if (configuration.noSsl) return;
     if (!configuration.usesDevelopmentTlsMaterial()) return;
 
+    final chainDefaulted =
+        configuration.certificateChain ==
+        TomBaseServerConfiguration.developmentCertificateChain;
+    final keyDefaulted =
+        configuration.privateKey ==
+        TomBaseServerConfiguration.developmentPrivateKey;
+
+    if (!isDevelopmentOrTestRuntime()) {
+      throw TomDevelopmentTlsException([
+        if (chainDefaulted) 'certificateChain',
+        if (keyDefaulted) 'privateKey',
+      ]);
+    }
+
     final defaulted = <String>[
-      if (configuration.certificateChain ==
-          TomBaseServerConfiguration.developmentCertificateChain)
-        'certificate chain',
-      if (configuration.privateKey ==
-          TomBaseServerConfiguration.developmentPrivateKey)
-        'private key',
+      if (chainDefaulted) 'certificate chain',
+      if (keyDefaulted) 'private key',
     ];
 
     tomLog.warn(
       'TLS is enabled and the ${defaulted.join(' and the ')} is still the '
       'development pair committed to tom_core_server. Its private key is '
       'published, so this server authenticates itself with a key anyone can '
-      'read. Set certificateChain and privateKey for any deployment that is '
-      'not a local development machine.',
+      'read; allowed only because this is a development or test runtime, and '
+      'refused anywhere else. Set certificateChain and privateKey for any '
+      'deployment that is not a local development machine.',
     );
   }
 
@@ -1550,7 +1602,7 @@ class TomServer {
   /// the point, and when enforcement is on.
   ///
   /// Public and separate from [start] for the reason
-  /// [warnOnDevelopmentTlsMaterial] is: `start()` binds a socket and returns
+  /// [checkDevelopmentTlsMaterial] is: `start()` binds a socket and returns
   /// nothing observable about its boot.
   void warnOnUnenforcedResourceKeys() {
     if (TomResourceKeyProtection.globalSettingProtectionDefault) return;

@@ -28,6 +28,7 @@ service.
   - [TomTlsConnectionInfo](#tomtlsconnectioninfo)
   - [TomMutualTlsClientFactory](#tommutualtlsclientfactory)
   - [TomMutualTlsException](#tommutualtlsexception)
+  - [TomDevelopmentTlsException](#tomdevelopmenttlsexception)
 - [Enums](#enums)
 - [Global Functions and Constants](#global-functions-and-constants)
 
@@ -144,7 +145,8 @@ TomMutualTlsClientFactory (implements TomHttpClientAbstractFactory, kernel)
 TomServerException  (little_things)
     ├── TomRequestIdException
     ├── TomSecurityHeadersException
-    └── TomMutualTlsException
+    ├── TomMutualTlsException
+    └── TomDevelopmentTlsException
 
 TomContentSecurityPolicyHook  (typedef)
 ```
@@ -213,9 +215,9 @@ TomServer(TomBaseServerConfiguration configuration)
 
 | Method | Signature | Description |
 | --- | --- | --- |
-| `warnOnDevelopmentTlsMaterial` | `void warnOnDevelopmentTlsMaterial()` | Warns when this server is about to serve TLS with the checked-in development pair, naming which half is still at its default. Called by `start` before it builds the `SecurityContext`. Silent when `noSsl` is set, since nothing is served over TLS. Nothing refuses to start: an opt-in flag would cost every local TLS run an extra setting. Public and separate from `start` because `start` binds a socket and returns nothing, so a property of the boot is otherwise unobservable. |
+| `checkDevelopmentTlsMaterial` | `void checkDevelopmentTlsMaterial()` | Refuses, or warns, when this server is about to serve TLS with the checked-in development pair. Outside a development or test runtime (`isDevelopmentOrTestRuntime`: the environment's flags, or `TomDevMode.enabled = true` set in code; `TOM_DEV_MODE` is ignored under a production environment) it throws `TomDevelopmentTlsException` naming the fields still at their default; inside one it warns, naming which half. Called first by `start`, before anything is configured, migrated or bound. Silent when `noSsl` is set, since nothing is served over TLS. Public and separate from `start` because `start` binds a socket, so a property of the boot is otherwise unobservable. |
 | `warnOnUnenforcedResourceKeys` | `void warnOnUnenforcedResourceKeys()` | Warns when this server is about to serve with resource-key grants unenforced (`tom.protection.resourceKeys` off, the default) outside a development or test environment, naming the setting that changes it. Called by `start` before the socket is bound. Silent when enforcement is on or the environment is development or test. Nothing refuses to start: the default stays off because enforcing refuses every undeclared endpoint of an application with no grants configured. |
-| `start` | `Future<HttpServer> start()` | Applies the `httpClient` configuration key to the outgoing HTTP calls (`configureHttpClients`), installs the tracer when `tracing` is on (`configureTracing`), the `securityHeaders`, `cors`, `sessionCookie` and `mutualTls` keys (`configureSecurity`), the `featureFlags` key to the feature-flag provider (`configureFeatureFlags`), the `requestIds` key to the request-id policy (`configureRequestIds`) and the `idempotency` key to the idempotency-key store (`configureIdempotency`) before anything else, so the deployment's own login runs under the configured policies, awaits the keyring the `fieldEncryption` key describes (`configureFieldEncryption`), installs the subject keys the `privacy` key describes (`configurePrivacy`), the server's identity key the `serverIdentity` key describes (`configureServerIdentity`), migrates when the `migrations` key sets `onStart` (`migrateOnStart`), refuses a system schema that does not serve this code (`guardSchemaOnStart`), and applies the `transactions` key — the decision log, and with `recoverOnStart` a recovery of the prepared branches a dead process left (`recoverTransactions`); then logs the deployment in as itself (`TomServerSelfLogin.loginAndInstall`), warns if the TLS material is still the development pair, installs the rate limits the `rateLimits` configuration key describes when none were installed (`TomRateLimits.fromConfiguration`), starts `metricsExporter` when `otlpEndpoint` is set, applies `logFormat` (`applyLogFormat`), installs a `TomFrameworkReadinessAnalyzer` on `GET /ready` when `frameworkReadiness` is on and the readiness analyzer is still the default one, initialises the router, composes the pipeline, builds TLS, resolves the listen address, and binds the socket — through `TomMutualTls.serve` when mutual TLS is configured, warning that every path it requires answers `401` when the server serves plain HTTP (`noSsl`). The future completes **when the socket is listening**, with the bound `HttpServer` — so a bind failure rejects it rather than surfacing as an unhandled asynchronous error, and the socket can be closed by its opener. A deployment that configured a service credential and cannot log in has the error rethrown and **no socket is bound**; one that configured none is unaffected. Awaiting is optional: the bound socket keeps the isolate alive on its own. Once bound, the socket is handed to `gracefulShutdown`, which is registered for SIGTERM and SIGINT. |
+| `start` | `Future<HttpServer> start()` | First refuses to serve TLS with the development pair outside a development or test runtime, and warns inside one (`checkDevelopmentTlsMaterial`); then applies the `httpClient` configuration key to the outgoing HTTP calls (`configureHttpClients`), installs the tracer when `tracing` is on (`configureTracing`), the `securityHeaders`, `cors`, `sessionCookie` and `mutualTls` keys (`configureSecurity`), the `featureFlags` key to the feature-flag provider (`configureFeatureFlags`), the `requestIds` key to the request-id policy (`configureRequestIds`) and the `idempotency` key to the idempotency-key store (`configureIdempotency`) before anything else, so the deployment's own login runs under the configured policies, awaits the keyring the `fieldEncryption` key describes (`configureFieldEncryption`), installs the subject keys the `privacy` key describes (`configurePrivacy`), the server's identity key the `serverIdentity` key describes (`configureServerIdentity`), migrates when the `migrations` key sets `onStart` (`migrateOnStart`), refuses a system schema that does not serve this code (`guardSchemaOnStart`), and applies the `transactions` key — the decision log, and with `recoverOnStart` a recovery of the prepared branches a dead process left (`recoverTransactions`); then logs the deployment in as itself (`TomServerSelfLogin.loginAndInstall`), installs the rate limits the `rateLimits` configuration key describes when none were installed (`TomRateLimits.fromConfiguration`), starts `metricsExporter` when `otlpEndpoint` is set, applies `logFormat` (`applyLogFormat`), installs a `TomFrameworkReadinessAnalyzer` on `GET /ready` when `frameworkReadiness` is on and the readiness analyzer is still the default one, initialises the router, composes the pipeline, builds TLS, resolves the listen address, and binds the socket — through `TomMutualTls.serve` when mutual TLS is configured, warning that every path it requires answers `401` when the server serves plain HTTP (`noSsl`). The future completes **when the socket is listening**, with the bound `HttpServer` — so a bind failure rejects it rather than surfacing as an unhandled asynchronous error, and the socket can be closed by its opener. A deployment that configured a service credential and cannot log in has the error rethrown and **no socket is bound**; one that configured none is unaffected. Awaiting is optional: the bound socket keeps the isolate alive on its own. Once bound, the socket is handed to `gracefulShutdown`, which is registered for SIGTERM and SIGINT. |
 | `shutdown` | `Future<void> shutdown()` | Shuts this server down gracefully — `gracefulShutdown.shutdown()`: readiness off, no new requests, the requests and scheduled work in flight finished within the grace period, leases released and pools closed. Idempotent. A signal runs it through `tomShutdownCleanup`; calling it directly never ends the process. |
 | `configureTracing` | `void configureTracing()` | Installs the tracer the configuration asks for (`TomOtelTracer.fromConfiguration`) with `TomTracing.install` — spans exported to `otlpEndpoint`'s `/v1/traces`, the application id (or `tom_server`) as `service.name`, new traces sampled at `tracingSamplePercent` — keeps it as `tracer` and registers it with the shutdown cleanup. Does nothing when `tracing` is off, or when a tracer is already installed. Called by `start` right after `configureHttpClients`. Throws `tracing.config.no_endpoint` when `tracing` is on with no `otlpEndpoint`, `tracing.config.invalid_sample_percent` for a percentage outside 0 to 100. |
 | `configureHttpClients` | `static void configureHttpClients([TomServerConfigResourceProvider? config])` | Applies the `httpClientConfigurationKey` map of `config` — the server configuration (`TomServerConfigResourceProvider.getServerConfig()`) when omitted — to the kernel's `TomHttpResilience.configure`: the timeout, retry, circuit-breaker and bulkhead defaults of every outgoing framework call, and the policies of the destinations it names. Without the key nothing changes and the kernel's defaults stand, a 30-second timeout among them. Throws a `TomHttpResilienceException` keyed `http.client.config.invalid` when the value is not a map or a setting has the wrong shape, before anything is applied. Called by `start`; public and static so a boot can apply the settings before `TomSecrets.load` reaches a secret store. See [configuration.md](../configuration.md#outgoing-http-calls). |
@@ -666,6 +668,27 @@ TomMutualTlsException(
   bool autoLog = false,
   bool clientThrow = true,
 })
+```
+
+### TomDevelopmentTlsException
+
+Thrown by `TomServer.start` (`TomServer.checkDevelopmentTlsMaterial`) when it
+would serve TLS with the development pair committed to this package outside a
+development or test runtime. The pair's private key is published, so it is
+refused as tom_crypto refuses its published JWT sample keys, under the same
+rule (`TomDevMode.permitsDevelopmentFallbacks`). `clientThrow` is `false`:
+raised before anything is configured, migrated or bound.
+
+| Key | Meaning |
+| --- | --- |
+| `server.tls.development_pair` | TLS is on and `certificateChain`, `privateKey` or both are still the development default. `parameters`: `fields`, the comma-separated fields at their default. |
+
+- **Extends:** `TomServerException`
+
+#### Constructors
+
+```dart
+TomDevelopmentTlsException(List<String> fields)
 ```
 
 ## Enums

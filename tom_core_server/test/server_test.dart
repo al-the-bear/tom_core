@@ -860,11 +860,19 @@ void main() {
   // The TLS material a deployment gets when it configures none is a real
   // self-signed pair whose private key is committed to this repository. It
   // stays -- a development machine has to be able to speak HTTPS without a
-  // certificate authority -- so the boot says so, every time, rather than
-  // serving a published key in silence.
-  group('the development TLS pair announces itself', () {
+  // certificate authority -- so a development or test runtime is warned, every
+  // time, and any other runtime refuses to start, as with the JWT sample keys.
+  group('the development TLS pair is refused outside development', () {
     late _CapturingLogOutput captured;
     late TomLogOutput installed;
+    final realReader = TomDevMode.environmentReader;
+
+    void selectEnvironment(String name, {bool development = false}) {
+      TomRuntime.addEnvironment(
+        TomEnvironment(name, isDevelopment: development),
+      );
+      TomRuntime.setCurrentEnvironment(name, '');
+    }
 
     setUp(() {
       TomServerConfigResourceProvider.setServerConfigProvider(
@@ -873,15 +881,31 @@ void main() {
       installed = tomLog.logOutput;
       captured = _CapturingLogOutput();
       tomLog.logOutput = captured;
+      TomRuntime.reset();
+      TomDevMode.enabled = null;
+      TomDevMode.environmentReader = () => null;
+      // The warning cases run where the pair is permitted.
+      selectEnvironment('dev', development: true);
     });
 
-    tearDown(() => tomLog.logOutput = installed);
+    tearDown(() {
+      tomLog.logOutput = installed;
+      TomRuntime.reset();
+      TomDevMode.enabled = null;
+      TomDevMode.environmentReader = realReader;
+    });
 
     String warning() =>
         captured.messages.where((m) => m.contains('TLS')).join('\n');
 
+    Matcher refused(String fields) => throwsA(
+      isA<TomDevelopmentTlsException>()
+          .having((e) => e.key, 'key', 'server.tls.development_pair')
+          .having((e) => e.parameters?['fields'], 'fields', fields),
+    );
+
     test('a configuration that overrides neither half is warned about', () {
-      TomServer(_NoopConfig()).warnOnDevelopmentTlsMaterial();
+      TomServer(_NoopConfig()).checkDevelopmentTlsMaterial();
       // The three things an operator needs: that it is happening, that the key
       // is public, and which fields to set.
       expect(warning(), contains('development'));
@@ -894,7 +918,7 @@ void main() {
     // supplied its own chain and left the key is still serving a published key.
     test('overriding only the chain is still warned about', () {
       final config = _NoopConfig()..certificateChain = '-----BEGIN CERT-----';
-      TomServer(config).warnOnDevelopmentTlsMaterial();
+      TomServer(config).checkDevelopmentTlsMaterial();
       expect(warning(), contains('private key'));
     });
 
@@ -902,7 +926,7 @@ void main() {
     // pair no longer matches, so the bind fails -- worth saying before it does.
     test('overriding only the key is still warned about', () {
       final config = _NoopConfig()..privateKey = '-----BEGIN KEY-----';
-      TomServer(config).warnOnDevelopmentTlsMaterial();
+      TomServer(config).checkDevelopmentTlsMaterial();
       expect(warning(), contains('certificate chain'));
     });
 
@@ -910,15 +934,83 @@ void main() {
       final config = _NoopConfig()
         ..certificateChain = '-----BEGIN CERT-----'
         ..privateKey = '-----BEGIN KEY-----';
-      TomServer(config).warnOnDevelopmentTlsMaterial();
+      TomServer(config).checkDevelopmentTlsMaterial();
       expect(captured.messages, isEmpty);
     });
 
     // Nothing is served over TLS, so there is nothing to warn about -- and a
     // warning here would be the kind that teaches an operator to ignore them.
     test('a plaintext server is silent, default pair or not', () {
-      TomServer(_NoopConfig()..noSsl = true).warnOnDevelopmentTlsMaterial();
+      TomServer(_NoopConfig()..noSsl = true).checkDevelopmentTlsMaterial();
       expect(captured.messages, isEmpty);
+    });
+
+    test('a production runtime, whatever its name, refuses to start on the '
+        'pair, naming the fields still at their default', () {
+      selectEnvironment('customer-live');
+      expect(
+        () => TomServer(_NoopConfig()).checkDevelopmentTlsMaterial(),
+        refused('certificateChain, privateKey'),
+      );
+      expect(
+        () => TomServer(
+          _NoopConfig()..certificateChain = '-----BEGIN CERT-----',
+        ).checkDevelopmentTlsMaterial(),
+        refused('privateKey'),
+      );
+      expect(
+        () => TomServer(
+          _NoopConfig()..privateKey = '-----BEGIN KEY-----',
+        ).checkDevelopmentTlsMaterial(),
+        refused('certificateChain'),
+      );
+    });
+
+    test('a production runtime with its own pair, or behind a TLS proxy, '
+        'starts', () {
+      selectEnvironment('prod');
+      final own = _NoopConfig()
+        ..certificateChain = '-----BEGIN CERT-----'
+        ..privateKey = '-----BEGIN KEY-----';
+      expect(
+        () => TomServer(own).checkDevelopmentTlsMaterial(),
+        returnsNormally,
+      );
+      expect(
+        () => TomServer(
+          _NoopConfig()..noSsl = true,
+        ).checkDevelopmentTlsMaterial(),
+        returnsNormally,
+      );
+    });
+
+    test('a boot that never declared an environment is not development', () {
+      TomRuntime.reset();
+      expect(
+        () => TomServer(_NoopConfig()).checkDevelopmentTlsMaterial(),
+        refused('certificateChain, privateKey'),
+      );
+    });
+
+    test('a test runtime permits the pair, with the warning', () {
+      TomRuntime.reset();
+      TomRuntime.addEnvironment(TomEnvironment('ci', isTest: true));
+      TomRuntime.setCurrentEnvironment('ci', '');
+      TomServer(_NoopConfig()).checkDevelopmentTlsMaterial();
+      expect(warning(), contains('published'));
+    });
+
+    test('TOM_DEV_MODE=TRUE does not relax it under a production runtime; '
+        'development mode set in code does', () {
+      selectEnvironment('prod');
+      TomDevMode.environmentReader = () => 'TRUE';
+      expect(
+        () => TomServer(_NoopConfig()).checkDevelopmentTlsMaterial(),
+        refused('certificateChain, privateKey'),
+      );
+      TomDevMode.enabled = true;
+      TomServer(_NoopConfig()).checkDevelopmentTlsMaterial();
+      expect(warning(), contains('published'));
     });
 
     test('the condition is readable on the configuration itself', () {
@@ -929,33 +1021,39 @@ void main() {
       expect(overridden.usesDevelopmentTlsMaterial(), isFalse);
     });
 
-    // `start()` is fire-and-forget and binds a socket, so nothing in this
-    // package calls it (see the header). The warning is a public method for
-    // that reason -- and the source is what says the boot still calls it,
-    // which is the same technique the self-login ordering is pinned with.
-    test('start() calls it, before it builds the context', () {
-      final lines = File(
-        'lib/src/tomserver/server/server.dart',
-      ).readAsLinesSync();
-      // The *call*, not the declaration: `…Material();` ends in a semicolon
-      // where `void …Material() {` does not. Searching for the bare name would
-      // match the method itself, and the guard would pass with nothing calling
-      // it -- which is exactly what the first draft of this test did.
-      final call = lines.indexWhere(
-        (l) => l.contains('warnOnDevelopmentTlsMaterial();'),
-      );
-      final context = lines.indexWhere((l) => l.contains('SecurityContext()'));
-      expect(
-        call,
-        greaterThanOrEqualTo(0),
-        reason: 'start() no longer announces the development TLS pair',
-      );
-      expect(
-        context,
-        greaterThan(call),
-        reason: 'the warning must precede the context it is about',
-      );
-    });
+    // `start()` binds a socket, so nothing in this group calls it. The check is
+    // a public method for that reason -- and the source is what says the boot
+    // still calls it, first, before it migrates anything or builds the context.
+    test(
+      'start() calls it first, before it migrates or builds the context',
+      () {
+        final lines = File(
+          'lib/src/tomserver/server/server.dart',
+        ).readAsLinesSync();
+        // The *call*, not the declaration: `…Material();` ends in a semicolon
+        // where `void …Material() {` does not.
+        final call = lines.indexWhere(
+          (l) => l.trim() == 'checkDevelopmentTlsMaterial();',
+        );
+        final firstConfigure = lines.indexWhere(
+          (l) => l.trim() == 'configureHttpClients();',
+        );
+        final migrate = lines.indexWhere(
+          (l) => l.contains('await migrateOnStart();'),
+        );
+        final context = lines.indexWhere(
+          (l) => l.contains('SecurityContext()'),
+        );
+        expect(
+          call,
+          greaterThanOrEqualTo(0),
+          reason: 'start() no longer checks the development TLS pair',
+        );
+        expect(firstConfigure, greaterThan(call));
+        expect(migrate, greaterThan(call));
+        expect(context, greaterThan(call));
+      },
+    );
   });
 
   // Resource-key enforcement is off by default (see TomResourceKeyProtection),
