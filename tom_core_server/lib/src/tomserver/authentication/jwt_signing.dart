@@ -9,6 +9,7 @@ library;
 
 import 'dart:convert';
 import 'dart:math';
+import 'dart:typed_data';
 
 import 'package:dart_jsonwebtoken/dart_jsonwebtoken.dart' as jwt;
 import 'package:tom_core_kernel/tom_core_kernel.dart';
@@ -263,6 +264,29 @@ String? _claimsRefusal(String token, String issuer, String? audience) {
   return null;
 }
 
+/// Whether [token]'s ES256 signature holds under [key] (a
+/// `dart_jsonwebtoken` EC public key), checked by tom_crypto's [TomEcdsa]:
+/// the signature must be exactly `r || s` of 32 bytes each.
+bool _verifyEs256(String token, jwt.JWTKey key) {
+  final parts = token.split('.');
+  if (parts.length != 3 || key is! jwt.ECPublicKey) return false;
+  final q = key.key.Q;
+  final x = q?.x?.toBigInteger();
+  final y = q?.y?.toBigInteger();
+  if (x == null || y == null) return false;
+  final Uint8List signature;
+  try {
+    signature = base64Url.decode(base64Url.normalize(parts[2]));
+  } on FormatException {
+    return false;
+  }
+  return TomEcdsa.verifyRaw(
+    TomEcPublicKey.fromCoordinates(TomEcCurve.p256, x, y),
+    Uint8List.fromList(ascii.encode('${parts[0]}.${parts[1]}')),
+    signature,
+  );
+}
+
 /// The `iss` claim of [token], unverified, or `null`: it only chooses whose
 /// keys verify the token.
 String? _issuerClaimOf(String token) {
@@ -462,14 +486,20 @@ TomClientJwtToken? verifyBearerToken(String token, {bool decrypt = true}) {
       return null;
     }
     // A native signer installed (tom_core_native_crypto) verifies RS256 and
-    // ES256 signatures; the claims are then checked here exactly as
-    // dart_jsonwebtoken checks them. Without one, or for HS256 and EdDSA,
-    // dart_jsonwebtoken verifies everything in Dart.
-    final native = TomJws.verifySignature(
-      token,
-      key.verificationKey,
-      key.algorithm.algorithm,
-    );
+    // ES256 signatures; without one, ES256 is verified by tom_crypto's
+    // TomEcdsa (the signature exactly r || s, the key's point on P-256). The
+    // claims are then checked here exactly as dart_jsonwebtoken checks them.
+    // For RS256 without a native signer, HS256 and EdDSA, dart_jsonwebtoken
+    // verifies everything in Dart.
+    final native =
+        TomJws.verifySignature(
+          token,
+          key.verificationKey,
+          key.algorithm.algorithm,
+        ) ??
+        (key.algorithm == TomJwtAlgorithm.es256
+            ? _verifyEs256(token, key.verificationKey)
+            : null);
     if (native == null) {
       jwt.JWT.verify(
         token,

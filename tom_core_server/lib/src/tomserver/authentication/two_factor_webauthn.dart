@@ -651,7 +651,17 @@ abstract class _CoseKey {
       final y = key[-3];
       if (x is! Uint8List || y is! Uint8List) return null;
       if (x.length != 32 || y.length != 32) return null;
-      return _Es256Key(_unsigned(x), _unsigned(y));
+      try {
+        return _Es256Key(
+          TomEcPublicKey.fromCoordinates(
+            TomEcCurve.p256,
+            _unsigned(x),
+            _unsigned(y),
+          ),
+        );
+      } on TomDerException {
+        return null; // A point off the curve is no key.
+      }
     }
     if (kty == 3 && alg == TomWebAuthnAlgorithms.rs256) {
       final n = key[-1];
@@ -672,57 +682,14 @@ abstract class _CoseKey {
 }
 
 class _Es256Key extends _CoseKey {
-  final BigInt x;
-  final BigInt y;
+  final TomEcPublicKey key;
 
-  _Es256Key(this.x, this.y);
+  _Es256Key(this.key);
 
+  /// WebAuthn's ES256 signature is a DER `Ecdsa-Sig-Value`, read strictly.
   @override
-  bool verify(Uint8List message, Uint8List signature) {
-    final rs = _derSignature(signature);
-    if (rs == null) return false;
-    final domain = pc.ECDomainParameters('secp256r1');
-    final point = domain.curve.createPoint(x, y);
-    final signer = pc.ECDSASigner(pc.SHA256Digest())
-      ..init(
-        false,
-        pc.PublicKeyParameter<pc.ECPublicKey>(pc.ECPublicKey(point, domain)),
-      );
-    return signer.verifySignature(message, pc.ECSignature(rs.$1, rs.$2));
-  }
-
-  /// `SEQUENCE { INTEGER r, INTEGER s }`, the form WebAuthn signatures take.
-  static (BigInt, BigInt)? _derSignature(Uint8List der) {
-    var offset = 0;
-    int? length() {
-      if (offset >= der.length) return null;
-      var first = der[offset++];
-      if (first < 0x80) return first;
-      final count = first & 0x7f;
-      if (count == 0 || count > 2 || offset + count > der.length) return null;
-      var value = 0;
-      for (var i = 0; i < count; i++) {
-        value = (value << 8) | der[offset++];
-      }
-      return value;
-    }
-
-    BigInt? integer() {
-      if (offset >= der.length || der[offset++] != 0x02) return null;
-      final size = length();
-      if (size == null || offset + size > der.length) return null;
-      final value = _CoseKey._unsigned(der.sublist(offset, offset + size));
-      offset += size;
-      return value;
-    }
-
-    if (der.isEmpty || der[offset++] != 0x30) return null;
-    if (length() == null) return null;
-    final r = integer();
-    final s = integer();
-    if (r == null || s == null) return null;
-    return (r, s);
-  }
+  bool verify(Uint8List message, Uint8List signature) =>
+      TomEcdsa.verifyDer(key, message, signature);
 }
 
 class _Rs256Key extends _CoseKey {

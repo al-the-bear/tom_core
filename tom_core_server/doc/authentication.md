@@ -2270,8 +2270,10 @@ malformed configuration at start:
 
 ### Native password hashing and token signing
 
-Argon2 (pointycastle) and RS256/ES256 (dart_jsonwebtoken) run in pure Dart
-unless a server installs native implementations behind tom_crypto's seams —
+Argon2 (pointycastle), RS256 signing and verification and ES256 signing
+(dart_jsonwebtoken), and ES256 verification (tom_crypto's `TomEcdsa`, the
+signature exactly `r || s`) run in pure Dart unless a server installs native
+implementations behind tom_crypto's seams —
 `TomPasswordHasher.globalSettingArgon2Engine` and `TomJws.globalSettingSigner`.
 Package `tom_core_native_crypto` installs libsodium's Argon2id and BoringSSL's
 RS256/ES256 with one call, `await TomNativeCrypto.install()` at the start of
@@ -5878,11 +5880,11 @@ and `TomSessionCookieException` both refusals. See
 | --- | --- | --- | --- |
 | `dart:async` | dart | `client_credentials.dart`, `server_self_login.dart`, `tenant_key_encryption.dart`, `two_factor.dart`, `two_factor_recovery_codes.dart` | `Future`, `FutureOr`, the `Timer` the server principal's renewal is scheduled on, the `Completer` that serialises a recovery code's spend per account, and the `Timer` a tenant key-encryption key's background renewal runs on |
 | `dart:collection` | dart | `workload_identity_sign_in.dart` | `LinkedHashMap`, the workload-identity cache in insertion order, the oldest evicted first |
-| `dart:convert` | dart | 45 of 68 files | `base64`, `base64Url`, `json`, `jsonDecode`, `jsonEncode`, `utf8` |
+| `dart:convert` | dart | 46 of 68 files | `base64`, `base64Url`, `json`, `jsonDecode`, `jsonEncode`, `utf8` |
 | `dart:ffi` | dart | `server_identity.dart` | `DynamicLibrary`, `Pointer`: libc's `chmod`, making the identity key file its owner's alone on an image without a chmod program |
 | `dart:io` | dart | `jwt_keys.dart`, `saml_flow.dart`, `saml_provider.dart`, `server_identity.dart`, `tenant_key_encryption.dart` | `File`, reading the configured key and certificate files; `ZLibCodec`, deflating a SAML `AuthnRequest` for the redirect binding; `SocketException` and `HandshakeException`, a tenant key service that does not answer |
 | `dart:math` | dart | 12 of 68 files | `Random`, `exp`, and `pow` / `min` for the send pace's doubling interval; `Random.secure` for the unusable signing key a verify-only server holds, for an API key's id and secret, for a device-key challenge, for a session's CSRF token, and for a server-side session's id, cookie secret and refresh tokens |
-| `dart:typed_data` | dart | 14 of 68 files | `Uint8List`, `ByteData`, `BytesBuilder` |
+| `dart:typed_data` | dart | 15 of 68 files | `Uint8List`, `ByteData`, `BytesBuilder` |
 | `crypto` | package | 17 of 68 files | `sha256` and `sha512`, for the JWK thumbprint a key id is, the hashes of a server-side session's cookie secret and refresh token, the cache key of a workload's proof, the body digest a key-signed request signs, the API-key secret digest, the recovery-code digest, the SCIM bearer-secret digests, the PKCE code challenge, the SAML handoff-code digest and XML Signature digests, the interim-token fingerprint an attempt store keys on, the delivered-code digest, and the WebAuthn RP id hash, client-data hash and user handle |
 | `dart_jsonwebtoken` | package | `jwe.dart`, `jwt_keys.dart`, `jwt_signing.dart`, `saml_provider.dart`, `saml_tenant_keys.dart`, `tenant_keys.dart` | `jwt.JWT.verify`, `jwt.JWTAlgorithm`, `jwt.RSAPrivateKey` / `jwt.RSAPublicKey`, `jwt.ECPrivateKey` / `jwt.ECPublicKey`, `jwt.EdDSAPrivateKey` / `jwt.EdDSAPublicKey`, `jwt.SecretKey`, and `toJWK` for the published set; the PEM readers a tenant key is imported with; reading an application's RSA JWK |
 | `ffi` | package | `server_identity.dart` | `Utf8`, `toNativeUtf8`, `malloc`: the path handed to `chmod` |

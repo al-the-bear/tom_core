@@ -418,6 +418,38 @@ void main() {
       );
     });
 
+    test('a signature in a BER form DER does not allow is refused', () async {
+      final authenticator = TomWebAuthnSoftwareAuthenticator(origin: _origin);
+      await enrol(authenticator);
+      expect(
+        await signIn(
+          authenticator,
+          tamper: (r) {
+            // The same r and s, r written with a superfluous leading zero:
+            // a lenient reader takes it, DER does not.
+            final (sigR, sigS) = TomEcdsa.parseDerSignature(
+              TomBase64Url.decode(r.signature)!,
+            )!;
+            List<int> integer(BigInt v, {bool pad = false}) {
+              final minimal = TomEcdsa.encodeDerSignature(v, BigInt.one);
+              final bytes = minimal.sublist(4, 4 + minimal[3]);
+              final body = [if (pad) 0, ...bytes];
+              return [0x02, body.length, ...body];
+            }
+
+            final body = [...integer(sigR, pad: true), ...integer(sigS)];
+            return TomWebAuthnAuthenticationResponse(
+              id: r.id,
+              clientDataJson: r.clientDataJson,
+              authenticatorData: r.authenticatorData,
+              signature: TomBase64Url.encode([0x30, body.length, ...body]),
+            );
+          },
+        ),
+        isFalse,
+      );
+    });
+
     test('a replayed answer to an earlier challenge is refused', () async {
       final authenticator = TomWebAuthnSoftwareAuthenticator(origin: _origin);
       await enrol(authenticator);

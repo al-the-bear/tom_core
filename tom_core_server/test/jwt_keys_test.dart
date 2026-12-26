@@ -163,6 +163,29 @@ void main() {
       expect(verifyBearerToken(token), isNotNull);
     });
 
+    test('ES256 is verified by TomEcdsa: a changed payload, a signature of '
+        'another length and a DER signature are refused', () {
+      installJwtSigning(
+        _JwtConfig()
+          ..jwtAlgorithm = 'ES256'
+          ..jwtSigningKeyFile = _file('ec_private.pem'),
+      );
+      final parts = _mint().split('.');
+      final forged =
+          '${parts[0]}.${base64Url.encode(utf8.encode('{"username":"mallory"}')).replaceAll('=', '')}.${parts[2]}';
+      expect(verifyBearerToken(forged), isNull);
+      final raw = base64Url.decode(base64Url.normalize(parts[2]));
+      String withSignature(List<int> signature) =>
+          '${parts[0]}.${parts[1]}.${base64Url.encode(signature).replaceAll('=', '')}';
+      expect(verifyBearerToken(withSignature([0, ...raw])), isNull);
+      final der = TomEcdsa.encodeDerSignature(
+        BigInt.parse(_hex(raw.sublist(0, 32)), radix: 16),
+        BigInt.parse(_hex(raw.sublist(32)), radix: 16),
+      );
+      expect(verifyBearerToken(withSignature(der)), isNull);
+      expect(verifyBearerToken(withSignature(raw)), isNotNull);
+    });
+
     test('EdDSA signs and verifies; a changed token is refused', () {
       installJwtSigning(
         _JwtConfig()
@@ -472,3 +495,6 @@ void main() {
     );
   });
 }
+
+String _hex(List<int> bytes) =>
+    bytes.map((b) => b.toRadixString(16).padLeft(2, '0')).join();

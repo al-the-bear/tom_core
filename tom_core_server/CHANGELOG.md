@@ -1,3 +1,16 @@
+## 1.47.1
+
+### Changed
+
+- **Signatures and certificates are checked by tom_crypto 1.17.0.** A
+  WebAuthn ES256 credential's point must lie on P-256 (a key off the curve is
+  refused at registration) and its signature must be strict DER
+  (`TomEcdsa.verifyDer`; a BER form such as a padded integer is a wrong
+  answer); a SAML signing certificate's RSA key is read by
+  `TomX509Certificate`; an ES256 bearer token is verified by
+  `TomEcdsa.verifyRaw` when no native signer is installed, its signature
+  exactly `r || s`. The server's own DER and ECDSA readers are gone.
+
 ## 1.47.0
 
 ### Changed

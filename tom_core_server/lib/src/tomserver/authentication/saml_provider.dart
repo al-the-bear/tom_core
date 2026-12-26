@@ -41,6 +41,7 @@
 ///   exactly as it does for an OpenID Connect provider.
 library;
 
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:dart_jsonwebtoken/dart_jsonwebtoken.dart' as jwt;
@@ -331,7 +332,10 @@ abstract final class TomSamlCertificates {
   /// the bare base64 DER metadata documents carry.
   static pc.RSAPublicKey publicKeyOf(String providerId, String certificate) {
     try {
-      return jwt.RSAPublicKey.cert(_pem(certificate)).key;
+      final read = TomX509Certificate.fromDer(
+        base64.decode(base64Of(certificate)),
+      );
+      return read.publicKey.rsaPublicKey!;
     } catch (error) {
       throw TomSamlException(
         'saml.config.unreadable_certificate',
@@ -362,16 +366,6 @@ abstract final class TomSamlCertificates {
   static String base64Of(String certificate) => certificate
       .replaceAll(RegExp(r'-----[A-Z ]+-----'), '')
       .replaceAll(RegExp(r'\s+'), '');
-
-  static String _pem(String certificate) {
-    final body = base64Of(certificate);
-    final lines = [
-      for (var i = 0; i < body.length; i += 64)
-        body.substring(i, i + 64 > body.length ? body.length : i + 64),
-    ];
-    return '-----BEGIN CERTIFICATE-----\n${lines.join('\n')}\n'
-        '-----END CERTIFICATE-----\n';
-  }
 }
 
 /// What an identity provider's metadata document says about it.
