@@ -1,3 +1,20 @@
+## 1.46.3
+
+### Added
+
+- **A server with development fallbacks says so, and is not ready.** Whenever
+  the process may take development fallbacks (`isDevelopmentOrTestRuntime`: a
+  development or test environment, or `TomDevMode.enabled = true` in code),
+  `TomServer.start` logs one warning naming why
+  (`TomServer.logDevelopmentFallbacks`, `developmentFallbackReason`), and the
+  framework's `GET /ready` answers `503` with the check `deployment: not ready
+  for traffic (see the boot log)` — no reason on the wire — so an orchestrator
+  sends such a server no traffic. The new setting
+  `readyWithDevelopmentFallbacks` (`READY_WITH_DEVELOPMENT_FALLBACKS`, off by
+  default; `TomFrameworkReadinessAnalyzer(readyWithDevelopmentFallbacks:)`)
+  lets a local cluster or a demo be ready anyway. A production server shows
+  neither, `TOM_DEV_MODE` set or not.
+
 ## 1.46.2
 
 ### Changed

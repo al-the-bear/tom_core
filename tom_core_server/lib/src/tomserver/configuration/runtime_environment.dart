@@ -73,3 +73,24 @@ String? selectedRuntimeEnvironmentName(
 /// a development server has not said so, and the safe reading of silence is
 /// the strict one.
 bool isDevelopmentOrTestRuntime() => TomDevMode.permitsDevelopmentFallbacks;
+
+/// Why this process may take development fallbacks, in words for the boot log,
+/// or `null` when [isDevelopmentOrTestRuntime] is false.
+///
+/// The reasons follow [TomDevMode.permitsDevelopmentFallbacks]: development
+/// mode set in code (`TomDevMode.enabled = true`), a runtime environment
+/// flagged as a development or test one (named, since the name is the
+/// deployment's choice and the flag decides), or `TOM_DEV_MODE=TRUE` in a
+/// process that set no runtime environment.
+String? developmentFallbackReason() {
+  if (!isDevelopmentOrTestRuntime()) return null;
+  if (TomDevMode.enabled == true) {
+    return 'TomDevMode.enabled = true is set in code';
+  }
+  final environment = TomRuntime.currentEnvironmentOrNull;
+  if (environment != null) {
+    final kind = environment.isDevelopment ? 'development' : 'test';
+    return "the runtime environment '${environment.env}' is a $kind one";
+  }
+  return '${TomDevMode.variable}=TRUE and no runtime environment is set';
+}

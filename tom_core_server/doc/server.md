@@ -94,7 +94,10 @@ credential (below), TLS material (`certificateChain` / `privateKey`, unless
 `noSsl`; before anything else `start()` refuses to serve TLS with the
 development pair committed to this package outside a development or test
 runtime, `server.tls.development_pair`, and warns inside one — see
-[configuration.md](configuration.md#the-development-tls-pair-is-refused-outside-development)), the listen address (`host`, or any-IPv4 when empty or
+[configuration.md](configuration.md#the-development-tls-pair-is-refused-outside-development);
+then it logs whether development fallbacks are permitted, and why —
+`logDevelopmentFallbacks`, see
+[configuration.md](configuration.md#a-server-with-development-fallbacks-says-so-and-is-not-ready)), the listen address (`host`, or any-IPv4 when empty or
 `listenToAnyIp`), the `port`, `isolateCount` (sockets are `shared` when more
 than one), `autoCompress`, the `serverHeader` / `poweredByHeader`,
 `openApiDocument`, the generated OpenAPI document `GET /openapi.json` serves

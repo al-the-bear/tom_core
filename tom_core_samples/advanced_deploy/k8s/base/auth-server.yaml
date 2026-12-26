@@ -43,6 +43,11 @@ spec:
           envFrom:
             - configMapRef: {name: advanced-config}
           env:
+            # Never development mode in a pod. Under env: prod tom_core ignores
+            # TOM_DEV_MODE anyway; set here, in the container's own env, it
+            # also overrides a TOM_DEV_MODE that a ConfigMap or an image
+            # carried in.
+            - {name: TOM_DEV_MODE, value: "FALSE"}
             - {name: PORT, value: "8081"}
             - name: AUTH_DB_PASSWORD
               valueFrom: {secretKeyRef: {name: advanced-db-credentials, key: auth-password}}

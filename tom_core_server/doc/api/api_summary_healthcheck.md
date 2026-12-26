@@ -80,7 +80,7 @@ still asks the liveness analyzer.
 
 ## Class Hierarchy
 
-```
+```text
 TomHealthStatus          (a verdict and a message)
 TomHealthVerdict  (enum) (healthy 200 / unhealthy 503)
 
@@ -125,7 +125,7 @@ three in the morning.
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `verdict` | `TomHealthVerdict` | The verdict, which decides the HTTP status (final). |
 | `message` | `String` | A free-form description, served as the response body verbatim (final). |
 | `isHealthy` | `bool` | *(getter)* Whether `verdict` is `TomHealthVerdict.healthy`. |
@@ -134,7 +134,7 @@ three in the morning.
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `toString` | `String toString()` | *(override)* Renders `TomHealthStatus(<verdict>: <message>)`. |
 
 ### TomHealthAnalyzer
@@ -148,7 +148,7 @@ service availability, or resource usage.
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `analyzeHealth` | `Future<TomHealthStatus> analyzeHealth(TomHealthCheck check)` | Analyzes server health, returning the verdict a probe acts on and the message a person reads. `check` names the probe and its deadline, and is cancelled once the deadline passes: an analyzer stops cooperatively — between its steps with `check.throwIfCancelled()`, or by racing a long wait against `check.cancelled`. One that does not look keeps running to its end, because Dart cannot abort a future in flight. An analyzer that touches anything remote should still impose its own, shorter timeout: the framework's deadline can only say *that* the check did not answer, the analyzer's own can say **which** dependency was slow. |
 
 ### TomHealthCheck
@@ -173,7 +173,7 @@ framework's into its own passes its own check through instead.
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `probe` | `String` | `liveness` or `readiness` (final). |
 | `deadline` | `Duration` | How long the probe waits (final). |
 | `isCancelled` | `bool` | *(getter)* Whether the probe has given up on this analysis. |
@@ -182,7 +182,7 @@ framework's into its own passes its own check through instead.
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `throwIfCancelled` | `void throwIfCancelled()` | Throws `TomHealthCheckCancelled` once the probe has given up; does nothing before. Called between an analyzer's steps. |
 | `cancel` | `void cancel()` | Marks the analysis cancelled; a second call does nothing. `verdictOf` calls it when the deadline passes. |
 
@@ -203,7 +203,7 @@ TomHealthCheckCancelled(String probe, Duration deadline)
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `probe` | `String` | `liveness` or `readiness` (final). |
 | `deadline` | `Duration` | The deadline that passed (final). |
 
@@ -222,7 +222,7 @@ TomDefaultHealthAnalyzer()
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `analyzeHealth` | `Future<TomHealthStatus> analyzeHealth(TomHealthCheck check)` | *(override)* Always returns `TomHealthStatus.healthy()`. |
 
 ### TomHealthService
@@ -239,7 +239,7 @@ constant of the endpoint — and the status code is the verdict. Annotated
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `health` | `Future<Response> health()` | Never completes with an error: whatever the analyzer does becomes a verdict. The `GET /health` endpoint — **liveness**: a plain-text status string with the status code carrying the verdict. Marked `@TomPublicAccess` and `logRequests: false`. Returns a shelf `Response` rather than a `String` because the status is part of the answer and a `String` has nowhere to put it — the pipeline's documented escape hatch, used here rather than inventing a directive in `endpoint_results.dart` because one caller is not a pattern. |
 | `ready` | `Future<Response> ready()` | The `GET /ready` endpoint — **readiness**: the same shape, answered by `TomHealthServer.readinessAnalyzer`. `/ready` rather than `/health/ready`, because a sub-path reads as a refinement of the liveness answer while these are two questions; it is also the path the platforms' own examples use. |
 
@@ -273,7 +273,7 @@ Throws `ArgumentError` on a zero or negative `timeout`, as
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `defaultHealthTimeout` | `static const Duration` | The deadline a process starts with: five seconds. Long enough that a real dependency check answers well inside it, short enough to beat the OS connect timeout it exists for. It only fires if the probe's own timeout is longer — Kubernetes defaults `timeoutSeconds` to 1. |
 | `livenessAnalyzer` | `static TomHealthAnalyzer get` | The analyzer every `GET /health` request is answered by (defaults to `TomDefaultHealthAnalyzer`). Read-only: install with `installLivenessAnalyzer`. Named for the question rather than for the module, now that there are two: a `healthAnalyzer` beside a `readinessAnalyzer` would read as though it covered both. |
 | `healthTimeout` | `static Duration get` | How long a probe waits for its analyzer before answering unhealthy. Read-only: install with `installHealthTimeout`. |
@@ -286,7 +286,7 @@ Throws `ArgumentError` on a zero or negative `timeout`, as
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `installLivenessAnalyzer` | `static void installLivenessAnalyzer(TomHealthAnalyzer analyzer)` | Installs the process-wide liveness analyzer, logging the replacement at info with both runtime types. A function rather than a setter because the analyzer is a global anything in the process can replace at any moment, including mid-serving, and an assignment leaves no trace for a deployment to read. Not sealed after startup: the analyzer must be replaceable before the bean context exists, and the framework cannot know when a deployment has finished installing. |
 | `installReadinessAnalyzer` | `static void installReadinessAnalyzer(TomHealthAnalyzer analyzer)` | The same for the readiness analyzer. |
 | `installHealthTimeout` | `static void installHealthTimeout(Duration timeout)` | Installs the process-wide deadline both probes answer under, logging the replacement. Throws `ArgumentError` on a zero or negative duration, which would make every probe answer `TIMEOUT` before its analyzer ran — wrong in the direction that looks safe, since `503` on liveness is a restart. |
@@ -313,7 +313,7 @@ const TomReadinessCheck(String subject, {required bool passed, String? detail})
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `subject` | `String` | What was checked: `datasource <name>`, `migrations`, `outbox <jobName>` (final). |
 | `passed` | `bool` | Whether it allows traffic (final). |
 | `detail` | `String?` | What was seen — `ok`, or the reason it does not pass (final). |
@@ -321,7 +321,7 @@ const TomReadinessCheck(String subject, {required bool passed, String? detail})
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `toString` | `String toString()` | *(override)* `<subject>: <detail>` — one line of the readiness body; `ok` or `failed` when there is no detail. |
 
 ### TomFrameworkReadinessAnalyzer
@@ -332,10 +332,11 @@ application installed a readiness analyzer of its own; an application with
 further dependencies installs its own analyzer and asks this one first.
 
 | Check | Ready when |
-| ----- | ---------- |
+| --- | --- |
 | every registered data source | it reports operational, and an SQL data source answers `SELECT 1` within `dataSourceTimeout`; a `delegateTo` alias is checked once, under its target |
 | migrations, per target (`migrations <target>`) | the system schema's run of the last `migrateAll` call is not running and has not failed; a shared schema's or a tenant's is listed with its state and passes — the tenant is refused on its own; no call made passes as one `migrations` check, since a deployment whose schema a DBA or a job applies never calls it |
 | every started `TomMessageOutbox` | its scheduler is running, and — when `maxOutboxWait` is set — no due message has waited longer |
+| the deployment (`deployment`, listed only when it fails) | development fallbacks are not permitted (`isDevelopmentOrTestRuntime`), unless `readyWithDevelopmentFallbacks`; the detail names no reason |
 
 - **Extends:** `TomHealthAnalyzer`
 
@@ -345,6 +346,7 @@ further dependencies installs its own analyzer and asks this one first.
 TomFrameworkReadinessAnalyzer({
   Duration dataSourceTimeout = const Duration(seconds: 2),
   Duration? maxOutboxWait,
+  bool readyWithDevelopmentFallbacks = false,
   DateTime Function()? clock,
 })
 ```
@@ -355,14 +357,15 @@ TomFrameworkReadinessAnalyzer({
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `dataSourceTimeout` | `Duration` | How long an SQL data source may take to answer `SELECT 1`; also the deadline for reading an outbox's queue (final). |
 | `maxOutboxWait` | `Duration?` | How long the oldest due message may wait before the server is not ready; `null`, the default, does not look at the backlog (final). Off by default because every node of a cluster delivers from the same queue: a backlog caused by a slow relay would take every node out of the load balancer at once, refusing the requests that are not waiting on a message at all. Set it where the outbox is the service's purpose. |
+| `readyWithDevelopmentFallbacks` | `bool` | Whether a server that may take development fallbacks is ready all the same; `false`, the default, answers it not ready with the check `deployment: not ready for traffic (see the boot log)` (final). `TomServer.start` passes the server setting of that name. |
 
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `analyzeHealth` | `Future<TomHealthStatus> analyzeHealth(TomHealthCheck check)` | *(override)* Runs `checks(check)`; healthy when every check passed. The message is `ready` or `not ready`, then one line per check. |
 | `checks` | `Future<List<TomReadinessCheck>> checks([TomHealthCheck? check])` | Every check, in the order the body lists them: the data sources, then migrations, then the started outboxes. Given a `check`, stops between the stages once it is cancelled: after the data sources it throws `TomHealthCheckCancelled` instead of asking the outboxes. |
 
@@ -377,14 +380,14 @@ probe can act on, or invent a status code no orchestrator reads. Gradation
 belongs in `TomHealthStatus.message`.
 
 | Value | `statusCode` | Meaning |
-| ----- | ------------ | ------- |
+| --- | --- | --- |
 | `healthy` | `200` | Everything the analyzer checked answered. |
 | `unhealthy` | `503` | Something did not. `503` is what takes a pod out of a load balancer and what a default probe already understands. |
 
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `statusCode` | `int` | The HTTP status a response carrying this verdict is answered with (final). |
 
 ## Global Functions and Constants

@@ -29,6 +29,7 @@ import 'dart:async';
 
 import 'package:tom_core_kernel/tom_core_kernel.dart';
 
+import '../configuration/runtime_environment.dart';
 import '../datasources/datasource_initialization.dart';
 import '../datasources/sql_datasource.dart';
 import '../db_migration/db_migration.dart';
@@ -66,6 +67,18 @@ class TomReadinessCheck {
 /// | every registered data source | it reports operational, and an SQL data source answers `SELECT 1` within [dataSourceTimeout] |
 /// | migrations, per target | the system schema of the last [TomDbMigrations.migrateAll] call in this process is not running and has not failed; each shared schema and tenant is listed with its state and does not hold the server back |
 /// | every started [TomMessageOutbox] | its scheduler is running, and — when [maxOutboxWait] is set — no message has waited longer |
+/// | the deployment | development fallbacks are not permitted ([isDevelopmentOrTestRuntime]), unless [readyWithDevelopmentFallbacks]; listed only when it fails |
+///
+/// **A server that may take development fallbacks is not ready.** Under a
+/// development or test runtime environment, or with `TomDevMode.enabled = true`
+/// set in code, a Tom server may sign tokens with tom_crypto's published sample
+/// keys and serve the published development TLS pair. Such a server must not
+/// receive traffic in a real deployment, so readiness fails, and the orchestrator
+/// routes nothing to it. The body says only `deployment: not ready for traffic
+/// (see the boot log)`: the reason is in the boot log
+/// ([developmentFallbackReason]), never on the wire. A local cluster or a demo
+/// that deliberately runs a development environment behind a probe sets
+/// [readyWithDevelopmentFallbacks] (the server setting of that name).
 ///
 /// The body lists every check, one per line, after `ready` or `not ready`, so
 /// the reason is on the wire next to the status code.
@@ -84,6 +97,7 @@ class TomFrameworkReadinessAnalyzer extends TomHealthAnalyzer {
   TomFrameworkReadinessAnalyzer({
     this.dataSourceTimeout = const Duration(seconds: 2),
     this.maxOutboxWait,
+    this.readyWithDevelopmentFallbacks = false,
     DateTime Function()? clock,
   }) : _clock = clock ?? tomSystemNow;
 
@@ -93,6 +107,11 @@ class TomFrameworkReadinessAnalyzer extends TomHealthAnalyzer {
   /// How long the oldest queued message may wait before the server is not
   /// ready; `null` — the default — does not look at the backlog.
   final Duration? maxOutboxWait;
+
+  /// Whether a server that may take development fallbacks is ready all the
+  /// same; `false` — the default — answers it not ready. See the class
+  /// documentation.
+  final bool readyWithDevelopmentFallbacks;
 
   final DateTime Function() _clock;
 
@@ -118,8 +137,26 @@ class TomFrameworkReadinessAnalyzer extends TomHealthAnalyzer {
     final outboxes = await Future.wait(
       TomMessageOutbox.started.map(_checkOutbox),
     );
-    return [...dataSources, ...migrations, ..._checkSchemas(), ...outboxes];
+    return [
+      ..._checkDeployment(),
+      ...dataSources,
+      ...migrations,
+      ..._checkSchemas(),
+      ...outboxes,
+    ];
   }
+
+  /// The deployment's check, listed only when it fails: development
+  /// fallbacks are permitted and [readyWithDevelopmentFallbacks] is off. Its
+  /// detail names no reason; the boot log does.
+  List<TomReadinessCheck> _checkDeployment() => [
+    if (!readyWithDevelopmentFallbacks && isDevelopmentOrTestRuntime())
+      const TomReadinessCheck(
+        'deployment',
+        passed: false,
+        detail: 'not ready for traffic (see the boot log)',
+      ),
+  ];
 
   /// The registered data sources, each once: a `delegateTo` alias shares its
   /// target's entry.

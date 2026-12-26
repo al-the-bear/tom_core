@@ -968,6 +968,19 @@ utj3flRQDLaDAl91lySpAjUp9aM8
   /// Environment name: `FRAMEWORK_READINESS`.
   bool frameworkReadiness = true;
 
+  /// Whether the framework's readiness ([frameworkReadiness]) answers ready
+  /// although this server may take development fallbacks.
+  ///
+  /// Off by default: a server under a development or test runtime
+  /// environment, or with `TomDevMode.enabled = true` set in code, may sign
+  /// tokens with tom_crypto's published sample keys and serve the published
+  /// development TLS pair, so `GET /ready` answers `503` and an orchestrator
+  /// sends it no traffic. Turn it on only for a local cluster or a demo that
+  /// deliberately runs a development environment behind a readiness probe.
+  ///
+  /// Environment name: `READY_WITH_DEVELOPMENT_FALLBACKS`.
+  bool readyWithDevelopmentFallbacks = false;
+
   /// How long a graceful shutdown waits for the requests already accepted and
   /// the scheduled work already running — the outbox included — before it
   /// closes what is left, in seconds.

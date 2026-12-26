@@ -928,6 +928,7 @@ class TomServer {
     // serve the published development TLS key outside development does not
     // start at all.
     checkDevelopmentTlsMaterial();
+    logDevelopmentFallbacks();
     // Then, so every outgoing call the start makes — the deployment's own
     // login included — runs under the configured policies.
     configureHttpClients();
@@ -1004,7 +1005,12 @@ class TomServer {
     _configureLogging();
     if (configuration.frameworkReadiness &&
         TomHealthServer.readinessAnalyzer is TomDefaultHealthAnalyzer) {
-      TomHealthServer.installReadinessAnalyzer(TomFrameworkReadinessAnalyzer());
+      TomHealthServer.installReadinessAnalyzer(
+        TomFrameworkReadinessAnalyzer(
+          readyWithDevelopmentFallbacks:
+              configuration.readyWithDevelopmentFallbacks,
+        ),
+      );
     }
 
     // let the router be set up...
@@ -1582,6 +1588,36 @@ class TomServer {
       'read; allowed only because this is a development or test runtime, and '
       'refused anywhere else. Set certificateChain and privateKey for any '
       'deployment that is not a local development machine.',
+    );
+  }
+
+  /// Logs one warning at every boot whose process may take development
+  /// fallbacks ([isDevelopmentOrTestRuntime]), naming why
+  /// ([developmentFallbackReason]); silent otherwise.
+  ///
+  /// The fallbacks — signing with tom_crypto's published sample keys, serving
+  /// the published development TLS pair — are each announced when taken; this
+  /// line says at the start that they are permitted at all, and what follows
+  /// for readiness: the framework's `GET /ready` answers `503` unless
+  /// [TomBaseServerConfiguration.readyWithDevelopmentFallbacks] is set. The
+  /// reason goes to the log only, never on the wire.
+  ///
+  /// Called by [start] right after [checkDevelopmentTlsMaterial]. Public and
+  /// separate from it for the reason [checkDevelopmentTlsMaterial] is.
+  void logDevelopmentFallbacks() {
+    final reason = developmentFallbackReason();
+    if (reason == null) return;
+    final readiness = !configuration.frameworkReadiness
+        ? 'the framework readiness is off'
+        : configuration.readyWithDevelopmentFallbacks
+        ? 'GET /ready answers ready all the same '
+              '(readyWithDevelopmentFallbacks)'
+        : 'GET /ready answers 503, so an orchestrator sends this server no '
+              'traffic (set readyWithDevelopmentFallbacks for a local cluster)';
+    tomLog.warn(
+      'Development fallbacks are permitted: $reason. This server may sign '
+      'tokens with published sample keys and serve the published development '
+      'TLS pair; $readiness. Never run a real deployment this way.',
     );
   }
 

@@ -39,6 +39,7 @@ still asks its liveness analyzer; see
 - [The Framework Readiness Checks](#the-framework-readiness-checks)
   - [What is checked](#what-is-checked)
   - [The body](#the-body)
+  - [Development fallbacks](#development-fallbacks)
   - [Composing it into an application analyzer](#composing-it-into-an-application-analyzer)
   - [Why the outbox backlog is not checked by default](#why-the-outbox-backlog-is-not-checked-by-default)
 - [Customizing the Health Check](#customizing-the-health-check)
@@ -57,7 +58,7 @@ still asks its liveness analyzer; see
 ## Overview
 
 | Type | Kind | Purpose |
-| ---- | ---- | ------- |
+| --- | --- | --- |
 | `TomHealthService` | abstract class | Declares the `GET /health` (liveness) and `GET /ready` (readiness) endpoints |
 | `TomHealthServer` | class | The default implementation; delegates each route to its own analyzer, process-wide or the instance's own |
 | `TomHealthAnalyzer` | abstract class | The pluggable health-check contract (`analyzeHealth(TomHealthCheck check)`) |
@@ -81,7 +82,7 @@ Like every endpoint they are mounted by the endpoints pipeline (see
 **The status code is the verdict, and the body is the reason:**
 
 | Verdict | Status | Body |
-| ------- | ------ | ---- |
+| --- | --- | --- |
 | `TomHealthVerdict.healthy` | `200` | the analyzer's message, `OK` by default |
 | `TomHealthVerdict.unhealthy` | `503` | the analyzer's message, which says what failed |
 
@@ -204,7 +205,7 @@ draining process answers `200`: it is alive, and a restart would cut off the
 requests it is finishing.
 
 | | Before the shutdown | Once it has begun |
-| - | ------------------- | ----------------- |
+| --- | --- | --- |
 | `GET /ready` | the readiness analyzer's verdict | `503 shutting down` |
 | `GET /health` | the liveness analyzer's verdict | unchanged |
 
@@ -238,11 +239,12 @@ restart the process.
 ### What is checked
 
 | Check | Subject in the body | Ready when |
-| ----- | ------------------- | ---------- |
+| --- | --- | --- |
 | every registered data source | `datasource <name>` | it reports operational, and an SQL data source answers `SELECT 1` within `dataSourceTimeout` (two seconds by default). A `delegateTo` alias is checked once, under its target. |
 | migrations | `migrations <target>` per target of the last `TomDbMigrations.migrateAll` call (`TomDbMigrations.runs`) | The system schema's run is not `running` and not `failed`. A shared schema's or a tenant's run is listed with its state and passes whatever it is: a tenant still migrating is refused on its own (`tenancy.tenant.unavailable`), one whose migration failed too (`tenancy.tenant.migration_failed`, and listed as `tenant <id>` while it stays so), while the others are served. A process that never called `migrateAll` has one `migrations` check that passes — `not run in this process` — because a deployment whose schema is applied by a DBA or a job never calls it, and a check waiting for it would never pass. |
 | every schema not current | `schema system`, `schema tenant:<id>` | the system schema's last guard (`TomDbMigrations.systemSchemaCheck`) serves this code — current, or ahead by expand migrations only; a tenant's skew (`TomTenancy.schemaChecks`) is listed and passes, because that tenant is refused on its own (`tenancy.tenant.schema_behind` / `schema_ahead`) while the others are served. |
 | every started outbox | `outbox <jobName>` | its scheduler is running — an outbox in `TomMessageOutbox.started` whose scheduler was stopped is `not delivering` — and, only when `maxOutboxWait` is set, no due message has waited longer than it. |
+| the deployment, listed only when it fails | `deployment` | development fallbacks are not permitted (`isDevelopmentOrTestRuntime` is false), or `readyWithDevelopmentFallbacks` is set — see [Development fallbacks](#development-fallbacks). |
 
 The registries it reads are static state, and static state belongs to an
 isolate: with `isolateCount` above one, the isolate that accepts a probe's
@@ -268,6 +270,32 @@ outbox messaging.outbox: ok
 
 A readiness probe reads the status (`200` or `503`) and nothing else; an
 operator who runs `curl /ready` reads which dependency it was.
+
+### Development fallbacks
+
+A server under a development or test runtime environment, or with
+`TomDevMode.enabled = true` set in code, may sign tokens with tom_crypto's
+published sample keys and serve the published development TLS pair. It must not
+receive traffic in a real deployment, so the framework readiness fails for it:
+
+```text
+not ready
+deployment: not ready for traffic (see the boot log)
+datasource app: ok
+migrations: not run in this process
+```
+
+The line names no reason, on purpose: why the fallbacks are permitted is in the
+boot log (`TomServer.logDevelopmentFallbacks`), not on the wire. The check is
+listed only when it fails, so a production server's body is unchanged. It
+follows the same rule as the fallbacks themselves: the environment's flags,
+whatever its name; `TOM_DEV_MODE` is ignored under a production environment.
+
+A local cluster or a demo that deliberately runs a development environment
+behind a probe sets the server setting `readyWithDevelopmentFallbacks`, which
+`start()` hands to the analyzer (`TomFrameworkReadinessAnalyzer(readyWithDevelopmentFallbacks: true)`
+for an application that constructs its own). See
+[configuration.md](configuration.md#a-server-with-development-fallbacks-says-so-and-is-not-ready).
 
 ### Composing it into an application analyzer
 
@@ -372,7 +400,7 @@ code no orchestrator reads. Gradation belongs in the message, which is where
 through a function:
 
 | Call | Effect |
-| ---- | ------ |
+| --- | --- |
 | `TomHealthServer.installLivenessAnalyzer(a)` | `a` answers every `GET /health` |
 | `TomHealthServer.installReadinessAnalyzer(a)` | `a` answers every `GET /ready` |
 | `TomHealthServer.installHealthTimeout(d)` | `d` is the deadline both probes answer under |
@@ -442,7 +470,7 @@ probe arrives rather than copied when the instance is built — so a later
 readiness analyzer:
 
 | Constructor argument | Getter | When left out |
-| -------------------- | ------ | ------------- |
+| --- | --- | --- |
 | `liveness` | `liveness` | `TomHealthServer.livenessAnalyzer` |
 | `readiness` | `readiness` | `TomHealthServer.readinessAnalyzer` |
 | `timeout` | `timeout` | `TomHealthServer.healthTimeout` |
@@ -460,7 +488,7 @@ instance's own `timeout`, and **turns
 every way an analyzer can fail to produce a verdict into a verdict**:
 
 | What the analyzer does | What the probe answers |
-| ---------------------- | ---------------------- |
+| --- | --- |
 | returns a status | that status, as always |
 | does not answer within the deadline | `503` with `TIMEOUT: the <probe> check did not answer within 0:00:05.000000` |
 | throws, or returns a future that fails | `503` with `FAILED: the <probe> check threw <error>` |
@@ -527,7 +555,7 @@ up, and the analyzer stops the work nobody waits for any more — the query it w
 about to send, the next dependency it was about to ask.
 
 | Member | Use |
-| ------ | --- |
+| --- | --- |
 | `isCancelled` | whether the probe has given up |
 | `throwIfCancelled()` | throws `TomHealthCheckCancelled` once it has — called **between steps** |
 | `cancelled` | a future completing when it gives up — **raced against a wait** |
@@ -702,10 +730,11 @@ step of both checks its own result, and `test/examples_test.dart` runs them.
 ## Dependencies
 
 | Dependency | Kind | Imported by | For |
-| ---------- | ---- | ----------- | --- |
+| --- | --- | --- | --- |
 | `dart:async` | dart | every file | `TimeoutException`, the one `Future.timeout` throws, caught to turn a hung analyzer — or a data source that does not answer `SELECT 1` — into a verdict; `Completer`, behind `TomHealthCheck.cancelled` |
 | `shelf` | package | `health_check.dart` | `Response`, because the status code is part of the answer and a `String` has nowhere to put it |
 | `tom_core_kernel` | package | `framework_readiness.dart`, `health_check.dart` | `tomReflector` (reflection), `tomComponent` (the bean locator's component annotation), `TomPublicAccess` (an access control), `TomHeader` (the `Content-Type` name), and `TomHttpMethod` / `TomMimeType` (the HTTP vocabulary the endpoint annotation is written in); `tomNow` / `tomSystemNow`, the clocks its time reads go through |
+| [configuration](configuration.md) | module | `framework_readiness.dart` | `isDevelopmentOrTestRuntime`, whether this process may take development fallbacks — the `deployment` check |
 | [datasources](datasources.md) | module | `framework_readiness.dart` | `TomDataSourceInfo` (the registered data sources and whether each is operational) and `TomSqlDatasource` (the `SELECT 1`) |
 | [db_migration](db_migration.md) | module | `framework_readiness.dart` | `TomDbMigrations.runs`, `TomMigrationRunState`, `TomMigrationTargetKind` |
 | [endpoints](endpoints.md) | module | `health_check.dart` | `tomService` and `TomEndpoint`, the two annotations by which the endpoints pipeline discovers the route |

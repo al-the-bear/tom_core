@@ -20,12 +20,17 @@
 #     real keys, no demo data). Every rollout must become ready, which proves
 #     the servers boot under prod against empty databases, migrate them, and
 #     pass their probes; the auth and app servers must log that they hash
-#     passwords and sign tokens natively (tom_core_native_crypto);
+#     passwords and sign tokens natively (tom_core_native_crypto); no server
+#     may log that development fallbacks are permitted, every server container
+#     must carry TOM_DEV_MODE=FALSE, and both HTTP servers' /ready must answer
+#     200;
 #  5. restarts the app server while polling it about ten times a second, and
 #     fails if a request was refused: the graceful shutdown and the readiness
 #     probe hand traffic over without a gap;
-#  6. deploys k8s/overlays/kind-demo (`env: dev`) and restarts the servers, which
-#     apply the demo seed the suites sign in as;
+#  6. deploys k8s/overlays/kind-demo (`env: dev`, with
+#     READY_WITH_DEVELOPMENT_FALLBACKS) and restarts the servers, which apply
+#     the demo seed the suites sign in as; each server must now log that
+#     development fallbacks are permitted — the signal that production lacked;
 #  7. runs the cross-tier integration run and the ops live suites against the
 #     cluster (`--external-stack`, `--external-databases`);
 #  8. deletes the cluster, unless `--keep` is given.
@@ -172,6 +177,39 @@ for deployment in auth-server app-server; do
   fi
 done
 
+# Production shows no development fallbacks: no boot line, TOM_DEV_MODE pinned
+# to FALSE in every server container, and /ready answering 200.
+log "Checking production shows no development fallbacks"
+FALLBACK_LINE='Development fallbacks are permitted'
+# The ops server binds no HTTP port and never runs TomServer.start, so it
+# writes no boot line; its container is checked for the pin all the same.
+for deployment in auth-server app-server ops-server; do
+  if [ "$deployment" != ops-server ]; then
+    # Captured first: under pipefail a `| grep -q` that matches can read as
+    # a failure, which would hide the very line looked for.
+    server_log="$(kc logs "deployment/$deployment" 2>/dev/null || true)"
+    if [[ "$server_log" == *"$FALLBACK_LINE"* ]]; then
+      echo "$deployment logs that development fallbacks are permitted under env: prod." >&2
+      exit 1
+    fi
+  fi
+  dev_mode="$(kc get "deployment/$deployment" \
+    -o jsonpath='{.spec.template.spec.containers[0].env[?(@.name=="TOM_DEV_MODE")].value}')"
+  echo "  $deployment: no fallback line, TOM_DEV_MODE=${dev_mode:-unset}"
+  if [ "$dev_mode" != "FALSE" ]; then
+    echo "$deployment does not pin TOM_DEV_MODE to FALSE." >&2
+    exit 1
+  fi
+done
+for port in 8080 8081; do
+  status="$(curl -s -o /dev/null -m 5 -w '%{http_code}' "http://localhost:$port/ready" || true)"
+  echo "  /ready on $port: $status"
+  if [ "$status" != "200" ]; then
+    echo "The server on port $port is not ready under env: prod." >&2
+    exit 1
+  fi
+done
+
 # 5. A rolling restart must not refuse a request.
 log "Restarting the app server under load"
 # A poller asks /health about ten times a second for the whole restart and
@@ -211,6 +249,31 @@ log "Deploying the demo data (overlays/kind-demo, env: dev)"
 kubectl --context "$CONTEXT_NAME" apply -k "$SCRIPT_DIR/k8s/overlays/kind-demo"
 kc rollout restart deployment/auth-server deployment/app-server deployment/ops-server
 wait_rollouts
+
+# The same check, the other way round: under env: dev every server says that
+# development fallbacks are permitted, so the line production lacked is the
+# real signal and not a line that is never written.
+log "Checking the demo deployment announces its development fallbacks"
+for deployment in auth-server app-server; do
+  # The restarted rollout reports done while the production pods still drain,
+  # and `logs deployment/...` may pick one of them: read only the pods that are
+  # not being deleted. (The listing is captured first: under pipefail,
+  # `kc ... | grep -q` fails whenever grep stops reading early.)
+  for _ in $(seq 60); do
+    pods="$(kc get pods -l "app.kubernetes.io/name=$deployment" --no-headers)"
+    [[ "$pods" == *Terminating* ]] || break
+    sleep 1
+  done
+  for pod in $(kc get pods -l "app.kubernetes.io/name=$deployment" \
+    -o go-template='{{range .items}}{{if not .metadata.deletionTimestamp}}{{.metadata.name}} {{end}}{{end}}'); do
+    line="$(kc logs "$pod" 2>/dev/null | grep -m1 "$FALLBACK_LINE" || true)"
+    echo "  $pod: ${line:+announced}${line:-no fallback line}"
+    if [ -z "$line" ]; then
+      echo "$pod does not announce its development fallbacks under env: dev." >&2
+      exit 1
+    fi
+  done
+done
 
 # 7. The suites, against the cluster.
 result=0

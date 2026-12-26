@@ -541,6 +541,7 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | `TomConfigurationException` | class | A property failed the cast to `T` (extends `TomServerException`). |
 | `tomAppId` | top-level getter | The current application id, read from the active configuration's `appId`. |
 | `selectedRuntimeEnvironmentName` | top-level function | Which runtime environment the deployment selected, read before the configuration exists: command line, then `.env`, then the OS environment. |
+| `developmentFallbackReason` | top-level function | Why this process may take development fallbacks, for the boot log; `null` when it may not. |
 | `isDevelopmentOrTestRuntime` | top-level function | Whether the current runtime environment is a development or test one, or development mode is on (`TOM_DEV_MODE` is ignored under an environment that is neither development nor test); a boot that declared none and is not in development mode is neither. |
 | `TomFeatureFlagsServer` | class | The `featureFlags` configuration key, installed as the flag provider, and the `GET /feature-flags` endpoint. |
 
@@ -1412,6 +1413,7 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | `defaultWorkloadProofTable` | Authentication |
 | `deliveryReportTable` | Messaging |
 | `deliveryReportTableDdl` | Messaging |
+| `developmentFallbackReason` | Configuration |
 | `DoubleCol` | Object Persistence |
 | `DoubleLiteral` | Object Persistence |
 | `encryptionKeyTable` | Object Persistence |

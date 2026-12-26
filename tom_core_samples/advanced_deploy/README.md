@@ -12,7 +12,7 @@ cluster, where its integration suites run against them.
 | `Dockerfile.dockerignore` | The allow-list of the build context: the packages the servers depend on by path |
 | `k8s/base/` | The production deployment: namespace, configuration, two MariaDB StatefulSets, three server Deployments, their Services |
 | `k8s/overlays/kind/` | The base on a kind cluster: local images and NodePorts, still production |
-| `k8s/overlays/kind-demo/` | The kind deployment with the sample's demo data (`env: dev`) |
+| `k8s/overlays/kind-demo/` | The kind deployment with the sample's demo data (`env: dev`, ready with development fallbacks) |
 | `kind-cluster.yaml` | A one-node kind cluster mapping the NodePorts to host ports 8080/8081 and 3307/3308 |
 | `run_kind_integration.sh` | Creates the cluster, deploys it and runs the integration suites against it |
 | `otel/collector.yaml`, `otel/docker-compose.yaml` | A local OpenTelemetry Collector receiving the servers' spans and metrics on `127.0.0.1:4318` and writing them to files |
@@ -93,6 +93,16 @@ The keys are split by server:
 Under `env: prod` a server without its key material refuses to start rather
 than fall back to the framework's sample keys.
 
+**Never development mode in a pod.** Every server container sets
+`TOM_DEV_MODE: "FALSE"` in its own `env`, which wins over a `TOM_DEV_MODE` a
+ConfigMap or an image might carry. Under `env: prod` tom_core ignores the
+variable anyway, so the pin is a second line of defence. A server that may take
+development fallbacks — a development or test environment — logs
+`Development fallbacks are permitted: …` at boot and answers `/ready` with
+`503`, so it takes no traffic; only `READY_WITH_DEVELOPMENT_FALLBACKS: "true"`
+lets it be ready, which the `kind-demo` overlay sets for its local cluster and a
+real deployment never does.
+
 ## The workloads
 
 **Databases.** Two MariaDB 11 StatefulSets, `auth-db` and `app-db`, each with
@@ -112,7 +122,7 @@ Services, auth on 8081 and app on 8080. Their probes:
 | --- | --- | --- |
 | Startup | `/health` | Gives the boot, migrations included, up to two minutes |
 | Liveness | `/health` | The process answers |
-| Readiness | `/ready` | The data sources answer and the server is not shutting down |
+| Readiness | `/ready` | The data sources answer, the server is not shutting down, and it may take no development fallbacks |
 
 A rolling update keeps every replica serving until its successor is ready
 (`maxUnavailable: 0`). The shutdown sequence:
@@ -192,11 +202,17 @@ host ports 8080, 8081, 3307 and 3308 free. The script:
    rollout. This proves the servers boot under `prod` with real keys against
    empty databases and pass their probes. The auth and app servers' logs must
    say `Password hashing: native; RS256/ES256 token signing: native.`: their
-   libsodium and BoringSSL loaded from the image.
+   libsodium and BoringSSL loaded from the image. Production shows no
+   development fallbacks: the auth and app servers' logs carry no
+   `Development fallbacks are permitted` line, every server container pins
+   `TOM_DEV_MODE` to `FALSE`, and both servers' `/ready` answers `200`.
 5. Restarts the app server while polling it about ten times a second, and
    fails if any request is refused during the handover.
 6. Deploys `overlays/kind-demo` and restarts the servers, which apply the
-   `@dev,test` demo seed.
+   `@dev,test` demo seed. Under `env: dev` the auth and app servers must log
+   `Development fallbacks are permitted`, so the line production lacked is a
+   real signal; the overlay's `READY_WITH_DEVELOPMENT_FALLBACKS` keeps their
+   rollouts ready.
 7. Runs the sample's suites against the cluster:
    - `advanced_client_core/tool/run_cross_tier_integration.sh --external-stack`;
    - `advanced_ops_server/tool/run_ops_integration.sh --external-databases`.
@@ -211,3 +227,5 @@ host ports 8080, 8081, 3307 and 3308 free. The script:
 4. Keep the probe paths, the `maxUnavailable: 0` rollout and a
    `terminationGracePeriodSeconds` longer than the two shutdown timings: they
    are the framework's, not the sample's.
+5. Keep `TOM_DEV_MODE: "FALSE"` in every server container, and never set
+   `READY_WITH_DEVELOPMENT_FALLBACKS` outside a local cluster.

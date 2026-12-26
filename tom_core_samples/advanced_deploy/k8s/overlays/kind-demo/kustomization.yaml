@@ -1,9 +1,13 @@
 # The kind deployment with the sample's demo data, for the integration run.
 #
-# One change on top of ../kind: the runtime environment is `dev`, which applies
+# Two changes on top of ../kind: the runtime environment is `dev`, which applies
 # the `@dev,test` migrations — the demo users and projects the live suites sign
 # in as. The key material stays the real material of the base; `dev` adds the
-# seed, the dev overlay's log level and its local CORS origins.
+# seed, the dev overlay's log level and its local CORS origins. And because a
+# server under a development environment may take development fallbacks, its
+# GET /ready answers 503 — unless READY_WITH_DEVELOPMENT_FALLBACKS opts in,
+# which this local cluster does so its rollouts become ready. Never set it in a
+# real deployment.
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 resources:
@@ -14,3 +18,6 @@ patches:
       - op: replace
         path: /data/env
         value: dev
+      - op: add
+        path: /data/READY_WITH_DEVELOPMENT_FALLBACKS
+        value: "true"

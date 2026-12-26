@@ -23,6 +23,7 @@ and serves to clients.
 - [The Server Configuration Base](#the-server-configuration-base)
   - [Unknown settings refuse the start](#unknown-settings-refuse-the-start)
   - [The development TLS pair is refused outside development](#the-development-tls-pair-is-refused-outside-development)
+  - [A server with development fallbacks says so, and is not ready](#a-server-with-development-fallbacks-says-so-and-is-not-ready)
   - [Requiring a setting](#requiring-a-setting)
   - [Recommending a setting](#recommending-a-setting)
   - [Naming the application](#naming-the-application)
@@ -86,6 +87,7 @@ and serves to clients.
 | `TomYaml` | class | Loads YAML files with `${VAR:default}` substitution |
 | `tomAppId` | getter | Process-wide application id, read from the active configuration's `appId` |
 | `selectedRuntimeEnvironmentName` | function | Which runtime environment this deployment selected, read before any configuration exists: command line, then `.env`, then the OS environment |
+| `developmentFallbackReason` | function | Why this process may take development fallbacks, in words for the boot log (`TomDevMode.enabled = true` in code, a development or test environment by name, `TOM_DEV_MODE=TRUE` without an environment), or `null` when it may not |
 | `isDevelopmentOrTestRuntime` | function | Whether the current runtime environment is development or test, or development mode is on; a boot that declared none and is not in development mode is neither. `TOM_DEV_MODE` is ignored under an environment that is neither development nor test; only `TomDevMode.enabled = true` in code counts there |
 | `TomFeatureFlagsServer` | class | The feature flags of the `featureFlags` key, installed at start, and the `GET /feature-flags` endpoint serving a client the ones it may read |
 
@@ -530,6 +532,37 @@ A plaintext server (`noSsl`) is neither refused nor warned: nothing is served
 over TLS. That is the setting for a server behind a TLS-terminating proxy or
 ingress, as the advanced sample's servers are.
 
+### A server with development fallbacks says so, and is not ready
+
+A process may take development fallbacks — sign tokens with tom_crypto's
+published sample keys, serve the published development TLS pair — exactly when
+`isDevelopmentOrTestRuntime` holds (the table above). Each fallback is announced
+when it is taken; two more signals keep such a server out of a real deployment:
+
+- **A boot line.** `TomServer.start` logs one warning right after the TLS check
+  (`TomServer.logDevelopmentFallbacks`), naming why
+  (`developmentFallbackReason`) and what follows for readiness:
+
+  ```text
+  WARN  Development fallbacks are permitted: the runtime environment 'dev' is a
+  development one. This server may sign tokens with published sample keys and
+  serve the published development TLS pair; GET /ready answers 503, so an
+  orchestrator sends this server no traffic (set readyWithDevelopmentFallbacks
+  for a local cluster). Never run a real deployment this way.
+  ```
+
+- **Readiness fails.** The framework's `GET /ready` answers `503` while the
+  fallbacks are permitted, so Kubernetes or a load balancer routes no traffic to
+  the server. The body says only `deployment: not ready for traffic (see the
+  boot log)`: the reason stays in the log, never on the wire
+  ([healthcheck.md](healthcheck.md#development-fallbacks)).
+
+A local cluster or a demo that deliberately runs a development environment
+behind a readiness probe sets `readyWithDevelopmentFallbacks`
+(`READY_WITH_DEVELOPMENT_FALLBACKS=true`); the boot line then says readiness
+answers ready all the same. A production server — whatever its environment is
+called, `TOM_DEV_MODE` set or not — shows neither signal.
+
 ### Requiring a setting
 
 Mark a field `@TomRequiredField()` and the constructor refuses to build a
@@ -909,7 +942,8 @@ answers with the framework's own checks.
 | Setting | Type | Default | What it decides |
 | --- | --- | --- | --- |
 | `logFormat` | `String` | `text` | `text` writes one human-readable line per entry; `json` one JSON object per line carrying `trace_id`, `span_id`, `request_id` and `tenant`, for a log collector to index. `TomServer.start` applies it when the output is still the default console output, so an application that installed its own keeps it. An unrecognised value is logged as an error and changes nothing. Environment name `LOG_FORMAT`. |
-| `frameworkReadiness` | `bool` | `true` | Whether `TomServer.start` answers `GET /ready` with `TomFrameworkReadinessAnalyzer` — every data source answering, no migration running or failed, every started outbox delivering — when the application installed no readiness analyzer of its own. Environment name `FRAMEWORK_READINESS`. |
+| `frameworkReadiness` | `bool` | `true` | Whether `TomServer.start` answers `GET /ready` with `TomFrameworkReadinessAnalyzer` — every data source answering, no migration running or failed, every started outbox delivering, no development fallbacks permitted — when the application installed no readiness analyzer of its own. Environment name `FRAMEWORK_READINESS`. |
+| `readyWithDevelopmentFallbacks` | `bool` | `false` | Whether that readiness answers ready although the server may take development fallbacks (a development or test environment, or `TomDevMode.enabled = true` in code); off, such a server is not ready, so an orchestrator sends it no traffic. Only for a local cluster or a demo that deliberately runs a development environment behind a probe ([A server with development fallbacks says so](#a-server-with-development-fallbacks-says-so-and-is-not-ready)). Environment name `READY_WITH_DEVELOPMENT_FALLBACKS`. |
 
 ```yaml
 # assets/config-resources_default.yaml
