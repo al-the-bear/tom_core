@@ -63,7 +63,8 @@ String? selectedRuntimeEnvironmentName(
 /// `TomDevMode.enabled = true` set in code relaxes anything there.
 ///
 /// The question the server asks before it relaxes something for convenience:
-/// signing with the bundled sample keys, or booting with resource-key grants
+/// signing with the development keys generated for this machine, serving its
+/// development TLS pair, or booting with resource-key grants
 /// unenforced without a warning. It is tom_basics'
 /// [TomDevMode.permitsDevelopmentFallbacks], so the server and tom_crypto
 /// relax under the same rule.

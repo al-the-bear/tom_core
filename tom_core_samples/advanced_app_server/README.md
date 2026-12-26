@@ -291,8 +291,9 @@ the authorization payload RSA-encrypted) verifies here without a call back and
 without this server holding anything that could mint one. This is the standard
 "resource server trusts the authorization server" split.
 
-Neither sample sets any of them, so both fall back to the framework's bundled
-sample RSA pair — which is the *only* reason the two servers currently agree.
+Neither sample sets any of them, so both fall back to the development RSA pair
+generated for this machine (`~/.tom/dev_keys/`, read by both servers) — which is
+the *only* reason the two servers currently agree.
 Point the auth server's `JWT_SIGNING_KEY_FILE` at a private key and this
 server's `JWT_VERIFICATION_KEY_FILES` at its public half (see `.env.example`)
 and the agreement becomes a deliberate one; give this server another key, or

@@ -8,6 +8,7 @@ import 'dart:convert';
 
 import 'package:test/test.dart';
 import 'package:tom_core_kernel/tom_core_kernel.dart';
+import 'package:tom_core_test_support/tom_core_test_support.dart';
 
 import 'security_test.reflection.dart';
 
@@ -56,6 +57,10 @@ class _Server implements TomSessionTransport {
 }
 
 void main() {
+  // Tokens signed with the default configuration in development use the
+  // development keys: generated into a temporary folder, never into the
+  // user's ~/.tom/dev_keys.
+  TomTestKeys.useTemporaryDevelopmentKeys();
   late _Server server;
   late TomSessionClient client;
 

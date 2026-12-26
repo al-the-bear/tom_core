@@ -361,7 +361,7 @@ access rules as a user.
 | `TomSamlService` | abstract class | `POST /saml/acs` and `GET /saml/metadata/<providerId>`; reflected (`@tomReflector`) |
 | `TomSamlServer` | class | The default SAML endpoint component; reflected (`@tomReflector`) |
 | `TomSamlException` | class | A SAML message, configuration value or signature that cannot be used |
-| `installJwtSigning` | function | Installs the configured JWT key material at boot, and refuses the bundled sample keys outside development |
+| `installJwtSigning` | function | Installs the configured JWT key material at boot, and refuses the development keys generated for this machine outside development |
 | `verifyBearerToken` | function | Checks an inbound bearer token's algorithm, key id, signature, issuer and audience against the installed signing, returning it decoded or `null` |
 | `TomSigningKeyException` | class | Raised by that refusal; names the unset fields and the environment variables that would fill them |
 | `TomJwtSigning` | class | How this process signs and verifies tokens: algorithm, keys, signing key id, issuer, audience; `current` is the installed one |
@@ -763,26 +763,34 @@ stops the boot with `jwt.keys.unreadable_key_file`, naming the file.
 
 Every field defaults to `null` — the framework ships no key of its own, because
 a default key is a key everyone has. Key material left unset falls back to the
-sample material bundled in `tom_crypto`, which is published in its sources and
-therefore secret from nobody: the RSA pair as the RS256 signing key, the
-passphrase as the HS256 secret, and the RSA pair as the payload-encryption
-pair. That fallback is a scaffolding convenience and is treated as one:
+development keys of this user and machine (tom_crypto's `TomDevelopmentKeys`):
+an HS256 secret and an RSA pair generated with a secure random source at the
+first fallback, kept in `~/.tom/dev_keys/jwt_keys.json` (folder owner-only with
+a `.gitignore` ignoring everything, file owner-only) and read back by every
+later server of the user — the RSA pair as the RS256 signing key, the secret as
+the HS256 secret, and the RSA pair as the payload-encryption pair. Nothing is
+committed: every machine has keys of its own, while the advanced sample's auth
+server (signing) and app server (verifying) on one machine agree without
+configuration. That fallback is a scaffolding convenience and is treated as
+one:
 
 - **Outside a development or test environment, and outside development mode
   (`TOM_DEV_MODE=TRUE`, tom_basics' `TomDevMode`), it is refused.** The
   variable is ignored, with a warning, under an environment that is neither a
   development nor a test one: a server running as production does not take the
-  sample keys because a stray `TOM_DEV_MODE=TRUE` was left in its image; only
+  development keys because a stray `TOM_DEV_MODE=TRUE` was left in its image; only
   `TomDevMode.enabled = true` set in code would. Any unset
   field makes the boot throw `TomSigningKeyException`, naming the fields and the
-  environment variables that would fill them. A server that would have signed
-  with a published key does not start.
+  environment variables that would fill them, before any development key is
+  read or generated. A server that would have signed with a key nobody chose
+  does not start.
 - **Inside them it warns**, once at boot, and tom_crypto warns again once per
   operation (signing, encrypting, decrypting): the installed configuration holds
-  a sample key, so its `isDummy` is true. tom_crypto applies the same rule
+  a development key, so its `isDummy` is true. tom_crypto applies the same rule
   itself, so code that signs with tom_crypto directly, without the server, is
-  refused the sample keys too.
-- **ES256 and EdDSA have no fallback.** No sample EC or Ed25519 key ships, so
+  refused the development keys too.
+- **ES256 and EdDSA have no fallback.** No EC or Ed25519 development key is
+  generated, so
   an ES256 or EdDSA server without a `jwtSigningKeyFile` (and without
   verification keys) is refused in every environment.
 
@@ -873,7 +881,7 @@ throws `jwt.keys.verify_only`. An application server beside an auth server is
 the typical case; it needs no private signing key at all, so the one that exists
 lives on one machine.
 
-A verify-only server falls back to no sample key: its verification keys are its
+A verify-only server falls back to no development key: its verification keys are its
 configuration. It still holds the payload-encryption pair, `jwtRsaPrivKey` /
 `jwtRsaPubKey`, because it decrypts the access-control section of the tokens it
 accepts.
@@ -900,7 +908,7 @@ the reason and never the token.
 
 The check is unconditional and has no opt-out. A flag permitting an unverified
 token would be the same exposure with a name on it, and the deployment shape
-that might have wanted one — a server running the bundled sample keys — is
+that might have wanted one — a server running the development keys — is
 already refused at boot by `installJwtSigning`.
 
 **The signature, and not the validity window.** `verifyBearerToken` passes
@@ -959,7 +967,7 @@ All raised at boot or on issue, never by a request, and all `clientThrow: false`
 
 | Key | Exception | Raised when |
 | --- | --- | --- |
-| `jwt.signing.key.unconfigured` | `TomSigningKeyException` | Key material would fall back to the bundled sample keys outside a development or test environment, or an ES256 server has no key. `parameters`: `fields` |
+| `jwt.signing.key.unconfigured` | `TomSigningKeyException` | Key material would fall back to the development keys outside a development or test environment, or an ES256 server has no key. `parameters`: `fields` |
 | `jwt.keys.unknown_algorithm` | `TomJwtKeyException` | `jwtAlgorithm` names no supported algorithm (`RS256`, `ES256`, `EdDSA`, `HS256`). `parameters`: `algorithm` |
 | `jwt.keys.unreadable_key_file` | `TomJwtKeyException` | A configured key file cannot be read or holds no key of the configured algorithm's kind. `parameters`: `source`, `algorithm` |
 | `jwt.keys.verify_only` | `TomJwtKeyException` | A token was to be issued by a server configured with verification keys only |

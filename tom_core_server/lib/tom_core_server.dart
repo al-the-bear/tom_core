@@ -283,6 +283,7 @@ export 'src/tomserver/scheduling/sql_job_store.dart';
 export 'src/tomserver/scheduling/sql_lease_lock.dart';
 export 'src/tomserver/scheduling/sql_scheduler_nodes.dart';
 export 'src/tomserver/scheduling/sql_scheduling_sql.dart';
+export 'src/tomserver/server/development_tls.dart';
 export 'src/tomserver/server/graceful_shutdown.dart';
 export 'src/tomserver/server/mutual_tls.dart';
 export 'src/tomserver/server/request_ids.dart';

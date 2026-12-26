@@ -1,3 +1,30 @@
+## 1.47.0
+
+### Changed
+
+- **No key is committed any more.** The development TLS pair committed to this
+  package is gone: `certificateChain` and `privateKey` default to empty, and
+  the constants `TomBaseServerConfiguration.developmentCertificateChain` /
+  `developmentPrivateKey` are removed. A development server that leaves either
+  unset binds with the pair generated for this user and machine — the new
+  `TomDevelopmentTls`: a 2048-bit RSA key and a self-signed certificate for
+  `localhost` and `127.0.0.1`, written at the first such start to
+  `~/.tom/dev_keys/tls.json` beside tom_crypto's development keys (folder 700
+  with a `.gitignore`, file 600) and read back by every later server — and
+  warns; outside a development or test runtime `TomServer.start` refuses an
+  unset half, or the generated pair configured by hand
+  (`TomDevelopmentTlsException`, `server.tls.development_pair`), generating
+  nothing. `usesDevelopmentTlsMaterial()` now answers whether a half is unset.
+- **`installJwtSigning` falls back to the development keys generated for this
+  machine** (tom_crypto 1.16.0's `TomDevelopmentKeys`, `~/.tom/dev_keys/`)
+  instead of the committed sample keys, which are gone; two development
+  servers of one machine still agree. The refusal outside development is
+  decided before any development key is read, so a refused boot generates
+  nothing. Requires tom_crypto ^1.16.0.
+- **Added:** `TomSelfSignedCertificate.build` takes `dnsNames` and
+  `ipAddresses`, written as a subjectAltName extension; without them the
+  certificate is unchanged.
+
 ## 1.46.3
 
 ### Added

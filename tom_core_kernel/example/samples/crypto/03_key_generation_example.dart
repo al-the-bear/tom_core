@@ -197,8 +197,11 @@ class DevelopmentKeysExample {
   static bool isDevelopmentKey = false;
 
   static void example6DevelopmentKeys() {
-    final devPublic = TomJwtConfiguration.sampleRsaPublicKey;
-    final devPrivate = TomJwtConfiguration.sampleRsaPrivateKey;
+    // tom_crypto's development keys: generated per user and machine on first
+    // use (here into the samples' temporary folder, see sample_preamble.dart)
+    // and read back by every later process — never committed.
+    final devPublic = TomDevelopmentKeys.current.rsaPublicKey;
+    final devPrivate = TomDevelopmentKeys.current.rsaPrivateKey;
 
     devModulusBits = devPublic.modulus!.bitLength;
     devExponent = devPublic.exponent;
@@ -232,7 +235,7 @@ class KeyComparisonExample {
 
     final publicKey = keyPair.publicKey as RSAPublicKey;
     final privateKey = keyPair.privateKey as RSAPrivateKey;
-    final devPublic = TomJwtConfiguration.sampleRsaPublicKey;
+    final devPublic = TomDevelopmentKeys.current.rsaPublicKey;
 
     // Same key pair should have matching modulus
     publicPrivateModulusMatch = publicKey.modulus == privateKey.modulus;

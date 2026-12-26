@@ -71,8 +71,9 @@ class TomReadinessCheck {
 ///
 /// **A server that may take development fallbacks is not ready.** Under a
 /// development or test runtime environment, or with `TomDevMode.enabled = true`
-/// set in code, a Tom server may sign tokens with tom_crypto's published sample
-/// keys and serve the published development TLS pair. Such a server must not
+/// set in code, a Tom server may sign tokens with the development keys and
+/// serve the development TLS pair generated for this machine — keys no
+/// deployment chose. Such a server must not
 /// receive traffic in a real deployment, so readiness fails, and the orchestrator
 /// routes nothing to it. The body says only `deployment: not ready for traffic
 /// (see the boot log)`: the reason is in the boot log

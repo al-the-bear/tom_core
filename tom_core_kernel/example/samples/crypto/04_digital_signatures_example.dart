@@ -17,6 +17,11 @@ import 'package:tom_core_kernel/tom_core_kernel.dart';
 
 import '../../sample_preamble.dart';
 
+/// The key pair of this sample: tom_crypto commits no key.
+final _pair = getRsaKeyPair(RsaKeyHelper.getSecureRandom());
+final _publicKey = _pair.publicKey as RSAPublicKey;
+final _privateKey = _pair.privateKey as RSAPrivateKey;
+
 // =============================================================================
 // EXAMPLE 1: Basic signing and verification
 // =============================================================================
@@ -27,8 +32,8 @@ class BasicSigningExample {
   static bool isValid = false;
 
   static void example1BasicSigning() {
-    final privateKey = TomJwtConfiguration.sampleRsaPrivateKey;
-    final publicKey = TomJwtConfiguration.sampleRsaPublicKey;
+    final privateKey = _privateKey;
+    final publicKey = _publicKey;
 
     message = 'This is an important message';
     final messageBytes = Uint8List.fromList(utf8.encode(message!));
@@ -57,8 +62,8 @@ class TamperDetectionExample {
   static bool tamperingDetected = false;
 
   static void example2TamperDetection() {
-    final privateKey = TomJwtConfiguration.sampleRsaPrivateKey;
-    final publicKey = TomJwtConfiguration.sampleRsaPublicKey;
+    final privateKey = _privateKey;
+    final publicKey = _publicKey;
 
     originalMessage = 'Transfer \$1000 to account A';
     final originalBytes = Uint8List.fromList(utf8.encode(originalMessage!));
@@ -92,8 +97,8 @@ class JsonSigningExample {
   static int signatureBase64Length = 0;
 
   static void example3JsonSigning() {
-    final privateKey = TomJwtConfiguration.sampleRsaPrivateKey;
-    final publicKey = TomJwtConfiguration.sampleRsaPublicKey;
+    final privateKey = _privateKey;
+    final publicKey = _publicKey;
 
     jsonData = {
       'transactionId': 'TXN-2024-001',
@@ -123,8 +128,8 @@ class RsaKeyHelperSignExample {
   static bool textValid = false;
 
   static void example4RsaKeyHelperSign() {
-    final privateKey = TomJwtConfiguration.sampleRsaPrivateKey;
-    final publicKey = TomJwtConfiguration.sampleRsaPublicKey;
+    final privateKey = _privateKey;
+    final publicKey = _publicKey;
 
     textToSign = 'Simple text signing example';
     base64Signature = RsaKeyHelper.sign(textToSign!, privateKey);
@@ -150,8 +155,8 @@ class ModifiedSignatureExample {
   static bool modificationDetected = false;
 
   static void example5ModifiedSignature() {
-    final privateKey = TomJwtConfiguration.sampleRsaPrivateKey;
-    final publicKey = TomJwtConfiguration.sampleRsaPublicKey;
+    final privateKey = _privateKey;
+    final publicKey = _publicKey;
 
     testMessage = 'Test message for signature modification';
     final testBytes = Uint8List.fromList(utf8.encode(testMessage!));
@@ -182,8 +187,8 @@ class DocumentSigningExample {
   static bool documentValid = false;
 
   static void example6DocumentSigning() {
-    final privateKey = TomJwtConfiguration.sampleRsaPrivateKey;
-    final publicKey = TomJwtConfiguration.sampleRsaPublicKey;
+    final privateKey = _privateKey;
+    final publicKey = _publicKey;
 
     // Step 1: Create document
     document = {
@@ -235,8 +240,8 @@ class MultipleSignaturesExample {
   static bool bothVerify = false;
 
   static void example7MultipleSignatures() {
-    final privateKey = TomJwtConfiguration.sampleRsaPrivateKey;
-    final publicKey = TomJwtConfiguration.sampleRsaPublicKey;
+    final privateKey = _privateKey;
+    final publicKey = _publicKey;
 
     const message = 'Document to sign multiple times';
     final messageBytes = Uint8List.fromList(utf8.encode(message));

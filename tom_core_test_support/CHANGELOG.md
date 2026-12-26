@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.4.0
+
+### Added
+
+- **`TomTestKeys`**: keys a test signs and encrypts with — an RSA pair and an
+  HMAC secret generated once per test process, never committed, never the
+  development keys of the machine — with `configuration` (HS256),
+  `rsaPrivateKeyPem` / `rsaPublicKeyPem`, and `useTemporaryDevelopmentKeys()`,
+  which points tom_crypto's `TomDevelopmentKeys` at a temporary folder for the
+  tests of a file, so a development fallback never writes into the user's
+  `~/.tom/dev_keys`. Requires tom_crypto ^1.16.0.
+
 ## 0.3.0
 
 ### Added

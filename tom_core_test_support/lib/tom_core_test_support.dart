@@ -22,4 +22,5 @@ export 'src/doubles.dart';
 export 'src/recording_http_client.dart';
 export 'src/test_clock.dart';
 export 'src/test_database.dart';
+export 'src/test_keys.dart';
 export 'src/test_totp.dart';

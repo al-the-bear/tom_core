@@ -157,16 +157,20 @@ publishes its public keys at `GET /.well-known/jwks.json`, so a gateway or a
 service in another language verifies the same tokens without being handed a
 file.
 
-### Sample keys, the boot refusal, and the development-key warning (G-AUTH-2)
+### Development keys, the boot refusal, and the development-key warning (G-AUTH-2)
 
 **Neither sample sets any of the JWT fields.** Key material left unset falls
-back to the *framework's bundled sample keys* (`TomJwtConfiguration.sampleRsaPrivateKey`
-/ `sampleRsaPublicKey`, and `TomJwtConfiguration.sampleHmacKey` under HS256): the RSA pair
-becomes the RS256 signing key on both servers, and that is the only reason the
-two servers trust each other out of the box — not a configured key, but a shared
-default. Those keys are a **development convenience, not a certificate**: they
-are written into the `tom_crypto` sources, shipped with the framework and shared
-by every sample, so they are public knowledge and useless for real trust.
+back to the *development keys of this machine* (tom_crypto's
+`TomDevelopmentKeys`): an HS256 secret and an RSA pair generated at the first
+start into `~/.tom/dev_keys/jwt_keys.json` (folder owner-only with a
+`.gitignore` ignoring everything, file owner-only) and read back by every later
+start. The RSA pair becomes the RS256 signing key on both servers — both read
+the same file, also when they start at the same moment — and that is the only
+reason the two servers trust each other out of the box: not a configured key,
+but a shared development fallback. Nothing is committed, so every machine has
+keys of its own; delete the folder and the next start generates a new set
+(tokens issued before then stop verifying). Those keys are still a
+**development convenience, not a certificate**: no deployment chose them.
 
 The framework says so three times over, in increasing severity:
 
@@ -181,10 +185,10 @@ The framework says so three times over, in increasing severity:
 2. **It warns once at boot** when the fallback is permitted, naming the
    unconfigured fields.
 3. **tom_crypto guards every use.** A `TomJwtConfiguration` that holds a
-   sample key is a *dummy* one (`isDummy == true`, derived from the keys
+   development key is a *dummy* one (`isDummy == true`, derived from the keys
    themselves). Signing, encrypting or decrypting with it is refused outside a
    development or test runtime and outside development mode, and inside them it
-   logs the sample-key warning once per operation and process. The sample does
+   logs the development-key warning once per operation and process. The sample does
    **not** suppress it, and there is no flag to: development mode permits the
    keys, it does not hide them. Configure the key material and `isDummy` is
    `false`, so the warning stops on its own.

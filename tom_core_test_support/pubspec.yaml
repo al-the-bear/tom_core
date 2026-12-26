@@ -5,7 +5,7 @@ description: >-
   PostgreSQL, the recording HTTP client, a TOTP helper at the clock's time,
   and the framework's in-memory doubles under one import. Taken as a
   development dependency only.
-version: 0.3.0
+version: 0.4.0
 repository: https://github.com/al-the-bear/tom_core
 
 environment:
@@ -21,6 +21,8 @@ dependencies:
   test: ^1.28.0
   tom_core_kernel:
     path: ../tom_core_kernel
+  # TomDevelopmentKeys (TomTestKeys.useTemporaryDevelopmentKeys).
+  tom_crypto: ^1.16.0
   tom_core_server:
     path: ../tom_core_server
   # The Docker check (docker.dart): which of the CLI and the daemon is

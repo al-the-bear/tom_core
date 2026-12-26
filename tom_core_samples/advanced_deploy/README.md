@@ -91,7 +91,8 @@ The keys are split by server:
 | App server | Only the public signing key (`JWT_VERIFICATION_KEY_FILES`) | Both PEMs | No; it verifies the auth server's tokens |
 
 Under `env: prod` a server without its key material refuses to start rather
-than fall back to the framework's sample keys.
+than fall back to development keys (which a development server generates per
+machine into `~/.tom/dev_keys/`; nothing is committed).
 
 **Never development mode in a pod.** Every server container sets
 `TOM_DEV_MODE: "FALSE"` in its own `env`, which wins over a `TOM_DEV_MODE` a

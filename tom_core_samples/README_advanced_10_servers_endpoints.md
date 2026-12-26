@@ -49,6 +49,7 @@ class AdvancedAppApiService implements AppApiService {
       _reads.listItems(_principalId, int.tryParse(listId) ?? -1);
 }
 ```
+
 *(`app_endpoints.dart`)*
 
 The pipeline routes an incoming URI to the endpoint, deserializes the request
@@ -62,7 +63,7 @@ The three access policies the sample uses, all from the kernel's
 `TomAccessControl` family:
 
 | Access policy | Meaning | Where declared |
-| ------------- | ------- | -------------- |
+| --- | --- | --- |
 | `TomPublicAccess()` | No token required | the six pre-session `/auth/*` endpoints — `authLogin`, `authSecondFactor`, `authBeginEnrolment`, `authConfirmEnrolment`, `authSkipEnrolment`, `authLoginResources` — and `appHealth` |
 | `TomAuthenticatedAccess()` | Any valid bearer principal | every other `/auth/*` and every `/app` endpoint |
 | `TomRoleAccess(['admin'])` | A principal carrying the `admin` role | every `/admin/*` endpoint |
@@ -156,6 +157,7 @@ A handler that needs the caller's id reads it from the zone, **not** from the
 int get _principalId =>
     int.tryParse('${getFromCurrentZone<TomPrincipal>()?.user.id}') ?? -1;
 ```
+
 *(`AdvancedAppApiService._principalId`, `app_endpoints.dart`)*
 
 The comment there is load-bearing and worth repeating: `TomBearerAuthentication`'s
@@ -313,7 +315,7 @@ Reading `main` in `auth_server_start.dart` (the app server's `main` is identical
 bar the demo-password seed):
 
 | Step | Call | Why here |
-| ---- | ---- | -------- |
+| --- | --- | --- |
 | platform | `setCurrentPlatform(standalonePlatformUtils)` | establishes the standalone runtime before anything reads it |
 | registry | `registerAdvancedTodoApis()` | the endpoint router needs the API definitions to resolve URIs |
 | reflection | `initializeReflection()` | populates the reflected shapes the config, records and components use |
@@ -338,8 +340,8 @@ therefore verify-only. Both name the same `JWT_ISSUER` and `JWT_AUDIENCE`, and
 both hold the `JWT_RSA_PRIV_KEY` / `JWT_RSA_PUB_KEY` pair that encrypts the
 access-control payload; `JWT_SHARED_SECRET_KEY` applies only with
 `JWT_ALGORITHM=HS256`. Neither sample sets any of them, so both fall back to the
-framework's bundled sample RSA pair — and *that* is what makes a token issued at
-8081 verify at 8080. Configure the key files and the same trust rests on a key
+development RSA pair generated for this machine (`~/.tom/dev_keys/`, see part
+06) — and *that* is what makes a token issued at 8081 verify at 8080. Configure the key files and the same trust rests on a key
 you made; give the app server another key, or another issuer, and it rejects the
 auth server's tokens. The fallback is refused outright outside a development or
 test environment (see part 06), which is why both boots are given `env=dev`.

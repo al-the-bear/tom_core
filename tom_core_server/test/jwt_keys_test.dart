@@ -16,6 +16,7 @@ import 'package:shelf/shelf.dart' show Request;
 import 'package:shelf/shelf_io.dart' as shelf_io;
 import 'package:test/test.dart';
 import 'package:tom_core_server/tom_core_server.dart';
+import 'package:tom_core_test_support/tom_core_test_support.dart';
 
 const _dir = 'test/fixtures/jwt';
 String _file(String name) => '$_dir/$name';
@@ -38,6 +39,9 @@ String _mint({String? audience}) {
 String? _kidOf(String token) => jwt.JWT.decode(token).header?['kid'] as String?;
 
 void main() {
+  // A development fallback generates keys: into a temporary folder, never
+  // into the user's ~/.tom/dev_keys.
+  TomTestKeys.useTemporaryDevelopmentKeys();
   TomJwtConfiguration? original;
 
   setUp(() {

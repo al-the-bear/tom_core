@@ -328,8 +328,8 @@ minted here and can mint none; that is the standard "resource server trusts the
 authorization server" split.
 
 This sample sets none of them, so the key material falls back to the
-framework's bundled sample RSA pair — which is the *only* reason the two servers
-currently agree. Set `JWT_SIGNING_KEY_FILE` here and the matching public key in
+development RSA pair generated for this machine (`~/.tom/dev_keys/`, read by
+both servers) — which is the *only* reason the two servers currently agree. Set `JWT_SIGNING_KEY_FILE` here and the matching public key in
 the app server's `JWT_VERIFICATION_KEY_FILES` (see `.env.example`) and the
 agreement becomes a deliberate one; a mismatched key, issuer or audience and the
 app server rejects this server's tokens.

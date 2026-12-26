@@ -274,8 +274,9 @@ operator who runs `curl /ready` reads which dependency it was.
 ### Development fallbacks
 
 A server under a development or test runtime environment, or with
-`TomDevMode.enabled = true` set in code, may sign tokens with tom_crypto's
-published sample keys and serve the published development TLS pair. It must not
+`TomDevMode.enabled = true` set in code, may sign tokens with the development
+keys and serve the development TLS pair generated for this machine — keys no
+deployment chose. It must not
 receive traffic in a real deployment, so the framework readiness fails for it:
 
 ```text

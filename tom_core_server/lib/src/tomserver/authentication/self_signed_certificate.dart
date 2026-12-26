@@ -22,6 +22,10 @@ abstract final class TomSelfSignedCertificate {
   /// [commonName], valid from [notBefore] to [notAfter], with [serial]
   /// (positive), as base64 DER — the form SAML metadata's
   /// `X509Certificate` holds.
+  ///
+  /// [dnsNames] and [ipAddresses] (IPv4, dotted), when given, become a
+  /// subjectAltName extension (RFC 5280 §4.2.1.6) — what a TLS client checks
+  /// the host name against; without them the certificate has no extensions.
   static String build({
     required pc.RSAPrivateKey privateKey,
     required pc.RSAPublicKey publicKey,
@@ -29,6 +33,8 @@ abstract final class TomSelfSignedCertificate {
     required DateTime notBefore,
     required DateTime notAfter,
     required BigInt serial,
+    List<String> dnsNames = const [],
+    List<String> ipAddresses = const [],
   }) {
     final algorithm = _sequence([_oid(_sha256WithRsa), _null]);
     final name = _sequence([
@@ -52,6 +58,8 @@ abstract final class TomSelfSignedCertificate {
           ]),
         ),
       ]),
+      if (dnsNames.isNotEmpty || ipAddresses.isNotEmpty)
+        _tagged(3, _sequence([_subjectAltName(dnsNames, ipAddresses)])),
     ]);
     final signature = TomXmlSignatureVerifier.signRsa(
       TomXmlDsig.rsaSha256,
@@ -74,6 +82,23 @@ abstract final class TomSelfSignedCertificate {
         '-----END CERTIFICATE-----\n';
   }
 
+  /// The subjectAltName extension: dNSName [2] and iPAddress [7] entries.
+  static Uint8List _subjectAltName(
+    List<String> dnsNames,
+    List<String> ipAddresses,
+  ) => _sequence([
+    _oid(_subjectAltNameOid),
+    _tlv(
+      0x04,
+      _sequence([
+        for (final name in dnsNames) _tlv(0x82, ascii.encode(name)),
+        for (final address in ipAddresses)
+          _tlv(0x87, address.split('.').map(int.parse).toList()),
+      ]),
+    ),
+  ]);
+
+  static const String _subjectAltNameOid = '2.5.29.17';
   static const String _sha256WithRsa = '1.2.840.113549.1.1.11';
   static const String _rsaEncryption = '1.2.840.113549.1.1.1';
   static const String _commonName = '2.5.4.3';

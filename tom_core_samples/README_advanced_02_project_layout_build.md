@@ -189,9 +189,10 @@ is commented-out variables — `JWT_SIGNING_KEY_FILE` in the auth server,
 `JWT_VERIFICATION_KEY_FILES` in the app server, and `JWT_ISSUER`,
 `JWT_AUDIENCE`, `JWT_ALGORITHM`, `JWT_SHARED_SECRET_KEY`, `JWT_RSA_PRIV_KEY` and
 `JWT_RSA_PUB_KEY` in both, the environment spellings of the `jwt*`
-configuration fields. Left commented, both servers fall back to the framework's
-**bundled sample keys**, which is what makes them trust each other out of the
-box; point the auth server's `JWT_SIGNING_KEY_FILE` at a private key and the app
+configuration fields. Left commented, both servers fall back to the
+**development keys generated for this machine** (`~/.tom/dev_keys/`, owner-only,
+created at the first start), which is what makes them trust each other out of
+the box; point the auth server's `JWT_SIGNING_KEY_FILE` at a private key and the app
 server's `JWT_VERIFICATION_KEY_FILES` at its public half and the trust rests on
 a key you made, while a mismatched key, issuer or audience makes the app server
 reject the auth server's tokens. `JWT_SHARED_SECRET_KEY` is read only with

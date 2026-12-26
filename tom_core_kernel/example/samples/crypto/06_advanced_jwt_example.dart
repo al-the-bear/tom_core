@@ -118,7 +118,7 @@ class AdvancedJwtExample {
     print('   - algorithm : ${defaultConfig.algorithm.name}');
 
     // A production configuration carries keys of its own: a signing secret
-    // and an RSA pair (generated here). It holds no published sample key, so
+    // and an RSA pair (generated here). It holds no development key, so
     // it is not a dummy one and tom_crypto signs with it in any runtime.
     final pair = getRsaKeyPair(RsaKeyHelper.getSecureRandom());
     final customConfig = TomJwtConfiguration(

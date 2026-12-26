@@ -92,6 +92,10 @@ TomPrincipal createTestPrincipalWithGroups({
 // =============================================================================
 
 void main() {
+  // Tokens signed with the default configuration in development use the
+  // development keys: generated into a temporary folder, never into the
+  // user's ~/.tom/dev_keys.
+  TomTestKeys.useTemporaryDevelopmentKeys();
   // The token tests sign with tom_crypto's published sample keys (the
   // default configuration), which it refuses outside development mode: an
   // explicit opt-in.

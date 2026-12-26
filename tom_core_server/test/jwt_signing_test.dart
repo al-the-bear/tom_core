@@ -18,8 +18,9 @@ class _JwtConfig extends TomBaseServerConfiguration {
 }
 
 /// An RSA pair of the operator's own: the generated one in
-/// `test/fixtures/jwt/` (not tom_crypto's published sample pair, which
-/// tom_crypto treats as a sample key wherever it appears, configured or not).
+/// `test/fixtures/jwt/` (not the development keys of the machine, which
+/// tom_crypto treats as development keys wherever they appear, configured or
+/// not).
 final _pubPem = File('test/fixtures/jwt/rsa_a_public.pem').readAsStringSync();
 final _privPem = File('test/fixtures/jwt/rsa_a_private.pem').readAsStringSync();
 
@@ -35,17 +36,28 @@ void main() {
   // first while reading the second. Restoring both around every test keeps the
   // cases independent of one another and of whatever ran before this file.
   TomJwtConfiguration? originalSigning;
+  late Directory devKeys;
 
   setUp(() {
     originalSigning = TomJwtConfiguration.installedSignConfiguration;
     TomRuntime.reset();
+    // A development fallback generates keys: into a folder of this test, never
+    // into the user's ~/.tom/dev_keys.
+    devKeys = Directory.systemTemp.createTempSync('tom_server_dev_keys_');
+    TomDevelopmentKeys.globalSettingDirectory = devKeys.path;
+    TomDevelopmentKeys.reset();
   });
 
   tearDown(() {
     TomJwtConfiguration.installedSignConfiguration = originalSigning;
     TomJwtSigning.reset();
     TomRuntime.reset();
+    TomDevelopmentKeys.globalSettingDirectory = null;
+    TomDevelopmentKeys.reset();
+    devKeys.deleteSync(recursive: true);
   });
+
+  File devKeysFile() => File('${devKeys.path}/${TomDevelopmentKeys.fileName}');
 
   void selectEnvironment({required bool development}) {
     TomRuntime.addEnvironment(
@@ -58,13 +70,11 @@ void main() {
     TomRuntime.setCurrentEnvironment(development ? 'dev' : 'prod', '');
   }
 
-  // The three JWT fields were carried and read by nothing: a deployment could
-  // set `jwtSharedSecretKey` and go on signing with the framework's published
-  // `development-passphrase`, with no way to tell from the outside. Two servers
-  // then trusted each other's tokens not because they shared a configured
-  // secret but because they shared a *default* — which is the same trust a
-  // stranger's server would have had. These tests fix that the fields are the
-  // signing keys, and that a server which did not supply them says so.
+  // The three JWT fields are the signing keys: a deployment that sets
+  // `jwtSharedSecretKey` signs with it, not with a default. Two servers trust
+  // each other's tokens because they share a configured secret, never because
+  // they share a fallback. These tests fix that the fields are the signing
+  // keys, and that a server which did not supply them says so.
   group('installJwtSigning reads the configured key material', () {
     test('a configured shared secret becomes the signing key', () {
       selectEnvironment(development: false);
@@ -118,8 +128,9 @@ void main() {
 
   // A server that supplied no key material still has to start in development,
   // or the sample could not be run at all; what it must not do is start that
-  // way anywhere else. The bundled keys are published in this repository, so
-  // outside development they are not a weak secret but a public one.
+  // way anywhere else. The development keys are a fallback generated for the
+  // machine, not keys a deployment chose, so outside development they are
+  // refused.
   // The guide is the artefact a deployment reads before it writes a `.env`, and
   // it once said the opposite of the truth in one place while saying the truth
   // in another: a blockquote beside the configuration base called the JWT
@@ -157,23 +168,29 @@ void main() {
     });
   });
 
-  group('installJwtSigning refuses bundled keys outside development', () {
-    test('an unconfigured server boots in development on the bundled keys', () {
-      // RS256 by default, so the fallback is the bundled RSA pair — named by
-      // its thumbprint like any configured key.
-      selectEnvironment(development: true);
-      final installed = installJwtSigning(_JwtConfig());
-      expect(installed.isDummy, isTrue);
-      expect(installed.key, isNot(isA<SecretKey>()));
-      expect(installed.keyId, isNotNull);
-      expect(TomJwtSigning.current.algorithm, TomJwtAlgorithm.rs256);
-    });
+  group('installJwtSigning refuses development keys outside development', () {
+    test(
+      'an unconfigured server boots in development on the development keys',
+      () {
+        // RS256 by default, so the fallback is the development RSA pair — named by
+        // its thumbprint like any configured key.
+        selectEnvironment(development: true);
+        final installed = installJwtSigning(_JwtConfig());
+        expect(installed.isDummy, isTrue);
+        expect(installed.key, isNot(isA<SecretKey>()));
+        expect(installed.keyId, isNotNull);
+        expect(TomJwtSigning.current.algorithm, TomJwtAlgorithm.rs256);
+      },
+    );
 
-    test('an unconfigured HS256 server boots in development on the bundled '
+    test('an unconfigured HS256 server boots in development on the development '
         'secret', () {
       selectEnvironment(development: true);
       final installed = installJwtSigning(_JwtConfig()..jwtAlgorithm = 'HS256');
-      expect(installed.key, same(TomJwtConfiguration.sampleHmacKey));
+      expect(
+        (installed.key as SecretKey).key,
+        TomDevelopmentKeys.current.hmacSecret,
+      );
     });
 
     test('an unconfigured server refuses to boot in production', () {
@@ -182,6 +199,28 @@ void main() {
         () => installJwtSigning(_JwtConfig()),
         throwsA(isA<TomSigningKeyException>()),
       );
+    });
+
+    test('a refused boot generates no development keys', () {
+      selectEnvironment(development: false);
+      expect(
+        () => installJwtSigning(_JwtConfig()..jwtAlgorithm = 'HS256'),
+        throwsA(isA<TomSigningKeyException>()),
+      );
+      expect(devKeysFile().existsSync(), isFalse);
+    });
+
+    test('two unconfigured development servers of one machine agree, on keys '
+        'generated for it', () {
+      // The advanced sample's auth server signs, its app server verifies:
+      // without configuration both read the machine's development keys.
+      selectEnvironment(development: true);
+      final auth = installJwtSigning(_JwtConfig());
+      expect(devKeysFile().existsSync(), isTrue);
+      TomDevelopmentKeys.reset();
+      final app = installJwtSigning(_JwtConfig());
+      expect(app.keyId, auth.keyId);
+      expect(app.rsaPublicKey.modulus, auth.rsaPublicKey.modulus);
     });
 
     test('the refusal names the fields that were not configured', () {
@@ -205,47 +244,53 @@ void main() {
     test('the refusal leaves the process default untouched', () {
       // A half-installed signing configuration would be worse than none: the
       // server would be dead but the isolate's default would carry the very
-      // bundled key the refusal exists to prevent.
+      // development key the refusal exists to prevent.
       selectEnvironment(development: false);
       final before = TomJwtConfiguration.installedSignConfiguration;
       expect(() => installJwtSigning(_JwtConfig()), throwsA(isA<Exception>()));
       expect(TomJwtConfiguration.installedSignConfiguration, same(before));
     });
 
-    test('a configured RSA pair alone does not clear the bundled secret', () {
-      // Partial configuration is the interesting case, because it is what a
-      // reader who set one of the three variables produces. Two real keys and
-      // one published one is a published signing key.
-      selectEnvironment(development: false);
-      final partial = _JwtConfig()
-        ..jwtAlgorithm = 'HS256'
-        ..jwtRsaPrivKey = _privPem
-        ..jwtRsaPubKey = _pubPem;
-      expect(
-        () => installJwtSigning(partial),
-        throwsA(
-          isA<TomSigningKeyException>().having(
-            (e) => e.toString(),
-            'message',
-            allOf(
-              contains('jwtSharedSecretKey'),
-              isNot(contains('jwtRsaPrivKey')),
+    test(
+      'a configured RSA pair alone does not clear the development secret',
+      () {
+        // Partial configuration is the interesting case, because it is what a
+        // reader who set one of the three variables produces. Two real keys and
+        // one development key is a development signing key.
+        selectEnvironment(development: false);
+        final partial = _JwtConfig()
+          ..jwtAlgorithm = 'HS256'
+          ..jwtRsaPrivKey = _privPem
+          ..jwtRsaPubKey = _pubPem;
+        expect(
+          () => installJwtSigning(partial),
+          throwsA(
+            isA<TomSigningKeyException>().having(
+              (e) => e.toString(),
+              'message',
+              allOf(
+                contains('jwtSharedSecretKey'),
+                isNot(contains('jwtRsaPrivKey')),
+              ),
             ),
           ),
-        ),
-      );
-    });
+        );
+      },
+    );
 
-    test('a configured secret alone does not clear the bundled RSA pair', () {
-      selectEnvironment(development: false);
-      final partial = _JwtConfig()
-        ..jwtAlgorithm = 'HS256'
-        ..jwtSharedSecretKey = 'a-secret';
-      expect(
-        () => installJwtSigning(partial),
-        throwsA(isA<TomSigningKeyException>()),
-      );
-    });
+    test(
+      'a configured secret alone does not clear the development RSA pair',
+      () {
+        selectEnvironment(development: false);
+        final partial = _JwtConfig()
+          ..jwtAlgorithm = 'HS256'
+          ..jwtSharedSecretKey = 'a-secret';
+        expect(
+          () => installJwtSigning(partial),
+          throwsA(isA<TomSigningKeyException>()),
+        );
+      },
+    );
 
     test('a blank value counts as unconfigured, not as a key', () {
       // `JWT_SHARED_SECRET_KEY=` in a `.env` file yields the empty string, and
@@ -271,7 +316,7 @@ void main() {
     });
 
     test('TOM_DEV_MODE=TRUE does not let a production server boot on the '
-        'bundled keys; development mode set in code does', () {
+        'development keys; development mode set in code does', () {
       // Environment names are free, so the flags decide: a deployment that
       // runs as production keeps refusing although a stray TOM_DEV_MODE=TRUE
       // was left in its image or pod spec.

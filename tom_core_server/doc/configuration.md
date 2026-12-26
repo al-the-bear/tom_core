@@ -396,8 +396,8 @@ are code and have no key.
 | `host` | `HOST` | `String` | `""` | The bind host; empty listens on every IPv4 interface. |
 | `listenToAnyIp` | `LISTEN_TO_ANY_IP` | `bool` | `false` | Binds every interface whatever `host` says (a container whose inherited host does not exist inside it). |
 | `noSsl` | `NO_SSL` | `bool` | `false` | Binds plain HTTP instead of TLS, behind a TLS-terminating proxy; `certificateChain` and `privateKey` are then never read. |
-| `certificateChain` | `CERTIFICATE_CHAIN` | `String` | a self-signed `localhost` chain | The PEM certificate chain TLS binds with. The default's key is public: a deployment overrides both together; outside a development or test runtime a server with either at its default refuses to start. |
-| `privateKey` | `PRIVATE_KEY` | `String` | its key, public | The PEM private key of `certificateChain`. **A credential**, never logged. |
+| `certificateChain` | `CERTIFICATE_CHAIN` | `String` | empty | The PEM certificate chain TLS binds with; a deployment sets it with `privateKey`. Unset, a development server binds with the self-signed `localhost` pair generated for this machine (`TomDevelopmentTls`); outside a development or test runtime it refuses to start. |
+| `privateKey` | `PRIVATE_KEY` | `String` | empty | The PEM private key of `certificateChain`. **A credential**, never logged. Unset, like `certificateChain`. |
 | `serverHeader` | `SERVER_HEADER` | `String` | `""` | The `Server` response header; empty sends none. |
 | `poweredByHeader` | `POWERED_BY_HEADER` | `String` | `tom` | The `X-Powered-By` response header; empty sends none. |
 | `autoCompress` | `AUTO_COMPRESS` | `bool` | `true` | Whether the server compresses responses it judges compressible; `false` leaves Dart's own default (a proxy that compresses already). |
@@ -418,9 +418,9 @@ paragraph above says.
 > fields are the server's token signing configuration — algorithm, key files,
 > issuer, audience and the payload-encryption pair — read by `installJwtSigning`
 > (see [JWT Signing Keys](#jwt-signing-keys)); all of them default to `null`,
-> and key material left unset falls back to the framework's bundled sample key,
-> which is permitted in a development or test environment and refused anywhere
-> else. A token's expiry is supplied in code, by the code that mints it.
+> and key material left unset falls back to the development keys generated for
+> this user and machine (tom_crypto's `TomDevelopmentKeys`), which is permitted
+> in a development or test environment and refused anywhere else. A token's expiry is supplied in code, by the code that mints it.
 
 ### Unknown settings refuse the start
 
@@ -483,23 +483,30 @@ supplied (`TomRecommendedField`) is still only warned about
 
 ### The development TLS pair is refused outside development
 
-`certificateChain` and `privateKey` default to a complete self-signed
-`localhost` certificate and its RSA key, both committed to this repository. They
-stay: a development machine has to be able to speak HTTPS without a certificate
-authority. But the key is published, so a server serving it authenticates itself
-with a key anyone can read, and a man in the middle can impersonate it.
-`TomServer.start` therefore checks the pair first, before it configures,
-migrates or binds anything (`TomServer.checkDevelopmentTlsMaterial`):
+No TLS material is committed: `certificateChain` and `privateKey` default to
+empty. A development machine still has to speak HTTPS without a certificate
+authority, so a development server that leaves them unset binds with the pair
+generated for this user and machine (`TomDevelopmentTls`): a 2048-bit RSA key
+and a self-signed certificate for `localhost` and `127.0.0.1`, written at the
+first such start to `~/.tom/dev_keys/tls.json` — the folder tom_crypto keeps
+its development keys in, owner-only with a `.gitignore` ignoring everything —
+and read back by every later server of the user. A client trusts it only by
+being told to: it is signed by nobody.
+
+`TomServer.start` checks the material first, before it configures, migrates or
+binds anything (`TomServer.checkDevelopmentTlsMaterial`). A half counts as
+missing when it is unset, or holds the generated pair configured by hand:
 
 - **Outside a development or test runtime it refuses to start** with
   `TomDevelopmentTlsException` (`server.tls.development_pair`), naming the
-  fields still at their default in its `fields` parameter.
-- **Inside one it warns**, every time:
+  fields at fault in its `fields` parameter; nothing is generated.
+- **Inside one it fills each unset half in from the generated pair and warns**,
+  every time:
 
 ```text
-WARN  TLS is enabled and the certificate chain and the private key is still the
-development pair committed to tom_core_server. Its private key is published, so
-this server authenticates itself with a key anyone can read; allowed only
+WARN  TLS is enabled and the certificate chain and the private key are the
+development pair generated for this machine (/home/ada/.tom/dev_keys): a
+self-signed localhost certificate no client trusts unless told to; allowed only
 because this is a development or test runtime, and refused anywhere else. Set
 certificateChain and privateKey for any deployment that is not a local
 development machine.
@@ -509,7 +516,7 @@ development machine.
 environment's flags, not its name — names are chosen freely, so a deployment
 calling its environment `live` or `customer-a` is production as much as one
 calling it `prod`. The rule is `isDevelopmentOrTestRuntime`, which is tom_basics'
-`TomDevMode.permitsDevelopmentFallbacks` and the rule tom_crypto's JWT sample
+`TomDevMode.permitsDevelopmentFallbacks` and the rule tom_crypto's development
 keys follow too:
 
 | The process | The development pair |
@@ -519,14 +526,13 @@ keys follow too:
 | Any other environment, whatever its name | Refused; `TOM_DEV_MODE=TRUE` is ignored there |
 | No environment set, no development mode | Refused |
 
-**How the server knows it is the development pair.** By comparing each field
-with the very constants it defaults to
-(`TomBaseServerConfiguration.developmentCertificateChain` /
-`developmentPrivateKey`; `usesDevelopmentTlsMaterial` is the condition on its
-own). **Either half triggers it**, and the refusal and the warning name which. A
-default `privateKey` is the danger — the key is public. A default
-`certificateChain` beside an overridden key is a different fault with the same
-remedy: the pair does not match, so the socket would fail to bind.
+**How the server knows a half is missing.** It is empty
+(`usesDevelopmentTlsMaterial` is that condition on its own), or it equals a half
+of the generated pair (`TomDevelopmentTls.isDevelopmentMaterial`). **Either half
+triggers it**, and the refusal and the warning name which. An unset
+`privateKey` means a key nobody chose. An unset `certificateChain` beside a
+configured key is a different fault with the same remedy: the pair does not
+match, so the socket would fail to bind.
 
 A plaintext server (`noSsl`) is neither refused nor warned: nothing is served
 over TLS. That is the setting for a server behind a TLS-terminating proxy or
@@ -534,8 +540,9 @@ ingress, as the advanced sample's servers are.
 
 ### A server with development fallbacks says so, and is not ready
 
-A process may take development fallbacks — sign tokens with tom_crypto's
-published sample keys, serve the published development TLS pair — exactly when
+A process may take development fallbacks — sign tokens with the development
+keys, serve the development TLS pair, both generated for this machine — exactly
+when
 `isDevelopmentOrTestRuntime` holds (the table above). Each fallback is announced
 when it is taken; two more signals keep such a server out of a real deployment:
 
@@ -545,10 +552,11 @@ when it is taken; two more signals keep such a server out of a real deployment:
 
   ```text
   WARN  Development fallbacks are permitted: the runtime environment 'dev' is a
-  development one. This server may sign tokens with published sample keys and
-  serve the published development TLS pair; GET /ready answers 503, so an
-  orchestrator sends this server no traffic (set readyWithDevelopmentFallbacks
-  for a local cluster). Never run a real deployment this way.
+  development one. This server may sign tokens with the development keys and
+  serve the development TLS pair generated for this machine; GET /ready answers
+  503, so an orchestrator sends this server no traffic (set
+  readyWithDevelopmentFallbacks for a local cluster). Never run a real
+  deployment this way.
   ```
 
 - **Readiness fails.** The framework's `GET /ready` answers `503` while the
@@ -731,11 +739,12 @@ built, because someone meant to send.
 
 **The JWT block is the exception, and it is the dangerous one.** There is nothing
 to disable: a server that issues or accepts tokens signs and verifies whatever
-its configuration left it holding. Unset, that is the sample key material bundled
-in `tom_crypto` — published in its sources, and therefore no secret at all. So the
-block does not fail open the way the other three do. `installJwtSigning` refuses
-to start a server on the bundled keys outside a development or test environment,
-and warns loudly inside one. See
+its configuration left it holding. Unset, that is the development keys generated
+for this machine (`TomDevelopmentKeys`, in `~/.tom/dev_keys/`) — a fallback no
+deployment chose. So the block does not fail open the way the other three do.
+`installJwtSigning` refuses to start a server on the development keys outside a
+development or test environment, before generating any, and warns loudly inside
+one. See
 [authentication.md](authentication.md#the-signing-keys).
 
 **Six settings are secret-bearing** — `jwtRsaPrivKey`, `jwtSharedSecretKey`,
@@ -794,10 +803,13 @@ same `jwtIssuer` and `jwtAudience`.
 
 All of them default to `null`, meaning *not configured* — the framework ships no
 key of its own, because a key everyone can read is not a key. Key material left
-unset falls back to the sample material in `tom_crypto`, which
-`installJwtSigning` permits only in a development or test environment and
-refuses elsewhere with `TomSigningKeyException`. ES256 has no sample key, so an
-unconfigured ES256 server is refused everywhere.
+unset falls back to the development keys tom_crypto generates per user and
+machine (`TomDevelopmentKeys`: an HS256 secret and an RSA pair in
+`~/.tom/dev_keys/jwt_keys.json`, owner-only, shared by the user's servers so an
+auth server and an application server agree), which `installJwtSigning` permits
+only in a development or test environment and refuses elsewhere with
+`TomSigningKeyException`. ES256 and EdDSA have no development key, so an
+unconfigured ES256 or EdDSA server is refused everywhere.
 
 | Setting | Environment name | Type | What it decides |
 | --- | --- | --- | --- |
@@ -2064,30 +2076,30 @@ server only.
   `TomConfig` built against one provider and read after another was installed,
   which the API cannot distinguish from an intentional snapshot.
   <!-- pinned: test/configuration_test.dart › a TomConfig does not observe a provider installed later -->
-- **The checked-in TLS pair is a default, refused outside development.**
-  `certificateChain` and `privateKey` default to a throwaway `localhost`
-  certificate committed to this repository — convenient for local development,
-  and worthless as authentication anywhere else, since its private key is
-  public. A boot that would serve TLS with either half still at its default
-  [refuses to start outside a development or test
+- **No TLS material is committed; a development server generates its own.**
+  `certificateChain` and `privateKey` default to empty. A development server
+  that leaves either unset binds with the self-signed `localhost` pair
+  generated for this machine (`TomDevelopmentTls`, in `~/.tom/dev_keys/`) — a
+  certificate no client trusts unless told to. A boot that would serve TLS
+  without its own pair [refuses to start outside a development or test
   runtime](#the-development-tls-pair-is-refused-outside-development) and warns
   inside one; `usesDevelopmentTlsMaterial` is the condition on its own.
-  <!-- pinned: test/configuration_test.dart › the default TLS material is the checked-in self-signed pair -->
+  <!-- pinned: test/configuration_test.dart › no TLS material is committed: both halves default to empty -->
 - **The JWT key material defaults to nothing, deliberately.**
   `jwtSigningKeyFile`, `jwtVerificationKeyFiles`, `jwtSharedSecretKey`,
   `jwtRsaPrivKey` and `jwtRsaPubKey` are all `null` out of the box, and
   `installJwtSigning` reads that nullness as "not configured": it then falls
-  back to the framework's bundled sample keys, which are written into
-  the `tom_crypto` sources and therefore secret from nobody. That fallback warns
-  at boot, marks the resulting `TomJwtConfiguration` as a dummy certificate — so
-  the framework warns again on every sign and verify — and is **refused
-  outright** with a `TomSigningKeyException` unless the runtime environment is a
-  development or test one. A server that never declared an environment counts as
-  not-development. This is the one place where the "unconfigured" state is not
-  merely reported but blocks the boot, and the reason is that the alternative is
-  a server signing with a published passphrase and saying nothing. Contrast the
-  TLS pair above, which fails open. ES256 has no sample key, so an unconfigured
-  ES256 server is refused in every environment.
+  back to the development keys generated for this machine
+  (`TomDevelopmentKeys`). That fallback warns at boot, marks the resulting
+  `TomJwtConfiguration` as a dummy one — so the framework warns again on every
+  sign and verify — and is **refused outright** with a `TomSigningKeyException`
+  unless the runtime environment is a development or test one; a refused boot
+  generates nothing. A server that never declared an environment counts as
+  not-development. This is one of the two places (the TLS pair above is the
+  other) where the "unconfigured" state is not merely reported but blocks the
+  boot, and the reason is that the alternative is a server signing with keys no
+  deployment chose and saying nothing. ES256 and EdDSA have no development key,
+  so an unconfigured ES256 or EdDSA server is refused in every environment.
   The configuration carries the key material, the algorithm, the issuer and the
   audience; a token's expiry is set where it is minted, by the code that mints
   it, because it is that code's policy.

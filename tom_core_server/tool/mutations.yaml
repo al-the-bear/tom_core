@@ -624,10 +624,10 @@ configuration:
     find: "    _activeConfiguration = this;\n"
     replace: ""
     tests: test/configuration_test.dart test/server_test.dart
-  - behaviour: either development TLS half alone counts as development material
+  - behaviour: either unset TLS half alone counts as development material
     file: lib/src/tomserver/configuration/base_server_configuration.dart
-    find: "      certificateChain == developmentCertificateChain ||"
-    replace: "      certificateChain == developmentCertificateChain &&"
+    find: "      certificateChain.trim().isEmpty || privateKey.trim().isEmpty;"
+    replace: "      certificateChain.trim().isEmpty && privateKey.trim().isEmpty;"
     tests: test/configuration_test.dart test/server_test.dart
   - behaviour: a runtime environment named on the command line wins
     file: lib/src/tomserver/configuration/runtime_environment.dart

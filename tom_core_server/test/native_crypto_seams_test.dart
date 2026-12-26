@@ -11,6 +11,7 @@ import 'dart:typed_data';
 import 'package:dart_jsonwebtoken/dart_jsonwebtoken.dart' as jwt;
 import 'package:test/test.dart';
 import 'package:tom_core_server/tom_core_server.dart';
+import 'package:tom_core_test_support/tom_core_test_support.dart';
 
 const _dir = 'test/fixtures/jwt';
 String _file(String name) => '$_dir/$name';
@@ -57,6 +58,9 @@ String _mint({String? audience, String? issuer}) {
 }
 
 void main() {
+  // A development fallback generates keys: into a temporary folder, never
+  // into the user's ~/.tom/dev_keys.
+  TomTestKeys.useTemporaryDevelopmentKeys();
   TomJwtConfiguration? original;
   late _RecordingSigner signer;
 

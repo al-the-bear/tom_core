@@ -9,6 +9,7 @@ import 'dart:io';
 
 import 'package:test/test.dart';
 import 'package:tom_core_server/tom_core_server.dart';
+import 'package:tom_core_test_support/tom_core_test_support.dart';
 
 class _Config extends TomBaseServerConfiguration {
   _Config() : super([]);
@@ -19,6 +20,9 @@ class _Config extends TomBaseServerConfiguration {
 final _t0 = DateTime.utc(2030, 5, 1, 12);
 
 void main() {
+  // A development fallback generates keys: into a temporary folder, never
+  // into the user's ~/.tom/dev_keys.
+  TomTestKeys.useTemporaryDevelopmentKeys();
   late TomControllableClock clock;
 
   setUp(() {

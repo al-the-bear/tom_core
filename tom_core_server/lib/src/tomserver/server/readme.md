@@ -29,7 +29,7 @@ shape stops the start with `server.request_ids.config.invalid`
 ## Key types
 
 | Type | Responsibility |
-| ---- | -------------- |
+| --- | --- |
 | `TomServer` | The server: `TomServer(configuration)`; builds the `TomEndpointRouting` and starts listening. |
 | `TomRequestLogInfo` | Captured per-request log metadata, including the matched endpoint's `route` pattern the request metrics are labelled with. |
 | `tomRequestLogInfoMiddleware` | Seeds a new `TomRequestLogInfo` into every request's context; `start` installs it directly inside the shutdown gate. |
@@ -40,6 +40,7 @@ shape stops the start with `server.request_ids.config.invalid`
 | `TomObjectClockSettingStore` | The clock setting in one object of object storage: read from a copy refreshed in the background, written only asynchronously by conditional puts (`clock.error.asynchronous_store` for the synchronous changes). |
 | `TomSecurityHeaders` · `TomContentSecurityPolicyHook` · `tomSecurityHeadersMiddleware` · `TomSecurityHeadersException` | The security headers every response carries unless it sets its own: HSTS on an HTTPS request, a deny-all `Content-Security-Policy`, `nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`. The middleware applies `TomSecurityHeaders.current`, set by `configure` from the `securityHeaders` key; a hook may choose the CSP per request; a malformed value throws `server.security_headers.config.invalid`. |
 | `TomMutualTls` · `TomTlsConnectionInfo` · `TomMutualTlsClientFactory` · `TomMutualTlsException` | Mutual TLS between services: a client certificate verified against the client CA and listed by its SHA-256 fingerprint names a service principal; `requiredPaths` only such a caller may reach (`401`, `server.mutual_tls.required`, without one). `serve` binds the socket so each request carries its certificate; the client factory presents this service's own certificate on outgoing calls. Set by `configure` from the `mutualTls` key; a malformed value throws `server.mutual_tls.config.invalid`. |
+| `TomDevelopmentTls` · `TomDevelopmentTlsException` | No TLS material is committed. A development server that leaves `certificateChain` / `privateKey` unset binds with the self-signed `localhost` pair generated for this machine (`~/.tom/dev_keys/tls.json`, owner-only, beside tom_crypto's development keys) and warns; outside a development or test runtime `start()` refuses to serve TLS without its own pair, before anything else (`checkDevelopmentTlsMaterial`, `server.tls.development_pair`). In `development_tls.dart` and `server.dart`. |
 | `TomEndpointCredentials` | The path prefixes whose `Authorization` header belongs to the endpoint rather than the framework — the SCIM endpoints, whose identity provider presents a static secret. `extractAuthentication` leaves such a header unread and reports `TomCredentialOutcome.endpointCredential`; the endpoint checks it. |
 
 ## Quick start

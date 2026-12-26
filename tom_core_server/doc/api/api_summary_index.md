@@ -324,7 +324,7 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | `TomSamlException` | class | A SAML message, configuration value or signature that cannot be used (extends `TomServerException`). |
 | `TomOAuthException` | class | A mis-configured provider set or a refused handshake (extends `TomServerException`). |
 | `Tom2FAPrerequisite` | abstract class | What an adaptor implements when it works only if something else was installed — a mail service, an SMS gateway, a push credential. |
-| `installJwtSigning` | top-level function | Installs the configured JWT key material at boot; refuses the bundled sample keys outside development. |
+| `installJwtSigning` | top-level function | Installs the configured JWT key material at boot; refuses the development keys generated for this machine outside development. |
 | `verifyBearerToken` | top-level function | Checks an inbound token's signature against the deployment's own key and returns it decoded, or `null` when this deployment did not issue it. |
 | `TomSigningKeyException` | class | The refusal: names the unset key fields and their environment variables (extends `TomServerException`). |
 | `TomJwtAlgorithm` | enum | The token signing algorithms a deployment may configure: `rs256` (the default), `es256`, `hs256`. |
@@ -1227,7 +1227,8 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | `TomTlsConnectionInfo` | class | The connection of a TLS request, with the client certificate it presented. |
 | `TomMutualTlsClientFactory` | class | The outgoing framework client presenting this service's certificate. |
 | `TomMutualTlsException` | class | The `mutualTls` settings cannot be applied, or a path that requires a client certificate was reached without one (extends `TomServerException`). |
-| `TomDevelopmentTlsException` | class | The server would serve TLS with the development pair committed to this package outside a development or test runtime (extends `TomServerException`). |
+| `TomDevelopmentTlsException` | class | The server would serve TLS without its own pair outside a development or test runtime (extends `TomServerException`). |
+| `TomDevelopmentTls` | final class | The development TLS pair generated for this user and machine (`~/.tom/dev_keys/tls.json`). |
 | `noopHandler` | function | A handler returning a fixed status. |
 | `TomGracefulShutdown` | class | What the server does between SIGTERM and exiting: readiness off, new requests refused, work in flight finished, leases released, pools closed. |
 | `TomServerClock` | abstract final class | The framework's clock in a server: a `TomControllableClock` over the clock file or a clock object in object storage, honoured only with `testSupport`; the alert and audit entry for a clock setting found without it. |
@@ -1809,6 +1810,7 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | `TomDeliveryReportService` | Messaging |
 | `TomDeliveryReportStore` | Messaging |
 | `TomDeliveryState` | Messaging |
+| `TomDevelopmentTls` | Server |
 | `TomDevelopmentTlsException` | Server |
 | `TomDeviceKey` | Authentication |
 | `TomDeviceKeyDirectory` | Authentication |

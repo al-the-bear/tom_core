@@ -1877,15 +1877,18 @@ void main() {
       expect(TomIntConfig('n').get(), 2);
     });
 
-    test('the default TLS material is the checked-in self-signed pair', () {
+    test('no TLS material is committed: both halves default to empty', () {
+      // A development server generates its pair per machine
+      // (TomDevelopmentTls); nothing is a default here.
       _install({});
       final config = _CapturingConfig([]);
-      expect(config.certificateChain, contains('BEGIN CERTIFICATE'));
-      expect(config.privateKey, contains('BEGIN PRIVATE KEY'));
+      expect(config.certificateChain, isEmpty);
+      expect(config.privateKey, isEmpty);
+      expect(config.usesDevelopmentTlsMaterial(), isTrue);
     });
 
     test('the JWT key material defaults to nothing at all', () {
-      // Unlike the TLS pair above, the JWT fields carry no default. They are
+      // Like the TLS pair above, the JWT fields carry no default. They are
       // read by `installJwtSigning`, which distinguishes "not configured" from
       // "configured" by exactly this nullness — a default that looked like a
       // key would be indistinguishable from one, which is how a server came to

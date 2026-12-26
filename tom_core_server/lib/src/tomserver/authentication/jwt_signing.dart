@@ -1,6 +1,6 @@
 /// Turns a server's configured JWT settings into the process-wide token
 /// signing, verifies inbound bearer tokens against it, and refuses to hand a
-/// deployment the framework's published sample keys outside development.
+/// deployment development keys outside development.
 ///
 /// [installJwtSigning] reads the configuration; [verifyBearerToken] is the
 /// inbound check; the keys themselves are `jwt_keys.dart`'s, and the JSON Web
@@ -36,9 +36,9 @@ class TomSigningKeyException extends TomServerException {
   TomSigningKeyException(List<String> fields)
     : super(
         'jwt.signing.key.unconfigured',
-        'The server would sign tokens with the framework\'s bundled sample '
-            'keys, which are published in the tom_crypto sources and therefore '
-            'secret from nobody. Configure ${fields.join(', ')} — as '
+        'The server would sign tokens with development keys, a fallback '
+            'generated for development that no deployment chose. Configure '
+            '${fields.join(', ')} — as '
             'environment variables, ${fields.map(_environmentNameOf).join(', ')} '
             '— or run under a development or test environment.',
         parameters: {'fields': fields.join(', ')},
@@ -91,13 +91,17 @@ String? _configured(String? value) {
 ///
 /// ## The refusal
 ///
-/// Key material left unset falls back to the framework's bundled sample keys —
-/// the RSA pair for RS256, the passphrase for HS256 — so the result holds a
-/// sample key and is `isDummy`. In a development or test environment, or in
-/// development mode ([TomDevMode]), that is a warning; anywhere else it is a
-/// [TomSigningKeyException] naming the unset fields, and nothing is
-/// installed. ES256 and EdDSA have no sample key, so an unconfigured ES256 or
-/// EdDSA server is refused in every environment.
+/// Key material left unset falls back to the development keys of this user
+/// and machine (tom_crypto's `TomDevelopmentKeys`, generated on first use into
+/// `~/.tom/dev_keys/`, owner-only) — the RSA pair for RS256, the HS256 secret
+/// for HS256 — so the result holds a development key and is `isDummy`. No key
+/// is committed: every machine has its own, while the servers of one machine
+/// share them, so an auth server and an application server agree. In a
+/// development or test environment, or in development mode ([TomDevMode]),
+/// that is a warning; anywhere else it is a [TomSigningKeyException] naming
+/// the unset fields, raised before any development key is read or generated,
+/// and nothing is installed. ES256 and EdDSA have no development key, so an
+/// unconfigured ES256 or EdDSA server is refused in every environment.
 ///
 /// ## Where this belongs in a boot
 ///
@@ -118,15 +122,52 @@ String? _configured(String? value) {
 TomJwtConfiguration installJwtSigning(
   TomBaseServerConfiguration configuration,
 ) {
-  final unconfigured = <String>[];
   final algorithm = TomJwtAlgorithm.parse(
     _configured(configuration.jwtAlgorithm) ?? 'RS256',
   );
-
   final privPem = _configured(configuration.jwtRsaPrivKey);
-  if (privPem == null) unconfigured.add('jwtRsaPrivKey');
   final pubPem = _configured(configuration.jwtRsaPubKey);
-  if (pubPem == null) unconfigured.add('jwtRsaPubKey');
+  final secret = _configured(configuration.jwtSharedSecretKey);
+  final signingFile = _configured(configuration.jwtSigningKeyFile);
+  final retiredFiles = [
+    for (final path
+        in (_configured(configuration.jwtVerificationKeyFiles) ?? '')
+            .split(',')
+            .map((p) => p.trim())
+            .where((p) => p.isNotEmpty))
+      path,
+  ];
+
+  // What would fall back, decided before any development key is read: a
+  // server that is refused must not generate keys on its way out.
+  final unconfigured = <String>[
+    if (algorithm == TomJwtAlgorithm.hs256 && secret == null)
+      'jwtSharedSecretKey',
+    if (algorithm != TomJwtAlgorithm.hs256 &&
+        signingFile == null &&
+        retiredFiles.isEmpty)
+      'jwtSigningKeyFile',
+    if (privPem == null) 'jwtRsaPrivKey',
+    if (pubPem == null) 'jwtRsaPubKey',
+  ];
+  if (unconfigured.contains('jwtSigningKeyFile') &&
+      algorithm != TomJwtAlgorithm.rs256) {
+    // No EC or Ed25519 development key is generated, so there is nothing to
+    // fall back to.
+    throw TomSigningKeyException(unconfigured);
+  }
+  if (unconfigured.isNotEmpty) {
+    if (!isDevelopmentOrTestRuntime()) {
+      throw TomSigningKeyException(unconfigured);
+    }
+    tomLog.warn(
+      'JWT signing falls back to the development keys of this machine '
+      '(${TomDevelopmentKeys.directory ?? '~/.tom/dev_keys'}) for '
+      '${unconfigured.join(', ')}. They are generated per user and machine; '
+      'this is permitted here only because the runtime environment is a '
+      'development or test one or development mode (TOM_DEV_MODE) is on.',
+    );
+  }
 
   jwt.JWTKey signingKey;
   String? signingKeyId;
@@ -134,27 +175,20 @@ TomJwtConfiguration installJwtSigning(
   final keys = <TomJwtKey>[];
 
   if (algorithm == TomJwtAlgorithm.hs256) {
-    final secret = _configured(configuration.jwtSharedSecretKey);
-    if (secret == null) unconfigured.add('jwtSharedSecretKey');
     final key = secret == null
-        ? TomJwtConfiguration.sampleHmacKey
+        ? TomDevelopmentKeys.current.hmacKey
         : jwt.SecretKey(secret);
     signingKey = key;
     keys.add(TomJwtKey.hmac(key));
   } else {
     final retired = [
-      for (final path
-          in (_configured(configuration.jwtVerificationKeyFiles) ?? '')
-              .split(',')
-              .map((p) => p.trim())
-              .where((p) => p.isNotEmpty))
+      for (final path in retiredFiles)
         TomJwtKey.publicPem(
           readPemFile(path, algorithm),
           algorithm,
           source: path,
         ),
     ];
-    final signingFile = _configured(configuration.jwtSigningKeyFile);
     TomJwtSigningKey? signing;
     if (signingFile != null) {
       signing = TomJwtSigningKey.privatePem(
@@ -163,14 +197,8 @@ TomJwtConfiguration installJwtSigning(
         source: signingFile,
       );
     } else if (retired.isEmpty) {
-      unconfigured.add('jwtSigningKeyFile');
-      if (algorithm != TomJwtAlgorithm.rs256) {
-        // No sample EC or Ed25519 key ships, so there is nothing to fall back
-        // to.
-        throw TomSigningKeyException(unconfigured);
-      }
       signing = TomJwtSigningKey.rsa(
-        jwt.RSAPrivateKey.raw(TomJwtConfiguration.sampleRsaPrivateKey),
+        jwt.RSAPrivateKey.raw(TomDevelopmentKeys.current.rsaPrivateKey),
       );
     }
     if (signing != null) {
@@ -191,26 +219,14 @@ TomJwtConfiguration installJwtSigning(
     }
   }
 
-  if (unconfigured.isNotEmpty) {
-    if (!isDevelopmentOrTestRuntime()) {
-      throw TomSigningKeyException(unconfigured);
-    }
-    tomLog.warn(
-      'JWT signing falls back to the framework\'s bundled sample keys for '
-      '${unconfigured.join(', ')}. Those keys are published in the tom_crypto '
-      'sources; this is permitted here only because the runtime environment is '
-      'a development or test one or development mode (TOM_DEV_MODE) is on.',
-    );
-  }
-
   final installed = TomJwtConfiguration(
     signingKey,
     algorithm.algorithm,
     privPem == null
-        ? TomJwtConfiguration.sampleRsaPrivateKey
+        ? TomDevelopmentKeys.current.rsaPrivateKey
         : RsaKeyHelper.parsePrivateKeyFromPem(privPem),
     pubPem == null
-        ? TomJwtConfiguration.sampleRsaPublicKey
+        ? TomDevelopmentKeys.current.rsaPublicKey
         : RsaKeyHelper.parsePublicKeyFromPem(pubPem),
   )..keyId = signingKeyId;
   TomJwtConfiguration.defaultSignConfiguration = installed;

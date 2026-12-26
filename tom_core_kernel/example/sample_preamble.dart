@@ -98,6 +98,7 @@ import 'package:tom_basics_console/tom_basics_console.dart';
 import 'package:tom_core_kernel/tom_core_kernel.dart'
     show
         TomDevMode,
+        TomDevelopmentKeys,
         TomEnvironment,
         TomLoggingWorkerContext,
         TomPlatform,
@@ -116,8 +117,11 @@ import 'package:tom_core_kernel/tom_core_kernel.dart'
 ///
 /// Then installs [TomStandalonePlatformUtils], so the framework's log lines
 /// carry an isolate identity, and switches development mode on
-/// ([TomDevMode]): the crypto samples sign with tom_crypto's published sample
-/// keys, which it refuses outside development mode. A sample that wants to demonstrate a *different*
+/// ([TomDevMode]): the crypto samples that read the default configuration sign
+/// with tom_crypto's development keys, which it refuses outside development
+/// mode. The keys are generated into `tom_core_kernel_samples_dev_keys` in the
+/// system's temporary folder ([TomDevelopmentKeys.globalSettingDirectory]),
+/// not into the user's `~/.tom/dev_keys`. A sample that wants to demonstrate a *different*
 /// platform implementation installs its own and restores this one when it is
 /// done; see `samples/runtime/01_platform_detection_example.dart`.
 void prepareSampleProcess() {
@@ -133,6 +137,9 @@ void prepareSampleProcess() {
   }
   TomPlatformUtils.setCurrentPlatform(TomStandalonePlatformUtils());
   TomDevMode.enabled = true;
+  TomDevelopmentKeys.globalSettingDirectory =
+      '${Directory.systemTemp.path}${Platform.pathSeparator}'
+      'tom_core_kernel_samples_dev_keys';
 }
 
 /// A worker context that gives the spawned isolate the same platform the

@@ -2,11 +2,14 @@ import 'package:test/test.dart';
 import 'dart:convert';
 import 'dart:typed_data';
 import 'package:tom_core_kernel/tom_core_kernel.dart';
+import 'package:tom_core_test_support/tom_core_test_support.dart';
 
 void main() {
-  // The JWT tests sign with tom_crypto's published sample keys (the default
-  // configuration, or the sample keys by name), which it refuses outside
-  // development mode: an explicit opt-in.
+  // The JWT tests that read the default configuration sign with tom_crypto's
+  // development keys, which it refuses outside development mode: an explicit
+  // opt-in, with the keys generated into a temporary folder rather than the
+  // user's ~/.tom/dev_keys. The others use the test process's own keys.
+  TomTestKeys.useTemporaryDevelopmentKeys();
   setUpAll(() => TomDevMode.enabled = true);
   tearDownAll(() => TomDevMode.enabled = null);
 
@@ -304,9 +307,9 @@ void main() {
     late RSAPrivateKey privateKey;
 
     setUpAll(() {
-      // Use the default development keys for testing
-      publicKey = TomJwtConfiguration.sampleRsaPublicKey;
-      privateKey = TomJwtConfiguration.sampleRsaPrivateKey;
+      // The test process's own keys.
+      publicKey = TomTestKeys.rsaPublicKey;
+      privateKey = TomTestKeys.rsaPrivateKey;
     });
 
     group('rsaEncrypt', () {
@@ -528,7 +531,7 @@ MIIFowIBAAKCAQEApobMwJj9SxpZbk0fcG8Awv9PCiO4/GsPimeH398D+Qt1kUrrMqvm5+AYLh1PcIgE
 
     group('encodePublicKeyToPemPKCS1', () {
       test('should encode public key to PEM format', () {
-        final publicKey = TomJwtConfiguration.sampleRsaPublicKey;
+        final publicKey = TomTestKeys.rsaPublicKey;
         final pem = RsaKeyHelper.encodePublicKeyToPemPKCS1(publicKey);
 
         expect(pem, startsWith('-----BEGIN PUBLIC KEY-----'));
@@ -536,7 +539,7 @@ MIIFowIBAAKCAQEApobMwJj9SxpZbk0fcG8Awv9PCiO4/GsPimeH398D+Qt1kUrrMqvm5+AYLh1PcIgE
       });
 
       test('should round-trip public key through PEM encoding', () {
-        final originalKey = TomJwtConfiguration.sampleRsaPublicKey;
+        final originalKey = TomTestKeys.rsaPublicKey;
         final pem = RsaKeyHelper.encodePublicKeyToPemPKCS1(originalKey);
         final parsedKey = RsaKeyHelper.parsePublicKeyFromPem(pem);
 
@@ -547,7 +550,7 @@ MIIFowIBAAKCAQEApobMwJj9SxpZbk0fcG8Awv9PCiO4/GsPimeH398D+Qt1kUrrMqvm5+AYLh1PcIgE
 
     group('encodePrivateKeyToPemPKCS1', () {
       test('should encode private key to PEM format', () {
-        final privateKey = TomJwtConfiguration.sampleRsaPrivateKey;
+        final privateKey = TomTestKeys.rsaPrivateKey;
         final pem = RsaKeyHelper.encodePrivateKeyToPemPKCS1(privateKey);
 
         expect(pem, startsWith('-----BEGIN PRIVATE KEY-----'));
@@ -555,7 +558,7 @@ MIIFowIBAAKCAQEApobMwJj9SxpZbk0fcG8Awv9PCiO4/GsPimeH398D+Qt1kUrrMqvm5+AYLh1PcIgE
       });
 
       test('should round-trip private key through PEM encoding', () {
-        final originalKey = TomJwtConfiguration.sampleRsaPrivateKey;
+        final originalKey = TomTestKeys.rsaPrivateKey;
         final pem = RsaKeyHelper.encodePrivateKeyToPemPKCS1(originalKey);
         final parsedKey = RsaKeyHelper.parsePrivateKeyFromPem(pem);
 
@@ -568,7 +571,7 @@ MIIFowIBAAKCAQEApobMwJj9SxpZbk0fcG8Awv9PCiO4/GsPimeH398D+Qt1kUrrMqvm5+AYLh1PcIgE
 
     group('sign', () {
       test('should sign plain text and return base64 encoded signature', () {
-        final privateKey = TomJwtConfiguration.sampleRsaPrivateKey;
+        final privateKey = TomTestKeys.rsaPrivateKey;
         final signature = RsaKeyHelper.sign('Hello, World!', privateKey);
 
         expect(signature, isNotNull);
@@ -578,7 +581,7 @@ MIIFowIBAAKCAQEApobMwJj9SxpZbk0fcG8Awv9PCiO4/GsPimeH398D+Qt1kUrrMqvm5+AYLh1PcIgE
       });
 
       test('should produce consistent signatures', () {
-        final privateKey = TomJwtConfiguration.sampleRsaPrivateKey;
+        final privateKey = TomTestKeys.rsaPrivateKey;
         final sig1 = RsaKeyHelper.sign('Test message', privateKey);
         final sig2 = RsaKeyHelper.sign('Test message', privateKey);
 
@@ -693,28 +696,29 @@ AQAB
         expect(TomJwtConfiguration.defaultSignConfiguration, isNotNull);
       });
 
-      test('should use HMAC key by default', () {
-        expect(TomJwtConfiguration.sampleHmacKey, isNotNull);
-      });
-
-      test('should have RSA keys configured', () {
-        expect(TomJwtConfiguration.sampleRsaPrivateKey, isNotNull);
-        expect(TomJwtConfiguration.sampleRsaPublicKey, isNotNull);
+      test('is the development configuration, of the development keys', () {
+        final config = TomJwtConfiguration.defaultSignConfiguration;
+        final keys = TomDevelopmentKeys.current;
+        expect(config.isDummy, isTrue);
+        expect((config.key as SecretKey).key, keys.hmacSecret);
+        expect(config.rsaPrivateKey.modulus, keys.rsaPrivateKey.modulus);
+        expect(config.rsaPublicKey.modulus, keys.rsaPublicKey.modulus);
       });
     });
 
     group('constructor', () {
       test('should create configuration with all parameters', () {
+        final keys = TomDevelopmentKeys.current;
         final config = TomJwtConfiguration(
-          TomJwtConfiguration.sampleHmacKey,
+          keys.hmacKey,
           JWTAlgorithm.HS256,
-          TomJwtConfiguration.sampleRsaPrivateKey,
-          TomJwtConfiguration.sampleRsaPublicKey,
+          keys.rsaPrivateKey,
+          keys.rsaPublicKey,
         );
 
-        expect(config.key, equals(TomJwtConfiguration.sampleHmacKey));
+        expect((config.key as SecretKey).key, keys.hmacSecret);
         expect(config.algorithm, equals(JWTAlgorithm.HS256));
-        expect(config.isDummy, isTrue, reason: 'it holds the sample keys');
+        expect(config.isDummy, isTrue, reason: 'it holds the development keys');
       });
 
       test('derives isDummy from the keys it holds', () {

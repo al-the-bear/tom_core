@@ -6,6 +6,7 @@ import 'package:dart_jsonwebtoken/dart_jsonwebtoken.dart' as jwt;
 import 'package:shelf/shelf.dart';
 import 'package:shelf_router/shelf_router.dart';
 import 'package:tom_core_server/tom_core_server.dart';
+import 'package:tom_core_test_support/tom_core_test_support.dart';
 import 'package:test/test.dart';
 
 // The reflection root fixture (service interface + implementation + config) and
@@ -1733,7 +1734,7 @@ void main() {
       // A verifier fetching the set holds no token of this deployment yet —
       // the set is what it needs to verify one.
       final signing = TomJwtSigningKey.rsa(
-        jwt.RSAPrivateKey.raw(TomJwtConfiguration.sampleRsaPrivateKey),
+        jwt.RSAPrivateKey.raw(TomTestKeys.rsaPrivateKey),
       );
       TomJwtSigning.install(
         TomJwtSigning(
