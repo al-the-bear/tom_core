@@ -393,7 +393,7 @@ class TomTenantKeyMaterial {
   static TomTenantKeyMaterial _rsa(pc.RSAPrivateKey key) =>
       TomTenantKeyMaterial._(TomJwtAlgorithm.rs256, {
         'n': key.modulus!.toRadixString(16),
-        'e': key.publicExponent!.toRadixString(16),
+        'e': RsaKeyHelper.publicExponentOf(key).toRadixString(16),
         'd': key.privateExponent!.toRadixString(16),
         'p': key.p!.toRadixString(16),
         'q': key.q!.toRadixString(16),

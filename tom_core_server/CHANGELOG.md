@@ -1,3 +1,25 @@
+## 1.47.3
+
+### Fixed
+
+- **An RSA key's public half is derived with its true exponent.**
+  `TomJwtSigningKey.rsa`, the tenant keys and the SAML tenant keys built it from
+  pointycastle's `RSAPrivateKey.publicExponent`, which is wrong for about every
+  second key whose private exponent was reduced modulo λ(n), as `openssl
+  genpkey` writes them with OpenSSL 3: such a server published a JSON Web Key
+  that verified none of its tokens. They now use tom_crypto 1.19.0's
+  `RsaKeyHelper.publicKeyOf` / `publicExponentOf`.
+
+### Added
+
+- **A token signing self-test at start.** `TomServer.start` signs a probe token
+  with the installed signing key, through the signer real tokens take, and
+  verifies it (`selfTestJwtSigning`), logging `Token signing self-test passed:
+  RS256, native.`. A key the signer refuses, or whose public half does not
+  verify, stops the start (`TomSigningSelfTestException`,
+  `jwt.signing.self_test_failed`) instead of failing every login.
+  `TomJwtSigning.isInstalled` says whether `installJwtSigning` ran.
+
 ## 1.47.2
 
 ### Changed

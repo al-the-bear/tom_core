@@ -20,7 +20,9 @@
 #     real keys, no demo data). Every rollout must become ready, which proves
 #     the servers boot under prod against empty databases, migrate them, and
 #     pass their probes; the auth and app servers must log that they hash
-#     passwords and sign tokens natively (tom_core_native_crypto); no server
+#     passwords and sign tokens natively (tom_core_native_crypto), and the
+#     auth server must pass its token signing self-test (a probe token signed
+#     natively with its key and verified); no server
 #     may log that development fallbacks are permitted, every server container
 #     must carry TOM_DEV_MODE=FALSE, and both HTTP servers' /ready must answer
 #     200;
@@ -173,6 +175,24 @@ for deployment in auth-server app-server; do
   echo "  $deployment: ${line:-no crypto line in the log}"
   if [[ "$line" != *"$NATIVE_LINE"* ]]; then
     echo "$deployment does not hash and sign natively." >&2
+    exit 1
+  fi
+done
+
+# The boot line says the native signer is installed, not that it signs: the
+# auth server proves it with its own key at start (selfTestJwtSigning: a probe
+# token signed natively and verified), and the app server, which only
+# verifies, says so.
+log "Checking the auth server signs natively with its key"
+for deployment in auth-server app-server; do
+  case "$deployment" in
+    auth-server) expected='Token signing self-test passed: RS256, native.' ;;
+    *) expected='Token signing self-test: verify only.' ;;
+  esac
+  line="$(kc logs "deployment/$deployment" 2>/dev/null | grep -m1 'Token signing self-test' || true)"
+  echo "  $deployment: ${line:-no self-test line in the log}"
+  if [[ "$line" != *"$expected"* ]]; then
+    echo "$deployment did not pass the token signing self-test." >&2
     exit 1
   fi
 done

@@ -327,6 +327,8 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | `installJwtSigning` | top-level function | Installs the configured JWT key material at boot; refuses the development keys generated for this machine outside development. |
 | `verifyBearerToken` | top-level function | Checks an inbound token's signature against the deployment's own key and returns it decoded, or `null` when this deployment did not issue it. |
 | `TomSigningKeyException` | class | The refusal: names the unset key fields and their environment variables (extends `TomServerException`). |
+| `TomSigningSelfTestException` | class | The start-time refusal of a signing key that cannot sign a probe token that verifies (extends `TomServerException`). |
+| `selfTestJwtSigning` | top-level function | Signs and verifies a probe token with the installed signing key at start; answers the line `TomServer.start` logs. |
 | `TomJwtAlgorithm` | enum | The token signing algorithms a deployment may configure: `rs256` (the default), `es256`, `hs256`. |
 | `TomJwtKey` | class | One key a token can be verified with, under its `kid` — the RFC 7638 thumbprint of its public JWK. |
 | `TomJwtSigningKey` | class | A signing key and the public key it publishes. |
@@ -1510,6 +1512,7 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | `scimResourceTableDdl` | Authentication |
 | `scimValues` | Authentication |
 | `selectedRuntimeEnvironmentName` | Configuration |
+| `selfTestJwtSigning` | Authentication |
 | `serviceAccountTable` | Authentication |
 | `sqlDate` | Datasources |
 | `sqlFailureCauses` | Datasources |
@@ -2345,6 +2348,7 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | `TomSharedSecretCallbackVerifier` | Messaging |
 | `TomShareSubjectKind` | Item Authorization |
 | `TomSigningKeyException` | Authentication |
+| `TomSigningSelfTestException` | Authentication |
 | `TomSignInOrganization` | Authentication |
 | `TomSignInOrganizationDirectory` | Authentication |
 | `TomSignInOrganizations` | Authentication |

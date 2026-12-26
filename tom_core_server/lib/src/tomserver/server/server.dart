@@ -11,6 +11,7 @@ import '../authentication/api_keys.dart';
 import '../authorization/quorum.dart';
 import '../authorization/quorum_configuration.dart';
 import '../authentication/key_signed_requests.dart';
+import '../authentication/jwt_keys.dart';
 import '../authentication/jwt_signing.dart';
 import '../authentication/password_peppers.dart';
 import '../authentication/request_authenticators.dart';
@@ -1507,7 +1508,9 @@ class TomServer {
   /// Says once at start whether passwords and tokens are computed natively:
   /// a server that forgot `TomNativeCrypto.install()` (package
   /// tom_core_native_crypto) still works, at the pure-Dart cost, and this line
-  /// is where an operator sees it.
+  /// is where an operator sees it. Then, when `installJwtSigning` installed
+  /// the signing keys, signs and verifies a probe token
+  /// ([selfTestJwtSigning]); a failure stops the start.
   void _logCryptoImplementation() {
     final argon2 = TomPasswordHasher.globalSettingArgon2Engine == null
         ? 'pure Dart'
@@ -1516,6 +1519,10 @@ class TomServer {
     tomLog.info(
       'Password hashing: $argon2; RS256/ES256 token signing: $signing.',
     );
+    // A server that installed its signing keys proves them once: a key the
+    // signer refuses, or whose public half does not verify, would refuse
+    // every token it issues.
+    if (TomJwtSigning.isInstalled) tomLog.info(selfTestJwtSigning());
   }
 
   void _startMetricsExport() {

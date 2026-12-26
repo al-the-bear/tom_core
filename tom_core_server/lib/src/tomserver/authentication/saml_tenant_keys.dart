@@ -185,7 +185,7 @@ class TomSamlTenantKeys {
 
   TomSamlKeyPair _pairOf(TomTenantKeyInfo info, TomJwtSigningKey key) {
     final private = (key.signingKey as jwt.RSAPrivateKey).key;
-    final public = pc.RSAPublicKey(private.modulus!, private.publicExponent!);
+    final public = RsaKeyHelper.publicKeyOf(private);
     final created = info.createdAt ?? DateTime.utc(2026);
     final serial = BigInt.parse(
       crypto.sha256

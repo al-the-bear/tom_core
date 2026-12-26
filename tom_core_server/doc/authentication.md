@@ -363,7 +363,9 @@ access rules as a user.
 | `TomSamlException` | class | A SAML message, configuration value or signature that cannot be used |
 | `installJwtSigning` | function | Installs the configured JWT key material at boot, and refuses the development keys generated for this machine outside development |
 | `verifyBearerToken` | function | Checks an inbound bearer token's algorithm, key id, signature, issuer and audience against the installed signing, returning it decoded or `null` |
+| `selfTestJwtSigning` | function | Signs a probe token with the installed signing key and verifies it at start; a failure stops the start (`TomSigningSelfTestException`) |
 | `TomSigningKeyException` | class | Raised by that refusal; names the unset fields and the environment variables that would fill them |
+| `TomSigningSelfTestException` | class | Raised at start when the installed signing key cannot sign a probe token that verifies (`selfTestJwtSigning`); stops the start |
 | `TomJwtSigning` | class | How this process signs and verifies tokens: algorithm, keys, signing key id, issuer, audience; `current` is the installed one |
 | `TomJwtAlgorithm` | enum | `rs256` (the default), `es256`, `hs256` |
 | `TomJwtKey` | class | One key a token can be verified with, under its `kid` — the RFC 7638 thumbprint of its public JWK |
@@ -968,6 +970,7 @@ All raised at boot or on issue, never by a request, and all `clientThrow: false`
 | Key | Exception | Raised when |
 | --- | --- | --- |
 | `jwt.signing.key.unconfigured` | `TomSigningKeyException` | Key material would fall back to the development keys outside a development or test environment, or an ES256 server has no key. `parameters`: `fields` |
+| `jwt.signing.self_test_failed` | `TomSigningSelfTestException` | At start the installed signing key could not sign a probe token (the signer's error, e.g. BoringSSL's, as root) or the token did not verify with the key's public half; the start stops. `parameters`: `reason` |
 | `jwt.keys.unknown_algorithm` | `TomJwtKeyException` | `jwtAlgorithm` names no supported algorithm (`RS256`, `ES256`, `EdDSA`, `HS256`). `parameters`: `algorithm` |
 | `jwt.keys.unreadable_key_file` | `TomJwtKeyException` | A configured key file cannot be read or holds no key of the configured algorithm's kind. `parameters`: `source`, `algorithm` |
 | `jwt.keys.verify_only` | `TomJwtKeyException` | A token was to be issued by a server configured with verification keys only |
@@ -2289,7 +2292,16 @@ verifies the signature, the server checks the issuer and the audience as
 `JWT.verify` checks them; when it declines (HS256, another algorithm), `JWT.verify`
 checks everything in Dart. Hashes and tokens are the same either way.
 `TomServer.start()` logs which implementation is in use
-(`Password hashing: native; RS256/ES256 token signing: native.`). The native
+(`Password hashing: native; RS256/ES256 token signing: native.`), then — when
+`installJwtSigning` installed the keys — proves them: `selfTestJwtSigning`
+signs a probe token with the signing key through that signer and verifies it,
+logging `Token signing self-test passed: RS256, native.` (`verify only` for a
+server without a signing key). A key the signer refuses, or whose public half
+does not verify its signatures, stops the start with
+`jwt.signing.self_test_failed` instead of failing every login. An RSA key's
+public half is derived with tom_crypto's `RsaKeyHelper.publicKeyOf`, so a key
+file written by OpenSSL 3 (its private exponent reduced modulo λ(n)) publishes
+and verifies with its true exponent. The native
 libraries ship through build hooks, so such a server is built with
 `dart build cli`; tom_core_server itself has no native dependency.
 

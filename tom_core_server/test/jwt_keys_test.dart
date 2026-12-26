@@ -141,6 +141,58 @@ void main() {
     });
   });
 
+  group('selfTestJwtSigning', () {
+    tearDown(() => TomJws.globalSettingSigner = null);
+
+    test('ST-1: a signer that fails is refused with its reason', () {
+      installJwtSigning(
+        _JwtConfig()..jwtSigningKeyFile = _file('rsa_a_private.pem'),
+      );
+      TomJws.globalSettingSigner = _ScriptedSigner(
+        sign: () => throw StateError('BAD_E_VALUE from the signer'),
+      );
+      expect(
+        selfTestJwtSigning,
+        throwsA(
+          isA<TomSigningSelfTestException>()
+              .having((e) => e.key, 'key', 'jwt.signing.self_test_failed')
+              .having(
+                (e) => e.defaultUserMessage,
+                'message',
+                allOf(
+                  contains('RS256 signing (native)'),
+                  contains('BAD_E_VALUE'),
+                ),
+              ),
+        ),
+      );
+    });
+
+    test('ST-2: a signature that does not verify is refused', () {
+      installJwtSigning(
+        _JwtConfig()..jwtSigningKeyFile = _file('rsa_a_private.pem'),
+      );
+      TomJws.globalSettingSigner = _ScriptedSigner(sign: () => Uint8List(256));
+      expect(
+        selfTestJwtSigning,
+        throwsA(
+          isA<TomSigningSelfTestException>().having(
+            (e) => e.defaultUserMessage,
+            'message',
+            contains('does not verify'),
+          ),
+        ),
+      );
+    });
+
+    test('ST-3: a verify-only server signs nothing', () {
+      installJwtSigning(
+        _JwtConfig()..jwtVerificationKeyFiles = _file('rsa_a_public.pem'),
+      );
+      expect(selfTestJwtSigning(), 'Token signing self-test: verify only.');
+    });
+  });
+
   group('signing from configured key files', () {
     test('RS256 signs with the file\'s key and names it', () {
       installJwtSigning(
@@ -184,6 +236,30 @@ void main() {
       );
       expect(verifyBearerToken(withSignature(der)), isNull);
       expect(verifyBearerToken(withSignature(raw)), isNotNull);
+    });
+
+    test('an OpenSSL 3 key file: its public half carries e = 65537 and its '
+        'tokens verify', () {
+      // A key whose private exponent is reduced modulo lambda(n), for which
+      // pointycastle's own publicExponent is wrong.
+      installJwtSigning(
+        _JwtConfig()
+          ..jwtSigningKeyFile = _file('rsa_openssl3_lambda_private.pem'),
+      );
+      final jwk = TomJwtSigning.current.keys.first.jwk!;
+      final published = RsaKeyHelper.parsePublicKeyFromPem(
+        File(_file('rsa_openssl3_lambda_public.pem')).readAsStringSync(),
+      );
+      expect(
+        jwk['e'],
+        base64Url.encode(_unsigned(published.exponent!)).replaceAll('=', ''),
+      );
+      expect(verifyBearerToken(_mint()), isNotNull);
+      expect(
+        selfTestJwtSigning(),
+        'Token signing self-test passed: RS256, '
+        'pure Dart.',
+      );
     });
 
     test('EdDSA signs and verifies; a changed token is refused', () {
@@ -498,3 +574,32 @@ void main() {
 
 String _hex(List<int> bytes) =>
     bytes.map((b) => b.toRadixString(16).padLeft(2, '0')).join();
+
+List<int> _unsigned(BigInt value) {
+  var hex = value.toRadixString(16);
+  if (hex.length.isOdd) hex = '0$hex';
+  return [
+    for (var i = 0; i < hex.length; i += 2)
+      int.parse(hex.substring(i, i + 2), radix: 16),
+  ];
+}
+
+/// A JWS signer whose signature [_signature] scripts; it verifies nothing
+/// itself, so Dart verifies.
+class _ScriptedSigner implements TomJwsSigner {
+  _ScriptedSigner({required Uint8List Function() sign}) : _signature = sign;
+
+  final Uint8List Function() _signature;
+
+  @override
+  Uint8List? sign(String algorithm, jwt.JWTKey key, Uint8List body) =>
+      _signature();
+
+  @override
+  bool? verify(
+    String algorithm,
+    jwt.JWTKey key,
+    Uint8List body,
+    Uint8List signature,
+  ) => null;
+}

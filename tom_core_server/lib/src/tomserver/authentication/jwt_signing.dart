@@ -47,6 +47,57 @@ class TomSigningKeyException extends TomServerException {
       );
 }
 
+/// Thrown at start when the installed signing key cannot sign a token that
+/// verifies: the server would refuse every token it issues.
+class TomSigningSelfTestException extends TomServerException {
+  /// Creates the refusal; [reason] says what failed, [cause] the error.
+  TomSigningSelfTestException(String reason, {Object? cause})
+    : super(
+        'jwt.signing.self_test_failed',
+        'The configured token signing key failed its self-test: $reason',
+        parameters: {'reason': reason},
+        rootException: cause,
+        clientThrow: false,
+      );
+}
+
+/// Signs a probe token with the installed signing key, through the signer
+/// real tokens take (a native one when installed), and verifies it as a
+/// presented bearer token is verified; answers the line `TomServer.start`
+/// logs.
+///
+/// A key a signer refuses, or whose derived public key does not verify its
+/// signatures, fails here, at start, instead of failing every login. Throws
+/// [TomSigningSelfTestException]; a server that only verifies (no signing
+/// key) answers without signing.
+String selfTestJwtSigning() {
+  final signing = TomJwtSigning.current;
+  final algorithm = signing.algorithm.jwtName;
+  if (!signing.canSign) return 'Token signing self-test: verify only.';
+  final implementation = TomJws.globalSettingSigner == null
+      ? 'pure Dart'
+      : 'native';
+  final String token;
+  try {
+    token = TomServerJwtToken({
+      'sub': 'tom-signing-self-test',
+    }, audience: signing.audience).getJWT(signing.issuer);
+  } on Object catch (error) {
+    throw TomSigningSelfTestException(
+      '$algorithm signing ($implementation) failed: '
+      '${_reasonWithoutTheToken(error)}',
+      cause: error,
+    );
+  }
+  if (verifyBearerToken(token, decrypt: false) == null) {
+    throw TomSigningSelfTestException(
+      'a token signed with $algorithm ($implementation) does not verify with '
+      "the key's public half; see the warning above",
+    );
+  }
+  return 'Token signing self-test passed: $algorithm, $implementation.';
+}
+
 /// Spells [fieldName] the way an environment variable naming it is written.
 ///
 /// The inverse of `TomArgs.fieldNameOf`, used only to make the refusal

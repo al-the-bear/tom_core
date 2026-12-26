@@ -240,9 +240,7 @@ class TomJwtSigningKey {
   /// The RSA [private] key, signing RS256.
   factory TomJwtSigningKey.rsa(jwt.RSAPrivateKey private) {
     final k = private.key;
-    final public = jwt.RSAPublicKey.raw(
-      pc.RSAPublicKey(k.modulus!, k.publicExponent!),
-    );
+    final public = jwt.RSAPublicKey.raw(RsaKeyHelper.publicKeyOf(k));
     return TomJwtSigningKey._(
       private,
       TomJwtKey._public(public, TomJwtAlgorithm.rs256),
@@ -343,6 +341,9 @@ class TomJwtSigning {
 
   /// Installs [signing] as [current].
   static void install(TomJwtSigning signing) => _installed = signing;
+
+  /// Whether [install] installed a description (`installJwtSigning` did).
+  static bool get isInstalled => _installed != null;
 
   /// Forgets the installed description. Test support.
   static void reset() => _installed = null;
