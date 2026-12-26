@@ -7,7 +7,6 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
 
-import 'package:pointycastle/asn1.dart' as asn1;
 import 'package:tom_core_kernel/tom_core_kernel.dart';
 
 import '../authentication/self_signed_certificate.dart';
@@ -104,37 +103,8 @@ final class TomDevelopmentTls {
       'format': 1,
       'generator': 'tom_core_server TomDevelopmentTls',
       'certificateChain': TomSelfSignedCertificate.pem(certificate),
-      'privateKey': _rsaPrivateKeyPem(private, public),
+      'privateKey': RsaKeyHelper.encodePrivateKeyToPemPKCS1(private),
     });
-  }
-
-  /// [key] (with its [public] exponent) as a PKCS #1 PEM (`RSA PRIVATE KEY`,
-  /// 64-character lines), the form BoringSSL reads. Encoded here rather than
-  /// with `RsaKeyHelper.encodePrivateKeyToPemPKCS1`, which writes the private
-  /// exponent where PKCS #1 has the public one and labels the result PKCS #8:
-  /// tom_crypto reads its own output back, a TLS library refuses it.
-  static String _rsaPrivateKeyPem(RSAPrivateKey key, RSAPublicKey public) {
-    final p = key.p!, q = key.q!, d = key.privateExponent!;
-    final der = asn1.ASN1Sequence(
-      elements: [
-        asn1.ASN1Integer(BigInt.zero),
-        asn1.ASN1Integer(key.modulus),
-        asn1.ASN1Integer(public.publicExponent),
-        asn1.ASN1Integer(d),
-        asn1.ASN1Integer(p),
-        asn1.ASN1Integer(q),
-        asn1.ASN1Integer(d % (p - BigInt.one)),
-        asn1.ASN1Integer(d % (q - BigInt.one)),
-        asn1.ASN1Integer(q.modInverse(p)),
-      ],
-    ).encode();
-    final body = base64.encode(der);
-    final lines = [
-      for (var i = 0; i < body.length; i += 64)
-        body.substring(i, min(i + 64, body.length)),
-    ];
-    return '-----BEGIN RSA PRIVATE KEY-----\n${lines.join('\n')}\n'
-        '-----END RSA PRIVATE KEY-----\n';
   }
 
   static TomDevelopmentTls _parse(String content) {

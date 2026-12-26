@@ -1,3 +1,15 @@
+## 1.26.1
+
+### Changed
+
+- Takes tom_crypto 1.18.0, whose RSA PEM encoders write what their labels
+  name: `RsaKeyHelper.encodePrivateKeyToPemPKCS1` writes `RSA PRIVATE KEY`
+  (PKCS #1, with the public exponent where it belongs) and
+  `encodePublicKeyToPemPKCS1` `RSA PUBLIC KEY`; `encodePrivateKeyToPemPKCS8`
+  (`PRIVATE KEY`) and `encodePublicKeyToPemSpki` (`PUBLIC KEY`) are new. The
+  key-generation example (`example/samples/crypto/03_key_generation_example.dart`)
+  encodes with the PKCS #8 and SPKI encoders.
+
 ## 1.26.0
 
 ### Added

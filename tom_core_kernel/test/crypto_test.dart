@@ -534,8 +534,8 @@ MIIFowIBAAKCAQEApobMwJj9SxpZbk0fcG8Awv9PCiO4/GsPimeH398D+Qt1kUrrMqvm5+AYLh1PcIgE
         final publicKey = TomTestKeys.rsaPublicKey;
         final pem = RsaKeyHelper.encodePublicKeyToPemPKCS1(publicKey);
 
-        expect(pem, startsWith('-----BEGIN PUBLIC KEY-----'));
-        expect(pem, endsWith('-----END PUBLIC KEY-----'));
+        expect(pem, startsWith('-----BEGIN RSA PUBLIC KEY-----\n'));
+        expect(pem, endsWith('-----END RSA PUBLIC KEY-----\n'));
       });
 
       test('should round-trip public key through PEM encoding', () {
@@ -553,8 +553,8 @@ MIIFowIBAAKCAQEApobMwJj9SxpZbk0fcG8Awv9PCiO4/GsPimeH398D+Qt1kUrrMqvm5+AYLh1PcIgE
         final privateKey = TomTestKeys.rsaPrivateKey;
         final pem = RsaKeyHelper.encodePrivateKeyToPemPKCS1(privateKey);
 
-        expect(pem, startsWith('-----BEGIN PRIVATE KEY-----'));
-        expect(pem, endsWith('-----END PRIVATE KEY-----'));
+        expect(pem, startsWith('-----BEGIN RSA PRIVATE KEY-----\n'));
+        expect(pem, endsWith('-----END RSA PRIVATE KEY-----\n'));
       });
 
       test('should round-trip private key through PEM encoding', () {
@@ -566,6 +566,28 @@ MIIFowIBAAKCAQEApobMwJj9SxpZbk0fcG8Awv9PCiO4/GsPimeH398D+Qt1kUrrMqvm5+AYLh1PcIgE
         expect(parsedKey.privateExponent, equals(originalKey.privateExponent));
         expect(parsedKey.p, equals(originalKey.p));
         expect(parsedKey.q, equals(originalKey.q));
+        expect(parsedKey.publicExponent, equals(BigInt.from(65537)));
+      });
+    });
+
+    group('encodePrivateKeyToPemPKCS8 / encodePublicKeyToPemSpki', () {
+      test('write the PKCS #8 and SPKI labels and read back', () {
+        final privatePem = RsaKeyHelper.encodePrivateKeyToPemPKCS8(
+          TomTestKeys.rsaPrivateKey,
+        );
+        final publicPem = RsaKeyHelper.encodePublicKeyToPemSpki(
+          TomTestKeys.rsaPublicKey,
+        );
+        expect(privatePem, startsWith('-----BEGIN PRIVATE KEY-----\n'));
+        expect(publicPem, startsWith('-----BEGIN PUBLIC KEY-----\n'));
+        expect(
+          RsaKeyHelper.parsePrivateKeyFromPem(privatePem).modulus,
+          TomTestKeys.rsaPrivateKey.modulus,
+        );
+        expect(
+          RsaKeyHelper.parsePublicKeyFromPem(publicPem).modulus,
+          TomTestKeys.rsaPublicKey.modulus,
+        );
       });
     });
 

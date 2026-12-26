@@ -1,3 +1,11 @@
+## 1.47.2
+
+### Changed
+
+- The generated development TLS key is written by tom_crypto 1.18.0's
+  `RsaKeyHelper.encodePrivateKeyToPemPKCS1`, which now writes PKCS #1 as
+  BoringSSL reads it; the server's own encoder is gone.
+
 ## 1.47.1
 
 ### Changed

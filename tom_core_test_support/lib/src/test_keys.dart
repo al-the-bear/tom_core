@@ -26,11 +26,12 @@ abstract final class TomTestKeys {
   /// The public key of [rsaPrivateKey].
   static final RSAPublicKey rsaPublicKey = _pair.publicKey as RSAPublicKey;
 
-  /// [rsaPrivateKey] as PEM (PKCS #1).
+  /// [rsaPrivateKey] as PEM (PKCS #1, `RSA PRIVATE KEY`), which OpenSSL and
+  /// BoringSSL read.
   static String get rsaPrivateKeyPem =>
       RsaKeyHelper.encodePrivateKeyToPemPKCS1(rsaPrivateKey);
 
-  /// [rsaPublicKey] as PEM (PKCS #1).
+  /// [rsaPublicKey] as PEM (PKCS #1, `RSA PUBLIC KEY`).
   static String get rsaPublicKeyPem =>
       RsaKeyHelper.encodePublicKeyToPemPKCS1(rsaPublicKey);
 

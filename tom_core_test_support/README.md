@@ -1,6 +1,6 @@
 # tom_core_test_support
 
-Published on pub.dev as [`tom_core_test_support` 0.4.0](https://pub.dev/packages/tom_core_test_support).
+Published on pub.dev as [`tom_core_test_support` 0.4.1](https://pub.dev/packages/tom_core_test_support).
 
 > **Attribution.** The Tom Framework is developed by Peter Nicolai Alexis Kyaw.
 > These packages are BSD-3-Clause licensed and published on pub.dev.
@@ -38,7 +38,7 @@ tom_core_extensions to that. It has no Flutter in its closure.
 
 ```yaml
 dev_dependencies:
-  tom_core_test_support: ^0.4.0
+  tom_core_test_support: ^0.4.1
 ```
 
 Dart SDK `^3.10.0`.
@@ -123,4 +123,4 @@ database against a server, which skips itself when none answers.
 
 ## Status
 
-- **Version:** 0.4.0
+- **Version:** 0.4.1

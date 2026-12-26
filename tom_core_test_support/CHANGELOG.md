@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.1
+
+- Takes tom_crypto 1.18.0: `TomTestKeys.rsaPrivateKeyPem` is a PKCS #1
+  `RSA PRIVATE KEY` that OpenSSL and BoringSSL read, `rsaPublicKeyPem` a PKCS #1
+  `RSA PUBLIC KEY`.
+
 ## 0.4.0
 
 ### Added

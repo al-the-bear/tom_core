@@ -97,8 +97,9 @@ class PemEncodingExample {
     final publicKey = keyPair.publicKey as RSAPublicKey;
     final privateKey = keyPair.privateKey as RSAPrivateKey;
 
-    final publicPem = RsaKeyHelper.encodePublicKeyToPemPKCS1(publicKey);
-    final privatePem = RsaKeyHelper.encodePrivateKeyToPemPKCS1(privateKey);
+    // SPKI and PKCS #8: the forms other tools and key services exchange.
+    final publicPem = RsaKeyHelper.encodePublicKeyToPemSpki(publicKey);
+    final privatePem = RsaKeyHelper.encodePrivateKeyToPemPKCS8(privateKey);
 
     publicPemHasHeader = publicPem.contains('-----BEGIN PUBLIC KEY-----');
     publicPemHasFooter = publicPem.contains('-----END PUBLIC KEY-----');
@@ -134,8 +135,8 @@ class PemParsingExample {
     final privateKey = keyPair.privateKey as RSAPrivateKey;
 
     // Encode to PEM
-    final publicPem = RsaKeyHelper.encodePublicKeyToPemPKCS1(publicKey);
-    final privatePem = RsaKeyHelper.encodePrivateKeyToPemPKCS1(privateKey);
+    final publicPem = RsaKeyHelper.encodePublicKeyToPemSpki(publicKey);
+    final privatePem = RsaKeyHelper.encodePrivateKeyToPemPKCS8(privateKey);
 
     // Parse back from PEM
     final parsedPublic = RsaKeyHelper.parsePublicKeyFromPem(publicPem);
