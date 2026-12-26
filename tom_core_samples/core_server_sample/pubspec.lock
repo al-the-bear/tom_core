@@ -657,7 +657,7 @@ packages:
       path: "../../tom_core_server"
       relative: true
     source: path
-    version: "1.46.2"
+    version: "1.46.3"
   tom_crypto:
     dependency: transitive
     description:
