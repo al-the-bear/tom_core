@@ -21,47 +21,14 @@
    "measured": "2026-10-07",
    "note": "Zero. The first run judged 86 past-tense claims whose subject is a backticked Tom* symbol, inside the What changed sections of 49 *_changes.md documents, against the 864 Tom* identifiers present at 3bdb9f0. It found 8 naming a symbol the baseline did not have -- descriptions of intermediate states, which the completion contract forbids in part 3: the preferences document's all() and clear narratives, two replay-store rows of the logging table (moved into part 1 as current guarantees), TomLoginException 'moved' (it is new), and two endpoints sentences. All were restated; the next one is a failure. The rule decides only claims about symbols that did not exist at all; prose narrating an intermediate state of a symbol that did exist is out of its reach."
   },
-  "check_clock_reads": {
-   "faults": 0,
-   "measured": "2026-12-16",
-   "note": "2026-12-16 tomuamgthree4: new gate at 0. Every read of the current time in lib/ of tom_core_kernel_base, tom_core_kernel and tom_core_server goes through tom_basics' TomClock (tomNow, or tomSystemNow for real time passing); 88 direct reads in the server, 21 in the kernel, 3 in the base and 35 DateTime.now tear-offs were routed."
-  },
-  "check_comments_read_as_is": {
-   "faults": 0,
-   "measured": "2026-10-07",
-   "note": "Zero across every package in tom_ai/core, figures included. The gate refuses work-item ids (matched by shape against a closed vocabulary of English and published technical words, never by a quest-prefix list, which fails open) and history narration: past-indicative statements about the code's own earlier states, including `as before`, `formerly`, a sentence-initial `Previously` and `used to <verb>`. `used to` in the employed-in-order-to sense is matched too when its verb is one the rule lists, so such a sentence is rewritten rather than exempted; that false-positive shape is the cost of a rule that does not leak. The last 28 sites, in tom_flutter_ui and tom_flutter_form_test, were rewritten on 2026-10-07 into present-tense statements of the rule or the hazard; the next one to arrive is a failure."
-  },
   "check_consumer_claims": {
    "faults": 0,
    "measured": "2026-09-03"
-  },
-  "check_dart_format": {
-   "faults": 0,
-   "measured": "2026-09-08",
-   "note": "Zero, and it must stay there: the fix is never a code change, it is `python3 tool/check_dart_format.py --fix`. 1537 files across 23 packages. It landed at zero only because the four drifted files it found on the day -- all in tom_flutter_form_test, a package with no guard -- were formatted in the same pass. Two packages carry their own in-suite `formatting_test.dart` and keep it; this covers the other 21, which had nothing. If it fails where nothing was edited, the SDK's formatter changed its output: reformat and commit that alone, and do not raise this."
   },
   "check_dartdoc_build": {
    "faults": 0,
    "measured": "2026-09-07",
    "note": "Zero, and held there. `dart doc` must report neither a warning nor an error for tom_core_kernel, tom_core_agentic or tom_core_codespecs. Every fault is one bracketed name in one comment, so a rise of one is a real regression rather than noise -- this count was 11 for tom_core_kernel alone before the gate existed."
-  },
-  "check_dartdoc_refs": {
-   "faults": 0,
-   "measured": "2026-09-03"
-  },
-  "check_demo_counts": {
-   "faults": 0,
-   "measured": "2026-09-03"
-  },
-  "check_doc_ai_citations": {
-   "faults": 0,
-   "measured": "2026-09-30",
-   "note": "Zero, held there by repair. Written for two tom_flutter_ui/doc/ sites citing _ai/quests/flutter_ui/acl_json_layout.md as the canonical layout contract. Widened 2026-09-30 to every shipped .dart and .md, CHANGELOG.md included, and to bare names of quest documents (AINAME), after three citations of that shape in tom_core_agentic were found by hand. The widening found eight: two completion-document names in the repository README, two _ai/ paths and two deferral-note names in tom_core_agentic/CHANGELOG.md, and the removal record named twice in tom_core_flutter/CHANGELOG.md -- all reworded rather than baselined. _agent_guidelines/, test/ and tool/ stay out of scope because their readers work inside the workspace; _ai/trail/ is exempt as a runtime directory every Tom workspace has."
-  },
-  "check_doc_artifacts": {
-   "faults": 0,
-   "measured": "2026-09-08",
-   "note": "Zero, and the artefact that held it at one is gone. tom_core_kernel/doc/analyzer_analysis.json was an 18.5 MB analyzer dump whose only reader was a tom_reflector test, and that test existed to check the dump was current \u2014 so the file was verified by the only thing that read it and neither could say anything about the analyzer. The test now produces its own JSON in-process and asserts the round trip, which is the question worth asking; the file, its inert `tom_analyzer` builder configuration and the exemptions three guards carried for it went with it. The six files this gate was written for -- three doc/last_testrun.json captures and three doc/baseline_*.csv -- were removed when it landed. Zero is the steady state: doc/ is hand-authored, and a tool's output belongs where it can be regenerated without a commit."
   },
   "check_doc_attributions": {
    "faults": 0,
@@ -244,11 +211,6 @@
   "check_test_inventories": {
    "faults": 0,
    "measured": "2026-09-03"
-  },
-  "check_tooling_table": {
-   "faults": 0,
-   "measured": "2026-09-03",
-   "note": "Lands at zero because the two faults it was written for were repaired in the same pass: check_unimplemented_claims.py and this gate itself were on disk with no row in the README tooling table and no prose section. Zero is the expected steady state -- the gate exists for recurrence, not backlog. The drift it guards had already re-opened once: check_kernel_bridge.py and check_section_numbers.py were filed as missing, were added incidentally before the filing was worked, and a third script had silently taken their place by then."
   },
   "check_unimplemented_claims": {
    "faults": 0,

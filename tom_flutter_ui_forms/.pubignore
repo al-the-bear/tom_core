@@ -27,5 +27,4 @@ migrate_working_dir/
 # modules), so it cannot load from an installed archive. They run here;
 # `tom_ai/core/tool/check_shipped_imports.py` refuses a shipped file that
 # imports outside its package.
-test/formatting_test.dart
 test/forms/form_text_keys_test.dart

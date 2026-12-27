@@ -26,8 +26,8 @@
 ///
 /// The declaration scan leans on `dart format`: a top-level declaration starts
 /// in column 0 and a class member in column 2, while bodies and wrapped
-/// parameter lists sit deeper. `check_dart_format.py` holds the package to that
-/// layout.
+/// parameter lists sit deeper. The `dart.format` rule of `buildkit :check` holds
+/// every changed file to that layout.
 library;
 
 import 'dart:io';
@@ -193,8 +193,7 @@ List<({String name, String? owner})> _publicDeclarations(String source) {
 String? _declaredName(String text) {
   final accessor = RegExp(r'\b(?:get|set)\s+(\w+)').firstMatch(text);
   if (accessor != null) return accessor.group(1);
-  final match = RegExp(
-    r'([A-Za-z_][\w.]*)\s*(?:<[^>(]*>)?\s*(?:\(|=|;)',
-  ).firstMatch(text);
+  final match = RegExp(r'([A-Za-z_][\w.]*)\s*(?:<[^>(]*>)?\s*(?:\(|=|;)')
+      .firstMatch(text);
   return match?.group(1);
 }

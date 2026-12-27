@@ -6,7 +6,6 @@
 pubspec.lock
 
 # It imports the formatting guard in tom_ai/core/tool.
-test/formatting_test.dart
 # They read the modules' documents in tom_core_kernel beside this package.
 test/serialized_form_is_not_rebuilt_test.dart
 test/serialized_form_no_trailing_space_test.dart

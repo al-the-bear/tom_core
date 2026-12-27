@@ -14,7 +14,7 @@ import 'package:test/test.dart';
 /// of remembered.
 ///
 /// The path check is the half that keeps working after a rename. Markdown links
-/// are caught by the workspace's `check_doc_links.py` gate, but the example and
+/// are caught by the `links` rule of `buildkit :check`, but the example and
 /// test paths are named in backticks rather than linked, and nothing else reads
 /// those.
 

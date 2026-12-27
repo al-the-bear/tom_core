@@ -576,7 +576,7 @@ Fifteen suites; all but the two live ones, `ops_live_test.dart` and
 | `ops_framework_schema_test.dart` | `[100]` and `[101]` against the framework's table descriptors |
 | `ops_migration_chain_test.dart` | that this package's file extends the app server's chain rather than forking it, and that neither side numbers outside its band |
 | `ops_blob_sweep_test.dart` | the orphan-chunk sweep's wiring: the service calls `purgeOrphanedChunks` and reports the count, and a store that cannot sweep is refused at wire-up rather than becoming a scheduled no-op |
-| `comments_read_as_is_test.dart` | that no comment under `lib/`, `bin/`, `test/`, `tool/` or `example/` cites a quest work item or narrates what the code used to do, and that every section number carries the document it belongs to |
+| `section_refs_test.dart` | that every section number in a comment under `lib/`, `bin/`, `test/`, `tool/` or `example/` carries the document it belongs to |
 | `boot_assets_test.dart` | that the three assets the boot needs throw when absent, naming the absolute path and the working directory; that the per-environment overlay may be absent; and that the root environment ships none, which is the premise the optional branch rests on |
 | `examples_test.dart` | that `example/digest_composition_example.dart` runs under its documented command with no infrastructure: queued before delivered, `bob` in German and `carol` in English, the conditional lines only when true |
 | `readme_api_reference_test.dart` | that the README's `## API` section matches the source both ways: every listed signature occurs in its library, and every public declaration the barrel exports is listed |

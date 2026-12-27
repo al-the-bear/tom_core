@@ -9,6 +9,4 @@ pubspec.lock
 # repository's gate tooling, or another package's test contract), so it cannot
 # load from an installed archive. They run here; `tom_ai/core/tool/check_shipped_imports.py`
 # refuses a shipped file that imports outside its package.
-test/ai_citation_test.dart
-test/comments_read_as_is_test.dart
-test/formatting_test.dart
+test/section_refs_test.dart

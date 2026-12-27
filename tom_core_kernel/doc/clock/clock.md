@@ -27,7 +27,7 @@ setting only where the installation enables test support.
 ## Overview
 
 | Type | Kind | Purpose |
-| ---- | ---- | ------- |
+| --- | --- | --- |
 | `TomControllableClock` | class | A `TomClock` that can be set, advanced, frozen, resumed and reset; the actual time where test support is off. |
 | `TomClockSetting` | class | What the clock was set to: `at`, `setAt`, `frozen`. |
 | `TomClockSettingStore` | abstract class | Where the setting is kept: `read`, `update` and `updateAsync`. |
@@ -76,7 +76,8 @@ Timers keep their real-time cadence either way: a scheduler still ticks every
 `tickInterval` of real time; only what it finds due moves with the clock.
 
 No `lib/` file of tom_core_kernel_base, tom_core_kernel or tom_core_server
-calls `DateTime.now` itself — `tool/check_clock_reads.py` holds that.
+calls `DateTime.now` itself: the `clock` pattern of `buildkit :check`'s
+`code.forbidden-patterns` holds that, and a line carrying `clock: ok` is exempt.
 
 ## TomControllableClock
 
@@ -98,7 +99,7 @@ passed since `setAt` for a running one.
 ### Set, advance, freeze, reset
 
 | Method | Does |
-| ------ | ---- |
+| --- | --- |
 | `set(at, frozen: …)` | The clock answers `at` — standing still, or running on from there. |
 | `advance(by)` | Forward by `by`, frozen or running as it was; an unset clock is set running from the actual time plus `by`. |
 | `freeze()` | Stops at the time it answers now. |
@@ -192,7 +193,7 @@ lease before it runs it.
 ## Error keys
 
 | Key | Raised when |
-| --- | ----------- |
+| --- | --- |
 | `clock.error.not_enabled` | A clock whose installation does not enable test support is set, advanced, frozen, resumed or reset. |
 | `clock.error.backwards` | A setting before the time the clock answers, or a negative advance. |
 | `clock.error.asynchronous_store` | A synchronous `set`, `advance`, `freeze`, `resume` or `reset` on a clock whose store writes only asynchronously; use the `...Async` form. |
@@ -201,7 +202,7 @@ lease before it runs it.
 ## Dependencies
 
 | Dependency | Kind | Imported by | For |
-| ---------- | ---- | ----------- | --- |
+| --- | --- | --- | --- |
 | `dart:convert` | dart | `file_clock_setting_store.dart` | `jsonEncode`, `jsonDecode` — the clock file |
 | `dart:io` | dart | `file_clock_setting_store.dart` | `File` — the clock file; why that file is exported by `tom_core_kernel_io.dart` |
 | `tom_basics` | package | `controllable_clock.dart` | `TomClock`, the clock the module implements, and `tomLog` for a setting that cannot be read |

@@ -2,8 +2,7 @@
 // buildkit_master.yaml, scope tom_ai/core): the README's section
 // "Repository tooling" is the inventory of tool/, so every tool/*.py has a
 // table row, every row names a script on disk, and every gate (check_*.py)
-// has a prose block that invokes it. The port of tool/check_tooling_table.py,
-// the pilot of buildkit's D4rt rules.
+// has a prose block that invokes it.
 import 'package:tom_aibuild_base/scripting.dart';
 
 const heading = '## Repository tooling';

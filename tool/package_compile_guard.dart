@@ -17,8 +17,7 @@
 /// an observer that survives the package not compiling, and the only such
 /// observer is a separate process: [PackageCompileCheck] shells out to
 /// `dart analyze` and reports what it says. This file imports nothing but
-/// `dart:io` (and the format guard beside it, which imports nothing but
-/// `dart:io`), so it compiles whatever state the package is in, and a plain
+/// `dart:io`, so it compiles whatever state the package is in, and a plain
 /// Dart suite and a Flutter suite can both import it by relative path.
 ///
 /// **Errors only.** Warnings and lints cannot stop a file loading, and a guard
@@ -36,8 +35,6 @@
 library;
 
 import 'dart:io';
-
-import 'package_format_guard.dart' show dartExecutable;
 
 /// One diagnostic line of `dart analyze --format=machine`, whose shape is
 /// `SEVERITY|TYPE|CODE|FILE|LINE|COLUMN|LENGTH|MESSAGE`.
@@ -181,4 +178,49 @@ class PackageCompileCheck {
     ];
     return (exitCode: result.exitCode, diagnostics: diagnostics);
   }
+}
+
+/// The `dart` that ships with the SDK running this suite.
+///
+/// Under `dart test`, [Platform.resolvedExecutable] is that `dart`. Under
+/// `flutter test` it is `bin/cache/artifacts/engine/<platform>/flutter_tester`,
+/// which, handed `analyze` as its first argument, does not fail but hangs until
+/// the suite's timeout — a failure about nothing. So the test engine is
+/// recognised and the SDK's `dart` is found through `FLUTTER_ROOT`, which the
+/// `flutter` tool sets for every command it runs and beneath which the Dart
+/// SDK's location is fixed.
+///
+/// When `FLUTTER_ROOT` is unset, the checkout is read off the test engine's own
+/// path instead.
+///
+/// The last resort is `dart` on `PATH`, for a run that reaches the guard some
+/// other way. It may belong to a different SDK, so it is the last choice
+/// rather than the first; a guard running a slightly different analyzer
+/// still beats one that cannot run.
+String dartExecutable() {
+  final running = Platform.resolvedExecutable;
+  final name = running.split(Platform.pathSeparator).last;
+  if (name == 'dart' || name == 'dart.exe') return running;
+
+  final separator = Platform.pathSeparator;
+  // The Flutter checkout the run came from: FLUTTER_ROOT when the `flutter`
+  // tool set it, otherwise read off the test engine's own path, which sits at
+  // `<root>/bin/cache/artifacts/...` — so a machine that never put `dart` on
+  // PATH, or a runner that dropped the variable, still finds the right SDK.
+  final cacheAt = running.indexOf('${separator}bin${separator}cache$separator');
+  final roots = [
+    Platform.environment['FLUTTER_ROOT'] ?? '',
+    if (cacheAt > 0) running.substring(0, cacheAt),
+  ];
+  for (final root in roots) {
+    if (root.isEmpty) continue;
+    final dart = File(
+      [
+        root, 'bin', 'cache', 'dart-sdk', 'bin', //
+        Platform.isWindows ? 'dart.exe' : 'dart',
+      ].join(separator),
+    );
+    if (dart.existsSync()) return dart.path;
+  }
+  return 'dart';
 }

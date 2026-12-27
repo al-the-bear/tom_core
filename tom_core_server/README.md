@@ -598,9 +598,7 @@ application that publishes or subscribes imports it itself. See the
   what a reader can actually act on, and the version is checked, because a
   wrong version is the claim that actively misleads.
 - **Conformance guards:** some of those suites check the package rather than the
-  code — `test/formatting_test.dart` fails when any Dart file is not
-  `dart format` clean (the fix is always `dart format .`, never a code change),
-  `test/api_reference_coverage_test.dart` fails when `doc/api/` and
+  code — `test/api_reference_coverage_test.dart` fails when `doc/api/` and
   `lib/` disagree, `test/reflection_currency_test.dart` fails when a class or
   column was added to a reflection root without regenerating, and
   `test/examples_test.dart` fails when an example stops being verified. They need

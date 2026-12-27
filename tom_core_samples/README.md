@@ -267,40 +267,23 @@ package's suite — and its live runner, where it has one — against the result
 and commit the seed and segment together with the change that moved them.
 
 Across every package with a seed or a segment at once, the framework packages
-included, from the repository root:
+included, from the repository root (and from `../core_extension` for its
+packages; `--scope` is resolved against the Tom root, so it is given absolute):
 
 ```bash
-python3 tool/sweep_reflection_seeds.py --needed  # what can the change since HEAD move?
-python3 tool/sweep_reflection_seeds.py           # every seed and segment, about 30 s
-python3 tool/sweep_reflection_seeds.py --regenerate  # regenerate each package, then check it, about 1 min
-python3 tool/sweep_reflection_seeds.py --status  # last sweep, and what changed since
+buildkit :check --scope "$PWD" --rule generated.fresh --no-cache   # every seed and segment: stale or missing files
+buildkit -b :reflectiongenerator                                   # regenerate them all, in dependency order
 ```
 
-It finds the packages by their seeds and segments, runs them in dependency
-order (a segment before the seeds linking against it), and runs the shared
-`reflectiongenerator` binary from `PATH` with `--check` in each, as
-`buildkit :reflectiongenerator --check` does but without skipping a package
-whose inputs did not change. It reports every package as `FRESH`, `STALE`
-(with the files), `FAILED` or `NOT MEASURED`, a package with a seed or segment
-and no `tom_reflection_generator:` section as `UNCHECKABLE`, and exits
-non-zero unless all are fresh.
-
-`--needed` reads the diff and names the packages a change owes a run:
-
-- a package with a segment, when its `lib/` sources changed at all — the
-  manifest hashes them, so even a comment makes the segment stale
-  (regenerating it takes seconds);
-- a package with a segment that depends on a declaration of a changed library
-  of another package (a mixin it applies, a constant it names);
-- a package whose seed holds a class of a changed library, when the change can
-  move a mirror: a file with a reflection annotation, or a public declaration
-  (a type, a public member, a constructor or signature parameter).
-
-It closes with the `--regenerate` command for exactly those packages. A change
-to a `buildkit.yaml`'s `tom_reflection_generator:` section, a pubspec or the generator is not read: run the full sweep
-after one. `--status` is the cheap question — it reads the last full sweep
-recorded on this machine and names the framework packages and samples whose
-content has changed since, and the generator when its `--version` has.
+The rule `generated.fresh` runs the generator's `--check` in every package of
+the nature `reflection` and reports each stale or missing file; it writes
+nothing. Its verdict cache keys on a package's own files, pubspec, lock,
+generator settings and generator version, not on the sources of the packages
+it depends on by path — so after a change to `tom_core_kernel`,
+`tom_core_server` or another framework package, run it with `--no-cache`, or a
+sample's earlier verdict is taken for a seed the change made stale.
+`buildkit -b` (`--build-order`) regenerates a segment before the seeds that
+link against it.
 
 ---
 

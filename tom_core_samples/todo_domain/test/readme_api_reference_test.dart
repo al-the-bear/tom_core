@@ -26,8 +26,8 @@
 ///
 /// The declaration scan leans on `dart format`: a top-level declaration starts
 /// in column 0 and a class member in column 2, while bodies and wrapped
-/// parameter lists sit deeper. `check_dart_format.py` holds the package to that
-/// layout.
+/// parameter lists sit deeper. The `dart.format` rule of `buildkit :check` holds
+/// every changed file to that layout.
 library;
 
 import 'dart:io';

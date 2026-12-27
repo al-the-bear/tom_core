@@ -765,9 +765,8 @@ void main() {
       // with no import in it: is the name a *member of this very file*? Then no
       // import could have helped, and the reference is wrong on its own terms.
       //
-      // The same reasoning `tool/check_dartdoc_refs.py` applies to private
-      // names, which is where the phantom `[_TomErrorBoundaryMarker]` in this
-      // file's earlier dartdoc was caught. Both checks pick the question that
+      // The same reasoning the `dartdoc.references` rule of `buildkit :check`
+      // applies to private names. Both checks pick the question that
       // one file can answer alone.
       final offences = <String>[];
       for (final path in allLibrarySources()) {
@@ -910,7 +909,7 @@ void main() {
             final name = m.group(1)!;
             final home = homes[name];
             // Declared elsewhere — the Flutter SDK, the kernel, or nowhere at
-            // all. `tool/check_dartdoc_refs.py` owns the phantom case.
+            // all. The `dartdoc.references` rule owns the phantom case.
             if (home == null) continue;
             if (reachable.contains(name)) continue;
             if (exported.contains(name)) {
