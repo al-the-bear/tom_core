@@ -31,8 +31,9 @@ by name, for exactly this reason.
 Because a demo can be counted two ways that are both correct, the counts are
 given as a pair — screens declared in `lib/`, tiles offered by `lib/main.dart` —
 and every cell carries a `<!-- figure: ... -->` marker that `buildkit :check`
-(rule `docs.figures`) recounts from the source; `tool/check_demo_counts.py`
-requires every tile to belong to a demo folder. A tile is
+(rule `docs.figures`) recounts from the source; the total of every tile
+`lib/main.dart` offers is held as well, so a tile whose screen no demo folder
+declares (counted in no row) breaks it. A tile is
 attributed to the folder that declares its screen class, so the two
 Authorization/Resources tiles appear in the Widget Demos row rather than in a
 row of their own:
@@ -46,6 +47,8 @@ row of their own:
 That is **<!-- figure: sum acl widget forms -->59 demo screens and <!-- figure: sum aclTiles widgetTiles formsTiles -->60 demo tiles**. A screen is a top-level class
 whose name ends in `Demo`; counting files instead gets the Forms/Actions row
 wrong, because `lib/forms_demos/` packs its five demos into two files.
+`lib/main.dart` offers <!-- figure: captures /screen:\s*([A-Za-z0-9_]+)\s*\(/ in lib/main.dart -->60 tiles
+in all, every one of them counted in a row above.
 
 **There is no `example/` directory and no `doc/api/`.** The package is an
 application with no importable surface: an `example/` program would have nothing
