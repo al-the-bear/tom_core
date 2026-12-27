@@ -53,7 +53,7 @@ fails*, and *which node in a cluster actually runs a given occurrence*.
 ## Overview
 
 | Type | Kind | Purpose |
-| ---- | ---- | ------- |
+| --- | --- | --- |
 | `TomSchedule` | abstract class | The "when" contract — `nextFireAfter` and nothing about jobs. |
 | `TomCronSchedule` | class | A standard five-field POSIX cron expression. |
 | `TomCalendarSchedule` | class | Recurrences that cron cannot express. |
@@ -154,7 +154,7 @@ clock the examples move by hand, so every outcome is an equality rather than a
 timing.
 
 | File | What it shows |
-| ---- | ------------- |
+| --- | --- |
 | [`01_memory_substrate_example.dart`](../../example/samples/scheduling/01_memory_substrate_example.dart) | One window from registration to a completed row; what a `TomJobRun` records; what the lease is taken on |
 | [`02_declared_job_example.dart`](../../example/samples/scheduling/02_declared_job_example.dart) | `@TomScheduledJob` discovery, a malformed declaration failing the scan by name, and declared jobs coexisting with hand-written ones |
 | [`03_schedule_kinds_example.dart`](../../example/samples/scheduling/03_schedule_kinds_example.dart) | What each schedule kind answers, an event job in motion, and every missed-window policy across one outage — including a one-shot deadline that survives it |
@@ -245,7 +245,7 @@ A `TomSchedule` answers one question: `nextFireAfter(instant)`. Five
 implementations ship, one of them with two constructors:
 
 | Schedule | Fires |
-| -------- | ----- |
+| --- | --- |
 | `TomCronSchedule('0 3 * * *')` | Standard five-field cron, with `@daily`-style macros |
 | `TomCalendarSchedule.dayOfMonth(...)` | Calendar rules: the 15th, the last day, every quarter |
 | `TomCalendarSchedule.weekdayOfMonth(...)` | The second Tuesday, the last Friday |
@@ -257,7 +257,7 @@ Each constructor checks its arguments and throws a `TomScheduleException` for a
 schedule that could never fire as written:
 
 | Key | Raised when |
-| --- | ----------- |
+| --- | --- |
 | `schedule.cron.empty` | the cron expression is empty |
 | `schedule.cron.field_count` | it does not have exactly five fields (after macro expansion) |
 | `schedule.cron.invalid_field` | a field does not parse — a bad number, range or step, or a value out of the field's range |
@@ -348,7 +348,7 @@ trigger is declared instead by four **mutually exclusive** fields, of which
 **exactly one** must be set:
 
 | Field | Builds | Example |
-| ----- | ------ | ------- |
+| --- | --- | --- |
 | `cron:` | `TomCronSchedule` | `cron: '0 3 * * *'`, `cron: '@daily'` |
 | `interval:` | `TomIntervalSchedule` | `interval: Duration(minutes: 15)` |
 | `calendar:` | `TomCalendarSchedule` | `calendar: 'day:-1 at:23:30'` |
@@ -371,7 +371,7 @@ cron cannot spell — need several values, and an annotation reads better with o
 field than with seven. Terms are whitespace-separated `key:value` pairs:
 
 | Term | Meaning | Default |
-| ---- | ------- | ------- |
+| --- | --- | --- |
 | `day:<n>` | day of month, `1`..`31`, or `-1`..`-31` counting from the month's end | — |
 | `weekday:<ordinal>/<day>` | ordinal `1`..`5` or `last`; day `mon`..`sun` | — |
 | `at:<HH:MM>` | time of day | `00:00` |
@@ -462,7 +462,7 @@ is present at compile time, and every other way to get a declaration wrong is
 reported **at start-up**, naming the offending class:
 
 | Key | Raised when |
-| --- | ----------- |
+| --- | --- |
 | `scheduled_job.unnamed` | the job's name, declared or taken from the class, is blank |
 | `scheduled_job.no_schedule` | none of `cron:`/`interval:`/`calendar:`/`event:` is set |
 | `scheduled_job.multiple_schedules` | more than one of them is set |
@@ -528,7 +528,7 @@ the command is the unit that crosses the isolate boundary.
 `TomJobStore` is the durable queue. The unit is the `TomJobRun`:
 
 | Field | Meaning |
-| ----- | ------- |
+| --- | --- |
 | `scheduledFor` | The **window** — the instant the job was supposed to fire. Stable across attempts and nodes, so it doubles as the idempotence key of a windowed run |
 | `runAt` | When this run should next be *attempted*. Equal to `scheduledFor` for a first attempt, later for a backed-off retry |
 | `attempt` | Which attempt is next or in flight, 1-based |
@@ -811,7 +811,7 @@ Two settings shape the rhythm rather than the semantics, and both exist because
 several nodes share one queue:
 
 | Setting | Default | Why |
-| ------- | ------- | --- |
+| --- | --- | --- |
 | `maxCatchUpPerTick` | 20 | A pass enqueues at most this many catch-up windows across *all* jobs. A long outage otherwise produces a burst of backlog that starves the runs that are due now; the remainder is planned by the following ticks, so nothing is lost, only spread. |
 | `tickJitter` | 0.1 | Each idle interval is shortened by up to this fraction, at random. N nodes started by the same deployment would otherwise wake in lockstep for the lifetime of the cluster and contend on every single tick. Jitter, not partitioning, is the answer — it costs nothing and needs no coordination. |
 
@@ -822,7 +822,7 @@ Every constructor argument whose range matters is checked at construction, each
 under its own `TomScheduleException` code:
 
 | Code | Raised when |
-| ---- | ----------- |
+| --- | --- |
 | `schedule.scheduler.tick_interval` | `tickInterval` is not positive |
 | `schedule.scheduler.lease_timeout` | `leaseTimeout` is not positive |
 | `schedule.scheduler.lease_ttl` | `leaseTtl` is not positive |
@@ -849,7 +849,7 @@ When a scheduler starts and finds windows in the past, `missedWindowPolicy`
 decides:
 
 | Policy | Behaviour |
-| ------ | --------- |
+| --- | --- |
 | `skip` | Enqueue nothing; raise an alert with the count |
 | `runOnce` | Enqueue only the most recent missed window |
 | `runAll` | Enqueue every missed window, up to `catchUpLimit` |
@@ -904,7 +904,7 @@ What to do with the recovered run depends on how far it got, and re-queueing
 everything is not safe by default:
 
 | The run | Recovered as | Because |
-| ------- | ------------ | ------- |
+| --- | --- | --- |
 | claimed, never started (`startedAt == null`) | back to `pending` | Nothing happened, so nothing can be repeated. No opt-in needed, ever. |
 | started, and the job sets `requestsRecovery` | back to `pending` | The job has stated that re-running a partial execution is safe. |
 | started, and the job does not | `failed`, with `TomJobStore.recoveryDeclinedError` | It may have sent the email, charged the card or written half the file. |
@@ -1012,11 +1012,11 @@ capping the jittered value is what keeps the spread alive once every job has
 saturated, which is the state a long outage leaves a fleet in and precisely the
 pile-up jitter exists to prevent.
 
-The fields have ranges, and a value outside them throws a `TomScheduleException`
-naming the job:
+`TomRetryPolicy`'s fields have ranges, and a value outside them throws a
+`TomScheduleException` naming the job:
 
 | Field | Range | Key |
-| ----- | ----- | --- |
+| --- | --- | --- |
 | `maxAttempts` | at least 1 | `schedule.retry.max_attempts` |
 | `multiplier` | at least 1 | `schedule.retry.multiplier` |
 | `jitter` | `0..1` | `schedule.retry.jitter` |
@@ -1117,7 +1117,7 @@ class ImportOrders extends TomCommand {
 ```
 
 | Member | What it gives |
-| ------ | ------------- |
+| --- | --- |
 | `TomJobRunContext.current` | The context of the run the calling code executes, or `null` outside a job body. |
 | `TomJobRunContext.require()` | The same, throwing `schedule.run_context.missing` outside a job body — code that saves a checkpoint and is not running as a job is a mistake worth hearing about. |
 | `runId`, `jobName` | The run and its job. |
@@ -1145,7 +1145,7 @@ sees `false` stops: whatever it does next is not the run's progress. Two
 refusals throw a `TomScheduleException`:
 
 | Key | Raised when |
-| --- | ----------- |
+| --- | --- |
 | `schedule.job.checkpoint` | The map is not JSON-encodable (`TomJobStore.encodeCheckpoint`); nothing is stored |
 | `schedule.job.checkpoint_failed` | The store could not write it |
 | `schedule.run_context.missing` | `TomJobRunContext.require()` was called outside a job body |
@@ -1217,7 +1217,7 @@ opt-in and costs nothing when absent.
 The resource key *is* the policy:
 
 | `allowOverlap` | Lease resource | Effect |
-| -------------- | -------------- | ------ |
+| --- | --- | --- |
 | `false` | `job:<name>`, or `job:<name>@<tenant>` for a run of a tenant | The whole cluster runs at most one of this job at a time — per tenant |
 | `true` | `run:<id>` | Concurrent windows are fine; no single window runs twice |
 
@@ -1347,7 +1347,7 @@ unreachable, at which point a node holds a valid lease over work it cannot see
 and no reconciliation exists.
 
 | Store | Lock | Shared by | Use for |
-| ----- | ---- | --------- | ------- |
+| --- | --- | --- | --- |
 | `TomMemoryJobStore` | `TomMemoryLeaseLock` | nothing — one process | tests, single-process work |
 | `TomFileJobStore` | `TomFileLeaseLock` | a filesystem | one host, or nodes on a shared mount |
 | `TomSqlJobStore` | `TomSqlLeaseLock` | a database | **a cluster — the production choice** |
@@ -1405,7 +1405,7 @@ Everything worth an operator's attention arrives as a `TomJobAlert` on
 `onAlert`, which defaults to structured logging.
 
 | Kind | Meaning | Default level |
-| ---- | ------- | ------------- |
+| --- | --- | --- |
 | `attemptFailed` | An attempt failed; `retryAt` says when the next one is | warn |
 | `timedOut` | An attempt overran `timeout`. The body is still running and holds its job until it settles — see `overrunningCount` | warn |
 | `runFailed` | Every attempt is spent; the run is terminally failed | error |
@@ -1464,7 +1464,7 @@ the server's `/metrics` endpoint and an OTLP collector through
 series carries a `job` label with the job's name.
 
 | Series | Kind | What it answers |
-| ------ | ---- | --------------- |
+| --- | --- | --- |
 | `tom_job_start_lag_seconds` | histogram | How late an attempt started after its run became due (`runAt`). Recorded when the run is marked started. |
 | `tom_job_run_duration_seconds` | histogram | How long an attempt ran, from dispatch to its outcome — succeeded, failed or timed out. |
 | `tom_job_runs_total` | counter, `outcome` label | Attempts ended: `succeeded`, `retried` (failed with another attempt scheduled), `failed` (terminally). |
@@ -1531,7 +1531,7 @@ Two alert rules cover most of what an operator wants:
 ## Dependencies
 
 | Dependency | Kind | Imported by | For |
-| ---------- | ---- | ----------- | --- |
+| --- | --- | --- | --- |
 | `dart:async` | dart | `job_definition.dart`, `job_run_context.dart`, `scheduler.dart` | `Completer`, `Future`, `StreamSubscription`, `Timer`, `unawaited`; `Zone` and `runZoned`, which carry a body's `TomJobRunContext` |
 | `dart:convert` | dart | `job_store.dart`, `file_job_store.dart`, `file_lease_lock.dart` | `base64Url`, `jsonDecode`, `jsonEncode`, `utf8` |
 | `dart:io` | dart | `file_job_store.dart`, `file_lease_lock.dart` | `TomFileJobStore` and `TomFileLeaseLock` only — which is why those two files are exported by `tom_core_kernel_io.dart` and the rest of the module by the platform-neutral barrel |

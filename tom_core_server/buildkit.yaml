@@ -64,6 +64,10 @@ checks:
       match: TSM_RUNTIME_DIR
       reason: "read by the separate package tom_secrets_provider (its TomLocalSecretsProvider); the table lists the provider libraries a server may register"
     - rule: docs.api-names
+      path: lib/src/tomserver/messaging/readme.md
+      match: TomSmsConnection
+      reason: "the module readme says why there is no SMS connection interface, as there is for SMTP"
+    - rule: docs.api-names
       path: doc/audit.md
       match: TomS3AuditAnchorStore
       reason: "the section explains why no S3 anchor store ships and none will"

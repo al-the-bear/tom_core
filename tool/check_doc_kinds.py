@@ -163,6 +163,29 @@ DECLARATION = re.compile(
 # two into one `[\w<>,\s?\[\]]+` silently matches indented members. That is how
 # `throw IsolateCancellationException(token);` came to be indexed as a top-level
 # function: the anchor was in the comment, not in the pattern.
+def index_types(root: Path) -> dict[str, Path]:
+    """Map every public top-level *type* in `lib/` to the file declaring it.
+
+    Only types, because a row claiming `TomFoo` is unimplemented is a claim
+    about a class, enum, mixin, extension or typedef -- never about a top-level
+    function that happens to be named the same.
+    """
+    declared: dict[str, Path] = {}
+    for source in sorted(root.rglob("lib/**/*.dart")):
+        try:
+            text = source.read_text()
+        except (OSError, UnicodeDecodeError):
+            continue
+        for line in text.split("\n"):
+            match = DECLARATION.match(line)
+            if match is None:
+                continue
+            name = match.group("name")
+            if not name.startswith("_"):
+                declared.setdefault(name, source)
+    return declared
+
+
 RETURN_TYPE = r"[\w<>?\[\]][\w<>,\s?\[\]]*"
 
 # A top-level function: a return type, a name, and an open parameter list. The

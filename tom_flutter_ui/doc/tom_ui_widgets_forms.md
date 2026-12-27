@@ -10,6 +10,7 @@
 This document is the complete specification for the Tom Forms Framework — a system for validated, coordinated editing of application state through typed, observable form fields. Forms integrate with Tom's observable state system (`TomClass`/`TomObject`), the four-state authorization model (`TomAuthState`), resource lookup, and the action system.
 
 **Key design principles:**
+
 - **Logical form ≠ visual layout** — forms define data structure, fields, and validation; layout is separate
 - **Input type abstraction** — logical field types (what is edited) are decoupled from concrete widgets (how it looks)
 - **Observable by default** — every field extends `TomObject<T>`, every form extends `TomClass`
@@ -21,16 +22,19 @@ This document is the complete specification for the Tom Forms Framework — a sy
 ## Table of Contents
 
 ### Part 1 — Architecture Overview
+
 - [1. Form System Overview](#1-form-system-overview)
 - [2. Logical Form vs Visual Presentation](#2-logical-form-vs-visual-presentation)
 - [3. Input Type Abstraction](#3-input-type-abstraction)
 
 ### Part 2 — Core Types
+
 - [4. TomField — The Base Form Field](#4-tomfield--the-base-form-field)
 - [5. TomForm — Form Container](#5-tomform--form-container)
 - [6. Abstract Field Types Catalog](#6-abstract-field-types-catalog)
 
 ### Part 3 — Concrete Implementations
+
 - [7. Concrete Implementation Classes](#7-concrete-implementation-classes)
 - [8. Flutter Widget Binding Strategy](#8-flutter-widget-binding-strategy)
 - [9. Current Implementation Status](#9-current-implementation-status)
@@ -38,35 +42,42 @@ This document is the complete specification for the Tom Forms Framework — a sy
 - [10a. Form Theming — TomFormStyle](#10a-form-theming--tomformstyle)
 
 ### Part 4 — Nested and Reusable Forms
+
 - [11. Nested Forms](#11-nested-forms)
 - [12. Form Templates and Reuse](#12-form-templates-and-reuse)
 - [13. List Forms](#13-list-forms)
 
 ### Part 5 — Form Layout Patterns
+
 - [14. Logical vs Visual Separation in Practice](#14-logical-vs-visual-separation-in-practice)
 - [15. Master-Detail Forms](#15-master-detail-forms)
 - [16. Inline Forms in Lists](#16-inline-forms-in-lists)
 
 ### Part 6 — Authorization, Resources, and Groups
+
 - [17. Form Identity and Resource Resolution](#17-form-identity-and-resource-resolution)
 - [18. Form Authorization](#18-form-authorization)
 - [19. TomAuthorizationGroup and Forms](#19-tomauthorizationgroup-and-forms)
 
 ### Part 7 — Validation and Lifecycle
+
 - [20. Validation System](#20-validation-system)
 - [21. Form Lifecycle](#21-form-lifecycle)
 - [22. Form Actions](#22-form-actions)
 
 ### Part 8 — Non-Form Custom Widgets
+
 - [23. Custom Tom Widgets (Non-Form)](#23-custom-tom-widgets-non-form)
 
 ### Part 9 — Implementation Guide
+
 - [24. Package Structure](#24-package-structure)
 - [24a. Inspection and Event Callbacks](#24a-inspection-and-event-callbacks)
 - [24b. Demo Application](#24b-demo-application)
 - [25. API Summary](#25-api-summary)
 
 ### Appendices
+
 - [Appendix A — Data Type Coverage Analysis](#appendix-a--data-type-coverage-analysis)
   - [A.1. Dart SDK Primitive and Core Types](#a1-dart-sdk-primitive-and-core-types)
   - [A.2. Flutter SDK Value Types](#a2-flutter-sdk-value-types)
@@ -109,7 +120,7 @@ The Tom Form system provides validated, coordinated editing of application state
 ### Key Differences from Wrapped Widgets
 
 | Aspect | Wrapped Flutter Widgets | Form Widgets |
-|--------|------------------------|--------------|
+| --- | --- | --- |
 | **State binding** | External (via `TomObservingWidget`) | Internal edit buffer |
 | **Observable integration** | Never direct | Via TomForm bind/save |
 | **Validation** | None | Built-in per-field and cross-field |
@@ -119,12 +130,14 @@ The Tom Form system provides validated, coordinated editing of application state
 ### When to Use Forms vs. Wrapped Widgets
 
 **Use TomForm + Form Fields when:**
+
 - Editing domain objects with validation requirements
 - Multiple related fields that should save/discard together
 - Undo/redo editing at the form level
 - Complex validation (cross-field, async)
 
 **Use Wrapped Widgets directly when:**
+
 - Simple immediate-effect controls (settings toggles)
 - Filters and search inputs
 - Navigation and layout
@@ -138,12 +151,14 @@ A core architectural principle: **the form is separate from its visual layout**.
 ### The Separation
 
 **Logical layer (TomForm + TomField subclasses):**
+
 - Defines which data is edited (field types, initial values, validators)
 - Owns the edit buffer and dirty tracking
 - Provides bind/save/discard lifecycle
 - Computes basePath for resource and auth lookups
 
 **Visual layer (Flutter widget tree):**
+
 - Positions fields on screen alongside other widgets
 - May mix form fields with non-form content (headings, dividers, images)
 - May use different layouts for the same form (compact vs. full, mobile vs. desktop)
@@ -217,6 +232,7 @@ The forms framework uses a two-layer class hierarchy to decouple **what is edite
 ### Layer 1 — Abstract Field Types
 
 Abstract field types define:
+
 - The Dart value type (`String`, `int`, `DateTime`, `T`, etc.)
 - Default validation rules for that data type
 - The `TomField<T>` subclass
@@ -228,6 +244,7 @@ Abstract field types answer: *"What kind of data does the user provide?"*
 ### Layer 2 — Concrete Implementations
 
 Concrete implementations extend abstract field types and define:
+
 - The visual appearance (TextField, Dropdown, DatePicker dialog, Slider, etc.)
 - Interaction behavior (keyboard type, gestures, dialogs)
 - Additional bindings specific to the widget (e.g., min/max for sliders, option source for dropdowns)
@@ -267,6 +284,7 @@ class MyForm extends MyFormSpec {
 ```
 
 This separation is optional — a form can instantiate concrete types directly without a spec class. But the two-layer pattern is important for:
+
 1. **Swappable implementations** — change how fields render without touching the spec
 2. **Testing** — test form logic against the abstract spec
 3. **Platform adaptation** — different implementations per platform (Material vs. Cupertino)
@@ -324,7 +342,7 @@ The field is not itself a Widget, but it produces one. This is true for both abs
 
 ### Value Access — Always Use setValue(T)
 
-All `TomObject<T>` subclasses (and therefore all form fields) expose a `setValue(T)` method. **This method must always be used** for writing values — never assign to `.value` directly. `setValue(T)` ensures:
+Every form field (`TomField<T>`, a `TomObject<T>`) exposes a `setValue(T)` method. **This method must always be used** for writing values — never `set(...)` the field directly. `setValue(T)` ensures:
 
 1. **Overridability** — subclasses can intercept and transform value changes
 2. **Observable notifications** — all registered observers are notified of the change
@@ -334,11 +352,11 @@ All `TomObject<T>` subclasses (and therefore all form fields) expose a `setValue
 // ✅ Correct: uses setValue for overridability and notifications
 field.setValue('new value');
 
-// ✅ Correct: the ~ operator reads the value (shorthand for .value)
+// ✅ Correct: the ~ operator reads the value (shorthand for get())
 final current = ~field;
 
-// ❌ Wrong: bypasses observer notifications and overridability
-field.value = 'new value';  // DO NOT DO THIS
+// ❌ Wrong: bypasses the field's event, dirty tracking and re-validation
+field.set('new value');  // DO NOT DO THIS
 ```
 
 ### Technical Mechanism
@@ -525,6 +543,7 @@ abstract class TomField<T> extends TomObject<T> implements TomAuthorizable {
 ### Observable Integration
 
 Since `TomField<T>` extends `TomObject<T>`:
+
 - `set(value)` notifies observers (cascades to parent form)
 - `get()` / `~field` / `field()` reads the current value
 - `field >> callback` subscribes to changes
@@ -778,7 +797,7 @@ class TomFormDurationField extends TomField<Duration> { ... }
 ```
 
 So a `Duration` field observes a `Duration`, not a `TomDuration`. Read the value
-with `.value` or `~`, and write it with `setValue` (§4), exactly as for any other
+with `get()` or `~`, and write it with `setValue` (§4), exactly as for any other
 `TomObject`.
 
 The four value types the framework had to define itself are plain classes, not
@@ -791,7 +810,7 @@ so a field change is a whole-value replacement and comparison is by content.
 Two layers, distinguishing what is edited from how it is rendered:
 
 | Layer | Pattern | Example | Purpose |
-|-------|---------|---------|---------|
+| --- | --- | --- | --- |
 | **Abstract field type** | `TomForm{Type}Field` | `TomFormStringField`, `TomFormIntField` | Declares field intent; extends `TomField<T>` |
 | **Concrete implementation** | `TomForm{Type}{WidgetKind}` | `TomFormIntSlider`, `TomFormBoolSwitch` | Instantiated as a `late final` form member (or in `createFormElements()` for cross-referencing fields); extends the abstract type |
 | **Cupertino implementation** | `TomCupertinoForm{Type}{WidgetKind}` | `TomCupertinoFormDatePicker` | The same, rendered with Cupertino widgets |
@@ -817,7 +836,7 @@ that extend them are catalogued once, in
 carries only what the appendix does not, which is the value type.
 
 | Abstract Type | Binds | Notes |
-|---------------|-------|-------|
+| --- | --- | --- |
 | `TomFormStringField` | `String` | One string type; email, password, multiline and URL are constructor options on the concrete, not separate types |
 | `TomFormIntField` | `int` | |
 | `TomFormDoubleField` | `double` | Currency and percent are formatting on the concrete, not separate types |
@@ -870,7 +889,7 @@ duplicates at the widget level.
 A range field binds one immutable value, not two coupled ones:
 
 | Range Field | Binds | Members |
-|-------------|-------|---------|
+| --- | --- | --- |
 | `TomFormIntRangeField` | `TomNumRange<int>` | `int low`, `int high` |
 | `TomFormDoubleRangeField` | `TomNumRange<double>` | `double low`, `double high` |
 | `TomFormDateRangeField` | `DateTimeRange` | `DateTime start`, `DateTime end` |
@@ -1003,7 +1022,7 @@ Each concrete implementation bridges a Tom observable field to a Flutter widget.
 Every Flutter widget parameter falls into one of these categories:
 
 | Category | Description | Managed By | Examples |
-|----------|-------------|-----------|----------|
+| --- | --- | --- | --- |
 | **Value binding** | Primary field value — always bidirectional | Concrete field class | `Slider.value`, `Checkbox.value`, `DropdownButton.value` |
 | **Write-back callback** | Flutter callback that writes user input back to the observable | Concrete field class | `onChanged`, `onSelected`, `onSelectionChanged`, `onDateChanged` |
 | **Bounds and formatting** | Fixed configuration read when the widget builds | Constructor params (plain values) | `min`, `max`, `firstDate`, `lastDate`, `decimals` |
@@ -1077,7 +1096,7 @@ class _TomFormIntSliderWidget extends StatelessWidget {
 Used by: `TomFormStringInput`, `TomFormIntInput`, `TomFormDoubleInput`, `TomFormCurrencyDoubleInput`, `TomFormPercentDoubleInput`, `TomFormDateTextInput`, `TomFormTimeTextInput`, `TomFormDateTimeTextInput`, `TomFormDurationInput` and the nullable inputs
 
 | Flutter Parameter | Category | Tom Binding | Notes |
-|-------------------|----------|-------------|-------|
+| --- | --- | --- | --- |
 | `controller` | Internal controller | Created by field; syncs bidirectionally with `TomObject<T>` via converter pair | Field owns lifecycle |
 | `onChanged` | Write-back | `controller.addListener` → validate → write to observable | Not exposed; internal |
 | `decoration.labelText` | Resource text | `t('label')` → scoped resource lookup | |
@@ -1102,11 +1121,11 @@ Used by: `TomFormStringInput`, `TomFormIntInput`, `TomFormDoubleInput`, `TomForm
 Used by: `TomFormIntSlider`, `TomFormDoubleSlider`
 
 | Flutter Parameter | Category | Tom Binding | Notes |
-|-------------------|----------|-------------|-------|
-| `value` | Value binding | `TomObject<num>.value` (cast to `double`) | Read from observable |
+| --- | --- | --- | --- |
+| `value` | Value binding | `TomObject<num>.get()` (cast to `double`) | Read from observable |
 | `onChanged` | Write-back | `(v) => field.setValue(convert(v))` | null when not editable (auth) |
-| `min` | Observable config | `TomObject<num>.value` — reactive | Rebuilds when changed |
-| `max` | Observable config | `TomObject<num>.value` — reactive | Rebuilds when changed |
+| `min` | Observable config | `TomObject<num>.get()` — reactive | Rebuilds when changed |
+| `max` | Observable config | `TomObject<num>.get()` — reactive | Rebuilds when changed |
 | `divisions` | Static config | `int?` from constructor | |
 | `label` | Derived | `field.value.toString()` or semantic formatter | Auto-generated |
 | `onChangeStart` | User callback | Scope-wrapped pass-through | Optional |
@@ -1119,7 +1138,7 @@ Used by: `TomFormIntSlider`, `TomFormDoubleSlider`
 Used by: `TomFormIntRangeSlider`, `TomFormDoubleRangeSlider`
 
 | Flutter Parameter | Category | Tom Binding | Notes |
-|-------------------|----------|-------------|-------|
+| --- | --- | --- | --- |
 | `values` | Value binding | `RangeValues(range.start.value, range.end.value)` | Read from `TomClass` (start/end members) |
 | `onChanged` | Write-back | `(v) { range.start.value = v.start; range.end.value = v.end; }` | null when not editable |
 | `min` | Observable config | `absoluteMin` (`TomObject<num>`) — reactive | |
@@ -1133,7 +1152,7 @@ Used by: `TomFormIntRangeSlider`, `TomFormDoubleRangeSlider`
 Used by: `TomFormBoolCheckbox`, `TomFormNullableBoolCheckbox`
 
 | Flutter Parameter | Category | Tom Binding | Notes |
-|-------------------|----------|-------------|-------|
+| --- | --- | --- | --- |
 | `value` | Value binding | `TomBool.get()` | |
 | `onChanged` | Write-back | `(v) => field.setValue(v!)` | null when not editable |
 | `tristate` | Static config | `false` for `TomFormBoolField`, `true` for `TomFormNullableBoolField` | Tri-state |
@@ -1144,7 +1163,7 @@ Used by: `TomFormBoolCheckbox`, `TomFormNullableBoolCheckbox`
 Used by: `TomFormBoolSwitch`, `TomFormBoolToggle`
 
 | Flutter Parameter | Category | Tom Binding | Notes |
-|-------------------|----------|-------------|-------|
+| --- | --- | --- | --- |
 | `value` | Value binding | `TomBool.get()` | |
 | `onChanged` | Write-back | `(v) => field.setValue(v)` | null when not editable |
 | All color/thumb params | Theme | Tom theme resolution | |
@@ -1154,12 +1173,12 @@ Used by: `TomFormBoolSwitch`, `TomFormBoolToggle`
 Used by: `TomForm{Type}Segmented`, `TomForm{Type}MultiSegmented`
 
 | Flutter Parameter | Category | Tom Binding | Notes |
-|-------------------|----------|-------------|-------|
-| `selected` (single) | Value binding | `{TomObject<T>.value}` | Wrapped in `Set` |
-| `selected` (multi) | Value binding | `TomList<T>.value` | Direct set |
+| --- | --- | --- | --- |
+| `selected` (single) | Value binding | `{TomObject<T>.get()}` | Wrapped in `Set` |
+| `selected` (multi) | Value binding | `TomList<T>.get()` | Direct set |
 | `onSelectionChanged` (single) | Write-back | `(s) => field.setValue(s.first)` | |
 | `onSelectionChanged` (multi) | Write-back | `(s) => field.setValue(s)` | Writes entire set |
-| `segments` | Data source | Built from `TomSelectableSource<T>.items` → `List<ButtonSegment<T>>` | Reactive when source is observable |
+| `segments` | Data source | Built from `TomSelectableSource<T>.getItems()` → `List<ButtonSegment<T>>` | Reactive when source is observable |
 | `multiSelectionEnabled` | Static config | `true` for list/multi fields | |
 
 #### DropdownButton\<T\> / DropdownMenu\<T\>
@@ -1167,10 +1186,10 @@ Used by: `TomForm{Type}Segmented`, `TomForm{Type}MultiSegmented`
 Used by: `TomForm{Type}Dropdown`
 
 | Flutter Parameter | Category | Tom Binding | Notes |
-|-------------------|----------|-------------|-------|
-| `value` / `initialSelection` | Value binding | `TomObject<T>.value` | |
+| --- | --- | --- | --- |
+| `value` / `initialSelection` | Value binding | `TomObject<T>.get()` | |
 | `onChanged` / `onSelected` | Write-back | `(v) => field.setValue(v)` | null when not editable |
-| `items` / `dropdownMenuEntries` | Data source | Built from `TomSelectableSource<T>.items` → `List<DropdownMenuItem<T>>` or `List<DropdownMenuEntry<T>>` | Reactive when source is observable |
+| `items` / `dropdownMenuEntries` | Data source | Built from `TomSelectableSource<T>.getItems()` → `List<DropdownMenuItem<T>>` or `List<DropdownMenuEntry<T>>` | Reactive when source is observable |
 | `enabled` | Auth-driven | From auth state | |
 | `label` / `hintText` / `helperText` / `errorText` | Resource text | Scoped resource lookup | `DropdownMenu` only |
 | `controller` | Internal controller | For `DropdownMenu` — managed internally | |
@@ -1209,8 +1228,8 @@ they sit on that ancestor; a radio carries only its own value and whether it
 accepts input:
 
 | Flutter Parameter | On | Category | Tom Binding | Notes |
-|-------------------|-----|----------|-------------|-------|
-| `groupValue` | `RadioGroup<T>` | Value binding | `TomObject<T>.value` | One per field, shared by every row |
+| --- | --- | --- | --- | --- |
+| `groupValue` | `RadioGroup<T>` | Value binding | `TomObject<T>.get()` | One per field, shared by every row |
 | `onChanged` | `RadioGroup<T>` | Write-back | `(v) => field.setValue(v)` | Always supplied; rows opt out through `enabled` |
 | `value` | `Radio<T>` | Data source | `item.value` from `TomSelectableItem<T>` | One radio per option |
 | `enabled` | `Radio<T>` | Availability | `field.isEditable && item.enabled` | The per-row lever; a null `onChanged` no longer expresses this |
@@ -1225,7 +1244,7 @@ Used by: `TomForm{Type}FilterChips` (multi-select)
 Renders one `FilterChip` per `TomSelectableSource<T>` item:
 
 | Flutter Parameter | Category | Tom Binding | Notes |
-|-------------------|----------|-------------|-------|
+| --- | --- | --- | --- |
 | `selected` (per chip) | Value binding | `TomList<T>.contains(item.value)` | Per-chip check |
 | `onSelected` | Write-back | `(sel) => sel ? set.add(item.value) : set.remove(item.value)` | Toggle per chip |
 | `label` | Data source | `Text(item.label)` from `TomSelectableItem<T>` | |
@@ -1237,8 +1256,8 @@ Used by: `TomForm{Type}ChoiceChips` (single-select)
 Renders one `ChoiceChip` per `TomSelectableSource<T>` item:
 
 | Flutter Parameter | Category | Tom Binding | Notes |
-|-------------------|----------|-------------|-------|
-| `selected` (per chip) | Value binding | `TomObject<T>.value == item.value` | Per-chip check |
+| --- | --- | --- | --- |
+| `selected` (per chip) | Value binding | `TomObject<T>.get() == item.value` | Per-chip check |
 | `onSelected` | Write-back | `(sel) => field.setValue(item.value)` | Writes selected value |
 | `label` | Data source | `Text(item.label)` from `TomSelectableItem<T>` | |
 
@@ -1249,7 +1268,7 @@ Used by: `TomForm{Type}MultiCheckbox` (multi-select)
 Renders one `CheckboxListTile` per `TomSelectableSource<T>` item:
 
 | Flutter Parameter | Category | Tom Binding | Notes |
-|-------------------|----------|-------------|-------|
+| --- | --- | --- | --- |
 | `value` (per tile) | Value binding | `TomList<T>.contains(item.value)` | Per-tile check |
 | `onChanged` | Write-back | `(v) => v! ? set.add(item.value) : set.remove(item.value)` | Toggle per tile |
 | `title` | Data source | `Text(item.label)` from `TomSelectableItem<T>` | |
@@ -1259,7 +1278,7 @@ Renders one `CheckboxListTile` per `TomSelectableSource<T>` item:
 Used by: `TomFormDatePicker`, `TomFormDateTimePicker`
 
 | Flutter Parameter | Category | Tom Binding | Notes |
-|-------------------|----------|-------------|-------|
+| --- | --- | --- | --- |
 | Text field `controller` | Internal controller | Displays formatted date; syncs with `TomOZonedDate` | |
 | `showDatePicker.initialDate` | Value binding | `TomOZonedDate.value` → `DateTime` | Read from observable |
 | Dialog result | Write-back | `DateTime` result → write to `TomOZonedDate.value` | Async dialog |
@@ -1274,7 +1293,7 @@ Used by: `TomFormDatePicker`, `TomFormDateTimePicker`
 Used by: `TomFormDateCalendar`
 
 | Flutter Parameter | Category | Tom Binding | Notes |
-|-------------------|----------|-------------|-------|
+| --- | --- | --- | --- |
 | `initialDate` | Value binding | `TomOZonedDate.value` → `DateTime` | |
 | `onDateChanged` | Write-back | `DateTime` → write to `TomOZonedDate.value` | |
 | `firstDate` | Observable config | Reactive | |
@@ -1287,7 +1306,7 @@ Used by: `TomFormDateCalendar`
 Used by: `TomFormTimePicker`
 
 | Flutter Parameter | Category | Tom Binding | Notes |
-|-------------------|----------|-------------|-------|
+| --- | --- | --- | --- |
 | `initialTime` | Value binding | `TomOZonedTime.value` → `TimeOfDay` | |
 | Dialog result | Write-back | `TimeOfDay` → write to `TomOZonedTime.value` | Async dialog |
 | `helpText`, `cancelText`, `confirmText` | Resource text | From scoped resources | |
@@ -1298,7 +1317,7 @@ Used by: `TomFormTimePicker`
 Used by: `TomFormDateRangePicker`
 
 | Flutter Parameter | Category | Tom Binding | Notes |
-|-------------------|----------|-------------|-------|
+| --- | --- | --- | --- |
 | `initialDateRange` | Value binding | `DateTimeRange(start: range.start.value, end: range.end.value)` | From `TomDateRange` |
 | Dialog result | Write-back | `DateTimeRange` → write to `TomDateRange` start/end | |
 | `firstDate` | Observable config | Reactive | |
@@ -1310,7 +1329,7 @@ Used by: `TomFormDateRangePicker`
 Used by: `TomCupertinoFormDatePicker`, `TomCupertinoFormDateTimePicker`, `TomCupertinoFormDateRangePicker`
 
 | Flutter Parameter | Category | Tom Binding | Notes |
-|-------------------|----------|-------------|-------|
+| --- | --- | --- | --- |
 | `initialDateTime` | Value binding | From observable → `DateTime` | |
 | `onDateTimeChanged` | Write-back | `DateTime` → write to observable | Continuous callback |
 | `minimumDate` | Observable config | Reactive | |
@@ -1324,7 +1343,7 @@ Used by: `TomCupertinoFormDatePicker`, `TomCupertinoFormDateTimePicker`, `TomCup
 Used by: `TomCupertinoFormTimePicker`, `TomCupertinoFormDurationPicker`
 
 | Flutter Parameter | Category | Tom Binding | Notes |
-|-------------------|----------|-------------|-------|
+| --- | --- | --- | --- |
 | `initialTimerDuration` | Value binding | `TomDuration.value` | |
 | `onTimerDurationChanged` | Write-back | `Duration` → write to `TomDuration.value` | Continuous |
 | `mode` | Static config | `CupertinoTimerPickerMode` (hms / hm / ms) | |
@@ -1335,10 +1354,10 @@ Used by: `TomCupertinoFormTimePicker`, `TomCupertinoFormDurationPicker`
 Used by: `TomFormSearchInput<T>`, `TomCupertinoFormSearchInput<T>`, `TomCupertinoFormStringSearchInput`
 
 | Flutter Parameter | Category | Tom Binding | Notes |
-|-------------------|----------|-------------|-------|
+| --- | --- | --- | --- |
 | `searchController` | Internal controller | Managed by concrete class | |
 | `suggestionsBuilder` | Data source | Filters `TomSelectableSource<T>.getItems()` through the field's `searchPredicate` → builds suggestion widgets | Async |
-| Selection result | Write-back | Selected `T` → write to `TomObject<T>.value` | |
+| Selection result | Write-back | Selected `T` → write with `TomObject<T>.set()` | |
 | `viewHintText` | Resource text | From scoped resources | |
 | `isFullScreen` | Static config | `bool` | Full-screen on the Cupertino variants |
 | `builder` | Internal | Builds the search trigger widget | |
@@ -1348,8 +1367,8 @@ Used by: `TomFormSearchInput<T>`, `TomCupertinoFormSearchInput<T>`, `TomCupertin
 Used by: `TomCupertinoFormEnumPicker<T>`, `TomCupertinoFormStringPicker`, `TomCupertinoFormObjectPicker<T>`, `TomCupertinoFormIntPicker`
 
 | Flutter Parameter | Category | Tom Binding | Notes |
-|-------------------|----------|-------------|-------|
-| `scrollController` | Internal controller | Initial item from `TomObject<T>.value` index in source | |
+| --- | --- | --- | --- |
+| `scrollController` | Internal controller | Initial item from `TomObject<T>.get()` index in source | |
 | `onSelectedItemChanged` | Write-back | Index → `field.setValue(items[index].value)` | |
 | `children` | Data source | Built from `TomSelectableSource<T>.getItems()` → `List<Widget>` | |
 | `itemExtent` | Static config | `double` | |
@@ -1359,7 +1378,7 @@ Used by: `TomCupertinoFormEnumPicker<T>`, `TomCupertinoFormStringPicker`, `TomCu
 How `TomSelectableSource<T>` adapts to each Flutter widget's items parameter:
 
 | Flutter Widget | Items Parameter | Adapted From |
-|---------------|----------------|-------------|
+| --- | --- | --- |
 | `DropdownButton<T>` | `List<DropdownMenuItem<T>>` | `items.map((s) => DropdownMenuItem(value: s.value, child: Text(s.label)))` |
 | `DropdownMenu<T>` | `List<DropdownMenuEntry<T>>` | `items.map((s) => DropdownMenuEntry(value: s.value, label: s.label))` |
 | `SegmentedButton<T>` | `List<ButtonSegment<T>>` | `items.map((s) => ButtonSegment(value: s.value, label: Text(s.label)))` |
@@ -1406,7 +1425,7 @@ Tom observer system handles all reactive updates uniformly.
 The `TomPolicyNodeBase` authorization model produces four states that affect widget rendering:
 
 | Auth State | `onChanged`/`onSelected` | Visual | Widget Behavior |
-|------------|--------------------------|--------|----------------|
+| --- | --- | --- | --- |
 | `none` | — | Hidden | `SizedBox.shrink()` — field not rendered |
 | `disabled` | `null` | Greyed out | Widget shown but non-interactive |
 | `read` | `null` | Normal appearance | Value displayed, no editing; text fields get `readOnly: true` |
@@ -1426,7 +1445,7 @@ one-by-one list cannot, which is where the shipped framework and this
 specification still differ.
 
 | Class | Status | Notes |
-|-------|--------|-------|
+| --- | --- | --- |
 | `TomForm` | **Implemented** | Base form with reflection discovery, scope, bind, validate, save |
 | `TomField<T>` | **Implemented** | Base field with `basePath` scope, authorization, events, dirty tracking and the `widget` getter |
 | `TomListForm` | **Implemented** | Collections of sub-forms; see §13 |
@@ -1447,7 +1466,7 @@ rewritten into §6 and §7, because each was a choice and a reader of a
 specification is owed the choice as well as its outcome.
 
 | Decision | Specified | Built |
-|----------|-----------|-------|
+| --- | --- | --- |
 | **Cupertino naming** | `TomForm{Type}{Widget}` throughout, with Cupertino as a widget style — `TomFormCupertinoDatePicker` | A `TomCupertinoForm…` prefix family — `TomCupertinoFormDatePicker`. The platform is a property of the whole field, not of its widget style, so it reads at the front where a reader scanning a form declaration sees it |
 | **Value types** | Six new observables — `TomDuration`, `TomIntRange`, `TomDoubleRange`, `TomFileRef` and two nullable variants | None of them. `TomField<T>` binds the plain value directly, so the fields bind `Duration`, `TomNumRange<int>`, `TomNumRange<double>`, `TomTimeOfDayRange` and `TomFileRef?` with no observable wrapper. The observability a form needs is the field's, and a second one inside it bought nothing |
 | **Format variants** | A class per text format — `TomFormEmailStringInput`, `TomFormUrlStringInput`, `TomFormPhoneStringInput`, `TomFormPasswordStringInput`, `TomFormMultilineStringInput`, `TomFormStringOutlinedInput` | Constructor parameters on `TomFormStringInput` — `keyboardType`, `maxLines`, `obscureText` — plus a validator where the format needs one. Six classes differing only in a fixed argument are the shape the Classic tier above declines |
@@ -1463,7 +1482,7 @@ ships. Appendix C names them so the omission is visible rather than absent.
 
 Every Tom form field follows a consistent visual structure:
 
-```
+```text
 ┌────────────────────────────────────────────┐
 │  [label]                        [info] [?] │  Label row
 ├────────────────────────────────────────────┤
@@ -1484,7 +1503,7 @@ Every Tom form field follows a consistent visual structure:
 Resource lookup uses the field's basePath with these suffixes:
 
 | Suffix | Purpose | Example Key |
-|--------|---------|-------------|
+| --- | --- | --- |
 | `label` | Field label text | `order.billingAddress.email.label` |
 | `hint` | Placeholder/hint text | `order.billingAddress.email.hint` |
 | `description` | Helper text below | `order.billingAddress.email.description` |
@@ -1513,7 +1532,7 @@ standard anatomy. Three ship, differing only in what they must do about the
 inner widget's *own* decoration:
 
 | Mixin | Used by | Because |
-|-------|---------|---------|
+| --- | --- | --- |
 | `TomGenericFieldDecorationMixin<T>` | Checkboxes, switches, sliders, segmented buttons, chips, radio groups, pickers | The inner control carries no decoration, so the anatomy is simply wrapped around it |
 | `TomStringInputDecorationMixin<T>` | Text inputs | The inner `TextField` has an `InputDecoration` whose error border must be reshaped rather than duplicated |
 | `TomDropdownDecorationMixin<T>` | Dropdowns | The same, for the dropdown's own decoration slot |
@@ -1561,7 +1580,7 @@ The benefit is **uniform look and feel** across all field types. A `TomFormStrin
 Field anatomy elements can be configured per-field or globally via `TomFormStyle` (see §10a). The following options control placement and visibility:
 
 | Option | Type | Default | Values |
-|--------|------|---------|--------|
+| --- | --- | --- | --- |
 | `labelPlacement` | `TomLabelPlacement` | `above` | `above` — label row above field; `below` — label row below field; `floating` — Material floating label inside field; `inline` — label to the left of the field; `hidden` — no label (e.g., for icon-only fields) |
 | `errorPlacement` | `TomErrorPlacement` | `below` | `below` — error below field; `above` — error above field; `tooltip` — error in a tooltip on hover/focus; `both` — above and below; `replaceDescription` — error takes the description (helper-text) slot below the field, rendered in the error colour; if no description is set the slot still materialises so the error is visible. Unlike the retired `replaceHint` mode, the error stays visible while the user types. |
 | `requiredIndicator` | `TomRequiredIndicator` | `asterisk` | `asterisk` — red asterisk after label; `text` — "(required)" text; `none` — no indicator; `custom` — custom widget |
@@ -1588,7 +1607,7 @@ type that mixes in `TomStringInputDecorationMixin` or
 `TomDropdownDecorationMixin`.
 
 | Param | Type | Purpose |
-|---|---|---|
+| --- | --- | --- |
 | `actionIcon` | `Widget?` | The visual. Typically a plain `Icon` (the anatomy wraps it in an `IconButton` when needed); a full `IconButton` / `InkWell` is also accepted when the caller wants custom ripple / semantics. |
 | `actionIconTooltip` | `String?` | Tooltip text. When set (or when `onActionIconPressed` is non-null) the anatomy wraps the `actionIcon` with an `IconButton` so tap targets and Semantics come for free. |
 | `onActionIconPressed` | `VoidCallback?` | Tap handler. The anatomy ignores taps when `!field.isEditable`, so the icon greys out with the rest of the field under `read`/`disabled` auth states. |
@@ -1634,11 +1653,11 @@ TomFormStyleScope(
 
 Each field widget has three text slots, all independently stylable and all resource-loadable:
 
-| Slot        | Code name     | Material concept         | Visibility                                  |
-|-------------|---------------|--------------------------|---------------------------------------------|
-| label       | `label`       | label above / floating   | always (unless `TomLabelPlacement.hidden`)     |
-| placeholder | `hint`        | `InputDecoration.hintText` | only while the field value is empty      |
-| helper text | `description` | "helper text"             | always when non-empty                       |
+| Slot | Code name | Material concept | Visibility |
+| --- | --- | --- | --- |
+| label | `label` | label above / floating | always (unless `TomLabelPlacement.hidden`) |
+| placeholder | `hint` | `InputDecoration.hintText` | only while the field value is empty |
+| helper text | `description` | "helper text" | always when non-empty |
 
 Resource keys reflect these names: `{fieldPath}.label`, `{fieldPath}.hint`, `{fieldPath}.description`. Each slot has its own required-indicator control (`requiredIndicator`, `requiredIndicatorOnHint`, `requiredIndicatorOnDescription`).
 
@@ -1707,7 +1726,7 @@ The `(value, overrides)` duo is treated atomically — a sub-style cannot partia
 Anatomy placements (none breakpointable by default except `labelPlacement`):
 
 | Property | Type | Default |
-|---|---|---|
+| --- | --- | --- |
 | `labelPlacement` | `TomLabelPlacement` | `above` |
 | `errorPlacement` | `TomErrorPlacement` | `below` |
 | `requiredIndicator` | `TomRequiredIndicator` | `asterisk` |
@@ -1719,7 +1738,7 @@ Anatomy placements (none breakpointable by default except `labelPlacement`):
 Intra-field gaps (breakpointable — `<prop>BpOverrides: List<(double, double)>`):
 
 | Property | Type | Default |
-|---|---|---|
+| --- | --- | --- |
 | `labelFieldGap` | `double` | `4.0` — vertical distance between the label row and the input row |
 | `errorFieldGap` | `double` | `4.0` — vertical distance between the error row and the adjacent input / description row |
 | `descriptionFieldGap` | `double` | `4.0` — vertical distance between the description row and the input row. Independent of `errorFieldGap` so descriptions breathe differently from error copy, especially when an error sits between the input and the description (`errorPlacement.below` + `descriptionPlacement.below`) |
@@ -1727,7 +1746,7 @@ Intra-field gaps (breakpointable — `<prop>BpOverrides: List<(double, double)>`
 Field-box shape:
 
 | Property | Type | Default |
-|---|---|---|
+| --- | --- | --- |
 | `fieldContentPadding` | `EdgeInsets` | `EdgeInsets.symmetric(horizontal: 12, vertical: 8)` |
 | `borderRadius` | `double` | `8.0` — reshapes `fieldBorder` / `focusedBorder` / `errorBorder` at render time via `applyBorderRadius` (used by the spec-aligned field widgets and by `applyErrorVisuals`); any `OutlineInputBorder` or `UnderlineInputBorder` the presets carry is rebuilt with this radius. Also consumed by `TomFormErrorBanner` for its outer container. |
 | `borderWidth` | `double` | `1.0` — line weight of `fieldBorder` / `errorBorder`. Reapplied to the presets' borders at render time via `applyBorderWidth` — for `UnderlineInputBorder` this IS the thickness of the underline, so the same token controls outlined and underlined variants uniformly. |
@@ -1739,7 +1758,7 @@ Field-box shape:
 Typography (breakpointable: `labelStyle`, `hintStyle`):
 
 | Property | Type | Default |
-|---|---|---|
+| --- | --- | --- |
 | `inputStyle` | `TextStyle?` | `null` — style of the typed value (TextField value, Dropdown selected label). |
 | `labelStyle` | `TextStyle?` | `null` |
 | `hintStyle` | `TextStyle?` | `null` |
@@ -1749,7 +1768,7 @@ Typography (breakpointable: `labelStyle`, `hintStyle`):
 Hint tuning (layered on top of `hintStyle` at render time):
 
 | Property | Type | Default | Null means |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | `hintFontWeight` | `FontWeight?` | `FontWeight.w400` | Inherit the theme's weight (so a bold theme carries bold hints). |
 | `hintOpacity` | `double?` | `0.7` | Full opacity. |
 
@@ -1758,7 +1777,7 @@ The defaults (`w400` + `0.7`) ensure the placeholder stays visually subordinate 
 State visuals:
 
 | Property | Type | Default |
-|---|---|---|
+| --- | --- | --- |
 | `disabledOpacity` | `double` | `0.5` — Opacity wrapping applied when the effective auth is `disabled`. |
 | `readOnlyOpacity` | `double` | `0.8` — Opacity wrapping applied when the effective auth is `read`. Distinct from `disabledOpacity` so the two auth states read differently on fields that otherwise route through the same `enabled: false` path (text inputs, dropdowns). |
 | `readOnlyBackground` | `WidgetStateProperty<Color>?` | `null` — opt-in `ColoredBox` wrapping for read-only fields; **not** auto-derived from the theme. |
@@ -1821,7 +1840,7 @@ User overrides set via `copyWith` or the resource overlay are preserved — only
 
 `TomFormStyleScope.build()` calls `withTheme` **automatically** as the last step of style resolution, using whichever theme is active for the scope (the resolved `@bp.{key}.theme`, `themeSpec`, or the ambient `Theme.of(context)`):
 
-```
+```text
 resolved = programmaticStyle
          → resource overlay applied   (JSON wins over programmatic)
          → .withTheme(activeTheme)    (theme fills in remaining origin-defaults)
@@ -1830,7 +1849,7 @@ resolved = programmaticStyle
 **The effect:**
 
 | Scenario | Result |
-|---|---|
+| --- | --- |
 | Property **absent from JSON and programmatic** (origin value) | `withTheme` derives a theme-consistent value: `labelStyle` gets the theme's `bodyMedium`, borders get retinted from `cs.primary`/`cs.outline`/`cs.error`, etc. |
 | Property **set in JSON** (e.g. `"labelStyle": { "fontSize": 13 }`) | JSON value survives; `withTheme` does not overwrite it because it is no longer the canonical origin. |
 | Property **set programmatically** via `style.copyWith(...)` | Same preservation rule — the user's value wins. |
@@ -1851,6 +1870,7 @@ With `style: TomFormStyle()` and a minimal or empty JSON block, the form automat
 **Interaction with per-breakpoint themes:**
 
 When `@bp.tablet.theme` or a `themeSpecBpOverrides` entry changes the Material theme for a given width, that theme is used both for:
+
 1. Wrapping the child in `Theme(data: activeTheme, child: ...)`.
 2. Supplying the `ColorScheme` for `cs.*` token resolution.
 3. The `withTheme(activeTheme)` pass.
@@ -2003,7 +2023,7 @@ Token names are **case-insensitive** and normalise hyphens/underscores, so `"cs.
 Supported tokens:
 
 | Token | Resolves to |
-|---|---|
+| --- | --- |
 | `cs.primary` | `colorScheme.primary` |
 | `cs.onPrimary` | `colorScheme.onPrimary` |
 | `cs.primaryContainer` | `colorScheme.primaryContainer` |
@@ -2045,7 +2065,7 @@ Because tokens are resolved at **build time** (not parse/cache time), changing t
 #### Style keys
 
 | Resource key | Parsed via | Applied to |
-|---|---|---|
+| --- | --- | --- |
 | `labelPlacement`, `errorPlacement`, `descriptionPlacement`, `actionIconPlacement`, `requiredIndicator`, `requiredIndicatorOnHint`, `requiredIndicatorOnDescription` | enum name (case-insensitive) | corresponding placement/indicator |
 | `labelFieldGap`, `errorFieldGap`, `descriptionFieldGap`, `borderRadius`, `borderWidth`, `focusedBorderWidth`, `hintOpacity` | `TomCtr.doubleVal` | numeric style fields |
 | `fieldContentPadding.{left,top,right,bottom}` | `TomCtr.edgeInsets` | `fieldContentPadding` |
@@ -2201,7 +2221,7 @@ class OrderForm extends TomForm<TomClass> {
 
 When forms are nested, the identity path extends through the hierarchy:
 
-```
+```text
 order                           — parent form
 order.billing                   — nested billing form
 order.billing.street            — street field in billing
@@ -2213,6 +2233,7 @@ order.shipping.street           — street field in shipping
 Forms are always scope providers. When a form receives `form: parent` on its constructor, the child derives its `scope` from the parent's `basePath`, so every field inside the child sees the full path in its `basePath`.
 
 This enables:
+
 - **Distinct resources** — billing address can have different labels than shipping address
 - **Distinct authorization** — billing details might be restricted while shipping is editable
 - **Scoped validation** — validate billing address independently from shipping
@@ -2274,6 +2295,7 @@ bool get isDirty {
 The Tom forms framework distinguishes between two patterns for composing forms:
 
 **Nested Forms** — share validation state and always update together:
+
 - Nested forms are part of the parent form's tree — they bind to a subtree of the parent's `TomClass` state
 - Validation is shared: the parent form's `validate()` recursively validates all nested forms
 - Dirty tracking is shared: parent `isDirty` includes all nested forms
@@ -2282,6 +2304,7 @@ The Tom forms framework distinguishes between two patterns for composing forms:
 - **Use case:** AddressForm inside OrderForm — billing and shipping are parts of the order
 
 **Subforms** (not implemented) — independent flow, validate independently:
+
 - Subforms have their own lifecycle: they `bind()`, `validate()`, and `save()` independently
 - They modify state directly on their own `TomClass` binding, separate from the parent form
 - Validation is independent: a subform's errors do not block the parent form's save
@@ -2338,7 +2361,7 @@ final shippingAddress = AddressForm(formId: 'shippingAddress');
 ### Instance Identity
 
 | Instance | Nested in OrderForm |
-|----------|---------------------|
+| --- | --- |
 | `billingAddress` | `order.billingAddress` |
 | `shippingAddress` | `order.shippingAddress` |
 
@@ -2452,7 +2475,7 @@ class TomListForm<TItem extends TomClass, TForm extends TomForm<TItem>>
 When a `TomListForm` is constructed with `parentForm: this` (or passed `parentForm` explicitly), it automatically calls `parentForm.registerChildContainer(this)`. This causes the parent `TomForm` to fan every lifecycle operation into the list:
 
 | `TomForm` operation | Fan-out into `TomListForm` |
-|---|---|
+| --- | --- |
 | `isDirty` | includes `listForm.isDirty` (`hasStructuralChanges` + any sub-form dirty) |
 | `isValid` | includes `listForm.isValid` (every sub-form is valid) |
 | `validate()` | calls `listForm.validate()`, merges errors into parent `TomFormValidatedEvent` |
@@ -2476,7 +2499,7 @@ class TomForm<T> {
 
 List items share a single form/field path (no indexed paths):
 
-```
+```text
 order.items              — the list form
 order.items.quantity     — quantity field (shared by all items)
 ```
@@ -2542,7 +2565,7 @@ class OrderItemListForm extends TomListForm<OrderItem, OrderItemForm> {
 Every structural mutation fires a typed event through the form bus. When `parentForm` is set the event bubbles up through the parent's bus, so a single `parent.addListener(inspector)` captures both field-level and list-level events:
 
 | Event | Fired by | Key fields |
-|---|---|---|
+| --- | --- | --- |
 | `TomListItemAddedEvent` | `add()`, `insert()` | `source` (listId), `index`, `itemFormId` |
 | `TomListItemRemovedEvent` | `removeAt()` | `source`, `index`, `itemFormId` |
 | `TomListItemReorderedEvent` | `move()`, `reorder()` | `source`, `fromIndex`, `toIndex`, `itemFormId` |
@@ -2643,7 +2666,7 @@ Master-detail patterns: a list of items (master) with an editor panel (detail) s
 
 ### Pattern Overview
 
-```
+```text
 ┌─────────────────────────────────────────────────────────────┐
 │                        Screen                               │
 ├───────────────────────┬─────────────────────────────────────┤
@@ -2735,7 +2758,7 @@ Future<void> _selectItem(int index) async {
 
 The detail form maintains a stable identity regardless of which item is selected:
 
-```
+```text
 customerDetail.name    — always the same path
 customerDetail.email   — regardless of which customer is selected
 ```
@@ -2845,12 +2868,12 @@ Forms participate in the Tom identity system through Zone-based scope inheritanc
 
 ### Path Structure
 
-```
+```text
 $default.$zone.$form.$nestedform...$field.suffix
 ```
 
 | Segment | Example |
-|---------|---------|
+| --- | --- |
 | Default | `shoppingApp` |
 | Zone | `checkout` |
 | Form | `addressForm` |
@@ -2944,7 +2967,7 @@ Forms and fields participate in the four-state authorization system (`TomAuthSta
 ### Authorization Values for Forms
 
 | TomAuthState | Form Behavior | Field Behavior | Button Behavior |
-|-------------|---------------|----------------|-----------------|
+| --- | --- | --- | --- |
 | `none` | Hidden | Hidden | Hidden |
 | `disabled` | Visible, greyed out, no content | Visible, greyed out | Disabled |
 | `read` | Visible, non-editable | Visible, non-editable | Disabled |
@@ -3074,7 +3097,7 @@ class CustomerForm extends TomForm<Customer> {
 Groups support three modes that determine how the group's auth state applies to its members:
 
 | Mode | Name | Behavior |
-|------|------|----------|
+| --- | --- | --- |
 | `controlsAll` | Group controls all | The group's auth state overrides all member states. Every member gets the group's state (narrowed by the form's state). |
 | `controlsWidest` | Group controls widest allowed | The group's auth state is the maximum any member can have. Members may be narrower individually. Same as form-level narrowing. |
 | `controlsNarrowest` | Group controls narrowest | The group's auth state is the minimum for all members. Members that would individually be more restrictive are elevated to the group's state. Useful for "all or nothing" groups. |
@@ -3270,11 +3293,13 @@ class TomValidationPending extends TomValidationResult {
 ```
 
 **`TomValidationPristine`** is the **initial state** of every field before the user has interacted with it. While pristine:
+
 - The field does **not** display validation errors, even if the value is technically invalid (e.g., a required field that is empty)
 - The form's `isValid` returns `false` (pristine ≠ valid) but no errors are shown in the UI
 - This prevents showing a wall of red errors on a fresh, untouched form
 
 A field transitions out of pristine when:
+
 - The user modifies the field value (triggers debounced validation → `TomValidationSuccess` or `TomValidationError`)
 - The user attempts to save the form (form-level `validate()` forces all pristine fields to validate, showing errors)
 - `autoValidate` is `true` on the field (immediately validates on `bind()` without waiting for user interaction)
@@ -3282,6 +3307,7 @@ A field transitions out of pristine when:
 The `autoValidate` setting is useful for **auto-save forms** where validation must happen immediately without user-triggered save actions.
 
 **`TomValidationPending`** indicates that a **slow** async validation is in progress. While pending:
+
 - The field displays a loading indicator (spinner on the trailing edge) — **only for slow validators**
 - The form's save action is disabled
 - The form's `isValid` returns `false` (pending ≠ valid)
@@ -3292,7 +3318,8 @@ Fast validators (local checks like `required`, `email`, `minLength`) do **not** 
 Once the async validator resolves, the field transitions to either `TomValidationSuccess` or `TomValidationError`.
 
 **State transitions:**
-```
+
+```text
 pristine → (user edits) → success (fast validators only) → success/error
 pristine → (user edits, has slow validators) → success (fast) → pending (slow) → success/error
 pristine → (save attempt) → pending → success/error
@@ -3502,7 +3529,7 @@ clear on `TomFormSavedEvent` and `TomFormDiscardedEvent`, so a form that has not
 validated shows nothing, and neither can be dismissed by the user.
 
 | Widget | Shows | Layout |
-|--------|-------|--------|
+| --- | --- | --- |
 | `TomFormErrorBanner` | Cross-field errors only — every `TomFormValidationError` that does not name exactly one field | A full-width banner titled by the `form.errorBannerTitle` resource ("Form Errors"); collapses to nothing when there are no errors |
 | `TomErrorView` | Every error by default; `includeFieldErrors: false` narrows it to cross-field errors, like the banner | Wherever it is mounted — above, below or beside the form. Optional `title`, an `emptyState` widget, and `onErrorTap` for a "go to this field" affordance |
 
@@ -3558,6 +3585,7 @@ class TomSlowValidator<T> {
 ```
 
 Usage:
+
 ```dart
 TomFormStringInput('email', '',
   validators: [
@@ -3599,6 +3627,7 @@ abstract class TomField<T> extends TomObject<T> {
 ```
 
 **Debounce behavior:**
+
 - Each keystroke resets both timers
 - Fast validators run after `validationDebounce` (300ms default) — no spinner
 - Slow validators run after `slowValidationDebounce` (600ms default) — with spinner
@@ -3609,7 +3638,7 @@ abstract class TomField<T> extends TomObject<T> {
 ### Validation Timing Summary
 
 | Trigger | Debounced | Validation Scope | Spinner | Behavior |
-|---------|-----------|-----------------|---------|----------|
+| --- | --- | --- | --- | --- |
 | Field value change (fast) | Yes (300ms default) | Single field fast validators | No | Debounced fast validate after typing pause |
 | Field value change (slow) | Yes (600ms default) | Single field slow validators | Yes | Debounced slow validate after longer typing pause |
 | Field blur | No | Single field (all validators) | Yes (if slow) | Immediate validate when focus leaves |
@@ -3623,7 +3652,7 @@ After a validation error is displayed, the error must be cleared at the right mo
 **Field-level errors** are reset according to these rules:
 
 | Event | Reset Behavior | Rationale |
-|-------|----------------|-----------|
+| --- | --- | --- |
 | User types in the field | Error cleared immediately on first keystroke | The user is actively correcting; stale error should not distract |
 | Field re-validated (debounced) | Error replaced by new result | New validation result supersedes the old one |
 | `field.reset()` / `form.discard()` | Error cleared | Resetting to initial value clears all validation state |
@@ -3632,7 +3661,7 @@ After a validation error is displayed, the error must be cleared at the right mo
 **Cross-field / form-level errors** are reset when:
 
 | Event | Reset Behavior | Rationale |
-|-------|----------------|-----------|
+| --- | --- | --- |
 | Any involved field value changes | Form-level error cleared from display | User is editing one of the fields involved; error may no longer apply |
 | `form.validate()` called again | Replaced by new result | Full re-validation supersedes previous errors |
 | `form.discard()` | All errors cleared | Form returns to initial state |
@@ -3762,7 +3791,7 @@ abstract class TomForm<T extends TomClass> extends TomClass {
 Each field tracks two values:
 
 | Property | Meaning | Set When |
-|----------|---------|----------|
+| --- | --- | --- |
 | `initialValue` | The value at bind time (or after last save) | `bind()`, `save()`, `commit()` |
 | `value` (currentValue) | The live editing value | User edits, `set()`, `reset()` |
 
@@ -3835,7 +3864,7 @@ sequenceDiagram
 **Key patterns:**
 
 | Route Event | Form Action | Notes |
-|-------------|-------------|-------|
+| --- | --- | --- |
 | `initState()` | Create form | Form is empty until `bind()` |
 | Data loaded | `bind(data)` | Populates form, resets dirty state |
 | User navigates away | Check `isDirty`, prompt if needed | Prevent accidental data loss |
@@ -3885,7 +3914,7 @@ form's `basePath`, so a policy rule that reaches the form reaches its actions.
 > registered as shown under [Custom Actions](#custom-actions).
 
 | Action Path | Description | Undoable |
-|-------------|-------------|----------|
+| --- | --- | --- |
 | `<form.basePath>.save` | Validates and commits | Yes |
 | `<form.basePath>.discard` | Resets to initial values | No |
 | `<form.basePath>.validate` | Validates without saving | No |
@@ -3943,7 +3972,8 @@ Custom widgets that don't wrap Flutter SDK classes. Purpose-built for Tom's auth
 **These widgets ship, and this section does not table them.** The one table
 of them is in
 [tom_ui_flutter_widgets.md](tom_ui_flutter_widgets.md#custom-tom-widgets-non-form),
-and it is checked against `lib/` by `tool/check_unimplemented_claims.py`. A
+and it is checked against the code by the `docs.api-names` rule of
+`buildkit :check`. A
 second copy here would have to be kept in step by hand, and two documents
 holding the same table turn a single stale fact into two.
 
@@ -3968,7 +3998,7 @@ are described elsewhere and only referenced from a forms specification.
 
 All form code lives in `tom_flutter_ui/lib/src/forms/`:
 
-```
+```text
 forms/
 ├── tom_form.dart                    # TomForm, TomField base classes
 ├── fields/
@@ -4195,7 +4225,7 @@ screen and the `tom_flutter_ui` feature each one validates.
 ### Core Classes
 
 | Class | Extends / Implements | Description |
-|-------|----------------------|-------------|
+| --- | --- | --- |
 | `TomField<T>` | `TomObject<T>` | Abstract base for all form fields |
 | `TomForm<T>` | `TomClass` | Abstract form container with field discovery and child-container fan-out |
 | `TomListForm<TItem, TForm>` | `TomObservable`, `TomFormChildContainer`, `TomFormEventSource` | Collection of sub-forms with full lifecycle fan-out |
@@ -4212,7 +4242,7 @@ list of them and is checked against `lib/src/forms/fields/`.
 ### Key Methods
 
 | Method | On | Description |
-|--------|----|-------------|
+| --- | --- | --- |
 | `bind(T target)` | TomForm | Load state into form; fans out to all child containers |
 | `save()` | TomForm | Validate + save to bound state; fans out to all child containers |
 | `discard()` | TomForm | Reset all fields; fans out to all child containers |
@@ -4247,7 +4277,7 @@ This appendix catalogs candidate data types from the Dart SDK, Flutter SDK, and 
 ## A.1. Dart SDK Primitive and Core Types
 
 | Value Type | Category | Form Use Case | Currently in §6 |
-|-----------|----------|---------------|:---:|
+| --- | --- | --- | :---: |
 | `String` | Primitive | Short text, long text, email, URL, phone, password, formatted text | ✅ |
 | `int` | Primitive | Counters, quantities, IDs, age, year, port numbers | ✅ |
 | `double` | Primitive | Measurements, ratings, percentages, currency | ✅ |
@@ -4266,7 +4296,7 @@ This appendix catalogs candidate data types from the Dart SDK, Flutter SDK, and 
 ## A.2. Flutter SDK Value Types
 
 | Value Type | Source | Form Use Case | Currently in §6 |
-|-----------|--------|---------------|:---:|
+| --- | --- | --- | :---: |
 | `Color` | `dart:ui` | Color picker, theme color, background color | ❌ |
 | `TimeOfDay` | `material` | Time-only input (no date, no timezone) — Flutter native | ❌ |
 | `DateTimeRange` | `material` | Date range selection — Flutter native pair | ❌ |
@@ -4283,7 +4313,7 @@ This appendix catalogs candidate data types from the Dart SDK, Flutter SDK, and 
 These types are defined in `tom_core_kernel` and are the Tom-native value types for timezone-aware dates, times, and ranges.
 
 | Value Type | Observable Wrapper | Form Use Case | Currently in §6 |
-|-----------|-------------------|---------------|:---:|
+| --- | --- | --- | :---: |
 | `TomZonedDate` | `TomOZonedDate` / `TomNOZonedDate` | Date with IANA timezone | ✅ (as `ZonedDate`) |
 | `TomZonedTime` | `TomOZonedTime` / `TomNOZonedTime` | Time with IANA timezone | ✅ (as `ZonedTime`) |
 | `TomZonedDateTime` | `TomOZonedDateTime` / `TomNOZonedDateTime` | Full datetime with timezone | ✅ (as `ZonedDateTime`) |
@@ -4297,7 +4327,7 @@ These types are defined in `tom_core_kernel` and are the Tom-native value types 
 These are the types that `TomForm.bind()` reads from and writes to:
 
 | Observable Type | Wraps | Nullable Variant |
-|----------------|-------|-----------------|
+| --- | --- | --- |
 | `TomString` | `String` | `TomNString` |
 | `TomInt` | `int` | `TomNInt` |
 | `TomDouble` | `double` | `TomNDouble` |
@@ -4312,7 +4342,7 @@ These are the types that `TomForm.bind()` reads from and writes to:
 ## A.4. Candidate Types NOT in Tom Core (need custom implementation)
 
 | Value Type | Category | Form Use Case | Proposed Implementation |
-|-----------|----------|---------------|------------------------|
+| --- | --- | --- | --- |
 | Money / Currency amount | Financial | Price, cost, payment, salary | `double` + currency code (`String`) as composite field |
 | Quantity with unit | Measurement | Weight, length, volume, temperature | `double` + unit enum as composite field |
 | IP address | Network | Server config, network settings | `String` with IP validation |
@@ -4369,7 +4399,7 @@ not repeated here.
 ## C.1. Text
 
 | Abstract Type | Material | Cupertino |
-|---------------|----------|-----------|
+| --- | --- | --- |
 | `TomFormStringField` | `TomFormStringInput` | `TomCupertinoFormStringInput` |
 
 One string type and one plain input per platform. Email, URL, phone, password
@@ -4380,7 +4410,7 @@ The selection concretes over `TomFormStringField` are in [C.7](#c7-single-select
 ## C.2. Numeric
 
 | Abstract Type | Material | Cupertino |
-|---------------|----------|-----------|
+| --- | --- | --- |
 | `TomFormIntField` | `TomFormIntInput`, `TomFormIntSlider`, `TomFormIntStepper` | `TomCupertinoFormIntInput`, `TomCupertinoFormIntPicker` |
 | `TomFormDoubleField` | `TomFormDoubleInput`, `TomFormDoubleSlider`, `TomFormCurrencyDoubleInput`, `TomFormPercentDoubleInput` | `TomCupertinoFormDoubleInput`, `TomCupertinoFormCurrencyDoubleInput` |
 
@@ -4390,7 +4420,7 @@ Currency and percent are formatting, not types: both extend
 ## C.3. Numeric Range
 
 | Abstract Type | Material | Cupertino |
-|---------------|----------|-----------|
+| --- | --- | --- |
 | `TomFormIntRangeField` | `TomFormIntRangeSlider` | — |
 | `TomFormDoubleRangeField` | `TomFormDoubleRangeSlider` | — |
 
@@ -4400,7 +4430,7 @@ both platforms.
 ## C.4. Boolean
 
 | Abstract Type | Material | Cupertino |
-|---------------|----------|-----------|
+| --- | --- | --- |
 | `TomFormBoolField` | `TomFormBoolCheckbox`, `TomFormBoolSwitch`, `TomFormBoolToggle` | `TomCupertinoFormBoolSwitch`, `TomCupertinoFormBoolToggle` |
 | `TomFormNullableBoolField` | `TomFormNullableBoolCheckbox` | `TomCupertinoFormNullableBoolToggle` |
 
@@ -4411,7 +4441,7 @@ Cupertino implementation is a three-position toggle.
 ## C.5. Date & Time
 
 | Abstract Type | Material | Cupertino |
-|---------------|----------|-----------|
+| --- | --- | --- |
 | `TomFormDateField` | `TomFormDatePicker`, `TomFormDateCalendar`, `TomFormDateTextInput` | `TomCupertinoFormDatePicker` |
 | `TomFormTimeField` | `TomFormTimePicker`, `TomFormTimeTextInput` | `TomCupertinoFormTimePicker` |
 | `TomFormDateTimeField` | `TomFormDateTimePicker`, `TomFormDateTimeTextInput` | `TomCupertinoFormDateTimePicker` |
@@ -4425,7 +4455,7 @@ moves both the display and what the field accepts.
 ## C.6. Date & Time Range
 
 | Abstract Type | Material | Cupertino |
-|---------------|----------|-----------|
+| --- | --- | --- |
 | `TomFormDateRangeField` | `TomFormDateRangePicker` | `TomCupertinoFormDateRangePicker` |
 | `TomFormTimeRangeField` | — | — |
 | `TomFormDateTimeRangeField` | — | — |
@@ -4441,7 +4471,7 @@ Every class here takes a required `source:` — see
 [C.10](#c10-selectable-sources).
 
 | Abstract Type | Material | Cupertino |
-|---------------|----------|-----------|
+| --- | --- | --- |
 | `TomFormStringField` | `TomFormStringDropdown`, `TomFormStringSegmented`, `TomFormStringRadioGroup`, `TomFormStringChoiceChips` | `TomCupertinoFormStringPicker`, `TomCupertinoFormStringSegmented`, `TomCupertinoFormStringSearchInput` |
 | `TomFormEnumField<T>` | `TomFormEnumDropdown`, `TomFormEnumSegmented`, `TomFormEnumRadioGroup` | `TomCupertinoFormEnumPicker`, `TomCupertinoFormEnumSegmented` |
 | `TomFormObjectField<T>` | `TomFormObjectDropdown` | `TomCupertinoFormObjectPicker` |
@@ -4485,7 +4515,7 @@ non-nullable `String`. A field that must start empty is a nullable input — see
 ## C.8. Multi-Select
 
 | Abstract Type | Material | Cupertino |
-|---------------|----------|-----------|
+| --- | --- | --- |
 | `TomFormStringListField` | `TomFormStringFilterChips`, `TomFormStringMultiCheckbox` | `TomCupertinoFormStringListCheckedPicker` |
 | `TomFormIntListField` | `TomFormIntFilterChips` | — |
 | `TomFormEnumListField<T>` | `TomFormEnumFilterChips` | — |
@@ -4497,7 +4527,7 @@ list, so a change is one field event and comparison is by content.
 ## C.9. File
 
 | Abstract Type | Material | Cupertino |
-|---------------|----------|-----------|
+| --- | --- | --- |
 | `TomFormFileField` | `TomFormFileUpload`, `TomFormFileDropzone`, `TomFormFileThumbnail` | `TomCupertinoFormFileUpload`, `TomCupertinoFormFileThumbnail` |
 
 The three Material implementations are the same field at three sizes: a compact
@@ -4513,7 +4543,7 @@ drop is not an iOS interaction.
 selection field in C.7 and C.8 takes one:
 
 | Source | Options come from | Reactive |
-|--------|-------------------|----------|
+| --- | --- | --- |
 | `TomStaticSelectableSource<T>` | A `List<TomSelectableItem<T>>` given at construction | No |
 | `TomEnumSelectableSource<E extends Enum>` | `E.values`, labelled from the text bundle | Yes — re-emits on a locale change |
 | `TomEnumNameSelectableSource<E extends Enum>` | The same, but valued by `Enum.name` | Yes |
@@ -4532,7 +4562,7 @@ Nine concrete classes bind `T?` directly, extending `TomField<T?>` rather than
 one of the twenty-three abstract types:
 
 | Material | Cupertino | Binds |
-|----------|-----------|-------|
+| --- | --- | --- |
 | `TomFormNStringInput` | `TomCupertinoFormNStringInput` | `String?` |
 | `TomFormNIntInput` | `TomCupertinoFormNIntInput` | `int?` |
 | `TomFormNDoubleInput` | `TomCupertinoFormNDoubleInput` | `double?` |
@@ -4550,11 +4580,11 @@ is not a member of the enum family, and
 ## C.12. Summary
 
 | | Count |
-|---|------:|
+| --- | ---: |
 | Abstract field types | 23 |
 | Concrete implementations | 74 |
-|  — Material | 46 |
-|  — Cupertino | 28 |
+| — Material | 46 |
+| — Cupertino | 28 |
 | **Total in the `TomField` hierarchy** | **97** |
 
 Seven further public declarations live under `lib/src/forms/fields/` without

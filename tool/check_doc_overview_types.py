@@ -55,8 +55,7 @@ Two faults are reported.
     say who the caller is, `TomDataSource` to say where the boundary runs — and
     the types of the packages it builds on: the kernel's describe themselves
     against `tom_basics`' `TomRuntime` and `TomPlatform`. A gate that called
-    those phantoms would be unusable. It is the same scope
-    `check_doc_phantom_names.py` indexes.
+    those phantoms would be unusable.
 
     Restricted to the framework's own prefix for the reason a backtick is not a
     type: these tables spell SQL in code spans (`SELECT`, `GROUP BY`,
@@ -80,7 +79,7 @@ import re
 import sys
 from pathlib import Path
 
-from check_unimplemented_claims import index_types
+from check_doc_kinds import index_types
 from gate_report import report_faults
 import gate_scope
 

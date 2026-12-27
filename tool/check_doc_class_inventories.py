@@ -106,14 +106,14 @@ import sys
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from check_unimplemented_claims import index_types
+from check_doc_kinds import index_types
 from gate_report import report_faults
 import gate_scope
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 
-#: A class named in an inventory row. This is ``check_unimplemented_claims``'s
-#: ``TOM_SYMBOL`` widened to accept a type-parameter list, because an inventory
+#: A class named in an inventory row: a ``Tom*`` code span (``\`(Tom\w+)\` ``)
+#: widened to accept a type-parameter list, because an inventory
 #: writes a generic the way its declaration does -- ``TomFormEnumField<T>``,
 #: ``TomFormObjectListField<T>``. Reading only the bare form would have demanded
 #: six rows this document already carries, which is the gate crying wolf about

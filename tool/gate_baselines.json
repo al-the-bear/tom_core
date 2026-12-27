@@ -75,11 +75,6 @@
    "measured": "2026-09-09",
    "note": "Zero from the day it landed. Nineteen of the twenty faults it found were one row in tom_flutter_ui/doc/widget_base.md eliding twenty branch bases behind an ellipsis, which is exactly the curation the exhaustive rule forbids; the row now names them. 31 documents and 569 public types are in scope. Zero is the expected steady state: the gate exists for recurrence, and a fault is repaired by adding the row, never by narrowing the scope."
   },
-  "check_doc_phantom_names": {
-   "faults": 198,
-   "measured": "2026-12-24",
-   "note": "198 on 2026-12-24, down from 202: tom_flutter_ui's tom_ui_design_architecture.md named four types that never shipped as if they did -- TomFormMultilineStringInput (a TomFormStringInput with maxLines), TomFormTimeRangePicker and TomFormDateTimeRangePicker (no widget ships; the range fields are abstract), TomFieldDecorationMixin (the decoration is one mixin per field family) -- and now names the shipped API (tom_core doccheck1). 202 held on 2026-12-01 by a corrected measure. On 2026-11-30 the gate read 210 with no new phantom in any document: its declaration index walked every .dart under tom_ai/, scratch included, and the samples check_doc_dart_blocks leaves under tool/ztmp/doc_dart_blocks/ declare types their design documents describe, so the 2026-10-27 count of 202 depended on that scratch. The index now skips ztmp (as check_doc_samples and check_shared_chrome already did; check_consumer_claims, check_dartdoc_refs and report_crosslib_refs now do too), and eight real phantoms were repaired to come back to 202: the private _TomNullInterface listed as TomNullInterface in the kernel's API index; TomLoginMessage (three) for TomAuthenticationMessage; TomServerConnection for TomServerEndpoint; TomBeanLocator in the samples guideline's heading; the removed TomClient2FAAdaptor narrated in tom_core_flutter's security.md; an application's example exception named TomPaymentException in tom_core_server's little_things.md. 202 on 2026-10-27, down from 212: tom_core_codespecs moved to tom_ai_build, and its documents with it. 212 on 2026-10-09, down from 213: tom_core_flutter's security readme no longer narrates the removed TomClient2FAAdaptor annotation; it states why the client offers no annotation instead. 213 occurrences of Tom* names in shipped markdown that no Dart under tom_ai/ declares. Frozen, not zero: most are legitimate -- unbuilt parts of design documents that say they are partially implemented, migration notes naming what they migrated from, the forms specification's divergence table, prefix families such as TomCupertinoForm and TomN. The five phantoms that motivated the gate (TomFormErrorDisplay, TomFormErrorSnackbar, TomFormErrorInline, TomFormErrorList, TomMasterDetailScaffold, seven occurrences) were removed before it was baselined, so the count starts from a forms specification that names only types that exist. Lower it as entries are repaired; never raise it -- a new phantom is a name the documentation invented. Lowered 218 -> 216 when tom_flutter_ui's design documents were triaged for check_doc_dart_blocks: samples still showing the retired TomGroupScope and TomUIResources were rewritten to the shipped API. Lowered from 216 on 2026-10-08: three occurrences of `TomFileRef` stopped being phantoms when tom_flutter_ui's last unprefixed exports were renamed and `FileRef` became `TomFileRef`."
-  },
   "check_doc_samples": {
    "faults": 0,
    "measured": "2026-09-08",
@@ -120,11 +115,6 @@
   "check_kernel_bridge": {
    "faults": 0,
    "measured": "2026-09-03"
-  },
-  "check_member_attributions": {
-   "faults": 0,
-   "measured": "2026-09-29",
-   "note": "Lands at zero because every fault it found on its first repo-wide run was repaired in the same pass. The subject was tom_flutter_ui_test/doc/widget_resource_parameters.md, whose resolver table named seven methods that existed nowhere and attributed the rest to TomNodeBase, which declares no resolvers; the 1,181 references were requalified onto TomCtr and TomStyleResolvers, the types the widgets actually call. That exposed eight more across four other documents, each a single wrong name -- TomTotp2FAService.encodeBase32 for generateSecret, TomBool.value for get(), TomFormStyle.requiredIndicator for the field it is declared on, TomAclBuilder.setBpMinWidth for addRowBreakpoint, TomField.formName/fieldName for TomForm.formId and TomField.tomId, and TomDbType.of for the of() the subclasses carry. A rise means a document now names a member its type does not declare; a fall means a member was deleted or renamed and the baseline should follow it down. Widened 2026-09-29 to hold member names in the completion corpus to the declarations they describe: the gate now reads _ai/quests/tom_core/completion/ as a second root; reads member tables (a Member/Method/Field/Property/Constructor column) against the type their lead-in or nearest type heading names, accepting a row if any named candidate declares it (or takes it as a constructor parameter, or declares it at top level in that package's lib/); skips a completion document's part 3 history except 'What is still open', and any document opening with a '<!-- record: why -->' comment; and completes inheritance closures through the Dart SDK's public libraries, so a type extending DateTime is judged rather than abstained on. Attributions read rose from 2,483 to 7,774. The widening found real drift and all of it was repaired in the same pass: TomUser.timeZone and TomGetSettingsResult.clientTimeZone (renamed to timezone/clientTimezone; the settings rename is now recorded in part 3 and the missing server-side timezone added), TomServerEndpoint.removeLeadingSlash (deleted 2026-08-17), TomTotp2FAService.encodeBase32 (generateSecret), TomForm.authorizationGroup (renamed tomGroup), the TomReportResult API summary (its property table was the section's), and formstyle_migration.md, whose Part 1 still called the retired flat TomFormStyle 'current' and is now a declared record. Replaying the incident that motivated it -- convertToTimezone back in the TomZonedDate method table -- is reported."
   },
   "check_module_dependencies": {
    "faults": 0,
@@ -211,11 +201,6 @@
   "check_test_inventories": {
    "faults": 0,
    "measured": "2026-09-03"
-  },
-  "check_unimplemented_claims": {
-   "faults": 0,
-   "measured": "2026-09-03",
-   "note": "Lands at zero because the nine faults it was written for were repaired in the same pass: two copies of one `Implemented: No` table, in tom_ui_flutter_widgets.md and tom_ui_widgets_forms.md, each denying nine widgets that had shipped months earlier."
   }
  }
 }

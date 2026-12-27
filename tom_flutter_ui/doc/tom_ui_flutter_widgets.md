@@ -11,13 +11,13 @@ Comprehensive listing of all Flutter SDK widgets relevant to the Tom UI framewor
 > `RadioGroup` ancestor the 3.41.4 scan predates — but absence from a family
 > table is not evidence that the SDK lacks the widget. The one section that is
 > *not* a snapshot is [Custom Tom Widgets](#custom-tom-widgets-non-form), which
-> describes this package rather than the SDK and is checked against `lib/` by
-> `tool/check_unimplemented_claims.py`.
+> describes this package rather than the SDK and is checked against the code
+> by the `docs.api-names` rule of `buildkit :check`.
 
 ## Column Legend
 
 | Column | Meaning |
-|--------|---------|
+| --- | --- |
 | **Class Name** | Flutter widget class name |
 | **Wrapped** | Whether a `Tom*` wrapper exists in `tom_flutter_ui` |
 | **Is Widget** | Whether it's a true `Widget` subclass (vs. data class, span, etc.) |
@@ -47,7 +47,7 @@ Widgets currently wrapped (or planned as core) in `tom_flutter_ui`.
 ### Button Family
 
 | Class Name | Wrapped | Is Widget | Has Child(ren) | Has Text(s) | Should Wrap | Wrapping Problems | Resource Migrated | Description & Verdict |
-|-----------|---------|-----------|----------------|-------------|-------------|-------------------|-------------------|----------------------|
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | `ElevatedButton` | Yes | Yes | `child` (Widget) | via `style` | Yes | — | Phase 3 | Primary raised button. Auth controls action visibility; resources for label text. |
 | `FilledButton` | Yes | Yes | `child` (Widget) | via `style` | Yes | — | Phase 3 | M3 filled button variant. Same auth/resource needs as ElevatedButton. |
 | `TextButton` | Yes | Yes | `child` (Widget) | via `style` | Yes | — | Phase 3 | Flat text-only button. Auth controls visibility; resources for label. |
@@ -64,7 +64,7 @@ Widgets currently wrapped (or planned as core) in `tom_flutter_ui`.
 ### Input Family
 
 | Class Name | Wrapped | Is Widget | Has Child(ren) | Has Text(s) | Should Wrap | Wrapping Problems | Resource Migrated | Description & Verdict |
-|-----------|---------|-----------|----------------|-------------|-------------|-------------------|-------------------|----------------------|
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | `TextField` | Yes | Yes | `decoration.prefix`, `decoration.suffix`, `decoration.icon`, `decoration.prefixIcon`, `decoration.suffixIcon` (all Widget) | `decoration.labelText`, `decoration.hintText`, `decoration.helperText`, `decoration.errorText`, `decoration.counterText`, `decoration.prefixText`, `decoration.suffixText` | Yes | — | Phase 3 | Primary text input. Auth for readonly/hidden; resources for all label/hint texts. |
 | `TextFormField` | Yes | Yes | Same as TextField via `decoration` | Same as TextField | Yes | — | Phase 3 | TextField variant with Form integration. Same auth/resource needs. |
 | `EditableText` | Yes | Yes | — | — | Yes | — | Phase 3 | Low-level editable text. Auth for readonly; limited resource use. |
@@ -76,7 +76,7 @@ Widgets currently wrapped (or planned as core) in `tom_flutter_ui`.
 ### Select Family
 
 | Class Name | Wrapped | Is Widget | Has Child(ren) | Has Text(s) | Should Wrap | Wrapping Problems | Resource Migrated | Description & Verdict |
-|-----------|---------|-----------|----------------|-------------|-------------|-------------------|-------------------|----------------------|
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | `DropdownButton` | Yes | Yes | `items` (List\<DropdownMenuItem\>), `icon` (Widget), `selectedItemBuilder` | `hint` (Widget) | Yes | — | Phase 3 | Classic dropdown. Auth on selection control; resources for items. |
 | `DropdownButtonFormField` | Yes | Yes | Same as DropdownButton | Same + `decoration.*` texts | Yes | — | Phase 3 | Dropdown with Form integration. Auth for readonly/hidden. |
 | `DropdownMenu` | Yes | Yes | `leadingIcon`, `trailingIcon`, `dropdownMenuEntries` | `label` (Widget), `hintText`, `helperText`, `errorText` | Yes | — | Phase 3 | M3 dropdown menu. Auth/resource-rich. |
@@ -87,7 +87,7 @@ Widgets currently wrapped (or planned as core) in `tom_flutter_ui`.
 ### Toggle Family
 
 | Class Name | Wrapped | Is Widget | Has Child(ren) | Has Text(s) | Should Wrap | Wrapping Problems | Resource Migrated | Description & Verdict |
-|-----------|---------|-----------|----------------|-------------|-------------|-------------------|-------------------|----------------------|
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | `Switch` | Yes | Yes | `thumbIcon` (WidgetStateProperty\<Icon?\>) | `semanticLabel` (planned) | Yes | — | Phase 3 | On/off toggle. Auth for readonly/hidden. |
 | `SwitchListTile` | Yes | Yes | `secondary` (Widget) | `title` (Widget), `subtitle` (Widget) | Yes | — | Phase 3 | Switch with list tile. Auth/resources for label texts. |
 | `Checkbox` | Yes | Yes | — | `semanticLabel` | Yes | — | Phase 3 | Boolean checkbox. Auth for readonly/hidden. |
@@ -100,7 +100,7 @@ Widgets currently wrapped (or planned as core) in `tom_flutter_ui`.
 ### Slider Family
 
 | Class Name | Wrapped | Is Widget | Has Child(ren) | Has Text(s) | Should Wrap | Wrapping Problems | Resource Migrated | Description & Verdict |
-|-----------|---------|-----------|----------------|-------------|-------------|-------------------|-------------------|----------------------|
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | `Slider` | Yes | Yes | — | `label` (String), `semanticLabel` | Yes | — | Phase 3 | Single-value slider. Auth for readonly; resource for label. |
 | `RangeSlider` | Yes | Yes | — | `semanticLabel` | Yes | — | Phase 3 | Dual-value range slider. Auth for readonly. |
 | `CupertinoSlider` | Yes | Yes | — | — | Yes | — | Phase 3 | Cupertino slider. Same auth needs as Material Slider. |
@@ -108,7 +108,7 @@ Widgets currently wrapped (or planned as core) in `tom_flutter_ui`.
 ### Container Family
 
 | Class Name | Wrapped | Is Widget | Has Child(ren) | Has Text(s) | Should Wrap | Wrapping Problems | Resource Migrated | Description & Verdict |
-|-----------|---------|-----------|----------------|-------------|-------------|-------------------|-------------------|----------------------|
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | `Container` | Yes | Yes | `child` (Widget) | — | Yes | — | Phase 3 | General-purpose container. Auth hides content sections. |
 | `Card` | Yes | Yes | `child` (Widget) | — | Yes | — | Phase 3 | Material card. Auth on card content sections. |
 | `ExpansionTile` | Yes | Yes | `children` (List\<Widget\>), `leading` (Widget), `trailing` (Widget) | `title` (Widget), `subtitle` (Widget) | Yes | — | Phase 3 | Expandable section. Auth on expand access; resources for title. |
@@ -149,7 +149,7 @@ Widgets currently wrapped (or planned as core) in `tom_flutter_ui`.
 ### Dialog Family
 
 | Class Name | Wrapped | Is Widget | Has Child(ren) | Has Text(s) | Should Wrap | Wrapping Problems | Resource Migrated | Description & Verdict |
-|-----------|---------|-----------|----------------|-------------|-------------|-------------------|-------------------|----------------------|
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | `AlertDialog` | Yes | Yes | `content` (Widget), `actions` (List\<Widget\>), `icon` (Widget) | `title` (Widget), `semanticLabel` | Yes | — | Phase 3 | Alert dialog. Auth on dialog display; resources for title/content. |
 | `SimpleDialog` | Yes | Yes | `children` (List\<Widget\>) | `title` (Widget) | Yes | — | Phase 3 | Simple choice dialog. Auth on dialog; resources for title. |
 | `Dialog` | Yes | Yes | `child` (Widget) | — | Yes | — | Phase 3 | Base dialog. Auth on dialog display. |
@@ -163,7 +163,7 @@ Widgets currently wrapped (or planned as core) in `tom_flutter_ui`.
 ### Table Family
 
 | Class Name | Wrapped | Is Widget | Has Child(ren) | Has Text(s) | Should Wrap | Wrapping Problems | Resource Migrated | Description & Verdict |
-|-----------|---------|-----------|----------------|-------------|-------------|-------------------|-------------------|----------------------|
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | `DataTable` | Yes | Yes | `columns` (List\<DataColumn\>), `rows` (List\<DataRow\>) | — | Yes | — | Phase 3 | Data table. Auth on columns/rows; resources for headers. |
 | `PaginatedDataTable` | Yes | Yes | `columns` (List\<DataColumn\>), `header` (Widget), `actions` (List\<Widget\>) | — | Yes | — | Phase 3 | Paginated table. Auth on table access; resources for header. |
 | `Table` | Yes | Yes | `children` (List\<TableRow\>) | — | Yes | — | Phase 3 | Layout table. Auth on table regions. |
@@ -173,7 +173,7 @@ Widgets currently wrapped (or planned as core) in `tom_flutter_ui`.
 ### Label Family
 
 | Class Name | Wrapped | Is Widget | Has Child(ren) | Has Text(s) | Should Wrap | Wrapping Problems | Resource Migrated | Description & Verdict |
-|-----------|---------|-----------|----------------|-------------|-------------|-------------------|-------------------|----------------------|
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | `Text` | Yes | Yes | — | `data` (String), `semanticsLabel` | Yes | — | Phase 3 | Primary text display. Auth on visibility; resource for text content. |
 | `RichText` | Yes | Yes | `text` (InlineSpan with embedded WidgetSpans possible) | — | Yes | — | Phase 3 | Rich styled text. Auth on visibility; complex text structure. |
 | `SelectableText` | Yes | Yes | — | `data` (String), `semanticsLabel` | Yes | — | Phase 3 | Selectable text. Auth on visibility; resource for text. |
@@ -185,7 +185,7 @@ Widgets currently wrapped (or planned as core) in `tom_flutter_ui`.
 ### Image Family
 
 | Class Name | Wrapped | Is Widget | Has Child(ren) | Has Text(s) | Should Wrap | Wrapping Problems | Resource Migrated | Description & Verdict |
-|-----------|---------|-----------|----------------|-------------|-------------|-------------------|-------------------|----------------------|
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | `Image` | Yes | Yes | — | `semanticLabel` | Yes | — | Phase 3 | Image display. Auth on image visibility; resource for semantic label. |
 | `CircleAvatar` | Yes | Yes | `child` (Widget) | — | Yes | — | Phase 3 | Circular avatar. Auth on avatar display. |
 | `Icon` | Yes | Yes | — | `semanticLabel` | Yes | — | Phase 3 | Material icon. Auth on icon visibility; resource for semantic label. |
@@ -195,7 +195,7 @@ Widgets currently wrapped (or planned as core) in `tom_flutter_ui`.
 ### Navigation Family
 
 | Class Name | Wrapped | Is Widget | Has Child(ren) | Has Text(s) | Should Wrap | Wrapping Problems | Resource Migrated | Description & Verdict |
-|-----------|---------|-----------|----------------|-------------|-------------|-------------------|-------------------|----------------------|
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | `TabBar` | Yes | Yes | `tabs` (List\<Widget\>) | — | Yes | — | Phase 3 | Tab strip. Auth per tab. |
 | `TabBarView` | Yes | Yes | `children` (List\<Widget\>) | — | Yes | — | Phase 3 | Tab content pages. Auth per tab content. |
 | `NavigationBar` | Yes | Yes | `destinations` (List\<NavigationDestination\>) | — | Yes | — | Phase 3 | M3 bottom nav. Auth per destination. |
@@ -211,7 +211,7 @@ Widgets currently wrapped (or planned as core) in `tom_flutter_ui`.
 ### Progress Family
 
 | Class Name | Wrapped | Is Widget | Has Child(ren) | Has Text(s) | Should Wrap | Wrapping Problems | Resource Migrated | Description & Verdict |
-|-----------|---------|-----------|----------------|-------------|-------------|-------------------|-------------------|----------------------|
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | `CircularProgressIndicator` | Yes | Yes | — | `semanticsLabel`, `semanticsValue` | Yes | — | Phase 3 | Circular spinner. Auth on progress display. |
 | `LinearProgressIndicator` | Yes | Yes | — | `semanticsLabel`, `semanticsValue` | Yes | — | Phase 3 | Linear bar. Auth on progress display. |
 | `RefreshIndicator` | Yes | Yes | `child` (Widget) | `semanticsLabel`, `semanticsValue` | Yes | — | Phase 3 | Pull-to-refresh. Auth on refresh capability. |
@@ -220,7 +220,7 @@ Widgets currently wrapped (or planned as core) in `tom_flutter_ui`.
 ### Chip Family
 
 | Class Name | Wrapped | Is Widget | Has Child(ren) | Has Text(s) | Should Wrap | Wrapping Problems | Resource Migrated | Description & Verdict |
-|-----------|---------|-----------|----------------|-------------|-------------|-------------------|-------------------|----------------------|
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | `FilterChip` | Yes | Yes | `avatar` (Widget), `deleteIcon` (Widget) | `label` (Widget), `tooltip` | Yes | — | Phase 3 | Filter chip. Auth on filter option; resource for label/tooltip. |
 | `ChoiceChip` | Yes | Yes | `avatar` (Widget) | `label` (Widget), `tooltip` | Yes | — | Phase 3 | Choice chip. Auth on choice option; resource for label. |
 | `ActionChip` | Yes | Yes | `avatar` (Widget) | `label` (Widget), `tooltip` | Yes | — | Phase 3 | Action chip. Auth on action; resource for label. |
@@ -230,7 +230,7 @@ Widgets currently wrapped (or planned as core) in `tom_flutter_ui`.
 ### List Family
 
 | Class Name | Wrapped | Is Widget | Has Child(ren) | Has Text(s) | Should Wrap | Wrapping Problems | Resource Migrated | Description & Verdict |
-|-----------|---------|-----------|----------------|-------------|-------------|-------------------|-------------------|----------------------|
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | `ListView` | Yes | Yes | `children` (List\<Widget\>) or `delegate` | — | Yes | — | Phase 3 | Scrollable list. Auth on list content. |
 | `AnimatedList` | Yes | Yes | `itemBuilder` (Widget Function) | — | Yes | — | Phase 3 | Animated list additions/removals. Auth on list. |
 | `Dismissible` | Yes | Yes | `child` (Widget), `background` (Widget), `secondaryBackground` (Widget) | — | Yes | — | Phase 3 | Swipe-to-dismiss. Auth on dismiss capability. |
@@ -240,7 +240,7 @@ Widgets currently wrapped (or planned as core) in `tom_flutter_ui`.
 ### Tree Family
 
 | Class Name | Wrapped | Is Widget | Has Child(ren) | Has Text(s) | Should Wrap | Wrapping Problems | Resource Migrated | Description & Verdict |
-|-----------|---------|-----------|----------------|-------------|-------------|-------------------|-------------------|----------------------|
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | `TreeView` | Yes (custom) | Yes | Children via `TomTreeNode` | — | Yes | — | Phase 3 | Custom tree view. Auth per tree node. |
 
 ---
@@ -254,7 +254,7 @@ Remaining Flutter SDK widgets not yet wrapped, sorted by family. Scanned using t
 ### Button Family
 
 | Class Name | Wrapped | Is Widget | Has Child(ren) | Has Text(s) | Should Wrap | Wrapping Problems | Resource Migrated | Description & Verdict |
-|-----------|---------|-----------|----------------|-------------|-------------|-------------------|-------------------|----------------------|
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | `CupertinoButton` | Yes | Yes | `child` (Widget) | — | Yes | — | Phase 3 | Primary Cupertino button. Cupertino parity with ElevatedButton — same auth needs for visibility and action control. |
 | `CheckboxMenuButton` | Yes | Yes | `child` (Widget) | — | Yes | — | Phase 3 | Menu item with checkbox toggle. Auth controls which menu options are visible; per-item authorization in menus. |
 | `RadioMenuButton` | Yes | Yes | `child` (Widget) | — | Yes | — | Phase 3 | Menu item with radio selection. Same per-item auth reasoning as CheckboxMenuButton. |
@@ -270,7 +270,7 @@ Remaining Flutter SDK widgets not yet wrapped, sorted by family. Scanned using t
 ### Input Family
 
 | Class Name | Wrapped | Is Widget | Has Child(ren) | Has Text(s) | Should Wrap | Wrapping Problems | Resource Migrated | Description & Verdict |
-|-----------|---------|-----------|----------------|-------------|-------------|-------------------|-------------------|----------------------|
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | `CalendarDatePicker` | Yes | Yes | — | — | Yes | — | Phase 3 | Inline calendar date selector. Auth makes it readonly or hidden; important for date-restricted fields. |
 | `CupertinoDatePicker` | Yes | Yes | — | — | Yes | — | Phase 3 | Cupertino date wheel picker. Auth for readonly/hidden; Cupertino parity with CalendarDatePicker. |
 | `CupertinoSearchTextField` | Yes | Yes | `prefix` (Widget), `suffix` (Widget) | `placeholder` | Yes | — | Phase 3 | Cupertino search input. Auth can restrict search; resource for placeholder text. |
@@ -284,7 +284,7 @@ Remaining Flutter SDK widgets not yet wrapped, sorted by family. Scanned using t
 ### Select Family
 
 | Class Name | Wrapped | Is Widget | Has Child(ren) | Has Text(s) | Should Wrap | Wrapping Problems | Resource Migrated | Description & Verdict |
-|-----------|---------|-----------|----------------|-------------|-------------|-------------------|-------------------|----------------------|
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | `CupertinoPicker` | Yes | Yes | `children` (List\<Widget\>) via delegate | — | Yes | — | Phase 3 | Cupertino scroll wheel picker. Auth controls selection access; Cupertino parity for selection controls. |
 | `CupertinoSegmentedControl` | Yes | Yes | `children` (Map\<T, Widget\>) | — | Yes | — | Phase 3 | Classic (pre-sliding) Cupertino segmented control. Auth per segment; Cupertino parity. |
 | `PopupMenuItem` | Yes | Yes | `child` (Widget) | — | Yes | **Hard type:** `showMenu(items: List<PopupMenuEntry<T>>)` — wrapper is Widget, not PopupMenuEntry | Phase 3 | Single item in popup menu. Auth controls which menu items appear — critical for permission-based menus. |
@@ -294,14 +294,14 @@ Remaining Flutter SDK widgets not yet wrapped, sorted by family. Scanned using t
 ### Toggle Family
 
 | Class Name | Wrapped | Is Widget | Has Child(ren) | Has Text(s) | Should Wrap | Wrapping Problems | Resource Migrated | Description & Verdict |
-|-----------|---------|-----------|----------------|-------------|-------------|-------------------|-------------------|----------------------|
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | `CupertinoCheckbox` | Yes | Yes | — | `semanticLabel` | Yes | — | Phase 3 | Cupertino-styled checkbox. Auth for readonly/hidden; Cupertino parity with Material Checkbox. |
 | `CupertinoRadio` | Yes | Yes | — | — | Yes | — | Phase 3 | Cupertino-styled radio button. Auth for readonly/hidden; Cupertino parity with Material Radio, including the `RadioGroup<T>` ancestor that carries its selection. |
 
 ### Container Family
 
 | Class Name | Wrapped | Is Widget | Has Child(ren) | Has Text(s) | Should Wrap | Wrapping Problems | Resource Migrated | Description & Verdict |
-|-----------|---------|-----------|----------------|-------------|-------------|-------------------|-------------------|----------------------|
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | `SafeArea` | Yes | Yes | `child` (Widget) | — | Yes | — | Phase 3 | Insets child to avoid system intrusions (notch, status bar). Auth can hide entire safe-area content section. |
 | `SingleChildScrollView` | Yes | Yes | `child` (Widget) | — | Yes | — | Phase 3 | Scrollable container for a single child. Auth on scrollable content region; commonly used for scrollable forms and pages. |
 | `CarouselView` | Yes | Yes | `children` (List\<Widget\>) | — | Yes | — | Phase 3 | Horizontal carousel/slider. Auth on carousel sections; commonly used for feature highlights. |
@@ -353,7 +353,7 @@ Remaining Flutter SDK widgets not yet wrapped, sorted by family. Scanned using t
 ### Dialog Family
 
 | Class Name | Wrapped | Is Widget | Has Child(ren) | Has Text(s) | Should Wrap | Wrapping Problems | Resource Migrated | Description & Verdict |
-|-----------|---------|-----------|----------------|-------------|-------------|-------------------|-------------------|----------------------|
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | `AboutDialog` | Yes | Yes | `children` (List\<Widget\>) | `applicationName`, `applicationVersion`, `applicationLegalese` | Yes | — | Yes | App About dialog. Auth on about access; resources for app name, version, legalese strings. |
 | `CupertinoContextMenu` | Yes | Yes | `child` (Widget), `actions` (List\<Widget\>) | — | Yes | — | Yes | Long-press context menu. Auth controls context menu access; individual actions have per-action auth via CupertinoContextMenuAction wrappers. |
 | `DatePickerDialog` | Yes | Yes | — | `helpText`, `cancelText`, `confirmText`, `errorFormatText`, `errorInvalidText`, `fieldHintText`, `fieldLabelText` | Yes | — | Yes | Date picker dialog. Auth for readonly/hidden; resource for all seven text strings. |
@@ -367,7 +367,7 @@ Remaining Flutter SDK widgets not yet wrapped, sorted by family. Scanned using t
 ### Label Family
 
 | Class Name | Wrapped | Is Widget | Has Child(ren) | Has Text(s) | Should Wrap | Wrapping Problems | Resource Migrated | Description & Verdict |
-|-----------|---------|-----------|----------------|-------------|-------------|-------------------|-------------------|----------------------|
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | `AboutListTile` | Yes | Yes | `child` (Widget), `icon` (Widget) | `applicationName`, `applicationVersion`, `applicationLegalese` | Yes | — | Yes | List tile that opens About dialog. Auth on about access; resources for app name and version strings. |
 | `VerticalDivider` | Yes | Yes | — | — | Yes | — | Yes | Vertical separator line. Auth-based visibility — auto-hide when adjacent items hidden, avoiding orphan dividers. |
 | `MenuAcceleratorLabel` | Yes | Yes | — | `label` (String) | Yes | — | Yes | Keyboard accelerator underline display. Auth controls menu label visibility; resource for label text. |
@@ -380,14 +380,14 @@ Remaining Flutter SDK widgets not yet wrapped, sorted by family. Scanned using t
 ### Image Family
 
 | Class Name | Wrapped | Is Widget | Has Child(ren) | Has Text(s) | Should Wrap | Wrapping Problems | Resource Migrated | Description & Verdict |
-|-----------|---------|-----------|----------------|-------------|-------------|-------------------|-------------------|----------------------|
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | `AnimatedIcon` | Yes | Yes | — | `semanticLabel` | Yes | — | Yes | Animated material icon transitions (e.g., menu↔close). Auth on icon visibility; resource for semantic label. |
 | `ImageFiltered` | Yes | Yes | `child` (Widget) | — | Yes | — | Yes | Applies ImageFilter (blur, matrix) to child. Auth on filtered content region. |
 
 ### Navigation Family
 
 | Class Name | Wrapped | Is Widget | Has Child(ren) | Has Text(s) | Should Wrap | Wrapping Problems | Resource Migrated | Description & Verdict |
-|-----------|---------|-----------|----------------|-------------|-------------|-------------------|-------------------|----------------------|
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | `CupertinoSliverNavigationBar` | Yes | Yes | `leading` (Widget), `middle` (Widget), `trailing` (Widget) | `largeTitle` (Widget) | Yes | — | Yes | Cupertino large-title scrollable nav bar. Cupertino parity with SliverAppBar; auth on nav regions. |
 | `FlexibleSpaceBar` | Yes | Yes | `background` (Widget) | `title` (Widget) | Yes | — | Yes | Flexible space content for SliverAppBar. Auth on flex space content; resource for title text. |
 | `NavigationDestination` | Yes | Yes | `icon` (Widget), `selectedIcon` (Widget) | `label` (String), `tooltip` | Yes | **Hard type:** `NavigationBar(destinations: List<NavigationDestination>)` — wrapper type won't match | Yes | Single destination in NavigationBar. Auth per destination; resource for label/tooltip. |
@@ -402,7 +402,7 @@ Remaining Flutter SDK widgets not yet wrapped, sorted by family. Scanned using t
 ### Progress Family
 
 | Class Name | Wrapped | Is Widget | Has Child(ren) | Has Text(s) | Should Wrap | Wrapping Problems | Resource Migrated | Description & Verdict |
-|-----------|---------|-----------|----------------|-------------|-------------|-------------------|-------------------|----------------------|
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | `CupertinoLinearActivityIndicator` | Yes | Yes | — | — | Yes | — | Yes | Cupertino linear progress bar. Cupertino parity with LinearProgressIndicator — auth on progress display. |
 | `CupertinoSliverRefreshControl` | Yes | Yes | — | — | Yes | — | Yes | Pull-to-refresh in Cupertino scroll views. Auth can disable refresh capability. |
 | `RefreshProgressIndicator` | Yes | Yes | — | `semanticsLabel`, `semanticsValue` | Yes | **Extends constraint:** extends `CircularProgressIndicator` — if parent checks `is CircularProgressIndicator`, wrapper fails | Yes | Circular indicator used by RefreshIndicator. Auth controls refresh progress display. |
@@ -410,7 +410,7 @@ Remaining Flutter SDK widgets not yet wrapped, sorted by family. Scanned using t
 ### List Family
 
 | Class Name | Wrapped | Is Widget | Has Child(ren) | Has Text(s) | Should Wrap | Wrapping Problems | Resource Migrated | Description & Verdict |
-|-----------|---------|-----------|----------------|-------------|-------------|-------------------|-------------------|----------------------|
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | `CupertinoListSection` | Yes | Yes | `children` (List\<Widget\>), `header` (Widget), `footer` (Widget) | — | Yes | — | Phase 3 | Cupertino grouped list section. Auth on section visibility; resources for header/footer. |
 | `ReorderableList` | Yes | Yes | `children` via delegate | — | Yes | — | Phase 3 | Reorderable list implementation. Auth on list content and reorder capability. |
 | `SliverReorderableList` | Yes | Yes | `children` via delegate | — | Yes | — | Phase 3 | Sliver variant of ReorderableList. Auth on list content and reorder capability. |
@@ -418,13 +418,13 @@ Remaining Flutter SDK widgets not yet wrapped, sorted by family. Scanned using t
 ### Tree Family
 
 | Class Name | Wrapped | Is Widget | Has Child(ren) | Has Text(s) | Should Wrap | Wrapping Problems | Resource Migrated | Description & Verdict |
-|-----------|---------|-----------|----------------|-------------|-------------|-------------------|-------------------|----------------------|
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | `TreeSliver` | Yes | Yes | `tree` (List\<TreeSliverNode\>) | — | Yes | — | Phase 3 | High-performance sliver-based tree with lazy loading. Auth per tree node; modern tree for large datasets. |
 
 ### Sliver Family
 
 | Class Name | Wrapped | Is Widget | Has Child(ren) | Has Text(s) | Should Wrap | Wrapping Problems | Resource Migrated | Description & Verdict |
-|-----------|---------|-----------|----------------|-------------|-------------|-------------------|-------------------|----------------------|
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | `DecoratedSliver` | Yes | Yes | `sliver` (Widget) | — | Yes | — | Phase 3 | Decoration around a sliver with sliver child. Auth on decorated sliver content. |
 | `PinnedHeaderSliver` | Yes | Yes | `child` (Widget) | — | Yes | — | Phase 3 | Pinned header in scroll view. Auth on pinned header content. |
 | `SliverConstrainedCrossAxis` | Yes | Yes | `sliver` (Widget) | — | Yes | — | Phase 3 | Constrains sliver cross-axis size. Auth on constrained sliver content. |
@@ -447,7 +447,7 @@ Remaining Flutter SDK widgets not yet wrapped, sorted by family. Scanned using t
 ### Animated Family
 
 | Class Name | Wrapped | Is Widget | Has Child(ren) | Has Text(s) | Should Wrap | Wrapping Problems | Resource Migrated | Description & Verdict |
-|-----------|---------|-----------|----------------|-------------|-------------|-------------------|-------------------|----------------------|
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | `AnimatedAlign` | Yes | Yes | `child` (Widget) | — | Yes | — | Phase 3 | Animates alignment changes. Auth on animated content region. |
 | `AnimatedBuilder` | Yes | Yes | `child` (Widget) | — | Yes | — | Phase 3 | Rebuilds on Listenable changes. Auth on rebuilt content. Extends ListenableBuilder. |
 | `AnimatedContainer` | Yes | Yes | `child` (Widget) | — | Yes | — | Phase 3 | Animates Container property changes. Auth on animated content region. |
@@ -471,7 +471,7 @@ Remaining Flutter SDK widgets not yet wrapped, sorted by family. Scanned using t
 ### Effect Family
 
 | Class Name | Wrapped | Is Widget | Has Child(ren) | Has Text(s) | Should Wrap | Wrapping Problems | Resource Migrated | Description & Verdict |
-|-----------|---------|-----------|----------------|-------------|-------------|-------------------|-------------------|----------------------|
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | `BackdropFilter` | Yes | Yes | `child` (Widget) | — | Yes | — | Phase 3 | Applies blur/filter to everything behind the child. Auth on filtered content region. |
 | `ColorFiltered` | Yes | Yes | `child` (Widget) | — | Yes | — | Phase 3 | Applies color matrix filter. Auth on color-filtered content. |
 | `ShaderMask` | Yes | Yes | `child` (Widget) | — | Yes | — | Phase 3 | Applies shader as mask on child. Auth on masked content. |
@@ -483,7 +483,7 @@ Remaining Flutter SDK widgets not yet wrapped, sorted by family. Scanned using t
 ### Interaction Family
 
 | Class Name | Wrapped | Is Widget | Has Child(ren) | Has Text(s) | Should Wrap | Wrapping Problems | Resource Migrated | Description & Verdict |
-|-----------|---------|-----------|----------------|-------------|-------------|-------------------|-------------------|----------------------|
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | `GestureDetector` | Yes | Yes | `child` (Widget) | — | Yes | — | Phase 3 | Detects taps, drags, long-press, etc. Auth can disable interactions on protected content. |
 | `InkWell` | Yes | Yes | `child` (Widget) | — | Yes | — | Phase 3 | Material tap target with ink splash. Auth can control tap access. Extends InkResponse. |
 | `InkResponse` | Yes | Yes | `child` (Widget) | — | Yes | — | Phase 3 | Low-level ink splash response area. Auth on interactive content; base for InkWell. |
@@ -500,7 +500,7 @@ Remaining Flutter SDK widgets not yet wrapped, sorted by family. Scanned using t
 ### Builder Family
 
 | Class Name | Wrapped | Is Widget | Has Child(ren) | Has Text(s) | Should Wrap | Wrapping Problems | Resource Migrated | Description & Verdict |
-|-----------|---------|-----------|----------------|-------------|-------------|-------------------|-------------------|----------------------|
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | `StatefulBuilder` | Yes | Yes | `builder` (Widget Function) | — | Yes | — | Phase 3 | Inline stateful widget via builder. Auth on builder content region — can wrap entire stateful sections. |
 | `StreamBuilder` | Yes | Yes | `builder` (Widget Function) | — | Yes | — | Phase 3 | Rebuilds on Stream events. Auth on stream-driven content. Extends StreamBuilderBase. |
 | `FutureBuilder` | Yes | Yes | `builder` (Widget Function) | — | Yes | — | Phase 3 | Rebuilds when Future completes. Auth on async-loaded content region. |
@@ -517,7 +517,7 @@ Remaining Flutter SDK widgets not yet wrapped, sorted by family. Scanned using t
 ### Wrapped vs. Candidate Counts
 
 | Section | Already Wrapped | Recommended to Wrap | Migrate | Skip |
-|---------|:-:|:-:|:-:|:-:|
+| --- | :---: | :---: | :---: | :---: |
 | **I. Core** | 131 | — | — | — |
 | **II. Extended — Button** | 9 | — | — | 2 |
 | **II. Extended — Input** | 9 | — | — | 0 |
@@ -543,7 +543,7 @@ Remaining Flutter SDK widgets not yet wrapped, sorted by family. Scanned using t
 These widgets need special wrapper patterns (extension types, delegation, or wrapper-aware parents) because standard composition wrappers break Flutter's type expectations:
 
 | Widget | Problem Type | Detail | Implemented | Implementation |
-|--------|-------------|--------|-------------|----------------|
+| --- | --- | --- | --- | --- |
 | `DropdownMenuEntry` (Core) | Hard type constraint | `DropdownMenu(dropdownMenuEntries: List<DropdownMenuEntry<T>>)` | Yes | Composition — `toEntry()` method converts to `DropdownMenuEntry<T>` |
 | `Spacer` (Core) | Runtime is-check | `Flex` checks `child is Flexible`; Spacer extends Flexible | Yes | Extension — `extends Spacer with TomWidgetMixin` |
 | `SnackBarAction` | Hard type constraint | `SnackBar(action: SnackBarAction?)` | Yes | Extension — `extends SnackBarAction with TomWidgetMixin` |
@@ -590,7 +590,7 @@ ship. The two that do not are kept as rows rather than deleted, because each was
 removed is a proposal that gets made again.
 
 | Widget | Ships | Documented in | What it is |
-|--------|-------|---------------|------------|
+| --- | --- | --- | --- |
 | `TomChoiceGroup` / `TomChoiceGroupItem` | Yes — `lib/src/custom/tom_choice_group.dart` | [custom.md](custom.md) | Radio selection whose **whole** group is gated by one resource key. It renders `Radio<T>` + `InkWell` rows beneath a `RadioGroup<T>` ancestor; it does not group `TomRadio` widgets, and never did. |
 | `TomTreeView` / `TomTreeNode` | Yes — `lib/src/widgets/trees/tom_trees.dart` | [widgets.md](widgets.md) | Hierarchical tree with expand/collapse state, authorized at the widget level. `TomTreeNode` is its plain data model. This is the pair the Tree Family row in section I already records as `Yes (custom)`. |
 | `TomAuthTreeView` / `TomAuthTreeNode` | Yes — `lib/src/custom/tom_auth_tree.dart` | [custom.md](custom.md) | The **per-node**-auth tree: each node resolves its own `TomAuthState`, and a `disabled` node caps its entire subtree. Reach for it when the grant varies *within* the tree, and for `TomTreeView` when it does not. |

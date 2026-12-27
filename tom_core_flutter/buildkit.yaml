@@ -31,3 +31,15 @@ checks:
       path: doc/review_findings.md
       match: TomClient2FAAdaptor
       reason: "a historical record of the review of 10 January 2026; its note says the type has since been deleted (1.2.1)"
+    - rule: docs.api-names
+      path: doc/resources.md
+      count: 2
+      reason: "TomListProperty and TomMapProperty: the section explains why there is deliberately no list or map property"
+    - rule: docs.api-names
+      path: doc/api/api_summary_resources.md
+      count: 2
+      reason: "TomListProperty and TomMapProperty: the summary says there is deliberately no list or map property"
+    - rule: docs.api-names
+      path: lib/src/tomclient/resources/readme.md
+      count: 2
+      reason: "TomListProperty and TomMapProperty: the readme says there is deliberately no list or map property"

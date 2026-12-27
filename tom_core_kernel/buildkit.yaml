@@ -42,3 +42,37 @@ tom_reflection_generator:
   # and holds only the classes no segment holds
   # (tom_reflection_generator 1.12.0).
   reflection_segment: true
+
+# The documents of tom_core no package holds are read by docs.api-names
+# through this package (the scopes: entry of the agent container's
+# buildkit_master.yaml); their exceptions are here.
+checks:
+  exceptions:
+    - rule: docs.api-names
+      path: ../README.md
+      count: 4
+      reason: "TomMasterDetailScaffold, TomBeen, TomFormCupertinoDatePicker and TomFormEmailStringInput: the prose of the repository's gates names the faults they exist to find"
+    - rule: docs.api-names
+      path: ../../../_ai/quests/tom_core/completion/tom_core_completion_overview.md
+      count: 9
+      reason: "the overview summarizes each completion document's What changed part, which names the types and members it removed or made private"
+    - rule: docs.api-names
+      path: ../../../_ai/quests/tom_core/completion/tom_core_kernel_observable_changes.md
+      match: TomList._serializing
+      reason: "a closed item of the open-ends list, struck through: the flag and its branch are gone"
+    - rule: docs.api-names
+      path: ../../../_ai/quests/tom_core/completion/tom_core_kernel_offline_new.md
+      match: TomSyncContractServer
+      reason: "the server type of the kernel's test contract (test/contracts/sync_protocol_contract.dart); the rule's index reads lib/ only"
+    - rule: docs.api-names
+      path: ../../../_ai/quests/tom_core/completion/tom_core_kernel_scheduling_new.md
+      match: TomOnceSchedule.after
+      reason: "the section says why there is deliberately no TomOnceSchedule.after"
+    - rule: docs.api-names
+      path: ../../../_ai/quests/tom_core/completion/tom_core_samples_core_flutter_form_showcase_new.md
+      match: TomMaterialApp
+      reason: "says there is deliberately no TomMaterialApp: Tom widgets live inside an app"
+    - rule: docs.api-names
+      path: ../../../_ai/quests/tom_core/completion/tom_core_server_audit_new.md
+      match: TomS3AuditAnchorStore
+      reason: "the section explains why no S3 anchor store ships and none will"

@@ -322,6 +322,7 @@ the run covers the whole workspace.
 | `docs.figures` | A number marked `<!-- figure: ... -->` equals what its marker counts: the demo counts of `tom_flutter_ui_test/README.md` against its demo folders and the tiles of `lib/main.dart` |
 | `generated.fresh` | Every generated reflection seed and segment is what `reflectiongenerator` writes now. A change to `tom_core_kernel` or `tom_core_server`, or a generator upgrade, makes a seed stale without touching the package that holds it, and a stale seed analyzes and passes every suite; `tom_core_samples/README.md` § "Reflection seeds" says what to do with one |
 | `code.forbidden-patterns` | Besides the workspace's undo-stack pattern, the `clock` pattern in `lib/` of the kernel base, the kernel and the server: no `DateTime.now` or `TZDateTime.now`, the time is read through tom_basics' `TomClock`. A line carrying `clock: ok` is exempt |
+| `docs.api-names` | Every API name a document gives in a code span exists in the code: a `Tom*` name, also written with type arguments (`TomList<E>`) or as a family (`TomAnimated*`); `Type.member` is a member of that type or its supertypes, and a member table's rows are members of the types its lead-in and heading name; no existence table says a type that ships is not built. Read: each package's README, `doc/` and `lib/` readmes, and through the kernel's settings this README, the advanced sample's chapters and the completion corpus, whose part 3 (what changed) is not read |
 | `links` | Every relative Markdown link opens something, no link starts with `/`, no package document links into `_agent_guidelines/`, every anchor exists |
 | `tom-core.tooling-table` | The table below names every `tool/*.py` and every row a script on disk, and every gate has a block of prose that runs it |
 
@@ -360,7 +361,6 @@ analyzer's exit code, and the analyzed paths for Dart files at all.
 | [`tool/dartdoc_links.py`](tool/dartdoc_links.py) | Reads the doc-comment prose `dart doc` rendered and reports links into packages the writing package does not depend on; imported by `check_dartdoc_build.py` |
 | [`tool/check_consumer_claims.py`](tool/check_consumer_claims.py) | Finds dartdoc that names a consumer which does not consume |
 | [`tool/check_doc_attributions.py`](tool/check_doc_attributions.py) | Finds prose that names a source file and then names a type that file has not got |
-| [`tool/check_member_attributions.py`](tool/check_member_attributions.py) | Finds documentation — the package docs and the completion corpus — that names a member its type does not declare, written `Type.member` or listed in a member table |
 | [`tool/check_doc_samples.py`](tool/check_doc_samples.py) | Finds Dart samples in the docs that call a constructor the wrong way, quote its signature with the wrong parameter kind, or `const` one that is not |
 | [`tool/check_downstream_consumers.py`](tool/check_downstream_consumers.py) | Holds `tom_uam`, the application-sized consumer kept on tom_core's current level, to the framework as it stands: each package is resolved with `pub get`, analyzed, and has its generated `*.reflection.dart` analyzed by name for errors, since its own options exclude them |
 | [`tool/check_doc_dart_blocks.py`](tool/check_doc_dart_blocks.py) | Runs every ` ```dart ` block in a package's documents through the analyzer: it must parse, every framework name in it must resolve, a fence marked ` ```dart complete ` must analyze clean outright, ` ```dart intended ` must name something unbuilt, and ` ```dart quote ` must match the members of the type it quotes |
@@ -371,7 +371,6 @@ analyzer's exit code, and the analyzed paths for Dart files at all.
 | [`tool/check_test_inventories.py`](tool/check_test_inventories.py) | Audits a document that claims to inventory a package's test files against the files the runner discovers |
 | [`tool/check_source_citations.py`](tool/check_source_citations.py) | Finds Dart comments, SVG figures and navigating documentation that cite a line number instead of naming the thing |
 | [`tool/check_doc_kinds.py`](tool/check_doc_kinds.py) | Finds `Kind` columns whose cell names something Dart does not declare |
-| [`tool/check_unimplemented_claims.py`](tool/check_unimplemented_claims.py) | Finds documentation that calls a shipped `Tom*` type unimplemented |
 | [`tool/check_module_readme_shape.py`](tool/check_module_readme_shape.py) | Holds every `lib/src/**/readme.md` to the four structural elements they all share |
 | [`tool/check_doc_overview_types.py`](tool/check_doc_overview_types.py) | Holds a module document's Overview table to every public type its module's barrel exports |
 | [`tool/check_open_ends.py`](tool/check_open_ends.py) | Finds completion documents with no `### What is still open` section, or an empty one |
@@ -380,7 +379,6 @@ analyzer's exit code, and the analyzed paths for Dart files at all.
 | [`tool/check_readme_status.py`](tool/check_readme_status.py) | Holds a package README's `## Status` version to its `pubspec.yaml`, and forbids a test count |
 | [`tool/check_doc_class_inventories.py`](tool/check_doc_class_inventories.py) | Holds a document's marked class inventory to the directory it inventories, in both directions |
 | [`tool/check_sample_account_rosters.py`](tool/check_sample_account_rosters.py) | Holds every marked enumeration of the advanced sample's demo accounts to the seed it describes, and reserves "seeded live accounts" for the `auth_db` rows |
-| [`tool/check_doc_phantom_names.py`](tool/check_doc_phantom_names.py) | Counts the `Tom*` type names shipped documentation writes that no code under `tom_ai/` declares |
 | [`tool/check_api_reference.py`](tool/check_api_reference.py) | Holds every package's `doc/api/` to its barrel and sources — Source lists, index, names, functions, enums and class members |
 | [`tool/check_field_grade_matrix.py`](tool/check_field_grade_matrix.py) | Pins every documented copy of the advanced field-grade matrix — tables and prose remainders — to the map in code |
 | [`tool/check_resource_key_namespace.py`](tool/check_resource_key_namespace.py) | Finds resource keys written with the field-grade scope glued to the front of the type |
@@ -412,7 +410,7 @@ for deletion because nothing points at it.
 This has already re-opened once, which is why it is a rule rather than a
 promise. `check_kernel_bridge.py` and `check_section_numbers.py` each ran
 undocumented long enough to be noticed and written up — and by the time they
-were, `check_unimplemented_claims.py` had silently taken their place. Clearing
+were, a third script had silently taken their place. Clearing
 the backlog was never the difficulty. Nobody who reviewed the commit that added
 a script made a mistake either: the omission is in a file that commit did not
 touch, so there is no diff in which to see it.
@@ -1327,98 +1325,6 @@ is skipped rather than reported, since these documents name Flutter and Dart
 core types freely.
 
 ```bash
-python3 tool/check_unimplemented_claims.py                 # the whole repository
-python3 tool/check_unimplemented_claims.py tom_flutter_ui  # one subtree
-```
-
-A planning table is written before the work, listing what is to be built with an
-`Implemented` column reading `No`. The work then happens, and nothing brings the
-writer back to the column. In `tom_flutter_ui` such a table sat for months
-denying eleven widgets, nine of which ship and seven of which have their own
-section in `doc/custom.md` — and one row denied a widget the same document had
-already recorded as wrapped, three hundred lines higher up.
-
-That decay is why this is mechanical rather than a review item. Most
-documentation faults are a sentence that was always wrong; this one was *right
-when written*, so nobody who reviewed it erred, and the moment it turned false
-left no trace in either file's diff. Building `TomEmptyState` does not touch the
-document that says `TomEmptyState` does not exist. There is no edit to review,
-so only re-checking finds it.
-
-The neighbouring checks ask different questions. The `dartdoc.references`
-rule and `check_consumer_claims` ask whether a name *resolves* — every name in these
-tables resolves, and the row about it is still false. `check_doc_kinds` reads
-the cell beside a symbol, but only where the second column is `Kind`, and it
-asks what the symbol *is* rather than whether it is. The two share one
-`DECLARATION` index rather than a copy of it, so they cannot come to disagree
-about what Dart declares.
-
-Three restrictions stop it inventing claims. The table needs a header naming
-existence (`Implemented`, `Ships`, `Wrapped`, …) — `Status` is deliberately
-excluded, because a "No" there is a workflow state, not a denial. The cell must
-open with a denial once emphasis and backticks are stripped, so an emphasised
-"No — superseded" still reads as one, and the qualification after the dash
-survives into the report.
-And the row's first cell must name a `` `Tom*` `` symbol in backticks: reading
-prose mentions as row claims was the source of its false positives. Only type
-declarations count, never a same-named function. `CHANGELOG.md` is out of scope
-— an entry records what was true when it was written, and editing it would
-falsify a record rather than repair a claim.
-
-```bash
-python3 tool/check_member_attributions.py                 # the whole repository
-python3 tool/check_member_attributions.py tom_flutter_ui  # one subtree
-python3 tool/check_member_attributions.py --self-test     # check the checker
-```
-
-A document that writes `` `TomCtr.doubleVal` `` is making two claims at once, and
-the neighbouring checks test only the first. The `dartdoc.references` rule
-and `check_doc_attributions` ask whether the *type* resolves — `TomCtr` does, so both
-pass — while the assertion a reader actually acts on is that `doubleVal` is a
-thing they can call on it. That second half went unchecked, and
-`tom_flutter_ui_test/doc/widget_resource_parameters.md` showed what accumulates
-in the gap: a nineteen-row table of resolver methods, seven of which existed
-nowhere, attributed to a type that declares no resolvers at all, and citing the
-wrong exception for four more. Every individual row looked vetted.
-
-The interesting property of that document is that it was not invented. Each
-fictional name mapped one-to-one onto a real member — `resolveDoubleOrNull` onto
-`TomCtr.doubleVal`, `resolveColorOrFail` onto `TomCtr.colorOrFail` — and the
-per-method citation counts tracked the real call-site counts, one of them
-exactly. It was a systematic rename away from the truth rather than fiction,
-which is harder to see by reading and trivial to see by checking.
-
-**It reads two shapes, and two roots.** A qualified `` `Type.member` `` anywhere,
-and a **member table** — a table whose first header is `Member`, `Method`,
-`Field`, `Property` or `Constructor` — whose bare first-column names are judged
-against the types its lead-in paragraph and its nearest type heading name. A row
-passes if *any* of those types declares the name, takes it as a constructor
-parameter, or its package declares it at top level: picking one type would be a
-guess, and a lead-in routinely names a related type the table is not about. The
-member tables are what a rename survives in — `convertToTimezone` became
-`convertToTzSameInstant`, and three method tables in the timezoned completion
-document kept the old name while every gate was green. The second root is that
-corpus — the quest's completion documents, kept beside this repository rather
-than in it — whose part 3 (`What changed` / `What this adds`) is history by
-contract and is not read, except its `What is still open`. A document that opens with `<!-- record: <why> -->` — a design
-record, an executed migration plan — is skipped the way `CHANGELOG.md` is.
-
-Four restrictions keep it from inventing faults. The reference must be
-backticked; the owner must be declared in this repository (a qualified reference
-must also start `Tom`); the member must start lowercase, so `Type.NestedType` is
-not read as a member; and — the load-bearing one — **it abstains when the
-inheritance closure leaves what it can see**. It can see this repository and
-the Dart SDK's public libraries, indexed from the `dart` on `PATH`, so a type
-extending `DateTime` is judged and `toUtc` resolves on `DateTime`; a class
-extending `StatelessWidget` still has a member list it cannot see, and reporting
-half a list as complete would accuse documents of naming members that genuinely
-exist. Without the SDK every closure through a `dart:` type abstains, and the
-summary line says so. Members Dart
-supplies without declaring them are added back: `Object`'s four, and `index` /
-`name` / `values` on an enum, which implements `Enum` implicitly and so offers
-`closure` no supertype to abstain on.
-
-```bash
 python3 tool/check_sample_account_rosters.py              # the report
 python3 tool/check_sample_account_rosters.py --self-test  # check the checker
 ```
@@ -1537,30 +1443,6 @@ a marked region resolves to a directory that declares nothing of the named
 family. `--self-test` asks the opposite question directly — it perturbs every marked
 inventory by one name in each direction, once per leading word the family uses,
 and requires the checker to object each time.
-
-```bash
-python3 tool/check_doc_phantom_names.py                 # the whole repository
-python3 tool/check_doc_phantom_names.py tom_flutter_ui  # one subtree
-python3 tool/check_doc_phantom_names.py --names         # grouped by name
-```
-
-The same question asked outside the marked regions, where it cannot be asked
-at zero. The forms specification described its error presentation with five
-widgets the framework never declared — `TomFormErrorDisplay` among them — in
-ordinary prose, where the inventory gate does not look. A phantom anywhere in
-shipped markdown is a name in a code span that begins `Tom`, an upper-case
-letter, and that no `class`, `enum`, `mixin`, `typedef` or `extension` under
-`tom_ai/` declares; each (line, name) occurrence counts once.
-
-It is a ratchet, not a zero. Most of the population is legitimate — a design
-document that states it is partially implemented names its unbuilt parts, a
-migration note names what it migrated from, a divergence table names what the
-specification called a type before the build chose otherwise, and a family is
-written by its prefix — and telling those from a defect is a judgement. So the
-count is frozen: a new phantom moves it and fails the run, and repairing one is
-recorded by lowering the baseline. `--names` groups the population for that
-work. It refuses to run on a declaration index under 500 names, because a walk
-that missed the code would report every name as a phantom.
 
 ```bash
 python3 tool/check_api_reference.py                   # every package

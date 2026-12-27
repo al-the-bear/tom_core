@@ -782,8 +782,7 @@ The mixin provides:
 | --- | --- |
 | `tomId` | Abstract — each widget declares its ID |
 | `tomGroup` | Optional group membership (defaults to `null`) |
-| `authorizer` | Optional per-widget auth modifier |
-| `authorizerStrategy` | How authorizer interacts with resource auth |
+| `authorizer` | Optional per-widget auth modifier; its `TomAuthorizerStrategy` says how it interacts with resource auth |
 | `uiStateController` | Build-time narrowing callback |
 | `getAuth()` | Returns effective `TomAuthState` (four states) |
 | `checkHidden()` | Returns `SizedBox.shrink()` if `none`, else `null` |
@@ -1205,7 +1204,7 @@ Each value type needs its own widget subclass because rendering, input method, p
 | `TomFormBoolSwitch` | `TomFormBoolField` | `bool` / `bool?` | Switch-style boolean toggle |
 | `TomFormEnumRadioGroup<T>` | `TomFormEnumField<T>` | `T` / `T?` | Mutually exclusive single selection from options |
 | `TomFormEnumDropdown<T>` | `TomFormEnumField<T>` | `T` / `T?` | Dropdown single selection |
-| `TomFormEnumChoiceChips<T>` | `TomFormEnumField<T>` | `Set<T>` | Multi-select via filter chips |
+| `TomFormEnumFilterChips<T>` | `TomFormEnumListField<T>` | `List<T>` | Multi-select via filter chips |
 | `TomFormEnumSegmented<T>` | `TomFormEnumField<T>` | `T` | Segmented button single selection |
 | **Date / time** | | | |
 | `TomFormDatePicker` | `TomFormDateField` | `ZonedDate` / `ZonedDate?` | Timezone-aware date-only picker |
