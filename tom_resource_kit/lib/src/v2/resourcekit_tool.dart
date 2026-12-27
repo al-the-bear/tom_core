@@ -24,7 +24,7 @@ const tomResourceExportOptions = <OptionDefinition>[
     name: 'dir',
     description:
         'Folder the XLIFF files are written into, relative to the folder '
-        'buildkit is started in (default: tom-resource-translation: dir, else '
+        'resourcekit is started in (default: tom-resource-translation: dir, else '
         'build/translations in each package); also the first argument',
     valueName: 'dir',
   ),

@@ -12,7 +12,7 @@ package's texts handed to translation tools as XLIFF 2.0 and taken back.
 It reads the files as the application does at run time: Tom Core's resource hierarchy (`TomResourceHierarchy`), text
 language (`TomTextTemplate`, `TomTextFunctions`, `TomPluralRules`) and authorization parser
 (`TomCatalogueAuthorization`), from `tom_core_kernel_base`. That is why it is part of Tom Core and not of buildkit,
-whose packages depend on nothing outside the tom_basics repository.
+which does not depend on Tom Core.
 
 buildkit still offers the commands: `buildkit :tom-resources`, `:tom-resource-export` and `:tom-resource-import` run
 resourcekit as a chained tool, and `buildkit :build` runs `resourcekit :tom-resources` first.

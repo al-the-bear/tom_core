@@ -34,13 +34,9 @@ String _relative(CommandContext context) {
   return relative == '.' ? context.name : relative;
 }
 
-/// The path [argument] names, relative to the folder resourcekit is started
-/// in.
-String _resolve(String argument) => p.normalize(p.absolute(argument));
-
 /// Writes one XLIFF file per target language: into the folder the command
-/// names (`:tom-resource-export <dir>`, relative to the folder resourcekit is
-/// started in), else
+/// names (`:tom-resource-export <dir>`, relative to the folder the user
+/// started resourcekit, or buildkit chaining it, in), else
 /// the package's `tom-resource-translation: dir` (default
 /// `build/translations`).
 class TomResourceExportExecutor extends CommandExecutor {
@@ -60,7 +56,7 @@ class TomResourceExportExecutor extends CommandExecutor {
     try {
       run = exportTranslations(
         projectDir,
-        dir: dirOption == null ? null : _resolve(dirOption),
+        dir: dirOption == null ? null : args.resolveInvocationPath(dirOption),
         languages: _languagesOption(options),
         reference: options['reference'] as String?,
       );
@@ -107,7 +103,8 @@ class TomResourceExportExecutor extends CommandExecutor {
 
 /// Reads XLIFF files back into the package's language files: the files the
 /// command names (`:tom-resource-import <file or dir>`, relative to the
-/// folder resourcekit is started in; a file of another package is left alone), else every
+/// folder the user started resourcekit, or buildkit chaining it, in; a file of
+/// another package is left alone), else every
 /// `<package>_<language>.xlf` in the package's exchange folder.
 class TomResourceImportExecutor extends CommandExecutor {
   @override
@@ -126,14 +123,16 @@ class TomResourceImportExecutor extends CommandExecutor {
         final dir = options['dir'] as String?;
         files = translationFilesIn(
           Directory(
-            dir == null ? p.join(projectDir, config.dir) : _resolve(dir),
+            dir == null
+                ? p.join(projectDir, config.dir)
+                : args.resolveInvocationPath(dir),
           ),
           package,
         );
       } else {
         files = [
           for (final argument in positional)
-            ...switch (_resolve(argument)) {
+            ...switch (args.resolveInvocationPath(argument)) {
               final path when Directory(path).existsSync() =>
                 translationFilesIn(Directory(path), package),
               final path when File(path).existsSync() =>

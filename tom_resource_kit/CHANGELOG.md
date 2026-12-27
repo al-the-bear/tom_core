@@ -10,3 +10,6 @@
   RK-TOMXL; formerly BK-TOMRES, BK-TOMXL). They read the resource files with
   Tom Core's own resolver, text language and authorization parser, so they
   belong to Tom Core; buildkit runs them as a chained tool.
+- Chained by buildkit, a relative folder or file the user gave is the one
+  under the folder buildkit was started in (`TOM_NESTED_HOST_DIR`, on
+  tom_build_base 2.80.0). RK-TOMXL-52.

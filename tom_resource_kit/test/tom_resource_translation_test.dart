@@ -1,7 +1,7 @@
 // `resourcekit :tom-resource-export` / `:tom-resource-import`: a package's texts
 // as XLIFF 2.0 for translation tools, and back.
 //
-// The command tests run `bin/buildkit.dart` several times each.
+// The command tests run `bin/resourcekit.dart` several times each.
 @Timeout(Duration(minutes: 4))
 library;
 
@@ -16,7 +16,7 @@ import 'package:tom_resource_kit/src/tomresources/tom_resources.dart';
 import 'package:tom_core_kernel_base/tom_core_kernel_base.dart'
     show TomTextTemplate;
 
-/// buildkit's entry point, run from source.
+/// resourcekit's entry point, run from source.
 final String _resourcekit = p.join(
   Directory.current.path,
   'bin',
@@ -680,6 +680,37 @@ void main() {
       expect(out(r), contains('refused: "renameDialog.title"'));
       expect(out(r), contains('nothing written'));
     });
+  });
+
+  group('XL chained', () {
+    test(
+      'RK-TOMXL-52: run nested in the package folder (as buildkit chains it), '
+      'a path the user gave is the host\'s start folder\'s',
+      () async {
+        Future<ProcessResult> nested(List<String> args) => Process.run(
+          'dart',
+          ['run', _resourcekit, '--nested', ...args],
+          workingDirectory: package,
+          environment: {'TOM_NESTED_HOST_DIR': root.path},
+        );
+        var r = await nested([
+          ':tom-resource-export',
+          'exchange',
+          '--languages',
+          'de',
+        ]);
+        expect(r.exitCode, 0, reason: '${r.stdout}${r.stderr}');
+        expect(
+          File(p.join(root.path, 'exchange/rename_demo_de.xlf')).existsSync(),
+          isTrue,
+          reason: '${r.stdout}${r.stderr}',
+        );
+        expect(Directory(p.join(package, 'exchange')).existsSync(), isFalse);
+        r = await nested([':tom-resource-import', '--dir', 'exchange']);
+        expect(r.exitCode, 0, reason: '${r.stdout}${r.stderr}');
+        expect('${r.stdout}', contains('rename_demo_de'));
+      },
+    );
   });
 
   group('XL configuration', () {

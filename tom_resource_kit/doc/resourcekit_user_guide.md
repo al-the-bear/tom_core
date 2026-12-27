@@ -5,8 +5,9 @@ hands a package's texts to translation tools and back. It is built on tom_build_
 the same selection (`-p`, `-s`, `-r`, `--group`), `--dry-run`, `--help` and run records.
 
 buildkit chains it: `buildkit :tom-resources`, `:tom-resource-export` and `:tom-resource-import` run resourcekit
-with buildkit's selection (`nested_tools:` of `buildkit_master.yaml`), and `buildkit :build` runs
-`resourcekit :tom-resources` first in every project with a `tom-resources:` section. The binary is in the binaries
+with buildkit's selection, options and arguments (`nested_tools:` of `buildkit_master.yaml`), and `buildkit :build`
+runs `resourcekit :tom-resources` first in every project with a `tom-resources:` section. A relative folder or file
+given to the commands is the one under the folder you started in, whether that started resourcekit or buildkit. The binary is in the binaries
 layer (`$TOM_BINARY_PATH/<platform>/resourcekit`); `buildkit :compiler` in `tom_resource_kit` builds it.
 
 The workspace guidelines `i18n.md` (texts) and `ui_authorization.md` (authorization files) say what the packages
