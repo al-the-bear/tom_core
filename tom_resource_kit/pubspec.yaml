@@ -1,0 +1,30 @@
+name: tom_resource_kit
+description: >-
+  resourcekit: an application's text and authorization resource files
+  assembled from the packages it uses and checked, and a package's texts
+  handed to translation tools as XLIFF 2.0 and taken back.
+version: 1.0.0
+repository: https://github.com/al-the-bear/tom_core
+
+environment:
+  sdk: ^3.14.0
+
+executables:
+  resourcekit:
+
+dependencies:
+  # The command-line framework: commands, traversal, help, run records.
+  tom_build_base: ^2.79.0
+  # The resource hierarchy, the text language and the authorization file's
+  # parser, so the files are assembled and checked as the application reads
+  # them at run time.
+  tom_core_kernel_base:
+    path: ../tom_core_kernel_base
+  path: ^1.9.0
+  yaml: ^3.1.2
+  # The XLIFF files translation tools write.
+  xml: ^6.5.0
+
+dev_dependencies:
+  lints: ^6.0.0
+  test: ^1.28.0
