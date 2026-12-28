@@ -29,7 +29,8 @@
     nothing in the editing session pointing back here, and the stale number goes
     on reading as authoritative. Every line range sits inside something with a
     name, and the named form survives the edit — so name it.
-    tool/check_source_citations.py enforces this for figures as well as for Dart.
+    The docs.line-citations rule of buildkit :check enforces this for figures
+    as well as for Dart.
     TWO KEY SPACES meet at step 5, and they are not one namespace:
       item:<id>          addresses the RESOURCE — picks the principal's role
                          (resourceRoles[itemKey]). Only ResourceRoleKeys writes

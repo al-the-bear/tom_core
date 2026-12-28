@@ -4519,9 +4519,9 @@ void main() {
     // block states the version and describes the suite, and the pair below
     // pins each half.
     //
-    // `../tool/check_readme_status.py` applies the same rule across every
-    // package under `tom_ai/core`. This suite is what runs when *this* package
-    // changes, which is when its own README rots.
+    // The `docs.readme-status` rule of `buildkit :check` applies the same rule
+    // across every package under `tom_ai/core`. This suite is what runs when
+    // *this* package changes, which is when its own README rots.
 
     test('the stated version is the one pubspec.yaml declares', () {
       final status = _sectionBody('README.md', 'Status').join('\n');

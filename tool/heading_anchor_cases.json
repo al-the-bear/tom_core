@@ -1,5 +1,5 @@
 {
- "about": "Heading-anchor cases shared by tool/check_doc_tocs.py (--self-test) and tom_core_kernel/test/doc_navigation_test.dart. Both tools compute the fragment a heading defines, and both read this file, so they are held to one answer rather than each to its own: 'anchors' lists, per page, the fragments its headings define in order; 'page' is a document with two identically slugged sections that both tools must pass.",
+ "about": "Heading-anchor cases shared by tom_core_kernel/test/doc_navigation_test.dart and the links.anchor and docs.toc rules of buildkit :check, whose tests in tom_aibuild_base carry the same cases. Each computes the fragment a heading defines, so they are held to one answer rather than each to its own: 'anchors' lists, per page, the fragments its headings define in order; 'page' is a document with two identically slugged sections that each of them must pass.",
  "anchors": [
   {
    "headings": [

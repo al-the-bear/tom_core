@@ -335,6 +335,13 @@ the run covers the whole workspace.
 | `docs.dart-samples` | A constructor call in a ` ```dart ` fence matches the constructor its package declares — positional or named, the count of an all-required list, a quoted signature's kind, `const`. The completion corpus is read through the kernel's settings, each document against the package its name places it in |
 | `docs.error-keys` | Every error key a package raises is named by one of its tests; the completion documents' Error keys sections and the module guides name every key their module raises and none it does not |
 | `docs.attributions` | Prose that names a source file and then, still about it, names a type names one that file declares |
+| `docs.section-refs` | A `§` reference in shipped code and prose names a document a reader can see from where it stands — beside it, or the citing document's own numbered headings — and that document has the section it cites |
+| `docs.source-paths` | Every `**Source:**` pointer in documentation names a path that exists, from the workspace root, the repository root or the package an adjacent `**Package:**` line names |
+| `docs.line-citations` | No Dart comment, SVG figure or navigating document cites a line number (`file.dart:12`, `lines 13-17`) where it can name the thing it points at |
+| `docs.toc` | A document's `## Table of Contents` lists every section, in the order the document has them, and no entry links to a heading the document lacks |
+| `files.svg-wellformed` | Every SVG figure is well-formed XML; one that is not renders as nothing |
+| `docs.readme-status` | A package README's `## Status` version is the one its `pubspec.yaml` declares, and the block states no test count |
+| `pubspec.boilerplate` | No pubspec carries a `flutter create` / `dart create` placeholder description or its tutorial commentary |
 | `links` | Every relative Markdown link opens something, no link starts with `/`, no package document links into `_agent_guidelines/`, every anchor exists |
 | `tom-core.tooling-table` | The table below names every `tool/*.py` and every row a script on disk, and every gate has a block of prose that runs it |
 
@@ -361,7 +368,6 @@ analyzer's exit code, and the analyzed paths for Dart files at all.
 | [`tool/gate_cache.py`](tool/gate_cache.py) | Remembers a clean analyzer verdict per package until one of its inputs changes; used by `check_reflection_artifacts.py` |
 | [`tool/gate_scope.py`](tool/gate_scope.py) | The two trees the gates read — this repository and `tom_core_extensions` (`tom_ai/core_extension`) — and the path functions every gate walks them with; a path is reported relative to the root that holds it |
 | [`tool/check_overview_inventory.py`](tool/check_overview_inventory.py) | Recomputes the quest overview's Package Inventory table and per-package Structure lines from git-tracked files, by the counting rules stated beside the table |
-| [`tool/check_doc_tocs.py`](tool/check_doc_tocs.py) | Audits a document's navigation: its `## Table of Contents`, every anchor it links to itself, and every `#fragment` it links to in another document |
 | [`tool/check_doc_inventories.py`](tool/check_doc_inventories.py) | Audits the file inventories in the completion documents against the tree |
 | [`tool/check_baseline_claims.py`](tool/check_baseline_claims.py) | Fails a completion document's `What changed` claim about what a `Tom*` symbol did at the baseline when the baseline had no such symbol |
 | [`tool/package_compile_guard.dart`](tool/package_compile_guard.dart) | The in-suite compile guard `test/package_compiles_test.dart` delegates to in `tom_flutter_ui`, `tom_flutter_ui_test` and `tom_flutter_form_test`: runs `dart analyze` in a separate process and fails on an error |
@@ -369,26 +375,19 @@ analyzer's exit code, and the analyzed paths for Dart files at all.
 | [`tool/dartdoc_links.py`](tool/dartdoc_links.py) | Reads the doc-comment prose `dart doc` rendered and reports links into packages the writing package does not depend on; imported by `check_dartdoc_build.py` |
 | [`tool/check_consumer_claims.py`](tool/check_consumer_claims.py) | Finds dartdoc that names a consumer which does not consume |
 | [`tool/check_downstream_consumers.py`](tool/check_downstream_consumers.py) | Holds `tom_uam`, the application-sized consumer kept on tom_core's current level, to the framework as it stands: each package is resolved with `pub get`, analyzed, and has its generated `*.reflection.dart` analyzed by name for errors, since its own options exclude them |
-| [`tool/check_section_refs.py`](tool/check_section_refs.py) | Finds `§` references in shipped code and prose that name no resolvable document |
-| [`tool/check_section_numbers.py`](tool/check_section_numbers.py) | Finds `§` references that resolve to a document but cite a section it does not have |
 | [`tool/check_shared_chrome.py`](tool/check_shared_chrome.py) | Finds files copied between packages that do not name their siblings, or whose pointers disagree |
-| [`tool/check_source_citations.py`](tool/check_source_citations.py) | Finds Dart comments, SVG figures and navigating documentation that cite a line number instead of naming the thing |
 | [`tool/check_module_readme_shape.py`](tool/check_module_readme_shape.py) | Holds every `lib/src/**/readme.md` to the four structural elements they all share |
 | [`tool/check_open_ends.py`](tool/check_open_ends.py) | Finds completion documents with no `### What is still open` section, or an empty one |
 | [`tool/check_open_ends_ledger.py`](tool/check_open_ends_ledger.py) | Holds each open-ends section to the quest todos still open on its unit |
 | [`tool/check_open_lists.py`](tool/check_open_lists.py) | Holds every item of an open-ends section to the todo it names: an open item to an unfinished one, a closed item to a finished one |
-| [`tool/check_readme_status.py`](tool/check_readme_status.py) | Holds a package README's `## Status` version to its `pubspec.yaml`, and forbids a test count |
 | [`tool/check_sample_account_rosters.py`](tool/check_sample_account_rosters.py) | Holds every marked enumeration of the advanced sample's demo accounts to the seed it describes, and reserves "seeded live accounts" for the `auth_db` rows |
 | [`tool/check_field_grade_matrix.py`](tool/check_field_grade_matrix.py) | Pins every documented copy of the advanced field-grade matrix — tables and prose remainders — to the map in code |
 | [`tool/check_resource_key_namespace.py`](tool/check_resource_key_namespace.py) | Finds resource keys written with the field-grade scope glued to the front of the type |
-| [`tool/check_figure_wellformed.py`](tool/check_figure_wellformed.py) | Finds SVG figures that are not well-formed XML, and so render as nothing |
 | [`tool/check_flutter_platform_step.py`](tool/check_flutter_platform_step.py) | Holds every runnable Flutter sample's README to naming the platform step its first `flutter run` needs |
 | [`tool/check_generated_resource_tables.py`](tool/check_generated_resource_tables.py) | Regenerates `tom_flutter_ui`'s icon and colour tables against the installed Flutter SDK and reports every line that differs from the committed ones |
 | [`tool/check_suite_figures.py`](tool/check_suite_figures.py) | Holds the sample suite's figures, their embed sites and the `assets/README.md` inventory to one another and to the figure convention |
 | [`tool/check_barrel_exports.py`](tool/check_barrel_exports.py) | Finds a Dart file beside a barrel that no barrel reaches and no marker declares |
 | [`tool/check_kernel_bridge.py`](tool/check_kernel_bridge.py) | Audits the kernel bridge registrations against the types the bridge declares |
-| [`tool/check_pubspec_boilerplate.py`](tool/check_pubspec_boilerplate.py) | Finds pubspecs still carrying a `flutter create` / `dart create` placeholder description or its tutorial commentary |
-| [`tool/check_doc_source_paths.py`](tool/check_doc_source_paths.py) | Checks that every `**Source:**` pointer in documentation names a path that exists |
 | [`tool/check_doc_links.py`](tool/check_doc_links.py) | Finds markdown links that open nothing, references that point at nothing, and links from a package's documentation into `_agent_guidelines/` |
 | [`tool/check_shipped_imports.py`](tool/check_shipped_imports.py) | Finds a Dart file a publishable package ships whose relative import, export or part resolves outside the package, so it cannot load from the installed archive |
 | [`tool/package_gate.dart`](tool/package_gate.dart) | Runs a `tool/` checker scoped to one package from inside that package's suite, and the Python launcher the suites share |
@@ -406,11 +405,10 @@ reader who came to the README to learn what the repository checks gets a
 confident, incomplete answer, and the undocumented gate is the first candidate
 for deletion because nothing points at it.
 
-This has already re-opened once, which is why it is a rule rather than a
-promise. `check_kernel_bridge.py` and `check_section_numbers.py` each ran
-undocumented long enough to be noticed and written up — and by the time they
-were, a third script had silently taken their place. Clearing
-the backlog was never the difficulty. Nobody who reviewed the commit that added
+That is why it is a rule rather than a promise: a script can run
+undocumented long enough to be noticed and written up, and by the time it is,
+another can have silently taken its place. Clearing
+the backlog is never the difficulty. Nobody who reviewed the commit that added
 a script made a mistake either: the omission is in a file that commit did not
 touch, so there is no diff in which to see it.
 
@@ -438,44 +436,38 @@ API summaries are counted apart). The test *counts* in parentheses are suite
 results and are not checked.
 
 ```bash
-python3 tool/check_doc_tocs.py                # the whole repository
-python3 tool/check_doc_tocs.py tom_core_kernel   # one subtree
+buildkit :check --scope "$PWD" --rule docs.toc       # every table of contents
+buildkit :check --scope "$PWD" --rule links.anchor   # every #fragment a link names
 ```
 
-It reports five faults and exits non-zero if it finds any: sections the
-contents omit, entries whose link resolves to no heading, entries listed in an
-order the document does not follow, links *in the body* pointing at an anchor
-of their own document that nothing provides, and links into *another* document
-(`other.md#fragment`) whose fragment that document does not define. The third
-is the one a reader cannot easily catch, and a presence check passes it
-silently.
+`docs.toc` holds a document's `## Table of Contents` to the document: a section
+the contents omit, an entry whose link resolves to no heading, and entries
+listed in an order the document does not follow. The third is the one a reader
+cannot easily catch, and a presence check passes it silently.
 
-The body-link check is why the gate scans every document rather than only the
-117 that carry contents. `check_doc_links` accepts any `#fragment` and names
-this gate as the one that decides whether the heading exists, so an anchor
-nobody indexed was an anchor neither gate looked at: a `[§10](#…)` in running
-prose whose heading had since been reworded resolved to nothing, and so did two
-appendix cross-references that had picked up a doubled dash. `STALE` is this
-same fault confined to the contents block.
+`links.anchor` asks the anchor question of every link in every document, not
+only of the contents. `DANGLING` is a link in the body pointing at an anchor of
+its own document that nothing provides: an anchor nobody indexed is still an
+anchor a reader follows, and a `[§10](#…)` in running prose whose heading has
+been reworded resolves to nothing, as does an appendix cross-reference that has
+picked up a doubled dash. `CROSS` is a link into *another* document
+(`other.md#fragment`) whose fragment that document does not define, and it is
+the cheapest link to break: renaming a heading shows nothing in the edited
+document about who points at it, so a summary goes on sending readers to a type
+in its own module after the type has moved to another package. A fragment may
+name a heading's slug or an explicit `<a id="…">` / `<a name="…">`, which is how
+a document names a place no heading marks; a target that is not on disk is the
+`links` rule's finding, so one broken link is never reported twice.
 
-`CROSS` is the same question asked across files, and it is the cheapest link to
-break: renaming a heading shows nothing in the edited document about who points
-at it. Its first run found one — the server's authentication summary still sent
-readers to `TomLoginFailure` in its own `little_things` summary after the enum
-had moved to the kernel. A fragment may name a heading's slug or an explicit
-`<a id="…">` / `<a name="…">`, which is how a document names a place no heading
-marks; a target that is not on disk is left to `check_doc_links`, so one broken
-link is never reported twice. `--self-test` plants each kind in memory and
-misspells one real cross-document link, so a pattern that stopped matching the
-corpus fails rather than reading as clean.
-
-The anchor a heading defines is computed in two places in this repository —
-here, and in `tom_core_kernel/test/doc_navigation_test.dart` — and both follow
-the renderer: a repeated heading's second occurrence is `#name-1`, and a link in
-a heading contributes only its label. Both read the cases in
+The anchor a heading defines is computed by `links.anchor` and `docs.toc` in
+tom_aibuild_base and by `tom_core_kernel/test/doc_navigation_test.dart`, and all
+of them follow the renderer: a repeated heading's second occurrence is
+`#name-1`, and a link in a heading contributes only its label. The kernel test
+reads the cases in
 [`tool/heading_anchor_cases.json`](tool/heading_anchor_cases.json), including a
-page that repeats a section name, so a change to either slug rule that the other
-does not share fails one of them rather than leaving them to disagree.
+page that repeats a section name, and tom_aibuild_base's tests carry the same
+cases, so a slug rule that parts from the others fails a test rather than
+leaving them to disagree.
 
 Documents drift from their contents whenever a section is added without the
 list being touched, so the check is worth running after editing any document
@@ -933,9 +925,7 @@ names a member the framework no longer has. A consumer tree that is not checked
 out is a fault, not a skip.
 
 ```bash
-python3 tool/check_section_refs.py                  # the whole repository
-python3 tool/check_section_refs.py tom_core_server  # one subtree
-python3 tool/check_section_refs.py --self-test      # check the checker
+buildkit :check --scope "$PWD" --rule docs.section-refs   # every § reference names a document that has the section
 ```
 
 A `§` reference is fine when the sentence says what it indexes — ``per
@@ -947,82 +937,54 @@ and a reader who could would find a build log rather than a rule. A test name is
 the sharpest case: it is read as a specification, and `bug §75` specifies
 nothing, so a failure reports an index entry instead of the contract that broke.
 
-The check covers everything that leaves the workspace: the Dart under `lib/`,
+The rule covers everything that leaves the workspace: the Dart under `lib/`,
 `test/`, `example/`, `bin/` and `tool/`, and the prose in each package's `doc/`
-and `README.md`. Quest plans are not scanned, because cross-referencing its own
-sections is what a plan is for.
+and `README.md`, every module `readme.md` under `lib/src/`, and the samples
+package's `README_advanced_*` chapters. Quest plans are not read, because
+cross-referencing its own sections is what a plan is for, and neither is this
+README, which indexes working documents by section.
 
-Shipped prose was once excluded on the same reasoning, and the exclusion cost
-the gate its whole markdown population — the sample packages' documentation
-carried references the Dart-only scan could never see. Almost all of them are
-correct: a `§N` that indexes a numbered heading of the *citing* document, which
-a reader resolves by scrolling, so the gate resolves it the same way. What the
-widened scope catches is the one reference that looks identical and is not — a
-bare `§23` in a document that has no §23, which in this tree matched a numbered
-heading in two different specifications. That is worse than an unresolvable
-reference: a reader who follows it lands somewhere plausible and wrong.
+Most references in prose are correct: a `§N` that indexes a numbered heading of
+the *citing* document, which a reader resolves by scrolling, so the rule
+resolves it the same way. What reading prose catches is the one reference that
+looks identical and is not — a bare `§23` in a document that has no §23, which
+can match a numbered heading in two different specifications. That is worse
+than an unresolvable reference: a reader who follows it lands somewhere
+plausible and wrong.
 
-The question it asks is the one that matters to the reader: *can I see, from
-here, which document this indexes?* A document name is a markdown-quoted or bare
-`.md` filename, an `RFC <n>`, or one of the specification names used in this
-tree, and it counts when it sits **in view** of the reference — on the same line,
-or on a line immediately above or below within the same comment block. In view
-rather than immediately-to-the-left, because a wrapped sentence is one sentence
-and the writer did not choose where it broke; the narrower rule reported ``(§11.2
-/ §11.4 of `tom_specs_editor_specification.md`)`` and its kind as faults, and a
-gate that fails correct work is a gate that gets switched off. A bare `bug §75`
+The first question it asks is the one that matters to the reader: *can I see,
+from here, which document this indexes?* A document name is a markdown-quoted or
+bare `.md` filename, an `RFC <n>`, or one of the specification names used in
+this tree, and it counts when it sits **in view** of the reference — on the same
+line, or on a line immediately above or below within the same comment block. In
+view rather than immediately-to-the-left, because a wrapped sentence is one
+sentence and the writer did not choose where it broke: ``(§11.2 / §11.4 of
+`tom_specs_editor_specification.md`)`` is a citation however it wraps, and a
+rule that fails correct work is a rule that gets switched off. A bare `bug §75`
 still cannot be resolved from anywhere and is still a fault.
+
 A **quoted** reference is skipped, because a rule has to be able to exhibit the
 shape it rejects. What tells the exhibit from the citation is where the sign
 falls relative to an inline code span: the house style writes the *document* in
 code and the section beside it — `` `codespecs_mapping.md` §5.16`` — so a real
 citation's sign lands outside the span, and only a text shown as text puts the
-whole of itself inside one. Measured before it was written: across the shipped
-corpus exactly three references sit inside a span, all three in a guard file,
-and every one of the four hundred-odd real citations sits outside.
+whole of itself inside one. No file is exempt by name: a filename exemption
+costs that file every *other* reference it might carry, and covers only the
+guard somebody noticed — `acl_shipped_text_test.dart` quotes the same shapes as
+`comments_read_as_is_test.dart`.
 
-That replaced skipping `comments_read_as_is_test.dart` by name. The filename
-exemption cost that file every *other* reference it might carry — a bare `§45`
-added to it would never have been reported — and covered only the one guard
-anybody had noticed; `acl_shipped_text_test.dart` quotes the same shapes and was
-never listed, passing by the accident that a document name sat in view of each.
+The rule reads the whole repository in one pass, every package. The two `*_test`
+harnesses are held to it like shipped code: they never leave the workspace, but
+a test name is read as a specification wherever it lives, and a red
+`createPlaceholderBytes (§69)` names nothing.
 
-The whole repository is clean and held there, prose included — every package,
-in one pass, which is what makes it a gate rather than a thing somebody
-remembers to run per package. The two `*_test` harnesses are held to the same
-rule as shipped code: they never leave the workspace, but a test name is read as
-a specification wherever it lives, and a red `createPlaceholderBytes (§69)`
-names nothing.
-
-Zero is also the count this checker would report if it had stopped reading, and
-that risk is sharper here than elsewhere: five of its six rules *resolve* a
-reference rather than fault it, so a regex that quietly stopped matching would
-look like a repository that got cleaner. `--self-test` writes one reference of
-each shape to a scratch directory and requires the stated verdict on it —
-faulting probes and resolving probes both, since a suite of one kind alone would
-pass a checker that answered everything the same way.
-
-```bash
-python3 tool/check_section_numbers.py                  # the whole repository
-python3 tool/check_section_numbers.py tom_core_server  # one subtree
-python3 tool/check_section_numbers.py --self-test      # check the attribution rules
-```
-
-The sibling of the check above, one step further in. `check_section_refs.py`
-asks whether a `§` reference names a document a reader can reach;
-`check_section_numbers.py` takes the ones that do and asks whether the document
-actually has that section. Both failures read identically in the source — a
-plausible number beside a plausible filename — and only the second survives the
-first check, so it needs its own pass.
-
-The two scan **the same files**, and that is a property to preserve rather than
-a coincidence. They ask consecutive questions about one reference, so a file only
-one of them sees is half-checked in the shape hardest to notice: a green pair of
-gates. Widening the first to shipped prose therefore widened this one too, which
-brought 41 previously invisible markdown citations under it; widening again to
-the markdown that ships outside `doc/` — every module `readme.md` under
-`lib/src/`, and the samples package's `README_advanced_*` chapters — brought 72
-more documents under both, and both stayed at zero.
+The second question is asked of the references that pass the first: does the
+document they name actually have that section? Both failures read identically in
+the source — a plausible number beside a plausible filename — and only the
+second survives the first question, so it needs its own. Both are asked of
+**the same files**, and that is a property to preserve rather than a
+coincidence: they are consecutive questions about one reference, so a file only
+one of them saw would be half-checked in the shape hardest to notice.
 
 **Which document a number belongs to differs by host.** A Dart comment has no
 sections of its own, so a bare number there inherits the document named earlier
@@ -1032,18 +994,12 @@ citations written straight after it — `` `codespecs_mapping.md` §5.16, §11 `
 `§5.2/§5.12` — or is named after the number (`§9.6 of codespecs_mapping.md`),
 or is the target of a link just before it. `RFC 2045 §5.1` cites a standard and
 is not checked; a document with no numbered headings cannot cite itself.
-`--self-test` holds each of those rules.
 
 **A Dart comment may cite only a document in this repository.** The reader of a
 package's source holds a checkout of `tom_ai/core`, and a design document in a
-sibling repository is a citation that reader cannot follow, and the fault reads *`<doc>` §N is not in this repository*. Markdown is not held
+sibling repository is a citation that reader cannot follow. Markdown is not held
 to it: the design documents shipped here belong to a document set that spans
 repositories and cite its other members.
-
-They scan **exactly** the same files, with no exception. There was one:
-`check_section_refs.py` skipped `comments_read_as_is_test.dart` by name, so the
-pair differed by two files. Recognising a quoted reference by its code span
-retired that exemption, and the populations closed.
 
 ```bash
 python3 tool/check_shared_chrome.py                  # the whole repository
@@ -1149,43 +1105,36 @@ spend most of its output being wrong. Re-run the report before revisiting any of
 this.
 
 ```bash
-python3 tool/check_source_citations.py                 # the whole repository
-python3 tool/check_source_citations.py tom_flutter_ui  # one subtree
+buildkit :check --scope "$PWD" --rule docs.line-citations   # line numbers cited instead of names
 ```
 
 It reports Dart comments — and every line of an SVG figure or of documentation
 written to be read beside the code — that cite a line number rather than naming
-what they point at: `SELF` when no file is named, so
-the citation lands in its own file, and `CROSS` when one is. `// Per the class
-contract (lines 13-17)` was the case that prompted it. That citation was
-accurate the day it was written, and any insertion above it would have left it
-describing whatever slid into those lines — with nothing dangling, nothing
-failing to compile, and nothing for a reader to notice.
+what they point at, whether the citation lands in its own file or names another.
+`// Per the class contract (lines 13-17)` is the shape. It is accurate the day
+it is written, and any insertion above it leaves it describing whatever slid
+into those lines — with nothing dangling, nothing failing to compile, and
+nothing for a reader to notice.
 
-**Figures are the worst host of all**, which is why they are scanned end to end
+**Figures are the worst host of all**, which is why they are read end to end
 rather than only in their XML comment. A figure is an asset: nothing compiles
 it, no test opens it, and the citation a reader actually sees is the one drawn
-in a `<text>` element. `advanced_09_grade_data_path.svg` carried five such
-citations — three distinct ones, each written twice, because a figure states
-its claims in both the comment and the drawing — and all three had rotted: one
-pointed a whole layer away from the layer it named, one named a path that no
-longer existed, one had a stale end line. Nothing reported any of it.
+in a `<text>` element. A figure states its claims twice, in the comment and in
+the drawing, so a line citation there rots twice over — pointing a layer away
+from the layer it names, at a path that no longer exists, or past a stale end
+line — and nothing else reports any of it.
 
-**Markdown is scanned where it navigates**, which is a property of the document
+**Markdown is read where it navigates**, which is a property of the document
 rather than a list of paths: `doc/` pages, package `README.md` files and the
 sample guides are written to be read beside the code, so there a `file.dart:12`
-is an instruction to go and look. The scope was originally drawn around
-`tom_core_samples/` alone — around where the fault had *accumulated* rather than
-where it could *do harm* — and twelve citations outside it went on rotting
-unwatched, nine of them in `doc/` pages shipped to consumers. One had failed in
-the worst available way: `form_authorizers.md` opened its section on the real
-`TomAuthorizer` API by citing `tom_authorization.dart:352`, a doc comment
-belonging to a different class eighty lines above the one it named. It resolved,
-it read fluently, and it was wrong. Three others named their target *and* cited
-a line, and one cited `(line 151)` for a declaration whose file had since been
-deleted — which is the argument against the tempting alternative of *validating*
-the numbers instead: where the annotation exists it has already made the number
-redundant, and where it doesn't the citation is unverifiable.
+is an instruction to go and look. A drifted line citation almost always still
+resolves — to real code that is simply not the code the sentence describes, a
+doc comment of a different class eighty lines above the one the section is
+about — and it reads fluently while it is wrong. Only a citation past the end of
+the file is a variant a reader can detect unaided. *Validating* the numbers
+instead is the tempting alternative and the wrong one: where a citation names
+its target the number is redundant, and where it does not the number is
+unverifiable.
 
 CHANGELOGs, `_agent_guidelines/` and this README are out, each for a reason
 that can be stated rather than listed. A CHANGELOG is a dated record, so its
@@ -1193,56 +1142,33 @@ citations describe a tree that no longer exists and repairing one would falsify
 the entry. `_agent_guidelines/` is workspace tooling that ships with neither
 the package nor its pub.dev page — the same seam `check_doc_links.py` draws.
 And this README is where the suite explains its rules, which it cannot do
-without quoting the shapes it forbids; excluding it is what lets the gate keep
+without quoting the shapes it forbids; leaving it out is what lets the rule keep
 its documentation instead of acquiring a per-site suppression list.
 
-**A citation may name any kind of file, and for a long time only Dart targets
-were seen.** Two dimensions live in this rule and only one of them was widened:
-which files are *scanned*, and which files a citation is allowed to *name*. The
-target side stayed `.dart:<n>`, so `audit.md:496` in a guide was read and passed
-over — though nothing in the argument above mentions Dart, and a markdown target
-is worse if anything, since no compiler or test ever resolves it. It had already
-cost the sample: `advanced_ops_server` carried nine pins into `.md` pages, all
-nine had gone stale — some by 150+ lines, within nineteen days of being written
-— and this gate reported the package green throughout, until they were found and
-repaired by hand. The set of extensions is now read off the tree on every run
-rather than listed, because a hand-kept list is permanently one commit behind
-and goes quiet rather than loud on the day it falls behind. It does have to be
-constrained to *something*: an unconstrained extension reads `server.port: 8080`
-in a YAML example as a citation of a file called `server.port`, and
-`127.0.0.1:3307` as one of a file called `127.0.0.1`. Suppressing those needs a
-list of the things that are *not* files, which is an open set; the things that
-*are* files are a closed one the tree can be asked for.
+**A citation may name any kind of file.** A markdown target is no better than a
+Dart one, and worse if anything, since no compiler or test ever resolves it: a
+guide's pin into another `.md` page drifts by a hundred lines within weeks. The
+set of extensions a target may carry is read off the tree rather than listed by
+hand — a hand-kept list is permanently one commit behind and goes quiet rather
+than loud on the day it falls behind — with the other tom_core repository's
+added in the rule's settings. It does have to be constrained to *something*: an
+unconstrained extension reads `server.port: 8080` in a YAML example as a
+citation of a file called `server.port`, and `127.0.0.1:3307` as one of a file
+called `127.0.0.1`. Suppressing those needs a list of the things that are *not*
+files, which is an open set; the things that *are* files are a closed one the
+tree can be asked for.
 
-The rule now fires **zero** times across 1510 Dart files, 9 figures and 177
-documents, over the 46 file extensions this repository contains, and that is the
-argument for it rather than against. A gate
-earns its place by whether the fault would be caught if it came back, not by how
-much it currently finds; this fault is invisible by construction, and a
-convention met once a year is one no reviewer can be asked to hold. Because the
-rule is silent on the existing tree it adds no triage burden — the opposite of
-the two rules declined nearby, at 353 and 519 violations of judgement. Naming
-the target is always possible, which is what keeps the rule fair: every line
-range sits inside a class, a member or a headed list that has a name, and the
-named form survives the edit that breaks the numbered one.
-
-**The guides were the largest host, and are now scanned too.** Markdown was
-originally excluded on arithmetic — 173 occurrences across 18 files would have
-meant 173 judgement calls on day one. Those calls have since been made for
-`tom_core_samples/`: every anchor was resolved by hand and replaced with the
-name of the declaration it pointed at. Checking them first settled whether the
-fault was theoretical. It was not: *essentially every* anchor had drifted, and
-almost all of them still resolved — to real code that was simply not the code
-the sentence described. An anchor for the login JWT pair landed inside
-two-factor submission; one for the closed-safe grade default landed on a
-different method; several landed on blank lines and closing braces. Only two
-pointed past end of file, which is the sole variant a reader can detect
-unaided. Making those calls is what let the boundary move from that subtree to
-every document that navigates.
+The rule finds nothing on the tree as it stands, and that is the argument for it
+rather than against. A rule earns its place by whether the fault would be caught
+if it came back, not by how much it currently finds; this fault is invisible by
+construction, and a convention met once a year is one no reviewer can be asked
+to hold. Naming the target is always possible, which is what keeps the rule
+fair: every line range sits inside a class, a member or a headed list that has a
+name, and the named form survives the edit that breaks the numbered one.
 
 A citation must show it is one — a plural range, a parenthesis, or a pointing
 word — so `a line 2 pixels wide` is left alone, and URLs are skipped whole,
-since a permalink pinned at a commit is the stable form this check is asking
+since a permalink pinned at a commit is the stable form this rule is asking
 for.
 
 ```bash
@@ -1456,22 +1382,19 @@ label (`case AppResourceTypes.item:`, ten of them here): the scope segment must
 start lowercase, and the colon must be followed by something on the same line.
 
 ```bash
-python3 tool/check_figure_wellformed.py                  # the whole repository
-python3 tool/check_figure_wellformed.py tom_core_samples # one subtree
+buildkit :check --scope "$PWD" --rule files.svg-wellformed   # every SVG figure parses
 ```
 
 SVG is an XML dialect, so a figure that is not well-formed does not render
-partially — it does not render at all. `advanced_09_grade_data_path.svg` spent
-four commits in that state: its description contained `--` inside an XML
-comment, which the specification forbids. Nothing compiled it, no test opened
-it, and no other checker parsed it; the two later commits that edited the very
-same comment left it there.
+partially — it does not render at all. Two characters are enough: `--` inside
+an XML comment, which the specification forbids, in a figure's description.
+Nothing compiles a figure and no test opens one, so nothing else parses it, and
+an edit to that very comment leaves the fault where it is.
 
 It hides at the reading end too. A missing image looks like a bad path or a
 stale checkout, not like a file that is present, visually correct, and rejected
 over two characters in a comment nobody reads. Well-formedness is decidable, so
-the check is total for the fault it names — and it fires zero times on the nine
-figures today.
+the rule is total for the fault it names.
 
 ```bash
 python3 tool/check_flutter_platform_step.py
@@ -1572,8 +1495,7 @@ declaration position, and the companions that legitimately do not are named
 explicitly rather than passed silently.
 
 ```bash
-python3 tool/check_pubspec_boilerplate.py                  # the whole repository
-python3 tool/check_pubspec_boilerplate.py tom_core_samples # one subtree
+buildkit :check --scope "$PWD" --rule pubspec.boilerplate   # generator boilerplate in pubspecs
 ```
 
 Finds pubspecs still carrying generator boilerplate: a placeholder `description:`
@@ -1582,14 +1504,14 @@ Finds pubspecs still carrying generator boilerplate: a placeholder `description:
 
 The description is the one place a tool reads the package's own summary, so a
 placeholder there is the package failing to say what it is however well its
-README reads. The commentary is worse than merely useless: in
-`tom_flutter_ui_test` it was 62 of 100 lines, and its commented-out asset block
-described an asset bundle the package does not have.
+README reads. The commentary is worse than merely useless: it can run to most
+of the file, and its commented-out asset block describes an asset bundle the
+package does not have.
 
 Unlike a prose slip this defect is machine-generated, reproducibly, by the
 standard way packages are created — so every future `flutter create` reintroduces
-it in full. The match is exact rather than heuristic: every sentinel was verified
-verbatim against freshly generated `flutter create` (app and package) and
+it in full. The match is exact rather than heuristic: every sentinel is the
+verbatim text of freshly generated `flutter create` (app and package) and
 `dart create` (package and console) output, so a hand-written description is
 never a false positive.
 
@@ -1646,38 +1568,31 @@ builds on, such as `tom_basics`' `TomRuntime`, are not phantoms: the index the
 rule checks them against spans the library code of the whole workspace.
 
 ```bash
-python3 tool/check_readme_status.py                  # every package
-python3 tool/check_readme_status.py tom_core_server  # one package
-python3 tool/check_readme_status.py --self-test      # check the checker
+buildkit :check --scope "$PWD" --rule docs.readme-status   # every package README's Status block
 ```
 
-Reads the `## Status` block of each package README — five carry one — and holds
-its two claims to opposite rules. The version must be the one `pubspec.yaml`
-declares. A test count must not appear at all.
+Reads the `## Status` block of each package README and holds its two claims to
+opposite rules. The version must be the one `pubspec.yaml` declares. A test
+count must not appear at all.
 
 The asymmetry is the whole check. A version is what tells a reader which release
 the document describes, so a wrong one misleads rather than merely disappointing,
-and holding it true costs one file read. `tom_core_kernel` claimed 1.1.1 against
-a pubspec at 1.1.16 — fifteen releases — and `tom_flutter_ui` 1.0.0 against
-1.1.0.
+and holding it true costs one file read.
 
-A count is a claim nothing connects to the suite, so it can only rot.
-`tom_core_server`'s block reached less than half the truth, 1726 stated against
-3491 actual; the correction stood for days before the same block was wrong again
-at 95 suites against 103 and 20 `db`-tagged against 24. The mechanism is
-structural rather than careless: every added test is a README edit nothing asks
-for.
+A count is a claim nothing connects to the suite, so it can only rot: every
+added test is a README edit nothing asks for. The mechanism is structural rather
+than careless, and a corrected count goes wrong again with the next suite.
 
 Enforcing the count instead is mechanically possible — run the suite, compare —
 and is the wrong trade. It makes every added test a required README edit, and a
 document test that fails on an unrelated commit gets deleted rather than obeyed.
-The count also decides nothing: nobody picks a dependency on 3491 tests over
-1726. What a reader can act on is how the suite runs and what gates part of it,
+The count also decides nothing: nobody picks a dependency by the size of its
+suite. What a reader can act on is how the suite runs and what gates part of it,
 such as `tom_core_server`'s `db` tag, which skips without a live MySQL. That is
 operational, and it cannot go stale.
 
 `tom_core_server`'s own suite pins its own block as well, in
-`test/api_reference_coverage_test.dart` — the gate covers the corpus, but a
+`test/api_reference_coverage_test.dart` — the rule covers every package, but a
 package's suite is what runs when that package changes, which is when its README
 rots. The convention itself is written in
 `_agent_guidelines/component_module_readme_example.md` §2, which is where a
@@ -1716,12 +1631,11 @@ nothing that does not exist. What it cannot do is pass and fail to compile,
 which is the failure that takes a suite down.
 
 ```bash
-python3 tool/check_doc_source_paths.py                  # the whole repository
-python3 tool/check_doc_source_paths.py tom_flutter_ui   # one subtree
+buildkit :check --scope "$PWD" --rule docs.source-paths   # every Source pointer names a path on disk
 ```
 
-Checks that every `**Source:**` pointer in the documentation names something
-that is actually on disk. A pointer resolves against the workspace root (for
+Holds every `**Source:**` pointer in the documentation to something that is
+actually on disk. A pointer resolves against the workspace root (for
 cross-repo targets), the repo root (the usual package-prefixed form), or — when
 an adjacent `**Package:**` line supplies the prefix — that package's root. That
 third root is what makes the rule fair rather than merely strict: a bare
@@ -1729,9 +1643,8 @@ third root is what makes the rule fair rather than merely strict: a bare
 without one has no package to be relative to.
 
 Nothing else reads these paths, so a pointer at a deleted directory breaks
-silently and stays broken. The instance that prompted the check had a part
-header naming a `tomclient/forms/` directory removed refactors earlier, while a
-subsection of that same part correctly named the directory it had moved to.
+silently and stays broken: a part header naming a directory a refactor removed
+reads as true beside a subsection naming the directory it moved to.
 
 There is no exemption for history documents. Naming a removed type in prose is
 fine and often necessary; `**Source:**` is different, because it is an
@@ -1747,7 +1660,7 @@ Finds a Dart file a publishable package ships whose relative `import`, `export`
 or `part` resolves outside the package. An archive holds the package directory
 and nothing above it, so such a file loads here and fails to load from the
 archive a consumer installs. The repository's own gates run as package tests
-(`test/section_refs_test.dart`, `test/package_compiles_test.dart` and the like import
+(`test/package_compiles_test.dart`, `test/repo_doc_gates_test.dart` and the like import
 `tool/`), and they are bound to this repository by design; the answer is not to
 ship them, so each package's `.pubignore` names them.
 
@@ -1785,9 +1698,9 @@ a link from outside `_agent_guidelines/` into it: not broken, but a layering
 fault, because `doc/` and `README.md` are what a consumer reads and
 `_agent_guidelines/` ships with neither the package nor its pub.dev page.
 
-Anchors are deliberately not checked here — whether a heading exists is
-`check_doc_tocs`'s question, and answering it twice in two dialects of
-heading-slug is how two gates come to disagree. `check_doc_tocs` answers it for
+Anchors are deliberately not checked here — whether a heading exists is the
+`links.anchor` rule's question, and answering it twice in two dialects of
+heading-slug is how two checkers come to disagree. `links.anchor` answers it for
 every link, within a document and into another one (`other.md#heading`). Fenced blocks are skipped and
 inline code spans blanked, which is correctness rather than tidiness in both
 directions: a naive scan reads `operator [](Object? key)` in every
@@ -1808,8 +1721,8 @@ That is dartdoc's square-bracket syntax carried into a markdown file, where
 markdown renders it as literal brackets around a code span, so the reader meets
 punctuation where the author meant a pointer. (The example sits in a fence
 because fences are skipped — otherwise this paragraph would be a live instance
-of what it describes, which is the same reason `check_source_citations.py`
-keeps this README out of its own scope.)
+of what it describes, which is the same reason the `docs.line-citations` rule
+keeps this README out of its scope.)
 
 The blindness is worth stating because it is the argument for putting the rule
 here rather than in a gate of its own. The three rules above scan for `](`, and
@@ -1933,8 +1846,8 @@ the `<!-- Figure: … -->` comment above each embed and the
 `Text / mermaid equivalent` disclosure below it, alt text that is a sentence
 rather than a label, and a `viewBox` and opening description comment on every
 SVG. Fenced blocks and inline code are skipped, so the README's own recipe is
-not read as an embed. Whether an SVG parses is `check_figure_wellformed`'s
-question, and a line number cited inside one is `check_source_citations`'.
+not read as an embed. Whether an SVG parses is the `files.svg-wellformed`
+rule's question, and a line number cited inside one is `docs.line-citations`'.
 
 Its first run faulted figure 09 as an orphan. A1's alt text contains
 `projectRoleFieldGrades[role]`, balanced brackets CommonMark allows in link

@@ -30,7 +30,8 @@ examples violate six lines above them. Nothing reported any of it; the whole
 population was found by a manual scan.
 
 That is the profile this suite already treats as the case *for* automating (see
-``check_source_citations.py``): the fault is invisible by construction. The
+the ``docs.line-citations`` rule of ``buildkit :check``): the fault is invisible
+by construction. The
 merged key is a plausible-looking string, no compiler sees it, no test covers
 prose, and it reads perfectly fluently -- ``todo.item:5`` looks exactly like
 what a reader would guess the key to be. Worse, it is invisible even when

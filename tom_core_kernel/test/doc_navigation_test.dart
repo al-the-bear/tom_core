@@ -397,11 +397,12 @@ void main() {
     });
   });
 
-  // `tool/check_doc_tocs.py` computes the same anchors in Python, and the two
-  // once disagreed about a repeated heading: the gate reported a page that
-  // renders correctly. Both read one case file, so agreement is asserted on
-  // every run of either rather than assumed.
-  group('anchors agree with check_doc_tocs.py', () {
+  // The `links.anchor` and `docs.toc` rules of `buildkit :check` compute the
+  // same anchors in tom_aibuild_base, whose tests carry these cases too. A
+  // repeated heading is where two slug rules part, and a checker that parts
+  // from the renderer reports a page that renders correctly; holding this test
+  // to the shared cases asserts the agreement rather than assuming it.
+  group('anchors agree with the shared heading-anchor cases', () {
     final shared =
         jsonDecode(File(_sharedAnchorCases).readAsStringSync())
             as Map<String, dynamic>;
@@ -445,6 +446,7 @@ void main() {
   });
 }
 
-/// The heading-anchor cases this test shares with `tool/check_doc_tocs.py`,
-/// relative to the package root the suite runs in.
+/// The heading-anchor cases the `links.anchor` and `docs.toc` rules of
+/// `buildkit :check` also follow, relative to the package root the suite runs
+/// in.
 const _sharedAnchorCases = '../tool/heading_anchor_cases.json';

@@ -41,9 +41,10 @@ facts about files, so they are checked as facts:
     A figure without a ``viewBox``, or whose first element after ``<svg>`` is
     not the HTML comment describing it.
 
-**What it does not guard, and who does.** Whether an SVG parses is
-[check_figure_wellformed]'s question, and a line number cited inside a figure's
-comment is [check_source_citations]'s. What the code a figure names still
+**What it does not guard, and who does.** Whether an SVG parses is the
+question of the ``files.svg-wellformed`` rule of ``buildkit :check``, and a line
+number cited inside a figure's comment is that of its ``docs.line-citations``
+rule. What the code a figure names still
 *does* is not checked by anything, deliberately: matching prose citations with a
 regex would be more fragile than the citations, and naming a file and symbol
 rather than a line is what keeps them honest.

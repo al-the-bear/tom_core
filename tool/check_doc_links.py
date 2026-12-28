@@ -69,9 +69,9 @@ carried the defect, so the count grew by one table with every new project.
     would have meant inventing thirty-four targets.
 
 **What is not checked here, and why.** Anchors. ``doc/foo.md#some-heading`` is
-accepted whenever ``doc/foo.md`` exists, because [check_doc_tocs] owns the
-heading-slug rule and checks every fragment against it -- within a document
-(``DANGLING``) and into another (``CROSS``). Checking fragments here as well
+accepted whenever ``doc/foo.md`` exists, because the ``links.anchor`` rule of
+``buildkit :check`` owns the heading-slug rule and checks every fragment against
+it -- within a document and into another. Checking fragments here as well
 would mean a second dialect of heading-slug, which is how two gates come to
 disagree. External URLs are not checked either: a checker that reaches the
 network is a checker that fails when the network does.

@@ -139,9 +139,9 @@ back into the relevant parts.
   `TomField.resolveEffectiveAuth` in `tom_form.dart`), so you can verify them.
   Deliberately **never a line number**: a line moves on the next edit to a file
   nobody reading this guide has open, and the citation then points at unrelated
-  code while still reading plausibly. A name survives that edit, and
-  `tool/check_source_citations.py` keeps line anchors out of these guides the
-  same way it keeps them out of the source.
+  code while still reading plausibly. A name survives that edit, and the
+  `docs.line-citations` rule of `buildkit :check` keeps line anchors out of
+  these guides the same way it keeps them out of the source.
 - **`basePath` notation.** A field's `basePath` is written
   `<scopePath>.<formId>.<tomId>` (e.g. `todo.item.title`). The same path is used
   two ways — as the authorization key, and (with a suffix) as the resource key
