@@ -108,8 +108,8 @@ overflow gate build on. Everything else is a gate, and this is all of it:
 
 <!-- test-inventory:end -->
 
-That table is checked against the directory by
-`tom_ai/core/tool/check_test_inventories.py`, which fails on a suite that runs
+That table is checked against the directory by the `buildkit :check` rule
+`docs.test-inventory`, which fails on a suite that runs
 but is unlisted and on a name listed here that no longer exists. It is gated
 because the untrue version of this section was worse than none: it named five
 suites as though they were all of them, and the six it left out were the whole

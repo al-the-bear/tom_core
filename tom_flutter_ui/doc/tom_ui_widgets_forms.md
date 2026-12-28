@@ -832,7 +832,7 @@ concrete form, or, under the two-layer FormSpec / FormImpl split, declare
 Each row is one abstract type and the value it binds. **The concrete classes
 that extend them are catalogued once, in
 [Appendix C](#appendix-c--form-class-hierarchy-inventory)**, which is held to
-`lib/src/forms/fields/` by `tool/check_doc_class_inventories.py`; this table
+`lib/src/forms/fields/` by the `buildkit :check` rule `docs.class-inventory`; this table
 carries only what the appendix does not, which is the value type.
 
 | Abstract Type | Binds | Notes |
@@ -927,7 +927,7 @@ hand-written lists of the same 68 classes, and the appendix carried a
 `**(TBD)**` marker on 81 rows describing classes that had shipped months
 earlier. A second inventory beside a first drifts the moment either moves, and
 nothing brings a writer back to the copy they were not editing. One list, held
-to `lib/src/forms/fields/` by `tool/check_doc_class_inventories.py`, is the
+to `lib/src/forms/fields/` by the `buildkit :check` rule `docs.class-inventory`, is the
 arrangement that cannot decay quietly.
 
 ### Selection Implementations — the shared machinery
@@ -4374,7 +4374,7 @@ Every class in the `TomField` hierarchy, listed once. The package declares
 Material and 28 Cupertino.
 
 **This appendix is checked against the code.**
-`tool/check_doc_class_inventories.py` reads
+The `buildkit :check` rule `docs.class-inventory` reads
 `tom_flutter_ui/lib/src/forms/fields/`, resolves every `extends` chain, and
 fails the build in both directions — on a class that ships without a row here,
 and on a name here that no `lib/` in the repository declares. The markers that

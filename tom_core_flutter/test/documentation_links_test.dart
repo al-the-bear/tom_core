@@ -397,9 +397,9 @@ void main() {
     /// dependency is *for* — plus any bullet the table left behind, which is
     /// where a section says a dependency is absent or arrives transitively.
     /// The first three columns are derived from the imports and are held to
-    /// them by `tom_ai/core/tool/check_module_dependencies.py`; reading them
-    /// here would re-check that and would also fault every row legitimately
-    /// naming a package rather than a type.
+    /// them by the `buildkit :check` rule `docs.module-dependencies`; reading
+    /// them here would re-check that and would also fault every row
+    /// legitimately naming a package rather than a type.
     String dependencyClaimsOf(String file) {
       final prose = proseOf(file);
       final start = RegExp(

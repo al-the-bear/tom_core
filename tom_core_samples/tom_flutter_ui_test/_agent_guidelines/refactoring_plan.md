@@ -69,7 +69,7 @@ These hold now and are the things a refactoring pass must not undo.
   (`demo_harness.dart`) deliberately lack it, because the runner collects by
   suffix and a suite that always passes has no business in the gating run.
 - **The gating suites are inventoried in `README.md`** and held to set equality
-  against `test/` by `tool/check_test_inventories.py` — a suite that runs but is
+  against `test/` by the `buildkit :check` rule `docs.test-inventory` — a suite that runs but is
   unlisted fails, as does a listed name that no longer exists.
 
 ---

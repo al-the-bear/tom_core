@@ -36,7 +36,7 @@ aggregate across nodes and alert on.
 ## Overview
 
 | Type | Kind | Purpose |
-| ---- | ---- | ------- |
+| --- | --- | --- |
 | `TomMetricRegistry` | class | The instruments of one isolate; creates each on first request and answers the snapshot (`collect`). |
 | `TomMetrics` | abstract final class | Holds `TomMetrics.registry`, the registry the framework records into. |
 | `TomMetric` | sealed class | The base of the three recording instruments: `name`, `help`, `unit`, `kind`. |
@@ -51,7 +51,7 @@ aggregate across nodes and alert on.
 | `TomMetricPoint` | class | One series in a snapshot. |
 | `TomMetricKind` | enum | `counter`, `gauge`, `histogram`. |
 | `TomMetricsException` | class | A misuse of the API, raised with a `metrics.*` key. |
-| `tomLatencyBuckets` / `tomLagBuckets` | const | Bucket bounds in seconds for latencies and for delays. |
+| `tomLatencyBuckets` / `tomLagBuckets` | const List<double> | Bucket bounds in seconds for latencies and for delays. |
 | `tomPrometheusText` | function | A snapshot in the Prometheus text exposition format 0.0.4. |
 | `tomPrometheusContentType` | const | The `Content-Type` that text is served with. |
 
@@ -96,7 +96,7 @@ Everything in this guide is demonstrated, and asserted, in
 [`example/samples/metrics/`](../../example/samples/metrics/).
 
 | File | What it shows |
-| ---- | ------------- |
+| --- | --- |
 | [`01_instruments_example.dart`](../../example/samples/metrics/01_instruments_example.dart) | Counters, gauges and histograms; one name is one instrument, one label set one series; every misuse the registry refuses, by key |
 | [`02_snapshot_and_prometheus_example.dart`](../../example/samples/metrics/02_snapshot_and_prometheus_example.dart) | Observed gauges read at snapshot time, the exact Prometheus text of a snapshot, a failing observer counted rather than propagated, `cancel` and `reset` |
 | [`03_scheduler_metrics_example.dart`](../../example/samples/metrics/03_scheduler_metrics_example.dart) | The `tom_job_*` series a `TomScheduler` records: the backlog of a run nobody has started, its start lag, outcomes, the last success |
@@ -171,7 +171,7 @@ returned or threw.
 The buckets are fixed when the histogram is created. Two sets are provided:
 
 | Constant | Bounds (seconds) | For |
-| -------- | ---------------- | --- |
+| --- | --- | --- |
 | `tomLatencyBuckets` | 0.005 … 10 | Requests, statements, pool acquires — milliseconds to seconds. The default. |
 | `tomLagBuckets` | 0.1 … 3600 | Delays measured in seconds to an hour — job start lag and run time. |
 
@@ -267,7 +267,7 @@ The framework records into `TomMetrics.registry`. From this package, the
 scheduler and the outgoing HTTP client (`TomResilientClient`):
 
 | Series | Kind | Labels | Meaning |
-| ------ | ---- | ------ | ------- |
+| --- | --- | --- | --- |
 | `tom_job_start_lag_seconds` | histogram | `job` | How late an attempt started after its run became due. |
 | `tom_job_run_duration_seconds` | histogram | `job` | How long an attempt ran. |
 | `tom_job_runs_total` | counter | `job`, `outcome` | Attempts ended: `succeeded`, `retried`, `failed`. |
@@ -317,7 +317,7 @@ Every misuse throws a `TomMetricsException` synchronously, from the call that
 misused the API. `parameters` always carries `metric`.
 
 | Key | When | Other parameters |
-| --- | ---- | ---------------- |
+| --- | --- | --- |
 | `metrics.name.invalid` | An invalid metric name, or a counter named with `_total`. | — |
 | `metrics.name.conflict` | A name already registered as another kind or as an observed gauge, or a histogram requested again with other buckets. | `kind` |
 | `metrics.label.invalid` | An invalid label name, or one starting with `__`. | `label` |
@@ -367,7 +367,7 @@ misused the API. `parameters` always carries `metric`.
 ## Dependencies
 
 | Dependency | Kind | Imported by | For |
-| ---------- | ---- | ----------- | --- |
+| --- | --- | --- | --- |
 | `dart:async` | dart | `metrics.dart` | `FutureOr` in `TomMetricObserver`, `Future.timeout` for `observationTimeout` |
 | `tom_basics` | package | `metrics.dart` | `tomLog`, which reports a failing observer |
 | [little_things](../little_things/little_things.md) | module | `metrics.dart` | `TomException`, base of `TomMetricsException` |

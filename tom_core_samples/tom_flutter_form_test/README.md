@@ -104,7 +104,7 @@ file under [`test/`](test/):
 
 <!-- test-inventory:counts-end -->
 
-Those figures are gated by `tom_ai/core/tool/check_test_inventories.py`, which
+Those figures are gated by the `buildkit :check` rule `docs.test-inventory`, which
 holds every kind, their sum, and the total against the directory itself — so a
 suite added or deleted without touching this table fails the build. The table
 names no filenames on purpose: sixty-eight of them would be the longest section

@@ -80,7 +80,7 @@ The security module provides a comprehensive authentication and authorization sy
 | `TomAuthState` | enum | `none`, `disabled`, `read`, `full` (with `narrow`/`widen`, visibility getters). |
 | `AuthGroupMode` | enum | `controlsAll`, `controlsWidest`, `controlsNarrowest`. |
 | `TomAuthorizerStrategy` | enum | `authorizerDecides`, `authorizerNarrowsOnly`. |
-| `TomAuthorizable` | abstract class | Contract for elements carrying an auth group. |
+| `TomAuthorizable` | abstract interface class | Contract for elements carrying an auth group. |
 | `TomAuthorizationGroup` | class | Collective authorization control over members. |
 | `TomAuthorization` | class | Global authorization resolver. |
 | `TomAuthorizationAdapter` | abstract class | Adapter resolving auth state per resource. |
@@ -120,7 +120,7 @@ The security module provides a comprehensive authentication and authorization sy
 | `TomRemoteItemChangePage` | class | One page of the change feed, with the next cursor. |
 | `TomRemoteShareSubject` | class | A user or group an item may be shared with. |
 | `TomItemPermissions` | abstract final class | The level a principal holds on an item, from its resource roles; statics only. |
-| `TomResourceRoleAdapter` | abstract class | Adapter supplying resource-role mappings. |
+| `TomResourceRoleAdapter` | class | Adapter supplying resource-role mappings. |
 | `TomCatalogueAuthorization` | class | An application's assembled authorization file (catalogue and policy) and its resolution rules. |
 | `TomCatalogueAuthorizationAdapter` | class | Adapter resolving UI paths from the file for the current principal's roles. |
 | `TomNarrowedAuthorizationAdapter` | class | Two adapters combined; the narrower answer wins. |
@@ -131,8 +131,8 @@ The security module provides a comprehensive authentication and authorization sy
 | `TomAuthPathRule` | class | A path pattern and the grade it gives. |
 | `TomAuthPathPattern` | class | Exact path, `prefix.*` or `*`. |
 | `TomAuthFallback` | enum | `packageDefault` (`default`), `closed`. |
-| `TomAuthTags` | class | The fixed tag vocabulary. |
-| `TomUiElementNames` | class | The type suffixes that make a segment an element. |
+| `TomAuthTags` | abstract final class | The fixed tag vocabulary. |
+| `TomUiElementNames` | abstract final class | The type suffixes that make a segment an element. |
 | `TomAccessControl` | abstract class | Base access-control policy; computes the `min(user, deployment)` meet. |
 | `TomGradedAccess` | class | Access control that resolves to **all four** `TomAuthState` values by composing three binary controls — one each named after the state it grants: `full`, `read`, and `disabled`. |
 | `TomNoAccess` | class | Denies access to all users. |
@@ -180,7 +180,7 @@ The security module provides a comprehensive authentication and authorization sy
 | `TomTotp` | class | RFC 4226/6238 code derivation and the base32 codec. |
 | `TomWebAuthnCreationOptions` / `TomWebAuthnRequestOptions` | classes | The passkey options a server issues, in their W3C JSON form. |
 | `TomWebAuthnRegistrationResponse` / `TomWebAuthnAuthenticationResponse` | classes | What a passkey authenticator returned, and its `toSubmission()` encoding through the second factor's `String` seam. |
-| `TomWebAuthnUserVerification` / `TomWebAuthnAlgorithms` / `TomBase64Url` | enum / classes | User-verification requirement, the COSE algorithm ids, and the unpadded base64url codec. |
+| `TomWebAuthnUserVerification` / `TomWebAuthnAlgorithms` / `TomBase64Url` | enum / abstract final classes | User-verification requirement, the COSE algorithm ids, and the unpadded base64url codec. |
 | `TomWebAuthnResidentKey` / `TomWebAuthnMediation` | enums | Whether a passkey must be discoverable, and how the browser presents a sign-in — `conditional` offers the passkeys in a username field's autofill, for a sign-in without a username. |
 | `TomAccessControlHandler` | typedef | Function signature for custom access control handlers. |
 | `TomClientContext` | class | The language, country and timezone a principal carries when nothing better is known. |

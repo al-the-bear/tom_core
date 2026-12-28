@@ -5,11 +5,11 @@ import 'package:test/test.dart';
 /// The two claims about the timezoned dependency table that only source can
 /// settle, and that the repository gate cannot.
 ///
-/// `tool/check_module_dependencies.py` holds every module document's table to
-/// its module's imports — in both directions, including which files are
-/// credited with each dependency — across all 57 of them. That is where the
-/// general rule lives, and a second implementation of it here would be a copy
-/// that can disagree with the original.
+/// The `buildkit :check` rule `docs.module-dependencies` holds every module
+/// document's table to its module's imports — in both directions, including
+/// which files are credited with each dependency — across all 57 of them.
+/// That is where the general rule lives, and a second implementation of it
+/// here would be a copy that can disagree with the original.
 ///
 /// What stays is what is specific to this module:
 ///

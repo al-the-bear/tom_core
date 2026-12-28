@@ -32,9 +32,9 @@ enum _Claim {
   /// is a parallel
   /// Material/Cupertino field catalogue whose exhaustive list is Appendix C of
   /// `doc/tom_ui_widgets_forms.md` (held to `lib/src/forms/fields` by
-  /// `tool/check_doc_class_inventories.py`) and, for the whole barrel rather
-  /// than the fields alone, `doc/api/api_summary_forms.md` (held by the
-  /// summary cases below).
+  /// the `buildkit :check` rule `docs.class-inventory`) and, for the whole
+  /// barrel rather than the fields alone, `doc/api/api_summary_forms.md`
+  /// (held by the summary cases below).
   ///
   /// The classification is not an excuse to say nothing. A `rule` readme must
   /// carry [_notAnInventoryMarker], so a reader is told the table is a sample

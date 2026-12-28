@@ -44,7 +44,7 @@ A flexible, configurable logging framework for Dart applications with support fo
 ## Overview
 
 | Type | Kind | Purpose |
-| ---- | ---- | ------- |
+| --- | --- | --- |
 | `TomIsolateLogging` | class | Cross-isolate logging coordinator. |
 | `TomIsolateLogOutput` | class | Log output forwarding across isolates. |
 | `TomCreatorLogOutput` | class | Output that forwards to the creator isolate. |
@@ -58,7 +58,7 @@ A flexible, configurable logging framework for Dart applications with support fo
 | `TomLoggingContext` | class | Context for remote logging. |
 | `TomFileLogReplayStore` | class | A `TomLogReplayStore` that persists buffered records to a JSON file. Exported by `tom_core_kernel_io.dart` (`dart:io`). |
 | `TomInMemoryLogReplayStore` | class | In-memory `TomLogReplayStore` — the zero-config default. |
-| `TomLogReplayStore` | abstract class | Pluggable backend for `TomRemoteLogOutput`'s replay queue. |
+| `TomLogReplayStore` | abstract interface class | Pluggable backend for `TomRemoteLogOutput`'s replay queue. |
 | `TomJsonLogOutput` | class | Log output writing one JSON object per line. |
 | `TomLogContext` | abstract final class | The context fields every structured line carries, read from the zone. |
 | `TomLogFieldProvider` | typedef | Computes one context field from the current zone. |
@@ -110,28 +110,28 @@ Represents logging levels as bit patterns, enabling flexible level composition.
 
 #### Individual Levels (in order of verbosity)
 
-| Level     | Description                          |
-|-----------|--------------------------------------|
-| `trace`   | Most verbose, detailed tracing       |
-| `debug`   | Debug information                    |
-| `traffic` | Network/data traffic logging         |
-| `info`    | General informational messages       |
-| `warn`    | Warning messages                     |
-| `status`  | Important status updates             |
-| `error`   | Error conditions                     |
-| `severe`  | Severe errors                        |
-| `fatal`   | Fatal errors causing termination     |
+| Level | Description |
+| --- | --- |
+| `trace` | Most verbose, detailed tracing |
+| `debug` | Debug information |
+| `traffic` | Network/data traffic logging |
+| `info` | General informational messages |
+| `warn` | Warning messages |
+| `status` | Important status updates |
+| `error` | Error conditions |
+| `severe` | Severe errors |
+| `fatal` | Fatal errors causing termination |
 
 #### Compound Levels
 
-| Level         | Includes                           |
-|---------------|-------------------------------------|
-| `development` | All levels including trace          |
-| `extended`    | production + debug + traffic        |
-| `production`  | info, warn, errors, status          |
-| `still`       | warn + errors + status              |
-| `silent`      | errors + status only                |
-| `off`         | No logging                          |
+| Level | Includes |
+| --- | --- |
+| `development` | All levels including trace |
+| `extended` | production + debug + traffic |
+| `production` | info, warn, errors, status |
+| `still` | warn + errors + status |
+| `silent` | errors + status only |
+| `off` | No logging |
 
 #### Level Composition
 
@@ -534,7 +534,7 @@ How much can be salvaged depends on where the damage is, and the two cases are
 worth telling apart:
 
 | On-disk state | Result |
-| ------------- | ------ |
+| --- | --- |
 | A well-formed array with unusable entries among the records | The usable records are kept and only the bad entries are dropped, so partial damage does not present as an empty queue |
 | Anything JSON cannot parse — a truncated array, unreadable bytes, a non-list top level | An empty queue. JSON parses all-or-nothing, so a half-written array has no readable prefix to recover |
 
@@ -722,7 +722,7 @@ In `tom_core_server` the setting `logFormat: json` installs this output.
 (One line in the output; wrapped here.)
 
 | Line field | Present | Value |
-| ----- | ------- | ----- |
+| --- | --- | --- |
 | `timestamp` | always | the entry's time, UTC, ISO 8601 |
 | `level` | always | the level name, trimmed and lower-case (`info`, `warn`, `error`, …) |
 | `message` | always | the message, rendered as `TomLogOutput.convertToString` renders it — a `TomLoggable`'s own rendering, a function's result |
@@ -740,7 +740,7 @@ The fields that name the work come from the zone the entry was logged in,
 through `TomLogContext`; nothing at the call site passes them.
 
 | Context field | Read from | Set by |
-| ----- | --------- | ------ |
+| --- | --- | --- |
 | `trace_id` | `TomTraceContext.current?.traceId` | `TomTraceContext.run` — see [Trace Context](../context/context.md#trace-context) |
 | `span_id` | `TomTraceContext.current?.spanId` | the same |
 | `request_id` | `TomRequestId.current?.value` | `TomRequestId.run`, `runRoot` and `runChild` — a server request, a job run, a socket message; see [Request Id](../context/context.md#request-id) |
@@ -775,7 +775,7 @@ TomLogContext.unregister('region');
 ```
 
 | Member | Meaning |
-| ------ | ------- |
+| --- | --- |
 | `names` | The registered field names, in the order they are written. |
 | `register(name, provider)` | Registers `provider` for `name`, replacing an earlier one in its place. A name in `TomJsonLogOutput.fixedFields` throws `ArgumentError`. |
 | `unregister(name)` | Removes the field; answers whether it was registered. |
@@ -861,7 +861,7 @@ recover from — which is why it is raised rather than reported through a return
 value a caller would ignore.
 
 | Type | Error key | Raised when |
-| ---- | --------- | ----------- |
+| --- | --- | --- |
 | `TomException` | `logging.isolate.runtime_not_initialized` | `TomIsolateLogging.startIsolatedLogging` was called without a `workerContext` and the runtime platform has not been registered, so the default worker context cannot be built. Register it during application startup — normally `TomRuntime.setCurrentPlatform(...)` — or pass a context of your own. |
 
 `TomLogContext.register` also throws, an `ArgumentError`, for a field name that
@@ -887,18 +887,18 @@ appears here.
 
 Declared by `TomLogger` in `tom_basics`.
 
-| Setting                                  | Default | Description                 |
-|------------------------------------------|---------|-----------------------------|
-| `TomLogger.globalSettingDetermineCaller` | `true`  | Enable stack trace analysis |
-| `TomLogger.globalSettingTraceEnabled`    | `true`  | Global toggle, trace level  |
-| `TomLogger.globalSettingDebugEnabled`    | `true`  | Global toggle, debug level  |
-| `TomLogger.globalSettingTrafficEnabled`  | `true`  | Global toggle, traffic level |
-| `TomLogger.globalSettingInfoEnabled`     | `true`  | Global toggle, info level   |
-| `TomLogger.globalSettingStatusEnabled`   | `true`  | Global toggle, status level |
-| `TomLogger.globalSettingWarnEnabled`     | `true`  | Global toggle, warn level   |
-| `TomLogger.globalSettingErrorEnabled`    | `true`  | Global toggle, error level  |
-| `TomLogger.globalSettingSevereEnabled`   | `true`  | Global toggle, severe level |
-| `TomLogger.globalSettingFatalEnabled`    | `true`  | Global toggle, fatal level  |
+| Setting | Default | Description |
+| --- | --- | --- |
+| `TomLogger.globalSettingDetermineCaller` | `true` | Enable stack trace analysis |
+| `TomLogger.globalSettingTraceEnabled` | `true` | Global toggle, trace level |
+| `TomLogger.globalSettingDebugEnabled` | `true` | Global toggle, debug level |
+| `TomLogger.globalSettingTrafficEnabled` | `true` | Global toggle, traffic level |
+| `TomLogger.globalSettingInfoEnabled` | `true` | Global toggle, info level |
+| `TomLogger.globalSettingStatusEnabled` | `true` | Global toggle, status level |
+| `TomLogger.globalSettingWarnEnabled` | `true` | Global toggle, warn level |
+| `TomLogger.globalSettingErrorEnabled` | `true` | Global toggle, error level |
+| `TomLogger.globalSettingSevereEnabled` | `true` | Global toggle, severe level |
+| `TomLogger.globalSettingFatalEnabled` | `true` | Global toggle, fatal level |
 
 The nine level toggles are compile-out switches, one per level, independent of
 the per-logger `logLevel`. See [Disable Stack Analysis in
@@ -907,10 +907,10 @@ something to leave on.
 
 ### Console Output Settings
 
-| Setting                                           | Default                    | Description      |
-|---------------------------------------------------|----------------------------|------------------|
-| `TomConsoleLogOutput.globalSettingStderrLogLevel` | `errors + status`          | Levels to stderr |
-| `TomConsoleLogOutput.globalSettingStdoutLogLevel` | `all - (errors + status)`  | Levels to stdout |
+| Setting | Default | Description |
+| --- | --- | --- |
+| `TomConsoleLogOutput.globalSettingStderrLogLevel` | `errors + status` | Levels to stderr |
+| `TomConsoleLogOutput.globalSettingStdoutLogLevel` | `all - (errors + status)` | Levels to stdout |
 
 ### Remote Logging Settings
 
@@ -919,27 +919,27 @@ inert — one attempt, no backoff, no queue — so remote logging behaves
 predictably without a live server; resilience is opted into. See [Delivery
 Resilience](#delivery-resilience) for what each knob buys.
 
-| Setting                                             | Default                     | Description                                                                 |
-|-----------------------------------------------------|-----------------------------|-----------------------------------------------------------------------------|
-| `TomRemoteLogOutput.remoteEndpoint`                 | `null`                      | Where records are sent. While `null`, every record goes to the fallback instead |
-| `TomRemoteLogOutput.globalSettingFallbackOutput`    | `TomConsoleLogOutput()`     | Sink for records that could not be delivered, and for the warnings explaining why. If it throws, the loss is announced once on `TomPlatformUtils.outError`; assigning a new sink re-arms that report |
-| `TomRemoteLogOutput.globalSettingMaxSendRetries`    | `0`                         | *Additional* attempts after the first fails, so `n` means up to `n + 1` sends. A negative value reads as `0` |
-| `TomRemoteLogOutput.globalSettingRetryBackoff`      | `Duration.zero`             | Base delay; the wait before retry *k* is `backoff × k`. A negative duration reads as `Duration.zero` |
-| `TomRemoteLogOutput.globalSettingReplayQueueMaxSize` | `0`                         | Records buffered after retries are exhausted. `0` disables the queue; on overflow the oldest is dropped. A negative value reads as `0` — it does **not** mean unlimited |
-| `TomRemoteLogOutput.globalSettingReplayStore`       | `TomInMemoryLogReplayStore()` | Storage behind that queue. Swap in `TomFileLogReplayStore` to survive a restart mid-outage |
-| `TomRemoteLogMessage.globalSettingSenderIdResolver` | `() => ""`                  | Answers which application sent a record, asked once per message. A function so that a name settled after installation is still reported |
-| `TomRemoteLogMessage.globalSettingSenderId`         | `""`                        | The same answer as a value: reading asks the resolver, assigning installs one that answers that constant. Empty until something names the application, so an unset sender looks unset |
+| Setting | Default | Description |
+| --- | --- | --- |
+| `TomRemoteLogOutput.remoteEndpoint` | `null` | Where records are sent. While `null`, every record goes to the fallback instead |
+| `TomRemoteLogOutput.globalSettingFallbackOutput` | `TomConsoleLogOutput()` | Sink for records that could not be delivered, and for the warnings explaining why. If it throws, the loss is announced once on `TomPlatformUtils.outError`; assigning a new sink re-arms that report |
+| `TomRemoteLogOutput.globalSettingMaxSendRetries` | `0` | *Additional* attempts after the first fails, so `n` means up to `n + 1` sends. A negative value reads as `0` |
+| `TomRemoteLogOutput.globalSettingRetryBackoff` | `Duration.zero` | Base delay; the wait before retry *k* is `backoff × k`. A negative duration reads as `Duration.zero` |
+| `TomRemoteLogOutput.globalSettingReplayQueueMaxSize` | `0` | Records buffered after retries are exhausted. `0` disables the queue; on overflow the oldest is dropped. A negative value reads as `0` — it does **not** mean unlimited |
+| `TomRemoteLogOutput.globalSettingReplayStore` | `TomInMemoryLogReplayStore()` | Storage behind that queue. Swap in `TomFileLogReplayStore` to survive a restart mid-outage |
+| `TomRemoteLogMessage.globalSettingSenderIdResolver` | `() => ""` | Answers which application sent a record, asked once per message. A function so that a name settled after installation is still reported |
+| `TomRemoteLogMessage.globalSettingSenderId` | `""` | The same answer as a value: reading asks the resolver, assigning installs one that answers that constant. Empty until something names the application, so an unset sender looks unset |
 
 ### Collector and Isolate Settings
 
-| Setting                             | Default                            | Description                                                                 |
-|-------------------------------------|------------------------------------|-----------------------------------------------------------------------------|
-| `TomRemoteLogServer.localOutput`    | `null` — follow `tomLog.logOutput` | Overrides where a collector writes the records it receives; `TomRemoteLogServer.effectiveOutput` reports the resolved sink |
-| `TomCreatorLogOutput.fallbackOutput` | `TomConsoleLogOutput()`            | Where a worker writes when its creator channel is absent ([When the creator channel is absent](#when-the-creator-channel-is-absent)) |
+| Setting | Default | Description |
+| --- | --- | --- |
+| `TomRemoteLogServer.localOutput` | `null` — follow `tomLog.logOutput` | Overrides where a collector writes the records it receives; `TomRemoteLogServer.effectiveOutput` reports the resolved sink |
+| `TomCreatorLogOutput.fallbackOutput` | `TomConsoleLogOutput()` | Where a worker writes when its creator channel is absent ([When the creator channel is absent](#when-the-creator-channel-is-absent)) |
 
 ## File Structure
 
-```
+```text
 logging/
 ├── json_logoutput.dart         # Structured JSON lines + context fields
 ├── logging_isolate.dart        # Multi-isolate support
@@ -958,7 +958,7 @@ that route records off the emitting isolate.
 ## Dependencies
 
 | Dependency | Kind | Imported by | For |
-| ---------- | ---- | ----------- | --- |
+| --- | --- | --- | --- |
 | `dart:async` | dart | `logging_isolate.dart`, `remote_logoutput.dart` | `Completer`, `Future`, `unawaited` |
 | `dart:convert` | dart | `file_log_replay_store.dart`, `json_logoutput.dart` | `jsonDecode`, `jsonEncode` |
 | `dart:io` | dart | `file_log_replay_store.dart` | The replay store's file access, and the reason that one file is native-only |

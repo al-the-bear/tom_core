@@ -32,15 +32,15 @@ This module provides utilities for working with JSON data structures in Dart, in
 ## Overview
 
 | Type | Kind | Purpose |
-| ---- | ---- | ------- |
-| `TomJsonSerializable` | abstract class | `toJson()` contract for reflectable objects. |
+| --- | --- | --- |
+| `TomJsonSerializable` | abstract interface class | `toJson()` contract for reflectable objects. |
 | `TomJsonCycleException` | class | Raised when a tree walk meets a value that refers back to one of its own ancestors. |
 | `TomJsonPathException` | class | Raised when a dot-separated path cannot be resolved against a tree. |
 
 The JSON utilities module consists of three files:
 
 | File | Purpose |
-|------|---------|
+| --- | --- |
 | `json_serializable.dart` | The `TomJsonSerializable` contract — the cheap type test declaring a hand-written `toJson` |
 | `map_merge_and_process.dart` | Deep merging, tree traversal, path access, environment substitution, and sanitization |
 | `pretty_json.dart` | JSON formatting for human readability |
@@ -219,6 +219,7 @@ untyped child sees the substitutions through it.
 Performs a deep merge of two maps, modifying `base` in-place.
 
 **Merge Behavior:**
+
 - **Nested maps**: Merged recursively
 - **Arrays**: Elements merged by index over the overlapping prefix; a longer
   override appends its extra elements, and base elements beyond the override's
@@ -651,7 +652,7 @@ final jsonString = jsonEncode(safeData);
 ## Dependencies
 
 | Dependency | Kind | Imported by | For |
-| ---------- | ---- | ----------- | --- |
+| --- | --- | --- | --- |
 | `dart:convert` | dart | `pretty_json.dart` | The `JsonEncoder` behind the formatters |
 | `tom_basics` | package | `map_merge_and_process.dart` | `tomLog`, for the reports listed below |
 | [little_things](../little_things/little_things.md) | module | `map_merge_and_process.dart` | `TomException`, the base of `TomJsonPathException` and `TomJsonCycleException` |
@@ -672,7 +673,7 @@ the message, and can catch this module's failures without catching every other
 `Exception` on the stack. Both derive from `TomException`.
 
 | Type | Error key | Raised when |
-| ---- | --------- | ----------- |
+| --- | --- | --- |
 | `TomJsonPathException` | `json.path.missing_key` | A path names a key that is not there. `parameters`: `path`, `key`, `position`. |
 | `TomJsonPathException` | `json.path.not_a_subtree` | A segment before the last holds a scalar or `null`, so there is nothing to descend into. `parameters`: `path`, `key`, `position`, `holds`. |
 | `TomJsonCycleException` | `json.tree.cycle` | A tree walk met a value that refers back to one of its own ancestors. `parameters`: `path` (dotted, with list indices as `[i]`), `segment`. |
@@ -746,7 +747,7 @@ One function reports through `tomLog`, and reports *only* there. It does not
 throw, and returns nothing that indicates the report happened:
 
 | Function | Level | Reported when |
-| -------- | ----- | ------------- |
+| --- | --- | --- |
 | `mergeMapsOneSided` | `error` | A structured override lands on a base value of another shape and is refused: a map onto a non-map, a list onto a non-list, or either onto a differently-shaped element at an array index. The base value is kept and the merge continues. |
 
 The consequence is worth stating plainly: a caller that discards log output has

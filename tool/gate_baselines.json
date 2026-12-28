@@ -25,20 +25,10 @@
    "measured": "2026-09-05",
    "note": "Clean. 441 attribution claims, 105 type names judged. The one fault found on the first run (tom_flutter_ui_test's layout table calling lib/locale_settings.dart an AppBar language selector) was repaired in the same pass, so a rise here is a new misattribution, not a backlog."
   },
-  "check_doc_class_inventories": {
-   "faults": 0,
-   "measured": "2026-09-05",
-   "note": "Zero is the steady state, not an untested gate: the 81 stale (TBD) markers, the 42 names that named nothing, and the 3 shipped classes the appendix never mentioned were all repaired in the pass that introduced the checker, so it is baselined on a document it has already moved. One marked region, over tom_flutter_ui/lib/src/forms/fields, holding 97 classes of the TomField hierarchy. `--self-test` perturbs that region by one name in each direction and requires MISSING and PHANTOM to fire, so a zero here still means the checker is reading."
-  },
   "check_doc_dart_blocks": {
    "faults": 0,
    "measured": "2026-09-03",
    "note": "Lands at zero because the 14 faults it was written for were repaired in the same pass, across 11 tom_core_kernel documents. Zero here does not mean the tree is clean: only tom_core_kernel is in PACKAGES, and doc/api_reference/ is excluded within it. tom_core_server reports 19 when run with its name as an argument, tom_flutter_ui and tom_core_flutter have not been surveyed -- see tcextension7_aico-doc-dart-blocks-other-packages."
-  },
-  "check_doc_dependencies": {
-   "faults": 0,
-   "measured": "2026-09-04",
-   "note": "Lands at zero because the 28 faults it was written for were repaired in the same pass. Eleven of the 15 package completion documents carried a Dependencies section and seven of those were incomplete; the four remaining package documents (advanced_app_server, advanced_auth_server, advanced_ops_server, core_server_sample) had no section at all and were written, so a missing section is a NOSECTION fault rather than a skip -- a gate you can pass by deleting the section is not a gate. Every one of the 28 omissions was a build-time entry (build, build_runner, tom_reflection_generator, lints, test, flutter_test, flutter_lints) while the runtime half was complete in every case. Module documents are skipped: a document is audited only when its opening inventory resolves to a directory carrying a pubspec.yaml."
   },
   "check_doc_error_keys": {
    "faults": 0,
@@ -50,20 +40,10 @@
    "measured": "2026-09-05",
    "note": "Zero because all 94 faults were repaired by `--fix` in one pass. The repair was forced: the repo-wide `dart format` of tcincb1_ahti reflowed 777 Dart files, and an INDEX/HEADER/LINES claim is measured against the module's source line totals, not against the wording of the document -- so the reflow invalidated 46 figures on top of the 48 already stale here. `--fix` cannot repair only the 46: a figure is right or wrong, so the same pass also discharged the 48 that tcfinal1_aicl_stale_module_header_figures owned. 33 documents, 90 substitutions, every line identical in length before and after, so no line needed re-wrapping. Adding or retiring a table row still needs a hand, because a new row needs a sentence saying what the file carries. Still zero after the LAYOUT widening, which checks every layout-tree row's file for existence rather than only the rows that also claim a length: 264 rows across 16 documents, all present, and one more document audited (tom_core_samples_assets_new.md, whose drawn tree of 9 SVGs is the only inventory it has). Still zero after the PROSE widening, which reports a length figure sitting in a position no other audit read. It is instrumented rather than pattern-matched: each audit records the spans it took a length out of and PROSE reports the leftovers, so the census and index sentences -- prose, but read -- stay covered and widening any audit narrows PROSE automatically. It found 28 unchecked measurements across 14 documents, including `Eight steps, one file, 239 lines` of a file that had been 250 for four commits; all 28 were removed by rewriting the sentence rather than by restating the number, since a length nothing maintains is worse than no length. `--fix` does not repair PROSE: the number is usually right and what is wrong is where it sits."
   },
-  "check_doc_kinds": {
-   "faults": 0,
-   "measured": "2026-09-03",
-   "note": "Zero since 2964a5ec (2026-09-03), which rewrote all 132 Kind cells across 23 documents to name the declaration verbatim -- 'exception', 'annotation', 'entity', 'widget' and the like became 'class', and 'interface'/'abstract' became the 'abstract class' or 'abstract interface class' the source declares. No information was dropped: the 32 cells that also carried a fact (@tomReflector, an annotation's argument, 'statics only', 'const', a getter's type) had it moved into the Purpose column. 957 kind claims checked as of 2026-09-29."
-  },
   "check_doc_links": {
    "faults": 0,
    "measured": "2026-09-22",
    "note": "Lands at zero because the 90 faults it was written for were repaired in the same pass: 84 ABSOLUTE links to /_agent_guidelines/ in the 14 _agent_guidelines/ files of this repo, 4 DEAD ../tom_core_*/ links written one level too shallow in the kernel's and server's index.md, 1 DEAD api_summary_result.md for a Result module the kernel does not have, and 1 GUIDELINE link out of tom_flutter_ui/README.md. The ABSOLUTE shape was workspace-wide -- 371 links in 70 files across tom_ai, tom_assistant, tom_sqm, tom_uam and the global _agent_guidelines/ -- all repaired in the same pass, and its source, the index.md template in _agent_guidelines/dart/new_project_setup.md, was corrected so the count stops growing by one table per new project. Anchors are out of scope (check_doc_tocs owns headings) and so are external URLs. Still zero after the REFERENCE widening, which reports a bracketed inline code span carrying no target and no definition -- dartdoc's square-bracket syntax in a markdown file, which renders as literal brackets. The rule lives here rather than in its own gate because this gate was blind to it BY CONSTRUCTION: the link scan looks for `](` and runs after inline code is blanked, and the label of one of these IS the code span, so the line reads `[      ]` by the time it is read; a reference with no definition also has no target for a link-resolving checker to fail on. Thirty-four sat across four packages while this file read 0 -- 18 in one tom_flutter_ui page, 9 in a tom_core_agentic page no scan had opened, and the 3 that were actually filed. All 34 were repaired in the same pass by dropping the brackets, because not one of them had an anchor it could have pointed at. Only bracketed CODE SPANS are matched: a bare `[Some Name]` is English punctuation far more often than a broken link. A double-backtick span is blanked first, which is reading markdown correctly rather than an exemption: that form exists to CONTAIN backticks, so it is how a document quotes the shape the rule forbids -- without it this README, the four CHANGELOG entries and the gate's own docstring would each be an instance of what they describe. Eight planted cases check the rule: two positives (one reference, and two on one line) and six controls -- a real inline link, a reference with a definition, one inside a fence, one quoted in a double-backtick span, an unbackticked bracket pair, and `operator [](Object? key)` inside a span, which is the false positive this gate's own docstring warned about."
-  },
-  "check_doc_overview_types": {
-   "faults": 0,
-   "measured": "2026-09-09",
-   "note": "Zero from the day it landed. Nineteen of the twenty faults it found were one row in tom_flutter_ui/doc/widget_base.md eliding twenty branch bases behind an ellipsis, which is exactly the curation the exhaustive rule forbids; the row now names them. 31 documents and 569 public types are in scope. Zero is the expected steady state: the gate exists for recurrence, and a fault is repaired by adding the row, never by narrowing the scope."
   },
   "check_doc_samples": {
    "faults": 0,
@@ -105,11 +85,6 @@
   "check_kernel_bridge": {
    "faults": 0,
    "measured": "2026-09-03"
-  },
-  "check_module_dependencies": {
-   "faults": 0,
-   "measured": "2026-09-22",
-   "note": "Zero. The two it stood at were tom_core_agentic's `agent` and `llm` modules having no document at all; both now have one, and both stated their dependencies in prose rather than the table this gate parses. Writing the tables showed why the shape matters rather than merely being tidy: the prose was also wrong in each case. The `agent` list claimed `tom_basics`, which no file in the module imports, and omitted `dart:async`, `cancellation.dart` and `placeholders`; the `llm` list omitted `dart:async`, `dart:convert` and `prompt_sha256.dart`. A prose list can be wrong in a way nothing reads; that is the whole argument for one shape. All 59 modules pass. Zero is the expected steady state -- a fault is repaired by writing the row, never by dropping the section."
   },
   "check_module_readme_shape": {
    "faults": 0,
@@ -187,10 +162,6 @@
    "faults": 0,
    "measured": "2026-09-25",
    "note": "Lands at zero: the nine figures and eleven embed sites already followed the convention, which is exactly why it is pinned before a tenth figure arrives. It guards the three silent failures of a figure store - a figure nobody embeds (ORPHAN), an embed naming a file that is gone (DANGLING), and the inventory in tom_core_samples/assets/README.md disagreeing with the tree or with who actually embeds each figure (INVENTORY) - plus the convention itself: every embed site's <!-- Figure --> comment above and Text / mermaid equivalent disclosure below (SITE), alt text that is a sentence (ALT), and every SVG's viewBox and opening description comment (SVG). Its first run reported figure 09 as an orphan: A1's alt text holds projectRoleFieldGrades[role], balanced brackets CommonMark allows, and the embed pattern had not. The pattern allows one level of nesting now. --self-test plants each of the six faults in the real files and restores them."
-  },
-  "check_test_inventories": {
-   "faults": 0,
-   "measured": "2026-09-03"
   }
  }
 }

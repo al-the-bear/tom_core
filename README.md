@@ -325,6 +325,12 @@ the run covers the whole workspace.
 | `docs.api-names` | Every API name a document gives in a code span exists in the code: a `Tom*` name, also written with type arguments (`TomList<E>`) or as a family (`TomAnimated*`); `Type.member` is a member of that type or its supertypes, and a member table's rows are members of the types its lead-in and heading name; no existence table says a type that ships is not built. Read: each package's README, `doc/` and `lib/` readmes, and through the kernel's settings this README, the advanced sample's chapters and the completion corpus, whose part 3 (what changed) is not read |
 | `docs.api-summary` | Every package's `doc/api/` names its public API and nothing else (what `buildkit :apisummary` checks), and the five references organised by module — the kernel, the server, `tom_core_flutter`, `tom_flutter_ui` and `tom_core_agentic` — keep per module a summary linked from the index, a `Source:` list naming exactly the exported files as full paths, every exported type and function named in the summary and the index, the free functions in `## Global Functions and Constants`, a section for every enum, and every public member in its class's section. The kernel counts `tom_core_kernel_base`'s API as its own, `tom_flutter_ui` `tom_flutter_ui_forms`'. `buildkit :check --fix` writes what the module checks miss from the source and its dartdoc, keeping what a person wrote |
 | `docs.api-signatures` | Every signature an API summary quotes in a ` ```dart ` fence agrees with the analyzer's element model of the package: the member exists, its `const` / `factory` / `static`, its return type, and each parameter's kind, type and default; a bare class header its modifiers. Positional parameters are matched by position, named ones by name, types structurally. A fence with a body or statements is a usage sample. The package must be resolved (`dart pub get`) |
+| `docs.overview-types` | A module document's Overview table (a `Type` or `Symbol` column beside a `Kind` column) names every public type the package's libraries export from the module, and no `Tom` type the workspace does not declare |
+| `docs.class-inventory` | A region marked `<!-- class-inventory: <package>/<dir> extends <Base> -->` lists every class of the folder extending the base, no name of its family the workspace lacks, and is closed. Read: each package's documents, and through the kernel's settings this README and the completion corpus |
+| `docs.test-inventory` | The demo apps' registered documents list exactly their `test/` files between `<!-- test-inventory:begin -->` and `<!-- test-inventory:end -->`; `tom_flutter_form_test`'s README counts them by the completion document's kinds and the total |
+| `docs.kinds` | A `Kind` column beside a declaration column names each declaration's kind as Dart declares it — `abstract interface class`, `final class`, `const String`, `function` — and a first cell names a symbol. Read: each package's `doc/*.md`, the kernel's guides and the completion corpus |
+| `docs.module-dependencies` | A module document's `\| Dependency \| Kind \| Imported by \| For \|` table is the module's imports, both ways: every `dart:` library, package and sibling module, its importing files (`every file`, or `N of M files` above six) and a reason, in order |
+| `docs.dependencies` | A package document of the completion corpus has a Dependencies section naming every entry of its pubspec's `dependencies` and `dev_dependencies` as a code span |
 | `links` | Every relative Markdown link opens something, no link starts with `/`, no package document links into `_agent_guidelines/`, every anchor exists |
 | `tom-core.tooling-table` | The table below names every `tool/*.py` and every row a script on disk, and every gate has a block of prose that runs it |
 
@@ -354,8 +360,6 @@ analyzer's exit code, and the analyzed paths for Dart files at all.
 | [`tool/check_doc_tocs.py`](tool/check_doc_tocs.py) | Audits a document's navigation: its `## Table of Contents`, every anchor it links to itself, and every `#fragment` it links to in another document |
 | [`tool/check_doc_inventories.py`](tool/check_doc_inventories.py) | Audits the file inventories in the completion documents against the tree |
 | [`tool/check_baseline_claims.py`](tool/check_baseline_claims.py) | Fails a completion document's `What changed` claim about what a `Tom*` symbol did at the baseline when the baseline had no such symbol |
-| [`tool/check_doc_dependencies.py`](tool/check_doc_dependencies.py) | Audits each package document's Dependencies section against the names its `pubspec.yaml` declares |
-| [`tool/check_module_dependencies.py`](tool/check_module_dependencies.py) | Audits each *module* document's Dependencies table against the imports its module actually has |
 | [`tool/package_compile_guard.dart`](tool/package_compile_guard.dart) | The in-suite compile guard `test/package_compiles_test.dart` delegates to in `tom_flutter_ui`, `tom_flutter_ui_test` and `tom_flutter_form_test`: runs `dart analyze` in a separate process and fails on an error |
 | [`tool/check_doc_error_keys.py`](tool/check_doc_error_keys.py) | Audits the error vocabulary a document states — the completion documents' "Error keys" sections, and the hand-written module guides — against the keys the code raises, and every raised key against the tests that name it |
 | [`tool/check_dartdoc_build.py`](tool/check_dartdoc_build.py) | Builds each gated package's API documentation, requires `dart doc` to report nothing, and fails a doc-comment link into a package the writer does not depend on |
@@ -368,16 +372,12 @@ analyzer's exit code, and the analyzed paths for Dart files at all.
 | [`tool/check_section_refs.py`](tool/check_section_refs.py) | Finds `§` references in shipped code and prose that name no resolvable document |
 | [`tool/check_section_numbers.py`](tool/check_section_numbers.py) | Finds `§` references that resolve to a document but cite a section it does not have |
 | [`tool/check_shared_chrome.py`](tool/check_shared_chrome.py) | Finds files copied between packages that do not name their siblings, or whose pointers disagree |
-| [`tool/check_test_inventories.py`](tool/check_test_inventories.py) | Audits a document that claims to inventory a package's test files against the files the runner discovers |
 | [`tool/check_source_citations.py`](tool/check_source_citations.py) | Finds Dart comments, SVG figures and navigating documentation that cite a line number instead of naming the thing |
-| [`tool/check_doc_kinds.py`](tool/check_doc_kinds.py) | Finds `Kind` columns whose cell names something Dart does not declare |
 | [`tool/check_module_readme_shape.py`](tool/check_module_readme_shape.py) | Holds every `lib/src/**/readme.md` to the four structural elements they all share |
-| [`tool/check_doc_overview_types.py`](tool/check_doc_overview_types.py) | Holds a module document's Overview table to every public type its module's barrel exports |
 | [`tool/check_open_ends.py`](tool/check_open_ends.py) | Finds completion documents with no `### What is still open` section, or an empty one |
 | [`tool/check_open_ends_ledger.py`](tool/check_open_ends_ledger.py) | Holds each open-ends section to the quest todos still open on its unit |
 | [`tool/check_open_lists.py`](tool/check_open_lists.py) | Holds every item of an open-ends section to the todo it names: an open item to an unfinished one, a closed item to a finished one |
 | [`tool/check_readme_status.py`](tool/check_readme_status.py) | Holds a package README's `## Status` version to its `pubspec.yaml`, and forbids a test count |
-| [`tool/check_doc_class_inventories.py`](tool/check_doc_class_inventories.py) | Holds a document's marked class inventory to the directory it inventories, in both directions |
 | [`tool/check_sample_account_rosters.py`](tool/check_sample_account_rosters.py) | Holds every marked enumeration of the advanced sample's demo accounts to the seed it describes, and reserves "seeded live accounts" for the `auth_db` rows |
 | [`tool/check_field_grade_matrix.py`](tool/check_field_grade_matrix.py) | Pins every documented copy of the advanced field-grade matrix — tables and prose remainders — to the map in code |
 | [`tool/check_resource_key_namespace.py`](tool/check_resource_key_namespace.py) | Finds resource keys written with the field-grade scope glued to the front of the type |
@@ -421,7 +421,7 @@ legitimately have no block — they are helpers a gate or the runner imports rat
 and their rows say so. Accuracy is not
 checked, only presence: whether a summary is *true* needs judgement, whether a
 row exists does not. That is the same line `check_doc_inventories.py` and
-`check_test_inventories.py` draw.
+the `docs.test-inventory` rule draw.
 
 ```bash
 python3 tool/check_overview_inventory.py              # exit 1 on a drifted count
@@ -525,8 +525,7 @@ every one no audit read: write the sentence without the number (`every file of
 lib/src/agent/`, `across the kit`) or move it into the census.
 
 ```bash
-python3 tool/check_doc_dependencies.py                  # every package document
-python3 tool/check_doc_dependencies.py tom_core_samples # one prefix
+buildkit :check --scope "$PWD" --rule docs.dependencies   # the completion corpus's package documents
 ```
 
 A package document's Dependencies section tells a reader what the package is
@@ -552,9 +551,7 @@ A document is audited when its opening inventory resolves to a directory with a
 documents are skipped rather than faulted.
 
 ```bash
-python3 tool/check_module_dependencies.py                # every module document
-python3 tool/check_module_dependencies.py tom_core_kernel # one package
-python3 tool/check_module_dependencies.py --self-test     # perturb and require detection
+buildkit :check --scope "$PWD" --rule docs.module-dependencies   # every module document
 ```
 
 Module documents get the same audit one level down, against imports rather than
@@ -648,8 +645,8 @@ frozen rather than repaired for the reason the ratchet exists: writing 330
 reference entries is separate work, and until it is done every *new* unnamed key
 would land unnoticed among them.
 
-A guide is matched to its module by position — `PROSE_PACKAGES`, the same map
-`check_module_dependencies.py` walks — because unlike a completion document a
+A guide is matched to its module by position — `PROSE_PACKAGES`, the same modules
+the `docs.module-dependencies` rule's settings name — because unlike a completion document a
 guide does not open with its source path. Both genres are required to resolve,
 and separately: one is found by a glob and the other by that map, so either can
 stop resolving while the other still does, and a single combined count would
@@ -1111,7 +1108,7 @@ alone: extracting shared chrome is a decision about what a sample is for, and
 this gate only insists that whatever is duplicated is duplicated in the open.
 
 ```bash
-python3 tool/check_test_inventories.py
+buildkit :check --scope "$PWD" --rule docs.test-inventory   # the demo apps' inventories
 ```
 
 Audits a document that claims to inventory a package's test files. The claim
@@ -1130,7 +1127,8 @@ be wrong — twelve files matched no row, including every regression guard in th
 package, and the gap was invisible from inside the document. A row that names
 its files can be falsified; a row that describes a shape cannot.
 
-Registration is explicit, one entry in the script's `INVENTORIES` map, because a
+Registration is explicit, one entry of the rule's `inventories` setting in the
+agent container's `buildkit_master.yaml`, because a
 document earns an entry by claiming to be exhaustive and most documents that
 mention a test file in passing do not. The inventory itself is delimited by
 `<!-- test-inventory:begin -->` / `<!-- test-inventory:end -->`, and only the
@@ -1260,8 +1258,7 @@ since a permalink pinned at a commit is the stable form this check is asking
 for.
 
 ```bash
-python3 tool/check_doc_kinds.py                  # the whole repository
-python3 tool/check_doc_kinds.py tom_core_agentic # one subtree
+buildkit :check --scope "$PWD" --rule docs.kinds   # every Kind column
 ```
 
 Most module documents open with an Overview table whose second column is `Kind`,
@@ -1281,7 +1278,7 @@ it. `BearerAuthFailure` was listed as `exception`: true as a description, and it
 happens to be a plain `class`, so a reader wanting to extend it was left to
 guess.
 
-This is a checker rather than a careful read because the fault was found three
+This is a check rather than a careful read because the fault was found three
 times by hand, one document at a time, and each fix took two minutes. Three
 identical findings in three consecutive scans is not bad luck — the documents
 were written by one pass, and a pass writes its habits into everything it
@@ -1335,9 +1332,7 @@ rather than a pass, and `--self-test` drops a name from, and plants a foreign
 name and the reserved phrase in, every marked region.
 
 ```bash
-python3 tool/check_doc_class_inventories.py                # every document
-python3 tool/check_doc_class_inventories.py tom_flutter_ui # one subtree
-python3 tool/check_doc_class_inventories.py --self-test    # check the checker
+buildkit :check --scope "$PWD" --rule docs.class-inventory   # every marked region
 ```
 
 An *inventory* is a region of a document that undertakes to list a family of
@@ -1404,19 +1399,13 @@ server's exceptions. A name in any other vocabulary (`String`, `List`) is the
 SDK's, which the repository's index cannot speak for, and is neither demanded
 nor called a phantom.
 
-Markers are read from every markdown file in this repository **and from the
-completion corpus**, which inventories the same families from outside the tree
-and is found where `check_doc_inventories` finds it. The marked regions are the
-forms inventory in `tom_ui_widgets_forms.md` and, in the corpus, the server's
-exception hierarchy.
-
-A gate baselined at zero passes just as well when it has stopped reading
-anything, so this one refuses to run rather than report success: it exits 2 when
-the declaration index is empty, when the completion corpus cannot be found, when no marked region is found at all, and when
-a marked region resolves to a directory that declares nothing of the named
-family. `--self-test` asks the opposite question directly — it perturbs every marked
-inventory by one name in each direction, once per leading word the family uses,
-and requires the checker to object each time.
+Markers are read from every package's markdown files, and through the kernel's
+settings from this README **and from the completion corpus**, which inventories
+the same families from outside the tree. The marked regions are the forms
+inventory in `tom_ui_widgets_forms.md` and, in the corpus, the server's
+exception hierarchy. A marked region whose directory declares nothing of the
+named family is a phantom rather than a pass, because a region compared against
+an empty family would read as complete.
 
 ```bash
 python3 tool/check_field_grade_matrix.py                  # the whole repository
@@ -1642,9 +1631,7 @@ functions beside their types and head the table `## Key types & functions` —
 the same undertaking, more accurately titled.
 
 ```bash
-python3 tool/check_doc_overview_types.py                 # every document
-python3 tool/check_doc_overview_types.py tom_core_server # one package
-python3 tool/check_doc_overview_types.py --self-test     # check the checker
+buildkit :check --scope "$PWD" --rule docs.overview-types   # every module document
 ```
 
 Holds a module document's Overview table to the types its module exports. The
@@ -1668,7 +1655,7 @@ module documents of `tom_core_server`, `tom_core_kernel`, `tom_core_flutter`,
 `tom_flutter_ui` and `tom_core_agentic` all write one — the kernel's open their Overview with the
 table and keep the orienting prose beneath it. Names from the packages a module
 builds on, such as `tom_basics`' `TomRuntime`, are not phantoms: the index the
-gate checks them against spans every package under `tom_ai/`.
+rule checks them against spans the library code of the whole workspace.
 
 ```bash
 python3 tool/check_readme_status.py                  # every package

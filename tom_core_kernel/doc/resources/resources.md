@@ -44,26 +44,26 @@ The Resources module provides singleton-based resource management for applicatio
 ## Overview
 
 | Type | Kind | Purpose |
-| ---- | ---- | ------- |
+| --- | --- | --- |
 | `TomTextResourceProvider` | class | Provides localized text over a JSON tree with key fallback; `appResourcesRevision` announces bundle changes. |
 | `TomConfigResourceProvider` | class | Provides config values over a JSON tree. |
 | `TomResourceException` | class | Thrown when the resource providers are used outside their contract. |
 | `TomTexts` | class | The texts of a component that is no widget, read by id under the scope it was constructed in, with `${name}` parameters filled. |
 | `TomTextTemplate` | class | A text of the resource language, parsed once: parameters, context values, imports, functions, conditions and repetitions. |
 | `TomTextTemplateException` | class | Raised for a text that cannot be parsed or rendered; names the text's key, the place and the kind of fault. |
-| `TomTextPolicy` | class | What a text may use when it is rendered under a policy or cleaned: `userText` (text a user typed), `standalone` (any string without the resource system). |
-| `TomTextFinding` | class | A marker a policy does not allow, or a text that does not parse: kind, detail, position. |
-| `TomTextSanitized` | class | What `TomTextTemplate.sanitize` answers: the cleaned text and its findings. |
-| `TomTextFunctions` | class | The registry of the functions a text may call; an application registers its own. |
+| `TomTextPolicy` | final class | What a text may use when it is rendered under a policy or cleaned: `userText` (text a user typed), `standalone` (any string without the resource system). |
+| `TomTextFinding` | final class | A marker a policy does not allow, or a text that does not parse: kind, detail, position. |
+| `TomTextSanitized` | final class | What `TomTextTemplate.sanitize` answers: the cleaned text and its findings. |
+| `TomTextFunctions` | abstract final class | The registry of the functions a text may call; an application registers its own. |
 | `TomTextFunctionContext` | class | What a text function knows about the text that calls it. |
-| `TomPluralRules` | class | The plural form a count takes in a language, by the CLDR rules. |
+| `TomPluralRules` | abstract final class | The plural form a count takes in a language, by the CLDR rules. |
 | `TomResourceContext` | class | The values every lookup can read: language, country, an application's and a request's own. |
-| `TomTextScriptEvaluator` | class | Evaluates the scripts of `!{ … }` markers; installed by an application. |
+| `TomTextScriptEvaluator` | abstract interface class | Evaluates the scripts of `!{ … }` markers; installed by an application. |
 | `TomTextScriptScope` | class | What a script of a `!{ … }` marker may read. |
 | `TomTextLookup` | typedef | Answers the text stored under a key, or null: where the engine finds imported texts. |
 | `TomTextFunction` | typedef | A function a text calls by name. |
 | `TomTextHierarchyLookup` | typedef | Answers the text under a key of a named hierarchy (`@{key@stem}`), or null. |
-| `TomResourceSource` | class | Where resource trees and files come from, asynchronously: `loadTree(stem, locale)` and `loadFile(path)`; `chain` asks several in order. |
+| `TomResourceSource` | abstract class | Where resource trees and files come from, asynchronously: `loadTree(stem, locale)` and `loadFile(path)`; `chain` asks several in order. |
 | `TomMemoryResourceSource` | class | Resource files held in memory, by path: trees or texts. |
 | `TomChainedResourceSource` | class | Several sources asked in order; the first that has a tree or file answers it. |
 | `TomFileResourceSource` | class | Resource files under a directory (`dart:io`); exported from `tom_core_kernel_io.dart`, not from the platform-neutral barrel. |
@@ -72,12 +72,12 @@ The Resources module provides singleton-based resource management for applicatio
 | `TomResourceHierarchy` | class | An ordered list of stems, each with its locale chain and context stems, merged into one resolved tree per locale and context path. |
 | `TomResourceTree` | class | A tree resolved for one locale and context path, with the named hierarchies it uses. |
 | `TomResourceStructureException` | class | A structural directive that cannot be resolved: a missing target or file, a cycle, a malformed directive; names the chain, source, file and key. |
-| `TomDeferredReference` | class | Reads a deferred reference (`@ref:` with `${…}` / `#{…}` in its path, left in a built tree) for an object read: a subtree, a configuration value, a grade; its first existing alternative, null when none exists. |
+| `TomDeferredReference` | abstract final class | Reads a deferred reference (`@ref:` with `${…}` / `#{…}` in its path, left in a built tree) for an object read: a subtree, a configuration value, a grade; its first existing alternative, null when none exists. |
 
 The module consists of two main providers:
 
 | Provider | Holds | Accessors | Observable |
-|----------|-------|-----------|------------|
+| --- | --- | --- | --- |
 | `TomTextResourceProvider` | Everything the user sees: localized strings, UI labels, messages — and the non-String values that travel with them, such as TextStyles and Colors | String family (`getText`, `getTextOrNull`, `exists`) **and** object family (`getObject`, `getObjectOrNull`, `existsObject`) | Yes — `appResourcesRevision` |
 | `TomConfigResourceProvider` | How the application is set up: API endpoints, feature flags, timeouts | Object family only (`getObject`, `getObjectOrNull` and `exists`) | No — by design; see below |
 
@@ -107,6 +107,7 @@ So do not reach for `TomConfigResourceProvider` merely because a value is not a
 `String` — it has no revision counter, and its accessors are a strict subset.
 
 Both providers share similar patterns:
+
 - **Singleton access** for application-wide resource sharing
 - **Explicit bootstrap** — the singleton is installed once at startup; there is
   no lazy first-access creation (see [Bootstrap](#bootstrap))
@@ -326,7 +327,7 @@ type of the value at the key, not on which provider holds it.
 #### Static Members
 
 | Member | Type | Description |
-|--------|------|-------------|
+| --- | --- | --- |
 | `loader` | `Map<String, dynamic> Function()?` | Optional function the default constructor builds the bundle from — every construction, not just the singleton's. Declares *how* to build, not *when* to install. **Process-wide and persistent**: it stays set, so later providers built for local scopes pick it up too. **Synchronous** — asynchronous sources are awaited before the install instead |
 | `appResourcesRevision` | `TomInt` | Observable revision counter, bumped whenever the installed bundle changes |
 | `notifyAppResourcesChanged()` | Method | Bumps `appResourcesRevision` after an in-place edit of the installed bundle — a manual contract by design; see [Observing bundle changes](#observing-bundle-changes) |
@@ -336,7 +337,7 @@ type of the value at the key, not on which provider holds it.
 #### Constructors
 
 | Constructor | Description |
-|-------------|-------------|
+| --- | --- |
 | `TomTextResourceProvider()` | Creates provider using static `loader` if set |
 | `TomTextResourceProvider.load(loader)` | Creates provider with a custom loader function |
 | `TomTextResourceProvider.from(map)` | Creates provider from an existing map |
@@ -344,7 +345,7 @@ type of the value at the key, not on which provider holds it.
 #### Instance Members
 
 | Member | Type | Description |
-|--------|------|-------------|
+| --- | --- | --- |
 | `resources` | `Map<String, dynamic>` | The resource bundle. Assigning a new map to the **installed** provider bumps `appResourcesRevision` |
 | `exists(key)` | `bool` | Checks if a **String** value exists at the path |
 | `existsObject(key)` | `bool` | Checks if **any** value (of any type) exists at the path |
@@ -365,7 +366,7 @@ Installing it announces nothing — see the provider comparison in the
 #### Static Members
 
 | Member | Type | Description |
-|--------|------|-------------|
+| --- | --- | --- |
 | `loader` | `Map<String, dynamic> Function()?` | Optional function the default constructor builds the bundle from — every construction, not just the singleton's. Declares *how* to build, not *when* to install. **Process-wide and persistent**: it stays set, so later providers built for local scopes pick it up too. **Synchronous** — asynchronous sources are awaited before the install instead |
 | `setAppConfigProvider()` | Method | Sets the application-wide provider instance. Announces nothing: there is no configuration revision, and the text provider's `appResourcesRevision` is not bumped. Reads after the call see the new provider; values captured earlier do not |
 | `getAppConfig()` | Method | Returns the installed provider; throws `resources.config_provider.not_installed` if there is none |
@@ -373,7 +374,7 @@ Installing it announces nothing — see the provider comparison in the
 #### Constructors
 
 | Constructor | Description |
-|-------------|-------------|
+| --- | --- |
 | `TomConfigResourceProvider()` | Creates provider using static `loader` if set |
 | `TomConfigResourceProvider.load(loader)` | Creates provider with a custom loader function |
 | `TomConfigResourceProvider.from(map)` | Creates provider from an existing map |
@@ -381,7 +382,7 @@ Installing it announces nothing — see the provider comparison in the
 #### Instance Methods
 
 | Method | Return Type | Description |
-|--------|-------------|-------------|
+| --- | --- | --- |
 | `exists(key)` | `bool` | Checks if any value exists at the path |
 | `getObject(key)` | `Object` | Returns the value (any type), or the **key itself** if not found |
 | `getObjectOrNull(key)` | `Object?` | Returns the value (any type), or **`null`** if not found |
@@ -670,7 +671,7 @@ source: source)` merges a package's file and the application's, with the
 context stems of a dealer or tenant after them.
 
 | Error key | Raised when |
-| --------- | ----------- |
+| --- | --- |
 | `resources.source.unreadable` | a source's file cannot be read as JSON or YAML |
 | `resources.source.not_a_map` | a source's file holds something other than a map |
 | `resources.structure.<kind>` | a directive cannot be resolved (`TomResourceStructureException`; the kinds are listed in [text_language.md](text_language.md#values-that-begin-with-)) |
@@ -884,7 +885,7 @@ keys, not the declared type, so a `Map<String, String>` and a
 produces routinely do not:
 
 | Shape | Path *through* it | Reachable as a terminal value |
-|-------|-------------------|-------------------------------|
+| --- | --- | --- |
 | `List` | ✗ — `'items.0'` does not index it | ✓ `getObject('items')` |
 | `Map` with any non-String key | ✗ — `'byCode.1'` cannot reach into a `Map<int, String>` | ✓ `getObject('byCode')` |
 
@@ -966,7 +967,7 @@ placeholder.
 ## Dependencies
 
 | Dependency | Kind | Imported by | For |
-| ---------- | ---- | ----------- | --- |
+| --- | --- | --- | --- |
 | `dart:async` | dart | `tom_resource_context.dart`, `tom_resource_hierarchy.dart`, `tom_resource_provider.dart`, `tom_text_formats.dart` | `Zone` and `runZoned`, which carry a request's context values; `unawaited` for the date data, which loads at once, for the cache of built trees, and for a provider's tree loaded after a context change |
 | `dart:convert` | dart | `tom_resource_source.dart`, `tom_text_functions.dart` | `jsonEncode` and `utf8` for the `json` and `cutBytes` functions; `jsonDecode` for a source's JSON files |
 | `dart:io` | dart | `tom_file_resource_source.dart` | reading resource files from a directory; the library is exported only from `tom_core_kernel_io.dart`, so the platform-neutral barrel and the user-interface surface do not reach it |

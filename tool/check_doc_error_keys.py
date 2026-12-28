@@ -164,11 +164,10 @@ MODULE_PATH = re.compile(r"`(tom_core_\w+/lib/src/[\w/]+?)/?`")
 PACKAGE_PATH = re.compile(r"^`(tom_\w+/[\w/]+?)/?`\s+—", re.M)
 
 #: Where each package keeps its modules and how its guides are named -- the same
-#: map `check_module_dependencies.py` walks, and for the same reason: a guide is
-#: matched to its module by position, because unlike a completion document it
-#: does not open with the source path. Kept as a copy rather than imported so a
-#: gate stays runnable on its own; the two are checked against each other by
-#: `no module goes unaudited` below.
+#: modules the `buildkit :check` rule `docs.module-dependencies` is configured
+#: with (the agent container's `buildkit_master.yaml`), and for the same reason:
+#: a guide is matched to its module by position, because unlike a completion
+#: document it does not open with the source path.
 PROSE_PACKAGES = {
     "tom_core_kernel": ("lib/src/tombase", "doc/{m}/{m}.md"),
     "tom_core_server": ("lib/src/tomserver", "doc/{m}.md"),
@@ -495,9 +494,9 @@ def prose_documents() -> list[tuple[Path, Path, Path]]:
     """Every `(guide, module, project)` triple `PROSE_PACKAGES` reaches.
 
     A module with no guide is skipped rather than reported: whether every module
-    owes one is `check_module_dependencies.py`'s question, asked there against
-    the same map, and answering it twice would mean two gates going red for one
-    missing file.
+    owes one is the `docs.module-dependencies` rule's question, asked there
+    against the same modules, and answering it twice would mean two checks going
+    red for one missing file.
     """
     triples: list[tuple[Path, Path, Path]] = []
     for package, (source, pattern) in PROSE_PACKAGES.items():
