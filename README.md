@@ -323,6 +323,8 @@ the run covers the whole workspace.
 | `generated.fresh` | Every generated reflection seed and segment is what `reflectiongenerator` writes now. A change to `tom_core_kernel` or `tom_core_server`, or a generator upgrade, makes a seed stale without touching the package that holds it, and a stale seed analyzes and passes every suite; `tom_core_samples/README.md` § "Reflection seeds" says what to do with one |
 | `code.forbidden-patterns` | Besides the workspace's undo-stack pattern, the `clock` pattern in `lib/` of the kernel base, the kernel and the server: no `DateTime.now` or `TZDateTime.now`, the time is read through tom_basics' `TomClock`. A line carrying `clock: ok` is exempt |
 | `docs.api-names` | Every API name a document gives in a code span exists in the code: a `Tom*` name, also written with type arguments (`TomList<E>`) or as a family (`TomAnimated*`); `Type.member` is a member of that type or its supertypes, and a member table's rows are members of the types its lead-in and heading name; no existence table says a type that ships is not built. Read: each package's README, `doc/` and `lib/` readmes, and through the kernel's settings this README, the advanced sample's chapters and the completion corpus, whose part 3 (what changed) is not read |
+| `docs.api-summary` | Every package's `doc/api/` names its public API and nothing else (what `buildkit :apisummary` checks), and the five references organised by module — the kernel, the server, `tom_core_flutter`, `tom_flutter_ui` and `tom_core_agentic` — keep per module a summary linked from the index, a `Source:` list naming exactly the exported files as full paths, every exported type and function named in the summary and the index, the free functions in `## Global Functions and Constants`, a section for every enum, and every public member in its class's section. The kernel counts `tom_core_kernel_base`'s API as its own, `tom_flutter_ui` `tom_flutter_ui_forms`'. `buildkit :check --fix` writes what the module checks miss from the source and its dartdoc, keeping what a person wrote |
+| `docs.api-signatures` | Every signature an API summary quotes in a ` ```dart ` fence agrees with the analyzer's element model of the package: the member exists, its `const` / `factory` / `static`, its return type, and each parameter's kind, type and default; a bare class header its modifiers. Positional parameters are matched by position, named ones by name, types structurally. A fence with a body or statements is a usage sample. The package must be resolved (`dart pub get`) |
 | `links` | Every relative Markdown link opens something, no link starts with `/`, no package document links into `_agent_guidelines/`, every anchor exists |
 | `tom-core.tooling-table` | The table below names every `tool/*.py` and every row a script on disk, and every gate has a block of prose that runs it |
 
@@ -344,7 +346,6 @@ analyzer's exit code, and the analyzed paths for Dart files at all.
 | --- | --- |
 | [`tool/check_gates.py`](tool/check_gates.py) | Runs every gate below, and every gate's `--self-test`, and holds each to its recorded fault count |
 | [`tool/run_suites.py`](tool/run_suites.py) | Runs every package suite and the gate suite, with a per-suite verdict and one exit status |
-| [`tool/fill_api_reference.py`](tool/fill_api_reference.py) | Writes into a package's `doc/api/` what `check_api_reference.py` finds missing — Source lists, function tables, index rows, member rows and whole summaries — from the source and its dartdoc; it keeps what a person wrote |
 | [`tool/gate_report.py`](tool/gate_report.py) | The contract a gate implements: prints the machine-readable fault total and derives the exit status from it |
 | [`tool/dart_sdk.py`](tool/dart_sdk.py) | Finds the `dart` the gates need when the shell's PATH has none — PATH, the SDKs' own environment variables, `flutter` on PATH, then conventional install locations — so the gate runner can put it on every gate's PATH |
 | [`tool/gate_cache.py`](tool/gate_cache.py) | Remembers a clean analyzer verdict per package until one of its inputs changes; used by `check_reflection_artifacts.py` and `check_doc_dart_blocks.py` |
@@ -364,7 +365,6 @@ analyzer's exit code, and the analyzed paths for Dart files at all.
 | [`tool/check_doc_samples.py`](tool/check_doc_samples.py) | Finds Dart samples in the docs that call a constructor the wrong way, quote its signature with the wrong parameter kind, or `const` one that is not |
 | [`tool/check_downstream_consumers.py`](tool/check_downstream_consumers.py) | Holds `tom_uam`, the application-sized consumer kept on tom_core's current level, to the framework as it stands: each package is resolved with `pub get`, analyzed, and has its generated `*.reflection.dart` analyzed by name for errors, since its own options exclude them |
 | [`tool/check_doc_dart_blocks.py`](tool/check_doc_dart_blocks.py) | Runs every ` ```dart ` block in a package's documents through the analyzer: it must parse, every framework name in it must resolve, a fence marked ` ```dart complete ` must analyze clean outright, ` ```dart intended ` must name something unbuilt, and ` ```dart quote ` must match the members of the type it quotes |
-| [`tool/check_api_signatures.py`](tool/check_api_signatures.py) | Holds every signature an API summary quotes in a fence to the analyzer's element model: existence, modifiers, return type, and each parameter's kind, type and default. The comparison runs in [`tool/api_signatures/`](tool/api_signatures/) |
 | [`tool/check_section_refs.py`](tool/check_section_refs.py) | Finds `§` references in shipped code and prose that name no resolvable document |
 | [`tool/check_section_numbers.py`](tool/check_section_numbers.py) | Finds `§` references that resolve to a document but cite a section it does not have |
 | [`tool/check_shared_chrome.py`](tool/check_shared_chrome.py) | Finds files copied between packages that do not name their siblings, or whose pointers disagree |
@@ -379,7 +379,6 @@ analyzer's exit code, and the analyzed paths for Dart files at all.
 | [`tool/check_readme_status.py`](tool/check_readme_status.py) | Holds a package README's `## Status` version to its `pubspec.yaml`, and forbids a test count |
 | [`tool/check_doc_class_inventories.py`](tool/check_doc_class_inventories.py) | Holds a document's marked class inventory to the directory it inventories, in both directions |
 | [`tool/check_sample_account_rosters.py`](tool/check_sample_account_rosters.py) | Holds every marked enumeration of the advanced sample's demo accounts to the seed it describes, and reserves "seeded live accounts" for the `auth_db` rows |
-| [`tool/check_api_reference.py`](tool/check_api_reference.py) | Holds every package's `doc/api/` to its barrel and sources — Source lists, index, names, functions, enums and class members |
 | [`tool/check_field_grade_matrix.py`](tool/check_field_grade_matrix.py) | Pins every documented copy of the advanced field-grade matrix — tables and prose remainders — to the map in code |
 | [`tool/check_resource_key_namespace.py`](tool/check_resource_key_namespace.py) | Finds resource keys written with the field-grade scope glued to the front of the type |
 | [`tool/check_figure_wellformed.py`](tool/check_figure_wellformed.py) | Finds SVG figures that are not well-formed XML, and so render as nothing |
@@ -911,8 +910,8 @@ quote *signatures*, and a signature is a declaration rather than a use: making
 them parse would take a mechanical `;` per block and buy nothing, because a
 declaration never consults the real API and so the second rule could never
 fire. A green light there would be coverage in appearance only. Whether those
-signatures are *true* is a different question, answered by
-`check_api_signatures.py` below.
+signatures are *true* is a different question, answered by the
+`buildkit :check` rule `docs.api-signatures`.
 
 Seven packages are triaged to zero and gated: `tom_core_kernel`,
 `tom_core_agentic`, `tom_core_flutter`, `tom_core_openapi`,
@@ -928,31 +927,6 @@ package depends on `tom_core_kernel`, the kernel barrel too — the context the
 package's own code is written in. `tom_flutter_ui` re-exports only part of the
 kernel, so without the second import every `@tomReflector` in its pages read as
 missing. `--self-test` holds this against real probes in that package.
-
-```bash
-python3 tool/check_api_signatures.py               # every package with API summaries
-python3 tool/check_api_signatures.py --self-test   # check the checker
-```
-
-The API summaries are what a reader consults instead of the source, and their
-fences quote declarations: `factory TomBean.fromName(String name)`. A quoted
-declaration parses whether it is true or not, so this compares each one with the
-analyzer's element model rather than compiling it. `tool/api_signatures/` is a
-small Dart program on `package:analyzer`: it resolves the package's barrel,
-parses each fence as members of the type it documents (or as top-level
-functions, getters and typedefs), and checks that each member exists, its
-`const` / `factory` / `static`, its return type, and every parameter's kind,
-type and default. Positional parameters are matched by position, because no
-caller writes their names; types are compared structurally, so a typedef, a raw
-generic or a record with its fields reordered is the same type the analyzer
-prints expanded. A fence that is not a list of declarations — a truncated
-parameter list — is a fault; one that parses as statements is a usage sample
-and is left to the gate above. Nine packages: `tom_core_kernel`,
-`tom_core_server`, `tom_core_flutter`, `tom_core_agentic`,
-`tom_core_cloud_credentials`, `tom_core_openapi`, `tom_core_secrets`,
-`tom_core_secrets_providers` and `tom_flutter_ui`. The `Methods` and
-`Properties` tables quote signatures
-too, as inline code, and are not read.
 
 ```bash
 python3 tool/check_downstream_consumers.py   # every package under tom_uam/
@@ -1443,46 +1417,6 @@ a marked region resolves to a directory that declares nothing of the named
 family. `--self-test` asks the opposite question directly — it perturbs every marked
 inventory by one name in each direction, once per leading word the family uses,
 and requires the checker to object each time.
-
-```bash
-python3 tool/check_api_reference.py                   # every package
-python3 tool/check_api_reference.py tom_core_kernel   # one package
-python3 tool/check_api_reference.py --self-test       # check the checker
-```
-
-An API reference claims, by existing, that it documents its package, and
-nothing about writing code sends its author back to it. `tom_core_server`'s
-reference is held to that claim by its own conformance suite; this gate carries
-the generic half of it to every package. Per module directory it checks that
-the summary exists and the index links it; that the summary's `Source:` list
-names every file the barrel exports for the module — following re-exports,
-conditional ones and those into the module's sub-folders included — and nothing else, written as full paths; that the
-index and the summary name every exported type and function; that the
-`## Global Functions and Constants` section lists every free function and
-names nothing undeclared; that every exported enum has a section; and that
-every class section names each public member its class declares, or an
-ancestor's section does. A `part` belongs to the library that names it, so its
-declarations are exported wherever that library is and its file is a Source
-entry like any other.
-
-The parsers are ports of the suite's, including its fixes, which is why the
-gate reads `tom_core_server` at zero. A package with no `doc/api/` at
-all counts as one fault, so the absence is recorded rather than passed over.
-Every package's reference reads at zero.
-
-When new API leaves a reference short, `fill_api_reference.py` writes the
-missing parts from the source rather than leaving them to be typed:
-
-```bash
-python3 tool/fill_api_reference.py tom_flutter_ui     # one package
-python3 tool/fill_api_reference.py --dry-run tom_core_agentic
-```
-
-Each description it writes is the first sentence of the declaration's own
-dartdoc, and a member the summary never names gets a row in a
-`Properties and Methods — further members` table at the end of its class
-section. It keeps what a person wrote — a `Source:` sentence becomes prose beside the generated list — so its output is a first draft
-to edit where the generated words are not the best ones.
 
 ```bash
 python3 tool/check_field_grade_matrix.py                  # the whole repository

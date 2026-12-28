@@ -28,10 +28,9 @@ fails rather than misleading.
 
 ## Which modules get one
 
-**Every module has a summary.** The repository's
-`tom_ai/core/tool/check_api_reference.py` asks for one per module, and each is
-held there to its barrel: Source list, index rows, every exported name and
-every public member.
+**Every module has a summary.** The `buildkit :check` rule `docs.api-summary`
+asks for one per module, and holds each to its barrel: Source list, index
+rows, every exported name and every public member.
 
 **A module owes one at ten exported public types**, which is the floor this
 package's own suite enforces. Below it the module's `lib/src/<module>/readme.md`

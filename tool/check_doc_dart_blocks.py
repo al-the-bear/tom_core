@@ -110,8 +110,8 @@ library per quote that touches each such member on the framework's own type,
 and every probe that does not resolve is a fault. So a quote may leave members
 out, but may not show one the class does not have -- which is the drift a
 quoted declaration actually suffers. Constructors, setters and operators are
-not probed; a constructor's quoted signature is `check_api_signatures.py`'s
-question.
+not probed; a constructor's quoted signature is the question of the
+`buildkit :check` rule `docs.api-signatures`.
 
 **The documents' elision conventions are honoured, not edited away.** `{ ... }`
 for a body and `// ...` for elided statements are how a sample says "the rest
@@ -137,7 +137,8 @@ Making them parse would take a mechanical `;` per block and would buy nothing:
 a declaration declares, so it never consults the real API, and Rule B could
 never fire. A green light there would be coverage in appearance only. Checking
 a quoted signature against the framework's own is a genuinely different check
--- comparing text to the element model -- and is `check_api_signatures.py`'s.
+-- comparing text to the element model -- and is the rule
+`docs.api-signatures`'s.
 
 **Which barrels a sample sees.** Every sample is analyzed with its own
 package's barrel imported and, when the package depends on `tom_core_kernel`,
@@ -631,7 +632,7 @@ def quoted_members(block: str) -> list[tuple[str, str, bool]]:
     only where it is declared -- directly inside a quoted `Tom*` class or
     mixin -- and never inside a body or a parameter list that spans lines.
     Constructors, factories, setters and operators are left out: a quote of a
-    constructor is a signature, which `check_api_signatures.py` judges, and a
+    constructor is a signature, which the rule `docs.api-signatures` judges, and a
     setter or operator cannot be touched by a probe without inventing a value.
     """
     members: list[tuple[str, str, bool]] = []

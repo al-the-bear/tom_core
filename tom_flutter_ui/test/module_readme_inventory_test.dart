@@ -385,9 +385,9 @@ const _apiSummaryIndex = 'api_summary_index.md';
 /// `readme.md` **is** the mirror, and not merely by assertion — a
 /// [_Claim.inventory] readme is held to every public type and static by the
 /// group above, so the small modules are checked there too. Every module
-/// also has a summary, because the repository's `check_api_reference.py`
+/// also has a summary, because the `buildkit :check` rule `docs.api-summary`
 /// asks for one per module; this threshold is the floor the package itself
-/// owes, whatever that gate asks.
+/// owes, whatever that rule asks.
 ///
 /// Measured 2026-09-22, exported public types per module: forms 202, widgets
 /// 299, advanced_container_layout 35, widget_base 34, custom 16, actions 13,
