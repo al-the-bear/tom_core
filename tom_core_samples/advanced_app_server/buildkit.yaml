@@ -12,3 +12,8 @@ project_id: TCSASER
 tom_reflection_generator:
   generate_for:
     - bin/app_server_start.dart
+
+# dart doc builds silently and every link lands in a dependency.
+checks:
+  settings:
+    dartdoc.build: {enabled: true}

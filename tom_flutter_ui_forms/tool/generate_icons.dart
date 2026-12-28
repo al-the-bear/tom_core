@@ -229,9 +229,10 @@ String _generateOutput(
 /// The tables mirror the `Colors` / `Icons` the package's code uses, which on
 /// Flutter 3.50 are `material_ui`'s and `cupertino_ui`'s, not the SDK's
 /// deprecated copies. The package is found from this script's own path, not
-/// the working directory, because the gate runs the generator in a scratch
-/// directory; its `.dart_tool/package_config.json` names where each package
-/// is (run `flutter pub get` in the package first).
+/// the working directory, because the generator may run from any directory
+/// (the `generated.fresh` rule's run among them); its
+/// `.dart_tool/package_config.json` names where each package is (run
+/// `flutter pub get` in the package first).
 String? _packageSource(String package) {
   final root = File.fromUri(Platform.script).parent.parent;
   final config = File('${root.path}/.dart_tool/package_config.json');

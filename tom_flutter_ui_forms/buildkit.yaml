@@ -21,3 +21,13 @@ tom_reflection_generator:
   # and holds only the classes no segment holds
   # (tom_reflection_generator 1.12.0).
   reflection_segment: true
+
+# The resource tables are written from the Material and Cupertino libraries
+# the package resolves (tool/generate_icons.dart, tool/generate_colors.dart);
+# generated.fresh regenerates them and compares.
+checks:
+  settings:
+    generated.fresh:
+      generators:
+        - {script: tool/generate_icons.dart, outputs: [lib/src/resource_auth/tom_icons_generated.dart]}
+        - {script: tool/generate_colors.dart, outputs: [lib/src/resource_auth/tom_colors_generated.dart]}

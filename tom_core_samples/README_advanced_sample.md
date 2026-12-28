@@ -255,8 +255,8 @@ reading their URLs from the `AdvancedClientConfig` config bean. Launch with
 
 Sign into the **admin console** as `admin` to edit roles and the grant matrix;
 sign into the **end-user app** as `alice` / `bob` / `carol` to see how each
-principal's project access and four-state field grades follow the same ownership
-+ share model the in-memory fake mirrors.
+principal's project access and four-state field grades follow the same
+ownership + share model the in-memory fake mirrors.
 
 ### One-command end-to-end check
 
@@ -362,15 +362,14 @@ and the signature counter went from 1 to 2.
 
 ### Checking the generated API pages
 
-The API pages of every `advanced_*` package are built by the `tom_ai/core`
-gate `tool/check_dartdoc_build.py`, which runs with the rest of the gate suite:
+The API pages of every `advanced_*` package are built by the `buildkit :check`
+rule `dartdoc.build`, which is on for all ten of them:
 
 ```sh
-python3 tool/check_dartdoc_build.py                                   # all gated packages
-python3 tool/check_dartdoc_build.py tom_core_samples/advanced_app_client  # one
+buildkit :check --scope "$PWD" --rule dartdoc.build   # in tom_ai/core: every package it is on for
 ```
 
-It fails on any `dart doc` warning, and on a doc-comment link that lands in a
+It reports any `dart doc` warning, and on a doc-comment link that lands in a
 package this one does not depend on. The second matters because a reference
 can resolve to the wrong thing silently: `dart doc` resolves a `[name]` by
 walking outward until something answers, so a bare `[hash]` meant for a record

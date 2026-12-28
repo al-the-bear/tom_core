@@ -16,3 +16,8 @@ tom_reflection_generator:
   # and holds only the classes no segment holds
   # (tom_reflection_generator 1.12.0).
   reflection_segment: true
+
+# dart doc builds silently and every link lands in a dependency.
+checks:
+  settings:
+    dartdoc.build: {enabled: true}

@@ -15,11 +15,6 @@
    "faults": 0,
    "measured": "2026-09-03"
   },
-  "check_dartdoc_build": {
-   "faults": 0,
-   "measured": "2026-09-07",
-   "note": "Zero, and held there. `dart doc` must report neither a warning nor an error for tom_core_kernel, tom_core_agentic or tom_core_codespecs. Every fault is one bracketed name in one comment, so a rise of one is a real regression rather than noise -- this count was 11 for tom_core_kernel alone before the gate existed."
-  },
   "check_doc_inventories": {
    "faults": 0,
    "measured": "2026-09-05",
@@ -30,11 +25,6 @@
    "measured": "2026-09-22",
    "note": "Lands at zero because the 90 faults it was written for were repaired in the same pass: 84 ABSOLUTE links to /_agent_guidelines/ in the 14 _agent_guidelines/ files of this repo, 4 DEAD ../tom_core_*/ links written one level too shallow in the kernel's and server's index.md, 1 DEAD api_summary_result.md for a Result module the kernel does not have, and 1 GUIDELINE link out of tom_flutter_ui/README.md. The ABSOLUTE shape was workspace-wide -- 371 links in 70 files across tom_ai, tom_assistant, tom_sqm, tom_uam and the global _agent_guidelines/ -- all repaired in the same pass, and its source, the index.md template in _agent_guidelines/dart/new_project_setup.md, was corrected so the count stops growing by one table per new project. Anchors are out of scope (the links.anchor rule of buildkit :check owns them) and so are external URLs. Still zero after the REFERENCE widening, which reports a bracketed inline code span carrying no target and no definition -- dartdoc's square-bracket syntax in a markdown file, which renders as literal brackets. The rule lives here rather than in its own gate because this gate was blind to it BY CONSTRUCTION: the link scan looks for `](` and runs after inline code is blanked, and the label of one of these IS the code span, so the line reads `[      ]` by the time it is read; a reference with no definition also has no target for a link-resolving checker to fail on. Thirty-four sat across four packages while this file read 0 -- 18 in one tom_flutter_ui page, 9 in a tom_core_agentic page no scan had opened, and the 3 that were actually filed. All 34 were repaired in the same pass by dropping the brackets, because not one of them had an anchor it could have pointed at. Only bracketed CODE SPANS are matched: a bare `[Some Name]` is English punctuation far more often than a broken link. A double-backtick span is blanked first, which is reading markdown correctly rather than an exemption: that form exists to CONTAIN backticks, so it is how a document quotes the shape the rule forbids -- without it this README, the four CHANGELOG entries and the gate's own docstring would each be an instance of what they describe. Eight planted cases check the rule: two positives (one reference, and two on one line) and six controls -- a real inline link, a reference with a definition, one inside a fence, one quoted in a double-backtick span, an unbackticked bracket pair, and `operator [](Object? key)` inside a span, which is the false positive this gate's own docstring warned about."
   },
-  "check_downstream_consumers": {
-   "faults": 0,
-   "measured": "2026-09-30",
-   "note": "Zero. It landed at 10, every one in tom_uam_client's regenerated lib/00_main.reflection.dart: five constructor closures for bounded generics (NumRange, TomObservableEnum, TomCupertinoFormEnumSegmented, HitTestEntry, DateTimeRange), two diagnostics each. The cause was the consumer's language version, not the closures alone: tom_uam_client declares sdk >=3.0.0, and below Dart 3.7 inference picks dynamic for a bounded type parameter fed dynamic arguments. tom_reflection_generator 1.8.0 instantiates such classes at their bounds (NumRange<num>(low, high)), and tom_uam_client's constraint was raised to >=1.8.0 and its mirror regenerated (tcfinalb2_ai\u00dfi). The server's seven missing TomLoginException reasons and its eight stale-reflection errors, the failure this gate exists for, were repaired earlier (tcfinal25_aipe); restoring them reads 15."
-  },
   "check_field_grade_matrix": {
    "faults": 0,
    "measured": "2026-09-03"
@@ -43,11 +33,6 @@
    "faults": 0,
    "measured": "2026-09-30",
    "note": "Lands at zero because all seven faults it was written for were repaired in the same pass: every Flutter sample under tom_core_samples/ said `flutter run` and tracked no platform folder, so the documented command could not start. Each README now names `flutter create --empty --platforms=<p> .` before its first fenced `flutter run`, and each .gitignore lists the six platform folders and .metadata. Verified, not assumed: for all seven, the step was run in place and `flutter run -d macos --machine` reached app.started, and the step wrote no file git would track. The two harnesses commit their platform folders and are out of scope by that test, not by name."
-  },
-  "check_generated_resource_tables": {
-   "faults": 0,
-   "measured": "2026-10-08",
-   "note": "Both generated resource tables (8825 Material + 1322 Cupertino icons, and the colour table) regenerate byte for byte against Flutter 3.44.6. A count above zero is the SDK moving: regenerate with the generators' own command and read the diff for removed keys before committing it."
   },
   "check_kernel_bridge": {
    "faults": 0,
@@ -78,11 +63,6 @@
    "measured": "2026-10-08",
    "note": "Zero from the day it landed. The quest overview's Package Inventory table and its per-package Structure lines had drifted (the kernel's test-file count was off by fifteen); the recount that introduced this gate fixed every row, stated the counting rules beside the table, and this holds them: each count is recomputed from git-tracked files by the same rules, for the table and for the six Structure lines."
   },
-  "check_reflection_artifacts": {
-   "faults": 0,
-   "measured": "2026-09-09",
-   "note": "Zero from the day it landed, because the fourteen stale artifacts it was written for were regenerated in the same pass. 35 artifacts across 18 packages are in scope. Zero is the expected steady state: the gate exists for recurrence, and a fault here is always repaired by regenerating, never by editing the file it names."
-  },
   "check_resource_key_namespace": {
    "faults": 0,
    "measured": "2026-09-03"
@@ -96,11 +76,6 @@
    "faults": 0,
    "measured": "2026-09-04",
    "note": "Zero from the day it landed, which took six repairs. Eight groups of file are copied between packages on purpose -- the four showcase samples' chrome, the DTO reflection helpers, the client-local login credentials -- and every copy now names its whole group in its header comment. Two demo_box.dart copies named each other and not the third, so a developer editing either was told about one other copy out of two; two further groups were identical in code and declared nowhere at all. Both halves of the rule earn their place: the declaration carries showcase_cell.dart's fourth copy, which has drifted in code, and content discovery found the two groups no declaration mentioned. The next copy to arrive undeclared, or the next pointer to fall out of step with its siblings, is a failure."
-  },
-  "check_shipped_imports": {
-   "faults": 0,
-   "measured": "2026-11-07",
-   "note": "Zero from the start: every repository-bound test (the gate tests importing tool/, and tom_core_server's scheduling_db_test importing tom_core_kernel's test contract) is named in its package's .pubignore, so no publishable package ships a file whose relative import leaves the package."
   },
   "check_suite_figures": {
    "faults": 0,

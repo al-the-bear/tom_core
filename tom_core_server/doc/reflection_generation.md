@@ -32,7 +32,7 @@ reflection roots (`generate_for`) and the package's reflection segment
 (`reflection_segment: true`), and each produces committed output:
 
 | Configured | Output | Holds | Consumed by |
-| ---------- | ------ | ----- | ----------- |
+| --- | --- | --- | --- |
 | `test/fixtures/reflection_fixture.dart` | `test/fixtures/reflection_fixture.reflection.dart` | the fixtures' classes, and the classes no segment holds | the test suite |
 | `example/example_reflection.dart` | `example/example_reflection.reflection.dart` | the examples' classes, and the classes no segment holds | every example needing a reflector |
 | `reflection_segment: true` | `lib/src/tom_core_server.reflection_segment.dart` and its `.manifest.yaml` | the reflection data of the package's own classes | every seed that reaches `tom_core_server`: both roots above, the sample servers, the extension packages |
@@ -206,8 +206,8 @@ nothing would be said.
 ## Verification
 
 | Check | What it settles |
-| ----- | --------------- |
+| --- | --- |
 | `buildkit :reflectiongenerator --check` | Exactly, by regenerating in memory and without writing: the seeds, the segment and its manifest match what the generator emits |
 | `test/reflection_currency_test.dart` | Fast: every reflected class and column in `lib/`, the fixture and the example roots appears in a seed or the segment, each seed registers the segment, and no class annotation has come loose from its class |
-| `../tool/check_reflection_artifacts.py` | Every name a committed artifact writes still resolves |
+| `buildkit :check --scope "$PWD" --rule generated.analyze` (in `tom_ai/core`) | Every name a committed artifact writes still resolves |
 | `buildkit :reflectiongenerator` run twice | The second run is clean — generation is deterministic |

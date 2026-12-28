@@ -92,7 +92,6 @@ overflow gate build on. Everything else is a gate, and this is all of it:
 
 | Suite | What it asserts |
 | --- | --- |
-| `package_compiles_test.dart` | `dart analyze` reports no errors under `lib/` or `test/` — the one check that still runs when the package does not compile, because it shells out instead of importing. |
 | `demo_overflow_test.dart` | Every demo mounts in a 1280×2400 viewport without overflowing — one test per slug in `demos`. |
 | `demo_coverage_test.dart` | The harness can construct every screen the app actually offers, compared by runtime type across all four tabs. |
 | `demo_icon_names_test.dart` | Every `*.icon` name in `demo_resources.dart` resolves through `TomUIIcons` — an unknown name renders nothing and reports nothing, so only a gate catches it. |

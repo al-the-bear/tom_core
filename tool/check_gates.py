@@ -89,8 +89,8 @@ CANNOT_RUN_EXIT = 2
 #:
 #: Derived from a measured run rather than guessed: the whole suite in
 #: sequence, as this runner runs it, on 2026-09-30 (mbp) with the verdict cache
-#: (gate_cache.py) emptied first. The slowest gate took 41.3 s
-#: (`check_dartdoc_build`, which is not cached), the analyzer-backed pair 23.5 s
+#: emptied first. The slowest gate took 41.3 s
+#: (the dart doc gate, which was not cached), the analyzer-backed pair 23.5 s
 #: and 22.7 s cold -- a fraction of that warm -- and the suite 3 min 13 s. The
 #: limit is about twenty times the slowest gate: room for a loaded machine and a
 #: cold pub cache, and still short enough that a gate which genuinely hangs is
