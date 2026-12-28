@@ -92,13 +92,13 @@ declared capability.
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `capabilities` | `TomBusCapabilities` | *(getter)* What this bus does beyond the contract. |
 
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `publish` | `Future<String> publish<T>(String topic, T payload, {String? key, Map<String, String> headers = const {}, String? id, TomBusCodec<T>? codec})` | Publishes `payload` to `topic`, encoded by `codec` (the reflection codec unless given), and answers the message id — `id` when given, a new one otherwise. `key` orders the message among those of the same key where `capabilities` say so. Published in a trace, the message carries the trace in its headers. Throws `message_bus.closed` once the bus is closed. |
 | `subscribe` | `Future<TomBusSubscription> subscribe<T>(String topic, {required String group, required TomBusHandler<T> handler, TomBusCodec<T>? codec, int maxDeliveries = 5, bool ephemeral = false})` | Subscribes `handler` to `topic` as a consumer of `group`, decoding each payload with `codec` (the reflection codec unless given). A message is dead-lettered on its `maxDeliveries`th failed delivery. With `ephemeral` the group lives only while it has a consumer in this bus; a group's first subscription decides whether it is. Throws `message_bus.subscribe.invalid` for an empty topic or group or a `maxDeliveries` below 1, and `message_bus.closed` once the bus is closed. |
 | `close` | `Future<void> close()` | Stops every subscription, lets the deliveries under way finish, and refuses further publishing and subscribing. Idempotent. |
@@ -118,7 +118,7 @@ const TomBusCapabilities({bool orderedPerKey = false})
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `orderedPerKey` | `bool` | Whether messages of one key are delivered to a group one at a time, in the order they were published — the next only once the previous is settled, a redelivery before the messages behind it (final). |
 
 ### TomBusSubscription
@@ -130,14 +130,14 @@ A consumer's place on a topic: deliveries reach it until it is cancelled.
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `topic` | `String` | *(getter)* The topic. |
 | `group` | `String` | *(getter)* The consumer group. |
 
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `cancel` | `Future<void> cancel()` | Stops this consumer's deliveries. A delivery it is handling completes; the group's other consumers, and the group itself, are untouched. |
 
 ### TomBusHeaders
@@ -150,7 +150,7 @@ headers.
 #### Static Constants
 
 | Constant | Type | Value | Description |
-| -------- | ---- | ----- | ----------- |
+| --- | --- | --- | --- |
 | `deadLetterTopic` | `String` | `'tom-dead-letter-topic'` | The topic the message was published to. |
 | `deadLetterGroup` | `String` | `'tom-dead-letter-group'` | The group that gave it up. |
 | `deadLetterReason` | `String` | `'tom-dead-letter-reason'` | Why: the consumer's reason, `max-deliveries`, or `undecodable`. |
@@ -211,7 +211,7 @@ The message `toJson` wrote.
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `id` | `String` | The message's identity, the same on every delivery (final). |
 | `topic` | `String` | The topic it was published to (final). |
 | `key` | `String?` | The ordering key, or `null` for none (final). |
@@ -222,7 +222,7 @@ The message `toJson` wrote.
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `withHeaders` | `TomBusMessage withHeaders(Map<String, String> headers, {String? topic})` | The message with `headers` added to its own and, when given, another `topic`. |
 | `toJson` | `Map<String, Object?> toJson()` | The message as JSON, the form an adapter may put on the wire: `id`, `topic`, `key` (left out when `null`), `payload`, `headers`, `publishedAt` as UTC ISO 8601. |
 | `toString` | `String toString()` | *(override)* `TomBusMessage(<topic>, <id>)`. |
@@ -251,7 +251,7 @@ TomBusDelivery({
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `message` | `TomBusMessage` | The message delivered (final). |
 | `payload` | `T` | Its payload, decoded (final). |
 | `attempt` | `int` | Which attempt this is, from 1 (final). |
@@ -262,7 +262,7 @@ TomBusDelivery({
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `ack` | `void ack()` | Acknowledges: the message is handled. Throws `message_bus.delivery.already_settled` on a settled delivery. |
 | `reject` | `void reject({bool requeue = true, String? reason})` | Rejects: with `requeue` the message is delivered again (dead-lettered once its attempts are spent), without it dead-lettered now; `reason` is recorded on a dead-lettered message. Throws `message_bus.delivery.already_settled` on a settled delivery. |
 
@@ -280,8 +280,8 @@ no codec written for it.
 
 ```dart
 const TomBusCodec(
-  Object? Function(T payload) encode,
-  T Function(Object? json) decode,
+  Object? Function(T payload)? encode,
+  T Function(Object? json)? decode,
 )
 
 const TomBusCodec.reflected()
@@ -290,7 +290,7 @@ const TomBusCodec.reflected()
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `encode` | `Object? encode(T payload)` | `payload` as JSON, passed through the JSON text form so the result is exactly what a broker would carry. Throws `message_bus.payload.not_json` for a value neither JSON nor reflectable. |
 | `decode` | `T decode(Object? json)` | The payload `json` encodes: by the codec's own function, or — reflected — `json` itself when it is a `T`, a reflected instance of `T` from a map. Throws `message_bus.payload.undecodable` for JSON that is not a `T`. |
 
@@ -305,7 +305,7 @@ broker the same way.
 #### Static Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `publishing` | `static Future<R> publishing<R>(String topic, Map<String, String> headers, Future<R> Function(Map<String, String> headers) publish)` | Runs `publish` with the headers to send: `headers` and, when the current zone is in a trace, its position. With a tracer installed the publish is a `producer` span, `<topic> publish` (`messaging.operation.type` `send`, `messaging.destination.name`), and the position sent is the span's. |
 | `delivering` | `static Future<R> delivering<R>(TomBusMessage message, String group, Future<R> Function() handle)` | Runs `handle` — the handling of `message` by `group` — in the trace the message was published in: a new span of it, whose trace id is the request id (`TomRequestId`), or a trace of its own for a message published in none, and in the tenant it was published in (`tenantOf`) when it names one. With a tracer installed the handling is a `consumer` span, `<topic> process` (`messaging.operation.type` `process`, `messaging.destination.name`, `messaging.consumer.group.name`, `messaging.message.id`). |
 | `tenantOf` | `static String? tenantOf(TomBusMessage message)` | The tenant `message` was published in, from its `TomBusHeaders.tenant` header, or `null` for a message that names none. Throws `tenancy.id.invalid` for a header that is not a tenant id; `tomDispatch` dead-letters such a message, reason `invalid-tenant`. |
@@ -334,14 +334,14 @@ TomMemoryMessageBus({
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `redeliveryDelay` | `Duration` | How long a rejected message waits before its next delivery (final). |
 | `capabilities` | `TomBusCapabilities` | *(getter)* *(override)* `orderedPerKey: true`. |
 
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `publish` | `Future<String> publish<T>(String topic, T payload, {String? key, Map<String, String> headers = const {}, String? id, TomBusCodec<T>? codec})` | *(override)* Encodes the payload, routes the message to every group of the topic and answers its id — `id`, or `msg-` and 32 hexadecimal digits. |
 | `subscribe` | `Future<TomBusSubscription> subscribe<T>(String topic, {required String group, required TomBusHandler<T> handler, TomBusCodec<T>? codec, int maxDeliveries = 5, bool ephemeral = false})` | *(override)* Adds a consumer to the group, creating the group on its first subscription. When the last consumer of an ephemeral group cancels, the group and the messages waiting for it are dropped. A handler that throws is logged as a warning and its delivery rejected with the error as reason; a rejection without requeue and without a reason is dead-lettered as `rejected`. |
 | `settled` | `Future<void> settled()` | Completes when nothing is being handled and no message waits for a free consumer of its group. A message waiting for a redelivery delay, or for a group with no consumer, does not hold it up. |
@@ -363,13 +363,13 @@ const TomConformanceOrder(String item, int quantity)
 #### Static Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `codec` | `static final TomBusCodec<TomConformanceOrder>` | Its codec: `{'item': ..., 'quantity': ...}`. |
 
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `item` | `String` | The item (final). |
 | `quantity` | `int` | How many (final). |
 
@@ -380,7 +380,7 @@ const TomConformanceOrder(String item, int quantity)
 What a consumer decided about a delivery.
 
 | Value | Description |
-| ----- | ----------- |
+| --- | --- |
 | `acknowledged` | Handled: the message is not delivered to this group again. |
 | `requeued` | To be delivered again, as a new attempt. |
 | `deadLettered` | Moved to the topic's dead-letter topic. |
@@ -388,13 +388,13 @@ What a consumer decided about a delivery.
 ## Typedefs
 
 | Typedef | Definition | Description |
-| ------- | ---------- | ----------- |
+| --- | --- | --- |
 | `TomBusHandler<T>` | `FutureOr<void> Function(TomBusDelivery<T> delivery)` | Handles the deliveries of a subscription. |
 
 ## Global Functions and Constants
 
 | Name | Signature | Description |
-| ---- | --------- | ----------- |
+| --- | --- | --- |
 | `tomDeadLetterTopic` | `String tomDeadLetterTopic(String topic)` | The topic a message of `topic` is dead-lettered to: `<topic>.dlq`. |
 | `tomDispatch` | `Future<(TomBusOutcome, String?)> tomDispatch<T>(TomBusMessage message, {required int attempt, required String group, required TomBusCodec<T> codec, required TomBusHandler<T> handler})` | Decodes `message` with `codec`, runs `handler` on it inside `TomBusTrace.delivering` as delivery `attempt` to `group`, and answers how the delivery ended, with the reason a rejection gave. A payload `codec` cannot decode answers `(deadLettered, 'undecodable')` without calling `handler`; a handler that throws without settling is logged and answers `(requeued, '<error>')`; one that returns without settling answers `(acknowledged, null)`. In `dispatch.dart`. |
 | `tomDeadLetter` | `TomBusMessage tomDeadLetter(TomBusMessage message, {required String group, required String reason, required int attempts})` | The dead letter of `message`: the same message on `tomDeadLetterTopic(message.topic)`, with `TomBusHeaders.deadLetterTopic`, `deadLetterGroup`, `deadLetterReason` and `deadLetterAttempts` added to its headers. In `dispatch.dart`. |

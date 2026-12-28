@@ -486,6 +486,7 @@ Checks an EC2 instance identity document's RSA-2048 PKCS#7 signature
 | `issuersOf(tenant)` | static: both issuer versions of a tenant. |
 | `resourceParts(resourceId)` | static: `subscription`, `resourceGroup`, `resourceName`. |
 | `entraKeySet` | static. |
+| `check` | The `TomIdentityTokenCheck`. |
 
 ### TomKubernetesTokenVerifier
 
@@ -494,6 +495,7 @@ Checks an EC2 instance identity document's RSA-2048 PKCS#7 signature
 | `TomKubernetesTokenVerifier({issuer, audiences, namespaces, serviceAccounts, requirePod, keys, httpClient, skew, clock})` | By the cluster's issuer; its discovered key set by default. |
 | `TomKubernetesTokenVerifier.tokenReview({apiServer, bearer, audiences, namespaces, serviceAccounts, requirePod, reviewValidity, httpClient, clock})` | By the TokenReview API. |
 | `userPrefix` | static: `system:serviceaccount:`. |
+| `check` | The `TomIdentityTokenCheck` of an issuer verifier; `null` for a TokenReview one. |
 
 ### TomJsonWebKey
 
@@ -520,6 +522,7 @@ Checks an EC2 instance identity document's RSA-2048 PKCS#7 signature
 | `TomIdentityTokenCheck({platform, keys, issuers, audiences, skew, maxLifetime, clock})` | Skew sixty seconds. |
 | `verify(token)` | The verified claims. |
 | `checkClaims(claims)` | The issuer, audience and time checks. |
+| `now()` | The time the check reads (its clock). |
 | `expiryOf(claims)` | static. |
 | `algorithms` | static: `RS256`, `ES256`. |
 

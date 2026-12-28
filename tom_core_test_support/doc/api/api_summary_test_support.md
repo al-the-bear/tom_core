@@ -14,6 +14,7 @@ For how a suite uses them, see [test_support.md](../test_support.md).
   - [TomRecordingHttpClient](#tomrecordinghttpclient)
   - [TomRecordingHttpClientFactory](#tomrecordinghttpclientfactory)
   - [TomTestTotp](#tomtesttotp)
+  - [TomTestKeys](#tomtestkeys)
 - [Global Functions and Constants](#global-functions-and-constants)
 - [Re-exported doubles](#re-exported-doubles)
 
@@ -21,7 +22,7 @@ For how a suite uses them, see [test_support.md](../test_support.md).
 
 Sources: `lib/src/test_clock.dart`, `lib/src/test_database.dart`,
 `lib/src/recording_http_client.dart`, `lib/src/test_totp.dart`,
-`lib/src/doubles.dart`.
+`lib/src/test_keys.dart`, `lib/src/doubles.dart`.
 
 ## Class Hierarchy
 
@@ -34,6 +35,7 @@ TomHttpClientAbstractFactory    (tom_core_kernel)
     └── TomRecordingHttpClientFactory (implements)
 TomTestDatabase                 (standalone)
 TomTestTotp                     (standalone)
+TomTestKeys                     (abstract final, static members only)
 ```
 
 ## Classes
@@ -56,13 +58,13 @@ TomTestClock([DateTime? at, bool frozen = true])
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `time` | `DateTime` | *(getter / setter)* The time the clock answers; setting it sets the clock there, frozen — forward only, or after `reset`. |
 
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `call` | `DateTime call()` | The time the clock answers: the clock as a `DateTime Function()`. |
 | `install` | `TomTestClock install()` | Makes the clock `TomClock.current` for the rest of the test (or group) and puts the system clock back when it ends; returns the clock. |
 
@@ -93,7 +95,7 @@ TomTestDatabase({
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `datasourceName` | `String` | The data source name `register` registers. |
 | `envPrefix` | `String` | The prefix of the environment variables the coordinates are read from. |
 | `defaultHost` | `String` | What an unset `<prefix>_HOST` falls back to. |
@@ -116,7 +118,7 @@ TomTestDatabase({
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `isReachable` | `Future<bool> isReachable()` | Whether anything listens at `host`:`port` (a two-second TCP probe); always `true` on SQLite. |
 | `skipReason` | `Future<String?> skipReason()` | `null` when a server answers; otherwise which server was looked for and how to start one. |
 | `twoPhaseSkipReason` | `Future<String?> twoPhaseSkipReason()` | Why two-phase suites cannot run (PostgreSQL without prepared transactions, SQLite), or `null`. |
@@ -131,7 +133,7 @@ TomTestDatabase({
 #### Static Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `execute` | `static Future<void> execute(TomDataSource datasource, String sql)` | Runs canonical DDL as the statements the database runs to the same effect. |
 
 ### TomRecordingHttpClient
@@ -149,7 +151,7 @@ TomRecordingHttpClient(Future<StreamedResponse> Function(BaseRequest request) ha
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `handler` | `Future<StreamedResponse> Function(BaseRequest)` | Answers a request. |
 | `lastRequest` | `BaseRequest?` | The last request sent, `null` before the first. |
 | `requests` | `List<BaseRequest>` | Every request, in order. |
@@ -158,7 +160,7 @@ TomRecordingHttpClient(Future<StreamedResponse> Function(BaseRequest request) ha
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `send` | `Future<StreamedResponse> send(BaseRequest request)` | *(override)* Records the request and answers it from `handler`. |
 
 ### TomRecordingHttpClientFactory
@@ -176,13 +178,13 @@ TomRecordingHttpClientFactory(TomRecordingHttpClient client)
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `client` | `TomRecordingHttpClient` | The client every `getClient` answers. |
 
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `getClient` | `TomRecordingHttpClient getClient()` | *(override)* The client. |
 
 ### TomTestTotp
@@ -192,19 +194,21 @@ Second-factor codes for a secret at the framework clock's time.
 #### Constructors
 
 ```dart
-const TomTestTotp(String secret, {int digits = 6, Duration period = const Duration(seconds: 30)})
+const TomTestTotp(String secret, {int digits = TomTotp.defaultDigits, Duration period = TomTotp.defaultPeriod})
 ```
+
+*(the kernel's `TomTotp` defaults: 6 digits, a 30-second step)*
 
 #### Static Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `fixtureSecret` | `String` | `JBSWY3DPEHPK3PXP`, a fixed base32 secret for fixtures. |
 
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `secret` | `String` | The shared secret, base32. |
 | `digits` | `int` | The number of digits of a code. |
 | `period` | `Duration` | The time step. |
@@ -212,14 +216,40 @@ const TomTestTotp(String secret, {int digits = 6, Duration period = const Durati
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `code` | `String code({int steps = 0})` | The code for the clock's step, moved by `steps`. |
 | `codeAt` | `String codeAt(DateTime at)` | The code for the step `at` falls in. |
+
+### TomTestKeys
+
+The keys of the test process: an RSA pair (2048 bits) and an HMAC secret,
+generated on first use and kept for the rest of the process, so tokens a suite
+mints in one test verify in the next. A test that needs fixed keys uses these,
+not tom_crypto's development keys (`TomDevelopmentKeys`), which belong to the
+user's machine and are refused outside development.
+
+#### Static Properties
+
+| Property | Type | Description |
+| --- | --- | --- |
+| `rsaPrivateKey` | `RSAPrivateKey` | The RSA private key of the test process. |
+| `rsaPublicKey` | `RSAPublicKey` | The public key of `rsaPrivateKey`. |
+| `rsaPrivateKeyPem` | `String` | *(getter)* `rsaPrivateKey` as PEM (PKCS #1, `RSA PRIVATE KEY`), which OpenSSL and BoringSSL read. |
+| `rsaPublicKeyPem` | `String` | *(getter)* `rsaPublicKey` as PEM (PKCS #1, `RSA PUBLIC KEY`). |
+| `hmacSecret` | `String` | An HMAC secret of the test process: 32 random bytes, hex. |
+| `hmacKey` | `SecretKey` | *(getter)* `hmacSecret` as a signing key. |
+| `configuration` | `TomJwtConfiguration` | *(getter)* A configuration of these keys (HS256): not a development configuration, so it signs, encrypts and decrypts in every runtime. |
+
+#### Static Methods
+
+| Method | Signature | Description |
+| --- | --- | --- |
+| `useTemporaryDevelopmentKeys` | `static void useTemporaryDevelopmentKeys()` | Points tom_crypto's development keys at a temporary folder for the tests of the calling file (or group), so a test that reaches a development fallback never writes into the user's `~/.tom/dev_keys`. Call it at the top of `main` or of a group. |
 
 ## Global Functions and Constants
 
 | Name | Signature | Description |
-| ---- | --------- | ----------- |
+| --- | --- | --- |
 | `tomJsonResponse` | `StreamedResponse tomJsonResponse(BaseRequest request, String body, {int statusCode = 200})` | A response to `request` carrying `body` (UTF-8). |
 
 ## Re-exported doubles
