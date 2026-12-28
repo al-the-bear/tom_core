@@ -12,8 +12,9 @@
 // those signatures import the kernel barrel unfiltered — the omission could
 // only ever be seen from outside.
 //
-// `tool/check_kernel_bridge.py` covers the other direction: it fails when a
-// kernel type reaches a public signature without reaching the bridge.
+// The `tom-core.kernel-bridge` rule of `buildkit :check` covers the other
+// direction: it reports a kernel type that reaches a public signature without
+// reaching the bridge.
 
 import 'dart:typed_data';
 

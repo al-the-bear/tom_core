@@ -104,7 +104,8 @@ narrative, not by creation date.
 
 Every step is checked. The table's `<!-- index: ... -->` marker makes
 `buildkit :check` (rule `docs.index`) fail when the table lacks a figure or lists
-one that is not there. `tom_ai/core/tool/check_suite_figures.py` fails when a
-figure is embedded nowhere, an embed names a missing file, a row disagrees with
-who embeds what, an embed site lacks its comment or its disclosure, alt text is a
-label rather than a sentence, or an SVG lacks its `viewBox` or opening comment.
+one that is not there; rule `links.dead` fails when an embed names a missing
+file; and rule `tom-core.suite-figures` fails when a figure is embedded nowhere,
+a row disagrees with who embeds what, an embed site lacks its comment or its
+disclosure, alt text is a label rather than a sentence, or an SVG lacks its
+`viewBox` or opening comment.

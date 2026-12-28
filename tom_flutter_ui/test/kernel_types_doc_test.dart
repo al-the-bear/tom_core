@@ -8,8 +8,8 @@
 // as complete.
 //
 // This is the third guard on the bridge, and the only one that reads prose.
-// `tool/check_kernel_bridge.py` checks that every kernel type in a public
-// signature is on the list; `test/kernel_types_test.dart` checks that every
+// The `tom-core.kernel-bridge` rule of `buildkit :check` checks that every
+// kernel type in a public signature is on the list; `test/kernel_types_test.dart` checks that every
 // name on the list resolves through the barrel; this file checks that the list
 // and its documentation say the same thing.
 

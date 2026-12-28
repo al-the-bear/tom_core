@@ -104,7 +104,7 @@ A `show` list can fail in two directions, and each has its own guard.
 
 | Direction | Guard | What it catches |
 | --- | --- | --- |
-| A kernel type reaches a public signature without reaching the bridge | [`tool/check_kernel_bridge.py`](../../tool/check_kernel_bridge.py) | Exactly the `TomScope` gap. It collects the kernel's public top-level type names, scans every declaration position under `lib/` (brace depth ≤ 1, so a method body never counts), and exits 1 naming each type and its sites. |
+| A kernel type reaches a public signature without reaching the bridge | The `tom-core.kernel-bridge` rule of `buildkit :check`, declared in the agent container's `buildkit_master.yaml` | Exactly the `TomScope` gap. It collects the kernel's public top-level type names, scans every declaration position under `lib/` (brace depth ≤ 1, so a method body never counts), and reports each type and its sites. |
 | A bridged name does not actually resolve through the barrel | [`test/kernel_types_test.dart`](../test/kernel_types_test.dart) | A consumer's-eye view: the file imports **only** the package barrel and Flutter, never `package:tom_core_kernel/...` and never a `lib/src/` path, and uses each bridged type. A name missing from the list is unnameable there and the file stops compiling. |
 
 Neither guard could live inside `lib/`. The ~85 files declaring those

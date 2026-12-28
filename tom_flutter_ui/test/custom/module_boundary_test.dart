@@ -6,9 +6,9 @@
 /// round: `tom_empty_state.dart` named `TomListForm` as its consumer for the
 /// empty-list case, which was never true and could not have been —
 /// `TomListForm` is a Flutter-free model with no `build` method at all. The
-/// wording is paraphrased rather than quoted on purpose: `check_consumer_claims
-/// .py` reads the original phrasing as a live claim wherever it appears, and
-/// it is right to, since a checker that could tell a quotation from an
+/// wording is paraphrased rather than quoted on purpose: the
+/// `tom-core.consumer-claims` rule reads the original phrasing as a live claim
+/// wherever it appears, and it is right to, since a checker that could tell a quotation from an
 /// assertion could be defeated by quoting.
 ///
 /// The question that outlived the false claim is whether the integration

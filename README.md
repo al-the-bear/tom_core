@@ -344,6 +344,17 @@ the run covers the whole workspace.
 | `pubspec.boilerplate` | No pubspec carries a `flutter create` / `dart create` placeholder description or its tutorial commentary |
 | `links` | Every relative Markdown link opens something, no link starts with `/`, no package document links into `_agent_guidelines/`, every anchor exists |
 | `tom-core.tooling-table` | The table below names every `tool/*.py` and every row a script on disk, and every gate has a block of prose that runs it |
+| `tom-core.overview-inventory` | The quest overview's Package Inventory table and per-package Structure lines match the packages' files, counted by the rules stated beside the table |
+| `tom-core.consumer-claims` | A dartdoc "used by" claim names a consumer whose code uses something the claiming library declares, and no consumer that no longer exists |
+| `tom-core.shared-chrome` | A file copied between packages names its siblings in its header comment, and every copy names exactly the others |
+| `tom-core.module-readme-shape` | Every `lib/src/**/readme.md` carries the four structural elements they all share |
+| `tom-core.sample-account-rosters` | Every marked enumeration of the advanced sample's demo accounts lists the seed it describes, and "seeded live accounts" names only the `auth_db` rows |
+| `tom-core.field-grade-matrix` | Every documented copy of the advanced field-grade matrix — tables and prose remainders — agrees with the map in code |
+| `tom-core.resource-key-namespace` | No file writes a resource key with the field-grade scope glued to the front of the type |
+| `tom-core.flutter-platform-step` | Every runnable Flutter sample's README names the platform step its first `flutter run` needs, and its `.gitignore` lists what that step writes |
+| `tom-core.suite-figures` | The sample suite's figures, their embed sites and the "Embedded by" links of the `assets/README.md` inventory agree with one another and with the figure convention |
+| `tom-core.barrel-exports` | Every Dart file beside a barrel is reached by a barrel of its package or declared by a `not-exported` marker; here and in `tom_ai/core_extension` |
+| `tom-core.kernel-bridge` | Every kernel type in a public signature of `tom_flutter_ui` or `tom_flutter_ui_forms` is on the kernel bridge's `show` list |
 
 The suites run none of these: a package's own test run says nothing about its
 formatting or its prose. Run `buildkit :check` before calling a change finished.
@@ -371,22 +382,11 @@ analyzer's exit code, and the analyzed paths for Dart files at all.
 | [`tool/gate_report.py`](tool/gate_report.py) | The contract a gate implements: prints the machine-readable fault total and derives the exit status from it |
 | [`tool/dart_sdk.py`](tool/dart_sdk.py) | Finds the `dart` the gates need when the shell's PATH has none — PATH, the SDKs' own environment variables, `flutter` on PATH, then conventional install locations — so the gate runner can put it on every gate's PATH |
 | [`tool/gate_scope.py`](tool/gate_scope.py) | The two trees the gates read — this repository and `tom_core_extensions` (`tom_ai/core_extension`) — and the path functions every gate walks them with; a path is reported relative to the root that holds it |
-| [`tool/check_overview_inventory.py`](tool/check_overview_inventory.py) | Recomputes the quest overview's Package Inventory table and per-package Structure lines from git-tracked files, by the counting rules stated beside the table |
 | [`tool/check_doc_inventories.py`](tool/check_doc_inventories.py) | Audits the file inventories in the completion documents against the tree |
 | [`tool/check_baseline_claims.py`](tool/check_baseline_claims.py) | Fails a completion document's `What changed` claim about what a `Tom*` symbol did at the baseline when the baseline had no such symbol |
-| [`tool/check_consumer_claims.py`](tool/check_consumer_claims.py) | Finds dartdoc that names a consumer which does not consume |
-| [`tool/check_shared_chrome.py`](tool/check_shared_chrome.py) | Finds files copied between packages that do not name their siblings, or whose pointers disagree |
-| [`tool/check_module_readme_shape.py`](tool/check_module_readme_shape.py) | Holds every `lib/src/**/readme.md` to the four structural elements they all share |
 | [`tool/check_open_ends.py`](tool/check_open_ends.py) | Finds completion documents with no `### What is still open` section, or an empty one |
 | [`tool/check_open_ends_ledger.py`](tool/check_open_ends_ledger.py) | Holds each open-ends section to the quest todos still open on its unit |
 | [`tool/check_open_lists.py`](tool/check_open_lists.py) | Holds every item of an open-ends section to the todo it names: an open item to an unfinished one, a closed item to a finished one |
-| [`tool/check_sample_account_rosters.py`](tool/check_sample_account_rosters.py) | Holds every marked enumeration of the advanced sample's demo accounts to the seed it describes, and reserves "seeded live accounts" for the `auth_db` rows |
-| [`tool/check_field_grade_matrix.py`](tool/check_field_grade_matrix.py) | Pins every documented copy of the advanced field-grade matrix — tables and prose remainders — to the map in code |
-| [`tool/check_resource_key_namespace.py`](tool/check_resource_key_namespace.py) | Finds resource keys written with the field-grade scope glued to the front of the type |
-| [`tool/check_flutter_platform_step.py`](tool/check_flutter_platform_step.py) | Holds every runnable Flutter sample's README to naming the platform step its first `flutter run` needs |
-| [`tool/check_suite_figures.py`](tool/check_suite_figures.py) | Holds the sample suite's figures, their embed sites and the `assets/README.md` inventory to one another and to the figure convention |
-| [`tool/check_barrel_exports.py`](tool/check_barrel_exports.py) | Finds a Dart file beside a barrel that no barrel reaches and no marker declares |
-| [`tool/check_kernel_bridge.py`](tool/check_kernel_bridge.py) | Audits the kernel bridge registrations against the types the bridge declares |
 | [`tool/check_doc_links.py`](tool/check_doc_links.py) | Finds markdown links that open nothing, references that point at nothing, and links from a package's documentation into `_agent_guidelines/` |
 | [`tool/package_gate.dart`](tool/package_gate.dart) | Runs a `tool/` checker scoped to one package from inside that package's suite, and the Python launcher the suites share |
 
@@ -418,18 +418,19 @@ row exists does not. That is the same line `check_doc_inventories.py` and
 the `docs.test-inventory` rule draw.
 
 ```bash
-python3 tool/check_overview_inventory.py              # exit 1 on a drifted count
-python3 tool/check_overview_inventory.py --self-test  # the parser and the counter
+buildkit :check --scope "$PWD" --rule tom-core.overview-inventory   # the quest overview's package counts
 ```
 
 The quest overview states every package's size twice — the Package Inventory
 table and a Structure line per package — and both are exact facts about the
 tree that nobody recounted: the kernel's test-file count drifted by fifteen.
-This gate recomputes them from `git ls-files` by the rules written beside the
-table (test files are `*_test.dart` anywhere under `test/`, the files the runner
-discovers; source and example counts exclude generated output; doc pages and
-API summaries are counted apart). The test *counts* in parentheses are suite
-results and are not checked.
+The rule recomputes them from each package's files on disk, hidden and build
+folders left out, by the rules written beside the table (test files are
+`*_test.dart` anywhere under `test/`, the files the runner discovers; source and
+example counts exclude generated output; doc pages and API summaries are counted
+apart). The test *counts* in parentheses are suite results and are not checked.
+An overview that is missing, or that parses to fewer than five packages, is
+reported as not measured rather than passed.
 
 ```bash
 buildkit :check --scope "$PWD" --rule docs.toc       # every table of contents
@@ -677,8 +678,7 @@ re-exported by one is a finding. A signature legitimately links wherever the
 code's types come from; a sentence links where its author chose.
 
 ```bash
-python3 tool/check_consumer_claims.py                 # the whole repository
-python3 tool/check_consumer_claims.py tom_flutter_ui  # one subtree
+buildkit :check --scope "$PWD" --rule tom-core.consumer-claims   # every dartdoc "used by" claim
 ```
 
 "Used by `[TomFoo]`" is the most load-bearing sentence an opening paragraph can
@@ -695,9 +695,10 @@ first was being asked.
 A claim counts as backed when the named consumer's own code — its doc comments
 excluded, since a mention in prose is not a use — references anything the
 claiming library declares. A `Tom`-prefixed name declared nowhere in the
-repository is reported separately as deleted, which is why the index is always
-built repo-wide even when one subtree is checked: `[TomForm]` is not missing
-just because `tom_flutter_ui` does not declare it.
+repository is reported separately as gone, which is why the declaration index
+covers the whole repository: `[TomForm]` is not missing just because
+`tom_flutter_ui` does not declare it. A name declared twice, or by the claiming
+file itself, is not judged.
 
 ```bash
 buildkit :check --scope "$PWD" --rule docs.attributions   # every package's prose
@@ -994,8 +995,7 @@ to it: the design documents shipped here belong to a document set that spans
 repositories and cite its other members.
 
 ```bash
-python3 tool/check_shared_chrome.py                  # the whole repository
-python3 tool/check_shared_chrome.py tom_core_samples # one subtree
+buildkit :check --scope "$PWD" --rule tom-core.shared-chrome   # files copied between packages
 ```
 
 Some files exist several times over on purpose. Four showcase samples each carry
@@ -1020,8 +1020,8 @@ basename in different packages whose code is identical once comments and
 whitespace are stripped are copies, and must be declared together. Comments are
 stripped because copies drift in their prose long before they drift in their
 behaviour, and behaviour is what a fix lands in. There is no similarity
-threshold: a threshold drops a pair out of the gate exactly as it starts to
-diverge, which is this gate's own failure mode arriving quietly.
+threshold: a threshold drops a pair out of the rule exactly as it starts to
+diverge, which is the rule's own failure mode arriving quietly.
 *Do the declarations agree?* — settled by the pointers alone. "Shared in shape
 with" is an equivalence relation, so each file's declared siblings must be its
 whole connected component. Checking symmetry alone would pass A↔B and B↔C with A
@@ -1041,7 +1041,7 @@ open. That is the one place a reader is certain to have passed before making the
 edit that needs to reach the siblings, so a pointer further down is reported as
 misplaced rather than accepted. Whether the copies *should* be copies is left
 alone: extracting shared chrome is a decision about what a sample is for, and
-this gate only insists that whatever is duplicated is duplicated in the open.
+the rule only insists that whatever is duplicated is duplicated in the open.
 
 ```bash
 buildkit :check --scope "$PWD" --rule docs.test-inventory   # the demo apps' inventories
@@ -1163,9 +1163,9 @@ This is a check rather than a careful read because the fault was found three
 times by hand, one document at a time, and each fix took two minutes. Three
 identical findings in three consecutive scans is not bad luck — the documents
 were written by one pass, and a pass writes its habits into everything it
-touches. It is invisible to the neighbouring gates by construction:
+touches. It is invisible to the neighbouring checks by construction:
 `check_doc_inventories` audits *measurements*, and a kind is not a measurement;
-the `dartdoc.references` rule and `check_consumer_claims` both ask whether a
+the `dartdoc.references` and `tom-core.consumer-claims` rules both ask whether a
 name resolves, and every symbol in these tables resolves perfectly while the sentence
 about it is still wrong.
 
@@ -1177,8 +1177,7 @@ is skipped rather than reported, since these documents name Flutter and Dart
 core types freely.
 
 ```bash
-python3 tool/check_sample_account_rosters.py              # the report
-python3 tool/check_sample_account_rosters.py --self-test  # check the checker
+buildkit :check --scope "$PWD" --rule tom-core.sample-account-rosters   # the demo account enumerations
 ```
 
 The advanced sample has three account rosters and they are different sets: the
@@ -1198,19 +1197,20 @@ markers that may sit inline around a phrase or around a whole table:
 The roster is read from its seed — every `INSERT INTO auth_users` under the auth
 server's migrations, `InMemoryAppBackend.demoAccounts`, the `user(...)` calls in
 `InMemoryAdminBackend._seed` — and the region from its backticked names, an
-offline id (`u-alice`) read as the account it keys. `MISSING` is a seeded
-account the region does not name; `FOREIGN` an account another roster seeds and
-this one does not. A backticked word in no roster is prose and is ignored, and
-a partial mention ("sign in as `alice`") carries no marker. `SOURCE` holds the
-auth server's `_demoPasswords` to the `auth_db` rows, so no seeded account lacks
-a demo password and no password names an account that is not seeded.
+offline id (`u-alice`) read as the account it keys. `.missing` is a seeded
+account the region does not name; `.foreign` an account another roster seeds
+and this one does not. A backticked word in no roster is prose and is ignored,
+and a partial mention ("sign in as `alice`") carries no marker. `.source` holds
+the auth server's `_demoPasswords` to the `auth_db` rows, so no seeded account
+lacks a demo password and no password names an account that is not seeded.
 
-`VOCAB` encodes one phrase: **"seeded live accounts" names the `auth_db` rows and
-nothing else.** It is reported inside an offline region and on any line beside an
-offline `u-*` id — the reuse that once pointed a reader at a table describing a
-different id space. A roster read as empty from its seed is `UNREAD`, a fault
-rather than a pass, and `--self-test` drops a name from, and plants a foreign
-name and the reserved phrase in, every marked region.
+`.vocab` encodes one phrase: **"seeded live accounts" names the `auth_db` rows
+and nothing else.** It is reported inside an offline region and on any line
+beside an offline `u-*` id — the reuse that once pointed a reader at a table
+describing a different id space. A roster read as empty from its seed, or a
+region naming no known roster, is `.unread`, and a sample with no marked region
+at all is `.no-regions`: a rule that stops finding its markers would otherwise
+report a clean sample.
 
 ```bash
 buildkit :check --scope "$PWD" --rule docs.class-inventory   # every marked region
@@ -1289,8 +1289,7 @@ named family is a phantom rather than a pass, because a region compared against
 an empty family would read as complete.
 
 ```bash
-python3 tool/check_field_grade_matrix.py                  # the whole repository
-python3 tool/check_field_grade_matrix.py tom_core_samples # one subtree
+buildkit :check --scope "$PWD" --rule tom-core.field-grade-matrix   # every documented copy of the matrix
 ```
 
 The advanced sample's per-field grade matrix is its worked example of the
@@ -1324,8 +1323,7 @@ cleanly separates it from `core_client_sample`, whose own three-role matrix
 makes the identical sentence true.
 
 ```bash
-python3 tool/check_resource_key_namespace.py                  # the whole repository
-python3 tool/check_resource_key_namespace.py tom_core_samples # one subtree
+buildkit :check --scope "$PWD" --rule tom-core.resource-key-namespace   # merged resource and field keys
 ```
 
 The advanced sample addresses things in two key spaces that meet at exactly one
@@ -1341,7 +1339,9 @@ prose, and the merged key is invisible even when *executed* — the adapter gate
 any key containing `:`, so it resolves as a resource key, matches no grant, and
 collapses the field to `none`. Closed-safe, so it fails as silence.
 
-The rule keys on the type segment rather than on "a dotted path before a colon",
+No file of the tree may hold the merged form — `*.dart`, `*.md`, `*.svg`,
+`*.yaml` or `*.sql` — not even where it is being explained. The rule keys on
+the type segment rather than on "a dotted path before a colon",
 which would match every source citation in the tree (`tom_form.dart:823`). The
 four type names are read from `resource_keys.dart`, so a fifth resource type is
 covered by construction. Two narrowings separate the fault from a Dart `switch`
@@ -1364,7 +1364,7 @@ over two characters in a comment nobody reads. Well-formedness is decidable, so
 the rule is total for the fault it names.
 
 ```bash
-python3 tool/check_flutter_platform_step.py
+buildkit :check --scope "$PWD" --rule tom-core.flutter-platform-step   # the platform step of every runnable Flutter sample
 ```
 
 Holds every runnable Flutter sample to the step its first run needs. None of
@@ -1378,11 +1378,13 @@ part of it: without it the command also writes a counter-app
 package's own suite stops compiling.
 
 A package is in scope when its pubspec depends on Flutter, it has a
-`lib/main.dart`, its README says `flutter run`, and git tracks nothing under its
-platform folders. That last condition leaves out the two harnesses, which commit
-theirs. Three faults: `STEP` (the README never names the step, or names it
-without `--empty`), `ORDER` (a fenced `flutter run` comes before the step, so a
-reader going top to bottom meets the failing command first), and `IGNORE` (the
+`lib/main.dart`, its README says `flutter run`, and it commits no platform
+folder. That last condition leaves out the two harnesses, which commit theirs;
+it is read from the tree, so a package counts as committing its platform folders
+when one of them holds a file and its `.gitignore` ignores none of the six.
+Three findings: `.step` (the README never names the step, or names it without
+`--empty`), `.order` (a fenced `flutter run` comes before the step, so a reader
+going top to bottom meets the failing command first), and `.ignore` (the
 package's `.gitignore` misses one of the six platform folders or `.metadata`,
 which the step writes).
 
@@ -1408,8 +1410,7 @@ in `tom_flutter_ui_forms` first, so its package config names where
 `material_ui` and `cupertino_ui` are.
 
 ```bash
-python3 tool/check_barrel_exports.py                 # the whole repository
-python3 tool/check_barrel_exports.py tom_flutter_ui  # one package
+buildkit :check --scope "$PWD" --rule tom-core.barrel-exports   # every barrel, here and in tom_ai/core_extension
 ```
 
 Holds every barrel to the directory it claims to inventory.
@@ -1420,7 +1421,7 @@ importing the barrel. `check_doc_inventories.py` caught that one only by
 accident: its `barrel — N exports` label happened to say 4 while the barrel said
 3, so the number was right about what the barrel was *for*. Had the label
 agreed, the type would still have been unreachable. That gate compares a claim
-against the code; this one compares the code against itself.
+against the code; this rule compares the code against itself.
 
 A barrel is a file that declares nothing of its own and carries at least one
 unconditional `export`. Both halves matter: the first separates a barrel from a
@@ -1446,19 +1447,35 @@ move and are visible to whoever is editing the exports:
 ```
 
 The reason is required, and the marker is held to being real: one naming a file
-that is not there, or one the barrels reach after all, is a fault. Generated
-output (`*.reflection.dart`, `*.versioner.dart`, `*.g.dart`, `*.freezed.dart`)
-is skipped by shape instead, since a marker about a file the next build rewrites
-gives a reader nothing to weigh. Four markers exist today and the gate is at
-zero.
+that is not there, or one the barrels reach after all, is a finding. Generated
+output (`*.reflection.dart`, `*.reflection_segment.dart`, `*.versioner.dart`,
+`*.g.dart`, `*.freezed.dart`) is skipped by shape instead, since a marker about
+a file the next build rewrites gives a reader nothing to weigh. A forwarding
+library — one export of another package's `src/` file and nothing else — is no
+barrel.
 
 ```bash
-python3 tool/check_kernel_bridge.py    # the whole repository
+buildkit :check --scope "$PWD" --rule tom-core.kernel-bridge   # kernel types in the UI packages' public signatures
 ```
 
-Audits the kernel bridge: every type the bridge registers should appear in a
-declaration position, and the companions that legitimately do not are named
-explicitly rather than passed silently.
+`tom_flutter_ui` and `tom_flutter_ui_forms` do not re-export the kernel
+wholesale — they and the kernel both declare a `TomEnvironment` and a
+`TomPlatform`, so a blanket re-export would reach consumers as an
+`ambiguous_import`. They reach consumers through one bridge, the `show` list of
+`tom_flutter_ui_forms/lib/src/kernel_types.dart`, and a kernel type that appears
+in a public signature without appearing there is invisible from inside the
+package: the files declaring those signatures import the kernel barrel
+unfiltered, so they compile either way, and only a consumer sees the gap.
+`TomScope`, the type of the `scope:` parameter on every Tom widget, sat outside
+the bridge unnoticed.
+
+So every public type of `tom_core_kernel_base`, `tom_core_kernel`, `tom_basics`
+and `tom_crypto` (less the names the two UI packages declare themselves) that
+appears in a public declaration position of either package — a supertype clause
+or bound, or the type of a public field, parameter or return value, at top level
+or in a class body — must be on the list. The other direction, a bridged name
+that does not resolve through the barrel, is
+`tom_flutter_ui/test/kernel_types_test.dart`'s.
 
 ```bash
 buildkit :check --scope "$PWD" --rule pubspec.boilerplate   # generator boilerplate in pubspecs
@@ -1482,14 +1499,14 @@ verbatim text of freshly generated `flutter create` (app and package) and
 never a false positive.
 
 ```bash
-python3 tool/check_module_readme_shape.py                 # every package
-python3 tool/check_module_readme_shape.py tom_core_server # one package
-python3 tool/check_module_readme_shape.py --self-test     # check the checker
+buildkit :check --scope "$PWD" --rule tom-core.module-readme-shape   # every module readme
 ```
 
 Holds every module readme under `lib/src/` to four elements: the attribution
 blockquote, a `## Key types` heading, a `## Quick start`, and the `Part of`
-footer back to the package README. 53 readmes across four packages.
+footer back to the package README. A walk that finds far fewer readmes than
+the repository holds has stopped reading rather than found a smaller
+repository, and says so.
 
 `tom_core_server`'s `scheduling` readme was the longest and most substantive of
 its twenty and carried none of the first three. It was not thin — it was
@@ -1789,8 +1806,9 @@ written as a paragraph rather than an item is invisible to the gate, as it is
 to a reader wanting to check it; the rule is to write it as an item.
 
 ```bash
-python3 tool/check_suite_figures.py             # the report
-python3 tool/check_suite_figures.py --self-test # plant each fault, require detection
+buildkit :check --scope "$PWD" --rule tom-core.suite-figures   # orphans, embed sites, alt text, SVGs, the inventory's links
+buildkit :check --scope "$PWD" --rule docs.index               # the inventory has one row per figure
+buildkit :check --scope "$PWD" --rule links.dead               # an embed names a figure that is there
 ```
 
 Holds `tom_core_samples/assets/architecture/` and every document that embeds
@@ -1800,24 +1818,23 @@ an inventory that misses a figure — and the "adding a figure" checklist in
 `tom_core_samples/assets/README.md` has four manual steps, the last of which,
 registering the figure, is the one that gets skipped.
 
-`ORPHAN`, `DANGLING` and `INVENTORY` are those three. That the inventory has
-one row per figure and none extra is its own
-`<!-- index: files architecture/*.svg as stem -->` marker, judged by
-`buildkit :check` (rule `docs.index`); `INVENTORY` requires each row's
-"Embedded by" links to be exactly the documents that embed the figure. `SITE`, `ALT` and `SVG` hold the convention:
-the `<!-- Figure: … -->` comment above each embed and the
+`tom-core.suite-figures` reports a figure nobody embeds as `.orphan`; an embed
+naming a missing file is the built-in `links.dead`; that the inventory has one
+row per figure and none extra is its own
+`<!-- index: files architecture/*.svg as stem -->` marker, judged by the
+built-in `docs.index`; and `.inventory` requires each row's "Embedded by" links
+to be exactly the documents that embed the figure. `.site`, `.alt` and `.svg`
+hold the convention: the `<!-- Figure: … -->` comment above each embed and the
 `Text / mermaid equivalent` disclosure below it, alt text that is a sentence
 rather than a label, and a `viewBox` and opening description comment on every
 SVG. Fenced blocks and inline code are skipped, so the README's own recipe is
 not read as an embed. Whether an SVG parses is the `files.svg-wellformed`
 rule's question, and a line number cited inside one is `docs.line-citations`'.
 
-Its first run faulted figure 09 as an orphan. A1's alt text contains
-`projectRoleFieldGrades[role]`, balanced brackets CommonMark allows in link
-text, which the embed pattern had not. The pattern now allows one level of
-nesting — the fault was the checker's, and the self-test runs against the real
-files, so a pattern that stops matching shows up as a failure rather than as a
-cleaner repository.
+Alt text may hold balanced brackets — figure 09's contains
+`projectRoleFieldGrades[role]`, which CommonMark allows in link text — so the
+embed pattern allows one level of nesting; a pattern that missed such an embed
+would report its figure as an orphan.
 
 ## License
 

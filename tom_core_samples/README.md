@@ -200,8 +200,9 @@ No Flutter sample ships platform folders, so each needs one generated before its
 first run. `--empty` keeps `flutter create` from writing a counter-app test the
 package cannot compile, and every sample's `.gitignore` covers what it writes.
 Each sample's README names the platforms it supports — the two that talk to a
-server over `dart:io` cannot target web — and
-`tool/check_flutter_platform_step.py` holds every README to naming the step.
+server over `dart:io` cannot target web — and the
+`tom-core.flutter-platform-step` rule of `buildkit :check` holds every README to
+naming the step.
 
 `core_server_sample` additionally brings up MySQL in Docker (compose file +
 bootstrap) — see its `README.md` for the one-command bring-up.

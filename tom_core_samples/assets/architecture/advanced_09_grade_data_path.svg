@@ -45,7 +45,7 @@
     key, matches no grant, and collapses the field to none. Closed-safe and
     wrong, with nothing said. That is why this figure names both spaces: it is
     the one place the path from a grant row to a rendered field crosses them
-    both. tool/check_resource_key_namespace.py gates the merged form tree-wide.
+    both. The tom-core.resource-key-namespace rule bans the merged form tree-wide.
     The server re-resolves the same grade on WRITE (FieldGradeResolver in
     AppWriteService) and rejects a changed field graded below full — the client
     grade is a UX convenience, the server write-check is the guarantee.

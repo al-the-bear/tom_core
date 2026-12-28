@@ -14,8 +14,8 @@
 ///
 /// 1. **Declaration positions.** A kernel type used in a public `extends`,
 ///    `implements`, `with` or type-parameter bound, or as the type of a public
-///    field, parameter, or return value. `tool/check_kernel_bridge.py` enforces
-///    this one mechanically.
+///    field, parameter, or return value. The `tom-core.kernel-bridge` rule
+///    of `buildkit :check` enforces this one mechanically.
 /// 2. **What makes those types usable.** The concrete class the kernel ships
 ///    for a rule-1 abstract type, and the types a rule-1 type's own public
 ///    members name. `TomScope` is abstract with no public constructor, so
