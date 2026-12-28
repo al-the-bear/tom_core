@@ -355,6 +355,11 @@ the run covers the whole workspace.
 | `tom-core.suite-figures` | The sample suite's figures, their embed sites and the "Embedded by" links of the `assets/README.md` inventory agree with one another and with the figure convention |
 | `tom-core.barrel-exports` | Every Dart file beside a barrel is reached by a barrel of its package or declared by a `not-exported` marker; here and in `tom_ai/core_extension` |
 | `tom-core.kernel-bridge` | Every kernel type in a public signature of `tom_flutter_ui` or `tom_flutter_ui_forms` is on the kernel bridge's `show` list |
+| `tom-core.completion-inventories` | The completion documents' hand-written measurements of tom_core and tom_core_extensions — file lengths, file and type counts, barrel export counts, package censuses, module headers, index entries, section tallies, demo-screen counts — match the trees, and no sentence carries a figure no audit reads |
+| `tom-core.baseline-claims` | A past-tense claim about a `Tom*` symbol in a completion `*_changes.md` document's `What changed` part names a symbol the baseline commit `3bdb9f0` had |
+| `tom-core.open-ends` | Every completion module document has a non-empty `### What is still open` section; the documents not yet assessed are excepted, each naming the todo that assesses them |
+| `tom-core.open-ends-ledger` | A completion document's open-ends section names every unfinished quest todo on its unit and no todo stem the quest does not hold |
+| `tom-core.open-lists` | Every item of an open-ends section names a todo whose state fits it: an open item an unfinished todo, a `**Closed**` item a finished one |
 
 The suites run none of these: a package's own test run says nothing about its
 formatting or its prose. Run `buildkit :check` before calling a change finished.
@@ -382,11 +387,6 @@ analyzer's exit code, and the analyzed paths for Dart files at all.
 | [`tool/gate_report.py`](tool/gate_report.py) | The contract a gate implements: prints the machine-readable fault total and derives the exit status from it |
 | [`tool/dart_sdk.py`](tool/dart_sdk.py) | Finds the `dart` the gates need when the shell's PATH has none — PATH, the SDKs' own environment variables, `flutter` on PATH, then conventional install locations — so the gate runner can put it on every gate's PATH |
 | [`tool/gate_scope.py`](tool/gate_scope.py) | The two trees the gates read — this repository and `tom_core_extensions` (`tom_ai/core_extension`) — and the path functions every gate walks them with; a path is reported relative to the root that holds it |
-| [`tool/check_doc_inventories.py`](tool/check_doc_inventories.py) | Audits the file inventories in the completion documents against the tree |
-| [`tool/check_baseline_claims.py`](tool/check_baseline_claims.py) | Fails a completion document's `What changed` claim about what a `Tom*` symbol did at the baseline when the baseline had no such symbol |
-| [`tool/check_open_ends.py`](tool/check_open_ends.py) | Finds completion documents with no `### What is still open` section, or an empty one |
-| [`tool/check_open_ends_ledger.py`](tool/check_open_ends_ledger.py) | Holds each open-ends section to the quest todos still open on its unit |
-| [`tool/check_open_lists.py`](tool/check_open_lists.py) | Holds every item of an open-ends section to the todo it names: an open item to an unfinished one, a closed item to a finished one |
 | [`tool/check_doc_links.py`](tool/check_doc_links.py) | Finds markdown links that open nothing, references that point at nothing, and links from a package's documentation into `_agent_guidelines/` |
 | [`tool/package_gate.dart`](tool/package_gate.dart) | Runs a `tool/` checker scoped to one package from inside that package's suite, and the Python launcher the suites share |
 
@@ -414,8 +414,8 @@ block. `gate_report.py`, `gate_scope.py` and `dart_sdk.py`
 legitimately have no block — they are helpers a gate or the runner imports rather than gates to run,
 and their rows say so. Accuracy is not
 checked, only presence: whether a summary is *true* needs judgement, whether a
-row exists does not. That is the same line `check_doc_inventories.py` and
-the `docs.test-inventory` rule draw.
+row exists does not. That is the same line `tom-core.completion-inventories`
+and the `docs.test-inventory` rule draw.
 
 ```bash
 buildkit :check --scope "$PWD" --rule tom-core.overview-inventory   # the quest overview's package counts
@@ -471,30 +471,27 @@ list being touched, so the check is worth running after editing any document
 that has one.
 
 ```bash
-python3 tool/check_baseline_claims.py               # every *_changes.md
-python3 tool/check_baseline_claims.py --self-test   # check the checker
+buildkit :check --scope "$PWD" --rule tom-core.baseline-claims   # every *_changes.md
 ```
 
-Every other gate checks a document against the code as it *is*. Part 3 of a
+Every other rule checks a document against the code as it *is*. Part 3 of a
 completion `*_changes.md` describes the baseline, commit `3bdb9f0`, and the
 contract forbids comparing against anything else — so a claim there is about a
-tree no other gate reads. One shape of it is decidable: a sentence whose subject
+tree no other rule reads. One shape of it is decidable: a sentence whose subject
 is a backticked `Tom*` symbol and whose verb is past tense (`` `TomFoo` returned
 a growable list ``) asserts the symbol was there to do it. If the baseline has no
 such symbol, the sentence describes an intermediate state of the code, which is
-the defect. The baseline's identifiers come from one `git grep` against the
-commit, well under a second, so nothing is cached.
+the defect. The baseline never changes, so its `Tom*` identifiers are a constant
+of the rule script rather than something read from git on every run.
 
 Four look-alikes are excluded by rule: the symbol as the object of what precedes
 it (``looking for `TomFoo` opened``), a passive participle (``a `TomFoo` shared
 by``), a negation (``` `TomFoo` did not exist ```, which is exactly how a missing
 symbol should be described) and a bare pro-verb (``not that the `TomFoo` did;``).
-`--self-test` holds each of them and the claims they must not hide. The first run
-found eight claims, all real; they were restated against the baseline.
 
 ```bash
-python3 tool/check_doc_inventories.py         # every completion document
-python3 tool/check_doc_inventories.py --fix   # re-measure and write back
+buildkit :check --scope "$PWD" --rule tom-core.completion-inventories   # every completion document
+buildkit :dcli tool/checks/completion_inventories.dart   # repair the repairable figures
 ```
 
 The completion documents in the `_ai` layer open by naming a module's directory
@@ -503,9 +500,9 @@ measurements taken by hand, so every commit to a module can falsify them, and
 nothing about editing a module brings its completion document into view. The
 check re-measures: it reports line counts that have moved, tabulated files that
 no longer exist, files on disk the table omits, and opening claims that
-disagree with the directory. `--fix` writes the measurements back; the two
-faults it leaves alone are adding and retiring rows, because each needs a
-sentence saying what the file carries.
+disagree with the directory. Run as a script, the same file writes the
+measurements back; the faults it leaves alone, adding and retiring rows among
+them, need a hand, because each needs a sentence saying what the file carries.
 
 A length or a file count is stated where the check reads it — the opening
 census, an inventory row, a layout line — and nowhere else. A figure copied into
@@ -536,7 +533,7 @@ section that the pubspec does not declare is not a fault, because these sections
 earn much of their value from naming what is *absent* — no Flutter, no
 `tom_core_server`, `tom_reflection` arriving transitively through the kernel.
 A document is audited when its opening inventory resolves to a directory with a
-`pubspec.yaml`, the same rule `check_doc_inventories.py` uses, so module
+`pubspec.yaml`, the same rule `tom-core.completion-inventories` uses, so module
 documents are skipped rather than faulted.
 
 ```bash
@@ -1164,7 +1161,7 @@ times by hand, one document at a time, and each fix took two minutes. Three
 identical findings in three consecutive scans is not bad luck — the documents
 were written by one pass, and a pass writes its habits into everything it
 touches. It is invisible to the neighbouring checks by construction:
-`check_doc_inventories` audits *measurements*, and a kind is not a measurement;
+`tom-core.completion-inventories` audits *measurements*, and a kind is not a measurement;
 the `dartdoc.references` and `tom-core.consumer-claims` rules both ask whether a
 name resolves, and every symbol in these tables resolves perfectly while the sentence
 about it is still wrong.
@@ -1417,11 +1414,11 @@ Holds every barrel to the directory it claims to inventory.
 `advanced_app_client/lib/app/app.dart` declared three exports beside four
 exportable files, and the missing one was a real public type — imported by a
 screen, documented in its own section, and unreachable by name to anyone
-importing the barrel. `check_doc_inventories.py` caught that one only by
-accident: its `barrel — N exports` label happened to say 4 while the barrel said
-3, so the number was right about what the barrel was *for*. Had the label
-agreed, the type would still have been unreachable. That gate compares a claim
-against the code; this rule compares the code against itself.
+importing the barrel. `tom-core.completion-inventories` catches such a case only
+by accident: when the `barrel — N exports` label says 4 while the barrel says 3,
+the number is right about what the barrel was *for*. Had the label agreed, the
+type would still have been unreachable. That rule compares a claim against the
+code; this rule compares the code against itself.
 
 A barrel is a file that declares nothing of its own and carries at least one
 unconditional `export`. Both halves matter: the first separates a barrel from a
@@ -1722,8 +1719,7 @@ targets — and a cross-document `#fragment` is accepted here and validated by
 nothing, which is a worse answer than a plain code span.
 
 ```bash
-python3 tool/check_open_ends.py          # the report
-python3 tool/check_open_ends.py --quiet  # findings only
+buildkit :check --scope "$PWD" --rule tom-core.open-ends   # every completion module document
 ```
 
 Finds completion documents that never say what is still open.
@@ -1733,26 +1729,26 @@ either way: present means the unit was assessed and this is the result, absent
 means it was *not* assessed — which is not the same as nothing being open, and
 is the reading a later scan has to assume.
 
-Two faults, and the second is the cheap evasion. `MISSING` is no heading at
-all. `EMPTY` is a heading with nothing under it — a legitimate claim
+Two findings, and the second is the cheap evasion. `missing` is no heading at
+all. `empty` is a heading with nothing under it — a legitimate claim
 ("assessed, nothing open") that the contract asks be written as one, with the
 date, because a bare heading and a forgotten heading look identical.
 
-This is the one gate in the suite whose count is *expected* to fall rather than
-sit at zero, and it is held rather than driven there in a sweep: writing every
-missing section in one pass would produce the artifact the requirement exists to
-prevent — a section per document asserting an assessment nobody performed. The
-section is written when the unit is assessed, so each completed assessment
-lowers the number by one and the ratchet then requires the drop be recorded.
+The documents whose unit has not been assessed yet are excepted in
+`buildkit_master.yaml`, each naming the todo
+`tom_core/openends1_alñv-assess-thirty-completion-units`, rather than given a
+section in a sweep: writing every missing section in one pass would produce the
+artifact the requirement exists to prevent — a section per document asserting an
+assessment nobody performed. The section is written when the unit is assessed,
+and its exception goes with it.
 
 ```bash
-python3 tool/check_open_ends_ledger.py             # the report
-python3 tool/check_open_ends_ledger.py --self-test # plant each fault, require detection
+buildkit :check --scope "$PWD" --rule tom-core.open-ends-ledger   # every open-ends section against the quest's todos
 ```
 
 Holds each `### What is still open` section to the quest todos still open on
-its unit. The gate above asks whether the section is *there*; this one asks
-whether it is still *true*.
+its unit. `tom-core.open-ends` asks whether the section is *there*; this rule
+asks whether it is still *true*.
 
 A section is written once, when the unit is assessed. Every todo filed against
 that unit afterwards is a fact about it the section does not know, and nothing
@@ -1765,24 +1761,23 @@ The join is an equality, not a heuristic. A completion document is named
 `<project>_<module>_{new,changes}.md` and a todo carries its projects in
 `scope.projects` and `scope.module`, so nothing here reads prose to decide what a
 document is about.
-`UNNAMED` is a todo open on the unit that the section never names; `PHANTOM` is
-an id the section names that the corpus does not contain.
+`unnamed` is a todo open on the unit that the section never names; `phantom` is
+a todo stem the section names that the quest does not hold.
 
 A todo whose `scope.files` names the completion document is out of scope for
 it — a todo asking for the section to be written would otherwise report itself
 as an open end forever. That is a rule about what the todo is *about* rather
 than an exemption list, so the next one needs no edit here.
 
-What an item says about the todos it names is the next gate's question, not
-this one's.
+What an item says about the todos it names is `tom-core.open-lists`' question,
+not this rule's.
 
 ```bash
-python3 tool/check_open_lists.py             # the report
-python3 tool/check_open_lists.py --self-test # plant each fault, require detection
+buildkit :check --scope "$PWD" --rule tom-core.open-lists   # every open-ends item against the todo it names
 ```
 
 Holds every *item* of a `### What is still open` section to the todo it names.
-The ledger above starts from the todos; this starts from the items, and catches
+The ledger rule starts from the todos; this one starts from the items, and catches
 the case the ledger cannot see: an item still listed as open, tracked by a todo
 that finished months ago. The configuration section did exactly that, in a
 document whose own part 1 tabulated the two methods that had closed it.
@@ -1790,20 +1785,19 @@ document whose own part 1 tabulated the two methods that had closed it.
 An item is a list item at the left margin of the section, with its indented
 continuation lines. An item marked `**Closed**` reports something that ended and
 names the todo that closed it; every other item is open and names the todo that
-tracks it. Four faults: `UNTRACKED` is an open item naming no todo the corpus
-contains, `STALE` an open item whose every named todo is finished,
-`CLOSED-UNTRACKED` a closed item naming no todo, and `CLOSED-UNFINISHED` a
+tracks it. Four findings: `untracked` is an open item naming no todo the corpus
+contains, `stale` an open item whose every named todo is finished,
+`closed-untracked` a closed item naming no todo, and `closed-unfinished` a
 closed item naming no *finished* todo. A closed item may also name an
 unfinished one — a finding that moved rather than ended points at where it went,
 which is what `mcp_auth`'s reference-link item does — so long as it names the
 finished todo that closed it here.
 
-The count is expected to fall. Most of it is `UNTRACKED`: open items written as
-prose before the contract required an id, each of which is resolved by
-assessing the item against the code — closing it, or filing the todo that
-tracks it — rather than by attaching whichever id is nearest. An open end
-written as a paragraph rather than an item is invisible to the gate, as it is
-to a reader wanting to check it; the rule is to write it as an item.
+An `untracked` item is resolved by assessing it against the code — closing
+it, or filing the todo that tracks it — rather than by attaching whichever id is
+nearest. An open end written as a paragraph rather than an item is invisible to
+the rule, as it is to a reader wanting to check it; the convention is to write it
+as an item.
 
 ```bash
 buildkit :check --scope "$PWD" --rule tom-core.suite-figures   # orphans, embed sites, alt text, SVGs, the inventory's links

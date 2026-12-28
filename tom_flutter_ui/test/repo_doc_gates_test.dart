@@ -149,21 +149,19 @@ void main() {
   });
 
   // Every test above passes when a checker reports no faults — including a
-  // checker that has quietly stopped reading anything. That is not a
-  // hypothetical: eleven wrong figures once stood across six completion
-  // documents while `check_doc_inventories` held at its baseline both before
-  // and after they were corrected, because it read neither the census
-  // sentences nor the per-file lengths those figures lived in. A gate's
-  // `--self-test` asks the question the baseline cannot: perturb a figure the
-  // gate calls correct, and require it to object.
+  // checker that has quietly stopped reading anything. A gate's `--self-test`
+  // asks the question a baseline cannot: perturb a figure the gate calls
+  // correct, and require it to object. The checks that read the documents'
+  // figures are rules of `buildkit :check` now, whose tests plant such faults;
+  // what is held here is the runner's own verdicts.
   group('the gates still detect what they claim to read', () {
     // check_gates.py runs every gate's --self-test alongside its measuring
     // run and fails the gate when the self-test fails, so a failing self-test
-    // already fails that gate's test above. What is asserted here is the
-    // population: that self-tests exist at all, and that the report names
-    // which gates have none rather than counting them as fine.
+    // already fails that gate's test above. What is asserted here is that
+    // the report names which gates have none rather than counting them as
+    // fine.
     test(
-      'there are self-tests, and every one the runner ran passed',
+      'every self-test the runner ran passed, and each gate has a verdict',
       timeout: slow,
       () {
         final gatesReported = (report['gates'] as List)
@@ -171,15 +169,6 @@ void main() {
         final tested = gatesReported
             .where((g) => g['self_test'] != 'none')
             .toList();
-        expect(
-          tested,
-          isNotEmpty,
-          reason:
-              'no checker in tool/ implements --self-test. Losing the last one '
-              'means nothing distinguishes a gate that passes because the '
-              'documents are right from one that passes because it stopped '
-              'looking.',
-        );
         expect(
           [
             for (final g in tested)
