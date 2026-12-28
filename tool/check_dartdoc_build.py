@@ -63,8 +63,8 @@ minutes; side by side they take about eighty seconds. That is what lets the
 eight `advanced_*` sample packages be gated here rather than by a runner of
 their own, which nobody was obliged to invoke.
 
-**Packages are gated only once they are silent**, the same rule
-`check_doc_dart_blocks.py` states: adding one with a backlog would pin the
+**Packages are gated only once they are silent**, the same rule the
+`docs.dart-blocks` settings follow: adding one with a backlog would pin the
 backlog rather than fix it. Run an ungated package with the argument to survey
 it.
 """

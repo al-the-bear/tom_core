@@ -65,9 +65,8 @@ import gate_scope
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 
-#: Directories the walk does not enter. `ztmp` is the scratch tree
-#: `check_doc_dart_blocks.py` writes; `build` and `.dart_tool` hold copies this
-#: repository does not author.
+#: Directories the walk does not enter. `ztmp` is the workspace's scratch
+#: tree; `build` and `.dart_tool` hold copies this repository does not author.
 SKIPPED = {"ztmp", "build", "coverage", ".dart_tool", ".git"}
 
 #: Packages the walk must reach. Not the scope — the scope is every artifact —

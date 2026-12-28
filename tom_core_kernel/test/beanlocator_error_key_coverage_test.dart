@@ -34,9 +34,8 @@
 /// and appears in the same run as the `throw` that introduced it.
 ///
 /// Whether some test *names* each thrown key is not asked here. That question
-/// spans every package, so it is asked once, by
-/// `tom_ai/core/tool/check_doc_error_keys.py` (its `UNTESTED` fault), run with
-/// every other gate by `tool/check_gates.py`. A second copy of one rule in one
+/// spans every package, so it is asked once, by the `buildkit :check` rule
+/// `docs.error-keys` (its `untested` finding). A second copy of one rule in one
 /// module would be the copy that gets edited and never travels back.
 library;
 

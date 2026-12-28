@@ -331,6 +331,10 @@ the run covers the whole workspace.
 | `docs.kinds` | A `Kind` column beside a declaration column names each declaration's kind as Dart declares it — `abstract interface class`, `final class`, `const String`, `function` — and a first cell names a symbol. Read: each package's `doc/*.md`, the kernel's guides and the completion corpus |
 | `docs.module-dependencies` | A module document's `\| Dependency \| Kind \| Imported by \| For \|` table is the module's imports, both ways: every `dart:` library, package and sibling module, its importing files (`every file`, or `N of M files` above six) and a reason, in order |
 | `docs.dependencies` | A package document of the completion corpus has a Dependencies section naming every entry of its pubspec's `dependencies` and `dev_dependencies` as a code span |
+| `docs.dart-blocks` | Every ` ```dart ` fence of the ten triaged packages' documents (`doc/` without `doc/api/`, the package's `*.md`, the `lib/` readmes) parses in a context a sample occupies and every framework name it uses resolves; a fence marked `complete` analyzes clean, `intended` names something unbuilt, `quote` declares only members its real type has. The packages: the kernel, server, `tom_core_flutter`, `tom_flutter_ui`, `tom_flutter_ui_test`, `tom_core_cloud_credentials`, `tom_core_secrets`, `tom_core_agentic`, `tom_core_openapi`, `tom_core_secrets_providers` |
+| `docs.dart-samples` | A constructor call in a ` ```dart ` fence matches the constructor its package declares — positional or named, the count of an all-required list, a quoted signature's kind, `const`. The completion corpus is read through the kernel's settings, each document against the package its name places it in |
+| `docs.error-keys` | Every error key a package raises is named by one of its tests; the completion documents' Error keys sections and the module guides name every key their module raises and none it does not |
+| `docs.attributions` | Prose that names a source file and then, still about it, names a type names one that file declares |
 | `links` | Every relative Markdown link opens something, no link starts with `/`, no package document links into `_agent_guidelines/`, every anchor exists |
 | `tom-core.tooling-table` | The table below names every `tool/*.py` and every row a script on disk, and every gate has a block of prose that runs it |
 
@@ -354,21 +358,17 @@ analyzer's exit code, and the analyzed paths for Dart files at all.
 | [`tool/run_suites.py`](tool/run_suites.py) | Runs every package suite and the gate suite, with a per-suite verdict and one exit status |
 | [`tool/gate_report.py`](tool/gate_report.py) | The contract a gate implements: prints the machine-readable fault total and derives the exit status from it |
 | [`tool/dart_sdk.py`](tool/dart_sdk.py) | Finds the `dart` the gates need when the shell's PATH has none — PATH, the SDKs' own environment variables, `flutter` on PATH, then conventional install locations — so the gate runner can put it on every gate's PATH |
-| [`tool/gate_cache.py`](tool/gate_cache.py) | Remembers a clean analyzer verdict per package until one of its inputs changes; used by `check_reflection_artifacts.py` and `check_doc_dart_blocks.py` |
+| [`tool/gate_cache.py`](tool/gate_cache.py) | Remembers a clean analyzer verdict per package until one of its inputs changes; used by `check_reflection_artifacts.py` |
 | [`tool/gate_scope.py`](tool/gate_scope.py) | The two trees the gates read — this repository and `tom_core_extensions` (`tom_ai/core_extension`) — and the path functions every gate walks them with; a path is reported relative to the root that holds it |
 | [`tool/check_overview_inventory.py`](tool/check_overview_inventory.py) | Recomputes the quest overview's Package Inventory table and per-package Structure lines from git-tracked files, by the counting rules stated beside the table |
 | [`tool/check_doc_tocs.py`](tool/check_doc_tocs.py) | Audits a document's navigation: its `## Table of Contents`, every anchor it links to itself, and every `#fragment` it links to in another document |
 | [`tool/check_doc_inventories.py`](tool/check_doc_inventories.py) | Audits the file inventories in the completion documents against the tree |
 | [`tool/check_baseline_claims.py`](tool/check_baseline_claims.py) | Fails a completion document's `What changed` claim about what a `Tom*` symbol did at the baseline when the baseline had no such symbol |
 | [`tool/package_compile_guard.dart`](tool/package_compile_guard.dart) | The in-suite compile guard `test/package_compiles_test.dart` delegates to in `tom_flutter_ui`, `tom_flutter_ui_test` and `tom_flutter_form_test`: runs `dart analyze` in a separate process and fails on an error |
-| [`tool/check_doc_error_keys.py`](tool/check_doc_error_keys.py) | Audits the error vocabulary a document states — the completion documents' "Error keys" sections, and the hand-written module guides — against the keys the code raises, and every raised key against the tests that name it |
 | [`tool/check_dartdoc_build.py`](tool/check_dartdoc_build.py) | Builds each gated package's API documentation, requires `dart doc` to report nothing, and fails a doc-comment link into a package the writer does not depend on |
 | [`tool/dartdoc_links.py`](tool/dartdoc_links.py) | Reads the doc-comment prose `dart doc` rendered and reports links into packages the writing package does not depend on; imported by `check_dartdoc_build.py` |
 | [`tool/check_consumer_claims.py`](tool/check_consumer_claims.py) | Finds dartdoc that names a consumer which does not consume |
-| [`tool/check_doc_attributions.py`](tool/check_doc_attributions.py) | Finds prose that names a source file and then names a type that file has not got |
-| [`tool/check_doc_samples.py`](tool/check_doc_samples.py) | Finds Dart samples in the docs that call a constructor the wrong way, quote its signature with the wrong parameter kind, or `const` one that is not |
 | [`tool/check_downstream_consumers.py`](tool/check_downstream_consumers.py) | Holds `tom_uam`, the application-sized consumer kept on tom_core's current level, to the framework as it stands: each package is resolved with `pub get`, analyzed, and has its generated `*.reflection.dart` analyzed by name for errors, since its own options exclude them |
-| [`tool/check_doc_dart_blocks.py`](tool/check_doc_dart_blocks.py) | Runs every ` ```dart ` block in a package's documents through the analyzer: it must parse, every framework name in it must resolve, a fence marked ` ```dart complete ` must analyze clean outright, ` ```dart intended ` must name something unbuilt, and ` ```dart quote ` must match the members of the type it quotes |
 | [`tool/check_section_refs.py`](tool/check_section_refs.py) | Finds `§` references in shipped code and prose that name no resolvable document |
 | [`tool/check_section_numbers.py`](tool/check_section_numbers.py) | Finds `§` references that resolve to a document but cite a section it does not have |
 | [`tool/check_shared_chrome.py`](tool/check_shared_chrome.py) | Finds files copied between packages that do not name their siblings, or whose pointers disagree |
@@ -580,9 +580,7 @@ those cells routinely name a type the dependency does not declare, which is the
 sentence worth writing.
 
 ```bash
-python3 tool/check_doc_error_keys.py                 # every section and guide
-python3 tool/check_doc_error_keys.py tom_core_server # one project's documents
-python3 tool/check_doc_error_keys.py --list          # print each census
+buildkit :check --scope "$PWD" --rule docs.error-keys   # every section, guide and suite
 ```
 
 A module's error keys are its public vocabulary of failure, and the section is
@@ -635,22 +633,16 @@ code only, with comment lines dropped first, so a dartdoc example that throws a
 made-up key raises nothing. The fix is a test naming the key, or, when the raise
 cannot be reached at all, deleting it and its documented entries.
 
-Adding the guides is what the 330 in this gate's baseline are. The gate had
-audited only sections headed exactly `Error keys`, in one repository; the guides
-spell theirs `Failure keys` and live in this one, so they were reported clean by
-never being opened — which is how six keys went missing from `authentication.md`
-while the run before it read *0 defective across 2 sections*. 33 guides carry a
-vocabulary, 24 are short of it, and four documents hold most of the debt. It is
-frozen rather than repaired for the reason the ratchet exists: writing 330
-reference entries is separate work, and until it is done every *new* unnamed key
-would land unnoticed among them.
+The module guides are read beside the completion documents' sections. They
+spell theirs `Failure keys` and live in this repository rather than the quest's,
+so a check reading only sections headed `Error keys` would report them clean by
+never opening them.
 
 A guide is matched to its module by position — `PROSE_PACKAGES`, the same modules
 the `docs.module-dependencies` rule's settings name — because unlike a completion document a
-guide does not open with its source path. Both genres are required to resolve,
-and separately: one is found by a glob and the other by that map, so either can
-stop resolving while the other still does, and a single combined count would
-hide it. Breaking the map makes the run exit 2, not report clean.
+guide does not open with its source path. Configured documents that state no
+vocabulary at all are reported (`docs.error-keys.unread`) rather than passed,
+since a check that has stopped reading would otherwise report clean.
 
 ```bash
 python3 tool/check_dartdoc_build.py                  # the gated packages
@@ -681,7 +673,7 @@ Every warning counts, not only unresolved references: a documentation build
 that is allowed to say one thing is a build nobody reads. The log names every
 warning by file and line and is kept under `tool/ztmp/dartdoc/`; the HTML is
 deleted once it has been read. Packages are gated only once they are silent,
-the same rule `check_doc_dart_blocks.py` states. Seven packages —
+the same rule the `docs.dart-blocks` rule's settings follow. Seven packages —
 `tom_core_kernel_base`, `tom_core_kernel`, `tom_core_cloud_credentials`,
 `tom_core_secrets`, `tom_core_agentic`, `tom_core_openapi` and
 `tom_core_secrets_providers` — are listed and the `advanced_*` samples are
@@ -725,8 +717,7 @@ built repo-wide even when one subtree is checked: `[TomForm]` is not missing
 just because `tom_flutter_ui` does not declare it.
 
 ```bash
-python3 tool/check_doc_attributions.py                 # the whole repository
-python3 tool/check_doc_attributions.py tom_flutter_ui  # one subtree
+buildkit :check --scope "$PWD" --rule docs.attributions   # every package's prose
 ```
 
 The previous two checks ask whether a name *resolves*. This one asks whether it
@@ -762,8 +753,7 @@ rest were not types at all and eighteen were deliberate contrast mentions that
 have to stay. A rule that never cries wolf is one people leave switched on.
 
 ```bash
-python3 tool/check_doc_samples.py                  # the whole repository
-python3 tool/check_doc_samples.py tom_core_server  # one subtree
+buildkit :check --scope "$PWD" --rule docs.dart-samples   # every package and the completion corpus
 ```
 
 It reports the two halves of one mistake: a constructor taking named parameters
@@ -790,12 +780,12 @@ under discussion, and none of that is wrong, but `{` against a positional
 declaration is wrong however much of the list is shown.
 
 This check reads text and never invokes a compiler, which is what lets it run
-over all 3758 fences in both git roots rather than the packages a heavier gate
-has been triaged for. It is a narrow slice of "does the sample compile", but it
+over all 3758 fences in both git roots rather than the packages the heavier
+`docs.dart-blocks` has been triaged for. It is a narrow slice of "does the sample compile", but it
 is the slice that catches the copy-paste failure: a reader pastes the shortest
 snippet in the document, and the shortest snippet is the one nobody re-checked
 after the signature grew a named parameter. Running the fences through the
-analyzer is the sibling gate below, and the two answer different questions —
+analyzer is the sibling rule below, and the two answer different questions —
 that one cannot see a call whose *arguments* are the wrong shape for a
 constructor that does exist.
 
@@ -826,9 +816,7 @@ marker entry that is not a package is itself a fault. With every such document
 marked, the unplaced list reads 0.
 
 ```bash
-python3 tool/check_doc_dart_blocks.py                  # the gated packages
-python3 tool/check_doc_dart_blocks.py tom_core_server  # one package, ad hoc
-python3 tool/check_doc_dart_blocks.py --self-test      # check the checker
+buildkit :check --scope "$PWD" --rule docs.dart-blocks   # the packages it is enabled for
 ```
 
 The sibling that does invoke the compiler. Every ` ```dart ` block in a
@@ -849,7 +837,7 @@ problem, and a wrong answer reports a fault that is really a mis-wrap.
 resolving it would mean writing the fiction out as stubs, which is a great deal
 of invention *and self-fulfilling*, since a stub written to match a sample can
 never contradict it. Auto-stubbing is worse: it would define away the exact
-failure the gate exists to find, because a mistyped `TomBeen` would be stubbed
+failure the rule exists to find, because a mistyped `TomBeen` would be stubbed
 into existence and pass. A name beginning `Tom`/`tom` is not fiction — that
 prefix is the framework's, so a sample using one is *claiming* the framework has
 it.
@@ -863,7 +851,7 @@ judged by *every* diagnostic. Opt-in and not opt-out, because most fences here
 are deliberately fragments; a snippet that wants checking is written whole
 rather than given a preamble the reader cannot see.
 
-The marker is a claim the gate holds the page to. Of 29 fences carrying both an
+The marker is a claim the rule holds the page to. Of 29 fences carrying both an
 import and a `main` — and so *looking* whole — 22 were: three import a file
 the reflection generator writes and four stand in an application they invent, and those
 stay unmarked. One was neither, and is the reason the rule exists:
@@ -897,12 +885,11 @@ non-compiling samples were found in `beanlocator.md`; two were spotted by
 reading, and two — an elided `[...]` in argument position, and a class declared
 twice in one block — were not, having already survived a careful pass. A
 failing block is left behind as the source the analyzer actually saw — under
-`tool/ztmp/doc_dart_blocks/<package>/lib/samples/` — which reads far more
-easily than a line number; a clean run leaves nothing. The scratch directory is
-per package, because the pubspec inside it names exactly one path dependency.
+`<package>/.dart_tool/buildkit/doc_dart_blocks/lib/samples/` — which reads far
+more easily than a line number; a clean run leaves nothing. The scratch package
+is per package, because its pubspec names exactly one path dependency.
 
-The generated API summaries are excluded — `doc/api/` in some
-packages, `doc/api/` in others, one category under two names. Those fences
+The API summaries in `doc/api/` are excluded (the rule's `exclude`). Those fences
 quote *signatures*, and a signature is a declaration rather than a use: making
 them parse would take a mechanical `;` per block and buy nothing, because a
 declaration never consults the real API and so the second rule could never
@@ -910,20 +897,21 @@ fire. A green light there would be coverage in appearance only. Whether those
 signatures are *true* is a different question, answered by the
 `buildkit :check` rule `docs.api-signatures`.
 
-Seven packages are triaged to zero and gated: `tom_core_kernel`,
-`tom_core_agentic`, `tom_core_flutter`, `tom_core_openapi`,
-`tom_core_server`, `tom_flutter_ui` and `tom_flutter_ui_test`. One is not: `tom_flutter_form_test`
-carries no ` ```dart ` fence, and a gated package with nothing to read exits
-unmeasured. The sample
-packages under `tom_core_samples/` are not read by this gate. A Flutter
-package's samples are read with `package:material_ui/material_ui.dart`, so this gate
+Ten packages are triaged to zero and have the rule on (`enabled: true` in the
+agent container's `buildkit_master.yaml`): `tom_core_kernel`,
+`tom_core_server`, `tom_core_flutter`, `tom_flutter_ui`, `tom_flutter_ui_test`,
+`tom_core_cloud_credentials`, `tom_core_secrets`, `tom_core_agentic`,
+`tom_core_openapi` and `tom_core_secrets_providers`. `tom_flutter_form_test`
+carries no ` ```dart ` fence, and the other sample packages under
+`tom_core_samples/` are not read. A Flutter
+package's samples are read with `package:material_ui/material_ui.dart`, so this rule
 needs the Flutter SDK on PATH.
 
 A sample is analyzed with its own package's barrel imported and, when the
 package depends on `tom_core_kernel`, the kernel barrel too — the context the
 package's own code is written in. `tom_flutter_ui` re-exports only part of the
 kernel, so without the second import every `@tomReflector` in its pages read as
-missing. `--self-test` holds this against real probes in that package.
+missing.
 
 ```bash
 python3 tool/check_downstream_consumers.py   # every package under tom_uam/

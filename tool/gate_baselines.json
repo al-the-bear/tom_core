@@ -20,21 +20,6 @@
    "measured": "2026-09-07",
    "note": "Zero, and held there. `dart doc` must report neither a warning nor an error for tom_core_kernel, tom_core_agentic or tom_core_codespecs. Every fault is one bracketed name in one comment, so a rise of one is a real regression rather than noise -- this count was 11 for tom_core_kernel alone before the gate existed."
   },
-  "check_doc_attributions": {
-   "faults": 0,
-   "measured": "2026-09-05",
-   "note": "Clean. 441 attribution claims, 105 type names judged. The one fault found on the first run (tom_flutter_ui_test's layout table calling lib/locale_settings.dart an AppBar language selector) was repaired in the same pass, so a rise here is a new misattribution, not a backlog."
-  },
-  "check_doc_dart_blocks": {
-   "faults": 0,
-   "measured": "2026-09-03",
-   "note": "Lands at zero because the 14 faults it was written for were repaired in the same pass, across 11 tom_core_kernel documents. Zero here does not mean the tree is clean: only tom_core_kernel is in PACKAGES, and doc/api_reference/ is excluded within it. tom_core_server reports 19 when run with its name as an argument, tom_flutter_ui and tom_core_flutter have not been surveyed -- see tcextension7_aico-doc-dart-blocks-other-packages."
-  },
-  "check_doc_error_keys": {
-   "faults": 0,
-   "measured": "2026-10-07",
-   "note": "Zero: every hand-written module guide under tom_core_*/doc/ names every error key its module raises, each beside the condition that produces it rather than in a list at the foot of the guide. The gate opened at 330 the first time it read those guides -- until then it audited only the completion documents, and only sections headed exactly `Error keys`, so it reported the guides clean by never looking. The backlog was written down guide by guide (tcextension23_aihi). The one completion-document fault it began with, `storage.blob.exists`, was never a key: a table wrote \"`TomBlobStore.describe` and `.exists`\" and the gate read the bare `.exists` as a sibling key; the table now names `TomBlobStore.exists` in full. A key named only by a wildcard or an elided prefix does not count, so a guide that writes a family must spell its members."
-  },
   "check_doc_inventories": {
    "faults": 0,
    "measured": "2026-09-05",
@@ -44,11 +29,6 @@
    "faults": 0,
    "measured": "2026-09-22",
    "note": "Lands at zero because the 90 faults it was written for were repaired in the same pass: 84 ABSOLUTE links to /_agent_guidelines/ in the 14 _agent_guidelines/ files of this repo, 4 DEAD ../tom_core_*/ links written one level too shallow in the kernel's and server's index.md, 1 DEAD api_summary_result.md for a Result module the kernel does not have, and 1 GUIDELINE link out of tom_flutter_ui/README.md. The ABSOLUTE shape was workspace-wide -- 371 links in 70 files across tom_ai, tom_assistant, tom_sqm, tom_uam and the global _agent_guidelines/ -- all repaired in the same pass, and its source, the index.md template in _agent_guidelines/dart/new_project_setup.md, was corrected so the count stops growing by one table per new project. Anchors are out of scope (check_doc_tocs owns headings) and so are external URLs. Still zero after the REFERENCE widening, which reports a bracketed inline code span carrying no target and no definition -- dartdoc's square-bracket syntax in a markdown file, which renders as literal brackets. The rule lives here rather than in its own gate because this gate was blind to it BY CONSTRUCTION: the link scan looks for `](` and runs after inline code is blanked, and the label of one of these IS the code span, so the line reads `[      ]` by the time it is read; a reference with no definition also has no target for a link-resolving checker to fail on. Thirty-four sat across four packages while this file read 0 -- 18 in one tom_flutter_ui page, 9 in a tom_core_agentic page no scan had opened, and the 3 that were actually filed. All 34 were repaired in the same pass by dropping the brackets, because not one of them had an anchor it could have pointed at. Only bracketed CODE SPANS are matched: a bare `[Some Name]` is English punctuation far more often than a broken link. A double-backtick span is blanked first, which is reading markdown correctly rather than an exemption: that form exists to CONTAIN backticks, so it is how a document quotes the shape the rule forbids -- without it this README, the four CHANGELOG entries and the gate's own docstring would each be an instance of what they describe. Eight planted cases check the rule: two positives (one reference, and two on one line) and six controls -- a real inline link, a reference with a definition, one inside a fence, one quoted in a double-backtick span, an unbackticked bracket pair, and `operator [](Object? key)` inside a span, which is the false positive this gate's own docstring warned about."
-  },
-  "check_doc_samples": {
-   "faults": 0,
-   "measured": "2026-09-08",
-   "note": "Zero. The eight faults this baseline recorded were all in two tom_flutter_ui design documents, and all in blocks written against an API the framework never had: form fields called with `tomId:` named and a `binding:` parameter that does not exist, an enum dropdown given `items:` where the shipped parameter is `source:`, `saveAll()` for `save()`, and a `TomColumn<Order>('name', ...)` table column colliding with the shipped `TomColumn`, which is a layout column taking named parameters only. Correcting the eight calls alone would have silenced the gate while leaving both blocks uncompilable, so the sections around them were rewritten against the real API and modelled on compiled code. 3443 samples in 245 documents, 2064 constructors indexed in 23 packages. The 14 'documents unplaced' are unchanged: 13 tom_core_samples READMEs and the completion index, none of which names a single package."
   },
   "check_doc_source_paths": {
    "faults": 0,

@@ -76,12 +76,10 @@ WORKSPACE = REPO_ROOT.parent.parent
 #: Directories whose contents are never a document a reader opens, and which
 #: therefore must not be able to move either gate's count.
 #:
-#: ``ztmp`` is the workspace-wide scratch name (gitignored) and it earns its
-#: place the hard way: ``check_doc_dart_blocks.py`` writes every sample it
-#: analyzes into ``tool/ztmp/doc_dart_blocks/``, so a single ad-hoc run of that
-#: gate over an ungated package left ten copied ``§`` references sitting under
-#: ``tool/`` -- a shipped directory here -- and turned this gate red over files
-#: that are not in the repository. ``_agent_guidelines`` is the other
+#: ``ztmp`` is the workspace-wide scratch name (gitignored): a tool that copies
+#: documents' samples there would otherwise leave copied ``§`` references under
+#: a shipped directory and turn this gate red over files that are not in the
+#: repository. ``_agent_guidelines`` is the other
 #: direction: it is development documentation for this workspace, addressed to
 #: whoever changes the package rather than to whoever uses it, so a plan
 #: reference in it is correct writing.

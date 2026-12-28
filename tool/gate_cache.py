@@ -25,10 +25,9 @@ A package with no resolved config is never cached: without it the dependency
 set is unknown, and a key that does not cover the inputs is worse than none.
 
 **Only clean verdicts are stored.** A package with a fault is analyzed afresh
-every time, so a reported fault always comes from a real analysis -- and the
-gates that leave evidence behind for a failure (the scratch sources
-`check_doc_dart_blocks.py` writes) still leave it. The run this makes fast is
-the common one: the tree is clean and nothing relevant moved.
+every time, so a reported fault always comes from a real analysis -- and a
+gate that leaves evidence behind for a failure still leaves it. The run this
+makes fast is the common one: the tree is clean and nothing relevant moved.
 
 Force a full run with ``--no-cache`` on any gate that uses this, or by
 deleting ``tool/ztmp/gate_cache/``.
