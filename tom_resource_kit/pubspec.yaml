@@ -14,7 +14,7 @@ executables:
 
 dependencies:
   # The command-line framework: commands, traversal, help, run records.
-  tom_build_base: ^2.80.0
+  tom_build_base: ^2.80.2
   # The resource hierarchy, the text language and the authorization file's
   # parser, so the files are assembled and checked as the application reads
   # them at run time.
