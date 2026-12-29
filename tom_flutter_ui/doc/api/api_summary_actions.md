@@ -38,7 +38,7 @@ canonical path, and optional hooks for reversing and re-applying what it did.
 Three concerns meet here and are worth separating before reading the tables:
 
 | Concern | Carried by |
-| ------- | ---------- |
+| --- | --- |
 | *What the behaviour is* | `TomAction` and its subclasses |
 | *Where it stands* — path, authorization, group, scope frame | `TomActionController` + `TomAction.canonicalPath` |
 | *How one gesture becomes an undoable unit* | `TomActionTransaction` + `TomUndoHistory` |
@@ -49,7 +49,7 @@ controller **owns and names** actions; it does not run them.
 
 ## Class Hierarchy
 
-```
+```text
 Object
 ├── TomAction<TContext, TUndo>          (abstract, implements TomAuthorizable)
 │   ├── TomSimpleAction<TContext>       (abstract — TUndo fixed to TomActionUndo)
@@ -78,7 +78,7 @@ through the `tom_core_kernel` barrel, as do `TomAuthState`, `TomAuthorization`,
 `actions.dart` exports seven files and every public type in them:
 
 | File | Public types |
-| ---- | ------------ |
+| --- | --- |
 | `tom_action.dart` | `TomActionUndo`, `TomAction`, `TomSimpleAction` |
 | `tom_action_controller.dart` | `TomActionController` |
 | `tom_action_context.dart` | `TomActionContext` |
@@ -132,7 +132,7 @@ discoverable. The controller refuses a duplicate `actionId` — see
 #### Properties
 
 | Property | Type | Description |
-|----------|------|-------------|
+| --- | --- | --- |
 | `actionId` | `String` | Unique id within the controller. |
 | `controller` | `TomActionController` | The owner; supplies the canonical-path prefix, the fallback scope frame and the fallback group. |
 | `scope` | `TomScope?` | Explicit frame for this action's paths, overriding the controller's. |
@@ -146,7 +146,7 @@ discoverable. The controller refuses a duplicate `actionId` — see
 | `authState` | `TomAuthState` | `TomAuthorization.resolveAuth(canonicalPath)`. |
 | `effectiveAuthState` | `TomAuthState` | `authState` with the group's mode folded over it, resolved in `constructionScope`. |
 | `isAuthorized` | `bool` | `effectiveAuthState.isInteractive` — read before dispatch by `TomActionTrigger` and `TomCompositeAction`. |
-| `authorizer` | `TomAuthorizer` | `TomAuthorizer.fromAction`, carrying the *widget full + action none ⇒ disabled* rule. |
+| `authorizer` | `TomAuthorizer` | `TomAuthorizer.fromAction` over `effectiveAuthState` (the group ceiling applied, as `isAuthorized` reads it), carrying the *widget full + action none ⇒ disabled* rule. |
 | `label` | `String` | `<canonicalPath>.label` from resources, rendered with `params`, falling back to `actionId`. |
 | `tooltip` | `String?` | `<canonicalPath>.tooltip` from resources, rendered with `params`, or null. |
 | `iconName` | `String?` | `<canonicalPath>.iconName` from resources, or null. The widget maps the name to an icon. |
@@ -154,7 +154,7 @@ discoverable. The controller refuses a duplicate `actionId` — see
 #### Methods
 
 | Method | Return Type | Description |
-|--------|-------------|-------------|
+| --- | --- | --- |
 | `canExecute(TContext context)` | `bool` | Business-rule gate. Defaults to `true`; override for conditional availability. |
 | `execute(TContext context, TomActionTransaction tx)` | `TUndo?` | **Abstract.** Performs the behaviour and returns the undo snapshot, or null when there is nothing to reverse. |
 | `undo(TUndo undoState)` | `void` | Reverses the action. No-op by default; called only when `isUndoable`. |
@@ -185,7 +185,7 @@ TomSimpleAction({
 #### Methods
 
 | Method | Return Type | Description |
-|--------|-------------|-------------|
+| --- | --- | --- |
 | `executeSimple(TContext context, TomActionTransaction tx)` | `void` | **Abstract.** The behaviour. Implement this instead of `execute`. |
 | `execute(TContext context, TomActionTransaction tx)` | `TomActionUndo?` | Calls `executeSimple` and returns null. |
 
@@ -232,13 +232,13 @@ TomActionController({
 #### Static Methods
 
 | Method | Return Type | Description |
-|--------|-------------|-------------|
+| --- | --- | --- |
 | `addUniquely(List<TomAction> registered, TomAction action)` | `void` | Appends `action`, throwing `StateError` when its `actionId` is already present. The single definition of the rule: `TomForm` implements this interface rather than extending it and registers through the same method. |
 
 #### Properties
 
 | Property | Type | Description |
-|----------|------|-------------|
+| --- | --- | --- |
 | `controllerId` | `String` | Unique id; the path segment below the scope. |
 | `scope` | `TomScope?` | Explicit frame, overriding the ambient one at construction. |
 | `tomGroup` | `TomAuthorizationGroup?` | The group every action this controller owns joins by default. |
@@ -250,7 +250,7 @@ TomActionController({
 #### Methods
 
 | Method | Return Type | Description |
-|--------|-------------|-------------|
+| --- | --- | --- |
 | `registerAction(TomAction action)` | `void` | Called by the `TomAction` constructor. Throws `StateError` on a duplicate id. |
 | `findAction(String actionId)` | `TomAction?` | The action with that id, or null. At most one can match. |
 | `toString()` | `String` | `TomActionController(<controllerId>)`. |
@@ -258,7 +258,7 @@ TomActionController({
 #### Properties and Methods — further members
 
 | Member | Declaration | Description |
-| ------ | ----------- | ----------- |
+| --- | --- | --- |
 | `dispose` | `void dispose()` | Disposes every action this controller owns, which takes each out of its group. |
 
 ### TomActionTransaction
@@ -278,7 +278,7 @@ TomActionTransaction({required String label})
 #### Properties
 
 | Property | Type | Description |
-|----------|------|-------------|
+| --- | --- | --- |
 | `label` | `String` | Human-readable name, surfaced as `TomUndoHistory.undoLabel` / `redoLabel`. |
 | `hasEntries` | `bool` | Whether anything was recorded. |
 | `isCommitted` | `bool` | Whether `commit` has run; recording afterwards throws. |
@@ -289,7 +289,7 @@ TomActionTransaction({required String label})
 #### Methods
 
 | Method | Return Type | Description |
-|--------|-------------|-------------|
+| --- | --- | --- |
 | `run<TContext, TUndo>(TomAction<TContext, TUndo> action, TContext context)` | `void` | Executes the action and records its undo state when it returned one **and** declares `isUndoable`. The one place that pairs executing with recording. |
 | `record<TUndo>(TomAction action, TUndo undoState)` | `void` | Records an undo state obtained elsewhere. Throws `StateError` once committed or rolled back. |
 | `commit()` | `void` | Seals the transaction against further recording. |
@@ -321,7 +321,7 @@ TomActionTrigger({
 #### Properties
 
 | Property | Type | Description |
-|----------|------|-------------|
+| --- | --- | --- |
 | `action` | `TomAction<TContext, TUndo>` | The action to dispatch. |
 | `contextBuilder` | `TContext Function()` | Builds the context, once per gesture. Not called at all when authorization refuses. |
 | `undoHistory` | `TomUndoHistory?` | Receives the committed transaction when it recorded anything. Null discards the undo state. |
@@ -332,7 +332,7 @@ TomActionTrigger({
 #### Methods
 
 | Method | Return Type | Description |
-|--------|-------------|-------------|
+| --- | --- | --- |
 | `trigger()` | `void` | Refuse when unauthorized → build the context → consult `canExecute` → open a transaction labelled `action.label`, execute and record → commit and push → fire `onExecuted`. |
 
 ### TomUndoHistory
@@ -351,7 +351,7 @@ TomUndoHistory({int maxSize = 100, void Function()? onChanged})
 #### Properties
 
 | Property | Type | Description |
-|----------|------|-------------|
+| --- | --- | --- |
 | `maxSize` | `int` | Cap on the undo stack; the oldest entry is trimmed past it. |
 | `onChanged` | `void Function()?` | Called on every mutation, so a toolbar stays in step. |
 | `canUndo` | `bool` | Whether the undo stack holds anything. |
@@ -364,7 +364,7 @@ TomUndoHistory({int maxSize = 100, void Function()? onChanged})
 #### Methods
 
 | Method | Return Type | Description |
-|--------|-------------|-------------|
+| --- | --- | --- |
 | `push(TomActionTransaction tx)` | `void` | Pushes a committed transaction and clears the redo stack. Throws `StateError` on an uncommitted one; ignores an empty one. |
 | `undo()` | `void` | Runs `undoAll()` **then** moves the transaction to the redo stack, so a refusal leaves both stacks untouched. |
 | `redo()` | `void` | Runs `redoAll()` then moves the transaction back. Does nothing when `canRedo` is false. |
@@ -392,13 +392,13 @@ Takes `actionId` `'undo'`.
 #### Properties
 
 | Property | Type | Description |
-|----------|------|-------------|
+| --- | --- | --- |
 | `history` | `TomUndoHistory` | The history this action drives. |
 
 #### Methods
 
 | Method | Return Type | Description |
-|--------|-------------|-------------|
+| --- | --- | --- |
 | `canExecute(TomUndoRedoContext context)` | `bool` | `history.canUndo`. |
 | `executeSimple(TomUndoRedoContext context, TomActionTransaction tx)` | `void` | Calls `history.undo()`. |
 
@@ -423,13 +423,13 @@ Takes `actionId` `'redo'`.
 #### Properties
 
 | Property | Type | Description |
-|----------|------|-------------|
+| --- | --- | --- |
 | `history` | `TomUndoHistory` | The history this action drives. |
 
 #### Methods
 
 | Method | Return Type | Description |
-|--------|-------------|-------------|
+| --- | --- | --- |
 | `canExecute(TomUndoRedoContext context)` | `bool` | `history.canRedo` — which accounts for whether the next transaction's actions implement `redo`, so a button bound here is disabled when redo would do nothing. |
 | `executeSimple(TomUndoRedoContext context, TomActionTransaction tx)` | `void` | Calls `history.redo()`. |
 
@@ -474,7 +474,7 @@ TomCompositeAction({
 #### Properties
 
 | Property | Type | Description |
-|----------|------|-------------|
+| --- | --- | --- |
 | `steps` | `List<TomCompositeStep>` | The steps, in execution order. |
 | `stopOnBlockedStep` | `bool` | What a blocked step does to the rest of the run: abandon the remainder (the default) or skip only that step. Governs all three blocking conditions alike. |
 
@@ -484,7 +484,7 @@ unauthorized, or when that action's `canExecute` returns false.
 #### Methods
 
 | Method | Return Type | Description |
-|--------|-------------|-------------|
+| --- | --- | --- |
 | `canExecute(TomActionContext context)` | `bool` | Whether `execute` would run at least one step. Mirrors `execute` exactly, including reachability under `stopOnBlockedStep`, so gating a button on it cannot produce an enabled control that does nothing. The `context` argument is ignored — each step supplies its own. |
 | `execute(TomActionContext context, TomActionTransaction tx)` | `TomActionUndo?` | Runs each unblocked step into `tx`. |
 
@@ -513,7 +513,7 @@ TomCompositeStep({
 #### Properties
 
 | Property | Type | Description |
-|----------|------|-------------|
+| --- | --- | --- |
 | `action` | `TomAction<TContext, TomActionUndo>` | The action this step runs. |
 | `contextBuilder` | `TContext Function()` | Builds the step's context. Called on both the check and the run. |
 | `guard` | `bool Function()?` | Cheap predicate consulted before `contextBuilder`, on both the check and the run. |

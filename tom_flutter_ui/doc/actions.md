@@ -31,7 +31,7 @@ they fit together.*
 ## Overview
 
 | Symbol | Kind | Purpose |
-| ------ | ---- | ------- |
+| --- | --- | --- |
 | `TomAction<TContext, TUndo>` | abstract class | A single unit of behaviour: typed context, authorization, optional undo. |
 | `TomSimpleAction<TContext>` | abstract class | A `TomAction` that produces no undo state. |
 | `TomActionController` | class | Owns a group of related actions, supplies the first segment of their canonical path, and the authorization group they join by default. |
@@ -52,7 +52,7 @@ needs) and its **undo state** (what it must remember to reverse itself). A
 concrete action overrides:
 
 | Member | Default | Override when |
-| ------ | ------- | ------------ |
+| --- | --- | --- |
 | `execute(context, tx)` | *abstract* | always — this is the behaviour |
 | `canExecute(context)` | `true` | the action is conditionally available (empty list, invalid form) |
 | `isUndoable` | `false` | the action can be reversed |
@@ -78,7 +78,7 @@ Every action belongs to a `TomActionController`. The controller has a unique
 `controllerId`, which becomes the first segment of each action's
 **canonical path**:
 
-```
+```text
 canonicalPrefix = '<scopePath>.<controllerId>'
 canonicalPath   = '<scopePath>.<controllerId>.<actionId>'
 ```
@@ -137,7 +137,7 @@ moment they were built — and every path they produce comes out of that one
 frame:
 
 | Element | Frame |
-| ------- | ----- |
+| --- | --- |
 | `TomActionController` | its own `scope`, else `TomScope.current` at construction |
 | `TomAction` | its own `scope`, else its **controller's** frame |
 | `TomForm` (which *implements* `TomActionController`) | the form's own `scope`; its `canonicalPrefix` is the form's `basePath` |
@@ -196,7 +196,7 @@ through the context.
 Undo is built from three cooperating pieces:
 
 | Piece | Role |
-| ----- | ---- |
+| --- | --- |
 | `TomActionUndo` | Tag interface for the snapshot `execute` returns. |
 | `TomActionTransaction` | Collects one *or many* sub-action undo states into a single atomic entry, then `commit`s. |
 | `TomUndoHistory` | A bounded undo/redo stack of committed transactions, on `tom_undo`'s `TomUndoStack`. |
@@ -379,7 +379,7 @@ ceiling belonging to some other member, or none at all.
 Declared once on the controller, or per action:
 
 | Given | The action's `tomGroup` |
-| ----- | ----------------------- |
+| --- | --- |
 | `TomAction(tomGroup: …)` | that group — it overrides the controller's |
 | nothing, controller has `tomGroup` | the **controller's** group |
 | nothing, controller has none | null, and `effectiveAuthState` equals `authState` |
@@ -399,7 +399,9 @@ prepares itself, before any `late final` action field is first read.
 `action.authorizer` produces a `TomAuthorizer` with the
 default *widget-full + action-none ⇒ disabled* pattern, ready to hand to a
 button so its enabled/disabled state follows the action's authorization without
-any extra glue.
+any extra glue. It reads `effectiveAuthState`, the group ceiling applied — the
+state the trigger checks — so a group that disables or hides an otherwise
+permitted action disables its button too.
 
 ### Authorization also refuses execution
 
@@ -431,7 +433,7 @@ composite, and that says nothing about what the composite then reaches.
 ## Dependencies
 
 | Dependency | Kind | Imported by | For |
-| ---------- | ---- | ----------- | --- |
+| --- | --- | --- | --- |
 | `flutter` | package | `tom_action_trigger.dart` | `package:flutter/widgets.dart` only — the trigger is a widget, not a Material one |
 | `tom_core_kernel_base` | package | `tom_action.dart`, `tom_action_controller.dart` | `TomAuthorizable`, `TomAuthorizationGroup`, `TomAuthState`, `TomAuthorization`, `TomAuthorizer`, `TomScope` |
 | `tom_undo` | package | `tom_action_transaction.dart`, `tom_undo_history.dart` | `TomUndoStack` under `TomUndoHistory`, and `tomApplyAll` for a transaction's atomic undo and redo |
@@ -443,6 +445,6 @@ composite, and that says nothing about what the composite then reaches.
 > rather than merely print when a behaviour drifts:
 >
 > | Example | Covers |
-> | ------- | ------ |
+> | --- | --- |
 > | [`actions_example.dart`](../../tom_flutter_ui_forms/example/actions/actions_example.dart) | The quick start — a controller and its actions, a transaction, the trigger → history wiring, undo and redo, `canExecute`, a guarded composite. |
 > | [`actions_advanced_example.dart`](../../tom_flutter_ui_forms/example/actions/actions_advanced_example.dart) | The coordinator actions, the authorization surface, resource-resolved captions, the transaction API including `rollback`, construction and invocation scope frames, controller groups, and the duplicate-id refusal. |

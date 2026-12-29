@@ -1628,6 +1628,56 @@ void main() {
     });
   });
 
+  // The authorizer a button binds to and the check a trigger makes read one
+  // state: under a group ceiling neither lets the action through.
+  group('the authorizer follows the group ceiling', () {
+    tearDown(TomAuthorization.reset);
+
+    _GroupedIncrement grouped(AuthGroupMode mode, TomAuthState groupState) {
+      TomAuthorization.adapter = _PathAuthAdapter({
+        'sec.edit': TomAuthState.full,
+        'billing': groupState,
+      });
+      return _GroupedIncrement(
+        controller: TomActionController(controllerId: 'sec'),
+        id: 'edit',
+        group: TomAuthorizationGroup('billing', mode: mode),
+      );
+    }
+
+    test('a group that disables a permitted action disables its button', () {
+      final action = grouped(
+        AuthGroupMode.controlsWidest,
+        TomAuthState.disabled,
+      );
+      expect(action.authState, TomAuthState.full, reason: 'permitted alone');
+      final bound = action.authorizer.effectiveAuth(TomAuthState.full);
+      expect(bound, TomAuthState.disabled);
+      expect(bound.isInteractive, isFalse);
+      expect(action.isAuthorized, isFalse);
+    });
+
+    test('a group that hides a permitted action disables its button, as '
+        'for an action with no rights', () {
+      final action = grouped(AuthGroupMode.controlsAll, TomAuthState.none);
+      final bound = action.authorizer.effectiveAuth(TomAuthState.full);
+      expect(bound, TomAuthState.disabled, reason: 'widget full + action none');
+      expect(bound.isInteractive, action.isAuthorized);
+      expect(
+        action.authorizer.effectiveAuth(TomAuthState.none),
+        TomAuthState.none,
+      );
+    });
+
+    test('a group that allows the action leaves its button interactive', () {
+      final action = grouped(AuthGroupMode.controlsWidest, TomAuthState.full);
+      final bound = action.authorizer.effectiveAuth(TomAuthState.full);
+      expect(bound, TomAuthState.full);
+      expect(bound.isInteractive, isTrue);
+      expect(action.isAuthorized, isTrue);
+    });
+  });
+
   // An action's member path and its group path are a `<prefix>.<id>` pair, so
   // they have to be resolved in one frame — the same invariant widgets hold to.
   // These pin it for actions: the frame is captured once, at construction, and

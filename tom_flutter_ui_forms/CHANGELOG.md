@@ -1,3 +1,12 @@
+## Unreleased
+
+### Fixed
+
+- **`TomAction.authorizer` follows the group ceiling.** It is built over
+  `effectiveAuthState`, as `isAuthorized` is, so a button bound to it is
+  disabled when a `TomAuthorizationGroup` disables or hides the action and the
+  trigger refuses it.
+
 ## 2.0.0
 
 ### Changed — Flutter 3.50 and the standalone Material library

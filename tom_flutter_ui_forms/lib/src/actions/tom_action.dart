@@ -267,9 +267,12 @@ abstract class TomAction<
 
   /// Creates a [TomAuthorizer] backed by this action's authorization.
   ///
-  /// Applies the default pattern: widget full + action none = disabled.
+  /// Applies the default pattern: widget full + action none = disabled. Built
+  /// over [effectiveAuthState] — the group ceiling applied — so a button bound
+  /// to it and [isAuthorized] read the same state: a group that disables or
+  /// hides an otherwise permitted action disables or hides its button too.
   TomAuthorizer get authorizer =>
-      TomAuthorizer.fromAction(actionAuth: () => authState);
+      TomAuthorizer.fromAction(actionAuth: () => effectiveAuthState);
 
   // ===========================================================================
   // Resource resolution
