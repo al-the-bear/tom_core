@@ -98,6 +98,25 @@ void main() {
         expect(transport.last!.subject, 'New task');
       },
     );
+
+    test('two device tokens are two messages, each with its own id', () async {
+      // The push transport takes one token per message, so each is retried
+      // and correlated with its gateway id on its own.
+      await service.sendNow(assigned());
+      expect(transport.sent.map((m) => m.id), ['push-42-1', 'push-42-2']);
+      expect(transport.sent.map((m) => m.recipients.single.address), [
+        'device-a',
+        'device-b',
+      ]);
+      expect(transport.sent.map((m) => m.subject).toSet(), {
+        'New task',
+      }, reason: 'the same notification, rendered once');
+    });
+
+    test('deliverNow answers one receipt per token', () async {
+      final receipts = await service.deliverNow(assigned());
+      expect(receipts.map((r) => r.messageId), ['push-42-1', 'push-42-2']);
+    });
   });
 
   group('TomPushRequest', () {

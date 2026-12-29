@@ -464,10 +464,16 @@ no protocol — every gateway is an HTTP API of its own invention. The transport
 speaks HTTP through the kernel's `TomServerChannel` / `TomServerCall` layer and
 puts the vendor's vocabulary behind a `TomSmsGatewayProtocol`.
 
-One HTTP request per recipient. A gateway that accepts a list of numbers would
-save requests and cost the receipt its per-number outcome, and partial delivery
-is precisely the case that matters — one dead number must not cost the others
-their message, exactly as a refused `RCPT TO` does not over SMTP.
+**One message, one number.** The carrier answers each submission with an id
+of its own, which the outbox indexes delivery reports by, and a transient
+refusal retries the message — so a message naming two numbers would index one
+id and, retried, send (and bill) the first number again. The transport
+therefore refuses a message naming more than one number
+(`messaging.sms.not_one_recipient`, permanent), as the webhook transport refuses
+a second endpoint, and `TomSmsService` turns a request to several numbers into
+one message per number (`renderEach`). Each is queued, retried and correlated on
+its own: one dead number fails its own message and costs the others nothing.
+The same holds for push, one message per device token.
 
 ### Composing one
 
@@ -615,8 +621,10 @@ reason to expect `a.b.0.c` to mean the same thing to both.
 The transport takes an injectable `openChannel`, the seam `TomSmtpTransport`
 provides with `connect`. That is how `test/sms_transport_test.dart` asserts a
 `429`, a `401`, a provider failure code on a `200`, a socket failure, a gateway
-that never answers, and one dead number among three — none of which a real
-gateway produces on demand.
+that never answers, a dead number, and — through `TomSmsService` and the
+outbox — a request to two numbers whose second meets a rate limit once and is
+retried alone, its carrier id then matching a delivery report — none of which a
+real gateway produces on demand.
 
 ### SMS failure keys
 
@@ -632,9 +640,10 @@ when `smsEndpoint` does not parse — so they fail at startup. The rest are
 | `messaging.sms.no_text` | permanent | The message has no text body, or an empty one |
 | `messaging.sms.no_sender` | permanent | The protocol requires a sender and neither the message's sender-id metadata nor `smsSenderId` provides one |
 | `messaging.sms.too_long` | permanent | The text needs more segments than `smsMaxSegments` allows. Never sent to the gateway; carries `segments`, `maxSegments` and `encoding`. The template service raises the same key earlier, against its own cap — see [SMS request failure keys](#sms-request-failure-keys) |
-| `messaging.sms.gateway_deferred` | transient | The gateway refused a recipient in a way that may pass on a retry: the provider code classifies it as transient, or it is unclassified and the HTTP status is `408`, `425`, `429` or `5xx`. Stops the pass |
+| `messaging.sms.not_one_recipient` | permanent | The message names more or fewer than one number. `TomSmsService` sends one message per number |
+| `messaging.sms.gateway_deferred` | transient | The gateway refused the number in a way that may pass on a retry: the provider code classifies it as transient, or it is unclassified and the HTTP status is `408`, `425`, `429` or `5xx` |
 | `messaging.sms.unreachable` | transient | The HTTP call failed or did not answer within `timeout` |
-| `messaging.sms.all_recipients_rejected` | permanent | Every recipient was refused permanently. Some but not all refused is a partial receipt instead |
+| `messaging.sms.all_recipients_rejected` | permanent | The number was refused permanently |
 
 ## Webhook: The Message Is the Payload
 
@@ -819,11 +828,12 @@ at startup.
 
 The SMS rule, in two layers: the protocol classifies the vendor's code as
 permanent or transient, and a code it does not know falls back to the HTTP
-status. A permanent refusal rejects that one token — the commonest is an app
-that was uninstalled (`UNREGISTERED` from FCM, `Unregistered` from APNs) — and
-the token lands in `TomDeliveryReceipt.rejectedRecipients`, which is how an
-application learns to stop sending to it. A transient refusal stops the pass
-and defers the whole message.
+status. A message names one device token (`messaging.push.not_one_recipient`
+otherwise; `TomPushService` sends one message per token). A permanent refusal
+fails that message (`messaging.push.all_recipients_rejected`) — the commonest is
+an app that was uninstalled (`UNREGISTERED` from FCM, `Unregistered` from APNs),
+which is how an application learns to stop sending to that token. A transient
+refusal defers it, and only it.
 
 Push adds a third outcome: **a rejected credential.** An FCM `401` /
 `UNAUTHENTICATED` or an APNs `ExpiredProviderToken` says nothing about the
@@ -869,9 +879,10 @@ from minting a token during it.
 | `messaging.push.credential_unavailable` | transient | The token endpoint could not be reached, or answered `408`, `425`, `429` or `5xx` |
 | `messaging.push.credential_refused` | permanent | The token endpoint refused the service-account assertion. Carries the endpoint's `error` code as `providerCode` |
 | `messaging.push.credential_rejected` | permanent | The push service rejected the credential, and rejected the freshly minted one too |
-| `messaging.push.gateway_deferred` | transient | The service refused a token in a way that may pass on a retry: the code classifies it as transient, or it is unclassified and the status is `408`, `425`, `429` or `5xx`. Stops the pass |
+| `messaging.push.not_one_recipient` | permanent | The message names more or fewer than one device token. `TomPushService` sends one message per token |
+| `messaging.push.gateway_deferred` | transient | The service refused the token in a way that may pass on a retry: the code classifies it as transient, or it is unclassified and the status is `408`, `425`, `429` or `5xx` |
 | `messaging.push.unreachable` | transient | The request failed or did not answer within `timeout` |
-| `messaging.push.all_recipients_rejected` | permanent | Every token was refused permanently. Some but not all refused is a partial receipt instead |
+| `messaging.push.all_recipients_rejected` | permanent | The token was refused permanently |
 
 ## Delivery Reports: What Happened After Acceptance
 
@@ -2156,7 +2167,9 @@ transport and the receipt need to know nothing about templates.
 
 `TomEmailService` and `TomSmsService` both extend
 `TomTemplatedMessageService<R>`, which owns `send`, `sendNow` and
-`requiredText`; a subclass supplies only `channelName` and `render`. So the two
+`requiredText`; a subclass supplies only `channelName` and `render` (and, for a
+channel whose transport takes one recipient per message — SMS, push —
+`renderEach`, which splits a request into one message per recipient). So the two
 services are not merely alike — the shared parts are the same code.
 
 That matters because the repeated parts *are* the rule: resolve through resource
@@ -2352,8 +2365,9 @@ display name and locale; the single sub-key an SMS has; one accented character
 moving a message from GSM-7 to UCS-2 and halving the room in a segment; the
 service cap refusing an over-long message at render; both services queueing on
 one outbox; one tick delivering both; a gateway accepting a submission and its
-id arriving back on the receipt; and one dead number among two being a partial
-delivery rather than a failure, with a rate limit thrown for retry instead.
+id arriving back on the receipt; a request to two numbers becoming one message
+per number, the dead one failing alone while the other is delivered under its
+own carrier id; and a rate limit thrown for retry instead.
 
 `example/messaging/sms_gateway_presets.dart` is the third, in seven steps: a
 worked `TomFieldMappedSmsProtocol` for Twilio, Vonage and MessageBird, each

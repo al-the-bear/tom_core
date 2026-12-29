@@ -436,14 +436,37 @@ void main() {
       );
     });
 
-    test('one request per recipient', () async {
+    test('a message naming more than one number is refused before anything '
+        'is sent', () async {
+      // One message, one number: the carrier's id for each submission is what
+      // the outbox correlates delivery reports by, and a retry of a
+      // three-number message would send — and bill — the first numbers again.
+      // TomSmsService splits a request per number.
       final t = _transport(
         (_) async => _answer('{"sid":"SM1","status":"queued"}'),
       );
-      await t.transport.send(
-        _sms(to: ['+41791111111', '+41792222222', '+41793333333']),
+      await expectLater(
+        t.transport.send(
+          _sms(to: ['+41791111111', '+41792222222', '+41793333333']),
+        ),
+        throwsA(
+          isA<TomPermanentFailure>().having(
+            (e) => (e as TomDeliveryException).key,
+            'key',
+            'messaging.sms.not_one_recipient',
+          ),
+        ),
       );
-      expect(t.gateway.requests, hasLength(3));
+      expect(t.gateway.requests, isEmpty);
+    });
+
+    test('the receipt carries the carrier id of its submission', () async {
+      final t = _transport(
+        (_) async => _answer('{"sid":"SM7","status":"queued"}'),
+      );
+      final receipt = await t.transport.send(_sms());
+      expect(receipt.remoteId, 'SM7');
+      expect(t.gateway.requests, hasLength(1));
     });
 
     test('the message may name its own sender id in metadata', () async {
@@ -546,55 +569,21 @@ void main() {
       );
     });
 
-    test('one dead number is reported, not thrown', () async {
-      // The same rule SMTP applies to a rejected `RCPT TO`: one bad address in
-      // a list must not cost the others their message.
-      var call = 0;
-      final t = _transport((_) async {
-        call++;
-        return call == 2
-            ? _answer('{"status":"failed","code":21211}')
-            : _answer('{"sid":"SM$call","status":"queued"}');
-      });
-
-      final receipt = await t.transport.send(
-        _sms(to: ['+41791111111', '+41792222222', '+41793333333']),
-      );
-      expect(receipt.isDelivered, isTrue);
-      expect(receipt.isPartial, isTrue);
-      expect(receipt.rejectedRecipients, ['+41792222222']);
-    });
-
-    test('every number rejected is a permanent failure', () async {
+    test('a rejected number is a permanent failure', () async {
       final t = _transport(
         (_) async => _answer('{"status":"failed","code":21211}'),
       );
       await expectLater(
-        t.transport.send(_sms(to: ['+41791111111', '+41792222222'])),
-        throwsA(isA<TomPermanentFailure>()),
+        t.transport.send(_sms(to: ['+41791111111'])),
+        throwsA(
+          isA<TomPermanentFailure>().having(
+            (e) => (e as TomDeliveryException).key,
+            'key',
+            'messaging.sms.all_recipients_rejected',
+          ),
+        ),
       );
     });
-
-    test(
-      'a transient answer stops the pass rather than partially sending',
-      () async {
-        // A rate limit applies to the account, not the number: continuing down
-        // the list would burn the rest of the recipients on the same refusal,
-        // and the retry would then send the first ones twice.
-        var call = 0;
-        final t = _transport((_) async {
-          call++;
-          return call == 2
-              ? _answer('{}', status: 429)
-              : _answer('{"sid":"SM$call","status":"queued"}');
-        });
-        await expectLater(
-          t.transport.send(_sms(to: ['+4179111', '+4179222', '+4179333'])),
-          throwsA(isA<TomDeliveryException>()),
-        );
-        expect(t.gateway.requests, hasLength(2));
-      },
-    );
 
     test('a message over the segment cap never reaches the gateway', () async {
       // Permanent by construction: the text is not going to get shorter on a
@@ -924,6 +913,88 @@ void main() {
       expect(runs, hasLength(2));
       expect(runs.every((r) => r.state == TomJobRunState.succeeded), isTrue);
     });
+  });
+
+  group('a request to two numbers, through the service and the outbox', () {
+    test(
+      'each number is its own message: a transient failure on the second '
+      'retries the second alone, and its delivery report is correlated',
+      () async {
+        final clock = TomTestClock(DateTime.utc(2026, 9, 15, 12));
+        final submissions = <String>[];
+        var secondAttempts = 0;
+        final t = _transport((request) async {
+          final body = request is Request ? request.body : '';
+          final to = Uri.splitQueryString(body)['to'] ?? '';
+          submissions.add(to);
+          if (to == '+41792222222') {
+            secondAttempts++;
+            // The second number meets a rate limit once.
+            if (secondAttempts == 1) return _answer('{}', status: 429);
+            return _answer('{"sid":"SM2","status":"queued"}');
+          }
+          return _answer('{"sid":"SM1","status":"queued"}');
+        });
+        final reports = TomMemoryDeliveryReportStore();
+        final outbox = TomMessageOutbox(
+          router: TomMessageRouter([t.transport]),
+          reportStore: reports,
+          clock: clock.call,
+          retryPolicy: const TomRetryPolicy(
+            maxAttempts: 3,
+            initialBackoff: Duration(minutes: 1),
+            jitter: 0,
+          ),
+        );
+        addTearDown(outbox.close);
+        final service = TomSmsService(
+          outbox: outbox,
+          texts: TomLocalizedTextResources(
+            defaultLocale: TomTextLocale('en'),
+            bundles: {
+              'en': {
+                'sms': {
+                  'code': {'text': r'Your code is ${code}.'},
+                },
+              },
+            },
+          ),
+        );
+
+        await service.sendNow(
+          TomSmsRequest(
+            templateKey: 'sms.code',
+            to: [TomRecipient('+41791111111'), TomRecipient('+41792222222')],
+            parameters: {'code': '123456'},
+            messageId: 'otp',
+          ),
+        );
+        expect(submissions, ['+41791111111', '+41792222222']);
+
+        clock.advance(const Duration(minutes: 2));
+        await outbox.tick();
+
+        expect(
+          submissions,
+          ['+41791111111', '+41792222222', '+41792222222'],
+          reason:
+              'the retry sends to the second number only, never the first '
+              'again',
+        );
+        final runs = await outbox.store.all();
+        expect(runs, hasLength(2));
+        expect(runs.every((r) => r.state == TomJobRunState.succeeded), isTrue);
+
+        // Each carrier id is indexed under its own message, so a report for the
+        // second number finds it.
+        expect((await reports.messageOf('SM1'))!.messageId, 'otp-1');
+        final second = await reports.record(
+          TomDeliveryReport(remoteId: 'SM2', state: TomDeliveryState.failed),
+        );
+        expect(second, isNotNull, reason: 'the second carrier id is known');
+        expect(second!.messageId, 'otp-2');
+      },
+    );
   });
 }
 

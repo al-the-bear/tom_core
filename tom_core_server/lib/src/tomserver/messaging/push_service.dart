@@ -115,6 +115,13 @@ class TomPushService extends TomTemplatedMessageService<TomPushRequest> {
     return installed is TomPushService ? installed : null;
   }
 
+  /// One message per device token: the push transport takes one token per
+  /// message, so each is queued, retried and correlated with its gateway id on
+  /// its own, and a retry never notifies a device twice.
+  @override
+  List<TomMessage> renderEach(TomPushRequest request) =>
+      TomTemplatedMessageService.splitPerRecipient(render(request));
+
   /// Renders [request] into a message without queueing it; a missing title or
   /// body fails here, before anything is queued.
   @override

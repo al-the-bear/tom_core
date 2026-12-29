@@ -24,7 +24,9 @@
 /// | [render] | the sub-keys and the message shape are the channel — an email has a subject and two bodies, an SMS has one text and a length budget, a push notification a title, a body and a data map |
 ///
 /// Everything else — [send], [sendNow], [requiredText] — is the same code for
-/// every channel, and staying that way is the point.
+/// every channel, and staying that way is the point. A channel whose transport
+/// takes one recipient per message (SMS, push) also overrides [renderEach], so
+/// a request to several recipients becomes one message per recipient.
 ///
 /// ## One subclass per channel, never a generalised one
 ///
@@ -122,20 +124,56 @@ abstract class TomTemplatedMessageService<R> {
   /// why [send] calls it before touching the queue.
   TomMessage render(R request);
 
+  /// The messages [request] is sent as: [render]'s one message by default.
+  ///
+  /// A channel whose transport submits once per recipient overrides it with
+  /// one message per recipient ([splitPerRecipient]). Each is then queued,
+  /// retried and correlated on its own: a transient failure for the second
+  /// recipient retries the second alone, never re-sending — and re-billing —
+  /// the first, and each carrier id is indexed under its own message. All are
+  /// rendered before any is queued, so a template fault still queues nothing.
+  List<TomMessage> renderEach(R request) => [render(request)];
+
+  /// [message] as one message per recipient, for [renderEach].
+  ///
+  /// A message to one recipient is answered as it is. Otherwise each copy
+  /// names one recipient; its id is [TomMessage.id] with the recipient's
+  /// position appended (`<id>-1`, `<id>-2`, …), so a request repeated with the
+  /// same id queues the same messages — the outbox's idempotence — and the id
+  /// stays far inside the store's key width, which a device token would not.
+  static List<TomMessage> splitPerRecipient(TomMessage message) {
+    if (message.recipients.length <= 1) return [message];
+    return [
+      for (var i = 0; i < message.recipients.length; i++)
+        message.copyWith(
+          id: '${message.id}-${i + 1}',
+          recipients: [message.recipients[i]],
+        ),
+    ];
+  }
+
   /// Renders [request] and queues it. Returns once it is durably stored.
   ///
   /// `async` rather than a bare forwarding expression so that a template fault
   /// arrives as a failed future, matching every other failure this call can
   /// produce; a synchronous throw from an otherwise-asynchronous API is a trap
   /// for callers that only guard the `await`.
-  Future<void> send(R request) async => outbox.send(render(request));
+  Future<void> send(R request) async {
+    for (final message in renderEach(request)) {
+      await outbox.send(message);
+    }
+  }
 
   /// Renders [request], queues it, and delivers immediately.
   ///
   /// For a message a human is waiting on — a password reset, a one-time code —
   /// where the outbox's tick interval is felt. Retry behaviour is unchanged:
   /// only the first attempt skips the wait.
-  Future<void> sendNow(R request) async => outbox.sendNow(render(request));
+  Future<void> sendNow(R request) async {
+    for (final message in renderEach(request)) {
+      await outbox.sendNow(message);
+    }
+  }
 
   /// Renders [request] and delivers it **now, reporting the outcome** — no
   /// queue, no retry.
@@ -152,11 +190,14 @@ abstract class TomTemplatedMessageService<R> {
   /// one can and will. A caller that wants durability wants [sendNow]; a caller
   /// that wants the truth about the first attempt wants this.
   ///
-  /// Returns the transport's own receipt, so a caller can see a partial
-  /// delivery — some recipients accepted, others refused — which is neither a
-  /// success nor a throw.
-  Future<TomDeliveryReceipt> deliverNow(R request) =>
-      outbox.router.send(render(request));
+  /// Returns the transports' own receipts, one per message [renderEach]
+  /// produced, so a caller can see a partial delivery — some recipients
+  /// accepted, others refused — which is neither a success nor a throw. The
+  /// first failure stops the rest and is thrown.
+  Future<List<TomDeliveryReceipt>> deliverNow(R request) async => [
+    for (final message in renderEach(request))
+      await outbox.router.send(message),
+  ];
 
   /// The template key the list separators are resolved under.
   ///

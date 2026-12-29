@@ -252,6 +252,13 @@ class TomSmsService extends TomTemplatedMessageService<TomSmsRequest> {
     );
   }
 
+  /// One message per recipient: the SMS transport takes one number per
+  /// message, so each is queued, retried and correlated with its carrier id on
+  /// its own, and a retry never sends — or bills — a number twice.
+  @override
+  List<TomMessage> renderEach(TomSmsRequest request) =>
+      TomTemplatedMessageService.splitPerRecipient(render(request));
+
   String _textOf(TomSmsRequest request) => requiredText(
     request.templateKey,
     textSubKey,

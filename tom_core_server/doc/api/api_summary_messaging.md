@@ -599,7 +599,7 @@ in `metadata` under `TomPushTransport.dataMetadataKey`.
 | Method | Signature | Description |
 | --- | --- | --- |
 | `recipientsOf` | `List<TomRecipient> recipientsOf(TomRecipientKind kind)` | The recipients addressed as `kind`. |
-| `copyWith` | `TomMessage copyWith({TomRecipient? from, TomRecipient? replyTo, List<TomRecipient>? recipients, String? subject, List<TomMessageBody>? bodies, List<TomAttachment>? attachments, Map<String, String>? headers, Map<String, Object?>? metadata})` | A copy with the given fields replaced, keeping `id`, `channel` and `createdAt`. Used by transports that must fill in a default sender without mutating a message that may be retried. |
+| `copyWith` | `TomMessage copyWith({String? id, TomRecipient? from, TomRecipient? replyTo, List<TomRecipient>? recipients, String? subject, List<TomMessageBody>? bodies, List<TomAttachment>? attachments, Map<String, String>? headers, Map<String, Object?>? metadata})` | A copy with the given fields replaced, keeping `channel` and `createdAt` (and `id` unless given). Used by transports that must fill in a default sender without mutating a message that may be retried; a new `id` only for a *different* message — one per recipient, `TomTemplatedMessageService.splitPerRecipient` — since the id is the outbox's idempotence key. |
 | `toJson` | `Map<String, Object?> toJson()` | Encodes the message as a JSON-native map; empty collections and null fields are omitted. |
 | `toString` | `String toString()` | *(override)* The id, channel, recipient count and subject. |
 
@@ -1140,10 +1140,12 @@ const TomTemplatedMessageService({
 | Method | Signature | Description |
 | --- | --- | --- |
 | `render` | `TomMessage render(R request)` | *(abstract)* Turns a request into a message without queueing it — for a preview, a test, or a digest that renders many and queues one. Where every template fault surfaces, which is why `send` calls it before touching the queue. |
-| `send` | `Future<void> send(R request)` | Renders and queues. `async` rather than a forwarding expression, so a template fault arrives as a failed future rather than as a synchronous throw from an otherwise-asynchronous API. |
-| `sendNow` | `Future<void> sendNow(R request)` | Renders, queues and delivers immediately, for a message a human is waiting on. Retry behaviour is unchanged: only the first attempt skips the wait. |
+| `renderEach` | `List<TomMessage> renderEach(R request)` | The messages a request is sent as: `render`'s one by default. A channel whose transport takes one recipient per message (SMS, push) overrides it with `splitPerRecipient`, so each recipient's message is queued, retried and correlated on its own. All are rendered before any is queued. |
+| `splitPerRecipient` | `static List<TomMessage> splitPerRecipient(TomMessage message)` | One message per recipient; a one-recipient message unchanged. Each copy's id is the message id with the recipient's position appended (`<id>-1`, `<id>-2`, …): a repeated request queues the same messages, and the id stays inside the store's key width, which a device token would not. |
+| `send` | `Future<void> send(R request)` | Renders (`renderEach`) and queues each message. `async` rather than a forwarding expression, so a template fault arrives as a failed future rather than as a synchronous throw from an otherwise-asynchronous API. |
+| `sendNow` | `Future<void> sendNow(R request)` | Renders, queues and delivers each message immediately, for a message a human is waiting on. Retry behaviour is unchanged: only the first attempt skips the wait. |
 | `requiredList` | `String requiredList(Iterable<String> items, {TomTextLocale? locale})` | Joins `items` with the separators the bundle gives for `locale` — the answer to the *list* half of "a template has no control flow", as `requiredText` is to the conditional half. Three items render `Alpha, Beta and Gamma`; one renders itself and consults no separator, so a deployment that never joins more than one never supplies the keys; an empty list is the empty string, because a caller needing "you have nothing outstanding" is in the conditional case. **The separators have no Dart default** — `", "` and `" and "` are English, and a framework that routes every user-facing string through a bundle cannot make these the two it writes in code — so a bundle missing them fails the send naming `messaging.list.last`. It joins strings and substitutes nothing, so resolve items fully before passing them in. |
-| `deliverNow` | `Future<TomDeliveryReceipt> deliverNow(R request)` | Renders and delivers **now, reporting the outcome** — no queue, no retry. The deliberate exception to "always through the outbox", for a payload whose value expires before the retry budget would and whose non-arrival the caller must therefore learn about immediately (a second-factor code is the case it exists for). The trade is explicit: `send`/`sendNow` cannot fail for a transport reason, this one can. Returns the transport's own receipt, so a partial delivery — some recipients accepted, others refused — is visible rather than being flattened into a success or a throw. |
+| `deliverNow` | `Future<List<TomDeliveryReceipt>> deliverNow(R request)` | Renders and delivers **now, reporting the outcome** — no queue, no retry. The deliberate exception to "always through the outbox", for a payload whose value expires before the retry budget would and whose non-arrival the caller must therefore learn about immediately (a second-factor code is the case it exists for). The trade is explicit: `send`/`sendNow` cannot fail for a transport reason, this one can. Returns the transports' own receipts, one per message `renderEach` produced, so a partial delivery — some recipients accepted, others refused — is visible rather than being flattened into a success or a throw; the first failure stops the rest and is thrown. |
 | `requiredText` | `String requiredText(String templateKey, String subKey, {TomTextLocale? locale, Map<String, Object?> parameters = const {}, String? timeZone})` | Resolves `<templateKey>.<subKey>`, its dates shown in `timeZone` (else the context's zone, else UTC), or raises `TomMessagingException` (`messaging.<channelName>.template.missing`) naming the key and locale. Public for the **conditional fragment** — a sentence a body includes only sometimes, resolved on its own and passed in as a parameter. Resolve fragments fully before passing them in: substitution is one pass over the map. |
 
 ### TomEmailRequest
@@ -1759,7 +1761,7 @@ TomSmsTransport(
 
 | Method | Signature | Description |
 | --- | --- | --- |
-| `send` | `Future<TomDeliveryReceipt> send(TomMessage message)` | *(override)* Measures the text, then submits it once per recipient. Permanent before any request leaves: no text, no sender when the protocol requires one, or more segments than `settings.maxSegments`. Permanent after: every recipient rejected. Otherwise a `delivered` receipt carrying `rejectedRecipients`. A **transient** answer stops the pass rather than continuing — a rate limit applies to the account, not to one number, and continuing would make the retry double-send the recipients already delivered to. |
+| `send` | `Future<TomDeliveryReceipt> send(TomMessage message)` | *(override)* Measures the text and submits it to the message's one number. Permanent before any request leaves: more or fewer than one recipient (`messaging.sms.not_one_recipient` — one message per number is what lets each carrier id be correlated and a retry not re-send a number already accepted; `TomSmsService` splits), no text, no sender when the protocol requires one, or more segments than `settings.maxSegments`. Permanent after: the number rejected (`messaging.sms.all_recipients_rejected`). A transient answer is thrown for the outbox to retry. Otherwise a `delivered` receipt carrying the carrier's id. |
 | `close` | `Future<void> close()` | *(override)* Closes the lazily-created channel. |
 
 The gateway call sets `includeBearerAuthentication: false`, because the kernel
@@ -1851,6 +1853,7 @@ const TomSmsService({
 | Method | Signature | Description |
 | --- | --- | --- |
 | `render` | `TomMessage render(TomSmsRequest request)` | *(override)* Resolves `.text`, measures the result, and raises `TomMessagingException` (`messaging.sms.too_long`, carrying `segments`) when it exceeds `maxSegments`. Both faults surface before the outbox, so neither becomes a queued message somebody pays for. |
+| `renderEach` | `List<TomMessage> renderEach(TomSmsRequest request)` | *(override)* One message per number (`splitPerRecipient`): the SMS transport takes one number per message, so each is retried and correlated with its carrier id on its own, and a retry never sends — or bills — a number twice. |
 | `segmentationOf` | `TomSmsSegmentation segmentationOf(TomSmsRequest request)` | What `request` will cost, without sending or capping it. Renders first, so the answer accounts for the parameters — which is where the surprises live. Deliberately does not throw: a measurement used to *decide* whether a message is too long cannot be one that raises when it is. |
 | `resolve` | `static TomSmsService? resolve()` | The service this deployment installed, or `null`. Nullable with no fallback, for the reason `TomEmailService.resolve` is. |
 
@@ -2386,7 +2389,7 @@ else `TomHttp1PushExchange`.
 
 | Method | Signature | Description |
 | --- | --- | --- |
-| `send` | `Future<TomDeliveryReceipt> send(TomMessage message)` | *(override)* Permanent `messaging.push.no_body` before anything is sent when the message has no text. Then one submission per token: a permanent refusal rejects that token, a transient one stops the pass (`messaging.push.gateway_deferred`), a credential rejected twice is permanent (`messaging.push.credential_rejected`), an unreachable service is transient (`messaging.push.unreachable`), and every token refused is permanent (`messaging.push.all_recipients_rejected`). |
+| `send` | `Future<TomDeliveryReceipt> send(TomMessage message)` | *(override)* Permanent before anything is sent: more or fewer than one device token (`messaging.push.not_one_recipient`; `TomPushService` splits), or no text (`messaging.push.no_body`). Then one submission to the token: a permanent refusal fails the message (`messaging.push.all_recipients_rejected`), a transient one defers it (`messaging.push.gateway_deferred`), a credential rejected twice is permanent (`messaging.push.credential_rejected`), an unreachable service is transient (`messaging.push.unreachable`). |
 | `close` | `Future<void> close()` | *(override)* Closes the exchange. |
 
 ### TomPushRequest
@@ -2457,6 +2460,7 @@ const TomPushService({
 | Method | Signature | Description |
 | --- | --- | --- |
 | `render` | `TomMessage render(TomPushRequest request)` | *(override)* A `TomMessage.push` with the resolved title and body and the request's data; a missing sub-key raises `messaging.push.template.missing` before anything is queued. |
+| `renderEach` | `List<TomMessage> renderEach(TomPushRequest request)` | *(override)* One message per device token (`splitPerRecipient`), each retried and correlated with its gateway id on its own. |
 | `resolve` | `static TomPushService? resolve()` | The service this deployment installed, or `null`. |
 
 ### TomWebhookSettings

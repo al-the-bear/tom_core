@@ -567,41 +567,49 @@ void main() {
   group('TomPushTransport', () {
     final fcm = TomFcmPushProtocol(projectId: 'demo-project');
 
-    test('delivers to every token and reports the first remote id', () async {
+    test('delivers to its token and reports the gateway id', () async {
       final exchange = _ScriptedExchange((_) => _json(200, {'name': 'n-1'}));
       final transport = TomPushTransport(
         fcm,
         credential: const TomStaticPushCredential('access'),
         exchange: exchange,
       );
-      final receipt = await transport.send(
-        _message(tokens: ['device-a', 'device-b']),
-      );
+      final receipt = await transport.send(_message(tokens: ['device-a']));
       expect(receipt.outcome, TomDeliveryOutcome.delivered);
+      expect(receipt.remoteId, 'n-1');
       expect(receipt.rejectedRecipients, isEmpty);
-      expect(exchange.requests, hasLength(2));
+      expect(exchange.requests, hasLength(1));
       final body = jsonDecode(exchange.requests.first.body);
       expect(body['message']['data'], {'taskId': '42'});
       expect(body['message']['notification']['title'], 'Assigned');
     });
 
-    test(
-      'a dead token is a rejected recipient, not a failed message',
-      () async {
-        final transport = TomPushTransport(
-          fcm,
-          exchange: _ScriptedExchange(
-            (r) => jsonDecode(r.body)['message']['token'] == 'dead'
-                ? _json(404, _fcmError(404, 'NOT_FOUND', 'UNREGISTERED'))
-                : _json(200, {'name': 'n-1'}),
-          ),
-        );
-        final receipt = await transport.send(
-          _message(tokens: ['dead', 'device-a']),
-        );
-        expect(receipt.rejectedRecipients, ['dead']);
-      },
-    );
+    test('a message naming more than one token is refused before anything is '
+        'sent', () async {
+      // One message, one token: each submission's gateway id is what the
+      // outbox correlates reports by, and a retry of a two-token message would
+      // notify the first device again. TomPushService splits per token.
+      final exchange = _ScriptedExchange((_) => _json(200, {'name': 'n-1'}));
+      final transport = TomPushTransport(fcm, exchange: exchange);
+      await expectLater(
+        transport.send(_message(tokens: ['device-a', 'device-b'])),
+        _deliveryKey('messaging.push.not_one_recipient', permanent: true),
+      );
+      expect(exchange.requests, isEmpty);
+    });
+
+    test('a dead token fails its message permanently', () async {
+      final transport = TomPushTransport(
+        fcm,
+        exchange: _ScriptedExchange(
+          (_) => _json(404, _fcmError(404, 'NOT_FOUND', 'UNREGISTERED')),
+        ),
+      );
+      await expectLater(
+        transport.send(_message(tokens: ['dead'])),
+        _deliveryKey('messaging.push.all_recipients_rejected', permanent: true),
+      );
+    });
 
     test('every token rejected fails the message permanently', () async {
       final transport = TomPushTransport(
@@ -619,14 +627,14 @@ void main() {
       );
     });
 
-    test('a transient refusal stops the pass and defers', () async {
+    test('a transient refusal defers', () async {
       final exchange = _ScriptedExchange(
         (_) =>
             _json(429, _fcmError(429, 'RESOURCE_EXHAUSTED', 'QUOTA_EXCEEDED')),
       );
       final transport = TomPushTransport(fcm, exchange: exchange);
       await expectLater(
-        transport.send(_message(tokens: ['a', 'b', 'c'])),
+        transport.send(_message(tokens: ['a'])),
         _deliveryKey('messaging.push.gateway_deferred', permanent: false),
       );
       expect(exchange.requests, hasLength(1));
@@ -798,14 +806,14 @@ void main() {
         credential: const TomStaticPushCredential('jwt'),
         exchange: exchange,
       );
-      final receipt = await transport.send(
-        _message(tokens: ['device-a', 'device-b']),
-      );
+      // Two messages, one token each, over the one connection.
+      final first = await transport.send(_message(tokens: ['device-a']));
+      final second = await transport.send(_message(tokens: ['device-b']));
       await transport.close();
       await server.close();
 
-      expect(receipt.rejectedRecipients, isEmpty);
-      expect(receipt.remoteId, 'uuid-1');
+      expect(first.remoteId, 'uuid-1');
+      expect(second.remoteId, 'uuid-2');
       expect(paths, ['/3/device/device-a', '/3/device/device-b']);
       expect(
         connections,

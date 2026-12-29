@@ -485,33 +485,42 @@ Future<void> run() async {
     'later delivery report',
   );
 
-  // 12. And the transport makes exactly one judgement: is this worth trying
-  //     again? One dead number among several is a *partial* delivery rather
-  //     than a failure — it must not cost the other recipients their message,
-  //     exactly as a rejected RCPT TO does not in SMTP.
-  final partial = _smsTransport((request) async {
+  // 12. A request to several numbers becomes one message per number
+  //     (`renderEach`), each queued, retried and correlated with its carrier
+  //     id on its own: a dead number fails its own message — permanently —
+  //     and costs the other number nothing, and a retry never re-sends (or
+  //     re-bills) a number already accepted.
+  final perNumber = _smsTransport((request) async {
     final body = request is Request ? request.body : '';
     return body.contains('%2B41000000000')
         ? _answer('{"status":"failed","code":"21211","message":"Invalid To"}')
         : _answer('{"status":"queued","sid":"SM-9002"}');
   });
-  final mixed = await partial.transport.send(
-    smsService.render(
-      TomSmsRequest(
-        templateKey: 'sms.two_factor',
-        to: [TomRecipient('+41000000000'), TomRecipient('+41791234567')],
-        parameters: {'code': '654321', 'firstname': 'Ada'},
-      ),
+  final split = smsService.renderEach(
+    TomSmsRequest(
+      templateKey: 'sms.two_factor',
+      to: [TomRecipient('+41000000000'), TomRecipient('+41791234567')],
+      parameters: {'code': '654321', 'firstname': 'Ada'},
+      messageId: 'otp-7',
     ),
   );
-  print(
-    '12. partial delivery          : delivered=${mixed.isDelivered} '
-    'rejected=${mixed.rejectedRecipients.join(', ')}',
-  );
+  final outcomes = <String>[];
+  for (final message in split) {
+    try {
+      final receipt = await perNumber.transport.send(message);
+      outcomes.add('${message.id}=${receipt.remoteId}');
+    } on TomDeliveryException catch (e) {
+      outcomes.add(
+        '${message.id}=${e.isPermanent ? 'permanent' : 'transient'}',
+      );
+    }
+  }
+  print('12. one message per number    : ${outcomes.join(', ')}');
   check(
-    mixed.isPartial,
-    'one invalid number is a partial delivery, not a failure of the whole '
-    'message',
+    split.length == 2 &&
+        outcomes.join(',') == 'otp-7-1=permanent,otp-7-2=SM-9002',
+    'the invalid number fails its own message and the other is delivered '
+    'under its own carrier id',
   );
 
   // A transient provider code is the other half of that judgement: it is not a

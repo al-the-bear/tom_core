@@ -1212,6 +1212,7 @@ class TomPushTransport extends TomMessageTransport {
   @override
   Future<TomDeliveryReceipt> send(TomMessage message) async {
     checkSupported(message);
+    final recipient = _onlyRecipientOf(message);
 
     final body = (message.textBody ?? message.preferredBody)?.content;
     if (body == null || body.isEmpty) {
@@ -1226,36 +1227,23 @@ class TomPushTransport extends TomMessageTransport {
         ? {for (final entry in data.entries) '${entry.key}': '${entry.value}'}
         : const <String, String>{};
 
-    final rejected = <String>[];
-    String? remoteId;
-    String? detail;
-    for (final recipient in message.recipients) {
-      final answer = await _submit(
-        TomPushSubmission(
-          messageId: message.id,
-          token: recipient.address,
-          title: message.subject,
-          body: body,
-          data: dataMap,
-        ),
-      );
-      if (answer.isAccepted) {
-        remoteId ??= answer.remoteId;
-        detail ??= answer.detail;
-        continue;
-      }
-      rejected.add(recipient.address);
-      detail ??= answer.detail;
-    }
-
-    if (rejected.length == message.recipients.length) {
+    final answer = await _submit(
+      TomPushSubmission(
+        messageId: message.id,
+        token: recipient.address,
+        title: message.subject,
+        body: body,
+        data: dataMap,
+      ),
+    );
+    if (!answer.isAccepted) {
       throw TomDeliveryException.permanent(
         'messaging.push.all_recipients_rejected',
-        'Every device token of message ${message.id} was rejected.',
+        'The device token of message ${message.id} was rejected.',
         parameters: {
           'messageId': message.id,
-          'rejected': rejected.length,
-          if (detail != null) 'detail': detail,
+          'rejected': 1,
+          if (answer.detail != null) 'detail': answer.detail,
         },
       );
     }
@@ -1263,10 +1251,33 @@ class TomPushTransport extends TomMessageTransport {
     return TomDeliveryReceipt(
       messageId: message.id,
       outcome: TomDeliveryOutcome.delivered,
-      remoteId: remoteId,
-      detail: detail,
-      rejectedRecipients: rejected,
+      remoteId: answer.remoteId,
+      detail: answer.detail,
     );
+  }
+
+  /// The one device token [message] addresses.
+  ///
+  /// One message, one token: the gateway answers each submission with an id
+  /// of its own, which the outbox correlates delivery reports by, and a
+  /// transient failure retries the message — so a message to two devices
+  /// would index one id and, on a retry, notify the first device twice.
+  /// `TomPushService` splits a request per token. Permanent by construction.
+  TomRecipient _onlyRecipientOf(TomMessage message) {
+    if (message.recipients.length != 1) {
+      throw TomDeliveryException.permanent(
+        'messaging.push.not_one_recipient',
+        'A push message addresses exactly one device token; this one names '
+            '${message.recipients.length}. Send one message per token '
+            '(TomPushService does), so each is retried and correlated on its '
+            'own.',
+        parameters: {
+          'messageId': message.id,
+          'recipients': message.recipients.length,
+        },
+      );
+    }
+    return message.recipients.single;
   }
 
   /// Sends one submission, returning the answer only when it is final.

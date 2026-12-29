@@ -86,6 +86,48 @@ void main() {
   // RENDERING
   // ===========================================================================
 
+  group('TomSmsService.renderEach', () {
+    test('one number keeps the request\'s message id', () {
+      final messages = service.renderEach(code(messageId: 'otp-1'));
+      expect(messages.map((m) => m.id), ['otp-1']);
+    });
+
+    test('several numbers are one message each, ids by position', () {
+      // The SMS transport takes one number per message: each is retried and
+      // correlated with its carrier id on its own, and a retry never sends —
+      // or bills — a number twice.
+      final messages = service.renderEach(
+        TomSmsRequest(
+          templateKey: 'sms.two_factor',
+          to: [TomRecipient('+41791111111'), TomRecipient('+41792222222')],
+          parameters: {'code': '123456', 'minutes': 5},
+          messageId: 'otp',
+        ),
+      );
+      expect(messages.map((m) => m.id), ['otp-1', 'otp-2']);
+      expect(messages.map((m) => m.recipients.single.address), [
+        '+41791111111',
+        '+41792222222',
+      ]);
+      expect(messages.map((m) => m.textBody!.content).toSet(), {
+        'Your code is 123456. It expires in 5m.',
+      });
+    });
+
+    test('a template fault queues none of them', () async {
+      await expectLater(
+        service.send(
+          TomSmsRequest(
+            templateKey: 'sms.nothing_here',
+            to: [TomRecipient('+41791111111'), TomRecipient('+41792222222')],
+          ),
+        ),
+        throwsA(isA<TomMessagingException>()),
+      );
+      expect(await outbox.store.all(), isEmpty);
+    });
+  });
+
   group('TomSmsService.render', () {
     test('builds the text from a resource key, on the sms channel', () {
       final message = service.render(code());

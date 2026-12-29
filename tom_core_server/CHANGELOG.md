@@ -2,6 +2,20 @@
 
 ### Fixed
 
+- **SMS and push send one message per recipient.** `TomSmsTransport` and
+  `TomPushTransport` submitted a several-recipient message once per recipient,
+  but correlated only the first carrier id, so delivery reports for the others
+  answered `unknown_message`; and a transient failure part way through retried
+  the whole message, re-sending (and re-billing) the recipients already
+  accepted. Both transports now refuse a message naming more than one recipient
+  (`messaging.sms.not_one_recipient`, `messaging.push.not_one_recipient`,
+  permanent), as the webhook transport refuses a second endpoint, and
+  `TomSmsService` / `TomPushService` turn a request to several recipients into
+  one message each (`TomTemplatedMessageService.renderEach` and
+  `splitPerRecipient`, ids `<id>-1`, `<id>-2`, …). `deliverNow` answers one
+  receipt per message (`Future<List<TomDeliveryReceipt>>`), and
+  `TomMessage.copyWith` takes an `id`.
+
 - **A caller mail header overrides the framework's instead of duplicating
   it.** `TomMimeEncoder` appended `TomMessage.headers` after its own, so a
   caller `Message-ID`, `Date` or `Subject` was written twice, which RFC 5322

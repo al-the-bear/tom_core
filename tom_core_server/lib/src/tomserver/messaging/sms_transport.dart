@@ -730,6 +730,7 @@ class TomSmsTransport extends TomMessageTransport {
   @override
   Future<TomDeliveryReceipt> send(TomMessage message) async {
     checkSupported(message);
+    final recipient = _onlyRecipientOf(message);
 
     final text = (message.textBody ?? message.preferredBody)?.content;
     if (text == null || text.isEmpty) {
@@ -769,37 +770,24 @@ class TomSmsTransport extends TomMessageTransport {
       );
     }
 
-    final rejected = <String>[];
-    String? remoteId;
-    String? detail;
-    for (final recipient in message.recipients) {
-      final answer = await _submit(
-        TomSmsSubmission(
-          messageId: message.id,
-          to: recipient.address,
-          from: sender,
-          text: text,
-          segmentation: segmentation,
-        ),
-      );
-      if (answer.isAccepted) {
-        remoteId ??= answer.remoteId;
-        detail ??= answer.detail;
-        continue;
-      }
-      rejected.add(recipient.address);
-      detail ??= answer.detail;
-    }
-
-    if (rejected.length == message.recipients.length) {
+    final answer = await _submit(
+      TomSmsSubmission(
+        messageId: message.id,
+        to: recipient.address,
+        from: sender,
+        text: text,
+        segmentation: segmentation,
+      ),
+    );
+    if (!answer.isAccepted) {
       throw TomDeliveryException.permanent(
         'messaging.sms.all_recipients_rejected',
-        'Every recipient of message ${message.id} was rejected: '
-            '${rejected.join(', ')}.',
+        'The recipient of message ${message.id} was rejected: '
+            '${recipient.address}.',
         parameters: {
           'messageId': message.id,
-          'rejected': rejected.join(', '),
-          if (detail != null) 'detail': detail,
+          'rejected': recipient.address,
+          if (answer.detail != null) 'detail': answer.detail,
         },
       );
     }
@@ -807,10 +795,34 @@ class TomSmsTransport extends TomMessageTransport {
     return TomDeliveryReceipt(
       messageId: message.id,
       outcome: TomDeliveryOutcome.delivered,
-      remoteId: remoteId,
-      detail: detail,
-      rejectedRecipients: rejected,
+      remoteId: answer.remoteId,
+      detail: answer.detail,
     );
+  }
+
+  /// The one number [message] addresses.
+  ///
+  /// One message, one recipient: the carrier answers each submission with an
+  /// id of its own, which the outbox correlates delivery reports by, and a
+  /// transient failure retries the message — so a message to two numbers
+  /// would index one id and, on a retry, send to the first number twice.
+  /// `TomSmsService` splits a request per recipient. Permanent by
+  /// construction: a second recipient does not become deliverable on a retry.
+  TomRecipient _onlyRecipientOf(TomMessage message) {
+    if (message.recipients.length != 1) {
+      throw TomDeliveryException.permanent(
+        'messaging.sms.not_one_recipient',
+        'An SMS message addresses exactly one number; this one names '
+            '${message.recipients.length}. Send one message per number '
+            '(TomSmsService does), so each is retried and correlated on its '
+            'own.',
+        parameters: {
+          'messageId': message.id,
+          'recipients': message.recipients.length,
+        },
+      );
+    }
+    return message.recipients.single;
   }
 
   /// Sends one submission, returning the answer only when it is final.

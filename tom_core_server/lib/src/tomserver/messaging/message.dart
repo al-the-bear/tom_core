@@ -551,8 +551,11 @@ class TomMessage {
   /// Used by transports that must fill in a default sender without mutating the
   /// caller's message — which matters, because the same message instance may be
   /// retried, and a transport that edited it in place would make the second
-  /// attempt operate on something the first attempt invented.
+  /// attempt operate on something the first attempt invented. [id] is replaced
+  /// only by a caller making a *different* message — one per recipient, say —
+  /// since the id is the outbox's idempotence key.
   TomMessage copyWith({
+    String? id,
     TomRecipient? from,
     TomRecipient? replyTo,
     List<TomRecipient>? recipients,
@@ -562,7 +565,7 @@ class TomMessage {
     Map<String, String>? headers,
     Map<String, Object?>? metadata,
   }) => TomMessage(
-    id: id,
+    id: id ?? this.id,
     channel: channel,
     from: from ?? this.from,
     replyTo: replyTo ?? this.replyTo,
