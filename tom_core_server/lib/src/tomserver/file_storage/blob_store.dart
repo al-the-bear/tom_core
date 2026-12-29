@@ -156,7 +156,9 @@ class TomVersionedBlob {
   /// The descriptor.
   final TomStoredBlob blob;
 
-  /// The opaque version: changed by every write of the key.
+  /// The opaque version: changed by every write of the key, a copy or a move
+  /// onto it included — except where a backend derives it from the bytes (S3's
+  /// ETag), and the same bytes keep it.
   final String version;
 }
 

@@ -77,6 +77,12 @@ TomFrameworkTable blobManifestTable(String table) => TomFrameworkTable(
     const TomFrameworkColumn('digest', 'CHAR(64)'),
     const TomFrameworkColumn('stored_at', 'DATETIME(6)'),
     const TomFrameworkColumn('tenant', 'VARCHAR(32)', defaultValue: "''"),
+    // The version a conditional write compares, fresh on every write of the
+    // key. A put's is its upload id; a copy and a move keep an upload, so they
+    // need one of their own. Added after the table was first declared
+    // (reference migration `[7]`), so nullable: a row without one reads its
+    // `upload_id`.
+    const TomFrameworkColumn('version', 'VARCHAR(64)', nullable: true),
   ],
   primaryKey: const ['storage_key'],
   keys: const [

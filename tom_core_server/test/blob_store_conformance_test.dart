@@ -33,6 +33,19 @@ class _FakeBucket {
   Future<http.Response> handle(http.Request request) async {
     final key = request.url.pathSegments.skip(1).join('/');
     final held = objects[key];
+    final copySource = request.headers['x-amz-copy-source'];
+    if (request.method == 'PUT' && copySource != null) {
+      // `CopyObject`: `/<bucket>/<key>`, each segment URI-encoded. A new
+      // object at the destination with the source's bytes and metadata.
+      final from =
+          objects[Uri.parse(
+            copySource,
+          ).pathSegments.skip(1).map(Uri.decodeComponent).join('/')];
+      if (from == null) return http.Response('', 404);
+      final etag = '"${++_version}"';
+      objects[key] = (bytes: from.bytes, etag: etag, headers: from.headers);
+      return http.Response('<CopyObjectResult/>', 200);
+    }
     switch (request.method) {
       case 'PUT':
         final ifMatch = request.headers['if-match'];
@@ -86,19 +99,24 @@ void main() {
     () async => TomDirectoryBlobStore(Directory('${root.path}/one-${++round}')),
   );
 
-  blobStoreConformance('s3', () async {
-    final bucket = _FakeBucket();
-    return TomS3BlobStore(
-      endpoint: Uri.parse('http://127.0.0.1:9000'),
-      bucket: 'tsm',
-      region: 'us-east-1',
-      credentials: const TomAwsCredentials(
-        accessKeyId: 'AKIDEMO',
-        secretAccessKey: 'demo-secret',
-      ),
-      client: MockClient(bucket.handle),
-    );
-  }, conditionalDelete: false);
+  blobStoreConformance(
+    's3',
+    () async {
+      final bucket = _FakeBucket();
+      return TomS3BlobStore(
+        endpoint: Uri.parse('http://127.0.0.1:9000'),
+        bucket: 'tsm',
+        region: 'us-east-1',
+        credentials: const TomAwsCredentials(
+          accessKeyId: 'AKIDEMO',
+          secretAccessKey: 'demo-secret',
+        ),
+        client: MockClient(bucket.handle),
+      );
+    },
+    conditionalDelete: false,
+    versionFollowsContent: true,
+  );
 
   blobStoreConformance('gcs', () async {
     final bucket = FakeGcsBucket();

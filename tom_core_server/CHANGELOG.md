@@ -2,6 +2,15 @@
 
 ### Fixed
 
+- **A copy or a move changes the destination's version.** The directory
+  backend wrote the source's sidecar, version included, and the database
+  backend gave the destination the source's `upload_id`, which was its version;
+  a `putIfMatch` holding the version read before a second copy then succeeded
+  over it. The directory backend now writes the destination's sidecar with a
+  fresh version, and the database manifest has a `version` column of its own
+  (nullable, reference migration `[7]-add_tom_blob_version.sql`; a row without
+  one reads its `upload_id`), fresh on every put, copy and move.
+
 - **A database copy belongs to the tenant it is made in.**
   `TomDatabaseBlobStore.copy` records the tenant in context on the new manifest
   row, as a put does; it was stored under no tenant, so `keysOfTenant` and a

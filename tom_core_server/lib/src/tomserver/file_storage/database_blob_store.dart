@@ -161,6 +161,10 @@ class TomDatabaseBlobStore extends TomBlobStore implements TomTenantData {
   final DateTime Function() clock;
 
   static const Uuid _uuid = Uuid();
+
+  /// The version a manifest row holds: its `version`, or its `upload_id` for
+  /// a row written before the column existed.
+  static const String _versionColumn = 'COALESCE(version, upload_id)';
   final TomSchemaProvisioning _schema = TomSchemaProvisioning();
 
   /// The manifest table's single column declaration — see
@@ -228,6 +232,7 @@ class TomDatabaseBlobStore extends TomBlobStore implements TomTenantData {
     'digest': ':digest',
     'stored_at': ':storedAt',
     'tenant': ':tenant',
+    'version': ':version',
   };
 
   Map<String, Object?> _manifestValues(
@@ -251,6 +256,9 @@ class TomDatabaseBlobStore extends TomBlobStore implements TomTenantData {
     // back as though it were UTC and was wrong by the host's offset.
     'storedAt': storedAt,
     'tenant': TomTenantContext.currentId ?? '',
+    // A write's version is its fresh upload id; a copy and a move, which keep
+    // an upload, write a version of their own.
+    'version': staged.uploadId,
   };
 
   Future<void> _dropSuperseded(String uploadId) =>
@@ -333,13 +341,15 @@ class TomDatabaseBlobStore extends TomBlobStore implements TomTenantData {
 
   // ── Conditional writes ─────────────────────────────────────────────────
 
-  /// Conditional writes: the manifest's `upload_id`, fresh on every write, is
-  /// the version. A write stages its chunks under a new upload id and commits
-  /// with one statement that names the version it expects —
-  /// `UPDATE … WHERE storage_key = ? AND upload_id = ?`, or an `INSERT` that a
-  /// present key refuses — so of two writers holding one version exactly one
-  /// commits; the other's chunks are removed and it gets
-  /// [TomBlobStore.preconditionFailed].
+  /// Conditional writes: the manifest's `version`, fresh on every write of the
+  /// key — a put's is its new upload id, a copy's and a move's a new id of its
+  /// own, since both keep an upload — is the version; a row written before the
+  /// column existed reads its `upload_id`. A write stages its chunks under a
+  /// new upload id and commits with one statement that names the version it
+  /// expects — `UPDATE … WHERE storage_key = ? AND COALESCE(version,
+  /// upload_id) = ?`, or an `INSERT` that a present key refuses — so of two
+  /// writers holding one version exactly one commits; the other's chunks are
+  /// removed and it gets [TomBlobStore.preconditionFailed].
   @override
   bool get supportsConditionalWrites => true;
 
@@ -353,7 +363,7 @@ class TomDatabaseBlobStore extends TomBlobStore implements TomTenantData {
     if (manifest == null) return null;
     return TomVersionedBlob(
       blob: _describedBy(manifest),
-      version: manifest.uploadId,
+      version: manifest.version,
     );
   }
 
@@ -372,7 +382,7 @@ class TomDatabaseBlobStore extends TomBlobStore implements TomTenantData {
         for (var index = 0; index < manifest.chunkCount; index++) {
           bytes.add(base64.decode(await _chunkData(key, manifest, index)));
         }
-        return (bytes: bytes.takeBytes(), version: manifest.uploadId);
+        return (bytes: bytes.takeBytes(), version: manifest.version);
       } on TomStorageException catch (error) {
         if (error.key != 'storage.blob.missing_chunk' || attempt >= 4) rethrow;
       }
@@ -387,6 +397,16 @@ class TomDatabaseBlobStore extends TomBlobStore implements TomTenantData {
     required String mediaType,
   }) async {
     await ensureSchema();
+    // The upload the swap replaces, read before it: the version changes on
+    // every write, so while the row still holds [ifMatch] it holds this upload.
+    String? superseded;
+    if (ifMatch != null) {
+      final current = await _manifestOf(key);
+      if (current == null || current.version != ifMatch) {
+        throw TomBlobStore.preconditionFailed(key);
+      }
+      superseded = current.uploadId;
+    }
     final staged = await _stage(Stream.value(bytes));
     final values = _manifestValues(key, staged, mediaType, null, clock());
     final BigInt written;
@@ -405,7 +425,8 @@ class TomDatabaseBlobStore extends TomBlobStore implements TomTenantData {
         'media_type = :mediaType, file_name = :fileName, '
         'byte_count = :byteCount, chunk_count = :chunkCount, '
         'chunk_size = :chunkSize, digest = :digest, stored_at = :storedAt, '
-        'tenant = :tenant WHERE storage_key = :key AND upload_id = :expected',
+        'tenant = :tenant, version = :version '
+        'WHERE storage_key = :key AND $_versionColumn = :expected',
         {...values, 'expected': ifMatch},
       );
     }
@@ -413,20 +434,24 @@ class TomDatabaseBlobStore extends TomBlobStore implements TomTenantData {
       await _deleteChunks(staged.uploadId).catchError((Object _) => 0);
       throw TomBlobStore.preconditionFailed(key);
     }
-    if (ifMatch != null) await _dropSuperseded(ifMatch);
+    if (superseded != null) await _dropSuperseded(superseded);
     return staged.uploadId;
   }
 
   @override
   Future<void> doDeleteIfMatch(String key, String version) async {
     await ensureSchema();
+    final current = await _manifestOf(key);
+    if (current == null || current.version != version) {
+      throw TomBlobStore.preconditionFailed(key);
+    }
     final removed = await datasource.executeCommand(
       'DELETE FROM $manifestTable WHERE storage_key = :key '
-      'AND upload_id = :version',
+      'AND $_versionColumn = :version',
       {'key': key, 'version': version},
     );
     if (removed == BigInt.zero) throw TomBlobStore.preconditionFailed(key);
-    await _dropSuperseded(version);
+    await _dropSuperseded(current.uploadId);
   }
 
   @override
@@ -545,6 +570,7 @@ class TomDatabaseBlobStore extends TomBlobStore implements TomTenantData {
         'digest': ':digest',
         'stored_at': ':storedAt',
         'tenant': ':tenant',
+        'version': ':version',
       },
       {
         'key': toKey,
@@ -559,6 +585,10 @@ class TomDatabaseBlobStore extends TomBlobStore implements TomTenantData {
         // The tenant in context, as a put records it: the copy is a blob the
         // tenant wrote, which [keysOfTenant] lists and a tenant's purge takes.
         'tenant': TomTenantContext.currentId ?? '',
+        // A version of its own: the copy is a write of the destination, and a
+        // conditional write holding the version from before must lose. The
+        // upload is shared, so it cannot be the upload id.
+        'version': _uuid.v4(),
       },
     );
 
@@ -588,10 +618,11 @@ class TomDatabaseBlobStore extends TomBlobStore implements TomTenantData {
     // replacement every other write performs. Deleting through `doDelete` is
     // what releases the displaced blob's chunks under the same guard.
     if (toKey != fromKey) await doDelete(toKey);
+    // A fresh version: the move is a write of the destination.
     await datasource.executeCommand(
-      'UPDATE $manifestTable SET storage_key = :toKey '
+      'UPDATE $manifestTable SET storage_key = :toKey, version = :version '
       'WHERE storage_key = :fromKey',
-      {'toKey': toKey, 'fromKey': fromKey},
+      {'toKey': toKey, 'fromKey': fromKey, 'version': _uuid.v4()},
     );
     return TomStoredBlob(
       key: toKey,
@@ -733,6 +764,7 @@ class TomDatabaseBlobStore extends TomBlobStore implements TomTenantData {
       chunkSize: row.chunkSize,
       digest: row.digest,
       storedAt: row.storedAt,
+      version: (row.version?.isEmpty ?? true) ? row.uploadId : row.version!,
     );
   }
 
@@ -785,6 +817,7 @@ class _BlobManifest {
     required this.chunkSize,
     required this.digest,
     required this.storedAt,
+    required this.version,
   });
 
   final String storageKey;
@@ -796,6 +829,9 @@ class _BlobManifest {
   final int chunkSize;
   final String digest;
   final DateTime storedAt;
+
+  /// The version conditional writes compare.
+  final String version;
 }
 
 /// One row of the blob manifest table, as the result mapper materialises it.
@@ -850,6 +886,11 @@ class TomBlobManifestRow {
   /// When the write completed.
   @TomDbColumn(columnName: "stored_at")
   DateTime storedAt = DateTime.fromMillisecondsSinceEpoch(0);
+
+  /// The version conditional writes compare, or `null` for a row written
+  /// before the column existed (its `upload_id` is its version).
+  @TomDbColumn(columnName: "version")
+  String? version;
 }
 
 /// One upload id [TomDatabaseBlobStore.purgeOrphanedChunks] collects.

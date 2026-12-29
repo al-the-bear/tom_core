@@ -459,17 +459,13 @@ class TomDirectoryBlobStore extends TomBlobStore {
     final partial = File('${target.path}$partialSuffix');
     try {
       await source.copy(partial.path);
-      final meta = _metadataFileFor(source);
       // The sidecar before the rename, so the blob is never visible without the
-      // media type that says how to serve it. An absent sidecar is copied as an
-      // absent sidecar: `describe` already falls back for one.
-      if (meta.existsSync()) {
-        await meta.copy(_metadataFileFor(target).path);
-      } else if (_metadataFileFor(target).existsSync()) {
-        // The destination's own sidecar would otherwise survive its bytes and
-        // describe the wrong blob.
-        await _metadataFileFor(target).delete();
-      }
+      // media type that says how to serve it. It is the source's, with a
+      // version of its own: a copy is a write of the destination, and a
+      // conditional write holding the destination's version from before must
+      // lose. The destination's own sidecar is replaced either way, so it
+      // cannot survive its bytes and describe the wrong blob.
+      await _writeSidecarOf(source, target);
       await partial.rename(target.path);
     } on Object {
       if (partial.existsSync()) await partial.delete();
@@ -491,15 +487,13 @@ class TomDirectoryBlobStore extends TomBlobStore {
     // bytes and is atomic, which makes a re-partitioning of a terabyte of blobs
     // a metadata operation. The sidecar goes first, so the window in which the
     // two disagree holds a blob whose metadata has already arrived rather than
-    // one whose metadata is still elsewhere.
+    // one whose metadata is still elsewhere. It carries a fresh version — the
+    // move is a write of the destination — and the source's sidecar goes with
+    // the source.
+    await _writeSidecarOf(source, target);
     final meta = _metadataFileFor(source);
-    final targetMeta = _metadataFileFor(target);
-    if (meta.existsSync()) {
-      await meta.rename(targetMeta.path);
-    } else if (targetMeta.existsSync()) {
-      await targetMeta.delete();
-    }
     await source.rename(target.path);
+    if (meta.existsSync()) await meta.delete();
 
     final described = await doDescribe(toKey);
     if (described == null) throw TomBlobStore.notFound(toKey);
@@ -507,6 +501,14 @@ class TomDirectoryBlobStore extends TomBlobStore {
   }
 
   File _metadataFileFor(File file) => File('${file.path}$metadataSuffix');
+
+  /// Writes [target]'s sidecar as [source]'s with a fresh version: media
+  /// type, digest and file name as the source records them (none when it has
+  /// no readable sidecar).
+  Future<void> _writeSidecarOf(File source, File target) async {
+    final meta = {...?await _readMetadata(source), 'version': _newVersion()};
+    await _metadataFileFor(target).writeAsString(jsonEncode(meta), flush: true);
+  }
 
   Future<void> _writeMetadata(
     File file,

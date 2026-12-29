@@ -435,6 +435,30 @@ void main() async {
         expect(await store.purgeOrphanedChunks(minimumAge: Duration.zero), 0);
       });
 
+      test('a row written before the version column reads its upload id as '
+          'its version, and a swap on it works', () async {
+        await store.put(key: 'db/legacy.bin', bytes: _text('old row'));
+        await dsi.datasource.executeCommand(
+          'UPDATE ${store.manifestTable} SET version = NULL '
+          "WHERE storage_key = 'db/legacy.bin'",
+        );
+        final upload = await uploadOf('db/legacy.bin');
+        final read = (await store.describeVersioned('db/legacy.bin'))!;
+        expect(read.version, upload);
+        await store.putIfMatch('db/legacy.bin', upload, utf8.encode('new'));
+        expect(utf8.decode(await store.getBytes('db/legacy.bin')), 'new');
+        expect(await chunkRows(upload), 0, reason: 'the old upload was freed');
+      });
+
+      test('a copy keeps the upload but writes a version of its own', () async {
+        await store.put(key: 'db/a.bin', bytes: _text('shared'));
+        await store.copy('db/a.bin', 'db/b.bin');
+        expect(await uploadOf('db/b.bin'), await uploadOf('db/a.bin'));
+        final a = (await store.describeVersioned('db/a.bin'))!.version;
+        final b = (await store.describeVersioned('db/b.bin'))!.version;
+        expect(b, isNot(a));
+      });
+
       test('a move is one update, keeping the upload and the chunks', () async {
         final payload = _bytes(4096);
         await store.put(

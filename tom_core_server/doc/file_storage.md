@@ -893,7 +893,9 @@ contract itself.
 | `deleteIfMatch(key, version)` | Deletes only if the key still holds `version` |
 
 A version is opaque: a string the backend changes on every write of the key —
-conditional or not — and that is compared only for equality. Of two writers
+conditional or not, a `copy` or `move` onto it included — and that is compared
+only for equality. S3 is the one exception: its version is the `ETag`, the MD5
+of the bytes, so a write or copy of the same bytes keeps it. Of two writers
 holding one version, or two creating one key, exactly one succeeds; the other
 gets `storage.precondition_failed` (`TomBlobStore.preconditionFailedKey`,
 `TomBlobStore.isPreconditionFailed`), the same key on every backend, passed
@@ -903,9 +905,9 @@ with `putIfMatch`, and a `deleteIfMatch` of one, are refused the same way.
 | Backend | Version | How the swap is made |
 | --- | --- | --- |
 | Memory | a counter per write | checked and written in one synchronous step |
-| Directory | 128 random bits in the sidecar, fresh on every write (a file without one: its size and modification time) | the bytes staged under a name of the write's own; the check, the rename into place and the sidecar under the key's lock file, created exclusively, so processes and isolates exclude each other |
-| Database | the manifest's `upload_id`, fresh on every write | chunks staged under the new upload id; committed by `UPDATE … WHERE storage_key = ? AND upload_id = ?`, or an `INSERT` a present key refuses; a loser's chunks removed |
-| S3 | the `ETag` | `If-Match` / `If-None-Match: *` on one `PUT`; `412`, and `409 ConditionalRequestConflict` while another conditional write is in flight, are the lost race |
+| Directory | 128 random bits in the sidecar, fresh on every write — a copy and a move write the destination's sidecar with a fresh one (a file without one: its size and modification time) | the bytes staged under a name of the write's own; the check, the rename into place and the sidecar under the key's lock file, created exclusively, so processes and isolates exclude each other |
+| Database | the manifest's `version`, fresh on every write: a put's is its new upload id; a copy and a move, which keep an upload, write a new one (a row written before the column, reference migration `[7]`, reads its `upload_id`) | chunks staged under the new upload id; committed by `UPDATE … WHERE storage_key = ? AND COALESCE(version, upload_id) = ?`, or an `INSERT` a present key refuses; a loser's chunks removed |
+| S3 | the `ETag` — the MD5 of the bytes, so the same bytes written or copied again keep it | `If-Match` / `If-None-Match: *` on one `PUT`; `412`, and `409 ConditionalRequestConflict` while another conditional write is in flight, are the lost race |
 | Google Cloud Storage | the generation | `ifGenerationMatch` on the upload or the delete (`0`: none yet); `412` is the lost race |
 
 `supportsConditionalWrites` says whether a backend offers the calls and

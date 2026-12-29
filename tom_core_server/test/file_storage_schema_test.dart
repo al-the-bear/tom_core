@@ -31,10 +31,34 @@ import 'fixtures/sql_text.dart';
 
 void main() {
   group('file-storage migration files match the shipped DDL', () {
-    test('the manifest migration is the DDL the store creates', () {
+    test('the manifest migrations are the DDL the store creates', () {
+      // [1] created the table before rows carried a version of their own and
+      // [7] adds that column: [1] is the descriptor without it, [7] exactly it.
+      final manifest = blobManifestTable(defaultBlobManifestTable);
       expect(
         normaliseSql(readMigration('file_storage', '[1]-create_tom_blob.sql')),
-        normaliseSql(blobManifestTableDdl(defaultBlobManifestTable)),
+        normaliseSql(
+          TomFrameworkTable(
+            name: manifest.name,
+            origin: manifest.origin,
+            kind: manifest.kind,
+            columns: [
+              for (final c in manifest.columns)
+                if (c.name != 'version') c,
+            ],
+            primaryKey: manifest.primaryKey,
+            keys: manifest.keys,
+          ).createTableDdl,
+        ),
+      );
+      expect(
+        normaliseSql(
+          readMigration('file_storage', '[7]-add_tom_blob_version.sql'),
+        ),
+        normaliseSql(
+          'ALTER TABLE $defaultBlobManifestTable ADD COLUMN '
+          'version VARCHAR(64) NULL;',
+        ),
       );
     });
 
@@ -151,17 +175,19 @@ void main() {
       expect(manifest, contains('PRIMARY KEY (storage_key)'));
     });
 
-    test('the file name is the one nullable column', () {
-      // A caller may store a blob without one; every other column is written by
-      // the store on every commit, so a NULL there would mean a manifest row
-      // that no successful write could have produced.
+    test('the file name and the version are the nullable columns', () {
+      // A caller may store a blob without a file name; every other column is
+      // written by the store on every commit, so a NULL there would mean a
+      // manifest row that no successful write could have produced — except
+      // `version`, added by a migration, which a row written before it lacks
+      // (it reads its `upload_id` instead).
       expect(manifest, contains('file_name   VARCHAR(255) NULL'));
       final nullable = manifest
           .split('\n')
           .map((line) => line.trim())
           .where((line) => line.endsWith('NULL,') && !line.contains('NOT NULL'))
           .map((line) => line.split(RegExp(r'\s+')).first);
-      expect(nullable, ['file_name']);
+      expect(nullable, ['file_name', 'version']);
     });
 
     test('write time is DATETIME(6), the width the instant convention writes', () {
