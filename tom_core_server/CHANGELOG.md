@@ -2,6 +2,14 @@
 
 ### Fixed
 
+- **A directory copy or move commits under the key's lock.**
+  `TomDirectoryBlobStore.copy` staged at the fixed `<key>~part` and wrote the
+  destination outside its lock, and `move` renamed without one: two copies to
+  one key shared a staging file, and a copy could slip between a conditional
+  write's check and its rename. A copy now stages under a name of its own and
+  commits under the destination's lock; a move takes both keys' locks, the
+  smaller key's first.
+
 - **A copy or a move changes the destination's version.** The directory
   backend wrote the source's sidecar, version included, and the database
   backend gave the destination the source's `upload_id`, which was its version;

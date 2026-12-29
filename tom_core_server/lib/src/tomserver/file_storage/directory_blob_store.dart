@@ -101,11 +101,14 @@ class TomDirectoryBlobStore extends TomBlobStore {
   /// key `.meta/a` would collide in turn.
   static const String metadataSuffix = '${TomBlobStore.auxiliaryMarker}meta';
 
-  /// The suffix a write stages under before renaming into place.
+  /// The suffix a write or a copy stages under before renaming into place,
+  /// followed by a name of the write's own (`<key>~part.<random>`), so two
+  /// writers of one key never share a staging file.
   static const String partialSuffix = '${TomBlobStore.auxiliaryMarker}part';
 
   /// The suffix of a key's lock file. A commit of the key — the version check
-  /// of a conditional write, the rename into place, the sidecar — creates it
+  /// of a conditional write, the rename into place, the sidecar; a copy's
+  /// commit onto it, and a move's onto it or off it — creates it
   /// exclusively and removes it after: one holder at a time across processes
   /// and isolates alike, which an operating-system file lock (owned by the
   /// process) is not.
@@ -453,31 +456,49 @@ class TomDirectoryBlobStore extends TomBlobStore {
     final target = _fileFor(toKey);
     await target.parent.create(recursive: true);
 
-    // Staged and renamed, the same protocol `doPut` uses and for the same
-    // reason: a copy interrupted half way must not leave a truncated blob under
-    // a key that already held a complete one.
-    final partial = File('${target.path}$partialSuffix');
+    // Staged and renamed, the protocol `doPut` uses and for the same reasons:
+    // a copy interrupted half way must not leave a truncated blob under a key
+    // that already held a complete one, the staging name is the copy's own so
+    // two copies to one key stage side by side, and only the commit — the
+    // sidecar and the rename — holds the destination's lock, so a conditional
+    // write cannot slip between its version check and its rename.
+    final partial = File('${target.path}$partialSuffix.${_newVersion()}');
     try {
       await source.copy(partial.path);
-      // The sidecar before the rename, so the blob is never visible without the
-      // media type that says how to serve it. It is the source's, with a
-      // version of its own: a copy is a write of the destination, and a
-      // conditional write holding the destination's version from before must
-      // lose. The destination's own sidecar is replaced either way, so it
-      // cannot survive its bytes and describe the wrong blob.
-      await _writeSidecarOf(source, target);
-      await partial.rename(target.path);
+      return await _locked(toKey, () async {
+        // The sidecar before the rename, so the blob is never visible without
+        // the media type that says how to serve it. It is the source's, with a
+        // version of its own: a copy is a write of the destination, and a
+        // conditional write holding the destination's version from before
+        // must lose. The destination's own sidecar is replaced either way, so
+        // it cannot survive its bytes and describe the wrong blob.
+        await _writeSidecarOf(source, target);
+        await partial.rename(target.path);
+        final described = await doDescribe(toKey);
+        if (described == null) throw TomBlobStore.notFound(toKey);
+        return described;
+      });
     } on Object {
       if (partial.existsSync()) await partial.delete();
       rethrow;
     }
-    final described = await doDescribe(toKey);
-    if (described == null) throw TomBlobStore.notFound(toKey);
-    return described;
   }
 
   @override
-  Future<TomStoredBlob> doMove(String fromKey, String toKey) async {
+  Future<TomStoredBlob> doMove(String fromKey, String toKey) =>
+      // Both keys' locks: the move writes the destination and removes the
+      // source, each of which a write or delete of that key does under its
+      // lock. Taken in key order, so two moves in opposite directions cannot
+      // each hold one and wait for the other.
+      _lockedBoth(fromKey, toKey, () => _move(fromKey, toKey));
+
+  /// [body] holding the locks of [a] and [b], the smaller key's first.
+  Future<T> _lockedBoth<T>(String a, String b, Future<T> Function() body) {
+    final (first, second) = a.compareTo(b) <= 0 ? (a, b) : (b, a);
+    return _locked(first, () => _locked(second, body));
+  }
+
+  Future<TomStoredBlob> _move(String fromKey, String toKey) async {
     final source = _fileFor(fromKey);
     if (!source.existsSync()) throw TomBlobStore.notFound(fromKey);
     final target = _fileFor(toKey);

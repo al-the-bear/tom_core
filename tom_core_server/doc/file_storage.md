@@ -628,7 +628,9 @@ A test of shared state over object storage runs on it.
 `TomDirectoryBlobStore` maps the key onto a path under a root directory. Two
 details are load-bearing:
 
-- **A write goes to `<key>~part` and is renamed into place.** Rename is atomic
+- **A write goes to `<key>~part.<random>` and is renamed into place.** The
+  staging name is the write's own, a copy's too, so two writers of one key
+  stage side by side. Rename is atomic
   on every filesystem this runs on, so a reader sees either the previous file or
   the complete new one, never a half-written one. The rename is therefore the
   commit, and it is what decides what a failure has to clean up: **before** it
@@ -931,7 +933,9 @@ died, and a commit that cannot take the lock within its `lockTimeout` (60
 seconds by default) fails with
 `storage.directory.lock_timeout`, reported as the operation's failure. Unconditional
 writes and deletes take the same lock, so a version and the bytes it names are
-always written together.
+always written together. A copy commits — its sidecar and its rename — under
+the destination's lock; a move takes the locks of both keys, the smaller key's
+first, so two moves in opposite directions cannot each wait for the other.
 
 ## Deduplication, Quota and Reclaim
 

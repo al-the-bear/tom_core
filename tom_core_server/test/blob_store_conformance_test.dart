@@ -245,6 +245,106 @@ void main() {
     });
   });
 
+  group('directory copies and moves', () {
+    /// The staged files and lock files left under [dir].
+    List<String> leftovers(Directory dir) => [
+      for (final f in dir.listSync(recursive: true).whereType<File>())
+        if (f.path.contains(TomDirectoryBlobStore.partialSuffix) ||
+            f.path.endsWith(TomDirectoryBlobStore.lockSuffix))
+          f.path,
+    ];
+
+    Uint8List bytes(int seed) => Uint8List.fromList([
+      for (var i = 0; i < 1 << 20; i++) (i * 7 + seed) & 0xff,
+    ]);
+
+    test('BSC-D5: two copies to one key through two stores: the key holds one '
+        'source whole, described as it is', () async {
+      final shared = Directory('${root.path}/copies');
+      final a = TomDirectoryBlobStore(shared);
+      final b = TomDirectoryBlobStore(shared);
+      final left = bytes(1);
+      final right = bytes(2);
+      await a.putBytes(key: 'left', bytes: left, mediaType: 'text/left');
+      await a.putBytes(key: 'right', bytes: right, mediaType: 'text/right');
+      for (var i = 0; i < 10; i++) {
+        await Future.wait([a.copy('left', 'dst'), b.copy('right', 'dst')]);
+        final held = await a.getBytes('dst');
+        final isLeft = _sameBytes(held, left);
+        expect(isLeft || _sameBytes(held, right), isTrue, reason: 'round $i');
+        final described = (await a.describe('dst'))!;
+        expect(described.mediaType, isLeft ? 'text/left' : 'text/right');
+        expect(described.digest, (TomBlobDigest()..add(held)).close());
+      }
+      expect(leftovers(shared), isEmpty);
+    });
+
+    test('BSC-D6: a copy cannot slip between a conditional write\'s check and '
+        'its commit', () async {
+      final shared = Directory('${root.path}/copy-vs-swap');
+      final a = TomDirectoryBlobStore(shared);
+      final b = TomDirectoryBlobStore(shared);
+      final source = bytes(3);
+      await a.putBytes(key: 'src', bytes: source);
+      for (var i = 0; i < 10; i++) {
+        final version = await a.putIfAbsent('dst$i', utf8.encode('before'));
+        final outcomes = await Future.wait([
+          a
+              .putIfMatch('dst$i', version, utf8.encode('swapped'))
+              .then<Object>((v) => 'swapped', onError: (Object e) => e),
+          b.copy('src', 'dst$i').then<Object>((_) => 'copied'),
+        ]);
+        // Either the swap committed first and the copy replaced it, or the
+        // copy committed first and the swap lost: the copy is the last write
+        // in both orders.
+        expect(
+          _sameBytes(await a.getBytes('dst$i'), source),
+          isTrue,
+          reason: 'round $i: $outcomes',
+        );
+        if (outcomes.first is! String) {
+          expect(
+            TomBlobStore.isPreconditionFailed(
+              outcomes.first as TomStorageException,
+            ),
+            isTrue,
+          );
+        }
+      }
+      expect(leftovers(shared), isEmpty);
+    });
+
+    test('BSC-D7: moves in opposite directions do not hold each other\'s '
+        'lock', () async {
+      final shared = Directory('${root.path}/moves');
+      final store = TomDirectoryBlobStore(
+        shared,
+        lockTimeout: const Duration(seconds: 5),
+      );
+      for (var i = 0; i < 10; i++) {
+        await store.putBytes(key: 'x$i', bytes: [1]);
+        await store.putBytes(key: 'y$i', bytes: [2]);
+        final outcomes = await Future.wait([
+          store
+              .move('x$i', 'y$i')
+              .then<Object?>((_) => null, onError: (Object e) => e),
+          store
+              .move('y$i', 'x$i')
+              .then<Object?>((_) => null, onError: (Object e) => e),
+        ]);
+        for (final error in outcomes.whereType<TomStorageException>()) {
+          // The later move may find its source gone; never a lock timeout.
+          expect(error.key, 'storage.blob.not_found', reason: 'round $i');
+        }
+        expect([
+          await store.exists('x$i'),
+          await store.exists('y$i'),
+        ], contains(true));
+      }
+      expect(leftovers(shared), isEmpty);
+    });
+  });
+
   group('a backend without conditional writes', () {
     test('BSC-U1: every conditional call is refused with one key', () async {
       final store = TomDeduplicatingBlobStore(
@@ -267,4 +367,13 @@ void main() {
       await expectLater(store.deleteIfMatch('a', 'v'), unsupported());
     });
   });
+}
+
+/// Whether [a] and [b] hold the same bytes.
+bool _sameBytes(List<int> a, List<int> b) {
+  if (a.length != b.length) return false;
+  for (var i = 0; i < a.length; i++) {
+    if (a[i] != b[i]) return false;
+  }
+  return true;
 }
