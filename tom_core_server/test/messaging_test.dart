@@ -540,7 +540,7 @@ void main() {
       );
     });
 
-    test('caller headers come last, so a deployment can override', () {
+    test('caller headers of other names come after the framework\'s', () {
       final document = encoder.encode(
         TomMessage(
           recipients: [TomRecipient('to@example.com')],
@@ -552,6 +552,58 @@ void main() {
         document.indexOf('List-Unsubscribe'),
         greaterThan(document.indexOf('MIME-Version')),
       );
+    });
+
+    test('a caller header replaces the framework header of the same name', () {
+      // RFC 5322 allows `Message-ID`, `Date` and `Subject` at most once: an
+      // override that appended a second one was a malformed message.
+      final document = encoder.encode(
+        TomMessage(
+          recipients: [TomRecipient('to@example.com')],
+          subject: 'framework subject',
+          bodies: const [TomMessageBody.text('x')],
+          headers: const {
+            'message-id': '<order-42@shop.example>', // any case
+            'Subject': 'caller subject',
+          },
+        ),
+      );
+      final headers = document
+          .split('$tomMimeLineEnding$tomMimeLineEnding')
+          .first;
+      int count(String name) => RegExp(
+        '^$name:',
+        multiLine: true,
+        caseSensitive: false,
+      ).allMatches(headers).length;
+      expect(count('Message-ID'), 1);
+      expect(headers, contains('message-id: <order-42@shop.example>'));
+      expect(headers, isNot(contains('@tom>')));
+      expect(count('Subject'), 1);
+      expect(headers, contains('Subject: caller subject'));
+      expect(
+        headers.indexOf('message-id:'),
+        lessThan(headers.indexOf('MIME-Version')),
+        reason: 'replaced in its place, not appended',
+      );
+    });
+
+    test('a caller Content-Type is left to the body, never written twice', () {
+      final document = encoder.encode(
+        TomMessage(
+          recipients: [TomRecipient('to@example.com')],
+          bodies: const [TomMessageBody.text('x')],
+          headers: const {'Content-Type': 'application/json'},
+        ),
+      );
+      final headers = document
+          .split('$tomMimeLineEnding$tomMimeLineEnding')
+          .first;
+      expect(
+        RegExp('^Content-Type:', multiLine: true).allMatches(headers),
+        hasLength(1),
+      );
+      expect(headers, isNot(contains('application/json')));
     });
 
     test('every line ends CRLF, never a bare LF', () {

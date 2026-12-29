@@ -942,6 +942,12 @@ follows the content, and there is never a `Bcc:` header.
 TomMimeEncoder({Random? random, DateTime Function()? clock})
 ```
 
+#### Static Properties
+
+| Property | Type | Description |
+| --- | --- | --- |
+| `bodyHeaders` | `static const Set<String>` | `content-type` and `content-transfer-encoding`: the headers the body writes for the structure the encoder produces, so a caller value for them is ignored. |
+
 #### Static Methods
 
 | Method | Signature | Description |
@@ -955,7 +961,7 @@ TomMimeEncoder({Random? random, DateTime Function()? clock})
 
 | Method | Signature | Description |
 | --- | --- | --- |
-| `encode` | `String encode(TomMessage message)` | Renders `message` as a complete RFC 5322 document: headers first (caller headers last, so an application header cannot displace a structural one), then the simplest body structure the content allows — a single part, `multipart/alternative`, `multipart/related` for inline attachments, `multipart/mixed` for listed ones. |
+| `encode` | `String encode(TomMessage message)` | Renders `message` as a complete RFC 5322 document: headers first — a caller header replaces the framework header of the same name (case-insensitive) in its place, the caller's other headers follow, and a caller `Content-Type` or `Content-Transfer-Encoding` is ignored (logged), since the body writes those — then the simplest body structure the content allows — a single part, `multipart/alternative`, `multipart/related` for inline attachments, `multipart/mixed` for listed ones. |
 
 ### TomMessageOutbox
 

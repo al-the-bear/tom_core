@@ -1500,8 +1500,12 @@ follows the content rather than being fixed:
 | Bodies + file attachments | `multipart/mixed` |
 
 Headers are written From / To / Cc / Reply-To / Subject / Date / Message-ID /
-MIME-Version, with caller-supplied headers **last** so an application header
-cannot displace a structural one. Non-ASCII header values are RFC 2047 encoded;
+MIME-Version. A caller header of one of those names (any case) **replaces** the
+framework's in its place — a `Message-ID` from a system that owns its own
+identifiers, say — so no field is written twice; the caller's other headers
+follow. `Content-Type` and `Content-Transfer-Encoding` are the body's, written
+for the structure the encoder produces; a caller value for them is ignored and
+logged. Non-ASCII header values are RFC 2047 encoded;
 base64 bodies are wrapped at 76 columns.
 
 There is no `Bcc:` header, ever. See [the message shape](#the-message-shape).

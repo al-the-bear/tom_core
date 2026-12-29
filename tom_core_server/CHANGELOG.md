@@ -2,6 +2,14 @@
 
 ### Fixed
 
+- **A caller mail header overrides the framework's instead of duplicating
+  it.** `TomMimeEncoder` appended `TomMessage.headers` after its own, so a
+  caller `Message-ID`, `Date` or `Subject` was written twice, which RFC 5322
+  forbids. A caller header now replaces the framework header of the same name
+  (case-insensitive) in its place; a caller `Content-Type` or
+  `Content-Transfer-Encoding`, which the body writes for its own structure, is
+  ignored and logged (`TomMimeEncoder.bodyHeaders`).
+
 - **SMTP replies are bounded by the configured timeout, and a bare code line
   ends a reply.** `TomSocketSmtpConnection` waited for each reply and for the
   `STARTTLS` handshake without a bound, so a relay that stalled after

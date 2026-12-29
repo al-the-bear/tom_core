@@ -67,33 +67,69 @@ class TomMimeEncoder {
   // HEADERS
   // ===========================================================================
 
+  /// The headers the body writes itself: they describe the structure the
+  /// encoder produces, so a caller's value could only contradict it.
+  static const Set<String> bodyHeaders = {
+    'content-type',
+    'content-transfer-encoding',
+  };
+
   void _writeHeaders(StringBuffer out, TomMessage message) {
+    // The caller's headers by lower-cased name: a caller header *replaces* the
+    // framework header of the same name, in its place, rather than adding a
+    // second one — RFC 5322 allows `Date`, `Message-ID`, `Subject` and the
+    // address fields at most once, so appending was a malformed message, not
+    // an override. A deployment overrides a `Message-ID` from a system that
+    // owns its own identifiers this way.
+    final callers = <String, MapEntry<String, String>>{
+      for (final entry in message.headers.entries)
+        entry.key.toLowerCase(): entry,
+    };
+    final written = <String>{};
+    void framework(String name, String value) {
+      final lower = name.toLowerCase();
+      final caller = callers[lower];
+      written.add(lower);
+      _header(out, caller?.key ?? name, caller?.value ?? value);
+    }
+
     final from = message.from;
-    if (from != null) _header(out, 'From', _addressList([from]));
+    if (from != null) framework('From', _addressList([from]));
 
     final to = message.recipientsOf(TomRecipientKind.to);
-    if (to.isNotEmpty) _header(out, 'To', _addressList(to));
+    if (to.isNotEmpty) framework('To', _addressList(to));
 
     final cc = message.recipientsOf(TomRecipientKind.cc);
-    if (cc.isNotEmpty) _header(out, 'Cc', _addressList(cc));
+    if (cc.isNotEmpty) framework('Cc', _addressList(cc));
 
     // Bcc is deliberately absent. The blind copies are delivered through the
     // SMTP envelope; naming them here is what makes a blind copy not blind.
 
     final replyTo = message.replyTo;
-    if (replyTo != null) _header(out, 'Reply-To', _addressList([replyTo]));
+    if (replyTo != null) framework('Reply-To', _addressList([replyTo]));
 
     if (message.subject != null) {
-      _header(out, 'Subject', encodeHeaderValue(message.subject!));
+      framework('Subject', encodeHeaderValue(message.subject!));
     }
-    _header(out, 'Date', formatRfc5322Date(_clock()));
-    _header(out, 'Message-ID', '<${message.id}@tom>');
-    _header(out, 'MIME-Version', '1.0');
+    framework('Date', formatRfc5322Date(_clock()));
+    framework('Message-ID', '<${message.id}@tom>');
+    framework('MIME-Version', '1.0');
 
-    // Caller headers last so a deployment can override anything above — a
-    // `List-Unsubscribe`, a custom `X-` tag, or a `Message-ID` from a system
-    // that owns its own identifiers.
-    message.headers.forEach((name, value) => _header(out, name, value));
+    // The caller's other headers follow — a `List-Unsubscribe`, a custom `X-`
+    // tag — in the order given. The body's own headers are not among them:
+    // the body writes those, and a second `Content-Type` naming a structure
+    // the body does not have would make the message unreadable.
+    for (final MapEntry(key: lower, value: entry) in callers.entries) {
+      if (written.contains(lower)) continue;
+      if (bodyHeaders.contains(lower)) {
+        tomLog.warn(
+          'Mail header ${entry.key} is written by the MIME encoder for the '
+          'body it produces; the caller value is ignored.',
+        );
+        continue;
+      }
+      _header(out, entry.key, entry.value);
+    }
   }
 
   void _header(StringBuffer out, String name, String value) =>
