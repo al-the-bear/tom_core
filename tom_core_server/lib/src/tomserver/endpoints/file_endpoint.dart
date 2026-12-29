@@ -683,8 +683,9 @@ class TomFileEndpoint {
   /// [byteCount] is taken because the suffix form cannot be resolved without
   /// it — it counts backwards from an end this header never names.
   ///
-  /// `bytes=-0` asks for the last nothing, which the RFC calls unsatisfiable;
-  /// it comes back as a range starting at [byteCount], which
+  /// `bytes=-0` asks for the last nothing, and any suffix of an empty file for
+  /// bytes it does not have, which the RFC calls unsatisfiable; both come back
+  /// as a range starting at [byteCount], which
   /// [TomBlobRange.clampedTo] then reports as such. That keeps "the caller
   /// asked for something impossible" (416) apart from "this header says nothing
   /// I understand" (200 and the whole file), which are different answers.
@@ -695,18 +696,30 @@ class TomFileEndpoint {
     final from = match.group(1)!;
     final to = match.group(2)!;
     if (from.isEmpty && to.isEmpty) return null;
+    // A number too large for an `int` is a header this does not understand,
+    // and is ignored like any other: the whole file, with a 200.
     if (from.isEmpty) {
-      final wanted = int.parse(to);
-      if (wanted == 0) return TomBlobRange(byteCount);
+      final wanted = int.tryParse(to);
+      if (wanted == null) return null;
+      // The last nothing, or the last N bytes of an empty file: unsatisfiable
+      // either way (RFC 9110 §14.1.3), which a range starting at the end says.
+      if (wanted == 0 || byteCount == 0) return TomBlobRange(byteCount);
       return TomBlobRange((byteCount - wanted).clamp(0, byteCount), byteCount);
     }
-    final start = int.parse(from);
+    final start = int.tryParse(from);
+    if (start == null) return null;
     if (to.isEmpty) return TomBlobRange(start);
-    final endInclusive = int.parse(to);
+    final endInclusive = int.tryParse(to);
+    if (endInclusive == null) return null;
     // A backwards range is nonsense rather than unsatisfiable, so it is ignored
     // like any other header this does not understand.
     if (endInclusive < start) return null;
-    return TomBlobRange(start, endInclusive + 1);
+    // An end at or past the last byte runs to the end: the RFC reads it so,
+    // and `endInclusive + 1` would overflow for the largest `int`.
+    return TomBlobRange(
+      start,
+      endInclusive >= byteCount ? null : endInclusive + 1,
+    );
   }
 
   /// [open]'s stream, opened and consumed in the zone this is called from.

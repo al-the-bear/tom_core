@@ -1689,6 +1689,9 @@ the size the descriptor already gives:
 | `bytes=990-2000` | past the end — **clamped** | `206`, `bytes 990-999/1000` |
 | `bytes=1000-` | at or past the end | `416`, `Content-Range: bytes */1000` |
 
+An empty file has no byte to name, so every range of it — `bytes=-10` too — is
+answered `416` with `Content-Range: bytes */0`.
+
 The distinction in the last two rows is the one that matters. A range that
 overshoots is how a resumed download ends, and refusing it would make the last
 request of every resume a failure; a range that *starts* at or past the end
@@ -1697,7 +1700,9 @@ from a stale size learns the current one instead of looping. Its body is the
 usual `{"key", "message"}`, keyed `file_endpoint.range_not_satisfiable`.
 
 Anything else — more than one range, a unit other than `bytes`, a backwards or
-unparsable header — is **ignored**, and the whole file is served with a `200`.
+unparsable header, a number too large for an `int` — is **ignored**, and the
+whole file is served with a `200`. An end at or past the last byte runs to the
+end.
 RFC 9110 permits exactly that, and it is the right trade here: a
 `multipart/byteranges` body is a second wire format for a case no browser needs,
 and refusing a header merely not understood would break a download that would

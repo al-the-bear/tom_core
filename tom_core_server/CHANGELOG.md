@@ -2,6 +2,13 @@
 
 ### Fixed
 
+- **The file endpoint answers every `Range` it is sent.** A suffix range of an
+  empty file (`bytes=-10`) is `416` with `Content-Range: bytes */0` instead of
+  a server error, and a range number too large for an `int` is ignored like any
+  header the endpoint does not understand (the whole file, `200`) instead of
+  escaping as a `FormatException`. An end at or past the last byte runs to the
+  end, so the largest `int` no longer overflows.
+
 - **A directory copy or move commits under the key's lock.**
   `TomDirectoryBlobStore.copy` staged at the fixed `<key>~part` and wrote the
   destination outside its lock, and `move` renamed without one: two copies to

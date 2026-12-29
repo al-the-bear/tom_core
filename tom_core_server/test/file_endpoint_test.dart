@@ -893,6 +893,9 @@ void main() {
           'items=0-99', // a unit that is not bytes
           'bytes=-', // neither end
           'bytes=200-100', // backwards
+          'bytes=99999999999999999999-', // a start no int holds
+          'bytes=0-99999999999999999999', // an end no int holds
+          'bytes=-99999999999999999999', // a suffix no int holds
           'nonsense',
         ]) {
           final response = await _raw(
@@ -904,6 +907,46 @@ void main() {
           expect(response.statusCode, 200, reason: header);
           expect(await bodyOf(response), payload, reason: header);
         }
+      });
+
+      test('the largest end an int holds runs to the end', () async {
+        await withPayload();
+        final response = await _raw(
+          server.port,
+          'GET',
+          '/files/$slot',
+          headers: const {'range': 'bytes=10-9223372036854775807'},
+        );
+        expect(response.statusCode, 206);
+        expect(response.headers.value('content-range'), 'bytes 10-999/1000');
+        expect(await bodyOf(response), payload.sublist(10));
+      });
+
+      test('any range of an empty file is 416, naming size 0', () async {
+        // The last N bytes of nothing: unsatisfiable, not a server fault.
+        await start();
+        await client.upload(
+          slot: slot,
+          source: TomFileSource.bytes('empty.bin', Uint8List(0)),
+        );
+        for (final header in const ['bytes=-10', 'bytes=0-', 'bytes=0-9']) {
+          final response = await _raw(
+            server.port,
+            'GET',
+            '/files/$slot',
+            headers: {'range': header},
+          );
+          expect(response.statusCode, 416, reason: header);
+          expect(
+            response.headers.value('content-range'),
+            'bytes */0',
+            reason: header,
+          );
+          await bodyOf(response);
+        }
+        final whole = await _raw(server.port, 'GET', '/files/$slot');
+        expect(whole.statusCode, 200);
+        expect(await bodyOf(whole), isEmpty);
       });
 
       test('every download advertises that it takes ranges', () async {
