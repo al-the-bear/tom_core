@@ -2467,17 +2467,16 @@ either database; `TOM_CORE_SERVER_TEST_DB_ENGINE` (`mariadb`, the default, or
 `postgresql`) says which. To run them:
 
 ```bash
-tool/run_db_tests.sh            # boots a throwaway MariaDB on 3309, runs, tears down
-tool/run_db_tests_postgres.sh   # the same against PostgreSQL 15 on 5439
+testkit :test --profile db            # a throwaway MariaDB on 3309: boots, runs, tears down
+testkit :test --profile db-postgres   # the same against PostgreSQL 15 on 5439
 ```
 
-Each script needs Docker with Compose v2, its free host port and `testkit` on
-PATH — one of the Tom binaries the workspace setup builds
-(`tom_binaries/tom/<platform>/`); without it the script stops before it boots
-anything and prints the same run by hand (`docker compose -f <file> up -d --wait`,
-then `dart test --tags db`). The two
+The two profiles (`test-profiles:` `db` and `db-postgres` in `buildkit.yaml`)
+need Docker with Compose v2 and their free host port; a host without Docker
+skips the profile with the reason. The same run by hand is
+`docker compose -f <file> up -d --wait`, then `dart test --tags db`. The two
 compose files (`docker-compose.test.yaml`, `docker-compose.test.postgres.yaml`)
-carry their own project names, so both databases can run side by side; the
+run as compose projects of their own, so both databases can run side by side; the
 PostgreSQL one starts the server with `max_prepared_transactions=20` so the
 two-phase suite can prepare transactions. A test of a behaviour only MariaDB has
 — the MariaDB client's own protocol, MariaDB's account syntax — skips itself on

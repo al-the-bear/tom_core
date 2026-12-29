@@ -81,7 +81,7 @@ token and an OTLP push to an in-process receiver, checking its own results.
 `test/metrics_test.dart` covers the module without a database,
 `test/metrics_db_test.dart` (tagged `db`) the statement and pool series against
 MariaDB or PostgreSQL, and `test/metrics_otel_test.dart` (tagged `otel`, run by
-`tool/run_otel_tests.sh`) the exports read by promtool and an OpenTelemetry
+`testkit :test --profile otel`) the exports read by promtool and an OpenTelemetry
 Collector. `test/examples_test.dart` runs the example.
 
 ---

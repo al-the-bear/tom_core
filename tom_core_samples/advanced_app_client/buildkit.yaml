@@ -16,3 +16,15 @@ tom_reflection_generator:
 checks:
   settings:
     dartdoc.build: {enabled: true}
+
+# The manual passkey check (`buildkit :run --profile passkey-web`): the web
+# build of this app, served on port 8090, driven in headless Chrome through a
+# passkey enrolment and a passkey sign-in against the live auth (8081) and app
+# (8080) servers over a fresh auth_db (README_advanced_sample.md, "A real
+# passkey from a browser"). Run by a person, never scheduled; `CHROME` names
+# the Chrome binary when it is not at the platform's default path.
+run:
+  passkey-web:
+    description: Drives headless Chrome through a passkey enrolment and sign-in against the running sample servers.
+    command: [dart, run, tool/drive_passkey_web.dart]
+    before: [flutter build web]

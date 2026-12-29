@@ -366,12 +366,11 @@ run when you want it, never scheduled. It serves `build/web` on port 8090 itself
 starts headless Chrome with a CDP virtual authenticator, and drives the page
 through Flutter's semantics tree: sign in as `erin`, create a passkey, sign out,
 sign in with it. It needs the two servers up over a **fresh** `auth_db`
-(`docker compose down -v` first — `erin` must not already hold a passkey) and a
-`flutter build web`:
+(`docker compose down -v` first — `erin` must not already hold a passkey); the
+run profile `passkey-web` of `buildkit.yaml` runs `flutter build web` first:
 
 ```sh
-flutter build web
-dart run tool/drive_passkey_web.dart   # CHROME=<binary> if not at the default path
+buildkit :run --profile passkey-web   # CHROME=<binary> if not at the default path
 ```
 
 It exits 0 with `PASS` when the passkey was created for relying party
@@ -391,7 +390,7 @@ per-file.
 Twelve socket-free suites, all over the seeded `InMemoryAppBackend`:
 
 | Suite | What it holds in place |
-| ----- | ---------------------- |
+| --- | --- |
 | `in_memory_app_backend_test.dart` | The `AppBackend` contract (TC-26-01..15) any implementation must honour: login and its typed rejections, the workspace→project→list→item reads filtered per principal, item save with the write grade, the `resourceRoles` grant map, and cross-user sharing (owner-only). |
 | `app_bootstrap_test.dart` | The shell (TC-27-01..04): boots to login when logged out, a successful login flips the home onto the board, and a post-refresh `401` on a guarded call — as does logout — routes back to login. |
 | `login_screen_test.dart` | The bound login screen (TC-28-01..04): starts on sign-in, a valid login proceeds to the board, a rejected one shows an inline error without leaving the page, empty credentials fail validation with no backend call. |

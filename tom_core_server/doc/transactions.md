@@ -527,8 +527,9 @@ improvement, is the wrong trade.
 
 **The end phase is sequential for a different reason: it is free.** Releasing a
 connection is ordered by nothing, so the order argument does not reach it; what
-keeps it a loop is that there is nothing to win. `tool/bench_transaction_end_phase.dart`
-drives participants whose release completes a completer and does no I/O — the
+keeps it a loop is that there is nothing to win. The benchmark
+`tool/bench_transaction_end_phase.dart` (`buildkit :bench --only
+transaction-end-phase`) drives participants whose release completes a completer and does no I/O — the
 cost of a pooled data source's hand-back when it neither deallocates nor retires
 anything — and on
 2026-10-07 it measured the whole sequential end phase at 0.01–0.04 µs for one

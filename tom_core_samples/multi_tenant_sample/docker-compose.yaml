@@ -1,6 +1,7 @@
 # The two databases the sample runs against, one per engine, on ports of
 # their own so they sit beside the other samples' stacks. Fresh state per run:
-# tool/run_integration.sh brings each up with `down -v` first.
+# the test profiles of buildkit.yaml (`testkit :test --profile live-mariadb`,
+# `--profile live-postgresql`) bring each up and remove it with its volume.
 #
 #   docker compose up -d --wait mariadb     # MT_DB_ENGINE=mariadb, :3341
 #   docker compose up -d --wait postgres    # MT_DB_ENGINE=postgresql, :5441

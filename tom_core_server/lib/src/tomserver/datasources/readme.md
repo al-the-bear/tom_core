@@ -143,8 +143,8 @@ every typed read to the driver's own converter;
 refused id, and `test/transaction_recovery_db_test.dart` the recovery of
 branches a killed process left prepared on MariaDB and PostgreSQL;
 `test/datasources_db_test.dart` adds what only a live database can answer — run
-against MariaDB by `tool/run_db_tests.sh` and against PostgreSQL by
-`tool/run_db_tests_postgres.sh` — and self-skips when none is reachable. The framework-table descriptors have two
+against MariaDB by `testkit :test --profile db` and against PostgreSQL by
+`testkit :test --profile db-postgres` — and self-skips when none is reachable. The framework-table descriptors have two
 files of their own: `test/framework_table_test.dart` for what they render and
 refuse, and `test/framework_schema_test.dart` for what they have to agree with. `@TomReference` is split across two files for
 the same reason: `test/reference_query_test.dart` covers the sentence the

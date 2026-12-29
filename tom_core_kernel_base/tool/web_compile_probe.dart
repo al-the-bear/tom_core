@@ -1,4 +1,5 @@
-// The entry point `tool/check_web_compile.sh` compiles for the web.
+// The entry point the build profiles `web-js` and `web-wasm` compile for the
+// web (`buildkit :build --profile web-js`, `--profile web-wasm`).
 //
 // It imports the whole base barrel and calls the parts that carry
 // platform-specific data, so a compile of it fails when anything the

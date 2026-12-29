@@ -8,7 +8,8 @@
 /// MT_DB_ENGINE=postgresql dart run bin/multi_tenant_start.dart  # with postgres up
 /// ```
 ///
-/// It expects a fresh database; `tool/run_integration.sh` gives it one per
+/// It expects a fresh database; the test profiles of `buildkit.yaml`
+/// (`testkit :test --profile live-mariadb`) give the live suite one per
 /// engine. This file is also the reflection root (`buildkit.yaml`); regenerate
 /// with `buildkit :reflectiongenerator` after changing a reflected shape.
 library;

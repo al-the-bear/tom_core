@@ -185,11 +185,12 @@ openApiDocument: "openapi/openapi.json"
 registers the contracts and installs this server's reflection seed — what makes
 the endpoints visible — and states the document's title (`Advanced Auth Server`),
 description and server URL (`http://localhost:8081`), so the commands need no
-arguments:
+arguments. The package's `buildkit.yaml` declares it as the regenerate: entry
+`openapi`:
 
 ```sh
-dart run tool/openapi.dart :document           # rewrite openapi/openapi.json
-dart run tool/openapi.dart :document --check   # fail when it is stale
+buildkit :regenerate --only openapi            # rewrite openapi/openapi.json
+buildkit :regenerate --only openapi --check    # fail when it is stale
 dart run tool/openapi.dart :validate           # OpenAPI 3.1 meta-schema + references
 ```
 

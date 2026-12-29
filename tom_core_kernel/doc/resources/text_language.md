@@ -413,8 +413,9 @@ that the database does not know is an error when a date is shown.
 
 The time-zone database is the kernel's (`TomTimezone`); on the web it must be
 loaded at startup (`await tomSetupTimezones()`) before `zone` or `now` with a
-zone is used. `tool/check_web_compile.sh` compiles the kernel with dart2js and
-dart2wasm, so these functions are known to build for the browser.
+zone is used. `buildkit :build --profile web-js` and `--profile web-wasm`
+compile the kernel with dart2js and dart2wasm, so these functions are known to
+build for the browser.
 
 ## Conditions
 

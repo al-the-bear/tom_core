@@ -15,8 +15,8 @@
 /// - retention, run with no tenant, is applied in every tenant.
 ///
 /// The whole file is `@Tags(['db'])` and skips itself when no database is
-/// reachable; run it with tool/run_db_tests.sh (MariaDB) or
-/// tool/run_db_tests_postgres.sh (PostgreSQL).
+/// reachable; run it with `testkit :test --profile db` (MariaDB) or
+/// `--profile db-postgres` (PostgreSQL).
 @Tags(['db'])
 library;
 
@@ -116,7 +116,7 @@ void main() async {
       ? null
       : 'No ${TestDatabase.engine} server reachable on '
             '${TestDatabase.host}:${TestDatabase.port} — start one with '
-            'tool/run_db_tests.sh or tool/run_db_tests_postgres.sh';
+            'testkit :test --profile db or --profile db-postgres';
   final name = TestDatabase.datasourceName;
 
   group('tenant tables and system tables', () {

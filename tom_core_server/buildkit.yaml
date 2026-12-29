@@ -83,3 +83,104 @@ checks:
       path: doc/messaging.md
       match: TomVonageProtocol
       reason: "the section explains why no vendor preset ships as library API"
+
+# testkit :test --profile <name>: the suites that need a service beside them.
+# Each suite self-skips without its service, so the plain `testkit :test` run
+# stays green everywhere; a profile starts the service, runs the suite against
+# it and removes the service again (also when the run is stopped).
+test-profiles:
+  # The DB-tagged suites against MariaDB (docker-compose.test.yaml, host port
+  # 3309, the test fixture's default). Every suite file provisions a database
+  # of its own in it (test/fixtures/test_database.dart).
+  db:
+    description: The DB-tagged suites against a throwaway MariaDB.
+    services:
+      - compose: docker-compose.test.yaml
+        ready: {timeout: 120s}
+    tags: [db]
+  # The same suites against PostgreSQL (docker-compose.test.postgres.yaml,
+  # host port 5439, prepared transactions enabled for the two-phase data
+  # source). A test of a behaviour only MariaDB has skips itself here with the
+  # reason stated (TestDatabase.onlyOnMariaDb).
+  db-postgres:
+    description: The DB-tagged suites against a throwaway PostgreSQL.
+    services:
+      - compose: docker-compose.test.postgres.yaml
+        ready: {timeout: 120s}
+    env: {TOM_CORE_SERVER_TEST_DB_ENGINE: postgresql}
+    tags: [db]
+  # The OpenTelemetry exports checked by their consumers: an OpenTelemetry
+  # Collector (docker-compose.otel.yaml, tool/otel/collector.yaml) whose file
+  # exporters write what it received to .dart_tool/otel_test_out/, and
+  # promtool, which the metrics suite runs from TOM_PROMTOOL_IMAGE.
+  otel:
+    description: The OTLP metrics and trace exports and the Prometheus scrape, against a collector and promtool.
+    services:
+      - compose: docker-compose.otel.yaml
+        ready: {http: "http://127.0.0.1:13133/", timeout: 60s}
+    env:
+      TOM_OTLP_TEST_ENDPOINT: "http://127.0.0.1:14318"
+      TOM_OTLP_TEST_OUTPUT: .dart_tool/otel_test_out/metrics.json
+      TOM_OTLP_TEST_TRACES_OUTPUT: .dart_tool/otel_test_out/traces.json
+      TOM_PROMTOOL_IMAGE: "prom/prometheus:v2.54.1"
+    tags: [otel]
+    files: [test/metrics_otel_test.dart, test/tracing_otel_test.dart]
+    all-skipped: fail
+  # Single sign-on over OpenID Connect and SAML 2.0 against Keycloak
+  # (docker-compose.sso.yaml, host port 8089, the realm of
+  # test/fixtures/keycloak/), ready once the realm answers.
+  sso:
+    description: The single sign-on interoperability suite against a throwaway Keycloak.
+    services:
+      - compose: docker-compose.sso.yaml
+        ready:
+          http: "http://127.0.0.1:8089/realms/tom/.well-known/openid-configuration"
+          timeout: 180s
+    tags: [sso]
+  # The Google Cloud Storage store against fake-gcs-server, never real cloud
+  # storage.
+  gcs:
+    description: The Google Cloud Storage store against a GCS emulator.
+    services:
+      - image: "fsouza/fake-gcs-server:latest"
+        name: fake-gcs
+        args: [-scheme, http, -backend, memory]
+        ports: {"4443": 14443}
+        ready: {http: "http://127.0.0.1:14443/storage/v1/b?project=demo", timeout: 60s}
+    env: {TOM_GCS_EMULATOR: "http://127.0.0.1:14443"}
+    files: [test/gcs_emulator_test.dart]
+
+# The package's own Dart programs (buildkit :tool <name>).
+tools:
+  generate-reference-migrations:
+    entry: tool/generate_reference_migrations.dart
+    description: >-
+      Writes the PostgreSQL and the SQLite form of every reference migration
+      (example/<module>/migrations/) into example/<module>/migrations_postgresql/
+      and example/<module>/migrations_sqlite/.
+
+# buildkit :regenerate: the generated forms of the reference migrations;
+# `--check` says whether they are current (test/generated_migrations_test.dart
+# fails while they are not).
+regenerate:
+  reference-migrations:
+    kind: migrations
+    description: The PostgreSQL and SQLite forms of the canonical reference migrations.
+    inputs:
+      - tool/generate_reference_migrations.dart
+      - "example/*/migrations/**/*.sql"
+      # The dialects that translate them (translateCanonicalScript) and what
+      # they build on.
+      - "lib/**"
+    outputs:
+      - "example/*/migrations_postgresql/**/*.sql"
+      - "example/*/migrations_sqlite/**/*.sql"
+    tool: generate-reference-migrations
+
+# buildkit :bench: what the end phase of a transaction conclusion costs,
+# sequential as the coordinator drives it against Future.wait
+# (doc/transactions.md, Sequential by design).
+bench:
+  transaction-end-phase:
+    description: The transaction end phase, sequential against Future.wait, for 1 to 16 participants.
+    command: [dart, run, tool/bench_transaction_end_phase.dart]

@@ -5,7 +5,7 @@
 /// rows sit in one table, kept apart by `tenant_id` leading the unique key.
 ///
 /// The whole file is `@Tags(['db'])` and skips itself when no database is
-/// reachable; `tool/run_db_tests.sh` or `tool/run_db_tests_postgres.sh` starts
+/// reachable; `testkit :test --profile db` or `--profile db-postgres` starts
 /// one.
 @Tags(['db'])
 library;
@@ -25,7 +25,7 @@ void main() async {
       ? null
       : 'No ${TestDatabase.engine} server reachable on '
             '${TestDatabase.host}:${TestDatabase.port} — start one with '
-            'tool/run_db_tests.sh or tool/run_db_tests_postgres.sh';
+            'testkit :test --profile db or --profile db-postgres';
 
   group('the persistent stores (DB-backed)', skip: skipReason, () {
     late TomDataSourceInfo base;

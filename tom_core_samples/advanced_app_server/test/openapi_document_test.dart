@@ -22,7 +22,7 @@ void main() {
       run.exitCode,
       0,
       reason:
-          'regenerate with: dart run tool/openapi.dart :document\n'
+          'regenerate with: buildkit :regenerate --only openapi\n'
           '${run.stdout}${run.stderr}',
     );
   }, timeout: const Timeout(Duration(minutes: 3)));

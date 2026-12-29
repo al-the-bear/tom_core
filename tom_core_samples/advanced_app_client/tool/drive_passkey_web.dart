@@ -23,7 +23,8 @@
 ///
 ///  * the auth and app servers running on 8081 / 8080 over a **fresh**
 ///    `auth_db` — `erin` must not already hold a passkey;
-///  * `flutter build web` run in this package, so `build/web` exists;
+///  * `flutter build web` run in this package, so `build/web` exists (the run
+///    profile below runs it first);
 ///  * Google Chrome installed (`CHROME` names its binary when it is not at the
 ///    platform's default path).
 ///
@@ -31,7 +32,7 @@
 /// relying party allows by default — and starts and stops its own Chrome.
 ///
 /// ```sh
-/// dart run tool/drive_passkey_web.dart
+/// buildkit :run --profile passkey-web
 /// ```
 ///
 /// The page is drawn on a canvas, so the driver works through Flutter's

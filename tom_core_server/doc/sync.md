@@ -468,7 +468,7 @@ creation under an id another principal holds answered `sync.id.taken`; a change
 of an unknown collection rejected and a pull of one refused with `400`; an
 anonymous caller refused; and concurrent writes numbered one after another
 with no gap. It is tagged `db` and skips without a server;
-`tool/run_db_tests.sh` runs it on MariaDB and `tool/run_db_tests_postgres.sh`
+`testkit :test --profile db` runs it on MariaDB and `testkit :test --profile db-postgres`
 on PostgreSQL.
 
 `test/framework_schema_test.dart` converges the reference migration against

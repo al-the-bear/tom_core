@@ -2,8 +2,11 @@
 /// as the coordinator drives it against `Future.wait`.
 ///
 /// ```bash
-/// dart run tool/bench_transaction_end_phase.dart
+/// buildkit :bench --only transaction-end-phase
 /// ```
+///
+/// (buildkit.yaml `bench: transaction-end-phase:`; `--collect` keeps the run,
+/// `--compare` compares it with the one before.)
 ///
 /// The participants release exactly as `MariaDbDatasource.endTransaction`
 /// does — they complete the connection's release completer and report `true`,
@@ -112,5 +115,17 @@ Future<void> main() async {
       'n=${n.toString().padLeft(2)}  end sequential ${us(seq)} us  '
       'end Future.wait ${us(par)} us  whole commit ${us(whole.elapsed)} us',
     );
+    // The lines `buildkit :bench` reads: each op's time over all rounds.
+    String ms(Duration d) => (d.inMicroseconds / 1000).toStringAsFixed(1);
+    for (final (op, d) in [
+      ('end-sequential', seq),
+      ('end-future-wait', par),
+      ('whole-commit', whole.elapsed),
+    ]) {
+      print(
+        '[PERF] op=$op-n$n ms=${ms(d)} participants=$n rounds=$rounds '
+        'us_per_round=${us(d).trim()}',
+      );
+    }
   }
 }

@@ -8,7 +8,7 @@
 /// holds, and saves a row that was written before the column existed.
 ///
 /// The whole file is `@Tags(['db'])` and skips itself when no MariaDB is
-/// reachable; `tool/run_db_tests.sh` starts one.
+/// reachable; `testkit :test --profile db` starts one.
 @Tags(['db'])
 library;
 
@@ -57,7 +57,7 @@ void main() async {
   final String? skipReason = reachable
       ? null
       : 'No ${TestDatabase.engine} server reachable on ${TestDatabase.host}:${TestDatabase.port} — '
-            'start one with tool/run_db_tests.sh or tool/run_db_tests_postgres.sh';
+            'start one with testkit :test --profile db or --profile db-postgres';
 
   late TomDataSourceInfo info;
 

@@ -9,7 +9,7 @@
 #
 # The suite probes Keycloak first and `skip:`s when nothing is listening, so the
 # default `testkit :test` run stays green without this. Use
-# `tool/run_sso_tests.sh`, which drives this file, or:
+# `testkit :test --profile sso`, which drives this file, or:
 #
 #   docker compose -f docker-compose.sso.yaml up -d
 #   testkit :test --test-args="--tags sso"

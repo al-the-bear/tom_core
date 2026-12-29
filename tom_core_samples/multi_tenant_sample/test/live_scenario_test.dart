@@ -3,7 +3,8 @@
 ///
 /// Skips when nothing answers at the configured address, so that `dart test`
 /// stays green without Docker — unless `MT_REQUIRE_DB=1`, which
-/// `tool/run_integration.sh` sets, where a missing database fails the run.
+/// the `live-*` test profiles of `buildkit.yaml` set, where a missing
+/// database fails the run.
 /// The steps build on each other and run in order, on a fresh database.
 @Tags(['live'])
 library;
@@ -23,7 +24,7 @@ void main() async {
   final String? skip = reachable || required
       ? null
       : 'No ${database.engine} at ${database.host}:${database.port} — '
-            'run tool/run_integration.sh';
+            'run testkit :test --profile live-${database.engine}';
 
   group('the multi-tenant sample on ${database.engine}', () {
     late MultiTenantSample sample;

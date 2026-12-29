@@ -22,11 +22,12 @@ tags:
     timeout: 2x
   # Single sign-on interoperability against Keycloak (sso_keycloak_test.dart).
   # Self-skipping when no Keycloak is listening on 127.0.0.1:8089; run with
-  # `tool/run_sso_tests.sh`, which starts one from docker-compose.sso.yaml.
+  # `testkit :test --profile sso`, which starts one from
+  # docker-compose.sso.yaml.
   sso:
     timeout: 2x
   # The metrics exports checked by their consumers (metrics_otel_test.dart):
   # promtool and an OpenTelemetry Collector, both in containers. Self-skipping
-  # unless tool/run_otel_tests.sh started them.
+  # unless `testkit :test --profile otel` started them.
   otel:
     timeout: 2x

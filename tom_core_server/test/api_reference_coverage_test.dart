@@ -3928,8 +3928,9 @@ typedef _NamedArtifact = ({String file, int line, String path});
 /// A path to a suite, a shared test source or a script, as a guide writes one.
 ///
 /// Matched anywhere on the line rather than only inside backticks, because the
-/// reference that matters most is the runnable one — `tool/run_db_tests.sh` in
-/// a fenced block is the line a reader will actually copy.
+/// reference that matters most is the runnable one —
+/// `example/scheduling/cluster/run_cluster_demo.sh` in a fenced block is the
+/// line a reader will actually copy.
 ///
 /// Any `.dart` file under a `test/` directory counts, not only a `_test.dart`.
 /// A suite is not the only thing a document points at:
@@ -7388,11 +7389,12 @@ class After {}
             'the guides attribute their coverage by filename; if this '
             'drops, the check above is asserting that nothing matches nothing',
       );
-      // The two this module owns, one from each side of the db gate.
+      // The two this module owns, one from each side of the db gate, and
+      // the script a guide shows the reader.
       final paths = found.map((m) => m.group(0)).toSet();
       expect(paths, contains('test/datasources_test.dart'));
       expect(paths, contains('test/datasources_db_test.dart'));
-      expect(paths, contains('tool/run_db_tests.sh'));
+      expect(paths, contains('example/scheduling/cluster/run_cluster_demo.sh'));
     });
 
     test('a reference is resolved the three ways the guides write one', () {
@@ -7404,7 +7406,7 @@ class After {}
         'and the bare `datasources_test.dart` beside it.',
         '',
         '```bash',
-        'tool/run_db_tests.sh',
+        'example/scheduling/cluster/run_cluster_demo.sh',
         '```',
         '',
         // A worked example points into a sibling package, so the path is
@@ -9232,8 +9234,8 @@ class After {}
     // `doc/<module>.md` and integration tests, not here". Neither clause
     // located anything. A document covers no code path, and this package has
     // no integration suite — no integration directory, no such file, and
-    // `tool/run_db_tests.sh` only starts the database the `@Tags(['db'])`
-    // suites in `test/` already need.
+    // `testkit :test --profile db` only starts the database the
+    // `@Tags(['db'])` suites in `test/` already need.
     //
     // The cost is specific: coverage nobody can find is written a second time
     // by whoever adds the next assertion, and deleted by whoever reads its

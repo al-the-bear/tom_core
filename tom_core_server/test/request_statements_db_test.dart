@@ -7,7 +7,7 @@
 /// grant the request itself wrote is seen by its next read.
 ///
 /// The group is `@Tags(['db'])` and skips itself when no database is
-/// reachable; `tool/run_db_tests.sh` and `tool/run_db_tests_postgres.sh` run it.
+/// reachable; `testkit :test --profile db` and `--profile db-postgres` run it.
 @Tags(['db'])
 library;
 
@@ -53,7 +53,7 @@ void main() async {
       ? null
       : 'No ${TestDatabase.engine} server reachable on '
             '${TestDatabase.host}:${TestDatabase.port} — start one with '
-            'tool/run_db_tests.sh or tool/run_db_tests_postgres.sh';
+            'testkit :test --profile db or --profile db-postgres';
 
   group('the statements of one request', () {
     late TomDataSourceInfo dsi;

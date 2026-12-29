@@ -3,7 +3,7 @@
 /// Prometheus scrape, where an operator reads them.
 ///
 /// `@Tags(['db'])`, self-skipping without a server; bring one up with
-/// `tool/run_db_tests.sh` (MariaDB) or `tool/run_db_tests_postgres.sh`. The SQL
+/// `testkit :test --profile db` (MariaDB) or `--profile db-postgres`. The SQL
 /// job store's backlog is covered by the job-store contract
 /// `scheduling_db_test.dart` runs against it.
 @Tags(['db'])
@@ -32,7 +32,7 @@ void main() async {
       ? null
       : 'No ${TestDatabase.engine} server reachable at '
             '${TestDatabase.host}:${TestDatabase.port} — start one with '
-            'tool/run_db_tests.sh or tool/run_db_tests_postgres.sh.';
+            'testkit :test --profile db or --profile db-postgres.';
 
   group('data source series', () {
     late TomDataSourceInfo dsi;

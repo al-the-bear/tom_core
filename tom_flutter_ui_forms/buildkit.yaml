@@ -22,9 +22,66 @@ tom_reflection_generator:
   # (tom_reflection_generator 1.12.0).
   reflection_segment: true
 
-# The resource tables are written from the Material and Cupertino libraries
-# the package resolves (tool/generate_icons.dart, tool/generate_colors.dart);
-# generated.fresh regenerates them and compares.
+# `buildkit :regenerate --only icons,colors` writes the resource tables from
+# the Material and Cupertino libraries the package resolves; `--check` says
+# whether the committed tables are current. The generators read the SDK's own
+# declarations (plain `dart` has no `dart:ui`) and format their output, so a
+# second run reproduces the committed file byte for byte. The rule
+# generated.fresh (checks: below) holds the same tables in `buildkit :check`;
+# it reads its own `generators` parameter, not this section.
+regenerate:
+  icons:
+    kind: sources
+    description: lib/src/resource_auth/tom_icons_generated.dart from material_ui's and cupertino_ui's icons.dart.
+    inputs: [tool/generate_icons.dart, pubspec.lock]
+    outputs: [lib/src/resource_auth/tom_icons_generated.dart]
+    command: [dart, tool/generate_icons.dart]
+  colors:
+    kind: sources
+    description: lib/src/resource_auth/tom_colors_generated.dart from material_ui's and cupertino_ui's colors.dart.
+    inputs: [tool/generate_colors.dart, pubspec.lock]
+    outputs: [lib/src/resource_auth/tom_colors_generated.dart]
+    command: [dart, tool/generate_colors.dart]
+
+# The forms-only web consumer (`buildkit :build --profile web-consumer`): a
+# minimal Flutter web application in build/web_consumer/ (gitignored) that
+# takes only this package, with tool/web_consumer_main.dart as its main. Its
+# `flutter pub deps --no-dev` is the closure a forms-only consumer resolves:
+# the profile prints its size and fails when it lists tom_crypto,
+# pointycastle, asn1lib or dart_jsonwebtoken; then `flutter build web`
+# compiles the whole barrel for the browser.
+build-profiles:
+  web-consumer:
+    description: A web application on tom_flutter_ui_forms alone; no crypto or JWT package in its closure, and flutter build web passes.
+    steps:
+      - rm -rf build/web_consumer
+      - flutter create --platforms=web --project-name web_consumer build/web_consumer > /dev/null
+      - |
+        cat > build/web_consumer/pubspec.yaml <<'YAML'
+        name: web_consumer
+        publish_to: none
+        environment:
+          sdk: ^3.11.0
+        dependencies:
+          flutter:
+            sdk: flutter
+          tom_flutter_ui_forms:
+            path: ../../../tom_flutter_ui_forms
+        YAML
+      - cp tool/web_consumer_main.dart build/web_consumer/lib/main.dart && rm -rf build/web_consumer/test
+      - cd build/web_consumer && flutter pub get > /dev/null && flutter pub deps --no-dev --style=list > deps.txt
+      - |
+        cd build/web_consumer
+        echo "web_consumer on tom_flutter_ui_forms: $(grep -c '^- ' deps.txt) packages in its closure (no dev)"
+        if grep -E '^- (tom_crypto|pointycastle|asn1lib|dart_jsonwebtoken) ' deps.txt; then
+          echo "  crypto or JWT packages in the closure"; exit 1
+        fi
+        echo "  no crypto or JWT package"
+      - cd build/web_consumer && flutter build web
+    outputs: [build/web_consumer/build/web/main.dart.js]
+
+# generated.fresh regenerates the resource tables (the generators of
+# regenerate: above) and compares them with the committed files.
 checks:
   settings:
     generated.fresh:

@@ -680,7 +680,7 @@ block every login.
 Seven suites, split by what each needs. Four run everywhere; three are
 `@Tags(['db'])` and skip themselves when no database is reachable, so the
 default `testkit :test` run stays green — bring a server up with
-`tool/run_db_tests.sh` (MariaDB) or `tool/run_db_tests_postgres.sh`
+`testkit :test --profile db` (MariaDB) or `testkit :test --profile db-postgres`
 (PostgreSQL) to include them.
 
 `test/preferences_service_test.dart` covers the service without a database: how

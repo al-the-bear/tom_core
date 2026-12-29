@@ -547,7 +547,7 @@ five connection-free and checking their own results.
 session cookie and its CSRF check,
 `test/scim_store_db_test.dart` and `test/ratelimit_api_keys_db_test.dart`
 (tag `db`) run the relational SCIM and API-key stores, and
-`test/sso_keycloak_test.dart` (tag `sso`, started by `tool/run_sso_tests.sh`)
+`test/sso_keycloak_test.dart` (tag `sso`, started by `testkit :test --profile sso`)
 logs in against a real Keycloak; `test/examples_test.dart` runs the five
 examples and
 `test/readme_quick_start_test.dart` runs the snippet above, so none of them can

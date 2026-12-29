@@ -122,7 +122,7 @@ installed to begin with, `saved` is `null`, and the alternative way back —
 `reset()` — would take the application's registrations with it. Restoring and
 tearing down are different operations, and only one of them is `reset()`.
 
-The palette itself is generated. `tool/generate_colors.dart` reads the Flutter
+The palette itself is generated. `tom_flutter_ui_forms`' `tool/generate_colors.dart` reads the Flutter
 SDK's own `material/colors.dart` and `cupertino/colors.dart` and emits
 `lib/src/resource_auth/tom_colors_generated.dart` — every `Colors` and
 `CupertinoColors` constant the SDK declares, in declaration order, keyed
@@ -131,11 +131,11 @@ SDK's own `material/colors.dart` and `cupertino/colors.dart` and emits
 Flutter because it runs under plain `dart`, which has no `dart:ui`; the icon
 table is produced the same way by `tool/generate_icons.dart`.
 
-Rerun both after a Flutter upgrade to pick up SDK changes:
+Both are `regenerate:` entries of `tom_flutter_ui_forms`' `buildkit.yaml`; rerun
+them after a Flutter upgrade to pick up SDK changes:
 
 ```bash
-dart run tool/generate_colors.dart
-dart run tool/generate_icons.dart
+buildkit :regenerate --path tom_flutter_ui_forms --only icons,colors   # in tom_ai/core
 ```
 
 Both outputs are **reproducible**: neither emits a timestamp, each header's

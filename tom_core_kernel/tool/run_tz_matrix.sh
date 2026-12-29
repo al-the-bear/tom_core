@@ -1,13 +1,14 @@
 #!/usr/bin/env bash
 #
-# Runs the test suite once per timezone, to catch defects that a single-zone
-# run cannot see.
+# Runs the sample runner once per timezone, to catch defects that a single-zone
+# run cannot see. The test suite's sweep over the same zones is the test
+# profile `tz-matrix` of buildkit.yaml (`testkit :test --profile tz-matrix`);
+# the samples stay here until an `examples:` item can pass on its exit code
+# alone (their output is thousands of lines of timestamps and UUIDs).
 #
-#   tom_core_kernel/tool/run_tz_matrix.sh [test-path ...]
 #   tom_core_kernel/tool/run_tz_matrix.sh --examples
 #
-# With --examples it sweeps the sample runner instead of the test suite. The
-# samples check themselves with ~1800 `assert`s, which Dart strips unless
+# The samples check themselves with ~1800 `assert`s, which Dart strips unless
 # `--enable-asserts` is passed, so they are run with that flag here — without
 # it they print their output, exit 0, and verify nothing. The samples are as
 # zone-sensitive as the tests: an assertion on a wall-clock `DateTime(...)`
@@ -21,7 +22,7 @@
 # sentinels to the local-time epoch survives a full UTC run and is killed
 # immediately under Europe/Berlin.
 #
-# The zones below are chosen to span the interesting cases rather than to be
+# The zones below (the same as the profile's) are chosen to span the interesting cases rather than to be
 # exhaustive:
 #
 #   UTC                  the degenerate case where local == UTC
@@ -50,18 +51,13 @@ ZONES=(
   Pacific/Kiritimati
 )
 
-if [ "${1:-}" = "--examples" ]; then
-  shift
-  COMMAND=(dart run --enable-asserts example/run_all_samples.dart)
-  what="examples"
-else
-  TARGETS=("$@")
-  if [ ${#TARGETS[@]} -eq 0 ]; then
-    TARGETS=(test)
-  fi
-  COMMAND=(dart test "${TARGETS[@]}")
-  what="tests"
+if [ "${1:-}" != "--examples" ]; then
+  echo "usage: tool/run_tz_matrix.sh --examples"
+  echo "The test suite's timezone sweep: testkit :test --profile tz-matrix"
+  exit 2
 fi
+COMMAND=(dart run --enable-asserts example/run_all_samples.dart)
+what="examples"
 
 echo "Sweeping $what across ${#ZONES[@]} timezones."
 echo
@@ -72,13 +68,8 @@ for zone in "${ZONES[@]}"; do
   printf '%-22s ' "$zone"
   output=$(TZ="$zone" "${COMMAND[@]}" 2>&1)
   if [ $? -eq 0 ]; then
-    if [ "$what" = "examples" ]; then
-      # The sample runner ends in a drawn box, so its last line says nothing.
-      # Report the assertions that actually ran instead.
-      echo "OK"
-    else
-      echo "$output" | tail -1
-    fi
+    # The sample runner ends in a drawn box, so its last line says nothing.
+    echo "OK"
   else
     echo "FAILED"
     # An assertion failure is the interesting line and it is not always last —

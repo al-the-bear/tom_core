@@ -57,6 +57,9 @@ void main() {
           'authBeginEnrolment',
           'authConfirmEnrolment',
           'authSkipEnrolment',
+          // Public because the access token it renews may have expired: the
+          // refresh token in the body authenticates the caller.
+          'authRefresh',
           'authLoginResources',
           'appHealth',
         ]),

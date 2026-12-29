@@ -7,8 +7,8 @@
 /// The two branches live in two databases on the test server.
 ///
 /// `@Tags(['db'])`, self-skipping without a server, and without prepared
-/// transactions on PostgreSQL; bring one up with `tool/run_db_tests.sh`
-/// (MariaDB) or `tool/run_db_tests_postgres.sh`.
+/// transactions on PostgreSQL; bring one up with `testkit :test --profile db`
+/// (MariaDB) or `testkit :test --profile db-postgres`.
 @Tags(['db'])
 library;
 
@@ -27,7 +27,7 @@ void main() async {
       ? await TestDatabase.twoPhaseSkipReason()
       : 'No ${TestDatabase.engine} server reachable at '
             '${TestDatabase.host}:${TestDatabase.port} — start one with '
-            'tool/run_db_tests.sh or tool/run_db_tests_postgres.sh.';
+            'testkit :test --profile db or --profile db-postgres.';
 
   final first = TestDatabase.databaseName;
   final second = '${first}_x2';

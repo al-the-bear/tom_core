@@ -2,7 +2,7 @@
 /// text by `promtool check metrics`, and the OTLP export by an OpenTelemetry
 /// Collector that receives it and writes what it understood to a file.
 ///
-/// `@Tags(['otel'])`, and self-skipping unless `tool/run_otel_tests.sh`
+/// `@Tags(['otel'])`, and self-skipping unless `testkit :test --profile otel`
 /// started the collector and named it in the environment:
 ///
 /// | Variable | Meaning |

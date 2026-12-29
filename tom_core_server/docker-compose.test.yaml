@@ -9,7 +9,7 @@
 #
 # The DB-tagged tests probe reachability first and `skip:` when nothing is
 # listening, so the default `testkit :test` run stays green without this. To run
-# the DB surfaces, use `tool/run_db_tests.sh` (which drives this file), or:
+# the DB surfaces, use `testkit :test --profile db` (which drives this file), or:
 #
 #   docker compose -f docker-compose.test.yaml up -d
 #   testkit :test --test-args="--tags db"

@@ -25,7 +25,7 @@
 ///     arguments to build with — so there is nothing to fall back to.
 ///
 /// `@Tags(['db'])`, so the default `testkit :test` run stays green with no
-/// server. Bring one up with `tool/run_db_tests.sh`.
+/// server. Bring one up with `testkit :test --profile db`.
 @Tags(['db'])
 library;
 
@@ -67,7 +67,7 @@ void main() async {
   final String? skipReason = reachable
       ? null
       : 'No ${TestDatabase.engine} server reachable on ${TestDatabase.host}:${TestDatabase.port} — '
-            'start one with tool/run_db_tests.sh or tool/run_db_tests_postgres.sh';
+            'start one with testkit :test --profile db or --profile db-postgres';
 
   group('@TomReference association loading (DB-backed)', () {
     late TomDataSourceInfo dsi;

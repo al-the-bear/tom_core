@@ -3857,12 +3857,12 @@ request, once with a signed assertion, once with a signed assertion encrypted to
 this service provider's certificate — driving the browser's part the way a
 browser does, and completes each login through the framework's own path. It
 skips itself when no Keycloak is listening, so the default run stays green.
-`tool/run_sso_tests.sh` starts one from `docker-compose.sso.yaml` on host port
+`testkit :test --profile sso` starts one from `docker-compose.sso.yaml` on host port
 8089, with the realm in `test/fixtures/keycloak/tom-realm.json`, runs the tagged
 tests, and tears it down:
 
 ```bash
-tool/run_sso_tests.sh
+testkit :test --profile sso
 ```
 
 ### SAML failure keys
@@ -5270,7 +5270,7 @@ covers canonicalization, every refusal of the response validator including
 signature wrapping, the three legs of the flow, identity-provider metadata and
 the two endpoints against a scripted identity provider.
 `sso_keycloak_test.dart` repeats the logins against a real Keycloak; it is
-tagged `sso`, skips when none is listening, and `tool/run_sso_tests.sh` starts
+tagged `sso`, skips when none is listening, and `testkit :test --profile sso` starts
 one.
 [User provisioning](#user-provisioning-with-scim-20) is `scim_test.dart` — the
 filter and path language, a conformance subset driven over HTTP through the

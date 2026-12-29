@@ -28,7 +28,7 @@ void main() {
               isTrue,
               reason:
                   '${p.relative(generated.path)} is missing — run '
-                  'dart run tool/generate_reference_migrations.dart',
+                  'buildkit :regenerate --only reference-migrations',
             );
           }
         },
@@ -48,7 +48,7 @@ void main() {
             reason:
                 '${p.relative(generated.path)} differs from '
                 '${p.relative(canonical.path)} — run '
-                'dart run tool/generate_reference_migrations.dart',
+                'buildkit :regenerate --only reference-migrations',
           );
         }
       });

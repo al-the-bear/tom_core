@@ -22,7 +22,7 @@ void main() {
       readme,
       reason:
           'README.md endpoint table is stale — run '
-          'dart run tool/endpoint_table.dart --write',
+          'buildkit :regenerate --only endpoint-table',
     );
   });
 

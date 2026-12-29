@@ -1,4 +1,5 @@
-// The application `tool/check_web_build.sh` builds for the web.
+// The application the build profile `web-consumer` builds for the web
+// (`buildkit :build --profile web-consumer`).
 //
 // It takes only `tom_flutter_ui_forms`, so its build compiles the whole barrel
 // for the browser, and its `flutter pub deps --no-dev` is the closure a

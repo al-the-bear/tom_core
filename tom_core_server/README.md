@@ -578,15 +578,15 @@ application that publishes or subscribes imports it itself. See the
 - **Version:** 1.47.3
 - **Tests:** run with `testkit :test` or `dart test`. Part of the suite is
   tagged `db` and skips unless a live database is reachable. The same suites
-  run against both databases: `tool/run_db_tests.sh` brings up a throwaway
-  MariaDB (port 3309) and `tool/run_db_tests_postgres.sh` a throwaway
+  run against both databases: `testkit :test --profile db` brings up a throwaway
+  MariaDB (port 3309) and `testkit :test --profile db-postgres` a throwaway
   PostgreSQL 15 (port 5439, `TOM_CORE_SERVER_TEST_DB_ENGINE=postgresql`), and
   each runs the tagged tests against it; the two compose projects can run side
   by side. The single sign-on
   interoperability suite is tagged `sso` and skips unless a Keycloak is
-  reachable; `tool/run_sso_tests.sh` starts one and runs it. The metrics
+  reachable; `testkit :test --profile sso` starts one and runs it. The metrics
   exports are checked by their consumers in the `otel`-tagged suite, which
-  skips unless `tool/run_otel_tests.sh` started an OpenTelemetry Collector and
+  skips unless `testkit :test --profile otel` started an OpenTelemetry Collector and
   named promtool's image; the same suite has the collector read the span
   export.
 

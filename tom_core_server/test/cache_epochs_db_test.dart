@@ -83,7 +83,7 @@ void main() async {
       ? null
       : 'No ${TestDatabase.engine} server reachable on '
             '${TestDatabase.host}:${TestDatabase.port} — start one with '
-            'tool/run_db_tests.sh or tool/run_db_tests_postgres.sh';
+            'testkit :test --profile db or --profile db-postgres';
 
   group('TomSqlCacheEpochs (DB-backed)', () {
     late TomDataSource ds;

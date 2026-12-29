@@ -1301,8 +1301,10 @@ cannot do this: they hold a header to the entries below it, and pass just as
 well on a table generated against a Flutter release from months ago.
 
 A difference is the SDK moving rather than damage — an icon Flutter removed is a
-resource key that no longer resolves — so the remedy is to regenerate with the
-generators' own command and read the diff for removed keys before committing it.
+resource key that no longer resolves — so the remedy is to regenerate
+(`buildkit :regenerate --path tom_flutter_ui_forms --only icons,colors`, the
+package's `regenerate:` entries) and read the diff for removed keys before
+committing it.
 The generators read Flutter's sources, not only a `dart`: run `flutter pub get`
 in `tom_flutter_ui_forms` first, so its package config names where
 `material_ui` and `cupertino_ui` are.

@@ -75,8 +75,9 @@ migrates (`migrateOnStart`) and guards the system schema
 
 ```bash
 cd tom_core_samples/multi_tenant_sample
-./tool/run_integration.sh                 # both databases, fresh each, then the database-free suite
-./tool/run_integration.sh postgresql      # one
+# both databases, fresh each, then the database-free suites
+testkit :test --profile live-mariadb --profile live-postgresql --profile unit
+testkit :test --profile live-postgresql   # one
 ```
 
 Or by hand, against a database you bring up:

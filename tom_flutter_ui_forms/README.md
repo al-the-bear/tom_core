@@ -91,8 +91,10 @@ flutter test
 The tests of this package's code live here; the tests that exercise it
 together with `tom_flutter_ui`'s own widgets live there.
 `test/supply_chain_test.dart` holds the package's purpose, and
-`tool/check_web_build.sh` builds a minimal web application that takes only
-this package.
+`buildkit :build --profile web-consumer` builds a minimal web application
+that takes only this package and fails when its closure holds a crypto or JWT
+package. `buildkit :regenerate --only icons,colors` rewrites the resource
+tables from the Flutter libraries the package resolves.
 
 ---
 

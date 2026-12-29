@@ -43,6 +43,40 @@ tom_reflection_generator:
   # (tom_reflection_generator 1.12.0).
   reflection_segment: true
 
+# The web compile probes (`buildkit :build --profile web-js`, `--profile
+# web-wasm`): the kernel is platform-neutral, but nothing in the test suite
+# runs on the web, so a library that reaches `dart:io`, or a dependency
+# without a web implementation, passes every suite and breaks only the first
+# web build that imports it. tool/web_compile_probe.dart imports the whole
+# barrel and calls the parts that carry platform data; each profile compiles
+# it one way into build/web_compile/ (gitignored).
+build-profiles:
+  web-js:
+    description: dart2js compile of tool/web_compile_probe.dart (the whole kernel barrel).
+    steps:
+      - mkdir -p build/web_compile
+      - dart compile js -O2 -o build/web_compile/probe.js tool/web_compile_probe.dart
+    outputs: [build/web_compile/probe.js]
+  web-wasm:
+    description: dart2wasm compile of tool/web_compile_probe.dart (the whole kernel barrel).
+    steps:
+      - mkdir -p build/web_compile
+      - dart compile wasm -o build/web_compile/probe.wasm tool/web_compile_probe.dart
+    outputs: [build/web_compile/probe.wasm]
+
+# The time-zone matrix (`testkit :test --profile tz-matrix`): the suite once
+# per zone, each test recorded per zone. A value built from `DateTime(1970)`
+# (local) and one built from `DateTime.utc(1970)` are the same object when the
+# process runs in UTC, so a UTC-only run cannot tell them apart. The zones
+# span the cases: UTC (local == UTC), Europe/Berlin (positive, DST),
+# Asia/Tokyo (positive, no DST), America/Los_Angeles (negative: a local epoch
+# lands after the UTC one) and Pacific/Kiritimati (+14: a date-truncated value
+# built from a local epoch lands on another day). Dart reads the zone once at
+# process start, so each zone is its own run.
+test-profiles:
+  tz-matrix:
+    zones: [UTC, Europe/Berlin, Asia/Tokyo, America/Los_Angeles, Pacific/Kiritimati]
+
 # The documents of tom_core no package holds are read by docs.api-names
 # through this package (the scopes: entry of the agent container's
 # buildkit_master.yaml); their exceptions are here.

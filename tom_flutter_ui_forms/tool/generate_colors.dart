@@ -1,6 +1,7 @@
 // ignore_for_file: avoid_print
 // Generates tom_colors_generated.dart from Flutter SDK color source files.
-// Run with: dart run tool/generate_colors.dart
+// Run with: buildkit :regenerate --only colors (the regenerate: entry of
+// buildkit.yaml; `--check` says whether the committed table is current).
 //
 // Mirrors tool/generate_icons.dart, and for the same reason: this script runs
 // under plain `dart`, which has no `dart:ui`, so it cannot import Flutter and

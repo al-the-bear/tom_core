@@ -11,3 +11,36 @@ tom_reflection_generator:
     # framework's own reflected types. Emits
     # bin/multi_tenant_start.reflection.dart.
     - bin/multi_tenant_start.dart
+
+# The live suite (`@Tags(['live'])`) on each engine against a fresh database
+# of docker-compose.yaml, ready when its health check passes; MT_REQUIRE_DB=1
+# turns a database that does not answer into a failure instead of a skip. The
+# suites that need no database run without a service:
+#
+#   testkit :test --profile live-mariadb --profile live-postgresql --profile unit
+test-profiles:
+  live-mariadb:
+    description: The live suite on MariaDB (port 3341)
+    services:
+      - compose: docker-compose.yaml
+        services: [mariadb]
+        ready: {timeout: 3m}
+    env:
+      MT_DB_ENGINE: mariadb
+      MT_REQUIRE_DB: '1'
+    tags: [live]
+    all-skipped: fail
+  live-postgresql:
+    description: The live suite on PostgreSQL (port 5441)
+    services:
+      - compose: docker-compose.yaml
+        services: [postgres]
+        ready: {timeout: 3m}
+    env:
+      MT_DB_ENGINE: postgresql
+      MT_REQUIRE_DB: '1'
+    tags: [live]
+    all-skipped: fail
+  unit:
+    description: The suites that need no database
+    exclude-tags: [live]

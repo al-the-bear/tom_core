@@ -1057,8 +1057,12 @@ The generated files are **never edited**: change the canonical file and
 regenerate them all.
 
 ```bash
-dart run tool/generate_reference_migrations.dart
+buildkit :regenerate --only reference-migrations
 ```
+
+`buildkit :regenerate --check` says whether they are current, writing nothing
+(the generator is `tool/generate_reference_migrations.dart`, the `regenerate:`
+entry `reference-migrations` of `buildkit.yaml`).
 
 `test/generated_migrations_test.dart` requires every canonical reference
 migration to have a PostgreSQL and a SQLite form and each form to be exactly
@@ -1657,7 +1661,7 @@ routes — the stores' create-on-first-use and the shipped migration files (on
 PostgreSQL, the generated `migrations_postgresql` ones), which must not diverge
 — and then hand-edits a column to prove the comparison reports something. It is
 tagged `db` and skips when no server is reachable; bring one up with
-`tool/run_db_tests.sh` (MariaDB) or `tool/run_db_tests_postgres.sh`
+`testkit :test --profile db` (MariaDB) or `testkit :test --profile db-postgres`
 (PostgreSQL).
 
 ### Pinning the Entity-Owned Migrations
@@ -1913,8 +1917,8 @@ schema; on PostgreSQL a failed script leaves neither its first statement's table
 nor a history row behind. `test/framework_schema_db_test.dart` adds the live
 catalogue comparison. Both are tagged `db` and skip themselves when no server is
 reachable, so the default `testkit :test` run stays green without one; bring a
-server up with `tool/run_db_tests.sh` (MariaDB) or
-`tool/run_db_tests_postgres.sh` (PostgreSQL).
+server up with `testkit :test --profile db` (MariaDB) or
+`testkit :test --profile db-postgres` (PostgreSQL).
 
 `example/db_migration/db_migration_example.dart` shows the connection-free
 surface a caller touches — the `TomDbMigrationAdaptor` type binding, a

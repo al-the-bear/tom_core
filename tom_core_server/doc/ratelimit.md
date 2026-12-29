@@ -663,7 +663,7 @@ counted once, and a new window admitting again weighted by the previous one; and
 `TomSqlAddressBlockStore` — a block surviving a restart, escalating there and
 lifted from another node, and expiry removing the records that no longer
 count.
-`tool/run_db_tests.sh` (MariaDB) or `tool/run_db_tests_postgres.sh`
+`testkit :test --profile db` (MariaDB) or `testkit :test --profile db-postgres`
 (PostgreSQL) starts a database for it.
 
 ```bash

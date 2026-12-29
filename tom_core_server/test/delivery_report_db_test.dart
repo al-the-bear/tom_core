@@ -9,7 +9,7 @@
 ///
 /// The whole file is `@Tags(['db'])` and skips itself when no MariaDB is
 /// reachable, so the default `testkit :test` run stays green everywhere. Bring
-/// a server up with `tool/run_db_tests.sh`.
+/// a server up with `testkit :test --profile db`.
 @Tags(['db'])
 library;
 
@@ -24,7 +24,7 @@ void main() async {
   final String? skipReason = reachable
       ? null
       : 'No ${TestDatabase.engine} server reachable on ${TestDatabase.host}:${TestDatabase.port} — '
-            'start one with tool/run_db_tests.sh or tool/run_db_tests_postgres.sh';
+            'start one with testkit :test --profile db or --profile db-postgres';
 
   group('the relational delivery-correlation index', () {
     late TomDataSourceInfo dsi;

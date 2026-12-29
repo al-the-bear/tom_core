@@ -94,8 +94,9 @@ The unit tests of this package's code live here; the tests that exercise it
 together with the kernel's own modules live in the kernel. A few tests here
 read the modules' documents, so they run in the repository, with
 `tom_core_kernel` beside this package. `supply_chain_test.dart` holds the
-package's purpose, and `tool/check_web_compile.sh` compiles a probe importing
-the whole barrel with `dart compile js` and `dart compile wasm`.
+package's purpose, and the build profiles `web-js` and `web-wasm`
+(`buildkit :build --profile web-js`, `--profile web-wasm`) compile a probe
+importing the whole barrel with `dart compile js` and `dart compile wasm`.
 
 ---
 

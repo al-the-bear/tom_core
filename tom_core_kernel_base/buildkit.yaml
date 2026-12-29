@@ -21,3 +21,24 @@ tom_reflection_generator:
   # and holds only the classes no segment holds
   # (tom_reflection_generator 1.12.0).
   reflection_segment: true
+
+# The web compile probes (`buildkit :build --profile web-js`, `--profile
+# web-wasm`): the base is what a browser application takes when it needs only
+# the client surface, and nothing in the test suite runs on the web, so a
+# library that reaches `dart:io`, or a dependency without a web
+# implementation, passes every suite and breaks only the first web build that
+# imports it. tool/web_compile_probe.dart imports the whole barrel; each
+# profile compiles it one way into build/web_compile/ (gitignored).
+build-profiles:
+  web-js:
+    description: dart2js compile of tool/web_compile_probe.dart (the whole base barrel).
+    steps:
+      - mkdir -p build/web_compile
+      - dart compile js -O2 -o build/web_compile/probe.js tool/web_compile_probe.dart
+    outputs: [build/web_compile/probe.js]
+  web-wasm:
+    description: dart2wasm compile of tool/web_compile_probe.dart (the whole base barrel).
+    steps:
+      - mkdir -p build/web_compile
+      - dart compile wasm -o build/web_compile/probe.wasm tool/web_compile_probe.dart
+    outputs: [build/web_compile/probe.wasm]

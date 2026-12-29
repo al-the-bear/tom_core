@@ -17,3 +17,18 @@ tom_reflection_generator:
 checks:
   settings:
     dartdoc.build: {enabled: true}
+
+# The server's OpenAPI document (`buildkit :regenerate --only openapi`;
+# `--check` says whether openapi/openapi.json is current). It is read off the
+# endpoint annotations through this server's reflection seed and the API
+# registrations its boot performs, so the generator is this package's
+# tool/openapi.dart, run from source as test/openapi_document_test.dart runs
+# it.
+regenerate:
+  openapi:
+    kind: openapi
+    description: openapi/openapi.json from the endpoint annotations of the APIs the server binds.
+    inputs: [tool/openapi.dart, "bin/**", "lib/**", pubspec.yaml, "../advanced_todo_contracts/lib/**"]
+    outputs: [openapi/openapi.json]
+    command: [dart, run, tool/openapi.dart, ":document"]
+    check: [dart, run, tool/openapi.dart, ":document", --check]

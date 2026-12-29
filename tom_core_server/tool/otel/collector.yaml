@@ -1,11 +1,16 @@
-# The OpenTelemetry Collector configuration tool/run_otel_tests.sh starts:
-# receive OTLP over HTTP, write every metrics export and every trace export to
-# a file of its own, which the tests read.
+# The OpenTelemetry Collector configuration `testkit :test --profile otel`
+# starts (docker-compose.otel.yaml): receive OTLP over HTTP, write every
+# metrics export and every trace export to a file of its own, which the tests
+# read, and answer the health check on port 13133 once it runs.
 receivers:
   otlp:
     protocols:
       http:
         endpoint: 0.0.0.0:4318
+
+extensions:
+  health_check:
+    endpoint: 0.0.0.0:13133
 
 exporters:
   file/metrics:
@@ -14,6 +19,7 @@ exporters:
     path: /out/traces.json
 
 service:
+  extensions: [health_check]
   pipelines:
     metrics:
       receivers: [otlp]

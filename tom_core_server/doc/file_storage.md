@@ -858,7 +858,7 @@ bucket or refused credentials on either with
 
 `test/gcs_blob_store_test.dart` and the conformance suite run it against an
 in-process fake of the JSON API; `test/gcs_emulator_test.dart` runs the same
-suite against fake-gcs-server in a container (`tool/run_gcs_tests.sh`), whose
+suite against fake-gcs-server in a container (`testkit :test --profile gcs`), whose
 delete ignores `ifGenerationMatch`, so that one case is checked against the
 fake only.
 

@@ -1,3 +1,19 @@
+## Unreleased
+
+### Changed
+
+- **The service-backed suites, the generated migrations and the benchmark are
+  declared in `buildkit.yaml`.** The DB suites run with
+  `testkit :test --profile db` (MariaDB) and `--profile db-postgres`
+  (PostgreSQL), the OpenTelemetry suite with `--profile otel` (its collector
+  from `docker-compose.otel.yaml`), the single sign-on suite with
+  `--profile sso` and the Google Cloud Storage emulator suite with
+  `--profile gcs`; the PostgreSQL and SQLite forms of the reference migrations
+  are written by `buildkit :regenerate --only reference-migrations` (`--check`
+  says whether they are current), and the transaction end-phase benchmark runs
+  with `buildkit :bench --only transaction-end-phase`, which reads the
+  `[PERF]` lines it now prints.
+
 ## 1.47.3
 
 ### Fixed

@@ -117,8 +117,8 @@ in `example/db_migration/db_migration_example.dart` and
 `test/db_migration_test.dart` and `test/schema_convergence_test.dart` cover the
 two halves, `test/db_migration_db_test.dart` covers the adaptor and
 `test/db_migration_lock_db_test.dart` the lock and the repair and
-`test/db_migration_rollback_db_test.dart` the rollback of whichever database the DB suites run against — MariaDB through `tool/run_db_tests.sh`, PostgreSQL
-through `tool/run_db_tests_postgres.sh`.
+`test/db_migration_rollback_db_test.dart` the rollback of whichever database the DB suites run against — MariaDB through `testkit :test --profile db`, PostgreSQL
+through `testkit :test --profile db-postgres`.
 
 ---
 

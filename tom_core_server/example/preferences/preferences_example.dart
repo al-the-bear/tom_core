@@ -22,7 +22,7 @@
 /// the migrations applied to a live schema are the subjects of
 /// `test/preferences_db_test.dart`, `test/preferences_roundtrip_db_test.dart`
 /// and `test/preferences_defaults_db_test.dart` (`@Tags(['db'])`, started with
-/// `tool/run_db_tests.sh`).
+/// `testkit :test --profile db`).
 ///
 /// Run with `dart run example/preferences/preferences_example.dart`. Every step
 /// checks its own result and the run fails when one does not hold, so a green

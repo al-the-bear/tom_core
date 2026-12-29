@@ -26,8 +26,8 @@ import 'fixtures/scripted_datasource.dart';
 ///  * the round trip against a real MariaDB by
 ///    `test/object_persistence_db_test.dart`, in the group named
 ///    `FixtureTaskRepository (DB-backed CRUD)`, which is
-///    `@Tags(['db'])` and self-skips without one — `tool/run_db_tests.sh`
-///    starts the database those suites need.
+///    `@Tags(['db'])` and self-skips without one —
+///    `testkit :test --profile db` starts the database those suites need.
 ///
 /// So a live data source is what the *last* of those needs, not the others: a
 /// scripted datasource (`test/fixtures/scripted_datasource.dart`) answers a

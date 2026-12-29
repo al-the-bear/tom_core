@@ -5,7 +5,7 @@
 /// restored and carried through JSON with their types intact.
 ///
 /// The whole file is `@Tags(['db'])` and skips itself when no database is
-/// reachable; `tool/run_db_tests.sh` and `tool/run_db_tests_postgres.sh` start
+/// reachable; `testkit :test --profile db` and `--profile db-postgres` start
 /// one.
 @Tags(['db'])
 library;
@@ -39,7 +39,7 @@ void main() async {
       ? null
       : 'No ${TestDatabase.engine} server reachable on '
             '${TestDatabase.host}:${TestDatabase.port} — start one with '
-            'tool/run_db_tests.sh or tool/run_db_tests_postgres.sh';
+            'testkit :test --profile db or --profile db-postgres';
   final name = TestDatabase.datasourceName;
 
   group('moving and backing up a tenant', () {

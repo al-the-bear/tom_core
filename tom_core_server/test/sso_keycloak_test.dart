@@ -4,7 +4,7 @@
 /// back — and completed through the framework's own login path.
 ///
 /// The whole file is `@Tags(['sso'])` and skips itself when no Keycloak is
-/// listening on `127.0.0.1:8089`. `tool/run_sso_tests.sh` starts one from
+/// listening on `127.0.0.1:8089`. `testkit :test --profile sso` starts one from
 /// `docker-compose.sso.yaml`, whose realm (`test/fixtures/keycloak/`) holds the
 /// clients and users named here.
 @Tags(['sso'])
@@ -42,7 +42,7 @@ Future<String?> _skipReason() async {
         : 'Keycloak answered ${response.statusCode}';
   } catch (error) {
     final docker = await tomDockerStatus();
-    return 'No Keycloak at $_keycloak (start it with tool/run_sso_tests.sh): '
+    return 'No Keycloak at $_keycloak (start it with testkit :test --profile sso): '
         '$error${docker.available ? '' : '; Docker cannot start it: ${docker.reason}'}';
   }
 }

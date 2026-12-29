@@ -1,0 +1,24 @@
+# Ephemeral OpenTelemetry Collector for the `tom_core_server` otel suite
+# (`test/metrics_otel_test.dart`, `test/tracing_otel_test.dart`).
+#
+# The collector receives OTLP over HTTP on host port 14318 and its file
+# exporters write every metrics export and every trace export to
+# `.dart_tool/otel_test_out/` (configuration: `tool/otel/collector.yaml`),
+# which the suites read back. Its health check extension answers on host port
+# 13133 once it runs. It runs as root so it can write into the bind-mounted
+# folder whoever created it.
+#
+# The suites self-skip without the collector. `testkit :test --profile otel`
+# drives this file (buildkit.yaml `test-profiles: otel:`).
+name: tom-core-server-test-otel
+services:
+  collector:
+    image: ${OTEL_COLLECTOR_IMAGE:-otel/opentelemetry-collector-contrib:0.111.0}
+    container_name: tom-core-server-otel-test
+    user: "0:0"
+    ports:
+      - "127.0.0.1:${OTLP_TEST_PORT:-14318}:4318"
+      - "127.0.0.1:13133:13133"
+    volumes:
+      - ./tool/otel/collector.yaml:/etc/otelcol-contrib/config.yaml:ro
+      - ./.dart_tool/otel_test_out:/out

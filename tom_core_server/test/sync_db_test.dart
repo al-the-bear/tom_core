@@ -10,8 +10,8 @@
 /// explains).
 ///
 /// The group is `@Tags(['db'])` and skips itself when no database is
-/// reachable. `tool/run_db_tests.sh` runs it on MariaDB,
-/// `tool/run_db_tests_postgres.sh` on PostgreSQL.
+/// reachable. `testkit :test --profile db` runs it on MariaDB,
+/// `testkit :test --profile db-postgres` on PostgreSQL.
 @Tags(['db'])
 library;
 
@@ -155,7 +155,7 @@ void main() async {
       ? null
       : 'No ${TestDatabase.engine} server reachable on '
             '${TestDatabase.host}:${TestDatabase.port} — start one with '
-            'tool/run_db_tests.sh or tool/run_db_tests_postgres.sh';
+            'testkit :test --profile db or --profile db-postgres';
 
   group('a Tom server', () {
     late TomDataSourceInfo dsi;

@@ -66,8 +66,8 @@ class TestDatabase {
 
   /// The database the suites run against (`TOM_CORE_SERVER_TEST_DB_ENGINE`):
   /// `mariadb` (the default), `postgresql` or `sqlite`. The same suites run
-  /// against MariaDB and PostgreSQL; `tool/run_db_tests.sh` and
-  /// `tool/run_db_tests_postgres.sh` start the one each needs. SQLite's driver
+  /// against MariaDB and PostgreSQL; `testkit :test --profile db` and
+  /// `--profile db-postgres` start the one each needs. SQLite's driver
   /// is tom_core_datasource_sqlite's, whose suite runs the scenarios that
   /// apply to one database file — this package does not depend on it — and
   /// the helpers below answer for it as they do for the others.

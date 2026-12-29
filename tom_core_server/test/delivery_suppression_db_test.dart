@@ -7,8 +7,8 @@
 /// same table.
 ///
 /// The whole file is `@Tags(['db'])` and skips itself when no database is
-/// reachable. Bring one up with `tool/run_db_tests.sh` (MariaDB) or
-/// `tool/run_db_tests_postgres.sh` (PostgreSQL).
+/// reachable. Bring one up with `testkit :test --profile db` (MariaDB) or
+/// `testkit :test --profile db-postgres` (PostgreSQL).
 @Tags(['db'])
 library;
 
@@ -23,7 +23,7 @@ void main() async {
   final String? skipReason = reachable
       ? null
       : 'No ${TestDatabase.engine} server reachable on ${TestDatabase.host}:${TestDatabase.port} — '
-            'start one with tool/run_db_tests.sh or tool/run_db_tests_postgres.sh';
+            'start one with testkit :test --profile db or --profile db-postgres';
 
   group('the relational suppression list', () {
     late TomDataSourceInfo dsi;

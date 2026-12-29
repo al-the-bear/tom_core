@@ -31,24 +31,18 @@ sections:
   - id: tom_core_server
     title: tom_core_server's container suites
     description: >-
-      The DB-, SSO- and OTel-tagged suites skip without their server; tool/run_db_tests.sh (MariaDB),
-      run_db_tests_postgres.sh, run_sso_tests.sh (Keycloak) and run_otel_tests.sh (collector, promtool) start
-      them in Docker.
+      The DB-, SSO-, OTel- and GCS-emulator suites skip without their server; the test profiles of its
+      buildkit.yaml start them in Docker: `testkit :test --profile db` (MariaDB), `db-postgres`, `sso`
+      (Keycloak), `otel` (collector, promtool) and `gcs` (fake-gcs-server).
     secrets: []
     tools:
       - id: docker
         title: Docker with compose v2
         command: docker
         required: false
-        description: Every container suite's script boots its server with `docker compose`.
+        description: Every container suite's test profile boots its server with `docker run` or `docker compose`.
         obtain: Docker Desktop (macOS, Windows) or the distribution's docker engine with the compose plugin.
         check: docker compose version
-      - id: curl
-        title: curl
-        command: curl
-        required: false
-        description: The scripts wait for the servers' health endpoints with curl.
-        obtain: Installed on macOS; elsewhere the distribution's curl package.
   - id: tom_core_storage
     title: tom_core_storage's live suites
     description: >-
@@ -79,7 +73,8 @@ sections:
   - id: samples
     title: The samples' integration runs
     description: >-
-      core_server_sample and multi_tenant_sample run against a database in Docker (tool/run_integration.sh);
+      core_server_sample (tool/run_integration.sh) and multi_tenant_sample (testkit :test --profile live-mariadb
+      --profile live-postgresql) run against a database in Docker;
       advanced_deploy deploys the advanced sample to a local kind cluster (run_kind_integration.sh, which makes
       its own database passwords); advanced_ops_server mails its digests over SMTP when OPS_SMTP_HOST is set,
       else writes .eml files.

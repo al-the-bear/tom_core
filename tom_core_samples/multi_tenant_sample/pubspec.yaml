@@ -4,7 +4,7 @@ description: >-
   trees, tenants of shared and schema isolation, an application system table
   beside tenant tables, onboarding at runtime, a job planned per tenant type,
   the start's migrations and version guard, a move and a backup. Verified live
-  on MariaDB and PostgreSQL by tool/run_integration.sh.
+  on MariaDB and PostgreSQL by its buildkit.yaml test profiles.
 version: 0.1.0
 publish_to: none
 

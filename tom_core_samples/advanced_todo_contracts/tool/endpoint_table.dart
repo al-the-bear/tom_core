@@ -9,10 +9,13 @@
 /// the README's copy differs from what this renders.
 ///
 /// ```sh
-/// dart run tool/endpoint_table.dart           # print the table
-/// dart run tool/endpoint_table.dart --write   # rewrite it in README.md
-/// dart run tool/endpoint_table.dart --check   # exit 1 when README.md is stale
+/// buildkit :tool endpoint-table                # print the table
+/// buildkit :regenerate --only endpoint-table   # rewrite it in README.md
+/// buildkit :regenerate --only endpoint-table --check   # README.md stale: 1
 /// ```
+///
+/// (the tool `endpoint-table` of `buildkit.yaml`, with `--write` or
+/// `--check`).
 ///
 /// No sample carries a `doc/` folder (see `tom_core_samples/README.md`), so the
 /// generated table lives in the README between two markers rather than in a
@@ -43,7 +46,7 @@ String renderEndpointTable() {
         ? 'served at the root'
         : 'under `${api.uri}`';
     out
-      ..writeln('#### `${api.id}` — ${api.name} ($count, $base)')
+      ..writeln('### `${api.id}` — ${api.name} ($count, $base)')
       ..writeln()
       ..writeln('| Endpoint | Method | Path | Request | Response | Access |')
       ..writeln('| --- | --- | --- | --- | --- | --- |');
@@ -113,7 +116,7 @@ void main(List<String> args) {
     if (current != readme) {
       stderr.writeln(
         'README.md endpoint table is stale — run '
-        'dart run tool/endpoint_table.dart --write',
+        'buildkit :regenerate --only endpoint-table',
       );
       exitCode = 1;
     }

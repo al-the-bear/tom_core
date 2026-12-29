@@ -11,7 +11,7 @@
 /// table by the route a deployment would, reads the result back out of
 /// `information_schema`, and compares it with the descriptor. It needs a server,
 /// so it is `@Tags(['db'])` and skips itself when none is reachable; bring one up
-/// with `tool/run_db_tests.sh` (MariaDB) or `tool/run_db_tests_postgres.sh`.
+/// with `testkit :test --profile db` (MariaDB) or `--profile db-postgres`.
 ///
 /// Both provisioning routes are covered, because a deployment may take either
 /// and they must not diverge: the stores' own create-on-first-use, and the
@@ -105,7 +105,7 @@ void main() async {
       ? null
       : 'No ${TestDatabase.engine} server reachable at '
             '${TestDatabase.host}:${TestDatabase.port} — start one with '
-            'tool/run_db_tests.sh or tool/run_db_tests_postgres.sh.';
+            'testkit :test --profile db or --profile db-postgres.';
 
   group('the provisioned schema is the schema the descriptors declare', () {
     late TomDataSourceInfo dsi;

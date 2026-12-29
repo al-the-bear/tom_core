@@ -86,7 +86,7 @@ and complex objects with automatic change notification and propagation.
 ## Overview
 
 | Type | Kind | Purpose |
-| ---- | ---- | ------- |
+| --- | --- | --- |
 | `TomObservable` | class | Base observable with observer notification. |
 | `TomObserver` | abstract class | Observer contract over a `TomObservable`. |
 | `TomFunctionObserver` | class | Function-backed observer. |
@@ -122,7 +122,7 @@ and complex objects with automatic change notification and propagation.
 
 The observable system consists of two main components:
 
-1. **`tom_observable.dart`**: Base classes for the Observer pattern (`TomObservable`, 
+1. **`tom_observable.dart`**: Base classes for the Observer pattern (`TomObservable`,
    `TomObserver`, `TomFunctionObserver`)
 
 2. **`tom_observable_objects.dart`**: Observable wrapper types including primitives
@@ -225,7 +225,7 @@ scores.removeObserver(scoresObserver);
 
 ### TomObservable
 
-The foundation of the observer pattern. Any class that needs to notify others of 
+The foundation of the observer pattern. Any class that needs to notify others of
 changes should extend `TomObservable`.
 
 ```dart
@@ -249,13 +249,13 @@ class Counter extends TomObservable {
 #### Properties
 
 | Property | Type | Description |
-|----------|------|-------------|
+| --- | --- | --- |
 | `isMuted` | `bool` | Returns `true` if notifications are currently muted |
 
 #### Methods
 
 | Method | Description |
-|--------|-------------|
+| --- | --- |
 | `void addObserver(TomObserver observer)` | Registers an observer (as a `WeakReference`); a no-op if the *same object* is already registered. Keyed on identity, not `==`, and O(1) whatever the observer count |
 | `void removeObserver(TomObserver observer)` | Unregisters an observer; a no-op if it is not registered |
 | `void notifyObservers()` | Notifies every live observer, or marks the object dirty if muted. Also prunes references whose observer has been collected. Takes no payload, because the mute contract could not honour one: calls made while muted collapse into the single notification `unmute` sends, so a per-call message would have to be chosen among several and the rest dropped. Observers read the observable's state instead, which gives the same answer however many changes were collapsed |
@@ -265,7 +265,7 @@ class Counter extends TomObservable {
 | `void unmute()` | Releases one `mute()`; notifies once when the last one is released and something changed. Releasing more often than muting is a no-op, not an error |
 
 | Getter | Type | Description |
-|--------|------|-------------|
+| --- | --- | --- |
 | `muteCascadeTargets` | `Iterable<TomObservable>` | The members `mute()` cascades to. Empty here; the composites override it |
 
 #### Memory Management — you must retain the observer
@@ -497,7 +497,7 @@ class PriceWatcher {
 The observable system uses custom operators for a clean, expressive API:
 
 | Operator | Usage | Returns | Description |
-|----------|-------|---------|-------------|
+| --- | --- | --- | --- |
 | `~` | `~observable` | `T` | Get the current value (prefix unary operator) |
 | `()` | `observable()` | `T` | Get the current value (call operator) |
 | `\|` | `observable \| value` | `T` | Set the value and notify observers; yields the value that was set |
@@ -516,7 +516,7 @@ not to keep hold of a `TomString`.
 whole-value write, and it means wholesale replacement:
 
 | Receiver | `receiver << value` |
-|----------|---------------------|
+| --- | --- |
 | `TomObject<T>` | Sets the value, returns the observable |
 | [`TomList<E>`](#tomlist-observable-lists) | Replaces **all** elements — detaches the outgoing ones, attaches the incoming ones, **one** notification for the exchange. Silent when the new sequence is element-for-element identical (compared by identity, since observers hold element references) |
 | [`TomMap<K, V>`](#tommap-observable-maps) | Replaces **all** entries, same contract |
@@ -581,7 +581,7 @@ print(~greeting);                              // hello
 ```
 
 | Member | Description |
-|--------|-------------|
+| --- | --- |
 | `TomObject(T initialValue)` | The only constructor — the initial value is required |
 | `Type getType()` | The runtime type argument `T` |
 | `T get()` | The current value |
@@ -630,7 +630,7 @@ there is no zero-argument constructor and therefore no implicit default. Pick
 the starting value explicitly.
 
 | Class | Wraps | Constructor |
-|-------|-------|-------------|
+| --- | --- | --- |
 | `TomString` | `String` | `TomString("")` |
 | `TomInt` | `int` | `TomInt(0)` |
 | `TomDouble` | `double` | `TomDouble(0.0)` |
@@ -670,7 +670,7 @@ The nullable variants also require the initial value — `null` is a legal
 argument, not an omitted one, so write it out.
 
 | Class | Wraps | Constructor |
-|-------|-------|-------------|
+| --- | --- | --- |
 | `TomNString` | `String?` | `TomNString(null)` |
 | `TomNInt` | `int?` | `TomNInt(null)` |
 | `TomNDouble` | `double?` | `TomNDouble(null)` |
@@ -718,7 +718,7 @@ print(TomDateTime.serializationPrefix);  // "@!@"
 For applications requiring timezone support, use the `TomZoned*` types:
 
 | Observable Type | Underlying Type | Prefix |
-|----------------|-----------------|--------|
+| --- | --- | --- |
 | `TomOZonedDate` | `TomZonedDate` | `@D@` |
 | `TomOZonedTime` | `TomZonedTime` | `@T@` |
 | `TomOZonedDateTime` | `TomZonedDateTime` | `@X@` |
@@ -754,7 +754,7 @@ meetingTime.removeObserver(observer);
 #### Nullable Timezone Types
 
 | Observable Type | Underlying Type | Description |
-|----------------|-----------------|-------------|
+| --- | --- | --- |
 | `TomNOZonedDate` | `TomZonedDate?` | Nullable date with timezone |
 | `TomNOZonedTime` | `TomZonedTime?` | Nullable time with timezone |
 | `TomNOZonedDateTime` | `TomZonedDateTime?` | Nullable datetime with timezone |
@@ -824,7 +824,7 @@ returns by default.
 For representing date/time ranges, use the range types which extend `TomClass`:
 
 | Class | Start Field | End Field | Field Type |
-|-------|-------------|-----------|------------|
+| --- | --- | --- | --- |
 | `TomDateRange` | `startDate` | `endDate` | `TomNOZonedDate` |
 | `TomTimeRange` | `startTime` | `endTime` | `TomNOZonedTime` |
 | `TomDateTimeRange` | `startDateTime` | `endDateTime` | `TomNOZonedDateTime` |
@@ -875,7 +875,7 @@ come in pairs: a **plain** one holding the bare value, and an **observable** one
 already wrapped.
 
 | Type | Plain sentinel | Observable sentinel |
-|------|----------------|---------------------|
+| --- | --- | --- |
 | `TomDateTime` | — | `TomDateTime.noDateTime` |
 | `TomOTimezoned` | — | `TomOTimezoned.noDateTime` (a `TomOZonedDateTime`) |
 | `TomOZonedTime` | `TomOZonedTime.noZonedTime` | `TomOZonedTime.noTime` |
@@ -925,12 +925,12 @@ epoch.
 
 Because `DateTime(1970)` and `DateTime.utc(1970)` are the same value when the
 process runs in UTC, this class of defect is invisible to a UTC-only test run.
-`tool/run_tz_matrix.sh` runs the suite across five zones spanning both signs of
-offset and the +14 extreme.
+`testkit :test --profile tz-matrix` runs the suite across five zones spanning
+both signs of offset and the +14 extreme.
 
 ## TomClass (Observable Objects)
 
-`TomClass` is a powerful base class for creating observable domain objects with 
+`TomClass` is a powerful base class for creating observable domain objects with
 automatic member observation and JSON serialization.
 
 ### Basic Usage
@@ -969,6 +969,7 @@ void main() {
 ### Automatic Member Registration
 
 When a `TomClass` is instantiated, it uses reflection to:
+
 1. Discover all publicly readable `TomObject` members
 2. Register itself as an observer on each member
 3. Propagate changes from any member to observers of the `TomClass`
@@ -1025,7 +1026,7 @@ safe to use as a wire name.
 ### Key Methods
 
 | Method | Description |
-|--------|-------------|
+| --- | --- |
 | `getMembers()` | Returns a read-only, live view of all registered `TomObject` members |
 | `setValues(Map<String, dynamic>)` | Bulk update multiple fields at once |
 | `setOrMergeValues(Map<String, dynamic>)` | Update or merge with existing values |
@@ -1042,7 +1043,7 @@ that registration installed — leaving a half-attached object that nothing
 outside the class can repair. So:
 
 | Accessor | Returns | Writing to it |
-|----------|---------|---------------|
+| --- | --- | --- |
 | `TomClass.getMembers()` | a **live, read-only view** of the member map | throws `UnsupportedError` |
 | `TomClass.getOrNull()` | — | throws `TomObservableException`, exactly as `get()` does |
 | `TomList.get()` / `getOrNull()` | a **copy** of the elements | allowed, but changes nothing |
@@ -1318,6 +1319,7 @@ Two consequences follow for the collection API:
 ## TomList (Observable Lists)
 
 `TomList<E>` is an observable list that notifies observers when:
+
 - Elements are added, removed, or replaced
 - Any contained element changes (if the element is a `TomObject`)
 
@@ -1456,7 +1458,7 @@ the mechanism `TomListForm` (in `tom_flutter_ui`) uses to keep its per-row
 sub-form instances in sync when the backing list is replaced.
 
 | Hook | When it fires |
-| ---- | ------------- |
+| --- | --- |
 | `onBeforeClear(list)` | Immediately **before** the old elements are removed (list still intact — safe to read for cleanup) |
 | `onAfterReset(list)` | Immediately **after** the new elements are installed (list fully populated — safe to read to recreate state) |
 
@@ -1488,6 +1490,7 @@ listeners/observers without triggering a `ConcurrentModificationError`.
 ## TomMap (Observable Maps)
 
 `TomMap<K, V>` is an observable map that notifies observers when:
+
 - Entries are added, removed, or replaced
 - Any contained value changes (if the value is a `TomObject`)
 
@@ -1706,7 +1709,7 @@ writing to it throws `UnsupportedError` (only the mutators may write, because
 only they notify).
 
 | Want | Use | You get |
-| ---- | --- | ------- |
+| --- | --- | --- |
 | A second observable container, re-typed | `TomList.castFrom<S, E>(src)` | A new `TomList<E>`; independent structure, shared elements |
 | A live re-typed handle for reading | `src.cast<E>()` | A read-only `List<E>` view; writes throw |
 | A plain snapshot | `src.get()` / `src.toList()` | A detached copy |
@@ -2087,7 +2090,7 @@ condition can occur on more than one type without ambiguity.
 **Raised by `TomClass`**
 
 | Error Key | Raised when |
-|-----------|-------------|
+| --- | --- |
 | `observable.class_state.set_not_allowed` | `set` or `<<` was called on a class — write the members, not the class |
 | `observable.class_state.get_not_allowed` | `get` was called on a class — use `getValues` |
 | `observable.class_initialization.could_not_register_superclass_members` | Registering inherited members for observation failed |
@@ -2102,21 +2105,21 @@ condition can occur on more than one type without ambiguity.
 **Raised by `TomList`**
 
 | Error Key | Raised when |
-|-----------|-------------|
+| --- | --- |
 | `observable.list_state.set_not_allowed` | `set` was called on a list — use `<<` or `resetWith` |
 | `observable.list_state.length_cannot_grow` | `length` was assigned a larger value, which would need elements that do not exist — use `add`, `addAll` or `insert` |
 
 **Raised by `TomMap`**
 
 | Error Key | Raised when |
-|-----------|-------------|
+| --- | --- |
 | `observable.map_state.set_not_allowed` | `set` was called on a map — use `<<` |
 | `observable.map_state.update_key_not_found_no_ifabsent` | `update` was given an absent key and no `ifAbsent` |
 
 **Raised by `TomObservableEnum`**
 
 | Error Key | Raised when |
-|-----------|-------------|
+| --- | --- |
 | `observable.enum_segment.unstable_type_name` | The enum overrides `toString()` and does not implement `TomEnumResourceSegment`, so no stable key segment can be derived |
 | `observable.enum_value.not_in_values` | The value constructed or set is not one of the cell's permitted `values` |
 
@@ -2295,7 +2298,7 @@ class Address extends TomClass {
 ## Dependencies
 
 | Dependency | Kind | Imported by | For |
-| ---------- | ---- | ----------- | --- |
+| --- | --- | --- | --- |
 | `dart:collection` | dart | `tom_observable_objects.dart` | `UnmodifiableListView`, `UnmodifiableMapView` |
 | `dart:convert` | dart | `tom_observable_objects.dart` | `json`, `jsonDecode` |
 | `dart:math` | dart | `tom_observable_objects.dart` | `Random`, `e` |

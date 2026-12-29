@@ -15,7 +15,10 @@
 /// this again. `test/generated_migrations_test.dart` fails while they
 /// disagree.
 ///
-///     dart run tool/generate_reference_migrations.dart
+///     buildkit :regenerate --only reference-migrations
+///
+/// (buildkit.yaml `regenerate: reference-migrations:`; `--check` says whether
+/// the generated files are current.)
 library;
 
 import 'dart:io';

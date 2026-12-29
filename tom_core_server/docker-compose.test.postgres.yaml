@@ -8,7 +8,7 @@
 #
 # The DB-tagged tests probe reachability first and `skip:` when nothing is
 # listening. To run the DB surfaces against PostgreSQL, use
-# `tool/run_db_tests_postgres.sh` (which drives this file), or:
+# `testkit :test --profile db-postgres` (which drives this file), or:
 #
 #   docker compose -f docker-compose.test.postgres.yaml up -d
 #   TOM_CORE_SERVER_TEST_DB_ENGINE=postgresql testkit :test --test-args="--tags db"

@@ -369,15 +369,16 @@ the database the DB suites run against — MariaDB or PostgreSQL: the data sourc
 labelled with its registered name, statements timed by operation with a failure
 counted, the pool's connections by state, a statement in a transaction timed on
 its pinned connection, and a closed data source no longer reported.
-`tool/run_db_tests.sh` (MariaDB) or `tool/run_db_tests_postgres.sh`
+`testkit :test --profile db` (MariaDB) or `testkit :test --profile db-postgres`
 (PostgreSQL) starts a database for it.
 
 `test/metrics_otel_test.dart`, tagged `otel`, has the exports read by their
 consumers: promtool (`promtool check metrics`) accepts the scrape of every
 series the framework records, and an OpenTelemetry Collector receives an export
 with every series and its points. It skips unless both are available;
-`tool/run_otel_tests.sh` starts the collector with `tool/otel/collector.yaml`,
-pulls promtool's image (`prom/prometheus`), runs the suite together with
+`testkit :test --profile otel` starts the collector
+(`docker-compose.otel.yaml`, configured by `tool/otel/collector.yaml`), names
+promtool's image (`prom/prometheus`), runs the suite together with
 `test/tracing_otel_test.dart` (see [tracing.md](tracing.md#verification)) and
 treats a run in which every test skipped as a failure.
 
@@ -387,7 +388,7 @@ is covered by the kernel's scheduling contract suite, which
 
 ```bash
 dart run example/metrics/metrics_example.dart
-tool/run_otel_tests.sh
+testkit :test --profile otel
 ```
 
 `example/metrics/metrics_example.dart` walks the module without a server or a

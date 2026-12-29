@@ -153,7 +153,7 @@ server whose most useful seam needs no infrastructure gets a runnable file.
 | `core_flutter_ui_showcase`, `core_flutter_form_showcase` | **no — exempt** | Flutter showcase apps: each screen is an example, run with `flutter run` |
 | `core_flutter_acl_sample`, `core_flutter_acl_responsive` | **no — exempt** | Flutter showcase apps, as above |
 | `core_flutter_code_scanner_sample` | **no — exempt** | a Flutter app: `lib/main.dart` is the entry point, and its two suites run the adapter's mappings and the scan screen without a camera |
-| `multi_tenant_sample` | **no — exempt** | a program: `bin/multi_tenant_start.dart` is the walk-through, printing each step, and `tool/run_integration.sh` asserts it on both databases |
+| `multi_tenant_sample` | **no — exempt** | a program: `bin/multi_tenant_start.dart` is the walk-through, printing each step, and its live suite asserts it on both databases (`testkit :test --profile live-mariadb --profile live-postgresql`) |
 | the ten `advanced_*` packages | the three hand-written libraries and `advanced_ops_server` — yes; the other five runtimes and the generated `advanced_openapi_client` — **no, exempt** | stated per package in [the advanced family's index](README_advanced_sample.md#the-ten-packages) |
 
 An exempt row is a decision, not a gap: a sweep that finds no `example/` in one
@@ -207,7 +207,7 @@ naming the step.
 `core_server_sample` additionally brings up MySQL in Docker (compose file +
 bootstrap) — see its `README.md` for the one-command bring-up.
 `multi_tenant_sample` brings up MariaDB and PostgreSQL in turn
-(`./tool/run_integration.sh`).
+(`testkit :test --profile live-mariadb --profile live-postgresql`).
 
 ---
 

@@ -5,8 +5,8 @@
 /// same type has its own.
 ///
 /// The whole file is `@Tags(['db'])` and skips itself when no database is
-/// reachable; run it with tool/run_db_tests.sh (MariaDB) or
-/// tool/run_db_tests_postgres.sh (PostgreSQL).
+/// reachable; run it with `testkit :test --profile db` (MariaDB) or
+/// `--profile db-postgres` (PostgreSQL).
 @Tags(['db'])
 library;
 
@@ -24,7 +24,7 @@ void main() async {
       ? null
       : 'No ${TestDatabase.engine} server reachable on '
             '${TestDatabase.host}:${TestDatabase.port} — start one with '
-            'tool/run_db_tests.sh or tool/run_db_tests_postgres.sh';
+            'testkit :test --profile db or --profile db-postgres';
 
   group('a type shares one schema among its shared tenants', () {
     late TomDataSourceInfo base;

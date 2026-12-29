@@ -342,8 +342,7 @@ dart run bin/auth_server_start.dart env=dev               # and app_server_start
 
 # from advanced_app_client/
 flutter create --empty --platforms=web .                  # once
-flutter build web
-dart run tool/drive_passkey_web.dart
+buildkit :run --profile passkey-web                       # flutter build web, then the drive
 ```
 
 `tool/drive_passkey_web.dart` is a manual check, never scheduled. It serves the

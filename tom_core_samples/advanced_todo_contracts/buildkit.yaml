@@ -23,3 +23,24 @@ tom_reflection_generator:
 checks:
   settings:
     dartdoc.build: {enabled: true}
+
+# The README's endpoint table, rendered from the three TomApi objects of
+# lib/src/api_registry.dart (`buildkit :regenerate --only endpoint-table`;
+# `--check` says whether README.md's copy is current, as
+# test/readme_endpoint_table_test.dart does).
+tools:
+  endpoint-table:
+    entry: tool/endpoint_table.dart
+    description: The endpoint table; prints it without an argument, rewrites it in README.md with `--write`, exits 1 with `--check` when README.md's copy is stale.
+    inputs: [tool/endpoint_table.dart, "lib/**", README.md]
+    outputs: [README.md]
+    freshness: [--check]
+
+regenerate:
+  endpoint-table:
+    kind: docs
+    description: The endpoint table between the endpoint-table markers of README.md.
+    inputs: [tool/endpoint_table.dart, "lib/**"]
+    outputs: [README.md]
+    tool: endpoint-table
+    args: [--write]

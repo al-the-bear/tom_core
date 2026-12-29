@@ -1536,7 +1536,7 @@ of one seam — and checks where the rows land: in the shared table under
 under `schema` isolation, with the store on the unrouted base data source, to
 the tenant's transaction branch: rolled back with it, and committed into the
 base schema, where the outbox's tick delivers it.
-`tool/run_db_tests.sh` (MariaDB) or `tool/run_db_tests_postgres.sh`
+`testkit :test --profile db` (MariaDB) or `testkit :test --profile db-postgres`
 (PostgreSQL) starts a database for it.
 
 `test/principal_per_tenant_db_test.dart`, tagged `db`, runs `alice` with id `u1`

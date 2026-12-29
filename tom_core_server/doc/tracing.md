@@ -385,13 +385,14 @@ database the DB suites run against — MariaDB or PostgreSQL: the exported tree 
 request, transaction, statement and outgoing call, the statement's
 `db.system.name`, `db.operation.name` and `tom.datasource`, no bound value in
 any attribute, and a failing statement as a failed span.
-`tool/run_db_tests.sh` (MariaDB) or `tool/run_db_tests_postgres.sh`
+`testkit :test --profile db` (MariaDB) or `testkit :test --profile db-postgres`
 (PostgreSQL) starts a database for it.
 
 `test/tracing_otel_test.dart`, tagged `otel`, has the export read by its
 consumer: an OpenTelemetry Collector receives a request's spans with their
-tree. It skips unless the collector is available; `tool/run_otel_tests.sh`
-starts it with `tool/otel/collector.yaml`, whose traces pipeline writes
+tree. It skips unless the collector is available; `testkit :test --profile otel`
+starts it (`docker-compose.otel.yaml`) with `tool/otel/collector.yaml`, whose
+traces pipeline writes
 `/out/traces.json`, runs the suite with the metrics one and treats a run in
 which every test skipped as a failure.
 
@@ -400,7 +401,7 @@ The spans the kernel opens — a job run, an outgoing call — and
 
 ```bash
 dart run example/tracing/tracing_example.dart
-tool/run_otel_tests.sh
+testkit :test --profile otel
 ```
 
 `example/tracing/tracing_example.dart` walks the module without a server or a

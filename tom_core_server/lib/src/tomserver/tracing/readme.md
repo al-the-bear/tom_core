@@ -66,7 +66,7 @@ the tree exported over OTLP — checking its own results.
 `test/tracing_test.dart` covers the module without a database,
 `test/tracing_db_test.dart` (tagged `db`) the span tree of a request that
 queries MariaDB or PostgreSQL, and `test/tracing_otel_test.dart` (tagged
-`otel`, run by `tool/run_otel_tests.sh`) the export read by an OpenTelemetry
+`otel`, run by `testkit :test --profile otel`) the export read by an OpenTelemetry
 Collector. `test/examples_test.dart` runs the example.
 
 ---

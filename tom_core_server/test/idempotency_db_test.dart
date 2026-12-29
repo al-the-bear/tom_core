@@ -3,7 +3,7 @@
 /// retried request answered from the stored response.
 ///
 /// `@Tags(['db'])`, self-skipping without a server; bring one up with
-/// `tool/run_db_tests.sh` (MariaDB) or `tool/run_db_tests_postgres.sh`.
+/// `testkit :test --profile db` (MariaDB) or `--profile db-postgres`.
 @Tags(['db'])
 library;
 
@@ -30,7 +30,7 @@ void main() async {
       ? null
       : 'No ${TestDatabase.engine} server reachable at '
             '${TestDatabase.host}:${TestDatabase.port} — start one with '
-            'tool/run_db_tests.sh or tool/run_db_tests_postgres.sh.';
+            'testkit :test --profile db or --profile db-postgres.';
 
   group('TomSqlIdempotencyStore', () {
     late TomSqlIdempotencyStore store;
