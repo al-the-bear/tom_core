@@ -382,7 +382,8 @@ value carries a companion `TomBlindIndex` column. The column must be wide enough
 for the ciphertext — `TEXT`, or a `VARCHAR` of `TomFieldEncryption.storedLength`
 of the longest plaintext.
 
-Only a `String` field may carry it, not together with `TomBlindIndex`, and not
+Only a `String` field — on a `TomClass`, a `TomString` / `TomNString` member,
+which the row mapping decrypts — may carry it, not together with `TomBlindIndex`, and not
 on the entity id, the version, a reference or a file column
 (`annotation_analyzer.encryption.not_string` / `both` / `structural_column`).
 

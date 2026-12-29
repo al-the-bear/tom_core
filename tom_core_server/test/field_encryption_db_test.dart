@@ -1,5 +1,6 @@
 /// Field-level encryption against a live database: a repository stores
-/// ciphertext and reads plaintext, a blind index finds a row by value, a
+/// ciphertext and reads plaintext, an observable `TomClass` read model of the
+/// table decrypts it too, a blind index finds a row by value, a
 /// data-key rotation is re-encrypted by a background job, and a column that
 /// held plaintext before it was encrypted is migrated by the same pass.
 ///
@@ -14,7 +15,7 @@ import 'package:test/test.dart';
 import 'package:tom_core_server/tom_core_server.dart';
 
 import 'fixtures/reflection_fixture.dart'
-    show FixturePatient, FixturePatientRepository;
+    show FixturePatient, FixturePatientRepository, FixturePatientView;
 import 'fixtures/reflection_fixture.reflection.dart';
 import 'fixtures/test_database.dart';
 
@@ -96,6 +97,17 @@ void main() async {
     final read = await patients.findById(saved.id!);
     expect(read!.name, 'Ada Lovelace');
     expect(read.email, 'ada@example.com');
+  }, skip: skip);
+
+  test('an observable TomClass read model of the table decrypts what the '
+      'entity stored', () async {
+    final saved = await admit('Ada Lovelace', 'ada@example.com');
+    final rows = await info.datasource.executeQuery<FixturePatientView>(
+      'SELECT id, name, ward FROM fixture_patient WHERE id = :id',
+      {'id': saved.id},
+    );
+    expect(rows.single.name.get(), 'Ada Lovelace');
+    expect(rows.single.ward.get(), 'B');
   }, skip: skip);
 
   test('a save re-encrypts the changed value; the plaintext never reaches '

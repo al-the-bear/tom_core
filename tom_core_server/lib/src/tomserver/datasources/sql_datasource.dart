@@ -1714,6 +1714,24 @@ abstract class TomSqlDatasource implements TomDataSource {
         mapped.add(rowResult as T);
       }
     } else if (testObject is TomClass) {
+      final columns = TomAnnotationAnalyzer.analysePersistentType(
+        rType,
+      ).columnInfo;
+      // Field-level encryption, as for the annotated entity below: a raw read
+      // maps stored values as they are; otherwise the data keys are loaded
+      // first and an encrypted member (a `TomString` / `TomNString`, the
+      // analyzer allows no other) is set to its plaintext.
+      final raw = TomFieldEncryption.isRaw;
+      final encrypted = [
+        for (final col in columns)
+          if (col.encrypted != null && result.hasColumn(col.field)) col,
+      ];
+      if (!raw && encrypted.isNotEmpty) {
+        await TomFieldEncryption.prepareRead([
+          for (final row in result.rows)
+            for (final col in encrypted) row.text(col.field),
+        ], entity: rType);
+      }
       for (var row in result.rows) {
         final rowResult =
             _instantiate(
@@ -1721,10 +1739,14 @@ abstract class TomSqlDatasource implements TomDataSource {
                   "error.result_processing_tc.failed_to_instantiate_row",
                 )
                 as TomClass;
-        for (var col in TomAnnotationAnalyzer.analysePersistentType(
-          rType,
-        ).columnInfo) {
+        for (var col in columns) {
           if (result.hasColumn(col.field)) {
+            if (col.encrypted != null && !raw) {
+              rowResult.getMembers()[col.declaredName]!.set(
+                TomFieldEncryption.decrypt(col, row.text(col.field)),
+              );
+              continue;
+            }
             // Annotated: the column name comes from `@TomDbColumn`, so it may
             // differ from the member's declared name.
             _setObservableMember(

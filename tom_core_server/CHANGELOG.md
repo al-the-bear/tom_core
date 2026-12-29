@@ -2,6 +2,11 @@
 
 ### Changed
 
+- **An annotated `TomClass` decrypts its encrypted members.** A `TomString` /
+  `TomNString` member may carry `@TomEncrypted`, and the `TomClass` row mapping
+  loads the data keys and sets it to the plaintext (a raw read: the stored
+  value), as the reflected-entity mapping does — so an observable read model of
+  a table a plain entity writes encrypted reads plaintext.
 - **The application-entity convergence check has a live half.**
   `TomSchemaConvergenceCheck.verifyLive(dsi, schema:, entityTypes:)` compares
   the entity model with the tables the connected database actually has, so a

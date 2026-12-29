@@ -3122,6 +3122,32 @@ class FixturePatient {
 class FixturePatientRepository
     extends TomSqlDatasourceRepository<FixturePatient, int> {}
 
+/// An observable read model of the table [FixturePatient] writes: a
+/// `TomClass` over `fixture_patient`, its encrypted columns `TomNString`
+/// members the row mapping decrypts. A `TomClass` entity has no write path, so
+/// its rows are written by the plain entity.
+@tomReflector
+@TomDbTable(
+  datasource: 'tom_core_server_test',
+  table: 'fixture_patient',
+  primaryKeyFields: ['id'],
+)
+class FixturePatientView extends TomClass {
+  /// Surrogate primary key.
+  @TomEntityId()
+  @TomDbColumn(columnName: 'id', isReadOnly: true)
+  final id = TomNInt(null);
+
+  /// The patient's name, encrypted at rest.
+  @TomEncrypted()
+  @TomDbColumn(columnName: 'name')
+  final name = TomNString(null);
+
+  /// A column stored as it is.
+  @TomDbColumn(columnName: 'ward')
+  final ward = TomNString(null);
+}
+
 /// An entity encrypting an `int` — refused by the analyzer: encryption applies
 /// to `String` fields only.
 @tomReflector

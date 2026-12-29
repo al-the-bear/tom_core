@@ -105,7 +105,7 @@ be expressed three ways — a parsed *query sentence*, a programmatically built
 ## Overview
 
 | Type | Kind | Purpose |
-| ---- | ---- | ------- |
+| --- | --- | --- |
 | `TomDbTable` / `TomDbColumn` / `TomEntityId` / `TomReference` | classes | The annotations that map an entity class and its fields to a table and columns |
 | `TomVersion` | class | Marks the `int` field holding the row's version, turning on optimistic locking for the entity |
 | `TomSoftDelete` | class | Marks an entity whose repository deletes set a deletion time, and whose deleted rows every repository read leaves out; `includingDeleted` shows them |
@@ -154,7 +154,7 @@ be expressed three ways — a parsed *query sentence*, a programmatically built
 | `TomBlobOrphanSweepReport` | class | What one sweep did: keys considered, keys deleted, contents reclaimed |
 | `TomBlobReferenceSource` | abstract class | Something that knows which blob keys its rows refer to |
 | `TomRepositoryBlobReferences<T, K>` | class | A repository's `@TomFileReference` columns as a reference source, soft-deleted rows included |
-| `TomEncrypted` | class | Marks a `String` field encrypted at rest: stored as ciphertext, read as plaintext |
+| `TomEncrypted` | class | Marks a `String` field (a `TomString` / `TomNString` member of a `TomClass`) encrypted at rest: stored as ciphertext, read as plaintext |
 | `TomBlindIndex` / `TomBlindIndexNormalization` | class / enum | Makes a `String` column the blind index of an encrypted field — what a lookup by value compares — and how it normalises the value first |
 | `TomFieldEncryption` | abstract final class | The isolate's field encryption: the installed keyring, the cipher, blind indexes and lookups, raw reads, audit redaction. Statics only |
 | `TomFieldKeyring` | class | The data keys, unwrapped and cached; creates them, and rotates data keys, index keys and key-encryption keys |
@@ -182,7 +182,7 @@ because a query built one way is inspected, extended and rendered exactly like a
 query built the other:
 
 | Type | Kind | Purpose |
-| ---- | ---- | ------- |
+| --- | --- | --- |
 | `TomUnaryOperator<T, R>` / `TomBinaryOperator<T1, T2, R>` | abstract class | The two node shapes every operator below extends |
 | `And` / `Or` / `Not` / `Group` | class | Boolean composition, and explicit parenthesisation |
 | `Eq` / `Neq` / `Gt` / `Gte` / `Lt` / `Lte` | class | The six comparisons |
@@ -311,7 +311,7 @@ The three column lists are three different *kinds* of term, which is why they
 are three lists rather than one:
 
 | List | Written as | Becomes |
-| ---- | ---------- | ------- |
+| --- | --- | --- |
 | `leftSideColumns` | `Join.field=Owner.field` | `Join.field = :field`, bound from the mapped row |
 | `rightSideColumns` | `Join.field=Target.field` | the term verbatim — both sides are columns |
 | `contextColumns` | `Join.field=:name` | the term verbatim, with `:name` bound from the execution context |
@@ -337,7 +337,7 @@ rejected outright, with `annotation_analyzer.reference_query.no_terms`: it
 constrains nothing, so it would load every join row for every owner row.
 
 | Refused | Key |
-| ------- | --- |
+| --- | --- |
 | a left-side term with the owner's field on the left of `=` | `annotation_analyzer.reference_query.left_side_owner_on_left` |
 | a left-side term whose right side names no field of the owner | `annotation_analyzer.reference_query.left_side_owner_missing` |
 | a context term with the `:name` on the left of `=` | `annotation_analyzer.reference_query.context_value_on_left` |
@@ -426,7 +426,7 @@ Every delete that addresses an *unknown* number of rows returns how many it
 deleted, as the database reported it:
 
 | Method | Returns |
-| ------ | ------- |
+| --- | --- |
 | `deleteById(id)` | `1`, or `0` when no row matched |
 | `deleteAllById(ids)` | The rows deleted — can be lower than `ids.length` |
 | `deleteByQuerySentence(sentence, params)` | The rows deleted |
@@ -457,7 +457,7 @@ Every repository rejection is a keyed `TomServerException`, never a bare
 `crud_repository.<method>.<condition>` keys:
 
 | Key | Raised when |
-| --- | ----------- |
+| --- | --- |
 | `crud_repository.constructor.datasource_not_registered` | The entity's `@TomDbTable` names a datasource no `TomDataSourceInfo` was registered for. |
 | `crud_repository.constructor.no_primary_key` | The entity's `@TomDbTable` lists no `primaryKeyFields`. |
 | `crud_repository.find_by_id.duplicate_primary_key` | A primary-key lookup matched more than one row. |
@@ -512,7 +512,7 @@ is the caller's mistake and the caller's to correct.
 under `crud_repository.soft_delete.*` and `crud_repository.history.*` keys:
 
 | Key | Raised when |
-| --- | ----------- |
+| --- | --- |
 | `crud_repository.soft_delete.invalid_field` | The entity's `@TomSoftDelete` names a field that is not a writable `DateTime` column. Raised the first time the repository needs the column, before any statement runs. |
 | `crud_repository.soft_delete.not_soft_delete` | `restoreById` or `purgeById` was called on an entity whose deletes are hard. |
 | `crud_repository.history.not_declared` | `historyOf` was called on an entity without `@TomHistory`. |
@@ -522,7 +522,7 @@ under `crud_repository.soft_delete.*` and `crud_repository.history.*` keys:
 under `storage.migration.*` keys:
 
 | Key | Raised when |
-| --- | ----------- |
+| --- | --- |
 | `storage.migration.scoped_run` | A request principal is in the zone. The sweep would migrate that principal's *view* of the table — row scope applied, protected columns masked to `null` — and report success. Raised before a single row is read. |
 | `storage.migration.no_file_columns` | The entity declares no `@TomFileReference` column. Named rather than swept, because a migration reporting "0 blobs" for an entity that stores none looks exactly like one that worked. |
 | `storage.migration.unknown_field` | `fields` names a column that is not a file column of the entity. |
@@ -544,7 +544,7 @@ await notes.insert(note);
 ```
 
 | Member | Returns | Description |
-| ------ | ------- | ----------- |
+| --- | --- | --- |
 | `insert(entity)` | `Future<T>` | Inserts `entity` as a new row, whatever its key holds, and returns the stored entity |
 
 `insert` runs the same write path as `save`: the lifecycle hooks with
@@ -570,7 +570,7 @@ await repo.saveByKey(preference, conflictFields: ['tenantId', 'principalId', 'pr
 ```
 
 | Member | Returns | Description |
-| ------ | ------- | ----------- |
+| --- | --- | --- |
 | `upsertBlocker` | `String?` | Why `upsert` cannot write this entity type, or `null` when it can |
 | `upsert(entity, {conflictFields})` | `Future<T>` | One statement: inserts the row, or — when a row holds the same values in `conflictFields`, which must be a unique key of the table — writes over it. Returns `entity` carrying the key of the row written |
 | `saveByKey(entity, {conflictFields})` | `Future<T>` | `upsert` when `upsertBlocker` is `null`; otherwise finds the row by `conflictFields` and `save`s with its key |
@@ -792,7 +792,7 @@ The repository maintains the field itself, so it must be one it can write.
 columns — before any statement runs:
 
 | Refused | Key |
-| ------- | --- |
+| --- | --- |
 | a field that is not an `int` | `annotation_analyzer.version.invalid_field` |
 | the entity id, an association, or an `isReadOnly` column — a read-only column is left out of the `SET` clause, so its version would never move | `annotation_analyzer.version.invalid_field` |
 | a second `@TomVersion` field — a row has one version | `annotation_analyzer.version.more_than_one` |
@@ -804,7 +804,7 @@ annotation is saved and deleted unchecked.
 ### What a save and a delete check
 
 | Operation | What the repository does |
-| --------- | ------------------------ |
+| --- | --- |
 | `save` of a new row | Writes version `1`, whatever the field held. |
 | `save` of a stored row | Writes `version + 1` with `… WHERE id = :id AND version = :__tomversion_expected`, binding the version the entity carries. |
 | `delete(entity)` | Deletes with the same `AND version = :__tomversion_expected` clause. |
@@ -907,7 +907,7 @@ declared or registered per entity and carried out by
 `TomSqlDatasourceRepository` (`entity_lifecycle.dart`):
 
 | Feature | Declared by | What it does |
-| ------- | ----------- | ------------ |
+| --- | --- | --- |
 | [Soft delete](#soft-delete) | `@TomSoftDelete` | A delete sets a timestamp instead of removing the row; every repository read leaves such rows out |
 | [History tables](#history-tables) | `@TomHistory` | The row as it was is copied into a history table before every update, delete and restore |
 | [Lifecycle hooks](#lifecycle-hooks) | `TomEntityLifecycle.register` | A `TomEntityListener` is called before and after every save and delete of its entity |
@@ -960,7 +960,7 @@ deleted row is therefore not found, not counted, not paged and not writable, and
 deleting it again marks nothing and answers `0`.
 
 | Method | What it does |
-| ------ | ------------ |
+| --- | --- |
 | `TomSoftDelete.includingDeleted(body)` | Runs `body` with deleted rows visible to every repository read; `TomSoftDelete.isIncludingDeleted` says whether the current zone is inside one |
 | `restoreById(id)` | Clears the deletion time; answers `1`, or `0` when the row is not deleted or not there |
 | `purgeById(id)` | Deletes the row for good, deleted or not — a hard `DELETE` with the file cascade |
@@ -998,7 +998,7 @@ reads the rows the statement is about to change and inserts each into the
 history table, with four columns of its own:
 
 | Column | Holds |
-| ------ | ----- |
+| --- | --- |
 | `history_id` | The history row's own key, generated; versions read back in its order |
 | `history_action` | What replaced the version: `update`, `delete` or `restore` |
 | `history_at` | When (UTC) |
@@ -1072,7 +1072,7 @@ final remove = TomEntityLifecycle.register(NoteStamp());
 ```
 
 | Hook | Runs | Sees |
-| ---- | ---- | ---- |
+| --- | --- | --- |
 | `beforeSave(entity, insert:)` | First in `save`, before the scope checks, the column partition and the statement | The entity being saved, which it may change; a throw refuses the save and nothing is written |
 | `afterSave(entity, insert:)` | After the row was written and read back | The row as stored, unmasked |
 | `beforeDelete(key, entity)` | Before the delete statement, once per row it is about to remove | The row as stored |
@@ -1101,7 +1101,7 @@ is left out, and answers the function that removes it. The repository tells it
 of each change after the statement, as a `TomEntityChange`:
 
 | Field | Holds |
-| ----- | ----- |
+| --- | --- |
 | `entityType` / `key` | The entity type and the row's key |
 | `kind` | `TomEntityChangeKind.inserted`, `updated`, `deleted` or `restored` |
 | `soft` | Whether a delete marked the row rather than removing it |
@@ -1215,7 +1215,7 @@ silently ignored changes what the query returns while reading as though it had
 not.
 
 | Option | `find` | `group` | `count` | `delete` |
-| ------ | :----: | :-----: | :-----: | :------: |
+| --- | :---: | :---: | :---: | :---: |
 | `distinct` | yes | no | yes | no |
 | `first N` / `top N` | yes | yes | no | yes |
 | `skip M` / `offset M` | yes | yes | no | no |
@@ -1224,7 +1224,7 @@ not.
 Each *no* is a refusal with a key of its own:
 
 | Refused | Key | Why |
-| ------- | --------------------------------------------- | --- |
+| --- | --- | --- |
 | a cap on a `count` | `query_sentence_compiler.compile.top_unsupported_for_count` | `LIMIT` caps the rows *returned*, and a count returns one row whatever the cap — so a capped count would count the whole filtered set and then cap nothing |
 | an ordering on a `count` | `query_sentence_compiler.compile.order_by_unsupported_for_count` | one row has nothing to order; use `group` to order aggregates |
 | a skip on a `delete` | `query_sentence_compiler.compile.skip_unsupported_for_kind` | MariaDB's `DELETE` has no `OFFSET` |
@@ -1234,7 +1234,7 @@ More rejections belong to the same step, because each is a way of writing a
 sentence or an option that is not one:
 
 | Refused | Key | Why |
-| ------- | --- | --- |
+| --- | --- | --- |
 | a first word other than `find`, `count`, `delete` or `group` | `query_sentence_compiler.compile.invalid_query_sentence_start` | the verb decides what the compiler builds, so there is nothing to build without one |
 | both `first` and `top` | `query_sentence_compiler.compile.conflicting_top_first` | two caps would leave the compiler to pick one |
 | both `skip` and `offset` | `query_sentence_compiler.compile.conflicting_skip_offset` | likewise for two skips |
@@ -1359,7 +1359,7 @@ a value of another type — an operand position — is refused too; the `LIKE`
 family also refuses a column that is not text:
 
 | Test | No column before it | Written where a value is needed | Over a column that is not text |
-| ---- | ------------------- | ------------------------------- | ------------------------------ |
+| --- | --- | --- | --- |
 | `=` | `query_sentence_compiler.build_expression.eq_without_column` | `query_sentence_compiler.build_expression.eq_invalid_type_expected` | — |
 | `<>` | `query_sentence_compiler.build_expression.neq_without_column` | — | — |
 | `<` | `query_sentence_compiler.build_expression.lt_without_column` | — | — |
@@ -1385,7 +1385,7 @@ and a column opening a predicate where a value of another type is required is
 The combinators fail on structure:
 
 | Refused | Key |
-| ------- | --- |
+| --- | --- |
 | `and` with no predicate before it | `query_sentence_compiler.build_query.and_without_current_operation` |
 | `or` with no predicate before it | `query_sentence_compiler.build_query.or_without_current_operation` |
 | a `)` with no group open to close | `query_sentence_compiler.build_query.unenclosing_closing_bracket` |
@@ -1400,7 +1400,7 @@ A value in a predicate is normally *bound* (`find by amount > :floor`), but it
 can also be written out. Seven literal forms are recognised, by shape:
 
 | Form | Example | SQL type |
-| ---- | ------- | -------- |
+| --- | --- | --- |
 | Text | `find by title = 'draft'` | `String` |
 | Boolean | `find by done = true` | `bool` |
 | Integer | `find by priority > 3`, `find by delta > -5` | `int` |
@@ -1566,7 +1566,7 @@ own scope the repository applies as for any read.
 What the compiler refuses, each with `TomQuerySyntaxException`:
 
 | Refused | Key | Why |
-| ------- | --- | --- |
+| --- | --- | --- |
 | the association named without a field, other than as `is empty` / `is not empty` | `query_sentence_compiler.association.no_field` | an association is a set of rows, and a set has no value to compare |
 | a field the target entity does not map | `query_sentence_compiler.association.unknown_field` | the term names the target's column, so it has to be one |
 | an association declaring `contextColumns` | `query_sentence_compiler.association.context_columns` | a context column is bound from the execution context when the association is *loaded*; a query sentence has no place to bind it |
@@ -1592,7 +1592,7 @@ this is how each is written instead:
 The left column is set in italics because none of those words is code here.
 
 | Spring Data | Here |
-| ----------- | ---- |
+| --- | --- |
 | *After*, *Before* | `>`, `<` — on a temporal column like any other |
 | *StartsWith*, *EndsWith*, *Containing* | `like` with the wildcard placed where you mean it: `'a%'`, `'%a'`, `'%a%'` |
 | *Between*, *Within* | `>= :lo and <= :hi`; the single `BETWEEN` node is reachable from the [builder DSL](#the-query-builder-dsl) |
@@ -1633,7 +1633,7 @@ types it reads, an optional `where` predicate over their columns, and — for
 `IN` — the one column it selects as `projection` (`1` when there is none).
 
 | Factory | Renders |
-| ------- | ------- |
+| --- | --- |
 | `exists(subquery)` | `EXISTS (<subquery>)` |
 | `notExists(subquery)` | `NOT EXISTS (<subquery>)` |
 | `isInSubquery<T>(what, subquery)` | `<what> IN (<subquery>)` |
@@ -1704,7 +1704,7 @@ class Note {
 Three kinds are registered out of the box:
 
 | Kind | Allowed values | Resolution |
-| ---- | -------------- | ---------- |
+| --- | --- | --- |
 | `owner` | `principal.qualifiedId` — the principal id qualified by its tenant (the bare id without tenancy; see [tenancy.md](tenancy.md#principals-per-tenant)). On an `int` column the bare id is bound as a number; a qualified id matches no row there | synchronous |
 | `group` | `principal.aci.groups` | synchronous |
 | `resource` (`TomDbScope.resourceScope`) | the resource keys the principal holds a grant on | **asynchronous**, through the installed `TomResourceScopeSource` |
@@ -1876,7 +1876,7 @@ A repository's `datasourceInfo` is a getter, resolved on every access by the
 entity's classification (`isTenantTable`):
 
 | Table | Tenant in context | Data source |
-| ----- | ----------------- | ----------- |
+| --- | --- | --- |
 | system | any, or none | the registered data source, unrouted — also inside a tenant |
 | tenant | a `schema` or `database` tenant | the tenant's own schema or database (`TomDataSourceInfo.route`) |
 | tenant | a `shared` tenant | the shared schema of its type: the registered data source for the type `default`, `<databaseName>_<type>` otherwise |
@@ -1892,7 +1892,7 @@ executed against another's.
 ### What the repository does with a tenant table
 
 | Operation | With a tenant in context (or the implicit `default`) | With no tenant, under an installed tenancy |
-| --------- | --------------------------------------------------- | ------------------------------------------ |
+| --- | --- | --- |
 | every read — `findAll`, `findById`, `count`, `findByQuery`, the existence checks, `historyOf` | adds `<field> = <tenant>` as a bound predicate | refused, `tenancy.context.missing` |
 | `save`, `saveFile`, `insert`, `upsert` — insert | fills an unset tenant field with the tenant; refuses an entity naming another, `data_scope.write.foreign_tenant` | refused, `tenancy.context.missing` |
 | `save`, `saveFile` — update | the same tenant check, then touches only a row the predicate admits; another tenant's row is reported exactly as a missing one, `data_scope.write.out_of_scope` | refused, `tenancy.context.missing` |
@@ -1940,7 +1940,7 @@ A transaction may write a tenant table and a system table. Whether it can be one
 unit depends on the data sources involved:
 
 | The two tables' data sources | In one transaction |
-| ---------------------------- | ------------------ |
+| --- | --- |
 | the same one — a shared tenant of the type `default`, or no tenancy | one branch, as any transaction |
 | the tenant's reaches the system's — `schema` isolation, a type's shared schema, a `database` tenant on the same MariaDB server | one branch: the system table runs on the tenant's connection, its table qualified with the system schema |
 | two, both two-phase (`mariadb_xa`, `postgresql_xa`), the tenant's not reaching the system's | two branches, committed in two phases by the transaction manager |
@@ -2061,7 +2061,7 @@ given one.
 incoming entity against the stored row:
 
 | Grade | Outcome |
-| ----- | ------- |
+| --- | --- |
 | `full` | **Written** — the incoming value is persisted. |
 | `read`, and the value changed | **Refused** — `TomColumnAuthorizationException` with key `column_authorization.write.field_forbidden`. |
 | `read`, unchanged | **Preserved** — nothing to refuse. |
@@ -2137,7 +2137,7 @@ String? contractKey;
 ```
 
 | Field | Default | Meaning |
-| ----- | ------- | ------- |
+| --- | --- | --- |
 | `store` | `null` | The named blob store to use; `null` means the default store. |
 | `keyPrefix` | `''` | The prefix generated keys are placed under. It is joined into the key, so it obeys the same grammar (`TomBlobStore.isValidKeyPrefix`) and carries no trailing slash. |
 | `cascadeDelete` | `true` | Whether deleting the row — or replacing/clearing the column's value — also deletes the blob. |
@@ -2338,7 +2338,7 @@ result is the report's text.
 `TomStorageException` covers the sweep under `storage.sweep.*` keys:
 
 | Key | Raised when |
-| --- | ----------- |
+| --- | --- |
 | `storage.sweep.scoped_run` | `sweep` was called with a request principal in the zone and `allowScopedRun` unset. Raised before a single key is read. |
 | `storage.sweep.no_file_columns` | `TomRepositoryBlobReferences` was built for an entity that declares no `@TomFileReference` column. |
 | `storage.sweep.unknown_field` | `fields` names a field that is not one of the entity's file columns. |
@@ -2385,8 +2385,8 @@ class Patient {
 declaration the repository could not maintain:
 
 | Refused | Key |
-| ------- | --- |
-| `@TomEncrypted` or `@TomBlindIndex` on a field that is not a `String` | `annotation_analyzer.encryption.not_string` |
+| --- | --- |
+| `@TomEncrypted` or `@TomBlindIndex` on a field that is not a `String` — or, on a `TomClass`, a `TomString` / `TomNString` member | `annotation_analyzer.encryption.not_string` |
 | both on one field — the index is a column of its own | `annotation_analyzer.encryption.both` |
 | `@TomEncrypted` on the entity id, the version, a `@TomReference` or a `@TomFileReference` column — the database compares those, or the framework reads them | `annotation_analyzer.encryption.structural_column` |
 | a `@TomBlindIndex` naming a field of the entity that is not `@TomEncrypted` | `annotation_analyzer.encryption.index_without_field` |
@@ -2421,7 +2421,7 @@ bytes — the prefix, a 36-character key id, the separator, and the base64url of
 the 12-byte nonce, the ciphertext and the 16-byte tag:
 
 | Plaintext (UTF-8 bytes) | Stored characters |
-| ----------------------- | ----------------- |
+| --- | --- |
 | 0 | 85 |
 | 64 | 170 |
 | 254 — the longest e-mail address | 423 |
@@ -2458,6 +2458,35 @@ final stored = await TomFieldEncryption.raw(() => patients.findById(id));
 
 `TomFieldEncryption.isRaw` answers whether the current zone reads raw.
 
+**An observable `TomClass` entity** decrypts the same way. An annotated
+`TomClass` may mark a `TomString` / `TomNString` member `@TomEncrypted`; its row
+mapping loads the data keys first and sets the member to the plaintext, a raw
+read to the stored value. A `TomClass` entity has no write path (the repository
+binds a field's value, and an observable member is an object), so this is a read
+model over a table a plain entity writes — the ciphertext is bound to the table
+and column (`<table>.<column>`), not to the class, so both read it:
+
+```dart
+@tomReflector
+@TomDbTable(datasource: 'main', table: 'patient', primaryKeyFields: ['id'])
+class PatientView extends TomClass {
+  @TomEntityId()
+  @TomDbColumn(columnName: 'id', isReadOnly: true)
+  final id = TomNInt(null);
+
+  @TomEncrypted()
+  @TomDbColumn(columnName: 'name')
+  final name = TomNString(null);
+}
+
+final views = await datasource.executeQuery<PatientView>(
+  'SELECT id, name FROM patient',
+);
+// views.first.name.get() is the plaintext Patient stored encrypted
+```
+
+A table-less `TomClass` declares no columns and so no encryption.
+
 ### Finding a row by value
 
 Randomised ciphertext compares equal to nothing, so an encrypted column cannot
@@ -2472,7 +2501,7 @@ finding them — so a field nobody looks up carries no index.
 `trimLowercase`:
 
 | Normalization | Indexes |
-| ------------- | ------- |
+| --- | --- |
 | `exact` | the value as it is |
 | `trim` | the value without leading and trailing whitespace |
 | `trimLowercase` | trimmed and lower-cased — an e-mail address, a user name |
@@ -2523,7 +2552,7 @@ key. Each one is stored **wrapped** — itself encrypted — under a
 a usable key and a dump of the database decrypts nothing without it.
 
 | Column | Holds |
-| ------ | ----- |
+| --- | --- |
 | `key_id` | The key's id: a UUID for an encryption key, `index-<n>` for an index key. Written into every value encrypted under it. |
 | `purpose` | `encryption` (`TomDataKeyPurpose.encryption`) or `blindIndex` |
 | `state` | `active` for the key new values use, `previous` for a key kept so older values still read (`TomDataKeyState`) |
@@ -2629,7 +2658,7 @@ registers three kinds, each with one call from its library, and reaches the
 service with the credentials of the matching secrets provider:
 
 | Kind | Registered by | Wraps with |
-| ---- | ------------- | ---------- |
+| --- | --- | --- |
 | `aws-kms` | `TomAwsKmsKeyEncryptionKey.register()` (`aws.dart`) | AWS KMS `Encrypt` / `Decrypt`, the data key id bound as the encryption context |
 | `vault-transit` | `TomVaultTransitKeyEncryptionKey.register()` (`vault.dart`) | HashiCorp Vault Transit `encrypt` / `decrypt`, the data key id bound as associated data |
 | `azure-keyvault` | `TomAzureKeyVaultKeyEncryptionKey.register()` (`azure.dart`) | Azure Key Vault `wrapkey` / `unwrapkey`, the data key id bound into the wrapped bytes |
@@ -2706,7 +2735,7 @@ Every rotation happens while the application runs, and none of them makes a
 stored value unreadable at any point.
 
 | Key | Rotated by | What changes |
-| --- | ---------- | ------------ |
+| --- | --- | --- |
 | A data key | `keyring.rotateDataKey()` | A key is created and becomes active; the one it replaces turns `previous` and still decrypts. New writes use the new key at once; a [re-encryption pass](#the-re-encryption-pass) moves the old values over. Blind indexes are unaffected. |
 | The index key | `keyring.rotateIndexKey()` | The next index key — `index-2`, `index-3`, … — is created and becomes active; the previous one is kept. Saved rows are indexed under the new key at once, and the pass recomputes the rest. `blindIndexCondition` matches every index key meanwhile, so no row goes missing. The numbering makes two nodes rotating at once create one key, not two. |
 | A key-encryption key | the new key first in the keyring's list, then `keyring.rewrap()` | Every data key not wrapped under the primary is wrapped again under it; `rewrap` answers how many. No value is touched. Once it has run, the old key-encryption key can leave the list. |
@@ -2740,7 +2769,7 @@ match nothing, and the row is counted as a conflict for the next pass instead of
 overwriting the save. A row whose value does not decrypt is skipped and listed.
 
 | `TomReencryptionReport` field | Counts |
-| ----------------------------- | ------ |
+| --- | --- |
 | `examined` | rows read |
 | `rewritten` | rows written: a value moved to the active key, plaintext encrypted, or a blind index filled |
 | `conflicts` | rows a concurrent save changed between the read and the write |
@@ -2841,7 +2870,7 @@ failure of this feature; none is client-visible, because each describes the
 deployment's keys rather than the caller's input.
 
 | Key | Raised when |
-| --- | ----------- |
+| --- | --- |
 | `field_encryption.not_configured` | An encrypted column was written, or a ciphertext read, with no keyring installed. |
 | `field_encryption.unknown_key` | A stored value names a data key the keyring's table does not hold. |
 | `field_encryption.decrypt_failed` | A stored value failed its authentication: it was altered, is malformed, or belongs to another column. |
@@ -2881,7 +2910,7 @@ with the ordinary predicate factories, which is what makes `HAVING COUNT(*) > 3`
 expressible without a second expression language.
 
 | Builder factory | SQL | Dart value type |
-| --------------- | --- | --------------- |
+| --- | --- | --- |
 | `countAll(alias)` | `COUNT(*)` | `int` |
 | `countOf(value, alias, {distinct})` | `COUNT([DISTINCT] v)` | `int` |
 | `sum(value, alias, {distinct})` | `SUM([DISTINCT] v)` | `double` |
@@ -2950,7 +2979,7 @@ ungrouped column has no meaning, and the constructor rejects it with
 pick a behaviour. The constructor refuses three other shapes as well:
 
 | Refused | Key |
-| ------- | --- |
+| --- | --- |
 | no aggregate at all — that is a `DISTINCT` select, which `TomSelect` already expresses | `grouped_query.select.no_aggregates` |
 | one result-column name projected twice, by a group column or an alias | `grouped_query.select.duplicate_alias` |
 | a group column of a type the result mapper cannot materialise | `grouped_query.select.unmappable_group_column` |
@@ -2958,7 +2987,7 @@ pick a behaviour. The constructor refuses three other shapes as well:
 The sentence form adds the projection's own grammar:
 
 | Refused | Key |
-| ------- | --- |
+| --- | --- |
 | a word in the projection that is not an aggregate function | `query_sentence_compiler.parse_aggregates.unknown_function` |
 | a function with no argument inside its brackets | `query_sentence_compiler.parse_aggregates.missing_argument` |
 | `as` with no alias after it | `query_sentence_compiler.parse_aggregates.missing_alias` |
@@ -3068,7 +3097,7 @@ cannot resolve raises `TomAnnotationAnalyzerException`, or its syntax subclass
 for an annotation written wrongly:
 
 | Refused | Key |
-| ------- | --- |
+| --- | --- |
 | a type that is not registered with `tomReflector` | `annotation_analyzer.analyse_persistent_type.mirror_not_found` |
 | reflecting the type threw | `annotation_analyzer.find_mirror.reflection_failed` |
 | a registered type that is not a class, so carries no persistence annotations | `annotation_analyzer.find_mirror.not_a_class` |
@@ -3431,13 +3460,8 @@ applied in every tenant.
 
 ## Not Yet Implemented
 
-The first two entries are about [Field-Level Encryption](#field-level-encryption).
+The first entry is about [Field-Level Encryption](#field-level-encryption).
 
-- **An observable `TomClass` entity cannot have encrypted fields.** The
-  repository encrypts, and the row mapping decrypts, the fields of a reflected
-  entity class; the mapping of a `TomClass` holder reads its observable members
-  as stored.
-  <!-- unpinned: absence — the TomClass row mapping does not decrypt -->
 - **A retired data key is never deleted.** A `previous` key stays in the
   data-key table after the re-encryption pass has moved every value off it, and
   nothing reports that a key is no longer named by any value. Deleting one is a
@@ -3481,7 +3505,7 @@ is a string and `>` and `%` are directly writable in one. See
 ## Dependencies
 
 | Dependency | Kind | Imported by | For |
-| ---------- | ---- | ----------- | --- |
+| --- | --- | --- | --- |
 | `dart:async` | dart | `blob_migration.dart`, `blob_orphan_sweep.dart`, `data_scope.dart`, `entity_lifecycle.dart`, `field_encryption.dart` | `Future` and `FutureOr`; `runZoned` and `Zone`, which carry a raw read and `TomSoftDelete.includingDeleted` |
 | `dart:convert` | dart | `field_encryption.dart` | `utf8`, `base64` and `base64Url`: a value's bytes, a wrapped key, the stored ciphertext and a blind index |
 | `dart:math` | dart | `field_encryption.dart` | `Random.secure`, for data keys |

@@ -41,6 +41,8 @@ import 'fixtures/reflection_fixture.dart'
         FixtureExportRecord,
         FixtureNullableObservable,
         FixtureNullableRecord,
+        FixturePatient,
+        FixturePatientView,
         FixtureTaskRecord;
 import 'fixtures/reflection_fixture.reflection.dart';
 
@@ -534,6 +536,68 @@ void main() {
       expect(rows.single.tagDay?.day, 15);
       expect(rows.single.remindAt?.hour, 14);
       expect(rows.single.createdAt, DateTime.utc(2026, 7, 15, 12, 30));
+    });
+  });
+
+  // An annotated TomClass decrypts its encrypted members as the reflected
+  // entity does: a read model over a table a plain entity writes encrypted.
+  group('an encrypted member of an annotated TomClass', () {
+    tearDown(TomFieldEncryption.reset);
+
+    Future<String?> sealed(String plaintext) async {
+      await TomFieldEncryption.install(
+        TomFieldKeyring(
+          store: TomMemoryDataKeyStore(),
+          keys: [TomAesKeyEncryptionKey('kek-1', List.filled(32, 7))],
+        ),
+      );
+      final column = TomAnnotationAnalyzer.getPersistentColumns(
+        FixturePatient,
+      )!.firstWhere((c) => c.declaredName == 'name');
+      return TomFieldEncryption.encrypt(column, plaintext);
+    }
+
+    test('reads its plaintext; a raw read reads the ciphertext', () async {
+      final stored = await sealed('Ada');
+      expect(TomFieldEncryption.isCiphertext(stored), isTrue);
+      IResultSet result() =>
+          _oneRow({'id': _int('1'), 'name': _text(stored), 'ward': _text('B')});
+
+      final row = (await ds.mapResultSet<FixturePatientView>(result())).single;
+      expect(row.name.get(), 'Ada');
+      expect(row.ward.get(), 'B');
+
+      final raw = await TomFieldEncryption.raw(
+        () => ds.mapResultSet<FixturePatientView>(result()),
+      );
+      expect(raw.single.name.get(), stored);
+    });
+
+    test(
+      'a value that does not decrypt is refused, naming the field',
+      () async {
+        final stored = await sealed('Ada');
+        final altered = '${stored!.substring(0, stored.length - 2)}AA';
+        await expectLater(
+          ds.mapResultSet<FixturePatientView>(
+            _oneRow({'id': _int('1'), 'name': _text(altered)}),
+          ),
+          throwsA(
+            isA<TomFieldEncryptionException>()
+                .having((e) => e.key, 'key', 'field_encryption.decrypt_failed')
+                .having((e) => e.parameters?['field'], 'field', 'name'),
+          ),
+        );
+      },
+    );
+
+    test('the analyzer accepts a TomNString member as encrypted', () {
+      expect(
+        TomAnnotationAnalyzer.encryptedColumns(
+          FixturePatientView,
+        ).map((c) => c.declaredName),
+        ['name'],
+      );
     });
   });
 }

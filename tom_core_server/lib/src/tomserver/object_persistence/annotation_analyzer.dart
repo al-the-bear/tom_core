@@ -662,7 +662,9 @@ mixin TomAnnotationAnalyzer {
   }
 
   /// Refuses an `@TomEncrypted` or `@TomBlindIndex` field the repository could
-  /// not maintain: either on a field that is not a `String`; encryption on a
+  /// not maintain: either on a field that is not a `String` (or, on a
+  /// `TomClass` entity, a `TomString` / `TomNString` member, which the row
+  /// mapping decrypts); encryption on a
   /// key, version, reference or file column, which the database must be able to
   /// compare or the framework to read; both on one field; and a blind index
   /// naming a field of [dbType] that is not encrypted.
@@ -673,7 +675,9 @@ mixin TomAnnotationAnalyzer {
     Never refuse(String key, String message) =>
         throw TomAnnotationAnalyzerSyntaxException(key, message);
     bool isString(TomColumnInformation c) =>
-        '${c.declaredType}'.replaceAll('?', '') == 'String';
+        '${c.declaredType}'.replaceAll('?', '') == 'String' ||
+        c.declaredType == TomString ||
+        c.declaredType == TomNString;
     for (final c in columns) {
       final name = '$dbType.${c.declaredName}';
       if (c.encrypted == null && c.blindIndex == null) continue;
@@ -681,7 +685,8 @@ mixin TomAnnotationAnalyzer {
         refuse(
           'annotation_analyzer.encryption.not_string',
           '$name is ${c.declaredType}; @TomEncrypted and @TomBlindIndex apply '
-              'to String fields only.',
+              'to String fields (TomString or TomNString members of a '
+              'TomClass) only.',
         );
       }
       if (c.encrypted != null && c.blindIndex != null) {
