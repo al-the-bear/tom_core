@@ -1187,28 +1187,97 @@ class TomFieldReencryption {
   /// system ([TomJobTenants]), so its runs together pass over every row.
   Future<TomReencryptionReport> run() async {
     var report = const TomReencryptionReport();
-    final tenancy = TomTenancy.current;
-    final inTenant = TomTenantContext.currentId != null;
-    for (final entity in entities) {
-      if (tenancy != null &&
-          TomAnnotationAnalyzer.isTenantTable(entity) != inTenant) {
-        continue;
-      }
+    for (final entity in _entitiesHere()) {
       report += await _entity(entity);
     }
     return report;
   }
 
-  Future<TomReencryptionReport> _entity(Type entity) =>
-      TomFieldEncryption.forEntity(entity, () => _pass(entity));
+  /// The [entities] of the place a pass runs in: under an installed
+  /// [TomTenancy], the tenant tables in a tenant's context and the system
+  /// tables outside one; without a tenancy every entity.
+  List<Type> _entitiesHere() {
+    final tenancy = TomTenancy.current;
+    final inTenant = TomTenantContext.currentId != null;
+    return [
+      for (final entity in entities)
+        if (tenancy == null ||
+            TomAnnotationAnalyzer.isTenantTable(entity) == inTenant)
+          entity,
+    ];
+  }
 
-  /// One pass over [entity]'s rows where its classification places them: a
-  /// system table's in the system data source, a tenant table's in the tenant
-  /// in context's — only that tenant's rows, which its keys encrypt.
-  Future<TomReencryptionReport> _pass(Type entity) async {
+  /// The `previous` encryption data keys of the place it runs in that no
+  /// stored value names any more — the keys a completed pass has moved every
+  /// value off. Read only: it reads the encrypted columns of the place's
+  /// [entities] raw (as [run] does, a tenant's rows in its context, the
+  /// system tables outside one), collects the data key each value names, and
+  /// answers the place's `previous` encryption keys none of them names, oldest
+  /// first.
+  ///
+  /// It deletes nothing: deleting a data key is the deployment's decision,
+  /// and a value restored from a backup that names a deleted key no longer
+  /// decrypts. The active key is never reported, nor are index keys (a blind
+  /// index value names no key). A value written under a previous key after
+  /// the read — only a restore does that — is not seen; read the report again
+  /// right before deleting. A place with no encrypted entity reports nothing.
+  Future<List<TomDataKeyRecord>> unreferencedDataKeys() async {
+    final here = _entitiesHere();
+    if (here.isEmpty) return const [];
+    final named = <String>{};
+    for (final entity in here) {
+      named.addAll(
+        await TomFieldEncryption.forEntity(entity, () => _namedKeys(entity)),
+      );
+    }
+    final records = await TomFieldEncryption.forEntity(
+      here.first,
+      () => TomFieldEncryption._require().records(),
+    );
+    return [
+      for (final r in records)
+        if (r.purpose == TomDataKeyPurpose.encryption &&
+            r.state == TomDataKeyState.previous &&
+            !named.contains(r.id))
+          r,
+    ]..sort((a, b) => a.createdAt.compareTo(b.createdAt));
+  }
+
+  /// The data keys the stored values of [entity]'s encrypted columns name,
+  /// read raw where its classification places its rows.
+  Future<Set<String>> _namedKeys(Type entity) async {
     final encrypted = TomAnnotationAnalyzer.encryptedColumns(entity);
-    final indexes = TomAnnotationAnalyzer.blindIndexColumns(entity);
-    if (encrypted.isEmpty) return const TomReencryptionReport();
+    if (encrypted.isEmpty) return const {};
+    final place = _placeOf(entity);
+    final named = <String>{};
+    for (var offset = 0; ; offset += batchSize) {
+      final rows = await TomFieldEncryption.raw(
+        () => place.ds.datasource.executeQuery<Object>(
+          'SELECT ${[...place.keys, ...encrypted].map((c) => c.getQueryFieldName()).join(', ')} '
+          'FROM ${place.table.table} ${place.filter}ORDER BY ${place.order} '
+          'LIMIT $batchSize OFFSET $offset',
+          place.params,
+          entity,
+        ),
+      );
+      for (final row in rows) {
+        for (final c in encrypted) {
+          if (TomFieldEncryption.keyIdOf(c.getVariableValue(row) as String?)
+              case final id?) {
+            named.add(id);
+          }
+        }
+      }
+      if (rows.length < batchSize) break;
+    }
+    return named;
+  }
+
+  /// Where [entity]'s rows are and how a pass reads them: the data source its
+  /// classification places them in — a system table's in the system data
+  /// source, a tenant table's in the tenant in context's — its key columns
+  /// and their order, and the filter to the tenant's rows.
+  _TomReencryptionPlace _placeOf(Type entity) {
     final info = TomAnnotationAnalyzer.analysePersistentType(entity);
     final table = info.table;
     final tenantTable = TomAnnotationAnalyzer.findTenantTable(entity);
@@ -1227,19 +1296,38 @@ class TomFieldReencryption {
       for (final f in table.primaryKeyFields)
         TomAnnotationAnalyzer.determineColumn(f, [info]),
     ];
-    final keyring = TomFieldEncryption._require();
-    final active = await keyring.activeKeyId();
-    final selected = [...keys, ...encrypted, ...indexes];
-    final order = keys.map((k) => k.getQueryFieldName()).join(', ');
     final tenantColumn = tenantTable == null
         ? null
         : TomAnnotationAnalyzer.determineColumn(tenantTable.field, [
             info,
           ]).getQueryFieldName();
-    final filter = tenantColumn == null ? '' : 'WHERE $tenantColumn = :tenant ';
-    final tenantParams = <String, Object?>{
-      if (tenantColumn != null) 'tenant': TomTenancy.tenantForWork('$entity'),
-    };
+    return (
+      ds: ds,
+      table: table,
+      keys: keys,
+      order: keys.map((k) => k.getQueryFieldName()).join(', '),
+      filter: tenantColumn == null ? '' : 'WHERE $tenantColumn = :tenant ',
+      params: <String, Object?>{
+        if (tenantColumn != null) 'tenant': TomTenancy.tenantForWork('$entity'),
+      },
+    );
+  }
+
+  Future<TomReencryptionReport> _entity(Type entity) =>
+      TomFieldEncryption.forEntity(entity, () => _pass(entity));
+
+  /// One pass over [entity]'s rows where its classification places them: a
+  /// system table's in the system data source, a tenant table's in the tenant
+  /// in context's — only that tenant's rows, which its keys encrypt.
+  Future<TomReencryptionReport> _pass(Type entity) async {
+    final encrypted = TomAnnotationAnalyzer.encryptedColumns(entity);
+    final indexes = TomAnnotationAnalyzer.blindIndexColumns(entity);
+    if (encrypted.isEmpty) return const TomReencryptionReport();
+    final (:ds, :table, :keys, :order, :filter, params: tenantParams) =
+        _placeOf(entity);
+    final keyring = TomFieldEncryption._require();
+    final active = await keyring.activeKeyId();
+    final selected = [...keys, ...encrypted, ...indexes];
     var examined = 0, rewritten = 0, conflicts = 0;
     final failures = <String>[];
     for (var offset = 0; ; offset += batchSize) {
@@ -1350,6 +1438,16 @@ class TomFieldReencryption {
     requestsRecovery: true,
   );
 }
+
+/// Where an entity's rows are, as [TomFieldReencryption] reads them.
+typedef _TomReencryptionPlace = ({
+  TomDataSourceInfo ds,
+  TomDbTable table,
+  List<TomColumnInformation> keys,
+  String order,
+  String filter,
+  Map<String, Object?> params,
+});
 
 class _TomReencryptionCommand extends TomCommand {
   _TomReencryptionCommand(this._pass);

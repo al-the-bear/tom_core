@@ -82,6 +82,7 @@ be expressed three ways — a parsed *query sentence*, a programmatically built
   - [Keys held by a key-management service](#keys-held-by-a-key-management-service)
   - [Rotating keys](#rotating-keys)
   - [The re-encryption pass](#the-re-encryption-pass)
+  - [Finding retired data keys](#finding-retired-data-keys)
   - [Encrypting a column that held plaintext](#encrypting-a-column-that-held-plaintext)
   - [Tenancy](#tenancy)
   - [Audit records](#audit-records)
@@ -2798,6 +2799,31 @@ scheduler.register(
 The job uses the isolate's keyring, so it is registered on a scheduler with a
 `TomInlineJobDispatcher`; a worker isolate has no keyring.
 
+### Finding retired data keys
+
+A rotation leaves the previous data key in the data-key table, and a completed
+pass moves every value off it. `pass.unreferencedDataKeys()` finds those keys:
+it reads the encrypted columns of the pass's entities raw — read only, in the
+place it runs in, as `run` does — collects the data key every stored value
+names, and answers the `previous` encryption keys of that place no value names,
+oldest first, as `TomDataKeyRecord`s.
+
+```dart
+final pass = TomFieldReencryption();
+await pass.run();
+for (final key in await pass.unreferencedDataKeys()) {
+  print('${key.id}, created ${key.createdAt}, no longer named by any value');
+}
+```
+
+It reports and deletes nothing: whether to delete a retired key is the
+deployment's decision, because a value restored from a backup that names a
+deleted key no longer decrypts. The active key is never reported, nor are index
+keys — a blind index value names no key. A value written under a previous key
+after the read (only a restore writes one) is not seen, so read the report again
+right before deleting. Under a tenancy, run it in each tenant's context and once
+outside any, as the pass is run.
+
 ### Encrypting a column that held plaintext
 
 A column that already holds data is encrypted in four steps:
@@ -3462,12 +3488,13 @@ applied in every tenant.
 
 The first entry is about [Field-Level Encryption](#field-level-encryption).
 
-- **A retired data key is never deleted.** A `previous` key stays in the
-  data-key table after the re-encryption pass has moved every value off it, and
-  nothing reports that a key is no longer named by any value. Deleting one is a
-  deployment's own decision — and a value restored from a backup that names a
-  deleted key no longer reads.
-  <!-- unpinned: absence — no retirement of data keys exists -->
+- **A retired data key is reported, never deleted.**
+  [`unreferencedDataKeys`](#finding-retired-data-keys) names the `previous`
+  keys no value names any more; deleting one stays the deployment's own
+  decision, made outside the framework, because a value restored from a backup
+  that names a deleted key no longer reads. Nothing deletes a key, and nothing
+  reports retired index keys.
+  <!-- pinned: test/field_encryption_db_test.dart › a previous data key is reported once no value names it; the active key never is, and nothing is deleted -->
 
 The next two are about [Entity Lifecycle](#entity-lifecycle).
 

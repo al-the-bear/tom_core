@@ -153,7 +153,7 @@ is stored as AES-256-GCM ciphertext and read as plaintext, under data keys a
 `TomFieldKeyring` keeps wrapped under a key-encryption key and rotates without
 downtime; a `@TomBlindIndex` column makes it findable by value, and
 `TomFieldReencryption` rewrites what a rotation or a plaintext column left
-behind. `@TomSoftDelete` turns a repository delete into setting a timestamp and
+behind, and reports the data keys no value names any more. `@TomSoftDelete` turns a repository delete into setting a timestamp and
 hides the rows that carry one, `@TomHistory` copies a row into a history table
 before every update, delete and restore, and `TomEntityLifecycle` registers the
 `TomEntityListener` hooks and change listeners every repository write of an
@@ -2459,6 +2459,7 @@ TomFieldReencryption({Iterable<Type>? entities, int batchSize = 200})
 | Method | Signature | Description |
 | --- | --- | --- |
 | `run` | `Future<TomReencryptionReport> run()` | Runs one pass over every entity, in the current context and — when a `TomTenancy` is installed — in every tenant's. An entity whose data source is not registered throws `field_encryption.no_datasource`. |
+| `unreferencedDataKeys` | `Future<List<TomDataKeyRecord>> unreferencedDataKeys()` | The `previous` encryption data keys of the place it runs in (a tenant's in its context, the system's outside one, as `run`) that no stored value of the entities' encrypted columns names, oldest first. Read only: reads the columns raw and deletes nothing — deleting a retired key is the deployment's decision, and a backup naming a deleted key no longer decrypts. Never reports the active key or an index key. |
 | `job` | `TomJobDefinition job({required TomSchedule schedule, String name = tomReencryptionJobName, Duration timeout = const Duration(hours: 1)})` | A scheduler job running a pass on `schedule`, recovery requested, its result the report's `toJson`. The body uses the isolate's keyring, so register it on a scheduler with a `TomInlineJobDispatcher`; a worker isolate has no keyring. |
 
 ### Entity Lifecycle

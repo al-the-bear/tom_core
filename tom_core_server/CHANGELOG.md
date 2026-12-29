@@ -2,6 +2,10 @@
 
 ### Changed
 
+- **Retired data keys are reported.** `TomFieldReencryption.unreferencedDataKeys()`
+  answers the `previous` encryption data keys of the place it runs in that no
+  stored value names any more, read only; deleting one stays the deployment's
+  decision.
 - **An annotated `TomClass` decrypts its encrypted members.** A `TomString` /
   `TomNString` member may carry `@TomEncrypted`, and the `TomClass` row mapping
   loads the data keys and sets it to the plaintext (a raw read: the stored

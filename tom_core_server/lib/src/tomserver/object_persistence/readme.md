@@ -60,7 +60,7 @@ erasure can make them unreadable (see
 ## Key types
 
 | Type | Responsibility |
-| ---- | -------------- |
+| --- | --- |
 | `TomDbTable` · `TomDbColumn` · `TomEntityId` · `TomReference` | Mapping annotations placed on a reflected entity. |
 | `TomAnnotationAnalyzer` | Mixin that reads the mapping annotations off an entity. |
 | `TomRepository<T, K>` | CRUD contract: `save`, `findById`, `findAll`, `delete`/`deleteById`, `count`, `existsById`, and `*ByQuery` / `*ByQuerySentence`. |
@@ -82,7 +82,7 @@ erasure can make them unreadable (see
 | `TomFieldKeyring` · `TomAesKeyEncryptionKey` | The data keys, unwrapped and cached, and the application-held key-encryption key that wraps them; rotates data keys, index keys and key-encryption keys. The key-encryption key's interface, `TomKeyEncryptionKey`, is the secrets port's (`tom_core_secrets`); a key held by a key-management service is a kind a package registers there (`TomKeyEncryptionKeyKinds.register`) and a `fieldEncryption.keys` entry names. |
 | `TomAesGcm` | The AES-256-GCM cipher underneath field encryption and key wrapping, public because the privacy module seals audit values with it too. |
 | `TomDataKeyStore` · `TomSqlDataKeyStore` · `TomMemoryDataKeyStore` · `TomDataKeyRecord` · `TomDataKeyRow` · `TomDataKeyPurpose` · `TomDataKeyState` | Where the wrapped data keys are kept — `tom_encryption_key`, declared once by `encryptionKeyTable` in `field_encryption_sql.dart` — and one key as stored. Keyed by tenant: a tenant table's values are encrypted under the tenant in context's keys, kept in its data source; a system table's under the system's (`TomFieldEncryption.forEntity`, `isSystemScope`). |
-| `TomFieldReencryption` · `TomReencryptionReport` | The background pass, runnable as a scheduler job, that rewrites values under a previous key, encrypts plaintext and fills blind indexes. |
+| `TomFieldReencryption` · `TomReencryptionReport` | The background pass, runnable as a scheduler job, that rewrites values under a previous key, encrypts plaintext and fills blind indexes; `unreferencedDataKeys` reports the previous data keys no value names any more. |
 | `TomFieldEncryptionException` | Every refusal of field encryption, keyed `field_encryption.*`. |
 | `TomSoftDelete` · `TomHistory` · `TomHistoryEntry` · `TomHistoryMeta` | Soft delete and history tables (`entity_lifecycle.dart`): the declarations, one past version as `historyOf` answers it, and the history table's own columns. |
 | `TomEntityListener` · `TomEntityLifecycle` · `TomEntityChange` · `TomEntityChangeKind` · `TomEntityChangeListener` · `TomEntityLifecycleException` | The hooks of one entity's writes, the registry of hooks and change listeners, one change and its JSON form, and the refusal of a declaration the repository cannot carry out. |

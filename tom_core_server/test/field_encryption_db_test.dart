@@ -1,7 +1,8 @@
 /// Field-level encryption against a live database: a repository stores
 /// ciphertext and reads plaintext, an observable `TomClass` read model of the
 /// table decrypts it too, a blind index finds a row by value, a
-/// data-key rotation is re-encrypted by a background job, and a column that
+/// data-key rotation is re-encrypted by a background job, the data key it
+/// retired is reported once no value names it, and a column that
 /// held plaintext before it was encrypted is migrated by the same pass.
 ///
 /// `@Tags(['db'])`, self-skipping without a server; bring one up with
@@ -196,6 +197,37 @@ void main() async {
     final again = await pass.run();
     expect(again.rewritten, 0, reason: 'nothing is left under the old key');
     expect(again.examined, 4);
+  }, skip: skip);
+
+  test('a previous data key is reported once no value names it; the '
+      'active key never is, and nothing is deleted', () async {
+    final pass = TomFieldReencryption(entities: [FixturePatient], batchSize: 2);
+    final ids = [
+      for (final n in ['Ada', 'Bob', 'Cy']) (await admit(n, '$n@x.org')).id!,
+    ];
+    expect(
+      await pass.unreferencedDataKeys(),
+      isEmpty,
+      reason: 'no previous key',
+    );
+    final old = TomFieldEncryption.keyIdOf((await stored(ids.first)).name)!;
+    await keyring.rotateDataKey();
+    expect(
+      await pass.unreferencedDataKeys(),
+      isEmpty,
+      reason: 'every value still names the old key',
+    );
+
+    await pass.run();
+    final retired = await pass.unreferencedDataKeys();
+    expect(retired.map((r) => r.id), [old]);
+    expect(retired.single.state, TomDataKeyState.previous);
+    expect(retired.single.purpose, TomDataKeyPurpose.encryption);
+    expect(
+      (await keyring.records()).map((r) => r.id),
+      contains(old),
+      reason: 'the report deletes nothing',
+    );
   }, skip: skip);
 
   test(
