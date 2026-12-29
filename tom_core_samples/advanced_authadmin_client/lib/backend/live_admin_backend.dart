@@ -152,9 +152,12 @@ class LiveAdminBackend implements AdminBackend {
   Future<void> assign(AssignmentRequest request) =>
       _guard(() => _api.assign(request));
 
-  /// Runs [op], translating the client core's typed transport failures into the
-  /// single [AdminBackendException] the UI catches (preserving the server's
-  /// stable error key).
+  /// Runs [op], translating every failure into the single
+  /// [AdminBackendException] the UI catches — the client core's typed failures
+  /// with the server's stable error key, anything else (the `http` package's
+  /// `ClientException` for a server that is down, a socket error) as
+  /// [serverUnreachableKey]. A failure that escaped as its own type would
+  /// complete no action's result and leave a dialog busy.
   ///
   /// [AuthClientException] is matched first for its one extra bit,
   /// `canRetrySecondFactor` — dropping it would leave the login screen unable to
@@ -172,6 +175,23 @@ class LiveAdminBackend implements AdminBackend {
       // AdminApiException / TomAuthExpiredException also extend TomException and
       // carry the server's stable key + message.
       throw AdminBackendException(e.defaultUserMessage, key: e.key);
+    } on AdminBackendException {
+      rethrow;
+    } catch (e, stack) {
+      // No answer from the server at all: it could not be reached, or the
+      // connection broke. There is no server text to show, so the message is
+      // this client's own, like the in-memory backend's.
+      Error.throwWithStackTrace(
+        AdminBackendException(
+          'The server could not be reached. Check that it is running, then '
+          'try again.',
+          key: serverUnreachableKey,
+        ),
+        stack,
+      );
     }
   }
+
+  /// The key of a failure that brought no answer from the server.
+  static const String serverUnreachableKey = 'admin.server_unreachable';
 }

@@ -29,7 +29,7 @@ context. What to run instead:
   the seeded `InMemoryAdminBackend`, with no server or database behind it. With
   no dart-defines it drives the live auth server instead (see
   [Layout](#layout)).
-- **The thirteen widget suites** under [Tests](#tests) — they sign in and drive
+- **The fourteen widget suites** under [Tests](#tests) — they sign in and drive
   every destination through that same offline backend, so they are the fastest
   way to watch a screen work.
 
@@ -171,7 +171,9 @@ leading id where the contract folds one into the payload, so no screen builds an
 - **`LiveAdminBackend`** — the production wiring: a thin adapter over an
   `AuthClient` (login/token storage) and an `AdminApiClient` (the `/admin/*` API)
   sharing one `JsonTransport`, normalising the client core's transport exceptions
-  into the single `AdminBackendException` the screens catch. Its `files` client
+  into the single `AdminBackendException` the screens catch — every failure,
+  an unreachable server included (`admin.server_unreachable`), so no dialog
+  waits on an answer that never comes. Its `files` client
   is pointed at the **auth** server, because that is where the avatar slot lives.
 
 ```dart
@@ -360,10 +362,15 @@ No concurrency flag is needed: `flutter test` gives each suite file its own
   subtitle), assigning a role persists into `rolesOf`, assigning a group persists
   into `listGroups` and updates the row subtitle on reload, an empty selection is
   refused inline, and a role and a group can be assigned together.
+- `test/live_transport_failure_test.dart` (TC-37-01..02) — a live backend whose
+  transport cannot reach the server: login, the login chrome and a list each
+  fail as `AdminBackendException` (`admin.server_unreachable`), and a create
+  the server never answers leaves the editor dialog not busy, with the message.
 
-Six suites drive the console through `test/support/admin_console_harness.dart`
+Seven suites drive the console through `test/support/admin_console_harness.dart`
 (sign in, open a destination, save an editor, confirm a delete): Users, Roles,
-Groups, `user_avatar_test.dart`, Grants and Assignments. The Grants and
+Groups, `user_avatar_test.dart`, Grants, Assignments and
+`live_transport_failure_test.dart`. The Grants and
 Assignments screens carry no `TomForm` of their own, but every suite still calls
 `initializeReflection()` once in `setUpAll` — reaching a destination means
 signing in first, and the login screen renders the reflected `AdminLoginForm`.

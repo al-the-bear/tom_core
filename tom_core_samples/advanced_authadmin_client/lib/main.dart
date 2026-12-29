@@ -53,7 +53,14 @@ Future<void> main() async {
   final session = AdminSession(_installBackend());
 
   // Fetch + install the server-delivered login chrome before the first frame.
-  await session.loadLoginResources();
+  // An auth server that cannot be reached must not stop the console before it
+  // has a window: it starts without the chrome (the screens show their keys),
+  // and the first sign-in reports the server as unreachable.
+  try {
+    await session.loadLoginResources();
+  } on AdminBackendException catch (e) {
+    tomLog.warn('Login resources could not be loaded: ${e.message}');
+  }
 
   runApp(AdminConsoleApp(session: session));
 }

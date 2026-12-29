@@ -57,18 +57,36 @@ abstract class AdminActionContext extends TomActionContext {
 
   /// Runs [op] through [AdminSession.guard], completing [result] with `null` on
   /// success or the [AdminBackendException.message] on failure.
+  ///
+  /// [result] completes on *every* failure: a screen awaiting it holds a busy
+  /// dialog whose Cancel is disabled, so a failure of another type — which a
+  /// backend should not let through — still ends the wait, with a general
+  /// message, and is reported to the zone rather than swallowed.
   void run<T>(Future<T> Function(AdminBackend backend) op) {
     session
         .guard<T>(op)
-        .then((_) {
-          if (!_result.isCompleted) _result.complete(null);
-        })
-        .catchError((Object e) {
-          if (!_result.isCompleted) {
-            _result.complete((e as AdminBackendException).message);
-          }
-        }, test: (e) => e is AdminBackendException);
+        .then(
+          (_) {
+            if (!_result.isCompleted) _result.complete(null);
+          },
+          onError: (Object e, StackTrace stack) {
+            if (!_result.isCompleted) {
+              _result.complete(
+                e is AdminBackendException
+                    ? e.message
+                    : unexpectedFailureMessage,
+              );
+            }
+            if (e is! AdminBackendException) {
+              Zone.current.handleUncaughtError(e, stack);
+            }
+          },
+        );
   }
+
+  /// What a failure that is not an [AdminBackendException] shows.
+  static const String unexpectedFailureMessage =
+      'The action failed unexpectedly. Try again.';
 }
 
 /// Context for [CreateUserAction]: the request the account is created from.
