@@ -2,6 +2,15 @@
 
 ### Fixed
 
+- **A large upload's digest is set only on the object it produced.** After a
+  multipart upload `TomS3BlobStore` records the digest with a copy onto the key
+  conditional on the completed upload's `ETag` (`x-amz-copy-source-if-match`),
+  and after a resumable upload `TomGcsBlobStore` patches it with
+  `ifGenerationMatch` on the finished generation. A `put` of the key that landed
+  between the two requests used to be labelled with the first upload's digest;
+  now it keeps its own metadata, and the race is logged. A copy that answers
+  `200` with an error body is a failure, as the completion already was.
+
 - **The file endpoint answers every `Range` it is sent.** A suffix range of an
   empty file (`bytes=-10`) is `416` with `Content-Range: bytes */0` instead of
   a server error, and a range number too large for an `int` is ignored like any

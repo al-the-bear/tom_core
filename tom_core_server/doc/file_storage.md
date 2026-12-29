@@ -304,6 +304,16 @@ nothing — because multipart metadata is fixed when the upload is created, befo
 the last part has been seen. Skip that and the largest objects, the ones a
 caller most wants to verify, would be the ones with no digest.
 
+That copy is conditional on the object the upload produced
+(`x-amz-copy-source-if-match` on the completed upload's `ETag`), and Cloud
+Storage's metadata patch after a resumable upload likewise
+(`ifGenerationMatch` on the finished generation). A `put` of the same key that
+lands between the two requests has replaced the object; the condition fails,
+and the digest is left off the other writer's object instead of labelling it.
+The first upload was written and then replaced — a write followed by a later
+one, not a failed write — so its `put` answers normally and the race is
+logged; failing it would invite a retry that overwrites the newer write.
+
 **A copy carries the digest rather than recomputing it.** The bytes are the
 same, so the hash is; recomputing would mean reading a blob the whole point of
 [Relocating a Blob](#relocating-a-blob) is not to read.
@@ -845,7 +855,8 @@ An upload smaller than `partSize` (8 MiB by default, a multiple of 256 KiB:
 `chunkGranularity`, else `storage.gcs.part_size_invalid` at construction) is
 one multipart upload carrying the metadata (`filename`, `digest`) and the
 bytes. A larger one is a resumable upload in chunks of `partSize`, its digest
-set on the object after the last chunk; a failure cancels the session, so no
+set on the object after the last chunk — only while the object is still the
+one the upload produced (`ifGenerationMatch`); a failure cancels the session, so no
 half-written object is left (an opening that answers no session address is
 `storage.gcs.no_upload_session`). Reads by range send `Range`; a copy is
 `copyTo`, keeping the metadata; `deletePrefix` lists and deletes one object at

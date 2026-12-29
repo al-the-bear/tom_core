@@ -271,6 +271,7 @@ class FakeGcsBucket {
         return http.Response.bytes(held.bytes, 200);
       case 'PATCH':
         if (held == null) return _error(404);
+        if (_conditionFails(url, name)) return _error(412);
         final meta = (jsonDecode(request.body) as Map).cast<String, Object?>();
         objects[name] = (
           bytes: held.bytes,

@@ -254,7 +254,9 @@ class TomS3BlobStore extends TomBucketBlobStore {
         );
       } else {
         if (buffer.isNotEmpty) await uploadPart();
-        await _completeMultipartUpload(key, uploadId!, etags);
+        final completed = await _completeMultipartUpload(key, uploadId!, etags);
+        // Completed: nothing is left to abort, whatever happens next.
+        uploadId = null;
         // The digest is only known now, and multipart metadata was fixed when
         // the upload was created. A copy onto the same key with
         // `REPLACE` is S3's own way of rewriting metadata in place: the object
@@ -262,17 +264,7 @@ class TomS3BlobStore extends TomBucketBlobStore {
         // a re-upload. Without it a multipart object would come back from
         // `describe` with no digest — the one size where a caller most wants
         // one.
-        await _send(
-          method: 'PUT',
-          operation: 'setMetadata',
-          key: key,
-          uri: _objectUri(key, const {}),
-          headers: {
-            ...metadataWith(digest.close()),
-            'x-amz-copy-source': _copySource(key),
-            'x-amz-metadata-directive': 'REPLACE',
-          },
-        );
+        await _setMultipartDigest(key, completed, metadataWith(digest.close()));
       }
     } on Object catch (error, stack) {
       if (uploadId != null) {
@@ -778,7 +770,68 @@ class TomS3BlobStore extends TomBucketBlobStore {
     return uploadId;
   }
 
-  Future<void> _completeMultipartUpload(
+  /// Rewrites [key]'s metadata to [metadata] with a copy onto itself, but
+  /// only while it is still the object the upload produced: the copy is
+  /// conditional on [etag] (`x-amz-copy-source-if-match`).
+  ///
+  /// A `put` of the same key that lands between the upload's completion and
+  /// this request replaced the object; an unconditional copy would then label
+  /// the other writer's bytes with this upload's digest. When the condition
+  /// fails (`412`), this upload is no longer what the key holds — it was
+  /// written and then replaced, which is a write followed by a later one, not
+  /// a failed write — so the digest is left unset on the other writer's object
+  /// and the race is logged. Failing the `put` instead would invite a retry
+  /// that overwrites the newer write. Without an ETag to condition on, the
+  /// copy is not made at all, and the object keeps no digest.
+  Future<void> _setMultipartDigest(
+    String key,
+    String? etag,
+    Map<String, String> metadata,
+  ) async {
+    if (etag == null) {
+      tomLog.warn(
+        'S3 blob store: the completed upload of $key named no ETag, so its '
+        'digest is not recorded.',
+      );
+      return;
+    }
+    final uri = _objectUri(key, const {});
+    final response = await _send(
+      method: 'PUT',
+      operation: 'setMetadata',
+      key: key,
+      uri: uri,
+      headers: {
+        ...metadata,
+        'x-amz-copy-source': _copySource(key),
+        'x-amz-copy-source-if-match': etag,
+        'x-amz-metadata-directive': 'REPLACE',
+      },
+      allowPreconditionFailed: true,
+    );
+    if (response.statusCode == 412) {
+      tomLog.warn(
+        'S3 blob store: $key was replaced before its digest was recorded; the '
+        'newer object keeps its own metadata.',
+      );
+      return;
+    }
+    // Like the completion, a copy can answer `200` and report its failure in
+    // the body.
+    if (response.body.contains('<Error>')) {
+      throw _failure(
+        'setMetadata',
+        key,
+        uri,
+        response.statusCode,
+        response.body,
+      );
+    }
+  }
+
+  /// Completes the upload and answers the `ETag` of the object it produced,
+  /// or `null` when the answer names none.
+  Future<String?> _completeMultipartUpload(
     String key,
     String uploadId,
     List<String> etags,
@@ -814,6 +867,9 @@ class TomS3BlobStore extends TomBucketBlobStore {
         response.body,
       );
     }
+    // XML-escaped in the answer: `<ETag>&quot;…&quot;</ETag>`.
+    final etag = RegExp(r'<ETag>(.*?)</ETag>').firstMatch(response.body);
+    return etag?.group(1)!.replaceAll('&quot;', '"').replaceAll('&#34;', '"');
   }
 
   Future<void> _abortMultipartUpload(String key, String uploadId) => _send(
@@ -839,6 +895,7 @@ class TomS3BlobStore extends TomBucketBlobStore {
     Map<String, String> headers = const {},
     List<int>? body,
     bool allowNotFound = false,
+    bool allowPreconditionFailed = false,
   }) async {
     final payload = body ?? const <int>[];
     final request = http.Request(method, uri)
@@ -855,6 +912,7 @@ class TomS3BlobStore extends TomBucketBlobStore {
       await _client.send(request),
     );
     if (response.statusCode == 404 && allowNotFound) return response;
+    if (response.statusCode == 412 && allowPreconditionFailed) return response;
     if (response.statusCode >= 300) {
       throw _failure(operation, key, uri, response.statusCode, response.body);
     }

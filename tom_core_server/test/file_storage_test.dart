@@ -1402,7 +1402,13 @@ void main() {
         if (request.method == 'PUT') {
           return http.Response('', 200, headers: {'etag': '"e"'});
         }
-        return http.Response('<CompleteMultipartUploadResult/>', 200);
+        // XML-escaped, as S3 answers it.
+        return http.Response(
+          '<CompleteMultipartUploadResult>'
+          '<ETag>&quot;whole-6&quot;</ETag>'
+          '</CompleteMultipartUploadResult>',
+          200,
+        );
       });
 
       const mib = 1024 * 1024;
@@ -1429,7 +1435,75 @@ void main() {
       expect(last.headers['x-amz-metadata-directive'], 'REPLACE');
       expect(last.headers['x-amz-copy-source'], '/examplebucket/big.bin');
       expect(last.headers[TomS3BlobStore.digestHeader], stored.digest);
+      expect(
+        last.headers['x-amz-copy-source-if-match'],
+        '"whole-6"',
+        reason: 'only the object the upload produced is relabelled',
+      );
       expect(last.bodyBytes, isEmpty);
+    });
+
+    test('a put that replaced a multipart upload before its digest was set '
+        'keeps its own metadata, and the upload still succeeds', () async {
+      // The copy's condition fails (412): the key now holds another writer's
+      // object. That upload was written and then replaced — not a failed
+      // write — so the put answers normally and nothing is relabelled.
+      final requests = <http.Request>[];
+      final store = _s3((request) async {
+        requests.add(request);
+        if (request.method == 'POST' && request.url.query.contains('uploads')) {
+          return http.Response('<UploadId>upload-1</UploadId>', 200);
+        }
+        if (request.headers.containsKey('x-amz-copy-source')) {
+          return http.Response(
+            '<Error><Code>PreconditionFailed</Code></Error>',
+            412,
+          );
+        }
+        if (request.method == 'PUT') {
+          return http.Response('', 200, headers: {'etag': '"e"'});
+        }
+        return http.Response(
+          '<CompleteMultipartUploadResult><ETag>"whole"</ETag>'
+          '</CompleteMultipartUploadResult>',
+          200,
+        );
+      });
+      const mib = 1024 * 1024;
+      final stored = await store.put(
+        key: 'big.bin',
+        bytes: Stream.fromIterable([for (var i = 0; i < 6; i++) _bytes(mib)]),
+      );
+      expect(stored.byteCount, 6 * mib);
+      expect(requests.last.headers['x-amz-copy-source-if-match'], '"whole"');
+      expect(
+        requests.where((r) => r.method == 'DELETE'),
+        isEmpty,
+        reason: 'a completed upload is not aborted',
+      );
+    });
+
+    test('a completed upload that names no ETag is not relabelled', () async {
+      final requests = <http.Request>[];
+      final store = _s3((request) async {
+        requests.add(request);
+        if (request.method == 'POST' && request.url.query.contains('uploads')) {
+          return http.Response('<UploadId>upload-1</UploadId>', 200);
+        }
+        if (request.method == 'PUT') {
+          return http.Response('', 200, headers: {'etag': '"e"'});
+        }
+        return http.Response('<CompleteMultipartUploadResult/>', 200);
+      });
+      const mib = 1024 * 1024;
+      await store.put(
+        key: 'big.bin',
+        bytes: Stream.fromIterable([for (var i = 0; i < 6; i++) _bytes(mib)]),
+      );
+      expect(
+        requests.where((r) => r.headers.containsKey('x-amz-copy-source')),
+        isEmpty,
+      );
     });
   });
 

@@ -92,6 +92,48 @@ void main() {
     );
   });
 
+  test('the digest is patched only onto the object the upload produced: a put '
+      'that replaced it keeps its own metadata', () async {
+    final bytes = Uint8List.fromList([
+      for (var i = 0; i < 600 * 1024; i++) i % 251,
+    ]);
+    final other = Uint8List.fromList([9, 9, 9]);
+    String? condition;
+    store = TomGcsBlobStore(
+      bucket: bucket.bucket,
+      endpoint: FakeGcsBucket.endpoint,
+      accessToken: () async => 'token',
+      partSize: TomGcsBlobStore.chunkGranularity,
+      client: MockClient((request) async {
+        if (request.method == 'PATCH') {
+          condition = request.url.queryParameters['ifGenerationMatch'];
+          // Another writer's put lands between the last chunk and the patch.
+          final held = bucket.objects['race/big.bin']!;
+          bucket.objects['race/big.bin'] = (
+            bytes: other,
+            generation: held.generation + 1,
+            contentType: 'application/octet-stream',
+            metadata: const {},
+            updated: DateTime.now(),
+          );
+        }
+        return bucket.handle(request);
+      }),
+    );
+    final put = await store.put(
+      key: 'race/big.bin',
+      bytes: Stream.value(bytes),
+    );
+    expect(put.digest, TomBlobDigest.of(bytes));
+    expect(condition, isNotNull, reason: 'the patch names a generation');
+    expect(await store.getBytes('race/big.bin'), other);
+    expect(
+      bucket.objects['race/big.bin']!.metadata,
+      isNot(contains('digest')),
+      reason: 'the other writer\'s object is not labelled with this digest',
+    );
+  });
+
   test('a failed upload cancels its session', () async {
     store = storeOf(partSize: TomGcsBlobStore.chunkGranularity);
     final failing = Stream<List<int>>.multi((c) {

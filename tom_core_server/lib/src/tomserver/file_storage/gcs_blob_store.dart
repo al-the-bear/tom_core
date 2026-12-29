@@ -290,7 +290,7 @@ class TomGcsBlobStore extends TomBucketBlobStore {
     Uri? session;
     var sent = 0;
 
-    Future<void> sendChunk(Uint8List chunk, {int? total}) async {
+    Future<http.Response> sendChunk(Uint8List chunk, {int? total}) async {
       final end = sent + chunk.length - 1;
       final range = chunk.isEmpty
           ? 'bytes */${total!}'
@@ -310,6 +310,7 @@ class TomGcsBlobStore extends TomBucketBlobStore {
         throw _failure('uploadChunk', key, response);
       }
       sent += chunk.length;
+      return response;
     }
 
     try {
@@ -337,19 +338,10 @@ class TomGcsBlobStore extends TomBucketBlobStore {
           operation: 'put',
         );
       } else {
-        await sendChunk(buffer.takeBytes(), total: byteCount);
-        await _send(
-          'PATCH',
-          _objectUri(key),
-          operation: 'setMetadata',
-          key: key,
-          headers: const {'content-type': 'application/json'},
-          body: utf8.encode(
-            jsonEncode({
-              'metadata': {digestMetadata: contentDigest},
-            }),
-          ),
-        );
+        final finished = await sendChunk(buffer.takeBytes(), total: byteCount);
+        // Finished: nothing is left to cancel, whatever happens next.
+        session = null;
+        await _setResumableDigest(key, finished, contentDigest);
       }
     } on Object catch (error, stack) {
       final open = session;
@@ -369,6 +361,65 @@ class TomGcsBlobStore extends TomBucketBlobStore {
       fileName: fileName,
       location: _objectUri(key),
     );
+  }
+
+  /// Patches [contentDigest] into the metadata of the object the resumable
+  /// upload produced — [finished] is the answer to its last chunk, the object
+  /// resource — conditional on that object's generation (`ifGenerationMatch`).
+  ///
+  /// A `put` of the same key that lands between the upload's last chunk and
+  /// this request replaced the object; an unconditional patch would label the
+  /// other writer's object with this upload's digest. When the condition fails
+  /// (`412`), this upload was written and then replaced — a write followed by
+  /// a later one, not a failed write — so the digest is left off the other
+  /// writer's object and the race is logged. Failing the `put` instead would
+  /// invite a retry that overwrites the newer write. An answer naming no
+  /// generation leaves the object without a digest.
+  Future<void> _setResumableDigest(
+    String key,
+    http.Response finished,
+    String contentDigest,
+  ) async {
+    final generation = _generationOf(finished);
+    if (generation == null) {
+      tomLog.warn(
+        'GCS blob store: the finished upload of $key named no generation, so '
+        'its digest is not recorded.',
+      );
+      return;
+    }
+    final response = await _send(
+      'PATCH',
+      _objectUri(key, {'ifGenerationMatch': generation}),
+      operation: 'setMetadata',
+      key: key,
+      headers: const {'content-type': 'application/json'},
+      body: utf8.encode(
+        jsonEncode({
+          'metadata': {digestMetadata: contentDigest},
+        }),
+      ),
+      allowed: const {412},
+    );
+    if (response.statusCode == 412) {
+      tomLog.warn(
+        'GCS blob store: $key was replaced before its digest was recorded; the '
+        'newer object keeps its own metadata.',
+      );
+    }
+  }
+
+  /// The `generation` of the object resource [response] carries, or `null`.
+  static String? _generationOf(http.Response response) {
+    try {
+      final decoded = jsonDecode(response.body);
+      if (decoded is Map && decoded['generation'] != null) {
+        return '${decoded['generation']}';
+      }
+    } on FormatException {
+      // No resource in the answer: the caller records no digest.
+    }
+    return null;
   }
 
   Future<Uri> _openResumable(

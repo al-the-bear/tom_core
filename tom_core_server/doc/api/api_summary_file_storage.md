@@ -716,7 +716,10 @@ Backblaze B2, DigitalOcean Spaces and the rest — with no SDK dependency. An
 upload that fits in one `partSize` buffer goes out as a single signed `PUT`;
 anything larger becomes a multipart upload, so memory is bounded by the part
 size rather than by the object size, and a failure aborts the upload so a
-half-sent object never becomes readable.
+half-sent object never becomes readable. Its digest is set after completion by
+a copy onto itself conditional on the completed `ETag`
+(`x-amz-copy-source-if-match`): a put that replaced the object in between keeps
+its own metadata.
 
 - **Extends:** `TomBucketBlobStore`
 
@@ -851,7 +854,9 @@ authorised by an OAuth access token asked before every request, so a workload
 identity (`TomGoogleMetadataCredential.source`) needs no kept key. A body that
 fits in one `partSize` buffer is one multipart upload with its metadata;
 anything larger is a resumable upload in chunks of `partSize`, its digest set
-after the last chunk, and a failure cancels the session.
+after the last chunk on the generation it produced (`ifGenerationMatch`: a put
+that replaced it in between keeps its own metadata), and a failure cancels the
+session.
 
 - **Extends:** `TomBucketBlobStore`
 
