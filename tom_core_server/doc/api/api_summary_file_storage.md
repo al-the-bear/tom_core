@@ -1237,6 +1237,7 @@ const TomBlobLedger()
 | `remove` | `Future<TomBlobLedgerEntry?> remove(String key)` | *(abstract)* Removes the entry under `key` and answers it, or `null` when there was none. The content it named stays until a reclaim. |
 | `removePrefix` | `Future<int> removePrefix(String prefix)` | *(abstract)* Removes the entry `prefix` names and every entry below it, matched by segment as `TomBlobStore.deletePrefix` matches; answers how many went. |
 | `usageOf` | `Future<TomBlobUsage> usageOf(String owner)` | *(abstract)* What `owner` holds. |
+| `setSweepMark` | `Future<void> setSweepMark(List<String> keys, DateTime? at)` | *(abstract)* Marks the entries under `keys` for the orphan sweep at `at`, or clears their mark with `null`; a key with no entry is passed over. |
 | `storedBefore` | `Future<List<TomBlobLedgerEntry>> storedBefore(DateTime before, {String after = '', int limit = 500})` | *(abstract)* Up to `limit` entries written before `before` whose key sorts after `after`, in key order — the page an orphan sweep walks. |
 | `referencesTo` | `Future<int> referencesTo(String digest)` | *(abstract)* How many entries name the content with `digest`. |
 | `claimContent` | `Future<TomBlobContent?> claimContent(String digest, {required int byteCount, required String contentKey, required DateTime now, bool create = true})` | *(abstract)* The content with `digest`, claimed at `now`; created under `contentKey` when there is none and `create` is set, otherwise `null` when there is none. A claim keeps content from being reclaimed while a write that will name it is in flight; content reclaimed and claimed again is created anew under the new `contentKey`, so old and new bytes never share a key. |
@@ -1259,10 +1260,11 @@ TomBlobLedgerEntry({
   required String mediaType,
   required DateTime storedAt,
   String? fileName,
+  DateTime? sweepMarkedAt,
 })
 ```
 
-`storedAt` is normalised to UTC.
+`storedAt` and `sweepMarkedAt` are normalised to UTC.
 
 #### Properties
 
@@ -1276,12 +1278,14 @@ TomBlobLedgerEntry({
 | `mediaType` | `String` | The media type the blob was stored with (final). |
 | `fileName` | `String?` | The file name the blob was stored with, if any (final). |
 | `storedAt` | `DateTime` | When the key was written, in UTC (final). |
+| `sweepMarkedAt` | `DateTime?` | When the orphan sweep found the key referenced by no row and marked it, in UTC; `null` when not marked. A later run deletes a marked key still unreferenced; a rewrite of the key — a new entry — clears the mark (final). |
 
 #### Methods
 
 | Method | Signature | Description |
 | --- | --- | --- |
 | `toStoredBlob` | `TomStoredBlob toStoredBlob()` | This entry as the descriptor `describe` answers, digest included. |
+| `withSweepMark` | `TomBlobLedgerEntry withSweepMark(DateTime? at)` | This entry with `sweepMarkedAt` set to `at`; `null` clears it. |
 | `toString` | `String toString()` | *(override)* Renders `TomBlobLedgerEntry(<key>, <owner>, <byteCount> bytes)`. |
 
 ### TomBlobContent
@@ -1338,6 +1342,7 @@ TomMemoryBlobLedger()
 | `remove` | `Future<TomBlobLedgerEntry?> remove(String key)` | *(override)* Removes and answers the entry. |
 | `removePrefix` | `Future<int> removePrefix(String prefix)` | *(override)* Removes every entry `tomBlobKeyUnder` puts under `prefix`. |
 | `usageOf` | `Future<TomBlobUsage> usageOf(String owner)` | *(override)* Counts and sums the owner's entries. |
+| `setSweepMark` | `Future<void> setSweepMark(List<String> keys, DateTime? at)` | *(override)* Replaces each held entry with its `withSweepMark(at)`. |
 | `storedBefore` | `Future<List<TomBlobLedgerEntry>> storedBefore(DateTime before, {String after = '', int limit = 500})` | *(override)* Filters, sorts by key and takes `limit`. |
 | `referencesTo` | `Future<int> referencesTo(String digest)` | *(override)* Counts the entries naming `digest`. |
 | `claimContent` | `Future<TomBlobContent?> claimContent(String digest, {required int byteCount, required String contentKey, required DateTime now, bool create = true})` | *(override)* Re-stamps a held content with `now`, keeping its content key and size, or creates it when `create` is set. |
@@ -1385,6 +1390,7 @@ TomSqlBlobLedger(
 | `remove` | `Future<TomBlobLedgerEntry?> remove(String key)` | *(override)* Reads the entry, deletes its row, and answers it when the delete removed a row. |
 | `removePrefix` | `Future<int> removePrefix(String prefix)` | *(override)* One `DELETE` of the key and every key `LIKE` the escaped prefix plus `/%` (`ESCAPE '!'`, because `_` is both a wildcard and a key character). |
 | `usageOf` | `Future<TomBlobUsage> usageOf(String owner)` | *(override)* `COUNT(*)` and `SUM(byte_count)` over the owner's rows. |
+| `setSweepMark` | `Future<void> setSweepMark(List<String> keys, DateTime? at)` | *(override)* `UPDATE ... SET sweep_marked_at` for the keys, a hundred to a statement. |
 | `storedBefore` | `Future<List<TomBlobLedgerEntry>> storedBefore(DateTime before, {String after = '', int limit = 500})` | *(override)* Rows with `stored_at` before the cutoff and `blob_key` after `after`, ordered by key, limited. |
 | `referencesTo` | `Future<int> referencesTo(String digest)` | *(override)* `COUNT(*)` of rows with that `content_digest`. |
 | `claimContent` | `Future<TomBlobContent?> claimContent(String digest, {required int byteCount, required String contentKey, required DateTime now, bool create = true})` | *(override)* Stamps `claimed_at` first, then reads the row; when there is none and `create` is set, inserts it ignoring a conflict and reads the row a concurrent claim may have written instead. |
@@ -1416,6 +1422,7 @@ TomBlobLedgerEntryRow()
 | `mediaType` | `String` | The blob's media type (column `media_type`). |
 | `fileName` | `String?` | The blob's file name (column `file_name`). |
 | `storedAt` | `String` | When the key was written, as the stored text (column `stored_at`). |
+| `sweepMarkedAt` | `String?` | When the orphan sweep marked the key, as the stored text, or `null` (column `sweep_marked_at`). |
 
 ### TomBlobContentRow
 
@@ -1488,7 +1495,7 @@ TomBlobReferenceCountRow()
 | `blobChunkTable` | `TomFrameworkTable blobChunkTable(String table)` | The one declaration of the many-rows-per-blob content table, keyed on `(upload_id, chunk_index)` so the chunks of an in-flight write are addressable before anything commits to them. `chunk_data` is `LONGTEXT` holding base64, because the driver decodes every column value into a Dart `String`. |
 | `blobManifestTableDdl` | `String blobManifestTableDdl(String table)` | The `CREATE TABLE` statement for the manifest table, derived from `blobManifestTable`. What a deployment applies by hand when its credential may not run DDL: for the default name that text is the shipped `[1]-create_tom_blob.sql`, and for a store constructed with `manifestTable:` there is no shipped file, so this is the only source. |
 | `blobChunkTableDdl` | `String blobChunkTableDdl(String table)` | The `CREATE TABLE` statement for the chunk table, derived from `blobChunkTable` — the `[2]-create_tom_blob_chunk.sql` counterpart of `blobManifestTableDdl`, and the same answer for a renamed `chunkTable:`. |
-| `blobLedgerTable` | `TomFrameworkTable blobLedgerTable(String table)` | The one declaration of the SQL ledger's key table: `blob_key` as the primary key, sized from `TomBlobStore.maxKeyLength`; `owner` (`VARCHAR(191) NOT NULL DEFAULT ''`), `content_digest` (`CHAR(64)`), `content_key`, `byte_count`, `media_type`, the nullable `file_name`, and `stored_at` as `DATETIME(6)`; indexed on `(owner, stored_at)` for a quota's sum, on `content_digest` for the reclaim's "does anything still name this content", and on `stored_at`. Listed by `frameworkOwnedTables` under `blobLedger`. |
+| `blobLedgerTable` | `TomFrameworkTable blobLedgerTable(String table)` | The one declaration of the SQL ledger's key table: `blob_key` as the primary key, sized from `TomBlobStore.maxKeyLength`; `owner` (`VARCHAR(191) NOT NULL DEFAULT ''`), `content_digest` (`CHAR(64)`), `content_key`, `byte_count`, `media_type`, the nullable `file_name`, `stored_at` as `DATETIME(6)`, and the nullable `sweep_marked_at` (`DATETIME(6)`, the orphan sweep's mark, added by reference migration `[5]`); indexed on `(owner, stored_at)` for a quota's sum, on `content_digest` for the reclaim's "does anything still name this content", and on `stored_at`. Listed by `frameworkOwnedTables` under `blobLedger`. |
 | `blobContentTable` | `TomFrameworkTable blobContentTable(String table)` | The one declaration of the SQL ledger's content table: `content_digest` as the primary key, `content_key`, `byte_count` and `claimed_at` (`DATETIME(6)`), indexed on `claimed_at`, which the reclaim reads oldest first. Listed by `frameworkOwnedTables` under `blobContent`. |
 | `blobLedgerTableDdl` | `String blobLedgerTableDdl(String table)` | The `CREATE TABLE` statement for the key table, derived from `blobLedgerTable`; for the default name that text is the shipped `[3]-create_tom_blob_ledger.sql`. |
 | `blobContentTableDdl` | `String blobContentTableDdl(String table)` | The `CREATE TABLE` statement for the content table, derived from `blobContentTable`; for the default name that text is the shipped `[4]-create_tom_blob_content.sql`. |

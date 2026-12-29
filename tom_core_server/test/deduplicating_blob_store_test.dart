@@ -380,45 +380,106 @@ void main() {
       });
 
       group('the orphan sweep', () {
+        test('marks old keys no row refers to; a later run deletes them and '
+            'reclaims their bytes', () async {
+          final dedup = store();
+          await dedup.put(key: 'up/attached.txt', bytes: _text('kept'));
+          await dedup.put(key: 'up/abandoned.txt', bytes: _text('orphan'));
+          await dedup.put(key: 'other/x.txt', bytes: _text('elsewhere'));
+          now = now.add(const Duration(days: 2));
+          await dedup.put(key: 'up/fresh.txt', bytes: _text('young'));
+
+          final rows = _Rows({'up/attached.txt'});
+          final sweep = TomBlobOrphanSweep(
+            store: dedup,
+            sources: [rows],
+            prefixes: const ['up'],
+            batchSize: 1,
+          );
+          final first = await sweep.sweep(now: now);
+          expect(first.scanned, 2);
+          expect(first.marked, ['up/abandoned.txt']);
+          expect(first.deleted, isEmpty, reason: 'the first run only marks');
+          expect(
+            (await dedup.ledger.find('up/abandoned.txt'))!.sweepMarkedAt,
+            now,
+          );
+          expect(await dedup.exists('up/abandoned.txt'), isTrue);
+
+          // Too soon: a mark younger than confirmAfter is left.
+          now = now.add(const Duration(minutes: 30));
+          expect((await sweep.sweep(now: now)).deleted, isEmpty);
+
+          now = now.add(const Duration(hours: 1));
+          final second = await sweep.sweep(now: now);
+          expect(second.marked, isEmpty);
+          expect(second.deleted, ['up/abandoned.txt']);
+          expect(second.reclaimed, 1);
+          expect(await dedup.exists('up/attached.txt'), isTrue);
+          expect(await dedup.exists('up/fresh.txt'), isTrue);
+          expect(await dedup.exists('other/x.txt'), isTrue);
+          expect(await storedKeys(), hasLength(3));
+        });
+
+        test('a row saved after a run asked and before it would have deleted '
+            'keeps its file: the run only marked it, the next clears the '
+            'mark', () async {
+          final dedup = store();
+          await dedup.put(key: 'up/late.txt', bytes: _text('late'));
+          now = now.add(const Duration(days: 2));
+          // The hook: the source answers "unreferenced" and the row naming
+          // the key is saved right after, inside the run.
+          final rows = _SavedAfterAnswer('up/late.txt');
+          final sweep = TomBlobOrphanSweep(store: dedup, sources: [rows]);
+          final first = await sweep.sweep(now: now);
+          expect(rows.saved, isTrue);
+          expect(first.marked, ['up/late.txt']);
+          expect(first.deleted, isEmpty);
+          expect(await dedup.exists('up/late.txt'), isTrue);
+
+          now = now.add(const Duration(hours: 2));
+          final second = await sweep.sweep(now: now);
+          expect(second.deleted, isEmpty);
+          expect(await dedup.exists('up/late.txt'), isTrue);
+          expect(
+            (await dedup.ledger.find('up/late.txt'))!.sweepMarkedAt,
+            isNull,
+            reason: 'a referenced key loses its mark',
+          );
+        });
+
         test(
-          'deletes old keys no row refers to, and reclaims their bytes',
+          'a key referenced while the confirming run checked is kept',
           () async {
             final dedup = store();
-            await dedup.put(key: 'up/attached.txt', bytes: _text('kept'));
-            await dedup.put(key: 'up/abandoned.txt', bytes: _text('orphan'));
-            await dedup.put(key: 'other/x.txt', bytes: _text('elsewhere'));
+            await dedup.put(key: 'late.txt', bytes: _text('late'));
             now = now.add(const Duration(days: 2));
-            await dedup.put(key: 'up/fresh.txt', bytes: _text('young'));
-
-            final rows = _Rows({'up/attached.txt'});
             final sweep = TomBlobOrphanSweep(
               store: dedup,
-              sources: [rows],
-              prefixes: const ['up'],
-              batchSize: 1,
+              sources: [_Rows({})],
             );
-            final report = await sweep.sweep(now: now);
-            expect(report.deleted, ['up/abandoned.txt']);
-            expect(report.scanned, 2);
-            expect(report.reclaimed, 1);
-            expect(await dedup.exists('up/attached.txt'), isTrue);
-            expect(await dedup.exists('up/fresh.txt'), isTrue);
-            expect(await dedup.exists('other/x.txt'), isTrue);
-            expect(await storedKeys(), hasLength(3));
+            expect((await sweep.sweep(now: now)).marked, ['late.txt']);
+            now = now.add(const Duration(hours: 2));
+            final report = await TomBlobOrphanSweep(
+              store: dedup,
+              sources: [_LateRows('late.txt')],
+            ).sweep(now: now);
+            expect(report.deleted, isEmpty);
+            expect(await dedup.exists('late.txt'), isTrue);
           },
         );
 
-        test('a key referenced while the sweep ran is kept', () async {
+        test('a rewritten key loses its mark', () async {
           final dedup = store();
-          await dedup.put(key: 'late.txt', bytes: _text('late'));
+          await dedup.put(key: 'k.txt', bytes: _text('one'));
           now = now.add(const Duration(days: 2));
-          final rows = _LateRows('late.txt');
-          final report = await TomBlobOrphanSweep(
+          await TomBlobOrphanSweep(
             store: dedup,
-            sources: [rows],
+            sources: [_Rows({})],
           ).sweep(now: now);
-          expect(report.deleted, isEmpty);
-          expect(await dedup.exists('late.txt'), isTrue);
+          expect((await dedup.ledger.find('k.txt'))!.sweepMarkedAt, isNotNull);
+          await dedup.put(key: 'k.txt', bytes: _text('two'));
+          expect((await dedup.ledger.find('k.txt'))!.sweepMarkedAt, isNull);
         });
       });
     });
@@ -521,12 +582,16 @@ void main() {
         now = now.add(const Duration(days: 2));
         await store.put(key: 'up/fresh.txt', bytes: _text('young'));
 
-        final report = await TomBlobOrphanSweep(
+        final sweep = TomBlobOrphanSweep(
           store: store,
           sources: [
             _Rows({'up/attached.txt'}),
           ],
-        ).sweep(now: now);
+        );
+        final first = await sweep.sweep(now: now);
+        expect(first.marked, ['up/abandoned.txt', 'up/unfinished.txt']);
+        now = now.add(const Duration(hours: 2));
+        final report = await sweep.sweep(now: now);
         expect(report.scanned, 3);
         expect(report.deleted, ['up/abandoned.txt']);
         expect(report.reclaimed, 0);
@@ -674,6 +739,7 @@ void main() {
       final sweep = TomBlobOrphanSweep(
         store: dedup,
         sources: [_Rows({})],
+        confirmAfter: const Duration(minutes: 20),
         clock: () => now,
       );
       final scheduler = TomScheduler(
@@ -695,6 +761,10 @@ void main() {
         ..register(sweepJob)
         ..register(reclaimJob);
       await scheduler.tick();
+      now = now.add(const Duration(minutes: 31));
+      await scheduler.tick();
+      await scheduler.drain();
+      expect(await dedup.exists('a'), isTrue, reason: 'the first run marks');
       now = now.add(const Duration(minutes: 31));
       await scheduler.tick();
       await scheduler.drain();
@@ -758,5 +828,24 @@ class _Documents<T extends Object> extends Fake
     includingDeleted.add(TomSoftDelete.isIncludingDeleted);
     final field = RegExp(r'FIND BY (\w+) ').firstMatch(querySentence)![1]!;
     return _matching(field, parameters.values.toSet());
+  }
+}
+
+/// A source that answers [key] unreferenced on its first question and then
+/// sees it referenced from then on — the row naming the key saved right after
+/// the sweep asked, before a one-run sweep would have deleted it.
+class _SavedAfterAnswer extends TomBlobReferenceSource {
+  _SavedAfterAnswer(this.key);
+
+  final String key;
+  bool saved = false;
+
+  @override
+  Future<Set<String>> referenced(List<String> keys) async {
+    if (!saved) {
+      saved = true;
+      return const {};
+    }
+    return keys.where((k) => k == key).toSet();
   }
 }

@@ -996,14 +996,17 @@ rows of two framework-owned tables in a `TomDataSource`:
 
 | Table | Declared by | Key | Indexes |
 | --- | --- | --- | --- |
-| `tom_blob_ledger` | `blobLedgerTable` | `blob_key` | `(owner, stored_at)` for a quota's sum, `content_digest` for "does anything still name this content", `stored_at` for the orphan sweep |
+| `tom_blob_ledger` | `blobLedgerTable` | `blob_key` | `(owner, stored_at)` for a quota's sum, `content_digest` for "does anything still name this content", `stored_at` for the orphan sweep; the nullable `sweep_marked_at` holds the sweep's mark |
 | `tom_blob_content` | `blobContentTable` | `content_digest` | `claimed_at`, which the reclaim reads oldest first |
 
 With `createSchema: true` (the default) the ledger creates both on first use;
 otherwise the migration module owns them, and the reference migrations are
-`example/file_storage/migrations/system/main/tomcore/[3]-create_tom_blob_ledger.sql`
-and `[4]-create_tom_blob_content.sql` (PostgreSQL forms under
-`migrations_postgresql/`). Both tables are listed by `frameworkOwnedTables`
+`example/file_storage/migrations/system/main/tomcore/[3]-create_tom_blob_ledger.sql`,
+`[4]-create_tom_blob_content.sql` and
+`[5]-add_tom_blob_ledger_sweep_mark.sql`, which adds `sweep_marked_at` to a
+ledger created before the column existed (PostgreSQL forms under
+`migrations_postgresql/`, SQLite's under `migrations_sqlite/`); a ledger that
+creates its own tables adds the nullable column itself. Both tables are listed by `frameworkOwnedTables`
 (`blobLedger`, `blobContent`), so the framework schema check covers them.
 
 Every check that protects content from a concurrent writer is **one statement**,
@@ -1072,8 +1075,10 @@ deduplicating store, or a [ledgered store](#a-key-ledger-in-front-of-any-backend
 in front of any backend — the object-persistence module's `TomBlobOrphanSweep`
 walks it, asks each `TomBlobReferenceSource` —
 typically a `TomRepositoryBlobReferences` over an entity's `@TomFileReference`
-columns — which keys a row refers to, deletes the rest once they are older than
-its grace, and then runs `reclaim`. See
+columns — which keys a row refers to, marks the rest in the ledger once they
+are older than its grace (`setSweepMark`, `TomBlobLedgerEntry.sweepMarkedAt`),
+deletes a marked key a later run still finds unreferenced, and then runs
+`reclaim`. See
 [Sweeping Files No Row Refers To](object_persistence.md#sweeping-files-no-row-refers-to)
 in the object-persistence guide.
 

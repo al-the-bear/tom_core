@@ -8,7 +8,7 @@
 ///
 /// | Part | One per | Holds |
 /// | ---- | ------- | ----- |
-/// | [TomBlobLedgerEntry] | logical key | its owner, content digest and key, size, media type, file name, write time |
+/// | [TomBlobLedgerEntry] | logical key | its owner, content digest and key, size, media type, file name, write time, the orphan sweep's mark |
 /// | [TomBlobContent] | distinct content (SHA-256) | the key the bytes are stored under, their size, when it was last claimed |
 ///
 /// Many entries may name one content; that is the deduplication. Content no
@@ -32,7 +32,9 @@ class TomBlobLedgerEntry {
     required this.mediaType,
     required DateTime storedAt,
     this.fileName,
-  }) : storedAt = storedAt.toUtc();
+    DateTime? sweepMarkedAt,
+  }) : storedAt = storedAt.toUtc(),
+       sweepMarkedAt = sweepMarkedAt?.toUtc();
 
   /// The logical key.
   final String key;
@@ -60,6 +62,25 @@ class TomBlobLedgerEntry {
 
   /// When the key was written, in UTC.
   final DateTime storedAt;
+
+  /// When the orphan sweep found the key referenced by no row and marked it,
+  /// in UTC; `null` when it is not marked. A later run deletes a marked key
+  /// that is still unreferenced, and a rewrite of the key — a new entry —
+  /// clears the mark.
+  final DateTime? sweepMarkedAt;
+
+  /// This entry with [sweepMarkedAt] set to [at] (`null` clears it).
+  TomBlobLedgerEntry withSweepMark(DateTime? at) => TomBlobLedgerEntry(
+    key: key,
+    owner: owner,
+    digest: digest,
+    contentKey: contentKey,
+    byteCount: byteCount,
+    mediaType: mediaType,
+    storedAt: storedAt,
+    fileName: fileName,
+    sweepMarkedAt: at,
+  );
 
   /// This entry as the descriptor [TomBlobStore.describe] answers.
   TomStoredBlob toStoredBlob() => TomStoredBlob(
@@ -141,6 +162,10 @@ abstract class TomBlobLedger {
 
   /// What [owner] holds.
   Future<TomBlobUsage> usageOf(String owner);
+
+  /// Marks the entries under [keys] for the orphan sweep at [at], or clears
+  /// their mark with `null`; a key with no entry is passed over.
+  Future<void> setSweepMark(List<String> keys, DateTime? at);
 
   /// Up to [limit] entries written before [before] whose key sorts after
   /// [after], in key order — the page an orphan sweep walks.
@@ -230,6 +255,14 @@ class TomMemoryBlobLedger extends TomBlobLedger {
 
   @override
   Future<TomBlobLedgerEntry?> remove(String key) async => _entries.remove(key);
+
+  @override
+  Future<void> setSweepMark(List<String> keys, DateTime? at) async {
+    for (final key in keys) {
+      final entry = _entries[key];
+      if (entry != null) _entries[key] = entry.withSweepMark(at);
+    }
+  }
 
   @override
   Future<int> removePrefix(String prefix) async {

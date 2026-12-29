@@ -9,14 +9,22 @@
 /// [TomLedgeredBlobStore] in front of any backend. [TomBlobOrphanSweep] walks
 /// that ledger and asks the rows.
 ///
-/// ## The grace period
+/// ## The grace period, and two runs before a delete
 ///
 /// Only keys written more than [TomBlobOrphanSweep.grace] ago are considered,
-/// so an upload has that long to be attached. A row saved *after* the sweep
-/// asked whether its key is referenced, naming a key older than the grace, can
-/// lose its file; the sweep asks a second time immediately before it deletes,
-/// which narrows that window to the delete itself. Choose a grace far longer
-/// than any upload-to-save delay a deployment allows.
+/// so an upload has that long to be attached. A key no row refers to is not
+/// deleted by the run that finds it: that run **marks** it in the ledger
+/// ([TomBlobLedgerEntry.sweepMarkedAt]). A later run, at least
+/// [TomBlobOrphanSweep.confirmAfter] after the mark, deletes it if no row
+/// refers to it then either — asking the sources a second time immediately
+/// before the delete — and a run that finds a marked key referenced clears the
+/// mark. So a row saved while a sweep was deciding — after its question,
+/// before its delete — keeps its file: the first run only marked the key, and
+/// the next one sees the row. What remains is a row saved in the moment
+/// between the confirming run's last question and its delete, naming a key
+/// that was already unreferenced a whole [TomBlobOrphanSweep.confirmAfter]
+/// earlier. Choose a grace far longer than any upload-to-save delay a
+/// deployment allows.
 library;
 
 import 'dart:async';
@@ -186,16 +194,21 @@ class TomRepositoryBlobReferences<T extends Object, K>
 
 /// What one [TomBlobOrphanSweep.sweep] did.
 class TomBlobOrphanSweepReport {
-  /// A report of [scanned] keys considered, [deleted] keys removed and
-  /// [reclaimed] contents freed.
+  /// A report of [scanned] keys considered, [marked] keys marked, [deleted]
+  /// keys removed and [reclaimed] contents freed.
   const TomBlobOrphanSweepReport({
     required this.scanned,
     required this.deleted,
     required this.reclaimed,
+    this.marked = const [],
   });
 
   /// How many keys were old enough to be considered.
   final int scanned;
+
+  /// The keys no row referred to that this run marked; a later run deletes
+  /// those still unreferenced then.
+  final List<String> marked;
 
   /// The keys no row referred to, which were deleted.
   final List<String> deleted;
@@ -205,12 +218,13 @@ class TomBlobOrphanSweepReport {
 
   @override
   String toString() =>
-      'TomBlobOrphanSweepReport($scanned scanned, ${deleted.length} deleted, '
-      '$reclaimed reclaimed)';
+      'TomBlobOrphanSweepReport($scanned scanned, ${marked.length} marked, '
+      '${deleted.length} deleted, $reclaimed reclaimed)';
 }
 
 /// Deletes the keys of [store] that no row of [sources] refers to, once they
-/// are older than [grace], and then reclaims the content they held.
+/// are older than [grace] and a run [confirmAfter] earlier found them
+/// unreferenced too, and then reclaims the content they held.
 class TomBlobOrphanSweep {
   /// A sweep of [store] against [sources], considering only keys under one of
   /// [prefixes] when any are given — the `keyPrefix`es of the file columns the
@@ -225,6 +239,7 @@ class TomBlobOrphanSweep {
     required this.store,
     required List<TomBlobReferenceSource> sources,
     this.grace = const Duration(days: 1),
+    this.confirmAfter = const Duration(hours: 1),
     List<String> prefixes = const [],
     this.batchSize = 500,
     this.reclaim = true,
@@ -240,12 +255,13 @@ class TomBlobOrphanSweep {
       // key is unreferenced and the sweep would empty the store.
       throw ArgumentError.value(sources, 'sources', 'must not be empty');
     }
-    if (grace <= Duration.zero || batchSize < 1) {
+    if (grace <= Duration.zero || batchSize < 1 || confirmAfter.isNegative) {
       // throws-outside-family: programmer error — a sweep that takes uploads
-      // before they can be attached, or never makes progress.
+      // before they can be attached, never makes progress, or confirms a mark
+      // before it was made.
       throw ArgumentError(
-        'grace must be positive and batchSize at least 1; got $grace and '
-        '$batchSize.',
+        'grace must be positive, confirmAfter not negative and batchSize at '
+        'least 1; got $grace, $confirmAfter and $batchSize.',
       );
     }
   }
@@ -259,6 +275,10 @@ class TomBlobOrphanSweep {
 
   /// How old a key must be to be considered.
   final Duration grace;
+
+  /// How long after a key was marked a run may delete it, if no row refers to
+  /// it then either.
+  final Duration confirmAfter;
 
   /// The key prefixes considered; empty for every key.
   final List<String> prefixes;
@@ -274,8 +294,10 @@ class TomBlobOrphanSweep {
 
   final DateTime Function() _clock;
 
-  /// Deletes every key written before [now] (default: the sweep's clock) minus
-  /// [grace] that no source refers to.
+  /// Considers every key written before [now] (default: the sweep's clock)
+  /// minus [grace]: a key no source refers to is marked when it is not marked
+  /// yet, and deleted when it was marked [confirmAfter] or more before [now];
+  /// a marked key a source refers to has its mark cleared.
   Future<TomBlobOrphanSweepReport> sweep({DateTime? now}) async {
     if (!allowScopedRun && getFromCurrentZone<TomPrincipal>() != null) {
       throw TomStorageException(
@@ -286,7 +308,9 @@ class TomBlobOrphanSweep {
     }
     final at = (now ?? _clock()).toUtc();
     final cutoff = at.subtract(grace);
+    final confirmBefore = at.subtract(confirmAfter);
     var scanned = 0;
+    final marked = <String>[];
     final deleted = <String>[];
     var after = '';
     while (true) {
@@ -297,16 +321,39 @@ class TomBlobOrphanSweep {
       );
       if (page.isEmpty) break;
       after = page.last.key;
-      final candidates = [
+      final candidates = {
         for (final entry in page)
-          if (_considered(entry.key)) entry.key,
-      ];
+          if (_considered(entry.key)) entry.key: entry.sweepMarkedAt,
+      };
       scanned += candidates.length;
-      var orphans = await _unreferenced(candidates);
+      final orphans = (await _unreferenced(candidates.keys.toList())).toSet();
+      // A marked key a row refers to again is no longer a candidate.
+      final referencedAgain = [
+        for (final MapEntry(:key, :value) in candidates.entries)
+          if (value != null && !orphans.contains(key)) key,
+      ];
+      if (referencedAgain.isNotEmpty) {
+        await store.ledger.setSweepMark(referencedAgain, null);
+      }
+      // First seen unreferenced: marked, deleted by a later run.
+      final unmarked = [
+        for (final key in orphans)
+          if (candidates[key] == null) key,
+      ];
+      if (unmarked.isNotEmpty) {
+        await store.ledger.setSweepMark(unmarked, at);
+        marked.addAll(unmarked);
+      }
+      var due = [
+        for (final key in orphans)
+          if (candidates[key] case final mark?
+              when !mark.isAfter(confirmBefore))
+            key,
+      ];
       // Asked again immediately before deleting, so a row saved while the
       // page was being checked keeps its file.
-      if (orphans.isNotEmpty) orphans = await _unreferenced(orphans);
-      for (final key in orphans) {
+      if (due.isNotEmpty) due = await _unreferenced(due);
+      for (final key in due) {
         if (await store.delete(key)) deleted.add(key);
       }
       if (page.length < batchSize) break;
@@ -314,6 +361,7 @@ class TomBlobOrphanSweep {
     final reclaimed = reclaim ? await store.reclaim(now: at) : 0;
     return TomBlobOrphanSweepReport(
       scanned: scanned,
+      marked: marked,
       deleted: deleted,
       reclaimed: reclaimed,
     );

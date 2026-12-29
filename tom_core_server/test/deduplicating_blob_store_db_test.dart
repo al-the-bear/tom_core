@@ -197,12 +197,15 @@ void main() async {
       expect((await ledger.find('up/kept.txt'))!.byteCount, 4);
       now = now.add(const Duration(days: 2));
 
-      final report = await TomBlobOrphanSweep(
+      final sweep = TomBlobOrphanSweep(
         store: ledgered,
         sources: [
           _Keys({'up/kept.txt'}),
         ],
-      ).sweep(now: now);
+        confirmAfter: Duration.zero,
+      );
+      expect((await sweep.sweep(now: now)).marked, ['up/orphan.txt']);
+      final report = await sweep.sweep(now: now);
       expect(report.deleted, ['up/orphan.txt']);
       expect(await plain.exists('up/orphan.txt'), isFalse);
       expect(await plain.exists('up/kept.txt'), isTrue);
@@ -283,13 +286,17 @@ void main() async {
           TomRepositoryBlobReferences<FixtureDocumentRecord, int>(repo),
         ],
         prefixes: const ['fixture'],
+        confirmAfter: Duration.zero,
       );
       // Within the grace, nothing is considered.
       expect((await sweep.sweep()).scanned, 0);
 
-      final report = await sweep.sweep(
-        now: DateTime.now().add(const Duration(days: 2)),
-      );
+      final later = DateTime.now().add(const Duration(days: 2));
+      // The first run marks, against the SQL ledger; the second deletes.
+      expect((await sweep.sweep(now: later)).marked, [
+        'fixture/attachment/abandoned.txt',
+      ]);
+      final report = await sweep.sweep(now: later);
       expect(report.deleted, ['fixture/attachment/abandoned.txt']);
       expect(report.scanned, 3);
       expect(report.reclaimed, 1);

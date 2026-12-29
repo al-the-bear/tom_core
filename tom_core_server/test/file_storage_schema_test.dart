@@ -48,11 +48,38 @@ void main() {
     });
 
     test('the ledger migrations are the DDL the ledger creates', () {
+      // [3] created the key table before the sweep's mark existed and [5]
+      // adds that column: [3] is the descriptor without it, [5] exactly it.
+      final ledger = blobLedgerTable(defaultBlobLedgerTable);
       expect(
         normaliseSql(
           readMigration('file_storage', '[3]-create_tom_blob_ledger.sql'),
         ),
-        normaliseSql(blobLedgerTableDdl(defaultBlobLedgerTable)),
+        normaliseSql(
+          TomFrameworkTable(
+            name: ledger.name,
+            origin: ledger.origin,
+            kind: ledger.kind,
+            columns: [
+              for (final c in ledger.columns)
+                if (c.name != 'sweep_marked_at') c,
+            ],
+            primaryKey: ledger.primaryKey,
+            keys: ledger.keys,
+          ).createTableDdl,
+        ),
+      );
+      expect(
+        normaliseSql(
+          readMigration(
+            'file_storage',
+            '[5]-add_tom_blob_ledger_sweep_mark.sql',
+          ),
+        ),
+        normaliseSql(
+          'ALTER TABLE $defaultBlobLedgerTable ADD COLUMN '
+          'sweep_marked_at DATETIME(6) NULL;',
+        ),
       );
       expect(
         normaliseSql(

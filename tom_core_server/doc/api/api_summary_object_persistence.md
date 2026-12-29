@@ -1946,9 +1946,10 @@ store cannot find those, because it cannot list itself; a
 backend.
 `TomBlobOrphanSweep` walks that ledger and asks the rows, through one or more
 `TomBlobReferenceSource`s. Only keys written more than `grace` ago are
-considered, so an upload has that long to be attached; the sources are asked a
-second time immediately before a delete, which narrows the window in which a row
-saved during the sweep loses its file to the delete itself. The sweep's
+considered, so an upload has that long to be attached. A key is deleted on the
+second run that finds it unreferenced: the first marks it in the ledger, and a
+run `confirmAfter` later deletes it, asking the sources again right before the
+delete; so a row saved while a run was deciding keeps its file. The sweep's
 refusals are `TomStorageException`s (file_storage): `storage.sweep.scoped_run`,
 `storage.sweep.no_file_columns` and `storage.sweep.unknown_field`.
 
@@ -2020,6 +2021,7 @@ const TomBlobOrphanSweepReport({
   required int scanned,
   required List<String> deleted,
   required int reclaimed,
+  List<String> marked = const [],
 })
 ```
 
@@ -2028,19 +2030,21 @@ const TomBlobOrphanSweepReport({
 | Property | Type | Description |
 | --- | --- | --- |
 | `scanned` | `int` | How many keys were old enough, and under a configured prefix, to be considered (final). |
-| `deleted` | `List<String>` | The keys no row referred to, which were deleted (final). |
+| `marked` | `List<String>` | The keys no row referred to that this run marked; a later run deletes those still unreferenced then (final). |
+| `deleted` | `List<String>` | The keys an earlier run marked and no row referred to now either, which were deleted (final). |
 | `reclaimed` | `int` | How many contents the reclaim after the sweep freed (final). |
 
 ##### Methods
 
 | Method | Signature | Description |
 | --- | --- | --- |
-| `toString` | `String toString()` | *(override)* Renders `TomBlobOrphanSweepReport(<scanned> scanned, <n> deleted, <reclaimed> reclaimed)`. |
+| `toString` | `String toString()` | *(override)* Renders `TomBlobOrphanSweepReport(<scanned> scanned, <m> marked, <n> deleted, <reclaimed> reclaimed)`. |
 
 #### TomBlobOrphanSweep
 
 Deletes the keys of a `TomKeyLedgeredBlobStore` that no source refers to, once
-they are older than `grace`, and then reclaims the content they held.
+they are older than `grace` and a run `confirmAfter` earlier found them
+unreferenced too, and then reclaims the content they held.
 
 - **Extends:** none
 
@@ -2051,6 +2055,7 @@ TomBlobOrphanSweep({
   required TomKeyLedgeredBlobStore store,
   required List<TomBlobReferenceSource> sources,
   Duration grace = const Duration(days: 1),
+  Duration confirmAfter = const Duration(hours: 1),
   List<String> prefixes = const [],
   int batchSize = 500,
   bool reclaim = true,
@@ -2061,7 +2066,8 @@ TomBlobOrphanSweep({
 
 `prefixes` are validated as keys. An empty `sources` — every key would be
 unreferenced and the sweep would empty the store — a `grace` that is not
-positive, or a `batchSize` below one is an `ArgumentError`. `clock` (default
+positive, a negative `confirmAfter`, or a `batchSize` below one is an
+`ArgumentError`. `clock` (default
 `DateTime.now`) is the time a sweep run without `now` measures the grace from.
 
 ##### Properties
@@ -2071,6 +2077,7 @@ positive, or a `batchSize` below one is an `ArgumentError`. `clock` (default
 | `store` | `TomKeyLedgeredBlobStore` | The store swept: a `TomDeduplicatingBlobStore`, or a `TomLedgeredBlobStore` in front of any backend (final). |
 | `sources` | `List<TomBlobReferenceSource>` | Everything that may refer to a key; unmodifiable (final). |
 | `grace` | `Duration` | How old a key must be to be considered — far longer than any upload-to-save delay a deployment allows (final). |
+| `confirmAfter` | `Duration` | How long after a key was marked a run may delete it, if no row refers to it then either (final). |
 | `prefixes` | `List<String>` | The key prefixes considered, matched by segment — the `keyPrefix`es of the file columns the sources read, when the store also holds files nothing here describes; empty for every key (final). |
 | `batchSize` | `int` | How many keys one page of the ledger holds (final). |
 | `reclaim` | `bool` | Whether to run the store's `reclaim` after the sweep (final). |
@@ -2080,7 +2087,7 @@ positive, or a `batchSize` below one is an `ArgumentError`. `clock` (default
 
 | Method | Signature | Description |
 | --- | --- | --- |
-| `sweep` | `Future<TomBlobOrphanSweepReport> sweep({DateTime? now})` | Deletes every key written before `now` (default: the sweep's clock) minus `grace` that no source refers to: pages the ledger's keys in key order, keeps those under `prefixes`, asks the sources, asks again about the unreferenced ones immediately before deleting them, and then runs the store's `reclaim` at `now` unless `reclaim` is `false`. Throws `storage.sweep.scoped_run` when a principal is in the zone and `allowScopedRun` is unset. |
+| `sweep` | `Future<TomBlobOrphanSweepReport> sweep({DateTime? now})` | Considers every key written before `now` (default: the sweep's clock) minus `grace`: pages the ledger's keys in key order, keeps those under `prefixes` and asks the sources. A key no source names is marked (`TomBlobLedger.setSweepMark`) when it is not marked yet, and deleted when it was marked `confirmAfter` or more before `now` — the sources asked again immediately before the delete; a marked key a source names has its mark cleared. Then runs the store's `reclaim` at `now` unless `reclaim` is `false`. Throws `storage.sweep.scoped_run` when a principal is in the zone and `allowScopedRun` is unset. |
 | `jobDefinition` | `TomJobDefinition jobDefinition({String name = 'tom.storage.orphan_sweep', TomSchedule? schedule})` | A job running `sweep` on `schedule` (default: daily), missed windows run once, for a `TomScheduler` to run in its own isolate (`TomInlineJobDispatcher`), since its body holds this sweep. A run's result is the report's text. |
 
 ### Field-Level Encryption

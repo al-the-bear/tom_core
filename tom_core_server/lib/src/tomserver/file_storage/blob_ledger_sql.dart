@@ -23,6 +23,8 @@ const String defaultBlobContentTable = 'tom_blob_content';
 /// Keyed by the logical key, at the blob store's key width. Indexed on
 /// `(owner, stored_at)` for a quota's sum, on `content_digest` for the
 /// reclaim's "does anything still name this content", and on `stored_at`.
+/// `sweep_marked_at` is the orphan sweep's mark, added after the table was
+/// first declared (reference migration `[5]`), so it is nullable.
 TomFrameworkTable blobLedgerTable(String table) => TomFrameworkTable(
   name: table,
   origin: 'blobLedgerTable',
@@ -36,6 +38,7 @@ TomFrameworkTable blobLedgerTable(String table) => TomFrameworkTable(
     const TomFrameworkColumn('media_type', 'VARCHAR(255)'),
     const TomFrameworkColumn('file_name', 'VARCHAR(255)', nullable: true),
     const TomFrameworkColumn('stored_at', 'DATETIME(6)'),
+    const TomFrameworkColumn('sweep_marked_at', 'DATETIME(6)', nullable: true),
   ],
   primaryKey: const ['blob_key'],
   keys: const [
@@ -116,6 +119,7 @@ class TomSqlBlobLedger extends TomBlobLedger {
     'media_type': ':mediaType',
     'file_name': ':fileName',
     'stored_at': ':storedAt',
+    'sweep_marked_at': ':sweepMarkedAt',
   };
 
   static const Map<String, String> _contentColumns = {
@@ -151,7 +155,29 @@ class TomSqlBlobLedger extends TomBlobLedger {
       'mediaType': entry.mediaType,
       'fileName': entry.fileName,
       'storedAt': sqlInstant(entry.storedAt),
+      'sweepMarkedAt': entry.sweepMarkedAt == null
+          ? null
+          : sqlInstant(entry.sweepMarkedAt!),
     });
+  }
+
+  @override
+  Future<void> setSweepMark(List<String> keys, DateTime? at) async {
+    await ensureSchema();
+    for (var start = 0; start < keys.length; start += 100) {
+      final batch = keys.sublist(
+        start,
+        start + 100 > keys.length ? keys.length : start + 100,
+      );
+      await datasource.executeCommand(
+        'UPDATE $ledgerTable SET sweep_marked_at = :at '
+        'WHERE blob_key IN (${[for (var i = 0; i < batch.length; i++) ':k$i'].join(', ')})',
+        {
+          'at': at == null ? null : sqlInstant(at),
+          for (var i = 0; i < batch.length; i++) 'k$i': batch[i],
+        },
+      );
+    }
   }
 
   @override
@@ -314,6 +340,9 @@ class TomSqlBlobLedger extends TomBlobLedger {
           mediaType: row.mediaType,
           fileName: row.fileName,
           storedAt: parseSqlInstant(row.storedAt),
+          sweepMarkedAt: row.sweepMarkedAt == null
+              ? null
+              : parseSqlInstant(row.sweepMarkedAt!),
         ),
     ];
   }
@@ -378,6 +407,10 @@ class TomBlobLedgerEntryRow {
   /// When the key was written, as the stored text.
   @TomDbColumn(columnName: "stored_at")
   String storedAt = "";
+
+  /// When the orphan sweep marked the key, as the stored text, or `null`.
+  @TomDbColumn(columnName: "sweep_marked_at")
+  String? sweepMarkedAt;
 }
 
 /// One row of the ledger's content table, as the driver hands it back.

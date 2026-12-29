@@ -1,0 +1,15 @@
+-- Reference migration for the deduplicating blob store's ledger
+-- (`TomSqlBlobLedger`), key table.
+--
+-- Adds `sweep_marked_at` to `tom_blob_ledger`: when the orphan sweep
+-- (`TomBlobOrphanSweep`) found the key referenced by no row and marked it. A
+-- later run deletes a marked key that is still unreferenced, so a row saved
+-- while a sweep was deciding keeps its file. Kept in sync with
+-- `blobLedgerTable()` in `lib/src/tomserver/file_storage/blob_ledger_sql.dart`;
+-- `test/framework_schema_test.dart` replays this chain and compares the schema
+-- it builds against the descriptor.
+--
+-- A ledger that creates its own tables (`createSchema: true`) adds the column
+-- itself; apply this file where the application's database user may not run
+-- DDL.
+ALTER TABLE tom_blob_ledger ADD COLUMN sweep_marked_at DATETIME(6) NULL;

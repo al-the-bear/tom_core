@@ -107,8 +107,9 @@ Future<void> run(Directory root) async {
     'the write past the quota was refused and left no file',
   );
 
-  // 5. Two days on, the sweep deletes what no row refers to: the copy Ada
-  //    uploaded and never attached. The rows name the other two keys.
+  // 5. Two days on, the sweep marks what no row refers to: the copy Ada
+  //    uploaded and never attached. The rows name the other two keys. A run
+  //    an hour later deletes it, since no row refers to it then either.
   now = now.add(const Duration(days: 2));
   final sweep = TomBlobOrphanSweep(
     store: store,
@@ -117,12 +118,17 @@ Future<void> run(Directory root) async {
     ],
     prefixes: const ['uploads'],
   );
+  final marking = await sweep.sweep(now: now);
+  now = now.add(const Duration(hours: 1));
   final report = await sweep.sweep(now: now);
-  print('5. sweep                     : $report');
+  print('5. sweep                     : $marking, then $report');
   check(
-    report.deleted.single == 'uploads/ada/logo-copy.svg' &&
+    marking.marked.single == 'uploads/ada/logo-copy.svg' &&
+        marking.deleted.isEmpty &&
+        report.deleted.single == 'uploads/ada/logo-copy.svg' &&
         await filesIn(root) == 1,
-    'the unattached key went, and its content stays for the attached ones',
+    'the unattached key was marked, then went, and its content stays for the '
+    'attached ones',
   );
 
   // 6. Once no key names a content, the reclaim deletes its bytes — but only

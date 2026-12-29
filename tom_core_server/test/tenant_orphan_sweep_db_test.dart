@@ -55,7 +55,15 @@ void main() async {
         TomRepositoryBlobReferences<FixtureTenantDocument, int>(documents),
       ],
       prefixes: const [prefix],
+      confirmAfter: Duration.zero,
     );
+
+    /// A sweep run twice at [sweptAt]: the first marks, the second deletes
+    /// what is still unreferenced; answers the second run's report.
+    Future<TomBlobOrphanSweepReport> swept() async {
+      await sweep().sweep(now: sweptAt);
+      return sweep().sweep(now: sweptAt);
+    }
 
     Future<void> upload(String key) =>
         store.put(key: key, bytes: Stream.value('content of $key'.codeUnits));
@@ -140,7 +148,7 @@ void main() async {
         await tenancy.removeTenant(tenant);
       }
       expect(await tenancy.removedTenantIds(), ['acme', 'initech']);
-      final report = await sweep().sweep(now: sweptAt);
+      final report = await swept();
       expect(report.deleted, ['$prefix/nobody']);
       for (final tenant in ['acme', 'initech']) {
         expect(await store.exists('$prefix/$tenant'), isTrue);
@@ -165,13 +173,13 @@ void main() async {
           await tenancy.suspendTenant(tenant);
           await tenancy.removeTenant(tenant);
         }
-        expect((await sweep().sweep(now: sweptAt)).deleted, isEmpty);
+        expect((await swept()).deleted, isEmpty);
         for (final tenant in ['umbrella', 'hooli']) {
           expect(await store.exists('$prefix/$tenant'), isTrue);
           await tenancy.purgeTenant(tenant, force: true);
         }
         expect(await tenancy.removedTenantIds(), isEmpty);
-        final report = await sweep().sweep(now: sweptAt);
+        final report = await swept();
         expect(report.deleted.toSet(), {'$prefix/umbrella', '$prefix/hooli'});
         for (final tenant in ['acme', 'initech', 'globex']) {
           expect(await store.exists('$prefix/$tenant'), isTrue);

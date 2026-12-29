@@ -2,6 +2,13 @@
 
 ### Changed
 
+- **The orphan sweep deletes on the second run.** The run that first finds a
+  key no row refers to marks it (`TomBlobLedgerEntry.sweepMarkedAt`, the new
+  nullable `sweep_marked_at` column of `tom_blob_ledger`, reference migration
+  `[5]-add_tom_blob_ledger_sweep_mark.sql`; `TomBlobLedger.setSweepMark`); a
+  run at least `confirmAfter` (default one hour) later deletes it if it is
+  still unreferenced, and a key referenced again loses its mark. A row saved
+  while a run was deciding keeps its file. The report gains `marked`.
 - **A plain blob store can be swept for orphans.** `TomLedgeredBlobStore`
   records every key written through it in a `TomBlobLedger` (memory or SQL) in
   front of any backend, and `TomBlobOrphanSweep` takes any

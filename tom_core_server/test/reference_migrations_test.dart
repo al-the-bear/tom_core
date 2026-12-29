@@ -267,6 +267,10 @@ final Map<String, String> _guardedElsewhere = {
   _migration('file_storage', _system, '[3]-create_tom_blob_ledger.sql'):
       'descriptor table — framework_schema_test.dart converges the chain, and '
       'file_storage_schema_test.dart compares the file to blobLedgerTableDdl',
+  _migration('file_storage', _system, '[5]-add_tom_blob_ledger_sweep_mark.sql'):
+      'descriptor table — framework_schema_test.dart converges the chain, this '
+      'column included, against blobLedgerTable, and '
+      'file_storage_schema_test.dart compares the file to the column',
   _migration('file_storage', _system, '[4]-create_tom_blob_content.sql'):
       'descriptor table — framework_schema_test.dart converges the chain, and '
       'file_storage_schema_test.dart compares the file to '

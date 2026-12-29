@@ -2335,22 +2335,30 @@ removed tenant whose data is kept until it is purged — read through
 `TomTenancy.readRemovedTenant`, so `restoreTenant` never brings back a row
 whose file the sweep took — since a key any tenant's row names is in use; a
 removed tenant whose data cannot be opened fails the sweep rather than letting
-it delete. The keys no source names are asked about a
-**second time** immediately before they are deleted, so a row saved while the
-page was being checked keeps its file. The keys still unreferenced are deleted
-from the store, and then — unless `reclaim: false` — the store's `reclaim` runs,
-freeing content no key names any more (a ledgered store has none: its delete
-removed the bytes). The `TomBlobOrphanSweepReport` says how
-many keys were considered (`scanned`), which were deleted (`deleted`) and how
-many contents the reclaim freed (`reclaimed`).
+it delete.
+
+**A key is deleted on the second run that finds it unreferenced.** The run that
+first finds no source naming a key only **marks** it in the ledger
+(`TomBlobLedgerEntry.sweepMarkedAt`, the `sweep_marked_at` column of
+`tom_blob_ledger`). A later run, at least `confirmAfter` (default one hour)
+after the mark, deletes a marked key no source names then either — asking the
+sources a **second time** immediately before the delete — and a run that finds a
+marked key named again clears its mark; a rewrite of the key clears it too. So
+a row saved while a run was deciding — after it asked, before it would have
+deleted — keeps its file: that run only marked the key, and the next one sees
+the row. After the deletes, unless `reclaim: false`, the store's `reclaim`
+runs, freeing content no key names any more (a ledgered store has none: its
+delete removed the bytes). The `TomBlobOrphanSweepReport` says how many keys
+were considered (`scanned`), which this run marked (`marked`), which it deleted
+(`deleted`) and how many contents the reclaim freed (`reclaimed`).
 
 **The grace is the attach window.** Only keys written more than `grace` ago
-(default one day) are considered, so an upload has that long to be attached. A
-row saved *after* the sweep's second question, naming a key older than the
-grace, can still lose its file — the second question narrows that window to the
-delete itself, it does not close it. Choose a grace far longer than any
-upload-to-save delay a deployment allows. `now` defaults to the sweep's `clock`
-(`DateTime.now` unless one is given).
+(default one day) are considered, so an upload has that long to be attached,
+and then it is deleted no sooner than `confirmAfter` after a run found it
+unattached. Choose a grace far longer than any upload-to-save delay a
+deployment allows, and run the sweep more often than `confirmAfter` is long, or
+the second run comes later than it needs to. `now` defaults to the sweep's
+`clock` (`DateTime.now` unless one is given).
 
 **`TomRepositoryBlobReferences` reads the rows the way a sweep needs.** It
 covers every `@TomFileReference` column of the entity, or those `fields` names
@@ -2367,9 +2375,10 @@ rows in another database, a document store, a fixed list — implements
 row the sweep cannot see is a reference it deletes, so `sweep` throws
 `storage.sweep.scoped_run` when a principal is in the zone, unless the sweep was
 built with `allowScopedRun: true`. A sweep with no sources, a grace that is not
-positive or a batch size below one is refused at construction with an
-`ArgumentError`: the first would empty the store, the others never make
-progress.
+positive, a negative `confirmAfter` or a batch size below one is refused at
+construction with an `ArgumentError`: the first would empty the store, the
+others take uploads before they can be attached, confirm a mark before it was
+made, or never make progress.
 
 `jobDefinition()` is the sweep as a `TomJobDefinition` named
 `tom.storage.orphan_sweep`, daily by default, for a `TomScheduler` to run in its
@@ -3552,11 +3561,14 @@ The last two are about
   is recorded by nothing and found by no sweep; a plain backend has to be
   written through a ledgered store from the start.
   <!-- pinned: test/deduplicating_blob_store_test.dart › the orphan sweep deletes an old key no row refers to, from the backend and the ledger -->
-- **A row saved during the delete can lose its file.** The sweep asks the
-  sources a second time immediately before deleting, which narrows the window to
-  the delete itself: a row naming a key older than the grace, saved between that
-  question and the delete, is left pointing at nothing.
-  <!-- unpinned: untestable — a race between the sweep and a concurrent save -->
+- **A row saved in the confirming run's last moment can lose its file.** A
+  run deletes only a key an earlier run marked and that no source names when it
+  asks again right before the delete, so the window left is the delete itself,
+  for a key that was already unattached `confirmAfter` earlier: a row naming it
+  saved between that last question and the delete is left pointing at nothing.
+  Closing it would take a check every save makes against the sweep, which the
+  framework does not impose on a save.
+  <!-- pinned: test/deduplicating_blob_store_test.dart › a row saved after a run asked and before it would have deleted keeps its file: the run only marked it, the next clears the mark -->
 
 What is *not* listed here is a vocabulary of word-operators — *After*,
 *Containing*, *StartsWith* and their siblings. They are set in italics because
