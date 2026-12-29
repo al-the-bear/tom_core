@@ -1356,6 +1356,101 @@ CREATE TABLE fixture_task (
     });
   });
 
+  // A down script is replayed in memory after its migration, and the schema
+  // it leaves is compared with the schema before the migration: a down script
+  // that does not undo its migration is found by the check, not by a
+  // rollback.
+  group('TomSchemaConvergenceCheck.verifyDownScripts', () {
+    final check = TomSchemaConvergenceCheck(dialect: dialect);
+    const create = 'CREATE TABLE w (id BIGINT NOT NULL, PRIMARY KEY (id));';
+
+    List<TomSchemaDivergence> verify(String up, String down) =>
+        check.verifyDownScripts([
+          artifact('[0]-create_w', create),
+          TomMigrationArtifact('[1]-step', up, down: down),
+        ]);
+
+    test('a down script that leaves a table behind is reported', () {
+      final found = verify(
+        'CREATE TABLE extra (id BIGINT);',
+        'DROP TABLE w;\nCREATE TABLE w (id BIGINT NOT NULL, PRIMARY KEY (id));',
+      );
+      expect(found, hasLength(1), reason: '$found');
+      expect(found.single.kind, TomSchemaDivergenceKind.downScriptMismatch);
+      expect(found.single.table, 'extra');
+      expect(found.single.origin, '[1]-step.down');
+      expect(found.single.message, contains('leaves table "extra" behind'));
+      expect(found.single.isError, isTrue);
+    });
+
+    test('a down script that undoes its migration is not reported', () {
+      expect(
+        verify(
+          'CREATE TABLE extra (id BIGINT);\n'
+              'ALTER TABLE w ADD COLUMN note VARCHAR(20);',
+          'DROP TABLE extra;\nALTER TABLE w DROP COLUMN note;',
+        ),
+        isEmpty,
+      );
+    });
+
+    test('a dropped table, a column left behind or dropped, a changed type '
+        'and an unreplayable statement are each reported', () {
+      String messages(List<TomSchemaDivergence> found) =>
+          found.map((d) => d.message).join('\n');
+      expect(
+        messages(verify('SELECT 1;', 'DROP TABLE w;')),
+        contains('drops table "w"'),
+      );
+      expect(
+        messages(verify('ALTER TABLE w ADD COLUMN note VARCHAR(20);', '')),
+        contains('leaves column "note" on "w" behind'),
+      );
+      expect(
+        messages(verify('SELECT 1;', 'ALTER TABLE w DROP COLUMN id;')),
+        contains('drops column "id" of "w"'),
+      );
+      expect(
+        messages(
+          verify(
+            'ALTER TABLE w MODIFY id INT NOT NULL;',
+            'ALTER TABLE w MODIFY id INT NOT NULL;',
+          ),
+        ),
+        contains('leaves column "id" of "w" as INT NOT NULL'),
+      );
+      final unreadable = verify('SELECT 1;', 'DROP TABLE ghost;');
+      expect(
+        unreadable.single.kind,
+        TomSchemaDivergenceKind.downScriptMismatch,
+      );
+      expect(unreadable.single.origin, '[1]-step.down');
+    });
+
+    test('readChain carries each down script, and verify reports a down '
+        'script that does not undo its migration', () {
+      final dir = Directory.systemTemp.createTempSync('tom_conv_down_');
+      addTearDown(() => dir.deleteSync(recursive: true));
+      void write(String name, String sql) =>
+          File(p.join(dir.path, name)).writeAsStringSync(sql);
+      write('[0]-create_w.sql', create);
+      write('[1]-add_extra.sql', 'CREATE TABLE extra (id BIGINT);');
+      write('[1]-add_extra.down.sql', 'SELECT 1;');
+      final chain = check.readChain(dir.path);
+      expect(chain.map((a) => a.down), [null, 'SELECT 1;']);
+      final report = check.verify(
+        datasource: fixtureDatasource,
+        schema: fixtureSchema,
+        chain: chain,
+        entityTypes: const [],
+      );
+      expect(
+        report.errors.map((d) => (d.kind, d.table)),
+        contains((TomSchemaDivergenceKind.downScriptMismatch, 'extra')),
+      );
+    });
+  });
+
   // The missing-directory bar, from the checker's side. The tree *root* is an
   // input the caller configured: absent, it is a wrong path, and the check has
   // nothing to say about a tree it never read. A pair *below* an existing root

@@ -58,6 +58,7 @@ with a down script beside it can be [rolled back](#rolling-migrations-back).
   - [A Version Column Must Hold a Value](#a-version-column-must-hold-a-value)
   - [Replaying the Chain: What the Guards Mean](#replaying-the-chain-what-the-guards-mean)
   - [What the Reader Refuses to Guess At](#what-the-reader-refuses-to-guess-at)
+  - [Down Scripts Are Replayed Too](#down-scripts-are-replayed-too)
   - [The Framework's Own Tables](#the-frameworks-own-tables)
   - [The Four Places a Column Name Could Have Been Spelled](#the-four-places-a-column-name-could-have-been-spelled)
   - [What the Live Check Adds](#what-the-live-check-adds)
@@ -463,8 +464,10 @@ A down script is not a migration. `collectMigrationFiles` skips it, so the
 forward run never applies one and the [convergence check](#schema-convergence)
 never replays one into the chain it compares; `collectDownMigrationFiles`
 collects them, keyed by the basename of the migration each undoes, for a
-[rollback](#rolling-migrations-back). A down script is optional: a migration
-without one runs forward and cannot be rolled back.
+[rollback](#rolling-migrations-back) and for the convergence check, which
+[replays each one](#down-scripts-are-replayed-too) to see that it undoes its
+migration. A down script is optional: a migration without one runs forward and
+cannot be rolled back.
 
 ### The Tree Root Has to Be There
 
@@ -1559,6 +1562,32 @@ Discarding the table there would manufacture the same derived noise for the sake
 of one bad entry. Atomicity is at the level of the statement **form**, not the
 entry.
 
+### Down Scripts Are Replayed Too
+
+`readChain` carries each migration's [down script](#down-scripts) with it
+(`TomMigrationArtifact.down`), and `verify` hands the chain to
+`TomSchemaConvergenceCheck.verifyDownScripts`, which replays every down script in
+memory. For a migration with a down script, the schema the chain builds
+*before* that migration is compared with the schema it builds with the migration
+and then its down script:
+
+| Finding | Example |
+| --- | --- |
+| a table left behind | the migration creates `extra`, the down script never drops it |
+| a table dropped that existed before | the down script drops a table an earlier migration created |
+| a column left behind or dropped | an `ADD COLUMN` the down script does not undo; a `DROP COLUMN` of an older column |
+| a column whose declared type or nullability differs | a `MODIFY` the down script does not put back |
+| a primary key not restored | the migration changes the key, the down script does not |
+| a statement that cannot be replayed | `DROP TABLE ghost` on a table the chain does not have |
+
+Each is a `downScriptMismatch` error whose origin is the down script
+(`[2]-add_orders.down`), so a down script that does not undo its migration is
+found by the check rather than by the rollback that runs it. Declared types are
+compared without regard to case and spacing, and column order is not compared:
+a down script that adds a dropped column back adds it at the end of the table,
+which is the same schema. What the reader skips — data, indexes, views — is not
+compared either.
+
 ### The Framework's Own Tables
 
 The framework's tables — `tom_job_run`, `tom_lease`, `tom_scheduler_node`,
@@ -2036,11 +2065,13 @@ here it cannot drift silently.
   the checksum was recorded, whose down script no migration run has seen since,
   has none to compare with.
   <!-- pinned: test/db_migration_rollback_db_test.dart › a down script edited since its migration was applied refuses the rollback before anything is undone -->
-- **Nothing checks that a down script undoes its migration.** The
-  [convergence check](#schema-convergence) replays the forward chain only; a
-  down script that leaves a table behind, or drops one its migration did not
-  create, is found when a rollback runs, not before.
-  <!-- unpinned: absence — no check replays a down script -->
+- **A down script is checked against the schema model only.** The
+  [convergence check replays it in memory](#down-scripts-are-replayed-too) and
+  compares tables, columns, types, nullability and primary keys; what the reader
+  skips — data a down script should delete or restore, indexes, views — and
+  what it cannot read is not compared, and a down script is never run against a
+  database before a rollback runs it.
+  <!-- pinned: test/schema_convergence_test.dart › a down script that leaves a table behind is reported -->
 - **The migration lock excludes only runs made through this module.** It is a
   session lock the migrators take; SQL applied by anything else — a database
   container's init hook running the same tree, a DBA's session, another

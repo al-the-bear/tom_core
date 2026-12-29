@@ -924,14 +924,14 @@ TomSchemaBuilder()
 ### TomMigrationArtifact
 
 One migration artifact as the reader consumes it: the basename the chain orders
-it by, and the SQL it contains. Deliberately **not** a `File` — the reader
+it by, the SQL it contains, and its down script when it has one. Deliberately **not** a `File` — the reader
 replays a chain that has already been *read*, so it works the same over a
 directory, over strings in a test, and over a generator's in-memory output.
 
 #### Constructors
 
 ```dart
-const TomMigrationArtifact(String basename, String sql)
+const TomMigrationArtifact(String basename, String sql, {String? down})
 ```
 
 #### Properties
@@ -940,6 +940,7 @@ const TomMigrationArtifact(String basename, String sql)
 | --- | --- | --- |
 | `basename` | `String` | The artifact basename (`[004]-auth_two_factor_columns`), used as the locality every schema element is attributed to. |
 | `sql` | `String` | The artifact's SQL body. |
+| `down` | `String?` | The SQL of its down script (`<basename>.down.<ext>`), or `null` without one. A replay never applies it; `TomSchemaConvergenceCheck.verifyDownScripts` replays it on its own. |
 
 ### TomDdlReplayError
 
@@ -1177,8 +1178,9 @@ TomSchemaConvergenceCheck({
 | --- | --- | --- |
 | `checkAll` | `List<TomSchemaConvergenceReport> checkAll(String migrationsDirectory, {Iterable<Type>? entityTypes})` | One report per `system/<datasource>/<schema>` pair under the migration root `migrationsDirectory` — checked against the system tables among `entityTypes` — and per `tenant/<type>/<datasource>` chain — checked against the tenant tables, under the schema name `tenant_<type>`; the root must exist — an absent tree throws (via `TomDbMigrations.requireMigrationsDirectory`) rather than yielding an empty list no caller could tell apart from "every pair converged". `entityTypes` defaults to every `@TomDbTable` type known to `tomReflector`. |
 | `checkSchema` | `TomSchemaConvergenceReport checkSchema(String migrationsDirectory, String datasource, String schema, {Iterable<Type>? entityTypes})` | The same check for one named system pair, `system/<datasource>/<schema>`. |
-| `readChain` | `List<TomMigrationArtifact> readChain(String schemaDirectory)` | The migration artifacts of one schema directory, ordered and environment-filtered exactly as the engine would order and filter them — it shares `collectMigrationFiles` and `orderMigrationNames` with `TomDbMigrations`, so the check cannot accept a tree the engine refuses. A **missing** schema directory yields an empty chain rather than an error: unlike the root, it is a pair that has no migrations yet, which the diff then reports as missing tables. |
-| `verify` | `TomSchemaConvergenceReport verify({required String datasource, required String schema, required List<TomMigrationArtifact> chain, required Iterable<Type> entityTypes, bool reportUnschemedEntitiesAsAmbiguous = false})` | The pure core: compares an already-read `chain` against `entityTypes` with no file system and no database involved, which is what makes the comparison testable over string literals. Set `reportUnschemedEntitiesAsAmbiguous` when the datasource has more than one schema directory, so an entity that declares no `schema` is reported as `ambiguousEntitySchema` instead of being silently attributed. |
+| `readChain` | `List<TomMigrationArtifact> readChain(String schemaDirectory)` | The migration artifacts of one schema directory, ordered and environment-filtered exactly as the engine would order and filter them — it shares `collectMigrationFiles` and `orderMigrationNames` with `TomDbMigrations`, so the check cannot accept a tree the engine refuses. Each artifact carries its down script (`collectDownMigrationFiles`). A **missing** schema directory yields an empty chain rather than an error: unlike the root, it is a pair that has no migrations yet, which the diff then reports as missing tables. |
+| `verify` | `TomSchemaConvergenceReport verify({required String datasource, required String schema, required List<TomMigrationArtifact> chain, required Iterable<Type> entityTypes, bool reportUnschemedEntitiesAsAmbiguous = false})` | The pure core: compares an already-read `chain` against `entityTypes` with no file system and no database involved, which is what makes the comparison testable over string literals. Set `reportUnschemedEntitiesAsAmbiguous` when the datasource has more than one schema directory, so an entity that declares no `schema` is reported as `ambiguousEntitySchema` instead of being silently attributed. Adds the findings of `verifyDownScripts`. |
+| `verifyDownScripts` | `List<TomSchemaDivergence> verifyDownScripts(List<TomMigrationArtifact> chain)` | Replays each down script of `chain` in memory: the schema the chain builds before a migration is compared with the schema it builds with the migration and its down script after it. A table or column left behind or dropped, a column whose declared type or nullability differs, a primary key not restored, and a statement of the down script that cannot be replayed are each a `downScriptMismatch`, its origin `<basename>.down`. Column order is not compared, and what the reader skips (data, indexes, views) is not either. |
 | `diff` | `List<TomSchemaDivergence> diff(TomSchemaModel expected, TomSchemaModel actual)` | Every way `actual` fails to satisfy `expected`, in the one vocabulary both sides were reduced to. Public because `TomFrameworkSchemaCheck` runs the *same* comparison over different inputs — one diff, so the two checks cannot come to disagree about what counts as convergence. |
 
 ### TomFrameworkSchemaCheck
@@ -1417,6 +1419,7 @@ graded by severity — each names a *different culprit*, and so a different fix.
 | `chainError` | error | A statement in the chain could not be replayed, so the actual side is incomplete and everything downstream of it is unreliable. |
 | `ambiguousEntitySchema` | error | An entity declares no `TomDbTable.schema` in a datasource that has more than one schema directory, so which schema it belongs to is unknowable. |
 | `misplacedTable` | error | A migration tree of one kind — `system/` or `tenant/` — creates a table of the other kind: a system table in a tenant type's tree would be built in every tenant's schema, a tenant table in the system tree only once. |
+| `downScriptMismatch` | error | A down script does not undo its migration: replayed after it, it leaves a schema other than the one before the migration, or a statement of it cannot be replayed (`verifyDownScripts`). |
 
 ## Extensions
 

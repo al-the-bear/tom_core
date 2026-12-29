@@ -64,7 +64,7 @@ optimisation: a check that needs a live server cannot gate code generation.
 
 | Type | What it is |
 | --- | --- |
-| `TomSchemaConvergenceCheck` | The CE-DB ↔ CE-MG validator: proof that a schema's migration chain builds exactly the shape its entity model declares. |
+| `TomSchemaConvergenceCheck` | The CE-DB ↔ CE-MG validator: proof that a schema's migration chain builds exactly the shape its entity model declares, and that each down script, replayed after its migration, restores the schema before it (`verifyDownScripts`). |
 | `TomEntitySchemaReader` | The **expected** side — reduces `@TomDbTable` / `@TomDbColumn` to a `TomSchemaModel` through reflection. |
 | `TomSchemaConvergenceReport` | The outcome of one `<datasource>/<schema>` check. |
 | `TomSchemaDivergence` | One disagreement between the entity model and the migration chain. |

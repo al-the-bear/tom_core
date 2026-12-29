@@ -2,6 +2,13 @@
 
 ### Changed
 
+- **The convergence check replays down scripts.** `readChain` carries each
+  migration's down script (`TomMigrationArtifact.down`), and
+  `TomSchemaConvergenceCheck.verifyDownScripts` — part of `verify` — replays it
+  in memory after its migration and reports a down script that does not restore
+  the schema before the migration (a table or column left behind or dropped, a
+  type, nullability or primary key not restored, a statement that cannot be
+  replayed) as `downScriptMismatch`.
 - **A down script is checksummed when its migration is applied.** The
   versioning table gains `downChecksum` (added to an existing table on MariaDB,
   PostgreSQL and SQLite by the next migration run, which also records the down

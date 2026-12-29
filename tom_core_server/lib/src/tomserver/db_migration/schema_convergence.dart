@@ -267,6 +267,13 @@ enum TomSchemaDivergenceKind {
   /// of the other kind: a system table in a tenant type's tree would be built
   /// in every tenant's schema, a tenant table in the system tree only once.
   misplacedTable,
+
+  /// A down script does not undo its migration: replayed after it, it leaves
+  /// a schema other than the one before the migration — a table or column
+  /// left behind, one dropped that the migration did not create, a type,
+  /// nullability or primary key not restored — or a statement of it cannot be
+  /// replayed. Found here instead of when a rollback runs.
+  downScriptMismatch,
 }
 
 /// One disagreement between the entity model and the migration chain.
@@ -557,7 +564,9 @@ class TomSchemaConvergenceCheck {
   List<TomMigrationArtifact> readChain(String schemaDirectory) {
     final directory = Directory(schemaDirectory);
     if (!directory.existsSync()) return const [];
-    final files = TomDbMigrations.collectMigrationFiles(directory.listSync());
+    final entries = directory.listSync();
+    final files = TomDbMigrations.collectMigrationFiles(entries);
+    final downs = TomDbMigrations.collectDownMigrationFiles(entries);
     final ordered = TomDbMigrations.orderMigrationNames(files.keys);
     return [
       for (final entry in TomDbMigrations.selectForEnvironment(
@@ -567,9 +576,154 @@ class TomSchemaConvergenceCheck {
         TomMigrationArtifact(
           entry.basename,
           files[entry.basename]!.readAsStringSync(),
+          down: downs[entry.basename]?.readAsStringSync(),
         ),
     ];
   }
+
+  /// Replays each down script of [chain] in memory and reports one that does
+  /// not undo its migration, as [TomSchemaDivergenceKind.downScriptMismatch].
+  ///
+  /// For a migration with a down script, the schema the chain builds before
+  /// it is compared with the schema the chain builds with it and its down
+  /// script after it: a table or column the down script leaves behind or
+  /// drops, a column whose declared type or nullability differs, and a
+  /// primary key that is not the one before are each a finding, as is a
+  /// statement of the down script that cannot be replayed. Column order is
+  /// not compared: a down script that adds a column back adds it at the end.
+  ///
+  /// No database is involved, so a down script is checked as far as the
+  /// reader understands its statements; what it skips (data, indexes, views)
+  /// is not compared.
+  List<TomSchemaDivergence> verifyDownScripts(
+    List<TomMigrationArtifact> chain,
+  ) {
+    final reader = TomSchemaDdlReader(dialect);
+    final divergences = <TomSchemaDivergence>[];
+    for (var i = 0; i < chain.length; i++) {
+      final down = chain[i].down;
+      if (down == null) continue;
+      final name = '${chain[i].basename}${TomDbMigrations.downSuffix}';
+      final before = reader.replay(chain.sublist(0, i)).schema;
+      final after = reader.replay([
+        ...chain.sublist(0, i + 1),
+        TomMigrationArtifact(name, down),
+      ]);
+      for (final error in after.errors) {
+        if (error.artifact != name) continue;
+        divergences.add(
+          TomSchemaDivergence(
+            kind: TomSchemaDivergenceKind.downScriptMismatch,
+            table: '',
+            origin: name,
+            message: '${error.message}: ${error.statement}',
+          ),
+        );
+      }
+      divergences.addAll(_diffUndone(name, before, after.schema));
+    }
+    return divergences;
+  }
+
+  /// What [undone], the schema after the down script [name], has that
+  /// [before], the schema before its migration, does not, and the other way
+  /// round.
+  List<TomSchemaDivergence> _diffUndone(
+    String name,
+    TomSchemaModel before,
+    TomSchemaModel undone,
+  ) {
+    TomSchemaDivergence finding(
+      String table,
+      String message, {
+      String? column,
+    }) => TomSchemaDivergence(
+      kind: TomSchemaDivergenceKind.downScriptMismatch,
+      table: table,
+      column: column,
+      origin: name,
+      message: '$name $message',
+    );
+    final divergences = <TomSchemaDivergence>[];
+    for (final MapEntry(:key, value: table) in undone.tables.entries) {
+      if (!before.tables.containsKey(key)) {
+        divergences.add(
+          finding(
+            table.name,
+            'leaves table "${table.name}" behind, which did not exist before '
+            'its migration',
+          ),
+        );
+      }
+    }
+    for (final MapEntry(:key, value: table) in before.tables.entries) {
+      final restored = undone.tables[key];
+      if (restored == null) {
+        divergences.add(
+          finding(
+            table.name,
+            'drops table "${table.name}", which existed before its migration',
+          ),
+        );
+        continue;
+      }
+      for (final MapEntry(:key, value: column) in restored.columns.entries) {
+        if (table.columns.containsKey(key)) continue;
+        divergences.add(
+          finding(
+            table.name,
+            'leaves column "${column.name}" on "${table.name}" behind, which '
+            'did not exist before its migration',
+            column: column.name,
+          ),
+        );
+      }
+      for (final MapEntry(:key, value: column) in table.columns.entries) {
+        final back = restored.columns[key];
+        if (back == null) {
+          divergences.add(
+            finding(
+              table.name,
+              'drops column "${column.name}" of "${table.name}", which existed '
+              'before its migration',
+              column: column.name,
+            ),
+          );
+          continue;
+        }
+        if (_typeKey(back.declaredType) != _typeKey(column.declaredType) ||
+            back.nullable != column.nullable) {
+          divergences.add(
+            finding(
+              table.name,
+              'leaves column "${column.name}" of "${table.name}" as '
+              '${_describe(back)}; before its migration it was '
+              '${_describe(column)}',
+              column: column.name,
+            ),
+          );
+        }
+      }
+      if (!_sameKey(table.primaryKey, restored.primaryKey)) {
+        divergences.add(
+          finding(
+            table.name,
+            'leaves the primary key of "${table.name}" as '
+            '(${restored.primaryKey.join(', ')}); before its migration it was '
+            '(${table.primaryKey.join(', ')})',
+          ),
+        );
+      }
+    }
+    return divergences;
+  }
+
+  /// A declared type as compared: case and spacing do not count.
+  static String _typeKey(String declaredType) =>
+      declaredType.toUpperCase().replaceAll(RegExp(r'\s+'), '');
+
+  static String _describe(TomSchemaColumn column) =>
+      '${column.declaredType}${column.nullable ? ' NULL' : ' NOT NULL'}';
 
   /// Computes the report for one pair — the pure core, with no I/O.
   ///
@@ -632,6 +786,7 @@ class TomSchemaConvergenceCheck {
     }
 
     divergences.addAll(diff(expected.schema, replay.schema));
+    divergences.addAll(verifyDownScripts(chain));
 
     return TomSchemaConvergenceReport(
       datasource: datasource,

@@ -3,7 +3,7 @@ import 'schema_model.dart';
 import '../datasources/sql_lexer.dart';
 
 /// One migration artifact as the reader consumes it: the basename the chain
-/// orders it by, and the SQL it contains.
+/// orders it by, the SQL it contains, and its down script when it has one.
 ///
 /// Deliberately not a `File` — the reader replays a chain that has been *read*,
 /// so it works the same over a directory, over strings in a test, and over a
@@ -16,8 +16,13 @@ class TomMigrationArtifact {
   /// The artifact's SQL body.
   final String sql;
 
-  /// Pairs a [basename] with its [sql].
-  const TomMigrationArtifact(this.basename, this.sql);
+  /// The SQL of its down script (`<basename>.down.<ext>`), or `null` when it
+  /// has none. A replay never applies it; the convergence check replays it on
+  /// its own to see whether it undoes [sql].
+  final String? down;
+
+  /// Pairs a [basename] with its [sql] and, optionally, its [down] script.
+  const TomMigrationArtifact(this.basename, this.sql, {this.down});
 
   @override
   String toString() => basename;
