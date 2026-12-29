@@ -272,7 +272,10 @@ abstract class TomExportStore {
   /// An empty prefix is refused (`export.store.invalid_key`): it names every
   /// export there is, and a delete whose argument came from a configuration
   /// value that turned out to be empty should not empty the store.
-  Future<int> deletePrefix(String prefix) {
+  ///
+  /// Every refusal arrives on the returned future, never as a synchronous
+  /// throw.
+  Future<int> deletePrefix(String prefix) async {
     if (prefix.isEmpty) {
       throw TomExportException(
         'export.store.invalid_key',
@@ -300,7 +303,7 @@ abstract class TomExportStore {
   /// [prefix] has already been validated and is non-empty. The default throws,
   /// so a backend that claims the capability and forgets the implementation
   /// fails loudly rather than reporting an empty purge.
-  Future<int> doDeletePrefix(String prefix) => throw TomExportException(
+  Future<int> doDeletePrefix(String prefix) async => throw TomExportException(
     'export.store.prefix_delete_unsupported',
     'This export store cannot delete a key prefix.',
     parameters: {'prefix': prefix, 'store': '$runtimeType'},

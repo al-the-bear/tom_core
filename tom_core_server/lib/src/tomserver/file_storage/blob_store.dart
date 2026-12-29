@@ -16,15 +16,18 @@
 /// is that convenience); a streaming API cannot be recovered from a buffering
 /// one.
 ///
-/// ## Why four operations and no directory
+/// ## Why seven operations and no directory
 ///
-/// Put, get, describe, delete. There is no `list`, no rename, no partial read,
-/// no metadata update — not because they are hard, but because nothing in the
-/// framework needs them and every one of them constrains the backends. `list`
-/// in particular is the expensive lie: it is a cheap `readdir` on a filesystem
-/// and a paginated, eventually-consistent API call on an object store, and an
-/// interface that promises it invites callers to build on the filesystem's
-/// version of it.
+/// Write, read (whole or a byte range), probe (describe, exists), delete,
+/// copy, move and delete-by-prefix — the [TomBlobStoreOperation]s — plus
+/// conditional writes on a backend that offers them. There is no `list` and no
+/// metadata update on the contract — not because they are hard, but because
+/// nothing in the framework needs them and every one of them constrains the
+/// backends. `list` in particular is the expensive lie: it is a cheap `readdir`
+/// on a filesystem and a paginated, eventually-consistent API call on an
+/// object store, and an interface that promises it invites callers to build on
+/// the filesystem's version of it. (The bucket backends offer `listKeys` of
+/// their own, for a tenant's export, outside the contract.)
 ///
 /// Keys are hierarchical by spelling (`2026/07/invoice.pdf`), so partitioning
 /// is available without the store having to model directories.
@@ -33,9 +36,9 @@
 ///
 /// A truncated blob is indistinguishable from a complete one to whoever
 /// downloads it next. Every backend here therefore commits atomically —
-/// filesystem by writing a sibling `.part` and renaming, database by writing
-/// chunks and only then the manifest row, S3 by aborting an incomplete
-/// multipart upload. A [TomBlobStore.put] that throws has left the key holding
+/// filesystem by writing a sibling `~part` and renaming, database by writing
+/// chunks and only then the manifest row, S3 and Cloud Storage by aborting an
+/// incomplete multipart or resumable upload. A [TomBlobStore.put] that throws has left the key holding
 /// either its previous content or nothing at all.
 ///
 /// ## Why every failure arrives as a storage error
@@ -49,11 +52,12 @@
 /// So a failure is translated into one of [TomBlobStoreOperation]'s keys,
 /// keeping the original as `rootException`. The module's own answers —
 /// `not_found`, `invalid_key`, `missing_chunk`, `same_key` — pass through
-/// untranslated, because callers branch on them.
+/// untranslated, because callers branch on them
+/// ([TomBlobStore.passThroughErrorKeys]).
 ///
 /// The translation is [TomBlobStore]'s own, not each backend's: a backend
-/// implements `doPut`, `doGet`, `doDescribe`, `doDelete` and the public methods
-/// wrap them. The same wrapper is what validates the key, so both obligations
+/// implements `doPut`, `doGet`, `doDescribe`, `doDelete` (and the optional
+/// `do…` methods) and the public methods wrap them. The same wrapper is what validates the key, so both obligations
 /// hold for every backend including ones written later — see [TomBlobStore]'s
 /// "Why the public methods are final".
 library;
@@ -97,11 +101,12 @@ class TomStorageException extends TomServerException {
 /// has to know which backend it was configured with.
 ///
 /// So each backend translates, and this enum is the vocabulary it translates
-/// into: four operations, one error key and one user-facing message each,
-/// spelled once so every backend agrees. It mirrors `TomExportStoreOperation`
-/// in the export module deliberately — the same four questions are being asked
-/// of the same kinds of infrastructure, and two different answers for one fault
-/// would be an accident of which module the caller came through.
+/// into: seven operations, one error key and one user-facing message each,
+/// spelled once so every backend agrees. Its first four mirror
+/// `TomExportStoreOperation` in the export module deliberately — the same
+/// questions are being asked of the same kinds of infrastructure, and two
+/// different answers for one fault would be an accident of which module the
+/// caller came through.
 ///
 /// The division is by *what the caller asked for*, not by which call threw:
 /// [read] is "give me the bytes", [probe] is "tell me about the blob"
@@ -173,8 +178,9 @@ class TomStoredBlob {
   /// [storedAt] is normalised to UTC here rather than at each construction
   /// site, which is what makes the zone a property of the *type*: a backend
   /// added later cannot forget it, and there is one place to read the rule.
-  /// Every backend sources the value locally — `DateTime.now()` on three of
-  /// them, the filesystem's `stat.modified` on the fourth — so without this a
+  /// Every backend sources the value locally — the clock at write time, the
+  /// filesystem's `stat.modified`, an object store's `Last-Modified` or
+  /// `updated` stamp — so without this a
   /// descriptor written in Berlin and read in Denver disagreed with itself by
   /// the offset. `TomAuditAnchor` and `TomOAuthTokens` normalise the same way.
   TomStoredBlob({
@@ -377,14 +383,16 @@ class TomBlobRange {
 /// Stores and retrieves blobs by key.
 ///
 /// Implemented by [TomMemoryBlobStore], `TomDirectoryBlobStore`,
-/// `TomDatabaseBlobStore` and `TomS3BlobStore`; an application registers its own
-/// with `TomBlobStoreInfo.registerBackend`.
+/// `TomDatabaseBlobStore`, `TomS3BlobStore` and `TomGcsBlobStore` (the five
+/// backends `TomBlobStoreInfo` builds), and by the stores layered over one
+/// (`TomDeduplicatingBlobStore`, `TomLedgeredBlobStore`); an application
+/// registers its own backend with `TomBlobStoreInfo.registerBackend`.
 ///
 /// ## Why the public methods are final
 ///
 /// A backend implements [doPut], [doGet], [doDescribe] and [doDelete], and
 /// optionally sharpens [doExists], [doGetRange], [doCopy] and [doMove], each of
-/// which is concrete and built from the four; the public methods are this
+/// which is concrete and built from those four; the public methods are this
 /// class's own and wrap them. That indirection buys two guarantees no backend can forget:
 ///
 /// - **Every key is validated**, on reads as well as writes, so a key that is
@@ -514,8 +522,10 @@ abstract class TomBlobStore {
   /// everywhere except in a delete, where it is how a month's retention takes
   /// the next month with it.
   ///
-  /// Throws [TomStorageException] (`storage.blob.prefix_delete_unsupported`) on
-  /// a backend that cannot, naming it. A backend that answered `0` instead
+  /// Fails with [TomStorageException] (`storage.blob.prefix_delete_unsupported`)
+  /// on a backend that cannot, naming it — whether it says so
+  /// ([supportsPrefixDelete] `false`) or claims the capability and inherits the
+  /// default [doDeletePrefix]. A backend that answered `0` instead
   /// would make "the purge found nothing" and "this backend cannot purge" the
   /// same answer, and the deployment would learn the difference from a disk
   /// filling up.
@@ -523,7 +533,10 @@ abstract class TomBlobStore {
   /// An empty prefix is refused (`storage.blob.invalid_key`): it names every
   /// blob there is, and a delete whose argument came from a configuration value
   /// that turned out empty should not empty the store.
-  Future<int> deletePrefix(String prefix) {
+  ///
+  /// Every refusal arrives on the returned future, never as a synchronous
+  /// throw, so a caller using `.catchError` or `then(onError:)` sees it.
+  Future<int> deletePrefix(String prefix) async {
     if (prefix.isEmpty) {
       throw TomStorageException(
         'storage.blob.invalid_key',
@@ -531,13 +544,7 @@ abstract class TomBlobStore {
         parameters: {'prefix': prefix},
       );
     }
-    if (!supportsPrefixDelete) {
-      throw TomStorageException(
-        'storage.blob.prefix_delete_unsupported',
-        'This file store cannot delete a key prefix.',
-        parameters: {'prefix': prefix, 'store': '$runtimeType'},
-      );
-    }
+    if (!supportsPrefixDelete) throw _prefixDeleteUnsupported(prefix);
     return _translating(
       TomBlobStoreOperation.deletePrefix,
       prefix,
@@ -594,7 +601,8 @@ abstract class TomBlobStore {
   /// Copying a key onto itself has no meaning worth guessing at, and the
   /// obvious implementation — read it, write it back — is a truncation on any
   /// backend whose write is not atomic. S3 refuses it outright without a
-  /// metadata directive. So it is one error rather than four behaviours.
+  /// metadata directive. So it is one error rather than a behaviour per
+  /// backend.
   static String _differentKey(
     TomBlobStoreOperation operation,
     String fromKey,
@@ -625,8 +633,8 @@ abstract class TomBlobStore {
   ///
   /// The window only misleads a caller that is already racing itself, which is
   /// why the exact answer is kept rather than dropped for a `void` that no
-  /// backend could get wrong: a boolean that is a fact on three backends and a
-  /// recent observation on the fourth is more useful than no answer anywhere.
+  /// backend could get wrong: a boolean that is a fact on four backends and a
+  /// recent observation on S3 is more useful than no answer anywhere.
   /// A caller that must not race holds a lock of its own; nothing in a storage
   /// API can supply one.
   Future<bool> delete(String key) => _translating(
@@ -870,11 +878,22 @@ abstract class TomBlobStore {
   /// [prefix] is already validated and non-empty. The default throws, so a
   /// backend that claims the capability and forgets the method fails loudly
   /// rather than reporting an empty purge.
-  Future<int> doDeletePrefix(String prefix) => throw TomStorageException(
-    'storage.blob.prefix_delete_unsupported',
-    'This file store cannot delete a key prefix.',
-    parameters: {'prefix': prefix, 'store': '$runtimeType'},
-  );
+  Future<int> doDeletePrefix(String prefix) async =>
+      throw _prefixDeleteUnsupported(prefix);
+
+  /// The refusal of a prefix delete this store cannot make — one spelling,
+  /// raised by [deletePrefix] and by the default [doDeletePrefix], and passed
+  /// through untranslated ([passThroughErrorKeys]).
+  TomStorageException _prefixDeleteUnsupported(String prefix) =>
+      TomStorageException(
+        prefixDeleteUnsupportedKey,
+        'This file store cannot delete a key prefix.',
+        parameters: {'prefix': prefix, 'store': '$runtimeType'},
+      );
+
+  /// The error key of a prefix delete a store cannot make.
+  static const String prefixDeleteUnsupportedKey =
+      'storage.blob.prefix_delete_unsupported';
 
   /// Whether a validated [key] holds a blob. Called by [exists].
   ///
@@ -1070,12 +1089,14 @@ abstract class TomBlobStore {
 
   /// The error keys that reach a caller as the backend raised them.
   ///
-  /// Everything a store can go wrong at is reported under one of the four
-  /// [TomBlobStoreOperation] keys, whichever backend is configured. These are
-  /// the exceptions, and they are exceptions because they are *answers* rather
-  /// than failures: the key held nothing, the key was not a key, the
+  /// Everything a store can go wrong at is reported under one of the seven
+  /// [TomBlobStoreOperation] keys, whichever backend is configured. These ten
+  /// are the exceptions, and they are exceptions because they are *answers*
+  /// rather than failures: the key held nothing, the key was not a key, the
   /// deployment's prefix leaves no room for one, the blob's chunks do not add
-  /// up, the key was copied onto itself, the owner's quota is full. A caller branches on them — `TomBlobExportStore` on `not_found`, the
+  /// up, the key was copied onto itself, the owner's quota is full, a
+  /// conditional write lost its race or is not offered, the store cannot
+  /// delete a prefix. A caller branches on them — `TomBlobExportStore` on `not_found`, the
   /// file endpoint on its 404 — so translating them would turn a decision the
   /// caller can make into a failure it can only report.
   ///
@@ -1104,6 +1125,7 @@ abstract class TomBlobStore {
     'storage.quota.bytes_exceeded',
     preconditionFailedKey,
     conditionalUnsupportedKey,
+    prefixDeleteUnsupportedKey,
   };
 
   /// The error raised when [key] holds nothing — one spelling, so a caller can

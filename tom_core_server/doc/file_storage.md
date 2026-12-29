@@ -184,7 +184,7 @@ did not produce it, for exactly as long as it takes to use it.**
   it, because a producer refilling one fixed-size buffer per chunk is the
   ordinary shape of an encoder.
 
-The three backends that read and write elsewhere satisfy both without trying: a
+The four backends that read and write elsewhere satisfy both without trying: a
 chunk off a file, a row or a socket is fresh, and a chunk written to one is gone.
 `TomMemoryBlobStore` is the only backend holding the bytes it serves, so it is
 the only one that can accidentally share a buffer — and it copies, on both
@@ -830,7 +830,7 @@ There is no conditional delete to close it with: `DeleteObject` takes no
 `If-Match`, and a versioned bucket's delete marker answers *which version* went
 rather than *whether anything was there*. The exact answer is kept rather than
 replaced by a `void` no backend could get wrong, because a boolean that is a
-fact on three backends and a recent observation on the fourth is more useful
+fact on four backends and a recent observation on S3 is more useful
 than no answer anywhere — and the window only misleads a caller that is already
 racing itself. A caller that must not race holds a lock of its own; nothing in a
 storage API can supply one.
@@ -951,7 +951,7 @@ first, so two moves in opposite directions cannot each wait for the other.
 ## Deduplication, Quota and Reclaim
 
 `TomDeduplicatingBlobStore` is a `TomBlobStore` in front of another one — any of
-the four backends, called the **content store** — and a `TomBlobLedger`, the
+the five backends, called the **content store** — and a `TomBlobLedger`, the
 record of every logical key it holds. Callers use it like any store; underneath
 it keeps each distinct content once, charges each write to an owner, and deletes
 content only once nothing has wanted it for a while.
@@ -1149,7 +1149,7 @@ configured with — and slips past every `on TomServerException` between the sto
 and the request boundary, so the pipeline's generic handler is the first thing
 that sees it.
 
-So every failure is translated into four keys, one per operation:
+So every failure is translated into seven keys, one per operation:
 
 | Key | Raised when |
 | --- | --- |
@@ -1224,7 +1224,7 @@ code every backend shares, or enforces a limit every backend is held to —
 backend cannot add to the list, which is what makes the guarantee hold for a
 backend an application writes later.
 
-One of the four keys is unreachable on one backend, and it is worth knowing
+One of the operation keys is unreachable on one backend, and it is worth knowing
 which. The directory backend's `exists` never reports
 `storage.blob.probe_failed` — not because it is exempt from the wrapper but
 because it hands the wrapper nothing to translate. `dart:io`'s `File.exists`
@@ -1236,8 +1236,8 @@ rather than "present in storage", and a caller that must tell an unreadable blob
 from an absent one should ask `describe`, which reaches real I/O and does report
 the failure.
 
-The same four operations exist in the export module as
-`TomExportStoreOperation`. That is deliberate — the same questions are being
+The first four operations — write, read, probe, delete — exist in the export
+module as `TomExportStoreOperation`, with its own prefix delete. That is deliberate — the same questions are being
 asked of the same kinds of infrastructure, and two different answers for one
 fault would be an accident of which module the caller came through.
 
@@ -1258,7 +1258,7 @@ surface.
 
 Backends do report where a request actually went, under names that say so. The
 S3 backend's `storage.s3.request_failed` — which a caller meets as the
-`rootException` of one of the four operation keys, never as its own key —
+`rootException` of one of the seven operation keys, never as its own key —
 carries:
 
 | Parameter | Meaning |
@@ -1379,21 +1379,23 @@ built-in:
 
 ```dart
 @tomReflector
-class GcsBlobStoreBackend extends TomBlobStoreBackend {
-  GcsBlobStoreBackend(this._client);
+class AzureBlobStoreBackend extends TomBlobStoreBackend {
+  AzureBlobStoreBackend(this._client);
   final http.Client _client;
 
-  String bucket = '';          // a setting: required
-  String location = 'EU';      // a setting: optional
+  String container = '';       // a setting: required
+  String tier = 'Hot';         // a setting: optional
 
   @override
   TomBlobStore build(String name) {
-    if (bucket.isEmpty) throw TomBlobStoreBackend.missingSetting(name, 'bucket');
-    return GcsBlobStore(_client, bucket: bucket, location: location);
+    if (container.isEmpty) {
+      throw TomBlobStoreBackend.missingSetting(name, 'container');
+    }
+    return AzureBlobStore(_client, container: container, tier: tier);
   }
 }
 
-TomBlobStoreInfo.registerBackend('gcs', () => GcsBlobStoreBackend(httpClient));
+TomBlobStoreInfo.registerBackend('azure', () => AzureBlobStoreBackend(httpClient));
 ```
 
 What is not a setting — the HTTP client here — is a constructor argument the
@@ -1891,7 +1893,7 @@ results the same way.
 
 ## Not Yet Implemented
 
-- **Deduplication on a plain backend.** The four backends store every `put` as
+- **Deduplication on a plain backend.** The five backends store every `put` as
   its own blob, whatever its digest; only a `TomDeduplicatingBlobStore` in front
   of one shares content between keys. See
   [Deduplication, Quota and Reclaim](#deduplication-quota-and-reclaim).

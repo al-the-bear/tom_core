@@ -23,8 +23,8 @@
 /// credential provider, captured by the closure and passed to the backend's
 /// constructor.
 ///
-/// The four built-ins register themselves, so a configuration naming
-/// `database`, `directory`, `memory` or `s3` needs no code at all.
+/// The five built-ins register themselves, so a configuration naming
+/// `database`, `directory`, `memory`, `s3` or `gcs` needs no code at all.
 ///
 /// A store already in hand is registered with [TomBlobStoreInfo.register],
 /// which records [TomBlobStoreInfo.providedType] and keeps the instance; there

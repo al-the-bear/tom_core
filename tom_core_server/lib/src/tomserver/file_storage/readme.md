@@ -3,12 +3,12 @@
 > **Attribution.** The Tom Framework is developed by Peter Nicolai Alexis Kyaw.
 > These packages are BSD-3-Clause licensed and internal (`publish_to: none`).
 
-One streaming contract for storing bytes by key, over four backends that need
+One streaming contract for storing bytes by key, over five backends that need
 nothing in common.
 
 The thing to watch for is what is **absent**: at no point is a whole file held.
 `put` takes a stream and `get` returns one, so a payload larger than any buffer
-in the process moves through in chunks — which is what lets the same four
+in the process moves through in chunks — which is what lets the same
 methods serve a 2 KB avatar and a 2 GB export without the caller choosing.
 
 A key is the whole of a blob's identity, so the **key grammar** is a security

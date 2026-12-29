@@ -1,7 +1,7 @@
 # Tom Core Server API Reference: File Storage Module
 
 Storage by key for files too large to live in a row: a streaming
-put/get/describe/delete contract, four shipped backends behind it, and the
+put/get/describe/delete contract, five shipped backends behind it, and the
 named registry that selects one from configuration.
 
 ## Table of Contents
@@ -59,13 +59,14 @@ Source: `lib/src/tomserver/file_storage/blob_store.dart`,
 `lib/src/tomserver/file_storage/deduplicating_blob_store.dart`,
 `lib/src/tomserver/file_storage/ledgered_blob_store.dart`.
 
-`TomBlobStore` is the contract: five operations — `put`, `get`, `describe`,
-`exists` and `delete` — over a key and a `Stream<List<int>>`. A *backend*
-implements four of them; `exists` defaults to `describe(key) != null`, so the
-count differs depending on which side of the abstraction is being counted.
-There is no `list`, no rename
-and no partial read, because nothing in the framework needs them and every one
-of them would constrain the backends. `TomStoredBlob` is what a write returns
+`TomBlobStore` is the contract: `put`, `get` (whole or a byte range),
+`describe`, `exists`, `delete`, `copy`, `move` and `deletePrefix` over a key and
+a `Stream<List<int>>` — the seven `TomBlobStoreOperation`s a failure is reported
+under — plus conditional writes on a backend that offers them. A *backend*
+implements `doPut`, `doGet`, `doDescribe` and `doDelete`; the others have
+defaults built from those (`exists` is `describe(key) != null`) that a backend
+may sharpen. There is no `list` on the contract, because nothing in the
+framework needs one and it would constrain the backends. `TomStoredBlob` is what a write returns
 (key, media type, byte count, timestamp, optional original file name and a
 backend-specific `location`), and `TomStorageException` is the module's error,
 subtyping `TomServerException` so storage faults reach the ordinary server error
@@ -83,7 +84,7 @@ other way — turning a human-chosen name *into* a segment — and lives beside 
 validator for the same reason the predicate does: a sanitiser that drifts from
 its own grammar produces output the check it exists to satisfy refuses.
 
-Four backends implement the contract. `TomMemoryBlobStore` holds everything in a
+Five backends implement the contract. `TomMemoryBlobStore` holds everything in a
 map — for tests and for a development server that should leave nothing behind.
 `TomDirectoryBlobStore` maps keys onto paths beneath a root directory, writing
 to a sibling `<key>~part` file and renaming it into place, with a `<key>~meta`
@@ -94,7 +95,9 @@ grammar cannot produce, so no valid key can address another key's bookkeeping.
 application already has, committing by replacing a one-row manifest once every
 chunk has landed. `TomS3BlobStore` speaks the S3 REST API against anything
 SigV4-compatible, sending a small object as a single signed `PUT` and a large
-one as a multipart upload bounded by `partSize`.
+one as a multipart upload bounded by `partSize`. `TomGcsBlobStore` speaks
+Google Cloud Storage's JSON API, a small object as one multipart upload and a
+large one as a resumable upload in chunks of `partSize`.
 
 The database backend's two tables are declared once, in `database_blob_sql.dart`:
 `blobManifestTable` and `blobChunkTable` return the `TomFrameworkTable`
@@ -227,8 +230,8 @@ into. Letting those through would make a caller's error handling depend on which
 backend it was configured with, and would slip past every `on TomServerException`
 between the store and the request boundary.
 
-Mirrors `TomExportStoreOperation` in the export module deliberately: the same
-four questions are asked of the same kinds of infrastructure, and two different
+Its first four operations mirror `TomExportStoreOperation` in the export module
+deliberately: the same questions are asked of the same kinds of infrastructure, and two different
 answers for one fault would be an accident of which module the caller came
 through.
 
@@ -378,7 +381,7 @@ empty body is how that mistake reaches a user as a corrupt download.
 
 ### TomBlobStore
 
-Stores and retrieves blobs by key. Implemented by the four shipped backends; an
+Stores and retrieves blobs by key. Implemented by the five shipped backends; an
 application registers its own with `TomBlobStoreInfo.registerBackend`. Also the
 single home of the key grammar every backend enforces.
 
@@ -400,7 +403,7 @@ const TomBlobStore()
 | `preconditionFailedKey` | `static const String` | `storage.precondition_failed`: a conditional write or delete whose condition no longer held. The same on every backend. |
 | `conditionalUnsupportedKey` | `static const String` | `storage.conditional_unsupported`: a conditional call on a backend that cannot make it. |
 | `maxKeyLength` | `static const int` | The longest key any backend accepts (512) — comfortably under the shortest limit in play, so the database backend can declare a fixed-width indexed column and a filesystem is never handed a name the OS rejects. |
-| `passThroughErrorKeys` | `static const Set<String>` | The nine keys that reach a caller as the backend raised them — `storage.blob.not_found`, `invalid_key`, `invalid_key_prefix`, `missing_chunk` and `same_key`; `storage.quota.count_exceeded` and `bytes_exceeded`, the refusals of a `TomDeduplicatingBlobStore`'s quota; and `storage.precondition_failed` and `storage.conditional_unsupported`, the answers of a conditional write. Everything else, *including a backend's own `TomStorageException`*, is wrapped under the operation's key with the original as `rootException`. The match is on the key rather than the type, which is what stops `storage.s3.request_failed` reaching a caller who is supposed to be backend-agnostic; the list is closed by a rule — every member is raised by shared code or enforces a limit every backend obeys — so a backend cannot add to it. |
+| `passThroughErrorKeys` | `static const Set<String>` | The ten keys that reach a caller as the backend raised them — `storage.blob.not_found`, `invalid_key`, `invalid_key_prefix`, `missing_chunk` and `same_key`; `storage.quota.count_exceeded` and `bytes_exceeded`, the refusals of a `TomDeduplicatingBlobStore`'s quota; `storage.precondition_failed` and `storage.conditional_unsupported`, the answers of a conditional write; and `storage.blob.prefix_delete_unsupported` (`prefixDeleteUnsupportedKey`), a store that cannot delete a prefix, whether it declares so or inherits the default `doDeletePrefix`. Everything else, *including a backend's own `TomStorageException`*, is wrapped under the operation's key with the original as `rootException`. The match is on the key rather than the type, which is what stops `storage.s3.request_failed` reaching a caller who is supposed to be backend-agnostic; the list is closed by a rule — every member is raised by shared code or enforces a limit every backend obeys — so a backend cannot add to it. |
 | `auxiliaryMarker` | `static const String` | A character no valid key can contain (`~`), for backends keeping bookkeeping files alongside the blobs. Suffixing with it makes that bookkeeping *unaddressable*, where the obvious `<key>.meta` is a key a caller may legitimately choose — so two callers picking ordinary keys destroyed each other's data. Lives on the contract because it is a fact about `isValidKey`, which `TomExportStore` shares; the suffixes themselves stay with each backend. |
 
 #### Static Methods
@@ -422,7 +425,7 @@ The public methods are the contract's own and are not overridden: each
 validates the key and translates any failure, then defers to the `do*` method a
 backend implements. That is what makes both obligations hold for every backend
 — including one an application writes — rather than leaving each to honour a
-different subset of them, which is what the four shipped backends did.
+different subset of them, which is what the first shipped backends did.
 
 | Method | Signature | Description |
 | --- | --- | --- |
@@ -754,7 +757,7 @@ creates and owns one — a `TomResilientClient` (the kernel's) over a new
 circuit-breaker and bulkhead policies — and `close` disposes of it.
 
 Every request the store rejects becomes one `storage.s3.request_failed` —
-which a caller meets as the `rootException` of one of the four operation keys,
+which a caller meets as the `rootException` of one of the seven operation keys,
 never as its own key, because it is not in `TomBlobStore.passThroughErrorKeys` —
 whose
 parameters are `key` — always the *caller's* key, never the request path, so a
@@ -1050,7 +1053,7 @@ already in hand gets its entry through `register` instead.
 
 A blob store that keeps one copy of each distinct content, records whose every
 key is, and holds each owner to a quota. It sits in front of another store —
-the *content store*, any of the four backends — and a `TomBlobLedger`. A write
+the *content store*, any of the five backends — and a `TomBlobLedger`. A write
 streams into a staging key while its SHA-256 is computed, then becomes the
 content for that digest or is discarded when the content is already held; every
 logical key naming the same bytes shares one stored copy, and a copy is a

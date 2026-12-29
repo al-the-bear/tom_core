@@ -1758,7 +1758,7 @@ void main() {
       },
     );
 
-    test('an empty prefix is refused before any backend is touched', () {
+    test('an empty prefix is refused before any backend is touched', () async {
       // It names every file there is, and a delete whose argument came from a
       // configuration value that turned out empty should not empty the store.
       // The stores below fail the test if a request or a statement reaches
@@ -1770,8 +1770,9 @@ void main() {
           (request) => fail('the request reached the network: ${request.url}'),
         ),
       ]) {
-        expect(
-          () => store.deletePrefix(''),
+        // On the future, not as a synchronous throw.
+        await expectLater(
+          store.deletePrefix(''),
           throwsA(
             isA<TomStorageException>()
                 .having((e) => e.key, 'key', 'storage.blob.invalid_key')
@@ -1802,9 +1803,13 @@ void main() {
     test('a backend that cannot says so rather than answering zero', () {
       // "The purge found nothing" and "this backend cannot purge" must not be
       // the same answer: a deployment would learn the difference from a disk
-      // filling up.
+      // filling up. The refusal arrives on the future — taking it is not a
+      // throw — so a caller using `.catchError` sees it.
+      final refused = _WholeReadsOnlyBlobStore(
+        const [],
+      ).deletePrefix('2026/07');
       expect(
-        () => _WholeReadsOnlyBlobStore(const []).deletePrefix('2026/07'),
+        refused,
         throwsA(
           isA<TomStorageException>()
               .having(
@@ -1821,21 +1826,16 @@ void main() {
       'a backend claiming the capability without the method fails loudly',
       () {
         // The default `doDeletePrefix` throws rather than returning zero, so
-        // the half-finished backend reports a failure and not an empty purge.
-        //
-        // It arrives *wrapped*, and that is right rather than incidental. A
-        // backend declaring `false` refuses before the translation and the
-        // caller hears `prefix_delete_unsupported` directly — a condition a
-        // caller asks about with `supportsPrefixDelete` and branches on. A
-        // backend that claims the capability and forgets the method is a defect
-        // in that backend, which is what `prefix_delete_failed` carrying the
-        // cause says.
+        // the half-finished backend reports a failure and not an empty purge
+        // — under the same key a backend declaring `false` refuses with: one
+        // refusal, one key, whichever way the backend arrived at it.
         expect(
-          () => _ClaimsPrefixDelete().deletePrefix('2026/07'),
+          _ClaimsPrefixDelete().deletePrefix('2026/07'),
           throwsA(
-            _translated(
-              'storage.blob.prefix_delete_failed',
-              'storage.blob.prefix_delete_unsupported',
+            isA<TomStorageException>().having(
+              (e) => e.key,
+              'key',
+              TomBlobStore.prefixDeleteUnsupportedKey,
             ),
           ),
         );
@@ -3619,7 +3619,7 @@ void main() {
       },
     );
 
-    test('the pass-through list is the nine the module raises itself', () {
+    test('the pass-through list is the ten the module raises itself', () {
       // Pinned by name, because membership is a judgement — "raised by code
       // every backend shares, or by a rule every backend is held to" — and a
       // key added without that argument being made is the drift this guards.
@@ -3632,7 +3632,10 @@ void main() {
       // for more space) rather than reporting them as an outage. The two
       // conditional-write keys are the contract's own, the same on every
       // backend: a lost race the caller answers by reading again, and a
-      // backend that cannot write conditionally.
+      // backend that cannot write conditionally. `prefix_delete_unsupported`
+      // is a capability the caller asks about with `supportsPrefixDelete` and
+      // branches on, raised the same way whether the backend declares it or
+      // inherits the default `doDeletePrefix`.
       expect(TomBlobStore.passThroughErrorKeys, {
         'storage.blob.not_found',
         'storage.blob.invalid_key',
@@ -3643,6 +3646,7 @@ void main() {
         'storage.quota.bytes_exceeded',
         'storage.precondition_failed',
         'storage.conditional_unsupported',
+        'storage.blob.prefix_delete_unsupported',
       });
       expect(
         TomBlobStore.passThroughErrorKeys.intersection({

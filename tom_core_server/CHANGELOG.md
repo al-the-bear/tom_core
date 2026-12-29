@@ -2,6 +2,16 @@
 
 ### Fixed
 
+- **`deletePrefix` refuses on its future, under one key.**
+  `TomBlobStore.deletePrefix` (and `TomExportStore.deletePrefix`) threw an
+  empty prefix or a missing capability synchronously, which a caller using
+  `.catchError` never saw; they now fail the returned future. A store that
+  claims prefix delete and inherits the default `doDeletePrefix` reaches the
+  caller as `storage.blob.prefix_delete_unsupported`
+  (`TomBlobStore.prefixDeleteUnsupportedKey`, now in `passThroughErrorKeys`),
+  as one that declares it cannot, instead of wrapped as
+  `storage.blob.prefix_delete_failed`.
+
 - **A large upload's digest is set only on the object it produced.** After a
   multipart upload `TomS3BlobStore` records the digest with a copy onto the key
   conditional on the completed upload's `ETag` (`x-amz-copy-source-if-match`),

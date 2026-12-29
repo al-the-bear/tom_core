@@ -803,7 +803,7 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | `TomBlobChunkRow` | class | One chunk row's payload. |
 | `TomBlobOrphanUploadRow` | class | One upload id the database backend's chunk sweep collects. |
 | `TomStorageException` | class | Storage failure (extends `TomServerException`). |
-| `TomBlobStoreOperation` | enum | The four operations a storage failure is reported as. |
+| `TomBlobStoreOperation` | enum | The seven operations a storage failure is reported as. |
 | `defaultBlobManifestTable` / `defaultBlobChunkTable` | top-level | Default table names. |
 | `blobManifestTable` / `blobChunkTable` | top-level | The table descriptors. |
 | `blobManifestTableDdl` / `blobChunkTableDdl` | top-level | The `CREATE TABLE` statements, for a deployment that applies its own schema. |
