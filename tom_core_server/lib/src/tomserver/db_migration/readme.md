@@ -64,13 +64,14 @@ optimisation: a check that needs a live server cannot gate code generation.
 
 | Type | What it is |
 | --- | --- |
-| `TomSchemaConvergenceCheck` | The CE-DB ↔ CE-MG validator: proof that a schema's migration chain builds exactly the shape its entity model declares, and that each down script, replayed after its migration, restores the schema before it (`verifyDownScripts`). |
+| `TomSchemaConvergenceCheck` | The CE-DB ↔ CE-MG validator: proof that a schema's migration chain builds exactly the shape its entity model declares, and that each down script, replayed after its migration, restores the schema before it (`verifyDownScripts`); `verifyLive` compares the entity model with a live database. |
 | `TomEntitySchemaReader` | The **expected** side — reduces `@TomDbTable` / `@TomDbColumn` to a `TomSchemaModel` through reflection. |
 | `TomSchemaConvergenceReport` | The outcome of one `<datasource>/<schema>` check. |
 | `TomSchemaDivergence` | One disagreement between the entity model and the migration chain. |
 | `TomSchemaDivergenceKind` | What kind of disagreement a `TomSchemaDivergence` reports — including `nullableVersionColumn`, a `@TomVersion` column the chain leaves nullable, which no versioned save could ever match. |
 | `TomFrameworkSchemaCheck` | The framework-table guard: compares framework-owned table descriptors against everything else that spells their columns; `verifyTree` checks one migration tree — system or tenant — and reports a table of the other kind built there (`misplacedTable`). `frameworkOwnedTables`, `frameworkSystemTables` and `frameworkTenantTables` list the descriptors. |
-| `TomInformationSchemaColumnRow` | One `information_schema.COLUMNS` row, as the live half of the framework check reads it. |
+| `TomLiveSchemaReader` | Reads the schema a connected database's tables actually have, from its catalogue — the live side both checks' `verifyLive` compare with. |
+| `TomInformationSchemaColumnRow` | One `information_schema.COLUMNS` row, as `TomLiveSchemaReader` reads it. |
 
 ### The shared schema model and DDL replay
 

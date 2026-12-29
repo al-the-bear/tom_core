@@ -20,6 +20,7 @@ import 'dart:io';
 import 'package:path/path.dart' as p;
 import 'package:tom_core_kernel/tom_core_kernel.dart';
 
+import '../datasources/datasource_initialization.dart';
 import '../datasources/mariadb_sql_dialect.dart';
 import '../datasources/queries.dart';
 import '../datasources/sql_dialects.dart';
@@ -209,6 +210,98 @@ class TomEntitySchemaReader {
             keyField,
     ];
   }
+}
+
+/// Reads the **live** schema — the shape a connected database's tables
+/// actually have, from its catalogue.
+///
+/// The third source a schema model is built from, beside the entity model
+/// ([TomEntitySchemaReader]) and the migration chain ([TomSchemaDdlReader]),
+/// and the only one that can see a table applied correctly once and edited by
+/// hand afterwards. Both live checks read through it —
+/// [TomSchemaConvergenceCheck.verifyLive] for an application's entities,
+/// `TomFrameworkSchemaCheck.verifyLive` for the framework's own tables — so
+/// they cannot read the catalogue two ways.
+class TomLiveSchemaReader {
+  TomLiveSchemaReader._();
+
+  /// The origin every live table and column is attributed to.
+  static const String origin = 'information_schema';
+
+  /// How a diff names the live side in its messages.
+  static const String built = 'the live database';
+
+  /// The tables named in [tables], as [datasource]'s catalogue describes them
+  /// (the dialect's `tableColumnsQuery`, which reads the schema the connection
+  /// is connected to).
+  ///
+  /// A table the catalogue has no columns for is left out, so a diff reports
+  /// it as missing — the accurate finding, and a better one than an empty
+  /// table would be. Types are classified in the connected database's own
+  /// dialect.
+  static Future<TomSchemaModel> read(
+    TomDataSource datasource,
+    Iterable<String> tables,
+  ) async {
+    final live = datasource.sqlDialect;
+    final builder = TomSchemaBuilder();
+    for (final table in tables) {
+      final rows = await datasource.executeQuery<TomInformationSchemaColumnRow>(
+        live.tableColumnsQuery,
+        {'table': table},
+      );
+      if (rows.isEmpty) continue;
+      builder.addTable(table, origin);
+      for (final row in rows) {
+        builder.addColumn(
+          table,
+          TomSchemaColumn(
+            name: row.columnName,
+            // COLUMN_TYPE, not DATA_TYPE: the latter drops the length, and
+            // `TINYINT(1)` without its length is an ordinary integer rather
+            // than MariaDB's spelling of a truth value.
+            family: live.typeFamily(row.columnType),
+            declaredType: row.columnType,
+            origin: origin,
+            nullable: row.isNullable.toUpperCase() == 'YES',
+          ),
+        );
+      }
+      builder.setPrimaryKey(table, [
+        for (final row in rows)
+          if (row.columnKey.toUpperCase() == 'PRI') row.columnName,
+      ]);
+    }
+    return builder.build();
+  }
+}
+
+/// One `information_schema.COLUMNS` row, as [TomLiveSchemaReader] reads it.
+///
+/// The columns are aliased to lower case in the query because the mapper matches
+/// by name and `information_schema` spells its own columns in upper case.
+@tomReflector
+@TomDbTable(
+  datasource: "irrelevant",
+  table: "irrelevant",
+  primaryKeyFields: ["irrelevant"],
+)
+class TomInformationSchemaColumnRow {
+  /// The column's name.
+  @TomDbColumn(columnName: "column_name")
+  String columnName = "";
+
+  /// The full type including length — `varchar(191)`, `tinyint(1)`.
+  @TomDbColumn(columnName: "column_type")
+  String columnType = "";
+
+  /// `YES` when the column accepts `NULL`.
+  @TomDbColumn(columnName: "is_nullable")
+  String isNullable = "";
+
+  /// `PRI` when the column is part of the primary key.
+  @TomDbColumn(columnName: "column_key")
+  String columnKey = "";
 }
 
 /// What kind of disagreement a [TomSchemaDivergence] reports.
@@ -796,6 +889,50 @@ class TomSchemaConvergenceCheck {
     );
   }
 
+  /// Compares the entity model with the schema [dsi]'s database actually has,
+  /// read from its catalogue ([TomLiveSchemaReader]) — the live half of
+  /// [verify], as `TomFrameworkSchemaCheck.verifyLive` is for the framework's
+  /// tables.
+  ///
+  /// The entities are those of [entityTypes] (default: every `@TomDbTable`
+  /// type known to `tomReflector`) that map into data source `dsi.name` and
+  /// [schema] ([TomEntitySchemaReader.selectFor]); their tables are read from
+  /// the schema the connection is connected to. A table an entity maps and
+  /// the database lacks is `missingTable`, a column dropped by hand
+  /// `missingColumn`, a type family the column cannot hold
+  /// `columnTypeMismatch`, a nullable version column `nullableVersionColumn`;
+  /// a column the database has and no entity maps is the `unmappedColumn`
+  /// warning. Only the entities' tables are read, so a table no entity maps is
+  /// not reported. Classified in the connected database's own dialect. Needs
+  /// a server; [verify] does not.
+  Future<TomSchemaConvergenceReport> verifyLive(
+    TomDataSourceInfo dsi, {
+    required String schema,
+    Iterable<Type>? entityTypes,
+  }) async {
+    final selected = TomEntitySchemaReader.selectFor(
+      entityTypes ?? TomEntitySchemaReader.discoverEntityTypes(),
+      dsi.name,
+      schema,
+    );
+    final expected = TomEntitySchemaReader.read(selected);
+    final actual = await TomLiveSchemaReader.read(dsi.datasource, [
+      for (final table in expected.schema.tables.values) table.name,
+    ]);
+    return TomSchemaConvergenceReport(
+      datasource: dsi.name,
+      schema: schema,
+      chain: const [TomLiveSchemaReader.origin],
+      divergences: [
+        ...expected.divergences,
+        ...TomSchemaConvergenceCheck(
+          dialect: dsi.datasource.sqlDialect,
+          environment: environment,
+        ).diff(expected.schema, actual, built: TomLiveSchemaReader.built),
+      ],
+    );
+  }
+
   /// Diffs the [expected] declared schema against the [actual] built one.
   ///
   /// Public because it is the comparison itself, and the framework-owned tables
@@ -803,10 +940,14 @@ class TomSchemaConvergenceCheck {
   /// `framework_convergence.dart`. Two diffs over one vocabulary would be two
   /// tolerance policies, and a schema that passes one and fails the other is a
   /// schema nobody can act on.
+  ///
+  /// [built] names the [actual] side in the messages: the migration chain by
+  /// default, [TomLiveSchemaReader.built] for a live check.
   List<TomSchemaDivergence> diff(
     TomSchemaModel expected,
-    TomSchemaModel actual,
-  ) {
+    TomSchemaModel actual, {
+    String built = 'the migration chain',
+  }) {
     final divergences = <TomSchemaDivergence>[];
     for (final entry in expected.tables.entries) {
       final expectedTable = entry.value;
@@ -819,12 +960,12 @@ class TomSchemaConvergenceCheck {
             origin: expectedTable.origin,
             message:
                 '${expectedTable.origin} maps to table "${expectedTable.name}", '
-                'which the migration chain never creates',
+                'which $built never creates',
           ),
         );
         continue;
       }
-      divergences.addAll(_diffColumns(expectedTable, actualTable));
+      divergences.addAll(_diffColumns(expectedTable, actualTable, built));
       divergences.addAll(_diffPrimaryKey(expectedTable, actualTable));
     }
     for (final entry in actual.tables.entries) {
@@ -835,8 +976,8 @@ class TomSchemaConvergenceCheck {
           table: entry.value.name,
           origin: entry.value.origin,
           message:
-              'the migration chain creates table "${entry.value.name}", which '
-              'no entity maps to',
+              '$built creates table "${entry.value.name}", which no entity '
+              'maps to',
           isError: false,
         ),
       );
@@ -847,6 +988,7 @@ class TomSchemaConvergenceCheck {
   List<TomSchemaDivergence> _diffColumns(
     TomSchemaTable expected,
     TomSchemaTable actual,
+    String built,
   ) {
     final divergences = <TomSchemaDivergence>[];
     for (final entry in expected.columns.entries) {
@@ -861,8 +1003,8 @@ class TomSchemaConvergenceCheck {
             origin: '${expectedColumn.origin} vs ${actual.origin}',
             message:
                 '${expectedColumn.origin} maps column "${expectedColumn.name}" '
-                '(${expectedColumn.declaredType}), which no artifact adds to '
-                '"${actual.name}" (created by ${actual.origin})',
+                '(${expectedColumn.declaredType}), which "${actual.name}" '
+                'does not have in $built (created by ${actual.origin})',
           ),
         );
         continue;

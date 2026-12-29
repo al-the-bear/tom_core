@@ -86,9 +86,9 @@ import 'package:tom_core_server/src/tomserver/datasources/mariadb_datasource.dar
 import 'package:tom_core_server/src/tomserver/datasources/postgres_datasource.dart' as prefix80;
 import 'package:tom_core_server/src/tomserver/datasources/queries.dart' as prefix81;
 import 'package:tom_core_server/src/tomserver/datasources/sql_datasource.dart' as prefix82;
-import 'package:tom_core_server/src/tomserver/db_migration/framework_convergence.dart' as prefix83;
-import 'package:tom_core_server/src/tomserver/db_migration/mariadb_migration_adapter.dart' as prefix84;
-import 'package:tom_core_server/src/tomserver/db_migration/postgres_migration_adapter.dart' as prefix85;
+import 'package:tom_core_server/src/tomserver/db_migration/mariadb_migration_adapter.dart' as prefix83;
+import 'package:tom_core_server/src/tomserver/db_migration/postgres_migration_adapter.dart' as prefix84;
+import 'package:tom_core_server/src/tomserver/db_migration/schema_convergence.dart' as prefix85;
 import 'package:tom_core_server/src/tomserver/db_migration/sql_migration_adaptor.dart' as prefix86;
 import 'package:tom_core_server/src/tomserver/db_migration/sqlite_migration_adapter.dart' as prefix87;
 import 'package:tom_core_server/src/tomserver/endpoints/endpoint_annotation.dart' as prefix88;

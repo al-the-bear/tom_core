@@ -657,6 +657,7 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | `TomDdlReplayResult` | class | The schema a chain produces, plus its replay errors. |
 | `TomSchemaDdlReader` | class | Replays a migration chain into a schema model without a database. |
 | `TomEntitySchemaReader` | class | Reads the schema the annotated entity classes expect. |
+| `TomLiveSchemaReader` | class | Reads the schema a connected database's tables actually have, from its catalogue. |
 | `TomSchemaDivergence` | class | One disagreement between the two sides of a check. |
 | `TomSchemaDivergenceKind` | enum | What kind of disagreement a divergence reports. |
 | `TomSchemaConvergenceReport` | class | The outcome of checking one datasource/schema pair. |
@@ -1995,6 +1996,7 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | `TomKeySignedRequests` | Authentication |
 | `TomLeaseRow` | Scheduling |
 | `TomLiteralSelect` | Datasources |
+| `TomLiveSchemaReader` | Database Migration |
 | `TomLocalInvalidationChannel` | Cache |
 | `TomLocalizedTextResources` | Resources |
 | `tomLoggingMiddleware` | Server |

@@ -42,6 +42,7 @@ with a down script beside it can be rolled back.
   - [TomDdlReplayResult](#tomddlreplayresult)
   - [TomSchemaDdlReader](#tomschemaddlreader)
   - [TomEntitySchemaReader](#tomentityschemareader)
+  - [TomLiveSchemaReader](#tomliveschemareader)
   - [TomSchemaDivergence](#tomschemadivergence)
   - [TomSchemaConvergenceReport](#tomschemaconvergencereport)
   - [TomSchemaConvergenceCheck](#tomschemaconvergencecheck)
@@ -138,17 +139,18 @@ The module's second half answers a different question: not *what has been
 applied*, but *whether what the migrations describe still matches what the code
 expects*. It is built on one vocabulary — a `TomSchemaModel` of
 `TomSchemaTable`s of `TomSchemaColumn`s, assembled by a `TomSchemaBuilder` — and
-that vocabulary has exactly **two producers**. `TomSchemaDdlReader.replay`
+that vocabulary has **three producers**. `TomSchemaDdlReader.replay`
 folds a list of `TomMigrationArtifact`s into the model the migration chain
 describes, reporting anything it could not read as a `TomDdlReplayError` inside
 a `TomDdlReplayResult` rather than throwing. `TomEntitySchemaReader.read` builds
-the model the annotated entity classes expect. `TomSchemaConvergenceCheck` puts
-the two side by side and reports each disagreement as a `TomSchemaDivergence`
+the model the annotated entity classes expect. `TomLiveSchemaReader.read` builds
+the model a connected database's catalogue describes, reading
+`information_schema.COLUMNS` into `TomInformationSchemaColumnRow`s.
+`TomSchemaConvergenceCheck` puts the entity model beside the chain (`verify`) or
+beside the live database (`verifyLive`) and reports each disagreement as a `TomSchemaDivergence`
 (kind, table, column, origin) in a `TomSchemaConvergenceReport`.
 `TomFrameworkSchemaCheck` is the same comparison for the tables the framework
-itself owns, and adds the one variant that needs a connection —
-`verifyLive`, which reads `information_schema.COLUMNS` into
-`TomInformationSchemaColumnRow`s.
+itself owns, with a live variant of its own (`verifyLive`) over the same reader.
 
 **A `Future` in this module means a database is involved.** Reading migration
 files is synchronous throughout: `checkAll`, `checkSchema`, `readChain`,
@@ -194,11 +196,12 @@ producers of a model
         TomDdlReplayResult
             └── TomDdlReplayError
     TomEntitySchemaReader   (annotated entities → model + divergences)
+    TomLiveSchemaReader     (a database's catalogue → model)
+        TomInformationSchemaColumnRow
 
 comparison
-    TomSchemaConvergenceCheck   (migrations vs. entities)
+    TomSchemaConvergenceCheck   (migrations/live vs. entities)
     TomFrameworkSchemaCheck     (migrations/live vs. framework descriptors)
-        TomInformationSchemaColumnRow
     TomSchemaConvergenceReport
         └── TomSchemaDivergence
             └── TomSchemaDivergenceKind  (enum)
@@ -1074,6 +1077,27 @@ columns, partitioning and stored routines.
 | `read` | `static ({TomSchemaModel schema, List<TomSchemaDivergence> divergences}) read(Iterable<Type> entityTypes)` | Builds the model `entityTypes` expect. The **first** entity to declare a table fixes its primary key; a later entity that disagrees yields a `conflictingEntityPrimaryKey` divergence and the first key is kept — a contradiction inside the entity model, reported before the migration chain is consulted at all. |
 | `primaryKeyOf` | `static List<String> primaryKeyOf(TomTypePersistenceInfo info)` | The primary-key column names an entity declares: its `@TomEntityId`-annotated columns, else the columns of the table's `primaryKeyFields`, in order. |
 
+### TomLiveSchemaReader
+
+The *live* side: the schema a connected database's tables actually have, read
+from its catalogue — the only source that sees a table applied correctly once
+and edited by hand afterwards. Both live checks read through it
+(`TomSchemaConvergenceCheck.verifyLive`, `TomFrameworkSchemaCheck.verifyLive`),
+so they cannot read the catalogue two ways.
+
+#### Static Properties
+
+| Property | Type | Description |
+| --- | --- | --- |
+| `origin` | `String` | `information_schema`: what every live table and column is attributed to. |
+| `built` | `String` | `the live database`: how a diff names the live side in its messages. |
+
+#### Static Methods
+
+| Method | Signature | Description |
+| --- | --- | --- |
+| `read` | `static Future<TomSchemaModel> read(TomDataSource datasource, Iterable<String> tables)` | The tables named in `tables` as `datasource`'s catalogue describes them, through its dialect's `tableColumnsQuery` (the schema the connection is connected to), into `TomInformationSchemaColumnRow`s: the column type with its length, nullability, the primary key; types classified in the connected database's dialect. A table the catalogue has no columns for is left out, so a diff reports it missing. |
+
 ### TomSchemaDivergence
 
 One disagreement between the two sides of a convergence check — the unit a
@@ -1181,7 +1205,8 @@ TomSchemaConvergenceCheck({
 | `readChain` | `List<TomMigrationArtifact> readChain(String schemaDirectory)` | The migration artifacts of one schema directory, ordered and environment-filtered exactly as the engine would order and filter them — it shares `collectMigrationFiles` and `orderMigrationNames` with `TomDbMigrations`, so the check cannot accept a tree the engine refuses. Each artifact carries its down script (`collectDownMigrationFiles`). A **missing** schema directory yields an empty chain rather than an error: unlike the root, it is a pair that has no migrations yet, which the diff then reports as missing tables. |
 | `verify` | `TomSchemaConvergenceReport verify({required String datasource, required String schema, required List<TomMigrationArtifact> chain, required Iterable<Type> entityTypes, bool reportUnschemedEntitiesAsAmbiguous = false})` | The pure core: compares an already-read `chain` against `entityTypes` with no file system and no database involved, which is what makes the comparison testable over string literals. Set `reportUnschemedEntitiesAsAmbiguous` when the datasource has more than one schema directory, so an entity that declares no `schema` is reported as `ambiguousEntitySchema` instead of being silently attributed. Adds the findings of `verifyDownScripts`. |
 | `verifyDownScripts` | `List<TomSchemaDivergence> verifyDownScripts(List<TomMigrationArtifact> chain)` | Replays each down script of `chain` in memory: the schema the chain builds before a migration is compared with the schema it builds with the migration and its down script after it. A table or column left behind or dropped, a column whose declared type or nullability differs, a primary key not restored, and a statement of the down script that cannot be replayed are each a `downScriptMismatch`, its origin `<basename>.down`. Column order is not compared, and what the reader skips (data, indexes, views) is not either. |
-| `diff` | `List<TomSchemaDivergence> diff(TomSchemaModel expected, TomSchemaModel actual)` | Every way `actual` fails to satisfy `expected`, in the one vocabulary both sides were reduced to. Public because `TomFrameworkSchemaCheck` runs the *same* comparison over different inputs — one diff, so the two checks cannot come to disagree about what counts as convergence. |
+| `verifyLive` | `Future<TomSchemaConvergenceReport> verifyLive(TomDataSourceInfo dsi, {required String schema, Iterable<Type>? entityTypes})` | The live half of `verify`: compares the entities of `entityTypes` (default every `@TomDbTable` type) that map into data source `dsi.name` and `schema` (`TomEntitySchemaReader.selectFor`) with the tables the connected database actually has (`TomLiveSchemaReader.read`), classified in its own dialect. A table or column dropped by hand is `missingTable` / `missingColumn`, a type family the column cannot hold `columnTypeMismatch`, a nullable version column `nullableVersionColumn`; a column no entity maps is the `unmappedColumn` warning. Only the entities' tables are read. Needs a server. The report's `chain` is `[information_schema]`. |
+| `diff` | `List<TomSchemaDivergence> diff(TomSchemaModel expected, TomSchemaModel actual, {String built = 'the migration chain'})` | Every way `actual` fails to satisfy `expected`, in the one vocabulary both sides were reduced to; `built` names the actual side in the messages (`TomLiveSchemaReader.built` for a live check). Public because `TomFrameworkSchemaCheck` runs the *same* comparison over different inputs — one diff, so the two checks cannot come to disagree about what counts as convergence. |
 
 ### TomFrameworkSchemaCheck
 
@@ -1224,12 +1249,11 @@ TomFrameworkSchemaCheck({TomStandardSqlDialect? dialect})
 | `verifyChain` | `TomSchemaConvergenceReport verifyChain({required String datasource, required String schema, required Iterable<TomFrameworkTable> tables, required List<TomMigrationArtifact> chain})` | Checks `tables` against the migration `chain` that also builds them. The chain is narrowed to the descriptors' tables before the diff, so a chain that legitimately creates others — an application's own, or the engine's version table — does not produce a warning per table. |
 | `verifyTree` | `TomSchemaConvergenceReport verifyTree({required TomTableKind kind, required String datasource, required String schema, required List<TomMigrationArtifact> chain, Iterable<TomFrameworkTable>? tables, Iterable<Type> entities = const []})` | Checks one migration tree of `kind` — a module's `system/` tree or a tenant type's `tenant/` tree: `chain` builds the descriptors of that kind among `tables` (by default `frameworkOwnedTables`) exactly, as `verifyChain` does, and creates no table of the other kind — a descriptor's or one of `entities`', classified by `@TomTenantTable` — which it reports as `misplacedTable`. |
 | `verifyRowTypes` | `List<TomSchemaDivergence> verifyRowTypes(TomFrameworkTable table, Iterable<Type> rowTypes)` | Checks the reflected row types that read `table` against the columns it declares: a column a row type maps but the table does not declare is an **error**, a column the table declares that no row type maps is a **warning**. A `String` field is exempt from the type check — every SQL driver hands the mapper each column value as text, so a `String` field is the driver's raw form and claims nothing; a field of any other type *is* a coercion claim, and is checked. |
-| `verifyLive` | `Future<TomSchemaConvergenceReport> verifyLive(TomDataSource datasource, Iterable<TomFrameworkTable> tables, {String datasourceName = 'live', String schema = 'DATABASE()'})` | Checks `tables` against the schema `datasource` is actually connected to, reading the data source's `sqlDialect.tableColumnsQuery` into `TomInformationSchemaColumnRow`s. Both sides are classified in that dialect: the descriptors' canonical `TINYINT(1)` is a truth value to MariaDB, and the `smallint` PostgreSQL stores it as is an integer to PostgreSQL, so each side is read the way the other one will be. The only variant that needs a server, and the only one that catches a database whose schema was applied correctly once and then edited outside the migration chain. The catalogue query asks the connection which schema it is in (`currentSchema`) instead of being told, so it cannot be pointed at the wrong schema by a stale setting; `schema` only labels the report. The column type is read with its length, which distinguishes `tinyint(1)` from `tinyint(4)`. |
+| `verifyLive` | `Future<TomSchemaConvergenceReport> verifyLive(TomDataSource datasource, Iterable<TomFrameworkTable> tables, {String datasourceName = 'live', String schema = 'DATABASE()'})` | Checks `tables` against the schema `datasource` is actually connected to, reading the data source's `sqlDialect.tableColumnsQuery` through `TomLiveSchemaReader`. Both sides are classified in that dialect: the descriptors' canonical `TINYINT(1)` is a truth value to MariaDB, and the `smallint` PostgreSQL stores it as is an integer to PostgreSQL, so each side is read the way the other one will be. The only variant that needs a server, and the only one that catches a database whose schema was applied correctly once and then edited outside the migration chain. The catalogue query asks the connection which schema it is in (`currentSchema`) instead of being told, so it cannot be pointed at the wrong schema by a stale setting; `schema` only labels the report. The column type is read with its length, which distinguishes `tinyint(1)` from `tinyint(4)`. |
 
 ### TomInformationSchemaColumnRow
 
-One `information_schema.COLUMNS` row, as `TomFrameworkSchemaCheck.verifyLive`
-reads it. Mapped by reflection (`@tomReflector` / `@TomDbTable` /
+One `information_schema.COLUMNS` row, as `TomLiveSchemaReader` reads it. Mapped by reflection (`@tomReflector` / `@TomDbTable` /
 `@TomDbColumn`); the columns are aliased to lower case in the query because the
 mapper matches by name and `information_schema` spells its own columns in upper
 case.

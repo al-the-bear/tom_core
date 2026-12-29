@@ -36,8 +36,6 @@
 /// cannot disagree with itself.
 library;
 
-import 'package:tom_core_kernel/tom_core_kernel.dart';
-
 import '../audit/merkle_log_sql.dart';
 import '../audit/sql_audit_sql.dart';
 import '../audit_reports/audit_question_sql.dart';
@@ -67,7 +65,6 @@ import '../messaging/inbox_sql.dart';
 import '../messaging/suppression_sql.dart';
 import '../object_persistence/annotation_analyzer.dart';
 import '../object_persistence/field_encryption_sql.dart';
-import '../object_persistence/persistence_annotations.dart';
 import '../privacy/subject_keys_sql.dart';
 import '../ratelimit/sql_address_block_store.dart';
 import '../ratelimit/sql_rate_limiter.dart';
@@ -443,44 +440,16 @@ class TomFrameworkSchemaCheck {
     // side has to be read the way the other one will be.
     final live = datasource.sqlDialect;
     final expected = TomFrameworkSchemaCheck(dialect: live).modelOf(tables);
-    final builder = TomSchemaBuilder();
-    for (final table in tables) {
-      final rows = await datasource.executeQuery<TomInformationSchemaColumnRow>(
-        live.tableColumnsQuery,
-        {'table': table.name},
-      );
-      // No rows means no such table — the diff reports it as missing, which is
-      // the accurate finding and a better one than an empty table would be.
-      if (rows.isEmpty) continue;
-      const origin = 'information_schema';
-      builder.addTable(table.name, origin);
-      for (final row in rows) {
-        builder.addColumn(
-          table.name,
-          TomSchemaColumn(
-            name: row.columnName,
-            // COLUMN_TYPE, not DATA_TYPE: the latter drops the length, and
-            // `TINYINT(1)` without its length is an ordinary integer rather
-            // than MariaDB's spelling of a truth value.
-            family: live.typeFamily(row.columnType),
-            declaredType: row.columnType,
-            origin: origin,
-            nullable: row.isNullable.toUpperCase() == 'YES',
-          ),
-        );
-      }
-      builder.setPrimaryKey(table.name, [
-        for (final row in rows)
-          if (row.columnKey.toUpperCase() == 'PRI') row.columnName,
-      ]);
-    }
+    final actual = await TomLiveSchemaReader.read(datasource, [
+      for (final table in tables) table.name,
+    ]);
     return TomSchemaConvergenceReport(
       datasource: datasourceName,
       schema: schema,
-      chain: const ['information_schema'],
+      chain: const [TomLiveSchemaReader.origin],
       divergences: TomSchemaConvergenceCheck(
         dialect: live,
-      ).diff(expected, builder.build()),
+      ).diff(expected, actual, built: TomLiveSchemaReader.built),
     );
   }
 
@@ -492,33 +461,4 @@ class TomFrameworkSchemaCheck {
     for (final entry in actual.tables.entries)
       if (expected.tables.containsKey(entry.key)) entry.key: entry.value,
   });
-}
-
-/// One `information_schema.COLUMNS` row, as the live framework-schema check
-/// reads it.
-///
-/// The columns are aliased to lower case in the query because the mapper matches
-/// by name and `information_schema` spells its own columns in upper case.
-@tomReflector
-@TomDbTable(
-  datasource: "irrelevant",
-  table: "irrelevant",
-  primaryKeyFields: ["irrelevant"],
-)
-class TomInformationSchemaColumnRow {
-  /// The column's name.
-  @TomDbColumn(columnName: "column_name")
-  String columnName = "";
-
-  /// The full type including length — `varchar(191)`, `tinyint(1)`.
-  @TomDbColumn(columnName: "column_type")
-  String columnType = "";
-
-  /// `YES` when the column accepts `NULL`.
-  @TomDbColumn(columnName: "is_nullable")
-  String isNullable = "";
-
-  /// `PRI` when the column is part of the primary key.
-  @TomDbColumn(columnName: "column_key")
-  String columnKey = "";
 }

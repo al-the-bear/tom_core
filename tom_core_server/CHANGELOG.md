@@ -2,6 +2,14 @@
 
 ### Changed
 
+- **The application-entity convergence check has a live half.**
+  `TomSchemaConvergenceCheck.verifyLive(dsi, schema:, entityTypes:)` compares
+  the entity model with the tables the connected database actually has, so a
+  column or table dropped by hand is reported. The catalogue is read by
+  `TomLiveSchemaReader`, which `TomFrameworkSchemaCheck.verifyLive` now uses
+  too (`TomInformationSchemaColumnRow` moved with it to
+  `schema_convergence.dart`). `TomSchemaConvergenceCheck.diff` takes `built:`,
+  the name of the actual side in its messages.
 - **The convergence check replays down scripts.** `readChain` carries each
   migration's down script (`TomMigrationArtifact.down`), and
   `TomSchemaConvergenceCheck.verifyDownScripts` — part of `verify` — replays it

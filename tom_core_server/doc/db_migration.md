@@ -118,13 +118,14 @@ them run against a live server.
 
 | Type | Kind | Purpose |
 | --- | --- | --- |
-| `TomSchemaConvergenceCheck` | class | The comparison: entity model against migration chain |
+| `TomSchemaConvergenceCheck` | class | The comparison: entity model against migration chain, or against a live database |
 | `TomEntitySchemaReader` | class | Reads the schema the `@TomDbTable` entity classes expect |
+| `TomLiveSchemaReader` | class | Reads the schema a connected database's tables actually have, from its catalogue |
 | `TomSchemaConvergenceReport` | class | What one `<datasource>/<schema>` pair was checked against, and how it disagreed |
 | `TomSchemaDivergence` | class | One disagreement: kind, table, column, origin, message |
-| `TomSchemaDivergenceKind` | enum | Which of the eleven disagreements it is — each a different culprit |
+| `TomSchemaDivergenceKind` | enum | Which of the twelve disagreements it is — each a different culprit |
 | `TomFrameworkSchemaCheck` | class | The same comparison for the tables the framework itself owns |
-| `TomInformationSchemaColumnRow` | class | One `information_schema.COLUMNS` row, as the live check reads it |
+| `TomInformationSchemaColumnRow` | class | One `information_schema.COLUMNS` row, as `TomLiveSchemaReader` reads it |
 | `frameworkOwnedTables` | function | Every framework-owned table, at its default name |
 | `frameworkSystemTables` / `frameworkTenantTables` | function | The framework-owned tables of one kind: the system tree's and the tenant tree's |
 
@@ -1455,6 +1456,17 @@ application's entities, and the **actual** schema by replaying the migration
 chain's DDL text through `TomSchemaDdlReader`. A column an entity declares and
 the chain never creates is an error; so is a type family the chain cannot hold.
 
+`verifyLive(dsi, schema: ..., entityTypes: ...)` is its live half: the same
+comparison with the **actual** schema read from the connected database's
+catalogue (`TomLiveSchemaReader`, the reader the framework-table check uses —
+see [What the Live Check Adds](#what-the-live-check-adds)). It reads the tables
+the entities of `dsi.name` and `schema` map, classified in the database's own
+dialect, so a table applied correctly once and edited by hand afterwards — a
+column dropped, a type changed, a table removed — is reported as
+`missingColumn`, `columnTypeMismatch` or `missingTable`, its message naming the
+live database. It needs a server; `test/schema_convergence_db_test.dart` drops a
+column and a table by hand and runs it on MariaDB and PostgreSQL.
+
 ### When the Entity Model Contradicts Itself
 
 Several entities may map the same table, and that is normal: a table is often
@@ -1697,8 +1709,8 @@ of a deployment whose database was provisioned correctly once and then edited by
 hand: the drop of a "redundant" index, the widening of a column, the `ALTER`
 applied outside the chain.
 
-`verifyLive(datasource, tables)` reads the catalogue through the data source's
-dialect (`tableColumnsQuery` — `information_schema.COLUMNS` on MariaDB, the
+`verifyLive(datasource, tables)` reads the catalogue through
+`TomLiveSchemaReader`, with the data source's dialect (`tableColumnsQuery` — `information_schema.COLUMNS` on MariaDB, the
 same view joined to `pg_attribute` on PostgreSQL, both in MariaDB's column
 shape) and compares what is actually there with the descriptors. Both sides are
 classified in the connected database's dialect: the descriptors' canonical
@@ -2077,14 +2089,14 @@ here it cannot drift silently.
   container's init hook running the same tree, a DBA's session, another
   migration tool — does not ask for it and is not held back by it.
   <!-- unpinned: absence — the lock is advisory; nothing outside the migrators takes it -->
-- **The application-entity check never reads a live database.**
-  `TomFrameworkSchemaCheck` has [a live half](#what-the-live-check-adds);
-  `TomSchemaConvergenceCheck` has no counterpart. It compares the entity model
-  to the *migration chain*, so it proves the chain would build the right shape
-  and says nothing about the shape a given server actually has. A hand-edited
-  application table is invisible to it, which is precisely the class of drift
-  the framework-table check added `verifyLive` to catch.
-  <!-- unpinned: absence — no live counterpart to the convergence check exists -->
+- **The live checks run when called.** `TomSchemaConvergenceCheck.verifyLive`
+  and `TomFrameworkSchemaCheck.verifyLive` compare a connected database with
+  the entity model and the framework descriptors, but nothing runs them: a
+  server's start does not, and a deployment that wants drift found calls them
+  itself (a health check, an operator's command). They compare what the schema
+  model holds — tables, columns, type families, the primary key — and not
+  indexes, defaults or constraints.
+  <!-- pinned: test/schema_convergence_db_test.dart › a column dropped by hand is reported as missing -->
 
 ## Dependencies
 
@@ -2097,7 +2109,7 @@ here it cannot drift silently.
 | `crypto` | package | `sql_migration_adaptor.dart` | `sha256`, for the checksum that pins a migration's SQL to the row recording it |
 | `meta` | package | `sql_migration_adaptor.dart` | `@protected` on the members an adaptor supplies or calls |
 | `path` | package | `db_migration.dart`, `schema_convergence.dart` | migration-file name parsing |
-| `tom_core_kernel` | package | 7 of 12 files | `tomReflector` (adaptor discovery, row mapping), `tomLog` |
+| `tom_core_kernel` | package | `db_migration.dart`, `mariadb_migration_adapter.dart`, `postgres_migration_adapter.dart`, `schema_convergence.dart`, `sql_migration_adaptor.dart`, `sqlite_migration_adapter.dart` | `tomReflector` (adaptor discovery, row mapping), `tomLog` |
 | [audit](audit.md) | module | `framework_convergence.dart` | `auditTrailTable`, `defaultAuditTrailTable`, `defaultMerkleLeafTable`, `merkleLeafTable` |
 | [audit_reports](audit_reports.md) | module | `framework_convergence.dart` | `auditQuestionTable`, `defaultAuditQuestionTable` |
 | [authentication](authentication.md) | module | `framework_convergence.dart` | `defaultApiKeyTable`, `defaultOAuthStateTable`, `defaultScimResourceTable`, `defaultServiceAccountTable`, `apiKeyTable`, `oauthStateTable`, `scimResourceTable`, `serviceAccountTable` |
