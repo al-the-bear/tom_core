@@ -24,6 +24,7 @@
 library;
 
 import 'dart:async';
+import 'dart:math' show Random;
 
 import 'package:shelf/shelf.dart';
 import 'package:tom_core_kernel/tom_core_kernel.dart';
@@ -134,16 +135,21 @@ class TomExportService {
   /// [key] is the storage key; its extension is not implied, so pass one the
   /// renderer produced (`renderer.fileNameFor(...)`) or [keyFor]'s, given the
   /// same [owner] (`alice/2026/07/08/sales.xlsx`): a key another owner holds
-  /// is written over, so keys of different owners must differ. Returns the descriptor the caller keeps: the key to
-  /// read it back with, and the size it turned out to be.
+  /// is written over, so keys of different owners must differ. Returns the
+  /// descriptor the caller keeps: the key to read it back with, and the size
+  /// it turned out to be.
   ///
   /// With a [register], the export is recorded under [owner] (default `''`,
   /// no one) with [result]'s title. With a [quota] and an [owner], the owner's
   /// usage is checked before rendering and the stored size after it; a store
   /// that does not fit is deleted again and refused
   /// (`export.quota.count_exceeded`, `export.quota.bytes_exceeded`). A store
-  /// over a key the owner already holds replaces that export, and a refused
-  /// replacement leaves the key empty: the store had already written over it.
+  /// over a key the owner already holds replaces that export. Such a
+  /// replacement is written to a staging key under `_staging/` first and
+  /// moved under [key] only once the size check passes, so a refused
+  /// replacement leaves the previous export and its record as they were. The
+  /// move copies the staged bytes under [key] and deletes the staging key; a
+  /// copy that fails leaves nothing under [key], as any failed store does.
   Future<TomStoredExport> storeAs(
     TomTabularResult result,
     String format, {
@@ -161,6 +167,7 @@ class TomExportService {
     final records = register;
     final limit = owner.isEmpty ? null : quota;
     TomExportUsage? usage;
+    String? staging;
     if (records != null && limit != null) {
       final held = await records.usageOf(owner);
       final previous = await records.find(key);
@@ -172,9 +179,10 @@ class TomExportService {
             )
           : held;
       limit.check(owner, usage);
+      if (replacing) staging = _stagingKey();
     }
-    final stored = await target.store(
-      key: key,
+    var stored = await target.store(
+      key: staging ?? key,
       bytes: render(result, format),
       mediaType: formats.rendererFor(format).mediaType,
     );
@@ -184,8 +192,19 @@ class TomExportService {
         limit.check(owner, usage!, addedBytes: stored.byteCount);
       } on TomExportException {
         await target.delete(stored.key);
-        await records.remove(stored.key);
+        if (staging == null) await records.remove(stored.key);
         rethrow;
+      }
+    }
+    if (staging != null) {
+      try {
+        stored = await target.store(
+          key: key,
+          bytes: target.open(staging),
+          mediaType: stored.mediaType,
+        );
+      } finally {
+        await target.delete(staging);
       }
     }
     await records.record(
@@ -254,6 +273,24 @@ class TomExportService {
     ];
     return TomExportStore.validateKey(segments.join('/'));
   }
+
+  /// A fresh staging key for a replacement that may still be refused: one
+  /// segment of random hex under `_staging/`, short enough for every backend
+  /// whatever the length of the key it stands in for.
+  static String _stagingKey() {
+    final bytes = List<int>.generate(12, (_) => _random.nextInt(256));
+    final hex = [
+      for (final b in bytes) b.toRadixString(16).padLeft(2, '0'),
+    ].join();
+    return '$_stagingPrefix/$hex';
+  }
+
+  /// Where [storeAs] writes a replacement before its size check passes; a
+  /// staging key left by a process that died between the two writes is no
+  /// export and is in no register.
+  static const String _stagingPrefix = '_staging';
+
+  static final Random _random = Random.secure();
 
   /// The key segment of an owner that sanitises to nothing.
   static const String _unnamedOwner = 'owner';

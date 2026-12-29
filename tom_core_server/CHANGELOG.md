@@ -2,6 +2,11 @@
 
 ### Changed
 
+- **A replacement refused by the byte quota keeps the export it was
+  replacing.** `TomExportService.storeAs` writes a replacement whose size is
+  checked to a staging key under `_staging/` and moves it under its key only
+  once the check passes; a refusal deletes the staging key and leaves the
+  previous export and its record as they were.
 - **`TomExportService.keyFor` takes the owner** (`owner:`) and puts it first
   in the key, `<owner>/<yyyy>/<mm>/<dd>/<file>`: `storeAs` writes over
   whatever a key holds, so two owners exporting a report of the same name on

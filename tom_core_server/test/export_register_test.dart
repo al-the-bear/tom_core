@@ -170,6 +170,54 @@ void main() {
         );
       },
     );
+
+    test(
+      'a replacement the bytes refuse leaves the previous export and its '
+      'record; one that fits replaces them, and no staging key is left',
+      () async {
+        final small = (await service(
+          const TomExportQuota(),
+        ).storeAs(_report(1), 'csv', key: 'probe.csv', owner: 'x')).byteCount;
+        final limited = service(TomExportQuota(maxBytes: small * 3));
+        final first = await limited.storeAs(
+          _report(1),
+          'csv',
+          key: 'a.csv',
+          owner: 'ada',
+        );
+        Future<String> contentOf(String key) async => String.fromCharCodes(
+          await store.open(key).expand((c) => c).toList(),
+        );
+        final before = await contentOf('a.csv');
+
+        await expectLater(
+          limited.storeAs(_report(50), 'csv', key: 'a.csv', owner: 'ada'),
+          _throwsKey('export.quota.bytes_exceeded'),
+        );
+        expect(await contentOf('a.csv'), before);
+        final kept = (await register.find('a.csv'))!;
+        expect(kept.byteCount, first.byteCount);
+        expect((await register.usageOf('ada')).count, 1);
+
+        final replaced = await limited.storeAs(
+          _report(2),
+          'csv',
+          key: 'a.csv',
+          owner: 'ada',
+        );
+        expect(replaced.key, 'a.csv');
+        expect(await contentOf('a.csv'), isNot(before));
+        expect((await register.find('a.csv'))!.byteCount, replaced.byteCount);
+        expect((await register.usageOf('ada')).count, 1);
+        expect(
+          await store.deletePrefix('_staging'),
+          0,
+          reason:
+              'the staging key is deleted after the move and after a '
+              'refusal',
+        );
+      },
+    );
   });
 
   group('the retention purge', () {

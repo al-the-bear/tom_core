@@ -1067,8 +1067,14 @@ places:
 A store over a key the same owner already holds is a **replacement**: the
 previous export is counted out — it adds nothing to the count, and its bytes are
 subtracted — so replacing a report is never refused for the report it replaces.
-A refused replacement leaves the key empty: the store had already written over
-the previous export when the size check failed.
+A replacement whose size is checked is written to a staging key under
+`_staging/` first and moved under its key only once the check passes, so a
+replacement the byte limit refuses leaves the previous export and its record as
+they were. The move copies the staged bytes under the key and deletes the
+staging key; a copy that fails leaves nothing under the key, as every failed
+store does. A staging key left by a process that died between the two writes is
+in no register, so the register-driven purge never sees it; `deletePrefix('_staging')`
+reclaims it.
 
 The check reads the usage and then stores; it is not a reservation. Two stores
 for one owner running at once both see the usage from before either, so a burst

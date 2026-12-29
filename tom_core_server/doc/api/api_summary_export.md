@@ -119,7 +119,7 @@ scheduled job.
 
 ## Class Hierarchy
 
-```
+```text
 TomServerException  (little_things)
     └── TomExportException
 
@@ -194,7 +194,7 @@ no rule for.
 #### Values
 
 | Value | Description |
-| ----- | ----------- |
+| --- | --- |
 | `integer` | A whole number; rendered unquoted, right-aligned, as an XLSX number. Accepts `int`. |
 | `decimal` | A fractional number; rendered unquoted, right-aligned, as an XLSX number. Accepts `double`. |
 | `text` | Free text; the only type that needs quoting and escaping. Accepts `String`. |
@@ -204,7 +204,7 @@ no rule for.
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `dartType` | `Type` | The Dart type a cell of this column must hold (or `null`). Load-bearing rather than descriptive: `TomTabularSection.ofEntities` derives a candidate type from the field's SQL type family and keeps it only when the declared Dart type can inhabit it, so this is what stops a JSON column typed `text` in the database being exported as anything other than text (final). |
 | `naturalWidth` | `int` | How wide a cell of this type renders, in characters — `integer` 11, `decimal` 12, `text` 16, `boolean` 5, `timestamp` 23. Measured against what this package emits, not against the type's range, and used as the width of a column that states none (final). |
 
@@ -233,7 +233,7 @@ common case stays a one-argument call.
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `name` | `String` | The machine-facing key: the query alias or map key this column reads (final). |
 | `label` | `String` | The human-facing header text; defaults to `name` (final). |
 | `type` | `TomColumnType` | The value type every cell in this column must hold (final). |
@@ -243,7 +243,7 @@ common case stays a one-argument call.
 #### Static Constants
 
 | Constant | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `maxDerivedWidth` | `int` | The ceiling on a *derived* width, 40 characters, so that one long heading cannot squeeze every other column off the page. An explicit `width` is never capped: a caller who asks for 200 knows something about the data that this does not. |
 
 ### TomTabularRow
@@ -276,13 +276,13 @@ key no column names is ignored.
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `cells` | `List<Object?>` | The cell values, parallel to the section's columns (final). |
 
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `cell` | `Object? cell(int index)` | The value in the column at `index`, or `null` when the row is short — a short row is tolerated so a cosmetic gap does not fail an export. |
 
 ### TomTabularSection
@@ -343,7 +343,7 @@ that wants derived columns has `ofEntities`, which reads a declaration.
 #### Static Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `ofEntities` | `static TomTabularSection ofEntities<T>(Stream<T> rows, {String? title, List<String>? include, Set<String> exclude = const {}, Map<String, String> titles = const {}, bool includeFileReferences = false, List<TomTabularChart> charts = const []})` | Builds a section whose columns are derived from the reflected entity `T` and whose cells are read off each entity, so there is no hand-written projection to drift from the entity. See below. |
 
 `ofEntities` turns every `@TomDbColumn` field of `T` into a column in
@@ -382,7 +382,7 @@ aggregate, or a computed or reformatted column keeps `ofRows` / `ofMaps`.
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `title` | `String?` | An optional table caption; becomes the XLSX sheet name and the PDF heading (final). |
 | `columns` | `List<TomTabularColumn>` | The section's typed columns, in output order (final). |
 | `rows` | `Stream<TomTabularRow>` | The section's rows — pulled once, in order, by whichever renderer runs (final). |
@@ -419,13 +419,13 @@ factory TomTabularResult.single({
 #### Static Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `fromEntities` | `static TomTabularResult fromEntities<T>(Stream<T> rows, {required String title, String? sectionTitle, Map<String, String> metadata = const {}, List<String>? include, Set<String> exclude = const {}, Map<String, String> titles = const {}, bool includeFileReferences = false})` | A single-section result whose columns are derived from the reflected entity `T`: the declarative counterpart of `single` over `TomTabularSection.ofEntities`, to which `include`, `exclude`, `titles` and `includeFileReferences` are forwarded along with `sectionTitle`. |
 
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `title` | `String` | The document title: printed as the PDF heading and carried in that document's info dictionary, carried by XLSX as `dc:title` in the workbook's core properties, dropped by CSV, which has nowhere to put it (final). |
 | `sections` | `List<TomTabularSection>` | The sections, in output order; one XLSX sheet each (final). |
 | `metadata` | `Map<String, String>` | Unmodifiable name/value pairs describing how the result was produced — the filter, the account, the as-of timestamp. Each format puts it where it has room: PDF prints it as a header block, XLSX writes it to the workbook's custom document properties rather than to cells, and CSV drops it (final). |
@@ -437,7 +437,7 @@ The kinds of chart a `TomTabularChart` draws.
 #### Values
 
 | Value | Description |
-| ----- | ----------- |
+| --- | --- |
 | `bar` | Vertical bars, one group per category, one bar per series. |
 | `line` | One line per series across the categories. |
 | `pie` | One slice per category, of exactly one series. |
@@ -465,7 +465,7 @@ const TomTabularChart({
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `type` | `TomChartType` | What kind of chart (final). |
 | `categoryColumn` | `String` | The `TomTabularColumn.name` labelling each point (final). |
 | `valueColumns` | `List<String>` | The `TomTabularColumn.name`s of the series — numeric columns, exactly one for a pie (final). |
@@ -474,7 +474,7 @@ const TomTabularChart({
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `validateAgainst` | `void validateAgainst(List<TomTabularColumn> columns)` | Throws `TomExportException` unless the chart can be drawn from `columns`: `export.chart.unknown_column` for a category or value column not among them, `export.chart.no_series` for no value column, `export.chart.pie_series` for a pie with other than one, `export.chart.not_numeric` for a series that is not an `integer` or `decimal` column. Called by every `TomTabularSection` constructor. |
 
 ### TomTabularRenderer
@@ -495,7 +495,7 @@ const TomTabularRenderer()
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `formatId` | `String` | *(getter)* The short, lowercase format key — `csv`, `xlsx`, `pdf` — that a query parameter carries and `TomExportFormats` registers under. |
 | `mediaType` | `String` | *(getter)* The IANA media type to serve or store the output as. |
 | `fileExtension` | `String` | *(getter)* The filename extension, without the dot. |
@@ -504,7 +504,7 @@ const TomTabularRenderer()
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `render` | `Stream<List<int>> render(TomTabularResult result)` | Renders `result`, emitting the encoded document as it is produced. The stream is single-subscription, and errors surface on it rather than being thrown from the call. |
 | `fileNameFor` | `String fileNameFor(String baseName)` | A filename for `baseName` in this format, with the extension applied. |
 
@@ -533,14 +533,14 @@ race between whichever modules register first.
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `formatIds` | `Iterable<String>` | *(getter)* The registered format ids, in registration order. |
 | `renderers` | `Iterable<TomTabularRenderer>` | *(getter)* The registered renderers, in registration order. |
 
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `register` | `void register(TomTabularRenderer renderer)` | Registers `renderer`, replacing any renderer with the same format id — a semicolon CSV for a European locale is still `csv` and should not need a new id. |
 | `supports` | `bool supports(String formatId)` | Whether `formatId` is registered. |
 | `rendererFor` | `TomTabularRenderer rendererFor(String formatId)` | The renderer for `formatId`; throws `TomExportException` (`export.format.unknown`) naming what is available, rather than returning `null`. |
@@ -566,7 +566,7 @@ const TomCsvRenderer({
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `fieldSeparator` | `String` | The character between fields; `;` suits locales that use the comma as a decimal separator (final). |
 | `byteOrderMark` | `bool` | Whether to emit a UTF-8 BOM before the first row. On by default, because Excel reads a BOM-less UTF-8 CSV in the system codepage; set `false` for pipelines that parse rather than open the file (final). |
 | `formatId` | `String` | *(getter, override)* `csv`. |
@@ -576,7 +576,7 @@ const TomCsvRenderer({
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `render` | `Stream<List<int>> render(TomTabularResult result)` | *(override)* Emits the optional BOM, then per section a header row and one CRLF-terminated line per row. Fields are quoted where RFC 4180 requires. A title, a column label, or a cell whose value is not a `num`, `bool` or `DateTime` is additionally tab-prefixed when it starts `=`, `+`, `-` or `@`, so a spreadsheet does not treat an exported value as a formula. Numbers are exempt by *value* type rather than column type: a tab-prefixed field reads as text, which would cost a negative figure its arithmetic, while a `String` in a numeric column is a tolerated mismatch that still has to be guarded. |
 
 ### TomXlsxRenderer
@@ -609,7 +609,7 @@ const TomXlsxRenderer({
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `compressionLevel` | `int` | The deflate level, 0 (store) to 9 (smallest); 6 is zlib's default and the right trade for tabular XML (final). |
 | `maxRowsPerSheet` | `int` | Excel's own row limit per worksheet, header included. Exceeding it throws `TomExportException` (`export.xlsx.too_many_rows`) on the row that crosses the line, naming csv as the alternative (final). |
 | `maxColumnsPerSheet` | `int` | Excel's own column limit per worksheet. Exceeding it throws `TomExportException` (`export.xlsx.too_many_columns`) before any row is pulled, since the columns are known up front (final). |
@@ -621,7 +621,7 @@ const TomXlsxRenderer({
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `render` | `Stream<List<int>> render(TomTabularResult result)` | *(override)* Emits the fixed package parts — content types, relationships, `docProps/core.xml`, `docProps/custom.xml` when there is metadata, the workbook and its styles — then one worksheet part per section as its rows arrive, followed, for a section with charts, by its drawing (the charts anchored right of the table and stacked downwards) and one `xl/charts/` part per chart, its series bound to the sheet's cells by absolute references; then the ZIP central directory. Numbers are numeric cells, booleans `t="b"`, timestamps Excel date serials computed from calendar fields. Every column gets a `<col width>` from its `effectiveWidth` — OOXML's unit is already a character count — rather than only the hinted ones, since Excel's 8.43 default shows an ISO timestamp as `#####`. |
 
 ### TomPdfRenderer
@@ -653,7 +653,7 @@ const TomPdfRenderer({
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `pageFormat` | `PdfPageFormat` | The paper size; use `PdfPageFormat.letter` for US output (final). |
 | `orientation` | `pw.PageOrientation` | Portrait or landscape; landscape is worth it from about eight columns on (final). |
 | `rowLimit` | `int` | The largest number of rows, across all sections, this renderer accepts. Exceeding it throws `TomExportException` (`export.pdf.row_limit_exceeded`) on the output stream rather than truncating (final). |
@@ -670,7 +670,7 @@ const TomPdfRenderer({
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `render` | `Stream<List<int>> render(TomTabularResult result)` | *(override)* Pulls and formats every section's rows, lays the document out, and yields it as a single chunk. Each section's charts follow its table, drawn with `package:pdf`'s chart widgets — a `null` cell is no point, a pie slice of zero or less is left out, and a chart of several series has a legend. Numeric columns are right-aligned; every column's `effectiveWidth` becomes its flex factor, so the character counts survive the page fit as a ratio. They are deliberately not converted to points first: flex is scale invariant, so a single conversion factor would cancel exactly across all columns. |
 
 ### TomStoredExport
@@ -694,7 +694,7 @@ TomStoredExport({
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `key` | `String` | The key the export was stored under, as given to `TomExportStore.store` (final). |
 | `mediaType` | `String` | The IANA media type the bytes should be served as (final). |
 | `byteCount` | `int` | The number of bytes written (final). |
@@ -712,7 +712,7 @@ interface at all.
 #### Values
 
 | Value | Description |
-| ----- | ----------- |
+| --- | --- |
 | `write` | Writing an export: `TomExportStore.store`. Key `export.store.write_failed`. |
 | `read` | Reading one back: `TomExportStore.open`. Key `export.store.read_failed`. |
 | `probe` | Asking whether one is there: `TomExportStore.exists`. Key `export.store.probe_failed`. |
@@ -722,7 +722,7 @@ interface at all.
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `errorKey` | `String` | The `export.store.*` key a failure of this operation carries (final). |
 | `message` | `String` | The default user-facing message for that key (final). |
 
@@ -759,13 +759,13 @@ const TomExportStore()
 #### Static Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `validateKey` | `static String validateKey(String key)` | Returns `key` after checking it against `TomBlobStore.isValidKey` — relative, slash-separated, unreserved characters — so no backend can be handed a directory traversal. Throws `TomExportException` (`export.store.invalid_key`) otherwise. |
 
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `store` | `Future<TomStoredExport> store({required String key, required Stream<List<int>> bytes, required String mediaType})` | Writes `bytes` under `key`, replacing anything already there. A failed write leaves nothing readable under `key`. Validates the key, dispatches to `doStore`, and reports any failure as `export.store.write_failed`. |
 | `open` | `Stream<List<int>> open(String key)` | Reads the export stored under `key`; throws `TomExportException` when the key holds nothing, rather than disguising a missing export as an empty file. Validates the key, dispatches to `doOpen`, and reports any other failure as `export.store.read_failed`. A transfer that breaks partway still delivers the chunks that arrived and *then* throws — the same contract `TomBlobStore.get` states, for the same reason. |
 | `exists` | `Future<bool> exists(String key)` | Whether `key` currently holds an export. Validates the key, dispatches to `doExists`, and reports any failure as `export.store.probe_failed`. |
@@ -806,20 +806,20 @@ once would report itself configured and fail every write after.
 #### Static Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `partialSuffix` | `static const String` | The suffix a write stages under before renaming into place, `~part` — hung off `TomBlobStore.auxiliaryMarker`, which `validateKey` cannot admit, so the staging file is unreachable from the key space. With the obvious `<key>.part` it was not: storing `a.csv` overwrote the export held under the valid key `a.csv.part` and then renamed it away. |
 
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `root` | `Directory` | The directory every key resolves beneath; created on demand by the first `store`, never by a read (final). |
 | `supportsPrefixDelete` | `bool` | *(override)* `true` — keys are paths beneath `root`, so a day partition is a directory and `deletePrefix` removes its tree. |
 
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `doStore` | `Future<TomStoredExport> doStore({required String key, required Stream<List<int>> bytes, required String mediaType})` | *(override)* Writes to a sibling `<key>~part` file and renames on success, so a reader sees either the previous export or the complete new one. The rename is inside the guarded region, so a cross-device destination or a name already taken leaves no partial behind; the failure reaches the caller as `export.store.write_failed`. |
 | `doOpen` | `Stream<List<int>> doOpen(String key)` | *(override)* Streams the file for `key`; throws `TomExportException` (`export.store.not_found`) when it does not exist. |
 | `doExists` | `Future<bool> doExists(String key)` | *(override)* Whether the file for `key` exists. |
@@ -846,14 +846,14 @@ TomMemoryExportStore()
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `keys` | `Iterable<String>` | *(getter)* The keys currently held, in insertion order. |
 | `supportsPrefixDelete` | `bool` | *(override)* `true` — it holds its own key space, so a prefix delete is a scan of the keys it has. |
 
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `descriptorFor` | `TomStoredExport? descriptorFor(String key)` | The descriptor recorded for `key`, or `null` when it holds nothing. Throws `TomExportException` (`export.store.invalid_key`) for a key the store would not have accepted, rather than answering `null` — `null` means *this valid key holds nothing*. |
 | `textOf` | `String textOf(String key)` | The stored bytes for `key` decoded as UTF-8 (malformed input allowed), for tests that assert on content; throws `TomExportException` (`export.store.not_found`) when the key holds nothing, or (`export.store.invalid_key`) when it is not a valid key. |
 | `doStore` | `Future<TomStoredExport> doStore({required String key, required Stream<List<int>> bytes, required String mediaType})` | *(override)* Drains `bytes` into a buffer and records the descriptor, publishing neither until the stream completes — so a failed write leaves nothing readable here either. Each chunk is copied as it arrives, so a renderer reusing one scratch buffer stores what it streamed. |
@@ -896,7 +896,7 @@ check applies here too.
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `blobStore` | `TomBlobStore` | The blob store the exports are kept in; named `blobStore` because `store` is this interface's write method (final). |
 | `keyPrefix` | `String` | The prefix prepended to every key before it reaches `blobStore`, namespacing exports inside a store that holds other things and making a retention rule expressible as a prefix. `''` when there is none. Both halves of the joined key are checked, in the two places each belongs: the caller's key on every call and *before* prefixing, the prefix once at construction (final). |
 | `supportsPrefixDelete` | `bool` | *(override)* Whatever `blobStore` answers. This was `false`, on the argument that widening the blob contract for the export module's retention was the wrong direction; file storage then acquired the same need of its own, and a prefix delete turned out not to be the listing that argument was about — a listing's cost differs by an order of magnitude between backends while looking like a map lookup, where a prefix delete is one operation a backend can perform or refuse, which is what this flag says out loud. |
@@ -904,7 +904,7 @@ check applies here too.
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `doStore` | `Future<TomStoredExport> doStore({required String key, required Stream<List<int>> bytes, required String mediaType})` | *(override)* Puts the stream into the blob store under the prefixed key and returns a descriptor carrying the caller's own key, so it can be passed back to `open`. |
 | `doOpen` | `Stream<List<int>> doOpen(String key)` | *(override)* Streams the blob for the prefixed key, translating `storage.blob.not_found` into `TomExportException` (`export.store.not_found`) — the only blob failure it names, because absence is the one thing the base class cannot recognise. Every other storage failure falls through to `open`, which reports it as `export.store.read_failed`. |
 | `doExists` | `Future<bool> doExists(String key)` | *(override)* Delegates to the blob store with the prefixed key. |
@@ -936,13 +936,13 @@ against it, so a `quota` without a `register` throws `ArgumentError`.
 #### Static Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `sanitiseFileName` | `static String sanitiseFileName(String fileName)` | Makes `fileName` safe inside a quoted header parameter: everything outside printable ASCII, plus `"`, `\`, `;` and `/`, becomes `_`, and an empty result becomes `export`. Non-ASCII is transliterated away because `filename=` is a Latin-1 field. The `apiResponse` channel's half of the naming rule; `TomBlobStore.sanitiseKeySegment`, applied by `keyFor`, is the `fileExport` channel's. They keep different characters — a space survives here and becomes `_` there — but accept the same names, so a report name works on both channels or on neither. |
 
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `formats` | `TomExportFormats` | The formats this service can produce (final). |
 | `store` | `TomExportStore?` | Where `storeAs` writes, when the application has somewhere to write (final). |
 | `register` | `TomExportRegister?` | The record of stored exports, or `null` when nothing is recorded (final). |
@@ -951,10 +951,10 @@ against it, so a `quota` without a `register` throws `ArgumentError`.
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `render` | `Stream<List<int>> render(TomTabularResult result, String format)` | Renders `result` as `format` to a byte stream — the primitive both channels are built on, and the one to call when neither fits. The **only** place in this class where a format id becomes bytes: `respondWith` and `storeAs` deliver whatever stream this returns, so an override adding a metric, a trace or a row limit is on every channel's path. An override may wrap, meter or refuse the stream, but should not change which *format* it produces: the channels ask `formats` what a format **is** and this method only what it **produces**. |
 | `respondWith` | `Response respondWith(TomTabularResult result, String format, {required String baseName, bool inline = false})` | The `apiResponse` channel: a shelf response whose body is `render`'s stream, with the content type and a `Content-Disposition` naming `baseName` plus the format's extension. Unbuffered and without a `Content-Length`, so shelf falls back to chunked transfer encoding. `inline` switches the disposition from `attachment`, which is worth doing only for PDF. An unknown format throws before a response object exists, rather than as an error on its body. |
-| `storeAs` | `Future<TomStoredExport> storeAs(TomTabularResult result, String format, {required String key, String owner = ''})` | The `fileExport` channel: streams `render`'s output into `store` under `key` and returns the descriptor. Throws `TomExportException` (`export.service.no_store`) when no store is configured. With a `register`, records the export under `owner` with the result's title. With a `quota` and a non-empty `owner`, checks the owner's usage before rendering and the stored size after it; a store that does not fit is deleted, its record removed, and refused (`export.quota.count_exceeded`, `export.quota.bytes_exceeded`). A store over a key the owner already holds replaces that export and is counted without it; a refused replacement leaves the key empty, since the store had already written over it. |
+| `storeAs` | `Future<TomStoredExport> storeAs(TomTabularResult result, String format, {required String key, String owner = ''})` | The `fileExport` channel: streams `render`'s output into `store` under `key` and returns the descriptor. Throws `TomExportException` (`export.service.no_store`) when no store is configured. With a `register`, records the export under `owner` with the result's title. With a `quota` and a non-empty `owner`, checks the owner's usage before rendering and the stored size after it; a store that does not fit is deleted, its record removed, and refused (`export.quota.count_exceeded`, `export.quota.bytes_exceeded`). A store over a key the owner already holds replaces that export and is counted without it; such a replacement is written to a staging key under `_staging/` and moved under `key` only once the size check passes, so a refused replacement leaves the previous export and its record as they were. |
 | `deleteStored` | `Future<bool> deleteStored(String key)` | Deletes the stored export under `key` and its register record; answers whether the store held it. Throws `TomExportException` (`export.service.no_store`) when no store is configured. |
 | `keyFor` | `String keyFor(String baseName, String format, {DateTime? partitionOn, String owner = ''})` | A storage key for `baseName` in `format`; with `partitionOn` it is prefixed `yyyy/MM/dd/`, so exports do not accumulate in one unlistable directory and expiry becomes a prefix deletion. With `owner` it starts with the owner, sanitised like the name (`ada/2026/07/28/sales.csv`): `storeAs` writes over whatever a key holds, so an export stored for an owner is keyed by that owner and two owners' same-named exports of one day get two keys. `baseName` is the **same report name `respondWith` takes** and is sanitised for the same reason — neither channel should refuse a name the other accepts. The spelling differs because the grammars do (`Q3 sales` downloads as `Q3 sales.csv`, stores as `Q3_sales.csv`); the accepted set does not. The only path structure in the result is the owner and the partition, which this method owns, so a `/` in the name is replaced rather than honoured and `../etc/passwd` is defused rather than refused. Throws `TomExportException` (`export.store.invalid_key`) for a name too long to be a key — the one fault not sanitised away, because truncating would give two reports one key and the second export would overwrite the first in silence. |
 
@@ -965,7 +965,7 @@ How `TomExportEmailDelivery.send` delivers an export.
 #### Values
 
 | Value | Description |
-| ----- | ----------- |
+| --- | --- |
 | `link` | A link to the export, built by `TomExportEmailDelivery.linkFor`. |
 | `attach` | The export's bytes as an attachment. |
 | `auto` | An attachment up to `TomExportEmailDelivery.maxAttachmentBytes`, a link beyond it. |
@@ -993,13 +993,13 @@ TomExportEmailDelivery({
 #### Static Constants
 
 | Constant | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `defaultMaxAttachmentBytes` | `int` | The largest export `auto` attaches by default: 10 MiB, beneath the limits common mail servers apply to a whole message. |
 
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `store` | `TomExportStore` | Where the exports are stored (final). |
 | `outbox` | `TomMessageOutbox` | The outbox the messages are queued in (final). |
 | `linkFor` | `Uri Function(TomStoredExport export)?` | The address a recipient fetches an export from — the deployment's own download route, a signed URL — or `null` when the deployment serves none, which leaves only attachments (final). |
@@ -1009,7 +1009,7 @@ TomExportEmailDelivery({
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `send` | `Future<TomMessage> send(TomStoredExport export, {required List<TomRecipient> to, required String subject, String text = 'Your export is ready.', String? fileName, TomRecipient? from, TomExportEmailMode mode = TomExportEmailMode.auto})` | Queues an email delivering `export` to `to` and returns the queued message. `text` opens the body; in link mode the link follows it after a blank line. `fileName` names the attachment, by default the last segment of the key; its media type is the export's. `auto` attaches when the export fits `maxAttachmentBytes` or when there is no `linkFor`. Throws `TomExportException` before anything is queued: `export.email.no_recipient` for an empty `to`, `export.email.too_large` for an attachment larger than `maxAttachmentBytes`, `export.email.no_link` when a link is needed and `linkFor` is not set. |
 
 ### TomExportRecord
@@ -1034,7 +1034,7 @@ TomExportRecord({
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `key` | `String` | The export's storage key (final). |
 | `owner` | `String` | Who the export counts against — a user, a tenant, a report job; `''` for an export that belongs to no one, which no quota counts (final). |
 | `mediaType` | `String` | The export's media type (final). |
@@ -1055,7 +1055,7 @@ const TomExportUsage({required int count, required int bytes})
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `count` | `int` | How many exports (final). |
 | `bytes` | `int` | Their total size (final). |
 
@@ -1077,7 +1077,7 @@ const TomExportRegister()
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `record` | `Future<void> record(TomExportRecord record)` | Records `record`, replacing any record under its key. |
 | `find` | `Future<TomExportRecord?> find(String key)` | The record under `key`, or `null`. |
 | `ownedBy` | `Future<List<TomExportRecord>> ownedBy(String owner)` | `owner`'s exports, newest first. |
@@ -1101,7 +1101,7 @@ TomMemoryExportRegister()
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `record` | `Future<void> record(TomExportRecord record)` | *(override)* Keeps `record` under its key. |
 | `find` | `Future<TomExportRecord?> find(String key)` | *(override)* The record under `key`, or `null`. |
 | `ownedBy` | `Future<List<TomExportRecord>> ownedBy(String owner)` | *(override)* `owner`'s records, newest first. |
@@ -1131,7 +1131,7 @@ TomSqlExportRegister(
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `datasource` | `TomDataSource` | The data source the table lives in (final). |
 | `table` | `String` | The register table (final). |
 | `createSchema` | `bool` | Whether to create the table on first use; `false` where the migration module owns the schema (final). |
@@ -1139,7 +1139,7 @@ TomSqlExportRegister(
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `ensureSchema` | `Future<void> ensureSchema()` | Creates the table if it does not exist (when `createSchema`); idempotent, and called by every operation. |
 | `record` | `Future<void> record(TomExportRecord record)` | *(override)* Writes the row, replacing any row under its key; `stored_at` is written as a UTC instant. |
 | `find` | `Future<TomExportRecord?> find(String key)` | *(override)* The row under `key`, or `null`. |
@@ -1165,7 +1165,7 @@ TomExportRecordRow()
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `key` | `String` | The export's storage key (column `export_key`). |
 | `owner` | `String` | Who the export counts against (column `owner`). |
 | `mediaType` | `String` | The export's media type (column `media_type`). |
@@ -1187,7 +1187,7 @@ TomExportUsageRow()
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `exportCount` | `int` | How many exports (column `export_count`). |
 | `exportBytes` | `int` | Their total size (column `export_bytes`). |
 
@@ -1209,14 +1209,14 @@ const TomExportQuota({int? maxCount, int? maxBytes})
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `maxCount` | `int?` | The most exports one owner may hold (final). |
 | `maxBytes` | `int?` | The most bytes one owner's exports may total (final). |
 
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `check` | `void check(String owner, TomExportUsage usage, {int addedBytes = 0, bool countingNew = true})` | Throws unless `owner`, holding `usage`, may hold one more export. Before the store `addedBytes` is `0` and the bytes already held must be below `maxBytes`; after it, `addedBytes` is the stored size and the total must not exceed `maxBytes`. `countingNew` is `false` for a store that replaces an export the owner already holds, which adds nothing to the count. Keyed `export.quota.count_exceeded` (parameters `owner`, `count`, `limit`) or `export.quota.bytes_exceeded` (`owner`, `bytes`, `limit`). |
 
 ### TomExportRetention
@@ -1241,7 +1241,7 @@ Throws `ArgumentError` when `maxAge` is not positive or `batchSize` is below 1.
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `store` | `TomExportStore` | Where the exports are stored (final). |
 | `register` | `TomExportRegister` | The record of what was stored when (final). |
 | `maxAge` | `Duration` | How long an export is kept (final). |
@@ -1250,7 +1250,7 @@ Throws `ArgumentError` when `maxAge` is not positive or `batchSize` is below 1.
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `purge` | `Future<int> purge({DateTime? now})` | Deletes every export stored before `now` (default: the current time) minus `maxAge`, reading `storedBefore` a batch at a time, and answers how many went. The bytes go before the record, so an interrupted purge leaves a record whose bytes are gone — deleted again, harmlessly, by the next purge — and never bytes no record names. |
 | `jobDefinition` | `TomJobDefinition jobDefinition({String name = 'tom.export.purge', TomSchedule? schedule})` | A job running `purge` on `schedule` (default: hourly, a `TomIntervalSchedule`), with a missed window run once, for a `TomScheduler`. Its body holds this retention, so the scheduler must run it in its own isolate with a `TomInlineJobDispatcher`. |
 
@@ -1259,13 +1259,13 @@ Throws `ArgumentError` when `maxAge` is not positive or `batchSize` is below 1.
 ### Constants
 
 | Constant | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `defaultExportRegisterTable` | `String` | The default name of the export register table, `tom_export`. |
 
 ### Functions
 
 | Function | Signature | Description |
-| -------- | --------- | ----------- |
+| --- | --- | --- |
 | `exportRegisterTable` | `TomFrameworkTable exportRegisterTable(String table)` | The one declaration of the export register table: `export_key` as the primary key, sized from `TomBlobStore.maxKeyLength`; `owner` (`VARCHAR(191) NOT NULL DEFAULT ''`), `media_type`, `byte_count`, `stored_at` as `DATETIME(6)` and a nullable `title`; indexed on `(owner, stored_at)` for a quota and an owner's listing and on `stored_at` for the purge. Listed by `frameworkOwnedTables` under `exportRegister`. |
 | `exportRegisterTableDdl` | `String exportRegisterTableDdl(String table)` | The `CREATE TABLE` statement for the register table, derived from `exportRegisterTable`. For the default name that text is the shipped `example/export/migrations/system/main/tomcore/[1]-create_tom_export.sql`. |
 | `tomFormatCellAsText` | `String tomFormatCellAsText(Object? value)` | The shared text rule for the text-oriented renderers: `null` is empty, a `DateTime` is ISO-8601, a whole `double` drops its trailing `.0` so it does not read as an approximation, and everything else is `toString()`. |
