@@ -184,6 +184,33 @@ void main() async {
       expect(await files(), 1);
     });
 
+    test('records the keys of a ledgered store over a plain backend, and the '
+        'sweep deletes the one no row refers to', () async {
+      final plain = TomDirectoryBlobStore(root);
+      final ledgered = TomLedgeredBlobStore(
+        backend: plain,
+        ledger: ledger,
+        clock: () => now,
+      );
+      await ledgered.put(key: 'up/kept.txt', bytes: _text('kept'));
+      await ledgered.put(key: 'up/orphan.txt', bytes: _text('orphan'));
+      expect((await ledger.find('up/kept.txt'))!.byteCount, 4);
+      now = now.add(const Duration(days: 2));
+
+      final report = await TomBlobOrphanSweep(
+        store: ledgered,
+        sources: [
+          _Keys({'up/kept.txt'}),
+        ],
+      ).sweep(now: now);
+      expect(report.deleted, ['up/orphan.txt']);
+      expect(await plain.exists('up/orphan.txt'), isFalse);
+      expect(await plain.exists('up/kept.txt'), isTrue);
+      expect((await ledger.storedBefore(now)).map((e) => e.key), [
+        'up/kept.txt',
+      ]);
+    });
+
     test('pages the stored keys in key order for the sweep', () async {
       final dedup = store();
       for (final key in ['c', 'a', 'b']) {
@@ -272,4 +299,15 @@ void main() async {
       expect(utf8.decode(await dedup.getBytes(secret.attachment!)), 'attached');
     });
   }, skip: skipReason);
+}
+
+/// A reference source naming a fixed set of keys.
+class _Keys extends TomBlobReferenceSource {
+  _Keys(this.keys);
+
+  final Set<String> keys;
+
+  @override
+  Future<Set<String>> referenced(List<String> keys) async =>
+      keys.where(this.keys.contains).toSet();
 }

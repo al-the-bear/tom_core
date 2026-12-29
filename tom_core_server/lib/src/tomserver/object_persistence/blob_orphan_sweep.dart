@@ -4,8 +4,10 @@
 /// save writes the row naming it. An upload whose row never comes — the form
 /// abandoned, the request failed after the upload — leaves a blob nothing can
 /// serve and nothing will delete. A plain blob store cannot find those, because
-/// it cannot list itself; a [TomDeduplicatingBlobStore] can, because its ledger
-/// records every key. [TomBlobOrphanSweep] walks that ledger and asks the rows.
+/// it cannot list itself; a [TomKeyLedgeredBlobStore] can, because its ledger
+/// records every key — a [TomDeduplicatingBlobStore], or a
+/// [TomLedgeredBlobStore] in front of any backend. [TomBlobOrphanSweep] walks
+/// that ledger and asks the rows.
 ///
 /// ## The grace period
 ///
@@ -24,6 +26,7 @@ import 'package:tom_core_kernel/tom_core_kernel.dart';
 import '../file_storage/blob_ledger.dart';
 import '../file_storage/blob_store.dart';
 import '../file_storage/deduplicating_blob_store.dart';
+import '../file_storage/ledgered_blob_store.dart';
 import 'annotation_analyzer.dart';
 import 'crud_repository.dart';
 import 'entity_lifecycle.dart';
@@ -247,8 +250,9 @@ class TomBlobOrphanSweep {
     }
   }
 
-  /// The store swept.
-  final TomDeduplicatingBlobStore store;
+  /// The store swept: a [TomDeduplicatingBlobStore], or a
+  /// [TomLedgeredBlobStore] in front of any backend.
+  final TomKeyLedgeredBlobStore store;
 
   /// Everything that may refer to a key.
   final List<TomBlobReferenceSource> sources;
@@ -262,7 +266,7 @@ class TomBlobOrphanSweep {
   /// How many keys one page of the ledger holds.
   final int batchSize;
 
-  /// Whether to run [TomDeduplicatingBlobStore.reclaim] after the sweep.
+  /// Whether to run [TomKeyLedgeredBlobStore.reclaim] after the sweep.
   final bool reclaim;
 
   /// Whether the sweep may run inside a request.

@@ -807,6 +807,8 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | `blobManifestTable` / `blobChunkTable` | top-level | The table descriptors. |
 | `blobManifestTableDdl` / `blobChunkTableDdl` | top-level | The `CREATE TABLE` statements, for a deployment that applies its own schema. |
 | `TomDeduplicatingBlobStore` | class | A store in front of another keeping one copy per content, a quota per owner, and the reclaim of content no key names. |
+| `TomLedgeredBlobStore` | class | A store in front of any backend recording every key in a ledger, so the orphan sweep can walk them. |
+| `TomKeyLedgeredBlobStore` | abstract interface class | A store whose every key a ledger records: what the orphan sweep sweeps. |
 | `TomBlobLedger` | abstract class | The record of keys, owners and contents a deduplicating store keeps. |
 | `TomMemoryBlobLedger` / `TomSqlBlobLedger` | class | That record in memory / in `tom_blob_ledger` and `tom_blob_content`. |
 | `TomBlobLedgerEntry` / `TomBlobContent` | class | One logical key / one distinct content of the ledger. |
@@ -1990,11 +1992,13 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | `TomKeyChallengeAuthenticationService` | Authentication |
 | `TomKeyChallengeCredential` | Authentication |
 | `TomKeyChallengeStore` | Authentication |
+| `TomKeyLedgeredBlobStore` | File Storage |
 | `TomKeyRecoveryCodes` | Authentication |
 | `TomKeyRecoveryCredential` | Authentication |
 | `TomKeyRecoverySignIn` | Authentication |
 | `TomKeySignedRequests` | Authentication |
 | `TomLeaseRow` | Scheduling |
+| `TomLedgeredBlobStore` | File Storage |
 | `TomLiteralSelect` | Datasources |
 | `TomLiveSchemaReader` | Database Migration |
 | `TomLocalInvalidationChannel` | Cache |

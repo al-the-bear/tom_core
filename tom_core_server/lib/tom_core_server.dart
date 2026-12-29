@@ -201,6 +201,7 @@ export 'src/tomserver/file_storage/database_blob_store.dart';
 export 'src/tomserver/file_storage/deduplicating_blob_store.dart';
 export 'src/tomserver/file_storage/directory_blob_store.dart';
 export 'src/tomserver/file_storage/gcs_blob_store.dart';
+export 'src/tomserver/file_storage/ledgered_blob_store.dart';
 export 'src/tomserver/file_storage/s3_blob_store.dart';
 export 'src/tomserver/healthcheck/framework_readiness.dart';
 export 'src/tomserver/healthcheck/health_check.dart';

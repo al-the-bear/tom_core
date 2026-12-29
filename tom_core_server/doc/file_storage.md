@@ -41,6 +41,7 @@ without the second; the second is built entirely on the first.
   - [Quota per Owner](#quota-per-owner)
   - [Reclaim](#reclaim)
   - [Sweeping Keys No Row Names](#sweeping-keys-no-row-names)
+  - [A Key Ledger in Front of Any Backend](#a-key-ledger-in-front-of-any-backend)
 - [A Failure Is a Storage Error, Not the Backend's](#a-failure-is-a-storage-error-not-the-backends)
   - [`key` Is the Caller's Key, on Every Error](#key-is-the-callers-key-on-every-error)
 - [Configuration Selects the Backend](#configuration-selects-the-backend)
@@ -69,7 +70,7 @@ without the second; the second is built entirely on the first.
 ## Overview
 
 | Type | Kind | Purpose |
-| ---- | ---- | ------- |
+| --- | --- | --- |
 | `TomBlobStore` | abstract class | The contract: `put` / `get` (whole or a byte range) / `describe` / `exists` / `delete` / `deletePrefix` / `copy` / `move`, by key |
 | `TomStoredBlob` | class | What was stored — key, media type, size, time, digest, name, location |
 | `TomBlobDigest` | class | The running SHA-256 a backend feeds while it writes |
@@ -92,6 +93,8 @@ without the second; the second is built entirely on the first.
 | `TomMemoryBlobStoreBackend` / `TomDirectoryBlobStoreBackend` / `TomDatabaseBlobStoreBackend` / `TomS3BlobStoreBackend` / `TomGcsBlobStoreBackend` | class | The five built-in backends — `memory`, `directory`, `database`, `s3`, `gcs` |
 | `TomBlobStoreBackendFactory` | typedef | Creates a fresh backend of one type, for `registerBackend` |
 | `TomDeduplicatingBlobStore` | class | A store in front of another that keeps one copy of each distinct content, charges each owner against a quota, and reclaims content no key names |
+| `TomLedgeredBlobStore` | class | A store in front of any backend that records every key it writes in a `TomBlobLedger`, so the orphan sweep can walk them; the bytes stay under their own key |
+| `TomKeyLedgeredBlobStore` | abstract interface class | A store whose every key a ledger records — the deduplicating and the ledgered store; what `TomBlobOrphanSweep` sweeps |
 | `TomBlobLedger` | abstract class | The record a deduplicating store keeps beside the bytes: its keys, their owners and the contents they name |
 | `TomMemoryBlobLedger` / `TomSqlBlobLedger` | class | That record in memory / in two tables of a data source |
 | `TomBlobLedgerEntry` / `TomBlobContent` | class | One logical key of the ledger / one distinct content |
@@ -110,7 +113,7 @@ endpoints — and is named here because a reader arriving at "how do I store a
 file" needs the whole route, not one layer of it:
 
 | Name | Module | Purpose |
-| ---- | ------ | ------- |
+| --- | --- | --- |
 | `TomFileReference` | `object_persistence` | Marks a column as holding a storage key |
 | `TomFileReferenceKeys` | `object_persistence` | Key generation and store resolution for that annotation |
 | `TomBlobMigration` | `object_persistence` | Moving a deployment's blobs between backends, driven by the rows that name them |
@@ -234,7 +237,7 @@ All four shipped backends take the faster path, and each does it the way its
 medium already offers:
 
 | Backend | How | What it costs |
-| ------- | --- | ------------- |
+| --- | --- | --- |
 | `TomDirectoryBlobStore` | `openRead(start, end)` | a real file seek |
 | `TomMemoryBlobStore` | `sublist` — copied, like a whole read | one memcpy of the slice |
 | `TomDatabaseBlobStore` | `start ~/ chunkSize` names the first chunk row | the rows the range touches, not the rows before it |
@@ -283,7 +286,7 @@ The cost is one pass over bytes the backend is already touching — the hash rid
 the write, never a second read:
 
 | Backend | Where the hash is taken |
-| ------- | ----------------------- |
+| --- | --- |
 | `TomMemoryBlobStore` | the assembled buffer, which it holds anyway |
 | `TomDirectoryBlobStore` | the chunks flowing into the file sink |
 | `TomDatabaseBlobStore` | the incoming chunks, before they are re-cut to `chunkSize` |
@@ -362,7 +365,7 @@ that turned out empty should not empty the store.
 **Every shipped backend can, and `supportsPrefixDelete` is how to ask:**
 
 | Backend | How, and what it costs |
-| ------- | ---------------------- |
+| --- | --- |
 | `TomMemoryBlobStore` | a scan of its own key space |
 | `TomDirectoryBlobStore` | one recursive directory delete — and it counts *blobs*, not the sidecars beside them |
 | `TomDatabaseBlobStore` | one `DELETE` over the manifest, then the chunks of each upload no row still names |
@@ -491,7 +494,7 @@ and without these it means pulling every byte through the server and pushing it
 back.
 
 | Backend | Copy | Move |
-| ------- | ---- | ---- |
+| --- | --- | --- |
 | default | `get` piped into `put` | the copy, then a delete |
 | `TomMemoryBlobStore` | a second map entry | remove and re-insert |
 | `TomDirectoryBlobStore` | `File.copy`, staged and renamed | a `rename` — no bytes move, and it is atomic |
@@ -871,7 +874,7 @@ again if another writer got there first. Every backend offers it through the
 contract itself.
 
 | Call | Does |
-| ---- | ---- |
+| --- | --- |
 | `describeVersioned(key)` | The descriptor with its version (`TomVersionedBlob`), or `null` |
 | `getVersioned(key)` | The bytes with their version, read as one, or `null` |
 | `putIfAbsent(key, bytes)` | Writes only if the key holds nothing; answers the version |
@@ -887,7 +890,7 @@ through the error translation unchanged. A write to a key that holds nothing
 with `putIfMatch`, and a `deleteIfMatch` of one, are refused the same way.
 
 | Backend | Version | How the swap is made |
-| ------- | ------- | -------------------- |
+| --- | --- | --- |
 | Memory | a counter per write | checked and written in one synchronous step |
 | Directory | 128 random bits in the sidecar, fresh on every write (a file without one: its size and modification time) | the bytes staged under a name of the write's own; the check, the rename into place and the sidecar under the key's lock file, created exclusively, so processes and isolates exclude each other |
 | Database | the manifest's `upload_id`, fresh on every write | chunks staged under the new upload id; committed by `UPDATE … WHERE storage_key = ? AND upload_id = ?`, or an `INSERT` a present key refuses; a loser's chunks removed |
@@ -967,7 +970,7 @@ stored bytes behind.
 Every other operation is answered by the ledger first:
 
 | Operation | What happens |
-| --------- | ------------ |
+| --- | --- |
 | `get` | One ledger lookup, then the content store's read of the content key; a byte range is passed through, so the content store's seek serves it |
 | `describe` / `exists` | The ledger entry alone; `describe` always carries the digest |
 | `copy` | A second ledger entry naming the same content, charged to the current owner — no bytes move |
@@ -982,7 +985,7 @@ in-flight write look like content.
 ### The Ledger
 
 | Part | One per | Holds |
-| ---- | ------- | ----- |
+| --- | --- | --- |
 | `TomBlobLedgerEntry` | logical key | its owner, content digest and content key, size, media type, file name, write time |
 | `TomBlobContent` | distinct content (SHA-256) | the key the bytes are stored under, their size, when it was last claimed |
 
@@ -992,7 +995,7 @@ process whose content store is in memory too. `TomSqlBlobLedger` keeps them as
 rows of two framework-owned tables in a `TomDataSource`:
 
 | Table | Declared by | Key | Indexes |
-| ----- | ----------- | --- | ------- |
+| --- | --- | --- | --- |
 | `tom_blob_ledger` | `blobLedgerTable` | `blob_key` | `(owner, stored_at)` for a quota's sum, `content_digest` for "does anything still name this content", `stored_at` for the orphan sweep |
 | `tom_blob_content` | `blobContentTable` | `content_digest` | `claimed_at`, which the reclaim reads oldest first |
 
@@ -1022,7 +1025,7 @@ charged for every blob it holds, whether or not another key shares the content,
 so what one owner may store never depends on what somebody else uploaded.
 
 | When | What is checked |
-| ---- | --------------- |
+| --- | --- |
 | Before a write | The count, and the bytes already held — so a full owner costs no upload |
 | After the bytes have arrived | The bytes held plus the written size; past `maxBytes`, the staged bytes are deleted and nothing is recorded |
 | Before a copy | The count, and the bytes held plus the source's size |
@@ -1064,13 +1067,44 @@ body holds the store.
 A file is uploaded and then attached: the upload writes the blob, a later save
 writes the row naming it. An upload whose row never comes leaves a key nothing
 serves and nothing deletes. Over a plain store nothing can find those keys; over
-a deduplicating store the ledger records every key, and the object-persistence
-module's `TomBlobOrphanSweep` walks it, asks each `TomBlobReferenceSource` —
+a store whose ledger records every key (`TomKeyLedgeredBlobStore`) — a
+deduplicating store, or a [ledgered store](#a-key-ledger-in-front-of-any-backend)
+in front of any backend — the object-persistence module's `TomBlobOrphanSweep`
+walks it, asks each `TomBlobReferenceSource` —
 typically a `TomRepositoryBlobReferences` over an entity's `@TomFileReference`
 columns — which keys a row refers to, deletes the rest once they are older than
 its grace, and then runs `reclaim`. See
 [Sweeping Files No Row Refers To](object_persistence.md#sweeping-files-no-row-refers-to)
 in the object-persistence guide.
+
+### A Key Ledger in Front of Any Backend
+
+`TomLedgeredBlobStore` records every key it writes and does nothing else: the
+bytes stay in the backend, each under its own key, and a `TomBlobLedger` — the
+same memory or SQL ledger a deduplicating store uses — says which keys exist and
+when each was written. It is how a plain backend becomes sweepable without
+changing where or how its bytes are stored.
+
+```dart
+final store = TomLedgeredBlobStore(
+  backend: TomDirectoryBlobStore(root), // or S3, GCS, the database backend
+  ledger: TomSqlBlobLedger(datasource),
+);
+```
+
+- **Writes, copies and moves** record the key they write (no owner, the
+  backend's size, media type, file name and digest, the store's clock as the
+  write time); **deletes, moves and prefix deletes** remove what they remove.
+- **A write records its key before the bytes are written.** A process that
+  stops in between leaves a recorded key with nothing behind it — which the
+  sweep deletes, and a delete of a key with no blob removes from the ledger —
+  rather than bytes nothing recorded. A write that fails puts the ledger back as
+  it was.
+- **Reads and probes** go to the backend; `reclaim` answers `0`, since a delete
+  removes the bytes with the key.
+- **Only what is written through it is recorded.** Give it a ledger of its own,
+  and write to the backend through it alone; a blob already in the backend
+  before it was put in front is not recorded. Conditional writes are not offered.
 
 ## A Failure Is a Storage Error, Not the Backend's
 
@@ -1085,7 +1119,7 @@ that sees it.
 So every failure is translated into four keys, one per operation:
 
 | Key | Raised when |
-| --- | ----------- |
+| --- | --- |
 | `storage.blob.write_failed` | Storing bytes under a key did not complete. |
 | `storage.blob.read_failed` | The key holds a blob; reading its bytes failed. |
 | `storage.blob.probe_failed` | `describe` or `exists` could not ask storage about the key. |
@@ -1117,7 +1151,7 @@ The module's own answers pass through untranslated, because callers branch on
 them. They are a closed list, `TomBlobStore.passThroughErrorKeys`:
 
 | Key | Why it is an answer rather than a failure |
-| --- | ---------------------------------------- |
+| --- | --- |
 | `storage.blob.not_found` | The key holds nothing. `TomBlobExportStore` re-reports it as `export.store.not_found`; the file endpoint turns it into a 404. |
 | `storage.blob.invalid_key` | The key is not a key — the caller's mistake, and the same one on every backend. |
 | `storage.blob.invalid_key_prefix` | The key is fine and the deployment's configured prefix leaves no room for it. A different fault from the one above, calling for a different action. |
@@ -1195,7 +1229,7 @@ S3 backend's `storage.s3.request_failed` — which a caller meets as the
 carries:
 
 | Parameter | Meaning |
-| --------- | ------- |
+| --- | --- |
 | `key` | The caller's key. |
 | `objectPath` | The full request path, bucket and prefix included. |
 | `operation` | The store operation — `put`, `get`, `describe`, `delete`, `uploadPart`, `createMultipartUpload`, `completeMultipartUpload`, `abortMultipartUpload`. |
@@ -1410,7 +1444,7 @@ Besides `exposed` — which is the HTTP endpoint's business and is covered under
 carries four settings:
 
 | Setting | Meaning |
-| ------- | ------- |
+| --- | --- |
 | `keyPrefix` | The leading segment of every generated key — the partition a retention rule addresses. Held to the [prefix grammar](#prefixes-obey-the-same-grammar) |
 | `store` | The configured store name; the default store when omitted |
 | `cascadeDelete` | Whether deleting the row deletes the bytes (default `true`) |
@@ -1458,7 +1492,7 @@ reads back as `null`, which is indistinguishable from "no file attached", so the
 grade is checked explicitly and the refusal is named:
 
 | Situation | Result |
-| --------- | ------ |
+| --- | --- |
 | Column grade lacks `showsContent` | `column_authorization.read.field_forbidden` |
 | Column grade lacks `isInteractive` on upload | `column_authorization.write.field_forbidden` |
 | Row not visible or absent | `storage.file_reference.row_not_found` |
@@ -1471,7 +1505,7 @@ write the column never uploads at all.
 ## What Happens to the Bytes When the Row Changes
 
 | Operation | Effect on the blob |
-| --------- | ------------------ |
+| --- | --- |
 | `saveFile` over a column that held a key | The superseded blob is deleted by `save` |
 | `clearFile` | The blob is deleted (expressed as a save of a nulled column, so the audit record and both gates are the ordinary ones) |
 | `delete` / `deleteById` / `deleteAllById` / `deleteByQuery` | Every cascading column's blob is deleted, *after* the rows are gone |
@@ -1565,7 +1599,7 @@ kernel's own `tomFileDescriptorHeaders` to write the descriptor — the two halv
 cannot drift, because they share the code that defines the shape.
 
 | Method | Body | Success | Empty slot |
-| ------ | ---- | ------- | ---------- |
+| --- | --- | --- | --- |
 | `POST` / `PUT` | the bytes, with `Content-Type` and optional `Content-Disposition: attachment; filename="…"` | `201` + descriptor JSON | — |
 | `GET` | — | `200` + bytes + descriptor headers, or `206` for a range | `404` |
 | `HEAD` | — | `200` + descriptor headers | `404` |
@@ -1626,7 +1660,7 @@ A `GET` carrying `Range` is answered `206` with `Content-Range` and a
 the size the descriptor already gives:
 
 | Header | Means | On a 1,000-byte file |
-| ------ | ----- | -------------------- |
+| --- | --- | --- |
 | `bytes=100-199` | the hundred bytes at 100 | `206`, `Content-Range: bytes 100-199/1000` |
 | `bytes=900-` | from 900 to the end | `206`, `bytes 900-999/1000` |
 | `bytes=-100` | the **last** hundred bytes | `206`, `bytes 900-999/1000` |
@@ -1858,8 +1892,8 @@ results the same way.
 ## Dependencies
 
 | Dependency | Kind | Imported by | For |
-| ---------- | ---- | ----------- | --- |
-| `dart:async` | dart | 7 of 13 files | `Future`, `FutureOr`, `Stream`, `runZoned` for `runAs` |
+| --- | --- | --- | --- |
+| `dart:async` | dart | 7 of 14 files | `Future`, `FutureOr`, `Stream`, `runZoned` for `runAs` |
 | `dart:convert` | dart | `blob_store.dart`, `database_blob_store.dart`, `directory_blob_store.dart`, `gcs_blob_store.dart`, `s3_blob_store.dart` | `base64`, `jsonDecode`, `jsonEncode`, `utf8` |
 | `dart:io` | dart | `blob_store_backends.dart`, `directory_blob_store.dart` | `File` / `Directory` for the directory backend |
 | `dart:math` | dart | `directory_blob_store.dart`, `gcs_blob_store.dart` | `Random.secure`, for the directory backend's versions and the GCS backend's multipart boundaries |
@@ -1868,7 +1902,7 @@ results the same way.
 | `http` | package | `gcs_blob_store.dart`, `s3_blob_store.dart` | the S3 and GCS backends' transport (injectable, so it is mockable) |
 | `path` | package | `directory_blob_store.dart` | key-to-path joining in the directory backend |
 | `tom_core_cloud_credentials` | package | `blob_store_backends.dart`, `s3_blob_store.dart` | `TomAwsV4Signer` and `TomAwsCredentials`, which sign every S3 request; `TomGoogleMetadataCredential` and `TomGoogleServiceAccountCredential`, the GCS backend's token sources |
-| `tom_core_kernel` | package | 9 of 13 files | `TomServerException` by way of `TomStorageException`, `tomLog`, and the `TomAuthState` grades the C-4 gate reads; `@tomReflector` and `tomReflectionInfo`, through which a backend's settings are checked against its fields and bound onto them; `TomResilientClient`, the S3 store's default client; `TomPrincipal`, the default owner of a deduplicating store's write; `TomJobDefinition` and `TomCommand` for the reclaim job; `tomNow` / `tomSystemNow`, the clocks its time reads go through |
+| `tom_core_kernel` | package | 10 of 14 files | `TomServerException` by way of `TomStorageException`, `tomLog`, and the `TomAuthState` grades the C-4 gate reads; `@tomReflector` and `tomReflectionInfo`, through which a backend's settings are checked against its fields and bound onto them; `TomResilientClient`, the S3 store's default client; `TomPrincipal`, the default owner of a deduplicating store's write; `TomJobDefinition` and `TomCommand` for the reclaim job; `tomNow` / `tomSystemNow`, the clocks its time reads go through |
 | `uuid` | package | `database_blob_store.dart`, `deduplicating_blob_store.dart` | key generation, the database backend's upload ids, and a deduplicating store's staging and content keys |
 | [datasources](datasources.md) | module | `blob_ledger_sql.dart`, `database_blob_sql.dart`, `database_blob_store.dart` | `TomDataSource` for the database backend and the SQL ledger; `TomFrameworkTable` and `sqlInstant` for their tables |
 | [little_things](little_things.md) | module | `blob_store.dart` | `TomServerException` |

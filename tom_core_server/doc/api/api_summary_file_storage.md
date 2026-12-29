@@ -27,6 +27,8 @@ named registry that selects one from configuration.
   - [TomBlobStoreBackendFactory](#tomblobstorebackendfactory)
   - [TomBlobStoreInfo](#tomblobstoreinfo)
   - [TomDeduplicatingBlobStore](#tomdeduplicatingblobstore)
+  - [TomLedgeredBlobStore](#tomledgeredblobstore)
+  - [TomKeyLedgeredBlobStore](#tomkeyledgeredblobstore)
   - [TomBlobQuota](#tomblobquota)
   - [TomBlobUsage](#tomblobusage)
   - [TomBlobLedger](#tomblobledger)
@@ -53,7 +55,8 @@ Source: `lib/src/tomserver/file_storage/blob_store.dart`,
 `lib/src/tomserver/file_storage/blob_store_registry.dart`,
 `lib/src/tomserver/file_storage/blob_ledger.dart`,
 `lib/src/tomserver/file_storage/blob_ledger_sql.dart`,
-`lib/src/tomserver/file_storage/deduplicating_blob_store.dart`.
+`lib/src/tomserver/file_storage/deduplicating_blob_store.dart`,
+`lib/src/tomserver/file_storage/ledgered_blob_store.dart`.
 
 `TomBlobStore` is the contract: five operations — `put`, `get`, `describe`,
 `exists` and `delete` — over a key and a `Stream<List<int>>`. A *backend*
@@ -236,7 +239,7 @@ a file read is what failed.
 #### Values
 
 | Value | Error key | Meaning |
-| ----- | --------- | ------- |
+| --- | --- | --- |
 | `write` | `storage.blob.write_failed` | Storing bytes under a key did not complete. |
 | `read` | `storage.blob.read_failed` | Reading a blob's bytes back failed. |
 | `probe` | `storage.blob.probe_failed` | `describe` or `exists` could not ask storage about the key. |
@@ -248,7 +251,7 @@ a file read is what failed.
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `errorKey` | `String` | The stable error key a caller matches on (final). |
 | `message` | `String` | The user-facing message carried by the raised exception (final). |
 
@@ -278,14 +281,14 @@ of the type rather than of whichever backend built the descriptor.
 #### Static Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `defaultMediaType` | `static const String` | The media type used when a caller states none: `application/octet-stream`. |
 | `unknownDigest` | `static const String` | The `digest` of a blob whose hash was never recorded — a named empty string, so "not recorded" cannot be confused with the digest of zero bytes, which is a real and well-known value. |
 
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `key` | `String` | The key the blob is stored under (final). |
 | `mediaType` | `String` | The IANA media type the bytes should be served as (final). |
 | `byteCount` | `int` | The number of bytes stored (final). |
@@ -298,7 +301,7 @@ of the type rather than of whichever backend built the descriptor.
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `toString` | `String toString()` | *(override)* Renders `TomStoredBlob(<key>, <byteCount> bytes, <mediaType>)`. |
 
 ### TomBlobDigest
@@ -321,13 +324,13 @@ TomBlobDigest()
 #### Static Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `of` | `static String of(List<int> bytes)` | The hex SHA-256 of `bytes`, for a caller holding them whole. |
 
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `add` | `void add(List<int> chunk)` | Feeds `chunk` to the running hash. The chunk is read, never retained, which is what lets a backend pass the same borrowed buffer it is about to write. Throws `StateError` after `close`. |
 | `close` | `String close()` | The lowercase hex digest of everything added. Idempotent — calling it again returns the same string rather than closing a closed hash, so a backend with more than one exit path does not have to track which one ran. |
 
@@ -359,7 +362,7 @@ empty body is how that mistake reaches a user as a corrupt download.
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `start` | `int` | The first byte to read, counted from zero (final). |
 | `endExclusive` | `int?` | One past the last byte to read, or `null` to read to the end — the form a `bytes=500-` header takes, and the only one that needs no size to resolve (final). |
 | `length` | `int?` | *(getter)* How many bytes the range covers, or `null` when it runs to the end. |
@@ -367,7 +370,7 @@ empty body is how that mistake reaches a user as a corrupt download.
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `clampedTo` | `TomBlobRange? clampedTo(int byteCount)` | The range clamped to a blob of `byteCount` bytes, or `null` when it lies wholly beyond it. `null` is what HTTP calls *unsatisfiable*: a start at or past the end names no byte, and the correct answer is a refusal rather than an empty body. A range that merely overshoots is clamped instead — asking for more than there is and getting what there is is how a resumed download ends. |
 | `toString` | `String toString()` | *(override)* Renders `TomBlobRange(<start>, <endExclusive>)`. |
 
@@ -388,7 +391,7 @@ const TomBlobStore()
 #### Static Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `supportsPrefixDelete` | `bool` | *(getter)* Whether this backend can delete every blob under a key prefix. Asked at wire-up, because it decides whether a deployment's retention pass is one call per partition or one per blob. `false` by default: a backend that does not answer the question does not get to be assumed capable. |
 | `supportsConditionalWrites` | `bool` | *(getter)* Whether the backend answers `describeVersioned`, `getVersioned`, `putIfMatch` and `putIfAbsent`. `false` by default: a backend opts in by implementing `doDescribeVersioned`, `doGetVersioned` and `doPutConditional`. Memory, directory, database and S3 do. |
 | `supportsConditionalDelete` | `bool` | *(getter)* Whether the backend answers `deleteIfMatch`. `false` by default; memory, directory and database do, S3 not. |
@@ -401,7 +404,7 @@ const TomBlobStore()
 #### Static Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `isValidKey` | `static bool isValidKey(String key)` | Whether `key` is a well-formed storage key: non-empty, at most `maxKeyLength`, no leading or trailing `/`, no backslash, no `//`, only `A-Za-z0-9._/-`, and no `.` or `..` segment. |
 | `validateKey` | `static String validateKey(String key)` | Returns `key` when `isValidKey` accepts it, otherwise throws `storage.blob.invalid_key`. |
 | `sanitiseKeySegment` | `static String sanitiseKeySegment(String name, {String fallback = 'file'})` | `name` rewritten into one key segment, so a human-chosen name can *become* a key rather than only be tested against the grammar. The result is a valid key for every `name` short enough to be one — asserted over the code-unit range, not merely intended. `/` and `\` are replaced like any other disallowed character, so a name contributes no path structure; that is what defuses `../../etc/passwd`, by leaving it nothing to traverse with. Length is the one fault it does not repair: an over-long name comes back over-long and `validateKey` refuses it, because truncating would silently give two different names one key. `fallback` is returned when nothing usable survives — an empty name, whitespace, or one of the two segments the grammar reserves — and must itself be a valid key. |
@@ -420,7 +423,7 @@ backend implements. That is what makes both obligations hold for every backend
 different subset of them, which is what the four shipped backends did.
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `put` | `Future<TomStoredBlob> put({required String key, required Stream<List<int>> bytes, String mediaType = TomStoredBlob.defaultMediaType, String? fileName})` | Validates `key`, calls `doPut`, reports any other failure as `storage.blob.write_failed`. Writes `bytes` under `key`, replacing anything already there, and returns the descriptor. A failure must leave nothing readable under `key` beyond what was there before: implementations commit atomically or not at all. A chunk from `bytes` is borrowed for the duration of the `await` — consume or copy it before asking for the next, never retain it, since a producer refilling one scratch buffer per chunk is the ordinary shape of an encoder. |
 | `get` | `Stream<List<int>> get(String key, {TomBlobRange? range})` | Validates `key`, reads through `doGet` — or through `doGetRange` when a `range` is given — reports any other failure as `storage.blob.read_failed`. Throws `storage.blob.not_found` when the key holds nothing, rather than disguising a missing blob as an empty file. Each chunk belongs to the caller: writable, and aliased with nothing the store keeps. Consumes the backend's stream with `await for` rather than `yield*`, because a `yield*` forwards the inner stream's errors past the enclosing `try` and the translation would never run. A transfer that breaks partway still delivers the chunks that arrived and *then* throws — draining the backend's stream first would satisfy the error contract while turning every interrupted download into an empty one, and would reintroduce buffering on the read side. |
 | `describe` | `Future<TomStoredBlob?> describe(String key)` | Validates `key`, calls `doDescribe`, reports any other failure as `storage.blob.probe_failed`. The descriptor for `key`, or `null` when it holds nothing — the one read allowed to answer "nothing" without throwing. |
@@ -472,7 +475,7 @@ TomMemoryBlobStore()
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `keys` | `Iterable<String>` | *(getter)* The keys currently held, in insertion order. |
 | `length` | `int` | *(getter)* The number of blobs held. |
 | `supportsConditionalWrites` · `supportsConditionalDelete` | `bool` | *(override)* `true` — the version is a counter per write, checked and replaced in one synchronous step. |
@@ -481,7 +484,7 @@ TomMemoryBlobStore()
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `textOf` | `String textOf(String key)` | The stored bytes for `key` decoded as UTF-8 text (malformed input allowed), for tests that assert on content. Validates the key like the contract's own methods do — so a test that mistypes one is told it mistyped one — and throws `storage.blob.not_found` when the key holds nothing. |
 | `clear` | `void clear()` | Forgets everything, for a test that reuses one store across cases. |
 | `doDescribeVersioned` · `doGetVersioned` · `doPutConditional` · `doDeleteIfMatch` | | *(override)* The conditional calls over the maps; the bytes copied in and out. |
@@ -518,7 +521,7 @@ TomDirectoryBlobStore.at(String path, {Duration staleLockAfter = const Duration(
 #### Static Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `auxiliaryMarker` | `static const String` | The character separating a blob's path from this backend's bookkeeping, `~` — outside the shared key grammar, so no valid key can name an auxiliary file. |
 | `metadataSuffix` | `static const String` | The sidecar suffix, `~meta`, holding one JSON object per blob. |
 | `partialSuffix` | `static const String` | The suffix a write stages under before renaming into place, `~part` (followed by the write's own random name). |
@@ -527,7 +530,7 @@ TomDirectoryBlobStore.at(String path, {Duration staleLockAfter = const Duration(
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `root` | `Directory` | The directory every key resolves beneath; created on first write (final). |
 | `staleLockAfter` | `Duration` | How old a lock file may be before it is taken for a holder that died (final). |
 | `lockTimeout` | `Duration` | How long a commit waits for a key's lock before failing with `storage.directory.lock_timeout` (final). |
@@ -537,7 +540,7 @@ TomDirectoryBlobStore.at(String path, {Duration staleLockAfter = const Duration(
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `doPut` | `Future<TomStoredBlob> doPut({required String key, required Stream<List<int>> bytes, String mediaType = TomStoredBlob.defaultMediaType, String? fileName})` | *(override)* Streams to a sibling `<key>~part` and renames it into place, so a reader sees the previous blob or the complete new one. The close, the rename and the sidecar write are all inside the failure path, because each has filesystem faults of its own — a full disk surfaces at `close`, a rename fails on a cross-device root or an occupied target — and each of them fails *after* the partial exists. The rollback deletes whichever residue the failure left: the partial before the rename, the newly committed blob after it, then rethrows so that `put` reports it as `storage.blob.write_failed` with the original as `rootException`. |
 | `doGet` | `Stream<List<int>> doGet(String key)` | *(override)* Streams the file with `openRead`; throws `storage.blob.not_found` when it does not exist. A mid-read filesystem fault becomes `storage.blob.read_failed` at `get`. |
 | `doGetRange` | `Stream<List<int>> doGetRange(String key, TomBlobRange range)` | *(override)* `openRead(start, end)` — a real seek, so a request for the last megabyte of a gigabyte reads a megabyte. |
@@ -602,13 +605,13 @@ error far better caught at start-up than on the first upload.
 #### Static Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `defaultChunkSize` | `static const int` | The default raw bytes per chunk row: 256 KiB — large enough that a megabyte-scale file is a handful of round trips, small enough that a chunk statement stays inside MariaDB's default `max_allowed_packet` (the stored text is base64, so ~4/3 of this). Declared once here rather than repeated at each defaulting site, so a change lands everywhere. |
 
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `datasource` | `TomDataSource` | The data source the two tables live in (final). |
 | `manifestTable` | `String` | The one-row-per-blob manifest table (final). |
 | `chunkTable` | `String` | The many-rows-per-blob content table (final). |
@@ -621,7 +624,7 @@ error far better caught at start-up than on the first upload.
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `ensureSchema` | `Future<void> ensureSchema()` | Creates the two tables if they do not exist. Idempotent and called automatically by every operation; exposed so a start-up sequence can provision the schema before serving traffic. |
 | `doPut` | `Future<TomStoredBlob> doPut({required String key, required Stream<List<int>> bytes, String mediaType = TomStoredBlob.defaultMediaType, String? fileName})` | *(override)* Slices the incoming stream into `chunkSize` chunk rows under a fresh upload id, then replaces the manifest row — the commit point. A failure deletes the chunks it wrote and rethrows, so `put` reports `storage.blob.write_failed`; superseded chunks are removed afterwards and a failure to do so is logged, not raised. |
 | `doGet` | `Stream<List<int>> doGet(String key)` | *(override)* Reads the manifest, then fetches and base64-decodes one chunk row per consumer demand; throws `storage.blob.not_found` for an unknown key and `storage.blob.missing_chunk` when the manifest and its chunks disagree. |
@@ -652,7 +655,7 @@ TomBlobManifestRow()
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `storageKey` | `String` | The storage key (column `storage_key`). |
 | `uploadId` | `String` | The id of the committed upload whose chunks hold this blob's content (column `upload_id`). |
 | `mediaType` | `String` | The IANA media type the bytes should be served as (column `media_type`). |
@@ -678,7 +681,7 @@ TomBlobChunkRow()
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `chunkData` | `String` | The base64-encoded bytes of this chunk, decoded by `TomDatabaseBlobStore.get` (column `chunk_data`). |
 
 ### TomS3BlobStore
@@ -741,7 +744,7 @@ render it unawares.
 #### Static Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `minimumPartSize` | `static const int` | S3's minimum size for any part but the last: 5 MiB. |
 | `defaultPartSize` | `static const int` | The default bytes per multipart part: 8 MiB — above `minimumPartSize` with room to spare, and small enough that the upload buffer it bounds stays a reasonable per-upload allocation. Declared once here rather than repeated at each defaulting site, so a change lands everywhere. |
 | `digestHeader` | `static const String` | The header the content digest is carried in, `x-amz-meta-digest`. User metadata rather than a protocol header, because S3 has none that means this: `x-amz-content-sha256` is the *signature's* payload hash — on a multipart upload it is a part's hash, never the object's — and `ETag` is an MD5 only for single-part objects and an opaque string otherwise. |
@@ -750,13 +753,13 @@ render it unawares.
 #### Static Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `parseHttpDate` | `static DateTime parseHttpDate(String value)` | Parses an RFC 7231 IMF-fixdate (`Wed, 21 Oct 2015 07:28:00 GMT`); throws a `FormatException` on anything else. Exposed for the test that pins the one header this store reads a value out of. |
 
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `endpoint` | `Uri` | The service root, without the bucket (final). |
 | `bucket` | `String` | The bucket every key resolves inside (final). |
 | `region` | `String` | The region the credential scope names (final). |
@@ -770,7 +773,7 @@ render it unawares.
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `doPut` | `Future<TomStoredBlob> doPut({required String key, required Stream<List<int>> bytes, String mediaType = TomStoredBlob.defaultMediaType, String? fileName})` | *(override)* Buffers up to `partSize`: a stream that ends inside the first buffer is one signed `PUT`, otherwise each full buffer becomes a part and the upload is completed at the end. Any failure issues an `AbortMultipartUpload` and rethrows, so `put` reports `storage.blob.write_failed` — or passes through the storage exception already thrown. |
 | `doGet` | `Stream<List<int>> doGet(String key)` | *(override)* Streams the response body of a signed `GET`; `404` drains the body and throws `storage.blob.not_found`, which passes through to the caller, and any other error status throws `storage.s3.request_failed`, which `get` translates to `storage.blob.read_failed`. |
 | `doGetRange` | `Stream<List<int>> doGetRange(String key, TomBlobRange range)` | *(override)* The same signed `GET` carrying `Range: bytes=a-b`, so the bytes before the range never cross the wire. The header is inclusive at both ends where `TomBlobRange` is exclusive at the top, and an open-ended range goes out as `bytes=500-` — the store does not know the object's size, and inventing one would be a second place that size is decided. S3 answers `206`, which the success check already accepts. |
@@ -797,20 +800,20 @@ data in "a bucket" is written once against this and configured with either.
 #### Static Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `defaultPartSize` | `static const int` | 8 MiB: S3's multipart part size and Cloud Storage's resumable chunk size by default. |
 
 #### Static Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `isNoSuchBucket` | `static bool isNoSuchBucket(Object error)` | Whether `error` says the bucket does not exist (`storage.s3.no_such_bucket`, `storage.gcs.no_such_bucket`). |
 | `isAccessDenied` | `static bool isAccessDenied(Object error)` | Whether `error` says the credentials are refused (`storage.s3.access_denied`, `storage.gcs.access_denied`). |
 
 #### Properties and Methods
 
 | Member | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `bucket` | `String get bucket` | The bucket every key resolves inside. |
 | `listKeys` | `Future<List<String>> listKeys(String prefix)` | Every key at or below `prefix` as a whole path segment, `keyPrefix` removed. |
 | `bucketVersioning` | `Future<String?> bucketVersioning()` | `Enabled`, `Suspended`, or `null` when versioning is off. |
@@ -850,7 +853,7 @@ disposes of it. A rejected request is `storage.gcs.request_failed` (`status`,
 #### Static Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `defaultEndpoint` | `static const String` | `https://storage.googleapis.com`. |
 | `chunkGranularity` | `static const int` | 256 KiB: every resumable chunk but the last is a multiple of it. |
 | `defaultPartSize` | `static const int` | `TomBucketBlobStore.defaultPartSize`. |
@@ -859,7 +862,7 @@ disposes of it. A rejected request is `storage.gcs.request_failed` (`status`,
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `endpoint` | `Uri` | The service root (final). |
 | `bucket` | `String` | The bucket (final). |
 | `partSize` | `int` | The upload buffer bound and chunk size (final). |
@@ -870,7 +873,7 @@ disposes of it. A rejected request is `storage.gcs.request_failed` (`status`,
 #### Methods
 
 | Method | Description |
-| ------ | ----------- |
+| --- | --- |
 | `doPut` · `doGet` · `doGetRange` · `doDescribe` · `doCopy` · `doDelete` · `doDeletePrefix` | *(override)* The JSON API's upload, media read (`Range` for a range), object resource, `copyTo`, delete and listing. |
 | `doDescribeVersioned` · `doGetVersioned` | *(override)* The object resource's generation; `getVersioned` reads the media of exactly that generation (`ifGenerationMatch`), again when a write came between (`storage.gcs.unstable_read` after five tries). |
 | `doPutConditional` · `doDeleteIfMatch` | *(override)* `ifGenerationMatch=<version>` (`0` for `putIfAbsent`); `412` is `storage.precondition_failed`. |
@@ -891,7 +894,7 @@ const TomVersionedBlob({required TomStoredBlob blob, required String version})
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `blob` | `TomStoredBlob` | The descriptor (final). |
 | `version` | `String` | The opaque version, changed by every write of the key (final). |
 
@@ -915,14 +918,14 @@ TomBlobStoreBackend()
 #### Static Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `missingSetting` | `static TomStorageException missingSetting(String store, String setting)` | The `storage.registry.missing_setting` error a `build` raises for a required setting the configuration of `store` left unset. |
 | `parseInts` | `static Map<String, dynamic> parseInts(Map<String, dynamic> settings, Iterable<String> keys)` | `settings` with the value under each of `keys` parsed to an `int` when it arrived as a string holding one; a string that does not parse is left for binding to refuse. |
 
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `build` | `FutureOr<TomBlobStore> build(String name)` | *(abstract)* Builds the store configured as `name` from the bound fields, raising `missingSetting` for a required one left unset. |
 | `normalize` | `Map<String, dynamic> normalize(Map<String, dynamic> settings)` | Returns `settings` with each value in the shape its field takes, before binding. The default changes nothing; a backend with an `int` setting overrides it to accept the string an environment substitution produces. |
 
@@ -933,7 +936,7 @@ empty `String` default marks a required one, which `build` refuses as
 `storage.registry.missing_setting`.
 
 | Class | `type` | Settings (fields) |
-| ----- | ------ | ----------------- |
+| --- | --- | --- |
 | `TomMemoryBlobStoreBackend` | `memory` | none |
 | `TomDirectoryBlobStoreBackend` | `directory` | `root` (required) |
 | `TomDatabaseBlobStoreBackend` | `database` | `datasource` (required), `manifestTable`, `chunkTable`, `chunkSize`, `createSchema` |
@@ -975,7 +978,7 @@ already in hand gets its entry through `register` instead.
 #### Static Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `providedType` | `static const String` | The `type` recorded for a store handed over as an instance (`'provided'`). Deliberately not a registered backend: it names how the store arrived rather than a way to build one, so a configuration naming it fails like any other unknown type and `backendTypes` does not list it. |
 | `registryKeys` | `static const Set<String>` | The settings keys the registry reads itself — `type` and `default` — and so removes before the rest reach the backend. |
 | `stores` | `static final Map<String, TomBlobStoreInfo>` | All registered stores, keyed by name. |
@@ -987,7 +990,7 @@ already in hand gets its entry through `register` instead.
 #### Static Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `registerBackend` | `static void registerBackend(String type, TomBlobStoreBackendFactory factory)` | Registers `factory` as the creator of backend `type`, replacing any previous registration of the same name. It must return a fresh backend each call, of a class in the application's generated reflection. Call before `initializeBlobStores`: an unknown type is a start-up failure, not a lazy one. |
 | `unregisterBackend` | `static bool unregisterBackend(String type)` | Removes backend `type`, answering whether one was registered. A configuration naming it then fails as `storage.registry.unknown_backend`. |
 | `getBlobStoreInfo` | `static TomBlobStoreInfo? getBlobStoreInfo(String name)` | The registered info for `name`, or `null` if none. |
@@ -999,7 +1002,7 @@ already in hand gets its entry through `register` instead.
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `name` | `String` | The registry key / logical name of this store (final). |
 | `settings` | `Map<String, dynamic>` | The raw configuration for this store (final). |
 | `isOpen` | `bool` | *(getter)* Whether `open` has built this entry's store — the question `store` answers by throwing, asked without throwing. |
@@ -1009,7 +1012,7 @@ already in hand gets its entry through `register` instead.
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `open` | `Future<void> open()` | Builds this entry's store and registers it. An entry made by `register` hands back its store. A configured entry creates the backend its `type` names (`storage.registry.unknown_backend` when none is registered, `storage.registry.backend_not_reflected` when its class is not in the application's reflection), removes `registryKeys`, refuses every remaining key the backend declares no field for (`storage.registry.unknown_setting`, naming the store and every offending key), binds the rest (`storage.registry.invalid_setting` for a value its field cannot take), and builds the store (`storage.registry.missing_setting` for a required setting left unset). |
 | `toString` | `String toString()` | *(override)* Renders `TomBlobStoreInfo <name> <type> <store>`, with `<unopened>` in the store's place while the entry has none. Three segments either way: an unopened entry is most often seen in a debugger or inside the error report about the `open` that failed, so it renders rather than throws. |
 
@@ -1027,6 +1030,7 @@ goes, because that delete would race a concurrent write of the same bytes in
 another process.
 
 - **Extends:** `TomBlobStore`
+- **Implements:** `TomKeyLedgeredBlobStore`
 
 #### Constructors
 
@@ -1052,21 +1056,21 @@ like content — and `reclaimGrace` must not be negative; either fault is an
 #### Static Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `defaultContentPrefix` | `static const String` | The prefix content is stored under in the content store by default, `tom-content`. |
 | `defaultStagingPrefix` | `static const String` | The prefix in-flight writes are staged under by default, `tom-staging`. |
 
 #### Static Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `principalOwner` | `static String principalOwner()` | The owner the current zone's principal is: its qualified id, or `''` when no principal is set — the default `ownerOf`. |
 | `runAs` | `static Future<T> runAs<T>(String owner, Future<T> Function() body)` | Runs `body` with every write and copy it makes charged to `owner` — for work done on someone's behalf outside a request, and for a job that owns its own files. |
 
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `content` | `TomBlobStore` | Where the bytes are stored (final). |
 | `ledger` | `TomBlobLedger` | The record of keys, owners and contents (final). |
 | `quota` | `TomBlobQuota?` | How much one owner may hold, or `null` for no limit (final). |
@@ -1079,7 +1083,7 @@ like content — and `reclaimGrace` must not be negative; either fault is an
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `currentOwner` | `String currentOwner()` | Who the write being made now counts against: the owner `runAs` named for the current zone, otherwise `ownerOf()`. |
 | `doPut` | `Future<TomStoredBlob> doPut({required String key, required Stream<List<int>> bytes, String mediaType = TomStoredBlob.defaultMediaType, String? fileName})` | *(override)* Checks the owner's count and bytes held against the quota, streams the bytes into a fresh staging key while hashing them, checks the bytes again with the written size, claims the content for the digest, moves the staged bytes to the content key — or deletes them when the content is already stored — and records the entry. When the ledger names content whose bytes are missing, the staged bytes are moved in, so the next write repairs the gap. A failure deletes the staged bytes and rethrows. |
 | `doGet` | `Stream<List<int>> doGet(String key)` | *(override)* Looks the key up in the ledger and reads its content key from the content store; `storage.blob.not_found` for an unknown key. |
@@ -1093,6 +1097,66 @@ like content — and `reclaimGrace` must not be negative; either fault is an
 | `reclaim` | `Future<int> reclaim({DateTime? now, int batchSize = 500})` | Deletes content no key has named, and nothing has claimed, for `reclaimGrace` before `now` (default: the clock), in batches of `batchSize`; answers how many contents went. A content's record goes before its bytes, and only while still unnamed and unclaimed, so a concurrent write either keeps it or gets new content under a new key. A failure deleting the bytes after the record went leaves them unreachable rather than referenced, and is reported, not retried. A `batchSize` below one is an `ArgumentError`. |
 | `reclaimJobDefinition` | `TomJobDefinition reclaimJobDefinition({String name = 'tom.storage.reclaim', TomSchedule? schedule})` | A job running `reclaim` on `schedule` (default: hourly), missed windows run once, for a `TomScheduler` to run in its own isolate (`TomInlineJobDispatcher`), since its body holds this store. |
 | `close` | `Future<void> close()` | *(override)* Closes the content store. |
+
+### TomLedgeredBlobStore
+
+A blob store in front of any backend that records every key it writes in a
+`TomBlobLedger`, and does nothing else: the bytes stay in the backend, each
+under its own key, and the ledger says which keys exist and when each was
+written — what `TomBlobOrphanSweep` walks. Writes, copies and moves record the
+key they write (owner `''`, the backend's size, media type, file name and
+digest, `contentKey` the key itself, the store's clock as the write time);
+deletes, moves and prefix deletes remove what they remove. A write records its
+key before the bytes are written, so a process that stops in between leaves a
+recorded key with nothing behind it rather than bytes nothing recorded; a write
+that fails puts the ledger back as it was. Reads and probes go to the backend.
+Only what is written through it is recorded; conditional writes are not
+offered.
+
+- **Extends:** `TomBlobStore`
+- **Implements:** `TomKeyLedgeredBlobStore`
+
+#### Constructors
+
+```dart
+TomLedgeredBlobStore({
+  required TomBlobStore backend,
+  required TomBlobLedger ledger,
+  DateTime Function()? clock,
+})
+```
+
+#### Properties
+
+| Property | Type | Description |
+| --- | --- | --- |
+| `backend` | `TomBlobStore` | Where the bytes are stored, each under its own key (final). |
+| `ledger` | `TomBlobLedger` | The record of the keys (final). |
+| `supportsPrefixDelete` | `bool` | The backend's. |
+
+#### Methods
+
+| Method | Signature | Description |
+| --- | --- | --- |
+| `reclaim` | `Future<int> reclaim({DateTime? now, int batchSize = 500})` | Nothing to reclaim — a delete removes the bytes with the key; answers `0`. |
+| `close` | `Future<void> close()` | Closes the backend. |
+
+A delete removes the key's record also when the backend held nothing under it,
+which is how a write that never finished is cleared.
+
+### TomKeyLedgeredBlobStore
+
+A blob store whose every key a `TomBlobLedger` records, so its keys can be
+walked — what `TomBlobOrphanSweep` sweeps. Implemented by
+`TomDeduplicatingBlobStore` and `TomLedgeredBlobStore`.
+
+- **Kind:** `abstract interface class`
+
+| Member | Signature | Description |
+| --- | --- | --- |
+| `ledger` | `TomBlobLedger get ledger` | The record of the store's keys; `storedBefore` walks them. |
+| `delete` | `Future<bool> delete(String key)` | Deletes `key` and its record; answers whether a blob was held under it. |
+| `reclaim` | `Future<int> reclaim({DateTime? now, int batchSize = 500})` | Frees what deleted keys left behind — content no key names for a deduplicating store, nothing for a ledgered one. |
 
 ### TomBlobQuota
 
@@ -1114,14 +1178,14 @@ const TomBlobQuota({int? maxCount, int? maxBytes})
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `maxCount` | `int?` | The most blobs one owner may hold (final). |
 | `maxBytes` | `int?` | The most bytes one owner's blobs may total (final). |
 
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `check` | `void check(String owner, TomBlobUsage usage, {int addedBytes = 0, bool countingNew = true})` | Throws unless `owner`, holding `usage`, may hold one more blob: `storage.quota.count_exceeded` when the count is at `maxCount` and `countingNew` is set, `storage.quota.bytes_exceeded` when the bytes held plus `addedBytes` exceed `maxBytes` — or, before the write (`addedBytes` `0`), already reach it. Both carry the owner, the count or bytes and the limit. A caller replacing a blob the owner holds passes `countingNew: false` and takes the replaced blob's bytes out of `usage` first. |
 
 ### TomBlobUsage
@@ -1140,14 +1204,14 @@ const TomBlobUsage({required int count, required int bytes})
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `count` | `int` | How many blobs (final). |
 | `bytes` | `int` | Their total size (final). |
 
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `toString` | `String toString()` | *(override)* Renders `TomBlobUsage(<count> blobs, <bytes> bytes)`. |
 
 ### TomBlobLedger
@@ -1167,7 +1231,7 @@ const TomBlobLedger()
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `find` | `Future<TomBlobLedgerEntry?> find(String key)` | *(abstract)* The entry under `key`, or `null`. |
 | `record` | `Future<void> record(TomBlobLedgerEntry entry)` | *(abstract)* Records `entry`, replacing any entry under its key. |
 | `remove` | `Future<TomBlobLedgerEntry?> remove(String key)` | *(abstract)* Removes the entry under `key` and answers it, or `null` when there was none. The content it named stays until a reclaim. |
@@ -1203,7 +1267,7 @@ TomBlobLedgerEntry({
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `key` | `String` | The logical key (final). |
 | `owner` | `String` | Who the blob counts against — a principal's qualified id, a tenant, a job; `''` for a blob of no one, which no quota counts (final). |
 | `digest` | `String` | The SHA-256 of the content, as lowercase hex (final). |
@@ -1216,7 +1280,7 @@ TomBlobLedgerEntry({
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `toStoredBlob` | `TomStoredBlob toStoredBlob()` | This entry as the descriptor `describe` answers, digest included. |
 | `toString` | `String toString()` | *(override)* Renders `TomBlobLedgerEntry(<key>, <owner>, <byteCount> bytes)`. |
 
@@ -1240,7 +1304,7 @@ TomBlobContent({
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `digest` | `String` | The SHA-256 of the content, as lowercase hex (final). |
 | `contentKey` | `String` | The key the bytes are stored under in the content store (final). |
 | `byteCount` | `int` | The content's size (final). |
@@ -1249,7 +1313,7 @@ TomBlobContent({
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `toString` | `String toString()` | *(override)* Renders `TomBlobContent(<digest> at <contentKey>)`. |
 
 ### TomMemoryBlobLedger
@@ -1268,7 +1332,7 @@ TomMemoryBlobLedger()
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `find` | `Future<TomBlobLedgerEntry?> find(String key)` | *(override)* A map lookup. |
 | `record` | `Future<void> record(TomBlobLedgerEntry entry)` | *(override)* Stores the entry under its key. |
 | `remove` | `Future<TomBlobLedgerEntry?> remove(String key)` | *(override)* Removes and answers the entry. |
@@ -1305,7 +1369,7 @@ TomSqlBlobLedger(
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `datasource` | `TomDataSource` | The data source the tables live in (final). |
 | `ledgerTable` | `String` | The key table (final). |
 | `contentTable` | `String` | The content table (final). |
@@ -1314,7 +1378,7 @@ TomSqlBlobLedger(
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `ensureSchema` | `Future<void> ensureSchema()` | Creates the tables if they do not exist; idempotent, and called by every operation. |
 | `find` | `Future<TomBlobLedgerEntry?> find(String key)` | *(override)* One `SELECT` by `blob_key`. |
 | `record` | `Future<void> record(TomBlobLedgerEntry entry)` | *(override)* A replacing write of the entry's row. |
@@ -1343,7 +1407,7 @@ TomBlobLedgerEntryRow()
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `key` | `String` | The logical key (column `blob_key`). |
 | `owner` | `String` | Who the blob counts against (column `owner`). |
 | `digest` | `String` | The content's SHA-256 (column `content_digest`). |
@@ -1366,7 +1430,7 @@ TomBlobContentRow()
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `digest` | `String` | The content's SHA-256 (column `content_digest`). |
 | `contentKey` | `String` | Where the content's bytes are stored (column `content_key`). |
 | `byteCount` | `int` | The content's size (column `byte_count`). |
@@ -1385,7 +1449,7 @@ TomBlobUsageRow()
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `blobCount` | `int` | How many blobs (column `blob_count`). |
 | `blobBytes` | `int` | Their total size (column `blob_bytes`). |
 
@@ -1402,7 +1466,7 @@ TomBlobReferenceCountRow()
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `referenceCount` | `int` | How many entries name the content (column `reference_count`). |
 
 ## Global Functions and Constants
@@ -1410,7 +1474,7 @@ TomBlobReferenceCountRow()
 ### Constants
 
 | Constant | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `defaultBlobManifestTable` | `String` | The default name of the blob manifest table, `tom_blob`. |
 | `defaultBlobChunkTable` | `String` | The default name of the blob chunk table, `tom_blob_chunk`. |
 | `defaultBlobLedgerTable` | `String` | The default name of the deduplicating store's key table, `tom_blob_ledger`. |
@@ -1419,7 +1483,7 @@ TomBlobReferenceCountRow()
 ### Functions
 
 | Function | Signature | Description |
-| -------- | --------- | ----------- |
+| --- | --- | --- |
 | `blobManifestTable` | `TomFrameworkTable blobManifestTable(String table)` | The one declaration of the one-row-per-blob manifest table: `storage_key` as the primary key, sized from `TomBlobStore.maxKeyLength` so it cannot silently truncate a key the validator accepted; `upload_id` naming the committed upload; `media_type`, the nullable `file_name`, `byte_count`, `chunk_count`, and `stored_at` as `DATETIME(6)` — the width the framework's instant rendering writes, since a narrower column would silently round the microseconds and move the stored moment. |
 | `blobChunkTable` | `TomFrameworkTable blobChunkTable(String table)` | The one declaration of the many-rows-per-blob content table, keyed on `(upload_id, chunk_index)` so the chunks of an in-flight write are addressable before anything commits to them. `chunk_data` is `LONGTEXT` holding base64, because the driver decodes every column value into a Dart `String`. |
 | `blobManifestTableDdl` | `String blobManifestTableDdl(String table)` | The `CREATE TABLE` statement for the manifest table, derived from `blobManifestTable`. What a deployment applies by hand when its credential may not run DDL: for the default name that text is the shipped `[1]-create_tom_blob.sql`, and for a store constructed with `manifestTable:` there is no shipped file, so this is the only source. |

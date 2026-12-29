@@ -2305,14 +2305,16 @@ A file is uploaded and then attached: the upload writes the blob, a later save
 writes the row naming it. An upload whose row never comes — the form abandoned,
 the request failing after the upload — leaves a blob nothing serves and nothing
 deletes. A plain blob store cannot find those, because it cannot list itself. A
+store whose ledger records every key (`TomKeyLedgeredBlobStore`) can: a
 `TomDeduplicatingBlobStore`
-([Deduplication, Quota and Reclaim](file_storage.md#deduplication-quota-and-reclaim))
-can, because its ledger records every key, and `TomBlobOrphanSweep` walks that
-ledger and asks the rows:
+([Deduplication, Quota and Reclaim](file_storage.md#deduplication-quota-and-reclaim)),
+or a `TomLedgeredBlobStore` in front of any backend
+([A Key Ledger in Front of Any Backend](file_storage.md#a-key-ledger-in-front-of-any-backend)).
+`TomBlobOrphanSweep` walks that ledger and asks the rows:
 
 ```dart
 final sweep = TomBlobOrphanSweep(
-  store: store, // a TomDeduplicatingBlobStore
+  store: store, // a TomDeduplicatingBlobStore or a TomLedgeredBlobStore
   sources: [
     TomRepositoryBlobReferences(contracts),
     TomRepositoryBlobReferences(avatars, fields: {'imageKey'}),
@@ -2337,7 +2339,8 @@ it delete. The keys no source names are asked about a
 **second time** immediately before they are deleted, so a row saved while the
 page was being checked keeps its file. The keys still unreferenced are deleted
 from the store, and then — unless `reclaim: false` — the store's `reclaim` runs,
-freeing content no key names any more. The `TomBlobOrphanSweepReport` says how
+freeing content no key names any more (a ledgered store has none: its delete
+removed the bytes). The `TomBlobOrphanSweepReport` says how
 many keys were considered (`scanned`), which were deleted (`deleted`) and how
 many contents the reclaim freed (`reclaimed`).
 
@@ -3544,11 +3547,11 @@ The next is about [Entity Lifecycle](#entity-lifecycle).
 The last two are about
 [Sweeping files no row refers to](#sweeping-files-no-row-refers-to).
 
-- **Only a deduplicating store can be swept.** `TomBlobOrphanSweep` walks the
-  ledger of a `TomDeduplicatingBlobStore`; a plain backend records no keys, so a
-  blob uploaded into one and never attached is found by nothing in this
-  package.
-  <!-- unpinned: absence — a plain store keeps no record of its keys -->
+- **A plain store is swept only behind a key ledger.** A blob written to the
+  backend directly, or before a `TomLedgeredBlobStore` was put in front of it,
+  is recorded by nothing and found by no sweep; a plain backend has to be
+  written through a ledgered store from the start.
+  <!-- pinned: test/deduplicating_blob_store_test.dart › the orphan sweep deletes an old key no row refers to, from the backend and the ledger -->
 - **A row saved during the delete can lose its file.** The sweep asks the
   sources a second time immediately before deleting, which narrows the window to
   the delete itself: a row naming a key older than the grace, saved between that
@@ -3575,7 +3578,7 @@ is a string and `>` and `%` are directly writable in one. See
 | `uuid` | package | `field_encryption.dart`, `file_reference.dart` | `Uuid.v4`, for the file name in a blob key; `UuidV4`, for a data key's id |
 | [audit](audit.md) | module | `crud_repository.dart` | `TomAuditAction`, `TomAuditTrail` |
 | [datasources](datasources.md) | module | 12 of 19 files | `TomDbType`/`TomOperator`/`SqlString`, `TomStandardSqlDialect` / `MariadbSqlDialect` (including the `aggregate`, `aliased`, `groupByClause` and `havingClause` fragments, the `exists`, `inSubquery` and `subquery` fragments, and the `upsert` fragment), `TomQuery` family (`TomSelect` / `TomCount` / `TomDelete` / `TomUpdate` / `TomLiteralSelect`), `TomAggregateFunction`, `TomTypedPersistenceBase`, `TomTypePersistenceInfo`, `TomDataSourceInfo`, `TomPreparedStatement`; `TomFrameworkTable`, `TomSchemaProvisioning` and `sqlInstant` / `parseSqlInstant` for the data-key table |
-| [file_storage](file_storage.md) | module | `blob_migration.dart`, `blob_orphan_sweep.dart`, `crud_repository.dart`, `file_reference.dart` | `TomBlobStore`, `TomBlobStoreInfo`, `TomStorageException`, `TomStoredBlob`; `TomDeduplicatingBlobStore` and `tomBlobKeyUnder` for the orphan sweep |
+| [file_storage](file_storage.md) | module | `blob_migration.dart`, `blob_orphan_sweep.dart`, `crud_repository.dart`, `file_reference.dart` | `TomBlobStore`, `TomBlobStoreInfo`, `TomStorageException`, `TomStoredBlob`; `TomKeyLedgeredBlobStore`, `TomDeduplicatingBlobStore`, `TomLedgeredBlobStore` and `tomBlobKeyUnder` for the orphan sweep |
 | [little_things](little_things.md) | module | 8 of 19 files | `TomServerException` (base of the module's exceptions) |
 | [privacy](privacy.md) | module | `crud_repository.dart` | `TomPersonalDataModel.sealingSubjects`, which names the data subject each `@TomPersonal` value of an audit record is sealed for |
 | [tenancy](tenancy.md) | module | `blob_orphan_sweep.dart`, `crud_repository.dart`, `field_encryption.dart` | `TomTenancy.tenantForWork`, the tenant a tenant table's statements run as; `TomTenancy.current`, whose installation decides which entities a re-encryption pass covers, and whose tenants a reference source over a tenant table asks |

@@ -20,7 +20,7 @@ backend on every method, because one key must not be able to reach another.
 ### The contract
 
 | Type | What it is |
-| ---- | ---------- |
+| --- | --- |
 | `TomBlobStore` | `put` / `get` / `describe` / `exists` / `delete` / `deletePrefix` / `copy` / `move`, by key. The whole surface. `get` takes an optional byte range; the default reads from zero and discards the prefix, so no backend is obliged to implement two read paths — and all four override it, because all four can seek. `copy` and `move` have the same shape: a stream round trip by default, and a native relocation on every backend — a rename, a map entry, a manifest row against the same chunks, `x-amz-copy-source`. `deletePrefix` is the reclaim a deployment's retention pass is built on — the one operation its own record of what it stored cannot assemble from outside. |
 | `TomBlobRange` | A half-open `[start, endExclusive)` of a blob. There is no listing and no offset arithmetic to get wrong: both ends are checked once, on the contract. |
 | `TomStoredBlob` | What was stored: key, media type, `byteCount`, `storedAt` (always UTC), the SHA-256 `digest` of the content, and an optional file name. |
@@ -47,7 +47,7 @@ sidecar under a per-key lock file, database the manifest's `upload_id`, S3 the
 ### The backends
 
 | Type | What it is |
-| ---- | ---------- |
+| --- | --- |
 | `TomMemoryBlobStore` | A map. Tests and single-process development. |
 | `TomDirectoryBlobStore` | A directory tree. Writes to a `.partial` sibling and renames, so a reader never meets a half-written blob. |
 | `TomDatabaseBlobStore` | The bytes in the database itself, as a manifest row plus chunk rows — `blobManifestTable` and `blobChunkTable` declare the two tables, `blobManifestTableDdl` and `blobChunkTableDdl` render them. No new infrastructure: no bucket, no shared mount, no extra credential. Both are system tables; the manifest records each blob's tenant, and `keysOfTenant` lists one tenant's blobs. |
@@ -58,8 +58,9 @@ sidecar under a per-key lock file, database the manifest's `upload_id`, S3 the
 ### Deduplication, quota and reclaim
 
 | Type | What it is |
-| ---- | ---------- |
+| --- | --- |
 | `TomDeduplicatingBlobStore` | A `TomBlobStore` in front of any other one (the *content store*). A write streams into a staging key while its SHA-256 is computed and then becomes the content for that digest, or is discarded when the content is already held, so every key naming the same bytes shares one stored copy and a `copy` moves no bytes. With a `TomBlobQuota` each write and copy is charged to its owner — the principal in the zone, or the owner `runAs` names. Deleting a key removes its ledger entry; `reclaim` (also the job `tom.storage.reclaim`) deletes content no key names once nothing has claimed it — by a write or a copy — for `reclaimGrace`. |
+| `TomLedgeredBlobStore` · `TomKeyLedgeredBlobStore` | A `TomBlobStore` in front of any backend that records every key it writes, copies or moves in a `TomBlobLedger` and removes what it deletes, so `TomBlobOrphanSweep` can walk a plain backend's keys; the bytes stay under their own key. `TomKeyLedgeredBlobStore` is what both it and the deduplicating store offer the sweep: `ledger`, `delete`, `reclaim`. |
 | `TomBlobLedger` · `TomMemoryBlobLedger` · `TomSqlBlobLedger` | The record such a store keeps beside the bytes, since a blob store cannot list itself: one `TomBlobLedgerEntry` per logical key (owner, digest, content key, size) and one `TomBlobContent` per distinct content (where it is stored, when it was last claimed). The SQL ledger keeps them in `tom_blob_ledger` and `tom_blob_content`, declared by `blobLedgerTable` and `blobContentTable` and rendered by `blobLedgerTableDdl` and `blobContentTableDdl`; `TomBlobLedgerEntryRow`, `TomBlobContentRow`, `TomBlobUsageRow` and `TomBlobReferenceCountRow` are its reflected row types. `tomBlobKeyUnder` is the segment-wise prefix match every ledger uses. |
 | `TomBlobQuota` · `TomBlobUsage` | At most `maxCount` blobs and `maxBytes` bytes per owner, charged in logical bytes — a shared content counts for every owner holding it. A full owner is refused before any upload (`storage.quota.count_exceeded`, `storage.quota.bytes_exceeded`). |
 
@@ -69,7 +70,7 @@ module's `TomBlobOrphanSweep`, which walks this ledger.
 ### The registry
 
 | Type | What it is |
-| ---- | ---------- |
+| --- | --- |
 | `TomBlobStoreInfo` | The process-wide registry of named, configured stores — the same shape `TomDataSourceInfo` has, so an application that can configure a data source can configure a file store. |
 | `TomBlobStoreBackend` | A backend: its settings declared as fields, and the store they build. A settings key that names no field of the backend is refused at start-up (`storage.registry.unknown_setting`), naming the store and the key. The five built-ins are `TomMemoryBlobStoreBackend`, `TomDirectoryBlobStoreBackend`, `TomDatabaseBlobStoreBackend`, `TomS3BlobStoreBackend` and `TomGcsBlobStoreBackend` (`gcs`); a deployment's own registers a `TomBlobStoreBackendFactory`, which can capture what is not a setting — a configured HTTP client — and pass it to the constructor. |
 

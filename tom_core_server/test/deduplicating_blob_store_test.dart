@@ -1,7 +1,7 @@
 /// The deduplicating blob store, its quota and the orphan sweep, without a
 /// database: the in-memory ledger in front of three content stores — memory,
 /// a directory on the file system, and S3 served by an in-memory object
-/// server. The SQL ledger and the repository-backed sweep run in
+/// server — and the ledgered store in front of the same three. The SQL ledger and the repository-backed sweep run in
 /// `deduplicating_blob_store_db_test.dart`.
 library;
 
@@ -420,6 +420,118 @@ void main() {
           expect(report.deleted, isEmpty);
           expect(await dedup.exists('late.txt'), isTrue);
         });
+      });
+    });
+  }
+
+  // A key ledger in front of a plain backend: the bytes stay in the backend
+  // under their own key, and the ledger records which keys exist, so the
+  // orphan sweep finds what was never attached.
+  for (final backend in _backends) {
+    group('the ledgered store over ${backend.name}', () {
+      var now = DateTime.utc(2026, 1, 1);
+      late TomBlobStore plain;
+      late Future<Set<String>> Function() storedKeys;
+      late TomMemoryBlobLedger ledger;
+      late TomLedgeredBlobStore store;
+
+      setUp(() async {
+        now = DateTime.utc(2026, 1, 1);
+        (plain, storedKeys) = await backend.open();
+        ledger = TomMemoryBlobLedger();
+        store = TomLedgeredBlobStore(
+          backend: plain,
+          ledger: ledger,
+          clock: () => now,
+        );
+      });
+
+      Future<List<String>> recorded() async => [
+        for (final e in await ledger.storedBefore(
+          DateTime.utc(3000),
+          limit: 100,
+        ))
+          e.key,
+      ];
+
+      test('records what it writes, copies and moves, and forgets what it '
+          'deletes; the bytes stay under their own key', () async {
+        final stored = await store.put(
+          key: 'up/a.txt',
+          bytes: _text('alpha'),
+          fileName: 'a.txt',
+        );
+        expect(stored.byteCount, 5);
+        expect(await plain.getBytes('up/a.txt'), utf8.encode('alpha'));
+        final entry = (await ledger.find('up/a.txt'))!;
+        expect(entry.byteCount, 5);
+        expect(entry.contentKey, 'up/a.txt');
+        expect(entry.storedAt, now);
+
+        await store.copy('up/a.txt', 'up/b.txt');
+        await store.move('up/b.txt', 'up/c.txt');
+        expect(await recorded(), ['up/a.txt', 'up/c.txt']);
+        expect(await store.delete('up/a.txt'), isTrue);
+        expect(await recorded(), ['up/c.txt']);
+        // The in-memory object server serves no listing, which an S3 prefix
+        // delete needs; the other two backends delete a prefix themselves.
+        if (plain.supportsPrefixDelete && backend.name != 's3') {
+          await store.deletePrefix('up');
+          expect(await recorded(), isEmpty);
+        }
+        expect(await store.reclaim(), 0);
+      });
+
+      test('a write that fails leaves the ledger as it was', () async {
+        await store.put(key: 'kept.txt', bytes: _text('first'));
+        final before = (await ledger.find('kept.txt'))!;
+        Stream<List<int>> failing() async* {
+          yield utf8.encode('par');
+          throw StateError('the upload broke');
+        }
+
+        await expectLater(
+          store.put(key: 'kept.txt', bytes: failing()),
+          throwsA(anything),
+        );
+        expect((await ledger.find('kept.txt'))!.byteCount, before.byteCount);
+        await expectLater(
+          store.put(key: 'never.txt', bytes: failing()),
+          throwsA(anything),
+        );
+        expect(await ledger.find('never.txt'), isNull);
+      });
+
+      test('the orphan sweep deletes an old key no row refers to, from the '
+          'backend and the ledger', () async {
+        await store.put(key: 'up/attached.txt', bytes: _text('kept'));
+        await store.put(key: 'up/abandoned.txt', bytes: _text('orphan'));
+        // A write whose process stopped after recording its key.
+        await ledger.record(
+          TomBlobLedgerEntry(
+            key: 'up/unfinished.txt',
+            owner: '',
+            digest: TomStoredBlob.unknownDigest,
+            contentKey: 'up/unfinished.txt',
+            byteCount: 0,
+            mediaType: TomStoredBlob.defaultMediaType,
+            storedAt: now,
+          ),
+        );
+        now = now.add(const Duration(days: 2));
+        await store.put(key: 'up/fresh.txt', bytes: _text('young'));
+
+        final report = await TomBlobOrphanSweep(
+          store: store,
+          sources: [
+            _Rows({'up/attached.txt'}),
+          ],
+        ).sweep(now: now);
+        expect(report.scanned, 3);
+        expect(report.deleted, ['up/abandoned.txt']);
+        expect(report.reclaimed, 0);
+        expect(await recorded(), ['up/attached.txt', 'up/fresh.txt']);
+        expect(await storedKeys(), {'up/attached.txt', 'up/fresh.txt'});
       });
     });
   }

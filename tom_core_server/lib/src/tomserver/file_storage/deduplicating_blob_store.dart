@@ -35,7 +35,8 @@ import 'blob_store.dart';
 
 /// A [TomBlobStore] storing each distinct content once, over [content], with
 /// its keys, owners and contents recorded in [ledger].
-class TomDeduplicatingBlobStore extends TomBlobStore {
+class TomDeduplicatingBlobStore extends TomBlobStore
+    implements TomKeyLedgeredBlobStore {
   /// A store keeping its bytes in [content] and its record in [ledger].
   ///
   /// [contentPrefix] and [stagingPrefix] are the key prefixes the content and
@@ -82,6 +83,7 @@ class TomDeduplicatingBlobStore extends TomBlobStore {
   final TomBlobStore content;
 
   /// The record of keys, owners and contents.
+  @override
   final TomBlobLedger ledger;
 
   /// How much one owner may hold, or `null` for no limit.
@@ -252,6 +254,7 @@ class TomDeduplicatingBlobStore extends TomBlobStore {
   /// are being deleted. A failure deleting the bytes after their record went
   /// leaves them unreachable rather than referenced; it is reported, not
   /// retried.
+  @override
   Future<int> reclaim({DateTime? now, int batchSize = 500}) async {
     if (batchSize < 1) {
       // throws-outside-family: programmer error — a batch of nothing never

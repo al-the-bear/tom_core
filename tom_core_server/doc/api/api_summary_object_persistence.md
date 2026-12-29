@@ -158,7 +158,8 @@ hides the rows that carry one, `@TomHistory` copies a row into a history table
 before every update, delete and restore, and `TomEntityLifecycle` registers the
 `TomEntityListener` hooks and change listeners every repository write of an
 entity runs, inside one transaction with it. `TomBlobOrphanSweep` deletes the
-keys of a `TomDeduplicatingBlobStore` that no row refers to — asking each
+keys of a `TomKeyLedgeredBlobStore` (a deduplicating store, or a ledgered
+store in front of any backend) that no row refers to — asking each
 `TomBlobReferenceSource`, typically a `TomRepositoryBlobReferences` over an
 entity's file columns — and reports a `TomBlobOrphanSweepReport`.
 
@@ -1940,7 +1941,9 @@ the question an operator has afterwards.
 
 `blob_orphan_sweep.dart` deletes stored files no row refers to. A plain blob
 store cannot find those, because it cannot list itself; a
-`TomDeduplicatingBlobStore` can, because its ledger records every key.
+`TomKeyLedgeredBlobStore` can, because its ledger records every key — a
+`TomDeduplicatingBlobStore`, or a `TomLedgeredBlobStore` in front of any
+backend.
 `TomBlobOrphanSweep` walks that ledger and asks the rows, through one or more
 `TomBlobReferenceSource`s. Only keys written more than `grace` ago are
 considered, so an upload has that long to be attached; the sources are asked a
@@ -2036,7 +2039,7 @@ const TomBlobOrphanSweepReport({
 
 #### TomBlobOrphanSweep
 
-Deletes the keys of a `TomDeduplicatingBlobStore` that no source refers to, once
+Deletes the keys of a `TomKeyLedgeredBlobStore` that no source refers to, once
 they are older than `grace`, and then reclaims the content they held.
 
 - **Extends:** none
@@ -2045,7 +2048,7 @@ they are older than `grace`, and then reclaims the content they held.
 
 ```dart
 TomBlobOrphanSweep({
-  required TomDeduplicatingBlobStore store,
+  required TomKeyLedgeredBlobStore store,
   required List<TomBlobReferenceSource> sources,
   Duration grace = const Duration(days: 1),
   List<String> prefixes = const [],
@@ -2065,12 +2068,12 @@ positive, or a `batchSize` below one is an `ArgumentError`. `clock` (default
 
 | Property | Type | Description |
 | --- | --- | --- |
-| `store` | `TomDeduplicatingBlobStore` | The store swept (final). |
+| `store` | `TomKeyLedgeredBlobStore` | The store swept: a `TomDeduplicatingBlobStore`, or a `TomLedgeredBlobStore` in front of any backend (final). |
 | `sources` | `List<TomBlobReferenceSource>` | Everything that may refer to a key; unmodifiable (final). |
 | `grace` | `Duration` | How old a key must be to be considered — far longer than any upload-to-save delay a deployment allows (final). |
 | `prefixes` | `List<String>` | The key prefixes considered, matched by segment — the `keyPrefix`es of the file columns the sources read, when the store also holds files nothing here describes; empty for every key (final). |
 | `batchSize` | `int` | How many keys one page of the ledger holds (final). |
-| `reclaim` | `bool` | Whether to run `TomDeduplicatingBlobStore.reclaim` after the sweep (final). |
+| `reclaim` | `bool` | Whether to run the store's `reclaim` after the sweep (final). |
 | `allowScopedRun` | `bool` | Whether the sweep may run inside a request. `false` by default, because a request's data scope hides rows, and a row the sweep cannot see is a reference it deletes (final). |
 
 ##### Methods

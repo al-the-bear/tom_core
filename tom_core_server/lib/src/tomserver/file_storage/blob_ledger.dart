@@ -188,6 +188,25 @@ abstract class TomBlobLedger {
   Future<bool> dropContent(TomBlobContent content, DateTime claimedBefore);
 }
 
+/// A blob store whose every key a [TomBlobLedger] records, so its keys can be
+/// walked — what `TomBlobOrphanSweep` sweeps.
+///
+/// [TomDeduplicatingBlobStore] is one, recording its keys as it deduplicates;
+/// `TomLedgeredBlobStore` is one in front of any backend.
+abstract interface class TomKeyLedgeredBlobStore {
+  /// The record of the store's keys; [TomBlobLedger.storedBefore] walks them.
+  TomBlobLedger get ledger;
+
+  /// Deletes [key] and its record; answers whether the store held a blob
+  /// under it.
+  Future<bool> delete(String key);
+
+  /// Frees what deleted keys left behind before [now], in batches of
+  /// [batchSize]; answers how much went — content no key names for a
+  /// deduplicating store, nothing for a store whose delete removes the bytes.
+  Future<int> reclaim({DateTime? now, int batchSize = 500});
+}
+
 /// Whether [key] is [prefix] or lies below it, segment by segment.
 bool tomBlobKeyUnder(String key, String prefix) =>
     key == prefix || key.startsWith('$prefix/');

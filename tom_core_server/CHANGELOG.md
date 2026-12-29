@@ -2,6 +2,10 @@
 
 ### Changed
 
+- **A plain blob store can be swept for orphans.** `TomLedgeredBlobStore`
+  records every key written through it in a `TomBlobLedger` (memory or SQL) in
+  front of any backend, and `TomBlobOrphanSweep` takes any
+  `TomKeyLedgeredBlobStore` — the deduplicating store or a ledgered one.
 - **After-commit callbacks.** `TomTransaction.afterCommit` and
   `TomTransactionManager.afterCommit` register work that runs once the
   transaction has committed — outside it, in order, a failing callback logged
