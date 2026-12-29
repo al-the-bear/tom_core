@@ -49,7 +49,8 @@ table before every update, delete and restore (`historyOf` reads it back). A
 every save and delete of its entity, and a change listener is told of every
 change as a `TomEntityChange` — the feed of a transactional outbox, because an
 observed entity's write, its history and its listeners' writes run in one
-transaction.
+transaction. Work that must wait for the commit is deferred with
+`TomTransactionManager.afterCommit`.
 
 A repository's audit record carries, beside the before and after values, the
 data subject each `@TomPersonal` value belongs to, so that with the privacy

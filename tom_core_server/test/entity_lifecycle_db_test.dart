@@ -466,5 +466,36 @@ void main() async {
       },
       skip: skip,
     );
+
+    test('a listener defers work to after the commit: it runs once the change '
+        'is durable, and not at all when the change rolls back', () async {
+      final published = <String>[];
+      TomEntityLifecycle.onChange(
+        (change) => TomTransactionManager.afterCommit(() async {
+          // Runs outside the transaction, so it sees the committed row.
+          expect(TomTransactionManager.transactional, isFalse);
+          published.add(
+            '${change.afterValues['text']} '
+            '${await rows('fixture_hooked_note')}',
+          );
+        }),
+        entity: FixtureHookedNote,
+      );
+
+      await TomTransactionManager.runInTransaction((_) async {
+        await hooked.save(FixtureHookedNote()..text = 'kept');
+        expect(published, isEmpty, reason: 'not before the commit');
+      });
+      expect(published, ['kept 1']);
+
+      await expectLater(
+        TomTransactionManager.runInTransaction((_) async {
+          await hooked.save(FixtureHookedNote()..text = 'lost');
+          throw StateError('rolled back');
+        }),
+        throwsStateError,
+      );
+      expect(published, ['kept 1']);
+    }, skip: skip);
   });
 }

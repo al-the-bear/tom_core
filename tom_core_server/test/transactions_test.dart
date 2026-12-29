@@ -1015,13 +1015,14 @@ void main() {
         'lib/src/tomserver/transactions/transaction_manager.dart',
       ).readAsStringSync();
 
-      // The public conclusions run their drive inside the transaction's span;
-      // the drive itself is `_commit` / `_rollback`.
+      // The public conclusions run their drive inside the transaction's span,
+      // then settle the after-commit callbacks; the drive itself is
+      // `_commit` / `_rollback`.
       expect(
         source,
         allOf(
-          contains('commitTransaction() => _traced(_commit);'),
-          contains('rollbackTransaction() => _traced(_rollback);'),
+          contains('final result = await _traced(_commit);'),
+          contains('final result = await _traced(_rollback);'),
         ),
       );
       for (final method in ['_commit', '_rollback']) {
@@ -1784,6 +1785,114 @@ void main() {
         isReadOnly: true,
       );
       expect(joined, isFalse);
+    });
+  });
+
+  group('afterCommit', () {
+    test('runs once every participant committed and released, in '
+        'registration order, outside the transaction', () async {
+      final log = <String>[];
+      final p = _RecordingParticipant('a', sharedLog: log);
+      TomTransaction? seenInside;
+      final result = await TomTransactionManager.runInTransaction((txn) async {
+        await txn.registerParticipant(p);
+        txn.afterCommit(() {
+          log.add('first');
+          seenInside = TomTransactionManager.getCurrentTransaction();
+        });
+        await TomTransactionManager.afterCommit(() async => log.add('second'));
+        log.add('body done');
+        return 'ok';
+      });
+      expect(result, 'ok');
+      expect(log, [
+        'a:start',
+        'body done',
+        'a:prepare',
+        'a:commit',
+        'a:end',
+        'first',
+        'second',
+      ]);
+      expect(seenInside, isNull, reason: 'the scope is clear when it runs');
+    });
+
+    test(
+      'a rollback, a veto and a partial commit drop the callbacks',
+      () async {
+        final ran = <String>[];
+        await expectLater(
+          TomTransactionManager.runInTransaction((txn) async {
+            txn.afterCommit(() => ran.add('thrown'));
+            throw StateError('the work failed');
+          }),
+          throwsA(isA<StateError>()),
+        );
+        await expectLater(
+          TomTransactionManager.runInTransaction((txn) async {
+            await txn.registerParticipant(
+              _RecordingParticipant('v', vetoPrepare: true),
+            );
+            txn.afterCommit(() => ran.add('vetoed'));
+          }),
+          throwsA(isA<TomTransactionException>()),
+        );
+        await expectLater(
+          TomTransactionManager.runInTransaction((txn) async {
+            await txn.registerParticipant(_RecordingParticipant('ok'));
+            await txn.registerParticipant(
+              _RecordingParticipant('broken', vetoCommit: true),
+            );
+            txn.afterCommit(() => ran.add('partial'));
+          }),
+          throwsA(isA<TomTransactionException>()),
+        );
+        expect(ran, isEmpty);
+      },
+    );
+
+    test('a callback that throws is logged; the others run and the result '
+        'stands', () async {
+      final output = _CapturingLogOutput();
+      final previous = tomLog.logOutput;
+      addTearDown(() => tomLog.logOutput = previous);
+      tomLog.logOutput = output;
+      final ran = <String>[];
+      final result = await TomTransactionManager.runInTransaction((txn) async {
+        await txn.registerParticipant(_RecordingParticipant('a'));
+        txn.afterCommit(() => throw StateError('the mail server is down'));
+        txn.afterCommit(() => ran.add('second'));
+        return 7;
+      });
+      expect(result, 7);
+      expect(ran, ['second']);
+      expect(
+        output.messages.join('\n'),
+        allOf(
+          contains('After-commit callback 1 of 2'),
+          contains('the mail server is down'),
+        ),
+      );
+    });
+
+    test('without a running transaction it runs at once; a concluded one '
+        'refuses a callback', () async {
+      final ran = <String>[];
+      await TomTransactionManager.afterCommit(() => ran.add('now'));
+      expect(ran, ['now']);
+
+      final (txn, _) = TomTransactionManager.startTransaction();
+      await txn.commitTransaction();
+      expect(
+        () => txn.afterCommit(() {}),
+        throwsA(
+          isA<TomTransactionException>().having(
+            (e) => e.key,
+            'key',
+            'transaction_manager.after_commit.not_running',
+          ),
+        ),
+      );
     });
   });
 

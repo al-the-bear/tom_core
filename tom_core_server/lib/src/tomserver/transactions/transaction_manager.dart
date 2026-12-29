@@ -256,6 +256,65 @@ class TomTransaction {
   /// Whether the transaction is still open (not yet committed or rolled back).
   bool get isRunning => _isRunning;
 
+  final List<FutureOr<void> Function()> _afterCommit = [];
+
+  /// Registers [callback] to run once this transaction has committed — the
+  /// place for work that must not happen unless the write is durable: a
+  /// message published, a cache told, a mail sent.
+  ///
+  /// The callbacks run in registration order, one after the other, when
+  /// [commitTransaction] has committed every participant: after the span has
+  /// ended, the scope has been cleared and the participants have released, so
+  /// a callback runs outside the transaction — a write it makes is its own,
+  /// in a transaction it opens. [commitTransaction] (and so
+  /// [TomTransactionManager.runInTransaction]) returns once they have run. A
+  /// callback that throws is logged and the others still run: the transaction
+  /// committed, and its outcome does not change.
+  ///
+  /// A rollback, a veto and a partial commit drop the callbacks unrun. Throws
+  /// `transaction_manager.after_commit.not_running` on a transaction that is
+  /// no longer running.
+  void afterCommit(FutureOr<void> Function() callback) {
+    if (!_isRunning) {
+      throw TomTransactionException(
+        "transaction_manager.after_commit.not_running",
+        "Transaction $id is no longer running, so it has no commit for an "
+            "after-commit callback to wait for.",
+        parameters: {'transaction': id},
+      );
+    }
+    _afterCommit.add(callback);
+  }
+
+  /// Runs the after-commit callbacks when [result] is a commit, and drops
+  /// them otherwise.
+  Future<void> _concludeAfterCommit(TomTransactionResult result) async {
+    final callbacks = List.of(_afterCommit);
+    _afterCommit.clear();
+    if (callbacks.isEmpty) return;
+    if (result.outcome != TomTransactionOutcome.committed) {
+      if (result.outcome == TomTransactionOutcome.partiallyCommitted) {
+        tomLog.warn(
+          "Transaction $id partially committed, so its ${callbacks.length} "
+          "after-commit callback(s) did not run.",
+        );
+      }
+      return;
+    }
+    for (final (index, callback) in callbacks.indexed) {
+      try {
+        await callback();
+      } catch (error, stack) {
+        tomLog.error(
+          "After-commit callback ${index + 1} of ${callbacks.length} of "
+          "transaction $id threw; the transaction is committed and the other "
+          "callbacks run: $error",
+        );
+        tomLog.debug('$stack');
+      }
+    }
+  }
+
   /// The transaction's id: unique in the process and, through a random
   /// process tag, across the processes sharing a decision log.
   final String id = 'tx_${_processTag}_${(_counter++).toRadixString(36)}';
@@ -459,7 +518,14 @@ class TomTransaction {
   /// already asked" an arbitrary subset. `test/transactions_test.dart` pins it
   /// with participants that suspend inside every hook; see
   /// `doc/transactions.md`, "Sequential by design".
-  Future<TomTransactionResult> commitTransaction() => _traced(_commit);
+  ///
+  /// Once every participant committed, the [afterCommit] callbacks run, and
+  /// this returns after them.
+  Future<TomTransactionResult> commitTransaction() async {
+    final result = await _traced(_commit);
+    await _concludeAfterCommit(result);
+    return result;
+  }
 
   Future<TomTransactionResult> _commit() async {
     _isRunning = false;
@@ -647,7 +713,13 @@ class TomTransaction {
   /// requiring a human, because the work was neither committed nor undone, and
   /// a boolean built only from the `endTransaction` calls reported it as
   /// success.
-  Future<TomTransactionResult> rollbackTransaction() => _traced(_rollback);
+  ///
+  /// The [afterCommit] callbacks are dropped unrun.
+  Future<TomTransactionResult> rollbackTransaction() async {
+    final result = await _traced(_rollback);
+    await _concludeAfterCommit(result);
+    return result;
+  }
 
   Future<TomTransactionResult> _rollback() async {
     _isRunning = false;
@@ -943,6 +1015,23 @@ abstract class TomTransactionManager {
 
   /// The current transaction, or `null` if none is active.
   static TomTransaction? getCurrentTransaction() => _scope.current;
+
+  /// Runs [callback] once the current transaction has committed
+  /// ([TomTransaction.afterCommit]); dropped if it rolls back. With no running
+  /// transaction there is no commit to wait for — a write made now is durable
+  /// when it returns — so [callback] runs at once and its failure is the
+  /// caller's. Completes when [callback] is registered, or has run.
+  ///
+  /// The way for a `TomEntityListener` hook or a change listener, which run
+  /// inside the write's transaction, to defer what must wait for the commit.
+  static Future<void> afterCommit(FutureOr<void> Function() callback) async {
+    final current = _scope.current;
+    if (current != null && current._isRunning) {
+      current.afterCommit(callback);
+      return;
+    }
+    await callback();
+  }
 
   /// Whether a transaction is currently active and still running.
   static bool get transactional {

@@ -31,6 +31,7 @@ be expressed three ways — a parsed *query sentence*, a programmatically built
   - [Lifecycle hooks](#lifecycle-hooks)
   - [Change events](#change-events)
     - [Feeding an outbox](#feeding-an-outbox)
+    - [After the commit](#after-the-commit)
   - [One transaction](#one-transaction)
   - [What the lifecycle does not reach](#what-the-lifecycle-does-not-reach)
 - [Query Sentences](#query-sentences)
@@ -1135,9 +1136,45 @@ TomEntityLifecycle.onChange(
 ```
 
 The outbox table must live in the entity's data source, so the insert joins the
-same transaction. The relay that reads the outbox and hands its rows to
-[messaging](messaging.md) is the application's (see
-[Not Yet Implemented](#not-yet-implemented)).
+same transaction.
+
+The framework's own outboxes work the same way, so a listener need not keep a
+table of its own: [`TomBusRelay.publish`](messaging.md#the-bus-relay) queues a
+message for a `TomMessageBus`, and `TomMessageOutbox.send` a mail, SMS or push
+message, each on a `TomSqlJobStore` — in the change's transaction when the store
+is in the entity's data source — and delivers it after the commit, retrying, at
+least once:
+
+```dart
+TomEntityLifecycle.onChange(
+  (change) => relay.publish('notes.changed', change.toJson()),
+  entity: Note,
+);
+```
+
+#### After the commit
+
+Work that must wait for the commit but may be lost if the process stops in
+between — a cache told, a local index refreshed, a log line — is registered with
+`TomTransactionManager.afterCommit` (or `TomTransaction.afterCommit` on the
+transaction in hand). It runs once the transaction has committed every
+participant, outside the transaction, after the participants have released; a
+rollback, a veto or a partial commit drops it unrun. Callbacks run in
+registration order, and one that throws is logged without stopping the others
+or changing the outcome. With no running transaction the write is already
+durable, so the callback runs at once (see [transactions](transactions.md)).
+
+```dart
+TomEntityLifecycle.onChange(
+  (change) => TomTransactionManager.afterCommit(
+    () => noteCache.evict(change.key),
+  ),
+  entity: Note,
+);
+```
+
+A callback lives in the process's memory: one that must not be lost goes to an
+outbox instead.
 
 ### One transaction
 
@@ -1165,9 +1202,9 @@ like any other statement, outside a transaction of its own.
   change listener. A query written by hand on a soft-delete entity adds
   `deleted_at IS NULL` itself.
 - **After the commit.** Every hook and change listener runs before the
-  transaction commits. Work that must happen only once the change is durable —
-  a message, a cache eviction on another node — is written to an outbox in the
-  transaction and done by whoever reads it.
+  transaction commits. Work that must happen only once the change is durable
+  is deferred with [`afterCommit`](#after-the-commit), or written to an outbox
+  in the transaction when it must not be lost.
 - **`restoreById`** runs no hooks; a change listener hears it as `restored`.
 - **Several repositories of one entity** share the registry: listeners are
   registered per entity type, not per repository instance.
@@ -3496,18 +3533,13 @@ The first entry is about [Field-Level Encryption](#field-level-encryption).
   reports retired index keys.
   <!-- pinned: test/field_encryption_db_test.dart › a previous data key is reported once no value names it; the active key never is, and nothing is deleted -->
 
-The next two are about [Entity Lifecycle](#entity-lifecycle).
+The next is about [Entity Lifecycle](#entity-lifecycle).
 
-- **There is no after-commit hook.** Every `TomEntityListener` hook and change
-  listener runs inside the write's transaction, before it commits. Work that
-  must wait for the commit is written to an outbox in the transaction and done
-  by whatever reads it.
-  <!-- unpinned: absence — no after-commit hook exists -->
-- **There is no outbox relay.** A change listener writing an outbox row in the
-  change's transaction is the pattern ([Feeding an outbox](#feeding-an-outbox));
-  the outbox table, and the relay that reads it and publishes through
-  [messaging](messaging.md), are the application's.
-  <!-- unpinned: absence — no outbox table or relay exists -->
+- **An after-commit callback is not durable.** It is held in the process's
+  memory from the write to the commit and run after it, so a process that stops
+  in between loses it; work that must not be lost goes to an outbox
+  (`TomBusRelay`, `TomMessageOutbox`) written in the transaction.
+  <!-- unpinned: untestable — a process stopping between the commit and its callbacks -->
 
 The last two are about
 [Sweeping files no row refers to](#sweeping-files-no-row-refers-to).

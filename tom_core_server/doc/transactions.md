@@ -24,6 +24,7 @@ names and rolls back the rest — see
 - [The Transaction Lifecycle](#the-transaction-lifecycle)
   - [Failure keys](#failure-keys)
   - [The Result](#the-result)
+  - [After the commit](#after-the-commit)
 - [Ambient Access](#ambient-access)
 - [Transaction Scopes](#transaction-scopes)
 - [How the Pipeline Uses It](#how-the-pipeline-uses-it)
@@ -60,7 +61,7 @@ names and rolls back the rest — see
 ## Overview
 
 | Symbol | Kind | Purpose |
-| ------ | ---- | ------- |
+| --- | --- | --- |
 | `TomTransactionParticipant` | abstract class | A resource that can enlist in a transaction |
 | `TomTransaction` | class | One unit of work coordinating its participants |
 | `TomTransactionResult` | class | What a conclusion did, and to whom |
@@ -71,7 +72,7 @@ names and rolls back the rest — see
 The recovery of prepared branches a dead process left behind:
 
 | Symbol | Kind | Purpose |
-| ------ | ---- | ------- |
+| --- | --- | --- |
 | `TomPreparedBranchHolder` | abstract interface class | A participant holding a two-phase branch: answers the id of the branch it prepared for a transaction, which the coordinator records |
 | `TomTransactionDecisionLog` | abstract interface class | The coordinator's durable record of commit decisions: written before the commit phase, forgotten once every branch committed, read by a recovery |
 | `TomMemoryDecisionLog` | class | Decisions in memory, for tests; it does not survive the process it protects |
@@ -88,7 +89,7 @@ The sagas — work across services, undone by compensation rather than rolled
 back:
 
 | Symbol | Kind | Purpose |
-| ------ | ---- | ------- |
+| --- | --- | --- |
 | `TomSagaOrchestrator` | class | Registers sagas, begins them, runs every step and compensation as a job run of its own inline scheduler, and resumes unfinished sagas |
 | `TomSaga` | class | A saga's declaration: its name, its steps in order, how a step and a compensation are retried, and how long one attempt may take |
 | `TomSagaStep` | class | One step: its action and the compensation that undoes it, if any |
@@ -170,7 +171,7 @@ fails". Use a two-phase data source for every resource in a transaction that
 has to be atomic across them:
 
 | `type` | Data source | `prepare` | `commit` | `rollback` |
-| ------ | ----------- | --------- | -------- | ---------- |
+| --- | --- | --- | --- | --- |
 | `mariadb_xa` | `MariaDbXADatasource` | `XA END` + `XA PREPARE` | `XA COMMIT` | `XA END` (if still active) + `XA ROLLBACK` |
 | `postgresql_xa` | `PostgresXADatasource` | `PREPARE TRANSACTION '<id>'` | `COMMIT PREPARED '<id>'` | `ROLLBACK` while open, `ROLLBACK PREPARED '<id>'` once prepared |
 
@@ -238,7 +239,8 @@ deduplicated no-op.
 
 ### Failure keys
 
-Every one is raised by `registerParticipant`, and every one is a
+Every one but the last is raised by `registerParticipant`, the last by
+`afterCommit`, and every one is a
 `TomTransactionException` — a `TomServerException`, so it flows through the
 standard server error mapping. Concluding a transaction raises none of these:
 `commitTransaction` and `rollbackTransaction` report failure by returning
@@ -247,11 +249,12 @@ knows what to do with, while a participant that cannot enlist leaves nothing
 coherent to drive.
 
 | Key | Meaning |
-| --- | ------- |
+| --- | --- |
 | `transaction_manager.register_participant.transaction_not_running` | The transaction has already committed or rolled back. Nothing was enlisted. |
 | `transaction_manager.register_participant.duplicate_id` | A *different* object claimed an id already enlisted. `parameters['participant']` names the id; the newcomer is not enlisted and was never started, and the participant already holding the id is untouched. Registering the same object again is a no-op and raises nothing. |
 | `transaction_manager.register_participant.start_failed` | The participant's `startTransaction` returned `false`. `parameters['participant']` names it; it is not enlisted. |
 | `transaction_manager.register_participant.start_threw` | The participant's `startTransaction` threw. `parameters['participant']` names it and `rootException` carries what it raised; it is not enlisted. |
+| `transaction_manager.after_commit.not_running` | Raised by `afterCommit` on a transaction that has already committed or rolled back. Nothing was registered. |
 
 The work is concluded one of two ways:
 
@@ -290,7 +293,7 @@ result.isClean;       // failed.isEmpty && notReleased.isEmpty
 ```
 
 | Outcome | Meaning |
-| ------- | ------- |
+| --- | --- |
 | `committed` | Every participant committed. The work is durable. |
 | `partiallyCommitted` | Every participant promised in `prepare` and at least one then failed to commit. Some of the work is durable and some is not, and no coordinator can repair that. |
 | `rolledBack` | The transaction was rolled back — a veto, or an explicit `rollbackTransaction()` — and every participant undid its work. Nothing is durable and nothing is outstanding. |
@@ -328,6 +331,39 @@ path the scope goes away with the request; off it, the scope is the process-wide
 fallback and the state outlives the flow that produced it.
 
 A transaction runs once: after it concludes, `isRunning` is `false`.
+
+### After the commit
+
+`transaction.afterCommit(callback)` registers work that must wait for the
+commit, and `TomTransactionManager.afterCommit(callback)` registers it on the
+current transaction:
+
+```dart
+await TomTransactionManager.runInTransaction((txn) async {
+  await orders.save(order);
+  txn.afterCommit(() => orderCache.evict(order.id));
+});
+```
+
+- **Only a commit runs them.** `commitTransaction` runs the callbacks once
+  every participant committed: after the transaction's span has ended, its
+  scope has been cleared and the participants have released, so a callback
+  runs outside the transaction and a write it makes is its own. A rollback, a
+  veto and a partial commit drop them unrun (a partial commit with a warning).
+- **In order, and each on its own.** They run one after the other in
+  registration order; `commitTransaction` — and so `runInTransaction` —
+  returns after them. One that throws is logged at error level and the others
+  still run: the transaction committed, and its result does not change.
+- **On a running transaction.** Registering on a concluded transaction throws
+  `transaction_manager.after_commit.not_running`.
+  `TomTransactionManager.afterCommit` with no running transaction runs the
+  callback at once — a write made now is durable when it returns — and its
+  failure is the caller's.
+
+A callback is held in memory, so a process that stops between the commit and
+the callback loses it. Work that must not be lost is written to an outbox in
+the transaction — `TomBusRelay` for a message bus, `TomMessageOutbox` for a
+message ([messaging.md](messaging.md)) — which delivers it after the commit.
 
 ## Ambient Access
 
@@ -450,7 +486,7 @@ opened outside any trace, which the span is started `childOnly` to leave
 unrecorded.
 
 | Attribute | Value |
-| --------- | ----- |
+| --- | --- |
 | `tom.transaction.id` | `TomTransaction.id` |
 | `tom.transaction.read_only` | `TomTransaction.isReadOnly` |
 | `tom.transaction.outcome` | The conclusion's `TomTransactionOutcome`: `committed`, `partiallyCommitted`, `rolledBack`, `rolledBackWithFailures` |
@@ -483,7 +519,7 @@ annotation that declares the intent and the resource that can act on it.
 flag means is therefore decided by each participant:
 
 | Participant | What it does with it |
-| ----------- | -------------------- |
+| --- | --- |
 | `MariaDbDatasource` | Opens `START TRANSACTION READ ONLY`, so the server refuses every write on that connection until the transaction ends (`ER_CANT_EXECUTE_IN_READ_ONLY_TRANSACTION`). |
 | `MariaDbXADatasource` | Cannot honour it — `XA START` has no `READ ONLY` form — and logs a warning saying so rather than appearing to. |
 | `PostgresDatasource` / `PostgresXADatasource` | Open `BEGIN READ ONLY`, so the server refuses every write until the transaction ends (SQLSTATE `25006`, `read_only_sql_transaction`). The two-phase variant honours it too: its branch begins with the same `BEGIN`. |
@@ -501,7 +537,7 @@ Both conclusions are `for` loops with an `await` in the body, and the phases
 differ in what that costs:
 
 | Phase | What one participant does | Sequential cost |
-| ----- | ------------------------- | --------------- |
+| --- | --- | --- |
 | prepare | `XA END` then `XA PREPARE` for a MariaDB XA source, as two calls; `PREPARE TRANSACTION` for a PostgreSQL two-phase one; nothing for a one-phase one | two round trips per MariaDB XA participant, one per PostgreSQL one |
 | commit / rollback | `COMMIT` / `ROLLBACK`, or the two-phase forms | a round trip per participant |
 | end | hands the connection back to the pool — issues no statement, unless the connection has a forgotten prepared statement to deallocate or is due to be retired | microseconds, measured below |
@@ -605,7 +641,7 @@ a participant implementing `TomPreparedBranchHolder` answers
 `TomTransactionManager.decisionLog.recordCommit(id, branches)`.
 
 | When | What the coordinator does with the record |
-| ---- | ----------------------------------------- |
+| --- | --- |
 | No `decisionLog` is installed, or no participant holds a prepared branch | Records nothing. A transaction of one-phase participants has nothing a recovery could resolve. |
 | The record is written | Commits every participant. |
 | The record cannot be written | **The decision is not taken**: the transaction rolls back, and the failure is logged at error level. A branch committed without a record would be one a recovery could only roll back while its peers stay committed. |
@@ -626,7 +662,7 @@ branches)`, `forget(transactionId)` and `decisions()`, every recorded decision
 as transaction id to its branches.
 
 | Log | Keeps decisions in |
-| --- | ------------------ |
+| --- | --- |
 | `TomSqlDecisionLog(datasourceName, {table, createSchema})` | The `tom_transaction_decision` table of the data source registered under that name, resolved per call; a name not registered raises `transactions.recovery.no_datasource`. A decision is one multi-row `INSERT`, so it is recorded whole or not at all — a partial record would have a recovery commit some branches and roll back the rest |
 | `TomMemoryDecisionLog` | Memory — tests, and the example. It does not survive the process it protects, so it protects nothing in a deployment |
 
@@ -715,7 +751,7 @@ transactions:
 ```
 
 | Key | Type | Default | What it decides |
-| --- | ---- | ------- | --------------- |
+| --- | --- | --- | --- |
 | `decisionLog` | `String` | none | The registered one-phase data source decisions are recorded in. `TomTransactionRecovery.configure` installs a `TomSqlDecisionLog` over it as `TomTransactionManager.decisionLog`; without it nothing is recorded. |
 | `decisionTable` | `String` | `tom_transaction_decision` | The decision table's name. |
 | `createSchema` | `bool` | `true` | Whether the log creates the table on first use. Only `false` turns it off. |
@@ -748,7 +784,7 @@ as every framework table is (see
 `frameworkOwnedTables`; `TomDecisionRow` is its row as the log reads it.
 
 | Column | Type | Meaning |
-| ------ | ---- | ------- |
+| --- | --- | --- |
 | `transaction_id` | `VARCHAR(64)` | The `TomTransaction.id` that decided; with `branch_id`, the primary key |
 | `branch_id` | `VARCHAR(200)` | One prepared branch it decided to commit — one row per branch |
 | `decided_at` | `DATETIME(6)` | When the decision was recorded, UTC |
@@ -766,7 +802,7 @@ two cannot drift apart.
 Every one is a `TomTransactionRecoveryException`, a `TomServerException`.
 
 | Key | Meaning |
-| --- | ------- |
+| --- | --- |
 | `transactions.recovery.no_datasource` | The data source a `TomSqlDecisionLog` names is not registered. `parameters['datasource']` names it. Raised where the log is used: by a recovery, which it stops, and inside a commit, which then rolls back. |
 | `transactions.recovery.config.invalid` | The `transactions` configuration is not a map, or its `recoveryMinimumAgeSeconds` is not a whole number of seconds or is negative. |
 
@@ -829,7 +865,7 @@ notification, usually the last step) leaves it out. Both are `TomSagaWork`,
 `FutureOr<void> Function(TomSagaContext context)`.
 
 | Argument | Default | Meaning |
-| -------- | ------- | ------- |
+| --- | --- | --- |
 | `name` | — | 1 to 120 characters; the saga's state records it and its jobs are named after it |
 | `steps` | — | At least one, with distinct names |
 | `retryPolicy` | `TomRetryPolicy()` — three attempts | How a failing step is retried before the saga compensates |
@@ -866,7 +902,7 @@ neither.
 `version`, `data` and `error` — or `null`.
 
 | Status | Meaning |
-| ------ | ------- |
+| --- | --- |
 | `running` | Running its steps; `step` is the next one to run |
 | `compensating` | A step failed for good; `step` is the next one to compensate |
 | `completed` | Every step ran |
@@ -936,7 +972,7 @@ source**. Two other kinds of work are reached from a step, and neither is
 covered the same way:
 
 | A step's work in | What happens |
-| ---------------- | ------------ |
+| --- | --- |
 | The saga store's data source | Commits or rolls back with the transition: exactly once |
 | Another data source | Joins the same transaction only when both are two-phase data sources (`MariaDbXADatasource`, `PostgresXADatasource`) — see [the participant contract](#the-participant-contract). Otherwise it commits on its own, and a step that fails after it ran repeats it on the retry |
 | Another service | Is part of no local transaction: it runs at least once and must be idempotent — an idempotency key the service honours, or a lookup before the call |
@@ -1016,7 +1052,7 @@ this context resolves), `insert` (`false` when the id is taken), `load`,
 tenant in context.
 
 | Store | Keeps sagas in |
-| ----- | -------------- |
+| --- | --- |
 | `TomMemorySagaStore` | Memory — tests, and a process that may lose its sagas |
 | `TomSqlSagaStore(datasourceName, {table, createSchema})` | The `tom_saga` table of the data source registered under that name, resolved per call; a name not registered raises `transactions.saga.no_datasource` |
 | `TomSqlSagaStore.over(datasource, {table, createSchema})` | The table of that data source itself, resolved once |
@@ -1026,7 +1062,7 @@ framework table is (see
 [Schema Convergence](db_migration.md#schema-convergence)):
 
 | Column | Type | Meaning |
-| ------ | ---- | ------- |
+| --- | --- | --- |
 | `tenant` | `VARCHAR(32)` | The tenant, `''` outside tenancy; with `saga_id`, the primary key |
 | `saga_id` | `VARCHAR(191)` | The saga's id |
 | `saga_name` | `VARCHAR(120)` | Which `TomSaga` it runs |
@@ -1055,7 +1091,7 @@ Every one is a `TomSagaException`, a `TomServerException` raised to the caller
 rather than to a client (`clientThrow: false`).
 
 | Key | Meaning |
-| --- | ------- |
+| --- | --- |
 | `transactions.saga.invalid_definition` | A saga's name is empty or longer than 120 characters, it has no steps, or two steps share a name. |
 | `transactions.saga.already_registered` | A saga of that name is registered with the orchestrator already. |
 | `transactions.saga.unknown` | `begin` names a saga that is not registered. |
@@ -1104,6 +1140,11 @@ operator through the saga's `error` and the scheduler's alert.
   two-phase branches the decision names. Use two-phase data sources for every
   resource that has to be atomic with the others.
   <!-- unpinned: absence — a one-phase transaction leaves no prepared branch -->
+- **An after-commit callback is not durable.** It is held in memory from its
+  registration to the commit, so a process that stops in between loses it;
+  work that must not be lost goes to an outbox written in the transaction
+  (see [After the commit](#after-the-commit)).
+  <!-- unpinned: untestable — a process stopping between the commit and its callbacks -->
 - **A conclusion has no deadline.** Participants are awaited with no timeout, so
   one that blocks blocks the transaction and the request behind it indefinitely.
   Timeouts belong to the participant, which is the layer that knows what its
@@ -1222,10 +1263,11 @@ resumed by a second orchestrator, and an unknown saga refused.
 
 - **`TomTransactionParticipant`** — the enlist/commit/rollback/end contract,
   implemented by data sources.
-- **`TomTransaction`** — registration, dedup-by-id, and the commit/rollback
-  drive (with commit-veto → rollback).
+- **`TomTransaction`** — registration, dedup-by-id, the commit/rollback
+  drive (with commit-veto → rollback), and the after-commit callbacks.
 - **`TomTransactionManager`** — the zone-scoped ambient accessor, plus
-  `runInTransaction` for the whole flow, and `runInTransactionScope` /
+  `runInTransaction` for the whole flow, `afterCommit` for work that waits for
+  the current transaction's commit, and `runInTransactionScope` /
   `hasTransactionScope` for establishing and detecting a scope without opening
   a transaction.
 - **`TomTransactionException`** — invalid-state signalling (a
@@ -1246,7 +1288,7 @@ resumed by a second orchestrator, and an unknown saga refused.
 ## Dependencies
 
 | Dependency | Kind | Imported by | For |
-| ---------- | ---- | ----------- | --- |
+| --- | --- | --- | --- |
 | `dart:async` | dart | `saga.dart`, `transaction_manager.dart`, `transaction_recovery.dart` | `Future`, `FutureOr`, `Timer`, `Zone`, `unawaited` |
 | `dart:convert` | dart | `saga.dart` | `jsonEncode` / `jsonDecode`, for a saga's data and its copy |
 | `dart:math` | dart | `transaction_manager.dart` | `Random.secure`, the process tag in a transaction's id |

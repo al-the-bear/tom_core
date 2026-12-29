@@ -2,6 +2,12 @@
 
 ### Changed
 
+- **After-commit callbacks.** `TomTransaction.afterCommit` and
+  `TomTransactionManager.afterCommit` register work that runs once the
+  transaction has committed — outside it, in order, a failing callback logged
+  without stopping the others — and is dropped by a rollback, a veto or a
+  partial commit; with no running transaction the ambient form runs at once.
+  An entity listener defers post-commit work with it.
 - **Retired data keys are reported.** `TomFieldReencryption.unreferencedDataKeys()`
   answers the `previous` encryption data keys of the place it runs in that no
   stored value names any more, read only; deleting one stays the deployment's

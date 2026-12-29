@@ -109,7 +109,7 @@ every tenant of an installed `TomTenancy`.
 
 ## Class Hierarchy
 
-```
+```text
 TomServerException  (little_things)
     └── TomTransactionException
 
@@ -199,7 +199,7 @@ mapping `prepare` onto `XA END` + `XA PREPARE` and `commit` onto `XA COMMIT`.
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `getParticipantId` | `String getParticipantId()` | A stable id naming the **resource** this participant speaks for, not the object — `MariaDbDatasource` answers `"MariaDb-<database>@<host>:@<port>"`. Registering the same participant twice enlists once; a *different* object claiming an enlisted id is refused with `…duplicate_id`. A participant needing its own enlistment returns an id nothing else answers. |
 | `startTransaction` | `Future<bool> startTransaction(TomTransaction transaction)` | Begins the participant's part of `transaction`; called once on enlist. The transaction is handed over rather than looked up, which is how `isReadOnly` reaches the resource that can act on it — `MariaDbDatasource` opens `START TRANSACTION READ ONLY` for one. |
 | `prepare` | `Future<bool> prepare(TomTransaction transaction)` | Phase one: promises that `commit` will succeed. Returning `false` — or throwing — vetoes the transaction, while nothing is durable. A participant with nothing to prepare returns `true`. |
@@ -223,13 +223,13 @@ responses, since the second must not be retried.
 #### Constructors
 
 | Constructor | Signature | Description |
-| ----------- | --------- | ----------- |
+| --- | --- | --- |
 | `TomTransactionResult` | `const TomTransactionResult(TomTransactionOutcome outcome, {List<String> failed = const [], List<String> notReleased = const []})` | Creates a result. |
 
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `outcome` | `TomTransactionOutcome` | What became of the work (final). |
 | `failed` | `List<String>` | The participants whose commit or rollback did not do what it said — names rather than a count, because repairing a partial commit or a failed rollback means going to those resources (final). |
 | `notReleased` | `List<String>` | The participants whose `endTransaction` did not release. Separate because it is a separate fact: the work may be perfectly durable and a pooled connection still lost (final). |
@@ -239,7 +239,7 @@ responses, since the second must not be retried.
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `toString` | `String toString()` | Names the outcome and everyone who failed or did not release — the result reaches a log line or an exception message more often than it is destructured. |
 
 ### TomTransaction
@@ -257,7 +257,7 @@ None — the constructor is private; obtain instances via
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `isReadOnly` | `bool` | Whether this transaction was opened as read-only. Handed to every participant through `startTransaction`, which is the only path from the `@TomTransactional(isReadOnly: true)` that declares it to the resource that can act on it. The coordinator enforces nothing — it has no idea what a write is — so what it means is each participant's to decide: `MariaDbDatasource` opens `START TRANSACTION READ ONLY` and the server refuses the writes; `MariaDbXADatasource` cannot, XA having no read-only branch, and warns rather than appearing to. |
 | `isRunning` | `bool` | *(getter)* Whether the transaction is still open (not yet committed or rolled back). |
 | `id` | `String` | The transaction's id, `tx_<process tag>_<counter>`: unique in the process, and through a random process tag across the processes sharing a decision log. The key its commit decision is recorded under (final). |
@@ -267,11 +267,12 @@ None — the constructor is private; obtain instances via
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `runInSpan` | `R runInSpan<R>(R Function() body)` | Runs `body` as the transaction's work: inside its `span` when there is one, so the spans `body` opens — its SQL statements — are the transaction's children; otherwise simply runs it. |
 | `registerParticipant` | `Future<void> registerParticipant(TomTransactionParticipant ttp)` | Enlists `ttp`, calling its `startTransaction(transaction)` once; registering the same participant again is a no-op. A **different** object claiming an enlisted id is refused with `…duplicate_id` rather than dropped — a dropped resource's work is neither committed with the transaction nor rolled back with it. Enlistment is all or nothing: the participant is recorded only after a `true`, and a `false` or a throw leaves it unenlisted and raises `TomTransactionException` naming it (`…start_failed` / `…start_threw`, the latter carrying the original as `rootException`). Also throws when the transaction is no longer running. |
-| `commitTransaction` | `Future<TomTransactionResult> commitTransaction()` | Prepares every participant, then — only if all promised — records the decision in `TomTransactionManager.decisionLog` when one is installed and a participant holds a prepared branch (rolling back instead when the record cannot be written), commits every participant, forgets the decision once all committed, then ends them all. A veto or a throw during prepare rolls the transaction back instead; a `commit` that fails after a successful prepare does not, and is logged as a partial commit. Clears the transaction from its scope (in a `finally`, so a transaction that is not running is never the current one) and returns a `TomTransactionResult` — a vetoed transaction returns the rollback's own result rather than claiming a commit that did not happen. Participants are driven **one at a time**: the order is what makes a veto's meaning knowable, and a transaction spanning *n* resources pays *n* round trips per phase. |
-| `rollbackTransaction` | `Future<TomTransactionResult> rollbackTransaction()` | Rolls back every participant then ends them; clears the transaction from its scope (in a `finally`). Returns `rolledBack` when every participant undid its work and `rolledBackWithFailures` when one did not, naming it. |
+| `commitTransaction` | `Future<TomTransactionResult> commitTransaction()` | Prepares every participant, then — only if all promised — records the decision in `TomTransactionManager.decisionLog` when one is installed and a participant holds a prepared branch (rolling back instead when the record cannot be written), commits every participant, forgets the decision once all committed, then ends them all. A veto or a throw during prepare rolls the transaction back instead; a `commit` that fails after a successful prepare does not, and is logged as a partial commit. Clears the transaction from its scope (in a `finally`, so a transaction that is not running is never the current one) and returns a `TomTransactionResult` — a vetoed transaction returns the rollback's own result rather than claiming a commit that did not happen. Participants are driven **one at a time**: the order is what makes a veto's meaning knowable, and a transaction spanning *n* resources pays *n* round trips per phase. Once every participant committed it runs the `afterCommit` callbacks and returns after them. |
+| `rollbackTransaction` | `Future<TomTransactionResult> rollbackTransaction()` | Rolls back every participant then ends them; clears the transaction from its scope (in a `finally`). Returns `rolledBack` when every participant undid its work and `rolledBackWithFailures` when one did not, naming it. Drops the `afterCommit` callbacks. |
+| `afterCommit` | `void afterCommit(FutureOr<void> Function() callback)` | Registers `callback` to run once the transaction has committed every participant — in registration order, after the span ended, the scope was cleared and the participants released, so outside the transaction. One that throws is logged at error level and the others still run; the result does not change. A rollback, a veto and a partial commit drop them unrun. Throws `transaction_manager.after_commit.not_running` on a concluded transaction. Not durable: a process that stops before the callbacks ran loses them. |
 
 "Ends them" is unconditional on both paths: a participant whose
 `endTransaction` returns `false` does not stop the ones behind it from being
@@ -299,8 +300,9 @@ isolate cannot see each other's work. Abstract with a static-only surface.
 #### Static Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `runInTransaction` | `static Future<R> runInTransaction<R>(FutureOr<R> Function(TomTransaction transaction) body, {bool isReadOnly = false})` | Runs `body` in a transaction, committing it on a normal return and **rolling it back on a throw**, rethrowing the body's own exception. Establishes a scope if the flow has none; joins a transaction that is already running and concludes nothing it did not open. A commit that does not succeed raises `TomTransactionException` (`transaction_manager.run_in_transaction.commit_failed`) rather than returning quietly. |
+| `afterCommit` | `static Future<void> afterCommit(FutureOr<void> Function() callback)` | Registers `callback` on the current running transaction (`TomTransaction.afterCommit`); with none, runs it at once — the write is already durable — and its failure is the caller's. How a `TomEntityListener` hook or a change listener, which run inside the write's transaction, defers work to after the commit. |
 | `runInTransactionScope` | `static R runInTransactionScope<R>(R Function() body)` | Runs `body` with its own current transaction, isolated from every other flow in this isolate. Establishes the scope and opens no transaction — what the authentication middleware needs, since every request gets one whether or not its endpoint is transactional. Returns whatever `body` returns, so an asynchronous body is awaited by the caller. |
 | `startTransaction` | `static (TomTransaction, bool) startTransaction([bool isReadOnly = false])` | Returns the current transaction, creating one if none is active; the boolean is `true` when a new one was created. `isReadOnly` is honoured only for a new transaction. |
 | `getCurrentTransaction` | `static TomTransaction? getCurrentTransaction()` | The current transaction, or `null` if none is active. |
@@ -308,7 +310,7 @@ isolate cannot see each other's work. Abstract with a static-only surface.
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `hasTransactionScope` | `static bool` | *(getter)* Whether the current zone carries a transaction scope of its own; `false` means `startTransaction` would use the process-wide fallback scope. |
 | `transactional` | `static bool` | *(getter)* Whether a transaction is currently active and still running. |
 | `decisionLog` | `static TomTransactionDecisionLog?` | Where two-phase commit decisions are recorded; `null` (the default) records none, and a process that dies between the phases then leaves its prepared branches to a recovery that can only roll them back. Set by `TomTransactionRecovery.configure` from the `transactions` configuration. |
@@ -325,7 +327,7 @@ a transaction, which the coordinator records before the commit phase.
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `preparedBranchOf` | `String? preparedBranchOf(TomTransaction transaction)` | The id of the branch prepared for `transaction`, or `null` for none. |
 
 ### TomTransactionDecisionLog
@@ -342,7 +344,7 @@ records into the same one.
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `recordCommit` | `Future<void> recordCommit(String transactionId, List<String> branches)` | Records that `transactionId` decided to commit its `branches`. A throw means the decision is not taken: the coordinator rolls back. |
 | `forget` | `Future<void> forget(String transactionId)` | Forgets the decision of `transactionId`. |
 | `decisions` | `Future<Map<String, Set<String>>> decisions()` | Every recorded decision: transaction id to its branches. |
@@ -363,7 +365,7 @@ TomMemoryDecisionLog()
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `recordCommit` | `Future<void> recordCommit(String transactionId, List<String> branches)` | *(override)* Keeps the branches under `transactionId`, replacing a decision kept for it. |
 | `forget` | `Future<void> forget(String transactionId)` | *(override)* Drops the decision. |
 | `decisions` | `Future<Map<String, Set<String>>> decisions()` | *(override)* A copy of every kept decision. |
@@ -395,7 +397,7 @@ and passes `false`.
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `datasourceName` | `String` | The registered name of the data source (final). |
 | `table` | `String` | The table's name (final). |
 | `createSchema` | `bool` | Whether the table is created on first use (final). |
@@ -403,7 +405,7 @@ and passes `false`.
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `recordCommit` | `Future<void> recordCommit(String transactionId, List<String> branches)` | *(override)* Inserts one row per branch, stamped with the current UTC time, in a single multi-row `INSERT`: the decision is recorded whole or not at all. |
 | `forget` | `Future<void> forget(String transactionId)` | *(override)* Deletes the transaction's rows. |
 | `decisions` | `Future<Map<String, Set<String>>> decisions()` | *(override)* Reads the whole table, grouped by transaction. |
@@ -423,7 +425,7 @@ TomDecisionRow()
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `transactionId` | `String` | `transaction_id` — the transaction that decided. |
 | `branchId` | `String` | `branch_id` — a branch it decided to commit. |
 | `decidedAt` | `DateTime` | `decided_at` — when the decision was recorded. |
@@ -439,13 +441,13 @@ A data source whose two-phase branches a recovery can list and resolve.
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `recoveryLabel` | `String` | *(getter)* The name it describes itself by in a report and the recovery's log lines. |
 
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `listPreparedBranches` | `Future<List<String>> listPreparedBranches()` | The ids of the branches prepared on its database and not yet resolved — every program's, for MariaDB's server-wide `XA RECOVER`. |
 | `ownsBranch` | `bool ownsBranch(String branchId)` | Whether `branchId` is a branch this data source's kind opened on its database. A recovery touches no other. |
 | `branchOpenedAt` | `DateTime? branchOpenedAt(String branchId)` | When `branchId` was opened, read from the id, or `null` when it does not say. A recovery leaves a branch younger than its minimum age alone. |
@@ -466,7 +468,7 @@ TomRecoveryReport()
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `committed` | `List<String>` | Branches committed because their transaction had decided to commit (final). |
 | `rolledBack` | `List<String>` | Branches rolled back because no decision was recorded for them (final). |
 | `tooYoung` | `List<String>` | Branches left alone because they were younger than the minimum age (final). |
@@ -477,7 +479,7 @@ TomRecoveryReport()
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `toString` | `String toString()` | The five counts, for a log line. |
 
 ### TomTransactionRecovery
@@ -499,7 +501,7 @@ every one of them belongs to a scanned source.
 #### Static Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `configurationKey` | `String` | `const`, `'transactions'`: the key of the server configuration `configure` reads. |
 | `minimumAge` | `Duration` | How old a prepared branch has to be, by the time its id carries, before a recovery resolves it; one minute by default. Longer than any two-phase transaction stays open, plus the clock skew between nodes. |
 | `recoverOnStart` | `bool` | Whether the server recovers at start; `false` by default, set by `configure`. |
@@ -507,7 +509,7 @@ every one of them belongs to a scanned source.
 #### Static Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `configure` | `static void configure(Object? config)` | Applies the `transactions` section: `decisionLog` installs a `TomSqlDecisionLog` (with `decisionTable` and `createSchema`) as `TomTransactionManager.decisionLog`; `recoverOnStart` is set when the value is `true`; `recoveryMinimumAgeSeconds` sets `minimumAge`. `null` leaves everything as it is. A value that is not a map, or an age that is not a whole number of seconds or is negative, raises `transactions.recovery.config.invalid`. |
 | `reset` | `static void reset()` | Restores the defaults — no decision log, a one-minute minimum age, no start recovery. For tests. |
 | `recover` | `static Future<TomRecoveryReport> recover({Iterable<TomTwoPhaseRecoverable>? sources, TomTransactionDecisionLog? log, DateTime? now})` | Resolves the prepared branches of `sources` — every operational registered data source that is a `TomTwoPhaseRecoverable` when `null` — against the decisions of `log` — `TomTransactionManager.decisionLog` when `null`, and then none, so every old enough branch is rolled back. `now` is the time ages are measured against, the current UTC time by default. |
@@ -518,7 +520,7 @@ Raised when transaction recovery is misconfigured, or its decision log names a
 data source that is not registered.
 
 | Key | Meaning |
-| --- | ------- |
+| --- | --- |
 | `transactions.recovery.no_datasource` | The data source a `TomSqlDecisionLog` names is not registered. |
 | `transactions.recovery.config.invalid` | The `transactions` configuration is not a map, or its `recoveryMinimumAgeSeconds` is not a whole number of seconds or is negative. |
 
@@ -542,7 +544,7 @@ A saga that cannot be declared, begun or stored. Raised with
 or a store, not a client.
 
 | Key | Meaning |
-| --- | ------- |
+| --- | --- |
 | `transactions.saga.invalid_definition` | A saga's name is empty or longer than 120 characters, it has no steps, or two steps share a name. |
 | `transactions.saga.already_registered` | A saga of that name is registered with the orchestrator already. |
 | `transactions.saga.unknown` | `TomSagaOrchestrator.begin` names a saga that is not registered. |
@@ -591,7 +593,7 @@ const TomSagaStep(
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `name` | `String` | The step's name, unique within its saga (final). |
 | `action` | `TomSagaWork` | The step's work, run in a local transaction with the saga's transition (final). |
 | `compensation` | `TomSagaWork?` | What undoes `action` once a later step has failed for good, or `null` for a step with nothing to undo — a read, or the last step. A step without one is passed over while the saga compensates (final). |
@@ -621,7 +623,7 @@ TomSaga({
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `name` | `String` | The saga's name, which its state records and its jobs are named after (final). |
 | `steps` | `List<TomSagaStep>` | The steps, run in order; unmodifiable (final). |
 | `retryPolicy` | `TomRetryPolicy` | How a failing step is retried before the saga compensates (final). |
@@ -636,7 +638,7 @@ constructor is private.
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `sagaId` | `String` | The saga's id (final). |
 | `sagaName` | `String` | The saga's name (final). |
 | `stepName` | `String` | The step being run or compensated (final). |
@@ -669,7 +671,7 @@ const TomSagaState({
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `id` | `String` | The saga's id, unique within its tenant (final). |
 | `name` | `String` | The saga's name: which `TomSaga` it runs (final). |
 | `tenant` | `String` | The tenant the saga runs for, `''` for none (final). |
@@ -684,7 +686,7 @@ const TomSagaState({
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `toString` | `String toString()` | *(override)* `TomSagaState(<name> <id>: <status> at step <step>, v<version>)`. |
 
 ### TomSagaStore
@@ -697,7 +699,7 @@ Where saga states are kept. Every operation works in the tenant in context:
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `prepare` | `Future<void> prepare()` | *(abstract)* Makes the store ready — creates its table — for the data source this context resolves. Called outside any transaction, before the others. |
 | `insert` | `Future<bool> insert(TomSagaState state)` | *(abstract)* Stores a new saga; answers `false` when its id is taken. |
 | `load` | `Future<TomSagaState?> load(String id)` | *(abstract)* The saga `id` of the tenant in context, or `null`. |
@@ -722,7 +724,7 @@ TomMemorySagaStore()
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `prepare` | `Future<void> prepare()` | *(override)* Does nothing. |
 | `insert` | `Future<bool> insert(TomSagaState state)` | *(override)* Keeps the state under its tenant and id; `false` when one is kept already. |
 | `load` | `Future<TomSagaState?> load(String id)` | *(override)* The state kept for the tenant in context and `id`. |
@@ -769,7 +771,7 @@ shipped migration and passes `false`.
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `datasourceName` | `String?` | The registered name of the data source, or `null` for a store built `over` one (final). |
 | `table` | `String` | The table's name (final). |
 | `createSchema` | `bool` | Whether the table is created on first use (final). |
@@ -777,7 +779,7 @@ shipped migration and passes `false`.
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `prepare` | `Future<void> prepare()` | *(override)* Creates the table, once per data source, when `createSchema` is set. |
 | `insert` | `Future<bool> insert(TomSagaState state)` | *(override)* Inserts the row, ignoring a conflict on `(tenant, saga_id)`; `false` when it conflicted. |
 | `load` | `Future<TomSagaState?> load(String id)` | *(override)* Reads the row of the tenant in context and `id`. |
@@ -801,7 +803,7 @@ TomSagaRow()
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `tenant` | `String` | `tenant` — the tenant, `''` for none. |
 | `sagaId` | `String` | `saga_id` — the saga's id. |
 | `sagaName` | `String` | `saga_name` — the saga's name. |
@@ -816,7 +818,7 @@ TomSagaRow()
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `toState` | `TomSagaState toState()` | The state this row stores, its instants as UTC. |
 
 ### TomSagaOrchestrator
@@ -867,7 +869,7 @@ and `lock` configure the scheduler.
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `store` | `TomSagaStore` | Where saga states are kept (final). |
 | `jobStore` | `TomJobStore` | The queue the saga runs are in (final). |
 | `jobPrefix` | `String` | The prefix of the job names — `tomSagaJobPrefix` by default (final). |
@@ -878,7 +880,7 @@ and `lock` configure the scheduler.
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `stepJobName` | `String stepJobName(String saga)` | The job running the steps of `saga`: `<jobPrefix>.<saga>`. |
 | `compensationJobName` | `String compensationJobName(String saga)` | The job running the compensations of `saga`: `<jobPrefix>.<saga>.compensation`. |
 | `register` | `void register(TomSaga saga)` | Registers `saga` and its two jobs, so it can be begun and its runs executed. Every node that may run a saga registers it under the same name — the scheduler takes no run of a job it has not registered. Throws `transactions.saga.already_registered` for a name registered already, `transactions.saga.closed` after `close`. |
@@ -898,7 +900,7 @@ three of them need different things done about them, and a boolean merged all
 four into "did something go wrong".
 
 | Value | Meaning |
-| ----- | ------- |
+| --- | --- |
 | `committed` | Every participant committed. The work is durable. |
 | `partiallyCommitted` | Every participant promised in `prepare` and at least one then failed to commit. Some of the work is durable and some is not, and no coordinator can repair that. |
 | `rolledBack` | The transaction was rolled back — a veto during prepare, or an explicit `rollbackTransaction()` — and every participant undid its work. Nothing is durable and nothing is outstanding. |
@@ -909,7 +911,7 @@ four into "did something go wrong".
 Where a saga is in its life.
 
 | Value | Meaning |
-| ----- | ------- |
+| --- | --- |
 | `running` | Running its steps. |
 | `compensating` | A step failed for good; compensating the steps done before it. |
 | `completed` | Every step ran. |
@@ -919,13 +921,13 @@ Where a saga is in its life.
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `isFinished` | `bool` | *(getter)* Whether the saga has ended: `completed`, `compensated` or `failed`. |
 
 #### Static Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `parse` | `static TomSagaStatus parse(String name)` | The status stored as `name`. |
 
 ## Global Functions and Constants
@@ -933,7 +935,7 @@ Where a saga is in its life.
 ### Constants
 
 | Constant | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `tomSagaJobPrefix` | `String` | `'saga'`, the default prefix of the orchestrator's job names: a saga `place_order` runs its steps as job `saga.place_order` and its compensations as `saga.place_order.compensation`. Stable across restarts by necessity, like every job name: it ties queued runs to the definitions that execute them. |
 | `defaultSagaTable` | `String` | `'tom_saga'`, the saga table's name when nothing overrides it. |
 | `defaultDecisionTable` | `String` | `'tom_transaction_decision'`, the decision table's name when nothing overrides it. |
@@ -941,7 +943,7 @@ Where a saga is in its life.
 ### Functions
 
 | Function | Signature | Description |
-| -------- | --------- | ----------- |
+| --- | --- | --- |
 | `sagaTable` | `TomFrameworkTable sagaTable(String table)` | The one declaration of the saga table: primary key `(tenant, saga_id)`, `status` and the `step` cursor, the `version` optimistic lock, the JSON `data` and the `error`, `created_at` and `updated_at`, and the `(status, updated_at)` index resumption and the purge read. Listed by `frameworkOwnedTables`. |
 | `sagaTableDdl` | `String sagaTableDdl(String table)` | The `CREATE TABLE` statement for the saga table, derived from `sagaTable`. |
 | `decisionTable` | `TomFrameworkTable decisionTable(String table)` | The one declaration of the decision table: `transaction_id`, `branch_id` and `decided_at`, primary key `(transaction_id, branch_id)` — one row per decided branch. Listed by `frameworkOwnedTables`. |
