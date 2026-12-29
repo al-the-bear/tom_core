@@ -508,7 +508,8 @@ class TomMemoryMessageTransport extends TomMessageTransport {
   /// always works or always fails.
   TomDeliveryException? failNext;
 
-  /// A failure to raise on every message.
+  /// A failure to raise on every message — after a pending [failNext], which
+  /// is thrown first.
   TomDeliveryException? failAlways;
 
   /// Creates a stand-in transport for [channel].
@@ -535,11 +536,16 @@ class TomMemoryMessageTransport extends TomMessageTransport {
   @override
   Future<TomDeliveryReceipt> send(TomMessage message) async {
     checkSupported(message);
-    final failure = failAlways ?? failNext;
-    if (failure != null) {
+    // `failNext` first: it raises once and is consumed, and `failAlways`
+    // takes over after it. Read the other way round, a `failNext` set beside a
+    // `failAlways` was cleared without ever being thrown.
+    final next = failNext;
+    if (next != null) {
       failNext = null;
-      throw failure;
+      throw next;
     }
+    final always = failAlways;
+    if (always != null) throw always;
     sent.add(message);
     final receipt = TomDeliveryReceipt(
       messageId: message.id,

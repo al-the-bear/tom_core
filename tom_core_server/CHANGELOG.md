@@ -2,6 +2,10 @@
 
 ### Fixed
 
+- **`TomMemoryMessageTransport.failNext` is thrown before `failAlways`.** With
+  both set, `failNext` was cleared without ever being thrown; it now raises
+  once and is consumed, and `failAlways` takes over after it.
+
 - **SMS and push send one message per recipient.** `TomSmsTransport` and
   `TomPushTransport` submitted a several-recipient message once per recipient,
   but correlated only the first carrier id, so delivery reports for the others

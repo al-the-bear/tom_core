@@ -746,6 +746,20 @@ void main() {
       expect(transport.count, 1);
     });
 
+    test('failNext set beside failAlways is thrown first, then failAlways '
+        'takes over', () async {
+      final once = TomDeliveryException.permanent('next', 'once');
+      final always = TomDeliveryException.transient('always', 'always');
+      final transport = TomMemoryMessageTransport()
+        ..failAlways = always
+        ..failNext = once;
+      await expectLater(transport.send(_mail()), throwsA(same(once)));
+      expect(transport.failNext, isNull, reason: 'consumed when thrown');
+      await expectLater(transport.send(_mail()), throwsA(same(always)));
+      await expectLater(transport.send(_mail()), throwsA(same(always)));
+      expect(transport.sent, isEmpty);
+    });
+
     test('failAlways is not consumed', () async {
       final transport = TomMemoryMessageTransport()
         ..failAlways = TomDeliveryException.transient('x', 'always');

@@ -360,7 +360,7 @@ Three, because "no mail server" means three different things:
 
 | Transport | Outcome | For |
 | --- | --- | --- |
-| `TomMemoryMessageTransport` | `delivered` | Tests. Captures `sent` and `receipts`; `failNext` (consumed on use) and `failAlways` inject classified failures |
+| `TomMemoryMessageTransport` | `delivered` | Tests. Captures `sent` and `receipts`; `failNext` (thrown first, consumed on use) and `failAlways` (every message after it) inject classified failures |
 | `TomNoOpMessageTransport` | `discarded` | Local runs and CI. Accepts everything, sends nothing |
 | `TomFileMessageTransport` | `delivered` | Local development where you want to *read* the result: writes `<stamp>_<id>.eml` |
 
@@ -1020,9 +1020,9 @@ the words email providers use.
 
 ### Acting on a failure: the suppression list
 
-A report that an address does not exist was recorded and nothing acted on it,
-so the next message went to the same dead address. `TomSuppressionList` is
-what a report changes. Install one on the endpoint and give the same list to the
+Without one, a report that an address does not exist is recorded and nothing
+acts on it, so the next message goes to the same dead address.
+`TomSuppressionList` is what a report changes. Install one on the endpoint and give the same list to the
 router that sends:
 
 | Step | Who | What |
@@ -2639,16 +2639,16 @@ was processed before, and reads nothing out of a mailbox.
 
 ## Not Yet Implemented
 
-- **Nothing acts on a delivery report.** A report is recorded and published on
-  `TomDeliveryReportEndpoint.reports`, and nothing in the framework draws a
-  conclusion from it: a `failed` state does not suppress the next message to
-  that address, and an `expired` one does not re-queue anything. Neither this
-  module nor the [notifications module](notifications.md) does either. Both are
-  policy — whose address to stop using, and when a re-send is worth paying
-  for. Every message the notifications module renders carries its
+- **An expired delivery report re-sends nothing.** A report is recorded and
+  published on `TomDeliveryReportEndpoint.reports`; a `failed` one that names a
+  dead address suppresses it when a `TomSuppressionList` is wired (see
+  [Acting on a failure: the suppression list](#acting-on-a-failure-the-suppression-list)),
+  but an `expired` one re-queues nothing, here or in the
+  [notifications module](notifications.md) — whether a re-send is worth paying
+  for is policy. Every message the notifications module renders carries its
   `notificationType`, `notificationId` and `recipientId` in its metadata, so a
   consumer of the reports can lead one back to the notification.
-  <!-- unpinned: absence — no consumer of delivery reports ships -->
+  <!-- unpinned: absence — nothing re-sends on an expired delivery report -->
 - **SMS vendor presets in `lib/`.** Deliberate, not missing:
   `example/messaging/sms_gateway_presets.dart` carries worked mappings for three
   named vendors, and none of them is exported as library API — see

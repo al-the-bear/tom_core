@@ -848,7 +848,7 @@ TomMemoryMessageTransport({TomMessageChannel channel = TomMessageChannel.email})
 | `receipts` | `List<TomDeliveryReceipt>` | Every receipt it issued, in order (final). |
 | `channel` | `TomMessageChannel` | *(override)* The channel this stand-in serves; defaults to email (final). |
 | `failNext` | `TomDeliveryException?` | A failure to raise instead of accepting the next message, consumed on use — so a test can make exactly the first attempt fail and assert the retry succeeded. |
-| `failAlways` | `TomDeliveryException?` | A failure to raise on every message; takes precedence over `failNext`. |
+| `failAlways` | `TomDeliveryException?` | A failure to raise on every message — after a pending `failNext`, which is thrown first and consumed. |
 | `supportsCopies` | `bool` | *(getter)* *(override)* Always `true`. |
 | `supportsAttachments` | `bool` | *(getter)* *(override)* Always `true`. |
 | `count` | `int` | *(getter)* How many messages have been accepted. |
