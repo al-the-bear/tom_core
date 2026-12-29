@@ -1,5 +1,5 @@
-# What the packages of tom_core need beyond Dart: Flutter for the Flutter runtime and its samples, the
-# repository's gates (Python), the containers of the database, SSO, observability and Git live suites, the
+# What the packages of tom_core need beyond Dart: Flutter for the Flutter runtime and its samples, buildkit
+# for the repository's checks, the containers of the database, SSO, observability and Git live suites, the
 # kind deployment of the advanced sample, and the GitHub token of the storage live tests. Secrets are named,
 # never stored here.
 # Format: _agent_guidelines/prerequisites_yaml.md (root guidelines); schema: the Tom AI extension's
@@ -7,25 +7,27 @@
 formatVersion: 1
 sections:
   - id: repository
-    title: The repository's packages and gates
+    title: The repository's packages and checks
     description: >-
       tom_core_flutter, tom_flutter_ui and the Flutter samples (core_flutter_*, advanced_*_client,
-      core_client_sample, tom_flutter_*_test) are Flutter packages; tool/check_gates.py runs every gate of
-      tool/ after a change (tom_core's rule).
+      core_client_sample, tom_flutter_*_test) are Flutter packages; `buildkit :check --scope "$PWD"` runs
+      every rule over the repository after a change (tom_core's rule).
     secrets: []
     tools:
       - id: flutter
         title: Flutter
         command: flutter
         description: >-
-          Builds and tests the Flutter packages; tool/'s Dart SDK lookup (dart_sdk.py) and tom_flutter_ui's
-          generators take the SDK from FLUTTER_ROOT or `flutter` on the PATH.
+          Builds and tests the Flutter packages; tom_flutter_ui's generators take the SDK from FLUTTER_ROOT
+          or `flutter` on the PATH.
         obtain: Install Flutter (https://docs.flutter.dev/get-started/install) and put its bin folder on the PATH.
-      - id: python3
-        title: Python 3
-        command: python3
-        description: tool/check_gates.py and every checker beside it are Python 3 scripts.
-        obtain: macOS ships it with the Xcode command line tools; elsewhere the distribution's python3 package.
+      - id: buildkit
+        title: buildkit
+        command: buildkit
+        description: >-
+          `buildkit :check` runs the repository's rules (the workspace's and the D4rt scripts of tool/checks/);
+          `buildkit :testkit` runs the package suites.
+        obtain: Clone tom_binaries and run `buildkit :ws-install`; it puts buildkit on the PATH.
   - id: tom_core_server
     title: tom_core_server's container suites
     description: >-

@@ -449,4 +449,4 @@ void main() {
 /// The heading-anchor cases the `links.anchor` and `docs.toc` rules of
 /// `buildkit :check` also follow, relative to the package root the suite runs
 /// in.
-const _sharedAnchorCases = '../tool/heading_anchor_cases.json';
+const _sharedAnchorCases = 'test/fixtures/heading_anchor_cases.json';

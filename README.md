@@ -195,104 +195,12 @@ without re-exporting it.
 ## Repository tooling
 
 Tools that span the whole repository live in `tool/`; anything scoped to one
-package lives in that package's own `tool/`.
+package lives in that package's own `tool/`. Its tools are the D4rt rule
+scripts in `tool/checks/`, each a rule of `buildkit :check`.
 
-The gates read the sibling repository [`tom_core_extensions`](../core_extension/README.md)
-as well — its packages are held to the same documentation invariants, and one
-baseline file covers both. `tool/gate_scope.py` holds the two roots, and a path
-in a report is relative to the root that holds it, so it starts with the
-package either way.
-
-Every `check_*.py` below is a **gate**: it counts documentation faults and exits
-non-zero when it finds any. They are run together by `tool/check_gates.py`,
-which `tom_flutter_ui/test/repo_doc_gates_test.dart` invokes — so a gate that
-starts failing surfaces in `flutter test` / `testkit :test` rather than waiting
-for somebody to run it by hand.
-
-```bash
-python3 tool/check_gates.py            # run them all, report, gate
-python3 tool/check_gates.py --update   # re-record the baselines to today
-python3 tool/check_gates.py --timings  # ... and list what each gate took
-python3 tool/check_gates.py --self-test  # check the runner's own verdicts
-```
-
-Each gate is pinned to a fault count in
-[`tool/gate_baselines.json`](tool/gate_baselines.json), not to zero. Demanding
-zero on the day the runner landed would have meant repairing several hundred
-documentation faults before anything at all was enforced, and until they were,
-every *new* fault would land unnoticed among them. So the backlog is frozen
-where it is and the next fault is a failure. Clearing a backlog is separate
-work, and lowering its baseline is part of that work.
-
-The ratchet turns both ways: a count *below* its baseline fails too, asking for
-the baseline to be lowered, because otherwise repaired ground reopens silently.
-Gates are discovered by glob, so a checker added tomorrow is enforced tomorrow —
-it fails as unbaselined until it is recorded. To be run, a gate must be named
-`check_*.py` in `tool/` and end its `main()` with `report_faults(n)` from
-[`tool/gate_report.py`](tool/gate_report.py); `report_*.py` names a tool that
-reports and never gates.
-
-A count cannot tell a gate that found nothing from one that stopped reading, so
-a gate may implement `--self-test`: plant a fault in a real document in memory,
-require the objection, restore it, and require the restored state to be clean.
-The runner runs every gate's self-test as well as its measuring run — a gate
-implements one when its source carries `"--self-test"` as a string literal — and
-a self-test that fails fails the gate: `self-test-failed` when the count itself
-held, never a zero. Each row says `self-test ok`, `self-test FAILED` or `no
-self-test`, and the closing line counts the gates without one, so the share of
-the suite that only a count vouches for stays visible. `--update` skips the
-self-tests, since it records counts and a self-test changes none.
-
-Each gate gets `GATE_TIMEOUT_SECONDS` (fifteen minutes), set from a measured
-run with room for a loaded machine. A gate stopped at the budget is reported as
-`timed-out`, naming the limit and the last line the gate printed — its content
-not judged — rather than as a gate that forgot its count, which is the opposite
-remedy. Each gate runs as its own process group and the whole group is killed:
-a gate shells out to `dart analyze`, and an analyzer left running would compete
-with every gate after it, and hold the runner's pipes open past the limit it
-had just enforced. `--self-test` runs throwaway gates that stall (with a child
-process), stay silent, crash, refuse, fail their own self-test and have none,
-and checks the verdict on each and that nothing is left running.
-
-Several gates shell out to `dart`, and each refuses to run without one rather
-than guess. The runner does not leave that to the shell: when `dart` is not on
-PATH it looks for an SDK ([`tool/dart_sdk.py`](tool/dart_sdk.py)) and puts it on
-every gate's PATH, saying so above the results. When it finds none at all it
-says that once, above the per-gate rows, because every gate that needs `dart`
-then fails for that single reason and a column of failures with one shared
-cause otherwise reads as that many regressions. A gate that still cannot run
-exits 2 with its reason, and is reported `cannot-run` with that reason; a gate
-that dies with a traceback before it counts is reported `crashed`, quoting the
-exception. Neither is a gate that forgot to print its count, which is a
-different failure with a different remedy, and the closing line says how many
-gates measured nothing, since their faults are absent from the total rather
-than zero.
-
-**The gates are not the package suites.** A green gate run says the
-documentation still describes the code; it says nothing about whether the
-packages' own tests pass, and a change that reaches several packages is exactly
-the change most likely to leave a *sibling's* suite red while the package it was
-about, and the gates, are green. `tool/run_suites.py` runs what "green" means
-for this repository — every package suite and the gate suite — with one verdict:
-
-```bash
-python3 tool/run_suites.py                   # all thirteen package suites, then the gates
-python3 tool/run_suites.py kernel server     # a subset, by name or unique part of one
-python3 tool/run_suites.py --no-gates flutter_ui
-python3 tool/run_suites.py --list            # what would run, and with which runner
-```
-
-It runs Flutter packages under `flutter test` and the rest under `dart test`,
-each with its own configuration — a package's `dart_test.yaml` decides its
-concurrency; nothing is forced. It reports progress every 30 seconds (the
-longest suites take a quarter of an hour), prints a table of per-suite verdicts
-and durations, keeps each run's output under `tool/ztmp/suites/`, and exits
-non-zero if any suite failed. Run it before calling a cross-package change
-finished. It is deliberately not a `check_*.py`: the gate runner would discover
-it and start nine test suites.
-
-**More checks are rules of `buildkit :check`.** The workspace's check runner
-holds this repository and `tom_core_extensions` to the rules below as well. The
+**The checks are rules of `buildkit :check`.** The workspace's check runner
+holds this repository and the sibling repository
+[`tom_core_extensions`](../core_extension/README.md) to the rules below. The
 settings, scopes and exceptions are in the agent container's
 `buildkit_master.yaml` (its `scopes:` entries for `tom_ai/core` and its
 packages). A rule has no fault count to hold: a finding is fixed, or written
@@ -343,7 +251,7 @@ the run covers the whole workspace.
 | `dart.downstream` | A workspace rule, run from the agent container root: every package of the consumer `tom_uam` resolves, analyzes clean and has generated reflection files that analyze without error against the framework as it stands |
 | `pubspec.boilerplate` | No pubspec carries a `flutter create` / `dart create` placeholder description or its tutorial commentary |
 | `links` | Every relative Markdown link opens something, no link starts with `/`, no package document links into `_agent_guidelines/`, every anchor exists |
-| `tom-core.tooling-table` | The table below names every `tool/*.py` and every row a script on disk, and every gate has a block of prose that runs it |
+| `tom-core.tooling-table` | The table above has a row for every rule script of `tool/checks/`, by the rule id its `const code` declares, and every `tom-core.*` row names a rule a script declares |
 | `tom-core.overview-inventory` | The quest overview's Package Inventory table and per-package Structure lines match the packages' files, counted by the rules stated beside the table |
 | `tom-core.consumer-claims` | A dartdoc "used by" claim names a consumer whose code uses something the claiming library declares, and no consumer that no longer exists |
 | `tom-core.shared-chrome` | A file copied between packages names its siblings in its header comment, and every copy names exactly the others |
@@ -364,6 +272,21 @@ the run covers the whole workspace.
 The suites run none of these: a package's own test run says nothing about its
 formatting or its prose. Run `buildkit :check` before calling a change finished.
 
+**The rules are not the package suites.** A clean `buildkit :check` says the
+documentation still describes the code; it says nothing about whether the
+packages' own tests pass, and a change that reaches several packages is exactly
+the change most likely to leave a *sibling's* suite red while the package it was
+about is green. `buildkit :testkit` runs every package's suite under testkit
+(Flutter packages under `flutter test`, the rest under `dart test`, each with
+its own `dart_test.yaml`), appending each run to the package's baseline:
+
+```bash
+buildkit :testkit                       # in tom_ai/core: every package suite
+buildkit -p tom_core_kernel :testkit    # one package
+```
+
+Run it before calling a cross-package change finished.
+
 The three Flutter packages whose suites import shared demo or widget code —
 `tom_flutter_ui`, `tom_flutter_ui_test` and `tom_flutter_form_test` — have the
 `dart.compiles` rule on:
@@ -380,39 +303,17 @@ process, so it still reports when the package does not compile, reports errors
 only, and checks its own reading — the parsed diagnostics against the
 analyzer's exit code, and the analyzed paths for Dart files at all.
 
-| Tool | What it does |
-| --- | --- |
-| [`tool/check_gates.py`](tool/check_gates.py) | Runs every gate below, and every gate's `--self-test`, and holds each to its recorded fault count |
-| [`tool/run_suites.py`](tool/run_suites.py) | Runs every package suite and the gate suite, with a per-suite verdict and one exit status |
-| [`tool/gate_report.py`](tool/gate_report.py) | The contract a gate implements: prints the machine-readable fault total and derives the exit status from it |
-| [`tool/dart_sdk.py`](tool/dart_sdk.py) | Finds the `dart` the gates need when the shell's PATH has none — PATH, the SDKs' own environment variables, `flutter` on PATH, then conventional install locations — so the gate runner can put it on every gate's PATH |
-| [`tool/gate_scope.py`](tool/gate_scope.py) | The two trees the gates read — this repository and `tom_core_extensions` (`tom_ai/core_extension`) — and the path functions every gate walks them with; a path is reported relative to the root that holds it |
-| [`tool/check_doc_links.py`](tool/check_doc_links.py) | Finds markdown links that open nothing, references that point at nothing, and links from a package's documentation into `_agent_guidelines/` |
-| [`tool/package_gate.dart`](tool/package_gate.dart) | Runs a `tool/` checker scoped to one package from inside that package's suite, and the Python launcher the suites share |
-
 ```bash
 buildkit :check --scope "$PWD" --rule tom-core.tooling-table   # in tom_ai/core
 ```
 
-The table above and the prose below it are an inventory of `tool/`, and both are
-kept by hand — adding a script touches neither. So a gate can land, be picked up
-by `check_gates.py`'s glob, run on every build, and be documented nowhere; the
+The rule table above is the inventory of `tool/`, and it is kept by hand —
+adding a rule script touches no README. So a rule can land, be declared in
+`buildkit_master.yaml`, run on every check, and be documented nowhere; the
 reader who came to the README to learn what the repository checks gets a
-confident, incomplete answer, and the undocumented gate is the first candidate
-for deletion because nothing points at it.
-
-That is why it is a rule rather than a promise: a script can run
-undocumented long enough to be noticed and written up, and by the time it is,
-another can have silently taken its place. Clearing
-the backlog is never the difficulty. Nobody who reviewed the commit that added
-a script made a mistake either: the omission is in a file that commit did not
-touch, so there is no diff in which to see it.
-
-Three counts are kept apart: a script with no row, a row naming no script (the
-reverse drift, left behind by a rename), and a `check_*.py` with no invocation
-block. `gate_report.py`, `gate_scope.py` and `dart_sdk.py`
-legitimately have no block — they are helpers a gate or the runner imports rather than gates to run,
-and their rows say so. Accuracy is not
+confident, incomplete answer. `tom-core.tooling-table` keeps the two apart
+counts: a script whose rule has no row, and a `tom-core.*` row no script
+declares (the reverse drift, left behind by a rename). Accuracy is not
 checked, only presence: whether a summary is *true* needs judgement, whether a
 row exists does not. That is the same line `tom-core.completion-inventories`
 and the `docs.test-inventory` rule draw.
@@ -461,7 +362,7 @@ tom_aibuild_base and by `tom_core_kernel/test/doc_navigation_test.dart`, and all
 of them follow the renderer: a repeated heading's second occurrence is
 `#name-1`, and a link in a heading contributes only its label. The kernel test
 reads the cases in
-[`tool/heading_anchor_cases.json`](tool/heading_anchor_cases.json), including a
+[`tom_core_kernel/test/fixtures/heading_anchor_cases.json`](tom_core_kernel/test/fixtures/heading_anchor_cases.json), including a
 page that repeats a section name, and tom_aibuild_base's tests carry the same
 cases, so a slug rule that parts from the others fails a test rather than
 leaving them to disagree.
@@ -1104,7 +1005,7 @@ CHANGELOGs, `_agent_guidelines/` and this README are out, each for a reason
 that can be stated rather than listed. A CHANGELOG is a dated record, so its
 citations describe a tree that no longer exists and repairing one would falsify
 the entry. `_agent_guidelines/` is workspace tooling that ships with neither
-the package nor its pub.dev page — the same seam `check_doc_links.py` draws.
+the package nor its pub.dev page — the same seam the `links.guideline` rule draws.
 And this README is where the suite explains its rules, which it cannot do
 without quoting the shapes it forbids; leaving it out is what lets the rule keep
 its documentation instead of acquiring a per-site suppression list.
@@ -1234,11 +1135,11 @@ The second and third findings are why clearing the markers would have been the
 wrong repair. It converts "wrongly says this does not exist" into "wrongly says
 this does", which is strictly worse: a reader can check the first claim by
 opening the file and finding the class, and cannot check the second by any means
-short of the exercise this gate performs.
+short of the exercise the rule performs.
 
 Nothing in a table's shape says whether it is an inventory or an illustration,
 and guessing wrong is expensive in both directions — a missed inventory is a
-gate that checks nothing, and a table read as an inventory by mistake demands
+check that checks nothing, and a table read as an inventory by mistake demands
 that a five-row example list ninety classes. So the region declares itself:
 
 ```markdown
@@ -1260,7 +1161,7 @@ asked for. `PHANTOM` reports a name the region lists, in the family's own
 vocabulary, that no `lib/` in the repository declares — the `TomFormEmailStringInput` case, a planned name the
 build reached by another route. The phantom index spans every package rather
 than the marked directory, because an inventory legitimately mentions its
-neighbours (`TomList`, `TomSelectableSource`, `TomAuthState`) and a gate that
+neighbours (`TomList`, `TomSelectableSource`, `TomAuthState`) and a rule that
 called those phantoms would be unusable. There is deliberately no third fault
 for a name that exists elsewhere in the repository but not under the marked
 directory: `TomListForm` belongs to the list module and is named in the forms
@@ -1638,9 +1539,8 @@ buildkit :check --scope "$PWD" --rule dart.shipped-imports   # no shipped file i
 Finds a Dart file a publishable package ships whose relative `import`, `export`
 or `part` resolves outside the package. An archive holds the package directory
 and nothing above it, so such a file loads here and fails to load from the
-archive a consumer installs. Some package tests are bound to this repository by
-design (`test/repo_doc_gates_test.dart` and the like import `tool/`); the answer is not to
-ship them, so each package's `.pubignore` names them.
+archive a consumer installs. A test bound to this repository by design is not
+shipped: the package's `.pubignore` names it.
 
 A package is publishable unless its pubspec says `publish_to: none`. What ships is computed as pub computes it: the
 tracked files minus `.pubignore` when the package has one, else `.gitignore` —
@@ -1648,21 +1548,14 @@ pub reads one or the other, so a `.pubignore` repeats the `.gitignore` lines it
 still needs. `dart pub publish --dry-run` in a package lists the same files.
 
 ```bash
-python3 tool/check_doc_links.py                  # the whole repository
-python3 tool/check_doc_links.py tom_core_kernel  # one subtree
-python3 tool/check_doc_links.py --repo ../ai_build  # the same rules, another repository
+buildkit :check --scope "$PWD" --rule links   # every Markdown link of the repository
 ```
 
-`--repo` points the same rules at another repository. Across the workspace the
-same rules are `buildkit :check`'s `links.*` (`buildkit :check --rule links`),
-which hold every repository.
-
-Follows every markdown link in the tree. A link is the one part of a document
-that promises to take you somewhere, and it was the part nothing verified: the
-sweep that prompted this gate found 89 broken links under this repo and 371 of
-a single shape across the workspace — every project's
-`_agent_guidelines/index.md` opened with a table of links to the shared
-guidelines, and not one of them worked anywhere.
+The `links` rules (`links.dead`, `links.absolute`, `links.guideline`,
+`links.reference`, `links.anchor`) follow every Markdown link, here and in every
+repository of the workspace. A link is the one part of a document that promises
+to take you somewhere, and a template that carries a broken one copies it into
+every project made from it.
 
 Three faults. `ABSOLUTE` is a target beginning with `/`, which reads like "from
 the workspace root" and means the *filesystem* root, so it opens neither in VS
@@ -1675,18 +1568,18 @@ a link from outside `_agent_guidelines/` into it: not broken, but a layering
 fault, because `doc/` and `README.md` are what a consumer reads and
 `_agent_guidelines/` ships with neither the package nor its pub.dev page.
 
-Anchors are deliberately not checked here — whether a heading exists is the
-`links.anchor` rule's question, and answering it twice in two dialects of
-heading-slug is how two checkers come to disagree. `links.anchor` answers it for
+Whether a heading exists is the `links.anchor` rule's question alone, since
+answering it twice in two dialects of heading-slug is how two checkers come to
+disagree. `links.anchor` answers it for
 every link, within a document and into another one (`other.md#heading`). Fenced blocks are skipped and
 inline code spans blanked, which is correctness rather than tidiness in both
 directions: a naive scan reads `operator [](Object? key)` in every
 `api_summary_*.md` as a link, and *rewrites* the template inside a ` ```markdown `
 fence into something true only of the file containing it. Both happened while
-this gate was being written.
+these rules were being written.
 
-A fourth rule, `REFERENCE`, catches the shape this gate was blind to by
-construction — a bracketed inline code span with no target and no definition,
+A fourth rule, `REFERENCE` (`links.reference`), catches a shape a link scan is
+blind to by construction — a bracketed inline code span with no target and no definition,
 in a file carrying no `[label]: target` line:
 
 ```markdown
@@ -1701,22 +1594,19 @@ because fences are skipped — otherwise this paragraph would be a live instance
 of what it describes, which is the same reason the `docs.line-citations` rule
 keeps this README out of its scope.)
 
-The blindness is worth stating because it is the argument for putting the rule
-here rather than in a gate of its own. The three rules above scan for `](`, and
+The blindness is worth stating because it is why the rule exists. The three
+rules above scan for `](`, and
 they run *after* inline code has been blanked — but the label of one of these
 **is** the code span, so after blanking the line reads `[      ]` with nothing
 left to match. A reference with no definition also has no target, so nothing in
-a link-resolving checker can ever see one. Thirty-four sat across four packages
-while this gate reported zero, eighteen of them in a single `tom_flutter_ui`
-page and nine in a `tom_core_agentic` page that no scan had read.
+a link-resolving checker can ever see one.
 
 Only bracketed **code spans** are matched. A bare `[Some Name]` in prose is
 ordinary English punctuation far more often than a broken link, and a rule that
-could not tell them apart would be the gate crying wolf. The repair is almost
-always to drop the brackets: of the thirty-four, not one had an anchor it could
-have pointed at, so making them links would have meant inventing thirty-four
-targets — and a cross-document `#fragment` is accepted here and validated by
-nothing, which is a worse answer than a plain code span.
+could not tell them apart would cry wolf. The repair is almost
+always to drop the brackets: such a reference rarely has an anchor it could
+point at, so making it a link would mean inventing a target, which is a worse
+answer than a plain code span.
 
 ```bash
 buildkit :check --scope "$PWD" --rule tom-core.open-ends   # every completion module document

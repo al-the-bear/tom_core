@@ -1,8 +1,9 @@
 // The D4rt rule `tom-core.tooling-table` (declared in the agent container's
 // buildkit_master.yaml, scope tom_ai/core): the README's section
-// "Repository tooling" is the inventory of tool/, so every tool/*.py has a
-// table row, every row names a script on disk, and every gate (check_*.py)
-// has a prose block that invokes it.
+// "Repository tooling" is the inventory of tool/, whose tools are the D4rt
+// rule scripts of tool/checks/. Every script has a row in the section's rule
+// table, by the rule id its `const code` declares, and every `tom-core.*`
+// row names a rule a script declares.
 import 'package:tom_aibuild_base/scripting.dart';
 
 const heading = '## Repository tooling';
@@ -19,55 +20,58 @@ void check(CheckContext c) {
     );
     return;
   }
-  final onDisk = {for (final f in c.files('tool/*.py')) f.substring(5)};
+  final declared = <String, String>{};
+  for (final file in c.files('tool/checks/*.dart')) {
+    final m = RegExp(
+      r"^const code = '([A-Za-z0-9.\-]+)';",
+      multiLine: true,
+    ).firstMatch(c.text(file) ?? '');
+    if (m == null) {
+      c.finding(
+        '$code.no-code',
+        '$file: a rule script without `const code = \'<rule id>\';`',
+        file: file,
+      );
+      continue;
+    }
+    declared[m.group(1)!] = file;
+  }
   final listed = {
     for (final m in RegExp(
-      r'^\|\s*\[`tool/([A-Za-z0-9_]+\.py)`\]',
+      r'^\|\s*`(tom-core\.[A-Za-z0-9.\-]+)`\s*\|',
       multiLine: true,
     ).allMatches(section))
       m.group(1)!,
   };
-  if (onDisk.isEmpty || listed.isEmpty) {
+  if (declared.isEmpty || listed.isEmpty) {
     c.finding(
       '$code.empty',
-      onDisk.isEmpty
-          ? 'no tool/*.py on disk: wrong scope?'
-          : 'the tooling section lists no tools: the table\'s shape changed',
+      declared.isEmpty
+          ? 'no rule script in tool/checks/: wrong scope?'
+          : 'the tooling section lists no tom-core rule: the table\'s shape '
+                'changed',
       file: 'README.md',
     );
     return;
   }
-  final invoked = {
-    for (final m in RegExp(
-      r'^python3 tool/([A-Za-z0-9_]+\.py)',
-      multiLine: true,
-    ).allMatches(section))
-      m.group(1)!,
-  };
-  for (final name in onDisk.difference(listed).toList()..sort()) {
+  for (final rule in declared.keys.toSet().difference(listed).toList()
+    ..sort()) {
     c.finding(
       '$code.unlisted',
-      'tool/$name: on disk, but no row in the README tooling table',
-      file: 'tool/$name',
-      evidence: name,
+      '${declared[rule]}: declares `$rule`, but the README tooling section '
+          'has no row for it',
+      file: declared[rule],
+      evidence: rule,
     );
   }
-  for (final name in listed.difference(onDisk).toList()..sort()) {
+  for (final rule in listed.difference(declared.keys.toSet()).toList()
+    ..sort()) {
     c.finding(
       '$code.stale',
-      'tool/$name: named by a table row, but no such script',
+      '`$rule`: named by a README row, but no tool/checks/ script declares it',
       file: 'README.md',
-      line: c.lineOf('README.md', 'tool/$name'),
-      evidence: name,
-    );
-  }
-  final gates = onDisk.where((n) => n.startsWith('check_')).toSet();
-  for (final name in gates.difference(invoked).toList()..sort()) {
-    c.finding(
-      '$code.undocumented',
-      'tool/$name: a gate, but no prose section in the README invokes it',
-      file: 'tool/$name',
-      evidence: name,
+      line: c.lineOf('README.md', '`$rule`'),
+      evidence: rule,
     );
   }
 }

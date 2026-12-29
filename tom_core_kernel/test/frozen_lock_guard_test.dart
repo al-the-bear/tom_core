@@ -35,8 +35,8 @@
 // that it hides nothing in the packages it does not bind.
 //
 // WHY IT LIVES HERE. `tom_core_kernel` is the foundation every other package
-// in the repo depends on, and its suite is the first `tool/run_suites.py`
-// runs; the repo is `publish_to: none`, so a guard that walks sibling packages
+// in the repo depends on, and its suite is the first `buildkit :testkit`
+// runs in tom_ai/core; the repo is `publish_to: none`, so a guard that walks sibling packages
 // costs no consumer anything. It skips when the repo root is not reachable.
 //
 // MANY GUARDS, NOT ONE. A single workspace guard would need one exception list
