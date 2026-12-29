@@ -14,10 +14,10 @@ fails rather than misleading.
 ## Summaries
 
 | Module | Summary | Covers |
-| ------ | ------- | ------ |
+| --- | --- | --- |
 | `advanced_container_layout` | [api_summary_advanced_container_layout.md](api_summary_advanced_container_layout.md) | The row-based layout engine: the fluent builder, the row and component model, and the widgets that render them. |
 | `actions` | [api_summary_actions.md](api_summary_actions.md) | Business logic as typed, stateless, authorizable objects with undo and redo. |
-| `custom` | [api_summary_custom.md](api_summary_custom.md) | The eight composites that are not form fields: authorization guards, list states, and loading affordances. |
+| `custom` | [api_summary_custom.md](api_summary_custom.md) | Nine composites that are not form fields: authorization guards, a principal picker, list states, and loading affordances. |
 | `groups` | [api_summary_groups.md](api_summary_groups.md) | The authorization groups widgets share and the mixin that lets a widget extending Flutter directly take part in them. |
 | `forms` | [api_summary_forms.md](api_summary_forms.md) | The declarative forms framework: form and field bases, the Material and Cupertino field catalogues, styling, validation, events, selection sources, file transfer, and the list containers. |
 | `observing` | [api_summary_observing.md](api_summary_observing.md) | Kernel observables driving Flutter rebuilds: a subtree following its widgets' `params` and the resource context, a builder bound to one observable, and the `ValueListenable` adaptor. |
@@ -76,7 +76,7 @@ and lowering it is a code change somebody has to make deliberately.
 Summary: [api_summary_actions.md](api_summary_actions.md)
 
 | Type | Kind | Description |
-| ---- | ---- | ----------- |
+| --- | --- | --- |
 | `TomAction` | abstract class | Base class for all Tom actions. |
 | `TomActionContext` | class | Base context available to all actions. |
 | `TomActionController` | class | Container for a group of related actions. |
@@ -96,7 +96,7 @@ Summary: [api_summary_actions.md](api_summary_actions.md)
 Summary: [api_summary_custom.md](api_summary_custom.md)
 
 | Type | Kind | Description |
-| ---- | ---- | ----------- |
+| --- | --- | --- |
 | `TomAuthGuard` | class | Inline wrapper that hides or disables its [child] based on the resolved [TomAuthState] for the given [tomId] (resource key path). |
 | `TomAuthTreeNode` | class | Data model for a node inside a [TomAuthTreeView]. |
 | `TomAuthTreeView` | class | Tree view that resolves authorization independently per node. |
@@ -123,9 +123,9 @@ Summary: [api_summary_custom.md](api_summary_custom.md)
 Summary: [api_summary_forms.md](api_summary_forms.md)
 
 | Type | Kind | Description |
-| ---- | ---- | ----------- |
-| `TomField` | abstract class |  |
-| `TomForm` | abstract class |  |
+| --- | --- | --- |
+| `TomField` | abstract class | |
+| `TomForm` | abstract class | |
 | `TomFormChildContainer` | abstract interface class | Marker interface for non-`TomForm` form children whose lifecycle a parent [TomForm] should fan out into. |
 | `TomFormFieldFamily` | class | Factory that constructs concrete field instances of either the Material or Cupertino family while exposing the shared abstract types as the return value. |
 | `TomFormFieldFamilyKind` | enum | Family identifier — picks Material or Cupertino concrete implementations. |
@@ -137,33 +137,33 @@ Summary: [api_summary_forms.md](api_summary_forms.md)
 | `TomChipsStyle` | class | Partial override for chips / multi-select fields. |
 | `TomCupertinoFormBoolSwitch` | class | Renders the boolean as a [CupertinoSwitch] inside the standard field anatomy. |
 | `TomCupertinoFormBoolToggle` | class | Renders the boolean as a two-segment [CupertinoSegmentedControl] (Off / On). |
-| `TomCupertinoFormCurrencyDoubleInput` | class |  |
-| `TomCupertinoFormDatePicker` | class |  |
-| `TomCupertinoFormDateRangePicker` | class |  |
-| `TomCupertinoFormDateTimePicker` | class |  |
-| `TomCupertinoFormDoubleInput` | class |  |
-| `TomCupertinoFormDurationPicker` | class |  |
-| `TomCupertinoFormEnumPicker` | class |  |
-| `TomCupertinoFormEnumSegmented` | class |  |
+| `TomCupertinoFormCurrencyDoubleInput` | class | |
+| `TomCupertinoFormDatePicker` | class | |
+| `TomCupertinoFormDateRangePicker` | class | |
+| `TomCupertinoFormDateTimePicker` | class | |
+| `TomCupertinoFormDoubleInput` | class | |
+| `TomCupertinoFormDurationPicker` | class | |
+| `TomCupertinoFormEnumPicker` | class | |
+| `TomCupertinoFormEnumSegmented` | class | |
 | `TomCupertinoFormFileThumbnail` | class | The Cupertino sibling of `TomFormFileThumbnail`. |
-| `TomCupertinoFormFileUpload` | class |  |
-| `TomCupertinoFormIntInput` | class |  |
-| `TomCupertinoFormIntPicker` | class |  |
-| `TomCupertinoFormLookupSheet` | class |  |
-| `TomCupertinoFormNDateInput` | class |  |
-| `TomCupertinoFormNDoubleInput` | class |  |
-| `TomCupertinoFormNIntInput` | class |  |
-| `TomCupertinoFormNStringInput` | class |  |
+| `TomCupertinoFormFileUpload` | class | |
+| `TomCupertinoFormIntInput` | class | |
+| `TomCupertinoFormIntPicker` | class | |
+| `TomCupertinoFormLookupSheet` | class | |
+| `TomCupertinoFormNDateInput` | class | |
+| `TomCupertinoFormNDoubleInput` | class | |
+| `TomCupertinoFormNIntInput` | class | |
+| `TomCupertinoFormNStringInput` | class | |
 | `TomCupertinoFormNullableBoolToggle` | class | The Cupertino face of the tristate boolean field. |
-| `TomCupertinoFormObjectPicker` | class |  |
-| `TomCupertinoFormSearchInput` | class |  |
-| `TomCupertinoFormStringInput` | class |  |
-| `TomCupertinoFormStringListCheckedPicker` | class |  |
-| `TomCupertinoFormStringPicker` | class |  |
-| `TomCupertinoFormStringSearchInput` | class |  |
-| `TomCupertinoFormStringSegmented` | class |  |
+| `TomCupertinoFormObjectPicker` | class | |
+| `TomCupertinoFormSearchInput` | class | |
+| `TomCupertinoFormStringInput` | class | |
+| `TomCupertinoFormStringListCheckedPicker` | class | |
+| `TomCupertinoFormStringPicker` | class | |
+| `TomCupertinoFormStringSearchInput` | class | |
+| `TomCupertinoFormStringSegmented` | class | |
 | `TomCupertinoFormStyle` | class | Cupertino flavour of [TomFormStyle]. |
-| `TomCupertinoFormTimePicker` | class |  |
+| `TomCupertinoFormTimePicker` | class | |
 | `TomCurrencyFormatProfile` | class | Tiny built-in currency formatter, so the package need not depend on `intl`. |
 | `TomDatePickerStyle` | class | Partial override for date-picker fields. |
 | `TomDateTimeFormat` | class | Format and parse engine for text-input date/time fields. |
@@ -180,7 +180,7 @@ Summary: [api_summary_forms.md](api_summary_forms.md)
 | `TomFieldAuthChangedEvent` | class | Fired when a field's effective authorization state changes. |
 | `TomFieldBoundEvent` | class | Fired when a field is bound to data. |
 | `TomFieldCommittedEvent` | class | Fired when a field's current value is committed as the new initial value. |
-| `TomFieldPartialStyle` | class |  |
+| `TomFieldPartialStyle` | class | |
 | `TomFieldStyle` | class | The shared, **fully-populated** base of a [TomFormStyle]. |
 | `TomFieldValidatedEvent` | class | Fired when a field completes validation. |
 | `TomFieldValueChangedEvent` | class | Fired when a field's value changes. |
@@ -203,80 +203,80 @@ Summary: [api_summary_forms.md](api_summary_forms.md)
 | `TomFormBoolSwitch` | class | Renders the boolean as a Material [Switch]. |
 | `TomFormBoolToggle` | class | Renders the boolean as a two-segment [SegmentedButton] (Off/On). |
 | `TomFormBoundEvent` | class | Fired when a form is bound to a data object. |
-| `TomFormCurrencyDoubleInput` | class |  |
-| `TomFormDateCalendar` | class |  |
-| `TomFormDateField` | abstract class |  |
-| `TomFormDatePicker` | class |  |
-| `TomFormDateRangeField` | abstract class |  |
-| `TomFormDateRangePicker` | class |  |
-| `TomFormDateTextInput` | class |  |
-| `TomFormDateTimeField` | abstract class |  |
-| `TomFormDateTimePicker` | class |  |
+| `TomFormCurrencyDoubleInput` | class | |
+| `TomFormDateCalendar` | class | |
+| `TomFormDateField` | abstract class | |
+| `TomFormDatePicker` | class | |
+| `TomFormDateRangeField` | abstract class | |
+| `TomFormDateRangePicker` | class | |
+| `TomFormDateTextInput` | class | |
+| `TomFormDateTimeField` | abstract class | |
+| `TomFormDateTimePicker` | class | |
 | `TomFormDateTimeRangeField` | abstract class | Abstract field for a `(start, end)` pair of full [DateTime] values. |
-| `TomFormDateTimeTextInput` | class |  |
+| `TomFormDateTimeTextInput` | class | |
 | `TomFormDiscardedEvent` | class | Fired when a form discards its edits. |
-| `TomFormDoubleField` | abstract class |  |
-| `TomFormDoubleInput` | class |  |
-| `TomFormDoubleRangeField` | abstract class |  |
-| `TomFormDoubleRangeSlider` | class |  |
-| `TomFormDoubleSlider` | class |  |
-| `TomFormDurationField` | abstract class |  |
-| `TomFormDurationInput` | class |  |
-| `TomFormEnumDropdown` | class |  |
+| `TomFormDoubleField` | abstract class | |
+| `TomFormDoubleInput` | class | |
+| `TomFormDoubleRangeField` | abstract class | |
+| `TomFormDoubleRangeSlider` | class | |
+| `TomFormDoubleSlider` | class | |
+| `TomFormDurationField` | abstract class | |
+| `TomFormDurationInput` | class | |
+| `TomFormEnumDropdown` | class | |
 | `TomFormEnumField` | abstract class | Abstract base for single-value enum selection. |
-| `TomFormEnumFilterChips` | class |  |
+| `TomFormEnumFilterChips` | class | |
 | `TomFormEnumListField` | abstract class | Abstract multi-select list of enum values. |
-| `TomFormEnumRadioGroup` | class |  |
-| `TomFormEnumSegmented` | class |  |
+| `TomFormEnumRadioGroup` | class | |
+| `TomFormEnumSegmented` | class | |
 | `TomFormErrorBanner` | class | Material-style banner that displays form-level (cross-field) errors. |
 | `TomFormEvent` | class | Base class for all form-related events. |
 | `TomFormEventListener` | mixin | Mixin with default no-op handlers for each form event type. |
 | `TomFormEventSource` | abstract class | Abstract event source for form events. |
-| `TomFormFileDropzone` | class |  |
-| `TomFormFileField` | abstract class |  |
+| `TomFormFileDropzone` | class | |
+| `TomFormFileField` | abstract class | |
 | `TomFormFileThumbnail` | class | A file field that shows the file rather than describing it. |
-| `TomFormFileUpload` | class |  |
+| `TomFormFileUpload` | class | |
 | `TomFormInspector` | class | Convenience collector that buffers events for inspection. |
 | `TomFormIntField` | abstract class | Abstract base for integer-typed form fields. |
-| `TomFormIntFilterChips` | class |  |
-| `TomFormIntInput` | class |  |
-| `TomFormIntListField` | abstract class |  |
-| `TomFormIntRangeField` | abstract class |  |
-| `TomFormIntRangeSlider` | class |  |
-| `TomFormIntSlider` | class |  |
-| `TomFormIntStepper` | class |  |
-| `TomFormLookupDialog` | class |  |
+| `TomFormIntFilterChips` | class | |
+| `TomFormIntInput` | class | |
+| `TomFormIntListField` | abstract class | |
+| `TomFormIntRangeField` | abstract class | |
+| `TomFormIntRangeSlider` | class | |
+| `TomFormIntSlider` | class | |
+| `TomFormIntStepper` | class | |
+| `TomFormLookupDialog` | class | |
 | `TomFormLookupField` | abstract class | Abstract base for modal-picker lookup fields. |
-| `TomFormNDateInput` | class |  |
-| `TomFormNDoubleInput` | class |  |
-| `TomFormNEnumDropdown` | class |  |
-| `TomFormNIntInput` | class |  |
-| `TomFormNStringInput` | class |  |
+| `TomFormNDateInput` | class | |
+| `TomFormNDoubleInput` | class | |
+| `TomFormNEnumDropdown` | class | |
+| `TomFormNIntInput` | class | |
+| `TomFormNStringInput` | class | |
 | `TomFormNullableBoolCheckbox` | class | Renders the tristate boolean as a Material [Checkbox] inside the standard field anatomy. |
 | `TomFormNullableBoolField` | abstract class | Abstract base for boolean fields that can hold the indeterminate state. |
-| `TomFormObjectDropdown` | class |  |
+| `TomFormObjectDropdown` | class | |
 | `TomFormObjectField` | abstract class | Abstract base for single-value domain-object selection. |
-| `TomFormObjectFilterChips` | class |  |
+| `TomFormObjectFilterChips` | class | |
 | `TomFormObjectListField` | abstract class | Abstract multi-select list of domain objects. |
-| `TomFormPercentDoubleInput` | class |  |
+| `TomFormPercentDoubleInput` | class | |
 | `TomFormSavedEvent` | class | Fired when a form saves successfully. |
 | `TomFormSearchField` | abstract class | Abstract base for search-style single-pick fields. |
-| `TomFormSearchInput` | class |  |
-| `TomFormStringChoiceChips` | class |  |
+| `TomFormSearchInput` | class | |
+| `TomFormStringChoiceChips` | class | |
 | `TomFormStringDropdown` | class | A concrete dropdown selection field that renders as a [DropdownButtonFormField] wrapped with [TomDropdownDecorationMixin] anatomy. |
 | `TomFormStringField` | abstract class | Abstract base for all string-typed form fields. |
-| `TomFormStringFilterChips` | class |  |
+| `TomFormStringFilterChips` | class | |
 | `TomFormStringInput` | class | A concrete text-input field that renders as a plain [TextField] wrapped with [TomStringInputDecorationMixin] anatomy (label, error, description). |
 | `TomFormStringListField` | abstract class | Abstract base for multi-select string form fields. |
-| `TomFormStringMultiCheckbox` | class |  |
-| `TomFormStringRadioGroup` | class |  |
-| `TomFormStringSegmented` | class |  |
+| `TomFormStringMultiCheckbox` | class | |
+| `TomFormStringRadioGroup` | class | |
+| `TomFormStringSegmented` | class | |
 | `TomFormStyle` | class | The umbrella style class — one instance per [TomFormStyleScope]. |
 | `TomFormStyleScope` | class | Provides a [TomFormStyle] plus the current available width to descendant fields via an `InheritedWidget`, and optionally wraps its [child] in a [Theme] derived from a [ThemeData] / [TomThemeSpec] / resources. |
-| `TomFormTimeField` | abstract class |  |
-| `TomFormTimePicker` | class |  |
-| `TomFormTimeRangeField` | abstract class |  |
-| `TomFormTimeTextInput` | class |  |
+| `TomFormTimeField` | abstract class | |
+| `TomFormTimePicker` | class | |
+| `TomFormTimeRangeField` | abstract class | |
+| `TomFormTimeTextInput` | class | |
 | `TomFormValidatedEvent` | class | Fired when a form completes validation. |
 | `TomFormValidationError` | class | A cross-field validation error produced by [TomForm.validateForm]. |
 | `TomGenericFieldDecorationMixin` | mixin | Decoration mixin for non-text-input fields (checkboxes, switches, segmented buttons, chips, radio groups, etc.). |
@@ -298,7 +298,7 @@ Summary: [api_summary_forms.md](api_summary_forms.md)
 | `TomRadioGroupStyle` | class | Partial override for radio-group fields. |
 | `TomReorderHandle` | class | A standard drag handle for reordering rows in a [ReorderableListView]. |
 | `TomRequiredIndicator` | enum | Controls how the required indicator is displayed. |
-| `TomRowErrorStrip` | class |  |
+| `TomRowErrorStrip` | class | |
 | `TomRowMoveButtonsPosition` | enum | Where to attach the per-row Move-up / Move-down buttons that [TomInlineListForm] auto-prepends or auto-appends when [TomInlineListForm.showRowMoveButtons] is `true`. |
 | `TomSegmentedStyle` | class | Partial override for segmented-button fields. |
 | `TomSelectableItem` | class | A single item that can be selected from a [TomSelectableSource]. |
@@ -351,7 +351,7 @@ Summary: [api_summary_forms.md](api_summary_forms.md)
 Summary: [api_summary_groups.md](api_summary_groups.md)
 
 | Type | Kind | Description |
-| ---- | ---- | ----------- |
+| --- | --- | --- |
 | `TomAuthGate` | class | Applies Tom authorization to a subtree that cannot apply it itself. |
 | `TomWidgetMixin` | mixin | Mixin for Tom widgets that extend Flutter widgets directly. |
 | `TomGroupMemberElement` | mixin | Keeps the element's widget registered with its [TomAuthorizable.tomGroup] for exactly as long as the element is active. |
@@ -364,7 +364,7 @@ Summary: [api_summary_groups.md](api_summary_groups.md)
 Summary: [api_summary_observing.md](api_summary_observing.md)
 
 | Type | Kind | Description |
-| ---- | ---- | ----------- |
+| --- | --- | --- |
 | `TomObserving` | class | Rebuilds what its builder builds whenever an observable shown there changes. |
 | `TomObservingWidget` | class | A widget that rebuilds whenever a [TomObservable] notifies its observers. |
 | `TomObservingWidgetState` | class | The [State] for [TomObservingWidget]; observes the current subState and rebuilds on every notification. |
@@ -375,7 +375,7 @@ Summary: [api_summary_observing.md](api_summary_observing.md)
 Summary: [api_summary_resource_auth.md](api_summary_resource_auth.md)
 
 | Type | Kind | Description |
-| ---- | ---- | ----------- |
+| --- | --- | --- |
 | `TomAllColorsAdapter` | class | Default adapter using all generated Flutter colors (Material + Cupertino). |
 | `TomAllIconsAdapter` | class | Default adapter using all generated Flutter icons (Material + Cupertino). |
 | `TomConfigEnvironment` | enum | Application deployment environment. |
@@ -395,7 +395,7 @@ Summary: [api_summary_resource_auth.md](api_summary_resource_auth.md)
 Summary: [api_summary_theme.md](api_summary_theme.md)
 
 | Type | Kind | Description |
-| ---- | ---- | ----------- |
+| --- | --- | --- |
 | `TomButtonVariants` | class | Convenience factories that produce standard [ButtonStyle] objects for semantic action variants (primary, secondary, destructive, auxiliary). |
 | `TomStateStyle` | class | Controls the visual treatment of a non-interactive authorization state. |
 | `TomTheme` | class | Tom-specific theme extensions that layer on top of Flutter's [ThemeData]. |
@@ -406,7 +406,7 @@ Summary: [api_summary_theme.md](api_summary_theme.md)
 Summary: [api_summary_widget_base.md](api_summary_widget_base.md)
 
 | Type | Kind | Description |
-| ---- | ---- | ----------- |
+| --- | --- | --- |
 | `TomAnimatedBase` | abstract class | Base for the Animated family (implicit animations). |
 | `TomAuthLayers` | class | Composes the authorization layers into one effective [TomAuthState]. |
 | `TomAuthorizationScope` | class | Rebuilds its subtree whenever [TomAuthorization.refresh] announces that the grades may have changed. |
@@ -452,7 +452,7 @@ Summary: [api_summary_widget_base.md](api_summary_widget_base.md)
 Summary: [api_summary_widgets.md](api_summary_widgets.md)
 
 | Type | Kind | Description |
-| ---- | ---- | ----------- |
+| --- | --- | --- |
 | `TomAboutDialog` | class | Tom wrapper for [AboutDialog]. |
 | `TomAboutListTile` | class | Tom wrapper for [AboutListTile]. |
 | `TomAbsorbPointer` | class | Tom wrapper for [AbsorbPointer]. |
@@ -760,13 +760,13 @@ Summary: [api_summary_widgets.md](api_summary_widgets.md)
 Summary: [api_summary_advanced_container_layout.md](api_summary_advanced_container_layout.md)
 
 | Type | Kind | Description |
-| ---- | ---- | ----------- |
-| `Acl` | class |  |
+| --- | --- | --- |
+| `Acl` | class | |
 | `AclAxisPointX` | enum | Axis point on the X axis. |
 | `AclAxisPointY` | enum | Axis point on the Y axis. |
 | `AclBinaryVisibilityController` | class | Simple binary toggle controller for group visibility. |
 | `AclBorderKind` | enum | Defines the visual shape of a container border. |
-| `AclBorderStyle` | class |  |
+| `AclBorderStyle` | class | |
 | `AclBuilder` | class | Fluent builder for [Acl] layout containers. |
 | `AclBuilderAlignment` | extension | Aligning components: a component inside its row, a component to one in another row or the same row, and a whole row within the container. |
 | `AclBuilderChrome` | extension | The container's defaults and its chrome: default flags, gaps, row heights and alignments, the unauthorized-component policy, border, padding, background and title. |
@@ -775,7 +775,7 @@ Summary: [api_summary_advanced_container_layout.md](api_summary_advanced_contain
 | `AclBuilderSizing` | extension | Sizing a component and the container: the preferred, minimum and maximum size hints, sizes taken from another component, the growth shorthands, and the container's own size and scrolling. |
 | `AclCallbackVisibilityController` | class | Callback-based controller that derives visibility from an external [ValueListenable]. |
 | `AclComponent` | class | One appended widget of a layout: the child with its flags, gaps and sizes, as the builder recorded them. |
-| `AclContainer` | class |  |
+| `AclContainer` | class | |
 | `AclDensity` | enum | Visual density category for variant detection. |
 | `AclDeviceContext` | class | Snapshot of the current device and layout environment used by [AclVariantDetector] to decide which inline variant is active. |
 | `AclDirection` | enum | Layout direction for ACL containers: the order in which a row places its components along the horizontal axis. |
@@ -787,17 +787,17 @@ Summary: [api_summary_advanced_container_layout.md](api_summary_advanced_contain
 | `AclGroupVisibilityController` | abstract class | Base class for controlling the visibility of a named group within an ACL container. |
 | `AclGroupVisibilityMode` | enum | Controls whether a group of components is visible, hidden, or disabled. |
 | `AclInputMode` | enum | Input mode for variant detection. |
-| `AclLayout` | class |  |
+| `AclLayout` | class | |
 | `AclRow` | class | One row of a layout: its components in order, and the row's alignment. |
 | `AclRowAlignment` | enum | Alignment for rows in an AclContainer. |
 | `AclRowBreakpoint` | class | A row breakpoint that splits a row after [splitAfter] components when the container's available width drops below [atWidth]. |
 | `AclRowCrossAlignment` | enum | Per-component vertical placement within its row when [AclComponent.alignYToKey] is null. |
 | `AclScope` | class | Provides ID and group metadata to widgets inside an ACL layout. |
 | `AclSeparator` | class | Horizontal divider drawn inside a gap row. |
-| `AclSeparatorAlignment` | enum |  |
-| `AclSeparatorStyle` | enum |  |
+| `AclSeparatorAlignment` | enum | |
+| `AclSeparatorStyle` | enum | |
 | `AclTitleBorderAlign` | enum | Controls how the title label is vertically positioned relative to the border line of a titled [Acl] container. |
-| `AclTitlePosition` | enum |  |
+| `AclTitlePosition` | enum | |
 | `AclVariant` | class | A responsive layout variant that replaces the default row tree when the container's available width drops below [atWidth]. |
 | `AclVariantDetector` | typedef | Determines whether an inline variant block should be active. |
 | `aclEffectiveGapBefore` | function | Returns the effective gapBefore for [comp] inside [row] at the given [availableWidth], honouring the row's breakpointed default when the component did not carry an explicit distance. |
