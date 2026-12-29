@@ -1647,8 +1647,9 @@ class _RecordingMigrator implements TomDbMigrator {
     String schemaName,
     int version,
     String description,
-    String sql,
-  ) async {
+    String sql, {
+    String? down,
+  }) async {
     events.add('apply:$schemaName:$version:$description');
   }
 }

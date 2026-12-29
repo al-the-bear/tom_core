@@ -1,6 +1,8 @@
 import 'package:tom_core_kernel/tom_core_kernel.dart';
 
+import '../datasources/datasource_initialization.dart';
 import '../little_things/server_exception.dart';
+import '../object_persistence/crud_repository.dart';
 import 'db_migration.dart';
 import 'sql_migration_adaptor.dart';
 
@@ -71,9 +73,30 @@ CREATE TABLE IF NOT EXISTS ${schemaName}_versioning (
   description VARCHAR(500) NOT NULL DEFAULT '',
   script TEXT NOT NULL DEFAULT '',
   checksum VARCHAR(200) NOT NULL DEFAULT '',
+  downChecksum VARCHAR(200) NOT NULL DEFAULT '',
   installedBy VARCHAR(63) NOT NULL DEFAULT '',
   installedOn DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP,
   executionTimeMs INTEGER NOT NULL DEFAULT 0,
   success INTEGER NOT NULL DEFAULT 0
 )''';
+
+  /// SQLite's `ALTER TABLE` has no `IF NOT EXISTS`, so the column is looked
+  /// up in the table's `pragma_table_info` and added when it is missing.
+  @override
+  Future<void> upgradeVersioningTable(
+    TomDataSourceInfo dsi,
+    String schemaName,
+  ) async {
+    final table = '${schemaName}_versioning';
+    final found = await dsi.datasource.executeQuery<TomCountResult>(
+      'SELECT COUNT(*) AS count FROM pragma_table_info(:table) '
+      "WHERE name = 'downChecksum'",
+      {'table': table},
+    );
+    if (found.single.count > 0) return;
+    await dsi.datasource.executeCommand(
+      'ALTER TABLE $table ADD COLUMN '
+      '${TomSqlMigrationAdaptor.downChecksumColumnDdl}',
+    );
+  }
 }

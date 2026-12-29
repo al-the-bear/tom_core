@@ -10,8 +10,9 @@ The two halves answer different questions and are used at different times.
 The **engine** answers *bring this database up to date*: `TomDbMigrations` walks
 a migration root of scripts — the system tree per data source and schema, a tree per tenant type — a
 `TomDbMigrator` applies the pending ones, and each is recorded as a
-`TomDbVersion` row (version, description, checksum, who/when, duration, success)
-so re-runs are idempotent and edited scripts are caught by checksum.
+`TomDbVersion` row (version, description, checksum, the down script's checksum,
+who/when, duration, success) so re-runs are idempotent and edited scripts — up
+or down — are caught by checksum.
 `TomSqlMigrationAdaptor` is that history, written once for every SQL database;
 `MariadbMigrationAdaptor` (MariaDB/MySQL), `PostgresMigrationAdaptor`
 (PostgreSQL) and `SqliteMigrationAdaptor` (SQLite) differ only in how a script
@@ -39,7 +40,7 @@ optimisation: a check that needs a live server cannot gate code generation.
 ### The migration engine
 
 | Type | What it is |
-| ---- | ---------- |
+| --- | --- |
 | `TomDbMigrations` | The orchestrator. A static entry point that holds no scripts: it discovers migrators by reflection and drives a migration root of them — `migrateAll` applies `system/<datasource>/<schema>/` to the system schema (fatal on failure), then each tenant type's `tenant/<type>/<datasource>/` to the type's shared schema and to each tenant with a schema or database of its own, every target under its database's migration lock and the registry's lock of the target, with bounded parallelism; a failing tenant is `migration-failed` while the others go on. `migrateFromArgs` (`--migrate`, `--migrate-tenant=<id>`) and `migrateOnStart` (`migrations.onStart`) start it. `withMigrationLock` holds a database's lock; `repair`, `repairTenant` and `repairFromArgs` resolve a failed migration; `rollback`, `rollbackTenant`, `rollbackDataSource` and `rollbackFromArgs` undo applied ones with their down scripts, which `collectDownMigrationFiles` collects and `collectMigrationFiles` skips. Repair and rollback targets are `system/<datasource>/<schema>/<version>` or `tenant:<id>/<datasource>/<version>`. |
 | `TomDbMigrator` | The contract a database-specific migrator implements. One instance serves one `(data source, schema)` pair at a time. `withMigrationLock` runs one migration run per database at a time; `repair` resolves a failed record without running a script; `rollback` undoes the migrations applied above a version with their down scripts. |
 | `TomMigrationRepair` | What `repair` does with a failed record: `remove` it, so the next run applies the migration again, or `markResolved`, so the next run skips it. |
@@ -62,7 +63,7 @@ optimisation: a check that needs a live server cannot gate code generation.
 ### The convergence checks
 
 | Type | What it is |
-| ---- | ---------- |
+| --- | --- |
 | `TomSchemaConvergenceCheck` | The CE-DB ↔ CE-MG validator: proof that a schema's migration chain builds exactly the shape its entity model declares. |
 | `TomEntitySchemaReader` | The **expected** side — reduces `@TomDbTable` / `@TomDbColumn` to a `TomSchemaModel` through reflection. |
 | `TomSchemaConvergenceReport` | The outcome of one `<datasource>/<schema>` check. |
@@ -77,7 +78,7 @@ Both checks compare through one vocabulary, so a difference is a real
 disagreement rather than two spellings of the same thing.
 
 | Type | What it is |
-| ---- | ---------- |
+| --- | --- |
 | `TomSchemaDdlReader` | The **actual** side — builds the schema a migration chain cumulatively produces, without touching a database. |
 | `TomMigrationArtifact` | One artifact as the reader consumes it: the basename the chain orders it by, and the SQL it contains. Deliberately not a `File`. |
 | `TomDdlReplayResult` | The outcome of replaying a chain. |

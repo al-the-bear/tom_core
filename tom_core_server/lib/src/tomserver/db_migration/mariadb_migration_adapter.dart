@@ -64,6 +64,7 @@ CREATE TABLE IF NOT EXISTS ${schemaName}_versioning (
   description VARCHAR(500) NOT NULL DEFAULT '',
   script MEDIUMTEXT NOT NULL DEFAULT '',
   checksum VARCHAR(200) NOT NULL DEFAULT '',
+  downChecksum VARCHAR(200) NOT NULL DEFAULT '',
   installedBy VARCHAR(30) NOT NULL DEFAULT CURRENT_USER,
   installedOn TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   executionTimeMs INTEGER(11) NOT NULL DEFAULT 0,
@@ -77,8 +78,9 @@ CREATE TABLE IF NOT EXISTS ${schemaName}_versioning (
     String schemaName,
     int version,
     String description,
-    String sql,
-  ) async {
+    String sql, {
+    String? down,
+  }) async {
     final timer = Stopwatch()..start();
     Object? exception;
     try {
@@ -104,6 +106,7 @@ CREATE TABLE IF NOT EXISTS ${schemaName}_versioning (
       version,
       description,
       sql,
+      down: down,
       success: exception == null,
       elapsedMs: elapsedMs,
     );

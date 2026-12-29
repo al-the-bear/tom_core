@@ -225,26 +225,26 @@ ready while the system schema's is `running` or `failed`.
 #### Constructors
 
 | Constructor | Signature | Description |
-| ----------- | --------- | ----------- |
+| --- | --- | --- |
 | `TomMigrationRun` | `const TomMigrationRun(String target, TomMigrationTargetKind kind, TomMigrationRunState state, {List<String> tenants = const [], DateTime? startedAt, DateTime? finishedAt, String? error})` | A run of `target`. |
 
 #### Static Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `systemTarget` | `static const String` | `system`: the name of the system schema's target. |
 
 #### Static Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `sharedTarget` | `static String sharedTarget(String type)` | `shared:<type>`: the name of tenant type `type`'s shared-schema target. |
 | `tenantTarget` | `static String tenantTarget(String tenant)` | `tenant:<id>`: the name of tenant `tenant`'s target. |
 
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `target` | `String` | The target: `system`, `shared:<type>` or `tenant:<id>` (final). |
 | `kind` | `TomMigrationTargetKind` | What the target is (final). |
 | `state` | `TomMigrationRunState` | Where the run stands (final). |
@@ -256,7 +256,7 @@ ready while the system schema's is `running` or `failed`.
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `finished` | `TomMigrationRun finished(TomMigrationRunState state, {required DateTime at, String? error})` | This run with `state`, `finishedAt` and `error` replaced. |
 | `toString` | `String toString()` | *(override)* `<target>: <state>` with the error in parentheses. |
 
@@ -271,13 +271,13 @@ then the tenants.
 #### Constructors
 
 | Constructor | Signature | Description |
-| ----------- | --------- | ----------- |
+| --- | --- | --- |
 | `TomMigrationResult` | `TomMigrationResult(Iterable<TomMigrationRun> runs)` | A result of `runs`, kept unmodifiable. |
 
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `runs` | `List<TomMigrationRun>` | Every target's run (final). |
 | `succeeded` | `bool` | *(getter)* Whether every target succeeded. |
 | `failed` | `List<TomMigrationRun>` | *(getter)* The targets that failed. |
@@ -285,7 +285,7 @@ then the tenants.
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `runOf` | `TomMigrationRun? runOf(String target)` | The run of `target`, or `null` when the call did not reach it. |
 | `toString` | `String toString()` | *(override)* The runs, separated by `; `. |
 
@@ -302,13 +302,13 @@ instances share as one database is shared by every migrator over it.
 #### Constructors
 
 | Constructor | Signature | Description |
-| ----------- | --------- | ----------- |
+| --- | --- | --- |
 | `TomMemoryDbMigrator` | `TomMemoryDbMigrator({Map<String, List<int>>? history, Map<String, Map<int, String>>? scripts, Set<String> failing = const {}})` | A migrator over `history` and `scripts` that fails the migrations named in `failing` as `<datasource>/<label>/<version>`. |
 
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `history` | `Map<String, List<int>>` | The applied versions by `<datasource>/<label>`, in the order applied (final). |
 | `failing` | `Set<String>` | The migrations that fail, as `<datasource>/<label>/<version>`; a failing one throws `db_migration.memory.apply_failed` and is not recorded (final). |
 | `scripts` | `Map<String, Map<int, String>>` | The script each applied version was applied with, by `<datasource>/<label>` — what `appliedScripts` answers; shared like `history` (final). |
@@ -316,16 +316,16 @@ instances share as one database is shared by every migrator over it.
 #### Static Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `keyOf` | `static String keyOf(TomDataSourceInfo dsi, String label)` | The key of `dsi` and `label` in `history`. |
 
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `applied` | `List<int> applied(TomDataSourceInfo dsi, String label)` | The versions applied to `label` of `dsi`. |
 | `initializeMigration` | `Future<void> initializeMigration(TomDataSourceInfo dsi, String schemaName)` | *(override)* Binds to `dsi` and `schemaName`. |
-| `applyMigration` | `Future<void> applyMigration(TomDataSourceInfo dsi, String schemaName, int version, String description, String sql)` | *(override)* Records `version` unless applied; a version named in `failing` throws `db_migration.memory.apply_failed`; an unbound pair throws `db_migration.memory.not_initialized`. |
+| `applyMigration` | `Future<void> applyMigration(TomDataSourceInfo dsi, String schemaName, int version, String description, String sql, {String? down})` | *(override)* Records `version` unless applied; a version named in `failing` throws `db_migration.memory.apply_failed`; an unbound pair throws `db_migration.memory.not_initialized`. |
 | `reset` | `void reset()` | *(override)* Releases the binding. |
 | `appliedScripts` | `Future<Map<int, String>> appliedScripts(TomDataSourceInfo dsi, String schemaName)` | *(override)* The applied versions of the pair with their recorded scripts (`''` for one applied without `scripts`). |
 | `withMigrationLock` | `Future<R> withMigrationLock<R>(TomDataSourceInfo dsi, Future<R> Function() body)` | *(override)* Runs `body`. |
@@ -345,13 +345,13 @@ the lowest code version the recorded schema still serves. Built by
 #### Constructors
 
 | Constructor | Signature | Description |
-| ----------- | --------- | ----------- |
+| --- | --- | --- |
 | `TomSchemaVersionCheck` | `const TomSchemaVersionCheck(String target, TomSchemaSkew skew, {Map<String, int> code = const {}, Map<String, int> recorded = const {}, Map<String, int> requires = const {}})` | A check of `target`. |
 
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `target` | `String` | `system` or `tenant:<id>` (final). |
 | `skew` | `TomSchemaSkew` | How it stands: the worst of its histories (final). |
 | `code` | `Map<String, int>` | The highest version the code's tree carries, per history (final). |
@@ -362,13 +362,13 @@ the lowest code version the recorded schema still serves. Built by
 #### Static Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `expandMarker` | `static const String` | `-- tom:expand`: the leading comment line that marks a migration expand — it only adds, so the release before still works on the schema it leaves. |
 
 #### Static Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `isExpand` | `static bool isExpand(String script)` | Whether one of `script`'s leading comment lines — before its first statement — is `expandMarker`, case and the space after `--` aside. |
 | `requiredCodeVersion` | `static int requiredCodeVersion(Map<int, String> scripts)` | The lowest code version a schema migrated by `scripts` (version → script) serves: the highest version not marked expand, `0` when every one is. |
 | `skewOf` | `static TomSchemaSkew skewOf(int code, int? recorded, int? requires)` | How a history recorded at `recorded` (`null`: never migrated) that serves code from `requires` (`null`: only its own version) stands against `code`. |
@@ -377,7 +377,7 @@ the lowest code version the recorded schema still serves. Built by
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `toString` | `String toString()` | *(override)* `<target>: <detail>`. |
 
 ### TomChainVersion
@@ -399,7 +399,7 @@ system schema, `tenant/<type>/<datasource>/` for each tenant type's targets.
 #### Static Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `configurationKey` | `static const String` | `migrations`: the configuration path of the migration settings — `onStart`, `root`, `parallelism` (`migrateOnStart`). |
 | `systemTreeName` | `static const String` | `system`: the folder of the system tree under a migration root. |
 | `tenantTreesName` | `static const String` | `tenant`: the folder of the tenant types' trees under a migration root. |
@@ -416,7 +416,7 @@ system schema, `tenant/<type>/<datasource>/` for each tenant type's targets.
 #### Static Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `requireMigrationsDirectory` | `static void requireMigrationsDirectory(Directory directory, String role)` | Asserts that `directory` — playing the role named by `role` — exists, throwing `db_migration.migration.migrations_directory_not_found` if it does not. A tree a tool is told to walk is an input, not content: absent, it means the configured path is wrong, and tolerating it makes both tools succeed vacuously (the engine reports migrations complete against an untouched database; `TomSchemaConvergenceCheck.checkAll` returns an empty report list no call site can tell apart from "every pair converged"). A relative path is reported with what it resolved to as well, since its usual cause is the right path read from the wrong working directory; an absolute one is not repeated. Shared with the convergence check so the two entry points cannot disagree about whether an absent tree is a failure. |
 | `collectMigrationFiles` | `static Map<String, File> collectMigrationFiles(Iterable<FileSystemEntity> entries)` | Collects the files among `entries` keyed by basename without extension — the key everything downstream identifies a migration by — skipping non-file entries, the ones `isNotAMigrationFile` recognises and down scripts (`isDownMigration`). Two files whose basenames collide (`[3]-add_index.sql` and `[3]-add_index.ddl`, or a stray `[3]-add_index.orig`) throw `db_migration.migration.duplicate_migration_basename` naming both paths in a stable order. Keeping whichever the directory listing yielded last was not a tie-break but a silent coin toss, and an editor backup ending in `.orig` strips to the same key as the `.sql` it backed up — so the losing file could be the one meant to run. Shared with `TomSchemaConvergenceCheck.readChain`, so the check cannot accept a tree the engine refuses. |
 | `isDownMigration` | `static bool isDownMigration(String basename)` | Whether `basename` (without its extension) names a down script — ends in `downSuffix`. `collectMigrationFiles` skips such names, so neither the forward run nor the convergence check sees a down script. |
@@ -464,14 +464,14 @@ history.
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `initializeMigration` | `Future<void> initializeMigration(TomDataSourceInfo dsi, String schemaName)` | Binds this migrator to the `(dsi, schemaName)` pair — **rebinding**, so the loaded version state is replaced, not accumulated — and prepares that pair's version tracking. Returns nothing: the applied-version history it loads is the useful output, and no single number stands for it, so representing it is left to the implementation (see `MariadbMigrationAdaptor.versions`). |
-| `applyMigration` | `Future<void> applyMigration(TomDataSourceInfo dsi, String schemaName, int version, String description, String sql)` | Applies — or verifies, if already applied — the identified migration. |
+| `applyMigration` | `Future<void> applyMigration(TomDataSourceInfo dsi, String schemaName, int version, String description, String sql, {String? down})` | Applies — or verifies, if already applied — the identified migration. `down` is its down script as the tree holds it (`null` without one): its checksum is recorded with the migration, so a `rollback` can refuse a down script edited since. |
 | `reset` | `void reset()` | Releases the current `(data source, schema)` binding and its applied-version state, so this instance can serve the next pair. |
 | `appliedScripts` | `Future<Map<int, String>> appliedScripts(TomDataSourceInfo dsi, String schemaName)` | The migrations applied successfully to `schemaName` in `dsi`, version to recorded script — empty when nothing was applied there. Read only: creates no versioning table, binds nothing. What the schema version guard compares with the code. |
 | `withMigrationLock` | `Future<R> withMigrationLock<R>(TomDataSourceInfo dsi, Future<R> Function() body)` | Runs `body` holding `dsi`'s migration lock: one migration run per database at a time, across every process that migrates it. Released when `body` returns or throws, and by the database when the process holding it dies. Re-entrant, so a caller may hold it around several runs and the runs inside take it without waiting for themselves. |
 | `repair` | `Future<void> repair(TomDataSourceInfo dsi, String schemaName, int version, TomMigrationRepair action)` | Resolves the failed record of migration `version` in `schemaName` — the record that makes `initializeMigration` refuse the schema — by `action`, under the migration lock. Changes the history only; never runs a script. The next run applies a `remove`d migration again and skips a `markResolved` one. |
-| `rollback` | `Future<List<int>> rollback(TomDataSourceInfo dsi, String schemaName, int toVersion, Map<int, TomMigrationScript> scripts)` | Undoes every migration of `schemaName` applied above `toVersion` — all of them for `-1` — newest first by installation order, with the down scripts of `scripts` (keyed by version), and answers the versions it undid in that order. Checked before anything runs: every migration to undo has a down script and is recorded with the description and the up script `scripts` holds. The caller holds the migration lock. |
+| `rollback` | `Future<List<int>> rollback(TomDataSourceInfo dsi, String schemaName, int toVersion, Map<int, TomMigrationScript> scripts)` | Undoes every migration of `schemaName` applied above `toVersion` — all of them for `-1` — newest first by installation order, with the down scripts of `scripts` (keyed by version), and answers the versions it undid in that order. Checked before anything runs: every migration to undo has a down script and is recorded with the description and the up script `scripts` holds, and its down script is the one recorded when it was applied, where one was recorded. The caller holds the migration lock. |
 
 ### TomDbMigrationAdaptor
 
@@ -491,7 +491,7 @@ const TomDbMigrationAdaptor(String type, {List<String> alsoServes = const []})
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `type` | `String` | The data-source type this migrator serves (matches `TomDataSourceInfo.type`). |
 | `alsoServes` | `List<String>` | Further data-source types this migrator serves — `["mariadb_xa"]` on `MariadbMigrationAdaptor`, `["postgresql_xa"]` on `PostgresMigrationAdaptor`, none on `SqliteMigrationAdaptor`. |
 
@@ -511,7 +511,7 @@ const TomMigrationScript(String description, String up, [String? down])
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `description` | `String` | The description from the file name (final). |
 | `up` | `String` | The script the migration was applied with (final). |
 | `down` | `String?` | The script that undoes it, or `null` (final). |
@@ -535,7 +535,7 @@ const TomMigrationFileName(
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `version` | `int` | The numeric version from the `[<version>]` prefix. |
 | `description` | `String` | The `<description>` part (letters and underscores). |
 | `environments` | `List<String>` | The environment names this migration is tagged for; empty means untagged (applies everywhere). |
@@ -543,7 +543,7 @@ const TomMigrationFileName(
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `appliesInEnvironment` | `bool appliesInEnvironment(String environmentName)` | Whether this migration applies when the active environment is `environmentName`. |
 
 ### TomSqlMigrationAdaptor
@@ -581,7 +581,7 @@ database it came from:
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `adaptorLabel` | `String` | *(getter, protected, abstract)* How the adaptor names itself in messages — `MariadbMigrationAdaptor`, `PostgresMigrationAdaptor`. |
 | `applyKeyPrefix` | `String` | *(getter, protected, abstract)* The prefix of the keys `applyMigration` raises — `mariadb_migration`, `postgres_migration`. |
 | `initializeKeyPrefix` | `String` | *(getter, protected, abstract)* The prefix of the keys `initializeMigration` raises — `mariadb_migration_adapter`, `postgres_migration_adapter`. |
@@ -590,13 +590,14 @@ database it came from:
 #### Static Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `lockWait` | `static Duration` | How long `withMigrationLock` waits for another process's run to finish before throwing `error.datasource.session_lock_timeout`; 10 minutes. Generous on purpose: the process holding the lock is migrating, and a long migration is not a dead process — a dead one releases at once. Settable. |
+| `downChecksumColumnDdl` | `static const String` | `downChecksum VARCHAR(200) NOT NULL DEFAULT ''`: the down script checksum column, as `versioningTableDdl` and `upgradeVersioningTable` declare it. Empty for a migration applied without a down script, and for one applied before the column existed until a run sees its down script. |
 
 #### Static Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `migrationLockName` | `static String migrationLockName(String databaseName)` | The session-lock name of `databaseName`'s migration lock: `tom_db_migration:<databaseName>`. MariaDB's lock names are server-wide and at most 64 characters, so the name carries the database, and a name that would not fit carries the leading characters of the database name's `checksumOf` instead. |
 | `checksumOf` | `static String checksumOf(String sql)` | The checksum recorded for a migration script: the lowercase hex SHA-256 of its UTF-8 bytes. Public because it *is* the definition of the stored value — a test pins it to a constant, and an operator repairing a row needs to compute what the adaptor expects. It replaced `String.hashCode`, which Dart guarantees only within one run. |
 | `isWellFormedChecksum` | `static bool isWellFormedChecksum(String checksum)` | Whether `checksum` is a value this adaptor could have written — exactly 64 lowercase hex characters, anchored. The counterpart of `checksumOf`: a stored value that fails it is not evidence of an edit but of a row written by something else (the column's `DEFAULT ''`, an older schema, a hand-written repair), and is reported as `checksum_unreadable` rather than `checksum_mismatch`. |
@@ -604,19 +605,20 @@ database it came from:
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `migrationException` | `TomServerException migrationException(String key, String message, {Map<String, dynamic>? parameters, Object? rootException, bool autoLog = false})` | *(protected, abstract)* The exception this adaptor throws, carrying `key` — its own `TomSqlMigrationException` subtype. |
 | `versioningTableDdl` | `String versioningTableDdl(String schemaName)` | *(abstract)* The `CREATE TABLE IF NOT EXISTS` of `schemaName`'s versioning table, in this database's words. |
-| `applyScript` | `Future<void> applyScript(TomDataSourceInfo dsi, String schemaName, int version, String description, String sql)` | *(protected, abstract)* Runs `sql` — migration `version` of `schemaName` — and records it in the versioning table, or throws `<applyKeyPrefix>.apply_migration.failed`, carrying the script's error as its root cause. |
+| `upgradeVersioningTable` | `Future<void> upgradeVersioningTable(TomDataSourceInfo dsi, String schemaName)` | *(protected)* Adds `downChecksum` to a versioning table created before the column existed; run by every `initializeMigration` after the `CREATE TABLE IF NOT EXISTS`, a no-op on a table that has it. The default is `ALTER TABLE ... ADD COLUMN IF NOT EXISTS`, which MariaDB and PostgreSQL read. A failure is `<initializeKeyPrefix>.initialize.schema_creation_failed`. |
+| `applyScript` | `Future<void> applyScript(TomDataSourceInfo dsi, String schemaName, int version, String description, String sql, {String? down})` | *(protected, abstract)* Runs `sql` — migration `version` of `schemaName` — and records it in the versioning table with the checksum of `down`, or throws `<applyKeyPrefix>.apply_migration.failed`, carrying the script's error as its root cause. |
 | `revertScript` | `Future<void> revertScript(TomDataSourceInfo dsi, String schemaName, int version, String description, String downSql)` | *(protected, abstract)* Runs `downSql` — the down script of migration `version` of `schemaName` — and deletes the migration's record (`forgetMigration`), or throws `<applyKeyPrefix>.rollback_migration.failed`, carrying the script's error as its root cause. |
 | `forgetMigration` | `Future<void> forgetMigration(TomDataSourceInfo dsi, String schemaName, int version)` | *(protected)* Deletes the record of migration `version` from `schemaName`'s versioning table, so a later forward run applies it again. |
-| `recordMigration` | `Future<void> recordMigration(TomDataSourceInfo dsi, String schemaName, int version, String description, String sql, {required bool success, required int elapsedMs})` | *(protected)* Inserts migration `version`'s row — every value a bound parameter, since a script routinely contains quote characters. A failure is `<applyKeyPrefix>.apply_migration.update_version_table_failed`. |
+| `recordMigration` | `Future<void> recordMigration(TomDataSourceInfo dsi, String schemaName, int version, String description, String sql, {String? down, required bool success, required int elapsedMs})` | *(protected)* Inserts migration `version`'s row, with the checksum of its `down` script (empty without one) — every value a bound parameter, since a script routinely contains quote characters. A failure is `<applyKeyPrefix>.apply_migration.update_version_table_failed`. |
 | `reset` | `void reset()` | *(override)* Drops the `(data source, schema)` binding and the applied-versions list. |
 | `appliedScripts` | `Future<Map<int, String>> appliedScripts(TomDataSourceInfo dsi, String schemaName)` | *(override)* The successful rows of `<schemaName>_versioning`, version to recorded script; empty when the table does not exist in the data source's current schema (checked in `information_schema.tables`, not created). |
-| `applyMigration` | `Future<void> applyMigration(TomDataSourceInfo dsi, String schemaName, int version, String description, String sql)` | *(override)* Throws `<applyKeyPrefix>.apply_migration.not_initialized_for_schema` unless bound to this exact pair; then skips (after verifying) an applied version, otherwise runs `applyScript`. Verification of an applied version fails with `description_mismatch`, `checksum_unreadable` (the stored value is not a digest this adaptor could have written) or `checksum_mismatch` (it is a digest, but a different one) — each message naming the data source, schema and version, since one instance walks them all. |
+| `applyMigration` | `Future<void> applyMigration(TomDataSourceInfo dsi, String schemaName, int version, String description, String sql, {String? down})` | *(override)* Throws `<applyKeyPrefix>.apply_migration.not_initialized_for_schema` unless bound to this exact pair; then skips (after verifying) an applied version, otherwise runs `applyScript`. Verification of an applied version fails with `description_mismatch`, `checksum_unreadable` (the stored value is not a digest this adaptor could have written) or `checksum_mismatch` (it is a digest, but a different one) — each message naming the data source, schema and version, since one instance walks them all. An applied row without a down script checksum gets `down`'s (a failure is `update_version_table_failed`); a `down` that differs from the recorded one is logged as a warning. |
 | `withMigrationLock` | `Future<R> withMigrationLock<R>(TomDataSourceInfo dsi, Future<R> Function() body)` | *(override)* `TomSqlDatasource.withSessionLock(migrationLockName(databaseName), body, wait: lockWait)` on `dsi`'s data source. A data source that is not a `TomSqlDatasource` is refused with `<initializeKeyPrefix>.lock.not_a_sql_datasource`. |
 | `repair` | `Future<void> repair(TomDataSourceInfo dsi, String schemaName, int version, TomMigrationRepair action)` | *(override)* Under the migration lock: `reset()`s the binding, so the next run reads the history again; reads `version`'s rows whose `success` is not `1` and refuses when there are none with `<initializeKeyPrefix>.repair.no_failed_record` (parameters `schema`, `datasource`, `version`); then deletes them (`remove`) or sets `success = 1` on them (`markResolved`) and logs the repair. A failed read or write is `<initializeKeyPrefix>.repair.failed`, carrying the database's error as its root cause. |
-| `rollback` | `Future<List<int>> rollback(TomDataSourceInfo dsi, String schemaName, int toVersion, Map<int, TomMigrationScript> scripts)` | *(override)* `initializeMigration`s the pair — so a recorded failure still refuses the schema — and takes the `versions` above `toVersion`, newest installed first. Before any script runs, each must have a down script in `scripts` (`<applyKeyPrefix>.rollback_migration.no_down_script`) and be recorded with the description and up-script checksum `scripts` holds (`<applyKeyPrefix>.rollback_migration.script_changed`); both carry the parameters `version` and `schema`. Then `revertScript` runs each in turn. Environment tags do not filter a rollback. `reset()`s the binding and answers the versions undone. |
+| `rollback` | `Future<List<int>> rollback(TomDataSourceInfo dsi, String schemaName, int toVersion, Map<int, TomMigrationScript> scripts)` | *(override)* `initializeMigration`s the pair — so a recorded failure still refuses the schema — and takes the `versions` above `toVersion`, newest installed first. Before any script runs, each must have a down script in `scripts` (`<applyKeyPrefix>.rollback_migration.no_down_script`) and be recorded with the description and up-script checksum `scripts` holds (`<applyKeyPrefix>.rollback_migration.script_changed`), and a recorded down script checksum must match the down script's (`<applyKeyPrefix>.rollback_migration.down_script_changed`); each carries the parameters `version` and `schema`. Then `revertScript` runs each in turn. Environment tags do not filter a rollback. `reset()`s the binding and answers the versions undone. |
 | `initializeMigration` | `Future<void> initializeMigration(TomDataSourceInfo dsi, String schemaName)` | *(override)* Rebinds to `(dsi, schemaName)`, creating the versioning table if absent (`<initializeKeyPrefix>.initialize.schema_creation_failed`) and **replacing** `versions` with that schema's history, read `ORDER BY installedRank` (`<initializeKeyPrefix>.initialize.version_query_failed`). A history holding a row with `success` other than `1` is refused with `<initializeKeyPrefix>.initialize.failed_migration_recorded`, naming the versions and the repair, before any script is offered. `versions` is its whole output. |
 
 ### MariadbMigrationAdaptor
@@ -639,7 +641,7 @@ MariadbMigrationAdaptor()
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `adaptorLabel` | `String` | *(override)* `MariadbMigrationAdaptor`. |
 | `applyKeyPrefix` | `String` | *(override)* `mariadb_migration`. |
 | `initializeKeyPrefix` | `String` | *(override)* `mariadb_migration_adapter`. |
@@ -647,10 +649,10 @@ MariadbMigrationAdaptor()
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `migrationException` | `TomServerException migrationException(String key, String message, {Map<String, dynamic>? parameters, Object? rootException, bool autoLog = false})` | *(override)* A `MariadbMigrationException`. |
 | `versioningTableDdl` | `String versioningTableDdl(String schemaName)` | *(override)* The versioning table in MariaDB's words: `installedRank INTEGER(11) AUTO_INCREMENT PRIMARY KEY`, `script MEDIUMTEXT`, `success INTEGER(1)`. |
-| `applyScript` | `Future<void> applyScript(TomDataSourceInfo dsi, String schemaName, int version, String description, String sql)` | *(override)* Runs each statement of `sql` (`TomSqlLexer.splitStatements`), times it, and records the outcome — `success = 0` for a script that raised, with the time spent before the failure — before throwing `mariadb_migration.apply_migration.failed`. |
+| `applyScript` | `Future<void> applyScript(TomDataSourceInfo dsi, String schemaName, int version, String description, String sql, {String? down})` | *(override)* Runs each statement of `sql` (`TomSqlLexer.splitStatements`), times it, and records the outcome — `success = 0` for a script that raised, with the time spent before the failure — before throwing `mariadb_migration.apply_migration.failed`. |
 | `revertScript` | `Future<void> revertScript(TomDataSourceInfo dsi, String schemaName, int version, String description, String downSql)` | *(override)* Runs each statement of `downSql`, then deletes the record. MariaDB does not roll DDL back, so a down script that fails part-way leaves the statements it ran done and the migration recorded — the schema is between the two versions, as after a failed migration — and throws `mariadb_migration.rollback_migration.failed`. |
 
 ### TomTransactionalSqlMigrationAdaptor
@@ -669,9 +671,9 @@ whole.
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `statementsOf` | `List<String> statementsOf(TomDataSourceInfo dsi, String sql)` | *(protected)* The statements of `sql` as the data source's database reads them (`TomSqlLexer.splitStatements` with its dialect's `backslashEscapes`, `dollarQuotes` and `triggerBlocks`). |
-| `applyScript` | `Future<void> applyScript(TomDataSourceInfo dsi, String schemaName, int version, String description, String sql)` | *(override)* Runs each statement of `sql` and `recordMigration` inside one `TomTransactionManager.runInTransaction`; any failure rolls all of it back and is thrown as `<applyKeyPrefix>.apply_migration.failed`. |
+| `applyScript` | `Future<void> applyScript(TomDataSourceInfo dsi, String schemaName, int version, String description, String sql, {String? down})` | *(override)* Runs each statement of `sql` and `recordMigration` inside one `TomTransactionManager.runInTransaction`; any failure rolls all of it back and is thrown as `<applyKeyPrefix>.apply_migration.failed`. |
 | `revertScript` | `Future<void> revertScript(TomDataSourceInfo dsi, String schemaName, int version, String description, String downSql)` | *(override)* Runs each statement of `downSql` and the deletion of the record inside one `TomTransactionManager.runInTransaction`; a failure undoes nothing — the migration stays applied and recorded — and is thrown as `<applyKeyPrefix>.rollback_migration.failed`. |
 
 ### PostgresMigrationAdaptor
@@ -694,7 +696,7 @@ PostgresMigrationAdaptor()
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `adaptorLabel` | `String` | *(override)* `PostgresMigrationAdaptor`. |
 | `applyKeyPrefix` | `String` | *(override)* `postgres_migration`. |
 | `initializeKeyPrefix` | `String` | *(override)* `postgres_migration_adapter`. |
@@ -702,7 +704,7 @@ PostgresMigrationAdaptor()
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `migrationException` | `TomServerException migrationException(String key, String message, {Map<String, dynamic>? parameters, Object? rootException, bool autoLog = false})` | *(override)* A `PostgresMigrationException`. |
 | `versioningTableDdl` | `String versioningTableDdl(String schemaName)` | *(override)* The versioning table, column for column the MariaDB one, in PostgreSQL's words: `installedRank INTEGER GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY`, `script TEXT`, `installedBy VARCHAR(63)`, `success SMALLINT`. The camel-case column names fold to lower case and read back under the same names, because PostgreSQL results are matched without regard to case. |
 
@@ -726,7 +728,7 @@ SqliteMigrationAdaptor()
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `adaptorLabel` | `String` | *(override)* `SqliteMigrationAdaptor`. |
 | `applyKeyPrefix` | `String` | *(override)* `sqlite_migration`. |
 | `initializeKeyPrefix` | `String` | *(override)* `sqlite_migration_adapter`. |
@@ -734,9 +736,10 @@ SqliteMigrationAdaptor()
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `migrationException` | `TomServerException migrationException(String key, String message, {Map<String, dynamic>? parameters, Object? rootException, bool autoLog = false})` | *(override)* A `SqliteMigrationException`. |
 | `versioningTableDdl` | `String versioningTableDdl(String schemaName)` | *(override)* The versioning table, column for column the MariaDB one, in SQLite's words: `installedRank INTEGER PRIMARY KEY AUTOINCREMENT`, `installedBy` defaulting to `''` — a SQLite file has no database user. |
+| `upgradeVersioningTable` | `Future<void> upgradeVersioningTable(TomDataSourceInfo dsi, String schemaName)` | *(override)* SQLite's `ALTER TABLE` has no `IF NOT EXISTS`: looks `downChecksum` up in the table's `pragma_table_info` and adds it when it is missing. |
 
 ### TomDbVersion
 
@@ -753,12 +756,13 @@ TomDbVersion()
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `installedRank` | `int` | Auto-incrementing insertion order (primary key). |
 | `version` | `int` | The migration version number. |
 | `description` | `String` | The migration description (from the file name). |
 | `script` | `String` | The full migration script text. |
 | `checksum` | `String` | The script's content digest — lowercase hex SHA-256, as produced by `TomSqlMigrationAdaptor.checksumOf` — used to detect later edits. |
+| `downChecksum` | `String` | The down script's content digest when the migration was applied, as `checksum` for the up script, or empty when none was recorded; a rollback refuses a down script that does not match it. |
 | `installedBy` | `String` | The database user that applied the migration. |
 | `installedOn` | `DateTime` | When the migration was applied. |
 | `executionTimeMs` | `int` | How long the script took, in milliseconds, as measured by `applyMigration`. Covers the script's statements only — the clock stops before this row is inserted — and a row recorded for a failed script carries the time spent before the failure. |
@@ -784,7 +788,7 @@ const TomSchemaColumn({
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `name` | `String` | The column name as written on the side it was read from. Lookups are case-insensitive (`TomSchemaTable.column`); this field keeps the original spelling so a report names the column the way its author wrote it. |
 | `family` | `TomSqlTypeFamily` | The type class this column is compared in — the only type information the diff looks at. |
 | `declaredType` | `String` | The type as declared on the source side: a SQL type (`VARCHAR(255)`) for a column read from DDL, a Dart or `TomDbType` name for one derived from an entity. **Reported, never compared** — the two sides spell the same type differently by nature. |
@@ -794,7 +798,7 @@ const TomSchemaColumn({
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `renamedTo` | `TomSchemaColumn renamedTo(String name, String origin)` | A copy under a new `name`, attributed to `origin` — the replay of a `RENAME COLUMN`. |
 
 ### TomSchemaTable
@@ -815,7 +819,7 @@ const TomSchemaTable({
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `name` | `String` | The table name as written on the side it was read from. |
 | `columns` | `Map<String, TomSchemaColumn>` | The columns keyed by **lower-cased** name, in declaration order. Order is preserved through renames because column order is what a reader compares against the DDL by eye. |
 | `primaryKey` | `List<String>` | The primary-key column names in key order; empty when none is declared. |
@@ -824,7 +828,7 @@ const TomSchemaTable({
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `column` | `TomSchemaColumn? column(String name)` | The column called `name`, case-insensitively, or `null`. |
 
 ### TomSchemaModel
@@ -843,19 +847,19 @@ const TomSchemaModel(Map<String, TomSchemaTable> tables)
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `tables` | `Map<String, TomSchemaTable>` | The schema's tables keyed by **lower-cased** name, in creation order. |
 
 #### Static Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `empty` | `TomSchemaModel` | An empty schema — what a datasource with no migrations replays to. |
 
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `table` | `TomSchemaTable? table(String name)` | The table called `name`, case-insensitively, or `null`. |
 
 ### TomSchemaBuilder
@@ -899,13 +903,13 @@ TomSchemaBuilder()
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `tableNames` | `Iterable<String>` | *(read-only)* The table names currently in the builder, in creation order. |
 
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `hasTable` | `bool hasTable(String table)` | Whether a table called `table` exists (case-insensitively). |
 | `hasColumn` | `bool hasColumn(String table, String column)` | Whether `table` exists and has a column called `column`. |
 | `addTable` | `void addTable(String name, String origin)` | Creates an empty table called `name`, attributed to `origin`, replacing any table of that name. |
@@ -933,7 +937,7 @@ const TomMigrationArtifact(String basename, String sql)
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `basename` | `String` | The artifact basename (`[004]-auth_two_factor_columns`), used as the locality every schema element is attributed to. |
 | `sql` | `String` | The artifact's SQL body. |
 
@@ -958,7 +962,7 @@ const TomDdlReplayError({
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `artifact` | `String` | The basename of the artifact whose statement failed. |
 | `message` | `String` | What went wrong, phrased for the person who has to fix the artifact. |
 | `statement` | `String` | The offending statement, truncated for reporting. |
@@ -977,7 +981,7 @@ const TomDdlReplayResult(TomSchemaModel schema, List<TomDdlReplayError> errors)
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `schema` | `TomSchemaModel` | The schema the chain cumulatively produces. |
 | `errors` | `List<TomDdlReplayError>` | Statements that could not be replayed, in chain order. |
 
@@ -1028,13 +1032,13 @@ TomSchemaDdlReader(TomStandardSqlDialect dialect)
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `dialect` | `TomStandardSqlDialect` | The dialect that classifies column types (`TomStandardSqlDialect.typeFamily`). |
 
 #### Static Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `splitStatements` | `static List<String> splitStatements(String sql)` | The statements of `sql` with comments removed first — `TomSqlLexer.splitStatements(stripComments(sql))`. The composition differs from the lexer's own splitter, which preserves comments because it feeds a *sender*: `/*!40101 … */` is executable, version-gated SQL. |
 | `stripComments` | `static String stripComments(String sql)` | Replaces every comment with whitespace — a line comment with its newline, a block comment with a space, so tokens on either side stay separated. Executable `/*! … */` blocks are stripped too, which is right for a parser reading structure and wrong for anything that sends the SQL on. |
 | `splitTopLevel` | `static List<String> splitTopLevel(String text)` | Splits `text` on commas that are outside parentheses and outside quoted runs — the split a column list, a key list and an `ALTER` action list all need, and the one a naive `split(',')` gets wrong on `DECIMAL(10,2)`. |
@@ -1042,7 +1046,7 @@ TomSchemaDdlReader(TomStandardSqlDialect dialect)
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `replay` | `TomDdlReplayResult replay(List<TomMigrationArtifact> chain)` | Replays `chain` in order into a `TomDdlReplayResult`, collecting every unreadable statement as a `TomDdlReplayError` instead of stopping at the first. |
 
 ### TomEntitySchemaReader
@@ -1063,7 +1067,7 @@ columns, partitioning and stored routines.
 #### Static Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `discoverEntityTypes` | `static List<Type> discoverEntityTypes()` | Every `@TomDbTable`-annotated type registered with `tomReflector`. The check discovers entities the same way the rest of the persistence layer does, so a type the repository can load is a type the check can see. |
 | `selectFor` | `static List<Type> selectFor(Iterable<Type> entityTypes, String datasource, String schema)` | The entity types that map into `datasource` / `schema`. An entity matches on `TomDbTable.datasource` — the same name the migration engine resolves its directory by; `TomDbTable.schema` narrows further when declared, and an entity that declares none belongs to the datasource's only schema. |
 | `read` | `static ({TomSchemaModel schema, List<TomSchemaDivergence> divergences}) read(Iterable<Type> entityTypes)` | Builds the model `entityTypes` expect. The **first** entity to declare a table fixes its primary key; a later entity that disagrees yields a `conflictingEntityPrimaryKey` divergence and the first key is kept — a contradiction inside the entity model, reported before the migration chain is consulted at all. |
@@ -1090,7 +1094,7 @@ const TomSchemaDivergence({
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `kind` | `TomSchemaDivergenceKind` | What kind of disagreement this is. |
 | `table` | `String` | The table it concerns; empty for a chain-level error that belongs to no table. |
 | `column` | `String?` | The column it concerns, or `null` for a table-level disagreement. |
@@ -1118,7 +1122,7 @@ const TomSchemaConvergenceReport({
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `datasource` | `String` | The datasource name the pair was read under. |
 | `schema` | `String` | The schema name the pair was read under. |
 | `chain` | `List<String>` | The artifact basenames the actual side was replayed from, in order — so a report says which migrations it saw, not merely that it saw some. `['information_schema']` for a live check. |
@@ -1130,7 +1134,7 @@ const TomSchemaConvergenceReport({
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `describe` | `String describe()` | A multi-line, human-readable rendering — the pair, the chain, and each divergence — for a startup log or a failing test's message. |
 
 ### TomSchemaConvergenceCheck
@@ -1157,20 +1161,20 @@ TomSchemaConvergenceCheck({
 #### Static Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `checkName` | `String` | `'ce-mg.schema-convergence'` — the stable name this check is referred to by. |
 
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `dialect` | `TomStandardSqlDialect` | The dialect SQL types are classified with; defaults to `MariadbSqlDialect`. |
 | `environment` | `String` | The environment migrations are filtered against, so the check replays the chain the engine would actually apply; defaults to `TomDbMigrations.resolveActiveEnvironment()`. |
 
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `checkAll` | `List<TomSchemaConvergenceReport> checkAll(String migrationsDirectory, {Iterable<Type>? entityTypes})` | One report per `system/<datasource>/<schema>` pair under the migration root `migrationsDirectory` — checked against the system tables among `entityTypes` — and per `tenant/<type>/<datasource>` chain — checked against the tenant tables, under the schema name `tenant_<type>`; the root must exist — an absent tree throws (via `TomDbMigrations.requireMigrationsDirectory`) rather than yielding an empty list no caller could tell apart from "every pair converged". `entityTypes` defaults to every `@TomDbTable` type known to `tomReflector`. |
 | `checkSchema` | `TomSchemaConvergenceReport checkSchema(String migrationsDirectory, String datasource, String schema, {Iterable<Type>? entityTypes})` | The same check for one named system pair, `system/<datasource>/<schema>`. |
 | `readChain` | `List<TomMigrationArtifact> readChain(String schemaDirectory)` | The migration artifacts of one schema directory, ordered and environment-filtered exactly as the engine would order and filter them — it shares `collectMigrationFiles` and `orderMigrationNames` with `TomDbMigrations`, so the check cannot accept a tree the engine refuses. A **missing** schema directory yields an empty chain rather than an error: unlike the root, it is a pair that has no migrations yet, which the diff then reports as missing tables. |
@@ -1201,19 +1205,19 @@ TomFrameworkSchemaCheck({TomStandardSqlDialect? dialect})
 #### Static Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `checkName` | `String` | `'ce-fw.schema-convergence'` — deliberately a sibling of `TomSchemaConvergenceCheck.checkName`, not the same name. |
 
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `dialect` | `TomStandardSqlDialect` | The dialect column types are classified with in `modelOf`, `verifyChain` and `verifyRowTypes`; defaults to `MariadbSqlDialect`, the dialect of the canonical DDL the descriptors are declared in, whose `TINYINT(1)` spelling of a truth value the classification has to know about. `verifyLive` classifies with the connected data source's own dialect instead. |
 
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `modelOf` | `TomSchemaModel modelOf(Iterable<TomFrameworkTable> tables)` | The schema `tables` declare, in the vocabulary the diff compares in — rendered as DDL and replayed through `TomSchemaDdlReader`, so the descriptors are classified by the same reader as everything else rather than by a second, drifting one. A descriptor that will not replay is a defect in the framework's own DDL rendering, so it **throws** a `StateError` rather than being reported as a divergence of the subject under test. |
 | `verifyChain` | `TomSchemaConvergenceReport verifyChain({required String datasource, required String schema, required Iterable<TomFrameworkTable> tables, required List<TomMigrationArtifact> chain})` | Checks `tables` against the migration `chain` that also builds them. The chain is narrowed to the descriptors' tables before the diff, so a chain that legitimately creates others — an application's own, or the engine's version table — does not produce a warning per table. |
 | `verifyTree` | `TomSchemaConvergenceReport verifyTree({required TomTableKind kind, required String datasource, required String schema, required List<TomMigrationArtifact> chain, Iterable<TomFrameworkTable>? tables, Iterable<Type> entities = const []})` | Checks one migration tree of `kind` — a module's `system/` tree or a tenant type's `tenant/` tree: `chain` builds the descriptors of that kind among `tables` (by default `frameworkOwnedTables`) exactly, as `verifyChain` does, and creates no table of the other kind — a descriptor's or one of `entities`', classified by `@TomTenantTable` — which it reports as `misplacedTable`. |
@@ -1237,7 +1241,7 @@ TomInformationSchemaColumnRow()
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `columnName` | `String` | The column's name. |
 | `columnType` | `String` | The full type including length — `varchar(191)`, `tinyint(1)`. |
 | `isNullable` | `String` | `YES` when the column accepts `NULL`. |
@@ -1354,7 +1358,7 @@ SqliteMigrationException(
 Where a migration target's run stands — the `state` of a `TomMigrationRun`.
 
 | Value | Meaning |
-| ----- | ------- |
+| --- | --- |
 | `notRun` | Not run in this process. |
 | `running` | Being applied now. Not ready, for the system schema. |
 | `succeeded` | Every migration applied. |
@@ -1365,7 +1369,7 @@ Where a migration target's run stands — the `state` of a `TomMigrationRun`.
 What a migration target is — the `kind` of a `TomMigrationRun`.
 
 | Value | Meaning |
-| ----- | ------- |
+| --- | --- |
 | `system` | The system schema, migrated by `<root>/system/`. |
 | `shared` | A tenant type's shared schema, migrated once by the type's tree for every shared-isolation tenant of the type. |
 | `tenant` | One tenant's own schema or database, migrated by its type's tree. |
@@ -1376,7 +1380,7 @@ How a schema's recorded versions stand against the code's — the `skew` of a
 `TomSchemaVersionCheck`.
 
 | Value | Meaning |
-| ----- | ------- |
+| --- | --- |
 | `current` | Every history is at the code's version. Served. |
 | `behind` | A history is below the code's version, or was never migrated. Not served: the system schema refuses the start (`db_migration.schema.system_behind`), a tenant's requests are refused (`tenancy.tenant.schema_behind`). |
 | `aheadCompatible` | A history is above the code's version and every migration in between is marked expand. Served. |
@@ -1391,7 +1395,7 @@ operator chooses by what was done to the schema the failed script left
 part-applied.
 
 | Value | Meaning |
-| ----- | ------- |
+| --- | --- |
 | `remove` | Deletes the failed record, so the next run applies the migration again — after the operator undid what the script left behind, and perhaps corrected the script. `--repair-action=remove`. |
 | `markResolved` | Marks the failed record applied, so the next run skips the migration — after the operator finished by hand what the script set out to do. The script file must stay as recorded: a changed one fails the next run's checksum check. `--repair-action=resolve`. |
 
@@ -1401,7 +1405,7 @@ What kind of disagreement a `TomSchemaDivergence` reports. The kinds are not
 graded by severity — each names a *different culprit*, and so a different fix.
 
 | Value | Severity | Meaning |
-| ----- | -------- | ------- |
+| --- | --- | --- |
 | `missingTable` | error | The entity model declares a table the migration chain never creates. |
 | `unexpectedTable` | warning | The chain creates a table no entity maps to. Version-tracking tables, join tables and tables read only through raw SQL legitimately have no entity. |
 | `missingColumn` | error | The entity model declares a column the chain never adds to the table. |
@@ -1429,13 +1433,13 @@ here rather than on the dialect.
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `accepts` | `bool accepts(TomSqlTypeFamily actual)` | Whether a column of this (expected) family may be stored as `actual`. The direction matters — the receiver is what the entity model declares, `actual` what the DDL creates. `integer` ↔ `boolean` both ways: a truth value stored as `TINYINT(1)` is the normal MariaDB spelling, and an entity reading that column as an `int` is equally valid. `decimal` accepts `integer` but **not** the reverse — reading a whole number as a `double` is lossless, while declaring an `int` over a `DECIMAL` column truncates. `dateTime` ↔ `date` both ways, since whether the time-of-day part is stored is a storage decision the entity model leaves open. `unknown` on either side is compatible with everything. |
 
 ## Global Functions and Constants
 
 | Name | Signature | Description |
-| ---- | --------- | ----------- |
+| --- | --- | --- |
 | `frameworkOwnedTables` | `List<TomFrameworkTable> frameworkOwnedTables({String jobRun = defaultJobRunTable, String lease = defaultLeaseTable, String schedulerNode = defaultSchedulerNodeTable, String jobPause = defaultJobPauseTable, String jobRunArchive = defaultJobRunArchiveTable, String blobManifest = defaultBlobManifestTable, String blobChunk = defaultBlobChunkTable, String blobLedger = defaultBlobLedgerTable, String blobContent = defaultBlobContentTable, String auditTrail = defaultAuditTrailTable, String auditQuestion = defaultAuditQuestionTable, String oauthState = defaultOAuthStateTable, String deliveryReport = defaultDeliveryReportTable, String suppression = defaultSuppressionTable, String invalidation = defaultInvalidationTable, String scimResource = defaultScimResourceTable, String inbox = defaultInboxTable, String idempotency = defaultIdempotencyTable, String saga = defaultSagaTable, String encryptionKey = defaultEncryptionKeyTable, String subjectKey = defaultSubjectKeyTable, String decision = defaultDecisionTable, String exportRegister = defaultExportRegisterTable, String syncChange = defaultSyncChangeTable, String syncSequence = defaultSyncSequenceTable, String tenant = defaultTenantTable, String serviceAccount = defaultServiceAccountTable, String apiKey = defaultApiKeyTable, String rateLimit = defaultRateLimitTable})` | Every table the framework owns, each declaring its `TomTableKind`, at the names it uses when nothing overrides them — so that "all of them" is a thing a caller can name rather than a list each caller assembles and each forgets to extend. A deployment that renames a table passes the corresponding argument. The dependency runs one way: this module reads the descriptors of `scheduling/`, `file_storage/`, `audit/`, `audit_reports/`, `authentication/`, `messaging/`, `cache/`, `endpoints/`, `transactions/`, `object_persistence/`, `privacy/`, `export/`, `sync/`, `tenancy/` and `ratelimit/`, and none of them reads back, so the scheduler runs without loading a migration. |
 | `frameworkSystemTables` | `List<TomFrameworkTable> frameworkSystemTables()` | The framework's system tables (`TomTableKind.system`), at their default names: the deployment's, in the system schema, shipped in the modules' `system/` trees. |
 | `frameworkTenantTables` | `List<TomFrameworkTable> frameworkTenantTables()` | The framework's tenant tables (`TomTableKind.tenant`), at their default names: where each tenant's data lives, shipped in the modules' `tenant/` trees. |

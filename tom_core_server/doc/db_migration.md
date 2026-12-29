@@ -925,6 +925,7 @@ Each keeps a `<schema>_versioning` table per schema:
 | `description` | the description from the file name |
 | `script` | the full migration script text |
 | `checksum` | the script's content digest (hex SHA-256), to detect later edits |
+| `downChecksum` | the down script's content digest when the migration was applied, to detect later edits of it; empty when none was recorded |
 | `installedBy` / `installedOn` | who/when (DB defaults) |
 | `executionTimeMs` | how long the script's statements took, in ms — including a script that failed part-way, where it is the time spent before the failure |
 | `success` | `1` on success, `0` on failure |
@@ -940,8 +941,11 @@ case. The SQLite table is the same again: `installedRank` the row id
 has no database user.
 
 `initializeMigration` binds the instance to one `(data source, schema)` pair,
-creates that pair's table if absent and loads its applied versions (mapped onto
-`TomDbVersion`); a failure to create the table is
+creates that pair's table if absent, adds the `downChecksum` column to a table
+created before it (`upgradeVersioningTable`: `ALTER TABLE ... ADD COLUMN IF NOT
+EXISTS` on MariaDB and PostgreSQL; on SQLite, which has no `IF NOT EXISTS` there,
+the column is looked up in `pragma_table_info` first) and loads its applied
+versions (mapped onto `TomDbVersion`); a failure to create or upgrade the table is
 `<initialize>.initialize.schema_creation_failed`
 (`mariadb_migration_adapter.initialize.schema_creation_failed`,
 `postgres_migration_adapter.initialize.schema_creation_failed`), and a failure
@@ -976,9 +980,14 @@ history `3, 1, 2`. Sort a copy by `version` if version order is what you need.
   (`<apply>.apply_migration.checksum_mismatch` —
   `mariadb_migration.apply_migration.checksum_mismatch`,
   `postgres_migration.apply_migration.checksum_mismatch`; a mismatch means a
-  past migration was edited) and skips;
+  past migration was edited), then compares the **down script**: a row recorded
+  without a down script checksum (the migration had no down script when it was
+  applied, or it was applied before the column existed) gets the checksum of the
+  down script the tree holds now; a down script that differs from the recorded
+  one is logged as a warning — it does not change the schema the run builds, and
+  a [rollback](#rolling-migrations-back) refuses it — and skips;
 - otherwise hands the script to `applyScript`, which runs it and records the
-  outcome, and on failure throws `<apply>.apply_migration.failed`
+  outcome with the checksum of its down script (empty without one), and on failure throws `<apply>.apply_migration.failed`
   (`mariadb_migration.apply_migration.failed`,
   `postgres_migration.apply_migration.failed`), carrying the script's error as
   its root cause. A failure to write the outcome row is reported instead as
@@ -989,7 +998,8 @@ history `3, 1, 2`. Sort a copy by `version` if version order is what you need.
 ### The outcome row is written with bound parameters
 
 The `INSERT` into `<schema>_versioning` binds every value — `version`,
-`description`, `script`, `checksum`, `executionTimeMs`, `success` — as a named
+`description`, `script`, `checksum`, `downChecksum`, `executionTimeMs`,
+`success` — as a named
 parameter. Nothing is interpolated into the statement text, and there is no
 escaping step to get right.
 
@@ -1341,8 +1351,16 @@ down script runs:
    written against the migration it undoes; when the up script in the tree is
    not the one that ran, nothing says the down script undoes what ran, and the
    rollback is refused with `<apply>.rollback_migration.script_changed`.
+4. **Every down script is the one recorded with its migration.** The checksum
+   of the down script is recorded when the migration is applied (and, for a
+   migration applied before the column existed, by the first run that sees its
+   down script). A down script edited since is not the one written to undo
+   what ran, and the rollback is refused with
+   `<apply>.rollback_migration.down_script_changed`. A migration with no
+   recorded down script checksum has nothing to compare with, and its down
+   script is taken as the tree holds it.
 
-Both refusals carry the parameters `version` and `schema`, and leave the schema
+The refusals carry the parameters `version` and `schema`, and leave the schema
 and its history exactly as they were.
 
 ### A failed down script: left half-way on MariaDB, rolled back on PostgreSQL
@@ -1409,6 +1427,7 @@ this way.
 | `<initialize>.initialize.failed_migration_recorded` (`mariadb_migration_adapter.initialize.failed_migration_recorded`, `postgres_migration_adapter.initialize.failed_migration_recorded`) | the schema's history records a failed script |
 | `<apply>.rollback_migration.no_down_script` (`mariadb_migration.rollback_migration.no_down_script`, `postgres_migration.rollback_migration.no_down_script`) | a migration to undo has no down script in the tree; nothing is undone |
 | `<apply>.rollback_migration.script_changed` (`mariadb_migration.rollback_migration.script_changed`, `postgres_migration.rollback_migration.script_changed`) | a migration to undo is recorded with a different description or up script than the tree holds; nothing is undone |
+| `<apply>.rollback_migration.down_script_changed` (`mariadb_migration.rollback_migration.down_script_changed`, `postgres_migration.rollback_migration.down_script_changed`, `sqlite_migration.rollback_migration.down_script_changed`) | a migration to undo has a down script whose checksum differs from the one recorded when it was applied; nothing is undone |
 | `<apply>.rollback_migration.failed` (`mariadb_migration.rollback_migration.failed`, `postgres_migration.rollback_migration.failed`) | a down script, or the deletion of its record, failed; the database's error is the root cause |
 | `<initialize>.lock.not_a_sql_datasource` | the data source has no session lock to roll back under |
 | `error.datasource.session_lock_timeout` | another process held the migration lock for longer than `lockWait` |
@@ -2010,12 +2029,13 @@ here it cannot drift silently.
   would never have run the script. The damage is in the database the node is
   about to use, not in the tree it would have applied.
   <!-- pinned: test/db_migration_db_test.dart › stops the whole run, not just its own version -->
-- **A down script is not recorded.** The versioning row holds the up script
-  and its checksum; a down script is read from the tree when a rollback runs,
-  and only its presence is checked. The up script's checksum is what ties a
-  down script to the migration it undoes — an edit to the down script itself
-  is not detected.
-  <!-- unpinned: absence — the versioning table has no column for a down script -->
+- **A down script is checked by its checksum only.** The versioning row holds
+  the down script's checksum, not its text: a rollback refuses a down script
+  edited since its migration was applied, but cannot run the recorded one in its
+  place — the tree's down script has to be restored. A migration applied before
+  the checksum was recorded, whose down script no migration run has seen since,
+  has none to compare with.
+  <!-- pinned: test/db_migration_rollback_db_test.dart › a down script edited since its migration was applied refuses the rollback before anything is undone -->
 - **Nothing checks that a down script undoes its migration.** The
   [convergence check](#schema-convergence) replays the forward chain only; a
   down script that leaves a table behind, or drops one its migration did not
@@ -2053,13 +2073,13 @@ here it cannot drift silently.
 | [authorization](authorization.md) | module | `framework_convergence.dart` | `defaultQuorumProposalTable`, `quorumProposalTable` |
 | [cache](cache.md) | module | `framework_convergence.dart` | `defaultInvalidationTable`, `invalidationTable` |
 | [cmdline](cmdline.md) | module | `db_migration.dart` | `TomArgs.parseArgsToMap`, reading `--repair-migration`, `--repair-action` and `--rollback-migrations` |
-| [datasources](datasources.md) | module | 8 of 12 files | `TomDataSourceInfo` (named data sources) and its `executeCommand` / `executeQuery`; `TomSqlLexer`, the statement splitter and quote scanner; the connected data source's dialect, which `verifyLive` classifies and queries the catalogue with; `TomSqlDatasource.withSessionLock`, which holds the migration lock |
+| [datasources](datasources.md) | module | 9 of 12 files | `TomDataSourceInfo` (named data sources) and its `executeCommand` / `executeQuery`; `TomSqlLexer`, the statement splitter and quote scanner; the connected data source's dialect, which `verifyLive` classifies and queries the catalogue with; `TomSqlDatasource.withSessionLock`, which holds the migration lock |
 | [endpoints](endpoints.md) | module | `framework_convergence.dart` | `defaultIdempotencyTable`, `idempotencyTable` |
 | [export](export.md) | module | `framework_convergence.dart` | `defaultExportRegisterTable`, `exportRegisterTable` |
 | [file_storage](file_storage.md) | module | `framework_convergence.dart` | `blobChunkTable`, `blobContentTable`, `blobLedgerTable`, `blobManifestTable`, `defaultBlobChunkTable`, `defaultBlobContentTable`, `defaultBlobLedgerTable`, `defaultBlobManifestTable` |
 | [little_things](little_things.md) | module | `db_migration.dart`, `mariadb_migration_adapter.dart`, `postgres_migration_adapter.dart`, `sql_migration_adaptor.dart`, `sqlite_migration_adapter.dart` | `TomServerException` |
 | [messaging](messaging.md) | module | `framework_convergence.dart` | `defaultDeliveryReportTable`, `deliveryReportTable`, `defaultSuppressionTable`, `suppressionTable`, `defaultInboxTable`, `inboxTable` |
-| [object_persistence](object_persistence.md) | module | `framework_convergence.dart`, `sql_migration_adaptor.dart`, `schema_convergence.dart` | `TomDbTable` / `TomDbColumn` on `TomDbVersion`; `defaultEncryptionKeyTable` and `encryptionKeyTable`, the data-key table of field-level encryption; `TomAnnotationAnalyzer.isTenantTable` and `findTable`, which `verifyTree` reads an entity's classification and table with |
+| [object_persistence](object_persistence.md) | module | `framework_convergence.dart`, `sql_migration_adaptor.dart`, `schema_convergence.dart`, `sqlite_migration_adapter.dart` | `TomDbTable` / `TomDbColumn` on `TomDbVersion`; `TomCountResult`, which SQLite's `upgradeVersioningTable` reads the versioning table's columns into; `defaultEncryptionKeyTable` and `encryptionKeyTable`, the data-key table of field-level encryption; `TomAnnotationAnalyzer.isTenantTable` and `findTable`, which `verifyTree` reads an entity's classification and table with |
 | [privacy](privacy.md) | module | `framework_convergence.dart` | `defaultSubjectKeyTable`, `subjectKeyTable` |
 | [ratelimit](ratelimit.md) | module | `framework_convergence.dart` | `defaultRateLimitTable`, `rateLimitTable` |
 | [scheduling](scheduling.md) | module | `framework_convergence.dart` | `defaultJobRunTable`, `defaultLeaseTable`, `defaultSchedulerNodeTable`, `defaultJobPauseTable`, `defaultJobRunArchiveTable`, `jobRunTable`, `leaseTable`, `schedulerNodeTable`, `jobPauseTable`, `jobRunArchiveTable` |

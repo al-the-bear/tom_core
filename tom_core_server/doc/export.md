@@ -1464,7 +1464,7 @@ construction, format, PDF and service keys in
 | `dart:async` | dart | 7 of 11 files | `Future`, `Stream` |
 | `dart:convert` | dart | `csv_renderer.dart`, `export_store.dart`, `xlsx_renderer.dart` | `utf8` |
 | `dart:io` | dart | `export_store.dart`, `xlsx_renderer.dart` | `ZLibEncoder` for the XLSX archive; `File` / `Directory` for the filesystem store |
-| `dart:math` | dart | `pdf_renderer.dart` | `pow` and `log` for a chart's value-axis ticks |
+| `dart:math` | dart | `export_service.dart`, `pdf_renderer.dart` | `pow` and `log` for a chart's value-axis ticks; `Random.secure` for the staging key of a replacement |
 | `dart:typed_data` | dart | `export_email.dart`, `export_store.dart`, `xlsx_renderer.dart` | `Uint32List`, `Uint8List`, `BytesBuilder` (an attachment read back from the store) |
 | `path` | package | `export_store.dart` | key-to-path joining in `TomDirectoryExportStore` |
 | `pdf` | package | `pdf_renderer.dart` | the PDF document model, its layout engine and its chart widgets |

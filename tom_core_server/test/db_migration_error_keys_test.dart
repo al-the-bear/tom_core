@@ -69,8 +69,9 @@ class _IdleMigrator implements TomDbMigrator {
     String schemaName,
     int version,
     String description,
-    String sql,
-  ) async {}
+    String sql, {
+    String? down,
+  }) async {}
 
   @override
   void reset() {}

@@ -2,6 +2,12 @@
 
 ### Changed
 
+- **A down script is checksummed when its migration is applied.** The
+  versioning table gains `downChecksum` (added to an existing table on MariaDB,
+  PostgreSQL and SQLite by the next migration run, which also records the down
+  scripts of migrations applied before), `TomDbMigrator.applyMigration` takes
+  the down script (`down:`), and a rollback refuses a down script edited since
+  with `<apply>.rollback_migration.down_script_changed`.
 - **A replacement refused by the byte quota keeps the export it was
   replacing.** `TomExportService.storeAs` writes a replacement whose size is
   checked to a staging key under `_staging/` and moves it under its key only

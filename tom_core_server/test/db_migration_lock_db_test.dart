@@ -30,10 +30,18 @@ class _CountingMariadb extends MariadbMigrationAdaptor {
     String schemaName,
     int version,
     String description,
-    String sql,
-  ) {
+    String sql, {
+    String? down,
+  }) {
     applied++;
-    return super.applyScript(dsi, schemaName, version, description, sql);
+    return super.applyScript(
+      dsi,
+      schemaName,
+      version,
+      description,
+      sql,
+      down: down,
+    );
   }
 }
 
@@ -47,10 +55,18 @@ class _CountingPostgres extends PostgresMigrationAdaptor {
     String schemaName,
     int version,
     String description,
-    String sql,
-  ) {
+    String sql, {
+    String? down,
+  }) {
     applied++;
-    return super.applyScript(dsi, schemaName, version, description, sql);
+    return super.applyScript(
+      dsi,
+      schemaName,
+      version,
+      description,
+      sql,
+      down: down,
+    );
   }
 }
 

@@ -98,13 +98,18 @@ abstract class TomDbMigrator {
 
   /// Applies — or verifies, if already applied — the migration identified by
   /// [version] / [description] with body [sql] to [schemaName] in [dsi].
+  ///
+  /// [down] is the migration's down script as the tree holds it, `null` when
+  /// it has none: its checksum is recorded with the migration, so a
+  /// [rollback] can refuse a down script edited since.
   Future<void> applyMigration(
     TomDataSourceInfo dsi,
     String schemaName,
     int version,
     String description,
-    String sql,
-  );
+    String sql, {
+    String? down,
+  });
 
   /// Releases the current `(data source, schema)` binding and its
   /// applied-version state, so this instance can serve the next pair.
@@ -152,8 +157,9 @@ abstract class TomDbMigrator {
   /// undid in that order.
   ///
   /// Checked before anything runs: every migration to undo has a down script
-  /// and is recorded with the description and the up script [scripts] holds.
-  /// The caller holds the migration lock.
+  /// and is recorded with the description and the up script [scripts] holds,
+  /// and its down script is the one recorded when it was applied, where one
+  /// was recorded. The caller holds the migration lock.
   Future<List<int>> rollback(
     TomDataSourceInfo dsi,
     String schemaName,
@@ -1586,7 +1592,9 @@ class TomDbMigrations {
     // cannot be told apart as *files*; two that claim one version cannot be
     // told apart once *applied*, because the versioning table records the
     // version and nothing else identifying.
-    final migrations = collectMigrationFiles(await chain.list().toList());
+    final entries = await chain.list().toList();
+    final migrations = collectMigrationFiles(entries);
+    final downs = collectDownMigrationFiles(entries);
     // Parse + validate the names, reject a duplicate version, apply in
     // ascending version order (numeric, so [2] precedes [10]) and skip any
     // migration tagged for a non-active environment (C-16); a malformed name
@@ -1601,6 +1609,7 @@ class TomDbMigrations {
         entry.parsed.version,
         entry.parsed.description,
         sql,
+        down: downs[entry.basename]?.readAsStringSync(),
       );
       applied[entry.parsed.version] = sql;
     }

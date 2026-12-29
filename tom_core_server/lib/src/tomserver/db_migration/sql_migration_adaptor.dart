@@ -32,7 +32,8 @@ class TomSqlMigrationException extends TomServerException {
 /// The part of a SQL [TomDbMigrator] that does not depend on the database.
 ///
 /// Per schema it maintains a `<schema>_versioning` table recording every
-/// applied migration (version, description, script, checksum, timing, success).
+/// applied migration (version, description, script, checksum, the down
+/// script's checksum, timing, success).
 /// [initializeMigration] binds the instance to one `(data source, schema)`
 /// pair, creates that table if absent and loads the applied [versions];
 /// [applyMigration] skips a version already present — but first verifies its
@@ -77,6 +78,31 @@ abstract class TomSqlMigrationAdaptor implements TomDbMigrator {
   /// this database's words.
   String versioningTableDdl(String schemaName);
 
+  /// Brings a versioning table created before a column was added up to
+  /// [versioningTableDdl]: adds `downChecksum` where it is missing.
+  ///
+  /// Runs on every [initializeMigration], after the `CREATE TABLE IF NOT
+  /// EXISTS`, so it must be a no-op on a table that has the column. The
+  /// default is `ALTER TABLE ... ADD COLUMN IF NOT EXISTS`, which MariaDB and
+  /// PostgreSQL read; a database without it overrides this.
+  @protected
+  Future<void> upgradeVersioningTable(
+    TomDataSourceInfo dsi,
+    String schemaName,
+  ) => dsi.datasource.executeCommand(
+    'ALTER TABLE ${schemaName}_versioning ADD COLUMN IF NOT EXISTS '
+    '$downChecksumColumnDdl',
+  );
+
+  /// The definition of the `downChecksum` column, as [versioningTableDdl] and
+  /// [upgradeVersioningTable] declare it.
+  ///
+  /// Empty for a migration applied without a down script, and for one applied
+  /// before the column existed until a run sees its down script
+  /// ([applyMigration] records it then).
+  static const String downChecksumColumnDdl =
+      "downChecksum VARCHAR(200) NOT NULL DEFAULT ''";
+
   /// Runs [sql] — migration [version] of [schemaName] — and records it in the
   /// versioning table, or throws `<applyKeyPrefix>.apply_migration.failed`.
   @protected
@@ -85,8 +111,9 @@ abstract class TomSqlMigrationAdaptor implements TomDbMigrator {
     String schemaName,
     int version,
     String description,
-    String sql,
-  );
+    String sql, {
+    String? down,
+  });
 
   /// Runs [downSql] — the down script of migration [version] of
   /// [schemaName] — and deletes the migration's record, or throws
@@ -112,7 +139,8 @@ abstract class TomSqlMigrationAdaptor implements TomDbMigrator {
   );
 
   /// Records migration [version] of [schemaName] in its versioning table:
-  /// [success] or not, after [elapsedMs].
+  /// [success] or not, after [elapsedMs], with the checksum of its [down]
+  /// script (empty without one).
   ///
   /// Bound parameters rather than values interpolated into the SQL text. The
   /// script routinely contains quote characters (a JSON seed value like
@@ -125,20 +153,23 @@ abstract class TomSqlMigrationAdaptor implements TomDbMigrator {
     int version,
     String description,
     String sql, {
+    String? down,
     required bool success,
     required int elapsedMs,
   }) async {
     try {
       await dsi.datasource.executeCommand(
         'INSERT INTO ${schemaName}_versioning '
-        '(version, description, script, checksum, executionTimeMs, success) '
-        'VALUES (:version, :description, :script, :checksum, '
+        '(version, description, script, checksum, downChecksum, '
+        'executionTimeMs, success) '
+        'VALUES (:version, :description, :script, :checksum, :downChecksum, '
         ':executionTimeMs, :success)',
         {
           'version': version,
           'description': description,
           'script': sql,
           'checksum': checksumOf(sql),
+          'downChecksum': down == null ? '' : checksumOf(down),
           'executionTimeMs': elapsedMs,
           'success': success ? 1 : 0,
         },
@@ -248,7 +279,8 @@ abstract class TomSqlMigrationAdaptor implements TomDbMigrator {
     );
     if (exists.single.count == 0) return const {};
     final rows = await datasource.executeQuery<TomDbVersion>(
-      'SELECT installedRank, version, description, checksum, installedBy, '
+      'SELECT installedRank, version, description, checksum, downChecksum, '
+      'installedBy, '
       'installedOn, executionTimeMs, success, script FROM $table '
       'ORDER BY installedRank',
     );
@@ -316,7 +348,8 @@ abstract class TomSqlMigrationAdaptor implements TomDbMigrator {
     final List<TomDbVersion> failed;
     try {
       failed = (await dsi.datasource.executeQuery<TomDbVersion>(
-        'SELECT installedRank, version, description, checksum, installedBy, '
+        'SELECT installedRank, version, description, checksum, downChecksum, '
+        'installedBy, '
         'installedOn, executionTimeMs, success, script FROM $table '
         'WHERE version = :version ORDER BY installedRank',
         {'version': version},
@@ -372,8 +405,9 @@ abstract class TomSqlMigrationAdaptor implements TomDbMigrator {
     String schemaName,
     int version,
     String description,
-    String sql,
-  ) async {
+    String sql, {
+    String? down,
+  }) async {
     // Whether a version counts as "already applied" is read from `versions`,
     // which describes exactly one schema. Judging a migration against another
     // schema's history is how the version-1-silently-skipped failure happens,
@@ -438,6 +472,7 @@ abstract class TomSqlMigrationAdaptor implements TomDbMigrator {
                 "has been abandoned.",
           );
         }
+        await _checkDownScript(dsi, schemaName, v, down);
         // version found, no need to apply
         tomLog.info(
           "Database migration $version $description for datasource ${dsi.name} schema $schemaName already applied.",
@@ -448,7 +483,52 @@ abstract class TomSqlMigrationAdaptor implements TomDbMigrator {
     tomLog.info(
       "Applying migration to datasource ${dsi.name}, schema $schemaName, version $version, description $description",
     );
-    await applyScript(dsi, schemaName, version, description, sql);
+    await applyScript(dsi, schemaName, version, description, sql, down: down);
+  }
+
+  /// Compares the down script of the applied migration [applied] with
+  /// [down], the tree's.
+  ///
+  /// A row recorded without a down script checksum — the migration had none
+  /// when it was applied, or it was applied before the column existed — gets
+  /// [down]'s now, so a later edit is caught by [rollback]. A down script
+  /// that differs from the recorded one is logged, not refused: it does not
+  /// change the schema a migration run builds, and [rollback] refuses it.
+  Future<void> _checkDownScript(
+    TomDataSourceInfo dsi,
+    String schemaName,
+    TomDbVersion applied,
+    String? down,
+  ) async {
+    if (down == null) return;
+    final checksum = checksumOf(down);
+    if (applied.downChecksum.isEmpty) {
+      try {
+        await dsi.datasource.executeCommand(
+          'UPDATE ${schemaName}_versioning SET downChecksum = :downChecksum '
+          "WHERE version = :version AND downChecksum = ''",
+          {'downChecksum': checksum, 'version': applied.version},
+        );
+      } catch (error) {
+        throw migrationException(
+          "$applyKeyPrefix.apply_migration.update_version_table_failed",
+          "Failed to record the down script checksum of migration "
+              "${applied.version}, ${applied.description}: $error",
+          autoLog: true,
+          rootException: error,
+        );
+      }
+      applied.downChecksum = checksum;
+      return;
+    }
+    if (applied.downChecksum != checksum) {
+      tomLog.warn(
+        "$adaptorLabel: the down script of version ${applied.version} "
+        "(${applied.description}) of schema $schemaName in datasource "
+        "${dsi.name} was edited after the migration was applied; a rollback "
+        "of it will be refused.",
+      );
+    }
   }
 
   @override
@@ -491,6 +571,20 @@ abstract class TomSqlMigrationAdaptor implements TomDbMigrator {
           parameters: {"version": v.version, "schema": schemaName},
         );
       }
+      // Empty: no down script was recorded with the migration (applied
+      // without one, or before the column existed, and no run saw it since),
+      // so there is nothing to compare it with.
+      if (v.downChecksum.isNotEmpty &&
+          v.downChecksum != checksumOf(script.down!)) {
+        throw migrationException(
+          "$applyKeyPrefix.rollback_migration.down_script_changed",
+          "$adaptorLabel: the down script of $where was edited after the "
+              "migration was applied, so it is not the one recorded to undo "
+              "it. Restore the recorded down script, or correct its record. "
+              "The rollback has been refused before undoing anything.",
+          parameters: {"version": v.version, "schema": schemaName},
+        );
+      }
     }
     final undone = <int>[];
     for (final v in undo) {
@@ -529,6 +623,7 @@ abstract class TomSqlMigrationAdaptor implements TomDbMigrator {
     final schemaCreate = versioningTableDdl(schemaName);
     try {
       await dsi.datasource.executeCommand(schemaCreate);
+      await upgradeVersioningTable(dsi, schemaName);
     } catch (error) {
       throw migrationException(
         "$initializeKeyPrefix.initialize.schema_creation_failed",
@@ -545,7 +640,7 @@ abstract class TomSqlMigrationAdaptor implements TomDbMigrator {
     // accident stopped holding.
     String versionQuery =
         '''
-SELECT installedRank, version, description, checksum, installedBy, installedOn, executionTimeMs, success, script FROM ${schemaName}_versioning ORDER BY installedRank
+SELECT installedRank, version, description, checksum, downChecksum, installedBy, installedOn, executionTimeMs, success, script FROM ${schemaName}_versioning ORDER BY installedRank
 ''';
 
     List<TomDbVersion>? currentVersions;
@@ -668,8 +763,9 @@ abstract class TomTransactionalSqlMigrationAdaptor
     String schemaName,
     int version,
     String description,
-    String sql,
-  ) async {
+    String sql, {
+    String? down,
+  }) async {
     try {
       await TomTransactionManager.runInTransaction((_) async {
         final timer = Stopwatch()..start();
@@ -682,6 +778,7 @@ abstract class TomTransactionalSqlMigrationAdaptor
           version,
           description,
           sql,
+          down: down,
           success: true,
           elapsedMs: (timer..stop()).elapsedMilliseconds,
         );
@@ -758,6 +855,12 @@ class TomDbVersion {
   /// [TomSqlMigrationAdaptor.checksumOf] — used to detect later edits.
   @TomDbColumn(columnName: "checksum")
   String checksum = "";
+
+  /// The down script's content digest when the migration was applied — as
+  /// [checksum] for the up script — or empty when none was recorded; a
+  /// rollback refuses a down script that does not match it.
+  @TomDbColumn(columnName: "downChecksum")
+  String downChecksum = "";
 
   /// The database user that applied the migration.
   @TomDbColumn(columnName: "installedBy")

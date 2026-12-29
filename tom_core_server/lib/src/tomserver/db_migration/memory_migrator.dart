@@ -60,8 +60,9 @@ class TomMemoryDbMigrator implements TomDbMigrator {
     String schemaName,
     int version,
     String description,
-    String sql,
-  ) async {
+    String sql, {
+    String? down,
+  }) async {
     final key = keyOf(dsi, schemaName);
     if (_bound != key) {
       throw TomDbMigrationException(

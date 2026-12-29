@@ -1,6 +1,8 @@
 /// Down migrations and the rollback against a live database: a migration set
-/// is applied, undone to a version, applied again; refusals leave the schema
-/// untouched; the two-phase data-source types migrate through the same
+/// is applied, undone to a version, applied again; refusals — a missing down
+/// script, an up or down script edited since it was applied — leave the
+/// schema untouched; a versioning table without the down script checksum
+/// gains it; the two-phase data-source types migrate through the same
 /// adaptors.
 ///
 /// `@Tags(['db'])`, self-skipping without a server; bring one up with
@@ -202,12 +204,74 @@ void main() async {
     skip: skip,
   );
 
-  test('a down script that fails leaves the migration recorded', () async {
+  test('a down script edited since its migration was applied refuses the '
+      'rollback before anything is undone', () async {
     writeSet(name);
     await TomDbMigrations.migrateAll(root.path);
     File(
+      '${root.path}/system/$name/$_schema/[1]-add_note.down.sql',
+    ).writeAsStringSync('ALTER TABLE rb_one DROP COLUMN id;');
+    await expectLater(
+      TomDbMigrations.rollback(
+        root.path,
+        datasource: name,
+        schema: _schema,
+        toVersion: 0,
+      ),
+      _throwsKey('$prefix.rollback_migration.down_script_changed'),
+    );
+    expect(await history(), [0, 1, 2]);
+    expect(await exists('rb_two'), isTrue, reason: '[2] was not undone');
+  }, skip: skip);
+
+  test(
+    'a versioning table without downChecksum gains the column, the next '
+    'run records the down scripts, and an edit after that is refused',
+    () async {
+      writeSet(name);
+      await TomDbMigrations.migrateAll(root.path);
+      // The table as written before the column existed.
+      await ds.executeCommand(
+        'ALTER TABLE ${_schema}_versioning DROP COLUMN downChecksum',
+      );
+      TomDbMigrations.resetRuns();
+      await TomDbMigrations.migrateAll(root.path);
+      final recorded = await ds.executeQuery<TomDbVersion>(
+        'SELECT installedRank, version, description, checksum, downChecksum, '
+        'installedBy, installedOn, executionTimeMs, success, script '
+        'FROM ${_schema}_versioning ORDER BY installedRank',
+      );
+      expect(recorded.map((v) => v.downChecksum), [
+        TomSqlMigrationAdaptor.checksumOf('DROP TABLE rb_one;'),
+        TomSqlMigrationAdaptor.checksumOf(
+          'ALTER TABLE rb_one DROP COLUMN note;',
+        ),
+        TomSqlMigrationAdaptor.checksumOf('DROP TABLE rb_two;'),
+      ]);
+      File(
+        '${root.path}/system/$name/$_schema/[2]-create_two.down.sql',
+      ).writeAsStringSync('DROP TABLE rb_one;');
+      await expectLater(
+        TomDbMigrations.rollback(
+          root.path,
+          datasource: name,
+          schema: _schema,
+          toVersion: 1,
+        ),
+        _throwsKey('$prefix.rollback_migration.down_script_changed'),
+      );
+      expect(await history(), [0, 1, 2]);
+    },
+    skip: skip,
+  );
+
+  test('a down script that fails leaves the migration recorded', () async {
+    writeSet(name);
+    // Failing from the start, so its recorded checksum is its own.
+    File(
       '${root.path}/system/$name/$_schema/[2]-create_two.down.sql',
     ).writeAsStringSync('DROP TABLE rb_no_such_table;');
+    await TomDbMigrations.migrateAll(root.path);
     await expectLater(
       TomDbMigrations.rollback(
         root.path,
