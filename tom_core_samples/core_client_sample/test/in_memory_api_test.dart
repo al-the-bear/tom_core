@@ -52,6 +52,7 @@ void main() {
     });
 
     test('CCS-API-06: creates an item and assigns an id', () async {
+      await api.login('alice', 'pw');
       final created = await api.saveItem(TodoItem()..title.set('New one'));
       expect(created.id.get(), isNotEmpty);
       final all = await api.listItems();
@@ -70,12 +71,59 @@ void main() {
     });
 
     test('CCS-API-08: deletes an item', () async {
+      await api.login('alice', 'pw');
       final items = await api.listItems();
       final id = items.first.id.get();
       await api.deleteItem(id);
       final remaining = await api.listItems();
       expect(remaining.map((i) => i.id.get()), isNot(contains(id)));
     });
+
+    test('CCS-API-14: a viewer\'s delete and create are refused, and the '
+        'store is unchanged', () async {
+      await api.login('val', 'pw');
+      final before = await api.listItems();
+      await expectLater(
+        api.deleteItem(before.first.id.get()),
+        throwsA(
+          isA<TodoApiException>().having(
+            (e) => e.message,
+            'message',
+            'Your role may not delete todos.',
+          ),
+        ),
+      );
+      await expectLater(
+        api.saveItem(TodoItem()..title.set('Not mine to add')),
+        throwsA(isA<TodoApiException>()),
+      );
+      expect(await api.listItems(), hasLength(before.length));
+    });
+
+    test('CCS-API-15: a member may add a todo but not delete one', () async {
+      await api.login('bob', 'pw');
+      final created = await api.saveItem(TodoItem()..title.set('Bob\'s'));
+      expect(created.id.get(), isNotEmpty);
+      await expectLater(
+        api.deleteItem(created.id.get()),
+        throwsA(isA<TodoApiException>()),
+      );
+    });
+
+    test(
+      'CCS-API-16: nothing is created or deleted before anyone signs in',
+      () async {
+        final items = await api.listItems();
+        await expectLater(
+          api.deleteItem(items.first.id.get()),
+          throwsA(isA<TodoApiException>()),
+        );
+        await expectLater(
+          api.saveItem(TodoItem()..title.set('x')),
+          throwsA(isA<TodoApiException>()),
+        );
+      },
+    );
 
     test('CCS-API-09: listItems hands out detached copies', () async {
       final a = await api.listItems();
@@ -112,6 +160,33 @@ void main() {
         expect(states['todo.item.priority'], TomAuthState.read);
       },
     );
+
+    test('CCS-API-17: the record actions are graded per role', () async {
+      expect(
+        (await api.fieldStates('owner'))[deleteItemKey],
+        TomAuthState.full,
+      );
+      expect(
+        (await api.fieldStates('owner'))[createItemKey],
+        TomAuthState.full,
+      );
+      expect(
+        (await api.fieldStates('member'))[createItemKey],
+        TomAuthState.full,
+      );
+      expect(
+        (await api.fieldStates('member'))[deleteItemKey],
+        TomAuthState.none,
+      );
+      expect(
+        (await api.fieldStates('viewer'))[createItemKey],
+        TomAuthState.none,
+      );
+      expect(
+        (await api.fieldStates('viewer'))[deleteItemKey],
+        TomAuthState.disabled,
+      );
+    });
 
     test('CCS-API-13: an unknown role degrades every field to none', () async {
       final states = await api.fieldStates('ghost');

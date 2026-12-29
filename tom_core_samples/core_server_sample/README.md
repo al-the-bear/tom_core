@@ -113,7 +113,7 @@ boundary chosen here is a second class per entity and a mapping function to keep
 in step; what it buys is that `todo_domain` depends on `tom_core_kernel` alone
 and ships to a Flutter client unchanged.
 
-```
+```text
   todo_domain (TomClass, observable, string ids, nested)
         │            ▲
    *ToRecord    *FromRecord          ← todo_mapping.dart (pure, tested)
@@ -228,12 +228,12 @@ Classic authorization is binary: you may edit a field, or you may not. Tom Core
 generalises that to **four states**, because real applications distinguish
 "can't touch this" from "can't even see this":
 
-| `TomAuthState` | UI rendering        | Meaning                                   |
-| -------------- | ------------------- | ----------------------------------------- |
-| `full`         | editable            | full read + write                         |
-| `read`         | shown, read-only    | visible, not editable                     |
-| `disabled`     | shown, greyed-out   | visible as a control, but inoperative     |
-| `none`         | hidden              | not shown at all                          |
+| `TomAuthState` | UI rendering | Meaning |
+| --- | --- | --- |
+| `full` | editable | full read + write |
+| `read` | shown, read-only | visible, not editable |
+| `disabled` | shown, greyed-out | visible as a control, but inoperative |
+| `none` | hidden | not shown at all |
 
 The server stores per-`(role, resourceKey)` grants as `TomResourceGrant` rows
 in the canonical `tom_resource_grant` table (its DDL is reused verbatim from the
@@ -258,25 +258,30 @@ is graded by the most permissive role in the system.
 
 A field self-addresses by its own resource key — there is no `*ResourceKeys`
 catalogue class (G-RES-6). The four gradable item fields (`todo.item.title`,
-`todo.item.done`, `todo.item.priority`, `todo.item.assigneeId`) are just the keys
-the migration seeds; `gradableTodoItemKeys` enumerates them for the request-time
-fold. An ungranted key resolves to `none` (hidden), the closed-safe default: a
+`todo.item.done`, `todo.item.priority`, `todo.item.assigneeId`) and the two record
+actions (`todo.item.create`, `todo.item.delete`) are just the keys the migrations
+seed; `gradableTodoItemKeys` enumerates them for the request-time fold. An action
+reads the four states as a field does: `full` offers it, `read` and `disabled`
+show it disabled, `none` hides it. An ungranted key resolves to `none` (hidden), the closed-safe default: a
 field you forgot to grant is invisible, not editable.
 
-The seeded demo roles in `[001]-todo_authz_grants.sql` exercise all four states:
+The seeded demo roles in `[001]-todo_authz_grants.sql` (fields) and
+`[002]-todo_record_action_grants.sql` (record actions) exercise all four states:
 
-| Field          | owner | member          | viewer            |
-| -------------- | ----- | --------------- | ----------------- |
-| `title`        | full  | full            | read              |
-| `done`         | full  | full            | **disabled**      |
-| `priority`     | full  | **none** (hidden) | read            |
-| `assigneeId`   | full  | read            | read              |
+| Key | owner | member | viewer |
+| --- | --- | --- | --- |
+| `title` | full | full | read |
+| `done` | full | full | **disabled** |
+| `priority` | full | **none** (hidden) | read |
+| `assigneeId` | full | read | read |
+| `create` | full | full | **none** |
+| `delete` | full | **none** | **disabled** |
 
 `example/run_all_examples.dart` builds those exact grants in memory and prints
 the resolved state for every role and field — a database-free way to see the
 table above come out of the actual resolver. The table is not merely printed,
 though: `test/todo_authorization_test.dart` parses the grades out of
-`[001]-todo_authz_grants.sql` and requires the resolver to reproduce the matrix
+`[001]` and `[002]` and requires the resolver to reproduce the matrix
 in [§9](#9-the-live-server-boot) cell for cell, so re-grading a field here
 without updating both documents fails `dart test`.
 
@@ -284,7 +289,7 @@ without updating both documents fails `dart test`.
 
 ## 6. Project layout
 
-```
+```text
 core_server_sample/
 ├── bin/
 │   ├── server_start.dart                # TomServer boot + reflection root
@@ -316,7 +321,8 @@ core_server_sample/
 │   └── run_integration.sh                 # brings the stack up, verifies it
 ├── database_migrations/system/todo_db/todo_schema/
 │   ├── [000]-todo_core_schema.sql       # tables + seed rows
-│   └── [001]-todo_authz_grants.sql      # tom_resource_grant + seed grants
+│   ├── [001]-todo_authz_grants.sql      # tom_resource_grant + field grants
+│   └── [002]-todo_record_action_grants.sql # create / delete grants
 ├── assets/
 │   ├── datasources_default.yaml         # todo_db + main datasources
 │   ├── config-resources_default.yaml
@@ -380,8 +386,10 @@ connection.
 `[000]-todo_core_schema.sql` creates `todo_users`, `todo_projects`,
 `todo_lists`, `todo_items` and seeds a demo user, project, list and two items,
 so the first `curl` returns non-empty without a write.
-`[001]-todo_authz_grants.sql` creates `tom_resource_grant` and seeds the grants
-from the table in [§5](#5-four-state-authorization).
+`[001]-todo_authz_grants.sql` creates `tom_resource_grant` and seeds the field
+grants from the table in [§5](#5-four-state-authorization);
+`[002]-todo_record_action_grants.sql` seeds its record-action rows (create,
+delete).
 
 Bring the database up with, from the package root ([§7](#7-running-the-database-free-core)) —
 both `docker-compose.yaml` and the `.env` it reads live there:
@@ -437,7 +445,7 @@ between the assets it may and may not do without, rather than treating them
 alike:
 
 | Asset | If absent |
-| ----- | --------- |
+| --- | --- |
 | `assets/config-resources_default.yaml` | `configLoaderFunction` throws `configuration.yaml.base_missing` |
 | `assets/datasources_default.yaml` | `mergeRequiredYaml` throws |
 | `assets/config-resources_<env>.yaml` | skipped |
@@ -475,11 +483,11 @@ method carries `@TomPublicAccess()` and a `@TomEndpoint(methods: [TomHttpMethod.
 uri: …, produces: TomMimeType.json)`. Three no-parameter `GET`s, each proving one
 layer of the stack:
 
-| Endpoint              | Proves                                                        |
-| --------------------- | ------------------------------------------------------------ |
-| `/health`             | the server boots, routes, and resolved its configuration     |
-| `/todos`              | the DB persistence round-trip (`todoItemRepository.findAll`) |
-| `/todos/field-states` | four-state authorization resolved **from DB grants**         |
+| Endpoint | Proves |
+| --- | --- |
+| `/health` | the server boots, routes, and resolved its configuration |
+| `/todos` | the DB persistence round-trip (`todoItemRepository.findAll`) |
+| `/todos/field-states` | four-state authorization resolved **from DB grants** |
 
 `/health` answers `{"status": "ok", "app": …}` without touching the database.
 The `app` value is **not** a string in the source: it is the `app.title`
@@ -519,9 +527,9 @@ straight out of the database:
 ```json
 {
   "states": {
-    "owner":  {"todo.item.title":"full","todo.item.done":"full","todo.item.priority":"full","todo.item.assigneeId":"full"},
-    "member": {"todo.item.title":"full","todo.item.done":"full","todo.item.priority":"none","todo.item.assigneeId":"read"},
-    "viewer": {"todo.item.title":"read","todo.item.done":"disabled","todo.item.priority":"read","todo.item.assigneeId":"read"}
+    "owner":  {"todo.item.title":"full","todo.item.done":"full","todo.item.priority":"full","todo.item.assigneeId":"full","todo.item.create":"full","todo.item.delete":"full"},
+    "member": {"todo.item.title":"full","todo.item.done":"full","todo.item.priority":"none","todo.item.assigneeId":"read","todo.item.create":"full","todo.item.delete":"none"},
+    "viewer": {"todo.item.title":"read","todo.item.done":"disabled","todo.item.priority":"read","todo.item.assigneeId":"read","todo.item.create":"none","todo.item.delete":"disabled"}
   }
 }
 ```
@@ -742,8 +750,8 @@ ignores `roleName` and unions everything handed to it, so the grouping loop in
 graded by the most permissive role in the system.
 
 Its last group closes the loop the endpoint actually walks. The seeded
-`(role, key, grade)` tuples are parsed out of `[001]-todo_authz_grants.sql`,
-grouped by role, folded through the authorizer, and required to equal the
+`(role, key, grade)` tuples are parsed out of `[001]-todo_authz_grants.sql` and
+`[002]-todo_record_action_grants.sql`, grouped by role, folded through the authorizer, and required to equal the
 `states` map printed in [§9](#9-the-live-server-boot). Neither side is restated
 in Dart — both are read from the artifacts that make the claim — so re-grading a
 field in the migration fails here until this README is corrected, on any

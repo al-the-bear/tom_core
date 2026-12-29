@@ -25,39 +25,57 @@ class InMemoryTodoApi implements TodoApi {
   final List<TodoItem> _items = [];
   int _nextId = 1;
 
+  /// The role of the account that signed in last, or `null` before one did.
+  ///
+  /// What the record actions are checked against: the screens hide or disable
+  /// an action the role is not granted, and this backend refuses it all the
+  /// same, as a server must — a hidden button is not a permission.
+  String? _role;
+
   /// The resolved per-field [TomAuthState] for each demo role.
   ///
   /// This is the client-side twin of the grants `core_server_sample` seeds:
   ///
-  /// | field      | owner | member | viewer   |
+  /// | key        | owner | member | viewer   |
   /// | ---------- | ----- | ------ | -------- |
   /// | title      | full  | full   | read     |
   /// | done       | full  | full   | disabled |
   /// | priority   | full  | none   | read     |
   /// | assigneeId | full  | read   | read     |
+  /// | create     | full  | full   | none     |
+  /// | delete     | full  | none   | disabled |
   ///
   /// Read straight down the columns to see all four states: `owner` is fully
   /// editable, `member` cannot see `priority` (none) and cannot change the
   /// assignee (read), and `viewer` can toggle nothing — `done` renders disabled
-  /// while the rest are read-only.
+  /// while the rest are read-only. The last two rows grade record actions
+  /// (migration `[002]` on the server): `member` may add todos but not remove
+  /// them (no Delete), and `viewer` may do neither — the Delete action shows
+  /// disabled, and there is no New todo.
   static const Map<String, Map<String, TomAuthState>> _grantMatrix = {
     'owner': {
       'todo.item.title': TomAuthState.full,
       'todo.item.done': TomAuthState.full,
       'todo.item.priority': TomAuthState.full,
       'todo.item.assigneeId': TomAuthState.full,
+      createItemKey: TomAuthState.full,
+      deleteItemKey: TomAuthState.full,
     },
     'member': {
       'todo.item.title': TomAuthState.full,
       'todo.item.done': TomAuthState.full,
       'todo.item.priority': TomAuthState.none,
       'todo.item.assigneeId': TomAuthState.read,
+      createItemKey: TomAuthState.full,
+      deleteItemKey: TomAuthState.none,
     },
     'viewer': {
       'todo.item.title': TomAuthState.read,
       'todo.item.done': TomAuthState.disabled,
       'todo.item.priority': TomAuthState.read,
       'todo.item.assigneeId': TomAuthState.read,
+      createItemKey: TomAuthState.none,
+      deleteItemKey: TomAuthState.disabled,
     },
   };
 
@@ -143,6 +161,7 @@ class InMemoryTodoApi implements TodoApi {
       throw TodoApiException(texts.getText('login.error.emptyPassword'));
     }
     final user = _users.firstWhere((u) => u.role.get() == role);
+    _role = role;
     return LoginResult(user: _copyUser(user), token: 'demo-token-$key');
   }
 
@@ -155,6 +174,7 @@ class InMemoryTodoApi implements TodoApi {
   Future<TodoItem> saveItem(TodoItem item) async {
     final id = item.id.get();
     if (id.isEmpty) {
+      _requireAction(createItemKey, 'todo.error.createNotAllowed');
       final created = _copyItem(item)..id.set('${_nextId++}');
       _items.add(created);
       return _copyItem(created);
@@ -169,7 +189,20 @@ class InMemoryTodoApi implements TodoApi {
 
   @override
   Future<void> deleteItem(String id) async {
+    _requireAction(deleteItemKey, 'todo.error.deleteNotAllowed');
     _items.removeWhere((item) => item.id.get() == id);
+  }
+
+  /// Refuses unless the signed-in role holds the record action [key] at
+  /// `full`; [errorKey] names the message in the text bundle. Before anyone
+  /// signed in there is no role, and every action is refused.
+  void _requireAction(String key, String errorKey) {
+    final granted = _grantMatrix[_role]?[key] ?? TomAuthState.none;
+    if (granted != TomAuthState.full) {
+      throw TodoApiException(
+        TomTextResourceProvider.getAppResources().getText(errorKey),
+      );
+    }
   }
 
   @override

@@ -22,35 +22,38 @@ import 'dart:io';
 import 'package:test/test.dart';
 import 'package:tom_core_server/tom_core_server.dart';
 
-/// The migration that creates `tom_resource_grant` and seeds the demo grants.
-const grantsMigration =
-    'database_migrations/system/todo_db/todo_schema/[001]-todo_authz_grants.sql';
+/// The migrations that seed the demo grants: `[001]` creates
+/// `tom_resource_grant` and grades the four item fields, `[002]` grades the two
+/// record actions (create, delete).
+const grantsMigrations = [
+  'database_migrations/system/todo_db/todo_schema/[001]-todo_authz_grants.sql',
+  'database_migrations/system/todo_db/todo_schema/[002]-todo_record_action_grants.sql',
+];
 
-/// The number of `(role, key, grade)` rows [grantsMigration] seeds — three demo
-/// roles across the four gradable item fields.
+/// The number of `(role, key, grade)` rows [grantsMigrations] seed — three demo
+/// roles across the four gradable item fields and the two record actions.
 ///
 /// Stated so that a parse which silently matched fewer rows fails naming the
 /// count rather than passing on a subset. Without it, a reformatted `INSERT`
 /// that the regex no longer recognised would yield an empty grant list, and an
 /// empty list resolves every key to `none` — a green suite asserting nothing.
-const seededGrantCount = 12;
+const seededGrantCount = 18;
 
 /// The `(role_name, resource_key, access_level)` rows seeded by
-/// [grantsMigration], as the [TomResourceGrant]s the repository would load.
+/// [grantsMigrations], as the [TomResourceGrant]s the repository would load.
 ///
 /// Parsing the SQL rather than restating it is what makes the database-free
 /// suite a real proof about the shipped seed data: re-grading a field in the
 /// migration changes what these tests assert, so the migration and the README
 /// cannot part company without a failure.
 List<TomResourceGrant> seededGrants() {
-  final sql = _read(grantsMigration);
+  final sql = grantsMigrations.map(_read).join('\n');
 
   // Anchored on the value-tuple shape rather than on line numbers, so adding a
   // comment or a role does not break the parse. `access_level` is converted
   // through the same codec the persistence layer uses on a real column read.
-  final rows = RegExp(
-    r"\(\s*'([^']+)'\s*,\s*'([^']+)'\s*,\s*'([^']+)'\s*\)",
-  ).allMatches(sql);
+  final rows = RegExp(r"\(\s*'([^']+)'\s*,\s*'([^']+)'\s*,\s*'([^']+)'\s*\)")
+      .allMatches(sql);
 
   final grants = <TomResourceGrant>[];
   for (final row in rows) {
@@ -62,7 +65,7 @@ List<TomResourceGrant> seededGrants() {
     expect(
       TomAuthState.values.map((s) => s.name),
       contains(grade),
-      reason: '$grantsMigration grants an unknown access level "$grade"',
+      reason: '$grantsMigrations grant an unknown access level "$grade"',
     );
     grants.add(
       TomResourceGrant(
@@ -76,7 +79,7 @@ List<TomResourceGrant> seededGrants() {
   expect(
     grants,
     hasLength(seededGrantCount),
-    reason: 'parsed ${grants.length} grant rows from $grantsMigration',
+    reason: 'parsed ${grants.length} grant rows from $grantsMigrations',
   );
   return grants;
 }

@@ -46,6 +46,10 @@ const Map<String, dynamic> appTexts = {
   'login.submit': 'Sign in',
   'login.error.unknownAccount': 'Unknown account. Try alice, bob or val.',
   'login.error.emptyPassword': 'Password must not be empty.',
+  // Record actions the signed-in role is not granted (`todo.item.create`,
+  // `todo.item.delete`), refused by the backend whatever the screens offer.
+  'todo.error.createNotAllowed': 'Your role may not add todos.',
+  'todo.error.deleteNotAllowed': 'Your role may not delete todos.',
 
   // --- Todo item form fields (scope 'todo.item' — the single field identity
   //     shared with the authz/wire keys, G-UI-6) ---

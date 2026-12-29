@@ -14,6 +14,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:tom_flutter_ui/tom_flutter_ui.dart';
 import 'package:todo_domain/todo_domain.dart';
 
+import '../api/todo_api.dart';
 import '../app/app_session.dart';
 import '../forms/todo_item_form.dart';
 
@@ -38,6 +39,12 @@ class _TodoDetailScreenState extends State<TodoDetailScreen> {
   bool _busy = false;
 
   bool get _isNew => widget.item == null;
+
+  /// The role's grade for deleting: `full` offers Delete, `read` and
+  /// `disabled` show it disabled, `none` hides it — the four states as they
+  /// read on a field.
+  TomAuthState get _deleteState =>
+      widget.session.fieldStates[deleteItemKey] ?? TomAuthState.none;
 
   @override
   void initState() {
@@ -90,11 +97,13 @@ class _TodoDetailScreenState extends State<TodoDetailScreen> {
           ),
         ),
         actions: [
-          if (!_isNew)
+          if (!_isNew && _deleteState != TomAuthState.none)
             TomIconButton(
               tooltip: TomCtr.text('todoDetail.action.delete'),
               icon: const Icon(Icons.delete_outline),
-              onPressed: _busy ? null : _delete,
+              onPressed: _busy || _deleteState != TomAuthState.full
+                  ? null
+                  : _delete,
             ),
         ],
       ),

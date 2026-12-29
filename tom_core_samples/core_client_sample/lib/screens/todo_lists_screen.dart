@@ -14,6 +14,7 @@ import 'package:tom_flutter_ui/tom_flutter_ui.dart';
 import 'package:todo_domain/todo_domain.dart';
 
 import '../api/live_todo_read_client.dart';
+import '../api/todo_api.dart';
 import '../app/app_session.dart';
 import 'todo_detail_screen.dart';
 
@@ -38,6 +39,10 @@ class _TodoListsScreenState extends State<TodoListsScreen> {
   bool _showingLive = false;
 
   AppSession get _session => widget.session;
+
+  /// The role's grade for creating a todo (`todo.item.create`).
+  TomAuthState get _createState =>
+      _session.fieldStates[createItemKey] ?? TomAuthState.none;
 
   @override
   void initState() {
@@ -124,11 +129,17 @@ class _TodoListsScreenState extends State<TodoListsScreen> {
           ),
         ],
       ),
-      floatingActionButton: TomFloatingActionButton(
-        onPressed: () => _openDetail(null),
-        tooltip: TomCtr.text('todos.action.new'),
-        child: const Icon(Icons.add),
-      ),
+      // Graded like a field (`todo.item.create`): hidden for `none`, shown
+      // disabled for `read` / `disabled`, offered for `full`.
+      floatingActionButton: _createState == TomAuthState.none
+          ? null
+          : TomFloatingActionButton(
+              onPressed: _createState == TomAuthState.full
+                  ? () => _openDetail(null)
+                  : null,
+              tooltip: TomCtr.text('todos.action.new'),
+              child: const Icon(Icons.add),
+            ),
       body: Column(
         children: [
           if (_showingLive)

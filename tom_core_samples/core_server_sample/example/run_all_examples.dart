@@ -135,26 +135,33 @@ void _demoMapping() {
 void _demoAuthorization() {
   print('\n== Four-state field authorization ==');
 
-  // The same grants seeded by migration [001]-todo_authz_grants.sql, built
-  // in-memory here so the demo needs no database.
+  // The same grants seeded by migrations [001]-todo_authz_grants.sql (fields)
+  // and [002]-todo_record_action_grants.sql (record actions), built in-memory
+  // here so the demo needs no database.
   final grantsByRole = <String, List<TomResourceGrant>>{
     'owner': _grants('owner', {
       'todo.item.title': TomAuthState.full,
       'todo.item.done': TomAuthState.full,
       'todo.item.priority': TomAuthState.full,
       'todo.item.assigneeId': TomAuthState.full,
+      'todo.item.create': TomAuthState.full,
+      'todo.item.delete': TomAuthState.full,
     }),
     'member': _grants('member', {
       'todo.item.title': TomAuthState.full,
       'todo.item.done': TomAuthState.full,
       'todo.item.priority': TomAuthState.none,
       'todo.item.assigneeId': TomAuthState.read,
+      'todo.item.create': TomAuthState.full,
+      'todo.item.delete': TomAuthState.none,
     }),
     'viewer': _grants('viewer', {
       'todo.item.title': TomAuthState.read,
       'todo.item.done': TomAuthState.disabled,
       'todo.item.priority': TomAuthState.read,
       'todo.item.assigneeId': TomAuthState.read,
+      'todo.item.create': TomAuthState.none,
+      'todo.item.delete': TomAuthState.disabled,
     }),
   };
 

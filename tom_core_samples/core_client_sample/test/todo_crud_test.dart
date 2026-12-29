@@ -190,6 +190,51 @@ void main() {
     },
   );
 
+  testWidgets('CCS-CRUD-14: a viewer sees Delete disabled and no New todo, '
+      'and cannot remove an item', (tester) async {
+    await pumpSignedIn(tester, 'val');
+    expect(
+      find.byTooltip('New todo'),
+      findsNothing,
+      reason: 'todo.item.create is none for the viewer',
+    );
+    final before = (await InMemoryTodoApi().listItems()).length;
+    await openFirstItem(tester);
+    expect(find.byTooltip('Delete'), findsOneWidget);
+    expect(
+      tester
+          .widget<IconButton>(
+            find.widgetWithIcon(IconButton, Icons.delete_outline),
+          )
+          .onPressed,
+      isNull,
+      reason: 'todo.item.delete is disabled for the viewer',
+    );
+    await tester.tap(find.byTooltip('Delete'), warnIfMissed: false);
+    await tester.pumpAndSettle();
+    expect(
+      find.text('Edit todo'),
+      findsOneWidget,
+      reason: 'still on the detail',
+    );
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(find.byType(ListTile), findsNWidgets(before));
+  });
+
+  testWidgets('CCS-CRUD-15: a member may add but sees no Delete', (
+    tester,
+  ) async {
+    await pumpSignedIn(tester, 'bob');
+    expect(find.byTooltip('New todo'), findsOneWidget);
+    await openFirstItem(tester);
+    expect(
+      find.byTooltip('Delete'),
+      findsNothing,
+      reason: 'todo.item.delete is none for the member',
+    );
+  });
+
   testWidgets('CCS-CRUD-09: delete is offered only for an existing todo', (
     tester,
   ) async {

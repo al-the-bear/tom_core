@@ -1,7 +1,7 @@
 /// Four-state authorization for the todo-item fields.
 ///
 /// The server stores per-`(role, resourceKey)` grants as [TomResourceGrant]
-/// rows (table `tom_resource_grant`, seeded by migration `[001]`). At request
+/// rows (table `tom_resource_grant`, seeded by migrations `[001]` and `[002]`). At request
 /// time we fold the grants for the principal's role into a
 /// [TomGradedAccessControlInformation] and resolve the effective
 /// [TomAuthState] for each field's resource key. The four states the UI
@@ -22,12 +22,14 @@ library;
 // authorization types both resolve through this single barrel.
 import 'package:tom_core_server/tom_core_server.dart';
 
-/// The gradable todo-item field resource keys (G-RES-6).
+/// The gradable todo-item resource keys (G-RES-6): the four fields, and the
+/// two record actions `todo.item.create` and `todo.item.delete`.
 ///
 /// There is no `*ResourceKeys` catalogue class: a field self-addresses by its
 /// own resource key, resolved at use. This bare list is only the *enumeration*
 /// the request-time fold walks — it names the same keys the migration
-/// `[001]-todo_authz_grants.sql` seeds into `tom_resource_grant`.
+/// `[001]-todo_authz_grants.sql` (fields) and `[002]-todo_record_action_grants.sql`
+/// (record actions) seed into `tom_resource_grant`.
 ///
 /// Only the set matters, not the order: the fold stamps a grade on every key so
 /// each role's response is total. `core_client_sample` keeps its own copy of
@@ -37,6 +39,8 @@ const List<String> gradableTodoItemKeys = [
   'todo.item.done',
   'todo.item.priority',
   'todo.item.assigneeId',
+  'todo.item.create',
+  'todo.item.delete',
 ];
 
 /// Resolves the effective [TomAuthState] for todo-item fields, for one role.

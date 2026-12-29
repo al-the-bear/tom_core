@@ -49,7 +49,7 @@ The app has three screens and one job: edit todos under role-based field
 authorization.
 
 | Screen | File | Teaches |
-| ------ | ---- | ------- |
+| --- | --- | --- |
 | **Login** | `lib/screens/login_screen.dart` | A bound `TomForm<LoginCredentials>` driving an authentication call |
 | **List** | `lib/screens/todo_lists_screen.dart` | Listing entities, navigation, the live-refresh action, logout |
 | **Detail** | `lib/screens/todo_detail_screen.dart` | A bound `TomForm<TodoItem>` whose fields are gated by the session's `TomAuthState` matrix |
@@ -57,14 +57,19 @@ authorization.
 The three demo accounts map onto the three roles the matrix grades:
 
 | Account | Role | What they can do |
-| ------- | ---- | ---------------- |
-| `alice` | `owner` | Edit every field |
-| `bob` | `member` | Cannot *see* `priority`; cannot change the assignee |
-| `val` | `viewer` | Every graded field read-only; the `done` toggle renders disabled |
+| --- | --- | --- |
+| `alice` | `owner` | Edit every field; add and delete todos |
+| `bob` | `member` | Cannot *see* `priority`; cannot change the assignee; adds todos, cannot delete them (no *Delete*) |
+| `val` | `viewer` | Every graded field read-only; the `done` toggle renders disabled; no *New todo*, and *Delete* renders disabled |
 
 That matrix is not invented here — it is the **client-side twin of the grants
 `core_server_sample` seeds into `tom_resource_grant`** via its
-`[001]-todo_authz_grants.sql` migration. Keeping the two in lock-step is what
+`[001]-todo_authz_grants.sql` (fields) and `[002]-todo_record_action_grants.sql`
+(record actions) migrations. The record actions are resources of their own,
+`todo.item.create` and `todo.item.delete`, graded the four ways a field is:
+`full` offers the action, `read` and `disabled` show it disabled, `none` hides
+it. `InMemoryTodoApi` refuses an action the signed-in role does not hold at
+`full`, whatever the screens offer — a hidden button is not a permission. Keeping the two in lock-step is what
 makes the four states render identically whether the app runs offline or talks
 to the server.
 
@@ -109,7 +114,7 @@ action is hidden and everything runs in memory.
 
 ## 3. Architecture at a glance
 
-```
+```text
                        ┌──────────────────────────┐
    main.dart  ─────────►  initializeReflection()   │  (reflection first!)
                        │  setCurrentPlatform(...)   │
@@ -281,7 +286,7 @@ unambiguous.)
 `TomAuthState` has four values, and each renders distinctly on a form field:
 
 | State | Render |
-| ----- | ------ |
+| --- | --- |
 | `full` | Fully interactive and editable |
 | `read` | Shows its value but cannot be edited |
 | `disabled` | Visible but greyed out and non-interactive |
@@ -421,7 +426,7 @@ that never pretends the in-memory edits reach the server.
 
 ## 11. Project layout
 
-```
+```text
 core_client_sample/
 ├── lib/
 │   ├── main.dart                       # bootstrap: reflection → platform → provider → runApp
@@ -496,11 +501,11 @@ No concurrency flag: `flutter test` runs each test file in its own
 Thirty-five tests cover the seams:
 
 | File | Covers |
-| ---- | ------ |
-| `in_memory_api_test.dart` | login validation, CRUD, the four-state matrix per role (CCS-API-01…13) |
+| --- | --- |
+| `in_memory_api_test.dart` | login validation, CRUD, the four-state matrix per role, and the record actions refused for a role without them — the viewer's delete and create, the member's delete, both before anyone signs in (CCS-API-01…17) |
 | `live_read_client_test.dart` | the pure `parse*` functions against captured JSON (CCS-LIVE-01…05); the client's transport against a loopback `HttpServer` through an injected `HttpClient` — health, both fetches, the non-200 `HttpException`, trailing-slash normalisation, `close()` (CCS-LIVE-06…11) |
 | `login_flow_test.dart` | sign in / out, inline error, screen switching (CCS-LOGIN-01…04) |
-| `todo_crud_test.dart` | per-role field rendering + create/validate/delete (CCS-CRUD-01…13): owner, member and viewer on the same form — the viewer's `done` switch disabled, its read fields not editable, and the ungraded `description` editable for everyone; deleting a todo (offered only for an existing one, both actions disabled while it is in flight); the live refresh through a fake client — the read-only banner, rows that open nothing, *Back to my list*, and the unreachable-server snack that keeps the local list |
+| `todo_crud_test.dart` | per-role field rendering + create/validate/delete (CCS-CRUD-01…15): owner, member and viewer on the same form, the viewer with no *New todo* and a disabled *Delete* that removes nothing, the member with *New todo* and no *Delete* — the viewer's `done` switch disabled, its read fields not editable, and the ungraded `description` editable for everyone; deleting a todo (offered only for an existing one, both actions disabled while it is in flight); the live refresh through a fake client — the read-only banner, rows that open nothing, *Back to my list*, and the unreachable-server snack that keeps the local list |
 | `todo_item_form_test.dart` | the single field identity: basePath = wire/authz key (CCS-FORM-01…05), and an empty matrix hiding every graded field but not `description` |
 | `validator_resolution_test.dart` | resource-declared validators, code+resource merge, resolved messages (CCS-VAL-01…05) |
 

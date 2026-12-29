@@ -26,12 +26,26 @@ import 'package:todo_domain/todo_domain.dart';
 /// set matters, so this is not a display order — it is not even a candidate for
 /// one, since `description` is rendered by the detail screen but is not
 /// gradable and so does not appear here.
+///
+/// Two of the keys grade an *action* on the record rather than a field:
+/// [createItemKey] and [deleteItemKey]. `full` offers the action, `read` and
+/// `disabled` show it disabled, and `none` hides it — the four states read as
+/// they do on a field, with "edit" meaning "perform".
 const List<String> gradableItemKeys = [
   'todo.item.title',
   'todo.item.done',
   'todo.item.priority',
   'todo.item.assigneeId',
+  createItemKey,
+  deleteItemKey,
 ];
+
+/// The record-level grant for creating a todo item (the list's "New todo").
+const String createItemKey = 'todo.item.create';
+
+/// The record-level grant for deleting a todo item (the detail screen's
+/// "Delete").
+const String deleteItemKey = 'todo.item.delete';
 
 /// The outcome of a successful [TodoApi.login]: the authenticated principal and
 /// the bearer token subsequent calls present.
@@ -78,11 +92,16 @@ abstract class TodoApi {
   Future<TodoItem> saveItem(TodoItem item);
 
   /// Removes the item with [id].
+  ///
+  /// Refused ([TodoApiException]) unless the signed-in role holds
+  /// [deleteItemKey] at `full`; creating through [saveItem] likewise needs
+  /// [createItemKey].
   Future<void> deleteItem(String id);
 
-  /// The effective [TomAuthState] for each gradable field, for [role].
+  /// The effective [TomAuthState] for each gradable field and record action,
+  /// for [role].
   ///
-  /// Keyed by the gradable-field resource keys (`todo.item.title`, …); an
+  /// Keyed by [gradableItemKeys] (`todo.item.title`, …, `todo.item.delete`); an
   /// ungranted field resolves to [TomAuthState.none] (hidden — the closed-safe
   /// default), matching the server's resolver.
   Future<Map<String, TomAuthState>> fieldStates(String role);
