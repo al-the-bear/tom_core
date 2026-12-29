@@ -47,7 +47,21 @@ class _GrantsScreenState extends State<GrantsScreen> {
 
   AdminSession get _session => widget.session;
 
-  bool get _dirty => _working != _loaded;
+  bool get _dirty => !_sameGrades(_working, _loaded);
+
+  /// Whether [a] and [b] grade every cell alike — compared by value, not by
+  /// identity: `withAccess` answers a new matrix on every tap, so a cell cycled
+  /// back to its loaded grade must read as unchanged. A cell one matrix lacks
+  /// reads as `none`, as [GrantMatrixDto.accessFor] answers it.
+  static bool _sameGrades(GrantMatrixDto a, GrantMatrixDto b) {
+    for (final role in {...a.roles, ...b.roles}) {
+      final keys = {...a.gradeMapFor(role).keys, ...b.gradeMapFor(role).keys};
+      for (final key in keys) {
+        if (a.accessFor(role, key) != b.accessFor(role, key)) return false;
+      }
+    }
+    return true;
+  }
 
   @override
   void initState() {

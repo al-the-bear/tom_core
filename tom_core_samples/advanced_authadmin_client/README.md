@@ -63,7 +63,7 @@ offline mode needs nothing more; to reach the live servers, add
 ## Layout
 
 | Folder | Holds |
-| ------ | ----- |
+| --- | --- |
 | `lib/app/` | `AdminSession` (a `ChangeNotifier`) and `AdminConsoleApp`, the shell that swaps between the login screen and the console as a pure function of `session.isLoggedIn` |
 | `lib/screens/` | the login screen, the console shell (a `NavigationRail` over an `IndexedStack` of the Users, Roles, Groups, Grants and Assignments destinations), the generic `AdminCrudScreen<T>` the first three share, the shared `AdminEditorDialog`, the `GrantsScreen` matrix editor and the `AssignmentsScreen` role/group assigner |
 | `lib/forms/` | the five reflected forms — `AdminLoginForm`, `AdminSecondFactorForm`, `UserForm`, `RoleForm`, `GroupForm` |
@@ -145,7 +145,7 @@ sixteen operations of the auth server's `AdminApiService`
 and the admin resource bundle — and adds six members that API does not own:
 
 | Added member | Why the seam needs it |
-| ------------ | --------------------- |
+| --- | --- |
 | `login`, `submitSecondFactor`, `pendingChallenge`, `logout` | The session, including a two-pass login through a challenge. |
 | `loginResources` | The pre-sign-in text bundle, fetched before any token exists. |
 | `files` | The `TomFileTransferClient` for avatar bytes — a second seam beside the JSON one. |
@@ -352,7 +352,8 @@ No concurrency flag is needed: `flutter test` gives each suite file its own
   membership, and deletes a row.
 - `test/grants_screen_test.dart` — the Grants destination (TC-35-01..05): renders
   the seeded matrix, a cell cycles `none→disabled→read→full` on tap, Save is
-  disabled until a cell changes, saving issues the edited `GrantMatrixDto` to the
+  disabled until a cell changes (and again once a cell is cycled back to its
+  loaded grade), saving issues the edited `GrantMatrixDto` to the
   backend, and a reload reflects the persisted matrix.
 - `test/assignments_screen_test.dart` — the Assignments destination
   (TC-36-01..05): lists the seeded users (with their group memberships in the

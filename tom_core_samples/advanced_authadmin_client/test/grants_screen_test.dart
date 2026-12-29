@@ -105,6 +105,30 @@ void main() {
     expect(saveButton().onPressed, isNotNull); // dirty
   });
 
+  testWidgets('TC-35-03b: a cell cycled back to its loaded grade is not an '
+      'unsaved change', (tester) async {
+    await pumpSignedInConsole(tester, InMemoryAdminBackend());
+    await openDestination(tester, 'Grants');
+    FilledButton saveButton() => tester.widget<FilledButton>(
+      find.descendant(
+        of: find.byKey(const Key('grants-save')),
+        matching: find.byType(FilledButton),
+      ),
+    );
+
+    // Four taps walk the cell through all four grades and back: the working
+    // copy is a new matrix every tap, but its grades equal the loaded ones.
+    for (var i = 0; i < 3; i++) {
+      await tapCell(tester, ownerTitle);
+      await tester.pump();
+      expect(saveButton().onPressed, isNotNull, reason: 'tap ${i + 1}');
+    }
+    await tapCell(tester, ownerTitle);
+    await tester.pump();
+    expect(saveButton().onPressed, isNull, reason: 'back to the loaded grade');
+    expect(find.text('Unsaved changes'), findsNothing);
+  });
+
   testWidgets('TC-35-04: saving issues the edited matrix to the backend', (
     tester,
   ) async {
