@@ -52,7 +52,7 @@ arrives it is adapted onto this shape rather than the renderers being rewritten.
 ## Overview
 
 | Type | Kind | Purpose |
-| ---- | ---- | ------- |
+| --- | --- | --- |
 | `TomTabularResult` | class | A titled document: metadata plus one or more sections |
 | `TomTabularSection` | class | One table: typed columns over a **stream** of rows |
 | `TomTabularSection.ofEntities` / `TomTabularResult.fromEntities` | static | The same, with the columns derived from a reflected entity |
@@ -135,7 +135,7 @@ Decisions in that shape worth knowing:
   while the caller who built it wrong is still on the stack —
 
   | Mistake | Error key |
-  | ------- | --------- |
+  | --- | --- |
   | A result with no sections | `export.result.no_sections` |
   | A section with no columns | `export.section.no_columns` |
   | A section naming one column twice | `export.section.duplicate_column` |
@@ -185,7 +185,7 @@ the rest of the table off the page. An explicit width is never capped — a call
 asking for 200 knows something this does not.
 
 | Type | `naturalWidth` | Because |
-| ---- | -------------- | ------- |
+| --- | --- | --- |
 | `integer` | 11 | A signed 32-bit value written out |
 | `decimal` | 12 | The same with a point and a place |
 | `text` | 16 | A default, not a measurement; free text has no width |
@@ -258,7 +258,7 @@ derive from and is refused with `export.entities.not_reflected`.
 ### Two Kinds of Column That Are Not Exported
 
 | Kind | Default | Why |
-| ---- | ------- | --- |
+| --- | --- | --- |
 | A field named in `@TomAudited(redact: …)` | **Excluded**, and `include` cannot reach it | Redaction declares that the value must not exist in a *second* place at all. An export is a second place; answering the same question differently here would defeat the declaration |
 | A `@TomFileReference` column | **Excluded**; `includeFileReferences: true` exports the keys | The column holds an internal *storage key*, not content. A spreadsheet of them is a small information leak and is useless to the reader either way |
 
@@ -373,7 +373,7 @@ live on the section, inside the result, so `render` still takes the result and
 nothing else.
 
 | `TomChartType` | Draws |
-| -------------- | ----- |
+| --- | --- |
 | `bar` | Vertical bars, one group per category, one bar per series |
 | `line` | One line per series across the categories |
 | `pie` | One slice per category, of exactly one series |
@@ -383,7 +383,7 @@ A chart is checked against its section's columns when the section is built
 the caller who built it is on the stack rather than halfway through a render:
 
 | Mistake | Error key |
-| ------- | --------- |
+| --- | --- |
 | A category or value column the section does not have | `export.chart.unknown_column` |
 | No value column | `export.chart.no_series` |
 | A pie with other than exactly one value column | `export.chart.pie_series` |
@@ -392,7 +392,7 @@ the caller who built it is on the stack rather than halfway through a render:
 Each format draws a chart where it can:
 
 | Format | What a chart becomes |
-| ------ | -------------------- |
+| --- | --- |
 | PDF | Vector graphics from `package:pdf`'s chart widgets, below the section's table: the chart's title in bold, then the chart in a box `chartHeight` points high (default 180). Bars and lines sit on a grid with the category labels along the bottom and about five value ticks on a 1-2-5 step from zero (or the lowest negative value); a chart of more than one series has a legend. A `null` cell is no point, and a pie slice whose value is zero or less is left out. |
 | XLSX | A native Excel chart: a `barChart` (clustered columns), `lineChart` or `pieChart` part under `xl/charts/`, and one drawing per charted sheet anchoring its charts to the right of the table, one column clear of it and stacked downwards, so no chart covers a cell. The series are bound to the sheet's own cells by absolute references — values from row 2 to the last row, the series name from the header cell — so a recipient can restyle the chart, and it follows any edit made to the data. |
 | CSV | Nothing. A CSV has nowhere to put a chart and leaves it out. |
@@ -481,7 +481,7 @@ where the format is deep; it is the cheaper option where the part being used is
 shallow.
 
 | Format | Implementation | Package | Version | Licence | Verdict |
-| ------ | -------------- | ------- | ------- | ------- | ------- |
+| --- | --- | --- | --- | --- | --- |
 | CSV | hand-written, no dependency | `csv` | 8.0.0 | MIT | **Rejected** |
 | XLSX | hand-written, no dependency | `excel` | 4.0.6 | MIT | **Rejected** |
 | PDF | `package:pdf` | `pdf` | 3.13.0 (constraint `^3.12.0`) | **Apache-2.0** | **Adopted** |
@@ -579,7 +579,7 @@ Streaming removes the memory ceiling, not every ceiling. Three remain, and like
 the PDF renderer's `rowLimit` this writer **states them and fails at them**:
 
 | Knob | Default | What it is |
-| ---- | ------- | ---------- |
+| --- | --- | --- |
 | `maxRowsPerSheet` | 1 048 576 | Excel's own row limit per worksheet, header included |
 | `maxColumnsPerSheet` | 16 384 | Excel's own column limit per worksheet |
 | `maxPartBytes` | 4 294 967 295 | The width of the ZIP header fields this writer emits |
@@ -617,7 +617,7 @@ So `streamsRows` is `false` here, and the renderer *states* its limits rather
 than discovering them:
 
 | Knob | Default | Meaning |
-| ---- | ------- | ------- |
+| --- | --- | --- |
 | `rowLimit` | 20 000 | Rows accepted across all sections; exceeding it **fails** |
 | `maxPages` | 2 000 | Raises `package:pdf`'s own 20-page default, which exists for invoices |
 | `pageFormat` / `orientation` | A4 / portrait | Landscape is worth it from roughly eight columns |
@@ -837,7 +837,7 @@ purpose — everything hard is in the renderers or the store; what is left is th
 part that would otherwise be copied into every endpoint that exports something.
 
 | Channel | Method | Result |
-| ------- | ------ | ------ |
+| --- | --- | --- |
 | `apiResponse` | `TomExportService.respondWith(result, format, baseName:, inline:)` | A shelf `Response` streaming the document |
 | `fileExport` | `TomExportService.storeAs(result, format, key:, owner:)` | A `TomStoredExport` descriptor, recorded in the [register](#the-export-register) when the service has one |
 | `email` | `TomExportEmailDelivery.send(export, to:, subject:, mode:)` | A `TomMessage` queued in the messaging outbox — see [The Email Channel](#the-email-channel) |
@@ -869,9 +869,21 @@ worth it only for PDF — the one of the three a browser can display itself.
 `keyFor(baseName, format, partitionOn: DateTime.now())` produces
 `2026/07/28/sales.xlsx`. Exports accumulate, and a flat directory of them becomes
 unlistable long before it becomes large; partitioning by day is the cheap fix
-that also lets a whole day be reclaimed by deleting a prefix — see
+that also lets a whole day be reclaimed by deleting a prefix (`2026/07/28/`, or
+`<owner>/2026/07/28/` per owner for owner-keyed exports) — see
 [Retention](#retention) for that call and for the purge that works from the
 register.
+
+**An export stored for an owner is keyed by its owner.**
+`keyFor(baseName, format, partitionOn: DateTime.now(), owner: userId)` produces
+`<userId>/2026/07/28/sales.xlsx`; pass the same `owner` to `storeAs`. Without
+it, two users exporting a report of the same name on the same day would be given
+one key, and `storeAs` writes over whatever a key holds — the second export
+would replace the first owner's bytes and record, and their usage would drop,
+with nothing reported. The owner is sanitised like the name, so owners that
+sanitise to the same segment (`tenant/7` and `tenant_7`) share a folder; an owner
+id of `A-Za-z0-9._-` characters never collides. A key passed to `storeAs` that
+does not come from `keyFor` is the caller's to keep apart.
 
 **`keyFor` takes the same report name `respondWith` does, and sanitises it for
 the same reason.** A report is named by a person, so `Q3 sales` is the ordinary
@@ -882,7 +894,8 @@ storage key is a relative path of unreserved characters, so the space survives
 on one side and becomes `_` on the other. What is the same is which names are
 **accepted**, which is the property a caller can act on.
 
-The only path structure in a key is the partition, which `keyFor` owns: a `/` in
+The only path structure in a key is the owner and the partition, which `keyFor`
+owns: a `/` in
 a name is replaced, not honoured, so `Sales / Returns` is one file rather than
 two directories and `../etc/passwd` is defused by having nothing left to
 traverse with. That is a different defence from `TomExportStore.validateKey`,
@@ -928,7 +941,7 @@ await email.send(
 ```
 
 | `TomExportEmailMode` | The message carries | Right for |
-| -------------------- | ------------------- | --------- |
+| --- | --- | --- |
 | `link` | the address `linkFor` builds, after the body text | large exports; recipients who can reach the deployment |
 | `attach` | the stored bytes, read back from the store | small exports; recipients who cannot reach the store |
 | `auto` *(default)* | the bytes up to `maxAttachmentBytes`, a link beyond it | the usual choice |
@@ -951,7 +964,7 @@ has gone, so sending it again costs nothing.
 `send` refuses before anything is queued:
 
 | Refusal | Error key |
-| ------- | --------- |
+| --- | --- |
 | No recipient | `export.email.no_recipient` |
 | `attach` (or `auto` without `linkFor`) for an export larger than `maxAttachmentBytes` | `export.email.too_large` |
 | A link needed and no `linkFor` configured | `export.email.no_link` |
@@ -981,7 +994,7 @@ await exports.storeAs(result, 'xlsx', key: key, owner: principal.userId);
 ```
 
 | `TomExportRecord` field | Holds |
-| ----------------------- | ----- |
+| --- | --- |
 | `key` | the storage key |
 | `owner` | who the export counts against — a user, a tenant, a report job; `''` for an export of no one, which no quota counts |
 | `mediaType` / `byteCount` | as the store reported them |
@@ -994,7 +1007,7 @@ through `TomExportStore.store` bypasses the service and is not recorded: the
 register knows what the service stored.
 
 | `TomExportRegister` method | Answers |
-| -------------------------- | ------- |
+| --- | --- |
 | `record(record)` | records it, replacing any record under its key |
 | `find(key)` | the record under `key`, or `null` |
 | `ownedBy(owner)` | the owner's exports, newest first — the listing a "my exports" page reads |
@@ -1047,7 +1060,7 @@ places:
    export deleted, its record removed — and refused.
 
 | Refusal | Error key | Parameters |
-| ------- | --------- | ---------- |
+| --- | --- | --- |
 | The owner holds `maxCount` exports | `export.quota.count_exceeded` | `owner`, `count`, `limit` |
 | The owner's exports would exceed `maxBytes` | `export.quota.bytes_exceeded` | `owner`, `bytes`, `limit` |
 
@@ -1070,7 +1083,7 @@ A report's name, its title, its column labels and its cell values all originate
 with a user, and all of them end up somewhere that interprets them:
 
 | Where | Risk | Defence |
-| ----- | ---- | ------- |
+| --- | --- | --- |
 | A CSV title, column label, or cell holding a non-numeric value | A leading `=`, `+`, `-` or `@` is a **formula** to a spreadsheet — an exported value becoming code on the machine that opens the file | Quoted *and* prefixed with a tab. Quoting alone does not stop it; the tab does, and is stripped on display |
 | A `Content-Disposition` filename | A `"` or a newline ends the parameter and starts another header — the download equivalent of an injection | `TomExportService.sanitiseFileName` replaces everything outside printable ASCII, plus `" \ ; /`, with `_`; an empty result becomes `export` |
 | A storage key built from a report name | A `/` or a `..` is a directory the caller never asked for, and in the obvious backend a path outside the export root | `TomBlobStore.sanitiseKeySegment`, applied by `keyFor`, keeps only `A-Za-z0-9._-` and so cannot emit a separator; an empty result becomes `export` too |
@@ -1328,7 +1341,7 @@ configuration value that turned out empty should not empty the store.
 `supportsPrefixDelete` is the question to ask at wire-up:
 
 | Backend | Prefix delete | Why |
-| ------- | ------------- | --- |
+| --- | --- | --- |
 | `TomDirectoryExportStore` | yes | keys are paths; a partition is a directory |
 | `TomMemoryExportStore` | yes | it holds its own key space |
 | `TomBlobExportStore` | whatever the blob store says | it delegates — see [file_storage.md](file_storage.md#quota-and-expiry), where every shipped backend can |
@@ -1361,7 +1374,7 @@ What that module will need from this one already exists, and is the reason the
 deferral is safe rather than merely convenient:
 
 | The reporting module needs | This module already offers |
-| -------------------------- | -------------------------- |
+| --- | --- |
 | a shape to put its result in | `TomTabularResult` — a title, one or more sections, and a `metadata` map for the report's name, its parameters and when it ran |
 | a way to build that shape from a query it ran | `TomTabularSection.ofMaps` (a `TomGroupedRow`'s `values` feed it directly), `ofRows`, or `ofEntities` when the report is over one entity |
 | a document, in a format a definition names | `TomExportFormats.rendererFor(id)` — with its media type and file extension available *without* rendering, which is what a schedule needs to name a stored file |
@@ -1397,7 +1410,7 @@ adapted to an envelope.
 Every key the module raises, each on a `TomExportException`:
 
 | Key | Raised when |
-| --- | ----------- |
+| --- | --- |
 | `export.result.no_sections` | A result is built with no sections |
 | `export.section.no_columns` | A section is built with no columns |
 | `export.section.duplicate_column` | A section names one column twice |
@@ -1441,7 +1454,7 @@ construction, format, PDF and service keys in
 ## Dependencies
 
 | Dependency | Kind | Imported by | For |
-| ---------- | ---- | ----------- | --- |
+| --- | --- | --- | --- |
 | `dart:async` | dart | 7 of 11 files | `Future`, `Stream` |
 | `dart:convert` | dart | `csv_renderer.dart`, `export_store.dart`, `xlsx_renderer.dart` | `utf8` |
 | `dart:io` | dart | `export_store.dart`, `xlsx_renderer.dart` | `ZLibEncoder` for the XLSX archive; `File` / `Directory` for the filesystem store |

@@ -132,8 +132,9 @@ class TomExportService {
   /// Renders [result] as [format] and stores it — the `fileExport` channel.
   ///
   /// [key] is the storage key; its extension is not implied, so pass one the
-  /// renderer produced (`renderer.fileNameFor(...)`) or a partitioned key like
-  /// `2026/07/sales.xlsx`. Returns the descriptor the caller keeps: the key to
+  /// renderer produced (`renderer.fileNameFor(...)`) or [keyFor]'s, given the
+  /// same [owner] (`alice/2026/07/08/sales.xlsx`): a key another owner holds
+  /// is written over, so keys of different owners must differ. Returns the descriptor the caller keeps: the key to
   /// read it back with, and the size it turned out to be.
   ///
   /// With a [register], the export is recorded under [owner] (default `''`,
@@ -216,7 +217,23 @@ class TomExportService {
     return deleted;
   }
 
-  String keyFor(String baseName, String format, {DateTime? partitionOn}) {
+  /// The storage key for an export named [baseName] in [format]:
+  /// `[<owner>/][<yyyy>/<mm>/<dd>/]<file>`.
+  ///
+  /// The file name is [baseName] sanitised to a key segment (an empty one is
+  /// `export`) with the format's extension. With [partitionOn], the key is
+  /// partitioned by that day. With [owner] — pass the owner [storeAs] stores
+  /// the export under — the key starts with the owner, sanitised the same
+  /// way, so two owners exporting a report of the same name on the same day
+  /// get two keys rather than one overwriting the other. Owners that sanitise
+  /// to the same segment (`a/b` and `a_b`) share a folder; an owner id of
+  /// `A-Za-z0-9._-` characters never does.
+  String keyFor(
+    String baseName,
+    String format, {
+    DateTime? partitionOn,
+    String owner = '',
+  }) {
     final fileName = formats
         .rendererFor(format)
         .fileNameFor(
@@ -225,13 +242,21 @@ class TomExportService {
             fallback: _unnamedExportBaseName,
           ),
         );
-    if (partitionOn == null) return TomExportStore.validateKey(fileName);
-    final month = partitionOn.month.toString().padLeft(2, '0');
-    final day = partitionOn.day.toString().padLeft(2, '0');
-    return TomExportStore.validateKey(
-      '${partitionOn.year}/$month/$day/$fileName',
-    );
+    final segments = [
+      if (owner.isNotEmpty)
+        TomBlobStore.sanitiseKeySegment(owner, fallback: _unnamedOwner),
+      if (partitionOn != null) ...[
+        '${partitionOn.year}',
+        partitionOn.month.toString().padLeft(2, '0'),
+        partitionOn.day.toString().padLeft(2, '0'),
+      ],
+      fileName,
+    ];
+    return TomExportStore.validateKey(segments.join('/'));
   }
+
+  /// The key segment of an owner that sanitises to nothing.
+  static const String _unnamedOwner = 'owner';
 
   /// What both channels name an export whose base name sanitises to nothing.
   ///

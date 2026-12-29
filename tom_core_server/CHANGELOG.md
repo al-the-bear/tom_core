@@ -2,6 +2,11 @@
 
 ### Changed
 
+- **`TomExportService.keyFor` takes the owner** (`owner:`) and puts it first
+  in the key, `<owner>/<yyyy>/<mm>/<dd>/<file>`: `storeAs` writes over
+  whatever a key holds, so two owners exporting a report of the same name on
+  the same day no longer share one key and lose the first export. The
+  audit-report delivery keys its exports by the question's owner.
 - **The service-backed suites, the generated migrations and the benchmark are
   declared in `buildkit.yaml`.** The DB suites run with
   `testkit :test --profile db` (MariaDB) and `--profile db-postgres`

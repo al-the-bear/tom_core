@@ -275,6 +275,7 @@ class TomAuditReports {
         'audit-${question.name}',
         question.format,
         partitionOn: now,
+        owner: question.owner,
       ),
       owner: question.owner,
     );

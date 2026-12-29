@@ -49,6 +49,56 @@ void main() {
       expect(await register.find('a.csv'), isNull);
     });
 
+    test('two owners exporting one report on one day keep both exports: '
+        'keyFor puts the owner into the key', () async {
+      final store = TomMemoryExportStore();
+      final register = TomMemoryExportRegister();
+      final service = TomExportService(store: store, register: register);
+      final day = DateTime(2026, 12, 29);
+      final adaKey = service.keyFor(
+        'Sales',
+        'csv',
+        partitionOn: day,
+        owner: 'ada',
+      );
+      final bobKey = service.keyFor(
+        'Sales',
+        'csv',
+        partitionOn: day,
+        owner: 'bob',
+      );
+      expect(adaKey, 'ada/2026/12/29/Sales.csv');
+      expect(bobKey, 'bob/2026/12/29/Sales.csv');
+
+      final ada = await service.storeAs(
+        _report(3),
+        'csv',
+        key: adaKey,
+        owner: 'ada',
+      );
+      await service.storeAs(_report(1), 'csv', key: bobKey, owner: 'bob');
+
+      final adaRecord = (await register.find(adaKey))!;
+      expect(adaRecord.owner, 'ada');
+      expect(adaRecord.byteCount, ada.byteCount);
+      expect((await register.find(bobKey))!.owner, 'bob');
+      expect((await register.usageOf('ada')).count, 1);
+      expect((await register.usageOf('bob')).count, 1);
+      expect(await store.exists(adaKey), isTrue);
+      expect(await store.exists(bobKey), isTrue);
+    });
+
+    test('keyFor without an owner keeps the bare key; an owner is sanitised '
+        'like the name', () {
+      final service = TomExportService();
+      expect(service.keyFor('Sales', 'csv'), 'Sales.csv');
+      expect(
+        service.keyFor('Sales', 'csv', owner: 'tenant/7'),
+        'tenant_7/Sales.csv',
+      );
+      expect(service.keyFor('Sales', 'csv', owner: '..'), 'owner/Sales.csv');
+    });
+
     test('a quota needs a register', () {
       expect(
         () => TomExportService(

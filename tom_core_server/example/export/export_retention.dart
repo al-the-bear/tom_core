@@ -55,7 +55,12 @@ Future<List<String>> renderInto(TomExportService service) async => [
     (await service.storeAs(
       dailySales(entry.key),
       'csv',
-      key: service.keyFor(entry.key, 'csv', partitionOn: entry.value),
+      key: service.keyFor(
+        entry.key,
+        'csv',
+        partitionOn: entry.value,
+        owner: 'ada',
+      ),
       owner: 'ada',
     )).key,
 ];
@@ -137,6 +142,7 @@ Future<void> run() async {
     'sales-16',
     'csv',
     partitionOn: DateTime.utc(2026, 7, 16),
+    owner: 'ada',
   );
   final countRefusal = await refusalOf(
     () => capped.storeAs(
@@ -177,6 +183,7 @@ Future<void> run() async {
     'sales-17',
     'csv',
     partitionOn: DateTime.utc(2026, 7, 17),
+    owner: 'ada',
   );
   final bytesRefusal = await refusalOf(
     () => tight.storeAs(
