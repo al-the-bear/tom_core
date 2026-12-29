@@ -24,8 +24,8 @@
 /// - [TomUndoHistory] — the bounded undo/redo stack of committed transactions
 /// - [TomUndoAction] / [TomRedoAction] — coordinator actions that drive a
 ///   history, so undo and redo dispatch like anything else
-/// - [TomUndoRedoContext] — the context those two take: a scope and nothing
-///   else
+/// - [TomUndoRedoContext] — the context those two take: empty, since undoing
+///   and redoing need no input beyond the history the action holds
 ///
 /// Composing several:
 /// - [TomCompositeAction] — runs a list of steps in order as one action

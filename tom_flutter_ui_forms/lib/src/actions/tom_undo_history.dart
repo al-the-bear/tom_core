@@ -200,7 +200,9 @@ class TomRedoAction extends TomSimpleAction<TomUndoRedoContext> {
   }
 }
 
-/// Context for undo/redo coordinator actions.
+/// Context for undo/redo coordinator actions: empty — it carries no data and
+/// no scope, since undoing and redoing need nothing beyond the history the
+/// action holds.
 class TomUndoRedoContext extends TomActionContext {
   const TomUndoRedoContext();
 }

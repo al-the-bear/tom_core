@@ -43,7 +43,7 @@ they fit together.*
 | `TomCompositeAction` | class | Runs a list of guarded steps as one action. |
 | `TomCompositeStep<TContext>` | class | One step of a `TomCompositeAction`: the action to run and the guard that decides whether it runs. |
 | `TomUndoAction` / `TomRedoAction` | classes | Coordinator actions that drive a `TomUndoHistory`. |
-| `TomUndoRedoContext` | class | The `TomActionContext` those two coordinators take — a scope and nothing else, because undoing needs no domain input. |
+| `TomUndoRedoContext` | class | The `TomActionContext` those two coordinators take — empty, holding no data and no scope, because undoing and redoing need nothing beyond the history the action holds. |
 
 ## `TomAction` — the unit of behaviour
 

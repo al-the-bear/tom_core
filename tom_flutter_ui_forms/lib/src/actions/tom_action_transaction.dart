@@ -6,15 +6,20 @@ import 'tom_action_context.dart';
 /// Groups sub-actions into an atomic unit for undo purposes.
 ///
 /// When multiple actions execute as part of a single user gesture,
-/// wrap them in a transaction so undo reverses all of them:
+/// run them in one transaction so undo reverses all of them:
 ///
 /// ```dart
 /// final tx = TomActionTransaction(label: 'Move items');
 /// for (final item in selectedItems) {
-///   moveAction.execute(MoveContext(item: item, target: folder), tx);
+///   // run executes the action and records its undo state into tx.
+///   tx.run(moveAction, MoveContext(item: item, target: folder));
 /// }
-/// tx.commit();  // Records all undo states as one entry
+/// tx.commit();             // seals tx against further recording
+/// undoHistory.push(tx);    // one history entry, undoing every move
 /// ```
+///
+/// Calling `execute` directly records nothing: [run] — or `recordInto` with an
+/// undo state obtained elsewhere — is what adds an entry.
 class TomActionTransaction {
   /// Human-readable label for the undo history.
   final String label;

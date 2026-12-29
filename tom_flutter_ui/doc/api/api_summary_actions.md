@@ -435,8 +435,9 @@ Takes `actionId` `'redo'`.
 
 ### TomUndoRedoContext
 
-The context the two coordinator actions take: a scope and nothing else, because
-undoing needs no domain input.
+The context the two coordinator actions take: empty — it holds no data and no
+scope — because undoing and redoing need nothing beyond the history the action
+holds.
 
 **Kind:** `class`
 **Extends:** `TomActionContext`

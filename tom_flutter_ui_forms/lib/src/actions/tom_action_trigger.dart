@@ -7,12 +7,15 @@ import 'tom_undo_history.dart';
 
 /// Connects a [TomAction] to a widget's callback (e.g., onPressed).
 ///
-/// The trigger handles:
+/// The trigger handles, in this order:
 /// 1. Refusing an action authorization does not permit ([TomAction.isAuthorized])
-/// 2. Checking [TomAction.canExecute] before running
-/// 3. Creating a [TomActionTransaction] if needed
-/// 4. Recording undo state into the [TomUndoHistory]
-/// 5. Executing the action with the provided context
+/// 2. Building the context and checking [TomAction.canExecute] before running
+/// 3. Creating a [TomActionTransaction] and executing the action in it, which
+///    records the undo state `execute` returned (when the action is undoable);
+///    a throw rolls the transaction back
+/// 4. Committing the transaction and pushing it onto the [TomUndoHistory] when
+///    it recorded anything
+/// 5. Calling [onExecuted]
 ///
 /// The authorization check is not a security boundary — the server enforces —
 /// and it is not what normally stops an unauthorized action: a button bound to
