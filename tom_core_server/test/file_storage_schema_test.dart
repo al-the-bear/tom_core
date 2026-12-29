@@ -38,12 +38,39 @@ void main() {
       );
     });
 
-    test('the chunk migration is the DDL the store creates', () {
+    test('the chunk migrations are the DDL the store creates', () {
+      // [2] created the table before chunks carried their write time and [6]
+      // adds that column: [2] is the descriptor without it, [6] exactly it.
+      final chunks = blobChunkTable(defaultBlobChunkTable);
       expect(
         normaliseSql(
           readMigration('file_storage', '[2]-create_tom_blob_chunk.sql'),
         ),
-        normaliseSql(blobChunkTableDdl(defaultBlobChunkTable)),
+        normaliseSql(
+          TomFrameworkTable(
+            name: chunks.name,
+            origin: chunks.origin,
+            kind: chunks.kind,
+            columns: [
+              for (final c in chunks.columns)
+                if (c.name != 'written_at') c,
+            ],
+            primaryKey: chunks.primaryKey,
+            keys: chunks.keys,
+          ).createTableDdl,
+        ),
+      );
+      expect(
+        normaliseSql(
+          readMigration(
+            'file_storage',
+            '[6]-add_tom_blob_chunk_written_at.sql',
+          ),
+        ),
+        normaliseSql(
+          'ALTER TABLE $defaultBlobChunkTable ADD COLUMN '
+          'written_at DATETIME(6) NULL;',
+        ),
       );
     });
 

@@ -259,6 +259,7 @@ class TomDatabaseBlobStore extends TomBlobStore implements TomTenantData {
           'Blob store could not remove superseded chunks for '
           '$uploadId: $error',
         );
+        return 0;
       });
 
   /// Writes [bytes] as the chunks of a fresh upload id, which no manifest
@@ -281,11 +282,14 @@ class TomDatabaseBlobStore extends TomBlobStore implements TomTenantData {
           'upload_id': ':uploadId',
           'chunk_index': ':chunkIndex',
           'chunk_data': ':chunkData',
+          'written_at': ':writtenAt',
         }),
         {
           'uploadId': uploadId,
           'chunkIndex': chunkIndex,
           'chunkData': base64.encode(buffer),
+          // What [purgeOrphanedChunks] reads to spare an upload in flight.
+          'writtenAt': clock(),
         },
       );
       chunkIndex++;
@@ -315,7 +319,7 @@ class TomDatabaseBlobStore extends TomBlobStore implements TomTenantData {
       // Rethrown rather than wrapped: [TomBlobStore.put] reports it as
       // `storage.blob.write_failed`. This block exists for the chunk cleanup,
       // and having done it must not swallow what caused it.
-      await _deleteChunks(uploadId).catchError((Object _) {});
+      await _deleteChunks(uploadId).catchError((Object _) => 0);
       Error.throwWithStackTrace(error, stack);
     }
 
@@ -406,7 +410,7 @@ class TomDatabaseBlobStore extends TomBlobStore implements TomTenantData {
       );
     }
     if (written == BigInt.zero) {
-      await _deleteChunks(staged.uploadId).catchError((Object _) {});
+      await _deleteChunks(staged.uploadId).catchError((Object _) => 0);
       throw TomBlobStore.preconditionFailed(key);
     }
     if (ifMatch != null) await _dropSuperseded(ifMatch);
@@ -637,6 +641,10 @@ class TomDatabaseBlobStore extends TomBlobStore implements TomTenantData {
     return true;
   }
 
+  /// How long an upload no manifest names is left alone by
+  /// [purgeOrphanedChunks] after its newest chunk was written, 24 hours.
+  static const Duration defaultOrphanMinimumAge = Duration(hours: 24);
+
   /// Deletes chunk rows no manifest refers to, returning how many were removed.
   ///
   /// The residue of the two operations that deliberately do not fail on a
@@ -644,13 +652,36 @@ class TomDatabaseBlobStore extends TomBlobStore implements TomTenantData {
   /// *readable* orphan — nothing points at those rows — so collecting them is
   /// housekeeping rather than repair, and belongs on a schedule rather than in
   /// the request path.
-  Future<int> purgeOrphanedChunks() async {
+  ///
+  /// A write stages its chunks under a fresh upload id before its manifest row
+  /// names them, so the chunks of an upload still in flight are unreferenced
+  /// too. The sweep therefore takes only uploads whose newest chunk was
+  /// written at least [minimumAge] before the store's clock; an upload that
+  /// keeps writing chunks stays young. A chunk written before the
+  /// `written_at` column existed counts as old. An upload whose source stalls
+  /// for longer than [minimumAge] between two chunks loses the chunks it had
+  /// written, and its commit then names chunks that are gone: choose a
+  /// [minimumAge] well above the longest pause a stream may take.
+  Future<int> purgeOrphanedChunks({
+    Duration minimumAge = defaultOrphanMinimumAge,
+  }) async {
     await ensureSchema();
-    final removed = await datasource.executeCommand(
-      'DELETE FROM $chunkTable WHERE upload_id NOT IN '
-      '(SELECT upload_id FROM $manifestTable)',
+    final cutoff = clock().subtract(minimumAge);
+    // Two statements rather than one `DELETE ... IN (SELECT ... FROM chunks
+    // GROUP BY ...)`: MariaDB refuses a delete whose subquery reads the table
+    // it deletes from. Each delete repeats the manifest guard, so an upload
+    // committed between the two is kept.
+    final stale = await datasource.executeQuery<TomBlobOrphanUploadRow>(
+      'SELECT upload_id FROM $chunkTable WHERE upload_id NOT IN '
+      '(SELECT upload_id FROM $manifestTable) GROUP BY upload_id '
+      'HAVING MAX(written_at) IS NULL OR MAX(written_at) < :cutoff',
+      {'cutoff': cutoff},
     );
-    return removed.toInt();
+    var removed = 0;
+    for (final row in stale) {
+      removed += await _deleteChunks(row.uploadId);
+    }
+    return removed;
   }
 
   /// The storage keys of the blobs written in [tenant] (`''` for those written
@@ -708,11 +739,12 @@ class TomDatabaseBlobStore extends TomBlobStore implements TomTenantData {
   /// [purgeOrphanedChunks] applies to the whole table, narrowed to one upload:
   /// chunks are unreferenced bytes, and unreferenced is a question about the
   /// manifest rather than about who asked.
-  Future<void> _deleteChunks(String uploadId) => datasource.executeCommand(
-    'DELETE FROM $chunkTable WHERE upload_id = :uploadId '
-    'AND upload_id NOT IN (SELECT upload_id FROM $manifestTable)',
-    {'uploadId': uploadId},
-  );
+  Future<int> _deleteChunks(String uploadId) async =>
+      (await datasource.executeCommand(
+        'DELETE FROM $chunkTable WHERE upload_id = :uploadId '
+        'AND upload_id NOT IN (SELECT upload_id FROM $manifestTable)',
+        {'uploadId': uploadId},
+      )).toInt();
 
   @override
   String toString() => 'TomDatabaseBlobStore($manifestTable)';
@@ -812,6 +844,19 @@ class TomBlobManifestRow {
   /// When the write completed.
   @TomDbColumn(columnName: "stored_at")
   DateTime storedAt = DateTime.fromMillisecondsSinceEpoch(0);
+}
+
+/// One upload id [TomDatabaseBlobStore.purgeOrphanedChunks] collects.
+@tomReflector
+@TomDbTable(
+  datasource: "irrelevant",
+  table: "irrelevant",
+  primaryKeyFields: ["irrelevant"],
+)
+class TomBlobOrphanUploadRow {
+  /// The upload id no manifest names.
+  @TomDbColumn(columnName: "upload_id")
+  String uploadId = "";
 }
 
 /// One chunk row's payload — base64 text, decoded by [TomDatabaseBlobStore.get].

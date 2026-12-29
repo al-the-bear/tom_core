@@ -30,7 +30,9 @@ class _CountingBlobStore extends TomDatabaseBlobStore {
   int sweeps = 0;
 
   @override
-  Future<int> purgeOrphanedChunks() async {
+  Future<int> purgeOrphanedChunks({
+    Duration minimumAge = TomDatabaseBlobStore.defaultOrphanMinimumAge,
+  }) async {
     sweeps++;
     return removed;
   }
@@ -59,9 +61,8 @@ void main() {
       // having in a log: it says every cleanup since the last sweep completed.
       // A service that only reported non-zero results would make "nothing to do"
       // and "the job did not run" the same entry.
-      final report = await OpsBlobSweepService(
-        store: _CountingBlobStore(0),
-      ).sweep();
+      final report = await OpsBlobSweepService(store: _CountingBlobStore(0))
+          .sweep();
       expect(report.chunksRemoved, 0);
     });
 

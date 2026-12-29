@@ -271,6 +271,10 @@ final Map<String, String> _guardedElsewhere = {
       'descriptor table — framework_schema_test.dart converges the chain, this '
       'column included, against blobLedgerTable, and '
       'file_storage_schema_test.dart compares the file to the column',
+  _migration('file_storage', _system, '[6]-add_tom_blob_chunk_written_at.sql'):
+      'descriptor table — framework_schema_test.dart converges the chain, this '
+      'column included, against blobChunkTable, and '
+      'file_storage_schema_test.dart compares the file to the column',
   _migration('file_storage', _system, '[4]-create_tom_blob_content.sql'):
       'descriptor table — framework_schema_test.dart converges the chain, and '
       'file_storage_schema_test.dart compares the file to '

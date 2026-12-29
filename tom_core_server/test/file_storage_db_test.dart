@@ -570,9 +570,65 @@ void main() async {
         "VALUES ('vanished-upload', 0, 'AAAA')",
       );
 
+      // A row with no `written_at` predates the column and counts as old.
       expect(await store.purgeOrphanedChunks(), 1);
       // The live blob is untouched by the sweep.
       expect(utf8.decode(await store.getBytes('db/orphan.txt')), 'body');
+    });
+
+    test('purgeOrphanedChunks spares the chunks of an upload still being '
+        'written, and the blob reads back intact', () async {
+      await store.ensureSchema();
+      final content = _bytes(5000, 7);
+      final source = StreamController<List<int>>();
+      final written = store.put(key: 'db/in-flight.bin', bytes: source.stream);
+      // Two full chunks staged: rows under an upload id no manifest names yet.
+      source.add(content.sublist(0, 2500));
+      Future<int> stagedUploads() async =>
+          (await dsi.datasource.executeQuery<TomBlobOrphanUploadRow>(
+            'SELECT upload_id FROM ${store.chunkTable} '
+            'WHERE upload_id NOT IN '
+            '(SELECT upload_id FROM ${store.manifestTable}) '
+            'GROUP BY upload_id',
+          )).length;
+      for (var i = 0; i < 200 && await stagedUploads() == 0; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+      }
+      expect(await stagedUploads(), 1, reason: 'the upload has staged chunks');
+
+      expect(await store.purgeOrphanedChunks(), 0);
+
+      source.add(content.sublist(2500));
+      await source.close();
+      await written;
+      expect(await store.getBytes('db/in-flight.bin'), content);
+      expect(await store.purgeOrphanedChunks(), 0);
+    });
+
+    test('purgeOrphanedChunks takes an orphaned upload once its newest chunk '
+        'is older than the minimum age', () async {
+      await store.ensureSchema();
+      final now = DateTime.now().toUtc();
+      Future<void> chunk(String upload, int index, DateTime at) =>
+          dsi.datasource.executeCommand(
+            'INSERT INTO ${store.chunkTable} '
+            '(upload_id, chunk_index, chunk_data, written_at) '
+            "VALUES (:upload, :index, 'AAAA', :at)",
+            {'upload': upload, 'index': index, 'at': at},
+          );
+      // Old: both chunks written two days ago.
+      await chunk('old-upload', 0, now.subtract(const Duration(days: 2)));
+      await chunk('old-upload', 1, now.subtract(const Duration(days: 2)));
+      // Young by its newest chunk, although its first one is old.
+      await chunk('slow-upload', 0, now.subtract(const Duration(days: 2)));
+      await chunk('slow-upload', 1, now.subtract(const Duration(minutes: 5)));
+
+      expect(await store.purgeOrphanedChunks(), 2, reason: 'old-upload only');
+      expect(
+        await store.purgeOrphanedChunks(minimumAge: const Duration(hours: 1)),
+        0,
+      );
+      expect(await store.purgeOrphanedChunks(minimumAge: Duration.zero), 2);
     });
 
     test(

@@ -94,6 +94,13 @@ TomFrameworkTable blobManifestTable(String table) => TomFrameworkTable(
 /// driver decodes every column value into a Dart `String` before the mapper sees
 /// it, so a `BLOB` would come back mangled by UTF-8 decoding; text is the only
 /// correct representation available here, at a cost of 33 % in storage.
+///
+/// `written_at` is when the chunk was staged. It is what lets
+/// `TomDatabaseBlobStore.purgeOrphanedChunks` tell the chunks of an upload
+/// still being written — which no manifest names yet either — from the residue
+/// of a cleanup that failed. Added after the table was first declared
+/// (reference migration `[6]`), so it is nullable; a chunk written before it
+/// existed reads as old.
 TomFrameworkTable blobChunkTable(String table) => TomFrameworkTable(
   name: table,
   origin: 'blobChunkTable',
@@ -102,6 +109,7 @@ TomFrameworkTable blobChunkTable(String table) => TomFrameworkTable(
     TomFrameworkColumn('upload_id', 'VARCHAR(64)'),
     TomFrameworkColumn('chunk_index', 'INT'),
     TomFrameworkColumn('chunk_data', 'LONGTEXT'),
+    TomFrameworkColumn('written_at', 'DATETIME(6)', nullable: true),
   ],
   primaryKey: const ['upload_id', 'chunk_index'],
 );

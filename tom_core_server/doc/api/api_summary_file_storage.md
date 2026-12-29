@@ -18,6 +18,7 @@ named registry that selects one from configuration.
   - [TomDatabaseBlobStore](#tomdatabaseblobstore)
   - [TomBlobManifestRow](#tomblobmanifestrow)
   - [TomBlobChunkRow](#tomblobchunkrow)
+  - [TomBlobOrphanUploadRow](#tombloborphanuploadrow)
   - [TomS3BlobStore](#toms3blobstore)
   - [TomBucketBlobStore](#tombucketblobstore)
   - [TomGcsBlobStore](#tomgcsblobstore)
@@ -179,6 +180,7 @@ TomStoredBlob
 
 TomBlobManifestRow
 TomBlobChunkRow
+TomBlobOrphanUploadRow
 
 
 TomBlobStoreBackend  (abstract)
@@ -606,6 +608,7 @@ error far better caught at start-up than on the first upload.
 
 | Property | Type | Description |
 | --- | --- | --- |
+| `defaultOrphanMinimumAge` | `static const Duration` | How long `purgeOrphanedChunks` leaves an upload no manifest names alone after its newest chunk was written: 24 hours. |
 | `defaultChunkSize` | `static const int` | The default raw bytes per chunk row: 256 KiB — large enough that a megabyte-scale file is a handful of round trips, small enough that a chunk statement stays inside MariaDB's default `max_allowed_packet` (the stored text is base64, so ~4/3 of this). Declared once here rather than repeated at each defaulting site, so a change lands everywhere. |
 
 #### Properties
@@ -634,7 +637,7 @@ error far better caught at start-up than on the first upload.
 | `doDescribeVersioned` · `doGetVersioned` · `doPutConditional` · `doDeleteIfMatch` | | *(override)* The conditional calls over the manifest's `upload_id`; `doGetVersioned` reads the manifest again when a write replaced it between the manifest and its chunks. |
 | `doCopy` | `Future<TomStoredBlob> doCopy(String fromKey, String toKey)` | *(override)* A second manifest row against the **same** upload id: no chunk is read, written or counted, so a gigabyte copies in one statement. Safe because the chunk delete is guarded by whether any manifest row still names the upload, so the two keys have independent lifetimes despite sharing bytes. Whatever the destination held is released the same way. |
 | `doMove` | `Future<TomStoredBlob> doMove(String fromKey, String toKey)` | *(override)* One `UPDATE` of `storage_key`, keeping the upload and its chunks. The destination is deleted first: the key is the primary key, so an `UPDATE` onto an occupied one is a constraint violation rather than the replacement every other write performs, and deleting it through `doDelete` is what stops its chunks becoming orphans. |
-| `purgeOrphanedChunks` | `Future<int> purgeOrphanedChunks()` | Deletes chunk rows no manifest refers to, returning how many were removed. Housekeeping for the residue of a replace or delete whose chunk cleanup failed; belongs on a schedule rather than in the request path. |
+| `purgeOrphanedChunks` | `Future<int> purgeOrphanedChunks({Duration minimumAge = defaultOrphanMinimumAge})` | Deletes chunk rows no manifest refers to, returning how many were removed. Housekeeping for the residue of a replace or delete whose chunk cleanup failed; belongs on a schedule rather than in the request path. Takes only uploads whose newest chunk was written at least `minimumAge` ago, so the chunks of an upload still in flight are kept. |
 | `keysOfTenant` | `Future<List<String>> keysOfTenant(String tenant)` | The keys of the blobs written for `tenant`, in key order. The manifest is a system table, kept in the system data source for every tenant; each row records the tenant in context when it was written (`''` outside a tenant), so a tenant's blobs can be listed, exported and erased. |
 | `toString` | `String toString()` | *(override)* Renders `TomDatabaseBlobStore(<manifestTable>)`. |
 | `purgeTenant` | `Future<int> purgeTenant(String tenant)` | *(TomTenantData)* Deletes every blob stored under the tenant's key prefix (`keysOfTenant`) — what `TomTenancy.purgeTenant` calls. Answers how many blobs were deleted. |
@@ -683,6 +686,27 @@ TomBlobChunkRow()
 | Property | Type | Description |
 | --- | --- | --- |
 | `chunkData` | `String` | The base64-encoded bytes of this chunk, decoded by `TomDatabaseBlobStore.get` (column `chunk_data`). |
+
+The chunk table also has `written_at`, when the chunk was staged, which
+`purgeOrphanedChunks` reads and no row class maps.
+
+### TomBlobOrphanUploadRow
+
+One upload id `TomDatabaseBlobStore.purgeOrphanedChunks` collects: an upload no
+manifest names whose newest chunk is older than the minimum age. Reflected and
+`@TomDbTable`-annotated for the same reason as `TomBlobManifestRow`.
+
+#### Constructors
+
+```dart
+TomBlobOrphanUploadRow()
+```
+
+#### Properties
+
+| Property | Type | Description |
+| --- | --- | --- |
+| `uploadId` | `String` | The upload id (column `upload_id`). |
 
 ### TomS3BlobStore
 

@@ -83,7 +83,7 @@ without the second; the second is built entirely on the first.
 | `blobManifestTable` / `blobChunkTable` | function | The database backend's two table declarations, from which its DDL, its statements and the convergence guard's schema model all derive |
 | `blobManifestTableDdl` / `blobChunkTableDdl` | function | The `CREATE TABLE` text of those two, for a deployment that applies schema by hand |
 | `defaultBlobManifestTable` / `defaultBlobChunkTable` | const String | The default names of those two tables — `tom_blob` and `tom_blob_chunk` |
-| `TomBlobManifestRow` / `TomBlobChunkRow` | class | The reflected row types the database backend's result mapper materialises |
+| `TomBlobManifestRow` / `TomBlobChunkRow` / `TomBlobOrphanUploadRow` | class | The reflected row types the database backend's result mapper materialises |
 | `TomS3BlobStore` | class | Any S3-compatible object store, single-PUT or multipart |
 | `TomGcsBlobStore` | class | Google Cloud Storage over its JSON API, authorised by an OAuth access token (a workload identity) |
 | `TomBucketBlobStore` | abstract class | A store over one bucket: `listKeys`, `checkBucket`, `bucketVersioning`; S3 and GCS |
@@ -398,6 +398,17 @@ at which the blob is gone — and the chunks after. A failure between the two
 leaves chunk rows nothing refers to. `purgeOrphanedChunks()` is the sweep for
 them, and it needs a caller.
 
+**It spares uploads in flight.** A write stages its chunks under a fresh upload
+id before its manifest row names them, so the chunks of an upload still being
+written are unreferenced too. Every chunk records when it was written
+(`written_at`, reference migration `[6]-add_tom_blob_chunk_written_at.sql`),
+and the sweep takes only an upload whose newest chunk is at least `minimumAge`
+old — `TomDatabaseBlobStore.defaultOrphanMinimumAge`, 24 hours, by default. An
+upload that keeps sending chunks stays young; one whose source pauses longer
+than `minimumAge` between two chunks loses what it had written, so choose it
+well above the longest pause a stream may take. A chunk written before the
+column existed counts as old.
+
 **Weekly, and after whatever deletes blobs.** The residue needs a cleanup that
 *failed*, not a blob that was deleted, so it accumulates at the rate of that
 failure and not at the rate of the deletions — a nightly sweep would spend six
@@ -408,7 +419,7 @@ the scan reads the fewest rows that can never be orphans.
 
 **What it costs to skip.** The sweep is a predicate over the table rather than a
 window, so a missed run collects nothing extra and the next one takes everything
-— there is no backlog to catch up. What grows in the meantime is the chunk
+older than `minimumAge` — there is no backlog to catch up. What grows in the meantime is the chunk
 table, by the size of each blob whose cleanup failed. Those rows are *invisible*:
 no read finds them, no `describe` reports them, and `purgeOrphanedChunks` is the
 only thing that counts them. The first symptom is a table larger than the blobs

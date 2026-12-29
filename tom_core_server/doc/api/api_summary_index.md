@@ -801,6 +801,7 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | `TomBlobStoreBackendFactory` | typedef | Creates a fresh backend of one type. |
 | `TomBlobManifestRow` | class | One row of the blob manifest table. |
 | `TomBlobChunkRow` | class | One chunk row's payload. |
+| `TomBlobOrphanUploadRow` | class | One upload id the database backend's chunk sweep collects. |
 | `TomStorageException` | class | Storage failure (extends `TomServerException`). |
 | `TomBlobStoreOperation` | enum | The four operations a storage failure is reported as. |
 | `defaultBlobManifestTable` / `defaultBlobChunkTable` | top-level | Default table names. |
@@ -1691,6 +1692,7 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | `TomBlobMigrationReport` | Object Persistence |
 | `TomBlobOrphanSweep` | Object Persistence |
 | `TomBlobOrphanSweepReport` | Object Persistence |
+| `TomBlobOrphanUploadRow` | File Storage |
 | `TomBlobQuota` | File Storage |
 | `TomBlobRange` | File Storage |
 | `TomBlobReferenceCountRow` | File Storage |

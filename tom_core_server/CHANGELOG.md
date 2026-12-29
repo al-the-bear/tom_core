@@ -2,6 +2,15 @@
 
 ### Changed
 
+- **The database backend's chunk sweep spares uploads in flight.** Every chunk
+  records when it was staged (the new nullable `written_at` column of
+  `tom_blob_chunk`, reference migration `[6]-add_tom_blob_chunk_written_at.sql`),
+  and `TomDatabaseBlobStore.purgeOrphanedChunks` takes only uploads no manifest
+  names whose newest chunk is at least `minimumAge` old (default
+  `defaultOrphanMinimumAge`, 24 hours). A sweep that ran while an upload was
+  staging its chunks deleted them, and every read of the committed key then
+  failed with `storage.blob.missing_chunk`.
+
 - **A preference list no longer reads the whole defaults table.**
   `TomPreferenceDefaults.effectiveFor` and `effectiveValue` select only the
   deployment's defaults and those of the caller's roles in the query, a hundred

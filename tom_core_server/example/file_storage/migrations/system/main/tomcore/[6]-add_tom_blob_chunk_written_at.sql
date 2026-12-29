@@ -1,0 +1,16 @@
+-- Reference migration for the database blob backend (`TomDatabaseBlobStore`),
+-- chunk table.
+--
+-- Adds `written_at` to `tom_blob_chunk`: when the chunk was staged. The
+-- orphan-chunk sweep (`purgeOrphanedChunks`) deletes only uploads no manifest
+-- names whose newest chunk is older than its minimum age, so the chunks of an
+-- upload still being written are kept. A chunk written before this column
+-- existed reads as old. Kept in sync with `blobChunkTable()` in
+-- `lib/src/tomserver/file_storage/database_blob_sql.dart`;
+-- `test/framework_schema_test.dart` replays this chain and compares the schema
+-- it builds against the descriptor.
+--
+-- A store that creates its own tables (`createSchema: true`) adds the column
+-- itself; apply this file where the application's database user may not run
+-- DDL.
+ALTER TABLE tom_blob_chunk ADD COLUMN written_at DATETIME(6) NULL;
