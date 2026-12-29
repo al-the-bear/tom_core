@@ -262,7 +262,7 @@ and a run that waited finds the other's migrations applied.
 
 ```sh
 dart run bin/ops_server_start.dart \
-  --repair-migration=app_db/app_schema/100 --repair-action=remove
+  --repair-migration=system/app_db/app_schema/100 --repair-action=remove
 ```
 
 Repairs the record of a migration that failed and exits, without migrating or
@@ -277,7 +277,7 @@ applied so the next start skips it. Neither runs a script. See
 ### `--rollback-migrations`
 
 ```sh
-dart run bin/ops_server_start.dart --rollback-migrations=app_db/app_schema/-1
+dart run bin/ops_server_start.dart --rollback-migrations=system/app_db/app_schema/-1
 ```
 
 Undoes the migrations of the schema applied above the version (`-1`: all of

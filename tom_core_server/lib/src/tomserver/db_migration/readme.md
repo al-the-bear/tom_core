@@ -25,7 +25,7 @@ operator, from code or with `--repair-migration` / `--repair-action`. A
 migration with a **down script** beside it (`[3]-add_column.down.sql` for
 `[3]-add_column.sql`) can be **rolled back**: the migrations applied above a
 version are undone newest first, from code or with
-`--rollback-migrations=<datasource>/<schema>/<version>`. The two-phase
+`--rollback-migrations=system/<datasource>/<schema>/<version>`. The two-phase
 data-source types (`mariadb_xa`, `postgresql_xa`) migrate through the adaptor of
 their database.
 

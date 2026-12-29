@@ -716,7 +716,7 @@ SELECT installedRank, version, description, checksum, downChecksum, installedBy,
           "abandoned rather than continued over a state nothing describes. "
           "Finish or undo what the script left behind, then repair its record "
           "in ${schemaName}_versioning (TomDbMigrations.repair, or "
-          "--repair-migration=${dsi.name}/$schemaName/${failed.first.version} "
+          "--repair-migration=system/${dsi.name}/$schemaName/${failed.first.version} "
           "with --repair-action=resolve to count it as applied or "
           "--repair-action=remove to have it applied again).",
       parameters: {

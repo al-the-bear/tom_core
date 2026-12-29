@@ -417,15 +417,16 @@ starting and exits:
 # from advanced_app_server/: the schema is back as it was; apply [007] again
 # (after correcting the script, if that was the fault)
 dart run bin/app_server_start.dart \
-  --repair-migration=app_db/app_schema/7 --repair-action=remove
+  --repair-migration=system/app_db/app_schema/7 --repair-action=remove
 
 # from advanced_auth_server/: [012] was finished by hand; count it as applied
 dart run bin/auth_server_start.dart \
-  --repair-migration=auth_db/auth_schema/12 --repair-action=resolve
+  --repair-migration=system/auth_db/auth_schema/12 --repair-action=resolve
 ```
 
-`--repair-migration` names `<datasource>/<schema>/<version>` — the folder names
-under `database_migrations/` and the number in the file's `[NNN]`.
+`--repair-migration` names `system/<datasource>/<schema>/<version>` — the
+folder names under `database_migrations/` and the number in the file's `[NNN]`
+(a tenant's migration is `tenant:<id>/<datasource>/<version>`).
 `--repair-action=remove` deletes the failed record, so the next start applies
 the migration again; `--repair-action=resolve` marks it applied, so the next
 start skips it, and the script file must then stay as it was recorded, since a
@@ -444,10 +445,10 @@ start scripts, which run the rollback instead of starting and exit:
 
 ```sh
 # from advanced_app_server/: undo everything above [005], newest first
-dart run bin/app_server_start.dart --rollback-migrations=app_db/app_schema/5
+dart run bin/app_server_start.dart --rollback-migrations=system/app_db/app_schema/5
 ```
 
-`--rollback-migrations` names `<datasource>/<schema>/<version>` and keeps the
+`--rollback-migrations` names `system/<datasource>/<schema>/<version>` and keeps the
 migrations up to `<version>` (`-1` keeps none). Each migration above it is undone
 by its down script and its record deleted, so the next start applies it again.
 Before anything runs, every migration to undo must have a down script and its

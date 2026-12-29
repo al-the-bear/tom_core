@@ -547,10 +547,10 @@ record and exits without starting:
 ```sh
 # undid what [001] left behind: apply it again on the next start
 dart run bin/server_start.dart \
-  --repair-migration=todo_db/todo_schema/1 --repair-action=remove
+  --repair-migration=system/todo_db/todo_schema/1 --repair-action=remove
 # finished [001] by hand: count it as applied
 dart run bin/server_start.dart \
-  --repair-migration=todo_db/todo_schema/1 --repair-action=resolve
+  --repair-migration=system/todo_db/todo_schema/1 --repair-action=resolve
 ```
 
 Neither action runs a script. A version with no failed record, or a malformed
@@ -563,7 +563,7 @@ request, is refused and nothing changes. See `tom_core_server`'s
 (`-1` keeps none), undoes the rest newest first and exits without starting:
 
 ```sh
-dart run bin/server_start.dart --rollback-migrations=todo_db/todo_schema/1
+dart run bin/server_start.dart --rollback-migrations=system/todo_db/todo_schema/1
 ```
 
 A migration without a down script, or whose up script is not the one recorded,

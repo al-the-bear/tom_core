@@ -116,10 +116,10 @@ framework `tom_resource_grant` table and seeding its grant matrix), then
 hashes a **demo password** onto each seed account that has none. A migration
 that failed is repaired with the same script, which then exits instead of
 starting —
-`dart run bin/auth_server_start.dart --repair-migration=auth_db/auth_schema/<version> --repair-action=remove|resolve`;
+`dart run bin/auth_server_start.dart --repair-migration=system/auth_db/auth_schema/<version> --repair-action=remove|resolve`;
 see [Repairing a failed migration](../README_advanced_sample.md#repairing-a-failed-migration).
 Migrations with down scripts are rolled back the same way —
-`dart run bin/auth_server_start.dart --rollback-migrations=auth_db/auth_schema/<version>`;
+`dart run bin/auth_server_start.dart --rollback-migrations=system/auth_db/auth_schema/<version>`;
 see [Rolling migrations back](../README_advanced_sample.md#rolling-migrations-back).
 The seeded credentials are (sample only — never ship them):
 

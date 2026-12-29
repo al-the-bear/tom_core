@@ -2,6 +2,13 @@
 
 ### Fixed
 
+- **The failed-migration hint names a target the parser accepts.** The message
+  of a schema with a migration recorded as failed suggested
+  `--repair-migration=<datasource>/<schema>/<version>`, which
+  `TomDbMigrations.repairFromArgs` refuses as `invalid_arguments`; it now reads
+  `--repair-migration=system/<datasource>/<schema>/<version>`, as the module
+  readme's rollback form does.
+
 - **`TomMemoryMessageTransport.failNext` is thrown before `failAlways`.** With
   both set, `failNext` was cleared without ever being thrown; it now raises
   once and is consumed, and `failAlways` takes over after it.
