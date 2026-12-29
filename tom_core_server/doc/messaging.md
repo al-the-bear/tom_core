@@ -437,6 +437,7 @@ retried.
 | `messaging.smtp.no_sender` | permanent | The message has no `from` and the settings have no `defaultFrom` (`smtpFromAddress`) |
 | `messaging.smtp.unreachable` | transient | Opening the connection failed — refused, DNS, timeout, or the handshake of an implicit-TLS (`tls`) connection. A failed `STARTTLS` upgrade is not wrapped and surfaces as the socket's own error |
 | `messaging.smtp.connection_closed` | transient | The server closed the connection in the middle of a reply |
+| `messaging.smtp.timeout` | transient | The server sent no reply, or did not complete the `STARTTLS` handshake, within `timeout` (`waitingFor` names which) |
 | `messaging.smtp.no_starttls` | permanent | `security` is `startTls` and the server's `EHLO` does not offer `STARTTLS` |
 | `messaging.smtp.no_supported_auth` | permanent | Credentials are configured and the server offers `AUTH`, but neither `PLAIN` nor `LOGIN` |
 | `messaging.smtp.auth_failed` | permanent | The server did not accept the credential with a `2xx`. The message names `smtpPassword`, and `statusCode` carries the reply code |
@@ -503,7 +504,7 @@ separate ways. `TomSmsSegmentation.of(text)` computes the right one:
 | Rule | Effect |
 | --- | --- |
 | one character outside GSM 03.38 moves the **whole message** to UCS-2 | capacity drops from 160 to 70 |
-| ten GSM characters — `^ { } \ [ ~ ] | `, form feed and `€` — live in an escape table | they cost **two** units each |
+| ten GSM characters — `^ { } \ [ ~ ] \| `, form feed and `€` — live in an escape table | they cost **two** units each |
 | a message that does not fit one part spends seven bits per part on a concatenation header | capacity drops to 153 (GSM) or 67 (UCS-2) *per part* |
 
 The third rule is the counter-intuitive one: the 161st character does not add

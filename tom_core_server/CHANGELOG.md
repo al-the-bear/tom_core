@@ -2,6 +2,15 @@
 
 ### Fixed
 
+- **SMTP replies are bounded by the configured timeout, and a bare code line
+  ends a reply.** `TomSocketSmtpConnection` waited for each reply and for the
+  `STARTTLS` handshake without a bound, so a relay that stalled after
+  connecting held the delivery until the job's own timeout; both now fail as
+  transient `messaging.smtp.timeout` after `TomSmtpSettings.timeout`. A final
+  reply line of the code alone (`250`, allowed by RFC 5321) ended nothing, and
+  the read failed as `messaging.smtp.connection_closed` when the socket
+  closed; it now ends the reply with that code.
+
 - **`deletePrefix` refuses on its future, under one key.**
   `TomBlobStore.deletePrefix` (and `TomExportStore.deletePrefix`) threw an
   empty prefix or a missing capability synchronously, which a caller using

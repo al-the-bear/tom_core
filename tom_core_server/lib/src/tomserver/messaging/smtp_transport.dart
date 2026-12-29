@@ -89,7 +89,10 @@ class TomSmtpSettings {
   /// The name this client announces in `EHLO`.
   final String clientName;
 
-  /// How long to wait for the connection and for each reply.
+  /// How long to wait for the connection, for each reply and for the
+  /// `STARTTLS` handshake; a wait past it fails the delivery as transient
+  /// (`messaging.smtp.unreachable` for the connection, `messaging.smtp.timeout`
+  /// otherwise).
   final Duration timeout;
 
   /// Whether to accept a server certificate that does not validate.
@@ -635,8 +638,32 @@ class TomSocketSmtpConnection implements TomSmtpConnection {
     await _socket.flush();
   }
 
+  /// Reads one reply, bounded by [TomSmtpSettings.timeout]: a relay that
+  /// stops answering after the connection was made fails the delivery as
+  /// transient (`messaging.smtp.timeout`) instead of holding it until the job's
+  /// own timeout.
   @override
-  Future<TomSmtpReply> readReply() async {
+  Future<TomSmtpReply> readReply() => _bounded('a reply', _readReply);
+
+  /// [body], failed as `messaging.smtp.timeout` (transient) when it takes
+  /// longer than [TomSmtpSettings.timeout]; [waitingFor] names what was
+  /// awaited.
+  Future<T> _bounded<T>(String waitingFor, Future<T> Function() body) =>
+      body().timeout(
+        _settings.timeout,
+        onTimeout: () => throw TomDeliveryException.transient(
+          'messaging.smtp.timeout',
+          '${_settings.host} sent no $waitingFor within '
+              '${_settings.timeout.inSeconds} seconds.',
+          parameters: {
+            'host': _settings.host,
+            'waitingFor': waitingFor,
+            'timeoutSeconds': _settings.timeout.inSeconds,
+          },
+        ),
+      );
+
+  Future<TomSmtpReply> _readReply() async {
     final lines = <String>[];
     var code = 0;
     while (true) {
@@ -648,6 +675,12 @@ class TomSocketSmtpConnection implements TomSmtpConnection {
         );
       }
       final line = await _lines.next;
+      // A final line may be the code alone (RFC 5321 §4.2: the text is
+      // optional), so a three-digit line ends the reply with that code.
+      if (line.length == 3 && int.tryParse(line) != null) {
+        lines.add('');
+        return TomSmtpReply(int.parse(line), lines);
+      }
       if (line.length < 4) {
         lines.add(line.trim());
         continue;
@@ -661,10 +694,17 @@ class TomSocketSmtpConnection implements TomSmtpConnection {
 
   @override
   Future<void> upgradeToTls() async {
-    _socket = await SecureSocket.secure(
-      _socket,
-      host: _settings.host,
-      onBadCertificate: _settings.allowInsecureCertificate ? (_) => true : null,
+    // Bounded like a reply: a handshake the relay never completes fails the
+    // delivery as transient rather than holding it.
+    _socket = await _bounded(
+      'TLS handshake',
+      () => SecureSocket.secure(
+        _socket,
+        host: _settings.host,
+        onBadCertificate: _settings.allowInsecureCertificate
+            ? (_) => true
+            : null,
+      ),
     );
     _lines = StreamQueue(
       _socket

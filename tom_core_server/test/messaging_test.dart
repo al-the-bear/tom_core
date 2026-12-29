@@ -1524,6 +1524,92 @@ void main() {
       },
     );
 
+    /// A listener that writes [script] on connecting and then holds the
+    /// connection open without a word more; the settings pointing at it, with
+    /// a short [timeout]. Torn down with the test.
+    Future<TomSmtpSettings> scriptedRelay(
+      String script, {
+      Duration timeout = const Duration(milliseconds: 300),
+    }) async {
+      final server = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
+      final accepted = <Socket>[];
+      addTearDown(() async {
+        for (final socket in accepted) {
+          socket.destroy();
+        }
+        await server.close();
+      });
+      server.listen((socket) {
+        accepted.add(socket);
+        socket.write(script);
+        unawaited(socket.flush());
+        // Drained so a client's writes (or a TLS hello) never block, and
+        // never answered: the relay stalls.
+        socket.listen((_) {}, onError: (Object _) {});
+      });
+      return TomSmtpSettings(
+        host: server.address.address,
+        port: server.port,
+        security: TomSmtpSecurity.none,
+        timeout: timeout,
+      );
+    }
+
+    Matcher timedOut(String waitingFor) => throwsA(
+      isA<TomDeliveryException>()
+          .having((e) => e.key, 'key', 'messaging.smtp.timeout')
+          .having((e) => e.isPermanent, 'permanent', isFalse)
+          .having((e) => e.parameters?['waitingFor'], 'waitingFor', waitingFor),
+    );
+
+    test(
+      'a final line of the code alone ends the reply with that code',
+      () async {
+        // RFC 5321 §4.2: the text after the code is optional, so `250` on its
+        // own is a complete last line — the parser must not wait for another.
+        final connection = await TomSocketSmtpConnection.open(
+          await scriptedRelay(
+            '220$tomMimeLineEnding'
+            '250-relay.example.com$tomMimeLineEnding'
+            '250-SIZE 1000$tomMimeLineEnding'
+            '250$tomMimeLineEnding',
+          ),
+        );
+        addTearDown(connection.close);
+        final greeting = await connection.readReply();
+        expect(greeting.code, 220);
+        final ehlo = await connection.readReply();
+        expect(ehlo.code, 250);
+        expect(ehlo.lines, ['relay.example.com', 'SIZE 1000', '']);
+      },
+    );
+
+    test('a relay that stops answering fails the reply as transient after '
+        'the timeout', () async {
+      final connection = await TomSocketSmtpConnection.open(
+        await scriptedRelay('220 relay.example.com ESMTP$tomMimeLineEnding'),
+      );
+      addTearDown(connection.close);
+      expect((await connection.readReply()).code, 220);
+      final started = DateTime.now();
+      await expectLater(connection.readReply(), timedOut('a reply'));
+      expect(
+        DateTime.now().difference(started),
+        lessThan(const Duration(seconds: 5)),
+        reason: 'bounded by the configured timeout, not by the socket',
+      );
+    });
+
+    test('a TLS handshake the relay never answers fails as transient after '
+        'the timeout', () async {
+      final connection = await TomSocketSmtpConnection.open(
+        await scriptedRelay('220 relay.example.com ESMTP$tomMimeLineEnding'),
+      );
+      addTearDown(connection.close);
+      expect((await connection.readReply()).code, 220);
+      await expectLater(connection.upgradeToTls(), timedOut('TLS handshake'));
+    });
+
     test('closing twice does not throw', () async {
       // `send` closes in a `finally`; a caller that also closes defensively
       // must not turn tidiness into a delivery failure.

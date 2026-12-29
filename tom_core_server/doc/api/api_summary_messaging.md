@@ -208,7 +208,7 @@ directly.
 
 ## Class Hierarchy
 
-```
+```text
 TomServerException  (little_things)
     ├── TomMessagingException
     │       └── TomDeliveryException
@@ -333,7 +333,7 @@ const TomMessageChannel(String name)
 #### Static Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `email` | `static const TomMessageChannel` | Email, delivered by `TomSmtpTransport` or another mailer. |
 | `sms` | `static const TomMessageChannel` | Short text message. |
 | `push` | `static const TomMessageChannel` | Mobile push notification, delivered by `TomPushTransport`. |
@@ -343,20 +343,20 @@ const TomMessageChannel(String name)
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `name` | `String` | The channel's wire name, lowercase by convention (final). |
 | `hashCode` | `int` | *(getter)* *(override)* Derived from `name`, so equal channels hash alike. |
 
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `toString` | `String toString()` | *(override)* The bare `name`. |
 
 #### Operators
 
 | Operator | Signature | Description |
-| -------- | --------- | ----------- |
+| --- | --- | --- |
 | `==` | `bool operator ==(Object other)` | *(override)* Two channels are equal when their `name`s are. |
 
 ### TomRecipientKind
@@ -368,7 +368,7 @@ through `TomMessageTransport.supportsCopies` rather than flattening them.
 #### Values
 
 | Value | Description |
-| ----- | ----------- |
+| --- | --- |
 | `to` | A primary addressee. |
 | `cc` | A copied addressee, visible to everyone. |
 | `bcc` | A copied addressee, hidden from everyone — including the other blind copies. |
@@ -397,7 +397,7 @@ factory TomRecipient.fromJson(Map<String, Object?> map)
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `address` | `String` | The channel-specific address — a mailbox, a phone number, a device token, a URL. Deliberately not named `emailAddress` (final). |
 | `displayName` | `String?` | The human-readable name, when one is known (final). |
 | `kind` | `TomRecipientKind` | Whether this is a primary, copied or blind-copied addressee (final). |
@@ -405,7 +405,7 @@ factory TomRecipient.fromJson(Map<String, Object?> map)
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `as` | `TomRecipient as(TomRecipientKind kind)` | A copy of this recipient addressed as `kind`. |
 | `toJson` | `Map<String, Object?> toJson()` | Encodes the recipient as a JSON-native map; `displayName` is omitted when null. |
 | `toString` | `String toString()` | *(override)* The bare address, or `'displayName <address>'` when a name is known. |
@@ -436,7 +436,7 @@ factory TomMessageBody.fromJson(Map<String, Object?> map)
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `mediaType` | `String` | The IANA media type, e.g. `text/plain` or `text/html` (final). |
 | `content` | `String` | The content itself (final). |
 | `charset` | `String` | The character set the content is in; defaults to `defaultCharset` (final). |
@@ -446,14 +446,14 @@ factory TomMessageBody.fromJson(Map<String, Object?> map)
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `toJson` | `Map<String, Object?> toJson()` | Encodes the part as a JSON-native map. |
 | `toString` | `String toString()` | *(override)* The media type and the content's length in characters. |
 
 #### Static Constants
 
 | Constant | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `defaultCharset` | `String` | The character set a part carries when the caller names none: `utf-8`. Both constructors and `fromJson` read the default from here, so it has one home; code deciding whether a part needs converting should compare against it rather than restate the value and become another. |
 
 ### TomAttachment
@@ -489,7 +489,7 @@ factory TomAttachment.fromJson(Map<String, Object?> map)
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `fileName` | `String` | The name the recipient sees (final). |
 | `mediaType` | `String` | The IANA media type of the content (final). |
 | `bytes` | `Uint8List` | The content (final). |
@@ -499,7 +499,7 @@ factory TomAttachment.fromJson(Map<String, Object?> map)
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `toJson` | `Map<String, Object?> toJson()` | Encodes the attachment as a JSON-native map, with the bytes base64-encoded. |
 | `toString` | `String toString()` | *(override)* The file name, media type and byte count. |
 
@@ -576,7 +576,7 @@ in `metadata` under `TomPushTransport.dataMetadataKey`.
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `id` | `String` | Stable identity used for correlation in receipts, logs and the outbox; a UUIDv4 is generated when none is supplied (final). |
 | `channel` | `TomMessageChannel` | Which channel the message is bound for; defaults to email (final). |
 | `from` | `TomRecipient?` | Who the message is from, or `null` to let the transport supply its configured default sender (final). |
@@ -597,7 +597,7 @@ in `metadata` under `TomPushTransport.dataMetadataKey`.
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `recipientsOf` | `List<TomRecipient> recipientsOf(TomRecipientKind kind)` | The recipients addressed as `kind`. |
 | `copyWith` | `TomMessage copyWith({TomRecipient? from, TomRecipient? replyTo, List<TomRecipient>? recipients, String? subject, List<TomMessageBody>? bodies, List<TomAttachment>? attachments, Map<String, String>? headers, Map<String, Object?>? metadata})` | A copy with the given fields replaced, keeping `id`, `channel` and `createdAt`. Used by transports that must fill in a default sender without mutating a message that may be retried. |
 | `toJson` | `Map<String, Object?> toJson()` | Encodes the message as a JSON-native map; empty collections and null fields are omitted. |
@@ -610,7 +610,7 @@ What became of one delivery attempt.
 #### Values
 
 | Value | Description |
-| ----- | ----------- |
+| --- | --- |
 | `delivered` | The far side accepted the message — for most channels "accepted for delivery", not "read by a human". |
 | `rejected` | The far side refused it, and would refuse it again. |
 | `deferred` | The attempt did not conclude and should be repeated. |
@@ -639,7 +639,7 @@ TomDeliveryReceipt({
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `messageId` | `String` | The `TomMessage.id` this receipt concerns (final). |
 | `outcome` | `TomDeliveryOutcome` | What happened (final). |
 | `remoteId` | `String?` | The far side's identifier for the message, when the protocol supplies one — for SMTP whatever the server echoed on the final `250` (final). |
@@ -653,7 +653,7 @@ TomDeliveryReceipt({
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `forTenant` | `TomDeliveryReceipt forTenant(String? tenant)` | This receipt for `tenant` — every other field unchanged. |
 | `toJson` | `Map<String, Object?> toJson()` | Encodes the receipt as a JSON-native map; null and empty fields are omitted. |
 | `toString` | `String toString()` | *(override)* The message id, the outcome name and the remote id when there is one. |
@@ -692,7 +692,7 @@ whether the subtype mixes in `TomPermanentFailure`.
 #### Static Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `isTransientHttpStatus` | `static bool isTransientHttpStatus(int status)` | Whether an HTTP status is worth trying again: `408`, `425`, `429` and `5xx`. Every other non-`2xx` says the request was wrong, and a retry sends the same wrong request. It lives here rather than on a transport because two of them need it — an SMS gateway and a webhook endpoint are both HTTP — and a second copy is a second thing to keep in step with the retry policy it feeds. |
 | `permanent` | `static TomPermanentDeliveryException permanent(String key, String message, {int? statusCode, Map<String, dynamic>? parameters, Object? rootException, StackTrace? stack})` | A failure that retrying cannot fix; the returned type carries the scheduler's give-up marker. |
 | `transient` | `static TomTransientDeliveryException transient(String key, String message, {int? statusCode, Map<String, dynamic>? parameters, Object? rootException, StackTrace? stack})` | A failure that a later attempt may well survive. |
@@ -700,14 +700,14 @@ whether the subtype mixes in `TomPermanentFailure`.
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `isPermanent` | `bool` | *(getter)* Whether retrying this exact message could ever succeed. Reads the `TomPermanentFailure` marker rather than storing the answer beside it. |
 | `statusCode` | `int?` | The protocol's own status code, when it had one — e.g. SMTP `550` (final). |
 
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `toString` | `String toString()` | *(override)* The base exception string plus the classification and, when present, the status code. |
 
 ### TomPermanentDeliveryException
@@ -779,7 +779,7 @@ const TomMessageTransport()
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `channel` | `TomMessageChannel` | *(getter)* The channel this transport delivers; supplied by the implementation. |
 | `supportsCopies` | `bool` | *(getter)* Whether the transport can express `Cc`/`Bcc`. `false` by default, declared rather than assumed so copies are never quietly promoted to primary recipients. |
 | `supportsAttachments` | `bool` | *(getter)* Whether the transport can carry `TomAttachment`s. `false` by default. |
@@ -787,7 +787,7 @@ const TomMessageTransport()
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `send` | `Future<TomDeliveryReceipt> send(TomMessage message)` | Delivers `message` once, throwing `TomDeliveryException` on failure. Supplied by the implementation. |
 | `close` | `Future<void> close()` | Releases whatever the transport owns; does nothing by default. |
 | `checkSupported` | `void checkSupported(TomMessage message)` | Called by implementations from `send`. Raises a permanent failure when the message is for another channel, carries attachments this transport cannot, or asks for copies it cannot express. |
@@ -810,14 +810,14 @@ TomMessageRouter([
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `suppressions` | `TomSuppressionList?` | The addresses `send` leaves out, or `null` to send to every recipient. Consulted on every send, so an address a report suppresses while messages are queued is left out of the next one. |
 | `channels` | `List<TomMessageChannel>` | *(getter)* The channels that currently have a transport. |
 
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `register` | `void register(TomMessageTransport transport)` | Registers `transport` for its own channel, replacing any previous one. |
 | `deregister` | `void deregister(TomMessageChannel channel)` | Removes the transport registered for `channel`, if any. |
 | `supports` | `bool supports(TomMessageChannel channel)` | Whether `channel` can be delivered. |
@@ -843,7 +843,7 @@ TomMemoryMessageTransport({TomMessageChannel channel = TomMessageChannel.email})
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `sent` | `List<TomMessage>` | Every message this transport was handed, in order (final). |
 | `receipts` | `List<TomDeliveryReceipt>` | Every receipt it issued, in order (final). |
 | `channel` | `TomMessageChannel` | *(override)* The channel this stand-in serves; defaults to email (final). |
@@ -857,7 +857,7 @@ TomMemoryMessageTransport({TomMessageChannel channel = TomMessageChannel.email})
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `clear` | `void clear()` | Forgets every recorded message and receipt. |
 | `send` | `Future<TomDeliveryReceipt> send(TomMessage message)` | *(override)* Raises the configured failure if one is armed, otherwise records the message and returns a `delivered` receipt whose `remoteId` counts the accepted messages. |
 
@@ -882,7 +882,7 @@ const TomNoOpMessageTransport({
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `channel` | `TomMessageChannel` | *(override)* The channel this stand-in serves; defaults to email (final). |
 | `logDiscarded` | `bool` | Whether to log each discarded message at debug level (final). |
 | `supportsCopies` | `bool` | *(getter)* *(override)* Always `true`. |
@@ -891,7 +891,7 @@ const TomNoOpMessageTransport({
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `send` | `Future<TomDeliveryReceipt> send(TomMessage message)` | *(override)* Optionally logs the message, sends nothing, and returns a `discarded` receipt. |
 
 ### TomFileMessageTransport
@@ -915,7 +915,7 @@ TomFileMessageTransport({
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `directory` | `Directory` | Where message files are written; created on construction if it does not exist (final). |
 | `channel` | `TomMessageChannel` | *(override)* The channel this transport serves; defaults to email (final). |
 | `supportsCopies` | `bool` | *(getter)* *(override)* Always `true`. |
@@ -925,7 +925,7 @@ TomFileMessageTransport({
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `send` | `Future<TomDeliveryReceipt> send(TomMessage message)` | *(override)* Writes the encoded message and returns a `delivered` receipt whose `remoteId` is the file path. A `FileSystemException` becomes a transient failure, since a full or unwritable disk is exactly the kind of thing that clears up. |
 
 ### TomMimeEncoder
@@ -945,7 +945,7 @@ TomMimeEncoder({Random? random, DateTime Function()? clock})
 #### Static Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `encodeAddress` | `static String encodeAddress(TomRecipient recipient)` | Renders one address, encoding and quoting the display name when it needs it. Static so a transport can render an envelope address without building an encoder. |
 | `encodeHeaderValue` | `static String encodeHeaderValue(String value, {bool quoteIfPlain = false})` | Encodes `value` for use in a header: pure US-ASCII passes through, anything else becomes an RFC 2047 base64 encoded-word. `quoteIfPlain` wraps an untouched value in quotes, which a display name needs and a subject does not. |
 | `formatRfc5322Date` | `static String formatRfc5322Date(DateTime when)` | Formats `when` in the `Date:` header's fixed-width English, offset-numeric form — hand-rolled rather than locale-aware, because the RFC fixes the spelling. |
@@ -954,7 +954,7 @@ TomMimeEncoder({Random? random, DateTime Function()? clock})
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `encode` | `String encode(TomMessage message)` | Renders `message` as a complete RFC 5322 document: headers first (caller headers last, so an application header cannot displace a structural one), then the simplest body structure the content allows — a single part, `multipart/alternative`, `multipart/related` for inline attachments, `multipart/mixed` for listed ones. |
 
 ### TomMessageOutbox
@@ -1004,13 +1004,13 @@ all — are routinely measured in minutes.
 #### Static Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `started` | `static Set<TomMessageOutbox> get` | The outboxes of this isolate that were started and not yet closed, as an unmodifiable copy. `start` adds an outbox, `close` removes it. What the framework readiness check (`TomFrameworkReadinessAnalyzer`) asks whether each is delivering. |
 
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `router` | `TomMessageRouter` | Where messages are handed for actual delivery. Not owned: `close` leaves it open (final). |
 | `jobName` | `String` | The name the delivery job is registered under (final). |
 | `scheduler` | `TomScheduler` | The scheduler driving delivery; owned and closed by `close` (final). |
@@ -1021,7 +1021,7 @@ all — are routinely measured in minutes.
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `send` | `Future<bool> send(TomMessage message, {DateTime? notBefore})` | Queues `message` and returns once it is durably stored, answering `true`. A message whose id the store already holds a run for — queued, delivered, or failed for good — is not queued again, and `send` answers `false`: a caller retrying a `send` it is unsure completed causes no second delivery, however long ago the first went out. The id is held until `purgeFinished` removes its run. `notBefore` holds the message in the queue until that instant — the first attempt is made at the first tick after it; an instant already past is the same as none. Enqueues directly rather than through the schedule's event stream, so two messages composed in the same instant are two runs, and enqueues the run with `windowed: false`, keyed by its id and taking no window, so two messages queued in the same microsecond — on one node or on two — are two runs. The run records the tenant in context, and the message is delivered inside it — a transport choosing a per-tenant sending identity reads it from `TomTenantContext.currentId`; the receipt and the delivery correlation name it. With a tracer installed (`TomTracing`) queueing is a `producer` span, `outbox send` (`messaging.system` `tom_outbox`, `messaging.operation.type` `send`, `messaging.destination.name` the job name, `messaging.message.id`), and the message is queued with that span's `traceparent` and `tracestate` in its `headers`; the delivery is a `consumer` span, `outbox deliver`, continuing that header, with `tom.job.run_id`. Inside a transaction (`TomTransactionManager.runInTransaction`, a `@TomTransactional` endpoint) on a `TomSqlJobStore`, the message is queued in it and commits or rolls back with it — in its branch on the data source it writes to, as a participant of its own on another, on the tenant's branch under `schema` tenancy — and the idempotence check sees the runs the transaction queued; a `TomMemoryJobStore` joins no transaction and queues at once. Throws `TomMessagingException` once the outbox is closed. |
 | `runIdOf` | `String runIdOf(String messageId)` | The id of the run carrying message `messageId` queued in the tenant in context: `<jobName>:<messageId>`, the id qualified by the tenant (`TomTenantContext.qualify`), so two tenants queueing one message id queue two messages, each sent once. |
 | `sendNow` | `Future<void> sendNow(TomMessage message)` | Queues `message` (as `send` does, so a message already held is not queued again) and ticks immediately, for a case where the tick interval is felt by a human. A failure still retries on the queue exactly as `send` would. |
@@ -1077,7 +1077,7 @@ dispatches inline.
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `bus` | `TomMessageBus` | The bus messages are published to. Not owned: `close` leaves it open (final). |
 | `store` | `TomJobStore` | The queue the messages wait in (final). |
 | `jobName` | `String` | The registered job name, and the prefix of every run id (final). |
@@ -1086,7 +1086,7 @@ dispatches inline.
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `publish` | `Future<String> publish<T>(String topic, T payload, {String? key, Map<String, String> headers = const {}, String? id, TomBusCodec<T>? codec})` | Queues `payload` for `topic`, encoded by `codec` (the reflection codec unless given), and answers the message id — `id` when given, a new `msg-` id otherwise. The message is published by a later `tick`, with `key` and `headers`, in the trace the publish was made in. Inside a transaction on a `TomSqlJobStore` the queued run is written in that transaction: the message is published after the commit, or never. A message id the relay already holds a run for is not queued again. The run records the tenant in context. Throws `messaging.bus_relay.closed` (a `TomMessagingException`) once the relay is closed, and `message_bus.payload.not_json` for a payload that does not encode. |
 | `runIdOf` | `String runIdOf(String messageId)` | The id of the run carrying message `messageId` published in the tenant in context: `<jobName>:<messageId>`, the id qualified by the tenant (`TomTenantContext.qualify`), so two tenants publishing one message id queue two messages. |
 | `tick` | `Future<void> tick()` | Publishes what is due, one message after another, completing when a pass of the scheduler publishes nothing more — the queue is empty, what is left waits for a retry, or another node holds the relay's lease. A tick asked for while one runs joins it. |
@@ -1121,7 +1121,7 @@ const TomTemplatedMessageService({
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `outbox` | `TomMessageOutbox` | Where rendered messages are queued. Not owned: closing it is the application's call, because one outbox usually carries every channel's traffic (final). |
 | `texts` | `TomLocalizedTextResources` | *(getter)* The bundle set every template is resolved against: the one passed to the constructor, else the installed `TomLocalizedTextResources` bean. Resolved per call, so a service may be built before the bundles are read off disk. Throws `messaging.<channel>.texts.not_configured` when there is neither, rather than rendering blank. |
 | `channelName` | `String` | *(abstract getter)* The channel's name as it appears in this service's error keys — `email`, `sms`. A missing SMS template must not report itself as an email fault. |
@@ -1132,7 +1132,7 @@ const TomTemplatedMessageService({
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `render` | `TomMessage render(R request)` | *(abstract)* Turns a request into a message without queueing it — for a preview, a test, or a digest that renders many and queues one. Where every template fault surfaces, which is why `send` calls it before touching the queue. |
 | `send` | `Future<void> send(R request)` | Renders and queues. `async` rather than a forwarding expression, so a template fault arrives as a failed future rather than as a synchronous throw from an otherwise-asynchronous API. |
 | `sendNow` | `Future<void> sendNow(R request)` | Renders, queues and delivers immediately, for a message a human is waiting on. Retry behaviour is unchanged: only the first attempt skips the wait. |
@@ -1189,7 +1189,7 @@ producing a message with nowhere to go.
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `templateKey` | `String` | The resource key prefix the subject and bodies live under (final). |
 | `to` | `List<TomRecipient>` | Who receives it; copies are expressed by each recipient's own `TomRecipientKind` (final). |
 | `locale` | `TomTextLocale?` | The locale to render in; `null` uses the bundle set's default (final). |
@@ -1222,7 +1222,7 @@ const TomEmailService({
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `channelName` | `String` | *(override getter)* `email`. |
 | `subjectSubKey` / `textSubKey` / `htmlSubKey` | `static const String` | The sub-keys a template key is suffixed with: `subject`, `text`, `html`. |
 
@@ -1232,7 +1232,7 @@ const TomEmailService({
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `render` | `TomMessage render(TomEmailRequest request)` | *(override)* Renders the request into a message without queueing it. Raises `TomMessagingException` (`messaging.email.template.missing`) when `.subject` or `.text` does not resolve. |
 | `resolve` | `static TomEmailService? resolve()` | The service this deployment installed, or `null`. Nullable with no fallback: mail sent through invented infrastructure goes nowhere while looking as though it went. |
 
@@ -1245,7 +1245,7 @@ to plaintext.
 #### Values
 
 | Value | Description |
-| ----- | ----------- |
+| --- | --- |
 | `none` | Plain TCP, no encryption. For a relay reachable only over a trusted network — anything else sends the credential in the clear. Default port 25. |
 | `startTls` | Plain TCP upgraded with `STARTTLS` after the greeting. Default port 587. |
 | `implicitTls` | TLS from the first byte ("SMTPS"). Default port 465. |
@@ -1279,13 +1279,13 @@ TomSmtpSettings({
 #### Static Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `fromConfiguration` | `static TomSmtpSettings? fromConfiguration(TomBaseServerConfiguration configuration)` | Reads settings from a configuration's `smtp*` fields, returning `null` when `smtpHost` is unset — which is how a deployment says "no mail", leaving the caller to register a `TomNoOpMessageTransport` instead of failing to start. |
 
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `host` | `String` | The mail server's host name (final). |
 | `port` | `int` | The port; defaults from `security` when not given explicitly (final). |
 | `security` | `TomSmtpSecurity` | How the connection is secured (final). |
@@ -1293,14 +1293,14 @@ TomSmtpSettings({
 | `password` | `String?` | The password — never authored, supplied out-of-band at deploy time (final). |
 | `defaultFrom` | `TomRecipient?` | The address messages are sent from when they do not name their own (final). |
 | `clientName` | `String` | The name this client announces in `EHLO`; defaults to `localhost` (final). |
-| `timeout` | `Duration` | How long to wait for the connection and for each reply; defaults to 30 seconds (final). |
+| `timeout` | `Duration` | How long to wait for the connection, for each reply and for the `STARTTLS` handshake; a wait past it is transient (`messaging.smtp.unreachable` for the connection, `messaging.smtp.timeout` otherwise); defaults to 30 seconds (final). |
 | `allowInsecureCertificate` | `bool` | Whether to accept a server certificate that does not validate. `false`, and it should stay that way; it exists so a developer facing a self-signed cert does not disable TLS entirely (final). |
 | `isAuthenticated` | `bool` | *(getter)* Whether a credential should be presented. |
 
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `toString` | `String toString()` | *(override)* Host, port, security mode and login name. The password is never included, at any level. |
 
 ### TomSmtpTransport
@@ -1326,7 +1326,7 @@ TomSmtpTransport(
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `settings` | `TomSmtpSettings` | Where and how to connect (final). |
 | `encoder` | `TomMimeEncoder` | Renders the message document; injectable so a test can pin the boundaries and the date — and so a deployment that must **sign** its mail can, without forking the transport: a subclass overriding `encode` to prepend a `DKIM-Signature` header to `super.encode(message)` is the whole seam. The transport writes the document to the socket exactly as the encoder produced it, so a deployment relying on that relies on its relay to sign (final). |
 | `connect` | `Future<TomSmtpConnection> Function(TomSmtpSettings settings)` | Opens the connection, defaulting to `TomSocketSmtpConnection.open`; injectable so the protocol can be tested against an in-process fake server (final). |
@@ -1337,7 +1337,7 @@ TomSmtpTransport(
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `send` | `Future<TomDeliveryReceipt> send(TomMessage message)` | *(override)* Runs one conversation — greeting, `EHLO` falling back to `HELO`, `STARTTLS` and re-greet when configured, `AUTH PLAIN` or `LOGIN` when credentials are set, `MAIL FROM`, one `RCPT TO` per envelope address, `DATA` and the document, then a best-effort `QUIT`. A message with no sender and no configured default fails permanently; an unreachable relay fails transiently; refused recipients are collected onto the receipt unless every one is refused. The connection is closed in a `finally`, best-effort: a `close` that throws is logged at debug rather than allowed to replace the receipt the relay already committed to. |
 
 ### TomSmtpReply
@@ -1354,7 +1354,7 @@ const TomSmtpReply(int code, List<String> lines)
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `code` | `int` | The three-digit reply code (final). |
 | `lines` | `List<String>` | The reply's lines, without their code prefixes (final). |
 | `text` | `String` | *(getter)* The reply's text, lines joined with spaces. |
@@ -1366,7 +1366,7 @@ const TomSmtpReply(int code, List<String> lines)
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `toString` | `String toString()` | *(override)* The code followed by the joined text. |
 
 ### TomSmtpConnection
@@ -1382,7 +1382,7 @@ fake, and none of them is conveniently reachable against a real relay.
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `write` | `Future<void> write(String command)` | Sends one command line. |
 | `writeData` | `Future<void> writeData(String data)` | Sends the message body and the terminating `.`. |
 | `readReply` | `Future<TomSmtpReply> readReply()` | Reads one complete reply, following multi-line continuations. |
@@ -1404,17 +1404,17 @@ None — the constructor is private; obtain instances via
 #### Static Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `open` | `static Future<TomSmtpConnection> open(TomSmtpSettings settings)` | Connects per `settings`, using a `SecureSocket` for `implicitTls` and a plain `Socket` otherwise, honouring the configured timeout and insecure-certificate allowance. |
 
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `write` | `Future<void> write(String command)` | *(override)* Writes `command` terminated by `tomMimeLineEnding` and flushes. |
 | `writeData` | `Future<void> writeData(String data)` | *(override)* Writes the body with dot-stuffing — any line starting with `.` is escaped, or the message would be truncated there — then the terminating `.` line. |
-| `readReply` | `Future<TomSmtpReply> readReply()` | *(override)* Accumulates continuation lines until one carries a space in the fourth column. A connection that closes mid-reply is a transient failure, because no answer at all is not a refusal. |
-| `upgradeToTls` | `Future<void> upgradeToTls()` | *(override)* Secures the existing socket and re-attaches the line reader to it. |
+| `readReply` | `Future<TomSmtpReply> readReply()` | *(override)* Accumulates continuation lines until one carries a space in the fourth column, or is the three-digit code alone (RFC 5321 allows a final line without text). A connection that closes mid-reply is a transient failure, because no answer at all is not a refusal; so is a reply that does not arrive within `timeout` (`messaging.smtp.timeout`). |
+| `upgradeToTls` | `Future<void> upgradeToTls()` | *(override)* Secures the existing socket and re-attaches the line reader to it; a handshake not completed within `timeout` is `messaging.smtp.timeout` (transient). |
 | `close` | `Future<void> close()` | *(override)* Cancels the line reader and closes the socket, logging any failure at debug under the stage `socket teardown` rather than raising it — the delivery outcome was decided before this point. `destroy` runs afterwards either way, so the resource is released even when the graceful close failed. |
 
 ### TomSmsEncoding
@@ -1425,7 +1425,7 @@ GSM 03.38 moves the **whole message** to UCS-2.
 #### Values
 
 | Value | Description |
-| ----- | ----------- |
+| --- | --- |
 | `gsm7` | The GSM 03.38 7-bit alphabet: 160 units in a single message, 153 per part when concatenated. |
 | `ucs2` | UTF-16: 70 units single, 67 per part. |
 
@@ -1452,7 +1452,7 @@ factory TomSmsSegmentation.of(String text)
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `encoding` | `TomSmsEncoding` | The alphabet the message needs (final). |
 | `units` | `int` | The billable length in `encoding`'s units (final). |
 | `segments` | `int` | How many messages the gateway will send, and charge for (final). |
@@ -1463,7 +1463,7 @@ factory TomSmsSegmentation.of(String text)
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `toString` | `String toString()` | *(override)* Encoding, unit count and segment count. |
 
 ### TomSmsAuthScheme
@@ -1473,7 +1473,7 @@ How the gateway credential is presented.
 #### Values
 
 | Value | Description |
-| ----- | ----------- |
+| --- | --- |
 | `none` | No credential in the transport layer; the gateway takes it in the payload (see `TomFieldMappedSmsProtocol.apiKeyField`) or not at all. |
 | `bearer` | `Authorization: Bearer <apiKey>`. The default, and where an unrecognised configured value lands — so a typo cannot silently drop the credential and send unauthenticated requests to a paid API. |
 | `basic` | `Authorization: Basic base64(apiKey:apiSecret)`. |
@@ -1508,7 +1508,7 @@ mistyped a setting fails at startup naming it rather than on the first send.
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `endpoint` | `Uri` | The gateway's submission URL (final). |
 | `apiKey` | `String?` | The account identifier or API key — **secret-bearing**, never authored (final). |
 | `apiSecret` | `String?` | The second half of a paired credential (final). |
@@ -1520,13 +1520,13 @@ mistyped a setting fails at startup naming it rather than on the first send.
 #### Static Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `fromConfiguration` | `static TomSmsGatewaySettings? fromConfiguration(TomBaseServerConfiguration configuration)` | Reads the `sms*` fields. Returns `null` when `smsEndpoint` is unset — how a deployment says "no SMS", answered by registering a `TomNoOpMessageTransport` rather than failing to start. An endpoint that is *set but unusable* throws: someone meant to send. |
 
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `toString` | `String toString()` | *(override)* Host, path, scheme and sender id. Never includes the credential, at any level. |
 
 ### TomSmsSubmission
@@ -1551,7 +1551,7 @@ const TomSmsSubmission({
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `messageId` | `String` | The `TomMessage.id` this submission belongs to (final). |
 | `to` | `String` | The destination number (final). |
 | `from` | `String?` | The sender id, or `null` when the gateway supplies one (final). |
@@ -1565,7 +1565,7 @@ Which body encoding the gateway expects.
 #### Values
 
 | Value | Description |
-| ----- | ----------- |
+| --- | --- |
 | `form` | `application/x-www-form-urlencoded`. |
 | `json` | `application/json`. |
 
@@ -1592,7 +1592,7 @@ const TomSmsGatewayRequest({
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `url` | `Uri` | Where to send it (final). |
 | `method` | `String` | The HTTP method (final). |
 | `headers` | `Map<String, String>` | The headers, including any credential (final). |
@@ -1628,7 +1628,7 @@ const TomSmsGatewayAnswer.rejected({
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `isAccepted` | `bool` | Whether the gateway took the message (final). |
 | `remoteId` | `String?` | The gateway's own id, for correlation with a delivery report (final). |
 | `detail` | `String?` | A human-readable explanation, for the receipt and the alert (final). |
@@ -1638,7 +1638,7 @@ const TomSmsGatewayAnswer.rejected({
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `toString` | `String toString()` | *(override)* Accepted or rejected, with the provider code when there is one. |
 
 ### TomSmsGatewayProtocol
@@ -1652,13 +1652,13 @@ confined to the transport, and within the transport confined to the protocol.
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `requiresSender` | `bool` | *(getter, default `false`)* Whether the gateway requires a sender id on every submission. Deployments differ — a short-code account has one sender and rejects the field; an alphanumeric-sender account requires it — and saying so here lets the transport fail at composition rather than posting a request it knows will be refused. |
 
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `encode` | `TomSmsGatewayRequest encode(TomSmsSubmission submission, TomSmsGatewaySettings settings)` | *(abstract)* Builds the request for one message to one number. |
 | `decode` | `TomSmsGatewayAnswer decode(int statusCode, String body)` | *(abstract)* Reads the gateway's answer. `statusCode` is supplied so a protocol *can* use it, not so it must: the transport applies its own status rule to anything left undecided. |
 | `authorizationHeaders` | `Map<String, String> authorizationHeaders(TomSmsGatewaySettings settings)` | The `Authorization` header for `settings`, or nothing. Provided on the base so a deployment writing its own protocol inherits credential handling instead of re-deriving base64. |
@@ -1699,7 +1699,7 @@ const TomFieldMappedSmsProtocol({
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `format` / `method` | `TomSmsBodyFormat` / `String` | How the body is encoded, and the HTTP method (final). |
 | `toField` / `fromField` / `textField` | `String` / `String?` / `String` | The fields carrying the destination number, the sender id and the message text (final). |
 | `apiKeyField` / `apiSecretField` | `String?` | The fields carrying the credential, for gateways that take it in the payload rather than in a header (final). |
@@ -1713,7 +1713,7 @@ const TomFieldMappedSmsProtocol({
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `encode` | `TomSmsGatewayRequest encode(TomSmsSubmission submission, TomSmsGatewaySettings settings)` | *(override)* Assembles the mapped fields, form- or JSON-encoded, with the credential in a header or in the payload as configured. |
 | `decode` | `TomSmsGatewayAnswer decode(int statusCode, String body)` | *(override)* Reads status, id, code and message off the configured paths. A configured `statusPath` that does not resolve is **not** a success — treating silence as acceptance is how a maintenance page becomes a delivered message. A body that is not JSON is not an error either: it is an answer the transport's status rule can still classify. |
 
@@ -1742,7 +1742,7 @@ TomSmsTransport(
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `settings` | `TomSmsGatewaySettings` | Where and how to reach the gateway (final). |
 | `protocol` | `TomSmsGatewayProtocol` | The vendor mapping (final). |
 | `openChannel` | `TomServerChannel Function(TomSmsGatewaySettings)` | Opens the connection. Injectable so the whole classification is testable against a scripted client without a socket — the seam `TomSmtpTransport.connect` provides (final). |
@@ -1752,7 +1752,7 @@ TomSmsTransport(
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `send` | `Future<TomDeliveryReceipt> send(TomMessage message)` | *(override)* Measures the text, then submits it once per recipient. Permanent before any request leaves: no text, no sender when the protocol requires one, or more segments than `settings.maxSegments`. Permanent after: every recipient rejected. Otherwise a `delivered` receipt carrying `rejectedRecipients`. A **transient** answer stops the pass rather than continuing — a rate limit applies to the account, not to one number, and continuing would make the retry double-send the recipients already delivered to. |
 | `close` | `Future<void> close()` | *(override)* Closes the lazily-created channel. |
 
@@ -1802,7 +1802,7 @@ composition, where the caller still knows *which user* it was reaching.
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `templateKey` | `String` | The resource key prefix the text lives under (final). |
 | `to` | `List<TomRecipient>` | The destination numbers. `TomRecipient.address` is a phone number here (final). |
 | `locale` | `TomTextLocale?` | The locale to render in; `null` uses the bundle set's default (final). |
@@ -1832,7 +1832,7 @@ const TomSmsService({
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `maxSegments` | `int?` | The most segments a message composed here may occupy, or `null` for no application-level cap. `null` by default because the deployment already has one in `TomSmsGatewaySettings.maxSegments`, and two defaults that disagree produce a message refused by whichever is stricter and reported by whichever the operator did not set (final). |
 | `channelName` | `String` | *(override getter)* `sms`. |
 | `textSubKey` | `static const String` | `text` — the whole template, on this channel. |
@@ -1843,7 +1843,7 @@ const TomSmsService({
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `render` | `TomMessage render(TomSmsRequest request)` | *(override)* Resolves `.text`, measures the result, and raises `TomMessagingException` (`messaging.sms.too_long`, carrying `segments`) when it exceeds `maxSegments`. Both faults surface before the outbox, so neither becomes a queued message somebody pays for. |
 | `segmentationOf` | `TomSmsSegmentation segmentationOf(TomSmsRequest request)` | What `request` will cost, without sending or capping it. Renders first, so the answer accounts for the parameters — which is where the surprises live. Deliberately does not throw: a measurement used to *decide* whether a message is too long cannot be one that raises when it is. |
 | `resolve` | `static TomSmsService? resolve()` | The service this deployment installed, or `null`. Nullable with no fallback, for the reason `TomEmailService.resolve` is. |
@@ -1869,7 +1869,7 @@ const TomPushSubmission({
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `messageId` | `String` | The message this submission belongs to, for the error parameters (final). |
 | `token` | `String` | The device token — `TomRecipient.address` on this channel (final). |
 | `title` | `String?` | The notification's title; `null` sends a body-only notification (final). |
@@ -1897,7 +1897,7 @@ const TomPushGatewayRequest({
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `url` | `Uri` | Where to send it (final). |
 | `method` | `String` | The HTTP method (final). |
 | `headers` | `Map<String, String>` | The request headers, credential included (final). |
@@ -1922,7 +1922,7 @@ TomPushGatewayResponse(
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `statusCode` | `int` | The HTTP status (final). |
 | `headers` | `Map<String, String>` | The response headers, names lowercased by the constructor. APNs answers a success with an empty body and the id in `apns-id`, so a protocol needs them (final). |
 | `body` | `String` | The response body (final). |
@@ -1958,7 +1958,7 @@ const TomPushGatewayAnswer.rejected({
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `isAccepted` | `bool` | Whether the service took the notification (final). |
 | `remoteId` | `String?` | The service's id for it (final). |
 | `detail` | `String?` | A short account for the receipt and the error (final). |
@@ -1969,7 +1969,7 @@ const TomPushGatewayAnswer.rejected({
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `toString` | `String toString()` | *(override)* Accepted or rejected, with the code. |
 
 ### TomPushExchange
@@ -1989,7 +1989,7 @@ const TomPushExchange()
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `exchange` | `Future<TomPushGatewayResponse> exchange(TomPushGatewayRequest request)` | *(abstract)* Sends the request. Anything it throws counts as the service being unreachable. |
 | `close` | `Future<void> close()` | Releases whatever connections the exchange holds. Default: nothing. |
 
@@ -2010,13 +2010,13 @@ TomHttp1PushExchange({TomHttpClientAbstractFactory? clientFactory})
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `clientFactory` | `TomHttpClientAbstractFactory?` | The client factory handed to every channel, or `null` for the default; injectable for tests (final). |
 
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `exchange` | `Future<TomPushGatewayResponse> exchange(TomPushGatewayRequest request)` | *(override)* One call; status, headers and body. |
 | `close` | `Future<void> close()` | *(override)* Closes every channel. |
 
@@ -2036,13 +2036,13 @@ TomHttp2PushExchange({Future<Socket> Function(Uri url)? connect})
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `connect` | `Future<Socket> Function(Uri url)` | Opens the socket for a host. Defaults to TLS with ALPN `h2`; injectable so a test can serve plain-text HTTP/2 locally (final). |
 
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `exchange` | `Future<TomPushGatewayResponse> exchange(TomPushGatewayRequest request)` | *(override)* One stream on the host's connection, opening the connection on first use or after it closed. A failed connect is not cached. |
 | `close` | `Future<void> close()` | *(override)* Finishes every connection. |
 
@@ -2061,7 +2061,7 @@ const TomPushCredential()
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `token` | `Future<String> token()` | *(abstract)* The current token, minting one when there is none or it has expired. |
 | `invalidate` | `void invalidate()` | Discards the cached token so the next `token` mints afresh. Called when the service rejects the credential; a no-op by default. |
 
@@ -2080,7 +2080,7 @@ const TomStaticPushCredential(String token)
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `token` | `Future<String> token()` | *(override)* The wrapped token. |
 | `toString` | `String toString()` | *(override)* Redacted. |
 
@@ -2110,7 +2110,7 @@ Parses the key immediately and raises `TomMessagingException`
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `teamId` | `String` | The developer account's Team ID (final). |
 | `keyId` | `String` | The `.p8` key's Key ID (final). |
 | `lifetime` | `Duration` | How long a minted token is reused (final). |
@@ -2119,7 +2119,7 @@ Parses the key immediately and raises `TomMessagingException`
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `token` | `Future<String> token()` | *(override)* The cached token, or a freshly signed one once `lifetime` has passed. |
 | `invalidate` | `void invalidate()` | *(override)* Forgets the cached token. |
 | `toString` | `String toString()` | *(override)* Team and key id; never the key. |
@@ -2162,7 +2162,7 @@ the first two is missing or the text is not JSON.
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `messagingScope` | `static const String` | `https://www.googleapis.com/auth/firebase.messaging`. |
 | `clientEmail` | `String` | The assertion's issuer (getter). |
 | `tokenUri` | `Uri` | Where the assertion is exchanged; defaults to `https://oauth2.googleapis.com/token` (getter). |
@@ -2174,7 +2174,7 @@ the first two is missing or the text is not JSON.
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `token` | `Future<String> token()` | *(override)* The cached token, or a new one. An unreachable endpoint or a `408`/`425`/`429`/`5xx` raises transient `messaging.push.credential_unavailable`; any other refusal raises permanent `messaging.push.credential_refused`. |
 | `invalidate` | `void invalidate()` | *(override)* Forgets the cached token. |
 | `toString` | `String toString()` | *(override)* The account email; never the key. |
@@ -2194,13 +2194,13 @@ const TomPushProtocol()
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `requiresHttp2` | `bool` | Whether the service accepts only HTTP/2; picks the transport's default exchange. `false` by default. |
 
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `encode` | `TomPushGatewayRequest encode(TomPushSubmission submission, String? token)` | *(abstract)* The request that submits `submission`, authenticated with `token`. |
 | `decode` | `TomPushGatewayAnswer decode(TomPushGatewayResponse response)` | *(abstract)* What the response means. |
 | `authorizationHeaders` | `Map<String, String> authorizationHeaders(String? token)` | `Authorization: Bearer <token>`, or nothing without a token. |
@@ -2224,7 +2224,7 @@ TomFcmPushProtocol({required String projectId, Uri? baseUri})
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `permanentCodes` | `static const Set<String>` | `UNREGISTERED`, `INVALID_ARGUMENT`, `SENDER_ID_MISMATCH`, `THIRD_PARTY_AUTH_ERROR`, `NOT_FOUND`. |
 | `transientCodes` | `static const Set<String>` | `QUOTA_EXCEEDED`, `UNAVAILABLE`, `INTERNAL`. |
 | `credentialCodes` | `static const Set<String>` | `UNAUTHENTICATED` — also assumed for a `401` with no readable body. |
@@ -2235,7 +2235,7 @@ TomFcmPushProtocol({required String projectId, Uri? baseUri})
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `encode` | `TomPushGatewayRequest encode(TomPushSubmission submission, String? token)` | *(override)* The HTTP v1 message; an absent title and an empty data map are omitted. |
 | `decode` | `TomPushGatewayAnswer decode(TomPushGatewayResponse response)` | *(override)* See above. |
 | `toString` | `String toString()` | *(override)* The project id. |
@@ -2266,7 +2266,7 @@ const TomApnsPushProtocol({
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `permanentCodes` | `static const Set<String>` | Token and payload faults — `BadDeviceToken`, `Unregistered`, `DeviceTokenNotForTopic`, `PayloadTooLarge` and the other `Bad*` / `Missing*` reasons. |
 | `transientCodes` | `static const Set<String>` | `TooManyRequests`, `TooManyProviderTokenUpdates`, `InternalServerError`, `ServiceUnavailable`, `Shutdown`, `IdleTimeout`. |
 | `credentialCodes` | `static const Set<String>` | `ExpiredProviderToken`, `InvalidProviderToken`, `MissingProviderToken`. |
@@ -2280,7 +2280,7 @@ const TomApnsPushProtocol({
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `authorizationHeaders` | `Map<String, String> authorizationHeaders(String? token)` | *(override)* `authorization: bearer <token>`. |
 | `encode` | `TomPushGatewayRequest encode(TomPushSubmission submission, String? token)` | *(override)* See above. |
 | `decode` | `TomPushGatewayAnswer decode(TomPushGatewayResponse response)` | *(override)* See above. |
@@ -2322,7 +2322,7 @@ const TomFieldMappedPushProtocol({
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `endpoint` | `String` | Where to send; may contain `{token}` (final). |
 | `method` | `String` | The HTTP method (final). |
 | `tokenField` | `String?` | The token's path in the body, or `null` when `endpoint` carries it (final). |
@@ -2338,7 +2338,7 @@ const TomFieldMappedPushProtocol({
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `authorizationHeaders` | `Map<String, String> authorizationHeaders(String? token)` | *(override)* `authorizationHeader: authorizationPrefix + token`. |
 | `encode` | `TomPushGatewayRequest encode(TomPushSubmission submission, String? token)` | *(override)* Builds the nested body from the paths. |
 | `decode` | `TomPushGatewayAnswer decode(TomPushGatewayResponse response)` | *(override)* Reads the configured paths. |
@@ -2368,7 +2368,7 @@ else `TomHttp1PushExchange`.
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `dataMetadataKey` | `static const String` | `'pushData'` — the `TomMessage.metadata` key the data map travels under. |
 | `protocol` | `TomPushProtocol` | The service mapping (final). |
 | `credential` | `TomPushCredential?` | The credential, or `null` for a service that needs none (final). |
@@ -2379,7 +2379,7 @@ else `TomHttp1PushExchange`.
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `send` | `Future<TomDeliveryReceipt> send(TomMessage message)` | *(override)* Permanent `messaging.push.no_body` before anything is sent when the message has no text. Then one submission per token: a permanent refusal rejects that token, a transient one stops the pass (`messaging.push.gateway_deferred`), a credential rejected twice is permanent (`messaging.push.credential_rejected`), an unreachable service is transient (`messaging.push.unreachable`), and every token refused is permanent (`messaging.push.all_recipients_rejected`). |
 | `close` | `Future<void> close()` | *(override)* Closes the exchange. |
 
@@ -2410,7 +2410,7 @@ blank template key and `messaging.push.recipients.empty` for an empty `to`.
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `templateKey` | `String` | The resource key prefix the title and body live under (final). |
 | `to` | `List<TomRecipient>` | The device tokens (final). |
 | `locale` | `TomTextLocale?` | The locale to render in (final). |
@@ -2438,7 +2438,7 @@ const TomPushService({
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `titleSubKey` | `static const String` | `title`. |
 | `bodySubKey` | `static const String` | `body`. |
 | `channelName` | `String` | *(override getter)* `push`. |
@@ -2449,7 +2449,7 @@ const TomPushService({
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `render` | `TomMessage render(TomPushRequest request)` | *(override)* A `TomMessage.push` with the resolved title and body and the request's data; a missing sub-key raises `messaging.push.template.missing` before anything is queued. |
 | `resolve` | `static TomPushService? resolve()` | The service this deployment installed, or `null`. |
 
@@ -2475,7 +2475,7 @@ negative cap.
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `timeout` | `Duration` | How long to wait for the endpoint to answer (final). |
 | `headers` | `Map<String, String>` | Headers applied to every call — an API key, a signature, a tenant id. **They win over `TomMessage.headers`**: the settings carry the credential, and letting composing code overwrite one would let it strip the authentication off a call (final, unmodifiable). |
 | `maxDetailChars` | `int` | How much of the endpoint's answer is kept in the receipt. A cap rather than the whole body, because the body is a stranger's and the receipt is logged (final). |
@@ -2524,7 +2524,7 @@ TomWebhookTransport({
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `settings` | `TomWebhookSettings` | What a deployment decided once, for every call (final). |
 | `openChannel` | `TomServerChannel Function(Uri)` | Opens the connection to an endpoint. Injectable so the whole classification is testable against a scripted client without a socket. It takes the endpoint because a webhook's host comes from the *message*: there is no configured server to cache a channel for, so one is opened per delivery and closed again (final). |
 | `channel` | `TomMessageChannel` | *(override getter)* `TomMessageChannel.webhook`. |
@@ -2533,7 +2533,7 @@ TomWebhookTransport({
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `send` | `Future<TomDeliveryReceipt> send(TomMessage message)` | *(override)* Permanent before any request leaves: a channel that is not `webhook`, an attachment, a copied recipient, more or fewer than one recipient (`messaging.webhook.not_one_endpoint`), or an address that is not an `http`/`https` URL (`messaging.webhook.bad_endpoint`). After the call: `2xx` is a `delivered` receipt carrying the answer as `detail`, `408`/`425`/`429`/`5xx` is transient (`messaging.webhook.refused`), any other status permanent (`messaging.webhook.rejected`), and an unreachable or unanswering endpoint transient (`messaging.webhook.unreachable`). |
 
 ### TomDeliveryReport
@@ -2565,7 +2565,7 @@ factory TomDeliveryReport.fromJson(Map<String, Object?> map)
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `remoteId` | `final String` | The carrier's identifier for the message. |
 | `state` | `final TomDeliveryState` | What the carrier says became of it. |
 | `at` | `final DateTime` | When the carrier says that happened; arrival time when it gave none. |
@@ -2576,13 +2576,13 @@ factory TomDeliveryReport.fromJson(Map<String, Object?> map)
 #### Static Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `stateOf` | `static TomDeliveryState stateOf(String? name)` | The state `name` denotes, or `unknown`. Shared by the decoder and by every store that reads a state out of a column: a name written by one version and read by another must not throw, and an unrecognised state is exactly what `unknown` means. |
 
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `toJson` | `Map<String, Object?> toJson()` | JSON-native values; absent rather than null for `detail` and `providerCode`. |
 | `toString` | `String toString()` | *(override)* The id, the state and the provider code when there is one. |
 
@@ -2594,7 +2594,7 @@ attempt* achieved, a state is what the carrier did with it afterwards. A message
 can be `TomDeliveryOutcome.delivered` and `TomDeliveryState.failed`.
 
 | Value | Meaning |
-| ----- | ------- |
+| --- | --- |
 | `delivered` | The carrier says it reached the recipient. |
 | `failed` | It did not, and the carrier will not try again. |
 | `expired` | The carrier gave up after its own retry window. Separate from `failed` because the remedy differs: an expiry is worth re-sending later, a failure is an address to stop using. |
@@ -2626,7 +2626,7 @@ TomDeliveryCorrelation({
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `remoteId` | `final String` | The carrier's identifier — the row's identity. |
 | `messageId` | `final String` | The `TomMessage.id` it stands for. |
 | `channel` | `final TomMessageChannel` | Which channel delivered it, so a deployment routing several carriers through one endpoint can tell whose report it is reading. |
@@ -2642,7 +2642,7 @@ TomDeliveryCorrelation({
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `withReport` | `TomDeliveryCorrelation withReport(TomDeliveryReport report)` | This correlation with `report` applied. |
 | `toString` | `String toString()` | *(override)* The id, the message and either the state or `unreported`. |
 
@@ -2657,7 +2657,7 @@ it. Addressed by `remoteId` because that is the only key a callback carries.
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `remember` | `Future<void> remember(TomDeliveryCorrelation correlation)` | Records that the message was accepted under its remote id, replacing any row for the same id. A carrier re-using an id across messages could not be correlated at all, so the later message is the one worth keeping. |
 | `messageOf` | `Future<TomDeliveryCorrelation?> messageOf(String remoteId)` | The correlation for `remoteId`, or `null`. |
 | `record` | `Future<TomDeliveryCorrelation?> record(TomDeliveryReport report)` | Applies `report` and returns the updated row, or `null` when nothing was remembered under that id. A `null` is not an error: a report can arrive for a message this node never sent, or after the row was purged. |
@@ -2675,7 +2675,7 @@ every id and the reports that arrive afterwards match nothing — the same cavea
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `correlations` | `Iterable<TomDeliveryCorrelation>` | *(getter)* Everything remembered, for a test that wants to assert on the index. |
 
 ### TomSqlDeliveryReportStore
@@ -2716,7 +2716,7 @@ first callback.
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `datasource` | `final TomDataSource` | The data source the table lives in. |
 | `table` | `final String` | The correlation table. |
 | `createSchema` | `final bool` | Whether to create the table on first use. Set it `false` when the schema is owned by the migration module. |
@@ -2724,7 +2724,7 @@ first callback.
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `ensureSchema` | `Future<void> ensureSchema()` | Creates the table if it does not exist. Idempotent and called by every operation; exposed so a start-up sequence can provision before serving. |
 | `deleteAll` | `Future<void> deleteAll()` | Empties the table, for provisioning and for tests. |
 | `purgeTenant` | `Future<int> purgeTenant(String tenant)` | *(TomTenantData)* Deletes the tenant's delivery reports — what `TomTenancy.purgeTenant` calls. Answers how many rows were deleted. |
@@ -2747,7 +2747,7 @@ single place the framework decides what a stored instant means.
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `remoteId` | `String` | `remote_id` — the carrier's identifier. |
 | `messageId` | `String` | `message_id` — the message it stands for. |
 | `channel` | `String` | `channel` — which channel delivered it. |
@@ -2787,7 +2787,7 @@ which is what makes every carrier's mapping testable without an HTTP server.
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `decode` | `List<TomDeliveryReport> decode(TomDeliveryCallback callback)` | The reports one callback carried. A list because carriers batch. An empty list for a body the protocol cannot read, which the endpoint answers `400` for — throwing would be worse, because a carrier retries a `500` and gives up on a `400`. |
 
 ### TomFieldMappedDeliveryReportProtocol
@@ -2803,7 +2803,7 @@ sample callbacks they document.
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `remoteIdPath` | `final String` | Dotted path to the carrier's message id within one report. |
 | `statusPath` | `final String` | Dotted path to the status token. |
 | `detailPath` | `final String?` | Dotted path to the carrier's description. |
@@ -2851,7 +2851,7 @@ factory TomFieldMappedDeliveryReportProtocol.vonage()
 ```
 
 | Constructor | Description |
-| ----------- | ----------- |
+| --- | --- |
 | `twilio()` | Twilio's status callback, a form post: `MessageSid`, `MessageStatus`, `ErrorCode`, recipient `To`; no event time. `ErrorCode` 30005 and 30006 are `failed`; 30001, 30003 and 30008 `expired`; any other code on a failure `unknown`. |
 | `vonage()` | Vonage's SMS delivery receipt, as a `GET` query or a JSON post: `messageId`, `status`, `err-code`, recipient `msisdn`, `message-timestamp` read as UTC. `err-code` 3, 4, 9, 11, 12 and 14 are `failed`; 2, 7 and 8 `expired`; any other code on a failure `unknown`. |
 
@@ -2876,7 +2876,7 @@ TomDeliveryCallbackRequest({
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `method` | `final String` | The HTTP method. |
 | `url` | `final Uri` | The URL as this server received it, query included. |
 | `headers` | `final Map<String, String>` | The request headers, names lowercased; unmodifiable. |
@@ -2888,7 +2888,7 @@ TomDeliveryCallbackRequest({
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `header` | `String? header(String name)` | The value of the header `name`, any case. |
 
 ### TomDeliveryCallbackVerifier
@@ -2905,7 +2905,7 @@ away a byte at a time.
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `verify` | `bool verify(TomDeliveryCallbackRequest request)` | Whether `request` comes from the carrier. `false` is answered `401` (`messaging.delivery_report.unauthorized`). |
 
 ### TomSharedSecretCallbackVerifier
@@ -2929,14 +2929,14 @@ empty `secret`: it would gate nothing.
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `defaultHeader` | `static const String` | `'x-tom-delivery-secret'`. A header rather than a query parameter, because a URL is logged by every proxy in between and a secret in a log is a secret somebody has to rotate. |
 | `header` | `final String` | The header the secret is presented in. |
 
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `verify` | `bool verify(TomDeliveryCallbackRequest request)` | *(override)* Whether `header` holds the secret, compared in constant time. |
 | `toString` | `String toString()` | Names the header, never the secret. |
 
@@ -2967,14 +2967,14 @@ empty `authToken`.
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `signatureHeader` | `static const String` | `'x-twilio-signature'`. |
 | `publicUrl` | `final Uri?` | The URL Twilio calls, when it is not the one this server receives (behind a proxy or load balancer): its scheme, host and port replace the received URL's, and its path is put in front of the received path. |
 
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `signature` | `static String signature(String authToken, String url, Map<String, String> parameters)` | The signature Twilio computes for `url` and the POST `parameters` (empty for a JSON callback). |
 | `calledUrl` | `Uri calledUrl(TomDeliveryCallbackRequest request)` | The URL Twilio called, as far as the request shows it — the received URL rewritten by `publicUrl`. |
 | `verify` | `bool verify(TomDeliveryCallbackRequest request)` | *(override)* Whether the presented signature matches, for the URL with and without its port. |
@@ -2985,7 +2985,7 @@ How Vonage signs a request — the method the account is set to in the Vonage
 dashboard.
 
 | Value | Description |
-| ----- | ----------- |
+| --- | --- |
 | `md5hash` | MD5 over the parameter string followed by the secret; lowercase hex. |
 | `md5` | HMAC-MD5; uppercase hex. |
 | `sha1` | HMAC-SHA1; uppercase hex. |
@@ -3022,14 +3022,14 @@ fixed one.
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `method` | `final TomVonageSignatureMethod` | The signing method the Vonage account is set to. |
 | `maxAge` | `final Duration` | The furthest a receipt's `timestamp` may be from now — five minutes by default, as Vonage's client libraries allow. |
 
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `signature` | `static String signature(String secret, Map<String, String> parameters, {TomVonageSignatureMethod method = TomVonageSignatureMethod.md5hash})` | The signature Vonage computes for `parameters` (without `sig`). |
 | `parametersOf` | `static Map<String, String> parametersOf(TomDeliveryCallbackRequest request)` | The signed parameters of a request: query and form parameters and, for a JSON body, its top-level scalar values. |
 | `verify` | `bool verify(TomDeliveryCallbackRequest request)` | *(override)* Whether `sig` matches and `timestamp` is within `maxAge` of now. |
@@ -3044,7 +3044,7 @@ installable at start-up, before the bean context exists.
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `routeUri` | `static const String` | `'/messaging/delivery-report'`. |
 | `store` | `static TomDeliveryReportStore?` | *(getter)* The installed index, or `null`. |
 | `protocol` | `static TomDeliveryReportProtocol?` | *(getter)* The installed mapping, or `null`. |
@@ -3055,7 +3055,7 @@ installable at start-up, before the bean context exists.
 #### Static Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `install` | `static void install({required TomDeliveryReportStore store, required TomDeliveryReportProtocol protocol, required TomDeliveryCallbackVerifier verifier, TomSuppressionList? suppressions})` | Installs what the endpoint needs, logging at info. With `suppressions`, a recorded `failed` report suppresses its address (`TomSuppressionList.applyReport`); give the same list to the `TomMessageRouter` that sends. `verifier` gates the route and has no default: a deployment that supplies none gets a route that refuses everything, which is the safe direction for a public URL. A verifier refuses an empty secret at its own construction (`messaging.delivery_report.empty_secret`). |
 | `reset` | `static void reset()` | Puts the endpoint back to refusing. The supported spelling for a test, and it logs like the installation it is. |
 | `handle` | `static Future<Response> handle(Request request)` | Handles one callback. Reads the body once, takes the query parameters and, for a form body (`application/x-www-form-urlencoded`), its fields as the callback's parameters, and verifies the request before decoding anything; a body that is not a form is decoded as JSON. `200` recorded (and, with a suppression list, a failure's address suppressed), `400` unreadable or no report, `401` not verified (secret or signature missing or wrong), `404` no correlation for any id named, `503` nothing installed. |
@@ -3072,7 +3072,7 @@ installed `TomDeliveryCallbackVerifier` is what gates it instead.
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `deliveryReport` | `Future<Response> deliveryReport(Request request)` | The route. Returns a shelf `Response` rather than a value, because the status *is* the answer a carrier acts on — it retries a `5xx` and gives up on a `4xx` — and the pipeline's own envelope would make every refusal a `500`. |
 
 ### TomDeliveryReportServer
@@ -3087,7 +3087,7 @@ bean of its own.
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `deliveryReport` | `Future<Response> deliveryReport(Request request)` | *(override)* Hands the request to `TomDeliveryReportEndpoint.handle`. |
 
 ### TomSuppressedAddress
@@ -3121,7 +3121,7 @@ factory TomSuppressedAddress.fromReport(
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `channel` | `final TomMessageChannel` | The channel the address is suppressed on. |
 | `address` | `final String` | The address, normalised. |
 | `suppressedAt` | `final DateTime` | When it was suppressed, in UTC. |
@@ -3144,7 +3144,7 @@ normalised address, for the whole deployment rather than a tenant.
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `normalize` | `static String normalize(TomMessageChannel channel, String address)` | `address` as the list compares it: an email address trimmed and lower-cased, a phone number reduced to its digits, any other address trimmed. |
 | `addressesToSuppress` | `static List<String> addressesToSuppress(TomDeliveryCorrelation correlation, {TomDeliveryReport? report})` | The addresses a `failed` correlation suppresses: the one `report` names, else the message's single address, else none. |
 | `suppress` | `Future<void> suppress(TomSuppressedAddress entry)` | Suppresses the entry's address, replacing an entry for the same address. |
@@ -3194,7 +3194,7 @@ registered.
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `datasource` | `final TomDataSource` | The data source the table lives in. |
 | `table` | `final String` | The suppression table. |
 | `createSchema` | `final bool` | Whether to create the table on first use. Set it `false` when the schema is owned by the migration module. |
@@ -3202,7 +3202,7 @@ registered.
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `ensureSchema` | `Future<void> ensureSchema()` | Creates the table if it does not exist. Idempotent and called by every operation. |
 | `deleteAll` | `Future<void> deleteAll()` | Empties the table, for tests. |
 | `purgeTenant` | `Future<int> purgeTenant(String tenant)` | *(TomTenantData)* Deletes the tenant's suppressed addresses — what `TomTenancy.purgeTenant` calls. Answers how many rows were deleted. |
@@ -3215,7 +3215,7 @@ mapped as text and parsed by `parseSqlInstant`.
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `channel` | `String` | `channel` — the channel name. |
 | `address` | `String` | `address` — the normalised address. |
 | `suppressedAt` | `String` | `suppressed_at`, as the stored `DATETIME(6)` text. |
@@ -3234,7 +3234,7 @@ anything is written and before the acknowledgement. Not client-visible
 - **Extends:** `TomServerException`
 
 | Key | Meaning |
-| --- | ------- |
+| --- | --- |
 | `messaging.inbox.invalid_consumer` | The consumer name is empty or longer than 150 characters. |
 | `messaging.inbox.invalid_message_id` | The message id is empty or longer than 191 characters. |
 
@@ -3257,7 +3257,7 @@ The outcome of `TomInbox.process`.
 #### Values
 
 | Value | Description |
-| ----- | ----------- |
+| --- | --- |
 | `processed` | The message was new: the work ran and was committed with its record. |
 | `duplicate` | The consumer had processed the message before: the work was skipped. |
 
@@ -3277,7 +3277,7 @@ consumer loop can use it.
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `process` | `Future<TomInboxOutcome> process(String consumer, String messageId, FutureOr<void> Function() work, {FutureOr<void> Function()? acknowledge})` | Processes `messageId` for `consumer` once. Records the message and runs `work` in one transaction; a message already recorded skips `work`. After the commit — for a processed and for a duplicate message — calls `acknowledge`, the broker's acknowledgement. When `work` throws, the transaction rolls back (the record with it), `acknowledge` is not called and the error is rethrown, so the broker redelivers. Throws `TomInboxException` (`messaging.inbox.invalid_consumer` / `messaging.inbox.invalid_message_id`) for an empty or over-long name, before anything is written. |
 | `recordAndRun` | `Future<TomInboxOutcome> recordAndRun(String consumer, String messageId, FutureOr<void> Function() work)` | *(abstract)* Records `messageId` for `consumer` and runs `work`, atomically; answers `duplicate` without running `work` when the record exists. The step `process` wraps with validation and acknowledgement. |
 | `hasProcessed` | `Future<bool> hasProcessed(String consumer, String messageId)` | *(abstract)* Whether `consumer` has processed `messageId`. |
@@ -3306,7 +3306,7 @@ TomMemoryInbox({DateTime Function()? clock})
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `recordAndRun` | `Future<TomInboxOutcome> recordAndRun(String consumer, String messageId, FutureOr<void> Function() work)` | *(override)* Runs `work` and records the message once it completed; a record already present answers `duplicate`. A failing `work` records nothing. |
 | `hasProcessed` | `Future<bool> hasProcessed(String consumer, String messageId)` | *(override)* Whether the pair is recorded. |
 | `purgeProcessedBefore` | `Future<int> purgeProcessedBefore(DateTime before)` | *(override)* Removes the records processed before `before`. |
@@ -3346,7 +3346,7 @@ and passes `false`. `clock` supplies the processing time, defaulting to
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `datasource` | `final TomDataSource` | The data source the store was built over. |
 | `placedDatasource` | `TomDataSource` | *(getter)* Where the inbox and the consumer's work meet for the tenant in context: the inbox table's place (`TomFrameworkTable.placed`) of `datasource`. |
 | `table` | `final String` | The inbox table's name. |
@@ -3355,7 +3355,7 @@ and passes `false`. `clock` supplies the processing time, defaulting to
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `ensureSchema` | `Future<void> ensureSchema()` | Creates the inbox table in the tenant in context's data source if it does not exist, once per data source. Idempotent, and called by every operation — outside the consumer's transaction, because MariaDB commits DDL implicitly; exposed so a start-up can provision the table before consuming. |
 | `recordAndRun` | `Future<TomInboxOutcome> recordAndRun(String consumer, String messageId, FutureOr<void> Function() work)` | *(override)* In `TomTransactionManager.runInTransaction`: inserts the row, ignoring a conflict, and answers `duplicate` when no row was inserted; otherwise runs `work`. A throwing `work` rolls back the insert with it. |
 | `hasProcessed` | `Future<bool> hasProcessed(String consumer, String messageId)` | *(override)* Whether the row exists. |
@@ -3371,7 +3371,7 @@ One row of the inbox table, as `TomSqlInbox.hasProcessed` reads it. Reflected
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `consumer` | `String` | `consumer` — the consumer name. |
 | `messageId` | `String` | `message_id` — the message id. |
 
@@ -3380,7 +3380,7 @@ One row of the inbox table, as `TomSqlInbox.hasProcessed` reads it. Reflected
 ### Constants
 
 | Constant | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `tomMimeLineEnding` | `const String` | `\r\n`, the line ending every mail protocol requires. A bare `\n` is accepted by some servers and silently corrupts the message on others. |
 | `tomMimeMaxLineLength` | `const int` | `76` — the maximum line length RFC 5322 permits, excluding the line ending. |
 | `tomOutboxJobName` | `const String` | `'messaging.outbox'`, the default job name the outbox registers under. Stable across restarts by necessity: it is the store key tying queued runs to the definition that knows how to execute them. |
@@ -3392,7 +3392,7 @@ One row of the inbox table, as `TomSqlInbox.hasProcessed` reads it. Reflected
 ### Functions
 
 | Function | Signature | Description |
-| -------- | --------- | ----------- |
+| --- | --- | --- |
 | `tomVendorValueAt` | `String? tomVendorValueAt(Object? json, String? path)` | The value at dotted `path` inside a decoded gateway answer, as text, or `null`. A segment that parses as a non-negative integer indexes a **list**; every other segment reads a map key. Shared by `TomFieldMappedSmsProtocol` and `TomFieldMappedDeliveryReportProtocol`, because a deployment reading the two side by side has every reason to expect `a.b.0.c` to mean the same thing to both. A missing key, an index past the end, or a segment applied to neither answers `null` rather than throwing: a path is configuration describing someone else's payload, and a gateway that changed its shape should produce an unclassifiable answer rather than an exception from inside a decode. A map whose keys are digits is therefore unreachable — a real limit, and not a likely one. |
 | `deliveryReportTable` | `TomFrameworkTable deliveryReportTable(String table)` | The correlation table, declared **once**. The DDL `TomSqlDeliveryReportStore` issues, the column lists its statements interpolate and the schema model the convergence guard compares are all derived from this one declaration, so they cannot come apart. |
 | `tomConstantTimeEquals` | `bool tomConstantTimeEquals(String a, String b)` | Whether `a` and `b` are equal, in time that depends only on their lengths — the comparison every `TomDeliveryCallbackVerifier` makes. |
@@ -3402,4 +3402,3 @@ One row of the inbox table, as `TomSqlInbox.hasProcessed` reads it. Reflected
 | `suppressionTable` | `TomFrameworkTable suppressionTable(String table)` | The suppression table, declared **once**: `channel` (`VARCHAR(64)`) and `address` (`VARCHAR(191)`, normalised) as the primary key, `suppressed_at` (`DATETIME(6)`, indexed) and the nullable `message_id`, `remote_id`, `provider_code`, `detail` and `tenant` of the report that added it. |
 | `suppressionTableDdl` | `String suppressionTableDdl(String table)` | The `CREATE TABLE` for a suppression table named `table` — what a deployment applies by hand when the list is constructed with `createSchema: false`. |
 | `tomSuppressedDetail` | `String tomSuppressedDetail(int count)` | The detail of a receipt whose every recipient was suppressed, naming how many. |
-
