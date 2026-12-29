@@ -2,6 +2,10 @@
 
 ### Changed
 
+- **A preference list no longer reads the whole defaults table.**
+  `TomPreferenceDefaults.effectiveFor` and `effectiveValue` select only the
+  deployment's defaults and those of the caller's roles in the query, a hundred
+  roles to a statement.
 - **The orphan sweep deletes on the second run.** The run that first finds a
   key no row refers to marks it (`TomBlobLedgerEntry.sweepMarkedAt`, the new
   nullable `sweep_marked_at` column of `tom_blob_ledger`, reference migration

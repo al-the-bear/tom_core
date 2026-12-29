@@ -106,7 +106,7 @@ fills it column by column when mapping a result.
 #### Properties
 
 | Property | Type | Column | Description |
-| -------- | ---- | ------ | ----------- |
+| --- | --- | --- | --- |
 | `id` | `int` | `id` (read-only) | Surrogate primary key; `-1` until persisted. |
 | `tenantId` | `String` | `tenant_id` | The row's tenant (`@TomTenantTable`): filled by the repository from the tenant in context and bound into every statement; `DEFAULT 'default'` leads the unique key. |
 | `principalId` | `String` | `principal_id` | The owning principal's `TomPrincipal.qualifiedId` — its id qualified by its tenant — the scope column, because that is what the built-in `owner` resolver yields. `@TomDataSubject()`: the row's data subject, so erasing the principal deletes the row. |
@@ -118,13 +118,13 @@ fills it column by column when mapping a result.
 #### Methods
 
 | Method | Returns | Description |
-| ------ | ------- | ----------- |
+| --- | --- | --- |
 | `toDto()` | `TomUserPreferenceDto` | The row as the wire DTO, with `updatedAt` normalised to UTC — MariaDB's `DATETIME` (PostgreSQL's `TIMESTAMP`) carries no zone, so a read-back instant arrives flagged local, which is the wrong convention at the server's edge. |
 
 #### Static Constants
 
 | Constant | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `createTableSql` | `String` | The DDL this entity expects, reproduced verbatim by the framework migration so the two cannot drift — `test/reference_migrations_test.dart` fails if they do. `(tenant_id, principal_id, preference_key)` is unique, because the pair is the preference's identity within its tenant; `updated_at` is `DATETIME(6)`, the width the instant convention writes. |
 
 ### TomUserPreferenceRepository
@@ -154,14 +154,14 @@ const TomUserPreferences(
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `repository` | `TomSqlDatasourceRepository<TomUserPreference, int>` | The repository preference rows are read and written through. |
 | `defaults` | `TomPreferenceDefaults?` | The defaults beneath the caller's own values; when `null`, the installed `TomPreferenceDefaults` bean, and when there is none either, no defaults. |
 
 #### Static Methods
 
 | Method | Returns | Description |
-| ------ | ------- | ----------- |
+| --- | --- | --- |
 | `resolve()` | `TomUserPreferences?` | The installed bean, or `null` when none is registered — `null` rather than a throw, because a preference is optional by nature: a deployment without the table should fall back, not fail. |
 
 #### Methods
@@ -169,7 +169,7 @@ const TomUserPreferences(
 All of the following read the caller from the request zone, except `getFor`.
 
 | Method | Returns | Description |
-| ------ | ------- | ----------- |
+| --- | --- | --- |
 | `all` | `Future<List<TomUserPreferenceDto>> all([TomPageRequest? page])` | Every preference of the caller and, under every key it has not written, the default `TomPreferenceDefaults` chooses for its roles (`origin` naming the source) — ordered by key (unmodifiable), the caller's own values bounded by the two ceilings below. `page` windows the merged list in memory (`offset` and `limit`; `sort` is not applied) and is for a server-internal caller — a migration or a batch job; the wire has no equivalent and deliberately, since the set cannot exceed the count ceiling. |
 | `read(String key)` | `Future<TomUserPreferenceDto?>` | The caller's preference under `key`; when it has never written one, the default `TomPreferenceDefaults` chooses for its roles; `null` when there is neither. |
 | `get<T extends Object>(String key)` | `Future<T?>` | `read`, decoded as a `T` — a default included. Throws `TomUserPreferenceCodecException` when the preference exists but was written as a different type. |
@@ -261,7 +261,7 @@ Whom a `TomPreferenceDefault` applies to.
 #### Values
 
 | Value | Description |
-| ----- | ----------- |
+| --- | --- |
 | `deployment` | Every principal of the deployment. |
 | `role` | The principals holding one role (`TomPreferenceDefault.scopeName`). |
 
@@ -298,7 +298,7 @@ fills it column by column when mapping a result.
 #### Properties
 
 | Property | Type | Column | Description |
-| -------- | ---- | ------ | ----------- |
+| --- | --- | --- | --- |
 | `id` | `int` | `id` (read-only) | Surrogate primary key; `-1` until persisted. |
 | `tenantId` | `String` | `tenant_id` | The row's tenant (`@TomTenantTable`): filled by the repository from the tenant in context and bound into every statement; `DEFAULT 'default'` leads the unique key. |
 | `scopeKind` | `String` | `scope_kind` | The `TomPreferenceDefaultScope` name: `deployment` or `role`. |
@@ -313,13 +313,13 @@ fills it column by column when mapping a result.
 #### Methods
 
 | Method | Returns | Description |
-| ------ | ------- | ----------- |
+| --- | --- | --- |
 | `toDto()` | `TomUserPreferenceDto` | The default as the wire DTO a principal reads it as, `updatedAt` in UTC, its `origin` `role` or `deployment`. |
 
 #### Static Constants
 
 | Constant | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `createTableSql` | `String` | The DDL this entity expects, reproduced verbatim by the framework migration `[2]-create_tom_preference_default.sql` — `test/reference_migrations_test.dart` fails if they drift. `(tenant_id, scope_kind, scope_name, preference_key)` is unique: the default's identity within its tenant, and the conflict key a write replaces it on. The name, key and type columns are `utf8mb4_bin`. |
 
 ### TomPreferenceDefaultRepository
@@ -351,32 +351,32 @@ const TomPreferenceDefaults(
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `repository` | `TomSqlDatasourceRepository<TomPreferenceDefault, int>` | The repository default rows are read and written through. |
 
 #### Static Methods
 
 | Method | Returns | Description |
-| ------ | ------- | ----------- |
+| --- | --- | --- |
 | `resolve()` | `TomPreferenceDefaults?` | The installed bean, or `null` when none is registered — in which case no principal reads a default. |
 
 #### Static Constants
 
 | Constant | Type | Value | Description |
-| -------- | ---- | ----- | ----------- |
+| --- | --- | --- | --- |
 | `maxRoleLength` | `int` | `191` | The longest role name a role default can name — `scope_name`'s width. |
 
 #### Methods
 
 | Method | Returns | Description |
-| ------ | ------- | ----------- |
+| --- | --- | --- |
 | `setForDeployment<T extends Object>(String key, T value)` | `Future<TomUserPreferenceDto>` | Sets the deployment's default under `key`. The value is encoded by `TomUserPreferenceCodec` and the key checked against the key rule; the row is stored by `saveByKey` on `(scopeKind, scopeName, preferenceKey)`, so writing one twice replaces it. |
 | `setForRole<T extends Object>(String role, String key, T value, {int precedence = 0})` | `Future<TomUserPreferenceDto>` | Sets the default under `key` for the holders of `role`; `precedence` decides between the defaults of several roles a principal holds. Refuses an empty role or one longer than `maxRoleLength` with `TomUserPreferenceException('preferences.default.invalid_role')`. |
 | `removeForDeployment(String key)` | `Future<bool>` | Removes the deployment's default under `key`; answers whether one was there. |
 | `removeForRole(String role, String key)` | `Future<bool>` | Removes `role`'s default under `key`; answers whether one was there. The role is checked as `setForRole` checks it. |
 | `all()` | `Future<List<TomPreferenceDefault>>` | Every default — deployment defaults first, then by role and key. |
-| `effectiveFor(Iterable<String> roles)` | `Future<Map<String, TomUserPreferenceDto>>` | The default a holder of `roles` reads under each key that has one, keyed by preference key. |
-| `effectiveValue(String key, Iterable<String> roles)` | `Future<TomUserPreferenceDto?>` | The default a holder of `roles` reads under `key`, or `null`. |
+| `effectiveFor(Iterable<String> roles)` | `Future<Map<String, TomUserPreferenceDto>>` | The default a holder of `roles` reads under each key that has one, keyed by preference key. The query selects only the deployment's defaults and those of `roles` (`scope_kind = deployment OR (scope_kind = role AND scope_name IS IN (...))`, a hundred roles to a statement), so the defaults of a role the caller does not hold are not read. |
+| `effectiveValue(String key, Iterable<String> roles)` | `Future<TomUserPreferenceDto?>` | The default a holder of `roles` reads under `key`, or `null`; selects only that key's defaults of the deployment and of `roles`. |
 
 ### TomUserPreferencesServer
 
@@ -401,7 +401,7 @@ carries an inline access annotation: the contract declares
 `TomAuthenticatedAccess`, and the row scope decides which rows are reachable.
 
 | Method | Endpoint | Description |
-| ------ | -------- | ----------- |
+| --- | --- | --- |
 | `listPreferences()` | `listPreferences` — `GET /preferences` | Every preference of the caller, and the defaults beneath them. |
 | `readPreference(TomUserPreferenceKeyRequest request)` | `readPreference` — `GET /preferences/{key}` | One preference, else the default beneath it; throws a `TomEndpointHandlerException` keyed by the kernel's `tomUserPreferencesNotFoundErrorKey` (`preferences.not_found`) when there is neither, and is served under `TomUserPreferencesErrorHandler` so that miss reaches the client as a `404` carrying the error envelope — which is what separates it from the pipeline's bare `404` for a denied call. Reporting a miss distinctly is safe because the scope makes "not yours" indistinguishable from "not there". |
 | `writePreference(TomUserPreferenceWriteRequest request)` | `writePreference` — `PUT /preferences` | Validates the encoded pair, then upserts under `request.key`. The URI carries no `{key}`: the request already has one, and a second statement of the key would be one the body could contradict. |
@@ -451,19 +451,19 @@ const TomUserPreferencesErrorHandler()
 #### Static Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `invalidKeyKey` | `String` | `'preferences.key.invalid'` — the key raised for a preference key that violates `TomUserPreferenceKeys`; becomes a `400`. |
 
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `statusFor` | `int statusFor(Object error)` | *(override)* `400` for every key under `preferences.encoded.` — a prefix rather than four entries, so a fifth refusal of the write boundary does not silently become a `500` — and otherwise the base class's lookup in `statusByErrorKey`. |
 
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `statusByErrorKey` | `Map<String, int>` | *(getter, override)* `tomUserPreferencesNotFoundErrorKey` → `404`, `invalidKeyKey` → `400`, `tomUserPreferencesBulkMalformedErrorKey` → `400`, `tomUserPreferencesLimitExceededErrorKey` → `409`. The miss is keyed by the *contract's* key rather than one of this module's own, because the client has to recognise it: a `404` is absence only when it carries that key. |
 
 Why only those keys: a client must be able to tell **"you have no such

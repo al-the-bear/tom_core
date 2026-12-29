@@ -98,17 +98,16 @@ class TomPreferenceDefaults {
 
   /// The default a holder of [roles] reads under each key that has one, keyed
   /// by preference key.
+  ///
+  /// Reads only the deployment's defaults and those of [roles] — the query
+  /// selects them, so a role the caller does not hold costs nothing however
+  /// many defaults it has.
   Future<Map<String, TomUserPreferenceDto>> effectiveFor(
     Iterable<String> roles,
   ) async {
-    final held = roles.toSet();
-    final rows = await repository.findAll();
+    final rows = await _visible(roles);
     final chosen = <String, TomPreferenceDefault>{};
     for (final row in rows) {
-      if (row.scope == TomPreferenceDefaultScope.role &&
-          !held.contains(row.scopeName)) {
-        continue;
-      }
       final current = chosen[row.preferenceKey];
       if (current == null || _outranks(row, current)) {
         chosen[row.preferenceKey] = row;
@@ -125,20 +124,53 @@ class TomPreferenceDefaults {
     Iterable<String> roles,
   ) async {
     TomUserPreferenceKeys.validate(key);
-    final held = roles.toSet();
-    final rows = await repository.findByQuerySentence(
-      'FIND BY preference_key = :key',
-      {'key': key},
-    );
     TomPreferenceDefault? chosen;
-    for (final row in rows) {
-      if (row.scope == TomPreferenceDefaultScope.role &&
-          !held.contains(row.scopeName)) {
-        continue;
-      }
+    for (final row in await _visible(roles, key: key)) {
       if (chosen == null || _outranks(row, chosen)) chosen = row;
     }
     return chosen?.toDto();
+  }
+
+  /// How many roles one statement names in its `IS IN` list.
+  static const int _rolesPerQuery = 100;
+
+  /// The defaults a holder of [roles] can read — the deployment's and those
+  /// of [roles] — under [key] when it is given, selected in the query: the
+  /// deployment's with the first batch of roles, and every further
+  /// [_rolesPerQuery] roles in a statement of their own.
+  Future<List<TomPreferenceDefault>> _visible(
+    Iterable<String> roles, {
+    String? key,
+  }) async {
+    final held = roles.toSet().toList()..sort();
+    final keyed = key == null ? '' : 'preference_key = :key AND ';
+    final rows = <TomPreferenceDefault>[];
+    var start = 0;
+    do {
+      final batch = held.sublist(
+        start,
+        start + _rolesPerQuery > held.length
+            ? held.length
+            : start + _rolesPerQuery,
+      );
+      final deployment = start == 0 ? 'scope_kind = :deployment' : null;
+      final role = batch.isEmpty
+          ? null
+          : '( scope_kind = :role AND scope_name IS IN '
+                '( ${[for (var i = 0; i < batch.length; i++) ':r$i'].join(' , ')} ) )';
+      final scope = [?deployment, ?role].join(' OR ');
+      rows.addAll(
+        await repository.findByQuerySentence('FIND BY $keyed( $scope )', {
+          if (key != null) 'key': key,
+          if (deployment != null)
+            'deployment': TomPreferenceDefaultScope.deployment.name,
+          if (role != null) 'role': TomPreferenceDefaultScope.role.name,
+          for (var i = 0; i < batch.length; i++) 'r$i': batch[i],
+        }),
+      );
+      start += _rolesPerQuery;
+    } while (start < held.length);
+    return rows;
   }
 
   /// Whether [a] is chosen over [b] for one key: a role default over the

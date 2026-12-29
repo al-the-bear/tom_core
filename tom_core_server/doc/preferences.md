@@ -34,7 +34,7 @@ every principal's own values.
 ## Overview
 
 | Type | Kind | Purpose |
-| ---- | ---- | ------- |
+| --- | --- | --- |
 | `TomUserPreference` | class | The `tom_user_preference` row; carries the row scope, and declares its principal the data subject and its value personal for the privacy module |
 | `TomUserPreferenceRepository` | class | Persists that entity |
 | `TomUserPreferences` | class | Typed reads and writes of the caller's preferences |
@@ -88,7 +88,7 @@ scope would reject on the next read anyway, having already been stored.
 ### Typed access
 
 | Method | Returns | Description |
-|--------|---------|-------------|
+| --- | --- | --- |
 | `all()` | `Future<List<TomUserPreferenceDto>>` | Every preference of the caller, and the default under every key it has not written, ordered by key |
 | `read(key)` | `Future<TomUserPreferenceDto?>` | One preference as stored, else the default beneath it, else `null` |
 | `get<T>(key)` | `Future<T?>` | Decoded as a `T`; `null` when neither written nor defaulted |
@@ -274,14 +274,14 @@ await defaults.setForRole('admin', 'acme.density', 'compact', precedence: 10);
 ```
 
 | Method | Returns | Description |
-|--------|---------|-------------|
+| --- | --- | --- |
 | `resolve()` | `TomPreferenceDefaults?` | The installed bean, or `null` — then no principal reads a default |
 | `setForDeployment<T>(key, value)` | `Future<TomUserPreferenceDto>` | Sets the deployment's default |
 | `setForRole<T>(role, key, value, {precedence})` | `Future<TomUserPreferenceDto>` | Sets a role's default; `precedence` (default `0`) decides between the defaults of several roles a principal holds |
 | `removeForDeployment(key)` / `removeForRole(role, key)` | `Future<bool>` | Removes one; answers whether it was there |
 | `all()` | `Future<List<TomPreferenceDefault>>` | Every default — deployment defaults first, then by role and key |
-| `effectiveFor(roles)` | `Future<Map<String, TomUserPreferenceDto>>` | The default a holder of `roles` reads under each key that has one |
-| `effectiveValue(key, roles)` | `Future<TomUserPreferenceDto?>` | The default a holder of `roles` reads under `key`, or `null` |
+| `effectiveFor(roles)` | `Future<Map<String, TomUserPreferenceDto>>` | The default a holder of `roles` reads under each key that has one; selects only the deployment's defaults and those of `roles`, a hundred roles to a statement |
+| `effectiveValue(key, roles)` | `Future<TomUserPreferenceDto?>` | The default a holder of `roles` reads under `key`, or `null`; selects only that key's defaults of the deployment and of `roles` |
 
 Values are encoded by `TomUserPreferenceCodec`, exactly as `set` encodes them,
 and keys checked against the kernel's key rule. A role name must be 1 to
@@ -367,7 +367,7 @@ with no page and no filter. That is safe because the store is bounded by the
 two ceilings the kernel contract declares:
 
 | Ceiling | Value | Where it is enforced | Refusal |
-|---------|-------|----------------------|---------|
+| --- | --- | --- | --- |
 | `tomUserPreferencesMaxPerPrincipal` | 256 preferences | `set` / `setEncoded`, when the write would **add** a key; `setAllEncoded`, for the keys the batch would add together | `TomUserPreferenceException`, `preferences.limit.exceeded` |
 | `TomUserPreferenceCodec.maxValueBytes` | 16 KiB of encoded value | the codec, which `set` encodes with and `setEncoded` validates with | `TomUserPreferenceCodecException`, `preferences.encode.too_large` / `preferences.encoded.too_large` |
 
@@ -389,7 +389,10 @@ is no longer JSON.
 
 Together they cap a principal's own values at about four megabytes; a real list
 is a few hundred bytes. Defaults add entries only under keys the principal has
-not written, and how many a deployment holds is its own administration.
+not written, and how many a deployment holds is its own administration; a list
+reads only the deployment's defaults and those of the caller's roles — the
+query selects them — so the defaults of a role cost nothing to a caller who does
+not hold it.
 
 **So the wire is unpaged on purpose, and `all()` takes a window anyway.** The
 list endpoint returns the whole set because the set is bounded above — that is
@@ -462,7 +465,7 @@ rewrite cannot be forgotten.
 pipeline binds each method to the contract's declaration:
 
 | Endpoint | Method | URI | Behaviour |
-|----------|--------|-----|-----------|
+| --- | --- | --- | --- |
 | `listPreferences` | GET | `/preferences` | Every preference of the caller and the defaults beneath them — unpaged, and bounded by [the store's ceilings](#the-store-is-bounded) |
 | `readPreference` | GET | `/preferences/{key}` | One preference, else its default; `preferences.not_found` when neither |
 | `writePreference` | PUT | `/preferences` | Validates the encoded pair, then upserts the key named in the body; refuses a value over 16 KiB (`400`) and a new key beyond the principal's 256 (`409`) |
@@ -515,7 +518,7 @@ served under `TomUserPreferencesErrorHandler`:
 ```
 
 | Error key | Status | Why it is not a server fault |
-|-----------|--------|------------------------------|
+| --- | --- | --- |
 | `preferences.not_found` (the kernel's `tomUserPreferencesNotFoundErrorKey`) | `404` | A preference that was never written is a miss, not a break |
 | `preferences.key.invalid` | `400` | The key is the caller's input — the URL for a read or a delete, the body for a write — so a bad one is a bad *request* |
 | `preferences.encoded.*` — `too_large`, `invalid_json`, `type_mismatch`, `not_an_instant` | `400` | The encoded value is the caller's input too, arriving in the write's body |
@@ -792,7 +795,7 @@ is demonstrated there and none is asserted. They are the subject of
 ## Dependencies
 
 | Dependency | Kind | Imported by | For |
-| ---------- | ---- | ----------- | --- |
+| --- | --- | --- | --- |
 | `dart:async` | dart | `user_preferences_service.dart` | `Future` |
 | `tom_core_kernel` | package | every file | `TomUserPreferenceKeys`, the wire DTOs, `TomUserPreferenceCodec`, `tomUserPreferencesApi`, `TomBean`, `TomPrincipal` |
 | [endpoints](endpoints.md) | module | `user_preferences_endpoints.dart` | `@TomApiImplementation`, `@TomApiEndpointImplementation`, the routing pipeline (see `doc/endpoints.md`) |

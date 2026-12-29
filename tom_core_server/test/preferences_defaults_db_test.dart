@@ -2,7 +2,8 @@
 /// a live database.
 ///
 /// * **Precedence.** A principal reads its own value, then a default of a role
-///   it holds (highest precedence, then role name), then the deployment's.
+///   it holds (highest precedence, then role name), then the deployment's; the
+///   defaults of roles it does not hold are not read at all.
 /// * **The bulk write** stores a batch all or none, and counts the batch whole
 ///   against the per-principal ceiling.
 /// * **The single-statement write.** Concurrent writes of one key never meet a
@@ -190,6 +191,48 @@ void main() async {
       skip: skip,
     );
 
+    test(
+      'a list reads only the deployment\'s defaults and those of the '
+      'caller\'s roles; a role the caller does not hold is not read',
+      () async {
+        await defaults.setForDeployment('theme', 'light');
+        await defaults.setForRole('user', 'page.size', 20);
+        for (var i = 0; i < 5; i++) {
+          await defaults.setForRole('other', 'other.key$i', i);
+        }
+        final recording = _RecordingDefaults();
+        final narrowed = TomPreferenceDefaults(recording);
+
+        final effective = await narrowed.effectiveFor(['user']);
+        expect(effective.keys.toSet(), {'theme', 'page.size'});
+        expect(recording.read.map((r) => r.scopeName).toSet(), {
+          '',
+          'user',
+        }, reason: 'the rows of "other" were not selected');
+        expect(recording.read, hasLength(2));
+
+        recording.read.clear();
+        expect((await narrowed.effectiveValue('other.key1', ['user'])), isNull);
+        expect(recording.read, isEmpty);
+
+        recording.read.clear();
+        final none = await narrowed.effectiveFor(const []);
+        expect(none.keys, ['theme']);
+        expect(recording.read.map((r) => r.scopeName), ['']);
+      },
+      skip: skip,
+    );
+
+    test('a caller with more roles than one statement names reads them in '
+        'batches', () async {
+      await defaults.setForDeployment('theme', 'light');
+      await defaults.setForRole('role150', 'page.size', 20);
+      final roles = [for (var i = 0; i < 250; i++) 'role$i'];
+      final effective = await defaults.effectiveFor(roles);
+      expect(effective.keys.toSet(), {'theme', 'page.size'});
+      expect(effective['page.size']!.origin, tomUserPreferenceOriginRole);
+    }, skip: skip);
+
     test('writing a default twice replaces it in one row', () async {
       await defaults.setForRole('admin', 'theme', 'dark');
       await defaults.setForRole('admin', 'theme', 'light', precedence: 3);
@@ -370,4 +413,31 @@ void main() async {
       expect(await as(1, ['user'], (p) => p.get<String>('theme')), 'light');
     }, skip: skip);
   });
+}
+
+/// A defaults repository that refuses to read the whole table and records the
+/// rows every query answers — what `effectiveFor` and `effectiveValue` read.
+class _RecordingDefaults extends TomPreferenceDefaultRepository {
+  final List<TomPreferenceDefault> read = [];
+
+  @override
+  Future<List<TomPreferenceDefault>> findAll([TomPageRequest? page]) =>
+      throw StateError('the defaults table was read whole');
+
+  @override
+  Future<Iterable<TomPreferenceDefault>> findByQuerySentence(
+    String querySentence,
+    Map<String, Object?> parameters, [
+    Type? resultType,
+    TomPageRequest? page,
+  ]) async {
+    final rows = await super.findByQuerySentence(
+      querySentence,
+      parameters,
+      resultType,
+      page,
+    );
+    read.addAll(rows);
+    return rows;
+  }
 }
