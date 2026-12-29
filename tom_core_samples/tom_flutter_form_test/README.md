@@ -100,7 +100,7 @@ file under [`test/`](test/):
 | Widget-family coverage | 1 | The list-form widgets driven directly rather than through a demo screen |
 | Golden screenshots | 3 | Rendered pixels against the committed baselines under `test/goldens/` — the five numbered demos, the Examples section, and the ≥1600 px bordered band. These are why `test/fonts/` is checked in |
 | Source invariants | 4 | That the committed `lib/main.reflection.dart` still covers the sources it mirrors, that every `formId` / `listId` literal in `lib/` is a usable scope id, and that the demo catalogue and this README group the demos exactly as the Demos tab does |
-| Unit tests | 8 | Arithmetic and mapping, with no widget tree |
+| Unit tests | 8 | Arithmetic and mapping, with no widget tree — except `panels_logic_test.dart`, whose four `testWidgets` cases also mount the event-log panel to pin its filter, clear and auto-scroll pipeline |
 
 <!-- test-inventory:counts-end -->
 
