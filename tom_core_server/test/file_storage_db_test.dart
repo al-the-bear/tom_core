@@ -344,6 +344,8 @@ void main() async {
 
         final copied = await store.copy('db/a.bin', 'db/b.bin');
         expect(copied.byteCount, 4096);
+        expect(copied.digest, (TomBlobDigest()..add(payload)).close());
+        expect(copied.digest, (await store.describe('db/b.bin'))!.digest);
         expect(await uploadOf('db/b.bin'), upload);
         expect(
           await chunkRows(upload),
@@ -406,6 +408,33 @@ void main() async {
         expect(await store.purgeOrphanedChunks(), 0);
       });
 
+      test('a copy is written in the tenant in context, as a put is, and a '
+          'move keeps the tenant of the blob it moves', () async {
+        await TomTenantContext.run(
+          'acme',
+          () => store.put(key: 'db/t-a.bin', bytes: _text('tenant bytes')),
+        );
+        await TomTenantContext.run(
+          'acme',
+          () => store.copy('db/t-a.bin', 'db/t-copy.bin'),
+        );
+        expect(await store.keysOfTenant('acme'), [
+          'db/t-a.bin',
+          'db/t-copy.bin',
+        ]);
+        expect(await store.keysOfTenant(''), isEmpty);
+
+        await store.move('db/t-copy.bin', 'db/t-moved.bin');
+        expect(await store.keysOfTenant('acme'), [
+          'db/t-a.bin',
+          'db/t-moved.bin',
+        ]);
+
+        expect(await store.purgeTenant('acme'), 2);
+        expect(await store.exists('db/t-moved.bin'), isFalse);
+        expect(await store.purgeOrphanedChunks(minimumAge: Duration.zero), 0);
+      });
+
       test('a move is one update, keeping the upload and the chunks', () async {
         final payload = _bytes(4096);
         await store.put(
@@ -417,6 +446,7 @@ void main() async {
         final upload = await uploadOf('db/a.bin');
 
         final moved = await store.move('db/a.bin', 'db/moved.bin');
+        expect(moved.digest, (TomBlobDigest()..add(payload)).close());
         expect(moved.mediaType, 'image/png');
         expect(moved.fileName, 'picture.png');
         expect(await uploadOf('db/moved.bin'), upload);

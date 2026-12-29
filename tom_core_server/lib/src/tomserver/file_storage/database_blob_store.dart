@@ -544,6 +544,7 @@ class TomDatabaseBlobStore extends TomBlobStore implements TomTenantData {
         'chunk_size': ':chunkSize',
         'digest': ':digest',
         'stored_at': ':storedAt',
+        'tenant': ':tenant',
       },
       {
         'key': toKey,
@@ -555,6 +556,9 @@ class TomDatabaseBlobStore extends TomBlobStore implements TomTenantData {
         'chunkSize': source.chunkSize,
         'digest': source.digest,
         'storedAt': storedAt,
+        // The tenant in context, as a put records it: the copy is a blob the
+        // tenant wrote, which [keysOfTenant] lists and a tenant's purge takes.
+        'tenant': TomTenantContext.currentId ?? '',
       },
     );
 
@@ -568,6 +572,7 @@ class TomDatabaseBlobStore extends TomBlobStore implements TomTenantData {
       mediaType: source.mediaType,
       byteCount: source.byteCount,
       storedAt: storedAt,
+      digest: source.digest,
       fileName: source.fileName,
     );
   }
@@ -593,6 +598,7 @@ class TomDatabaseBlobStore extends TomBlobStore implements TomTenantData {
       mediaType: source.mediaType,
       byteCount: source.byteCount,
       storedAt: source.storedAt,
+      digest: source.digest,
       fileName: source.fileName,
     );
   }

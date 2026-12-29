@@ -1,5 +1,13 @@
 ## Unreleased
 
+### Fixed
+
+- **A database copy belongs to the tenant it is made in.**
+  `TomDatabaseBlobStore.copy` records the tenant in context on the new manifest
+  row, as a put does; it was stored under no tenant, so `keysOfTenant` and a
+  tenant's purge missed it. The descriptors `copy` and `move` return carry the
+  blob's digest.
+
 ### Changed
 
 - **The database backend's chunk sweep spares uploads in flight.** Every chunk
