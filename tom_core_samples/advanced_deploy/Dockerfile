@@ -23,8 +23,9 @@
 # The reflection seed (`bin/*.reflection.dart`) is committed and compiled in;
 # nothing is generated during the build.
 
-# tom_core_native_crypto's BoringSSL binding (boring 0.6) needs Dart 3.13.3.
-ARG DART_VERSION=3.13
+# The advanced servers need Dart ^3.14.0 (their pubspecs); tom_core_native_crypto's
+# BoringSSL binding (boring 0.6) needs at least 3.13.3.
+ARG DART_VERSION=3.14
 
 FROM dart:${DART_VERSION} AS build
 ARG PACKAGE
@@ -40,12 +41,18 @@ WORKDIR /src/core/tom_core_samples/${PACKAGE}
 RUN dart pub get
 # `dart build cli`, not `dart compile exe`: the latter refuses packages with
 # build hooks. The bundle is bin/<entry name> beside lib/ with the native
-# libraries, which the executable loads from ../lib; it is copied whole and
-# the executable renamed to the one name the entry point names.
+# libraries, which the executable loads from ../lib; on Linux the compiled
+# program is lib/libdartaot<entry name>.so, which the executable finds by its
+# own name. The bundle is copied whole, and the executable and its program are
+# renamed together to the one name the entry point names.
 RUN dart build cli -t "${ENTRY}" -o /out/build \
  && mkdir -p /out/app \
  && cp -r /out/build/bundle/. /out/app/ \
- && mv "/out/app/bin/$(basename "${ENTRY}" .dart)" /out/app/bin/server \
+ && name="$(basename "${ENTRY}" .dart)" \
+ && mv "/out/app/bin/${name}" /out/app/bin/server \
+ && if [ -f "/out/app/lib/libdartaot${name}.so" ]; then \
+      mv "/out/app/lib/libdartaot${name}.so" /out/app/lib/libdartaotserver.so; \
+    fi \
  && cp -r assets database_migrations /out/app/ \
  && if [ -d openapi ]; then cp -r openapi /out/app/; fi \
  && mkdir -p /out/app/data
