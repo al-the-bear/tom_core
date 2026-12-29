@@ -290,11 +290,11 @@ TomActionTransaction({required String label})
 
 | Method | Return Type | Description |
 | --- | --- | --- |
-| `run<TContext, TUndo>(TomAction<TContext, TUndo> action, TContext context)` | `void` | Executes the action and records its undo state when it returned one **and** declares `isUndoable`. The one place that pairs executing with recording. |
+| `run<TContext, TUndo>(TomAction<TContext, TUndo> action, TContext context)` | `void` | Executes the action and records its undo state when it returned one **and** declares `isUndoable`. The one place that pairs executing with recording. Throws `StateError` on a committed or rolled-back transaction **before** the action executes. |
 | `record<TUndo>(TomAction action, TUndo undoState)` | `void` | Records an undo state obtained elsewhere. Throws `StateError` once committed or rolled back. |
 | `commit()` | `void` | Seals the transaction against further recording. |
 | `rollback()` | `void` | Reverses the entries in reverse order, marking the transaction undone. A second call is a silent no-op — it is the failure path. |
-| `undoAll()` | `void` | Reverses the entries in reverse order. Throws `StateError` when already undone, checked before any entry is touched. When `isRedoable` is true the pass is atomic: an entry that throws has the ones already undone put back, and the transaction stays applied. |
+| `undoAll()` | `void` | Reverses the entries in reverse order. Throws `StateError` when already undone, checked before any entry is touched. When `isRedoable` is true the pass is atomic: an entry that throws has the ones already undone put back, and the transaction stays applied. Otherwise it is marked undone first, so a throw leaves it part undone and never undone twice. |
 | `redoAll()` | `void` | Re-applies the entries in the order they executed. Throws `StateError` when the transaction is not undone, and when `isRedoable` is false — naming the action that lacks the hook. Atomic: an entry that throws has the ones already redone undone again, and the transaction stays undone. |
 | `toString()` | `String` | `TomActionTransaction(<label>, entries: <n>)`. |
 
@@ -333,7 +333,7 @@ TomActionTrigger({
 
 | Method | Return Type | Description |
 | --- | --- | --- |
-| `trigger()` | `void` | Refuse when unauthorized → build the context → consult `canExecute` → open a transaction labelled `action.label`, execute and record → commit and push → fire `onExecuted`. |
+| `trigger()` | `void` | Refuse when unauthorized → build the context → consult `canExecute` → open a transaction labelled `action.label`, execute and record → commit and push → fire `onExecuted`. An `execute` that throws has the transaction rolled back — every recorded step undone, newest first — and is rethrown; nothing is pushed and `onExecuted` is not called. |
 
 ### TomUndoHistory
 
@@ -365,8 +365,8 @@ TomUndoHistory({int maxSize = 100, void Function()? onChanged})
 
 | Method | Return Type | Description |
 | --- | --- | --- |
-| `push(TomActionTransaction tx)` | `void` | Pushes a committed transaction and clears the redo stack. Throws `StateError` on an uncommitted one; ignores an empty one. |
-| `undo()` | `void` | Runs `undoAll()` **then** moves the transaction to the redo stack, so a refusal leaves both stacks untouched. |
+| `push(TomActionTransaction tx)` | `void` | Pushes a committed transaction and clears the redo stack. Throws `StateError` on an uncommitted one and on an undone one (rolled back, or undone before); ignores an empty one. |
+| `undo()` | `void` | Runs `undoAll()` **then** moves the transaction to the redo stack, so a refusal leaves both stacks untouched. An undo that throws is rethrown: a redoable transaction has put back what it undid and stays on top; one that cannot be redone, left part undone, is dropped from the history so the ones beneath stay undoable. |
 | `redo()` | `void` | Runs `redoAll()` then moves the transaction back. Does nothing when `canRedo` is false. |
 | `clear()` | `void` | Empties both stacks and fires `onChanged`. |
 

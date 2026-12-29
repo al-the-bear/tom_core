@@ -71,6 +71,10 @@ class TomActionTrigger<
   });
 
   /// The trigger callback suitable for `onPressed`, `onTap`, etc.
+  ///
+  /// An `execute` that throws has the transaction rolled back — every step
+  /// already recorded is undone, newest first — and the error rethrown;
+  /// nothing is pushed and [onExecuted] is not called.
   void trigger() {
     // Authorization first, and before the context is built: an action the user
     // cannot see must not run whatever canExecute says about it, and a
@@ -88,8 +92,16 @@ class TomActionTrigger<
       return;
     }
 
+    // A throwing execute rolls back what the transaction recorded — a
+    // composite's earlier steps — so a failed run leaves nothing applied that
+    // the history could not undo.
     final tx = TomActionTransaction(label: action.label);
-    tx.run(action, context);
+    try {
+      tx.run(action, context);
+    } catch (_) {
+      tx.rollback();
+      rethrow;
+    }
     tx.commit();
 
     if (tx.hasEntries && undoHistory != null) {

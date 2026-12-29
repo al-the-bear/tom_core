@@ -42,10 +42,18 @@ class TomUndoHistory {
   /// Pushes a committed transaction onto the undo stack.
   ///
   /// Clears the redo stack (new action invalidates redo history), and drops
-  /// the oldest transactions beyond [maxSize].
+  /// the oldest transactions beyond [maxSize]. Refuses an uncommitted
+  /// transaction, and one that is undone (rolled back, or undone before) —
+  /// its first undo would undo its entries a second time.
   void push(TomActionTransaction tx) {
     if (!tx.isCommitted) {
       throw StateError('Cannot push an uncommitted transaction');
+    }
+    if (tx.isUndone) {
+      throw StateError(
+        'Cannot push transaction "${tx.label}": it is undone, so undoing it '
+        'from the history would apply its undos a second time.',
+      );
     }
     if (!tx.hasEntries) return;
     _stack.push(tx);
@@ -71,8 +79,30 @@ class TomUndoHistory {
   /// the history exactly as it was. [TomActionTransaction.undoAll] throws when
   /// a transaction is already undone, and popping first would have left that
   /// failure with a transaction on neither stack. [redo] mirrors the ordering.
+  ///
+  /// An undo that throws is rethrown. A redoable transaction has put back what
+  /// it undid and stays on top, so the undo can be tried again. A transaction
+  /// that cannot be redone is left part undone and marked undone; it is
+  /// dropped from the history — undoing it again would repeat the undos that
+  /// ran — so the transactions beneath it stay undoable. A refusal (a
+  /// transaction already undone) changes nothing.
   void undo() {
-    if (_stack.undo((tx) => tx.undoAll()) != null) onChanged?.call();
+    final next = _stack.nextUndo;
+    // Already undone before the call is the refusal, which changes nothing;
+    // undone after it is a pass an entry broke off.
+    final undoneBefore = next?.isUndone ?? false;
+    try {
+      if (_stack.undo((tx) => tx.undoAll()) != null) onChanged?.call();
+    } catch (_) {
+      if (next != null &&
+          !undoneBefore &&
+          next.isUndone &&
+          identical(_stack.nextUndo, next)) {
+        _stack.popNewest();
+        onChanged?.call();
+      }
+      rethrow;
+    }
   }
 
   /// Re-applies the most recently undone transaction and moves it back onto the

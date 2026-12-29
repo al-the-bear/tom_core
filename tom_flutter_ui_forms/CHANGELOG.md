@@ -2,6 +2,12 @@
 
 ### Fixed
 
+- **Action transactions recover from a throw.** A throwing `execute` inside
+  `TomActionTrigger.trigger` rolls back what the transaction recorded;
+  `TomActionTransaction.run` refuses a committed or rolled-back transaction
+  before executing; a failed undo of a transaction that cannot be redone drops
+  it from `TomUndoHistory`, which stays usable; `push` refuses an undone
+  transaction.
 - **`TomAction.authorizer` follows the group ceiling.** It is built over
   `effectiveAuthState`, as `isAuthorized` is, so a button bound to it is
   disabled when a `TomAuthorizationGroup` disables or hides the action and the

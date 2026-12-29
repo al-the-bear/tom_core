@@ -300,6 +300,24 @@ but a second call is a silent no-op. It is the failure path, reached from error
 handling that may itself run more than once, and throwing there would replace
 the original failure with this one.
 
+### When something throws
+
+- **A closed transaction runs nothing.** `run` on a committed or rolled-back
+  transaction throws `StateError` before the action executes, so no mutation is
+  applied that could not be recorded.
+- **A throwing `execute` inside a trigger is rolled back.** `TomActionTrigger`
+  rolls the transaction back — every step already recorded, newest first, a
+  composite's earlier steps included — and rethrows; nothing is pushed and
+  `onExecuted` is not called.
+- **A failed undo leaves the history usable.** A redoable transaction undoes
+  atomically: the entries undone in the pass are put back and it stays on top,
+  so the undo can be tried again. One that cannot be redone is left part undone
+  and marked undone, so its entries are never undone twice, and
+  `TomUndoHistory.undo` drops it: the transactions beneath it stay undoable.
+- **The history refuses an undone transaction.** `push` throws for one that is
+  not committed and for one that is undone — rolled back, or undone before —
+  whose first undo would apply its undos a second time.
+
 ## `TomActionTrigger` — wiring into widgets
 
 `TomActionTrigger` is the bridge from an action to a widget callback. Its
@@ -310,7 +328,8 @@ the original failure with this one.
 2. build the context via `contextBuilder`,
 3. short-circuit through `canExecute` (firing `onCannotExecute`),
 4. open a `TomActionTransaction`, run `execute`, and record undo state when the
-   action `isUndoable`,
+   action `isUndoable` — rolling the transaction back and rethrowing when
+   `execute` throws,
 5. `commit`, push onto the `undoHistory` if the transaction recorded anything,
 6. fire `onExecuted`.
 

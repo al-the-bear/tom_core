@@ -85,12 +85,20 @@ class TomActionTransaction {
   /// `TomCompositeAction` — goes through here, so the rule cannot drift
   /// between them.
   ///
-  /// Throws if the transaction is already committed or rolled back, via
-  /// [record].
+  /// Throws [StateError] if the transaction is already committed or rolled
+  /// back — **before** [action] executes, so a closed transaction never runs a
+  /// mutation it could not record an undo for.
   void run<TContext extends TomActionContext, TUndo extends TomActionUndo>(
     TomAction<TContext, TUndo> action,
     TContext context,
   ) {
+    if (_committed || _rolledBack) {
+      throw StateError(
+        'Cannot run ${action.actionId} in transaction "$label": it is already '
+        '${_committed ? 'committed' : 'rolled back'}, so the action\'s effect '
+        'could not be undone.',
+      );
+    }
     final undoState = action.execute(context, this);
     if (undoState != null && action.isUndoable) {
       action.recordInto(this, undoState);
@@ -144,7 +152,9 @@ class TomActionTransaction {
   /// that throws has the entries already undone in this pass put back, newest
   /// first, the error is rethrown, and the transaction is still applied. An
   /// entry without a redo cannot be put back, so a transaction holding one is
-  /// undone entry by entry and a throw leaves it part undone.
+  /// undone entry by entry and a throw leaves it part undone — and marked
+  /// [isUndone], so its entries are never undone a second time;
+  /// [TomUndoHistory.undo] then drops it from the history.
   void undoAll() {
     if (_undone) {
       throw StateError(
