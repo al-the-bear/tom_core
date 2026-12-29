@@ -1,9 +1,9 @@
-/// Shared widget-test harness for the admin console's Users/Roles/Groups
-/// screens.
+/// Shared widget-test harness for the admin console's destinations.
 ///
-/// The three CRUD test suites drive the *whole* console — pump it, sign in as the
-/// seeded administrator, switch destinations on the rail — so that boilerplate
-/// lives here once. Every helper runs over a caller-supplied
+/// Seven suites drive the *whole* console through it — Users, Roles, Groups,
+/// the avatar, Grants, Assignments and the live transport failure: pump it,
+/// sign in as the seeded administrator, switch destinations on the rail — so
+/// that boilerplate lives here once. Every helper runs over a caller-supplied
 /// [InMemoryAdminBackend] so a test can introspect persisted state after a flow.
 library;
 

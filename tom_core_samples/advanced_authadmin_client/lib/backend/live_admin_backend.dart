@@ -11,8 +11,10 @@
 /// client-core counterpart and normalises the client core's transport exceptions
 /// (`AuthClientException`/`AdminApiException`/`TomAuthExpiredException`) into the
 /// single [AdminBackendException] the screens catch — preserving the server's
-/// stable error key, so the shell can still reject a non-admin login by keying on
-/// the `admin`-role gate's denial. The admin DTOs are reflection-first, so every
+/// stable error key; a failure that brings no answer at all becomes
+/// `admin.server_unreachable`. The shell's `AdminSession.login` rejects a login
+/// on any failure of its admin-reach probe, the `admin`-role gate's denial
+/// among them. The admin DTOs are reflection-first, so every
 /// call here reaches `dtoFromJson`/`dtoToJsonString` inside the client core: the
 /// console's `initializeReflection()` must have run before the first request.
 library;

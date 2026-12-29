@@ -1,4 +1,6 @@
-/// The default backend: a seeded, fully working in-memory [AdminBackend].
+/// The offline backend: a seeded, fully working in-memory [AdminBackend] —
+/// what `--dart-define=TEST_MODE=true` selects and the widget tests bind (the
+/// default run uses [LiveAdminBackend]).
 ///
 /// It mirrors what `advanced_auth_server`'s `/admin/*` API exposes — the same
 /// demo accounts the app client uses (so the two consoles line up), a small set
@@ -12,8 +14,9 @@
 /// and every administrative call requires that user to hold the `admin` role —
 /// exactly the contract-declared `TomRoleAccess(['admin'])` gate
 /// (`TomApiEndpoint.access`) the live server's pipeline enforces on each
-/// endpoint. A signed-in non-admin is refused with `admin.access.forbidden`, the
-/// stable key the shell's `AdminSession.login` rejects a non-admin login on.
+/// endpoint. A signed-in non-admin is refused with `admin.access.forbidden`;
+/// the shell's `AdminSession.login` probes admin reach after signing in and
+/// rejects the login on *any* failure of that probe, this one included.
 library;
 
 import 'package:advanced_todo_contracts/advanced_todo_contracts.dart';

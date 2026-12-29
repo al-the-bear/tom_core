@@ -15,7 +15,7 @@ assignments, and the `projectRole` × field grant matrix via the auth server's
 **There is no `example/` directory and no `doc/` folder, and both absences are
 deliberate: this package is itself the runnable example, and a sample has no
 consumers who need its surface mirrored — see [the suite map](../README.md) for
-that decision, which is the same for all eighteen sample packages.** This README
+that decision, which is the same for all nineteen sample packages.** This README
 is the package's one description of its surface. It is one of the ten `advanced_*` packages that
 together form the full-stack sample, and an `example/` here would either
 duplicate `lib/main.dart` or isolate a fragment the console already shows in
@@ -29,9 +29,9 @@ context. What to run instead:
   the seeded `InMemoryAdminBackend`, with no server or database behind it. With
   no dart-defines it drives the live auth server instead (see
   [Layout](#layout)).
-- **The fourteen widget suites** under [Tests](#tests) — they sign in and drive
-  every destination through that same offline backend, so they are the fastest
-  way to watch a screen work.
+- **The fifteen suites** under [Tests](#tests) — the eleven over
+  `InMemoryAdminBackend` sign in and drive every destination through that same
+  offline backend, so they are the fastest way to watch a screen work.
 
 [The family's index](../README_advanced_sample.md#the-ten-packages) says which of the ten carry an `example/`, and why.
 
@@ -374,4 +374,9 @@ Groups, `user_avatar_test.dart`, Grants, Assignments and
 Assignments screens carry no `TomForm` of their own, but every suite still calls
 `initializeReflection()` once in `setUpAll` — reaching a destination means
 signing in first, and the login screen renders the reflected `AdminLoginForm`.
-All thirteen suites are socket-free: they run against `InMemoryAdminBackend`.
+All fifteen suites are socket-free: eleven run against `InMemoryAdminBackend`,
+`live_transport_failure_test.dart` against a `LiveAdminBackend` whose transport
+cannot reach its server, `admin_login_form_test.dart` and
+`form_label_resolution_test.dart` over the forms alone, and
+`documented_launch_test.dart` reads files only (this README and
+`lib/main.dart`).

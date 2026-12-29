@@ -162,18 +162,25 @@ frame (`advanced_app_client/lib/main.dart`,
    in-memory backend seeds its reflected tree in its constructor.
 2. **`setCurrentPlatform(clientPlatformUtils)`** registers the Flutter client
    platform so kernel runtime probes get the Flutter implementation.
-3. *(app client only)* **`AdvancedClientConfig.registerDefault()`** registers the
-   config bean the backend selector reads its server URLs from (G-ENV-2). There
+3. **The file-picker seam** — `registerSampleFilePicker()` in the app client,
+   `registerSampleAvatarPicker()` in the admin console — installs the one picker
+   every file field opens. A real application replaces the registration's body
+   with the calls into its picker package; the seam does not change.
+4. **`AdvancedClientConfig.registerDefault()`** registers the config bean the
+   backend selector reads its server URLs from (G-ENV-2), in both clients. There
    is **no** authorization-adapter install step: the item detail screen stamps
    each gradable field with its DB-resolved grade directly via
    `TomAuthorizer.fixed` (G-AUTHZ-1).
-4. **`await session.loadLoginResources()`** fetches the public login bundle
+5. **`await session.loadLoginResources()`** fetches the public login bundle
    through the backend seam and installs it as the singleton
    `TomTextResourceProvider`, so the sign-in screen renders server-delivered
    chrome rather than a hardcoded string ([Part 08](README_advanced_08_resources_texts.md)).
-5. **`runApp(...)`** over the session wrapping the chosen backend.
+   The admin console catches a server it cannot reach here and starts without
+   the chrome, so a down auth server reports itself at the first sign-in rather
+   than stopping the console before it has a window.
+6. **`runApp(...)`** over the session wrapping the chosen backend.
 
-**Backend selection** is one place: `_buildBackend()` builds the **live stack**
+**Backend selection** is one place: `_installBackend()` installs the **live stack**
 over a shared transport by default — this is the normal run mode, so an app
 started with **no dart-defines** targets the local servers, reading their URLs
 from the `AdvancedClientConfig` config bean (never `String.fromEnvironment` reads

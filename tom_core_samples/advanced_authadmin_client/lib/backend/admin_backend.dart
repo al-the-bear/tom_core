@@ -3,9 +3,9 @@
 /// Every screen under `lib/screens/` is written against this seam, not a
 /// concrete backend, so the same widgets drive either the seeded
 /// [InMemoryAdminBackend]
-/// (the offline teaching default — and what the widget tests bind, never
-/// touching a socket) or the [LiveAdminBackend], which delegates to
-/// `advanced_client_core` over HTTP. Keeping the seam here is what makes the
+/// (the offline backend `--dart-define=TEST_MODE=true` selects — and what the
+/// widget tests bind, never touching a socket) or the [LiveAdminBackend], the
+/// default run, which delegates to `advanced_client_core` over HTTP. Keeping the seam here is what makes the
 /// admin widget tests deterministic.
 ///
 /// The seam carries all sixteen [AdminApiService] operations — the

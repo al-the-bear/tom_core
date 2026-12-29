@@ -9,8 +9,9 @@
 /// *client-local* reflected drafts ([UserDraft]/[RoleDraft]/[GroupDraft]) in its
 /// forms, and round-trips the reflection-first wire DTOs
 /// ([UserDto]/[RoleDto]/[GroupDto]/[GrantMatrixDto]/…) through the client core —
-/// so the seed pulls in the drafts, the three forms over them, AND the contract
-/// DTOs.
+/// so the seed pulls in the drafts, the five forms (the user, role and group
+/// editors over the drafts, the login and second-factor forms over their
+/// credentials), AND the contract DTOs.
 ///
 /// Why one seed, and what it holds: the generated `initializeReflection()`
 /// resets the reflection registry, registers the reflection segments of the

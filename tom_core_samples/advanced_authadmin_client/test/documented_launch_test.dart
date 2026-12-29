@@ -107,7 +107,7 @@ void main() {
       // the tree are held together: whichever is added, this fails and the
       // explanation has to be revisited in the same change.
       //
-      // The claim is stated once for all fifteen sample packages in
+      // The claim is stated once for all nineteen sample packages in
       // `tom_core_samples/README.md`; this asserts only the one package it
       // lives in, which is what a package's own suite can honestly check.
       expect(Directory('doc').existsSync(), isFalse);
