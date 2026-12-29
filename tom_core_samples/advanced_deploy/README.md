@@ -32,7 +32,9 @@ instead of a tree-shaken one, which works and is only larger. The runtime stage 
 `scratch` holding:
 
 - the executable, as `/app/bin/server`, and the native libraries beside it in
-  `/app/lib/`, where it loads them from;
+  `/app/lib/`, where it loads them from — among them the compiled program
+  itself, `libdartaotserver.so`, which the executable finds by its own name, so
+  the two are renamed together;
 - the Dart image's `/runtime` (the C library, the resolver and the CA bundle),
   which is all the native libraries link against;
 - the package's `assets/`, `database_migrations/` and `openapi/`, which the
