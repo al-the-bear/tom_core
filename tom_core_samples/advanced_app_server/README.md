@@ -65,8 +65,8 @@ bearer token via the default `tomDefaultAuthenticationMiddleware`; the
 resource- and field-level checks then run inside the handlers. The services
 throw stable `TomEndpointHandlerException` keys rather than HTTP responses, and
 `bin/app_server_start.dart` installs the server-level `appServerErrorHandler`
-that maps those keys (and the pipeline's pre-invocation access-denied) onto the
-HTTP contract: denials → **403**, an unreachable resource → **404**
+that maps those keys onto the HTTP contract: denials → **403**, an unreachable
+resource → **404**
 (closed/safe, never leaking existence), a `MalformedIdException` from
 `persistence/app_mapping.dart` → **400** with body
 `{"error": "request.id.malformed"}`, everything else → the framework default.
@@ -121,8 +121,15 @@ dart run bin/app_server_start.dart             # HTTP on port 8080
 Two datasources are wired (`assets/datasources_default.yaml`): `app_db` (port
 3308) holds the app's own tables; `main` points at the auth server's `auth_db`
 (port 3307) so the field-grade resolver reads the `tom_resource_grant` matrix.
-**The app server only reads grants; it never writes them.** On first boot it
-applies the `database_migrations/system/app_db` tree (the app schema and demo seed).
+**The app server only reads that matrix; it never writes it.** What it writes to
+`auth_db` are the per-resource ownership grants (`tom_principal_resource_grant`,
+stamped on every create, revoked on every delete) and the shares
+(`tom_principal_delegation`). On first boot it applies the
+`database_migrations/system/app_db` tree: the schema `[000]-app_core_schema.sql`,
+the demo seed `[001]-app_demo_seed@dev,test.sql` (development and test
+environments only) and the later migrations. `[000]`'s header comment still
+names the seed `[100]-app_sample_data.sql`; the comment is part of the applied
+script, whose checksum every existing database holds, so it is not edited.
 
 A migration that failed is repaired with the same script, which then exits
 instead of starting —
@@ -236,21 +243,28 @@ ALICE=$(curl -s http://localhost:8081/auth/login \
   -d '{"username":"alice","password":"alice-pass"}' \
   | python3 -c 'import sys,json;print(json.load(sys.stdin)["authzToken"])')
 
-# A token minted by the auth server (8081) verifies at the app server (8080).
-curl -s http://localhost:8080/projects -H "Authorization: Bearer $ALICE"
+# A token minted by the auth server (8081) verifies at the app server (8080):
+# the projects of alice's workspace 1.
+curl -s 'http://localhost:8080/projects?workspaceId=1' \
+  -H "Authorization: Bearer $ALICE"
 ```
 
-A missing/invalid token is rejected with **403** before the handler runs:
+A missing or invalid token is rejected before the handler runs, with the bare
+**404** the pipeline answers every denied caller with (it carries no error key):
 
 ```sh
-curl -s -o /dev/null -w '%{http_code}\n' http://localhost:8080/projects
+curl -s -o /dev/null -w '%{http_code}\n' 'http://localhost:8080/projects?workspaceId=1'
 ```
 
 Share a project with another user — only its **owner** may, and the grant is
 effective immediately (the grantee's very next request resolves the new role):
 
 ```sh
-# Look up carol's user id (she is the grantee).
+# Look up carol's user id (she is the grantee) — the user list is the admin's.
+ADMIN=$(curl -s http://localhost:8081/auth/login \
+  -H 'Content-Type: application/json' \
+  -d '{"username":"admin","password":"admin-pass"}' \
+  | python3 -c 'import sys,json;print(json.load(sys.stdin)["authzToken"])')
 curl -s http://localhost:8081/admin/users -H "Authorization: Bearer $ADMIN"
 
 # alice owns project 1; grant carol `editor` on it.

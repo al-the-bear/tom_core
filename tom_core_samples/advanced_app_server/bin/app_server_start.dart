@@ -16,9 +16,9 @@
 /// auto-mounts in every server. Because the rest are authenticated, the boot
 /// trusts the **auth server's signing key**: `installJwtSigning` builds the
 /// signing configuration from the `jwt*` configuration fields, which both
-/// servers leave unset, so both fall back to the identical framework sample
-/// keypair — which is what lets a token minted by `advanced_auth_server` verify
-/// here, the standard "resource server trusts the authorization server" split.
+/// servers leave unset, so both fall back to the development keys of this user
+/// and machine (`~/.tom/dev_keys/`) — which is what lets a token minted by
+/// `advanced_auth_server` verify here, the standard "resource server trusts the authorization server" split.
 /// In a deployment the auth server names its private key in
 /// `jwtSigningKeyFile` and this server names the matching public key in
 /// `jwtVerificationKeyFiles`, so it can verify the auth server's tokens and
@@ -151,13 +151,15 @@ class AppServerConfiguration extends TomBaseServerConfiguration {
 /// else the framework default JSON error.
 ///
 /// The read/write/share services throw stable [TomEndpointHandlerException] keys
-/// (`app.access.forbidden`, `app.item.not_found`, …) rather than HTTP responses,
-/// and the endpoint pipeline's pre-invocation auth check throws its access-denied
-/// exception *outside* the per-endpoint try/catch — so only a server-level
-/// handler can map them. [appForbiddenOrNotFound] turns those keys into 403/404
-/// and returns null for everything else; the null is composed here onto
-/// [TomDefaultErrorHandler] so genuine faults still get the framework's standard
-/// JSON error response rather than an opaque shelf 500.
+/// (`app.access.forbidden`, `app.item.not_found`, …) rather than HTTP responses.
+/// A throw from inside a method is offered to the endpoint's own handler first
+/// ([AppEndpointErrorHandler], which applies the same mapping); this level sees
+/// what no endpoint claimed. The pipeline's pre-invocation access denial never
+/// reaches either: `tom_core_server` answers it with a bare 404 itself.
+/// [appForbiddenOrNotFound] turns the keys into 403/404 and returns null for
+/// everything else; the null is composed here onto [TomDefaultErrorHandler] so
+/// genuine faults still get the framework's standard JSON error response rather
+/// than an opaque shelf 500.
 Response? appServerErrorHandler(
   Request request,
   Object error,

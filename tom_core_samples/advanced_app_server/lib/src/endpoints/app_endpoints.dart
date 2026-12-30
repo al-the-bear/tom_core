@@ -707,10 +707,10 @@ class RepositoryAppWriteStore implements AppWriteStore {
   Future<int> nextSubtaskPosition(int itemId) async {
     // Descending by position, first row: the same
     // `idx_app_subtasks_item_position` index migration [004] adds serves this
-    // read backwards, so "what is the last step" costs one index seek rather
-    // than loading the checklist.
+    // read backwards, and `TOP 1` stops at the first row, so "what is the last
+    // step" costs one index seek rather than loading the checklist.
     final rows = await subtaskRepository.findByQuerySentence(
-      'FIND BY item_id = :itemId ORDER BY position DESC',
+      'FIND TOP 1 BY item_id = :itemId ORDER BY position DESC',
       {'itemId': itemId},
     );
     return rows.isEmpty ? 0 : (rows.first.position ?? 0) + 1;
@@ -928,8 +928,8 @@ class InMemoryAppWriteStore implements AppWriteStore {
 /// the write check — detecting that the caller changed a field (so its grade
 /// must be `full`) and overlaying the permitted fields onto the persisted row.
 /// Inherently code (per-column closures), keyed by the field's `todo.item.*` key
-/// so the graded *set and order* come from the server resource bundle rather
-/// than a second hand-maintained list.
+/// so the graded *set and order* come from the shared domain's
+/// [gradableItemKeys] rather than a second hand-maintained list.
 class _GradableItemBinding {
   /// Reads the field's value from a record (for the changed/unchanged diff).
   final Object? Function(ItemRecord) read;
@@ -1554,10 +1554,6 @@ class AppShareService {
   }
 }
 
-/// The message key the endpoint pipeline throws when an access check (e.g. the
-/// contract-declared `TomAuthenticatedAccess` on a missing token) fails *before*
-/// the method runs.
-///
 /// Server-level error handler mapping the app services' closed/safe denial keys
 /// to HTTP statuses; returns `null` for everything else so genuine faults fall
 /// through to the framework's default JSON 500.
@@ -1634,12 +1630,9 @@ Response? appForbiddenOrNotFound(
 /// The per-endpoint [TomErrorHandler] that maps the app services' closed/safe
 /// denial keys to 403/404 when a service **method itself** throws.
 ///
-/// Two distinct places raise the denial keys, and they surface at *different*
-/// layers. A *pre-invocation* access check (the pipeline's contract-declared
-/// `TomAuthenticatedAccess`) throws outside the per-endpoint try/catch, so it
-/// escapes to the server-level `appServerErrorHandler` (backticks, not a link:
-/// it is declared in `bin/app_server_start.dart`, and dartdoc documents `lib/`
-/// only). But an *in-method*
+/// The pipeline's *pre-invocation* access check (the contract-declared
+/// `TomAuthenticatedAccess`) never reaches a handler: `tom_core_server` answers
+/// a denial there itself with a bare 404. An *in-method*
 /// denial — `deleteItem` rejecting a viewer, `updateItem` rejecting a
 /// forbidden field write — is caught by the endpoint pipeline's per-endpoint
 /// handler (`TomEndpoint.errorHandler`), which otherwise defaults to
