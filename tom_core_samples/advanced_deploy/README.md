@@ -114,7 +114,7 @@ its own migration chain at start, under the migration lock, so replicas
 starting together migrate once. A server that cannot reach its database at
 start exits, and the kubelet restarts it until the database answers; that is
 what happens on a first deployment, while the databases initialise. The ops server contributes `[100]` to
-`app_db`'s chain beside the app server's `[000]`–`[004]`. A production
+`app_db`'s chain beside the app server's `[000]`–`[005]`. A production
 deployment typically points the datasource variables at a managed database
 instead and drops the StatefulSets.
 

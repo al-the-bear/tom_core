@@ -499,8 +499,11 @@ class AdminService {
   /// `admin.user.not_found`. Two answers because they are two mistakes: the
   /// first is a request no row could satisfy, the second names a row that is
   /// not there.
-  Future<UserRecord> _requireUser(String id) async {
-    final record = await store.findUser(persistedId(id, _userPathId));
+  Future<UserRecord> _requireUser(
+    String id, {
+    String field = _userPathId,
+  }) async {
+    final record = await store.findUser(persistedId(id, field));
     if (record == null) {
       throw TomEndpointHandlerException(
         'admin.user.not_found',
@@ -556,14 +559,17 @@ class AdminService {
   }
 
   /// Creates a group from [group] and materialises its membership. Throws when
-  /// a member id is not a key naming a persisted user.
+  /// a member id is not a key naming a persisted user. A create always makes a
+  /// new group: an id in the body is ignored, as the admin client's in-memory
+  /// backend ignores it — saved with it, the create overwrote that group and
+  /// replaced its membership.
   Future<GroupDto> createGroup(GroupDto group) async {
     // Checked before the group row is written, because nothing rolls it back:
     // these endpoints declare no transaction, so a membership rejected after
     // `saveGroup` would leave an empty orphan group behind a request the client
     // was told had failed.
-    checkGroupMembership(group);
-    final saved = await store.saveGroup(groupDtoToRecord(group));
+    await _requireMembers(group);
+    final saved = await store.saveGroup(groupDtoToRecord(group)..id = null);
     final groupId = saved.id!;
     await store.replaceGroupMembers(
       groupId,
@@ -588,7 +594,7 @@ class AdminService {
     // leave the rename persisted behind a failed request. Ordered after the
     // lookup so an edit to a group that does not exist is still reported as
     // missing rather than as a bad member id.
-    checkGroupMembership(group);
+    await _requireMembers(group);
     record.name = group.name;
     final saved = await store.saveGroup(record);
     final groupId = saved.id!;
@@ -597,6 +603,16 @@ class AdminService {
       groupMemberRecords(group, groupId: groupId),
     );
     return groupToDto(saved, await store.membersOfGroup(groupId));
+  }
+
+  /// Rejects a group whose membership names a user id that is malformed
+  /// ([MalformedIdException], via [checkGroupMembership]) or names no stored
+  /// user (`admin.user.not_found`) — before anything is written.
+  Future<void> _requireMembers(GroupDto group) async {
+    checkGroupMembership(group);
+    for (final memberId in group.memberUserIds) {
+      await _requireUser(memberId, field: 'GroupDto.memberUserIds');
+    }
   }
 
   /// Deletes the group with [id] together with its membership. Throws
@@ -610,19 +626,41 @@ class AdminService {
   // ----- Assignments -------------------------------------------------------
 
   /// Assigns a role and/or group to the user in [request]. An empty role key /
-  /// group id skips that half of the assignment. A user id, or a non-empty
-  /// group id, that is not a database key throws [MalformedIdException] before
-  /// anything is written, so an assignment is never half-applied.
+  /// group id skips that half of the assignment. Everything the request names
+  /// is checked before anything is written, so an assignment is never
+  /// half-applied nor reported done when it did nothing: a user id or a
+  /// non-empty group id that is not a database key throws
+  /// [MalformedIdException]; a user, role key or group naming nothing stored
+  /// answers `admin.user.not_found` / `admin.role.not_found` /
+  /// `admin.group.not_found`.
   Future<void> assign(AssignmentRequest request) async {
     final userId = persistedId(request.userId, 'AssignmentRequest.userId');
     final groupId = request.groupId.isEmpty
         ? null
         : persistedId(request.groupId, 'AssignmentRequest.groupId');
-    if (request.roleKey.isNotEmpty) {
-      final role = await store.findRoleByKey(request.roleKey);
-      final roleId = role?.id;
-      if (roleId != null) await store.addUserRole(userId, roleId);
+    if (await store.findUser(userId) == null) {
+      throw TomEndpointHandlerException(
+        'admin.user.not_found',
+        'No user with id ${request.userId}',
+      );
     }
+    int? roleId;
+    if (request.roleKey.isNotEmpty) {
+      roleId = (await store.findRoleByKey(request.roleKey))?.id;
+      if (roleId == null) {
+        throw TomEndpointHandlerException(
+          'admin.role.not_found',
+          'No role with key ${request.roleKey}',
+        );
+      }
+    }
+    if (groupId != null && await store.findGroup(groupId) == null) {
+      throw TomEndpointHandlerException(
+        'admin.group.not_found',
+        'No group with id ${request.groupId}',
+      );
+    }
+    if (roleId != null) await store.addUserRole(userId, roleId);
     if (groupId != null) await store.addGroupMember(groupId, userId);
   }
 

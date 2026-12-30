@@ -64,8 +64,13 @@ caller's mistake, not a server fault, wherever it sat: a group's
 `memberUserIds`, an `AssignmentRequest`'s user or group id, or a path id
 (`/admin/users/{id}`, `/admin/groups/{id}`) on an update or a delete. All of them
 go through `persistedId` in `auth_mapping.dart`. A well-formed id that names no
-row is `admin.user.not_found` / `admin.group.not_found` instead, and a delete or
-assignment is never reported as done when the id could not name anything. `AdminService` checks the membership before it
+row is `admin.user.not_found` / `admin.group.not_found` instead — a group's
+member that names no account, an assignment's user or group naming nothing, an
+assignment's role key naming no role (`admin.role.not_found`) — and a delete or
+assignment is never reported as done when the id could not name anything:
+everything an assignment names is checked before either half is written.
+`POST /admin/groups` always creates a group; an id in its body is ignored rather
+than overwriting the group it names. `AdminService` checks the membership before it
 writes anything, because these endpoints declare no transaction and a rejection
 further down would leave an orphan group, or a persisted rename, behind a
 request the client was told had failed.

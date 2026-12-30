@@ -280,6 +280,74 @@ void main() {
     });
 
     test(
+      'createGroup ignores an id in the body: it creates, never overwrites',
+      () async {
+        final store = InMemoryAdminStore(
+          users: [UserRecord()..id = 1, UserRecord()..id = 2],
+          groups: [
+            GroupRecord()
+              ..id = 9
+              ..name = 'Engineering',
+          ],
+          groupMembers: [
+            GroupMemberRecord()
+              ..id = 1
+              ..groupId = 9
+              ..userId = 1,
+          ],
+        );
+        final admin = AdminService(store);
+
+        final created = await admin.createGroup(
+          GroupDto(id: '9', name: 'Design', memberUserIds: ['2']),
+        );
+
+        expect(created.id, isNot('9'));
+        final groups = {for (final g in await admin.listGroups()) g.id: g};
+        expect(groups['9']!.name, 'Engineering', reason: 'left as it was');
+        expect(groups['9']!.memberUserIds, ['1']);
+        expect(groups[created.id]!.name, 'Design');
+      },
+    );
+
+    test('a member id naming no user is admin.user.not_found, and nothing is '
+        'written', () async {
+      final store = InMemoryAdminStore(
+        users: [UserRecord()..id = 1],
+        groups: [
+          GroupRecord()
+            ..id = 9
+            ..name = 'Engineering',
+        ],
+      );
+      final admin = AdminService(store);
+      Matcher userNotFound() => throwsA(
+        isA<TomEndpointHandlerException>().having(
+          (e) => e.key,
+          'key',
+          'admin.user.not_found',
+        ),
+      );
+
+      await expectLater(
+        admin.createGroup(
+          GroupDto(name: 'Design', memberUserIds: ['1', '999']),
+        ),
+        userNotFound(),
+      );
+      await expectLater(
+        admin.updateGroup(
+          '9',
+          GroupDto(id: '9', name: 'Renamed', memberUserIds: ['999']),
+        ),
+        userNotFound(),
+      );
+      final groups = await admin.listGroups();
+      expect(groups.map((g) => g.name), ['Engineering']);
+      expect(groups.single.memberUserIds, isEmpty);
+    });
+
+    test(
       'updateGroup rejects a malformed member id without persisting the rename',
       () async {
         final store = InMemoryAdminStore(
@@ -330,6 +398,7 @@ void main() {
   group('AdminService assignments', () {
     test('assign records both the role and the group membership', () async {
       final store = InMemoryAdminStore(
+        users: [UserRecord()..id = 1],
         roles: [
           RoleRecord()
             ..id = 5
@@ -354,6 +423,56 @@ void main() {
       );
       expect((await store.membersOfGroup(9)).any((m) => m.userId == 1), isTrue);
     });
+
+    /// A store with user 1, role `admin` and group 9.
+    InMemoryAdminStore seeded() => InMemoryAdminStore(
+      users: [UserRecord()..id = 1],
+      roles: [
+        RoleRecord()
+          ..id = 5
+          ..roleKey = 'admin'
+          ..name = 'Admin',
+      ],
+      groups: [
+        GroupRecord()
+          ..id = 9
+          ..name = 'Engineering',
+      ],
+    );
+
+    Matcher notFound(String key) => throwsA(
+      isA<TomEndpointHandlerException>().having((e) => e.key, 'key', key),
+    );
+
+    for (final (label, request, key) in [
+      (
+        'an unknown role key',
+        AssignmentRequest(userId: '1', roleKey: 'ghost', groupId: '9'),
+        'admin.role.not_found',
+      ),
+      (
+        'a group naming nothing',
+        AssignmentRequest(userId: '1', roleKey: 'admin', groupId: '404'),
+        'admin.group.not_found',
+      ),
+      (
+        'a user naming nothing',
+        AssignmentRequest(userId: '999', roleKey: 'admin', groupId: '9'),
+        'admin.user.not_found',
+      ),
+    ]) {
+      test('assign refuses $label and writes neither half', () async {
+        final store = seeded();
+        final admin = AdminService(store);
+        await expectLater(admin.assign(request), notFound(key));
+        expect(store.userRoleRows, isEmpty, reason: 'no role assigned');
+        expect(
+          await store.membersOfGroup(9),
+          isEmpty,
+          reason: 'no member added',
+        );
+      });
+    }
   });
 
   group('a malformed path id is a 400, not a silent no-op', () {

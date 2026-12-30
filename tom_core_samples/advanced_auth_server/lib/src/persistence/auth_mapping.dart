@@ -179,8 +179,10 @@ GroupRecord groupDtoToRecord(GroupDto dto) => GroupRecord()
 /// Materialises a [GroupDto]'s membership into `(group_id, user_id)`
 /// [GroupMemberRecord]s for the given [groupId].
 ///
-/// Every member id must name a persisted user, so one that does not raises
-/// [MalformedIdException] (via [persistedId]) and the whole edit fails. This
+/// Every member id must be a well-formed key, so one that is not raises
+/// [MalformedIdException] (via [persistedId]) and the whole edit fails. Whether
+/// a well-formed key names a stored user is a lookup, which `AdminService`
+/// makes before writing (`admin.user.not_found`). This
 /// used to *skip* such ids, and the skip was documented — but a documented skip
 /// is still a silent one where it counts: a group edit carrying a single
 /// corrupt id saved successfully and persisted a membership list quietly
@@ -197,9 +199,10 @@ List<GroupMemberRecord> groupMemberRecords(
       ..userId = persistedId(memberId, 'GroupDto.memberUserIds'),
 ];
 
-/// Rejects a [GroupDto] whose membership names a user id that is not a
-/// persisted key, raising the same [MalformedIdException] [groupMemberRecords]
-/// would.
+/// Rejects a [GroupDto] whose membership holds a user id that is not a
+/// well-formed key, raising the same [MalformedIdException]
+/// [groupMemberRecords] would. (That the key names a stored user is
+/// `AdminService`'s check.)
 ///
 /// It exists because [groupMemberRecords] needs a `groupId` and the *create*
 /// path has none yet: the group row has to be written before its key is known.
