@@ -326,7 +326,7 @@ library, and every public declaration of an exported library must be listed.
 
 ### `lib/src/jobs/retention_service.dart`
 
-The nightly purge: terminal items past the retention window, destroyed one entity at a time so each delete is audited.
+The nightly purge: terminal items past the retention window, destroyed one entity at a time so each delete is audited, each with the grants and shares on it revoked through the app server's `RepositoryOwnershipGrantWriter`.
 
 ```dart
 const Set<TodoStatus> retainableTerminalStatuses

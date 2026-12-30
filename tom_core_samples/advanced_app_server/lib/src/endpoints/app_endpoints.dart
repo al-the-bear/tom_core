@@ -82,17 +82,13 @@ TomEndpointHandlerException itemNotFound(int itemId) =>
       'No accessible item with id $itemId',
     );
 
-/// The listing seam the read operations enumerate candidate rows through.
+/// The containment listing, downwards: the children of a workspace, a project
+/// and a list. [ResourceContainmentStore] answers the other direction.
 ///
-/// The read service needs only to list the children of a parent (and every
-/// workspace); the per-row visibility decision is the [ResourceRoleResolver]'s
-/// job. Putting the listing behind a small interface lets the service run against
-/// the live repositories at boot and a seeded in-memory store under test, with
-/// identical filtering on both.
-abstract class AppReadStore {
-  /// Every workspace row (the read service filters them to the visible set).
-  Future<List<WorkspaceRecord>> allWorkspaces();
-
+/// Both the read side (expanding a grant onto everything it covers) and the
+/// write side (finding everything a delete removes) walk the tree this way, so
+/// the walk is [resourcesWithin] over this one seam.
+abstract class ResourceChildrenStore {
   /// The project rows whose `workspace_id` is [workspaceId], in storage order.
   Future<List<ProjectRecord>> projectsInWorkspace(int workspaceId);
 
@@ -101,6 +97,58 @@ abstract class AppReadStore {
 
   /// The item rows whose `list_id` is [listId], in storage order.
   Future<List<ItemRecord>> itemsInList(int listId);
+}
+
+/// The resource `(type, id)` followed by every resource it contains, each
+/// parent before its children: a workspace's projects, their lists, their
+/// items. An item, or a type that contains nothing, yields only itself.
+///
+/// It reads [children] as they stand, so a caller that needs the subtree of a
+/// row it is about to delete must ask before the delete.
+Future<List<({String type, int id})>> resourcesWithin(
+  ResourceChildrenStore children,
+  String type,
+  int id,
+) async {
+  final found = <({String type, int id})>[];
+  Future<void> walk(String type, int id) async {
+    found.add((type: type, id: id));
+    switch (type) {
+      case AppResourceTypes.workspace:
+        for (final project in await children.projectsInWorkspace(id)) {
+          if (project.id case final int projectId) {
+            await walk(AppResourceTypes.project, projectId);
+          }
+        }
+      case AppResourceTypes.project:
+        for (final list in await children.listsInProject(id)) {
+          if (list.id case final int listId) {
+            await walk(AppResourceTypes.list, listId);
+          }
+        }
+      case AppResourceTypes.list:
+        for (final item in await children.itemsInList(id)) {
+          if (item.id case final int itemId) {
+            await walk(AppResourceTypes.item, itemId);
+          }
+        }
+    }
+  }
+
+  await walk(type, id);
+  return found;
+}
+
+/// The listing seam the read operations enumerate candidate rows through.
+///
+/// The read service needs only to list the children of a parent (and every
+/// workspace); the per-row visibility decision is the [ResourceRoleResolver]'s
+/// job. Putting the listing behind a small interface lets the service run against
+/// the live repositories at boot and a seeded in-memory store under test, with
+/// identical filtering on both.
+abstract class AppReadStore implements ResourceChildrenStore {
+  /// Every workspace row (the read service filters them to the visible set).
+  Future<List<WorkspaceRecord>> allWorkspaces();
 
   /// The comment rows on item [itemId], oldest first.
   ///
@@ -481,47 +529,17 @@ class AppReadService {
       if (existing == null || role.index < existing.index) roles[key] = role;
     }
 
+    // Each grant surfaces on its own key and on every resource it contains
+    // ([resourcesWithin]), so a grant on an ancestor reaches every descendant.
     for (final entry in effective.entries) {
       final target = parseResourceKey(entry.key);
       if (target == null) continue;
-      await _expandGrant(target.type, target.id, _parseRole(entry.value), put);
+      final role = _parseRole(entry.value);
+      for (final r in await resourcesWithin(store, target.type, target.id)) {
+        put(r.type, r.id, role);
+      }
     }
     return {for (final e in roles.entries) e.key: e.value.name};
-  }
-
-  /// Emits `(type, id)`'s own key at [role] via [put], then recurses into its
-  /// children — so a grant on an ancestor surfaces on every descendant. An
-  /// unknown type contributes only its own key (nothing to walk beneath it).
-  Future<void> _expandGrant(
-    String type,
-    int id,
-    ProjectRole role,
-    void Function(String type, int id, ProjectRole role) put,
-  ) async {
-    put(type, id, role);
-    switch (type) {
-      case AppResourceTypes.workspace:
-        for (final project in await store.projectsInWorkspace(id)) {
-          final projectId = project.id;
-          if (projectId != null) {
-            await _expandGrant(AppResourceTypes.project, projectId, role, put);
-          }
-        }
-      case AppResourceTypes.project:
-        for (final list in await store.listsInProject(id)) {
-          final listId = list.id;
-          if (listId != null) {
-            await _expandGrant(AppResourceTypes.list, listId, role, put);
-          }
-        }
-      case AppResourceTypes.list:
-        for (final item in await store.itemsInList(id)) {
-          final itemId = item.id;
-          if (itemId != null) {
-            await _expandGrant(AppResourceTypes.item, itemId, role, put);
-          }
-        }
-    }
   }
 
   /// Parses a stored role token leniently — an unknown token degrades to
@@ -567,7 +585,11 @@ class AppReadService {
 /// is the live store over the `app_db` repository singletons;
 /// [InMemoryAppWriteStore] is a seeded, database-free store the field-grade
 /// enforcement tests drive.
-abstract class AppWriteStore {
+///
+/// It lists children ([ResourceChildrenStore]) because a delete removes a whole
+/// subtree in `app_db` (the schema cascades it), and the access rows on those
+/// resources live elsewhere: the service collects their keys before deleting.
+abstract class AppWriteStore implements ResourceChildrenStore {
   /// Inserts or updates [record], returning the saved workspace row.
   ///
   /// This is the one **scoped-entity** write seam: [WorkspaceRecord]
@@ -635,6 +657,21 @@ class RepositoryAppWriteStore implements AppWriteStore {
   /// Creates the repository-backed store (stateless; reads the singletons).
   const RepositoryAppWriteStore();
 
+  // The children listings are the read store's queries, not a second copy.
+  static const _children = RepositoryAppReadStore();
+
+  @override
+  Future<List<ProjectRecord>> projectsInWorkspace(int workspaceId) =>
+      _children.projectsInWorkspace(workspaceId);
+
+  @override
+  Future<List<ListRecord>> listsInProject(int projectId) =>
+      _children.listsInProject(projectId);
+
+  @override
+  Future<List<ItemRecord>> itemsInList(int listId) =>
+      _children.itemsInList(listId);
+
   @override
   Future<WorkspaceRecord> saveWorkspace(WorkspaceRecord record) =>
       workspaceRepository.save(record);
@@ -694,6 +731,7 @@ class InMemoryAppWriteStore implements AppWriteStore {
   final List<WorkspaceRecord> _workspaces;
   final List<ItemRecord> _items;
   final List<ProjectRecord> _projects;
+  final List<ListRecord> _lists;
   final List<CommentRecord> _comments;
   final List<SubtaskRecord> _subtasks;
 
@@ -709,11 +747,13 @@ class InMemoryAppWriteStore implements AppWriteStore {
     List<WorkspaceRecord> workspaces = const [],
     List<ItemRecord> items = const [],
     List<ProjectRecord> projects = const [],
+    List<ListRecord> lists = const [],
     List<CommentRecord> comments = const [],
     List<SubtaskRecord> subtasks = const [],
   }) : _workspaces = [...workspaces],
        _items = [...items],
        _projects = [...projects],
+       _lists = [...lists],
        _comments = [...comments],
        _subtasks = [...subtasks] {
     _nextWorkspaceId = _maxId(_workspaces.map((w) => w.id)) + 1;
@@ -756,8 +796,44 @@ class InMemoryAppWriteStore implements AppWriteStore {
   }
 
   @override
-  Future<void> deleteWorkspace(int id) async =>
-      _workspaces.removeWhere((w) => w.id == id);
+  Future<List<ProjectRecord>> projectsInWorkspace(int workspaceId) async => [
+    for (final p in _projects)
+      if (p.workspaceId == workspaceId) p,
+  ];
+
+  @override
+  Future<List<ListRecord>> listsInProject(int projectId) async => [
+    for (final l in _lists)
+      if (l.projectId == projectId) l,
+  ];
+
+  @override
+  Future<List<ItemRecord>> itemsInList(int listId) async => [
+    for (final i in _items)
+      if (i.listId == listId) i,
+  ];
+
+  /// Removes the workspace and, as `app_db`'s foreign keys cascade, its
+  /// projects, their lists and their items.
+  @override
+  Future<void> deleteWorkspace(int id) async {
+    for (final r in await resourcesWithin(
+      this,
+      AppResourceTypes.workspace,
+      id,
+    )) {
+      switch (r.type) {
+        case AppResourceTypes.workspace:
+          _workspaces.removeWhere((w) => w.id == r.id);
+        case AppResourceTypes.project:
+          _projects.removeWhere((p) => p.id == r.id);
+        case AppResourceTypes.list:
+          _lists.removeWhere((l) => l.id == r.id);
+        case AppResourceTypes.item:
+          _items.removeWhere((i) => i.id == r.id);
+      }
+    }
+  }
 
   @override
   Future<ItemRecord?> findItem(int id) async {
@@ -1083,8 +1159,24 @@ class AppWriteService {
   /// Deletes the workspace [workspaceId], owner-only by the same C-3 write
   /// enforcement as [updateWorkspace]: a non-owner's delete raises
   /// [TomDataScopeAuthorizationException] (mapped to 403).
-  Future<void> deleteWorkspace(int userId, int workspaceId) =>
-      store.deleteWorkspace(workspaceId);
+  ///
+  /// `app_db` cascades the workspace's projects, lists and items, but the
+  /// grants and shares on them live in `auth_db`, where nothing removes them:
+  /// `/resource-roles` would keep reporting the deleted resources and a row
+  /// that reused an id would inherit them. So the subtree's keys are collected
+  /// before the delete and revoked after it — after, so a refused delete leaves
+  /// every grant in place.
+  Future<void> deleteWorkspace(int userId, int workspaceId) async {
+    final keys = await _keysWithin(AppResourceTypes.workspace, workspaceId);
+    await store.deleteWorkspace(workspaceId);
+    await ownershipWriter.revokeResources(keys);
+  }
+
+  /// The `<type>:<id>` keys of `(type, id)` and every resource it contains.
+  Future<List<String>> _keysWithin(String type, int id) async => [
+    for (final r in await resourcesWithin(store, type, id))
+      ResourceRoleKeys.forResource(r.type, r.id.toString()),
+  ];
 
   /// Creates [item] in its list; the principal must edit (or own) the list and
   /// be `full` on every gradable field they populate. The creator is recorded as
@@ -1158,6 +1250,10 @@ class AppWriteService {
       notFoundOnNoAccess: true,
     );
     await store.deleteItem(itemId);
+    // As for a workspace: the item's grants and shares go with it.
+    await ownershipWriter.revokeResources([
+      ResourceRoleKeys.item(itemId.toString()),
+    ]);
   }
 
   /// Adds [comment] to the item [itemId]; `commenter` or above may comment. The

@@ -138,7 +138,7 @@ real stack — five suites, all driven by the one script
 | `cross_tier_integration_test.dart` (**TC-37-01…10**) | the two servers' authorization agreeing across the database boundary — including at the file endpoint and on an item's child collections |
 | `auth_client_integration_test.dart` (**TC-22-11…13**) | a real login, including the two-pass 2FA exchange and a mid-run enrolment |
 | `file_transfer_integration_test.dart` (**TC-FT-01…05**) | bytes moving through both blob stores, the closed/anonymous refusals, and a read-only column grade |
-| `app_api_client_integration_test.dart` (**TC-24-14**) | that the typed app client's base URI, routes and DTO decoding still agree with `advanced_app_server` |
+| `app_api_client_integration_test.dart` (**TC-24-14**, **TC-24-23**) | that the typed app client's base URI, routes and DTO decoding still agree with `advanced_app_server`, and that a deleted item or workspace leaves no resource role behind in `auth_db`, for its owner or a grantee |
 | `admin_api_client_integration_test.dart` (**TC-25-14** – **TC-25-16**) | the same for the typed admin client against the auth server's `/admin/*`, plus that a malformed id really is a **400** and not a 500, and that a role is renamed by its key and a user or role delete takes its memberships and grant rows with it |
 
 The last two are deliberately narrow. The three above them reach the clients only

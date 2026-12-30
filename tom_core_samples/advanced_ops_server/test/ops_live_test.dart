@@ -97,43 +97,40 @@ void main() {
       TomServerPrincipal.clear();
     });
 
-    test(
-      'the pass destroys the seeded rows and the trail holds each one',
-      () async {
-        if (liveDatabaseUnavailable()) return;
-        final service = OpsRetentionService(
-          store: const RepositoryRetentionStore(),
-          retention: const Duration(days: 1),
+    test('the pass destroys the seeded rows and the trail holds each one', () async {
+      if (liveDatabaseUnavailable()) return;
+      final service = OpsRetentionService(
+        store: const RepositoryRetentionStore(),
+        retention: const Duration(days: 1),
+      );
+
+      final report = await runAsOpsService(
+        () => service.purgeExpired(DateTime.utc(2026, 8, 2)),
+      );
+
+      expect(report.deleted, greaterThanOrEqualTo(3));
+
+      // The claim the connection-free suite cannot reach: the delete the loop
+      // issued produced an audit record, because it went through the repository
+      // chokepoint rather than around it.
+      final deletes = sink.records
+          .where((record) => record.action == TomAuditAction.delete)
+          .toList();
+      expect(deletes.length, report.deleted);
+      final titles = seeded.map((item) => item.title).toSet();
+      final recordedKeys = deletes
+          .map((record) => record.targetKey)
+          .whereType<String>()
+          .toSet();
+      for (final item in seeded) {
+        expect(
+          recordedKeys,
+          contains(item.id.toString()),
+          reason: 'no audit record names the row deleted for ${item.title}',
         );
-
-        final report = await runAsOpsService(
-          () => service.purgeExpired(DateTime.utc(2026, 8, 2)),
-        );
-
-        expect(report.deleted, greaterThanOrEqualTo(3));
-
-        // The claim the connection-free suite cannot reach: the delete the loop
-        // issued produced an audit record, because it went through the repository
-        // chokepoint rather than around it.
-        final deletes = sink.records
-            .where((record) => record.action == TomAuditAction.delete)
-            .toList();
-        expect(deletes.length, report.deleted);
-        final titles = seeded.map((item) => item.title).toSet();
-        final recordedKeys = deletes
-            .map((record) => record.targetKey)
-            .whereType<String>()
-            .toSet();
-        for (final item in seeded) {
-          expect(
-            recordedKeys,
-            contains(item.id.toString()),
-            reason: 'no audit record names the row deleted for ${item.title}',
-          );
-        }
-        expect(titles, hasLength(3));
-      },
-    );
+      }
+      expect(titles, hasLength(3));
+    });
 
     test(
       'each record carries the before-image a bulk delete could not',
@@ -183,6 +180,52 @@ void main() {
       for (final record in deletes) {
         expect(record.actor.username, opsServiceUsername);
       }
+    });
+
+    test('a purged item leaves no grant or share in auth_db', () async {
+      if (liveDatabaseUnavailable()) return;
+      final key = ResourceRoleKeys.item('${seeded.first.id}');
+      final byKey = {'resourceKey': key};
+      Future<int> grantsOnKey() async =>
+          (await principalResourceGrantRepository.findByQuerySentence(
+            'FIND BY resource_key = :resourceKey',
+            byKey,
+          )).length;
+      Future<int> sharesOnKey() async =>
+          (await principalDelegationRepository.findByQuerySentence(
+            'FIND BY resource_key = :resourceKey',
+            byKey,
+          )).length;
+      await TomAuditTrail.runUnaudited(() async {
+        await principalResourceGrantRepository.save(
+          TomPrincipalResourceGrant(
+            principalId: '1',
+            resourceKey: key,
+            role: ProjectRole.owner.name,
+          ),
+        );
+        await principalDelegationRepository.save(
+          TomPrincipalDelegation(
+            mode: TomDelegationMode.share.name,
+            delegatorId: '1',
+            delegateId: '2',
+            resourceKey: key,
+            role: ProjectRole.viewer.name,
+          ),
+        );
+      });
+      expect(await grantsOnKey(), 1);
+      expect(await sharesOnKey(), 1);
+
+      await runAsOpsService(
+        () => OpsRetentionService(
+          store: const RepositoryRetentionStore(),
+          retention: const Duration(days: 1),
+        ).purgeExpired(DateTime.utc(2026, 8, 2)),
+      );
+
+      expect(await grantsOnKey(), 0);
+      expect(await sharesOnKey(), 0);
     });
 
     test('the pass sees rows the scoped read would have hidden', () async {
@@ -272,9 +315,8 @@ void main() {
     () {
       test('the scheduler can plan, claim and complete a run', () async {
         if (liveDatabaseUnavailable()) return;
-        final datasource = TomDataSourceInfo.getDataSourceInfo(
-          'app_db',
-        )!.datasource;
+        final datasource = TomDataSourceInfo.getDataSourceInfo('app_db')!
+            .datasource;
         final store = TomSqlJobStore(datasource, createSchema: false);
         final scheduler = TomScheduler(
           store: store,

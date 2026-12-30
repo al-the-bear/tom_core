@@ -141,6 +141,10 @@ class InMemoryShareDelegationStore
   Future<void> deleteDelegation(int id) async =>
       _delegations.removeWhere((d) => d.id == id);
 
+  /// Removes every delegation whose resource key is one of [resourceKeys].
+  Future<void> removeDelegationsOn(Set<String> resourceKeys) async =>
+      _delegations.removeWhere((d) => resourceKeys.contains(d.resourceKey));
+
   /// Applies both filters the live store pushes into SQL — the delegate and
   /// [TomPrincipalDelegation.isActiveAt] — so a revoked or out-of-window share
   /// stops being returned here exactly as it stops being selected there.

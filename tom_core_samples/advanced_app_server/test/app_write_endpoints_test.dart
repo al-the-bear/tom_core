@@ -721,4 +721,141 @@ void main() {
       expect(grant.role, ProjectRole.owner.name);
     });
   });
+
+  // A delete removes rows in `app_db`; the grants and shares on them live in
+  // `auth_db`. One world below — the same grant list and share store feed the
+  // writer and the resolvers — so a revocation is what `/resource-roles` sees.
+  group('a delete revokes the grants and shares on what it removed', () {
+    const frank = 7; // owns an unrelated workspace
+
+    late List<TomPrincipalResourceGrant> grants;
+    late InMemoryShareDelegationStore shares;
+    late InMemoryOwnershipGrantWriter writer;
+
+    setUp(() {
+      grants = [
+        ...demoGrants(),
+        // dave owns item 1 directly, and nothing else.
+        TomPrincipalResourceGrant(
+          principalId: '$dave',
+          resourceKey: ResourceRoleKeys.item('1'),
+          role: ProjectRole.owner.name,
+        ),
+        TomPrincipalResourceGrant(
+          principalId: '$frank',
+          resourceKey: ResourceRoleKeys.workspace('2'),
+          role: ProjectRole.owner.name,
+        ),
+      ];
+      shares = InMemoryShareDelegationStore(
+        delegations: [
+          ...demoShares(),
+          TomPrincipalDelegation(
+            mode: TomDelegationMode.share.name,
+            delegatorId: '$alice',
+            delegateId: '$erin',
+            resourceKey: ResourceRoleKeys.item('1'),
+            role: ProjectRole.editor.name,
+          ),
+        ],
+      );
+      writer = InMemoryOwnershipGrantWriter(grants: grants, shares: shares);
+    });
+
+    ResourceRoleResolver resolver() => ResourceRoleResolver(
+      InMemoryResourceContainmentStore(
+        projects: demoProjects(),
+        lists: demoLists(),
+        items: [demoItem()],
+      ),
+      TomDelegationResolver(
+        shares,
+        TomPrincipalResourceRoleResolver(
+          InMemoryPrincipalResourceGrantStore(grants),
+        ),
+      ),
+    );
+
+    AppWriteService service(InMemoryAppWriteStore store) => AppWriteService(
+      store,
+      resolver(),
+      FieldGradeResolver(InMemoryGrantStore(seedGrants())),
+      writer,
+    );
+
+    /// `/resource-roles` for [user] over what [store] still holds.
+    Future<Map<String, String>> rolesAfter(
+      InMemoryAppWriteStore store,
+      int user,
+    ) => AppReadService(
+      InMemoryAppReadStore(
+        workspaces: store.workspaces,
+        projects: store.projects,
+        lists: demoLists()
+            .where((l) => store.projects.any((p) => p.id == l.projectId))
+            .toList(),
+        items: store.items,
+      ),
+      resolver(),
+    ).resourceRoles(user);
+
+    test('deleteItem: the item key is gone from every grant, share and '
+        '/resource-roles', () async {
+      final store = seededWriteStore();
+      expect(await rolesAfter(store, dave), {'item:1': 'owner'});
+
+      await service(store).deleteItem(bob, 1);
+
+      expect(grants.map((g) => g.resourceKey), isNot(contains('item:1')));
+      expect(
+        shares.delegations.map((d) => d.resourceKey),
+        isNot(contains('item:1')),
+      );
+      expect(await rolesAfter(store, dave), isEmpty);
+      // What the item did not name is untouched.
+      expect(grants, hasLength(2));
+      expect(shares.delegations, hasLength(3));
+    });
+
+    test(
+      'deleteWorkspace: the whole subtree goes, other workspaces stay',
+      () async {
+        final store = InMemoryAppWriteStore(
+          workspaces: [
+            WorkspaceRecord()
+              ..id = 1
+              ..ownerId = alice,
+            WorkspaceRecord()
+              ..id = 2
+              ..ownerId = frank,
+          ],
+          projects: demoProjects(),
+          lists: demoLists(),
+          items: [demoItem()],
+        );
+
+        await service(store).deleteWorkspace(alice, 1);
+
+        expect(store.workspaces.map((w) => w.id), [2]);
+        expect(store.projects, isEmpty);
+        expect(store.items, isEmpty);
+        expect(grants.map((g) => g.resourceKey), ['workspace:2']);
+        expect(shares.delegations, isEmpty);
+        for (final user in [alice, bob, carol, erin, dave]) {
+          expect(await rolesAfter(store, user), isEmpty, reason: 'user $user');
+        }
+        expect(await rolesAfter(store, frank), {'workspace:2': 'owner'});
+      },
+    );
+
+    test('a refused delete revokes nothing', () async {
+      final store = seededWriteStore();
+      await expectLater(
+        () => service(store).deleteItem(carol, 1),
+        throwsA(isA<TomEndpointHandlerException>()),
+      );
+      expect(grants, hasLength(3));
+      expect(shares.delegations, hasLength(4));
+    });
+  });
 }

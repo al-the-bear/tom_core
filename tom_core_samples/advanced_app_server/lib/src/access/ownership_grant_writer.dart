@@ -21,6 +21,8 @@ library;
 import 'package:advanced_todo_domain/advanced_todo_domain.dart';
 import 'package:tom_core_server/tom_core_server.dart';
 
+import 'share_delegation_store.dart';
+
 /// Repository for the framework's [TomPrincipalResourceGrant] table
 /// (`tom_principal_resource_grant`, datasource `main`).
 ///
@@ -45,6 +47,11 @@ final principalResourceGrantRepository = PrincipalResourceGrantRepository();
 abstract class OwnershipGrantWriter {
   /// Records [principalId] as the owner of [resourceKey].
   Future<void> recordOwner(String principalId, String resourceKey);
+
+  /// Removes every grant (any principal, any role) and every share delegation
+  /// on [resourceKeys] — the access rows of resources that were deleted, so
+  /// nothing keeps naming them.
+  Future<void> revokeResources(Iterable<String> resourceKeys);
 }
 
 /// The query-backed [OwnershipGrantWriter] wired at boot.
@@ -67,6 +74,27 @@ class RepositoryOwnershipGrantWriter implements OwnershipGrantWriter {
       ),
     );
   }
+
+  @override
+  Future<void> revokeResources(Iterable<String> resourceKeys) async {
+    for (final key in resourceKeys) {
+      final params = {'resourceKey': key};
+      for (final grant
+          in await principalResourceGrantRepository.findByQuerySentence(
+            'FIND BY resource_key = :resourceKey',
+            params,
+          )) {
+        await principalResourceGrantRepository.deleteById(grant.id);
+      }
+      for (final share
+          in await principalDelegationRepository.findByQuerySentence(
+            'FIND BY resource_key = :resourceKey',
+            params,
+          )) {
+        await principalDelegationRepository.deleteById(share.id);
+      }
+    }
+  }
 }
 
 /// A recording, database-free [OwnershipGrantWriter] for tests.
@@ -74,8 +102,21 @@ class RepositoryOwnershipGrantWriter implements OwnershipGrantWriter {
 /// Holds the ownership grants it is asked to record, so a write-path test can
 /// drive a create path through the service and assert the owner grant was
 /// stamped for the creator — no connection or reflection.
+///
+/// Hand it the list an `InMemoryPrincipalResourceGrantStore` reads (that store
+/// keeps the list it is given) and the [InMemoryShareDelegationStore] a test
+/// shares through, and its writes and revocations are what the resolvers see.
 class InMemoryOwnershipGrantWriter implements OwnershipGrantWriter {
-  final List<TomPrincipalResourceGrant> _grants = [];
+  final List<TomPrincipalResourceGrant> _grants;
+
+  /// The share store whose delegations [revokeResources] removes, if any.
+  final InMemoryShareDelegationStore? shares;
+
+  /// Creates the writer over [grants] (a fresh list by default).
+  InMemoryOwnershipGrantWriter({
+    List<TomPrincipalResourceGrant>? grants,
+    this.shares,
+  }) : _grants = grants ?? [];
 
   /// The ownership grants recorded so far (test introspection).
   List<TomPrincipalResourceGrant> get grants => List.unmodifiable(_grants);
@@ -89,5 +130,12 @@ class InMemoryOwnershipGrantWriter implements OwnershipGrantWriter {
         role: ProjectRole.owner.name,
       ),
     );
+  }
+
+  @override
+  Future<void> revokeResources(Iterable<String> resourceKeys) async {
+    final keys = resourceKeys.toSet();
+    _grants.removeWhere((g) => keys.contains(g.resourceKey));
+    await shares?.removeDelegationsOn(keys);
   }
 }

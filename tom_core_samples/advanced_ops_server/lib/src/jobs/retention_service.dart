@@ -108,7 +108,9 @@ abstract class OpsRetentionStore {
   /// window picks up the remainder.
   Future<List<ItemRecord>> expiredItems(DateTime cutoff, {required int limit});
 
-  /// Destroys [item] through the repository call that audits.
+  /// Destroys [item] through the repository call that audits, and revokes the
+  /// grants and shares on it — they live in `auth_db`, where the row's delete
+  /// does not reach, and would otherwise keep naming the item.
   Future<void> destroy(ItemRecord item);
 }
 
@@ -134,9 +136,8 @@ class RepositoryRetentionStore implements OpsRetentionStore {
     // and a retention pass that quietly narrowed its own definition of
     // "finished" is the kind of bug nobody reports.
     final statuses = retainableTerminalStatuses.map((s) => s.name).toList();
-    final placeholders = [
-      for (var i = 0; i < statuses.length; i++) ':status$i',
-    ].join(' , ');
+    final placeholders = [for (var i = 0; i < statuses.length; i++) ':status$i']
+        .join(' , ');
     final parameters = <String, Object?>{
       for (var i = 0; i < statuses.length; i++) 'status$i': statuses[i],
       'cutoff': cutoff,
@@ -158,9 +159,15 @@ class RepositoryRetentionStore implements OpsRetentionStore {
     return matches.toList();
   }
 
+  // The revocation is the app server's own writer — the one its `deleteItem`
+  // revokes through — so a purged item and a deleted one leave the same state.
   @override
-  Future<void> destroy(ItemRecord item) =>
-      TomDataScope.runUnscoped(() => itemRepository.delete(item));
+  Future<void> destroy(ItemRecord item) => TomDataScope.runUnscoped(() async {
+    await itemRepository.delete(item);
+    await const RepositoryOwnershipGrantWriter().revokeResources([
+      ResourceRoleKeys.item('${item.id}'),
+    ]);
+  });
 }
 
 /// Deletes terminal tasks that have aged past the retention window.
