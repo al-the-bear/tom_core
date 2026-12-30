@@ -158,14 +158,12 @@ class AppSession extends ChangeNotifier {
     );
   }
 
-  /// Fetches the authenticated full bundle through the seam and installs it
-  /// merged over the **current** provider (full-bundle keys win on overlap), so
-  /// every post-login screen — board, item form, sharing — renders
-  /// server-delivered strings while the login chrome installed before sign-in
-  /// stays resolvable. The pre-install provider is captured so logout can
-  /// restore it exactly.
-  Future<void> _installFullResources() async {
-    final bundle = await backend.resources();
+  /// Installs the authenticated full [bundle] merged over the **current**
+  /// provider (full-bundle keys win on overlap), so every post-login screen —
+  /// board, item form, sharing — renders server-delivered strings while the
+  /// login chrome installed before sign-in stays resolvable. The pre-install
+  /// provider is captured so logout can restore it exactly.
+  void _installFullResources(ResourceBundleDto bundle) {
     final current = Map<String, dynamic>.of(
       TomTextResourceProvider.getAppResources().resources,
     );
@@ -278,7 +276,35 @@ class AppSession extends ChangeNotifier {
   /// Establishes the session from a *completed* [result] — the shared tail of
   /// both login paths, so a two-factor sign-in and a plain one leave exactly the
   /// same state behind.
+  ///
+  /// The two fetches a session needs — the principal's resource roles and the
+  /// authenticated text bundle — come first, and nothing is committed until
+  /// both have answered: assigning the principal is what flips [isLoggedIn],
+  /// so a failure after it would leave a session without its role adapter or
+  /// its texts. A failure ends the backend's session (best effort), drops the
+  /// session back to the credentials phase and rethrows; on the two-factor
+  /// paths its message becomes [abandonedTwoFactorMessage], because the code
+  /// panel that would have shown the error is gone.
   Future<void> _completeLogin(LoginResult result) async {
+    final Map<String, String> roles;
+    final ResourceBundleDto bundle;
+    try {
+      roles = await backend.resourceRoles();
+      bundle = await backend.resources();
+    } on AppBackendException catch (e) {
+      final wasTwoFactor = awaitingTwoFactor;
+      try {
+        await backend.logout();
+      } on AppBackendException {
+        // The local clear below is what keeps the app logged out.
+      }
+      _clearSession();
+      if (wasTwoFactor) {
+        _abandonedTwoFactorMessage = e.message;
+        notifyListeners();
+      }
+      rethrow;
+    }
     _awaitingSecondFactor = false;
     _awaitingEnrolment = false;
     _availableTwoFactorMethods = const [];
@@ -288,15 +314,15 @@ class AppSession extends ChangeNotifier {
     _authToken = result.authToken;
     _authzToken = result.authzToken;
     _expiresAt = result.expiresAt;
-    // Snapshot the principal's per-resource role grants and install them as the
-    // framework authorization adapter, so every screen resolves resource keys
-    // through the TomResourceRoleRegistry. Non-resource-key lookups stay
-    // permissive via [AppResourceRoleAdapter].
-    _resourceRoles = await backend.resourceRoles();
+    // Install the principal's per-resource role grants as the framework
+    // authorization adapter, so every screen resolves resource keys through the
+    // TomResourceRoleRegistry. Non-resource-key lookups stay permissive via
+    // [AppResourceRoleAdapter].
+    _resourceRoles = roles;
     TomAuthorization.adapter = AppResourceRoleAdapter(_resourceRoles);
-    // Now authenticated: pull the full bundle so every post-login screen renders
-    // server-delivered texts. Reachable only with a session, hence after login.
-    await _installFullResources();
+    // The full bundle, so every post-login screen renders server-delivered
+    // texts.
+    _installFullResources(bundle);
     notifyListeners();
   }
 

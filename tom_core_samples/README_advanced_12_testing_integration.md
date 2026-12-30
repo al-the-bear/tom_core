@@ -267,7 +267,7 @@ that skip without a running stack in parentheses:
 | `advanced_client_core` | 142 (+25 live-stack tests that skip without the servers) |
 | `advanced_auth_server` | 149 |
 | `advanced_app_server` | 162 |
-| `advanced_app_client` | 79 |
+| `advanced_app_client` | 83 |
 | `advanced_authadmin_client` | 86 |
 | `advanced_audit_client` | 4 |
 | `advanced_ops_server` | 158 (+10 that skip without `app_db`) |
