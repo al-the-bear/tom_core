@@ -272,6 +272,73 @@ void main() {
       );
     });
 
+    test('start registers the audit-report delivery, which delivers as the '
+        'ops service account', () async {
+      // The pass `start` registers when the runtime is given `auditReports`,
+      // driven through the runtime's own scheduler: the record it writes into
+      // the runtime's trail names `ops-service`, not `SYSTEM`.
+      var now = DateTime.utc(2026, 11, 9, 6);
+      final exportStore = TomMemoryExportStore();
+      final questions = TomMemoryAuditQuestionStore();
+      final reports = TomAuditReports(
+        view: TomAuditView(
+          TomMemoryAuditTrailSource({'app': TomMemoryAuditSink()}),
+        ),
+        questions: questions,
+        exports: TomExportService(store: exportStore),
+        email: TomExportEmailDelivery(
+          store: exportStore,
+          outbox: runtime.outbox,
+          from: TomRecipient('audit@example.com'),
+        ),
+        texts: OpsTexts.resources(),
+        clock: () => now,
+      );
+      final delivering = OpsRuntime(
+        scheduler: TomScheduler(
+          store: TomMemoryJobStore(),
+          dispatcher: const TomInlineJobDispatcher(),
+          ownerId: 'test-node',
+          clock: () => now,
+        ),
+        outbox: runtime.outbox,
+        auditSink: sink,
+        auditReports: reports,
+        anchoring: OpsAnchoring(
+          publisher: TomAuditAnchorPublisher(
+            sink: sink,
+            store: TomMemoryAuditAnchorStore(),
+            writer: opsAuditWriter,
+          ),
+        ),
+      );
+      addTearDown(delivering.close);
+      final saved = await reports.save(
+        'audrey',
+        TomAuditQuestion(
+          id: '',
+          name: 'Denied actions',
+          owner: '',
+          filter: TomAuditQuestionFilter(outcome: TomAuditOutcome.denied),
+          recipients: const ['audrey@example.com'],
+        ),
+      );
+      await reports.deliverSoon('audrey', saved.id);
+
+      final definitions = await delivering.start();
+      expect(definitions.map((d) => d.name), contains(TomAuditReports.jobName));
+
+      await delivering.scheduler.runDue();
+      now = now.add(const Duration(minutes: 2));
+      await delivering.scheduler.runDue();
+
+      final delivery = sink.records.lastWhere(
+        (r) => r.target == 'TomAuditQuestion' && r.targetKey == saved.id,
+      );
+      expect(delivery.outcome, TomAuditOutcome.succeeded);
+      expect(delivery.actor.username, opsServiceUsername);
+    });
+
     test('start installs the deployment cap before any job may fire', () async {
       TomServerPrincipal.clear();
       expect(TomServerPrincipal.isConfigured, isFalse);

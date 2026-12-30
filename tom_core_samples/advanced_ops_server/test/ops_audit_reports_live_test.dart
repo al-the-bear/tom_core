@@ -1,11 +1,20 @@
-/// The audit-report delivery against the sample's own trail: records in
-/// `app_db`'s `tom_audit_trail`, a question saved in its `tom_audit_question`
-/// ([101]), and the delivery pass the ops runtime registers — the export
-/// stored in the blob store and the mail queued on the outbox.
+/// The audit-report delivery against the sample's own trail, and the
+/// production runtime that schedules it.
 ///
-/// The framework's suites prove the module over memory stores and a test
-/// database; what only this deployment can show is the module over the tables
-/// its migration chain built, beside the trail its other jobs write.
+/// The first test runs the framework's [TomAuditReports.deliverDue] over
+/// `app_db`'s `tom_audit_trail` and a question saved in its
+/// `tom_audit_question` ([101]) — the export stored in the blob store and the
+/// mail queued on a memory outbox. The framework's suites prove the module over
+/// memory stores and a test database; what only this deployment can show is the
+/// module over the tables its migration chain built, beside the trail its other
+/// jobs write.
+///
+/// The second builds [OpsRuntime.production] over the same database, as the
+/// boot does, starts it and checks what it registers: the four jobs, the
+/// framework's anchor verification with the ops monitor to run it over, and
+/// the audit-report delivery under the framework's job name. The delivery pass
+/// itself, run through the scheduler as the ops service account, is
+/// `ops_jobs_test.dart`'s and `ops_audit_report_delivery_test.dart`'s.
 ///
 /// **Skips rather than fails when `app_db` is unreachable**;
 /// `tool/run_ops_integration.sh` boots the database, applies `[100]` and
@@ -13,6 +22,7 @@
 library;
 
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:advanced_ops_server/advanced_ops_server.dart';
 import 'package:test/test.dart';
@@ -26,9 +36,8 @@ void main() {
   test('a saved question is delivered as a CSV of the trail, and the delivery '
       'is in the trail too', () async {
     if (liveDatabaseUnavailable()) return;
-    final datasource = TomDataSourceInfo.getDataSourceInfo(
-      'app_db',
-    )!.datasource;
+    final datasource = TomDataSourceInfo.getDataSourceInfo('app_db')!
+        .datasource;
     // A target no other suite writes, so the question's answer is exactly the
     // records this test put there however often it runs.
     final target = 'AuditReportsLive${DateTime.now().microsecondsSinceEpoch}';
@@ -114,12 +123,52 @@ void main() {
     expect(after.lastDeliveredAt, isNotNull);
     expect(after.nextDeliveryAt, isNull, reason: 'no schedule: delivered once');
 
-    final delivery = await TomAuditView(
-      TomSqlAuditTrailSource(datasource),
-    ).query(TomAuditQuery(target: 'TomAuditQuestion', targetKey: saved.id));
+    final delivery = await TomAuditView(TomSqlAuditTrailSource(datasource))
+        .query(TomAuditQuery(target: 'TomAuditQuestion', targetKey: saved.id));
     expect(
       delivery.entries.single.entry.record.outcome,
       TomAuditOutcome.succeeded,
     );
+  });
+
+  test('the production runtime registers every pass and the anchor monitor '
+      'over the live database', () async {
+    if (liveDatabaseUnavailable()) return;
+    final datasource = TomDataSourceInfo.getDataSourceInfo('app_db')!
+        .datasource;
+    final anchors = await (Directory(
+      '${Directory.current.path}/build',
+    )..createSync(recursive: true)).createTemp('ops_anchors_');
+    addTearDown(() => anchors.delete(recursive: true));
+
+    final runtime = OpsRuntime.production(
+      datasource: datasource,
+      nodeId: 'ops-audit-reports-live',
+      transport: TomMemoryMessageTransport(),
+      anchorDirectory: anchors,
+    );
+    final definitions = await runtime.start();
+    addTearDown(runtime.close);
+
+    expect(definitions.map((d) => d.name).toSet(), {
+      opsPurgeJobName,
+      opsReportJobName,
+      opsDigestJobName,
+      opsBlobSweepJobName,
+      tomAuditAnchorVerificationJobName,
+      TomAuditReports.jobName,
+    });
+    expect(
+      TomBean<TomAuditAnchorMonitor>.fromName(tomAuditAnchorMonitorBean).get(),
+      isA<OpsAnchorMonitor>(),
+    );
+    // The monitor watches this server's chain — the one the hourly job runs
+    // over. Whether it verifies clean depends on the database granting the
+    // trail write-once, which the sample stacks do not yet (tcopen515): the
+    // sink, built with `requireWriteOnce: true`, then refuses to read it.
+    final report = await TomBean<TomAuditAnchorMonitor>.fromName(
+      tomAuditAnchorMonitorBean,
+    ).get().verifyAll();
+    expect(report.checks.single.writer, opsAuditWriter);
   });
 }

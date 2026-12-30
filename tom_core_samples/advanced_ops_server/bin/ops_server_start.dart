@@ -129,9 +129,9 @@ const TomEnvironment environmentDev = TomEnvironment(
 /// Registers the environment hierarchy and resolves the current environment.
 ///
 /// The lookup is [selectedRuntimeEnvironmentName], which reads the command
-/// line, the `.env` file and the OS environment in that order — so the
-/// `env=dev` line at the bottom of `.env.example` selects `dev` for the
-/// *runtime* as well as for the configuration. Reading only
+/// line, the `.env` file and the OS environment in that order — so an
+/// `env=dev` line in `.env` selects `dev` for the *runtime* as well as for the
+/// configuration. Reading only
 /// `Platform.environment` would leave the two disagreeing: this server would
 /// load the `dev` configuration overlay while running as a production
 /// deployment.
@@ -173,11 +173,24 @@ List<String> configurationStems() => [
 
 /// Loads the configuration of [configurationStems] with `TomYaml.loadHierarchy`
 /// (`${VAR:default}` substitution included); env/`.env`/args win on top inside
-/// the base config. The base is required: without it the boot stops, naming
-/// the stem. An environment without an overlay is skipped, while an overlay
-/// that is there and does not parse stops the boot.
-Future<Map<String, dynamic>> configLoaderFunction() =>
-    TomYaml.loadHierarchy(configurationStems());
+/// the base config. The base is required: without it the boot stops with a
+/// `TomConfigurationException` (`configuration.yaml.base_missing`) naming the
+/// stem and the absolute directory it was looked for in — the files are read
+/// from the working directory by its absolute path, so the message says where
+/// the server was started, as [mergeRequiredYaml]'s does for the other two
+/// assets. An environment without an overlay is skipped, while an overlay that
+/// is there and does not parse stops the boot.
+///
+/// [directory] is where the stems are read from — the working directory when
+/// omitted, which is what the boot uses; a test passes another rather than
+/// changing the process's working directory under its other suites.
+Future<Map<String, dynamic>> configLoaderFunction({String? directory}) =>
+    TomYaml.loadHierarchy(
+      configurationStems(),
+      source: TomFileResourceSource(
+        Directory(directory ?? Directory.current.path).absolute.path,
+      ),
+    );
 
 /// Loads [datasourcesAsset] (with `${VAR:default}` substitution).
 Map<String, dynamic> datasourceLoaderFunction() {
@@ -348,9 +361,8 @@ Future<void> main(List<String> args) async {
     exit(0);
   }
 
-  final appDatasource = TomDataSourceInfo.getDataSourceInfo(
-    'app_db',
-  )!.datasource;
+  final appDatasource = TomDataSourceInfo.getDataSourceInfo('app_db')!
+      .datasource;
   final runtime = OpsRuntime.production(
     datasource: appDatasource,
     nodeId: resolveNodeId(),

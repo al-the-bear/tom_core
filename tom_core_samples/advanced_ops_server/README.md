@@ -64,7 +64,7 @@ Six are scheduled jobs; the seventh is not, and that is the point.
 | `ops.digest` | `0 6 * * *` | **none**, `missedWindow: skip` | the retry budget belongs to the outbox, per message; a digest delivered at noon is contradicted by the board the reader is looking at |
 | `ops.blobSweep` | `0 4 * * 0` | **none**, `missedWindow: skip` | the sweep is a predicate over the table, not a window — a missed run costs one week of orphaned chunks, which the next run takes |
 | `ops.report` | `0 5 * * 0` | 3 attempts | `allowOverlap: false` matters most here — two runs would render two windows under two date-partitioned keys |
-| `audit_reports.deliver` | every minute | none — a failed delivery is recorded in the trail and the question moves to its next time | the framework's audit-report delivery pass, registered by `OpsAuditReportDelivery.registerOn` under the framework's job name so it runs as the ops service account and behind the gate (`ops.audit.report.deliver`): the saved questions the app server's `/audit-reports` API marks or schedules, rendered into the blob store under `audit-reports/` and mailed through the outbox, with the `audit_reports.delivery.*` texts of `assets/text_*.yaml` |
+| `audit_reports.deliver` | every minute | the default policy (3 attempts, 30 s backoff) for a pass that throws — a refused gate does not retry; a failed delivery of one question is caught, recorded in the trail, and the question moves to its next time | the framework's audit-report delivery pass, registered by `OpsAuditReportDelivery.registerOn` under the framework's job name so it runs as the ops service account and behind the gate (`ops.audit.report.deliver`): the saved questions the app server's `/audit-reports` API marks or schedules, rendered into the blob store under `audit-reports/` and mailed through the outbox, with the `audit_reports.delivery.*` texts of `assets/text_*.yaml` |
 | `tom.audit.anchorVerification` | `0 * * * *` | 2 attempts | the framework's job, which `TomScheduledJobs.registerAll` registers in every reflecting server: it verifies this server's chain (`tom_audit_trail`, read back with `TomSqlAuditSink.readAll`) against the latest anchor the publisher wrote, through the `OpsAnchorMonitor` registered under `tomAuditAnchorMonitorBean` — as the ops service account and behind the gate (`ops.audit.anchor.verify`). A divergence, or a chain the store has no anchor for, is logged as a finding; the run reports the round. Over this sample's anchor directory, which the report marks as not independent of the server |
 | the anchor publisher | plain `Timer`, hourly | n/a | the trail is a hash chain **per writer**; a cluster-arbitrated anchor would leave every other node unanchored while the dashboard reported success |
 
@@ -241,7 +241,7 @@ Windows, where Dart cannot watch it, so there only Ctrl-C stops it cleanly.
 | --- | --- | --- |
 | `OPS_NODE_ID` | `ops-<host>-<pid>` | this process's identity in `tom_scheduler_node` and `tom_lease.owner` |
 | `OPS_SMTP_HOST` / `_PORT` / `_USER` / `_PASSWORD` | unset | real delivery; unset ⇒ `.eml` files |
-| `OPS_MAIL_FROM` | unset | the digest sender address |
+| `OPS_MAIL_FROM` | unset | the sender address of the digests and of the audit-report mails |
 | `OPS_MAIL_DIR` | `ztmp/ops_mail` | where `.eml` files land |
 | `OPS_ANCHOR_DIR` | `ztmp/ops_anchors` | the anchor store directory |
 | `OPS_ANCHOR_INDEPENDENT` | `false` | whether the deployment asserts that directory is genuinely independent storage |
@@ -292,7 +292,12 @@ Undoes the migrations of the schema applied above the version (`-1`: all of
 them) with the down scripts beside them, newest first, and exits without
 migrating or starting a scheduler. A migration without a down script, or whose
 up script is not the one recorded, refuses the rollback before anything is
-undone. See
+undone. **This sample ships no down scripts** — not for `[100]` or `[101]`, nor
+for the app server's migrations in the same chain — so the command above is
+refused before anything is undone, naming the newest migration it would undo
+(`[101]`) as having none (`…rollback_migration.no_down_script`). It is the
+shape of the command; a deployment that wants rollbacks ships a
+`[<version>]-<description>.down.sql` beside each migration. See
 [Rolling migrations back](../README_advanced_sample.md#rolling-migrations-back).
 
 ## The migration this package owns
@@ -592,8 +597,9 @@ class OpsTexts
 
 ## Tests
 
-Fifteen suites; all but the two live ones, `ops_live_test.dart` and
-`ops_privacy_live_test.dart`, need no socket at all.
+Sixteen suites; all but the three live ones — `ops_live_test.dart`,
+`ops_privacy_live_test.dart` and `ops_audit_reports_live_test.dart` — need no
+socket at all.
 
 | Suite | What it settles |
 | --- | --- |
@@ -602,16 +608,16 @@ Fifteen suites; all but the two live ones, `ops_live_test.dart` and
 | `ops_report_test.dart` | the rendered projection, the date-partitioned key, the window derived from `run.scheduledFor` |
 | `ops_anchor_test.dart` | the publisher's schedule — and that no `@TomScheduledJob` declares it; the framework's verification job run over this server's monitor: a published head verifies clean, a chain without an anchor is a finding, a deployment without `ops.audit.anchor.verify` is refused |
 | `ops_audit_report_delivery_test.dart` | the audit-report delivery as registered here: the scheduler-dispatched run's record names `ops-service`, and a deployment without `ops.audit.report.deliver` delivers nothing |
-| `ops_jobs_test.dart` | every declared schedule, retry policy, timeout and overlap flag |
+| `ops_jobs_test.dart` | every declared schedule, retry policy, timeout and overlap flag; the runtime's start and close order; the audit-report delivery `start` registers, run through the runtime's scheduler and recorded as `ops-service` |
 | `ops_authorization_meet_test.dart` | `min(user, server)`: the same actor refused under the cap, the refusal recorded, and no retry requested |
 | `ops_framework_schema_test.dart` | `[100]` and `[101]` against the framework's table descriptors |
 | `ops_migration_chain_test.dart` | that this package's file extends the app server's chain rather than forking it, and that neither side numbers outside its band |
 | `ops_blob_sweep_test.dart` | the orphan-chunk sweep's wiring: the service calls `purgeOrphanedChunks` and reports the count, a deployment without `ops.blob.sweep` deletes nothing, and a store that cannot sweep is refused at wire-up rather than becoming a scheduled no-op |
-| `boot_assets_test.dart` | that the three assets the boot needs throw when absent, naming the absolute path and the working directory; that the per-environment overlay may be absent; and that the root environment ships none, which is the premise the optional branch rests on |
+| `boot_assets_test.dart` | that the three assets the boot needs throw when absent, through the two loaders that read them: the datasource and blob-store assets through `mergeRequiredYaml`, whose `StateError` names the absolute path and the working directory, and the base configuration through `configLoaderFunction`, whose `TomConfigurationException` (`configuration.yaml.base_missing`) names the stem and the absolute directory it was looked for in; that the per-environment overlay may be absent; and that the root environment ships none, which is the premise the optional branch rests on |
 | `examples_test.dart` | that `example/digest_composition_example.dart` runs under its documented command with no infrastructure: queued before delivered, `bob` in German and `carol` in English, the conditional lines only when true |
 | `readme_api_reference_test.dart` | that the README's `## API` section matches the source both ways: every listed signature occurs in its library, and every public declaration the barrel exports is listed |
 | `ops_live_test.dart` | **the consequences** — that the counted deletes produced audit rows, that a purged item leaves no grant or share in `auth_db`, that the export bytes came back out of the database, that the scheduler's tables are the ones `[100]` built |
-| `ops_audit_reports_live_test.dart` | **an audit question delivered from the sample's trail** — records written to `app_db`'s `tom_audit_trail`, a question saved in `tom_audit_question` and marked for delivery, the pass delivering it as a CSV mail holding exactly the matching records, the question delivered once, and the delivery itself in the trail |
+| `ops_audit_reports_live_test.dart` | **an audit question delivered from the sample's trail** — records written to `app_db`'s `tom_audit_trail`, a question saved in `tom_audit_question` and marked for delivery, the framework's delivery answering it as a CSV mail holding exactly the matching records, the question delivered once, and the delivery itself in the trail; and **the production runtime** — `OpsRuntime.production` over `app_db`, started: the four jobs, the anchor verification and the audit-report delivery registered, and the ops anchor monitor registered over this server's chain |
 | `ops_privacy_live_test.dart` | **a user exported and erased across both databases** — the subject-access export holds their account, role, workspace, both items and both comments; the erasure deletes what is theirs (their workspace's contents with it), unlinks them from the item they were assigned, keeps their comment in the other workspace's thread without their name or words, records the erasure, leaves their words `[erased]` in the audit trail while it still verifies, and finds nothing on a second run |
 
 ```sh

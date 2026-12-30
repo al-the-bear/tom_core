@@ -1,23 +1,25 @@
 #!/usr/bin/env bash
 #
 # Boots `app_db` and `auth_db`, applies the whole `app_db/app_schema` migration
-# chain — the app server's [000]–[099] band and this package's [100] — then runs
-# the ops server's two live suites against them, then its connection-free ones,
-# and tears the databases down again.
+# chain — the app server's [000]–[099] band and this package's [100] and [101] —
+# then runs the ops server's three live suites against them, then its
+# connection-free ones, and tears the databases down again.
 #
 #   tom_core_samples/advanced_ops_server/tool/run_ops_integration.sh
 #
 # ## What this proves that the connection-free suites cannot
 #
-# Thirteen of the fifteen suites in this package run without a socket, and
+# Thirteen of the sixteen suites in this package run without a socket, and
 # between them they cover every decision the package makes. What they cannot
 # reach is the consequence of a call: `ops_retention_test.dart` counts one
 # `destroy` per candidate, each carrying an entity, but its store is a stand-in —
 # a repository that quietly stopped writing audit rows would leave that suite
 # entirely green. `test/ops_live_test.dart` closes the loop by reading the trail
-# back out of a real database, and `test/ops_privacy_live_test.dart` erases a
-# user across both databases and reads what is left; they are the only artifacts
-# in the package that can.
+# back out of a real database, `test/ops_privacy_live_test.dart` erases a user
+# across both databases and reads what is left, and
+# `test/ops_audit_reports_live_test.dart` delivers an audit question from the
+# sample's trail and starts the production runtime over `app_db`; they are the
+# only artifacts in the package that can.
 #
 # ## Why it is a runner and not just a test
 #

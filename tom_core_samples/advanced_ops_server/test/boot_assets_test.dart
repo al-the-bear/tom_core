@@ -18,9 +18,17 @@
 ///
 /// So the boot draws a line this suite pins: the base configuration, the
 /// datasource asset and the blob-store asset are **required** and their absence
-/// throws, naming the absolute path that was tried and the directory it was
-/// resolved against; the per-environment overlay is **optional** and its
-/// absence is silent. The distinction is not a preference — the overlay for the
+/// throws; the per-environment overlay is **optional** and its absence is
+/// silent. The two kinds of required asset fail through two loaders:
+///
+///  * the datasource and blob-store assets go through [mergeRequiredYaml],
+///    whose `StateError` names the absolute path that was tried and the
+///    directory it was resolved against;
+///  * the base configuration goes through `configLoaderFunction` →
+///    `TomYaml.loadHierarchy`, whose `TomConfigurationException`
+///    (`configuration.yaml.base_missing`) names the stem and the directory it
+///    was read from.
+/// The distinction is not a preference — the overlay for the
 /// root environment genuinely does not exist in this package, and one of the
 /// tests below reads that off disk rather than asserting it from memory.
 ///
@@ -45,7 +53,9 @@ import '../bin/ops_server_start.dart'
         datasourceLoaderFunction,
         datasourcesAsset,
         environmentProd,
+        configLoaderFunction,
         configResourcesStem,
+        initializeRuntime,
         mergeRequiredYaml;
 
 /// A relative path that resolves to nothing, in the directory the assets live
@@ -139,6 +149,46 @@ void main() {
     });
   });
 
+  group('the base configuration, through the loader the boot calls', () {
+    setUpAll(() {
+      TomPlatformUtils.setCurrentPlatform(standalonePlatformUtils);
+      initializeRuntime(['env=dev']);
+    });
+
+    test('configLoaderFunction loads the base and the dev overlay', () async {
+      final loaded = await configLoaderFunction();
+      expect(
+        (loaded['app'] as Map<String, Object?>?)?['title'],
+        equals(_appTitle(_devConfigAsset)),
+      );
+    });
+
+    test('a missing base stops the boot, naming the stem and the directory it '
+        'was read from', () async {
+      // A directory without the assets, as a server launched from the wrong
+      // place would read from. Passed in rather than made the working
+      // directory: that is process-wide, and other suites run beside this one.
+      final elsewhere = await (Directory(
+        '${Directory.current.path}/build',
+      )..createSync(recursive: true)).createTemp('boot_assets_');
+      addTearDown(() => elsewhere.delete(recursive: true));
+
+      await expectLater(
+        configLoaderFunction(directory: elsewhere.path),
+        throwsA(
+          isA<TomConfigurationException>()
+              .having((e) => e.key, 'key', 'configuration.yaml.base_missing')
+              .having((e) => e.parameters?['stem'], 'stem', configResourcesStem)
+              .having(
+                (e) => '${e.parameters?['source']}',
+                'source',
+                contains(elsewhere.absolute.path),
+              ),
+        ),
+      );
+    });
+  });
+
   group('the environment overlay, which is allowed to be absent', () {
     test('the root environment has no overlay asset', () {
       // This is *why* the overlay is loaded optionally, and it is the one fact
@@ -147,12 +197,10 @@ void main() {
       // root every hierarchy contains — has none. Add `config-resources_prod.
       // yaml` and this test says so.
       expect(
-        File(
-          'assets/config-resources_${environmentProd.env}.yaml',
-        ).existsSync(),
+        File('assets/config-resources_${environmentProd.env}.yaml')
+            .existsSync(),
         isFalse,
-        reason:
-            'the boot loads overlays optionally because this one does not exist',
+        reason: 'the boot loads overlays optionally because this one does not exist',
       );
     });
 

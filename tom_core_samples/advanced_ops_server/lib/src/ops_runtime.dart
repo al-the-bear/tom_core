@@ -22,7 +22,8 @@
 ///
 /// ## Two schedulers, deliberately
 ///
-/// [scheduler] runs the three declared jobs; [TomMessageOutbox] owns a second,
+/// [scheduler] runs the four declared jobs, the framework's anchor
+/// verification and the audit-report delivery; [TomMessageOutbox] owns a second,
 /// private one for delivery. They share the *store* — both queues are rows in
 /// `tom_job_run` — but not the driver, because their tick rates differ by two
 /// orders of magnitude: a cron job is due at most once an hour, a queued message
@@ -47,9 +48,10 @@ import 'ops_texts.dart';
 
 /// How often the job scheduler looks for due work.
 ///
-/// A minute, not a second. Every job here is cron-scheduled at hour
-/// granularity, so a finer tick would buy nothing but a query per second
-/// against a table whose rows change three times a day.
+/// A minute, not a second. The finest schedule here is the audit-report
+/// delivery's one-minute interval, and every other job is cron-scheduled at
+/// hour granularity, so a finer tick would buy nothing but a query per second
+/// against a table whose rows change a few times an hour.
 const Duration opsTickInterval = Duration(minutes: 1);
 
 /// How often the outbox looks for queued messages.
@@ -206,7 +208,8 @@ class OpsRuntime {
     );
   }
 
-  /// Drives the three declared jobs.
+  /// Drives the four declared jobs, the framework's anchor verification and,
+  /// when [auditReports] is set, the audit-report delivery.
   final TomScheduler scheduler;
 
   /// Delivers what the digest queues.

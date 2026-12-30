@@ -347,7 +347,7 @@ the hash chain still verifies.
 
 ## What only a live suite could prove
 
-Thirteen of the package's fifteen suites need no socket, and between them they
+Thirteen of the package's sixteen suites need no socket, and between them they
 cover every *decision* the package makes. What they cannot reach is the
 **consequence** of a call.
 
@@ -382,17 +382,20 @@ Composing four modules over live data is what walked into it.
 | messaging | `ops_digest_test.dart` | composition from template keys in two languages, that the shipped bundles carry every key the digest resolves, that an unknown template fails before anything is queued, the message id as idempotence key, and a failed send redelivered *without* recomposition |
 | export | `ops_report_test.dart` | the rendered projection, the date-partitioned key, the window derived from `run.scheduledFor` |
 | file storage | `ops_blob_sweep_test.dart` | that the sweep is called and its count reported, that zero is reported as a result rather than as silence, that a deployment not licensed for `ops.blob.sweep` deletes nothing, and that a store which cannot sweep is refused at wire-up rather than becoming a weekly no-op |
-| audit anchoring | `ops_anchor_test.dart` | the publisher's schedule — and that no `@TomScheduledJob` declares it |
-| declarations | `ops_jobs_test.dart` | every schedule, retry policy, timeout and overlap flag, read back from the annotations |
+| audit anchoring | `ops_anchor_test.dart` | the publisher's schedule — and that no `@TomScheduledJob` declares it; the framework's verification job over this server's monitor: clean, never anchored, refused |
+| audit reports | `ops_audit_report_delivery_test.dart` | the delivery as this server registers it: its record names `ops-service`, and a deployment without `ops.audit.report.deliver` delivers nothing |
+| boot | `boot_assets_test.dart` | the three required assets, missing: the datasource and blob-store assets naming the absolute path, a missing base configuration naming the stem and the directory through `configLoaderFunction`; the optional overlay |
+| declarations | `ops_jobs_test.dart` | every schedule, retry policy, timeout and overlap flag, read back from the annotations; the audit-report delivery the runtime's `start` registers, run through its scheduler as `ops-service` |
 | authorization | `ops_authorization_meet_test.dart` | `min(user, server)`: the same actor refused under the cap, the refusal recorded, and no retry requested |
-| schema | `ops_framework_schema_test.dart`, `ops_migration_chain_test.dart` | `[100]` against the framework's descriptors; that it extends the app chain rather than forking it, and that neither package numbers outside its band |
-| live stack | `ops_live_test.dart` | **the consequences** — the counted deletes produced audit rows carrying before-images; the export bytes came back out of the database; the scheduler's tables are the ones `[100]` built |
+| schema | `ops_framework_schema_test.dart`, `ops_migration_chain_test.dart` | `[100]` and `[101]` against the framework's descriptors; that it extends the app chain rather than forking it, and that neither package numbers outside its band |
+| live stack | `ops_live_test.dart` | **the consequences** — the counted deletes produced audit rows carrying before-images; a purged item leaves no grant or share in `auth_db`; the export bytes came back out of the database; the scheduler's tables are the ones `[100]` built |
+| audit reports, live | `ops_audit_reports_live_test.dart` | a question delivered from the sample's trail as a CSV mail of exactly its records, and the production runtime started over `app_db`: every pass registered and the ops anchor monitor watching this server's chain |
 | privacy, live | `ops_privacy_live_test.dart` | a user exported and erased across both databases: the export holds every row naming them; the erasure deletes what is theirs, unlinks and anonymizes what is not, leaves their words `[erased]` in a trail that still verifies, and finds nothing on a second run |
 
 ```sh
 cd advanced_ops_server
 dart test                        # every suite; the live ones skip without docker
-./tool/run_ops_integration.sh    # boots both databases, applies [100], runs everything
+./tool/run_ops_integration.sh    # boots both databases, applies [100] and [101], runs everything
 ```
 
 The live suites skip when `app_db` is unreachable so a laptop with no docker
