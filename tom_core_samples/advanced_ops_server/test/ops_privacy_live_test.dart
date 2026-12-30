@@ -19,7 +19,9 @@ library;
 import 'dart:convert';
 
 import 'package:advanced_app_server/advanced_app_server.dart';
-import 'package:advanced_auth_server/advanced_auth_server.dart';
+import 'package:advanced_auth_server/advanced_auth_server.dart'
+    hide principalDelegationRepository, principalResourceGrantRepository;
+import 'package:advanced_todo_domain/advanced_todo_domain.dart';
 import 'package:advanced_ops_server/advanced_ops_server.dart';
 import 'package:test/test.dart';
 import 'package:tom_core_server/tom_core_server.dart';
@@ -40,6 +42,23 @@ void main() {
   late int otherWorkspaceId;
   final ownIds = <String, int>{};
   final foreignIds = <String, int>{};
+
+  /// Two other principals: one granted into her workspace, one beside it.
+  String otherPrincipal(int n) => '${userId + 1000000 + n}';
+
+  /// The grants and shares on [key], by any principal.
+  Future<int> accessRowsOn(String key) => _asOps(() async {
+    final params = {'resourceKey': key};
+    final grants = await principalResourceGrantRepository.findByQuerySentence(
+      'FIND BY resource_key = :resourceKey',
+      params,
+    );
+    final shares = await principalDelegationRepository.findByQuerySentence(
+      'FIND BY resource_key = :resourceKey',
+      params,
+    );
+    return grants.length + shares.length;
+  });
 
   setUp(() async {
     if (!liveDatabaseAvailable) return;
@@ -141,6 +160,66 @@ void main() {
           ..body = 'Gina was here',
       );
       foreignIds.addAll({'item': assigned.id!, 'comment': remark.id!});
+
+      // Her grants and shares: personal data the erasure must remove.
+      await principalResourceGrantRepository.save(
+        TomPrincipalResourceGrant(
+          principalId: '$userId',
+          resourceKey: ResourceRoleKeys.workspace('${workspace.id}'),
+          role: ProjectRole.owner.name,
+        ),
+      );
+      await principalResourceGrantRepository.save(
+        TomPrincipalResourceGrant(
+          principalId: '$userId',
+          resourceKey: ResourceRoleKeys.item('${assigned.id}'),
+          role: ProjectRole.editor.name,
+        ),
+      );
+      await principalDelegationRepository.save(
+        TomPrincipalDelegation(
+          mode: TomDelegationMode.share.name,
+          delegatorId: '$userId',
+          delegateId: otherPrincipal(1),
+          resourceKey: ResourceRoleKeys.project('${project.id}'),
+          role: ProjectRole.viewer.name,
+        ),
+      );
+      await principalDelegationRepository.save(
+        TomPrincipalDelegation(
+          mode: TomDelegationMode.share.name,
+          delegatorId: otherPrincipal(2),
+          delegateId: '$userId',
+          resourceKey: ResourceRoleKeys.project('${otherProject.id}'),
+          role: ProjectRole.viewer.name,
+        ),
+      );
+      // Other principals' access to her workspace's contents, which the
+      // erasure deletes: no subject field leads to these.
+      await principalResourceGrantRepository.save(
+        TomPrincipalResourceGrant(
+          principalId: otherPrincipal(1),
+          resourceKey: ResourceRoleKeys.project('${project.id}'),
+          role: ProjectRole.editor.name,
+        ),
+      );
+      await principalDelegationRepository.save(
+        TomPrincipalDelegation(
+          mode: TomDelegationMode.share.name,
+          delegatorId: otherPrincipal(1),
+          delegateId: otherPrincipal(2),
+          resourceKey: ResourceRoleKeys.item('${item.id}'),
+          role: ProjectRole.viewer.name,
+        ),
+      );
+      // And access to somebody else's workspace, which must survive.
+      await principalResourceGrantRepository.save(
+        TomPrincipalResourceGrant(
+          principalId: otherPrincipal(2),
+          resourceKey: ResourceRoleKeys.workspace('${other.id}'),
+          role: ProjectRole.owner.name,
+        ),
+      );
     });
   });
 
@@ -169,6 +248,24 @@ void main() {
           ),
         );
         await tolerant(() => userRepository.deleteById(userId));
+        for (final principal in [
+          '$userId',
+          otherPrincipal(1),
+          otherPrincipal(2),
+        ]) {
+          await tolerant(
+            () => principalResourceGrantRepository.deleteByQuerySentence(
+              'delete by principal_id = :p',
+              {'p': principal},
+            ),
+          );
+          await tolerant(
+            () => principalDelegationRepository.deleteByQuerySentence(
+              'delete by delegator_id = :p',
+              {'p': principal},
+            ),
+          );
+        }
       }),
     );
     TomPrivacy.reset();
@@ -191,6 +288,9 @@ void main() {
         CommentRecord: 2,
         GroupMemberRecord: 0,
         UserRoleRecord: 1,
+        // Her two grants, and the share she made and the one she received.
+        TomPrincipalResourceGrant: 2,
+        TomPrincipalDelegation: 2,
         UserRecord: 1,
       });
       final csv = utf8.decode(
@@ -223,11 +323,13 @@ void main() {
       'Gina was here',
     );
 
-    final report = await runAsOpsService(() => TomPrivacy.erase(userId));
+    final report = await runAsOpsService(() => eraseOpsSubject(userId));
     expect(report.countOf(WorkspaceRecord).deleted, 1);
     expect(report.countOf(ItemRecord).unlinked, 1);
     expect(report.countOf(CommentRecord).anonymized, 1);
     expect(report.countOf(UserRoleRecord).deleted, 1);
+    expect(report.countOf(TomPrincipalResourceGrant).deleted, 2);
+    expect(report.countOf(TomPrincipalDelegation).deleted, 2);
     expect(report.countOf(UserRecord).deleted, 1);
     expect(report.auditKeyShredded, isTrue);
 
@@ -247,6 +349,21 @@ void main() {
       expect(remark.body, '[removed]');
     });
 
+    // Nobody keeps access to what the erasure deleted — her grants went with
+    // her, and the others' grants and shares on her workspace's contents were
+    // revoked — while access to the team workspace is untouched.
+    for (final key in [
+      ResourceRoleKeys.workspace('${ownIds['workspace']}'),
+      ResourceRoleKeys.project('${ownIds['project']}'),
+      ResourceRoleKeys.item('${ownIds['item']}'),
+    ]) {
+      expect(await accessRowsOn(key), 0, reason: key);
+    }
+    expect(
+      await accessRowsOn(ResourceRoleKeys.workspace('$otherWorkspaceId')),
+      1,
+    );
+
     expect(
       trail.records
           .where((r) => r.target == TomPrivacy.erasureTarget)
@@ -260,7 +377,7 @@ void main() {
     );
     expect(trail.verify().isValid, isTrue);
     // A second erasure finds nothing left.
-    final again = await runAsOpsService(() => TomPrivacy.erase(userId));
+    final again = await runAsOpsService(() => eraseOpsSubject(userId));
     expect(again.counts.every((c) => c.isEmpty), isTrue);
   });
 }

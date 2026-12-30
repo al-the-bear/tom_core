@@ -323,10 +323,16 @@ servers' persistence models ([Part 05](README_advanced_05_persistence_database.m
 | `ItemRecord.assigneeId`, `.reporterId` | unlink | an item in someone else's workspace is that person's work; only the reference to the erased user goes |
 | `CommentRecord.authorId` | anonymize, `body` → `[removed]` | the thread is someone else's conversation; the comment stays in it, without its author or its words |
 | `GroupMemberRecord.userId`, `UserRoleRecord.userId` | delete | a membership of a person who no longer exists means nothing |
+| `TomPrincipalResourceGrant.principalId`, `TomPrincipalDelegation.delegatorId` / `.delegateId` | delete | a grant or a share is access *of* the person; it goes with them |
 | `UserRecord.id` | delete; `username`, `displayName`, `email` personal | the account itself |
 
 `TomPrivacy.erase` goes through the repositories, so every change is audited
 like any other — and unscoped, so the caller is the one who decides who may ask.
+One thing no subject field reaches: *other* principals' grants and shares on
+the projects, lists and items the deleted workspaces take with them. The sample
+erases through `eraseOpsSubject`, which collects those resource keys first,
+runs `TomPrivacy.erase`, and revokes the grants and shares on them, as the app
+server's `deleteWorkspace` does.
 `TomPrivacy.subjectAccess` / `exportSubject` answer the other request: every row
 naming the user, one section per record, as CSV, XLSX or PDF through the export
 module.
@@ -390,7 +396,7 @@ Composing four modules over live data is what walked into it.
 | schema | `ops_framework_schema_test.dart`, `ops_migration_chain_test.dart` | `[100]` and `[101]` against the framework's descriptors; that it extends the app chain rather than forking it, and that neither package numbers outside its band |
 | live stack | `ops_live_test.dart` | **the consequences** — the counted deletes produced audit rows carrying before-images; a purged item leaves no grant or share in `auth_db`; the export bytes came back out of the database; the scheduler's tables are the ones `[100]` built |
 | audit reports, live | `ops_audit_reports_live_test.dart` | a question delivered from the sample's trail as a CSV mail of exactly its records, and the production runtime started over `app_db`: every pass registered and the ops anchor monitor watching this server's chain |
-| privacy, live | `ops_privacy_live_test.dart` | a user exported and erased across both databases: the export holds every row naming them; the erasure deletes what is theirs, unlinks and anonymizes what is not, leaves their words `[erased]` in a trail that still verifies, and finds nothing on a second run |
+| privacy, live | `ops_privacy_live_test.dart` | a user exported and erased across both databases: the export holds every row naming them, their grants and shares included; the erasure deletes what is theirs, revokes everyone's access to the workspace it deleted while access elsewhere survives, unlinks and anonymizes what is not, leaves their words `[erased]` in a trail that still verifies, and finds nothing on a second run |
 
 ```sh
 cd advanced_ops_server

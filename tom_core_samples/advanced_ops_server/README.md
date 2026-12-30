@@ -178,7 +178,7 @@ registration lives here rather than in either of them.
 
 `bin/ops_server_start.dart` calls `registerOpsPersonalData()`
 (`lib/src/ops_privacy.dart`) right after the app server's scope and grade
-registrations. It enrols six repositories with `TomPrivacy`, in the order an
+registrations. It enrols eight repositories with `TomPrivacy`, in the order an
 erasure visits them. What each row does when its user is erased is not decided
 there: it is declared on the record, in the two servers' persistence models.
 
@@ -189,6 +189,8 @@ there: it is declared on the record, in the two servers' persistence models.
 | `CommentRecord` | `app_db` | `authorId` | anonymized: the comment stays in its thread, its author cleared and its `body` replaced by `[removed]` | `body` |
 | `GroupMemberRecord` | `auth_db` | `userId` | deleted | — |
 | `UserRoleRecord` | `auth_db` | `userId` | deleted | — |
+| `TomPrincipalResourceGrant` | `auth_db` | `principalId` | deleted: the user's ownership and other resource grants | — |
+| `TomPrincipalDelegation` | `auth_db` | `delegatorId`, `delegateId` | deleted: every share the user made or received | — |
 | `UserRecord` | `auth_db` | `id` | deleted | `username`, `displayName`, `email` |
 
 Workspaces come first, so the rows their cascade removes are not visited twice;
@@ -197,6 +199,15 @@ anonymizes through those repositories — audited, and unscoped, so the caller i
 the one who decides who may ask — and `TomPrivacy.subjectAccess` /
 `exportSubject` export every row naming the user, one section per record, as
 CSV, XLSX or PDF.
+
+**Erase through `eraseOpsSubject`.** The registration reaches every row
+naming the user, but not *other* principals' grants and shares on the resources
+the erasure deletes: the cascade removes the workspace's projects, lists and
+items in `app_db`, while the grants and shares naming them live in `auth_db`
+under another principal's id. `eraseOpsSubject(userId)` collects the resource
+keys of the user's workspaces and their contents first, runs
+`TomPrivacy.erase`, then revokes every grant and share on those keys — the
+revocation the app server's `deleteWorkspace` performs.
 
 **Registered, not exposed.** The boot only makes the operations available to
 code in this process. No job and no endpoint calls them — the server has no
@@ -548,10 +559,11 @@ Future<T> runAsOpsService<T>(Future<T> Function() body)
 
 ### `lib/src/ops_privacy.dart`
 
-The sample's personal data, registered with `TomPrivacy` in the order an erasure visits it: workspaces, items, comments, group memberships, role assignments, the account.
+The sample's personal data, registered with `TomPrivacy` in the order an erasure visits it: workspaces, items, comments, group memberships, role assignments, resource grants, shares, the account; and the erasure that also revokes other principals' access to what it deletes.
 
 ```dart
 void registerOpsPersonalData()
+Future<TomErasureReport> eraseOpsSubject(int userId, {bool keepAuditKeys = false})
 ```
 
 ### `lib/src/ops_runtime.dart`
@@ -618,7 +630,7 @@ socket at all.
 | `readme_api_reference_test.dart` | that the README's `## API` section matches the source both ways: every listed signature occurs in its library, and every public declaration the barrel exports is listed |
 | `ops_live_test.dart` | **the consequences** — that the counted deletes produced audit rows, that a purged item leaves no grant or share in `auth_db`, that the export bytes came back out of the database, that the scheduler's tables are the ones `[100]` built |
 | `ops_audit_reports_live_test.dart` | **an audit question delivered from the sample's trail** — records written to `app_db`'s `tom_audit_trail`, a question saved in `tom_audit_question` and marked for delivery, the framework's delivery answering it as a CSV mail holding exactly the matching records, the question delivered once, and the delivery itself in the trail; and **the production runtime** — `OpsRuntime.production` over `app_db`, started: the four jobs, the anchor verification and the audit-report delivery registered, and the ops anchor monitor registered over this server's chain |
-| `ops_privacy_live_test.dart` | **a user exported and erased across both databases** — the subject-access export holds their account, role, workspace, both items and both comments; the erasure deletes what is theirs (their workspace's contents with it), unlinks them from the item they were assigned, keeps their comment in the other workspace's thread without their name or words, records the erasure, leaves their words `[erased]` in the audit trail while it still verifies, and finds nothing on a second run |
+| `ops_privacy_live_test.dart` | **a user exported and erased across both databases** — the subject-access export holds their account, role, workspace, both items, both comments, their two grants and both shares they made or received; the erasure (`eraseOpsSubject`) deletes what is theirs (their workspace's contents with it, and their grants and shares), revokes other principals' grants and shares on that workspace's contents while access to the other workspace survives, unlinks them from the item they were assigned, keeps their comment in the other workspace's thread without their name or words, records the erasure, leaves their words `[erased]` in the audit trail while it still verifies, and finds nothing on a second run |
 
 ```sh
 dart test                                # every suite; the live ones skip
