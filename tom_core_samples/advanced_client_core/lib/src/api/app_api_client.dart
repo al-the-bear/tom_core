@@ -27,10 +27,13 @@
 /// turned into an `TomAuthExpiredException` by the wrapper before it reaches
 /// here.
 ///
-/// Reflection must be initialized (`initializeReflection()` from
-/// `advanced_todo_domain`) before any parser runs, since they construct
-/// reflected entities — the app bootstrap does this once at startup, and the
-/// unit tests do it in `setUpAll`.
+/// Reflection must be initialized with a seed that registers both the domain
+/// entities and the contracts DTOs — a Flutter app's own seed, or in this
+/// package's tests `initializeReflection()` from
+/// `package:advanced_client_core/reflection_seed.dart`; the domain's seed
+/// alone does not cover the DTOs — before any parser runs, since they
+/// construct reflected entities and DTOs. The app bootstrap does this once at
+/// startup, and the unit tests do it in `setUpAll`.
 library;
 
 import 'dart:convert';

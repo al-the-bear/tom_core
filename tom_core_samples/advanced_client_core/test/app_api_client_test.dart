@@ -137,7 +137,7 @@ void main() {
       expect(thread.map((c) => c.body.get()), ['zebra', 'apple', 'mango']);
     });
 
-    test('TC-24-14: parseSubtask coerces the typed done/position fields', () {
+    test('TC-24-24: parseSubtask coerces the typed done/position fields', () {
       // Unlike the string-backed fields, `done` is a TomBool and `position` a
       // TomInt, so these are the two that need real coercion rather than
       // interpolation.

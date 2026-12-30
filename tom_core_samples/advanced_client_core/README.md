@@ -179,9 +179,12 @@ app client installs in the framework registry to grade fields locally.
 - **Errors.** A `403`/`404` (`{"error": key}` body) surfaces as a typed
   `AppApiException` carrying the server's stable key; a persistent `401` was
   already turned into an `TomAuthExpiredException` by the wrapper.
-- **Reflection.** The parsers build reflected entities, so
-  `initializeReflection()` (from `advanced_todo_domain`) must run first — the app
-  bootstrap does it once at startup; tests do it in `setUpAll`.
+- **Reflection.** The parsers build reflected entities and contracts DTOs, so
+  a seed registering both must run first: a Flutter app's own seed (it registers
+  the domain, contracts and this package's segments), or in this package's tests
+  `initializeReflection()` from `package:advanced_client_core/reflection_seed.dart`.
+  The domain's seed alone does not cover the DTOs. The app bootstrap does it once
+  at startup; tests do it in `setUpAll`.
 
 ```dart
 final transport = HttpJsonTransport();
@@ -515,7 +518,7 @@ class AdvancedClientConfig
 
 ## Tests
 
-Nine suites need no server and always run; five live suites **skip
+Nine suites need no server and always run; six live suites **skip
 themselves** when a server is unreachable, so `dart test` stays green without a
 stack. All of them
 install the combined domain+contracts reflection seed
@@ -574,9 +577,16 @@ Live (all guarded by a reachability check):
   app is needed.
 - `test/app_api_client_integration_test.dart` — a live `GET /status` then an
   authenticated `listWorkspaces()` against `advanced_app_server` on
-  `localhost:8080`.
+  `localhost:8080`, and a deleted item and workspace leaving no resource role
+  behind for their owner or a grantee.
 - `test/admin_api_client_integration_test.dart` — an authenticated `listUsers()`
-  as the seeded `admin` against `advanced_auth_server`.
+  as the seeded `admin` against `advanced_auth_server`, a malformed member id
+  answered 400, and a role renamed by its key while a user or role delete takes
+  its memberships and grant rows with it.
+- `test/audit_reports_client_integration_test.dart` — the framework's
+  `/audit-reports` API as the auditor `audrey`: the trail's writers, a question
+  asked, saved, answered, marked for delivery and removed, a filter refused, and
+  `alice`, without the role, answered 404.
 - `test/cross_tier_integration_test.dart` — the scripted cross-tier scenario
   (see below).
 - `test/file_transfer_integration_test.dart` — bytes moving across both servers:
@@ -596,10 +606,11 @@ server to serve the document its client was generated from. See
 
 `tool/run_cross_tier_integration.sh` boots the whole stack — both MariaDB
 databases from each server's `docker-compose`, then both Dart servers — runs all
-five live suites against it, then the generated-client suite of
+six live suites against it, then the generated-client suite of
 `advanced_openapi_client`, and tears everything down. It refuses to start if
 a leftover server holds `8080`/`8081`, starts the databases from *fresh* volumes
-so the seed re-applies, dumps the server logs on any non-zero exit, and treats a
+so the seed re-applies, dumps the server logs and the ops migration's log on any
+non-zero exit, and treats a
 whole-suite skip as a failure (under this runner the servers are guaranteed up,
 so a skip means something died after the health check).
 
@@ -607,9 +618,10 @@ so a skip means something died after the health check).
 crosses every tier at once — an **admin grant edit** through `/admin/grants`
 changing what an end-user may write, a **share** revealing a project to a second
 user, the same grant edit reaching the **file endpoint** (one cell deciding
-whether bytes may be written), and the item's **child collections** gated one
-step apart (`commenter` for a comment, `editor` for a subtask) as three
-principals touch one item.
+whether bytes may be written), the item's **child collections** gated one step
+apart (`commenter` for a comment, `editor` for a subtask) as three principals
+touch one item, and the **server-side session** renewed by its refresh token,
+ended by a reused one and ended by logout.
 
 ### Tracing the run
 
@@ -625,11 +637,17 @@ and fails the run unless each service — `auth` and `app`, the servers'
 `service.name` — exported server spans named after their routes (carrying
 `http.route`), and the app server SQL statement spans (carrying
 `db.system.name`) inside the traces of those requests. For each service it
-prints what it counted — spans, routed requests, SQL statements, and requests
-with SQL:
+prints what it counted — spans, routed requests, SQL statements executed (the
+`PREPARE` spans counted apart), and requests with SQL — then the SQL statements
+per route and the statements one request executes more than once (at most
+fifteen):
 
 ```text
-<service>: <n> spans, <n> routed requests, <n> SQL statements, <n> requests with SQL
+<service>: <n> spans, <n> routed requests, <n> SQL statements (and <n> prepares), <n> requests with SQL
+<service>: SQL statements per route (requests, mean, max)
+  <METHOD> <route>: <requests>, <mean>, <max>
+<service>: statements repeated within one request (extra executions)
+  <extra executions>: <statement>
 ```
 
 It cannot be combined with `--external-stack`, whose servers the run does not

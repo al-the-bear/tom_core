@@ -24,10 +24,13 @@
 /// - A **void** result (the deletes, `adminPutGrants`, `adminAssign`) is an empty
 ///   `200` body — nothing to parse.
 ///
-/// A denial the server maps to a non-success status (a `{"error": key}` body,
-/// e.g. the `admin`-role gate's `403`) surfaces as a typed [AdminApiException]
+/// A refusal the server answers with a `{"error": key}` body (an id naming
+/// nothing, `admin.user.not_found` → 404; a malformed id,
+/// `request.id.malformed` → 400) surfaces as a typed [AdminApiException]
 /// carrying that stable key; a persistent `401` was already turned into an
-/// `TomAuthExpiredException` by the wrapper before it reaches here.
+/// `TomAuthExpiredException` by the wrapper before it reaches here. A
+/// non-admin is not refused that way: the `admin`-role gate answers a bare
+/// 404 with no key (see [AdminApiException]).
 ///
 /// The reflection round-trip requires the DTO seed to be installed once
 /// (`initializeReflection`) — the same seed the app client and servers build.
@@ -44,7 +47,7 @@ import '../http/registry_route.dart';
 /// already handle (a 401 becomes an `TomAuthExpiredException` upstream).
 ///
 /// Carries the HTTP [statusCode] and the server's stable error [key] from the
-/// `{"error": key}` body (e.g. `app.item.field_forbidden` → 403), so a UI can
+/// `{"error": key}` body (e.g. `admin.role.not_found` → 404), so a UI can
 /// branch on the key without parsing a message.
 ///
 /// A caller denied *before* the method runs is not one of these. The framework

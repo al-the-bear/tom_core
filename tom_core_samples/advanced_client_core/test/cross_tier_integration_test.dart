@@ -95,6 +95,11 @@
 ///    it (`editor` and above) — which is only observable when more than one
 ///    principal touches the same item, and it proves the share reaches the child
 ///    collections down the containment chain, not just the item row.
+///  - [TC-37-11] **the server-side session renews and ends.** `alice` renews
+///    by her refresh token without signing in again, and the renewed pair works
+///    at the app server; presenting the spent refresh token again ends the
+///    session and the client drops its tokens; after logout the session renews
+///    nothing, whoever presents its token.
 ///
 /// **Why the grant edit writes the whole `viewer` row.** `adminPutGrants`
 /// replaces grants *per role* (`replaceGrantsForRole`), so a partial row would

@@ -83,6 +83,7 @@ cleanup() {
   if [ "$exit_code" -ne 0 ]; then
     [ -s "$LOG_DIR/auth.log" ] && { echo "--- auth server log ---"; cat "$LOG_DIR/auth.log"; }
     [ -s "$LOG_DIR/app.log" ] && { echo "--- app server log ---"; cat "$LOG_DIR/app.log"; }
+    [ -s "$LOG_DIR/ops_migrate.log" ] && { echo "--- ops migration log ---"; cat "$LOG_DIR/ops_migrate.log"; }
   fi
   if [ "$EXTERNAL_STACK" -eq 1 ]; then
     rm -rf "$LOG_DIR"
@@ -147,8 +148,7 @@ wait_db_healthy() {
 # `dart run`, which cold-compiles the whole reverse-dependency graph on a stale
 # cache (e.g. right after a `tom_core_server` edit) and can take several minutes
 # under load. A short budget turns that legitimate one-time compile into a
-# spurious "did not answer in time" failure. `precompile_servers` warms the
-# cache before the timed waits to keep the common case fast.
+# spurious "did not answer in time" failure.
 wait_app_health() {
   local tries=180
   log "Waiting for app server /health (http://localhost:8080)"
@@ -295,7 +295,9 @@ fi
 #        project reads the thread but is refused both writes — the
 #        one-step-apart gating (`commenter` for a comment, `editor` for a
 #        subtask) is only visible when several principals touch one item, so it
-#        can only be asserted here.
+#        can only be asserted here. Last, the server-side session: renewed by
+#        its refresh token without a second login, ended on both sides when a
+#        spent refresh token is presented again, and ended by logout.
 #      - auth_client_integration_test — the login paths themselves: dave's
 #        two-pass TOTP login, and erin's *enrolment* — offered a factor,
 #        declining it, setting one up, and then being challenged on the factor

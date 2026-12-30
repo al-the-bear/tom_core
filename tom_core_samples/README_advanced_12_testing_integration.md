@@ -257,30 +257,32 @@ could reach it.
 
 ## Test counts
 
-Current green-gate counts (runtime, the authoritative figure):
+Current green-gate counts (runtime, the authoritative figure), with the tests
+that skip without a running stack in parentheses:
 
 | Package | Tests |
 | --- | --- |
-| `advanced_todo_domain` | 24 |
-| `advanced_todo_contracts` | 45 |
-| `advanced_client_core` | 63 (+18 live-stack tests that skip without the servers) |
-| `advanced_auth_server` | 82 |
-| `advanced_app_server` | 115 |
-| `advanced_app_client` | 58 |
-| `advanced_authadmin_client` | 72 |
+| `advanced_todo_domain` | 63 |
+| `advanced_todo_contracts` | 81 |
+| `advanced_client_core` | 142 (+25 live-stack tests that skip without the servers) |
+| `advanced_auth_server` | 149 |
+| `advanced_app_server` | 162 |
+| `advanced_app_client` | 79 |
+| `advanced_authadmin_client` | 86 |
+| `advanced_audit_client` | 4 |
+| `advanced_ops_server` | 158 (+10 that skip without `app_db`) |
+| `advanced_openapi_client` | 2 (+5 live-stack tests) |
 
-`advanced_client_core`'s 18 skips are not a shortfall — they are the suites that
-only a booted stack can answer, and the runner turns each of them green:
-`cross_tier` 9, `file_transfer` 5, `auth_client` 2, plus one apiece in
-`admin_api_client_integration_test.dart` and `app_api_client_integration_test.dart`.
+`advanced_client_core`'s 25 skips are not a shortfall — they are the six live
+suites that only a booted stack can answer, and the runner turns each of them
+green: `cross_tier` 11, `file_transfer` 5, `auth_client` 3, `admin_api_client`
+3, `app_api_client` 2 and `audit_reports_client` 1. The ops server's skips are
+its live-database suites, which `tool/run_ops_integration.sh` runs.
 
-> A static grep of `app_server` finds 112 `test()`/`testWidgets()` calls against
-> the runtime 115, because several suites emit tests from a loop (e.g.
-> `field_grade_resolver_test.dart` over `ProjectRole.values`,
-> `resource_bundle_endpoint_test.dart` over the gradable item field tokens,
-> `app_share_endpoints_test.dart` over the not-found keys). The **runtime** count
-> from the green gate is the one to trust. Every other package's static and
-> runtime counts agree.
+> A static grep of `test()` / `testWidgets()` calls counts fewer tests than the
+> runtime in several packages, because suites emit tests from loops (e.g. the
+> app server's `field_grade_resolver_test.dart` over `ProjectRole.values`). The
+> **runtime** count from the green gate is the one to trust.
 
 ## Primary sources
 

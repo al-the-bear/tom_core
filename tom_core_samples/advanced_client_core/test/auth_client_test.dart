@@ -223,7 +223,7 @@ void main() {
 
     group('loginResources', () {
       test(
-        'TC-22-11: GETs /auth/resources/login (no bearer) and parses the bundle',
+        'TC-22-15: GETs /auth/resources/login (no bearer) and parses the bundle',
         () async {
           final transport = _FakeTransport([
             HttpJsonResponse(
@@ -256,7 +256,7 @@ void main() {
         },
       );
 
-      test('TC-22-12: a non-success throws AuthClientException', () async {
+      test('TC-22-16: a non-success throws AuthClientException', () async {
         final transport = _FakeTransport([HttpJsonResponse(503, '')]);
         final client = AuthClient(baseUri, transport: transport);
 
@@ -275,7 +275,7 @@ void main() {
 
     group('logout', () {
       test(
-        'TC-22-07: tells the server then discards the local token pair',
+        'TC-22-14: tells the server then discards the local token pair',
         () async {
           final transport = _FakeTransport([
             HttpJsonResponse(200, jsonEncode(_loginResponseFor('alice'))),
