@@ -46,6 +46,7 @@ this part.
 | `ops.blobSweep` | `0 4 * * 0` | **`TomRetryPolicy.none`**, `missedWindow: skip` | the one maintenance operation `TomDatabaseBlobStore` admits it needs, and until this job it had no caller outside the framework's own tests. Weekly because the residue accumulates at the rate of a *failed* cleanup, not of the deletions; between the purge and the report because the purge is where the residue comes from and the report only adds rows that cannot be orphans yet. No retry and no recovery: the sweep is a predicate over the table rather than a window, so a missed run costs one week of rows and the next run takes them. |
 | `ops.report` | `0 5 * * 0` | 3 attempts | `allowOverlap: false` matters more here than anywhere: two concurrent runs compute two windows, render two reports, and store them under two date-partitioned keys — leaving a reader to guess which of two plausible files is the week's. |
 | `audit_reports.deliver` | every minute | none | the framework's audit-report delivery pass, registered by `OpsAuditReportDelivery.registerOn` under the framework's job name, so it runs as the ops service account and asks the gate for `ops.audit.report.deliver` first: the saved questions an auditor marks or schedules through the app server's `/audit-reports` API, delivered as exports by email. A failed delivery is recorded in the trail and the question waits for its next scheduled time rather than being retried every minute. See [`audit_reports.md`](../tom_core_server/doc/audit_reports.md). |
+| `tom.audit.anchorVerification` | `0 * * * *` | 2 attempts | the framework's verification job, which `TomScheduledJobs.registerAll` registers wherever `tom_core_server` is reflected. This server registers the `OpsAnchorMonitor` it resolves under `tomAuditAnchorMonitorBean`, so each run reads the `advanced_ops_server` chain back from `tom_audit_trail` and checks it against the latest anchor the publisher wrote — as the ops service account, behind the gate (`ops.audit.anchor.verify`). A divergence or a missing anchor is logged as a finding; the anchor directory is reported as not independent of the server, which is what the sample can honestly claim. |
 | the anchor publisher | a plain `Timer`, hourly | — | see below. |
 
 ### Why the anchor publisher is not on the scheduler
@@ -136,10 +137,10 @@ applies" and the meet is the identity.
 
 ```dart
 // what the actor holds
-opsServiceAccountEntitlements = { …the six scheduled operations…,
+opsServiceAccountEntitlements = { …the seven scheduled operations…,
                                   itemReassignEntitlement };
 // the cap this process installs
-opsDeploymentEntitlements     = { …the six scheduled operations… };
+opsDeploymentEntitlements     = { …the seven scheduled operations… };
 ```
 
 The service account carries `app.item.reassign`. The deployment cap does not.

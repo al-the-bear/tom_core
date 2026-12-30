@@ -161,17 +161,19 @@ class OpsRuntime {
       ),
     );
 
+    final anchoring = OpsAnchoring.toDirectory(
+      anchorDirectory,
+      sink: auditSink,
+      independentOfServer: anchorStoreIsIndependent,
+    );
+
     return OpsRuntime(
       scheduler: scheduler,
       outbox: outbox,
       auditSink: auditSink,
       nodes: nodes,
       auditReports: auditReports,
-      anchoring: OpsAnchoring.toDirectory(
-        anchorDirectory,
-        sink: auditSink,
-        independentOfServer: anchorStoreIsIndependent,
-      ),
+      anchoring: anchoring,
     )..registerServices(
       retention: OpsRetentionService(store: const RepositoryRetentionStore()),
       digest: OpsDigestService(
@@ -197,6 +199,10 @@ class OpsRuntime {
       // its `files` store elsewhere would otherwise keep a scheduled no-op that
       // reports success every week.
       blobSweep: OpsBlobSweepService.configured(),
+      // What the framework's hourly `tom.audit.anchorVerification` checks: this
+      // server's chain, read back from `tom_audit_trail`, against the anchors
+      // the publisher writes.
+      anchorMonitor: anchoring.monitor(read: auditSink.readAll),
     );
   }
 
@@ -220,7 +226,9 @@ class OpsRuntime {
   /// [start] registers its pass on [scheduler].
   final TomAuditReports? auditReports;
 
-  /// Publishes the four services under the names the job classes resolve.
+  /// Publishes the four services under the names the job classes resolve,
+  /// and the [anchorMonitor] under `tomAuditAnchorMonitorBean`, where the
+  /// framework's anchor-verification job resolves it.
   ///
   /// Separate from the constructor because the job classes cannot be handed
   /// collaborators — they are built per run by `newInstance('', const [])` —
@@ -232,11 +240,18 @@ class OpsRuntime {
     required OpsDigestService digest,
     required OpsReportService report,
     required OpsBlobSweepService blobSweep,
+    OpsAnchorMonitor? anchorMonitor,
   }) {
     TomBean<OpsRetentionService>.withName(opsRetentionServiceBean, retention);
     TomBean<OpsDigestService>.withName(opsDigestServiceBean, digest);
     TomBean<OpsReportService>.withName(opsReportServiceBean, report);
     TomBean<OpsBlobSweepService>.withName(opsBlobSweepServiceBean, blobSweep);
+    if (anchorMonitor != null) {
+      TomBean<TomAuditAnchorMonitor>.withName(
+        tomAuditAnchorMonitorBean,
+        anchorMonitor,
+      );
+    }
   }
 
   /// Installs the trail, registers the declared jobs, and starts everything.

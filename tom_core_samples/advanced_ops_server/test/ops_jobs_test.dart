@@ -470,6 +470,7 @@ void main() {
           exports: TomExportService(store: TomMemoryExportStore()),
         ),
         blobSweep: OpsBlobSweepService(store: _sweepableStore()),
+        anchorMonitor: runtime.anchoring.monitor(read: () async => const []),
       );
 
       // The bean locator is the only channel a job class has — it is built per
@@ -478,6 +479,13 @@ void main() {
       expect(
         TomBean<OpsRetentionService>.fromName(opsRetentionServiceBean).get(),
         same(retention),
+      );
+      // The framework's anchor-verification job resolves its monitor the same
+      // way; without it that job verifies nothing.
+      expect(
+        TomBean<TomAuditAnchorMonitor>.fromName(tomAuditAnchorMonitorBean)
+            .get(),
+        isA<OpsAnchorMonitor>(),
       );
     });
 

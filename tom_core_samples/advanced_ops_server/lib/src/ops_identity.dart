@@ -28,9 +28,9 @@
 /// It would be easier to install a deployment principal that is entitled to
 /// everything, and it would be indistinguishable from installing none at all.
 /// The interesting arrangement is the opposite: the ops server is licensed for
-/// exactly the six operations it schedules — the four jobs it declares, the
-/// framework's audit-report delivery it registers, and the audit anchor it
-/// publishes on its own timer — and for nothing else, so a job that reached
+/// exactly the seven operations it schedules — the four jobs it declares, the
+/// framework's audit-report delivery and anchor verification it runs, and the
+/// audit anchor it publishes on its own timer — and for nothing else, so a job that reached
 /// beyond them is *refused by the framework* rather than by a review comment.
 ///
 /// [opsServiceAccount] therefore holds one entitlement the deployment does not:
@@ -69,6 +69,9 @@ const String blobSweepEntitlement = 'ops.blob.sweep';
 /// Delivering the saved audit questions that fall due.
 const String auditReportDeliverEntitlement = 'ops.audit.report.deliver';
 
+/// Verifying the audit chain against its published anchors.
+const String auditAnchorVerifyEntitlement = 'ops.audit.anchor.verify';
+
 /// Reassigning a live task to a different principal.
 ///
 /// An *application* capability, held by human operators — and pointedly not by
@@ -86,6 +89,7 @@ const List<String> opsDeploymentEntitlements = [
   auditAnchorEntitlement,
   blobSweepEntitlement,
   auditReportDeliverEntitlement,
+  auditAnchorVerifyEntitlement,
 ];
 
 /// Everything the ops **service account** holds as an actor.
@@ -178,6 +182,11 @@ class OpsCapabilities {
   /// Delivering the saved audit questions that fall due.
   static const TomAccessControl deliverAuditReports = TomEntitlementAccess([
     r'^ops\.audit\.report\.deliver$',
+  ]);
+
+  /// Verifying the audit chain against its anchors.
+  static const TomAccessControl verifyAuditAnchors = TomEntitlementAccess([
+    r'^ops\.audit\.anchor\.verify$',
   ]);
 
   /// Reassigning a live task — the capability this deployment is *not*

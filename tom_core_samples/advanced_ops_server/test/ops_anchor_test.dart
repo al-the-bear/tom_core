@@ -117,24 +117,21 @@ void main() {
       expect(await arrangement.store.read(opsAuditWriter), hasLength(1));
     });
 
-    test(
-      'a second publication over an unchanged head is still recorded',
-      () async {
-        final arrangement = _arrangement();
-        addTearDown(arrangement.anchoring.close);
+    test('a second publication over an unchanged head is still recorded', () async {
+      final arrangement = _arrangement();
+      addTearDown(arrangement.anchoring.close);
 
-        final first = await arrangement.anchoring.publishNow();
-        final second = await arrangement.anchoring.publishNow();
+      final first = await arrangement.anchoring.publishNow();
+      final second = await arrangement.anchoring.publishNow();
 
-        // Not redundant: an anchor over an unchanged head says *the head was
-        // still this at time T*, which is what bounds the window a later
-        // divergence could have happened in. Suppressing it would discard exactly
-        // that evidence to save a couple of megabytes a year.
-        expect(arrangement.store.anchors, hasLength(2));
-        expect(second.headHash, first.headHash);
-        expect(second.entryCount, first.entryCount);
-      },
-    );
+      // Not redundant: an anchor over an unchanged head says *the head was
+      // still this at time T*, which is what bounds the window a later
+      // divergence could have happened in. Suppressing it would discard exactly
+      // that evidence to save a couple of megabytes a year.
+      expect(arrangement.store.anchors, hasLength(2));
+      expect(second.headHash, first.headHash);
+      expect(second.entryCount, first.entryCount);
+    });
 
     test('the anchor moves with the trail', () async {
       final arrangement = _arrangement();
@@ -195,34 +192,31 @@ void main() {
       expect(arrangement.store.anchors, hasLength(1));
     });
 
-    test(
-      'the refusal is attributed to the service account, not SYSTEM',
-      () async {
-        final sink = TomMemoryAuditSink();
-        TomAuditTrail.install(sink);
-        TomServerPrincipal.clear();
-        TomServerPrincipal.install(
-          TomPrincipal(
-            user: TomUser(id: '7', username: 'unlicensed-deployment'),
-            aci: TomAccessControlInformation(entitlements: const []),
-            authenticated: true,
-          ),
-        );
-        final arrangement = _arrangement();
-        addTearDown(arrangement.anchoring.close);
+    test('the refusal is attributed to the service account, not SYSTEM', () async {
+      final sink = TomMemoryAuditSink();
+      TomAuditTrail.install(sink);
+      TomServerPrincipal.clear();
+      TomServerPrincipal.install(
+        TomPrincipal(
+          user: TomUser(id: '7', username: 'unlicensed-deployment'),
+          aci: TomAccessControlInformation(entitlements: const []),
+          authenticated: true,
+        ),
+      );
+      final arrangement = _arrangement();
+      addTearDown(arrangement.anchoring.close);
 
-        try {
-          await arrangement.anchoring.start();
-        } on TomPermanentJobFailure {
-          // Asserted above; the interest here is the record.
-        }
+      try {
+        await arrangement.anchoring.start();
+      } on TomPermanentJobFailure {
+        // Asserted above; the interest here is the record.
+      }
 
-        // `SYSTEM` would mean the gate ran outside the ops zone — the same defect
-        // a job body that forgot `runAsOpsService` would have.
-        expect(sink.records.single.actor.username, opsServiceUsername);
-        expect(sink.records.single.target, 'OpsAuditAnchor');
-      },
-    );
+      // `SYSTEM` would mean the gate ran outside the ops zone — the same defect
+      // a job body that forgot `runAsOpsService` would have.
+      expect(sink.records.single.actor.username, opsServiceUsername);
+      expect(sink.records.single.target, 'OpsAuditAnchor');
+    });
   });
 
   group('the arrangement describes itself honestly', () {
@@ -242,26 +236,99 @@ void main() {
       },
     );
 
-    test(
-      'a deployment that asserts independence is described as anchored',
-      () async {
-        // The assertion now rides on the store, which is where the framework
-        // keeps it; this sample reads it back rather than carrying a second copy.
-        final directory = await Directory.systemTemp.createTemp('ops-anchor');
-        addTearDown(() => directory.delete(recursive: true));
-        final sink = TomMemoryAuditSink();
-        final anchoring = OpsAnchoring.toDirectory(
-          directory,
-          sink: sink,
-          independentOfServer: true,
-        );
-        addTearDown(anchoring.close);
+    test('a deployment that asserts independence is described as anchored', () async {
+      // The assertion now rides on the store, which is where the framework
+      // keeps it; this sample reads it back rather than carrying a second copy.
+      final directory = await Directory.systemTemp.createTemp('ops-anchor');
+      addTearDown(() => directory.delete(recursive: true));
+      final sink = TomMemoryAuditSink();
+      final anchoring = OpsAnchoring.toDirectory(
+        directory,
+        sink: sink,
+        independentOfServer: true,
+      );
+      addTearDown(anchoring.close);
 
-        expect(anchoring.independentOfServer, isTrue);
-        expect(anchoring.describe(), contains('declared independent'));
-        expect(anchoring.describe(), isNot(contains('NOT declared')));
-        expect(anchoring.describe(), contains(directory.path));
-      },
-    );
+      expect(anchoring.independentOfServer, isTrue);
+      expect(anchoring.describe(), contains('declared independent'));
+      expect(anchoring.describe(), isNot(contains('NOT declared')));
+      expect(anchoring.describe(), contains(directory.path));
+    });
+  });
+
+  // The framework's hourly `tom.audit.anchorVerification` resolves its monitor
+  // by name and calls `verifyAll`; these tests run that job body, so what is
+  // asserted is the verification this deployment actually gets.
+  group('the framework verification job checks this server\'s chain', () {
+    tearDown(TomBean.resetBeanContext);
+
+    Future<String> verifyOnce(OpsAnchorMonitor monitor) async {
+      TomBean.overrideWithName(tomAuditAnchorMonitorBean, monitor);
+      return (await TomAuditAnchorVerificationJob().execute())! as String;
+    }
+
+    test('a published head verifies clean', () async {
+      final arrangement = _arrangement();
+      addTearDown(arrangement.anchoring.close);
+      TomAuditTrail.install(arrangement.sink);
+      await TomAuditTrail.recordAction(
+        action: TomAuditAction.execute,
+        target: 'OpsTest',
+        outcome: TomAuditOutcome.succeeded,
+      );
+      await arrangement.anchoring.publishNow();
+
+      final monitor = arrangement.anchoring.monitor(
+        read: () async => arrangement.sink.entries,
+      );
+      final result = await verifyOnce(monitor);
+
+      expect(result, isNot(TomAuditAnchorVerificationJob.noMonitorRegistered));
+      expect(result, contains('1 chain(s), no findings'));
+      expect((await monitor.verifyAll()).isClean, isTrue);
+    });
+
+    test('a chain the store holds no anchor for is a finding', () async {
+      final arrangement = _arrangement();
+      addTearDown(arrangement.anchoring.close);
+      final findings = <TomAuditAnchorCheck>[];
+
+      final result = await verifyOnce(
+        arrangement.anchoring.monitor(
+          read: () async => arrangement.sink.entries,
+          onFinding: findings.add,
+        ),
+      );
+
+      expect(result, contains('1 finding(s) — $opsAuditWriter'));
+      expect(findings.single.failure, TomAuditAnchorCheckFailure.neverAnchored);
+    });
+
+    test('a deployment without the verification grant is refused', () async {
+      TomServerPrincipal.clear();
+      TomServerPrincipal.install(
+        TomPrincipal(
+          user: TomUser(id: '7', username: 'unlicensed-deployment'),
+          aci: TomAccessControlInformation(
+            entitlements: [
+              for (final e in opsDeploymentEntitlements)
+                if (e != auditAnchorVerifyEntitlement) e,
+            ],
+          ),
+          authenticated: true,
+        ),
+      );
+      final arrangement = _arrangement();
+      addTearDown(arrangement.anchoring.close);
+
+      await expectLater(
+        verifyOnce(
+          arrangement.anchoring.monitor(
+            read: () async => arrangement.sink.entries,
+          ),
+        ),
+        throwsA(isA<TomPermanentJobFailure>()),
+      );
+    });
   });
 }

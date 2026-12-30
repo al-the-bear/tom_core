@@ -100,6 +100,22 @@ class OpsAnchoring {
   /// The framework publisher doing the work.
   final TomAuditAnchorPublisher publisher;
 
+  /// The monitor that verifies this server's chain against the anchors
+  /// [publisher] writes, reading the chain back through [read] (the sink's own
+  /// read, `TomSqlAuditSink.readAll` in production).
+  ///
+  /// Registered under `tomAuditAnchorMonitorBean`, it is what the framework's
+  /// hourly `tom.audit.anchorVerification` job checks; without one that job
+  /// reports that nothing was verified.
+  OpsAnchorMonitor monitor({
+    required TomAuditChainReader read,
+    void Function(TomAuditAnchorCheck finding)? onFinding,
+  }) => OpsAnchorMonitor(
+    store: publisher.store,
+    read: read,
+    onFinding: onFinding,
+  );
+
   /// Whether the deployment asserts the store is out of this server's reach.
   ///
   /// Read from the store rather than kept beside it: two copies of one fact
@@ -154,4 +170,37 @@ class OpsAnchoring {
   /// sample forwards it rather than phrasing the posture a second way: two
   /// wordings of one fact are two things to keep true.
   String describe() => publisher.describe();
+}
+
+/// The framework's anchor verification over this server's chain, run as this
+/// server's passes run: as the ops service account and behind the ops gate.
+///
+/// [TomAuditAnchorVerificationJob] — the framework's hourly
+/// `tom.audit.anchorVerification`, which `TomScheduledJobs.registerAll`
+/// registers here like everywhere — calls [verifyAll] on the monitor
+/// registered under `tomAuditAnchorMonitorBean` in the scheduler's zone. This
+/// override enters [runAsOpsService] and asks for
+/// [auditAnchorVerifyEntitlement] first, so the verification is subject to the
+/// same deployment cap as every other pass. It watches one chain, the
+/// [opsAuditWriter] chain [OpsAnchoring.publisher] anchors: a declared chain
+/// the store has no anchor for is a finding, never a silence.
+class OpsAnchorMonitor extends TomAuditAnchorMonitor {
+  /// Creates the monitor over [store], reading the chain through [read].
+  OpsAnchorMonitor({
+    required super.store,
+    required TomAuditChainReader read,
+    super.onFinding,
+  }) : super(
+         chains: [TomAuditWatchedChain(writer: opsAuditWriter, read: read)],
+       );
+
+  @override
+  Future<TomAuditAnchorReport> verifyAll() => runAsOpsService(() async {
+    await requireOpsCapability(
+      OpsCapabilities.verifyAuditAnchors,
+      operation: 'OpsAuditAnchorVerification',
+      entitlement: auditAnchorVerifyEntitlement,
+    );
+    return super.verifyAll();
+  });
 }

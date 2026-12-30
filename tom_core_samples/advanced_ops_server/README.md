@@ -54,9 +54,9 @@ an abstraction: every job runs as a service account under a deliberately narrow
 server cap, and `test/ops_authorization_meet_test.dart` shows the *identical
 actor* refused work it could do uncapped.
 
-## The six pieces of recurring work
+## The seven pieces of recurring work
 
-Five are scheduled jobs; the sixth is not, and that is the point.
+Six are scheduled jobs; the seventh is not, and that is the point.
 
 | Work | Schedule | Retry | Why that policy |
 | --- | --- | --- | --- |
@@ -65,6 +65,7 @@ Five are scheduled jobs; the sixth is not, and that is the point.
 | `ops.blobSweep` | `0 4 * * 0` | **none**, `missedWindow: skip` | the sweep is a predicate over the table, not a window — a missed run costs one week of orphaned chunks, which the next run takes |
 | `ops.report` | `0 5 * * 0` | 3 attempts | `allowOverlap: false` matters most here — two runs would render two windows under two date-partitioned keys |
 | `audit_reports.deliver` | every minute | none — a failed delivery is recorded in the trail and the question moves to its next time | the framework's audit-report delivery pass, registered by `OpsAuditReportDelivery.registerOn` under the framework's job name so it runs as the ops service account and behind the gate (`ops.audit.report.deliver`): the saved questions the app server's `/audit-reports` API marks or schedules, rendered into the blob store under `audit-reports/` and mailed through the outbox, with the `audit_reports.delivery.*` texts of `assets/text_*.yaml` |
+| `tom.audit.anchorVerification` | `0 * * * *` | 2 attempts | the framework's job, which `TomScheduledJobs.registerAll` registers in every reflecting server: it verifies this server's chain (`tom_audit_trail`, read back with `TomSqlAuditSink.readAll`) against the latest anchor the publisher wrote, through the `OpsAnchorMonitor` registered under `tomAuditAnchorMonitorBean` — as the ops service account and behind the gate (`ops.audit.anchor.verify`). A divergence, or a chain the store has no anchor for, is logged as a finding; the run reports the round. Over this sample's anchor directory, which the report marks as not independent of the server |
 | the anchor publisher | plain `Timer`, hourly | n/a | the trail is a hash chain **per writer**; a cluster-arbitrated anchor would leave every other node unanchored while the dashboard reported success |
 
 Job classes are four lines each. The scheduler instantiates a job per run with
@@ -147,12 +148,13 @@ The bundles are read with `TomYaml.loadTextBundle`, which substitutes nothing:
 `lib/src/ops_identity.dart` holds two entitlement sets that differ by exactly
 one grant:
 
-- **`opsServiceAccountEntitlements`** — the six scheduled operations *plus*
+- **`opsServiceAccountEntitlements`** — the seven scheduled operations *plus*
   `app.item.reassign`;
-- **`opsDeploymentEntitlements`** — the six scheduled operations only: the
+- **`opsDeploymentEntitlements`** — the seven scheduled operations only: the
   retention purge, the digest, the report export, the audit anchor, the blob
-  sweep (`ops.blob.sweep`) and the audit-report delivery
-  (`ops.audit.report.deliver`).
+  sweep (`ops.blob.sweep`), the audit-report delivery
+  (`ops.audit.report.deliver`) and the anchor verification
+  (`ops.audit.anchor.verify`).
 
 The first is what the actor holds; the second is the server-level cap installed
 by `installOpsDeploymentPrincipal()`. Because access resolves as
@@ -160,9 +162,9 @@ by `installOpsDeploymentPrincipal()`. Because access resolves as
 this process — the same actor, uncapped, may do it. `requireOpsCapability`
 records a `denied` audit record *before* throwing `TomPermanentJobFailure`, so a
 refusal is evidence rather than a log line, and the scheduler does not spend a
-retry on a decision that will not change. The four jobs and the
-audit-report delivery ask it first on every run, the anchor schedule when it
-starts, so a deployment whose cap lacks an operation's entitlement runs that
+retry on a decision that will not change. The four jobs, the audit-report
+delivery and the anchor verification ask it first on every run, the anchor
+schedule when it starts, so a deployment whose cap lacks an operation's entitlement runs that
 operation not at all.
 
 ## A user's personal data, across both databases
@@ -322,7 +324,7 @@ Every public declaration the barrel (`lib/advanced_ops_server.dart`) exports,
 library by library, with its signature as the source declares it. The sections
 above are the narrative; this is the index. Annotations, initializer lists and
 bodies are left out — the schedule each job declares is in
-[The six pieces of recurring work](#the-six-pieces-of-recurring-work).
+[The seven pieces of recurring work](#the-seven-pieces-of-recurring-work).
 
 There is no `doc/` folder and no `doc/api/` summary: no sample carries one, a
 decision taken once for all eighteen in [the suite map](../README.md). This
@@ -500,6 +502,10 @@ class OpsAnchoring
   Future<void> close()
   void stop()
   String describe()
+  OpsAnchorMonitor monitor({required TomAuditChainReader read, void Function(TomAuditAnchorCheck finding)? onFinding})
+class OpsAnchorMonitor extends TomAuditAnchorMonitor
+  OpsAnchorMonitor({required super.store, required TomAuditChainReader read, super.onFinding})
+  Future<TomAuditAnchorReport> verifyAll()
 ```
 
 ### `lib/src/ops_identity.dart`
@@ -513,6 +519,7 @@ const String exportPublishEntitlement
 const String auditAnchorEntitlement
 const String blobSweepEntitlement
 const String auditReportDeliverEntitlement
+const String auditAnchorVerifyEntitlement
 const String itemReassignEntitlement
 const List<String> opsDeploymentEntitlements
 const List<String> opsServiceAccountEntitlements
@@ -527,6 +534,7 @@ class OpsCapabilities
   static const TomAccessControl publishAuditAnchor
   static const TomAccessControl sweepBlobStore
   static const TomAccessControl deliverAuditReports
+  static const TomAccessControl verifyAuditAnchors
   static const TomAccessControl reassignItems
 Future<void> requireOpsCapability(TomAccessControl capability, {required String operation, required String entitlement})
 void installOpsDeploymentPrincipal()
@@ -557,7 +565,7 @@ class OpsRuntime
   final TomAuditSink auditSink
   final TomSqlSchedulerNodes? nodes
   final TomAuditReports? auditReports
-  void registerServices({required OpsRetentionService retention, required OpsDigestService digest, required OpsReportService report, required OpsBlobSweepService blobSweep})
+  void registerServices({required OpsRetentionService retention, required OpsDigestService digest, required OpsReportService report, required OpsBlobSweepService blobSweep, OpsAnchorMonitor? anchorMonitor})
   Future<List<TomJobDefinition>> start()
   Future<void> close()
 ```
@@ -592,16 +600,17 @@ Fifteen suites; all but the two live ones, `ops_live_test.dart` and
 | `ops_retention_test.dart` | one `destroy` per candidate, each carrying an entity; the terminal-status filter; the unscoped pass |
 | `ops_digest_test.dart` | composition from template keys in two languages, the singular and plural of every counted sentence in both, the whole body as laid out, with and without the conditional sentences, that the shipped bundles carry every key the digest imports (each counted one in every plural form of the bundle's language), that an unknown template fails before anything is queued, the message id as idempotence key, and a failed send redelivered *without* recomposition |
 | `ops_report_test.dart` | the rendered projection, the date-partitioned key, the window derived from `run.scheduledFor` |
-| `ops_anchor_test.dart` | the publisher's schedule — and that no `@TomScheduledJob` declares it |
+| `ops_anchor_test.dart` | the publisher's schedule — and that no `@TomScheduledJob` declares it; the framework's verification job run over this server's monitor: a published head verifies clean, a chain without an anchor is a finding, a deployment without `ops.audit.anchor.verify` is refused |
+| `ops_audit_report_delivery_test.dart` | the audit-report delivery as registered here: the scheduler-dispatched run's record names `ops-service`, and a deployment without `ops.audit.report.deliver` delivers nothing |
 | `ops_jobs_test.dart` | every declared schedule, retry policy, timeout and overlap flag |
 | `ops_authorization_meet_test.dart` | `min(user, server)`: the same actor refused under the cap, the refusal recorded, and no retry requested |
 | `ops_framework_schema_test.dart` | `[100]` and `[101]` against the framework's table descriptors |
 | `ops_migration_chain_test.dart` | that this package's file extends the app server's chain rather than forking it, and that neither side numbers outside its band |
-| `ops_blob_sweep_test.dart` | the orphan-chunk sweep's wiring: the service calls `purgeOrphanedChunks` and reports the count, and a store that cannot sweep is refused at wire-up rather than becoming a scheduled no-op |
+| `ops_blob_sweep_test.dart` | the orphan-chunk sweep's wiring: the service calls `purgeOrphanedChunks` and reports the count, a deployment without `ops.blob.sweep` deletes nothing, and a store that cannot sweep is refused at wire-up rather than becoming a scheduled no-op |
 | `boot_assets_test.dart` | that the three assets the boot needs throw when absent, naming the absolute path and the working directory; that the per-environment overlay may be absent; and that the root environment ships none, which is the premise the optional branch rests on |
 | `examples_test.dart` | that `example/digest_composition_example.dart` runs under its documented command with no infrastructure: queued before delivered, `bob` in German and `carol` in English, the conditional lines only when true |
 | `readme_api_reference_test.dart` | that the README's `## API` section matches the source both ways: every listed signature occurs in its library, and every public declaration the barrel exports is listed |
-| `ops_live_test.dart` | **the consequences** — that the counted deletes produced audit rows, that the export bytes came back out of the database, that the scheduler's tables are the ones `[100]` built |
+| `ops_live_test.dart` | **the consequences** — that the counted deletes produced audit rows, that a purged item leaves no grant or share in `auth_db`, that the export bytes came back out of the database, that the scheduler's tables are the ones `[100]` built |
 | `ops_audit_reports_live_test.dart` | **an audit question delivered from the sample's trail** — records written to `app_db`'s `tom_audit_trail`, a question saved in `tom_audit_question` and marked for delivery, the pass delivering it as a CSV mail holding exactly the matching records, the question delivered once, and the delivery itself in the trail |
 | `ops_privacy_live_test.dart` | **a user exported and erased across both databases** — the subject-access export holds their account, role, workspace, both items and both comments; the erasure deletes what is theirs (their workspace's contents with it), unlinks them from the item they were assigned, keeps their comment in the other workspace's thread without their name or words, records the erasure, leaves their words `[erased]` in the audit trail while it still verifies, and finds nothing on a second run |
 

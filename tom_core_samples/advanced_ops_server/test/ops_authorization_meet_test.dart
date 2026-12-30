@@ -53,7 +53,7 @@ void main() {
       expect(extra, {itemReassignEntitlement});
     });
 
-    test('the deployment is licensed for the six scheduled operations', () {
+    test('the deployment is licensed for the seven scheduled operations', () {
       expect(opsDeploymentEntitlements, [
         retentionPurgeEntitlement,
         digestSendEntitlement,
@@ -61,13 +61,14 @@ void main() {
         auditAnchorEntitlement,
         blobSweepEntitlement,
         auditReportDeliverEntitlement,
+        auditAnchorVerifyEntitlement,
       ]);
     });
 
     test('every capability pattern is anchored at both ends', () {
       // An unanchored `ops\.export\.publish` also matches
       // `evil.ops.export.publish.not`, which would make the grant carrier
-      // grant more than it names. Asserted for all seven rather than argued
+      // grant more than it names. Asserted for all eight rather than argued
       // for one, because the mistake is made per pattern.
       const capabilities = <TomAccessControl>[
         OpsCapabilities.purgeExpiredItems,
@@ -76,6 +77,7 @@ void main() {
         OpsCapabilities.publishAuditAnchor,
         OpsCapabilities.sweepBlobStore,
         OpsCapabilities.deliverAuditReports,
+        OpsCapabilities.verifyAuditAnchors,
         OpsCapabilities.reassignItems,
       ];
       for (final capability in capabilities) {
@@ -109,9 +111,9 @@ void main() {
       );
     });
 
-    test('the six scheduled capabilities survive the same cap', () {
+    test('the seven scheduled capabilities survive the same cap', () {
       // The refusal above must be about *this* grant and not about the cap
-      // refusing everything. A deployment principal that denied all seven would
+      // refusing everything. A deployment principal that denied all eight would
       // make the test above pass and mean nothing.
       installOpsDeploymentPrincipal();
       expect(
@@ -138,6 +140,12 @@ void main() {
       );
       expect(
         OpsCapabilities.deliverAuditReports.checkAccessibility(
+          opsServiceAccount,
+        ),
+        isTrue,
+      );
+      expect(
+        OpsCapabilities.verifyAuditAnchors.checkAccessibility(
           opsServiceAccount,
         ),
         isTrue,
