@@ -6,7 +6,7 @@ package: 'advanced_client_core'
 segment: 'lib/src/advanced_client_core.reflection_segment.dart'
 generatorVersion: '2.1.1'
 runtimeVersion: '1.2.1'
-sourcesHash: 'bfe8c741122588c3f4906cbe78cb02f71f4d36850bf8df8243afa7a37de46942'
+sourcesHash: 'fb36c6d1feecffea266e36e018b459a14099cc43040902fd13b3f1c4b64a012e'
 foreignDeclarationsHash: 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855'
 foreignDeclarations: {}
 reflectors: []

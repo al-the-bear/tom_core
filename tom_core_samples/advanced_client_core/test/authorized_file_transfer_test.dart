@@ -25,6 +25,7 @@
 /// deserializes a [LoginResult] through reflection, hence `initializeReflection`.
 library;
 
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:advanced_client_core/advanced_client_core.dart';
@@ -265,6 +266,27 @@ void main() {
       f.files.close();
       expect(f.scripted.closes, equals(1));
     });
+
+    test('TC-AFT-13: abandoning a download after the first chunk cancels the '
+        'delegate stream, so the response is released', () async {
+      // A consumer that stops reading — a `break` out of `await for`, a
+      // cancelled subscription — stops the decorator at its `yield`. The
+      // delegate's stream, and with it the HTTP response, must be cancelled
+      // then too, or it stays open behind a consumer that is gone.
+      final f = _liveSession();
+      f.scripted.endlessDownload = true;
+
+      final received = <List<int>>[];
+      await for (final chunk in f.files.download(_slot)) {
+        received.add(chunk);
+        break;
+      }
+
+      expect(received, [
+        [0],
+      ]);
+      expect(f.scripted.downloadCancels, 1);
+    });
   });
 }
 
@@ -377,6 +399,13 @@ class _ScriptedFiles extends TomFileTransferClient {
   /// When true, [download] yields a chunk *before* checking the credential.
   bool refuseAfterFirstChunk = false;
 
+  /// When true, [download] streams chunk after chunk without end, the way a
+  /// large response does, so a test can abandon it part-way.
+  bool endlessDownload = false;
+
+  /// How many times a consumer cancelled the stream [download] returned.
+  int downloadCancels = 0;
+
   /// Every `Authorization` header presented, in order.
   final List<String?> presented = [];
 
@@ -421,6 +450,18 @@ class _ScriptedFiles extends TomFileTransferClient {
     void Function(TomTransferProgress progress)? onProgress,
     TomTransferCancellation? cancellation,
   }) async* {
+    if (endlessDownload) {
+      _check();
+      var next = 0;
+      late final StreamController<List<int>> chunks;
+      chunks = StreamController<List<int>>(
+        onListen: () => chunks.add([next++]),
+        onResume: () => chunks.add([next++]),
+        onCancel: () => downloadCancels++,
+      );
+      yield* chunks.stream;
+      return;
+    }
     if (refuseAfterFirstChunk) {
       yield const [1];
       _check();

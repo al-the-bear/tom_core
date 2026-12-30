@@ -188,10 +188,18 @@ class AuthorizedFileTransferClient extends TomFileTransferClient {
       return (iterator, hasFirst);
     });
     final (iterator, hasFirst) = started;
-    if (!hasFirst) return;
-    yield iterator.current;
-    while (await iterator.moveNext()) {
+    // A consumer that stops reading — a `break` out of `await for`, a
+    // cancelled subscription — ends this generator at its `yield` and runs the
+    // `finally`; cancelling the iterator there is what cancels the delegate's
+    // stream and releases the HTTP response behind it.
+    try {
+      if (!hasFirst) return;
       yield iterator.current;
+      while (await iterator.moveNext()) {
+        yield iterator.current;
+      }
+    } finally {
+      await iterator.cancel();
     }
   }
 

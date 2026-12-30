@@ -225,8 +225,9 @@ Between the client and the endpoint sits `AuthorizedFileTransferClient`
 (`advanced_client_core`), which presents the bearer token on all five verbs and
 replays a transfer once after refreshing an expired one — re-reading the source
 so the retry sends the same bytes, and *not* retrying a refusal that arrives after
-the first chunk. Its twelve tests (`authorized_file_transfer_test.dart`,
-TC-AFT-01…12) are socket-free.
+the first chunk. A download the consumer abandons part-way cancels the delegate's
+stream, releasing the response. Its thirteen tests
+(`authorized_file_transfer_test.dart`, TC-AFT-01…13) are socket-free.
 
 ## Cascade delete: who proves what
 
