@@ -3,7 +3,7 @@
 // implementation when `dart:js` is, and the neutral fallback otherwise.
 import 'platform_detection_neutral.dart'
     if (dart.library.io) 'platform_detection_flutter_io.dart'
-    if (dart.library.js) 'platform_detection_web.dart';
+    if (dart.library.js_interop) 'platform_detection_web.dart';
 
 import 'package:flutter/foundation.dart';
 import 'package:tom_core_kernel/tom_core_kernel.dart';

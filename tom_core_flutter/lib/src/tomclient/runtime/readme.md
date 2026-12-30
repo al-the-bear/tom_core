@@ -11,7 +11,7 @@ desktop/mobile, web in the browser, or a neutral fallback — exposed through th
 ## Key types
 
 | Type / member | Responsibility |
-| ------------- | -------------- |
+| --- | --- |
 | `clientPlatformUtils` | Getter answering **one** `TomPlatformUtils` per process, built on first read; its concrete type is selected at compile time. Register it process-wide at startup. |
 | `resetClientPlatformUtils` | Discards the built instance so the next read constructs again. `@visibleForTesting` — what a constructor does can only be observed by a test that can get back to "nothing built yet". |
 | `TomFlutterPlatformUtils` | The concrete `TomPlatformUtils` subtype; three variants live in `platform_detection_flutter_io.dart` (`dart:io`), `platform_detection_web.dart` (`dart:js`), and `platform_detection_neutral.dart` (fallback). |
@@ -34,7 +34,7 @@ The conditional import in `platform_detection_client.dart` is the seam:
 ```dart
 import 'platform_detection_neutral.dart'
     if (dart.library.io) 'platform_detection_flutter_io.dart'
-    if (dart.library.js) 'platform_detection_web.dart';
+    if (dart.library.js_interop) 'platform_detection_web.dart';
 ```
 
 ## Quick start

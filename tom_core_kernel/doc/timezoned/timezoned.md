@@ -44,7 +44,7 @@ automatic handling of daylight saving time (DST) transitions.
 ## Overview
 
 | Type | Kind | Purpose |
-| ---- | ---- | ------- |
+| --- | --- | --- |
 | `TomTimezoned` | class | Timezone-aware datetime (extends `DateTime`, stored UTC). |
 | `TomZonedDate` | class | Date-only timezone-aware value (`@D@`). |
 | `TomZonedTime` | class | Time-only timezone-aware value (`@T@`). |
@@ -323,7 +323,7 @@ compile. What stops it is that which conversion is meaningful depends on what
 the value is, and the three types do not offer the same set:
 
 | Type | Conversions |
-| ---- | ----------- |
+| --- | --- |
 | [TomZonedDate](#tomzoneddate) | `convertToTzSameInstant`, `convertToTzSameDate` |
 | [TomZonedTime](#tomzonedtime) | `convertToTzSameInstant`, `convertToTzSameTime` |
 | [TomZonedDateTime](#tomzoneddatetime) | `convertToTzSameInstant` only — it names an instant, so a re-anchoring counterpart would have nothing to move |
@@ -386,7 +386,7 @@ When the question is "the same *value*", compare what equality drops — it is
 all still on the value:
 
 | To distinguish | Compare |
-| -------------- | ------- |
+| --- | --- |
 | A date from a time from a datetime | `runtimeType`, or `getSerializationPrefix()` |
 | One zone from another | `timezone.timezone` |
 | Both at once | `toString()` — the serialized form carries the prefix, the offset and the zone name |
@@ -553,7 +553,7 @@ print(standupMarch11); // 2024-03-11 09:00:00.000-0400
 
 ### Format
 
-```
+```text
 {PREFIX}{ISO8601}_{OFFSET}_{TIMEZONE}{SPACE}
 ```
 
@@ -707,7 +707,7 @@ Each failure carries its own key, so a caller branches on the key and a
 translated message never has to read the text:
 
 | Key | Raised when | Parameters |
-| --- | ----------- | ---------- |
+| --- | --- | --- |
 | `timezone.lookup.name_not_found` | the name is not in this runtime's database, with or without an offset beside it | `name`, and `utcOffsetMinutes` when one was given |
 | `timezone.lookup.offset_mismatch` | the named zone exists but sits elsewhere | `name`, `utcOffsetMinutes` asked for, `actualUtcOffsetMinutes` found, `at` when given |
 | `timezone.lookup.offset_not_found` | no name was given and no zone is at the offset | `utcOffsetMinutes`, `at` when given |
@@ -865,7 +865,7 @@ if (TomZonedDateTime.isTomZonedDateTimeString(input)) {
 ## Dependencies
 
 | Dependency | Kind | Imported by | For |
-| ---------- | ---- | ----------- | --- |
+| --- | --- | --- | --- |
 | `dart:collection` | dart | `timezones.dart` | `UnmodifiableMapView`, `UnmodifiableListView` — the lookups hand out views onto the index rather than the index itself |
 | `meta` | package | `timezones.dart` | `@visibleForTesting` only; no runtime behaviour |
 | `timezone` | package | `date_timestamp.dart`, `init_tz_embedded.dart`, `init_tz_web.dart`, `timezones.dart` | The IANA database and `tz.TZDateTime`. This is the module — the Tom types are a typed, observable surface over it |
@@ -887,11 +887,16 @@ suite runs it.
 `timezones.dart` picks its initializer at compile time:
 
 ```dart
-import 'init_tz_embedded.dart' if (dart.library.js) 'init_tz_web.dart';
+import 'init_tz_embedded.dart' if (dart.library.js_interop) 'init_tz_web.dart';
 ```
 
 The first entry is the **default** arm, taken wherever the condition does not
-hold. Only the browser is singled out, because only the browser needs a
+hold. The condition is `dart.library.js_interop`, which holds when the code is
+compiled to JavaScript and when it is compiled to WebAssembly alike;
+`dart.library.js` is false under WebAssembly, so a WebAssembly build would
+take the embedded arm and pub.dev's analysis would follow the web arm to
+`dart:js` and mark every importer as incompatible with WebAssembly. Only the
+browser is singled out, because only the browser needs a
 different implementation: it has no bundled copy of the database and fetches
 one over the network. Everything else — server, CLI, test runner, Flutter on
 mobile and desktop — takes `init_tz_embedded.dart` and reads the copy that

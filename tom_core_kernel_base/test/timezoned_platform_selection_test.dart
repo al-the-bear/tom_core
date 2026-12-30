@@ -10,7 +10,7 @@ import 'package:test/test.dart';
 /// `timezones.dart` picks its initializer with a conditional import:
 ///
 /// ```dart
-/// import 'init_tz_embedded.dart' if (dart.library.js) 'init_tz_web.dart';
+/// import 'init_tz_embedded.dart' if (dart.library.js_interop) 'init_tz_web.dart';
 /// ```
 ///
 /// The first entry is the **default** arm, taken wherever no condition holds.
@@ -136,7 +136,7 @@ void main() {
     // halves are joined here: that file pins the shape, this one pins that the
     // browser's arm is what takes it.
     test('through the shared refusal rather than a second copy', () {
-      final web = _armSource('dart.library.js');
+      final web = _armSource('dart.library.js_interop');
 
       expect(
         web,
@@ -267,7 +267,7 @@ final _documents = <File>[
 /// because what it has to say is about its position, not about a platform.
 const _armSelfDescription = {
   'dart.library.io': 'native',
-  'dart.library.js': 'browser',
+  'dart.library.js_interop': 'browser',
 };
 
 /// One conditional directive: the default arm plus each `if (…)` arm.
@@ -366,7 +366,7 @@ String _describe(String? condition) =>
 /// from the other side.
 Set<String> _forbiddenUnder(String? condition) => switch (condition) {
   'dart.library.io' => _webLibraries,
-  'dart.library.js' => _nativeLibraries,
+  'dart.library.js_interop' => _nativeLibraries,
   _ => {..._nativeLibraries, ..._webLibraries},
 };
 
@@ -544,7 +544,7 @@ Map<String, String> _quotedImportBlocks() {
 /// whatever serves everything else. Giving them separate rows is what produced
 /// the wrong table.
 String? _conditionFor(String platform) => switch (platform) {
-  'web' || 'the web' => 'dart.library.js',
+  'web' || 'the web' => 'dart.library.js_interop',
   _ => null,
 };
 

@@ -327,7 +327,7 @@ toolkit lives in [`tom_flutter_ui`](../tom_flutter_ui/README.md). See the
 
 ## Status
 
-- **Version:** 2.0.0 (on pub.dev; Flutter 3.50, material_ui)
+- **Version:** 2.0.1 (on pub.dev; Flutter 3.50, material_ui)
 - **Tests:** a module suite per module, each of which also runs the example
   it documents, plus three guards over what the package says about itself: one
   over the markdown — its links, its anchors, its tables of contents and the

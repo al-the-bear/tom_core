@@ -1,3 +1,13 @@
+## 2.0.1
+
+### Fixed
+
+- **WebAssembly builds take the web implementations**: the device preference
+  store and the platform detection choose their web files on
+  `dart.library.js_interop` instead of `dart.library.js`, which is false under
+  WebAssembly, so a WebAssembly build took the native files and pub.dev marked
+  the package incompatible with WebAssembly.
+
 ## 2.0.0
 
 ### Changed — Flutter 3.50 and the standalone Material library

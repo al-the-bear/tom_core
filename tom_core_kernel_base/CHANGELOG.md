@@ -1,3 +1,16 @@
+## 1.5.2
+
+### Fixed
+
+- **WebAssembly builds load the time-zone database from the network**
+  (`timezoned/timezones.dart`): the web initializer is chosen on
+  `dart.library.js_interop`, which JavaScript and WebAssembly builds share,
+  instead of `dart.library.js`, which is false under WebAssembly. A
+  WebAssembly build took the embedded copy, and pub.dev's analysis followed the
+  web arm to `dart:js` and marked every importer as incompatible with
+  WebAssembly. `test/timezoned_browser_test.dart` runs the browser arm with
+  `dart test -p chrome` and `-p chrome -c dart2wasm`.
+
 ## 1.5.1
 
 ### Fixed

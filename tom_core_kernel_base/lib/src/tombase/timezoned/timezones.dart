@@ -21,8 +21,10 @@ import '../little_things/formatting.dart' as formatting;
 // needs nothing from the platform, and the default arm is taken exactly where
 // no condition can be relied on. Only the browser needs a different
 // implementation — it has no bundled copy and fetches over the network instead.
-import 'init_tz_embedded.dart' if (dart.library.js) 'init_tz_web.dart';
-export 'init_tz_embedded.dart' if (dart.library.js) 'init_tz_web.dart';
+// The condition is `dart.library.js_interop`, which JavaScript and WebAssembly
+// builds share; `dart.library.js` is false under WebAssembly.
+import 'init_tz_embedded.dart' if (dart.library.js_interop) 'init_tz_web.dart';
+export 'init_tz_embedded.dart' if (dart.library.js_interop) 'init_tz_web.dart';
 
 // see https://stackoverflow.com/questions/63666615/how-to-get-timezone-name-in-flutter
 

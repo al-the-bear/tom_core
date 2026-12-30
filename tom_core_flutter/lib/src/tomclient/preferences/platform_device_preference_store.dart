@@ -12,4 +12,4 @@
 // is the point.
 export 'platform_device_preference_store_neutral.dart'
     if (dart.library.io) 'platform_device_preference_store_io.dart'
-    if (dart.library.js) 'platform_device_preference_store_web.dart';
+    if (dart.library.js_interop) 'platform_device_preference_store_web.dart';
