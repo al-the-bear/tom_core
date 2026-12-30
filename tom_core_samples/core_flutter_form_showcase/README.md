@@ -50,7 +50,7 @@ screen, in deliberate order — building blocks first, composition next, advance
 patterns last:
 
 | # | Group | Teaches | Backing form |
-| - | ----- | ------- | ------------ |
+| --- | --- | --- | --- |
 | 1 | **Field types** | The four string-backed field widgets | `CompanyForm`, `OrderItemForm` |
 | 2 | **Validation** | sync / async validators, `autoValidate`, `TomErrorView` | `CompanyForm`, `OrderItemForm` |
 | 3 | **Layout** | `TomAclBuilder` fluent field layout | `CompanyForm` |
@@ -486,7 +486,7 @@ Every Tom field carries an `authorizer`; the resolved `TomAuthState` decides how
 it renders, **independent of business logic**:
 
 | State | Rendering |
-| ----- | --------- |
+| --- | --- |
 | `TomAuthState.none` | hidden — the field does not exist for the user |
 | `TomAuthState.disabled` | visible but greyed out and non-interactive |
 | `TomAuthState.read` | shows its value but cannot be edited |
@@ -630,7 +630,7 @@ from `rowForm.isDirty`, shows a `TomErrorView`, and offers `form.save()` /
 
 ## 15. Project layout
 
-```
+```text
 lib/
   main.dart                     # initializeReflection() → resource provider → runApp
   showcase_app.dart             # MaterialApp shell + the showcaseGroups list
@@ -675,7 +675,7 @@ on it, and its only public surface is the app shell and its group list. The API
 it demonstrates is `tom_flutter_ui`'s, which carries its own reference — for the
 forms framework,
 [`api_summary_forms.md`](../../tom_flutter_ui/doc/api/api_summary_forms.md). The
-decision is taken once for all eighteen samples in [the suite map](../README.md).
+decision is taken once for all nineteen samples in [the suite map](../README.md).
 
 ---
 

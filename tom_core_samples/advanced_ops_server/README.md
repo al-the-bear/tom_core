@@ -332,7 +332,7 @@ bodies are left out — the schedule each job declares is in
 [The seven pieces of recurring work](#the-seven-pieces-of-recurring-work).
 
 There is no `doc/` folder and no `doc/api/` summary: no sample carries one, a
-decision taken once for all eighteen in [the suite map](../README.md). This
+decision taken once for all nineteen in [the suite map](../README.md). This
 section is the reference instead, and `test/readme_api_reference_test.dart`
 holds it to the source in both directions — every line below must occur in its
 library, and every public declaration of an exported library must be listed.

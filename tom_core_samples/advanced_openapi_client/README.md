@@ -19,7 +19,7 @@ call the same servers, through the shared contracts and the registry.
 generated, so the runnable demonstration is the live suite,
 `test/generated_client_integration_test.dart`, and a sample has no consumers
 who need its surface mirrored — see [the suite map](../README.md) for that
-decision, which is the same for all eighteen sample packages.
+decision, which is the same for all nineteen sample packages.
 [The family's index](../README_advanced_sample.md#the-ten-packages) says which
 of the ten carry an `example/`, and why.
 
@@ -59,7 +59,7 @@ dart run tom_core_openapi:openapi :dart-client \
 ## What a generated library holds
 
 | Part | In `app_api.dart` / `auth_api.dart` |
-| ---- | ----------------------------------- |
+| --- | --- |
 | The client | `AppApi` / `AuthApi`: `(Uri baseUri, {http.Client? httpClient, String? bearerToken})`, a mutable `bearerToken`, `close()`, and one method per operation of the document — the server's own endpoints and the framework's (health, preferences, OAuth, SCIM, `GET /openapi.json`) |
 | The models | one class per object schema — the sample's DTOs and entities (`Workspace`, `Project`, `TodoItem`, `LoginRequest`, `LoginResult`, `UserDto`, …) and the framework's (`TomAuthenticationResult`, `TomUserPreferenceDto`, `TomError`, …) — each with `fromJson` / `toJson` |
 | The failure | `AppApiException` / `AuthApiException`, carrying `statusCode`, `body`, the response `headers`, the framework envelope's `errorKey`, and `retryAfter` on a `429` |
@@ -105,7 +105,7 @@ each document carries its own copy, so each client does too.
 ## Tests
 
 | Suite | Needs | Pins |
-| ----- | ----- | ---- |
+| --- | --- | --- |
 | `test/generated_client_freshness_test.dart` | nothing | each committed client equals what the committed document generates, formatted |
 | `test/generated_client_integration_test.dart` | both servers running | OC-1 a login through `AuthApi`; OC-2 health, workspaces and projects through `AppApi` with that token; OC-3 a workspace created and deleted through the generated models; OC-4 a call without a token refused with the bare `404` the document states, and no `errorKey`; OC-5 each server serving, at `GET /openapi.json`, exactly the committed document its client was generated from |
 
@@ -125,7 +125,7 @@ skip as a failure:
 ## Dependencies
 
 | Dependency | Kind | For |
-| ---------- | ---- | --- |
+| --- | --- | --- |
 | `http` | runtime | the generated clients' only dependency |
 | `tom_core_openapi` | dev | regenerating the clients, and the freshness test |
 | `test` | dev | the two suites |

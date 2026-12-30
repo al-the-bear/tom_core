@@ -47,7 +47,7 @@ The sample teaches **six responsive mechanisms**, each its own group on the home
 screen, ordered from single-axis primitives to the combined capstone:
 
 | # | Group | Teaches | Backing |
-| - | ----- | ------- | ------- |
+| --- | --- | --- | --- |
 | 1 | **Breakpoint field style** | `TomFieldStyle.*BpOverrides` re-resolve a form's field anatomy per width tier | `CompanyForm` |
 | 2 | **Family swap** | `TomFormFieldFamily` Material↔Cupertino swap at a breakpoint, shared entity | `FamilyForm` ×2 |
 | 3 | **Row breakpoints** | `AclBuilder.addRowBreakpoint` reflows a form row to a stack | `CompanyForm` |
@@ -467,7 +467,7 @@ anatomy. One chain, two axes, one width.
 
 ## 12. Project layout
 
-```
+```text
 core_flutter_acl_responsive/
 ├─ README.md · pubspec.yaml · analysis_options.yaml · .gitignore
 ├─ buildkit.yaml                    # tom_reflection_generator: the reflection seed (§13)
@@ -515,7 +515,7 @@ There is no `doc/` folder and no API reference mirror, deliberately: this is a
 showcase application, not a library — `publish_to: 'none'`, no package depends
 on it, and its showcase groups are consumed only by its own `main.dart`, so its
 surface is read as the worked example this README and the code already are. The
-decision is taken once for all eighteen samples in [the suite map](../README.md).
+decision is taken once for all nineteen samples in [the suite map](../README.md).
 
 ---
 
@@ -551,7 +551,7 @@ viewport size — is per-file already and there is nothing across files to race
 over.
 
 | File | Covers |
-| ---- | ------ |
+| --- | --- |
 | `responsive_smoke_test.dart` | Every group builds at phone/tablet/desktop widths; any exception other than a preview overflow fails the pump; and every cell's demo — and every label inside it — occupies area at each width (`visible_demos.dart`). Home screen lists every group. |
 | `breakpoint_field_style_test.dart` | The badge row reports the exact tier values at 800 / 450 / 360 px (label placement, fonts, gaps, border, icon). |
 | `family_swap_test.dart` | Active family flips at 700px; seeds echo in the shared panel; an edit propagates; **state survives the swap**; and in the real group screen a desktop width shows the Material side and a phone width the Cupertino one. |

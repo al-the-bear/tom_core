@@ -6,7 +6,7 @@
 ///
 /// **Why this package has no `example/`, and why that needs a guard.** Every
 /// other package in this quest is a library whose `example/` is where a reader
-/// sees it used. This one *is* the example: it is one of the eight
+/// sees it used. This one *is* the example: it is one of the ten
 /// `advanced_*` packages that together form the full-stack sample, and
 /// `flutter run` on the package itself is the demonstration. An `example/`
 /// here would either duplicate `lib/main.dart` or isolate a fragment the app

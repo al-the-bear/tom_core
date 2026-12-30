@@ -18,7 +18,7 @@ pass — as a CSV, XLSX or PDF export by email.
 **There is no `example/` directory and no `doc/` folder, and both absences are
 deliberate: this package is itself the runnable example, and a sample has no
 consumers who need its surface mirrored — see [the suite map](../README.md) for
-that decision, which is the same for all eighteen sample packages.** This
+that decision, which is the same for all nineteen sample packages.** This
 README is the package's one description of its surface. It is one of the ten
 `advanced_*` packages that together form the full-stack sample. What to run
 instead:
@@ -60,7 +60,7 @@ offline mode needs nothing more; to reach the live servers, add
 ## Layout
 
 | File | What it holds |
-| ---- | ------------- |
+| --- | --- |
 | `lib/main.dart` | The bootstrap, and the choice between the live and the in-memory backend (`TEST_MODE`). |
 | `lib/app.dart` | The screens: sign-in; **Ask** — actor, target, action, outcome, a window (last day, week or month, or all time) and the writers to read as chips, the answer as a list with each record's writer and chain position; **Save as question** — name, recipients, a schedule (not scheduled, daily, Mondays, the first of the month, all at 06:00 UTC) and a format; **Saved questions** — tap to answer one now, deliver one at the next pass, delete one. |
 | `lib/backend.dart` | `AuditBackend`, the seam: `LiveAuditBackend` over `AuthClient` and `AuditReportsClient`, and `InMemoryAuditBackend` over a fixed trail of two writers. |
@@ -102,7 +102,7 @@ runs.
 ## Dependencies
 
 | Dependency | For |
-| ---------- | --- |
+| --- | --- |
 | `flutter` | The application |
 | `tom_core_flutter` | The client platform utilities set at bootstrap |
 | `tom_core_kernel` | The audit-report contract's DTOs and reflection |

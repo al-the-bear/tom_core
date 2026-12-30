@@ -46,7 +46,7 @@ A standalone package gives us that for free:
 
 The entities form a three-level hierarchy, owned by a `User`:
 
-```
+```text
 User  ──owns──▶  Project  ──has──▶  TodoList  ──has──▶  TodoItem
                                                           │
                               assigneeId ─────────────────┘  (points back to a User.id)
@@ -245,7 +245,7 @@ shared workspace `analysis_options.yaml`.
 
 ## Package layout
 
-```
+```text
 todo_domain/
   pubspec.yaml                     pure-Dart package; depends on tom_core_kernel
   buildkit.yaml                    tom_reflection_generator: config (generate_for: test/run_all_tests.dart)
@@ -292,7 +292,7 @@ the narrative; this is the index the other samples are read against. Doc
 comments, annotations and bodies are left out.
 
 There is no `doc/` folder and no `doc/api/` summary: no sample carries one, a
-decision taken once for all eighteen in [the samples map](../README.md). This
+decision taken once for all nineteen in [the samples map](../README.md). This
 section is the reference instead, and `test/readme_api_reference_test.dart`
 holds it to the source in both directions — every line below must occur in its
 library, and every public declaration of an exported library must be listed.

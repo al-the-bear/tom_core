@@ -16,7 +16,7 @@ four-state authorization driven live over the wire, plus cross-user sharing.
 deliberate: this package is itself the runnable example, and a sample has no
 consumers who need its surface mirrored — see
 [the suite map](../README.md) for that decision, which is the same for all
-eighteen sample packages.** It is one of the ten `advanced_*` packages
+nineteen sample packages.** It is one of the ten `advanced_*` packages
 that together form the full-stack sample, so `flutter run` on the package is
 the demonstration — an `example/` here would either duplicate `lib/main.dart`
 or isolate a fragment the app already shows in context. Generate a platform folder first ([Before the first run](#before-the-first-run)),
@@ -234,11 +234,12 @@ file's dartdoc carries the six lines a real application writes instead.
 
 ## Actions
 
-Every write the app performs — saving an item, posting a comment, adding or
-ticking a checklist step, sharing a project — runs through a `TomAction` in
-`lib/actions/app_actions.dart` rather than an inline screen callback. Each
-action carries a canonical path (`todo.item.save`, `todo.item.comment`,
-`todo.item.addSubtask`, `todo.item.toggleSubtask`, `board.share`) and its
+Every write the app performs — saving an item, deleting it, posting a comment,
+adding or ticking a checklist step, sharing a project — runs through a
+`TomAction` in `lib/actions/app_actions.dart` rather than an inline screen
+callback. Each action carries a canonical path (`todo.item.save`,
+`todo.item.delete`, `todo.item.comment`, `todo.item.addSubtask`,
+`todo.item.toggleSubtask`, `board.share`) and its
 `authorizer` resolves that path through the global `TomAuthorization`; the
 screen hands its button that same authorizer, so a control's enablement is
 driven by the action's grant rather than by ad-hoc screen logic.
@@ -252,7 +253,10 @@ screens keep their busy/error/navigation chrome.
 
 ## Server-delivered texts
 
-The app ships no UI strings. Before the first frame the bootstrap fetches the
+The app ships one UI string: the `MaterialApp` title `Advanced Todo` in
+`lib/app/app_root.dart`, the window and browser-tab title, which the platform
+reads before any bundle has been fetched. Every other text is the server's.
+Before the first frame the bootstrap fetches the
 **public** login bundle through the backend seam and installs it as the
 singleton `TomTextResourceProvider`, so the sign-in screen renders
 server-delivered chrome. Right after sign-in `AppSession` fetches the
@@ -387,7 +391,9 @@ No concurrency flag is needed: `flutter test` gives each suite file its own
 `flutter_tester` process, so the reflection registry the fakes build is
 per-file.
 
-Twelve socket-free suites, all over the seeded `InMemoryAppBackend`:
+Fourteen socket-free suites: eleven over the seeded `InMemoryAppBackend` (one
+through a subclass that refuses a post-login fetch), two on the forms alone,
+and one over the package's own files:
 
 | Suite | What it holds in place |
 | --- | --- |
@@ -404,6 +410,7 @@ Twelve socket-free suites, all over the seeded `InMemoryAppBackend`:
 | `form_label_resolution_test.dart` | Render-level proof (TC-10-01..02) that labels come from the installed bundle and not from overrides: a sentinel bundle is installed and its values are asserted on screen. |
 | `login_resources_bootstrap_test.dart` | That the login screen renders server-delivered chrome (TC-8-01) — fetched through the seam, not hardcoded. |
 | `full_resources_bootstrap_test.dart` | That sign-in installs the authenticated full bundle over the login bundle and logout restores it (TC-9-01), asserted through the provider's key-fallback behaviour. |
+| `documented_launch_test.dart` | That this README's launch section matches the code: `lib/main.dart` exists, both run modes are documented, the `--dart-define` the README names is the one `main.dart` reads, the package says it is its own runnable example, no `example/` or `doc/` has appeared, and the one-time platform step is named while the generated platform folders stay ignored. |
 
 What the widget suite *cannot* show is whether the server agrees with the
 client's shaping — the client-side narrowing is cooperation, and the binding
