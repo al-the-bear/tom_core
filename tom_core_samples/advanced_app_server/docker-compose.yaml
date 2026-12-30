@@ -12,7 +12,7 @@
 #   dart run bin/app_server_start.dart
 services:
   app-db:
-    image: ${APP_DB_DOCKER_IMAGE:-mariadb:11}
+    image: ${APP_DB_DOCKER_IMAGE:-mariadb:12.3}
     container_name: advanced-app-db
     ports:
       - "${APP_DB_PORT:-3308}:3306"
@@ -24,6 +24,10 @@ services:
       MARIADB_ROOT_PASSWORD: "${APP_DB_ROOT_PASSWORD:-password}"
       MARIADB_USER: "${APP_DB_USER:-app}"
       MARIADB_PASSWORD: "${APP_DB_PASSWORD:-app}"
+      # The data lives in a named volume, so a volume created under an older
+      # MariaDB line is opened by the pinned one: upgrade its system tables on
+      # start instead of running with tables of the older format.
+      MARIADB_AUTO_UPGRADE: "1"
     healthcheck:
       test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
       interval: 5s
@@ -46,7 +50,7 @@ services:
   #   docker compose up -d app-db
   #   docker compose run --rm app-db-audit-writer
   app-db-audit-writer:
-    image: ${APP_DB_DOCKER_IMAGE:-mariadb:11}
+    image: ${APP_DB_DOCKER_IMAGE:-mariadb:12.3}
     depends_on:
       app-db:
         condition: service_healthy

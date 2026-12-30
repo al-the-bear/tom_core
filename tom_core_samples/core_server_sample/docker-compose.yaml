@@ -8,7 +8,7 @@
 #   dart run bin/server_start.dart
 services:
   db:
-    image: ${TODO_DB_DOCKER_IMAGE:-mariadb:11}
+    image: ${TODO_DB_DOCKER_IMAGE:-mariadb:12.3}
     container_name: todo-db
     ports:
       - "${TODO_DB_PORT:-3306}:3306"
@@ -20,6 +20,10 @@ services:
       MARIADB_ROOT_PASSWORD: "${TODO_DB_ROOT_PASSWORD:-password}"
       MARIADB_USER: "${TODO_DB_USER:-app}"
       MARIADB_PASSWORD: "${TODO_DB_PASSWORD:-app}"
+      # The data lives in a named volume, so a volume created under an older
+      # MariaDB line is opened by the pinned one: upgrade its system tables on
+      # start instead of running with tables of the older format.
+      MARIADB_AUTO_UPGRADE: "1"
     healthcheck:
       test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
       interval: 5s

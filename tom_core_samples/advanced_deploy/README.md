@@ -108,8 +108,11 @@ real deployment never does.
 
 ## The workloads
 
-**Databases.** Two MariaDB 11 StatefulSets, `auth-db` and `app-db`, each with
-a 1 GiB volume. They start empty: there is no initdb script. Each server applies
+**Databases.** Two MariaDB 12.3 StatefulSets, `auth-db` and `app-db`, each with
+a 1 GiB volume. The image names the minor line (`mariadb:12.3`), so patch
+releases arrive and a new line is a deliberate change; `MARIADB_AUTO_UPGRADE`
+upgrades a volume's system tables when that change opens data of an older line.
+They start empty: there is no initdb script. Each server applies
 its own migration chain at start, under the migration lock, so replicas
 starting together migrate once. A server that cannot reach its database at
 start exits, and the kubelet restarts it until the database answers; that is

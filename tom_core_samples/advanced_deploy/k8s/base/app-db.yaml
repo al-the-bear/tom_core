@@ -51,7 +51,7 @@ spec:
     spec:
       containers:
         - name: mariadb
-          image: mariadb:11
+          image: mariadb:12.3
           ports:
             - {name: mariadb, containerPort: 3306}
           env:
@@ -63,6 +63,11 @@ spec:
               valueFrom: {secretKeyRef: {name: advanced-db-credentials, key: app-password}}
             - name: MARIADB_ROOT_PASSWORD
               valueFrom: {secretKeyRef: {name: advanced-db-credentials, key: app-root-password}}
+            # The data outlives the pod in the volume claim, so an image moved to
+            # a newer MariaDB line opens data of the older one: upgrade its
+            # system tables on start.
+            - name: MARIADB_AUTO_UPGRADE
+              value: "1"
             - name: AUDIT_DB_PASSWORD
               valueFrom: {secretKeyRef: {name: advanced-db-credentials, key: audit-password}}
           readinessProbe:

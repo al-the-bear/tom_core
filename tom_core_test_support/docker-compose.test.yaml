@@ -11,7 +11,7 @@
 name: tom-core-test-support-mariadb
 services:
   db:
-    image: ${TOM_TEST_DB_IMAGE:-mariadb:11}
+    image: ${TOM_TEST_DB_IMAGE:-mariadb:12.3}
     ports:
       - "${TOM_TEST_DB_PORT:-3309}:3306"
     environment:

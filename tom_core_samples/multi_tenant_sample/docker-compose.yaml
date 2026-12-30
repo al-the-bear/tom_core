@@ -7,7 +7,7 @@
 #   docker compose up -d --wait postgres    # MT_DB_ENGINE=postgresql, :5441
 services:
   mariadb:
-    image: mariadb:11
+    image: mariadb:12.3
     container_name: mt-sample-mariadb
     ports:
       - "3341:3306"
