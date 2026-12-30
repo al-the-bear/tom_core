@@ -114,5 +114,88 @@ void main() {
         transport.close();
       }
     });
+
+    // `auth_db` declares no foreign keys, so the join and grant rows go only
+    // because `AdminService` removes them — asserted here against the real
+    // repositories, whose query sentences the in-memory store does not run.
+    test('TC-25-16: a role is renamed by its key; deleting a user or a role '
+        'removes its memberships and grant rows', () async {
+      final transport = HttpJsonTransport();
+      final authBase = Uri.parse(_authBaseUri);
+      final auth = AuthClient(authBase, transport: transport);
+      final client = AdminApiClient(authBase, AuthorizedHttp(transport, auth));
+      final suffix = DateTime.now().microsecondsSinceEpoch;
+      final roleKey = 'tc25_16_$suffix';
+
+      try {
+        await auth.login(
+          LoginRequest(username: 'admin', password: 'admin-pass'),
+        );
+
+        final user = await client.createUser(
+          CreateUserRequest(
+            username: 'tc25-16-$suffix',
+            password: 'tc25-16-pass',
+            displayName: 'TC-25-16',
+            email: 'tc25-16-$suffix@todo.example',
+          ),
+        );
+        await client.createRole(RoleDto(key: roleKey, name: 'TC-25-16'));
+        final group = await client.createGroup(
+          GroupDto(name: 'TC-25-16 $suffix'),
+        );
+        await client.assign(
+          AssignmentRequest(
+            userId: user.id,
+            roleKey: roleKey,
+            groupId: group.id,
+          ),
+        );
+        await client.putGrants(
+          GrantMatrixDto({
+            roleKey: {'todo.item.title': TomAuthState.read},
+          }),
+        );
+
+        // Only the name is editable: a body with another key names no role,
+        // answered 404 with the key the console reads.
+        final renamed = await client.updateRole(
+          RoleDto(key: roleKey, name: 'TC-25-16 renamed'),
+        );
+        expect(renamed.key, roleKey);
+        expect(renamed.name, 'TC-25-16 renamed');
+        await expectLater(
+          () => client.updateRole(RoleDto(key: '${roleKey}_x', name: 'x')),
+          throwsA(
+            isA<AdminApiException>()
+                .having((e) => e.statusCode, 'statusCode', 404)
+                .having((e) => e.key, 'key', 'admin.role.not_found'),
+          ),
+        );
+
+        await client.deleteUser(EntityIdRequest(id: user.id));
+        final groupAfter = (await client.listGroups()).firstWhere(
+          (g) => g.id == group.id,
+        );
+        expect(groupAfter.memberUserIds, isNot(contains(user.id)));
+
+        await client.deleteRole(EntityIdRequest(id: roleKey));
+        expect(
+          (await client.listRoles()).map((r) => r.key),
+          isNot(contains(roleKey)),
+        );
+        expect((await client.getGrants()).roles, isNot(contains(roleKey)));
+
+        await client.deleteGroup(EntityIdRequest(id: group.id));
+      } on SocketException catch (e) {
+        markTestSkipped(
+          'auth server not reachable on $_authBaseUri — start '
+          'advanced_auth_server to run this integration test ($e)',
+        );
+        return;
+      } finally {
+        transport.close();
+      }
+    });
   });
 }

@@ -580,6 +580,20 @@ class InMemoryAdminBackend implements AdminBackend {
     _users.removeWhere((u) => u.id == id);
     _passwords.remove(id);
     _userRoles.remove(id);
+    // As the server's AdminService: the memberships go with the account.
+    for (var i = 0; i < _groups.length; i++) {
+      final group = _groups[i];
+      if (group.memberUserIds.contains(id)) {
+        _groups[i] = GroupDto(
+          id: group.id,
+          name: group.name,
+          memberUserIds: [
+            for (final member in group.memberUserIds)
+              if (member != id) member,
+          ],
+        );
+      }
+    }
   }
 
   // ----- Roles -------------------------------------------------------------
@@ -627,6 +641,12 @@ class InMemoryAdminBackend implements AdminBackend {
   @override
   Future<void> deleteRole(String key) async {
     _requireAdmin();
+    // As the server's AdminService: the assignments and grant rows go too.
+    if (!_roles.any((r) => r.key == key)) return;
+    for (final roles in _userRoles.values) {
+      roles.remove(key);
+    }
+    _grants.remove(key);
     _roles.removeWhere((r) => r.key == key);
   }
 

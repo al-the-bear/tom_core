@@ -141,6 +141,12 @@ those too, and that one really is a 500. Because this only holds if the handler
 survives reflection generation, the live suite asserts it over a real socket
 (`TC-25-15` in `admin_api_client_integration_test.dart`).
 
+The auth server's handler also answers a well-formed id or key that names
+nothing — `admin.user.not_found`, `admin.role.not_found`,
+`admin.group.not_found` — as **404** with that key as the body's `error`, so the
+admin console can branch on it; the live suite asserts one over the wire
+(`TC-25-16`).
+
 ## Bearer validation on every request
 
 Neither server sets `authenticationMiddleware` on its configuration, so

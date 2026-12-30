@@ -66,9 +66,17 @@ caller's mistake, not a server fault, wherever it sat: a group's
 go through `persistedId` in `auth_mapping.dart`. A well-formed id that names no
 row is `admin.user.not_found` / `admin.group.not_found` instead — a group's
 member that names no account, an assignment's user or group naming nothing, an
-assignment's role key naming no role (`admin.role.not_found`) — and a delete or
+assignment's role key naming no role (`admin.role.not_found`) — answered **404**
+with the key as the body's `error` (`notFoundOnMissingSubject`), and a delete or
 assignment is never reported as done when the id could not name anything:
 everything an assignment names is checked before either half is written.
+A role's key is its identity, which the grant matrix and the assignments name:
+`PUT /admin/roles` renames a role and nothing more — it finds the role by the
+key in its body, so a body with a different key is `admin.role.not_found`. A
+delete takes its links with it, since `auth_db` declares no foreign keys:
+`DELETE /admin/users/{id}` removes the user's role assignments and group
+memberships, and `DELETE /admin/roles/{key}` the role's assignments and its rows
+in the grant matrix.
 `POST /admin/groups` always creates a group; an id in its body is ignored rather
 than overwriting the group it names. `AdminService` checks the membership before it
 writes anything, because these endpoints declare no transaction and a rejection

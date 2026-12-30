@@ -139,7 +139,7 @@ real stack — five suites, all driven by the one script
 | `auth_client_integration_test.dart` (**TC-22-11…13**) | a real login, including the two-pass 2FA exchange and a mid-run enrolment |
 | `file_transfer_integration_test.dart` (**TC-FT-01…05**) | bytes moving through both blob stores, the closed/anonymous refusals, and a read-only column grade |
 | `app_api_client_integration_test.dart` (**TC-24-14**) | that the typed app client's base URI, routes and DTO decoding still agree with `advanced_app_server` |
-| `admin_api_client_integration_test.dart` (**TC-25-14**, **TC-25-15**) | the same for the typed admin client against the auth server's `/admin/*`, plus that a malformed id really is a **400** and not a 500 |
+| `admin_api_client_integration_test.dart` (**TC-25-14** – **TC-25-16**) | the same for the typed admin client against the auth server's `/admin/*`, plus that a malformed id really is a **400** and not a 500, and that a role is renamed by its key and a user or role delete takes its memberships and grant rows with it |
 
 The last two are deliberately narrow. The three above them reach the clients only
 *through* a scenario, so when one breaks it cannot say whether the wire contract

@@ -80,6 +80,14 @@ abstract class AdminStore {
   /// Deletes the account with [id].
   Future<void> removeUser(int id);
 
+  /// Deletes every role assignment and group membership of the user with
+  /// [userId] (`auth_user_roles`, `auth_group_members`). `[000]` declares no
+  /// foreign keys, so nothing else removes them when the user goes.
+  Future<void> removeUserLinks(int userId);
+
+  /// Deletes every assignment of the role with [roleId] (`auth_user_roles`).
+  Future<void> removeRoleAssignments(int roleId);
+
   /// All role rows.
   Future<List<RoleRecord>> allRoles();
 
@@ -161,6 +169,36 @@ class RepositoryAdminStore implements AdminStore {
   @override
   Future<void> removeUser(int id) async {
     await userRepository.deleteById(id);
+  }
+
+  @override
+  Future<void> removeUserLinks(int userId) async {
+    final params = {'userId': userId};
+    for (final row in await userRoleRepository.findByQuerySentence(
+      'FIND BY user_id = :userId',
+      params,
+    )) {
+      final id = row.id;
+      if (id != null) await userRoleRepository.deleteById(id);
+    }
+    for (final row in await groupMemberRepository.findByQuerySentence(
+      'FIND BY user_id = :userId',
+      params,
+    )) {
+      final id = row.id;
+      if (id != null) await groupMemberRepository.deleteById(id);
+    }
+  }
+
+  @override
+  Future<void> removeRoleAssignments(int roleId) async {
+    for (final row in await userRoleRepository.findByQuerySentence(
+      'FIND BY role_id = :roleId',
+      {'roleId': roleId},
+    )) {
+      final id = row.id;
+      if (id != null) await userRoleRepository.deleteById(id);
+    }
   }
 
   @override
@@ -337,6 +375,16 @@ class InMemoryAdminStore implements AdminStore {
       _users.removeWhere((u) => u.id == id);
 
   @override
+  Future<void> removeUserLinks(int userId) async {
+    _userRoles.removeWhere((a) => a.userId == userId);
+    _groupMembers.removeWhere((m) => m.userId == userId);
+  }
+
+  @override
+  Future<void> removeRoleAssignments(int roleId) async =>
+      _userRoles.removeWhere((a) => a.roleId == roleId);
+
+  @override
   Future<List<RoleRecord>> allRoles() async => List.of(_roles);
 
   @override
@@ -488,10 +536,16 @@ class AdminService {
     return userRecordToDto(await store.saveUser(applyUserDto(record, user)));
   }
 
-  /// Deletes the account with [id]. Throws [MalformedIdException] when [id] is
-  /// not a database key, rather than reporting a delete that did not happen.
+  /// Deletes the account with [id] together with its role assignments and
+  /// group memberships — the schema declares no foreign keys, so a left row
+  /// would keep listing the deleted id as a member. The links go first: a
+  /// failure in between leaves an account without links, not links to no
+  /// account. Throws [MalformedIdException] when [id] is not a database key,
+  /// rather than reporting a delete that did not happen.
   Future<void> deleteUser(String id) async {
-    await store.removeUser(persistedId(id, _userPathId));
+    final key = persistedId(id, _userPathId);
+    await store.removeUserLinks(key);
+    await store.removeUser(key);
   }
 
   /// The account [id] names. A malformed [id] throws [MalformedIdException]
@@ -528,7 +582,12 @@ class AdminService {
   Future<RoleDto> createRole(RoleDto role) async =>
       roleRecordToDto(await store.saveRole(roleDtoToRecord(role)));
 
-  /// Updates the role with stable [key], renaming/re-keying it from [role].
+  /// Renames the role with stable [key] to [role]'s name. The key itself is
+  /// not editable: it is the role's identity, which the grant matrix
+  /// (`tom_resource_grant.role_name`) and the assignments refer to, and the
+  /// HTTP adapter looks the role up by the key in the body — so a body with a
+  /// changed key names another role (`admin.role.not_found`). The admin
+  /// console's form makes the key read-only on edit for the same reason.
   /// Throws when no such role exists.
   Future<RoleDto> updateRole(String key, RoleDto role) async {
     final record = await store.findRoleByKey(key);
@@ -538,14 +597,20 @@ class AdminService {
         'No role with key $key',
       );
     }
-    record
-      ..roleKey = role.key
-      ..name = role.name;
+    record.name = role.name;
     return roleRecordToDto(await store.saveRole(record));
   }
 
-  /// Deletes the role whose stable key is [key].
-  Future<void> deleteRole(String key) => store.removeRoleByKey(key);
+  /// Deletes the role whose stable key is [key] together with its
+  /// assignments and its grant rows, which nothing else removes (no foreign
+  /// keys). A key naming no role is a no-op.
+  Future<void> deleteRole(String key) async {
+    final roleId = (await store.findRoleByKey(key))?.id;
+    if (roleId == null) return;
+    await store.removeRoleAssignments(roleId);
+    await store.replaceGrantsForRole(key, const []);
+    await store.removeRoleByKey(key);
+  }
 
   // ----- Groups ------------------------------------------------------------
 
@@ -717,16 +782,46 @@ Response? badRequestOnMalformedId(
   );
 }
 
+/// The keys the admin service raises when a well-formed id or key names no
+/// row; [notFoundOnMissingSubject] answers them as `404`.
+const adminNotFoundKeys = {
+  'admin.user.not_found',
+  'admin.role.not_found',
+  'admin.group.not_found',
+};
+
+/// Maps a [TomEndpointHandlerException] carrying one of [adminNotFoundKeys] to
+/// `404 Not Found` with `{"error": <key>}`, and returns `null` for anything
+/// else.
+///
+/// The console branches on these keys, but an escaping throw is a 500 with no
+/// body the client can read, so without this mapping every one of them reached
+/// it as `admin.request.failed`.
+Response? notFoundOnMissingSubject(
+  Request request,
+  Object error,
+  StackTrace stack,
+) {
+  if (error is! TomEndpointHandlerException) return null;
+  final key = error.key;
+  if (!adminNotFoundKeys.contains(key)) return null;
+  return Response.notFound(
+    jsonEncode({'error': key}),
+    headers: {TomHeader.contentType: TomMimeType.json.toHeaderValue()},
+  );
+}
+
 /// The per-endpoint [TomErrorHandler] for the `admin` API: a malformed id
-/// becomes `400`, everything else keeps the framework default.
+/// becomes `400`, an id or key naming nothing `404` with its key, everything
+/// else keeps the framework default.
 ///
 /// Declared on [AdvancedAdminApiService]'s `@TomApiImplementation` because the
 /// two admin faults surface at *different* layers. The contract-declared access
 /// check runs *before* the method, and the framework answers a denial there
 /// itself with a bare 404 — no handler in this sample sees it. A throw from
-/// *within* a method — here the mapping's id rejection — is the pipeline's to
-/// hand to the endpoint's own handler, which otherwise defaults to
-/// [TomDefaultErrorHandler] and answers 500.
+/// *within* a method — here the mapping's id rejection or a `not_found` — is
+/// the pipeline's to hand to the endpoint's own handler, which otherwise
+/// defaults to [TomDefaultErrorHandler] and answers 500.
 class AdminEndpointErrorHandler extends TomErrorHandler {
   /// Const so it can be supplied as the `@TomApiImplementation` annotation's
   /// `errorHandler`.
@@ -740,6 +835,7 @@ class AdminEndpointErrorHandler extends TomErrorHandler {
     Object? result,
   ) =>
       badRequestOnMalformedId(r, error, stacktrace) ??
+      notFoundOnMissingSubject(r, error, stacktrace) ??
       const TomDefaultErrorHandler().handleErrorDefault(
         error,
         stacktrace,

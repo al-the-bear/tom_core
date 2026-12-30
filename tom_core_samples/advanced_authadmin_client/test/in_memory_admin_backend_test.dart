@@ -165,6 +165,19 @@ void main() {
       final users = await backend.listUsers();
       expect(users.map((u) => u.username), isNot(contains('bob')));
     });
+
+    test(
+      'TC-32-09b: deleteUser also takes the account out of its groups',
+      () async {
+        await loginAdmin();
+        await backend.deleteUser('u-bob');
+        final eng = (await backend.listGroups()).firstWhere(
+          (g) => g.id == 'g-eng',
+        );
+        expect(eng.memberUserIds, ['u-carol']);
+        expect(backend.rolesOf('u-bob'), isEmpty);
+      },
+    );
   });
 
   group('roles', () {
@@ -219,6 +232,17 @@ void main() {
         isNot(contains('commenter')),
       );
     });
+
+    test(
+      'TC-32-12b: deleteRole also drops its assignments and grant rows',
+      () async {
+        await loginAdmin();
+        await backend.deleteRole('editor');
+        expect(backend.rolesOf('u-bob'), isEmpty);
+        expect((await backend.getGrants()).roles, isNot(contains('editor')));
+        expect((await backend.getGrants()).roles, contains('owner'));
+      },
+    );
   });
 
   group('groups', () {

@@ -10,6 +10,8 @@
 /// framework's to decide, and is asserted as such.
 library;
 
+import 'dart:convert';
+
 import 'package:advanced_auth_server/advanced_auth_server.dart';
 import 'package:advanced_todo_contracts/advanced_todo_contracts.dart';
 import 'package:advanced_todo_domain/advanced_todo_domain.dart';
@@ -206,6 +208,35 @@ void main() {
 
       expect(await store.allUsers(), isEmpty);
     });
+
+    test('deleteUser removes its role assignments and group memberships, so no '
+        'group lists the deleted id', () async {
+      final store = InMemoryAdminStore(
+        users: [UserRecord()..id = 1, UserRecord()..id = 2],
+        roles: [
+          RoleRecord()
+            ..id = 5
+            ..roleKey = 'editor'
+            ..name = 'Editor',
+        ],
+        groups: [
+          GroupRecord()
+            ..id = 9
+            ..name = 'Engineering',
+        ],
+      );
+      final admin = AdminService(store);
+      for (final user in ['1', '2']) {
+        await admin.assign(
+          AssignmentRequest(userId: user, roleKey: 'editor', groupId: '9'),
+        );
+      }
+
+      await admin.deleteUser('1');
+
+      expect(store.userRoleRows.map((a) => a.userId), [2]);
+      expect((await admin.listGroups()).single.memberUserIds, ['2']);
+    });
   });
 
   group('AdminService role CRUD', () {
@@ -223,6 +254,57 @@ void main() {
 
       await admin.deleteRole('editor');
       expect(await admin.listRoles(), isEmpty);
+    });
+
+    test('updateRole renames only: the stored key stays, whatever the body '
+        'carries', () async {
+      final store = InMemoryAdminStore(
+        roles: [
+          RoleRecord()
+            ..id = 5
+            ..roleKey = 'editor'
+            ..name = 'Editor',
+        ],
+      );
+      final admin = AdminService(store);
+
+      final renamed = await admin.updateRole(
+        'editor',
+        RoleDto(key: 'author', name: 'Author'),
+      );
+
+      expect(renamed.key, 'editor');
+      expect(renamed.name, 'Author');
+      expect((await admin.listRoles()).map((r) => r.key), ['editor']);
+    });
+
+    test('deleteRole removes its assignments and its grant rows', () async {
+      final store = InMemoryAdminStore(
+        users: [UserRecord()..id = 1],
+        roles: [
+          RoleRecord()
+            ..id = 5
+            ..roleKey = 'editor'
+            ..name = 'Editor',
+          RoleRecord()
+            ..id = 6
+            ..roleKey = 'viewer'
+            ..name = 'Viewer',
+        ],
+        grants: [
+          _grant('editor', 'todo.item.title', TomAuthState.full),
+          _grant('viewer', 'todo.item.title', TomAuthState.read),
+        ],
+      );
+      final admin = AdminService(store);
+      await admin.assign(AssignmentRequest(userId: '1', roleKey: 'editor'));
+      await admin.assign(AssignmentRequest(userId: '1', roleKey: 'viewer'));
+
+      await admin.deleteRole('editor');
+
+      expect((await admin.listRoles()).map((r) => r.key), ['viewer']);
+      expect(store.userRoleRows.map((a) => a.roleId), [6]);
+      expect((await store.allGrants()).map((g) => g.roleName), ['viewer']);
     });
 
     test('updateRole rejects an unknown key as admin.role.not_found', () {
@@ -618,6 +700,39 @@ void main() {
         StackTrace.current,
       );
       expect(response?.statusCode, 400);
+    });
+  });
+
+  group('a well-formed id naming nothing', () {
+    test('is answered 404 with its key, which the console reads', () async {
+      for (final key in adminNotFoundKeys) {
+        final response = notFoundOnMissingSubject(
+          Request('PUT', Uri.parse('http://x/admin/roles')),
+          TomEndpointHandlerException(key, 'missing'),
+          StackTrace.current,
+        );
+        expect(response?.statusCode, 404, reason: key);
+        expect(jsonDecode(await response!.readAsString()), {'error': key});
+      }
+    });
+
+    test('leaves every other error to the default handler', () {
+      expect(
+        notFoundOnMissingSubject(
+          Request('PUT', Uri.parse('http://x/admin/roles')),
+          TomEndpointHandlerException('admin.other', 'other'),
+          StackTrace.current,
+        ),
+        isNull,
+      );
+      expect(
+        notFoundOnMissingSubject(
+          Request('PUT', Uri.parse('http://x/admin/roles')),
+          StateError('admin.role.not_found'),
+          StackTrace.current,
+        ),
+        isNull,
+      );
     });
   });
 
