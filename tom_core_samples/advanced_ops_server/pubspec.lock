@@ -65,10 +65,10 @@ packages:
     dependency: transitive
     description:
       name: asn1lib
-      sha256: "658125e2852ccd405688d51767519ac943f86da0c14ab6b9a73353bdbec135e2"
+      sha256: dd7b9aaf939deb353ca545f8439627a11f0cd6954844c35e705e29e36a36f666
       url: "https://pub.dev"
     source: hosted
-    version: "1.6.10"
+    version: "1.6.11"
   async:
     dependency: transitive
     description:
@@ -401,10 +401,10 @@ packages:
     dependency: transitive
     description:
       name: http2
-      sha256: "382d3aefc5bd6dc68c6b892d7664f29b5beb3251611ae946a98d35158a82bbfa"
+      sha256: b53a9c7593fa2303ee84b9bf56a333994878b12f21853a211664163606cbc823
       url: "https://pub.dev"
     source: hosted
-    version: "2.3.1"
+    version: "3.2.1"
   http_methods:
     dependency: transitive
     description:
@@ -973,7 +973,7 @@ packages:
       path: "../../tom_core_server"
       relative: true
     source: path
-    version: "1.47.3"
+    version: "1.48.0"
   tom_core_test_support:
     dependency: "direct dev"
     description:

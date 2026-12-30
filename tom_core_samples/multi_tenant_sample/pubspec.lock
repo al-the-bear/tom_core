@@ -21,10 +21,10 @@ packages:
     dependency: transitive
     description:
       name: archive
-      sha256: "57670d6054bd89d25a1ad52c56ffb8e126e2bef28302e0d36c9a1368a7e74cce"
+      sha256: "391f231752160a87b9952569cbc03a4001a7bd8782fa9429ea6c4bde077af9b9"
       url: "https://pub.dev"
     source: hosted
-    version: "4.8.0"
+    version: "4.8.3"
   args:
     dependency: transitive
     description:
@@ -37,10 +37,10 @@ packages:
     dependency: transitive
     description:
       name: asn1lib
-      sha256: ee77cac69a65f809e24c902f68c0e7c733312d301b367cc698cc3aed8b6c884a
+      sha256: dd7b9aaf939deb353ca545f8439627a11f0cd6954844c35e705e29e36a36f666
       url: "https://pub.dev"
     source: hosted
-    version: "1.6.9"
+    version: "1.6.11"
   async:
     dependency: transitive
     description:
@@ -229,10 +229,10 @@ packages:
     dependency: transitive
     description:
       name: http2
-      sha256: "382d3aefc5bd6dc68c6b892d7664f29b5beb3251611ae946a98d35158a82bbfa"
+      sha256: b53a9c7593fa2303ee84b9bf56a333994878b12f21853a211664163606cbc823
       url: "https://pub.dev"
     source: hosted
-    version: "2.3.1"
+    version: "3.2.1"
   http_methods:
     dependency: transitive
     description:
@@ -261,10 +261,10 @@ packages:
     dependency: transitive
     description:
       name: image
-      sha256: c67d4eaad33702d3f0a9fb4becd90bc770ef2b9ffd10410a73335d8ce00b0b05
+      sha256: c2ea4b4c72d9d54359278cc843848c9b622fb82d0e596043b7ab6018490d56e5
       url: "https://pub.dev"
     source: hosted
-    version: "4.14.0"
+    version: "4.15.1"
   intl:
     dependency: transitive
     description:
@@ -421,10 +421,10 @@ packages:
     dependency: transitive
     description:
       name: postgres
-      sha256: "9a9f2cfae799df24f16dae063412a1278540aa174b55a5d011b23f809faaea89"
+      sha256: d718f789ba002c9ba3eee64727364fcd2f5b2b0ce386afe7022f33e2ab0e00a4
       url: "https://pub.dev"
     source: hosted
-    version: "3.8.0"
+    version: "3.9.0"
   protobuf:
     dependency: transitive
     description:
@@ -629,7 +629,7 @@ packages:
       path: "../../tom_core_kernel_base"
       relative: true
     source: path
-    version: "1.5.1"
+    version: "1.5.2"
   tom_core_message_bus:
     dependency: transitive
     description:
@@ -650,7 +650,7 @@ packages:
       path: "../../tom_core_server"
       relative: true
     source: path
-    version: "1.47.3"
+    version: "1.48.0"
   tom_crypto:
     dependency: transitive
     description:

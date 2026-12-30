@@ -1,6 +1,6 @@
 name: tom_core_server
 description: Server library for the TOM framework.
-version: 1.48.0
+version: 1.48.1
 repository: https://github.com/al-the-bear/tom_core
 
 # Private keys published on purpose, which pub's secret scan would otherwise
@@ -83,8 +83,11 @@ dependencies:
   pdf: ^3.12.0
   # HTTP/2 client for push delivery (messaging/push_transport.dart). APNs
   # answers nothing else, and dart:io's HttpClient speaks only HTTP/1.1.
-  # BSD-3, from the Dart team. 2.x because 3.x needs a newer SDK floor.
-  http2: ^2.3.1
+  # BSD-3, from the Dart team. 3.2.1 is the floor: it fixes the HTTP/2
+  # denial-of-service CVEs (Rapid Reset, ping/settings/reset floods,
+  # MadeYouReset), and 3.x is what tom_secrets_service (gRPC) requires, so
+  # an application may depend on both.
+  http2: ^3.2.1
 
   http: ^1.6.0
   uuid: ^4.6.0

@@ -1,3 +1,13 @@
+## 1.48.1
+
+### Changed
+
+- **`http2` 3.x.** The push transport's HTTP/2 client takes `http2: ^3.2.1`
+  instead of `^2.3.1`: 3.2.1 fixes the HTTP/2 denial-of-service CVEs (Rapid
+  Reset, ping, settings and reset floods, MadeYouReset), and 3.x is what
+  `tom_secrets_service` requires, so an application can depend on both. No API
+  the transport uses changed.
+
 ## 1.48.0
 
 ### Added
