@@ -1165,6 +1165,56 @@ void main() async {
         await sink.close();
       });
 
+      test('a refused write-once probe logs nothing at error level', () async {
+        // The probe's refusal is its answer, not a failure: a correctly granted
+        // deployment must start without error lines, or operators learn to
+        // ignore the ones that matter.
+        await TestDatabase.execute(
+          dsi.datasource,
+          auditTrailTableDdl(defaultAuditTrailTable),
+        );
+
+        final restricted = await restrictedDatasourceOrNull();
+        if (restricted == null) {
+          markTestSkipped(
+            'The test credential cannot CREATE USER, so the restricted-grant '
+            'story cannot be exercised here.',
+          );
+          return;
+        }
+
+        final log = _ErrorLog();
+        final previousOutput = tomLog.logOutput;
+        final previousLevel = tomLog.logLevel;
+        addTearDown(() {
+          tomLog.logOutput = previousOutput;
+          tomLog.setLogLevel(previousLevel);
+        });
+        tomLog.logOutput = log;
+        tomLog.setLogLevel(TomLogLevel.all);
+
+        final sink = TomSqlAuditSink(
+          restricted,
+          writer: 'node-a',
+          createSchema: false,
+        );
+        final check = await sink.verifyWriteOnce();
+        expect(check.grantsUpdate, isFalse);
+        expect(check.grantsDelete, isFalse);
+        expect(log.lines, isEmpty, reason: 'the probe logged ${log.lines}');
+
+        // The same refusal outside the probe is still logged, so the quiet
+        // result above is the probe's, not a capture that sees nothing.
+        await expectLater(
+          restricted.executeCommand(
+            'UPDATE $defaultAuditTrailTable SET writer = writer WHERE 1 = 0',
+          ),
+          throwsA(isA<Object>()),
+        );
+        expect(log.lines, isNotEmpty);
+        await sink.close();
+      });
+
       test(
         'the restricted credential cannot rewrite or remove an entry',
         () async {
@@ -1256,6 +1306,26 @@ void main() async {
 
 /// Installs the audit trail's guard against [event] in [datasource]'s own
 /// database — one trigger on MariaDB, a function and a trigger on PostgreSQL.
+/// Keeps the lines logged at an error level (error, severe, fatal).
+class _ErrorLog extends TomLogOutput {
+  final List<String> lines = [];
+
+  @override
+  void output(
+    TomLogLevel loggerLevel,
+    TomLogLevel logLevel,
+    String level,
+    Object message,
+    String isolateName,
+    DateTime timeStamp, [
+    String? origin,
+  ]) {
+    if (logLevel.levelPattern & TomLogLevel.errors.levelPattern != 0) {
+      lines.add(convertToString(message));
+    }
+  }
+}
+
 Future<void> _installGuard(TomDataSource datasource, String event) async {
   for (final statement in auditTrailGuardStatements(
     defaultAuditTrailTable,

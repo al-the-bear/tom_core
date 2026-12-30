@@ -1496,6 +1496,12 @@ or calls, not part of the surface an application reaches for.
 | `dbSystemName` | `String` | *(getter, protected, abstract)* The `db.system.name` attribute of a statement's span — `mariadb`, `postgresql`. |
 | `schemaName` | `String` | *(getter, abstract)* The schema this data source's unqualified table names resolve in: the database on MariaDB, the `search_path` schema on PostgreSQL. |
 
+##### Static Methods
+
+| Method | Signature | Description |
+| --- | --- | --- |
+| `withoutFailureLogging` | `static Future<T> withoutFailureLogging<T>(Future<T> Function() body)` | Runs `body` with failure logging off: a statement that fails inside it still throws, but its exception is not logged as it is created. For a caller that reads a refusal as an answer, such as the audit sink's write-once probe. |
+
 ##### Methods — what a driver supplies
 
 | Method | Signature | Description |

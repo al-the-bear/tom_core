@@ -433,6 +433,27 @@ const String tomDbPoolAcquireFailuresMetric = 'tom_db_pool_acquire_failures';
 /// one to arrive.
 @tomReflector
 abstract class TomSqlDatasource implements TomDataSource {
+  /// Runs [body] with the SQL data sources' failure logging off: a statement
+  /// that fails inside it still throws its exception, but the exception is not
+  /// logged as it is created.
+  ///
+  /// For a caller that runs a statement *expecting* it may be refused and
+  /// reads the refusal as an answer — the audit sink's write-once probe, whose
+  /// refused `UPDATE … WHERE 1 = 0` is the healthy outcome. Logged, every
+  /// correctly configured start would write error lines, and an operator who
+  /// learns to ignore them ignores the real ones too. Only failures are
+  /// silenced, only inside [body], and only their logging: the caller still
+  /// sees every exception.
+  static Future<T> withoutFailureLogging<T>(Future<T> Function() body) =>
+      runZoned(body, zoneValues: {_quietFailures: true});
+
+  /// Whether a failed statement logs its exception as it is created: true
+  /// except inside [withoutFailureLogging].
+  static bool get _logsFailures => Zone.current[_quietFailures] != true;
+
+  /// The zone key of [withoutFailureLogging].
+  static const Symbol _quietFailures = #tomSqlDatasourceQuietFailures;
+
   /// The connection user name.
   String username = "";
 
@@ -2022,7 +2043,7 @@ abstract class TomSqlDatasource implements TomDataSource {
               parameters: {"types": types, "attribute": vm.simpleName},
               stack: s,
               rootException: e,
-              autoLog: true,
+              autoLog: _logsFailures,
             );
           },
         );
@@ -2038,7 +2059,7 @@ abstract class TomSqlDatasource implements TomDataSource {
             },
             stack: s,
             rootException: e,
-            autoLog: true,
+            autoLog: _logsFailures,
           ),
         );
         String queryString = runCheckedSync<String>(
@@ -2053,7 +2074,7 @@ abstract class TomSqlDatasource implements TomDataSource {
             },
             stack: s,
             rootException: e,
-            autoLog: true,
+            autoLog: _logsFailures,
           ),
         );
         List result = await runChecked<List>(
@@ -2072,7 +2093,7 @@ abstract class TomSqlDatasource implements TomDataSource {
             },
             stack: s,
             rootException: e,
-            autoLog: true,
+            autoLog: _logsFailures,
           ),
         );
         // Fill the list the entity already holds rather than assigning a fresh
@@ -2090,7 +2111,7 @@ abstract class TomSqlDatasource implements TomDataSource {
               "field": column.field,
               "query": query,
             },
-            autoLog: true,
+            autoLog: _logsFailures,
           );
         }
         value.clear();
@@ -2110,7 +2131,7 @@ abstract class TomSqlDatasource implements TomDataSource {
             },
             stack: s,
             rootException: e,
-            autoLog: true,
+            autoLog: _logsFailures,
           );
         }
         try {
@@ -2127,7 +2148,7 @@ abstract class TomSqlDatasource implements TomDataSource {
             },
             stack: s,
             rootException: e,
-            autoLog: true,
+            autoLog: _logsFailures,
           );
         }
       } catch (e, s) {
@@ -2143,7 +2164,7 @@ abstract class TomSqlDatasource implements TomDataSource {
           },
           stack: s,
           rootException: e,
-          autoLog: true,
+          autoLog: _logsFailures,
         );
       }
     }
@@ -2284,7 +2305,7 @@ abstract class TomSqlDatasource implements TomDataSource {
           parameters: {...?params, "command": command},
           rootException: e,
           stack: s,
-          autoLog: true,
+          autoLog: _logsFailures,
         ),
       ),
     );

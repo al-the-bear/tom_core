@@ -63,7 +63,7 @@ layer answers a different question, and the questions are worth reading in
 order, because each one only arises once the previous is settled:
 
 | Layer | The question it answers |
-| ----- | ----------------------- |
+| --- | --- |
 | **Record** | What is written down? |
 | **Trail** | When is it written down, and what triggers it? |
 | **Sink** | Where does it go, and how is it made tamper-evident? |
@@ -78,7 +78,7 @@ where the audited server cannot reach it, closes that, which is why anchoring
 is a peer of the other three layers rather than an option on the sink.
 
 | Layer | Type | Kind | Purpose |
-| ----- | ---- | ---- | ------- |
+| --- | --- | --- | --- |
 | Record | `TomAuditRecord` | class | One auditable action: actor, action, target, outcome, before/after |
 | Record | `TomAuditActor` | class | Who acted — resolved from the `TomPrincipal`, or `SYSTEM` |
 | Record | `TomAuditAction` / `TomAuditOutcome` | enums | `create`/`update`/`delete`/`read`/`execute`; `succeeded`/`failed`/`denied` |
@@ -225,7 +225,7 @@ the framework does on its own and what a spec must ask for is the module's
 central design decision:
 
 | Event | Default | How to change it |
-| ----- | ------- | ---------------- |
+| --- | --- | --- |
 | Repository mutation (`create` / `update` / `delete`) | **Audited automatically** | `@TomAudited(enabled: false)` on the entity |
 | Endpoint access denial | **Audited automatically, always** | not configurable |
 | Endpoint invocation (`execute`) | Not audited | `@TomAudited()` on the endpoint method |
@@ -260,7 +260,7 @@ can make them.
 Two honest routes remain for a deployment that must record who looked:
 
 | Route | What it records | When it fits |
-| ----- | --------------- | ------------ |
+| --- | --- | --- |
 | `@TomAudited()` on the **endpoint** | An `execute` record with the actor, at the boundary where "who asked, for what" is unambiguous | The usual answer. Reach for it first. |
 | `TomAuditTrail.recordAction(action: TomAuditAction.read, …)` | Exactly what the caller says, with the target and key it chooses | Application code that knows which rows mattered and has made the volume decision itself |
 
@@ -288,7 +288,7 @@ abstract class AdminApi {
 ```
 
 | Parameter | Meaning |
-| --------- | ------- |
+| --- | --- |
 | `enabled` | `false` opts the type out entirely (default `true`) |
 | `redact` | Field names whose *values* never enter the trail |
 
@@ -547,7 +547,7 @@ This framework takes the first of the three available postures, and provides
 mechanism for the second:
 
 | Posture | What makes it write-once | When it is right |
-| ------- | ------------------------ | ---------------- |
+| --- | --- | --- |
 | **Separate credential** (adopted) | The serving user holds `INSERT` and `SELECT` on the trail table and nothing else | Any deployment that can issue a second credential — which is nearly all of them |
 | **Database-side guard** | `BEFORE UPDATE` / `BEFORE DELETE` triggers that refuse the statement — `SIGNAL SQLSTATE '45000'` on MariaDB, `RAISE EXCEPTION` from a trigger function on PostgreSQL | A deployment that cannot separate credentials: one application user, one schema, `UPDATE` already granted across it |
 | **Explicit acceptance** | Nothing. The trail is tamper-*evident* only | Development and test, where operational convenience genuinely outweighs tamper-resistance — and stated as such, never assumed |
@@ -617,7 +617,9 @@ configuration, and returns a `TomAuditWriteOnceCheck`. It makes two independent
 observations, because neither alone is conclusive:
 
 - a **privilege** probe — an `UPDATE`/`DELETE` restricted to no rows, which
-  still fails at permission-check time when the grant is missing; and
+  still fails at permission-check time when the grant is missing. The probe
+  runs inside `TomSqlDatasource.withoutFailureLogging`, so the refusal — the
+  healthy answer on a write-once deployment — logs no error line; and
 - a **trigger** probe of `information_schema.TRIGGERS` in the connection's
   current schema (the dialect's `currentSchema`), because a zero-row
   statement matches nothing and therefore fires no `FOR EACH ROW` trigger. A
@@ -976,7 +978,7 @@ outbox, fail a health check, page somebody. Which of those is right is a
 property of the deployment, so the framework does not choose.
 
 | Outcome | `isFinding` | `isClean` | Reaches `onFinding` |
-| ------- | ----------- | --------- | ------------------- |
+| --- | --- | --- | --- |
 | `matched` / `extended` | no | yes | no |
 | `diverged` / `truncated` / `chainBroken` / `signatureInvalid` | yes | no | yes |
 | `beforeRetention` / `writerMismatch` | no | no | no |
@@ -1056,7 +1058,7 @@ with any `TomAuditAnchorSigner`: RSA, Ed25519, ML-DSA-65, composite). The
 leaves live in a `TomMerkleLogStore`:
 
 | Store | Where |
-| ----- | ----- |
+| --- | --- |
 | `TomMemoryMerkleLogStore` | This process (the default) |
 | `TomFileMerkleLogStore` | One file of one process, a JSON line per leaf, appended and flushed; a last line a crash cut short is dropped on open |
 | `TomSqlMerkleLogStore` | The system table `tom_merkle_leaf` of a shared data source, every log under its `logId` |
@@ -1092,7 +1094,7 @@ While the installed sink is a `TomMerkleAuditSink`, the `/audit/log` endpoints
 (`TomAuditLogService`) answer from its log:
 
 | Endpoint | Access | Answers |
-| -------- | ------ | ------- |
+| --- | --- | --- |
 | `GET /audit/log/head` | signed in | The tree head, signed when the sink has a signer: `logId`, `treeSize`, `rootHash`, `timestamp`, `keyId`, `signature` |
 | `GET /audit/log/consistency?first=&second=` | signed in | The consistency proof between the trees of `first` and `second` (default the current size) leaves |
 | `GET /audit/log/entries/<index>?treeSize=` | `auditor` role | Leaf `index` (base64), its hash and its inclusion proof in the tree of `treeSize` (default the current size) leaves |
@@ -1121,7 +1123,7 @@ Raised as `TomAuditException`; the endpoints answer the first three `400` and
 otherwise answer with the error the response names.
 
 | Key | Meaning |
-| --- | ------- |
+| --- | --- |
 | `audit.merkle.malformed_request` | An index or size that is no whole number of 0 or more. |
 | `audit.merkle.index_out_of_range` | A leaf beyond the tree the proof was asked for. |
 | `audit.merkle.size_out_of_range` | A tree size larger than the log. |
@@ -1518,7 +1520,7 @@ module gains a consumer rather than a dependency.
 ## Dependencies
 
 | Dependency | Kind | Imported by | For |
-| ---------- | ---- | ----------- | --- |
+| --- | --- | --- | --- |
 | `dart:async` | dart | 8 of 13 files | `Future`, `FutureOr`, `Timer`, `unawaited` |
 | `dart:convert` | dart | 8 of 13 files | `base64Decode`, `base64Encode`, `json`, `jsonDecode`, `jsonEncode`, `utf8` |
 | `dart:io` | dart | `audit_anchor_store.dart`, `audit_sink.dart`, `merkle_log.dart` | `Directory`, `File`, `FileMode` |

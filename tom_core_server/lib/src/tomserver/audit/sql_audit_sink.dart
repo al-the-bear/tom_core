@@ -53,6 +53,7 @@ import 'package:tom_core_kernel/tom_core_kernel.dart';
 
 import '../datasources/datasource_initialization.dart';
 import '../datasources/framework_table.dart';
+import '../datasources/sql_datasource.dart';
 import '../datasources/sql_instant.dart';
 import '../little_things/server_exception.dart';
 import '../object_persistence/persistence_annotations.dart';
@@ -634,10 +635,14 @@ class TomSqlAuditSink implements TomAuditSink {
   /// The statement matches no rows, so running it changes nothing; what it
   /// exercises is the permission check, which MariaDB performs before it
   /// discovers that the `WHERE` selects nothing. The exception is not being
-  /// swallowed here — it **is** the answer.
+  /// swallowed here — it **is** the answer, which is also why the refusal is
+  /// run without the data source's failure logging: a correctly granted
+  /// deployment would otherwise log two error lines at every start.
   Future<bool> _permits(String statement) async {
     try {
-      await datasource.executeCommand(statement);
+      await TomSqlDatasource.withoutFailureLogging(
+        () => datasource.executeCommand(statement),
+      );
       return true;
     } catch (_) {
       return false;
