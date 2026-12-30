@@ -95,17 +95,14 @@ import 'app_server_start.reflection.dart';
 ///
 /// Every override is the same configuration key, `port`, reached by whichever
 /// of the merge's sources is convenient: a config asset, the OS environment,
-/// the `.env`, or a `port=9080` command-line argument. The dashed
-/// `--port=9080` is **not** among them — a key is the argument text before the
-/// first `=`, dashes included, so it fills a key named `--port`, which names no
-/// field and is dropped in silence (`TomBaseServerConfiguration.port`,
-/// `tom_core_server/doc/cmdline.md`, and pinned in both directions by
+/// the `.env`, or a command-line argument. On the command line `port=9080` and
+/// `--port=9080` are the same key: `TomArgs.parseArgsToMap` drops a key's
+/// leading dashes (`tom_core_server/doc/cmdline.md`, pinned by
 /// `configuration_test.dart`).
 ///
-/// Worth getting right here in particular: this server and the auth server must
-/// stay on *different* ports, so moving one is the case where the override is
-/// actually reached for — and the dashed form fails as a port conflict on the
-/// other server rather than as a rejected argument.
+/// Worth knowing here in particular: this server and the auth server must stay
+/// on *different* ports, so moving one is the case where the override is
+/// actually reached for.
 ///
 /// 8080 keeps it clear of the auth server's 8081. This constant applies only
 /// where that merge left the field at `0`, which is what makes it a default
@@ -328,13 +325,14 @@ Future<void> main(List<String> args) async {
   // them), expects the same `jwtIssuer`/`jwtAudience`, and decrypts the
   // access-control payload with the `jwtRsaPrivKey`/`jwtRsaPubKey` pair the
   // auth server encrypts it with. Both servers leave them unset here, so both
-  // fall back to the framework's bundled sample keys with a warning — which
-  // the framework permits only because `env=dev` selected a development
-  // environment.
+  // fall back to the development keys of this user and machine (tom_crypto's
+  // `TomDevelopmentKeys`, generated on first use into `~/.tom/dev_keys/`) with a
+  // warning — which the framework permits only because `env=dev` selected a
+  // development environment.
   //
   // It runs here, immediately after the configuration and before any datasource
   // is opened, because outside a development environment it *refuses* the
-  // bundled keys. A refusal is only useful if it arrives before the boot has
+  // development keys. A refusal is only useful if it arrives before the boot has
   // connected to a database and run its migrations — the server cannot serve
   // either way, so it should say so while it has done nothing yet.
   installJwtSigning(configuration);

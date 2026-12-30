@@ -643,14 +643,10 @@ one naming a configuration field lands anywhere — which is why `port` works an
 `TODO_DB_HOST`, whose value reaches the server through the placeholder route
 instead, does not.
 
-On the command line the same key is spelled `port=9000`, **undashed**. The
-conventional `--port=9000` does nothing: a key is the argument text before the
-first `=`, dashes included, so the dashed form fills a key named `--port`, which
-matches no field and is dropped without a diagnostic. It is an easy claim to
-make and a hard one to notice, because the usual demonstration passes the port
-the server would have chosen anyway — `tom_core_server`'s `configuration_test.dart`
-pins both spellings for that reason, and `tool/run_integration.sh` uses the
-undashed form.
+On the command line the same key is spelled `port=9000` or `--port=9000`: the
+command line drops a key's leading dashes, so the two are one key
+(`tom_core_server/doc/cmdline.md`; `tom_core_server`'s `configuration_test.dart`
+pins it). `tool/run_integration.sh` uses the undashed form.
 
 ---
 

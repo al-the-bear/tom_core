@@ -5,17 +5,19 @@
 /// admin surfaces against the bundled Docker MariaDB. It follows the
 /// `core_server_sample` / `tom_uam_server` boot sequence:
 ///
-///   platform → registry → reflection → runtime → config → JWT signing →
-///   datasource → bean context → migrations → demo-password seed →
-///   `TomServer.start()`
+///   platform → API registry → reflection → project-role vocabulary → runtime →
+///   server resources → native crypto → config → JWT signing → datasources →
+///   blob stores → bean context → passkey relying party → 2FA policy →
+///   sessions → (migration repair / rollback / `--migrate`, each exiting) →
+///   migrations → demo-password seed → file slots → `TomServer.start()`
 ///
 /// Unlike `core_server_sample` (whose endpoints are all public), this server
-/// authenticates and role-gates, so it adds the two pieces that surface that:
-/// the JWT signing configuration (so the minted token pair is properly signed +
-/// encrypted, and verifies again here and — with the identical configuration —
-/// in `advanced_app_server`), and the server-level error handler that maps
-/// the pipeline's pre-invocation access-denied throw to HTTP 403. The
-/// authentication middleware itself is the framework default
+/// authenticates and role-gates. The JWT signing configuration makes the minted
+/// token pair properly signed + encrypted, so it verifies again here and — with
+/// the identical configuration — in `advanced_app_server`. The role gate itself
+/// is declared on the contract and enforced by the pipeline before a handler
+/// runs; a non-admin gets the framework's bare `404`, so no handler maps it.
+/// The authentication middleware itself is the framework default
 /// (`tomDefaultAuthenticationMiddleware`), which `TomServer.start()` installs
 /// automatically when the configuration leaves `authenticationMiddleware` null —
 /// it verifies the bearer token and places the resulting `TomPrincipal` in the
@@ -77,17 +79,14 @@ import 'auth_server_start.reflection.dart';
 ///
 /// Every override is the same configuration key, `port`, reached by whichever
 /// of the merge's sources is convenient: a config asset, the OS environment,
-/// the `.env`, or a `port=9081` command-line argument. The dashed
-/// `--port=9081` is **not** among them — a key is the argument text before the
-/// first `=`, dashes included, so it fills a key named `--port`, which names no
-/// field and is dropped in silence (`TomBaseServerConfiguration.port`,
-/// `tom_core_server/doc/cmdline.md`, and pinned in both directions by
+/// the `.env`, or a command-line argument. On the command line `port=9081` and
+/// `--port=9081` are the same key: `TomArgs.parseArgsToMap` drops a key's
+/// leading dashes (`tom_core_server/doc/cmdline.md`, pinned by
 /// `configuration_test.dart`).
 ///
-/// Worth getting right here in particular: this server and the app server must
-/// stay on *different* ports, so moving one is the case where the override is
-/// actually reached for — and the dashed form fails as a port conflict on the
-/// other server rather than as a rejected argument.
+/// Worth knowing here in particular: this server and the app server must stay
+/// on *different* ports, so moving one is the case where the override is
+/// actually reached for.
 ///
 /// 8081 keeps it clear of the app server's 8080. This constant applies only
 /// where that merge left the field at `0`, which is what makes it a default
@@ -131,7 +130,7 @@ const Map<String, String> _demoPasswords = {
 /// populate it from the merged config/env/args. The constructor runs after the
 /// base has applied the loaded values, so the fields set here are the sample's
 /// fixed choices: a single plain-HTTP isolate bound on all interfaces, plus the
-/// server-level error handler that yields the admin gate's 403. `appId` and
+/// server-level error handler for faults no endpoint claimed. `appId` and
 /// `port` are guarded on being unset, which is what makes them *defaults*
 /// rather than fixed choices — an unguarded assignment here would overwrite the
 /// value the merge just resolved.
@@ -434,12 +433,14 @@ Future<void> main(List<String> args) async {
   // public half (`jwtVerificationKeyFiles`). The access-control payload is
   // encrypted with the `jwtRsaPrivKey`/`jwtRsaPubKey` pair, which both servers
   // hold. Leave them unset, as this sample does, and both servers fall back to
-  // the framework's bundled sample keys with a warning — which it permits only
-  // because `env=dev` selected a development environment.
+  // the development keys of this user and machine (tom_crypto's
+  // `TomDevelopmentKeys`, generated on first use into `~/.tom/dev_keys/`) with a
+  // warning — which it permits only because `env=dev` selected a development
+  // environment.
   //
   // It runs here, immediately after the configuration and before any datasource
   // is opened, because outside a development environment it *refuses* the
-  // bundled keys. A refusal is only useful if it arrives before the boot has
+  // development keys. A refusal is only useful if it arrives before the boot has
   // connected to two databases and run their migrations — the server cannot
   // serve either way, so it should say so while it has done nothing yet.
   installJwtSigning(configuration);

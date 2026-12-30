@@ -24,7 +24,7 @@ the demonstration, and an `example/` beside it would duplicate the entry point.
 
 Read instead, in the order a newcomer wants them: [Running it](#running-it)
 for the boot and its database, the [`curl` tour](#curl-tour) for login,
-`/auth/me`, the admin grant read and write, and the 403 a non-admin gets — and
+`/auth/me`, the admin grant read and write, and the 404 a non-admin gets — and
 [`advanced_client_core/tool/run_cross_tier_integration.sh`](../advanced_client_core/tool/run_cross_tier_integration.sh)
 for the whole stack end to end, which is where an admin grant edited here is
 followed until it changes what the end-user client renders.
@@ -43,8 +43,9 @@ The adapters carry the production wiring (the repository-backed stores); the
 per-endpoint access policy is **declared on the contract** (`TomApiEndpoint.access`,
 G-API-3), not annotated on the handlers: everything a caller needs *before* it
 holds a session token is `TomPublicAccess` — credential exchange, the second
-factor, the three enrolment passes and the login screen's resource bundle —
-while the session endpoints (`/auth/refresh`, `/auth/me`, `/auth/logout`) are
+factor, the three enrolment passes, the login screen's resource bundle and
+`/auth/refresh`, whose access token may have expired (it presents the session's
+refresh token instead) — while `/auth/me` and `/auth/logout` are
 `TomAuthenticatedAccess`, and every `/admin/*` endpoint is
 `TomRoleAccess(['admin'])` (the shared `adminAccess` constant). The
 endpoint pipeline extracts that declaration on first call, reads the caller's
@@ -86,14 +87,14 @@ request the client was told had failed.
 ## API
 
 The barrel `lib/advanced_auth_server.dart` is the package's stable entry point
-and exports eight libraries. The column that matters for a reader deciding what
-to touch is the last one: **two of the eight define a seam to implement**, the
+and exports nine libraries. The column that matters for a reader deciding what
+to touch is the last one: **two of the nine define a seam to implement**, the
 rest are wiring to reuse or records to read.
 
 | Exported library | What it is | For a consumer |
 | --- | --- | --- |
 | `src/endpoints/auth_endpoints.dart` | The `/auth/*` surface — credential login and the token lifecycle: `AuthTokenService`, the `AdvancedAuthApiService` adapter, `SecondFactorRetryException`, `LoginUnauthorizedErrorHandler` | reuse |
-| `src/endpoints/admin_endpoints.dart` | The `/admin/*` surface — account, role and group CRUD, assignments, and the four-state grant matrix: `AdminService` over **`AdminStore`**, its repository and in-memory implementations, the `AdvancedAdminApiService` adapter, `GrantRepository`, `forbiddenOnAccessDenied` | **implement `AdminStore`** |
+| `src/endpoints/admin_endpoints.dart` | The `/admin/*` surface — account, role and group CRUD, assignments, and the four-state grant matrix: `AdminService` over **`AdminStore`**, its repository and in-memory implementations, the `AdvancedAdminApiService` adapter, `GrantRepository`, and the endpoint error handler `AdminEndpointErrorHandler` with its two mappings `badRequestOnMalformedId` and `notFoundOnMissingSubject` | **implement `AdminStore`** |
 | `src/auth/authentication_service.dart` | The credential check the framework's `TomAuthenticationServer` delegates each login to: `AdvancedAuthenticationService` over **`AuthUserStore`**, with a repository and an in-memory implementation | **implement `AuthUserStore`** |
 | `src/auth/passkeys.dart` | The second factors this server offers (`advancedTwoFactorMechanisms`: TOTP and passkeys) and `installPasskeyRelyingParty`, which binds passkeys to `localhost` and the origins in `ADVANCED_PASSKEY_ORIGINS` | reuse |
 | `src/auth/password_hashing.dart` | Five functions over the `auth_db` `UserRecord` shape — `hashPassword`, `verifyPassword`, `applyPassword`, `verifyUserPassword`, `verifyUserPasswordAndRehash` (which replaces an out-of-date hash at sign-in) — a thin adapter over the kernel's `TomPasswordHasher` | reuse |
@@ -248,7 +249,8 @@ curl -s -X PUT http://localhost:8081/admin/grants \
 curl -s http://localhost:8081/admin/grants -H "Authorization: Bearer $AUTHZ"
 ```
 
-A non-admin token is rejected with **403** — `alice` holds no global role:
+A non-admin token is rejected with a bare **404** — `alice` holds no global
+role, and the gate reports what she may not reach as missing, not forbidden:
 
 ```sh
 ALICE=$(curl -s http://localhost:8081/auth/login \
@@ -256,7 +258,7 @@ ALICE=$(curl -s http://localhost:8081/auth/login \
   -d '{"username":"alice","password":"alice-pass"}' \
   | python3 -c 'import sys,json;print(json.load(sys.stdin)["authzToken"])')
 
-# 403 Forbidden — the admin gate rejects her before the handler runs.
+# 404 Not Found — the admin gate rejects her before the handler runs.
 curl -s -o /dev/null -w '%{http_code}\n' \
   http://localhost:8081/admin/users -H "Authorization: Bearer $ALICE"
 ```

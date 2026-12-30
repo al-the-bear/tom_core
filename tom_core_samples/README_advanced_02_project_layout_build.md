@@ -207,13 +207,10 @@ these servers wire up.
 
 To move a port, override the `port` configuration key from any of the merge's
 sources — a config asset, the OS environment, the `.env`, or a command-line
-`port=9081`, **undashed**. The conventional `--port=9081` does nothing: a key is
-the argument text before the first `=`, dashes included, so the dashed form
-fills a key named `--port`, which matches no field and is dropped without a
-diagnostic. That matters more here than in a single-server sample, because these
-two servers must stay on *different* ports (8081 and 8080) — so the override is
-actually reached for, and the dashed form fails as a port conflict on the other
-server rather than as a rejected argument.
+`port=9081`. The conventional `--port=9081` is the same key: the command line
+drops a key's leading dashes (`tom_core_server/doc/cmdline.md`). That matters
+more here than in a single-server sample, because these two servers must stay on
+*different* ports (8081 and 8080), so the override is actually reached for.
 
 The end-to-end run is four moves (full commands in the hub's
 [Run the whole thing](README_advanced_sample.md#run-the-whole-thing)):

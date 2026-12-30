@@ -377,10 +377,11 @@ const LoginUnauthorizedErrorHandler _loginErrorHandler =
 /// `TomApiEndpoint.access`, G-API-3) and extracted by the pipeline on first
 /// call, so these handlers carry no inline access annotation: everything a
 /// caller needs *before* it holds a session token is public — credential
-/// exchange, the second factor, the enrolment passes and the pre-login
-/// resource bundle — while the session endpoints (`authRefresh`, `authLogout`,
-/// `authMe`) require an authenticated principal, which the pipeline reads from
-/// the bearer token.
+/// exchange, the second factor, the enrolment passes, the pre-login resource
+/// bundle and `authRefresh`, whose access token may have expired (it presents
+/// the session's refresh token instead) — while `authLogout` and `authMe`
+/// require an authenticated principal, which the pipeline reads from the
+/// bearer token.
 @tomReflector
 @tomComponent
 @TomApiImplementation(apiId: 'auth')

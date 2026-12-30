@@ -57,11 +57,9 @@ import 'server_start.reflection.dart';
 ///
 /// Every override is the same configuration key, `port`, reached by whichever
 /// of the merge's sources is convenient: a config asset, the OS environment,
-/// the `.env`, or a `port=9000` command-line argument. The dashed
-/// `--port=9000` is **not** among them — a key is the argument text before the
-/// first `=`, dashes included, so it fills a key named `--port`, which names no
-/// field and is dropped in silence (`TomBaseServerConfiguration.port`,
-/// `tom_core_server/doc/cmdline.md`, and pinned in both directions by
+/// the `.env`, or a command-line argument. On the command line `port=9000` and
+/// `--port=9000` are the same key: `TomArgs.parseArgsToMap` drops a key's
+/// leading dashes (`tom_core_server/doc/cmdline.md`, pinned by
 /// `configuration_test.dart`).
 ///
 /// This constant applies only where that merge left the field at `0`, which is
