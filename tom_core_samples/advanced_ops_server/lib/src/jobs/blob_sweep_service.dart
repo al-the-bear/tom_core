@@ -41,6 +41,8 @@ library;
 
 import 'package:tom_core_server/tom_core_server.dart';
 
+import '../ops_identity.dart';
+
 /// What one sweep removed.
 class OpsBlobSweepReport {
   /// Creates a report.
@@ -99,6 +101,15 @@ class OpsBlobSweepService {
   /// `runUnscoped` — there is no row scope to escape. Worth saying because the
   /// two jobs otherwise look alike, and a reader who assumed the bypass applied
   /// here would go looking for the one that is not there.
-  Future<OpsBlobSweepReport> sweep() async =>
-      OpsBlobSweepReport(chunksRemoved: await store.purgeOrphanedChunks());
+  ///
+  /// It asks the gate first, like every pass of this server: a deployment not
+  /// licensed for [blobSweepEntitlement] deletes nothing.
+  Future<OpsBlobSweepReport> sweep() async {
+    await requireOpsCapability(
+      OpsCapabilities.sweepBlobStore,
+      operation: 'OpsBlobSweep',
+      entitlement: blobSweepEntitlement,
+    );
+    return OpsBlobSweepReport(chunksRemoved: await store.purgeOrphanedChunks());
+  }
 }

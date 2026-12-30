@@ -132,8 +132,8 @@ class OpsAnchoring {
   /// final anchor covers the records the drain stored rather than the head as
   /// it stood before them.
   ///
-  /// Not gated on [OpsCapabilities.publishAuditAnchor], unlike [start] and
-  /// [publishNow]: a shutdown must not be the moment a capability check
+  /// Not gated on [OpsCapabilities.publishAuditAnchor], unlike [start]: a
+  /// shutdown must not be the moment a capability check
   /// discovers it can refuse, and an anchor the server is closing on is
   /// evidence about work it has already done rather than new work it is asking
   /// permission for.

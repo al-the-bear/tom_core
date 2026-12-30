@@ -56,6 +56,41 @@ void main() {
       expect(report.toString(), contains('7'));
     });
 
+    test('a deployment not licensed for the sweep deletes nothing', () async {
+      // The gate every pass asks, asked here too: a cap without
+      // `ops.blob.sweep` refuses before the store is touched, and says so in
+      // the trail.
+      final sink = TomMemoryAuditSink();
+      TomAuditTrail.install(sink);
+      TomServerPrincipal.install(
+        TomPrincipal(
+          user: TomUser(id: opsServiceUserId, username: 'unlicensed'),
+          aci: TomAccessControlInformation(
+            entitlements: [
+              for (final e in opsDeploymentEntitlements)
+                if (e != blobSweepEntitlement) e,
+            ],
+          ),
+          authenticated: true,
+        ),
+      );
+      addTearDown(() {
+        TomServerPrincipal.clear();
+        TomAuditTrail.uninstall();
+      });
+      final store = _CountingBlobStore(7);
+
+      await expectLater(
+        runAsOpsService(() => OpsBlobSweepService(store: store).sweep()),
+        throwsA(isA<TomPermanentJobFailure>()),
+      );
+      expect(store.sweeps, 0);
+      final denied = sink.records.single;
+      expect(denied.outcome, TomAuditOutcome.denied);
+      expect(denied.target, 'OpsBlobSweep');
+      expect(denied.actor.username, opsServiceUsername);
+    });
+
     test('zero is the expected reading, and is reported as one', () async {
       // The number a healthy deployment sees every week, and the one worth
       // having in a log: it says every cleanup since the last sweep completed.

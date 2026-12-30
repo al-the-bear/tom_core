@@ -38,6 +38,7 @@ import 'package:tom_core_server/tom_core_server.dart';
 import 'jobs/digest_service.dart';
 import 'jobs/ops_jobs.dart';
 import 'jobs/report_service.dart';
+import 'jobs/audit_report_delivery.dart';
 import 'jobs/blob_sweep_service.dart';
 import 'jobs/retention_service.dart';
 import 'ops_anchoring.dart';
@@ -255,7 +256,10 @@ class OpsRuntime {
     installOpsDeploymentPrincipal();
     final definitions = [
       ...TomScheduledJobs.registerAll(scheduler),
-      ?auditReports?.registerOn(scheduler),
+      // Not `TomAuditReports.registerOn`: that body runs in the tick's zone,
+      // with no principal and no gate. See `audit_report_delivery.dart`.
+      if (auditReports case final reports?)
+        OpsAuditReportDelivery(reports).registerOn(scheduler),
     ];
     await scheduler.start();
     outbox.start();

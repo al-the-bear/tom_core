@@ -45,7 +45,7 @@ this part.
 | `ops.digest` | `0 6 * * *` | **`TomRetryPolicy.none`**, `missedWindow: skip` | the retry budget belongs to the outbox, per message. Skipping a missed window because a summary of yesterday's open work, delivered at noon after an outage, is a mail contradicted by the board its reader is already looking at. |
 | `ops.blobSweep` | `0 4 * * 0` | **`TomRetryPolicy.none`**, `missedWindow: skip` | the one maintenance operation `TomDatabaseBlobStore` admits it needs, and until this job it had no caller outside the framework's own tests. Weekly because the residue accumulates at the rate of a *failed* cleanup, not of the deletions; between the purge and the report because the purge is where the residue comes from and the report only adds rows that cannot be orphans yet. No retry and no recovery: the sweep is a predicate over the table rather than a window, so a missed run costs one week of rows and the next run takes them. |
 | `ops.report` | `0 5 * * 0` | 3 attempts | `allowOverlap: false` matters more here than anywhere: two concurrent runs compute two windows, render two reports, and store them under two date-partitioned keys — leaving a reader to guess which of two plausible files is the week's. |
-| `audit_reports.deliver` | every minute | none | the framework's audit-report delivery pass, registered with `TomAuditReports.registerOn`: the saved questions an auditor marks or schedules through the app server's `/audit-reports` API, delivered as exports by email. A failed delivery is recorded in the trail and the question waits for its next scheduled time rather than being retried every minute. See [`audit_reports.md`](../tom_core_server/doc/audit_reports.md). |
+| `audit_reports.deliver` | every minute | none | the framework's audit-report delivery pass, registered by `OpsAuditReportDelivery.registerOn` under the framework's job name, so it runs as the ops service account and asks the gate for `ops.audit.report.deliver` first: the saved questions an auditor marks or schedules through the app server's `/audit-reports` API, delivered as exports by email. A failed delivery is recorded in the trail and the question waits for its next scheduled time rather than being retried every minute. See [`audit_reports.md`](../tom_core_server/doc/audit_reports.md). |
 | the anchor publisher | a plain `Timer`, hourly | — | see below. |
 
 ### Why the anchor publisher is not on the scheduler
@@ -136,10 +136,10 @@ applies" and the meet is the identity.
 
 ```dart
 // what the actor holds
-opsServiceAccountEntitlements = { …the four scheduled operations…,
+opsServiceAccountEntitlements = { …the six scheduled operations…,
                                   itemReassignEntitlement };
 // the cap this process installs
-opsDeploymentEntitlements     = { …the four scheduled operations… };
+opsDeploymentEntitlements     = { …the six scheduled operations… };
 ```
 
 The service account carries `app.item.reassign`. The deployment cap does not.
@@ -380,7 +380,7 @@ Composing four modules over live data is what walked into it.
 | retention | `ops_retention_test.dart` | one `destroy` per candidate, each carrying an entity; the terminal-status filter; the unscoped pass |
 | messaging | `ops_digest_test.dart` | composition from template keys in two languages, that the shipped bundles carry every key the digest resolves, that an unknown template fails before anything is queued, the message id as idempotence key, and a failed send redelivered *without* recomposition |
 | export | `ops_report_test.dart` | the rendered projection, the date-partitioned key, the window derived from `run.scheduledFor` |
-| file storage | `ops_blob_sweep_test.dart` | that the sweep is called and its count reported, that zero is reported as a result rather than as silence, and that a store which cannot sweep is refused at wire-up rather than becoming a weekly no-op |
+| file storage | `ops_blob_sweep_test.dart` | that the sweep is called and its count reported, that zero is reported as a result rather than as silence, that a deployment not licensed for `ops.blob.sweep` deletes nothing, and that a store which cannot sweep is refused at wire-up rather than becoming a weekly no-op |
 | audit anchoring | `ops_anchor_test.dart` | the publisher's schedule — and that no `@TomScheduledJob` declares it |
 | declarations | `ops_jobs_test.dart` | every schedule, retry policy, timeout and overlap flag, read back from the annotations |
 | authorization | `ops_authorization_meet_test.dart` | `min(user, server)`: the same actor refused under the cap, the refusal recorded, and no retry requested |

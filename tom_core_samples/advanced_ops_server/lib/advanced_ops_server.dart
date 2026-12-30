@@ -38,6 +38,7 @@
 /// See `README_advanced_14_operations.md` for the narrative.
 library;
 
+export 'src/jobs/audit_report_delivery.dart';
 export 'src/jobs/blob_sweep_service.dart';
 export 'src/jobs/digest_service.dart';
 export 'src/jobs/ops_jobs.dart';

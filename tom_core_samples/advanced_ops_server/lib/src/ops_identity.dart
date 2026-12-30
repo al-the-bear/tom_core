@@ -28,9 +28,10 @@
 /// It would be easier to install a deployment principal that is entitled to
 /// everything, and it would be indistinguishable from installing none at all.
 /// The interesting arrangement is the opposite: the ops server is licensed for
-/// exactly the four operations it schedules, and for nothing else — so a job
-/// that reached beyond them is *refused by the framework* rather than by a
-/// review comment.
+/// exactly the six operations it schedules — the four jobs it declares, the
+/// framework's audit-report delivery it registers, and the audit anchor it
+/// publishes on its own timer — and for nothing else, so a job that reached
+/// beyond them is *refused by the framework* rather than by a review comment.
 ///
 /// [opsServiceAccount] therefore holds one entitlement the deployment does not:
 /// [itemReassignEntitlement]. On the user side it is granted, exactly as it
@@ -62,6 +63,12 @@ const String exportPublishEntitlement = 'ops.export.publish';
 /// Publishing the audit chain head to the anchor store.
 const String auditAnchorEntitlement = 'ops.audit.anchor';
 
+/// Deleting the blob store's orphaned chunk rows.
+const String blobSweepEntitlement = 'ops.blob.sweep';
+
+/// Delivering the saved audit questions that fall due.
+const String auditReportDeliverEntitlement = 'ops.audit.report.deliver';
+
 /// Reassigning a live task to a different principal.
 ///
 /// An *application* capability, held by human operators — and pointedly not by
@@ -77,6 +84,8 @@ const List<String> opsDeploymentEntitlements = [
   digestSendEntitlement,
   exportPublishEntitlement,
   auditAnchorEntitlement,
+  blobSweepEntitlement,
+  auditReportDeliverEntitlement,
 ];
 
 /// Everything the ops **service account** holds as an actor.
@@ -159,6 +168,16 @@ class OpsCapabilities {
   /// Publishing an audit anchor.
   static const TomAccessControl publishAuditAnchor = TomEntitlementAccess([
     r'^ops\.audit\.anchor$',
+  ]);
+
+  /// Sweeping the blob store's orphaned chunks.
+  static const TomAccessControl sweepBlobStore = TomEntitlementAccess([
+    r'^ops\.blob\.sweep$',
+  ]);
+
+  /// Delivering the saved audit questions that fall due.
+  static const TomAccessControl deliverAuditReports = TomEntitlementAccess([
+    r'^ops\.audit\.report\.deliver$',
   ]);
 
   /// Reassigning a live task — the capability this deployment is *not*

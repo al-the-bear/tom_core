@@ -64,7 +64,7 @@ Five are scheduled jobs; the sixth is not, and that is the point.
 | `ops.digest` | `0 6 * * *` | **none**, `missedWindow: skip` | the retry budget belongs to the outbox, per message; a digest delivered at noon is contradicted by the board the reader is looking at |
 | `ops.blobSweep` | `0 4 * * 0` | **none**, `missedWindow: skip` | the sweep is a predicate over the table, not a window — a missed run costs one week of orphaned chunks, which the next run takes |
 | `ops.report` | `0 5 * * 0` | 3 attempts | `allowOverlap: false` matters most here — two runs would render two windows under two date-partitioned keys |
-| `audit_reports.deliver` | every minute | none — a failed delivery is recorded in the trail and the question moves to its next time | the framework's audit-report delivery pass (`TomAuditReports.registerOn`): the saved questions the app server's `/audit-reports` API marks or schedules, rendered into the blob store under `audit-reports/` and mailed through the outbox, with the `audit_reports.delivery.*` texts of `assets/text_*.yaml` |
+| `audit_reports.deliver` | every minute | none — a failed delivery is recorded in the trail and the question moves to its next time | the framework's audit-report delivery pass, registered by `OpsAuditReportDelivery.registerOn` under the framework's job name so it runs as the ops service account and behind the gate (`ops.audit.report.deliver`): the saved questions the app server's `/audit-reports` API marks or schedules, rendered into the blob store under `audit-reports/` and mailed through the outbox, with the `audit_reports.delivery.*` texts of `assets/text_*.yaml` |
 | the anchor publisher | plain `Timer`, hourly | n/a | the trail is a hash chain **per writer**; a cluster-arbitrated anchor would leave every other node unanchored while the dashboard reported success |
 
 Job classes are four lines each. The scheduler instantiates a job per run with
@@ -147,9 +147,12 @@ The bundles are read with `TomYaml.loadTextBundle`, which substitutes nothing:
 `lib/src/ops_identity.dart` holds two entitlement sets that differ by exactly
 one grant:
 
-- **`opsServiceAccountEntitlements`** — the four scheduled operations *plus*
+- **`opsServiceAccountEntitlements`** — the six scheduled operations *plus*
   `app.item.reassign`;
-- **`opsDeploymentEntitlements`** — the four scheduled operations only.
+- **`opsDeploymentEntitlements`** — the six scheduled operations only: the
+  retention purge, the digest, the report export, the audit anchor, the blob
+  sweep (`ops.blob.sweep`) and the audit-report delivery
+  (`ops.audit.report.deliver`).
 
 The first is what the actor holds; the second is the server-level cap installed
 by `installOpsDeploymentPrincipal()`. Because access resolves as
@@ -157,7 +160,10 @@ by `installOpsDeploymentPrincipal()`. Because access resolves as
 this process — the same actor, uncapped, may do it. `requireOpsCapability`
 records a `denied` audit record *before* throwing `TomPermanentJobFailure`, so a
 refusal is evidence rather than a log line, and the scheduler does not spend a
-retry on a decision that will not change.
+retry on a decision that will not change. The four jobs and the
+audit-report delivery ask it first on every run, the anchor schedule when it
+starts, so a deployment whose cap lacks an operation's entitlement runs that
+operation not at all.
 
 ## A user's personal data, across both databases
 
@@ -426,6 +432,18 @@ class OpsReportService
   Future<OpsReportOutcome> publishReport(DateTime now)
 ```
 
+### `lib/src/jobs/audit_report_delivery.dart`
+
+The framework's audit-report delivery, registered so it runs as the ops service account and behind the ops gate.
+
+```dart
+class OpsAuditReportDelivery
+  const OpsAuditReportDelivery(this.reports)
+  final TomAuditReports reports
+  Future<List<TomAuditReportDelivery>> deliverDue()
+  TomJobDefinition registerOn(TomScheduler scheduler, {Duration every = const Duration(minutes: 1)})
+```
+
 ### `lib/src/jobs/blob_sweep_service.dart`
 
 The orphan-chunk sweep over the database blob store.
@@ -493,6 +511,8 @@ const String retentionPurgeEntitlement
 const String digestSendEntitlement
 const String exportPublishEntitlement
 const String auditAnchorEntitlement
+const String blobSweepEntitlement
+const String auditReportDeliverEntitlement
 const String itemReassignEntitlement
 const List<String> opsDeploymentEntitlements
 const List<String> opsServiceAccountEntitlements
@@ -505,6 +525,8 @@ class OpsCapabilities
   static const TomAccessControl sendDigest
   static const TomAccessControl publishExport
   static const TomAccessControl publishAuditAnchor
+  static const TomAccessControl sweepBlobStore
+  static const TomAccessControl deliverAuditReports
   static const TomAccessControl reassignItems
 Future<void> requireOpsCapability(TomAccessControl capability, {required String operation, required String entitlement})
 void installOpsDeploymentPrincipal()
