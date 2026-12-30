@@ -515,13 +515,31 @@ class _InMemoryDefaultTable
   Future<List<TomPreferenceDefault>> findAll([TomPageRequest? page]) async =>
       List.of(_rows);
 
+  /// The service's one query: the deployment's defaults (`:deployment`) and
+  /// those of the roles bound as `:r0`, `:r1`, … (`:role`), under `:key`
+  /// when it is bound.
   @override
   Future<Iterable<TomPreferenceDefault>> findByQuerySentence(
     String querySentence,
     Map<String, Object?> parameters, [
     Type? resultType,
     TomPageRequest? page,
-  ]) async => _rows.where((row) => row.preferenceKey == parameters['key']);
+  ]) async {
+    final roles = {
+      for (final MapEntry(:key, :value) in parameters.entries)
+        if (RegExp(r'^r\d+$').hasMatch(key)) value,
+    };
+    return _rows.where(
+      (row) =>
+          (!parameters.containsKey('key') ||
+              row.preferenceKey == parameters['key']) &&
+          ((parameters.containsKey('deployment') &&
+                  row.scopeKind == parameters['deployment']) ||
+              (parameters.containsKey('role') &&
+                  row.scopeKind == parameters['role'] &&
+                  roles.contains(row.scopeName))),
+    );
+  }
 
   /// The row identified by `(scopeKind, scopeName, preferenceKey)` — the
   /// conflict key the service names — written over, or inserted.
