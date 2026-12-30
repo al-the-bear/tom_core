@@ -498,6 +498,12 @@ abstract class TomSqlDatasource implements TomDataSource {
   /// pools of tenants ([TomConnectionPoolSettings.sweepIdle]).
   bool poolSweepIdle = false;
 
+  /// The name of the [TomConnectionBudget] this data source's pool draws on —
+  /// a cap it shares with other pools, such as a node's tenant pools — or
+  /// empty for none. The budget must be [TomConnectionBudget.register]ed
+  /// before [connect].
+  String poolBudget = '';
+
   /// Whether [connect] opens the pool without a connection: the first one is
   /// opened by the first statement. A misconfigured data source then fails
   /// there rather than at [connect] — what a tenant's own pool wants, so a
@@ -682,6 +688,7 @@ abstract class TomSqlDatasource implements TomDataSource {
     final pool = TomConnectionPool<TomSqlLink>(
       _LinkFactory(this),
       settings: poolSettings,
+      budget: _poolBudget(),
     );
     // The first connection is opened now so a misconfigured data source fails
     // here, where it was opened, and not on its first request — unless the
@@ -708,6 +715,19 @@ abstract class TomSqlDatasource implements TomDataSource {
       },
     );
     await _openReplicas();
+  }
+
+  /// The registered budget [poolBudget] names, or `null` when it names none.
+  TomConnectionBudget? _poolBudget() {
+    if (poolBudget.isEmpty) return null;
+    final budget = TomConnectionBudget.named(poolBudget);
+    if (budget != null) return budget;
+    throw datasourceException(
+      "error.initialize.unknown_pool_budget",
+      "$driverLabel: the connection budget '$poolBudget' (poolBudget) is not "
+          "registered.",
+      parameters: {"poolBudget": poolBudget},
+    );
   }
 
   // ---------------------------------------------------------------------------

@@ -46,6 +46,7 @@ import 'package:shelf/shelf.dart';
 import 'package:tom_core_kernel/tom_core_kernel.dart';
 
 import '../configuration/base_server_configuration.dart';
+import '../datasources/connection_pool.dart';
 import '../datasources/datasource_initialization.dart';
 import '../datasources/sql_datasource.dart';
 import '../db_migration/framework_convergence.dart';
@@ -85,7 +86,6 @@ import 'tenant_type.dart';
 /// | `tenancy.tenant.not_removed` | `restoreTenant` or `readRemovedTenant` of a tenant that is not removed. |
 /// | `tenancy.purge.not_removed` | `purgeTenant` of a tenant that is not removed. |
 /// | `tenancy.purge.retention` | `purgeTenant` before the tenant's retention period passed. |
-/// | `tenancy.pool.cap_exceeded` | A tenant pool that would pass `tenancy.pool.maxTotal`. |
 /// | `tenancy.config.invalid_number` | `purgeAfterDays` or a `pool` setting that is not a whole number in range. |
 /// | `tenancy.start.undeclared_type_tree` | At start: a tree under `<root>/tenant/` for a type the deployment does not declare (`TomTenancyStartup`). |
 /// | `tenancy.start.table_missing_from_type` | At start: a tenant table on a data source a type routes that the type's tree never creates. |
@@ -286,9 +286,18 @@ class TomTenancy {
   /// ([TomTenantPoolSettings]).
   final TomTenantPoolSettings pool;
 
-  /// The `poolMaxSize` of each tenant pool this tenancy opened, by registry
-  /// name — what [TomTenantPoolSettings.maxTotal] caps.
-  final Map<String, int> _pooled = {};
+  /// The name the tenant pools' [connectionBudget] is registered under.
+  static const String connectionBudgetName = 'tenancy';
+
+  /// The cap all tenant pools of this node share
+  /// ([TomTenantPoolSettings.maxTotal]), or `null` without one.
+  ///
+  /// Every connection a tenant pool opens holds a slot of it; a tenant that
+  /// needs a connection while all are held closes another tenant's idle one,
+  /// else waits for one within its acquire timeout ([TomConnectionBudget]).
+  late final TomConnectionBudget? connectionBudget = pool.maxTotal == null
+      ? null
+      : TomConnectionBudget(connectionBudgetName, pool.maxTotal!);
 
   final DateTime Function() _clock;
 
@@ -687,7 +696,8 @@ class TomTenancy {
       await info.datasource.close();
     }
     previous._opened.clear();
-    previous._pooled.clear();
+    final budget = previous.connectionBudget;
+    if (budget != null) TomConnectionBudget.unregister(budget);
     previous._routes.clear();
     previous._sharedPools.clear();
   }
@@ -1690,7 +1700,6 @@ class TomTenancy {
   Future<void> _closePools(List<TomDataSourceInfo> pools) async {
     for (final info in pools) {
       _opened.remove(info);
-      _pooled.remove(info.name);
       TomDataSourceInfo.datasources.remove(info.name);
       await info.datasource.close();
     }
@@ -1815,7 +1824,6 @@ class TomTenancy {
     ];
     for (final info in owned) {
       _opened.remove(info);
-      _pooled.remove(info.name);
       TomDataSourceInfo.datasources.remove(info.name);
       await info.datasource.close();
     }
@@ -2189,9 +2197,6 @@ class TomTenancy {
     String schema,
     String name,
   ) async {
-    // Before anything touches the server: a schema it would create for a
-    // pool it may not open is left uncreated.
-    _checkCap(name, pool.perTenant);
     final dialect = base.datasource.sqlDialect;
     if (createSchemas) {
       // The schema pattern the callers check is what makes interpolating it
@@ -2244,37 +2249,23 @@ class TomTenancy {
   }
 
   /// Opens the tenant pool [name] with [settings] — [pool]'s defaults
-  /// applied beneath them — within [TomTenantPoolSettings.maxTotal].
+  /// applied beneath them — drawing on the [connectionBudget], which a
+  /// `database` tenant's own settings cannot leave.
   Future<TomDataSourceInfo> _open(
     String name,
     Map<String, dynamic> settings,
   ) async {
-    final merged = {...pool.settings, ...settings};
-    final size = merged['poolMaxSize'] is int
-        ? merged['poolMaxSize'] as int
-        : int.tryParse('${merged['poolMaxSize']}') ?? pool.perTenant;
-    _checkCap(name, size);
+    final budget = connectionBudget;
+    if (budget != null) TomConnectionBudget.register(budget);
+    final merged = {
+      ...pool.settings,
+      ...settings,
+      if (budget != null) 'poolBudget': budget.name,
+    };
     final info = TomDataSourceInfo(name, merged);
     await info.initialize();
     _opened.add(info);
-    _pooled[name] = size;
     return info;
-  }
-
-  /// Throws `tenancy.pool.cap_exceeded` when opening the pool [name] of
-  /// [size] connections would take the tenant pools past
-  /// [TomTenantPoolSettings.maxTotal].
-  void _checkCap(String name, int size) {
-    final total = _pooled.values.fold(0, (a, b) => a + b) + size;
-    final cap = pool.maxTotal;
-    if (cap == null || total <= cap) return;
-    throw TomTenancyException(
-      'tenancy.pool.cap_exceeded',
-      "Opening the tenant pool '$name' of $size connections would take the "
-          'tenant pools to $total connections, above the cap of $cap '
-          '(tenancy.pool.maxTotal).',
-      parameters: {'pool': name, 'size': size, 'total': total, 'cap': cap},
-    );
   }
 
   /// The schema of the `schema`-isolated [tenant] on the data source [base]:
@@ -2318,7 +2309,9 @@ class TomTenantRegistryRefresh {
 /// How the pools a [TomTenancy] opens for tenants — a `schema` tenant's, a
 /// `database` tenant's configured by settings, a type's shared schema — are
 /// sized: small, opened by their first statement, their idle connections
-/// closed by a timer, all of them under one cap.
+/// closed by a timer, all of them under one cap on the connections they hold
+/// together, checked whenever one of them opens a connection
+/// ([TomTenancy.connectionBudget]).
 ///
 /// A deployment of many tenants of which few are busy at once holds few
 /// connections: a pool opens no connection until its tenant's first
@@ -2327,7 +2320,8 @@ class TomTenantRegistryRefresh {
 /// settings override these.
 class TomTenantPoolSettings {
   /// Settings of [perTenant] connections per pool, closed after [idleTimeout]
-  /// idle, under [maxTotal] (no cap when `null`).
+  /// idle, all pools together holding at most [maxTotal] (no cap when
+  /// `null`).
   const TomTenantPoolSettings({
     this.perTenant = 4,
     this.idleTimeout = const Duration(seconds: 60),
@@ -2364,8 +2358,14 @@ class TomTenantPoolSettings {
   /// How long a tenant pool's connection may sit idle before it is closed.
   final Duration idleTimeout;
 
-  /// The most connections all tenant pools together may open — refused with
-  /// `tenancy.pool.cap_exceeded` when a pool would pass it — or `null`.
+  /// The most connections all tenant pools of the node may hold open
+  /// together, or `null` for no cap.
+  ///
+  /// Checked when a pool opens a connection, not when it opens: any number of
+  /// tenants is served, and a tenant that needs a connection while all are
+  /// held closes the longest-idle connection of another tenant's pool, or
+  /// waits for one within its acquire timeout
+  /// (`error.datasource.pool.budget_exhausted`).
   final int? maxTotal;
 
   /// The data-source settings these stand for, beneath a pool's own.

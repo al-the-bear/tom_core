@@ -336,7 +336,7 @@ tenancy:
 | `purgeAfterDays` | `90` | How many days a removed tenant's data is kept before `purgeTenant` may drop it; `restoreTenant` brings the tenant back meanwhile. |
 | `pool.perTenant` | `4` | The most connections a tenant pool opens. |
 | `pool.idleSeconds` | `60` | How long a tenant pool's connection may sit idle before a timer closes it. |
-| `pool.maxTotal` | none | The most connections all tenant pools together may open; a pool that would pass it is refused (`tenancy.pool.cap_exceeded`). |
+| `pool.maxTotal` | none | The most connections all tenant pools of the node may hold open together, checked whenever a pool opens a connection; past it a tenant takes another tenant's idle connection, or waits (see [Operating Costs](#operating-costs)). |
 | `types` | none — the implicit type `default` | The tenant types, by name (a lower-case identifier of at most 32 characters). |
 | `types.<type>.isolation` | the deployment's `isolation` | The model of the type's tenants that name none. |
 | `types.<type>.isolations` | all three | The models the type's tenants may use; its own `isolation` must be one. |
@@ -1330,16 +1330,42 @@ platform lists as compromised stays refused whatever a restore brings back.
   its tenant's first statement (`connectLazily`), holds at most `perTenant`
   connections (4 by default; `poolMaxSize`), and closes a connection idle for
   `idleSeconds` (60) even while nobody uses it (`poolSweepIdle`), so an idle
-  tenant holds none. `maxTotal` caps the connections all tenant pools together
-  may open: a pool that would pass it is refused when it is provisioned
-  (`tenancy.pool.cap_exceeded`). A `database` tenant's own settings override
-  these; a type's shared schema has one pool; `shared` tenants of the type
-  `default` add none. Measured on MariaDB and PostgreSQL
-  (`tenant_lifecycle_db_test.dart`, LCD-6): 120 concurrent statements over
-  twelve tenant pools of two peaked at 24 connections and fell back to none once
-  idle — the connections a deployment holds follow its busy tenants, not its
-  tenant count, so tenants are not served from the base pool by switching the
-  schema per checkout.
+  tenant holds none. A `database` tenant's own settings override these; a
+  type's shared schema has one pool; `shared` tenants of the type `default` add
+  none. Measured on MariaDB and PostgreSQL (`tenant_lifecycle_db_test.dart`,
+  LCD-6): 120 concurrent statements over twelve tenant pools of two peaked at
+  24 connections and fell back to none once idle — the connections a deployment
+  holds follow its busy tenants, not its tenant count, so tenants are not served
+  from the base pool by switching the schema per checkout.
+- **The cap across the tenant pools.** `maxTotal` caps the connections all
+  tenant pools of a node hold open together — schema tenants', `database`
+  tenants' opened from settings (their own settings cannot leave the cap), and
+  the types' shared pools. It is checked whenever a pool opens a connection,
+  not when a pool is provisioned: any number of tenants is served, each pool
+  keeps its `perTenant`, and only connections are counted. A tenant whose
+  statement needs a connection while all `maxTotal` are held:
+  1. **evicts:** the longest-idle connection of another tenant's pool is
+     closed and its place taken — a quiet tenant's spare connection goes to a
+     busy one;
+  2. **waits:** when no tenant pool has an idle connection, the statement
+     waits for one to come free or go idle, within the pool's acquire timeout
+     (`poolAcquireTimeoutMs`, 30 s), and then fails with
+     `error.datasource.pool.budget_exhausted`, naming the budget.
+
+  Set `maxTotal` below what the database server allows the node
+  (`max_connections`, less the base pools and the other nodes' share). The cap
+  is the tenancy's `connectionBudget`, a `TomConnectionBudget` registered as
+  `tenancy` (see [datasources.md](datasources.md#connection-budgets)). Its
+  metrics are `tom_db_pool_budget_connections{budget="tenancy",state=…}`
+  (`in_use`, `max`, `waiting`) and the counter
+  `tom_db_pool_budget_evictions_total{budget="tenancy"}`: a `waiting` that
+  stays above zero means the cap is too small for the load, and steady
+  evictions mean more tenants are busy at once than the cap serves. Measured on
+  MariaDB and PostgreSQL (`tenant_pool_cap_db_test.dart`): fifty schema tenants
+  of two connections each under a cap of ten, served one statement at a time
+  and 150 statements at once, never held more than ten connections — counted
+  by the drivers and, on MariaDB, by the server — and a statement for a
+  tenant without a connection took the longest-idle one of another tenant.
 
   ```yaml
   tenancy:
@@ -1414,7 +1440,6 @@ platform lists as compromised stays refused whatever a restore brings back.
 | `tenancy.tenant.not_removed` | `restoreTenant`, `readRemovedTenant` | The tenant to restore or read is not removed. |
 | `tenancy.purge.not_removed` | `purgeTenant` | The tenant to purge is not removed. |
 | `tenancy.purge.retention` | `purgeTenant` | The tenant's retention period (`purgeAfter`) has not passed; the parameter `until` names its end. |
-| `tenancy.pool.cap_exceeded` | provisioning (`install`, `addTenant`, refresh) | Opening the tenant's pool would take the tenant pools past `tenancy.pool.maxTotal`. |
 | `tenancy.config.invalid_number` | `TomTenancy.fromConfiguration`, `TomTenantPoolSettings.fromMap` | `purgeAfterDays` or a `pool` setting is not a whole number in range. |
 | `tenancy.tenant.schema_behind` | `resolveRequest` | A request for a tenant whose schema is behind this node's code (`503`). |
 | `tenancy.tenant.schema_ahead` | `resolveRequest` | A request for a tenant whose schema is ahead of this node's code by a migration not marked expand (`503`). |

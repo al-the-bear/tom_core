@@ -46,6 +46,7 @@ declared.
   - [Walking the chain](#walking-the-chain)
   - [Deciding whether to retry](#deciding-whether-to-retry)
 - [The Connection Pool](#the-connection-pool)
+  - [Connection budgets](#connection-budgets)
   - [Tracing](#tracing)
 - [The SQL Drivers](#the-sql-drivers)
   - [Settings](#settings)
@@ -81,7 +82,7 @@ declared.
 ## Overview
 
 | Type | Kind | Purpose |
-| ---- | ---- | ------- |
+| --- | --- | --- |
 | `TomDbType<T>` (+ `TomDbInt`/`TomDbDouble`/`TomDbString`/`TomDbDateTime`/`TomDbDate`/`TomDbTime`/`TomDbBool`) | abstract class / classes | A boxed, SQL-typed value with a parsing `of(String?)` factory |
 | `TomOperator<R>` | abstract class | A node in a SQL expression tree, typed by its SQL return type `R` |
 | `SqlString` | typedef | A `String` that documents "this is a SQL fragment" |
@@ -122,6 +123,7 @@ declared.
 | `TomCanonicalDdl` | abstract final class | The reading of the canonical DDL the PostgreSQL and SQLite translations share |
 | `TomConnectionPool<C>` | class | A bounded pool of connections of any driver's type: lends them, takes them back, retires idle and old ones |
 | `TomConnectionPoolSettings` | class | How a pool sizes itself and when it retires a connection, with the common JDBC-pool defaults |
+| `TomConnectionBudget` | class | A cap on the connections of several pools together, checked whenever a member opens one: past it a member evicts another's longest-idle connection, else waits |
 | `TomConnectionFactory<C>` | abstract interface class | What a driver tells the pool about its connection type: open, close, check, validate |
 | `TomConnectionPoolException` | class | The pool cannot hand out a connection: closed, timed out waiting, or misconfigured |
 | `TomReplicaRouting` | abstract final class | The read-replica routing rules: which work is read-only, which statements only read, which reads a replica may serve, and the blocks that mark or override them. Statics only |
@@ -133,6 +135,7 @@ declared.
 | `TomSchemaProvisioning` | class | Creates a store's tables at most once, however many first calls arrive together |
 | `unknownFrameworkColumns` | function | Audits a hand-written statement for column references no framework table declares |
 | `tomDbStatementDurationMetric` / `tomDbStatementErrorsMetric` / `tomDbPoolConnectionsMetric` / `tomDbPoolAcquireDurationMetric` / `tomDbPoolAcquireFailuresMetric` | const String | The names of the statement and pool series every `TomSqlDatasource` records, labelled with its `registeredName` — see [metrics.md](metrics.md#data-sources) |
+| `tomDbPoolBudgetConnectionsMetric` / `tomDbPoolBudgetEvictionsMetric` | const String | The names of the series a registered `TomConnectionBudget` reports, labelled `budget` — see [Connection budgets](#connection-budgets) |
 
 ## SQL-Typed Values
 
@@ -409,7 +412,7 @@ fragments already rendered, so the operator nodes decide what goes in and the
 dialect only how it is spelled:
 
 | Member | Renders |
-| ------ | ------- |
+| --- | --- |
 | `subquery(projection, tables, conditions)` | `SELECT <projection> FROM <tables, comma-joined> WHERE (<c1>) AND (<c2>) …` — no `WHERE` when `conditions` is empty |
 | `exists(subquery)` | `EXISTS (<subquery>)` |
 | `inSubquery(operand, subquery)` | `<operand> IN (<subquery>)` |
@@ -442,7 +445,7 @@ dialect.upsert(
 ```
 
 | Dialect | Renders |
-| ------- | ------- |
+| --- | --- |
 | `TomStandardSqlDialect` (MariaDB) | `INSERT INTO t (…) VALUES (…) ON DUPLICATE KEY UPDATE c = VALUES(c), …, id = LAST_INSERT_ID(id)` |
 | `PostgresSqlDialect` | `INSERT INTO t (…) VALUES (…) ON CONFLICT (<conflictKey>) DO UPDATE SET c = EXCLUDED.c, … RETURNING id` — `DO NOTHING` when `updateColumns` is empty |
 
@@ -536,7 +539,7 @@ database that spells any of it differently overrides a method rather than
 forking the query builder:
 
 | Member | Renders |
-| ------ | ------- |
+| --- | --- |
 | `TomAggregateFunction` | the vocabulary: `count`, `sum`, `avg`, `min`, `max`; `sqlName` is the upper-cased member name |
 | `aggregate(fn, operand, {distinct})` | `COUNT(*)` when `operand` is `null`, else `SUM(t.c)` / `COUNT(DISTINCT t.c)` |
 | `aliased(expression, alias)` | `<expression> AS <alias>` — the projection form that names a result column |
@@ -569,7 +572,7 @@ A query is built over a set of entity `types` and renders to SQL via
 predicate with shaping options (`distinct`, `sort`, `top`, `offset`):
 
 | Class | Renders |
-| ----- | ------- |
+| --- | --- |
 | `TomSelect` | `SELECT … FROM … WHERE <predicate> [ORDER BY …] [LIMIT n [OFFSET m]]` |
 | `TomCount` | `SELECT COUNT(*) AS count FROM … WHERE <predicate>` |
 | `TomDelete` | `DELETE FROM <first table> WHERE <predicate> [ORDER BY …] [LIMIT n]` |
@@ -587,7 +590,7 @@ predicate — the operator tree *is* the statement, so reading it off is exact.
 caller declares the parameters and there is nothing to declare the fields from:
 
 | Form | `getParameters` | `getFields` |
-| ---- | --------------- | ----------- |
+| --- | --- | --- |
 | `TomSelect` / `TomCount` / `TomDelete` | from the predicate | from the predicate |
 | `TomLiteralSelect` | the declared list | always empty — *unknown* |
 
@@ -624,7 +627,7 @@ Which of the options a form takes is decided by its result, not by the SQL
 grammar, and each form takes only the ones that mean something:
 
 | Form | `distinct` | `sort` | `top` | `offset` |
-| ---- | ---------- | ------ | ----- | -------- |
+| --- | --- | --- | --- | --- |
 | `TomSelect` / `TomGroupedSelect` | ✓ | ✓ | ✓ | ✓ |
 | `TomDelete` | ✓ | ✓ | ✓ | — |
 | `TomCount` | ✓ | — | — | — |
@@ -660,7 +663,7 @@ throw instead of being interpolated verbatim.
 The rendering differs by form, the lookup does not:
 
 | Form | Renders terms as | Because |
-| ---- | ---------------- | ------- |
+| --- | --- | --- |
 | `TomSelect` | `table.column` | may span tables, so it qualifies |
 | `TomDelete` | `column` | MariaDB's `DELETE` is single-table |
 | `TomGroupedSelect` | the projection alias, *unresolved* | see below |
@@ -744,7 +747,7 @@ Three quoting forms are skipped, each with the escape rule its delimiter
 actually uses:
 
 | Span | Escapes |
-| ---- | ------- |
+| --- | --- |
 | `'…'` and `"…"` (string literals) | a doubled delimiter (`''`, `""`) is an escaped delimiter that keeps the scan inside the literal; a backslash escapes the next character too when `backslashEscapes` is set (MariaDB's default mode) — PostgreSQL reads `'\'` as a literal backslash, and the quote after it closes the literal |
 | `` `…` `` (identifiers) | a doubled backtick only — MySQL/MariaDB identifiers have **no** backslash escaping, so a backslash there is an ordinary character |
 
@@ -770,7 +773,7 @@ Both steps refuse a registry they cannot trust, with a
 `TomDatasourceInitException`:
 
 | Key | Raised when |
-| --- | ----------- |
+| --- | --- |
 | `tom_datasource.initialize_datasource_types.duplicate_driver` | two driver classes claim the same `<type>` |
 | `tom_datasource.initialize_datasource_types.driver_instantiation_failed` | the scan cannot construct an annotated driver class |
 | `tom_datasource.initialize_datasource_types.invalid_driver_not_implementing_datasource` | an annotated class is not a `TomDataSource` |
@@ -813,7 +816,7 @@ key that names none fails the start-up with a `TomDatasourceInitException`
 carrying `tom_datasource_info.initialize.unknown_setting`, whose `parameters`
 give the data source under `datasource` and the offending keys under `keys`:
 
-```
+```text
 Datasource 'app_db' (type 'mariadb') is configured with a setting 'database'
 that names no field of MariaDbDatasource. Check the spelling in the datasource
 configuration for 'app_db'.
@@ -846,7 +849,7 @@ lives in. The `tenancy` module installs it (`TomTenancy.install`); this module
 declares it, so it does not depend on tenancy.
 
 | Lookup | Answer |
-| ------ | ------ |
+| --- | --- |
 | `TomDataSourceInfo.getDataSourceInfo(name)` | The registered data source **as the current tenant reaches it** — its schema or its database under schema or database isolation, the registered one otherwise. `null` when nothing is registered under `name`. |
 | `TomDataSourceInfo.route(info)` | `info` as the current tenant reaches it — `router(info)`, or `info` itself when no router is installed. |
 | `TomDataSourceInfo.getBaseDataSourceInfo(name)` | The registered data source itself, unrouted, whatever tenant is in context. |
@@ -869,7 +872,7 @@ either's connection can reach the other's tables by naming them with the
 schema they live in. `TomSqlDatasource` answers both questions that takes:
 
 | Member | Answer |
-| ------ | ------ |
+| --- | --- |
 | `schemaName` | The schema this data source's unqualified table names resolve in: `databaseName` on MariaDB (`MariaDbDatasource`), the `schema` setting on PostgreSQL (`PostgresDatasource`), or `public` when that is empty. |
 | `canQualify(other)` | Whether a statement on one of this data source's connections can reach a table of `other` by its qualified name: the same driver, `host`, `port` and `username` — on PostgreSQL also the same `databaseName`, because a PostgreSQL connection reaches another schema of its database, never another database. |
 | `qualify(table)` | `table` qualified with this data source's `schemaName`, the schema quoted by the dialect (`sqlDialect.quoteIdentifier`): `` `tenant_base`.tom_job_run `` on MariaDB, `"public".tom_job_run` on PostgreSQL. |
@@ -888,7 +891,7 @@ rows and nothing else. `run(params)` returns a `TomStatementOutcome` carrying
 everything that one execution reported:
 
 | Member | Type | What it is |
-| ------ | ---- | ---------- |
+| --- | --- | --- |
 | `rows` | `List<T>` | The mapped result rows; empty for a statement that returns none. |
 | `affectedRows` | `int` | The rows the execution changed — the count an `UPDATE` or `DELETE` reports, `0` for one that changed nothing. MariaDB counts rows *changed*, not matched, so an `UPDATE` writing the values already present reports `0`. |
 | `generatedId` | `int?` | The auto-increment / identity key the execution produced, or `null` when it produced none. On PostgreSQL, the single integer an `INSERT … RETURNING` answered (see below). |
@@ -945,7 +948,7 @@ and conflating them hands ownership to a node that believes it owns nothing.
 `TomSqlFailureMode`:
 
 | Value | Meaning | What a caller does with it |
-| ----- | ------- | -------------------------- |
+| --- | --- | --- |
 | `definite` | The server answered with an error; the statement did not take effect | Treat it as a clean no-op — rethrow, retry, or report, whichever the operation calls for |
 | `ambiguous` | The failure was on the way to or from the server; the write may have been applied | Do not assume. Re-read the state and believe what it says |
 
@@ -1000,7 +1003,7 @@ connection.
 It is `true` when both halves hold:
 
 | Half | Reads | Why it is needed |
-| ---- | ----- | ---------------- |
+| --- | --- | --- |
 | `!connected` | The driver's own record of whether the connection the statement ran on is up (`MySQLConnection.connected`, PostgreSQL's `Connection.isOpen`), at the moment the failure was caught | The exception alone cannot say. The MariaDB client reports a link it knows is gone as a bare `MySQLClientException` carrying no error code, and raises that *same type* for a protocol desync, a second `BEGIN` and a failed handshake — so the type would retry failures a second attempt cannot fix. Every "connection closed" the client throws sits behind its own `!connected` guard, so the flag recognises exactly those. |
 | `classifySqlFailure(error) == ambiguous` | The `rootException` chain | A server exception anywhere beneath means the server received the statement and rejected it. That verdict stands however the link looks afterwards, and retrying would re-run a statement the server has already judged — for a write, one whose effect is unknown. |
 
@@ -1039,7 +1042,7 @@ The pool knows nothing about any database. A driver supplies a
 is held for:
 
 | Factory member | What the pool uses it for |
-| -------------- | ------------------------- |
+| --- | --- |
 | `open()` | Opening a connection when none is idle and there is room. A failure propagates to the `acquire` that needed it, and frees the slot it had reserved |
 | `close(connection)` | Retiring a connection. Called once per connection; a failure is the driver's to log and never reaches the pool's caller |
 | `isUsable(connection)` | The driver's own record of whether the link is up, asked without a round trip before a connection is lent and when it is handed back |
@@ -1057,7 +1060,7 @@ discard: true)` closes the connection instead of keeping it.
 retired. The defaults are those common to JDBC pools, HikariCP among them:
 
 | Setting | Default | Meaning |
-| ------- | ------- | ------- |
+| --- | --- | --- |
 | `maxSize` | `10` | The most connections open at once, lent or idle. At least 1 |
 | `minIdle` | `0` | Idle connections kept open past the idle timeout, and refilled in the background when a connection is discarded on its return. At most `maxSize`; `0` opens connections only when they are asked for |
 | `acquireTimeout` | 30 s | How long `acquire` waits when all `maxSize` connections are lent |
@@ -1111,6 +1114,53 @@ series names are the constants `tomDbStatementDurationMetric`,
 `tomDbPoolAcquireDurationMetric` and `tomDbPoolAcquireFailuresMetric`. See
 [metrics.md](metrics.md#data-sources).
 
+### Connection budgets
+
+Each pool bounds itself; a `TomConnectionBudget` bounds several pools
+together. It is built with a name and `maxTotal`, and every pool constructed
+with it (`TomConnectionPool(factory, budget: budget)`) draws on it: each
+connection the pool opens, lent or idle, holds one slot of the budget, given
+back when the pool closes that connection — retired, discarded, evicted or
+closed with the pool. The check is made whenever a member opens a connection,
+not when a pool is created, so any number of pools may join, each keeping its
+own `maxSize`.
+
+A member that needs a new connection while all `maxTotal` slots are held:
+
+1. **evicts** — closes the connection of another member that has been idle
+   the longest, and takes its slot; its own idle connections it would have
+   lent before opening one, and another member's are preferred to its own;
+2. **waits** — when no member has an idle connection, waits until a slot comes
+   free or a member's connection goes idle (which it then evicts), within the
+   same `acquireTimeout` as its own `acquire`, and then fails with
+   `error.datasource.pool.budget_exhausted` (parameters `budget`, `maxTotal`,
+   `timeoutMs`). The slot it had reserved is given back.
+
+A connection that fails to open gives its slot back. `minIdle` connections are
+opened ahead of demand only while the budget has a free slot: keeping a spare
+is never a reason to evict another pool's. A closed pool is never an eviction
+target. A budget needs a `maxTotal` of at least 1
+(`error.datasource.pool.invalid_settings`). `inUse`, `waitingCount`,
+`evictions` and `poolCount` describe it.
+
+A SQL data source joins a budget by its `poolBudget` setting, the name of a
+budget registered with `TomConnectionBudget.register` before the data source
+connects; a name nothing is registered under is refused with
+`error.initialize.unknown_pool_budget`. A registered budget is reported while
+registered: `tom_db_pool_budget_connections{budget,state}` with `state`
+`in_use` (slots held), `max` (`maxTotal`) and `waiting`, and the counter
+`tom_db_pool_budget_evictions{budget}` (`_total` in the Prometheus
+exposition) — the constants `tomDbPoolBudgetConnectionsMetric` and
+`tomDbPoolBudgetEvictionsMetric`. `TomConnectionBudget.unregister` ends both;
+the pools keep the budget until they close.
+
+The budget's user is tenancy: with `tenancy.pool.maxTotal` set, a node's
+tenant pools share the budget `tenancy`, so many tenants cannot take the
+database server past its connection limit
+([tenancy.md](tenancy.md#operating-costs)). Measured with fifty pools of two
+under a budget of ten (`connection_pool_test.dart`, BU-1): used one at a time
+and a hundred acquires at once, they never held more than ten connections.
+
 ### Tracing
 
 With a tracer installed (`TomTracing`; a server installs one when `tracing` is
@@ -1120,7 +1170,7 @@ statement duration measures — the statement on its connection, not the wait fo
 the connection. The span follows the OpenTelemetry database conventions:
 
 | Attribute | Value |
-| --------- | ----- |
+| --- | --- |
 | `db.system.name` | `dbSystemName`, which each driver declares: `mariadb` for `MariaDbDatasource`, `postgresql` for `PostgresDatasource` |
 | `db.operation.name` | The statement's first keyword, upper-cased — `SELECT`, `INSERT`, `WITH` — or `PREPARE` for preparing a statement |
 | `db.query.text` | The statement as written, with its placeholders |
@@ -1157,7 +1207,7 @@ a connection is opened, how a statement runs on it, how its results read as
 text, which words open and close a transaction:
 
 | Configured `type` | Driver | Database | Transactions |
-| ----------------- | ------ | -------- | ------------ |
+| --- | --- | --- | --- |
 | `mariadb` | `MariaDbDatasource` | MariaDB / MySQL, over `mysql_client` | `START TRANSACTION` / `COMMIT` / `ROLLBACK` |
 | `mariadb_xa` | `MariaDbXADatasource` | the same | XA two-phase: `XA START` / `XA END` + `XA PREPARE` / `XA COMMIT` / `XA ROLLBACK` |
 | `postgresql` | `PostgresDatasource` | PostgreSQL 15 and later, over `package:postgres` | `BEGIN` / `COMMIT` / `ROLLBACK` |
@@ -1186,7 +1236,7 @@ parameters name it. Every key in the block has to name a field of the
 configured driver ([Every settings key has to bind](#every-settings-key-has-to-bind)).
 
 | Key | Drivers | Default | Meaning |
-| --- | ------- | ------- | ------- |
+| --- | --- | --- | --- |
 | `host` | both | `""` | The database host. |
 | `port` | both | `5432` on PostgreSQL; unset (`-1`) on MariaDB | The database port. |
 | `username` / `password` | both | `""` | The credentials. |
@@ -1195,6 +1245,7 @@ configured driver ([Every settings key has to bind](#every-settings-key-has-to-b
 | `poolMaxSize` … `poolValidateAfterIdleMs` | both | see [Connections](#connections) | The six pool settings. |
 | `poolSweepIdle` | both | `false` | Whether a timer closes idle connections past `poolIdleTimeoutMs` while the pool sees no traffic. A schema-isolated tenant's pool sets it ([Tenancy](tenancy.md#operating-costs)). |
 | `connectLazily` | both | `false` | Whether `connect` opens the pool without a connection, so the first statement opens one. A tenant's own pool sets it. |
+| `poolBudget` | both | empty | The name of a registered `TomConnectionBudget` the pool draws on, capping it together with the other pools of that budget ([Connection budgets](#connection-budgets)); a name nothing is registered under is refused with `error.initialize.unknown_pool_budget`. A tenant's own pool sets it to `tenancy` when `tenancy.pool.maxTotal` is set. |
 | `replicas` | both | `[]` | The read replicas: one settings map per replica, each overriding the primary's settings — usually only `host`. Anything but a list of maps is refused with `error.initialize.invalid_replicas`. See [Read Replicas](#read-replicas). |
 | `replicaStickinessMs` | both | `5000` | How long after a principal's write its reads stay on the primary — read-your-writes, per node. |
 | `replicaRetryMs` | both | `30000` | How long a replica that failed to serve a connection is left out; the primary serves its reads meanwhile. |
@@ -1230,7 +1281,7 @@ method, `withLink`, chooses the connection for every statement, whichever entry
 point it arrives through:
 
 | The statement | Runs on |
-| ------------- | ------- |
+| --- | --- |
 | Inside a running transaction | The connection pinned to that transaction. Its first statement on this data source enlists the data source in the transaction, which takes a connection from the pool; every later statement of the transaction runs on the same one; `endTransaction` hands it back |
 | Outside any transaction | A connection lent for that statement alone and handed back when it completes — discarded instead when it went down while in use |
 
@@ -1247,7 +1298,7 @@ transaction's connection and any two-phase branch it opened are held in a
 The pool is configured through six fields, bound like every other setting:
 
 | Key | Default | Pool setting |
-| --- | ------- | ------------ |
+| --- | --- | --- |
 | `poolMaxSize` | `10` | `maxSize` |
 | `poolMinIdle` | `0` | `minIdle` |
 | `poolAcquireTimeoutMs` | `30000` | `acquireTimeout` |
@@ -1300,7 +1351,7 @@ an open data source does nothing.
 Every execution entry point then observes the same rule:
 
 | State of the data source | What an entry point does |
-| ------------------------ | ------------------------ |
+| --- | --- |
 | Never opened | Throws `error.datasource.not_opened`, with `state: "never_opened"`. Nothing dials out |
 | Closed | Throws the same `error.datasource.not_opened`, with `state: "closed"`. Nothing dials out |
 | Open, and a connection has dropped | The pool discards it and lends a working connection, opening one if need be |
@@ -1410,7 +1461,7 @@ what the result type declares (`MariaDbDatasource.mapResultSet` is the same
 decision over a `mysql_client` result set):
 
 | Result type | Bound by | A row that cannot be built | A member type it cannot read |
-| ----------- | -------- | -------------------------- | ---------------------------- |
+| --- | --- | --- | --- |
 | any, with a grouped projection | the query's alias → type projection, into a `TomGroupedRow` | — | `error.result_processing_grouped.unknown_type` |
 | a `TomClass` with no `@TomDbTable` | the observable member's own name | `error.result_processing_tcp.failed_to_instantiate_row` | `error.result_processing_tcp.unknown_type` |
 | a `TomClass` with `@TomDbTable` | the `@TomDbColumn` name | `error.result_processing_tc.failed_to_instantiate_row` | `error.result_processing_tc.unknown_type` |
@@ -1572,7 +1623,7 @@ own. The type is the point. Starting a transaction has two ways of not
 happening, and they are not the same kind of event:
 
 | What happened | How the caller hears it | What the caller can do |
-| ------------- | ----------------------- | ---------------------- |
+| --- | --- | --- |
 | The database refused the begin statement | `startTransaction` returns `false` | Retry, route around it, or give up |
 | The data source is already in this transaction | Throws `error.transaction.already_active` | Nothing — fix the code |
 
@@ -1600,7 +1651,7 @@ both through the mixin `TomSqlTwoPhaseRecovery`:
   decision record and the rules a recovery follows.
 
 | Data source | Lists prepared branches with | Commits one with | Rolls one back with |
-| ----------- | ---------------------------- | ---------------- | ------------------- |
+| --- | --- | --- | --- |
 | `MariaDbXADatasource` | `XA RECOVER` (the id in its `data` column) | `XA COMMIT '<id>'` | `XA ROLLBACK '<id>'` |
 | `PostgresXADatasource` | `SELECT gid FROM pg_prepared_xacts WHERE database = current_database()` | `COMMIT PREPARED '<id>'` | `ROLLBACK PREPARED '<id>'` |
 
@@ -1703,7 +1754,7 @@ and the base does the rest — the dedicated connection, the waiting, the zone a
 the release:
 
 | Member | Obligation | MariaDB | PostgreSQL |
-| ------ | ---------- | ------- | ---------- |
+| --- | --- | --- | --- |
 | `tryLockOn(link, name)` | try **once**, without waiting, to take lock `name` on `link`; `true` when this session now holds it | `SELECT GET_LOCK(:name, 0)` | `SELECT pg_try_advisory_lock(hashtextextended(:name, 0))` |
 | `unlockOn(link, name)` | release lock `name` that `tryLockOn` took on `link` | `SELECT RELEASE_LOCK(:name)` | `SELECT pg_advisory_unlock(hashtextextended(:name, 0))` |
 
@@ -1782,7 +1833,7 @@ PostgreSQL 15 and later through `package:postgres`, and renders SQL through
 difference is settled in the driver so that nothing above it has to know:
 
 | PostgreSQL | What the driver does |
-| ---------- | -------------------- |
+| --- | --- |
 | A session has a time zone, and `CURRENT_TIMESTAMP` reads in it | Every session runs with `TimeZone` set to `UTC`, so a server-side default writes in the zone the framework writes instants in. |
 | Placeholders are `$1`, `$2`, …, and a backslash in a literal is itself | `toPositional` rewrites `:name` with `SqlPlaceholderScan.toPositional(slot: …, backslashEscapes: false)`, one slot per occurrence; `::` casts are left alone. |
 | Parameters are typed | Every bind value is sent as text of **unspecified** type, so the server infers each parameter's type from where it is used — which is what lets the one marshalled `1` or instant text read into a `SMALLINT`, a `BOOLEAN` or a `TIMESTAMP` alike. A typed bind would have to know the column's type before the server does. |
@@ -1899,7 +1950,7 @@ A statement runs on a replica only when all four hold; when any does not, it
 runs on the primary:
 
 | # | Rule | Where it is decided |
-| - | ---- | ------------------- |
+| --- | --- | --- |
 | 1 | **Read-only work.** The statement runs in a read-only transaction, in a `GET` or `HEAD` request, or in a `TomReplicaRouting.readOnly` block. A running transaction decides for itself: everything inside a write transaction runs on the primary, even in a `GET` request. | `TomReplicaRouting.isReadOnlyContext` |
 | 2 | **A repository read.** It is issued by a read method of `TomSqlDatasourceRepository` — `findById`, `findAll`, `findAllById`, `existsById`, `count`, `findByQuerySentence`, `countByQuerySentence`, `findByQuery`, `countByQuery`, `findGroupedByQuery`, `executeQueryString` — for an entity not marked `@TomPrimaryReads`. The framework's own stores — the audit sink, the scheduler, the lease lock, the idempotency, saga and inbox stores — query the data source directly and so read the primary: they act on what they read, and a replica's lag would make them act on the past. | `TomReplicaRouting.isRepositoryRead` |
 | 3 | **A read.** The statement is a `SELECT` (or `WITH … SELECT`, or a bracketed one) that locks nothing, writes nothing and calls no session function. | `TomReplicaRouting.isReadStatement` |
@@ -1981,7 +2032,7 @@ and caches the answer per type.
 The routing rules, as statics:
 
 | Member | What it does |
-| ------ | ------------ |
+| --- | --- |
 | `routeSafeRequests` | Whether a `GET` or `HEAD` request is read-only work. `true` by default; a deployment whose safe requests write sets it `false`, and its requests then read the primary unless they mark read-only work themselves. |
 | `readOnly(body)` | Runs `body` as read-only work. A scheduled report or a batch export that only reads uses it to let a replica serve. |
 | `primary(body)` | Runs `body` with every read on the primary, whatever the context. |
@@ -2027,7 +2078,7 @@ repair by hand.
 from it:
 
 | Derived | From |
-| ------- | ---- |
+| --- | --- |
 | The create-if-missing DDL each store issues on first use, in the connected database's words | `create(datasource)`, `createStatements(dialect)` |
 | The canonical DDL — the types as declared | `createTableDdl` |
 | The column lists its statements interpolate | `columnList`, `columnsOf(names)` |
@@ -2093,7 +2144,7 @@ Every descriptor names its kind, a `TomTableKind`, and the kind decides where
 the table's rows live:
 
 | Kind | Kept in | Rows |
-| ---- | ------- | ---- |
+| --- | --- | --- |
 | `system` | the system data source — the registered base, never routed, also when a tenant is in context | the deployment's; a table that does work for tenants names the tenant in a column |
 | `tenant` | the tenant in context's data source — `TomDataSourceInfo.route` of the base | one tenant's, each naming it |
 
@@ -2134,7 +2185,7 @@ the convergence guard reads, so one declaration is compared against one chain;
 each database's own spelling is derived from it, never written beside it.
 
 | Canonical | MariaDB | PostgreSQL | SQLite |
-| --------- | ------- | ---------- | ------ |
+| --- | --- | --- | --- |
 | `DATETIME(6)` | as declared | `TIMESTAMP(6)` — both hold a wall reading with no zone; the framework writes UTC into it | as declared — SQLite keeps any type name, reading it for its affinity, and the text sorts as the instants do |
 | `TINYINT(1)` | as declared | `SMALLINT` — a truth value is bound as `1`/`0` on every database, so it stays an integer | as declared |
 | `INT`, `MEDIUMINT` | as declared | `INTEGER` | as declared |
@@ -2173,7 +2224,7 @@ reading both translations share is `TomCanonicalDdl`'s.
 The framework's conflicting writes are rendered the same way:
 
 | Write | Dialect method | MariaDB | PostgreSQL | SQLite |
-| ----- | -------------- | ------- | ---------- | ------ |
+| --- | --- | --- | --- | --- |
 | Insert, keeping a stored row on a key conflict | `insertInto(…, ignoreConflict: true)` | `INSERT IGNORE` | `INSERT … ON CONFLICT DO NOTHING` | `INSERT OR IGNORE` |
 | Write a row over every row it supersedes | `replaceInto` | `REPLACE INTO` | `DELETE` of the superseded rows, then `INSERT … ON CONFLICT (<pk>) DO UPDATE` | `INSERT OR REPLACE`, which supersedes on any unique key as `REPLACE` does |
 | Insert, or overwrite the row holding the same conflict key, in one statement | `upsert` | `ON DUPLICATE KEY UPDATE c = VALUES(c), id = LAST_INSERT_ID(id)` | `ON CONFLICT (…) DO UPDATE SET c = EXCLUDED.c RETURNING id` | `ON CONFLICT (…) DO UPDATE SET c = excluded.c RETURNING id` |
@@ -2627,6 +2678,9 @@ and `test/examples_test.dart` runs it.
   `TomConnectionFactory`, `TomConnectionPoolException`) — the driver-neutral
   bounded pool both SQL drivers draw their connections from. See
   [The Connection Pool](#the-connection-pool).
+- **`TomConnectionBudget`** — a cap several pools share, checked per
+  connection; the tenant pools' is `tenancy`. See
+  [Connection budgets](#connection-budgets).
 - **`TomFrameworkTable` / `TomFrameworkColumn` / `TomFrameworkKey`** (+
   `unknownFrameworkColumns`) — the single declaration of a table the *framework*
   owns (the scheduler's queue and lease, the blob store's pair, the audit
@@ -2692,7 +2746,7 @@ and `test/examples_test.dart` runs it.
 ## Dependencies
 
 | Dependency | Kind | Imported by | For |
-| ---------- | ---- | ----------- | --- |
+| --- | --- | --- | --- |
 | `dart:async` | dart | `connection_pool.dart`, `sql_datasource.dart`, `mariadb_datasource.dart`, `postgres_datasource.dart`, `read_replicas.dart`, `table_qualification.dart` | `Completer` and `Timer`: a caller waiting for a connection and its acquire timeout, and a statement waiting for its transaction's start; `Zone`: the zone marking a transaction's own lifecycle statements, the zones marking read-only work, a forced primary and a repository read, and the zone a statement's table positions are qualified in |
 | `dart:collection` | dart | `connection_pool.dart`, `sql_datasource.dart` | `Queue` for the pool's waiters, and identity-keyed `HashMap`s for lent connections and each transaction's branch |
 | `dart:convert` | dart | `postgres_datasource.dart` | `utf8` and `jsonEncode`, rendering a `bytea` or a JSON value into the text convention |

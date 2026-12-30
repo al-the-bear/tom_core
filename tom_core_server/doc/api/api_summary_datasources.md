@@ -53,6 +53,7 @@ module builds its query DSL and repositories on top of this layer.
     - [TomDataSourceInfo](#tomdatasourceinfo)
   - [The Connection Pool](#the-connection-pool)
     - [TomConnectionPool&lt;C&gt;](#tomconnectionpoolc)
+    - [TomConnectionBudget](#tomconnectionbudget)
     - [TomConnectionPoolSettings](#tomconnectionpoolsettings)
     - [TomConnectionFactory&lt;C&gt;](#tomconnectionfactoryc)
   - [The SQL Driver Base](#the-sql-driver-base)
@@ -232,6 +233,7 @@ TomSqlBranch
 
 TomConnectionPool<C>
 TomConnectionPoolSettings
+TomConnectionBudget
 TomConnectionFactory<C>  (interface)
 
 TomDataSourceInfo
@@ -1297,12 +1299,14 @@ never closes its data source from exiting.
 TomConnectionPool(
   TomConnectionFactory<C> factory, {
   TomConnectionPoolSettings settings = const TomConnectionPoolSettings(),
+  TomConnectionBudget? budget,
   DateTime Function()? clock,
 })
 ```
 
-Validates `settings` (see `TomConnectionPoolSettings.validate`). `clock` is
-injectable for tests.
+Validates `settings` (see `TomConnectionPoolSettings.validate`). With a
+`budget`, the pool joins it: every connection it opens also holds a slot of
+the budget. `clock` is injectable for tests.
 
 ##### Properties
 
@@ -1310,6 +1314,7 @@ injectable for tests.
 | --- | --- | --- |
 | `factory` | `TomConnectionFactory<C>` | Opens, closes and checks the connections. |
 | `settings` | `TomConnectionPoolSettings` | How the pool sizes itself and retires connections. |
+| `budget` | `TomConnectionBudget?` | The cap this pool shares with others, or `null` (final). |
 | `isClosed` | `bool` | *(getter)* Whether `close` has been called. |
 | `size` | `int` | *(getter)* Open connections, lent or idle, plus those being opened. |
 | `idleCount` | `int` | *(getter)* Idle connections. |
@@ -1322,11 +1327,55 @@ injectable for tests.
 
 | Method | Signature | Description |
 | --- | --- | --- |
-| `acquire` | `Future<C> acquire()` | Lends a connection: the most recently released usable idle one — validated first when it sat idle past `validateAfterIdle` — or a new one when there is room, or else the next one released, waiting up to `acquireTimeout`. Throws `TomConnectionPoolException` (`error.datasource.pool.closed`) once the pool is closed and (`error.datasource.pool.acquire_timeout`, parameters `maxSize` and `timeoutMs`) when the wait runs out. A failure to open propagates as the factory raised it and frees the slot it reserved. |
+| `acquire` | `Future<C> acquire()` | Lends a connection: the most recently released usable idle one — validated first when it sat idle past `validateAfterIdle` — or a new one when there is room, or else the next one released, waiting up to `acquireTimeout`. Throws `TomConnectionPoolException` (`error.datasource.pool.closed`) once the pool is closed and (`error.datasource.pool.acquire_timeout`, parameters `maxSize` and `timeoutMs`) when the wait runs out. With a `budget`, a connection the pool would open first takes a slot of it — evicting another member's longest-idle connection, else waiting within the same timeout — and fails with `error.datasource.pool.budget_exhausted` (parameters `budget`, `maxTotal`, `timeoutMs`). A failure to open propagates as the factory raised it and frees the slot it reserved. |
 | `release` | `Future<void> release(C connection, {bool discard = false})` | Takes `connection` back. With `discard`, or when the connection is no longer usable, past its `maxLifetime`, or the pool is closed, it is closed instead of kept; otherwise it goes to the longest waiter, or to the idle list. Releasing a connection the pool did not lend throws `StateError`. |
 | `close` | `Future<void> close()` | Closes the pool: idle connections at once, lent ones when they are released, and every waiter fails with `error.datasource.pool.closed`. Closing twice does nothing. |
 | `isLent` | `bool isLent(C connection)` | Whether `connection` is currently lent out. |
 | `toString` | `String toString()` | *(override)* `lent`, `idle`, `waiting` and `max` counts, and `closed` once closed. |
+
+#### TomConnectionBudget
+
+A cap on the connections of several `TomConnectionPool`s together — a node's
+tenant pools. Every open connection of a member pool, lent or idle, holds one
+slot, given back when the pool closes it. A member that needs a connection
+while all `maxTotal` slots are held closes the longest-idle connection of
+another member and takes its slot; with nothing idle it waits for a slot until
+its acquire deadline. See [Connection
+budgets](../datasources.md#connection-budgets).
+
+##### Constructors
+
+```dart
+TomConnectionBudget(String name, int maxTotal)
+```
+
+Throws `TomConnectionPoolException` (`error.datasource.pool.invalid_settings`)
+for a `maxTotal` below 1.
+
+##### Properties
+
+| Property | Type | Description |
+| --- | --- | --- |
+| `name` | `String` | Its `poolBudget` setting and metric label (final). |
+| `maxTotal` | `int` | The most connections its pools may hold open together (final). |
+| `inUse` | `int` | *(getter)* Connections its pools hold open or are opening — never above `maxTotal`. |
+| `waitingCount` | `int` | *(getter)* Acquires waiting for a slot. |
+| `evictions` | `int` | *(getter)* Idle connections closed in one pool so another could open one. |
+| `poolCount` | `int` | *(getter)* The member pools that are not closed. |
+
+##### Static Methods
+
+| Method | Signature | Description |
+| --- | --- | --- |
+| `register` | `static void register(TomConnectionBudget budget)` | Registers `budget` under its `name`, replacing a budget of that name, and reports it in `tom_db_pool_budget_connections` until it is unregistered. |
+| `unregister` | `static void unregister(TomConnectionBudget budget)` | Removes `budget` from the registry and its metrics; its pools keep it until they close. |
+| `named` | `static TomConnectionBudget? named(String name)` | The budget registered under `name`, or `null` — what a data source's `poolBudget` setting is looked up by. |
+
+##### Methods
+
+| Method | Signature | Description |
+| --- | --- | --- |
+| `toString` | `String toString()` | *(override)* Name, slots in use of `maxTotal`, waiting acquires and evictions. |
 
 #### TomConnectionPoolSettings
 
@@ -1477,6 +1526,7 @@ or calls, not part of the surface an application reaches for.
 | `poolMaxLifetimeMs` | `int` | How long a connection is used at all before it is replaced, in milliseconds. Default `1800000`. |
 | `poolValidateAfterIdleMs` | `int` | How long a connection may sit idle and still be lent without a check, in milliseconds. Default `30000`. |
 | `poolSweepIdle` | `bool` | Whether a timer closes the pool's idle connections while it sees no traffic (`TomConnectionPoolSettings.sweepIdle`). Default `false`. |
+| `poolBudget` | `String` | The name of the registered `TomConnectionBudget` the pool draws on, or empty (the default) for none. `connect` refuses a name nothing is registered under with `error.initialize.unknown_pool_budget` (parameter `poolBudget`). |
 | `connectLazily` | `bool` | Whether `connect` opens the pool without a connection; the first statement opens one, and a misconfigured data source fails there. Default `false`. |
 | `replicas` | `List<Object?>` | The read replicas: one settings map per replica, each overriding this data source's own settings — usually only `host` and `port`. Empty — the default — routes everything to this data source. `initialize` refuses anything but a list of maps with `error.initialize.invalid_replicas` (parameter `replicas`). |
 | `replicaStickinessMs` | `int` | How long after a principal's write (per tenant) its reads stay on the primary rather than a replica — read-your-writes, remembered per process. Default `5000`. |
@@ -2642,6 +2692,13 @@ labelled `datasource` with `registeredName`.
 | `tomDbPoolAcquireFailuresMetric` | `'tom_db_pool_acquire_failures'` | Counter of failed acquires — the acquire timeout, or a connection that could not be opened. |
 
 The constants live in `sql_datasource.dart`, beside the class that records them.
+A registered `TomConnectionBudget` reports two series of its own, labelled
+`budget`; their constants live in `connection_pool.dart`:
+
+| Constant | Value | Description |
+| --- | --- | --- |
+| `tomDbPoolBudgetConnectionsMetric` | `'tom_db_pool_budget_connections'` | Observed gauge of the budget by `state`: `in_use` (connections its pools hold open or are opening), `max` (`maxTotal`), `waiting`. Reported while the budget is registered. |
+| `tomDbPoolBudgetEvictionsMetric` | `'tom_db_pool_budget_evictions'` | Counter of idle connections the budget closed in one pool so another could open one. |
 
 `SqlString` (in `sql_dialects.dart`) is a typedef alias for `String` that
 documents "this is a SQL fragment" at call sites.

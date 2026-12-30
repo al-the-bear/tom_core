@@ -583,6 +583,7 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | `PostgresXADatasource` | class | PostgreSQL datasource taking part in two-phase commits. |
 | `TomConnectionPool<C>` | class | A bounded pool of connections of any driver's type; a connection per transaction. |
 | `TomConnectionPoolSettings` | class | How a pool sizes itself and when it retires a connection. |
+| `TomConnectionBudget` | class | A cap on the connections of several pools together — a node's tenant pools — checked whenever a member opens one. |
 | `TomConnectionFactory<C>` | abstract interface class | What a driver tells the pool about its connection type: open, close, check, validate. |
 | `TomReplicaRouting` | abstract final class | The read-replica routing rules: read-only work, read statements, repository reads, and the blocks that mark or override them. |
 | `TomPrimaryReads` | class | Annotation pinning an entity's reads to the primary, never a read replica. |
@@ -623,6 +624,7 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | `tomSqlOwnsBranch` | function | Whether a branch id is one `tomSqlBranchId` built for a data source's coordinates. |
 | `tomSqlBranchOpenedAt` | function | When a `tomSqlBranchId` was opened, read from the id. |
 | `tomDbStatementDurationMetric` / `tomDbStatementErrorsMetric` / `tomDbPoolConnectionsMetric` / `tomDbPoolAcquireDurationMetric` / `tomDbPoolAcquireFailuresMetric` | constant | The names of the statement and pool series every `TomSqlDatasource` records. |
+| `tomDbPoolBudgetConnectionsMetric` / `tomDbPoolBudgetEvictionsMetric` | constant | The names of the series a registered `TomConnectionBudget` reports. |
 
 ### Database Migration (`lib/src/tomserver/db_migration/`)
 
@@ -1743,6 +1745,7 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | `TomCompromisedKeys` | Authentication |
 | `TomConfig` | Configuration |
 | `TomConfigurationException` | Configuration |
+| `TomConnectionBudget` | Datasources |
 | `TomConnectionFactory` | Datasources |
 | `TomConnectionPool` | Datasources |
 | `TomConnectionPoolException` | Datasources |

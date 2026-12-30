@@ -11,6 +11,12 @@
 /// connection type, and decides what a lease is held for: the MariaDB drivers
 /// pin one connection to a transaction from its first statement to its end,
 /// and lend one to a statement outside a transaction for that statement alone.
+///
+/// Pools that share a [TomConnectionBudget] are capped together: every
+/// connection one of them opens holds a slot of the budget, and a pool that
+/// finds the budget spent closes another member's idle connection before it
+/// waits. The tenant pools of a node share one, so many quiet tenants cannot
+/// take a database server past its connection limit.
 library;
 
 import 'dart:async';
@@ -143,6 +149,218 @@ abstract interface class TomConnectionFactory<C extends Object> {
   Future<bool> validate(C connection);
 }
 
+/// The observed gauge of a [TomConnectionBudget], labelled `budget` and
+/// `state` (`in_use`: connections its pools hold open or are opening; `max`:
+/// its cap; `waiting`: acquires waiting for a slot).
+const String tomDbPoolBudgetConnectionsMetric =
+    'tom_db_pool_budget_connections';
+
+/// The counter of idle connections a [TomConnectionBudget] closed in one pool
+/// to let another open one, labelled `budget`.
+const String tomDbPoolBudgetEvictionsMetric = 'tom_db_pool_budget_evictions';
+
+/// A cap on the connections of several [TomConnectionPool]s together — a
+/// node's tenant pools.
+///
+/// Each member pool still has its own [TomConnectionPoolSettings.maxSize];
+/// the budget caps their sum, checked whenever a member opens a connection.
+/// Every open connection of a member, lent or idle, holds one slot, given back
+/// when the pool closes the connection. A member that needs a connection while
+/// all [maxTotal] slots are held:
+///
+/// 1. closes the idle connection of another member that has been idle the
+///    longest, and takes its slot — a quiet tenant's spare connection goes to
+///    a busy one;
+/// 2. when no member has an idle connection, waits for a slot until its
+///    acquire deadline, and fails with `error.datasource.pool.budget_exhausted`.
+///
+/// A data source joins a budget through its `poolBudget` setting, the name a
+/// budget is [register]ed under.
+class TomConnectionBudget {
+  /// A budget of [maxTotal] connections, named [name] in its metrics and in
+  /// the `poolBudget` setting of its pools.
+  TomConnectionBudget(this.name, this.maxTotal) {
+    if (maxTotal < 1) {
+      throw TomConnectionPoolException(
+        'error.datasource.pool.invalid_settings',
+        'Connection pool settings are not usable: the budget $name must allow '
+            'at least 1 connection, was $maxTotal.',
+        parameters: {'fault': 'budget maxTotal $maxTotal', 'budget': name},
+      );
+    }
+  }
+
+  /// The budget's name: its `poolBudget` setting and metric label.
+  final String name;
+
+  /// The most connections its pools may hold open together.
+  final int maxTotal;
+
+  static final Map<String, TomConnectionBudget> _registered = {};
+
+  /// Registers [budget] under its [name], replacing a budget of that name,
+  /// and reports it in [tomDbPoolBudgetConnectionsMetric] until it is
+  /// [unregister]ed.
+  static void register(TomConnectionBudget budget) {
+    final previous = _registered[budget.name];
+    if (identical(previous, budget)) return;
+    previous?._stopObserving();
+    _registered[budget.name] = budget;
+    budget._observe();
+  }
+
+  /// Removes [budget] from the registry. Its pools keep it until they close.
+  static void unregister(TomConnectionBudget budget) {
+    if (!identical(_registered[budget.name], budget)) return;
+    _registered.remove(budget.name);
+    budget._stopObserving();
+  }
+
+  /// The budget registered under [name], or `null`.
+  static TomConnectionBudget? named(String name) => _registered[name];
+
+  int _held = 0;
+  int _evictions = 0;
+  final Set<TomConnectionPool<Object>> _pools = {};
+  final List<Completer<void>> _waiters = [];
+  TomMetricObservation? _observation;
+
+  /// Connections its pools hold open or are opening — never above [maxTotal].
+  int get inUse => _held;
+
+  /// Acquires waiting for a slot.
+  int get waitingCount => _waiters.length;
+
+  /// Idle connections closed in one pool so another could open one.
+  int get evictions => _evictions;
+
+  /// The pools drawing on this budget that are not closed.
+  int get poolCount => _pools.length;
+
+  bool _tryTake() {
+    if (_held >= maxTotal) return false;
+    _held++;
+    return true;
+  }
+
+  void _give() {
+    _held--;
+    _signal();
+  }
+
+  /// Wakes every waiter to try again: a slot came free, or a member's
+  /// connection went idle and can be evicted.
+  void _signal() {
+    if (_waiters.isEmpty) return;
+    final waiting = List.of(_waiters);
+    _waiters.clear();
+    for (final waiter in waiting) {
+      if (!waiter.isCompleted) waiter.complete();
+    }
+  }
+
+  /// Takes a slot for [requester], evicting another member's idle connection
+  /// or waiting until [deadline] (read on [clock]).
+  Future<void> _take(
+    TomConnectionPool<Object> requester,
+    DateTime deadline,
+    DateTime Function() clock,
+  ) async {
+    while (true) {
+      if (_tryTake()) return;
+      if (await _evictFor(requester)) continue;
+      final remaining = deadline.difference(clock());
+      if (remaining <= Duration.zero) throw _exhausted(requester);
+      final waiter = Completer<void>();
+      _waiters.add(waiter);
+      final timer = Timer(remaining, () {
+        if (waiter.isCompleted) return;
+        _waiters.remove(waiter);
+        waiter.completeError(_exhausted(requester));
+      });
+      try {
+        await waiter.future;
+      } finally {
+        timer.cancel();
+      }
+    }
+  }
+
+  TomConnectionPoolException _exhausted(TomConnectionPool<Object> requester) =>
+      TomConnectionPoolException(
+        'error.datasource.pool.budget_exhausted',
+        'No database connection could be opened within '
+            '${requester.settings.acquireTimeout.inMilliseconds} ms: all '
+            '$maxTotal connections of the budget $name are in use and none is '
+            'idle.',
+        parameters: {
+          'budget': name,
+          'maxTotal': maxTotal,
+          'timeoutMs': requester.settings.acquireTimeout.inMilliseconds,
+        },
+      );
+
+  /// Closes the longest-idle connection of a member, preferring one other than
+  /// [requester]; `false` when no member has an idle connection.
+  Future<bool> _evictFor(TomConnectionPool<Object> requester) async {
+    TomConnectionPool<Object>? victim;
+    DateTime? victimIdleSince;
+    for (final pool in _pools) {
+      final idleSince = pool._oldestIdleAt;
+      if (idleSince == null) continue;
+      final better =
+          victim == null ||
+          (identical(victim, requester) && !identical(pool, requester)) ||
+          (identical(victim, requester) == identical(pool, requester) &&
+              idleSince.isBefore(victimIdleSince!));
+      if (better) {
+        victim = pool;
+        victimIdleSince = idleSince;
+      }
+    }
+    if (victim == null) return false;
+    _evictions++;
+    TomMetrics.registry
+        .counter(
+          tomDbPoolBudgetEvictionsMetric,
+          help:
+              'Idle connections a connection budget closed in one pool so '
+              'another could open one, by budget.',
+        )
+        .add(1, {'budget': name});
+    await victim._evictOldestIdle();
+    return true;
+  }
+
+  void _observe() {
+    _observation = TomMetrics.registry.observe(
+      tomDbPoolBudgetConnectionsMetric,
+      help:
+          'Connections of a connection budget shared by several pools, by '
+          'state: in_use (held open or opening), max (the cap) and waiting '
+          '(acquires waiting for a slot).',
+      observer: () {
+        final labels = {'budget': name};
+        return [
+          TomObservedValue(_held, {...labels, 'state': 'in_use'}),
+          TomObservedValue(maxTotal, {...labels, 'state': 'max'}),
+          TomObservedValue(_waiters.length, {...labels, 'state': 'waiting'}),
+        ];
+      },
+    );
+  }
+
+  void _stopObserving() {
+    _observation?.cancel();
+    _observation = null;
+  }
+
+  @override
+  String toString() =>
+      'TomConnectionBudget($name, in use: $_held of $maxTotal, '
+      'waiting: ${_waiters.length}, evictions: $_evictions)';
+}
+
 /// One open connection and the times the pool judges it by.
 class _Entry<C extends Object> {
   _Entry(this.connection, this.openedAt) : lastReleasedAt = openedAt;
@@ -159,12 +377,17 @@ class _Entry<C extends Object> {
 /// arrived later cannot overtake one that has been waiting.
 class TomConnectionPool<C extends Object> {
   /// Creates a pool over [factory]. [clock] is injectable for tests.
+  ///
+  /// With a [budget], every connection the pool opens also holds a slot of it
+  /// ([TomConnectionBudget]).
   TomConnectionPool(
     this.factory, {
     this.settings = const TomConnectionPoolSettings(),
+    this.budget,
     DateTime Function()? clock,
   }) : _clock = clock ?? tomSystemNow {
     settings.validate();
+    budget?._pools.add(this);
   }
 
   /// Opens, closes and checks the connections.
@@ -172,6 +395,9 @@ class TomConnectionPool<C extends Object> {
 
   /// How the pool sizes itself and retires connections.
   final TomConnectionPoolSettings settings;
+
+  /// The cap this pool shares with others, or `null`.
+  final TomConnectionBudget? budget;
 
   final DateTime Function() _clock;
 
@@ -221,7 +447,9 @@ class TomConnectionPool<C extends Object> {
   /// [TomConnectionPoolSettings.acquireTimeout] for one to be released.
   ///
   /// Throws `error.datasource.pool.closed` once the pool is closed, and
-  /// `error.datasource.pool.acquire_timeout` when the wait runs out. A failure
+  /// `error.datasource.pool.acquire_timeout` when the wait runs out. With a
+  /// [budget], a connection the pool would open waits for a slot of it within
+  /// the same timeout (`error.datasource.pool.budget_exhausted`). A failure
   /// to open a connection propagates as the factory raised it.
   Future<C> acquire() async {
     final deadline = _clock().add(settings.acquireTimeout);
@@ -230,7 +458,7 @@ class TomConnectionPool<C extends Object> {
       _retireIdle();
       final idle = await _takeIdle();
       if (idle != null) return idle;
-      if (size < settings.maxSize) return _openLent();
+      if (size < settings.maxSize) return _openLent(deadline);
 
       final waiter = Completer<C?>();
       _waiters.add(waiter);
@@ -293,6 +521,8 @@ class TomConnectionPool<C extends Object> {
     _idle.add(entry);
     _retireIdle();
     _scheduleSweep();
+    // A pool waiting for a slot of the budget may evict this one.
+    budget?._signal();
   }
 
   Timer? _sweep;
@@ -319,6 +549,7 @@ class TomConnectionPool<C extends Object> {
   Future<void> close() async {
     if (_closed) return;
     _closed = true;
+    budget?._pools.remove(this);
     _sweep?.cancel();
     _sweep = null;
     while (_waiters.isNotEmpty) {
@@ -371,13 +602,25 @@ class TomConnectionPool<C extends Object> {
 
   /// Opens a connection and lends it; the slot is reserved while opening so
   /// concurrent callers cannot open more than [TomConnectionPoolSettings.maxSize].
-  Future<C> _openLent() async {
+  /// With a [budget], a slot of it is taken first, by [deadline].
+  Future<C> _openLent(DateTime deadline) async {
     _opening++;
+    final budget = this.budget;
+    if (budget != null) {
+      try {
+        await budget._take(this, deadline, _clock);
+      } catch (_) {
+        _opening--;
+        _wakeOne(null);
+        rethrow;
+      }
+    }
     C opened;
     try {
       opened = await factory.open();
     } catch (_) {
       _opening--;
+      budget?._give();
       // The reserved slot is free again; a waiter may take it.
       _wakeOne(null);
       rethrow;
@@ -421,6 +664,9 @@ class TomConnectionPool<C extends Object> {
     if (_closed) return;
     final missing = settings.minIdle - _idle.length;
     for (var i = 0; i < missing && size < settings.maxSize; i++) {
+      // Ahead of demand only while the budget has a free slot: keeping idle
+      // connections is never a reason to evict another pool's.
+      if (budget != null && !budget!._tryTake()) return;
       _opening++;
       unawaited(
         factory.open().then(
@@ -440,6 +686,7 @@ class TomConnectionPool<C extends Object> {
           },
           onError: (Object _) {
             _opening--;
+            budget?._give();
             _wakeOne(null);
           },
         ),
@@ -466,6 +713,29 @@ class TomConnectionPool<C extends Object> {
       // A connection being retired is gone either way; the driver's own
       // close logs what it knows.
     }
+    budget?._give();
+  }
+
+  /// When the longest-idle connection was released, or `null` without one.
+  DateTime? get _oldestIdleAt {
+    DateTime? oldest;
+    for (final e in _idle) {
+      if (oldest == null || e.lastReleasedAt.isBefore(oldest)) {
+        oldest = e.lastReleasedAt;
+      }
+    }
+    return oldest;
+  }
+
+  /// Closes the longest-idle connection for the [budget].
+  Future<void> _evictOldestIdle() async {
+    if (_idle.isEmpty) return;
+    var oldest = _idle.first;
+    for (final e in _idle) {
+      if (e.lastReleasedAt.isBefore(oldest.lastReleasedAt)) oldest = e;
+    }
+    _idle.remove(oldest);
+    await _destroy(oldest);
   }
 
   @override

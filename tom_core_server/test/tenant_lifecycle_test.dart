@@ -399,8 +399,9 @@ void main() {
       expect(defaults.maxTotal, isNull);
     });
 
-    test('LC-9: a pool past the deployment-wide cap is refused before it '
-        'opens', () async {
+    test('LC-9: the cap is checked per connection, not per pool: a pool '
+        'larger than the cap opens, and every tenant pool draws on the '
+        "tenancy's budget", () async {
       TomDataSourceInfo.datasources['main'] = TomDataSourceInfo('main', const {
         'databaseName': 'app',
       });
@@ -410,17 +411,93 @@ void main() {
         pool: const TomTenantPoolSettings(perTenant: 4, maxTotal: 3),
       );
       await TomTenancy.install(tenancy);
-      await expectLater(
-        tenancy.addTenant(
-          TomTenant('acme', isolation: TomTenantIsolation.schema),
-        ),
-        _throwsKey('tenancy.pool.cap_exceeded'),
-      );
+      final budget = tenancy.connectionBudget!;
+      expect(budget.maxTotal, 3);
+      expect(budget.name, TomTenancy.connectionBudgetName);
+      // Database tenants on settings of their own: lazy pools, so nothing
+      // is connected and no server is needed.
+      for (final id in ['acme', 'globex']) {
+        await tenancy.addTenant(
+          TomTenant(
+            id,
+            isolation: TomTenantIsolation.database,
+            datasources: {'main': _lazyMariaDb(id)},
+          ),
+        );
+        expect(tenancy.statusOf(id), TomTenantStatus.active);
+      }
       expect(
-        (await registry.find('acme'))!.status,
-        TomTenantStatus.provisioning,
-        reason: 'a failed provisioning is left recorded, with its error',
+        TomConnectionBudget.named(TomTenancy.connectionBudgetName),
+        same(budget),
       );
+      final acme =
+          TomDataSourceInfo.datasources['main@acme']!.datasource
+              as TomSqlDatasource;
+      expect(acme.poolBudget, TomTenancy.connectionBudgetName);
+      expect(acme.poolMaxSize, 4, reason: 'the pool keeps its own size');
+      expect(budget.inUse, 0, reason: 'lazy pools hold no connection yet');
+
+      await TomTenancy.reset();
+      expect(
+        TomConnectionBudget.named(TomTenancy.connectionBudgetName),
+        isNull,
+      );
+    });
+
+    test('LC-9b: a data source naming an unregistered budget is refused '
+        'when it opens', () async {
+      final info = TomDataSourceInfo('budgeted', {
+        ..._lazyMariaDb('x'),
+        'poolBudget': 'nowhere',
+      });
+      await expectLater(
+        info.initialize(),
+        throwsA(
+          isA<TomServerException>()
+              .having(
+                (e) => e.key,
+                'key',
+                'error.initialize.unknown_pool_budget',
+              )
+              .having(
+                (e) => e.parameters?['poolBudget'],
+                'poolBudget',
+                'nowhere',
+              ),
+        ),
+      );
+    });
+
+    test('LC-9a: without maxTotal there is no budget', () async {
+      TomDataSourceInfo.datasources['main'] = TomDataSourceInfo('main', const {
+        'databaseName': 'app',
+      });
+      final tenancy = TomTenancy(tenants: const [], registry: registry);
+      await TomTenancy.install(tenancy);
+      expect(tenancy.connectionBudget, isNull);
+      await tenancy.addTenant(
+        TomTenant(
+          'acme',
+          isolation: TomTenantIsolation.database,
+          datasources: {'main': _lazyMariaDb('acme')},
+        ),
+      );
+      final acme =
+          TomDataSourceInfo.datasources['main@acme']!.datasource
+              as TomSqlDatasource;
+      expect(acme.poolBudget, isEmpty);
     });
   });
 }
+
+/// A tenant database's own settings, opened lazily: a pool is built, no
+/// connection is made.
+Map<String, dynamic> _lazyMariaDb(String tenant) => {
+  'type': 'mariadb',
+  'host': '127.0.0.1',
+  'port': 1,
+  'databaseName': 'db_$tenant',
+  'username': 'u',
+  'password': 'p',
+  'connectLazily': true,
+};

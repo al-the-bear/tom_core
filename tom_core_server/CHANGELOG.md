@@ -1,4 +1,17 @@
-## Unreleased
+## 1.48.0
+
+### Added
+
+- **A cap on the connections of a node's tenant pools, checked per
+  connection.** `TomConnectionBudget` caps several pools together: every
+  connection a member pool opens holds a slot, and a member that needs one
+  while all `maxTotal` are held closes the longest-idle connection of another
+  member, else waits within its `acquireTimeout` and fails with
+  `error.datasource.pool.budget_exhausted`. A SQL data source joins a
+  registered budget by its `poolBudget` setting (an unknown name:
+  `error.initialize.unknown_pool_budget`). A registered budget reports
+  `tom_db_pool_budget_connections` (`in_use`, `max`, `waiting`) and
+  `tom_db_pool_budget_evictions`.
 
 ### Fixed
 
@@ -94,6 +107,13 @@
   blob's digest.
 
 ### Changed
+
+- **`tenancy.pool.maxTotal` caps connections, not pools.** With it set, every
+  tenant pool — a `database` tenant's own settings included — draws on the
+  tenancy's `connectionBudget` (registered as `tenancy`), so any number of
+  tenants is served and the connections they hold together stay within the
+  cap; a quiet tenant's idle connection goes to a busy one. A pool is no
+  longer refused when it is provisioned: `tenancy.pool.cap_exceeded` is gone.
 
 - **The database backend's chunk sweep spares uploads in flight.** Every chunk
   records when it was staged (the new nullable `written_at` column of

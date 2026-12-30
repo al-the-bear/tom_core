@@ -100,10 +100,14 @@ exported as constants beside the class.
 | `tom_db_pool_connections` | `tomDbPoolConnectionsMetric` | observed gauge | `datasource`, `state` | The pool when a snapshot is taken: `idle`, `in_use`, `waiting` (statements queued for a connection) and `max` (the configured `poolMaxSize`). Reported while the data source is open; `close` withdraws it. |
 | `tom_db_pool_acquire_duration_seconds` | `tomDbPoolAcquireDurationMetric` | histogram | `datasource` | How long a statement waited for a pooled connection, including a transaction's first statement taking the connection it then keeps. |
 | `tom_db_pool_acquire_failures` | `tomDbPoolAcquireFailuresMetric` | counter | `datasource` | Acquires that failed — the acquire timeout, or a connection that could not be opened. |
+| `tom_db_pool_budget_connections` | `tomDbPoolBudgetConnectionsMetric` | observed gauge | `budget`, `state` | A connection budget shared by several pools — the tenant pools' is `tenancy`: `in_use` (connections its pools hold open or are opening), `max` (its `maxTotal`) and `waiting` (acquires waiting for a slot). Reported while the budget is registered. |
+| `tom_db_pool_budget_evictions` | `tomDbPoolBudgetEvictionsMetric` | counter | `budget` | Idle connections the budget closed in one pool so another pool could open one. |
 
 A statement inside a transaction runs on the transaction's pinned connection
 and is timed the same way; `in_use` counts that connection for as long as the
 transaction holds it. See [datasources.md](datasources.md#the-connection-pool).
+A budget's `waiting` above zero means its cap is too small for the load; see
+[datasources.md](datasources.md#connection-budgets).
 
 ### Caches and rate limits
 

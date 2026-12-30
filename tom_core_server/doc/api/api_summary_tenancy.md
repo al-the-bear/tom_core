@@ -253,6 +253,7 @@ Throws `tenancy.config.not_a_map`, `tenancy.config.unknown_isolation`,
 | Property | Type | Description |
 | --- | --- | --- |
 | `configurationKey` | `static const String` | `'tenancy'` — the configuration path of the settings. |
+| `connectionBudgetName` | `static const String` | `'tenancy'` — the name `connectionBudget` is registered under, and its metric label. |
 | `current` | `static TomTenancy?` | *(getter)* The installed configuration, or `null` in a deployment without tenancy. |
 | `defaultRefreshSeconds` | `static const int` | `30` — how often a configured tenancy refreshes from its registry. |
 | `implicitTenant` | `static const String` | `'default'` — the tenant of a deployment that installs no tenancy, which tenant-table work with no tenant in context runs as. |
@@ -264,6 +265,7 @@ Throws `tenancy.config.not_a_map`, `tenancy.config.unknown_isolation`,
 | `purgeAfter` | `Duration` | How long a removed tenant's data is kept before `purgeTenant` may drop it — while it is, `restoreTenant` serves the tenant again (final). |
 | `defaultPurgeAfter` | `static const Duration` | The default of `purgeAfter`: ninety days. |
 | `pool` | `TomTenantPoolSettings` | How the pools this tenancy opens for tenants are sized (final). |
+| `connectionBudget` | `TomConnectionBudget?` | *(late final)* The cap all tenant pools of this node share — `pool.maxTotal` connections — or `null` without one. Registered when a tenant pool opens, unregistered by `reset`; every tenant pool's `poolBudget` names it, a `database` tenant's own settings included. |
 | `registryConflicts` | `List<TomTenantRegistryConflict>` | The configured tenants their registry rows contradicted at the last `install`; the rows were used. |
 | `datasources` | `Set<String>` | The data sources routed for a type that names none — the implicit type's, in a deployment that declares no types (final). |
 | `types` | `Map<String, TomTenantType>` | The tenant types, by name: the declared ones, or the implicit `default` alone (final). |
@@ -725,7 +727,7 @@ refuses a value that is not a positive whole number
 | --- | --- | --- |
 | `perTenant` | `int` | The most connections a tenant pool opens (`poolMaxSize`) (final). |
 | `idleTimeout` | `Duration` | How long a tenant pool's connection may sit idle before it is closed (final). |
-| `maxTotal` | `int?` | The most connections all tenant pools together may open — a pool that would pass it is refused with `tenancy.pool.cap_exceeded` before it opens — or `null` for no cap (final). |
+| `maxTotal` | `int?` | The most connections all tenant pools of the node may hold open together, or `null` for no cap (final). Checked whenever a pool opens a connection: a tenant that needs one while all are held closes another tenant's longest-idle connection, else waits within its acquire timeout (`error.datasource.pool.budget_exhausted`) — `TomTenancy.connectionBudget`. |
 | `settings` | `Map<String, Object>` | *(getter)* The data-source settings these stand for, beneath a pool's own: `poolMaxSize`, `poolIdleTimeoutMs`, `poolSweepIdle: true`, `connectLazily: true`. |
 
 ### TomTenantPurgeReport
