@@ -16,6 +16,17 @@ is registered for erasure and subject access
 > This package is documented in context by
 > **[14 · Operations: scheduled work over live data](../README_advanced_14_operations.md)**.
 
+> **Before you run it: the audit trail must be write-once.** The ops server
+> writes its audit trail (`tom_audit_trail` in `app_db`) through its own
+> database user, `audit_writer`, which may INSERT and SELECT and may **not**
+> UPDATE or DELETE. It refuses to start on any credential that could rewrite the
+> trail (`audit.sql.not_write_once`). The sample's deployments create that user
+> for you — `docker compose run --rm app-db-audit-writer` in
+> `advanced_app_server`, an initdb script in the kind manifests — but **your
+> own deployment must create it too**, and should narrow its grant to the table
+> once the ops migration has run. See
+> [The audit trail is write-once](#the-audit-trail-is-write-once).
+
 **The server is the demonstration; the example is the seam.**
 `dart run bin/ops_server_start.dart` boots the whole back office, and needs both
 databases. [`example/digest_composition_example.dart`](example/digest_composition_example.dart)
@@ -225,6 +236,63 @@ other half — the comment's `body` sealed in the trail, readable through
 `TomPrivacy.reveal` before the erasure and `[erased]` after it, while the hash
 chain still verifies.
 
+## The audit trail is write-once
+
+An audit trail is worth only as much as the guarantee that nobody rewrote it.
+The hash chain makes a rewrite *visible* (anchors pin its head), but the first
+defence is that the credential writing the trail **cannot** rewrite it. So the
+production runtime builds its audit sink with `requireWriteOnce: true`, opens it
+at start, and refuses to go on when its credential may UPDATE or DELETE
+`tom_audit_trail` — a refusal that names what it found:
+
+```text
+TomAuditException: audit.sql.not_write_once — found: audit table tom_audit_trail: UPDATE PERMITTED, DELETE PERMITTED
+```
+
+That credential is **not** the application's. The `app` user owns `app_db`
+and can change everything it can read, so the trail gets a datasource of its
+own, `audit_db` in `assets/datasources_default.yaml`: the same server and
+database as `app_db` (its `APP_DB_HOST`, `APP_DB_PORT`, `APP_DB_NAME`), the user
+`audit_writer` (`AUDIT_DB_USER`, `AUDIT_DB_PASSWORD`). Everything else the
+server does — the job store, leases, reading the trail for audit reports — runs
+as `app`.
+
+**Who creates `audit_writer`.** The deployment, with a privileged credential —
+nothing the application runs may grant it:
+
+| Deployment | Where | When |
+| --- | --- | --- |
+| docker compose | the `app-db-audit-writer` one-shot service in `advanced_app_server/docker-compose.yaml` | `docker compose run --rm app-db-audit-writer` once `app-db` is healthy; idempotent. `tool/run_ops_integration.sh` and the cross-tier runner run it |
+| kind / Kubernetes | the `app-db-initdb` ConfigMap in `advanced_deploy/k8s/base/app-db.yaml`, run by MariaDB's initdb on first start | automatically; its password is the `audit-password` key of the `advanced-db-credentials` Secret, which the ops server reads as `AUDIT_DB_PASSWORD` |
+| your own | your database provisioning | before the ops server first starts |
+
+Both sample deployments grant **database-wide**:
+
+```sql
+CREATE USER IF NOT EXISTS 'audit_writer'@'%' IDENTIFIED BY '…';
+GRANT INSERT, SELECT ON app_db.* TO 'audit_writer'@'%';
+```
+
+because the table does not exist when the database first starts — migration
+`[100]` creates it later, and MariaDB refuses a table grant on a missing table.
+INSERT and SELECT only, so nothing `audit_writer` can reach can be rewritten.
+**A production deployment narrows it** once the ops migration has run:
+
+```sql
+REVOKE INSERT, SELECT ON app_db.* FROM 'audit_writer'@'%';
+GRANT INSERT, SELECT ON app_db.tom_audit_trail TO 'audit_writer'@'%';
+```
+
+(the framework's audit guide, `tom_core_server/doc/audit.md`, shows the same
+grant for PostgreSQL). Pruning the trail for retention is then an operator
+action with a different credential — `audit_writer` cannot delete.
+
+`test/ops_audit_reports_live_test.dart` asserts both halves against the
+compose database: a sink requiring write-once refuses the `app` credential and
+opens over `audit_db`, and the production runtime's own sink opens, so its
+chain verifies clean. `advanced_deploy/run_kind_integration.sh` checks the
+same from inside the cluster.
+
 ## Running it
 
 Relative asset and migration paths resolve against the CWD, so run from the
@@ -235,8 +303,13 @@ repository:
 ```sh
 cd ../advanced_auth_server && docker compose up -d auth-db
 cd ../advanced_app_server && docker compose up -d app-db
+docker compose run --rm app-db-audit-writer    # the write-once audit user, once
 cd ../advanced_ops_server && dart run bin/ops_server_start.dart
 ```
+
+Without the second line the server stops at start with
+`audit.sql.not_write_once` — see
+[The audit trail is write-once](#the-audit-trail-is-write-once).
 
 Nothing is delivered to a real mail server by default: with `OPS_SMTP_HOST`
 unset, digests are written as `.eml` files under `OPS_MAIL_DIR`
@@ -256,6 +329,7 @@ Windows, where Dart cannot watch it, so there only Ctrl-C stops it cleanly.
 | `OPS_MAIL_DIR` | `ztmp/ops_mail` | where `.eml` files land |
 | `OPS_ANCHOR_DIR` | `ztmp/ops_anchors` | the anchor store directory |
 | `OPS_ANCHOR_INDEPENDENT` | `false` | whether the deployment asserts that directory is genuinely independent storage |
+| `AUDIT_DB_USER` / `AUDIT_DB_PASSWORD` | `audit_writer` / `audit` | the audit trail's write-once credential (`audit_db`), on `app_db`'s server and database |
 
 ### `--migrate-only`
 
@@ -575,7 +649,7 @@ const Duration opsTickInterval
 const Duration opsOutboxTickInterval
 class OpsRuntime
   OpsRuntime({required this.scheduler, required this.outbox, required this.anchoring, required this.auditSink, this.nodes, this.auditReports})
-  factory OpsRuntime.production({required TomDataSource datasource, required String nodeId, required TomMessageTransport transport, required Directory anchorDirectory, TomRecipient? digestSender, bool anchorStoreIsIndependent = false})
+  factory OpsRuntime.production({required TomDataSource datasource, required TomDataSource auditDatasource, required String nodeId, required TomMessageTransport transport, required Directory anchorDirectory, TomRecipient? digestSender, bool anchorStoreIsIndependent = false})
   final TomScheduler scheduler
   final TomMessageOutbox outbox
   final OpsAnchoring anchoring

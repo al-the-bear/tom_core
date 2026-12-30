@@ -29,5 +29,38 @@ services:
       interval: 5s
       timeout: 5s
       retries: 20
+  # The audit trail's write-once credential. `advanced_ops_server` writes its
+  # audit trail (`tom_audit_trail`, migration [100]) through `audit_writer`, a
+  # user that may INSERT and SELECT and may not UPDATE or DELETE — and its
+  # production sink refuses to open on any credential that could rewrite the
+  # trail. This one-shot service creates that user once `app-db` is healthy and
+  # exits; it is idempotent, so running it again changes nothing.
+  #
+  # The grant is database-wide (`app_db.*`) because the table does not exist yet
+  # when the database first starts — MariaDB refuses a table grant on a missing
+  # table, and the ops migrations run later. INSERT and SELECT only, so nothing
+  # this user can reach can be rewritten. A production deployment narrows it to
+  # `app_db.tom_audit_trail` once the ops migration has run (README of
+  # advanced_ops_server, "The audit trail is write-once").
+  #
+  #   docker compose up -d app-db
+  #   docker compose run --rm app-db-audit-writer
+  app-db-audit-writer:
+    image: ${APP_DB_DOCKER_IMAGE:-mariadb:11}
+    depends_on:
+      app-db:
+        condition: service_healthy
+    restart: "no"
+    environment:
+      MARIADB_ROOT_PASSWORD: "${APP_DB_ROOT_PASSWORD:-password}"
+      APP_DB_NAME: "${APP_DB_NAME:-app_db}"
+      AUDIT_DB_USER: "${AUDIT_DB_USER:-audit_writer}"
+      AUDIT_DB_PASSWORD: "${AUDIT_DB_PASSWORD:-audit}"
+    entrypoint: ["sh", "-c"]
+    command:
+      - >-
+        mariadb --skip-ssl -h app-db -uroot -p"$$MARIADB_ROOT_PASSWORD" -e
+        "CREATE USER IF NOT EXISTS '$$AUDIT_DB_USER'@'%' IDENTIFIED BY '$$AUDIT_DB_PASSWORD';
+        GRANT INSERT, SELECT ON \`$$APP_DB_NAME\`.* TO '$$AUDIT_DB_USER'@'%';"
 volumes:
   app_db_data:

@@ -212,6 +212,11 @@ tom_docker_check || exit 1
 (cd "$APP_DIR" && docker compose down -v >/dev/null 2>&1; docker compose up -d app-db)
 wait_db_healthy advanced-auth-db
 wait_db_healthy advanced-app-db
+# The ops server writes its audit trail through `audit_writer` (INSERT and
+# SELECT only), and its production sink refuses any credential that could
+# rewrite the trail; the app server's compose file creates the user.
+log "Creating the audit trail's write-once user (audit_writer)"
+(cd "$APP_DIR" && docker compose run --rm app-db-audit-writer >/dev/null)
 
 # 2. Resolve dependencies once for every package the run touches.
 log "Resolving Dart dependencies"

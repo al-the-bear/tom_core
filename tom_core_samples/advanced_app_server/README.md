@@ -118,6 +118,13 @@ docker compose up -d app-db                    # MariaDB on host port 3308
 dart run bin/app_server_start.dart             # HTTP on port 8080
 ```
 
+The compose file has a second service, `app-db-audit-writer`: a one-shot that
+creates `audit_writer`, the write-once database user `advanced_ops_server`
+writes its audit trail through (INSERT and SELECT only). The app server does not
+need it; run `docker compose run --rm app-db-audit-writer` once `app-db` is
+healthy before starting the ops server, which refuses to start without it — see
+[its README](../advanced_ops_server/README.md#the-audit-trail-is-write-once).
+
 Two datasources are wired (`assets/datasources_default.yaml`): `app_db` (port
 3308) holds the app's own tables; `main` points at the auth server's `auth_db`
 (port 3307) so the field-grade resolver reads the `tom_resource_grant` matrix.

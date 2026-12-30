@@ -45,5 +45,19 @@ auth_db:
 # lives in `auth_db`. Delegating rather than repeating the connection block is
 # what the auth server does too, and it makes the identity explicit: one physical
 # database, reached under two names because two annotations ask for two names.
+# The audit trail's own credential. Same server and database as `app_db` (the
+# APP_DB_* host, port and name), but the `audit_writer` user, which may INSERT
+# and SELECT and may not UPDATE or DELETE: the write-once grant the production
+# audit sink requires (`requireWriteOnce: true`) and refuses to open without.
+# The deployment creates that user — see the README's "The audit trail is
+# write-once" — and it is never the application's own credential, which can
+# change everything it can read.
+audit_db:
+  type: mariadb
+  username: ${AUDIT_DB_USER:audit_writer}
+  password: ${AUDIT_DB_PASSWORD:audit}
+  host: ${APP_DB_HOST:localhost}
+  port: ${APP_DB_PORT:3308}
+  databaseName: ${APP_DB_NAME:app_db}
 main:
   delegateTo: auth_db

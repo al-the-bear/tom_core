@@ -1,6 +1,28 @@
 # app_db: one MariaDB instance with a persistent volume. It starts empty;
 # the schema is the servers' to create — each applies its migration chain at
-# start, under the migration lock, so no initdb script runs here.
+# start, under the migration lock. The one initdb script creates the audit
+# trail's write-once user (below).
+#
+# `audit_writer`: the credential advanced_ops_server writes its audit trail
+# through. INSERT and SELECT only — its production sink refuses to open on a
+# credential that could UPDATE or DELETE the trail. Database-wide, because the
+# table (migration [100]) does not exist yet when the database first starts and
+# MariaDB refuses a table grant on a missing table; narrow it to
+# app_db.tom_audit_trail once the ops migration has run. The same user the
+# compose stack's `app-db-audit-writer` service creates.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: app-db-initdb
+  labels: {app.kubernetes.io/name: app-db, app.kubernetes.io/part-of: advanced-todo}
+data:
+  10-audit-writer.sh: |
+    #!/bin/sh
+    set -e
+    mariadb -uroot -p"$MARIADB_ROOT_PASSWORD" -e "
+      CREATE USER IF NOT EXISTS 'audit_writer'@'%' IDENTIFIED BY '$AUDIT_DB_PASSWORD';
+      GRANT INSERT, SELECT ON \`$MARIADB_DATABASE\`.* TO 'audit_writer'@'%';"
+---
 apiVersion: v1
 kind: Service
 metadata:
@@ -41,6 +63,8 @@ spec:
               valueFrom: {secretKeyRef: {name: advanced-db-credentials, key: app-password}}
             - name: MARIADB_ROOT_PASSWORD
               valueFrom: {secretKeyRef: {name: advanced-db-credentials, key: app-root-password}}
+            - name: AUDIT_DB_PASSWORD
+              valueFrom: {secretKeyRef: {name: advanced-db-credentials, key: audit-password}}
           readinessProbe:
             exec: {command: [healthcheck.sh, --connect, --innodb_initialized]}
             periodSeconds: 5
@@ -53,6 +77,10 @@ spec:
             limits: {memory: 512Mi}
           volumeMounts:
             - {name: data, mountPath: /var/lib/mysql}
+            - {name: initdb, mountPath: /docker-entrypoint-initdb.d, readOnly: true}
+      volumes:
+        - name: initdb
+          configMap: {name: app-db-initdb}
   volumeClaimTemplates:
     - metadata:
         name: data

@@ -70,6 +70,21 @@ no `@TomScheduledJob` in the package declares it — because "this is deliberate
 not a job" is precisely the kind of comment that stops being true the first time
 somebody tidies up.
 
+### The trail is written through a credential that cannot rewrite it
+
+An anchor makes a rewrite visible; a grant makes it impossible for the writer.
+The production runtime writes its trail through `audit_db`, a datasource of its
+own on `app_db` with the user `audit_writer` — INSERT and SELECT, no UPDATE, no
+DELETE — and builds the sink with `requireWriteOnce: true`, opening it at start:
+a credential that could rewrite the trail stops the server
+(`audit.sql.not_write_once`) before any job runs. The deployment creates the
+user, never the application: the compose stack's `app-db-audit-writer`
+one-shot service, the kind manifests' `app-db-initdb` script. Both grant
+database-wide, because `tom_audit_trail` does not exist when the database first
+starts; a production deployment narrows the grant to the table once `[100]` has
+run. **A deployment of your own must create this user too** — the ops server's
+README, *The audit trail is write-once*, has the SQL.
+
 Note also what the framework does **not** ship, and why this server cannot reach
 for it: there is no SQL anchor store. Anchoring a trail into the database that
 holds it is one credential and one blast radius — ceremony rather than a

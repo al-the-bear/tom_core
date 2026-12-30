@@ -81,8 +81,13 @@ tables come from the ops server's migrations (`[100]`, `[101]`), so apply them o
 the app server is up:
 
 ```sh
+(cd ../advanced_app_server && docker compose run --rm app-db-audit-writer)
 (cd ../advanced_ops_server && dart run bin/ops_server_start.dart --migrate-only)
 ```
+
+The first line creates `audit_writer`, the write-once database user the ops
+server writes its trail through; without it the ops server refuses to start
+(see its README, *The audit trail is write-once*).
 
 A question marked for delivery is delivered by the ops server's pass, which
 runs every minute while `advanced_ops_server` is running; the app server only

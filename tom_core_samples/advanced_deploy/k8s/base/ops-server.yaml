@@ -39,6 +39,10 @@ spec:
               valueFrom: {secretKeyRef: {name: advanced-db-credentials, key: app-password}}
             - name: AUTH_DB_PASSWORD
               valueFrom: {secretKeyRef: {name: advanced-db-credentials, key: auth-password}}
+            # The audit trail's write-once credential (`audit_db`), created by
+            # app-db's initdb script.
+            - name: AUDIT_DB_PASSWORD
+              valueFrom: {secretKeyRef: {name: advanced-db-credentials, key: audit-password}}
             # Without OPS_SMTP_HOST the digest is written as .eml files here
             # instead of being sent; set the OPS_SMTP_* variables to send it.
             - {name: OPS_MAIL_DIR, value: /app/data/mail}

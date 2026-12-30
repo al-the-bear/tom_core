@@ -84,8 +84,15 @@ class OpsRuntime {
   /// chosen silently is a mail path nobody checked, and the two sensible sample
   /// answers (write `.eml` files, or discard) differ by whether the operator can
   /// read the output.
+  ///
+  /// [auditDatasource] is the audit trail's own credential (`audit_db`): the
+  /// trail is written and read through it, with `requireWriteOnce`, so it must
+  /// be a user that may INSERT and SELECT `tom_audit_trail` and may not UPDATE
+  /// or DELETE it — never [datasource]'s, which can rewrite everything it can
+  /// read. The sink refuses to open on anything else.
   factory OpsRuntime.production({
     required TomDataSource datasource,
+    required TomDataSource auditDatasource,
     required String nodeId,
     required TomMessageTransport transport,
     required Directory anchorDirectory,
@@ -112,7 +119,7 @@ class OpsRuntime {
     final lock = TomSqlLeaseLock(datasource, createSchema: false);
 
     final auditSink = TomSqlAuditSink(
-      datasource,
+      auditDatasource,
       writer: opsAuditWriter,
       createSchema: false,
       // The chain is only worth verifying if the rows cannot be edited, and
@@ -262,7 +269,9 @@ class OpsRuntime {
   /// The order is the point:
   ///
   ///  1. the audit sink is installed **first**, so nothing that follows can
-  ///     mutate or refuse without leaving a record;
+  ///     mutate or refuse without leaving a record — and a SQL sink is opened
+  ///     there, so a credential that could rewrite the trail stops the start
+  ///     (`audit.sql.not_write_once`) rather than the first job;
   ///  2. the deployment principal is installed **before any job may fire**, or
   ///     the meet would degrade to "the actor's grade alone" for the first
   ///     window and nothing would say so;
@@ -271,6 +280,12 @@ class OpsRuntime {
   ///  4. the timers start.
   Future<List<TomJobDefinition>> start() async {
     TomAuditTrail.install(auditSink);
+    // A SQL sink opens lazily, on its first write — which would let a
+    // credential that may rewrite the trail start the server, anchor an empty
+    // chain and fail only when the first job records something. Opened here,
+    // a refusal (`audit.sql.not_write_once`) stops the start instead, and the
+    // first anchor pins the head the table actually holds.
+    if (auditSink case final TomSqlAuditSink sqlSink) await sqlSink.open();
     installOpsDeploymentPrincipal();
     final definitions = [
       ...TomScheduledJobs.registerAll(scheduler),

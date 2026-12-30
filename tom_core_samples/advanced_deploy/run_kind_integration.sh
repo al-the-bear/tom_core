@@ -126,11 +126,14 @@ kubectl --context "$CONTEXT_NAME" apply -f "$SCRIPT_DIR/k8s/base/namespace.yaml"
 password() { openssl rand -hex 16; }
 AUTH_DB_PASSWORD="$(password)"
 APP_DB_PASSWORD="$(password)"
+# The audit trail's write-once user, created by app-db's initdb script.
+AUDIT_DB_PASSWORD="$(password)"
 kc create secret generic advanced-db-credentials \
   --from-literal=auth-password="$AUTH_DB_PASSWORD" \
   --from-literal=auth-root-password="$(password)" \
   --from-literal=app-password="$APP_DB_PASSWORD" \
-  --from-literal=app-root-password="$(password)"
+  --from-literal=app-root-password="$(password)" \
+  --from-literal=audit-password="$AUDIT_DB_PASSWORD"
 # The signing pair: the auth server holds the private key, the app server
 # verifies with the public one. The payload pair encrypts the access-control
 # section of a token; both servers hold both halves.
@@ -163,6 +166,38 @@ wait_rollouts() {
 log "Deploying the production configuration (overlays/kind, env: prod)"
 kubectl --context "$CONTEXT_NAME" apply -k "$SCRIPT_DIR/k8s/overlays/kind"
 wait_rollouts
+
+# The ops server writes its audit trail through `audit_writer`, which app-db's
+# initdb script creates, and its production sink opens at start and refuses a
+# credential that could rewrite the trail. Checked from both ends: the ops
+# server started (a refusal stops the start), and from inside app-db the
+# credential reads the trail and may neither update nor delete it.
+log "Checking the audit trail's write-once credential"
+for _ in $(seq 1 60); do
+  kc logs deployment/ops-server 2>/dev/null | grep -q 'Advanced ops server started' && break
+  sleep 2
+done
+if ! kc logs deployment/ops-server 2>/dev/null | grep -q 'Advanced ops server started'; then
+  echo "The ops server did not start (an audit sink refusal stops it):" >&2
+  kc logs deployment/ops-server --tail=40 >&2 || true
+  exit 1
+fi
+AUDIT_PASSWORD="$(kc get secret advanced-db-credentials -o jsonpath='{.data.audit-password}' | base64 -d)"
+as_audit_writer() {
+  kc exec statefulset/app-db -- mariadb --skip-ssl -uaudit_writer -p"$AUDIT_PASSWORD" app_db -e "$1"
+}
+if ! as_audit_writer 'SELECT COUNT(*) FROM tom_audit_trail' >/dev/null; then
+  echo "audit_writer cannot read tom_audit_trail." >&2
+  exit 1
+fi
+for statement in 'UPDATE tom_audit_trail SET writer = writer WHERE 1 = 0' \
+  'DELETE FROM tom_audit_trail WHERE 1 = 0'; do
+  if as_audit_writer "$statement" >/dev/null 2>&1; then
+    echo "audit_writer may run: $statement — the trail is not write-once." >&2
+    exit 1
+  fi
+done
+echo "  audit_writer: SELECT permitted, UPDATE and DELETE refused; ops server started"
 
 # The auth and app servers install tom_core_native_crypto; TomServer.start
 # logs which implementation hashes passwords and signs tokens. A bundle whose
@@ -301,6 +336,7 @@ log "Running the cross-tier integration run against the cluster"
 "$SAMPLES/advanced_client_core/tool/run_cross_tier_integration.sh" --external-stack || result=1
 log "Running the ops live suites against the cluster's databases"
 APP_DB_PASSWORD="$APP_DB_PASSWORD" AUTH_DB_PASSWORD="$AUTH_DB_PASSWORD" \
+  AUDIT_DB_PASSWORD="$AUDIT_DB_PASSWORD" \
   "$SAMPLES/advanced_ops_server/tool/run_ops_integration.sh" --external-databases || result=1
 
 if [ "$result" -eq 0 ]; then

@@ -365,6 +365,9 @@ Future<void> main(List<String> args) async {
       .datasource;
   final runtime = OpsRuntime.production(
     datasource: appDatasource,
+    // The trail's own write-once credential — see `assets/datasources_default.yaml`.
+    auditDatasource: TomDataSourceInfo.getDataSourceInfo('audit_db')!
+        .datasource,
     nodeId: resolveNodeId(),
     transport: resolveTransport(),
     anchorDirectory: Directory(

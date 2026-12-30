@@ -143,6 +143,8 @@ void main() {
 
     final runtime = OpsRuntime.production(
       datasource: datasource,
+      auditDatasource: TomDataSourceInfo.getDataSourceInfo('audit_db')!
+          .datasource,
       nodeId: 'ops-audit-reports-live',
       transport: TomMemoryMessageTransport(),
       anchorDirectory: anchors,
@@ -162,13 +164,48 @@ void main() {
       TomBean<TomAuditAnchorMonitor>.fromName(tomAuditAnchorMonitorBean).get(),
       isA<OpsAnchorMonitor>(),
     );
-    // The monitor watches this server's chain — the one the hourly job runs
-    // over. Whether it verifies clean depends on the database granting the
-    // trail write-once, which the sample stacks do not yet (tcopen515): the
-    // sink, built with `requireWriteOnce: true`, then refuses to read it.
+    // The sink writes and reads the trail as `audit_writer`, which the
+    // compose stack's `app-db-audit-writer` service creates with INSERT and
+    // SELECT only — so it opens under `requireWriteOnce`, and the chain the
+    // publisher anchored at start verifies clean: the check the hourly job
+    // runs.
     final report = await TomBean<TomAuditAnchorMonitor>.fromName(
       tomAuditAnchorMonitorBean,
     ).get().verifyAll();
     expect(report.checks.single.writer, opsAuditWriter);
+    expect(report.isClean, isTrue, reason: '$report');
+    final sink = runtime.auditSink as TomSqlAuditSink;
+    expect(sink.writeOnceCheck!.updatesBlocked, isTrue);
+  });
+
+  test('the trail is write-once only through audit_writer: the application\'s '
+      'credential is refused, audit_db is accepted', () async {
+    if (liveDatabaseUnavailable()) return;
+    TomSqlAuditSink sinkOver(String datasource) => TomSqlAuditSink(
+      TomDataSourceInfo.getDataSourceInfo(datasource)!.datasource,
+      writer: 'ops-write-once-live',
+      createSchema: false,
+      requireWriteOnce: true,
+    );
+
+    // `app` owns the database: it may UPDATE and DELETE the trail, so a sink
+    // that requires write-once refuses it — the refusal production would give.
+    final overApp = sinkOver('app_db');
+    await expectLater(
+      overApp.open(),
+      throwsA(
+        isA<TomAuditException>().having(
+          (e) => e.key,
+          'key',
+          'audit.sql.not_write_once',
+        ),
+      ),
+    );
+
+    final overAudit = sinkOver('audit_db');
+    addTearDown(overAudit.close);
+    await overAudit.open();
+    expect(overAudit.writeOnceCheck!.grantsUpdate, isFalse);
+    expect(overAudit.writeOnceCheck!.grantsDelete, isFalse);
   });
 }

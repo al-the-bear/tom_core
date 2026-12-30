@@ -74,7 +74,7 @@ configuration a deployment has to change.
 | Source | Holds |
 | --- | --- |
 | ConfigMap `advanced-config` | `env` (the runtime environment), `LOG_LEVEL`, `JWT_ISSUER`, `JWT_AUDIENCE`, the shutdown timings, the database hosts, names and users |
-| Secret `advanced-db-credentials` | `auth-password`, `auth-root-password`, `app-password`, `app-root-password` |
+| Secret `advanced-db-credentials` | `auth-password`, `auth-root-password`, `app-password`, `app-root-password`, `audit-password` — the last is the audit trail's write-once user `audit_writer`, which `app-db`'s initdb script creates and the ops server writes its trail through (without it the ops server's audit sink refuses to open) |
 | Secret `advanced-jwt-keys` | `signing-private.pem`, `signing-public.pem`, `payload-private.pem`, `payload-public.pem` |
 | Secret `advanced-field-kek` | `kek`: the auth server's key-encryption key for field encryption (`FIELD_KEK`), the base64 of 32 random bytes |
 
