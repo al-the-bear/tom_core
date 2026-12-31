@@ -42,6 +42,13 @@ export 'src/tombase/little_things/file_mutex.dart'
 export 'src/tombase/resources/tom_file_resource_source.dart'
     show TomFileResourceSource;
 
+export 'src/tombase/http_connection/outbound_io.dart'
+    show
+        TomOutboundProxy,
+        TomAddressRange,
+        TomAddressGuard,
+        TomOutboundConnections;
+
 export 'src/tombase/clock/file_clock_setting_store.dart'
     show TomFileClockSettingStore;
 

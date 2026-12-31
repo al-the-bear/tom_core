@@ -1,3 +1,38 @@
+## 1.50.0
+
+### Added
+
+- **Signed webhook deliveries**: `TomWebhookSigner` — HMAC-SHA256 over
+  `<event id>.<timestamp>.<body>` in `x-tom-event-id`, `x-tom-timestamp` and
+  `x-tom-signature: sha256=<hex>`; `verify` accepts the current and the
+  previous secret and refuses deliveries older than five minutes
+  (`messaging.webhook.signature_invalid`, `.timestamp_stale`). The webhook
+  transport signs each delivery with its endpoint's secret
+  (`TomWebhookTransport.endpointSecurity`, `TomWebhookEndpointSecurity`).
+- **Encrypted webhook deliveries**: with the endpoint's RSA key the body is a
+  compact JWE (`RSA-OAEP-256`, `A256GCM`, `application/jose`), the signature
+  over the JWE.
+- **The webhook address guard**: `TomWebhookSettings.addressGuard`, on by
+  default, refuses receivers on loopback, private, link-local and metadata
+  addresses, after resolution and on every redirect; a refused address is a
+  permanent failure (`messaging.webhook.address_refused`).
+- **`httpClient.proxy` and `httpClient.addressGuard`**: `configureHttpClients`
+  installs the forward proxy (credentials as secret references) and the
+  address guard for every framework client (kernel 1.28.0's
+  `TomOutboundConnections`); `deadlineMs` and `circuitBreaker.windowMs` are
+  read as the kernel's.
+
+### Changed
+
+- **`TomItemAuthorizationWebhook` verifies with `TomWebhookSigner`**: one
+  signature scheme for every Tom webhook; its headers, keys and `sign` are
+  unchanged.
+- **The framework's clients take their inner client from `TomOutboundHttp`**
+  (OTLP export, the item authority, GCS and S3 stores, client credentials,
+  the OAuth flows), so the installed proxy and guard reach them;
+  `TomMutualTlsClientFactory` builds its client through
+  `TomOutboundConnections` with its certificate.
+
 ## 1.49.0
 
 ### Added

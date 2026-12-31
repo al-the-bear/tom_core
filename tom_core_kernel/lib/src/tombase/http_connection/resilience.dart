@@ -31,13 +31,33 @@
 /// exponentially growing, jittered backoff — or the server's `Retry-After`,
 /// when it names a wait within [TomHttpRetryPolicy.maxBackoff].
 ///
+/// ## A total deadline
+///
+/// The timeout bounds one attempt; a deadline bounds the whole call — every
+/// attempt, every backoff and the wait for a bulkhead permit. A destination's
+/// policy may set one ([TomHttpResiliencePolicy.deadline]), and a caller sets
+/// one for the calls it makes ([TomHttpDeadline.within]: a sign-in callout's
+/// budget); the earlier of the two holds. A call past its deadline is cut
+/// off with `http.client.deadline_exceeded` and counted.
+///
+/// ## The inner client
+///
+/// A [TomResilientClient] made without an inner client takes one from
+/// [TomOutboundHttp.clientFactory] when it sends its first request — the
+/// platform's client unless something installed another. A server installs
+/// one that routes through the configured forward proxy and the address guard
+/// (`TomOutboundConnections` of `tom_core_kernel_io.dart`), so every
+/// framework call that did not bring its own client gets both.
+///
 /// ## Metrics
 ///
 /// | Series | Kind | Labels |
 /// | ------ | ---- | ------ |
 /// | `tom_http_client_attempts` | counter | `destination`, `outcome` (`ok`, `retryable_status`, `error`) |
+/// | `tom_http_client_attempt_duration_seconds` | histogram | `destination`, `outcome` — the latency of each attempt, to its response headers |
 /// | `tom_http_client_retries` | counter | `destination` |
 /// | `tom_http_client_rejections` | counter | `destination`, `reason` (`circuit_open`, `bulkhead_full`) |
+/// | `tom_http_client_deadlines_exceeded` | counter | `destination` — calls cut off at their total deadline |
 /// | `tom_http_client_circuit_open` | gauge | `destination` — 1 while the circuit is open or half-open |
 library;
 
@@ -61,6 +81,7 @@ import '../metrics/metrics.dart';
 /// | `http.client.timeout` | An attempt did not receive a response within the policy's timeout. |
 /// | `http.client.circuit_open` | The destination's circuit is open: recent calls failed, and none is sent until it half-opens. |
 /// | `http.client.bulkhead_full` | The destination already has the most concurrent calls and queued calls the policy allows. |
+/// | `http.client.deadline_exceeded` | The call's total deadline passed — across its attempts, backoffs and the bulkhead wait. |
 /// | `http.client.config.invalid` | A resilience configuration value is missing its expected shape. |
 class TomHttpResilienceException extends TomException {
   /// Creates the exception; see [TomException] for the fields.
@@ -141,16 +162,22 @@ class TomHttpRetryPolicy {
 
 /// When a destination's circuit opens and how long it stays open.
 class TomCircuitBreakerPolicy {
-  /// A breaker opening after [failureThreshold] consecutive failures and
-  /// half-opening after [openDuration].
+  /// A breaker opening after [failureThreshold] failures — consecutive ones,
+  /// or with [window] any within it — and half-opening after [openDuration].
   const TomCircuitBreakerPolicy({
     this.failureThreshold = 5,
     this.openDuration = const Duration(seconds: 30),
+    this.window,
   });
 
-  /// Consecutive failed attempts — an error, a timeout or a `5xx` — that open
-  /// the circuit.
+  /// Failed attempts — an error, a timeout or a `5xx` — that open the
+  /// circuit: consecutive ones, or, with [window], any within the window.
   final int failureThreshold;
+
+  /// With a window, [failureThreshold] failures within it open the circuit,
+  /// successes in between notwithstanding ("five failures in a minute");
+  /// `null`, the default, counts consecutive failures.
+  final Duration? window;
 
   /// How long an open circuit refuses calls before letting one trial through.
   final Duration openDuration;
@@ -175,6 +202,7 @@ class TomHttpResiliencePolicy {
   const TomHttpResiliencePolicy({
     this.timeout = const Duration(seconds: 30),
     this.streamedTimeout,
+    this.deadline,
     this.retry = const TomHttpRetryPolicy(),
     this.circuitBreaker = const TomCircuitBreakerPolicy(),
     this.bulkhead = const TomBulkheadPolicy(),
@@ -193,6 +221,11 @@ class TomHttpResiliencePolicy {
   /// 30-second limit sized for an API call would fail every large file. Set it
   /// to the longest upload a destination is expected to take.
   final Duration? streamedTimeout;
+
+  /// How long a whole call may take — every attempt, backoff and bulkhead
+  /// wait together; `null`, the default, sets none. A caller's
+  /// [TomHttpDeadline.within] may set an earlier one.
+  final Duration? deadline;
 
   /// When failed attempts are repeated.
   final TomHttpRetryPolicy retry;
@@ -237,6 +270,7 @@ class TomHttpResiliencePolicy {
 
     final timeoutMs = whole(map, 'timeoutMs');
     final streamedTimeoutMs = whole(map, 'streamedTimeoutMs');
+    final deadlineMs = whole(map, 'deadlineMs');
     final retryMap = section('retry');
     // `retry: true` or a retry map after `retry: false` builds on the
     // framework's retry policy, not on the switched-off one.
@@ -272,6 +306,9 @@ class TomHttpResiliencePolicy {
       streamedTimeout: map.containsKey('streamedTimeoutMs')
           ? (streamedTimeoutMs == 0 ? null : _ms(streamedTimeoutMs))
           : streamedTimeout,
+      deadline: map.containsKey('deadlineMs')
+          ? (deadlineMs == 0 ? null : _ms(deadlineMs))
+          : deadline,
       retry: retry,
       circuitBreaker: map['circuitBreaker'] == false
           ? null
@@ -284,6 +321,11 @@ class TomHttpResiliencePolicy {
               openDuration:
                   _ms(whole(breakerMap, 'openDurationMs')) ??
                   breakerBase.openDuration,
+              window: breakerMap.containsKey('windowMs')
+                  ? (whole(breakerMap, 'windowMs') == 0
+                        ? null
+                        : _ms(whole(breakerMap, 'windowMs')))
+                  : breakerBase.window,
             ),
       bulkhead: map['bulkhead'] == false
           ? null
@@ -327,6 +369,7 @@ class TomCircuitBreaker {
   final DateTime Function() _clock;
   TomCircuitState _state = TomCircuitState.closed;
   int _failures = 0;
+  final Queue<DateTime> _recentFailures = Queue();
   DateTime? _openedAt;
   bool _trialInFlight = false;
 
@@ -360,22 +403,40 @@ class TomCircuitBreaker {
   /// the trial instead.
   void _returnTrial() => _trialInFlight = false;
 
-  /// Records a successful attempt: the circuit closes.
+  /// Records a successful attempt: the circuit closes, and the consecutive
+  /// count starts again. In window mode the failures within the window still
+  /// count — unless this success was the half-open trial, which forgets them.
   void recordSuccess() {
     _failures = 0;
+    if (_trialInFlight || _state != TomCircuitState.closed) {
+      _recentFailures.clear();
+    }
     _trialInFlight = false;
     _state = TomCircuitState.closed;
   }
 
   /// Records a failed attempt: a failed trial reopens the circuit, and the
-  /// [TomCircuitBreakerPolicy.failureThreshold]th consecutive failure opens it.
+  /// [TomCircuitBreakerPolicy.failureThreshold]th failure opens it —
+  /// consecutive, or within [TomCircuitBreakerPolicy.window].
   void recordFailure() {
     _failures++;
+    final now = _clock();
+    final window = policy.window;
+    var count = _failures;
+    if (window != null) {
+      _recentFailures.add(now);
+      while (_recentFailures.isNotEmpty &&
+          now.difference(_recentFailures.first) > window) {
+        _recentFailures.removeFirst();
+      }
+      count = _recentFailures.length;
+    }
     final wasTrial = _trialInFlight;
     _trialInFlight = false;
-    if (wasTrial || _failures >= policy.failureThreshold) {
+    if (wasTrial || count >= policy.failureThreshold) {
       _state = TomCircuitState.open;
-      _openedAt = _clock();
+      _openedAt = now;
+      _recentFailures.clear();
     }
   }
 }
@@ -401,7 +462,10 @@ class TomBulkhead {
   /// Takes a permit, waiting in the queue when every permit is taken, and
   /// answers the function that returns it — call it exactly once. Answers
   /// `null`, without waiting, when the queue is full too.
-  Future<void Function()?> acquire() async {
+  ///
+  /// With [within], a wait longer than it gives up: the caller leaves the
+  /// queue and [TimeoutException] is thrown.
+  Future<void Function()?> acquire({Duration? within}) async {
     if (_active < policy.maxConcurrent) {
       _active++;
       return _releaser();
@@ -409,7 +473,16 @@ class TomBulkhead {
     if (_waiting.length >= policy.maxQueued) return null;
     final turn = Completer<void>();
     _waiting.add(turn);
-    await turn.future;
+    if (within == null) {
+      await turn.future;
+    } else {
+      try {
+        await turn.future.timeout(within);
+      } on TimeoutException {
+        if (_waiting.remove(turn)) rethrow;
+        // The permit arrived as the wait ended: it is this caller's.
+      }
+    }
     return _releaser();
   }
 
@@ -576,18 +649,75 @@ abstract final class TomHttpResilience {
   }
 }
 
+/// Where the framework's outbound calls get their inner client.
+///
+/// A [TomResilientClient] made without one asks [newClient] when it sends its
+/// first request. Without an installed [clientFactory] that is
+/// `package:http`'s default client; a server installs one that goes through
+/// its forward proxy and address guard (`TomOutboundConnections.install` of
+/// `tom_core_kernel_io.dart`).
+abstract final class TomOutboundHttp {
+  static Client Function()? _factory;
+
+  /// The factory [newClient] uses, or `null` for `package:http`'s default.
+  static Client Function()? get clientFactory => _factory;
+
+  /// Installs [factory]; `null` goes back to `package:http`'s default.
+  static set clientFactory(Client Function()? factory) => _factory = factory;
+
+  /// A new inner client: from [clientFactory], else `package:http`'s.
+  static Client newClient() => (_factory ?? Client.new)();
+
+  /// Forgets an installed factory. For tests.
+  static void reset() => _factory = null;
+}
+
+/// A total deadline for the outgoing calls made inside a callback.
+///
+/// ```dart
+/// final answer = await TomHttpDeadline.within(
+///   const Duration(seconds: 3),
+///   () => client.post(calloutUrl, body: body),
+/// );
+/// ```
+///
+/// Every call a [TomResilientClient] sends inside [within] ends by the
+/// deadline — attempts, backoffs and bulkhead waits included — or fails with
+/// `http.client.deadline_exceeded`. A deadline inside another keeps the
+/// earlier of the two; a destination's own
+/// [TomHttpResiliencePolicy.deadline] applies as well, the earliest holding.
+abstract final class TomHttpDeadline {
+  static final Object _key = Object();
+
+  /// Runs [body] with every outgoing call inside it bounded by [budget] from
+  /// now (or by an enclosing deadline, when that is earlier).
+  static Future<T> within<T>(Duration budget, Future<T> Function() body) {
+    final candidate = tomSystemNow().add(budget);
+    final outer = current;
+    final at = outer != null && outer.isBefore(candidate) ? outer : candidate;
+    return runZoned(body, zoneValues: {_key: at});
+  }
+
+  /// The deadline of the calls made now, or `null` when none was set.
+  static DateTime? get current => Zone.current[_key] as DateTime?;
+}
+
 /// A `package:http` client applying the resilience policies to every call —
 /// see the library documentation.
 class TomResilientClient extends BaseClient {
-  /// A client sending through [inner] (a new `Client` when omitted). With
-  /// [policy] every call uses it; without, [TomHttpResilience.policyFor]
-  /// decides per destination.
+  /// A client sending through [inner] — when omitted, the client
+  /// [TomOutboundHttp.newClient] answers at the first request, so a proxy or
+  /// guard installed after construction still applies. With [policy] every
+  /// call uses it; without, [TomHttpResilience.policyFor] decides per
+  /// destination.
   TomResilientClient([Client? inner, this.policy, Random? random])
-    : _inner = inner ?? Client(),
+    : _inner = inner,
       _random = random ?? Random();
 
-  final Client _inner;
+  Client? _inner;
   final Random _random;
+
+  Client get _client => _inner ??= TomOutboundHttp.newClient();
 
   /// Adds the current trace to [request] as a new span — `traceparent`, and
   /// `tracestate` when the trace carries one — so the callee continues it; a
@@ -665,8 +795,25 @@ class TomResilientClient extends BaseClient {
     final attempts = repeatable ? retry.maxAttempts : 1;
     final body = request is Request ? request.bodyBytes : null;
     final labels = {'destination': destination};
+    final deadlineAt = _deadlineOf(policy);
+
+    /// The time left before the deadline, or `null` without one.
+    Duration? remaining() => deadlineAt?.difference(tomSystemNow());
+
+    Never deadlineExceeded([Object? cause]) {
+      _count('tom_http_client_deadlines_exceeded', labels);
+      throw TomHttpResilienceException(
+        'http.client.deadline_exceeded',
+        '${request.method} ${request.url.path} to $destination did not '
+            'complete by its deadline.',
+        parameters: {'destination': destination},
+        rootException: cause,
+      );
+    }
 
     for (var attempt = 1; ; attempt++) {
+      final left = remaining();
+      if (left != null && left <= Duration.zero) deadlineExceeded();
       if (breaker != null && !breaker.tryAcquire()) {
         _count('tom_http_client_rejections', {
           ...labels,
@@ -679,7 +826,15 @@ class TomResilientClient extends BaseClient {
           parameters: {'destination': destination},
         );
       }
-      final release = bulkhead == null ? () {} : await bulkhead.acquire();
+      final void Function()? release;
+      try {
+        release = bulkhead == null
+            ? () {}
+            : await bulkhead.acquire(within: remaining());
+      } on TimeoutException catch (e) {
+        breaker?._returnTrial();
+        deadlineExceeded(e);
+      }
       if (release == null) {
         // The trial permit, if this was one, is handed back unused.
         breaker?._returnTrial();
@@ -699,23 +854,29 @@ class TomResilientClient extends BaseClient {
       final outgoing = body != null
           ? _copy(request as Request, body, abort.future)
           : request;
+      final started = Stopwatch()..start();
       final StreamedResponse response;
       try {
-        final sending = _inner.send(outgoing);
+        final sending = _client.send(outgoing);
         final timeout = body != null ? policy.timeout : policy.streamedTimeout;
-        response = timeout == null
+        final budget = remaining();
+        final byDeadline =
+            budget != null && (timeout == null || budget < timeout);
+        final limit = byDeadline ? budget : timeout;
+        response = limit == null
             ? await sending
             : await sending.timeout(
-                timeout,
+                limit < Duration.zero ? Duration.zero : limit,
                 onTimeout: () {
                   if (!abort.isCompleted) abort.complete();
+                  if (byDeadline) throw const _DeadlineReached();
                   throw TomHttpResilienceException(
                     'http.client.timeout',
                     '$destination did not answer ${request.method} '
-                        '${request.url.path} within ${timeout.inMilliseconds} ms.',
+                        '${request.url.path} within ${limit.inMilliseconds} ms.',
                     parameters: {
                       'destination': destination,
-                      'timeoutMs': timeout.inMilliseconds,
+                      'timeoutMs': limit.inMilliseconds,
                     },
                   );
                 },
@@ -724,9 +885,14 @@ class TomResilientClient extends BaseClient {
         release();
         breaker?.recordFailure();
         _count('tom_http_client_attempts', {...labels, 'outcome': 'error'});
+        _observe(started, {...labels, 'outcome': 'error'});
+        if (error is _DeadlineReached) deadlineExceeded();
         if (attempt < attempts && _isTransient(error)) {
+          final wait = retry.backoffBefore(attempt + 1, _random);
+          final budget = remaining();
+          if (budget != null && budget <= wait) deadlineExceeded(error);
           _count('tom_http_client_retries', labels);
-          await Future<void>.delayed(retry.backoffBefore(attempt + 1, _random));
+          await Future<void>.delayed(wait);
           continue;
         }
         rethrow;
@@ -743,28 +909,57 @@ class TomResilientClient extends BaseClient {
           ...labels,
           'outcome': 'retryable_status',
         });
+        _observe(started, {...labels, 'outcome': 'retryable_status'});
         if (attempt < attempts) {
-          await response.stream.drain<void>().catchError((_) {});
-          release();
-          _count('tom_http_client_retries', labels);
-          await Future<void>.delayed(
-            retry.backoffBefore(
-              attempt + 1,
-              _random,
-              retryAfter: _retryAfter(response.headers['retry-after']),
-            ),
+          final wait = retry.backoffBefore(
+            attempt + 1,
+            _random,
+            retryAfter: _retryAfter(response.headers['retry-after']),
           );
-          continue;
+          final budget = remaining();
+          // Without time for another attempt the answer stands as it is.
+          if (budget == null || budget > wait) {
+            await response.stream.drain<void>().catchError((_) {});
+            release();
+            _count('tom_http_client_retries', labels);
+            await Future<void>.delayed(wait);
+            continue;
+          }
         }
       } else {
         _count('tom_http_client_attempts', {...labels, 'outcome': 'ok'});
+        _observe(started, {...labels, 'outcome': 'ok'});
       }
       return _releasingOnEnd(response, release);
     }
   }
 
+  /// The instant the call must end by: the earlier of the caller's
+  /// [TomHttpDeadline] and [policy]'s own, or `null` for neither.
+  static DateTime? _deadlineOf(TomHttpResiliencePolicy policy) {
+    final caller = TomHttpDeadline.current;
+    final own = policy.deadline == null
+        ? null
+        : tomSystemNow().add(policy.deadline!);
+    if (caller == null) return own;
+    if (own == null) return caller;
+    return caller.isBefore(own) ? caller : own;
+  }
+
+  static void _observe(Stopwatch started, Map<String, String> labels) {
+    TomMetrics.registry
+        .histogram(
+          'tom_http_client_attempt_duration_seconds',
+          help:
+              'The latency of outgoing HTTP attempts to their response '
+              'headers, by destination and outcome.',
+          unit: 'seconds',
+        )
+        .record(started.elapsedMicroseconds / 1e6, labels);
+  }
+
   @override
-  void close() => _inner.close();
+  void close() => _inner?.close();
 
   /// A copy of [request] that can be sent again, aborted by [abort] or by the
   /// original's own trigger.
@@ -840,5 +1035,12 @@ class TomResilientClient extends BaseClient {
         'Outgoing HTTP attempts repeated, by destination.',
     'tom_http_client_rejections':
         'Outgoing HTTP calls refused by a policy, by destination and reason.',
+    'tom_http_client_deadlines_exceeded':
+        'Outgoing HTTP calls cut off at their total deadline, by destination.',
   };
+}
+
+/// An attempt's wait ended by the call's deadline rather than its timeout.
+class _DeadlineReached implements Exception {
+  const _DeadlineReached();
 }

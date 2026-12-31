@@ -1,3 +1,38 @@
+## 1.28.0
+
+### Added
+
+- **A forward proxy and an address guard for outgoing calls**
+  (`tom_core_kernel_io.dart`): `TomOutboundProxy` (absolute-form requests,
+  `CONNECT` tunnels for `https`, a no-proxy list of names, domains and CIDR
+  ranges, Basic credentials), `TomAddressGuard` (loopback, private,
+  link-local, unique-local, unspecified, multicast and cloud-metadata
+  addresses refused unless allowed; every resolved address checked and the
+  checked one connected to, so every redirect is checked;
+  `http.client.address_refused`), and `TomOutboundConnections`, which
+  installs both behind `TomOutboundHttp.clientFactory` (`configure` reads the
+  `proxy` and `addressGuard` keys of `httpClient`).
+- **`TomOutboundHttp`**: a `TomResilientClient` made without an inner client
+  takes one from its factory at the first request, so a proxy or guard
+  installed after construction applies to it.
+- **A total deadline**: `TomHttpResiliencePolicy.deadline` (`deadlineMs`) and
+  `TomHttpDeadline.within` bound a whole call — attempts, backoffs and the
+  bulkhead wait — the earlier holding; past it the call fails with
+  `http.client.deadline_exceeded`, counted in
+  `tom_http_client_deadlines_exceeded`. `TomBulkhead.acquire` takes `within`.
+- **Failures within a window**: `TomCircuitBreakerPolicy.window`
+  (`circuitBreaker.windowMs`) opens the circuit after `failureThreshold`
+  failures within the window, successes in between notwithstanding.
+- **`tom_http_client_attempt_duration_seconds`**: each attempt's latency, by
+  destination and outcome.
+
+### Changed
+
+- The framework's own clients (`TomItemAuthorityApiClient`'s default,
+  `TomHttpSyncTransport`'s, `TomDefaultHttpClientFactory`) take their inner
+  client from `TomOutboundHttp`; `TomDefaultHttpClientFactory` keeps the
+  platform's client while no factory is installed.
+
 ## 1.27.0
 
 ### Added

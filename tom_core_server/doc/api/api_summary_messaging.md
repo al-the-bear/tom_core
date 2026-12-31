@@ -75,7 +75,9 @@ publishes a message once the transaction it was queued in has committed.
   - [TomPushRequest](#tompushrequest)
   - [TomPushService](#tompushservice)
   - [TomWebhookSettings](#tomwebhooksettings)
+  - [TomWebhookEndpointSecurity](#tomwebhookendpointsecurity)
   - [TomWebhookTransport](#tomwebhooktransport)
+  - [TomWebhookSigner](#tomwebhooksigner)
   - [TomDeliveryReport](#tomdeliveryreport)
   - [TomDeliveryState](#tomdeliverystate)
   - [TomDeliveryCorrelation](#tomdeliverycorrelation)
@@ -110,7 +112,7 @@ publishes a message once the transaction it was queued in has committed.
 
 ## Overview
 
-Sources: `lib/src/tomserver/messaging/bus_relay.dart`, `lib/src/tomserver/messaging/delivery_callback_verifier.dart`, `lib/src/tomserver/messaging/delivery_report.dart`, `lib/src/tomserver/messaging/delivery_report_endpoint.dart`, `lib/src/tomserver/messaging/delivery_report_sql.dart`, `lib/src/tomserver/messaging/email_service.dart`, `lib/src/tomserver/messaging/inbox.dart`, `lib/src/tomserver/messaging/inbox_sql.dart`, `lib/src/tomserver/messaging/message.dart`, `lib/src/tomserver/messaging/message_transport.dart`, `lib/src/tomserver/messaging/mime_encoder.dart`, `lib/src/tomserver/messaging/outbox.dart`, `lib/src/tomserver/messaging/push_service.dart`, `lib/src/tomserver/messaging/push_transport.dart`, `lib/src/tomserver/messaging/sms_service.dart`, `lib/src/tomserver/messaging/sms_transport.dart`, `lib/src/tomserver/messaging/smtp_transport.dart`, `lib/src/tomserver/messaging/sql_delivery_report_store.dart`, `lib/src/tomserver/messaging/sql_suppression_list.dart`, `lib/src/tomserver/messaging/suppression_list.dart`, `lib/src/tomserver/messaging/suppression_sql.dart`, `lib/src/tomserver/messaging/templated_message_service.dart`, `lib/src/tomserver/messaging/vendor_mapping.dart`, `lib/src/tomserver/messaging/webhook_transport.dart`.
+Sources: `lib/src/tomserver/messaging/bus_relay.dart`, `lib/src/tomserver/messaging/delivery_callback_verifier.dart`, `lib/src/tomserver/messaging/delivery_report.dart`, `lib/src/tomserver/messaging/delivery_report_endpoint.dart`, `lib/src/tomserver/messaging/delivery_report_sql.dart`, `lib/src/tomserver/messaging/email_service.dart`, `lib/src/tomserver/messaging/inbox.dart`, `lib/src/tomserver/messaging/inbox_sql.dart`, `lib/src/tomserver/messaging/message.dart`, `lib/src/tomserver/messaging/message_transport.dart`, `lib/src/tomserver/messaging/mime_encoder.dart`, `lib/src/tomserver/messaging/outbox.dart`, `lib/src/tomserver/messaging/push_service.dart`, `lib/src/tomserver/messaging/push_transport.dart`, `lib/src/tomserver/messaging/sms_service.dart`, `lib/src/tomserver/messaging/sms_transport.dart`, `lib/src/tomserver/messaging/smtp_transport.dart`, `lib/src/tomserver/messaging/sql_delivery_report_store.dart`, `lib/src/tomserver/messaging/sql_suppression_list.dart`, `lib/src/tomserver/messaging/suppression_list.dart`, `lib/src/tomserver/messaging/suppression_sql.dart`, `lib/src/tomserver/messaging/templated_message_service.dart`, `lib/src/tomserver/messaging/vendor_mapping.dart`, `lib/src/tomserver/messaging/webhook_signing.dart`, `lib/src/tomserver/messaging/webhook_transport.dart`.
 
 The module separates three things a single `sendMail()` call conflates.
 *Composition* is `TomMessage` and the value types around it — `TomRecipient`
@@ -2476,6 +2478,8 @@ TomWebhookSettings({
   Duration timeout = const Duration(seconds: 30),
   Map<String, String>? headers,
   int maxDetailChars = 512,
+  TomAddressGuard? addressGuard,
+  bool guardAddresses = true,
 })
 ```
 
@@ -2489,6 +2493,25 @@ negative cap.
 | `timeout` | `Duration` | How long to wait for the endpoint to answer (final). |
 | `headers` | `Map<String, String>` | Headers applied to every call — an API key, a signature, a tenant id. **They win over `TomMessage.headers`**: the settings carry the credential, and letting composing code overwrite one would let it strip the authentication off a call (final, unmodifiable). |
 | `maxDetailChars` | `int` | How much of the endpoint's answer is kept in the receipt. A cap rather than the whole body, because the body is a stranger's and the receipt is logged (final). |
+| `addressGuard` | `TomAddressGuard?` | The guard every delivery's connection is checked by: `addressGuard` when given, else a `TomAddressGuard` refusing loopback, private, link-local and metadata addresses; `null` with `guardAddresses: false`, when the server's installed guard (`httpClient.addressGuard`), if any, applies (final). |
+
+### TomWebhookEndpointSecurity
+
+What protects the deliveries to one endpoint; both parts optional.
+
+#### Constructors
+
+```dart
+const TomWebhookEndpointSecurity({TomWebhookSigner? signer, pc.RSAPublicKey? encryptionKey, String? encryptionKeyId})
+```
+
+#### Properties
+
+| Property | Type | Description |
+| --- | --- | --- |
+| `signer` | `TomWebhookSigner?` | Signs every delivery (`x-tom-event-id`, `x-tom-timestamp`, `x-tom-signature`), or `null`. |
+| `encryptionKey` | `RSAPublicKey?` | The receiver's RSA public key (2048 bits at least): with it the body is a compact JWE (`RSA-OAEP-256`, `A256GCM`, `cty: application/json`) sent as `application/jose`, the signature over the JWE. |
+| `encryptionKeyId` | `String?` | The JWE header's `kid`. |
 
 ### TomWebhookTransport
 
@@ -2515,10 +2538,10 @@ defaults were already right.
 
 The call sets `includeBearerAuthentication: false`: the kernel call layer would
 otherwise inject the *caller's* bearer token, handing a user credential to a
-third party. Requests are not signed, because a signature scheme is a
-per-consumer contract and a guess at one is a guess the receiver cannot verify;
-a deployment that has such a contract puts the header in
-`TomWebhookSettings.headers`.
+third party. A delivery is signed and encrypted as `endpointSecurity` answers
+for its endpoint (`TomWebhookEndpointSecurity`); the signature headers are set
+last, over any header of the message or the settings. Connections go through
+the installed forward proxy and are checked by `settings.addressGuard`.
 
 - **Extends:** `TomMessageTransport`
 
@@ -2528,6 +2551,7 @@ a deployment that has such a contract puts the header in
 TomWebhookTransport({
   TomWebhookSettings? settings,
   TomServerChannel Function(Uri endpoint)? openChannel,
+  TomWebhookEndpointSecurityResolver? endpointSecurity,
 })
 ```
 
@@ -2536,15 +2560,43 @@ TomWebhookTransport({
 | Property | Type | Description |
 | --- | --- | --- |
 | `settings` | `TomWebhookSettings` | What a deployment decided once, for every call (final). |
-| `openChannel` | `TomServerChannel Function(Uri)` | Opens the connection to an endpoint. Injectable so the whole classification is testable against a scripted client without a socket. It takes the endpoint because a webhook's host comes from the *message*: there is no configured server to cache a channel for, so one is opened per delivery and closed again (final). |
+| `openChannel` | `TomServerChannel Function(Uri)` | Opens the connection to an endpoint. Injectable so the whole classification is testable against a scripted client without a socket. It takes the endpoint because a webhook's host comes from the *message*: there is no configured server to cache a channel for, so one is opened per delivery and closed again. The default connects through the installed proxy, checked by `settings.addressGuard` (final). |
+| `endpointSecurity` | `TomWebhookEndpointSecurityResolver?` | The signer and encryption key of the endpoint a delivery goes to, or `null` for plain deliveries (final). |
 | `channel` | `TomMessageChannel` | *(override getter)* `TomMessageChannel.webhook`. |
-| `contentType` | `static const String` | `'application/json; charset=utf-8'` — what every call declares and every body is. |
+| `contentType` | `static const String` | `'application/json; charset=utf-8'` — what every plain call declares and every plain body is. |
+| `encryptedContentType` | `static const String` | `'application/jose'` — an encrypted delivery's body, a compact JWE. |
 
 #### Methods
 
 | Method | Signature | Description |
 | --- | --- | --- |
-| `send` | `Future<TomDeliveryReceipt> send(TomMessage message)` | *(override)* Permanent before any request leaves: a channel that is not `webhook`, an attachment, a copied recipient, more or fewer than one recipient (`messaging.webhook.not_one_endpoint`), or an address that is not an `http`/`https` URL (`messaging.webhook.bad_endpoint`). After the call: `2xx` is a `delivered` receipt carrying the answer as `detail`, `408`/`425`/`429`/`5xx` is transient (`messaging.webhook.refused`), any other status permanent (`messaging.webhook.rejected`), and an unreachable or unanswering endpoint transient (`messaging.webhook.unreachable`). |
+| `send` | `Future<TomDeliveryReceipt> send(TomMessage message)` | *(override)* Permanent before any request leaves: a channel that is not `webhook`, an attachment, a copied recipient, more or fewer than one recipient (`messaging.webhook.not_one_endpoint`), or an address that is not an `http`/`https` URL (`messaging.webhook.bad_endpoint`). After the call: `2xx` is a `delivered` receipt carrying the answer as `detail`, `408`/`425`/`429`/`5xx` is transient (`messaging.webhook.refused`), any other status permanent (`messaging.webhook.rejected`), and an unreachable or unanswering endpoint transient (`messaging.webhook.unreachable`). An endpoint whose address the guard refuses is permanent (`messaging.webhook.address_refused`, with the guard's `reason`). |
+
+### TomWebhookSigner
+
+Signs and verifies webhook deliveries: an HMAC-SHA256 over
+`<event id>.<timestamp>.<body>` with the endpoint's secret, the previous
+secret still accepted during a rotation. The item-authorization webhook
+(`TomItemAuthorizationWebhook`) verifies with it.
+
+```dart
+TomWebhookSigner(String secret, {String? previousSecret})
+```
+
+Throws `TomMessagingException` (`messaging.webhook.secret_empty`) for an empty
+secret.
+
+| Member | Signature | Description |
+| --- | --- | --- |
+| `eventIdHeader` | `static const String` | `'x-tom-event-id'`. |
+| `timestampHeader` | `static const String` | `'x-tom-timestamp'`: seconds since the epoch. |
+| `signatureHeader` | `static const String` | `'x-tom-signature'`: `sha256=<hex>`. |
+| `defaultTolerance` | `static const Duration` | Five minutes: how far a delivery's timestamp may lie from the receiver's clock. |
+| `secret` | `String` | The secret deliveries are signed with. |
+| `previousSecret` | `String?` | The secret before the last rotation, still accepted, or `null`. |
+| `signatureOf` | `static String signatureOf(String secret, String eventId, String timestamp, String body)` | `sha256=` and the hex HMAC-SHA256 of `<eventId>.<timestamp>.<body>`. |
+| `headersFor` | `Map<String, String> headersFor(String eventId, String body, {DateTime? at})` | The three headers of a delivery sent at `at` (now unless given), signed with `secret`. |
+| `verify` | `String verify(Map<String, String> headers, String body, {Duration tolerance = defaultTolerance, DateTime Function()? clock})` | Verifies a delivery (header names in any case) under `secret` or `previousSecret`, sent within `tolerance`; answers the event id. Throws `messaging.webhook.signature_invalid` or `messaging.webhook.timestamp_stale`. |
 
 ### TomDeliveryReport
 
@@ -3398,6 +3450,12 @@ One row of the inbox table, as `TomSqlInbox.hasProcessed` reads it. Reflected
 | `defaultDeliveryReportTable` | `const String` | `'tom_delivery_report'`, the correlation index's table name when nothing overrides it. |
 | `defaultInboxTable` | `const String` | `'tom_message_inbox'`, the inbox's table name when nothing overrides it. |
 | `defaultSuppressionTable` | `const String` | `'tom_message_suppression'`, the suppression list's table name when nothing overrides it. |
+
+### Typedefs
+
+| Typedef | Definition | Description |
+| --- | --- | --- |
+| `TomWebhookEndpointSecurityResolver` | `FutureOr<TomWebhookEndpointSecurity?> Function(Uri endpoint, TomMessage message)` | Answers the signer and encryption key of the endpoint a webhook delivery goes to, or `null` for a plain delivery (`TomWebhookTransport.endpointSecurity`). |
 
 ### Functions
 

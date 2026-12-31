@@ -929,16 +929,21 @@ abstract interface class TomHttpClientAbstractFactory {
   Client getClient();
 }
 
-/// Default HTTP client factory: the platform's client inside a
-/// [TomResilientClient], so every framework call gets the resilience policies
-/// of its destination ([TomHttpResilience]) — a timeout above all.
+/// Default HTTP client factory: a [TomResilientClient] over the client a
+/// server installed with its proxy and address guard
+/// ([TomOutboundHttp.clientFactory]), else over the platform's client, so
+/// every framework call gets the resilience policies of its destination
+/// ([TomHttpResilience]), a timeout above all.
 ///
 /// It *produces*, so it implements the contract rather than extending the
 /// resolver: there is nothing for it to delegate to.
 class TomDefaultHttpClientFactory implements TomHttpClientAbstractFactory {
   @override
-  Client getClient() =>
-      TomResilientClient(TomPlatformUtils.current.httpClient());
+  Client getClient() => TomResilientClient(
+    TomOutboundHttp.clientFactory == null
+        ? TomPlatformUtils.current.httpClient()
+        : null,
+  );
 }
 
 // =============================================================================

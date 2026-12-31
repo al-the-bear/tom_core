@@ -76,6 +76,38 @@ void main() {
       expect(policy.circuitBreaker!.failureThreshold, 2);
     });
 
+    test('the proxy and the address guard of the httpClient map reach every '
+        'framework client', () async {
+      addTearDown(TomOutboundConnections.reset);
+      TomServer.configureHttpClients(
+        TomServerConfigResourceProvider.from({
+          'httpClient': {
+            'deadlineMs': 4000,
+            'proxy': {
+              'url': 'http://proxy.internal:3128',
+              'noProxy': ['localhost'],
+            },
+            'addressGuard': {'enabled': true},
+          },
+        }),
+      );
+      expect(TomHttpResilience.defaults.deadline, const Duration(seconds: 4));
+      expect(TomOutboundConnections.proxy!.url.port, 3128);
+      expect(TomOutboundConnections.addressGuard, isNotNull);
+      final client = TomResilientClient();
+      addTearDown(client.close);
+      await expectLater(
+        client.get(Uri.parse('http://169.254.169.254/latest/meta-data/')),
+        throwsA(
+          isA<TomHttpResilienceException>().having(
+            (e) => e.key,
+            'key',
+            'http.client.address_refused',
+          ),
+        ),
+      );
+    });
+
     test('without the key the framework defaults stand', () {
       TomServer.configureHttpClients(TomServerConfigResourceProvider.from({}));
       expect(TomHttpResilience.defaults.timeout, const Duration(seconds: 30));

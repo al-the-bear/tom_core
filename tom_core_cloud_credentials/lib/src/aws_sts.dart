@@ -98,7 +98,7 @@ class TomAwsSts {
     DateTime Function()? clock,
     this.timeout = const Duration(seconds: 20),
   }) : endpoint = endpoint ?? endpointOf(region),
-       _http = httpClient ?? http.Client(),
+       _http = httpClient ?? TomResilientClient(),
        _ownsClient = httpClient == null,
        _clock = clock ?? tomNow;
 

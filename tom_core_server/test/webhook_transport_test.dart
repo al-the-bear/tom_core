@@ -18,6 +18,7 @@ library;
 
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:http/http.dart'
     show BaseClient, BaseRequest, Request, StreamedResponse;
@@ -85,11 +86,13 @@ TomMessage _hook({
 ({TomWebhookTransport transport, _FakeEndpoint endpoint}) _transport(
   Future<StreamedResponse> Function(BaseRequest request) handler, {
   TomWebhookSettings? settings,
+  TomWebhookEndpointSecurity? security,
 }) {
   final endpoint = _FakeEndpoint(handler);
   return (
     transport: TomWebhookTransport(
       settings: settings,
+      endpointSecurity: security == null ? null : (uri, message) => security,
       openChannel: (uri) => TomServerChannel(
         uri.host,
         uri.hasPort ? uri.port : 443,
@@ -435,6 +438,185 @@ void main() {
         ),
         isTrue,
       );
+    });
+  });
+
+  group('signed and encrypted deliveries', () {
+    test('WH-S1: a delivery carries the event id, the time and the '
+        'signature; a receiver verifies it under the current and, during a '
+        'rotation, the previous secret', () async {
+      final (:transport, :endpoint) = _transport(
+        (_) async => _answer('ok'),
+        security: TomWebhookEndpointSecurity(
+          signer: TomWebhookSigner('old-secret'),
+        ),
+      );
+      await transport.send(
+        _hook(id: 'evt-7', headers: {'x-tom-signature': 'sha256=forged'}),
+      );
+      final headers = endpoint.requests.single.headers;
+      final body = endpoint.bodies.single;
+      expect(headers['x-tom-event-id'], 'evt-7');
+      expect(
+        headers['x-tom-signature'],
+        isNot('sha256=forged'),
+        reason: 'the signature wins over a header the message carries',
+      );
+      // The receiver rotated: its new secret is current, the old one previous.
+      final rotated = TomWebhookSigner(
+        'new-secret',
+        previousSecret: 'old-secret',
+      );
+      expect(rotated.verify(headers, body), 'evt-7');
+      expect(
+        TomWebhookSigner('old-secret').verify(headers, body),
+        'evt-7',
+        reason: 'and verifies under the current secret too',
+      );
+      expect(
+        () => TomWebhookSigner('new-secret').verify(headers, body),
+        throwsA(
+          isA<TomMessagingException>().having(
+            (e) => e.key,
+            'key',
+            'messaging.webhook.signature_invalid',
+          ),
+        ),
+      );
+      expect(
+        () => rotated.verify(headers, '$body '),
+        throwsA(isA<TomMessagingException>()),
+        reason: 'a changed body is refused',
+      );
+    });
+
+    test('WH-S0: an empty secret is refused at construction', () {
+      Matcher empty = throwsA(
+        isA<TomMessagingException>().having(
+          (e) => e.key,
+          'key',
+          'messaging.webhook.secret_empty',
+        ),
+      );
+      expect(() => TomWebhookSigner(''), empty);
+      expect(() => TomWebhookSigner('s', previousSecret: ''), empty);
+    });
+
+    test('WH-S2: a delivery older than five minutes is refused', () {
+      final signer = TomWebhookSigner('s');
+      final sent = DateTime.utc(2026, 12, 31, 12);
+      final headers = signer.headersFor('e1', '{}', at: sent);
+      expect(
+        signer.verify(
+          headers,
+          '{}',
+          clock: () => sent.add(const Duration(minutes: 4)),
+        ),
+        'e1',
+      );
+      expect(
+        () => signer.verify(
+          headers,
+          '{}',
+          clock: () => sent.add(const Duration(minutes: 6)),
+        ),
+        throwsA(
+          isA<TomMessagingException>().having(
+            (e) => e.key,
+            'key',
+            'messaging.webhook.timestamp_stale',
+          ),
+        ),
+      );
+      expect(
+        TomItemAuthorizationWebhook.sign(
+          's',
+          'e1',
+          headers[TomWebhookSigner.timestampHeader]!,
+          '{}',
+        ),
+        headers[TomWebhookSigner.signatureHeader],
+        reason: 'the item-authorization webhook signs as the transport does',
+      );
+    });
+
+    test('WH-E1: with the endpoint\'s key the body is a JWE the receiver '
+        'opens, and the signature covers the JWE', () async {
+      final publicKey = RsaKeyHelper.parsePublicKeyFromPem(
+        File('test/fixtures/jwt/rsa_a_public.pem').readAsStringSync(),
+      );
+      final privateKey = RsaKeyHelper.parsePrivateKeyFromPem(
+        File('test/fixtures/jwt/rsa_a_private.pem').readAsStringSync(),
+      );
+      final (:transport, :endpoint) = _transport(
+        (_) async => _answer('ok'),
+        security: TomWebhookEndpointSecurity(
+          signer: TomWebhookSigner('k'),
+          encryptionKey: publicKey,
+          encryptionKeyId: 'receiver-2026',
+        ),
+      );
+      final message = _hook(id: 'evt-9');
+      await transport.send(message);
+      final request = endpoint.requests.single;
+      final body = endpoint.bodies.single;
+      expect(request.headers['content-type'], startsWith('application/jose'));
+      expect(body.split('.'), hasLength(5));
+      expect(TomWebhookSigner('k').verify(request.headers, body), 'evt-9');
+      final header = jsonDecode(
+        utf8.decode(base64Url.decode(base64Url.normalize(body.split('.')[0]))),
+      );
+      expect(header['kid'], 'receiver-2026');
+      expect(jsonDecode(TomJwe.decrypt(body, privateKey)), message.toJson());
+    });
+  });
+
+  group('the address guard', () {
+    test('WH-G1: an endpoint on a metadata or loopback address is refused '
+        'permanently, and nothing reaches it', () async {
+      final local = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      var reached = 0;
+      local.listen((r) async {
+        reached++;
+        await r.response.close();
+      });
+      addTearDown(() => local.close(force: true));
+      final transport = TomWebhookTransport();
+      for (final url in [
+        'http://169.254.169.254/latest/meta-data/',
+        'http://127.0.0.1:${local.port}/hook',
+      ]) {
+        await expectLater(
+          transport.send(_hook(to: [url])),
+          throwsA(
+            isA<TomDeliveryException>()
+                .having(
+                  (e) => e.key,
+                  'key',
+                  'messaging.webhook.address_refused',
+                )
+                .having((e) => e.isPermanent, 'permanent', isTrue),
+          ),
+        );
+      }
+      expect(reached, 0);
+    });
+
+    test('WH-G2: switched off, a receiver on the deployment\'s own network '
+        'is delivered to', () async {
+      final local = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      local.listen((r) async {
+        r.response.write('ok');
+        await r.response.close();
+      });
+      addTearDown(() => local.close(force: true));
+      final transport = TomWebhookTransport(
+        settings: TomWebhookSettings(guardAddresses: false),
+      );
+      final receipt = await transport.send(
+        _hook(to: ['http://127.0.0.1:${local.port}/hook']),
+      );
+      expect(receipt.outcome, TomDeliveryOutcome.delivered);
     });
   });
 

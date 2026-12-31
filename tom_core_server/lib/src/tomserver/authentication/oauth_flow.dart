@@ -383,7 +383,7 @@ class TomHttpOAuthTokenTransport implements TomOAuthTokenTransport {
   /// Creates the transport.
   const TomHttpOAuthTokenTransport();
 
-  static final http.Client _client = TomResilientClient(http.Client());
+  static final http.Client _client = TomResilientClient();
 
   @override
   Future<String> postForm(

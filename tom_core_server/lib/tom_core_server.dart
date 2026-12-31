@@ -236,6 +236,7 @@ export 'src/tomserver/messaging/suppression_list.dart';
 export 'src/tomserver/messaging/suppression_sql.dart';
 export 'src/tomserver/messaging/templated_message_service.dart';
 export 'src/tomserver/messaging/vendor_mapping.dart';
+export 'src/tomserver/messaging/webhook_signing.dart';
 export 'src/tomserver/messaging/webhook_transport.dart';
 export 'src/tomserver/metrics/metrics_middleware.dart';
 export 'src/tomserver/metrics/otlp_exporter.dart';

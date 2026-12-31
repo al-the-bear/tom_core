@@ -125,7 +125,7 @@ class TomJsonWebKeySet {
     this.refetchAfter = const Duration(seconds: 30),
   }) : _uri = uri,
        _discovery = null,
-       _http = httpClient ?? http.Client(),
+       _http = httpClient ?? TomResilientClient(),
        _headers = headers,
        _clock = clock ?? tomNow,
        _fixed = null;
@@ -144,7 +144,7 @@ class TomJsonWebKeySet {
          '${issuer.endsWith('/') ? issuer.substring(0, issuer.length - 1) : issuer}'
          '/.well-known/openid-configuration',
        ),
-       _http = httpClient ?? http.Client(),
+       _http = httpClient ?? TomResilientClient(),
        _headers = headers,
        _clock = clock ?? tomNow,
        _fixed = null;

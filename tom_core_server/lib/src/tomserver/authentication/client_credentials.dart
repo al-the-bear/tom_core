@@ -32,7 +32,7 @@ class TomClientCredentialsGrant {
     this.credentialsInBody = false,
     this.renewBefore = const Duration(seconds: 60),
     http.Client? client,
-  }) : _client = client ?? TomResilientClient(http.Client());
+  }) : _client = client ?? TomResilientClient();
 
   /// The authorization server's token endpoint.
   final Uri tokenUri;

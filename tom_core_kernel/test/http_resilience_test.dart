@@ -400,6 +400,197 @@ void main() {
     });
   });
 
+  group('circuit breaker in window mode', () {
+    test('five failures within a minute open it, successes between '
+        'notwithstanding; older failures fall out of the window', () {
+      var now = DateTime.utc(2026, 12, 31, 9);
+      final breaker = TomCircuitBreaker(
+        const TomCircuitBreakerPolicy(
+          failureThreshold: 5,
+          window: Duration(minutes: 1),
+        ),
+        clock: () => now,
+      );
+      for (var i = 0; i < 4; i++) {
+        breaker
+          ..recordFailure()
+          ..recordSuccess();
+        now = now.add(const Duration(seconds: 10));
+      }
+      expect(breaker.state, TomCircuitState.closed);
+      breaker.recordFailure();
+      expect(
+        breaker.state,
+        TomCircuitState.open,
+        reason: 'the fifth failure within 60 s opens it',
+      );
+
+      now = now.add(const Duration(minutes: 5));
+      expect(breaker.tryAcquire(), isTrue, reason: 'half-open trial');
+      breaker.recordSuccess();
+      for (var i = 0; i < 4; i++) {
+        breaker.recordFailure();
+        now = now.add(const Duration(seconds: 30));
+      }
+      expect(
+        breaker.state,
+        TomCircuitState.closed,
+        reason:
+            'four failures spread over two minutes stay below five a minute',
+      );
+    });
+
+    test('windowMs is read from the configuration; 0 counts consecutive '
+        'failures again', () {
+      TomHttpResilience.configure({
+        'circuitBreaker': {'failureThreshold': 5, 'windowMs': 60000},
+      });
+      expect(
+        TomHttpResilience.defaults.circuitBreaker!.window,
+        const Duration(minutes: 1),
+      );
+      TomHttpResilience.configure({
+        'circuitBreaker': {'windowMs': 0},
+      });
+      expect(TomHttpResilience.defaults.circuitBreaker!.window, isNull);
+    });
+  });
+
+  group('total deadline', () {
+    test('a call retried past its caller\'s deadline is cut off and '
+        'counted', () async {
+      final server = await _Server.start((request, n) async {
+        await Future<void>.delayed(const Duration(milliseconds: 150));
+        await _answer(request, 503);
+      });
+      addTearDown(server.close);
+      final client = TomResilientClient(
+        null,
+        const TomHttpResiliencePolicy(
+          retry: TomHttpRetryPolicy(
+            maxAttempts: 10,
+            initialBackoff: Duration(milliseconds: 1),
+            maxBackoff: Duration(milliseconds: 2),
+          ),
+        ),
+      );
+      addTearDown(client.close);
+      final watch = Stopwatch()..start();
+      await expectLater(
+        TomHttpDeadline.within(
+          const Duration(milliseconds: 400),
+          () => client.get(server.url('/slow')),
+        ),
+        _refused('http.client.deadline_exceeded'),
+      );
+      expect(watch.elapsed, lessThan(const Duration(milliseconds: 1500)));
+      expect(server.requests, lessThan(10));
+      final destination = TomHttpResilience.destinationOf(server.url('/'));
+      expect(
+        TomMetrics.registry
+            .counter('tom_http_client_deadlines_exceeded', help: '')
+            .valueOf({'destination': destination}),
+        1,
+      );
+    });
+
+    test('an attempt still waiting at the deadline is cut off, not left to '
+        'its longer timeout', () async {
+      final server = await _Server.start((request, _) async {
+        await Future<void>.delayed(const Duration(seconds: 5));
+        await _answer(request, 200);
+      });
+      addTearDown(server.close);
+      final client = TomResilientClient(
+        null,
+        const TomHttpResiliencePolicy(
+          timeout: Duration(seconds: 30),
+          deadline: Duration(milliseconds: 200),
+          retry: TomHttpRetryPolicy.none,
+        ),
+      );
+      addTearDown(client.close);
+      final watch = Stopwatch()..start();
+      await expectLater(
+        client.get(server.url('/hang')),
+        _refused('http.client.deadline_exceeded'),
+      );
+      expect(watch.elapsed, lessThan(const Duration(seconds: 2)));
+    });
+
+    test('the earlier of a nested deadline and an enclosing one holds', () {
+      return TomHttpDeadline.within(const Duration(seconds: 1), () async {
+        final outer = TomHttpDeadline.current!;
+        await TomHttpDeadline.within(const Duration(minutes: 1), () async {
+          expect(TomHttpDeadline.current, outer);
+        });
+        await TomHttpDeadline.within(
+          const Duration(milliseconds: 10),
+          () async => expect(TomHttpDeadline.current!.isBefore(outer), isTrue),
+        );
+      });
+    });
+
+    test('deadlineMs sets a destination\'s own deadline; 0 sets none', () {
+      TomHttpResilience.configure({
+        'deadlineMs': 2500,
+        'destinations': {
+          'https://idp.example.com': {'deadlineMs': 0},
+        },
+      });
+      expect(
+        TomHttpResilience.defaults.deadline,
+        const Duration(milliseconds: 2500),
+      );
+      expect(
+        TomHttpResilience.policyFor(
+          Uri.parse('https://idp.example.com/token'),
+        ).deadline,
+        isNull,
+      );
+    });
+  });
+
+  group('latency and the inner client', () {
+    test('every attempt\'s latency is recorded per destination', () async {
+      final server = await _Server.start((request, _) => _answer(request, 200));
+      addTearDown(server.close);
+      final client = TomResilientClient();
+      addTearDown(client.close);
+      await client.get(server.url('/a'));
+      await client.get(server.url('/b'));
+      final histogram = TomMetrics.registry.histogram(
+        'tom_http_client_attempt_duration_seconds',
+        help: '',
+        unit: 'seconds',
+      );
+      expect(
+        histogram.valueOf({
+          'destination': TomHttpResilience.destinationOf(server.url('/')),
+          'outcome': 'ok',
+        })!.count,
+        2,
+      );
+    });
+
+    test('a client made without an inner one takes it from the installed '
+        'factory at its first request', () async {
+      final server = await _Server.start((request, _) => _answer(request, 200));
+      addTearDown(server.close);
+      addTearDown(TomOutboundHttp.reset);
+      final client = TomResilientClient();
+      addTearDown(client.close);
+      var made = 0;
+      TomOutboundHttp.clientFactory = () {
+        made++;
+        return http.Client();
+      };
+      await client.get(server.url('/x'));
+      await client.get(server.url('/x'));
+      expect(made, 1, reason: 'installed after construction, used once');
+    });
+  });
+
   group('bulkhead', () {
     test('limits concurrent calls, queues some, refuses the rest', () async {
       final release = Completer<void>();

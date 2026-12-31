@@ -100,7 +100,7 @@ conversation, and it is asserted directly by the test suite.
 Source: `message.dart`
 
 | Type | What it is |
-| ---- | ---------- |
+| --- | --- |
 | `TomMessage` | The composed message. `TomMessage.email`, `TomMessage.sms` and `TomMessage.push` are the three factories; `toJson` / `fromJson` are its round-trip. |
 | `TomMessageChannel` | A value class with constants, **not** an enum — so a deployment can name a channel this package has never heard of. |
 | `TomRecipient` | One addressee. The field is `address`, never `emailAddress`: for SMS it is a phone number, for push a device token. |
@@ -114,7 +114,7 @@ Source: `message.dart`
 Source: `message_transport.dart`
 
 | Type | What it is |
-| ---- | ---------- |
+| --- | --- |
 | `TomMessageTransport` | The contract every transport implements: send one message, return a receipt. |
 | `TomDeliveryReceipt` | The result of one attempt: the outcome, the far side's id for the message, and the recipients it refused while accepting the others — a partial delivery is a real outcome, and reporting it as either success or failure loses what an operator needs. |
 | `TomDeliveryOutcome` | `delivered`, `rejected`, `deferred`, `discarded` or `suppressed` (every recipient on the suppression list, nothing sent). |
@@ -131,7 +131,7 @@ Source: `message_transport.dart`
 Source: `smtp_transport.dart`
 
 | Type | What it is |
-| ---- | ---------- |
+| --- | --- |
 | `TomSmtpTransport` | Real email delivery. Drives the conversation through the interface below, never a socket directly. |
 | `TomSmtpSettings` | Host, port, credentials and security for one relay. |
 | `TomSmtpSecurity` | Plain, STARTTLS or implicit TLS. |
@@ -148,7 +148,7 @@ protocol — every gateway is an HTTP API of its own invention. The vendor's
 vocabulary goes behind a protocol object instead.
 
 | Type | What it is |
-| ---- | ---------- |
+| --- | --- |
 | `TomSmsTransport` | Real SMS delivery over an HTTP gateway. One request per recipient, so partial delivery stays per-number. |
 | `TomSmsGatewaySettings` | Endpoint, credentials and defaults for one gateway. |
 | `TomSmsAuthScheme` | How that gateway is authenticated against. |
@@ -170,7 +170,7 @@ a protocol the vendor's vocabulary — with the two services that reach nearly
 every device written down rather than described.
 
 | Type | What it is |
-| ---- | ---------- |
+| --- | --- |
 | `TomPushTransport` | Real push delivery. One request per device token, so a dead token is a rejected recipient rather than a failed message; a rejected credential is refreshed and the token tried once more. |
 | `TomPushProtocol` | The service mapping: request out, answer in, credential codes recognised. |
 | `TomFcmPushProtocol` | Firebase Cloud Messaging's HTTP v1 API. |
@@ -188,12 +188,14 @@ documented formats, not against the live services.
 
 ### Webhook
 
-Source: `webhook_transport.dart`
+Source: `webhook_transport.dart`, `webhook_signing.dart`
 
 | Type | What it is |
-| ---- | ---------- |
-| `TomWebhookTransport` | POSTs `TomMessage.toJson()` to the URL in the message's recipient address, as `application/json`. Classified by HTTP status alone — a webhook endpoint answers for itself, where an SMS gateway answers for a carrier. |
-| `TomWebhookSettings` | The timeout, headers applied to every call (they win over the message's, because they carry the credential), and how much of the answer the receipt keeps. |
+| --- | --- |
+| `TomWebhookTransport` | POSTs `TomMessage.toJson()` to the URL in the message's recipient address, as `application/json` — or as a JWE to an endpoint with an encryption key — signed per endpoint, through the installed proxy and only to addresses the guard lets through. Classified by HTTP status alone — a webhook endpoint answers for itself, where an SMS gateway answers for a carrier. |
+| `TomWebhookSettings` | The timeout, headers applied to every call (they win over the message's, because they carry the credential), how much of the answer the receipt keeps, and the address guard (on by default: a tenant's URL must not reach the deployment's own network). |
+| `TomWebhookEndpointSecurity` | An endpoint's signer and encryption key, answered per delivery by the transport's `endpointSecurity`. |
+| `TomWebhookSigner` | The HMAC-SHA256 signature over `<event id>.<timestamp>.<body>` (`x-tom-event-id`, `x-tom-timestamp`, `x-tom-signature`); `verify` accepts the current and the previous secret and refuses deliveries older than five minutes. |
 
 A message addressing two URLs is refused **permanently**: the outbox retries a
 message rather than a recipient, so a POST that succeeded at one endpoint and
@@ -214,7 +216,7 @@ carrier did with it afterwards arrives minutes or hours later, on a callback, an
 `TomDeliveryReceipt.remoteId` is the only thread between the two.
 
 | Type | What it is |
-| ---- | ---------- |
+| --- | --- |
 | `TomDeliveryReport` · `TomDeliveryState` | What a carrier says became of a message. A state is not an outcome: a message can be `TomDeliveryOutcome.delivered` and `TomDeliveryState.failed`. |
 | `TomDeliveryCorrelation` | The `remoteId` → message row: which message an id stands for, the addresses it was sent to, and the last state and code reported. |
 | `TomDeliveryReportStore` · `TomMemoryDeliveryReportStore` · `TomSqlDeliveryReportStore` · `TomDeliveryReportRow` | The index. Memory is right for a test; the SQL store is what a deployment needs, because a callback that arrives after a restart must still match. |
@@ -233,7 +235,7 @@ carrier did with it afterwards arrives minutes or hours later, on a callback, an
 Source: `inbox.dart`, `inbox_sql.dart`
 
 | Type | What it is |
-| ---- | ---------- |
+| --- | --- |
 | `TomInbox` | The contract: `process(consumer, messageId, work, {acknowledge})` records the message and runs `work` in one transaction, then acknowledges — a duplicate too, so the broker stops redelivering it. A failing `work` rolls back, is not acknowledged and is rethrown. `recordAndRun` is the atomic step an implementation supplies; `hasProcessed` and `purgeProcessedBefore` read and prune the records. |
 | `TomInboxOutcome` | `processed` or `duplicate`. |
 | `TomSqlInbox` · `TomInboxRow` | The inbox in a table of the data source the consumer's work writes to, so the record and the work commit together — a tenant table, placed for the tenant in context on every call; two simultaneous deliveries are serialised by the table's key. |
@@ -246,7 +248,7 @@ Source: `inbox.dart`, `inbox_sql.dart`
 Source: `bus_relay.dart`
 
 | Type | What it is |
-| ---- | ---------- |
+| --- | --- |
 | `TomBusRelay` | Messages for a `TomMessageBus` queued on a `TomJobStore` and published by a scheduler of its own. `publish(topic, payload, {key, headers, id, codec})` answers the message id; inside a transaction on a `TomSqlJobStore` the run is written in it, so the message is published after the commit or never. A message id the relay holds is not queued again; a publish the bus refused is retried (`retryPolicy`, 10 attempts from 5 s to 5 min); the message is published in the trace it was queued in. `tick()` publishes what is due, `start()` publishes on the tick interval, `close()` stops it and leaves the bus open. A memory store, the default, joins no transaction. Throws `messaging.bus_relay.closed` once closed. |
 | `tomBusRelayJobName` | The scheduler job name the relay registers under (`messaging.bus_relay`). |
 
@@ -255,7 +257,7 @@ Source: `bus_relay.dart`
 Source: `vendor_mapping.dart`
 
 | Type | What it is |
-| ---- | ---------- |
+| --- | --- |
 | `tomVendorValueAt` | The dotted-path reader `TomFieldMappedSmsProtocol` and `TomFieldMappedDeliveryReportProtocol` share. A numeric segment indexes a **list**, because almost every gateway wraps its answer in one — Vonage, MessageBird, Infobip, Plivo and ClickSend all answer per recipient. Twilio is the outlier, and a map-only reader would express Twilio and none of the others. |
 
 Worked mappings for three named vendors live in
@@ -269,7 +271,7 @@ is not.
 Source: `mime_encoder.dart`
 
 | Type | What it is |
-| ---- | ---------- |
+| --- | --- |
 | `TomMimeEncoder` | Renders a `TomMessage` as the RFC 5322 / MIME document a relay receives. Writes no `Bcc:` header at all — naming blind copies in the document is what makes a blind copy not blind. |
 
 ### The durable queue
@@ -277,7 +279,7 @@ Source: `mime_encoder.dart`
 Source: `outbox.dart`
 
 | Type | What it is |
-| ---- | ---------- |
+| --- | --- |
 | `TomMessageOutbox` | The send queue, on the kernel's job scheduler. A send that outlives the process that asked for it, with retry driven by the permanent/transient distinction above. Each message's run is enqueued with `windowed: false` under its own id and takes no window, so two messages queued in the same microsecond, on two nodes, stay two runs. The message id is the idempotence key: `send` answers `false` and queues nothing for an id the store still holds — queued, delivered or failed for good — until `purgeFinished` removes its run. `send(message, notBefore: instant)` holds a message until that instant. Inside a transaction, on a `TomSqlJobStore`, `send` and `sendNow` queue the message in it: it commits or rolls back with the business write that caused it (see `doc/messaging.md`, Queueing Inside a Transaction); a `TomMemoryJobStore`, the default, queues at once. `start()` registers it in `TomMessageOutbox.started`, which the framework readiness check on `GET /ready` asks whether it is delivering. With a tracer installed, `send` is a producer span, `outbox send`, written into the message's headers as `traceparent` / `tracestate`, and the delivery a consumer span, `outbox deliver`, continuing it. |
 | `tomOutboxJobName` | The scheduler job name the outbox registers under (`messaging.outbox`). |
 
@@ -286,7 +288,7 @@ Source: `outbox.dart`
 Source: `templated_message_service.dart`, `email_service.dart`, `sms_service.dart`, `push_service.dart`
 
 | Type | What it is |
-| ---- | ---------- |
+| --- | --- |
 | `TomTemplatedMessageService` | The shared base owning `send`, `sendNow` and `requiredText`. A subclass supplies only `channelName` and `render`, so the convention cannot drift per channel. |
 | `TomEmailRequest` | An email named by a template key. Has **no** subject field: a request type that cannot express a literal is a resource rule the compiler enforces. |
 | `TomEmailService` | Resolves `<templateKey>.subject` / `.text` / `.html` in the recipient's locale and queues the result. |

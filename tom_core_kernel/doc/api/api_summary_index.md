@@ -18,7 +18,7 @@ declarations are omitted.
 | Bean Locator | [api_summary_beanlocator.md](api_summary_beanlocator.md) | Component annotation and typed bean lookup/dependency injection. |
 | Clock | [api_summary_clock.md](api_summary_clock.md) | The clock a test installation controls: set, frozen, advanced and reset, honoured only with test support, shared by nodes through a clock file. |
 | Context | [api_summary_context.md](api_summary_context.md) | Zone-scoped typed execution context and ambient providers, the zone-carried tenant, W3C trace context and request id, and the tracing seam that records spans. |
-| HTTP Connection | [api_summary_http_connection.md](api_summary_http_connection.md) | Server call model, remote APIs/endpoints, headers, MIME types, auth-retry, client factories, and the timeout, retry, circuit-breaker and bulkhead policies of outgoing calls. |
+| HTTP Connection | [api_summary_http_connection.md](api_summary_http_connection.md) | Server call model, remote APIs/endpoints, headers, MIME types, auth-retry, client factories, the timeout, deadline, retry, circuit-breaker and bulkhead policies of outgoing calls, and their proxy and address guard. |
 | Isolate Pooling | [api_summary_isolate_pooling.md](api_summary_isolate_pooling.md) | Worker/executor/command model and isolate worker pool. |
 | JSON | [api_summary_json.md](api_summary_json.md) | JSON serialization contract, map merge/traversal, env substitution, pretty printing. |
 | Little Things | [api_summary_little_things.md](api_summary_little_things.md) | Kernel base exception, zone helpers, checked runners, stack-trace and offset formatting, and a file lock shared by isolates and processes. |
@@ -96,7 +96,7 @@ declarations are omitted.
 | `TomRequestAbortedException` | class | Aborted-request failure (extends `TomException`). |
 | `TomHttpClientFactory` | class | Resolves a client through a per-instance override or the global registration. |
 | `TomHttpClientAbstractFactory` | abstract interface class | The client-factory contract a custom factory implements. |
-| `TomDefaultHttpClientFactory` | class | The shipped factory: the platform's client inside a `TomResilientClient`. |
+| `TomDefaultHttpClientFactory` | class | The shipped factory: a `TomResilientClient` over the installed outbound client, else the platform's. |
 | `TomRemoteApis` | class | Registry of remote API groups. |
 | `TomApi` | class | A remote API group. |
 | `TomApiEndpoint<ReturnType, RequestType>` | class | A typed remote API endpoint. |
@@ -135,6 +135,12 @@ declarations are omitted.
 | `TomBulkhead` | class | The bulkhead of one destination. |
 | `TomHttpResilience` | abstract final class | The isolate's resilience configuration and per-destination state. |
 | `TomResilientClient` | class | A `package:http` client applying the resilience policies to every call. |
+| `TomOutboundHttp` | abstract final class | Where a `TomResilientClient` without its own inner client gets one: `package:http`'s, or the installed factory. |
+| `TomHttpDeadline` | abstract final class | A total deadline for the outgoing calls made inside a callback. |
+| `TomOutboundConnections` | abstract final class | The forward proxy and address guard of the isolate's outgoing calls (`tom_core_kernel_io.dart`). |
+| `TomOutboundProxy` | class | A forward proxy: absolute-form requests, `CONNECT` tunnels, a no-proxy list, Basic credentials (`tom_core_kernel_io.dart`). |
+| `TomAddressGuard` | class | Refuses loopback, private, link-local and metadata addresses after resolution and on every redirect (`tom_core_kernel_io.dart`). |
+| `TomAddressRange` | class | An address and a prefix length (`tom_core_kernel_io.dart`). |
 | `decodeFileDescriptor` | function | Decodes the JSON descriptor body shared by the upload and describe responses. |
 | `tomEscapeFileNameForDisposition` | function | Escapes a file name for a quoted `Content-Disposition` parameter. |
 | `tomFileDescriptorHeaders` | function | Writes the descriptor header a `HEAD` response needs so `TomFileTransferClient.describe` can answer without a body. |

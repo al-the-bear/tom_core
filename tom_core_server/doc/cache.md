@@ -1166,7 +1166,10 @@ A delivery carries three headers, read in any case:
 | `x-tom-signature` | `sha256=` and the hex HMAC-SHA256 of `<event id>.<timestamp>.<body>`, keyed by the subscription's secret |
 
 `TomItemAuthorizationWebhook.sign(secret, eventId, timestamp, body)` computes
-the signature, which is what a sender — or a test — needs. The body is
+the signature, which is what a sender — or a test — needs. It is the webhook
+transport's signature (`TomWebhookSigner`, messaging module): the receiver
+verifies with that signer, its first secret the current one and its second
+the previous one. The body is
 `{"type": "itemAuthorization.changed", "changes": [...]}`, each change as
 `TomItemAuthorizationChange.fromJson` reads it:
 `{"item": "document:42", "subject": "u-7", "subjectKind": "user"}`. A change for
@@ -1370,15 +1373,15 @@ drift quietly while nobody is reading.
 | Dependency | Kind | Imported by | For |
 | --- | --- | --- | --- |
 | `dart:async` | dart | `bus_invalidation_channel.dart`, `cache_invalidation.dart`, `item_authorization_changes.dart`, `server_cache.dart`, `sql_cache_epochs.dart`, `sql_invalidation_channel.dart` | `Future`, `Timer`, `Zone` |
-| `dart:convert` | dart | `item_authorization_changes.dart` | `jsonDecode` and `utf8`, for a webhook body and its signature |
+| `dart:convert` | dart | `item_authorization_changes.dart` | `jsonDecode`, for a webhook body |
 | `dart:isolate` | dart | `server_cache.dart` | `Isolate` |
 | `dart:math` | dart | `cache_invalidation.dart` | `Random.secure`, for the per-process `nodeId` |
-| `crypto` | package | `item_authorization_changes.dart` | `Hmac` and `sha256`, for the webhook signature |
 | `meta` | package | `cache_epochs.dart` | `@immutable` and `@protected` |
 | `tom_core_kernel` | package | 7 of 10 files | `TomWorker`, `TomCommand`, `TomTenantContext`, and the logging helpers; `tomNow` / `tomSystemNow`, the clocks its time reads go through |
 | `tom_core_message_bus` | package | `bus_invalidation_channel.dart` | `TomMessageBus` and `TomBusSubscription`, which the bus channel publishes and subscribes through |
 | [authorization](authorization.md) | module | `bus_invalidation_channel.dart`, `cache_invalidation.dart`, `sql_invalidation_channel.dart` | `TomAuthorizationCache` — `revokeLocally`, which a principal invalidation applies, and `revocationRetention`, the default retention of the SQL channel and of `TomMemoryInvalidationLog` |
 | [datasources](datasources.md) | module | `cache_epoch_sql.dart`, `invalidation_sql.dart`, `sql_cache_epochs.dart`, `sql_invalidation_channel.dart` | `TomFrameworkTable` (the tables' declarations, `transactionTarget`), `TomSchemaProvisioning`, `TomDataSource` and `TomDataSourceInfo` (named data sources), `parseSqlInstant` |
 | [little_things](little_things.md) | module | `item_authorization_changes.dart`, `server_cache.dart` | `TomServerException`, the base of `TomCacheException` and the item-authorization exceptions |
+| [messaging](messaging.md) | module | `item_authorization_changes.dart` | `TomWebhookSigner`, which verifies a delivery's signature, and `TomMessagingException`, its refusals |
 | [object_persistence](object_persistence.md) | module | `sql_cache_epochs.dart`, `sql_invalidation_channel.dart` | `TomDbTable` / `TomDbColumn` on `TomCacheInvalidationRow` and `TomCacheEpochRow` |
 | [transactions](transactions.md) | module | `sql_cache_epochs.dart` | `TomTransactionManager` — the current transaction a raise joins, and the scopes the schema and the reads run in |

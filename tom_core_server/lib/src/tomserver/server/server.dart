@@ -1246,20 +1246,27 @@ class TomServer {
   static const String httpClientConfigurationKey = 'httpClient';
 
   /// Applies the [httpClientConfigurationKey] map of [config] (the server
-  /// configuration unless given) to [TomHttpResilience]: the timeout, retry,
-  /// circuit-breaker and bulkhead defaults of every outgoing framework call,
-  /// and the policies of named destinations. See
-  /// [TomHttpResilience.configure] for the keys.
+  /// configuration unless given): to [TomHttpResilience] the timeout,
+  /// deadline, retry, circuit-breaker and bulkhead defaults of every outgoing
+  /// framework call and the policies of named destinations
+  /// ([TomHttpResilience.configure]); to [TomOutboundConnections] its
+  /// `proxy` (a forward proxy, credentials as secret references) and
+  /// `addressGuard` ([TomOutboundConnections.configure]), which every
+  /// framework client made without its own inner client connects through.
   ///
   /// Called by [start]. Without the key the framework defaults stand — a
-  /// 30-second timeout among them. Throws `http.client.config.invalid` for a
-  /// value of the wrong shape, so a misspelt setting stops the start rather
-  /// than leaving a dependency unprotected.
+  /// 30-second timeout among them, no proxy and no guard (the webhook
+  /// transport guards its own deliveries). Throws
+  /// `http.client.config.invalid` for a value of the wrong shape, so a
+  /// misspelt setting stops the start rather than leaving a dependency
+  /// unprotected.
   static void configureHttpClients([TomServerConfigResourceProvider? config]) {
     final provider =
         config ?? TomServerConfigResourceProvider.getServerConfig();
     if (!provider.exists(httpClientConfigurationKey)) return;
-    TomHttpResilience.configure(provider.get(httpClientConfigurationKey));
+    final settings = provider.get(httpClientConfigurationKey);
+    TomHttpResilience.configure(settings);
+    TomOutboundConnections.configure(settings);
   }
 
   /// Applies the [TomRequestIdPolicy.configurationKey] map of [config] (the

@@ -430,7 +430,7 @@ class TomItemAuthorityApiClient {
     this.maximumRateLimitWait = const Duration(seconds: 10),
     this.maximumRateLimitRetries = 2,
     Future<void> Function(Duration wait)? delay,
-  }) : _client = client ?? TomResilientClient(http.Client()),
+  }) : _client = client ?? TomResilientClient(),
        _delay = delay ?? Future<void>.delayed {
     registerTomItemAuthorityApi();
   }

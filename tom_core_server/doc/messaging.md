@@ -38,7 +38,9 @@ and hands each to the outbox. This module does not know that layer exists.
 - [Webhook: The Message Is the Payload](#webhook-the-message-is-the-payload)
   - [One endpoint per message](#one-endpoint-per-message)
   - [Headers, and who wins](#headers-and-who-wins)
-  - [No signing](#no-signing)
+  - [Signed deliveries](#signed-deliveries)
+  - [Encrypted deliveries](#encrypted-deliveries)
+  - [The address guard](#the-address-guard)
   - [Classification](#classification)
     - [Failure keys](#failure-keys)
 - [Push: Two Vendors and a Mapping](#push-two-vendors-and-a-mapping)
@@ -138,7 +140,8 @@ and hands each to the outbox. This module does not know that layer exists.
 | `TomSmsGatewayProtocol` / `TomFieldMappedSmsProtocol` | abstract class / class | The vendor mapping: field names in, status and error codes out |
 | `TomSmsSubmission` / `TomSmsGatewayRequest` / `TomSmsGatewayAnswer` / `TomSmsBodyFormat` | classes / enum | The values a protocol maps between, so `encode` and `decode` stay pure |
 | `TomSmsSegmentation` / `TomSmsEncoding` | class / enum | GSM 03.38 length arithmetic: the unit an SMS is actually billed in |
-| `TomWebhookTransport` / `TomWebhookSettings` | classes | Real delivery over HTTP: the message's own JSON POSTed to the URL that addresses it |
+| `TomWebhookTransport` / `TomWebhookSettings` | classes | Real delivery over HTTP: the message's own JSON POSTed to the URL that addresses it, signed and encrypted per endpoint, only to public addresses |
+| `TomWebhookSigner` / `TomWebhookEndpointSecurity` / `TomWebhookEndpointSecurityResolver` | class / class / typedef | The HMAC-SHA256 signature of a delivery (`x-tom-event-id`, `x-tom-timestamp`, `x-tom-signature`), verified under the current and the previous secret; an endpoint's signer and encryption key |
 | `TomPushTransport` | class | Real delivery to device tokens through a push service |
 | `TomPushProtocol` / `TomFcmPushProtocol` / `TomApnsPushProtocol` / `TomFieldMappedPushProtocol` | abstract class / classes | The service mapping: FCM and APNs written down, any other described by field paths |
 | `TomPushCredential` / `TomFcmServiceAccountCredential` / `TomApnsProviderToken` / `TomStaticPushCredential` | abstract class / classes | The bearer token a service authenticates with, minted and refreshed |
@@ -708,12 +711,70 @@ The message's `traceparent` and `tracestate` headers are the one exception to
 continues (see [Tracing](#tracing)), and the call propagates its own client
 span instead, so the receiver's span is a child of the call that reached it.
 
-### No signing
+### Signed deliveries
 
-The transport does not sign its requests. Signature schemes are a per-consumer
-contract — the header name, the digest, what exactly is canonicalised — and a
-guess at one is a guess the receiver cannot verify. A deployment that has such a
-contract puts the header in `TomWebhookSettings.headers`.
+An endpoint may have a signing secret. The transport asks
+`endpointSecurity(endpoint, message)` — the deployment's store of
+subscriptions — for each delivery's `TomWebhookEndpointSecurity`; with a
+`signer` the delivery carries three headers:
+
+| Header | Content |
+| --- | --- |
+| `x-tom-event-id` | the event's id: the message id, the same on every retry |
+| `x-tom-timestamp` | when this attempt was sent, in seconds since the epoch |
+| `x-tom-signature` | `sha256=` and the hex HMAC-SHA256 of `<event id>.<timestamp>.<body>` with the endpoint's secret |
+
+They are set last, over any header of the message or the settings: a message
+cannot forge a signature. A receiver verifies with `TomWebhookSigner.verify`,
+which accepts the current and the previous secret — two secrets are valid
+while a rotation runs, so a delivery signed just before it is not refused —
+and refuses a delivery whose timestamp lies more than five minutes from its
+clock (`messaging.webhook.timestamp_stale`), so a captured one cannot be
+replayed:
+
+```dart
+final transport = TomWebhookTransport(
+  endpointSecurity: (endpoint, message) async {
+    final subscription = await subscriptions.byUrl(endpoint);
+    return TomWebhookEndpointSecurity(
+      signer: TomWebhookSigner(subscription.secret),
+    );
+  },
+);
+
+// The receiver, during a rotation:
+final signer = TomWebhookSigner(newSecret, previousSecret: oldSecret);
+final eventId = signer.verify(request.headers, body); // throws when not signed
+```
+
+The item-authorization webhook (`TomItemAuthorizationWebhook`, cache module)
+is verified with the same signer: one signature scheme for every Tom webhook.
+
+### Encrypted deliveries
+
+With an `encryptionKey` — the receiver's RSA public key, 2048 bits at least —
+the body is a compact JWE (`RSA-OAEP-256`, `A256GCM`, `cty:
+application/json`, the `kid` from `encryptionKeyId`) of the JSON, sent as
+`application/jose`. The signature is computed over the JWE, so a receiver
+verifies the delivery before it decrypts it (`TomJwe.decrypt` with its private
+key, or any JOSE library).
+
+### The address guard
+
+A webhook's URL comes from a tenant, so the transport connects only to public
+addresses. `TomWebhookSettings.addressGuard` — a `TomAddressGuard` by default
+(kernel, `tom_core_kernel_io.dart`) — resolves the host, refuses it when any
+address it resolves to is loopback, private, link-local, unique-local,
+unspecified, multicast or a cloud metadata service, and connects to the checked
+address; every redirect opens a connection of its own and is checked the same
+way. A refused address is a permanent failure,
+`messaging.webhook.address_refused`: trying again reaches the same address.
+
+A receiver on the deployment's own network is let through with an allow list
+(`addressGuard: TomAddressGuard(allow: ['10.20.0.0/16'])`), or the guard is
+dropped with `guardAddresses: false`, after which the server's installed guard
+(`httpClient.addressGuard`), if any, applies. The forward proxy of
+`httpClient.proxy` applies to deliveries as to every framework call.
 
 ### Classification
 
@@ -736,6 +797,10 @@ and the receipt is logged.
 | `messaging.webhook.rejected` | permanent | The endpoint answered a non-`2xx` status that a retry cannot change |
 | `messaging.webhook.refused` | transient | The endpoint answered `408`, `425`, `429` or `5xx` |
 | `messaging.webhook.unreachable` | transient | The call failed or the endpoint did not answer within the timeout |
+| `messaging.webhook.address_refused` | permanent | The endpoint resolves to an address the guard refuses (`reason`: `loopback`, `private`, `metadata`, ...) |
+| `messaging.webhook.signature_invalid` | — | `TomWebhookSigner.verify`: a delivery not signed with the current or the previous secret; a `TomMessagingException` on the receiving side |
+| `messaging.webhook.timestamp_stale` | — | `TomWebhookSigner.verify`: a delivery sent more than the tolerance (five minutes) away from the receiver's clock |
+| `messaging.webhook.secret_empty` | — | `TomWebhookSigner` was built with an empty secret |
 | `messaging.webhook.bad_detail_cap` | — | `TomWebhookSettings` was built with a negative `maxDetailChars`; a `TomMessagingException` at construction, not a delivery failure |
 
 ## Push: Two Vendors and a Mapping
@@ -2661,22 +2726,24 @@ was processed before, and reads nothing out of a mailbox.
 
 | Dependency | Kind | Imported by | For |
 | --- | --- | --- | --- |
-| `dart:async` | dart | 9 of 24 files | `Future`, `FutureOr`, `Stream`, `StreamController`, `unawaited` |
-| `dart:convert` | dart | 9 of 24 files | `Encoding`, `LineSplitter`, `base64`, `json`, `jsonDecode`, `jsonEncode` |
+| `dart:async` | dart | 9 of 25 files | `Future`, `FutureOr`, `Stream`, `StreamController`, `unawaited` |
+| `dart:convert` | dart | 10 of 25 files | `Encoding`, `LineSplitter`, `base64`, `json`, `jsonDecode`, `jsonEncode` |
 | `dart:io` | dart | `message_transport.dart`, `push_transport.dart`, `smtp_transport.dart` | `Socket` / `SecureSocket` |
 | `dart:math` | dart | `bus_relay.dart`, `mime_encoder.dart` | `Random`, `min` |
 | `dart:typed_data` | dart | `message.dart`, `push_transport.dart` | `Uint8List`, `BytesBuilder` |
 | `async` | package | `smtp_transport.dart` | `StreamQueue` drives the SMTP line protocol |
-| `crypto` | package | `delivery_callback_verifier.dart` | `Hmac`, `md5`, `sha1`, `sha256`, `sha512` — the carriers' callback signatures and Twilio's `bodySHA256` |
+| `crypto` | package | `delivery_callback_verifier.dart`, `webhook_signing.dart` | `Hmac`, `md5`, `sha1`, `sha256`, `sha512` — the carriers' callback signatures, Twilio's `bodySHA256` and the webhook signature |
 | `dart_jsonwebtoken` | package | `push_transport.dart` | ES256 signing of the APNs provider token |
-| `http` | package | `push_transport.dart` | `BaseClient`, through which the FCM credential's token request takes the push transport's exchange |
+| `http` | package | `push_transport.dart`, `webhook_transport.dart` | `Client`, the type of the webhook transport's guarded client; `BaseClient`, through which the FCM credential's token request takes the push transport's exchange |
 | `http2` | package | `push_transport.dart` | the HTTP/2 client APNs requires |
 | `path` | package | `message_transport.dart` | file naming in `TomFileMessageTransport` |
+| `pointycastle` | package | `webhook_transport.dart` | `RSAPublicKey`, an endpoint's encryption key |
 | `shelf` | package | `delivery_report_endpoint.dart` | `Request` / `Response`, because a carrier acts on the status code and the pipeline's own envelope would make every refusal a `500` |
 | `tom_core_cloud_credentials` | package | `push_transport.dart` | `TomGoogleServiceAccountCredential`, the service-account grant behind `TomFcmServiceAccountCredential` |
-| `tom_core_kernel` | package | 19 of 24 files | `TomScheduler`, `TomJobStore`, `TomJobDefinition`, `TomRetryPolicy`, `TomJobAlertSink`, `TomPermanentFailure`, `TomPermanentJobFailure`, `TomCommand`, `TomClosable`, `TomPrincipal`, `TomUser`, `TomBean`, `TomDataSource`, `tomLog`, `TomHeader` / `TomMimeType`, `TomTracing` / `TomSpanKind` / `TomTraceContext` (the outbox's send and delivery spans), and `TomServerChannel` / `TomServerCall` / `TomServerCallSpecs` — the HTTP call layer `TomSmsTransport`, `TomWebhookTransport` and `TomHttp1PushExchange` reach their endpoints through, rather than a raw client; `tomNow` / `tomSystemNow`, the clocks its time reads go through |
+| `tom_core_kernel` | package | 20 of 25 files | `TomScheduler`, `TomJobStore`, `TomJobDefinition`, `TomRetryPolicy`, `TomJobAlertSink`, `TomPermanentFailure`, `TomPermanentJobFailure`, `TomCommand`, `TomClosable`, `TomPrincipal`, `TomUser`, `TomBean`, `TomDataSource`, `tomLog`, `TomHeader` / `TomMimeType`, `TomTracing` / `TomSpanKind` / `TomTraceContext` (the outbox's send and delivery spans), and `TomServerChannel` / `TomServerCall` / `TomServerCallSpecs` — the HTTP call layer `TomSmsTransport`, `TomWebhookTransport` and `TomHttp1PushExchange` reach their endpoints through, rather than a raw client; `tomNow` / `tomSystemNow`, the clocks its time reads go through |
 | `tom_core_message_bus` | package | `bus_relay.dart` | `TomMessageBus`, `TomBusCodec` and `TomBusException`, the bus the relay publishes to |
 | `uuid` | package | `message.dart` | `UuidV4`, for a message id when the caller supplies none |
+| [authentication](authentication.md) | module | `webhook_transport.dart` | `TomJwe`, which encrypts a delivery to its endpoint's key |
 | [configuration](configuration.md) | module | `sms_transport.dart`, `smtp_transport.dart` | `TomBaseServerConfiguration` |
 | [datasources](datasources.md) | module | `delivery_report_sql.dart`, `inbox.dart`, `inbox_sql.dart`, `sql_delivery_report_store.dart`, `sql_suppression_list.dart`, `suppression_sql.dart` | `TomFrameworkTable` — the single declaration the DDL, the statements and the convergence guard all derive from — plus `TomDataSourceInfo`, `TomSchemaProvisioning` and `sqlInstant` |
 | [endpoints](endpoints.md) | module | `delivery_report_endpoint.dart` | `tomService` and `TomEndpoint`, the two annotations by which the pipeline discovers the callback route |

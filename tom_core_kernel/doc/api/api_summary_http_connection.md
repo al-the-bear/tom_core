@@ -11,7 +11,10 @@ client factories), client remote-server configuration
 streaming file-transfer client (`TomFileTransferClient`,
 `TomHttpFileTransferClient`, `TomFileSource`, `TomFileMetadata`), and the
 resilience policies of outgoing calls (`TomResilientClient`,
-`TomHttpResilience`, `TomHttpResiliencePolicy`).
+`TomHttpResilience`, `TomHttpResiliencePolicy`, `TomHttpDeadline`,
+`TomOutboundHttp`), and, in `tom_core_kernel_io.dart`, the forward proxy and
+address guard of a server's outgoing calls (`TomOutboundConnections`,
+`TomOutboundProxy`, `TomAddressGuard`, `TomAddressRange`).
 
 ## Table of Contents
 
@@ -72,6 +75,13 @@ resilience policies of outgoing calls (`TomResilientClient`,
     - [TomBulkhead](#tombulkhead)
     - [TomHttpResilience](#tomhttpresilience)
     - [TomResilientClient](#tomresilientclient)
+    - [TomOutboundHttp](#tomoutboundhttp)
+    - [TomHttpDeadline](#tomhttpdeadline)
+  - [Outbound Connections (`tom_core_kernel_io.dart`)](#outbound-connections-tom_core_kernel_iodart)
+    - [TomOutboundProxy](#tomoutboundproxy)
+    - [TomAddressRange](#tomaddressrange)
+    - [TomAddressGuard](#tomaddressguard)
+    - [TomOutboundConnections](#tomoutboundconnections)
 - [Enums](#enums)
   - [TomCircuitState](#tomcircuitstate)
 - [Global Functions and Constants](#global-functions-and-constants)
@@ -87,6 +97,7 @@ Source: `lib/src/tombase/http_connection/auth_retry.dart`,
 `lib/src/tombase/http_connection/http_file_transfer.dart`,
 `lib/src/tombase/http_connection/httpmethods.dart`,
 `lib/src/tombase/http_connection/mimetypes.dart`,
+`lib/src/tombase/http_connection/outbound_io.dart`,
 `lib/src/tombase/http_connection/remote_context.dart`,
 `lib/src/tombase/http_connection/resilience.dart`,
 `lib/src/tombase/http_connection/server_call_error.dart`,
@@ -1575,10 +1586,11 @@ calling code is deliberately not among them. The list is the whole contract:
 
 ### Resilience
 
-Source: `lib/src/tombase/http_connection/resilience.dart`. Timeout, retries,
-circuit breaker and bulkhead for outgoing HTTP calls, applied per destination
-(`scheme://host:port`) by `TomResilientClient`. The framework's default client
-factory wraps the platform client in one. Configuration, defaults and behaviour
+Source: `lib/src/tombase/http_connection/resilience.dart`. Timeout, total
+deadline, retries, circuit breaker and bulkhead for outgoing HTTP calls,
+applied per destination (`scheme://host:port`) by `TomResilientClient`. The
+framework's default client factory wraps the installed outbound client
+(`TomOutboundHttp`), else the platform client, in one. Configuration, defaults and behaviour
 are described in [HTTP Connection → Resilience](../http_connection/http_connection.md#resilience).
 
 #### TomHttpResilienceException
@@ -1604,6 +1616,8 @@ TomHttpResilienceException(
 | Key | Meaning |
 | --- | --- |
 | `http.client.timeout` | An attempt did not receive a response within the policy's timeout. `parameters`: `destination`, `timeoutMs`. |
+| `http.client.deadline_exceeded` | The call's total deadline passed — across its attempts, backoffs and the bulkhead wait. `parameters`: `destination`. |
+| `http.client.address_refused` | The address guard refused the host's address; nothing was sent. `parameters`: `host`, `address`, `reason` (`loopback`, `private`, `link-local`, `unique-local`, `metadata`, `unspecified`, `multicast`). |
 | `http.client.circuit_open` | The destination's circuit is open; the call was not sent. `parameters`: `destination`. |
 | `http.client.bulkhead_full` | The destination already has the most concurrent and queued calls the policy allows; the call was not sent. `parameters`: `destination`. |
 | `http.client.config.invalid` | A resilience configuration value has the wrong shape. `parameters`: `key` and `value`, or `destination`. |
@@ -1657,6 +1671,7 @@ When a destination's circuit opens and how long it stays open.
 const TomCircuitBreakerPolicy({
   int failureThreshold = 5,
   Duration openDuration = const Duration(seconds: 30),
+  Duration? window,
 })
 ```
 
@@ -1664,8 +1679,9 @@ const TomCircuitBreakerPolicy({
 
 | Property | Type | Description |
 | --- | --- | --- |
-| `failureThreshold` | `int` | Consecutive failed attempts — an error, a timeout or a `5xx` — that open the circuit. |
+| `failureThreshold` | `int` | Failed attempts — an error, a timeout or a `5xx` — that open the circuit: consecutive ones, or with `window` any within it. |
 | `openDuration` | `Duration` | How long an open circuit refuses calls before letting one trial through. |
+| `window` | `Duration?` | With a window, `failureThreshold` failures within it open the circuit, successes in between notwithstanding; `null`, the default, counts consecutive failures. |
 
 #### TomBulkheadPolicy
 
@@ -1695,6 +1711,7 @@ switches that policy off; a `null` timeout waits forever.
 const TomHttpResiliencePolicy({
   Duration? timeout = const Duration(seconds: 30),
   Duration? streamedTimeout,
+  Duration? deadline,
   TomHttpRetryPolicy retry = const TomHttpRetryPolicy(),
   TomCircuitBreakerPolicy? circuitBreaker = const TomCircuitBreakerPolicy(),
   TomBulkheadPolicy? bulkhead = const TomBulkheadPolicy(),
@@ -1707,6 +1724,7 @@ const TomHttpResiliencePolicy({
 | --- | --- | --- |
 | `timeout` | `Duration?` | How long one attempt may wait for its response's status and headers, for a request whose body is buffered (a `Request`). |
 | `streamedTimeout` | `Duration?` | The same for a request whose body is streamed (`StreamedRequest`, `MultipartRequest`) — an upload, answered only once the body has arrived; `null`, the default, waits forever. |
+| `deadline` | `Duration?` | How long a whole call may take — every attempt, backoff and bulkhead wait together; `null`, the default, sets none. A caller's `TomHttpDeadline.within` may set an earlier one. |
 | `retry` | `TomHttpRetryPolicy` | When failed attempts are repeated. |
 | `circuitBreaker` | `TomCircuitBreakerPolicy?` | When the destination's circuit opens, or `null` for no breaker. |
 | `bulkhead` | `TomBulkheadPolicy?` | How many concurrent calls the destination takes, or `null` for no limit. |
@@ -1742,8 +1760,8 @@ A closed breaker; `clock` defaults to `DateTime.now`.
 | Method | Signature | Description |
 | --- | --- | --- |
 | `tryAcquire` | `bool tryAcquire()` | Whether a call may be sent now. Half-open, one call is let through as the trial and every other call is refused until it ends. |
-| `recordSuccess` | `void recordSuccess()` | Records a successful attempt: the failure count resets and the circuit closes. |
-| `recordFailure` | `void recordFailure()` | Records a failed attempt: a failed trial reopens the circuit, and the `failureThreshold`th consecutive failure opens it. |
+| `recordSuccess` | `void recordSuccess()` | Records a successful attempt: the consecutive count resets and the circuit closes; in window mode the failures within the window still count, unless this was the half-open trial. |
+| `recordFailure` | `void recordFailure()` | Records a failed attempt: a failed trial reopens the circuit, and the `failureThreshold`th failure opens it — consecutive, or within the policy's `window`. |
 
 #### TomBulkhead
 
@@ -1768,7 +1786,7 @@ TomBulkhead(TomBulkheadPolicy policy)
 
 | Method | Signature | Description |
 | --- | --- | --- |
-| `acquire` | `Future<void Function()?> acquire()` | Takes a permit, waiting in the queue when every permit is taken, and answers the function that returns it — call it exactly once (further calls do nothing). Answers `null`, without waiting, when the queue is full too. A returned permit passes straight to the next waiting caller. |
+| `acquire` | `Future<void Function()?> acquire({Duration? within})` | Takes a permit, waiting in the queue when every permit is taken, and answers the function that returns it — call it exactly once (further calls do nothing). Answers `null`, without waiting, when the queue is full too. With `within`, a longer wait leaves the queue and throws `TimeoutException`. A returned permit passes straight to the next waiting caller. |
 
 #### TomHttpResilience
 
@@ -1794,7 +1812,7 @@ abstract final class TomHttpResilience
 | `policyFor` | `static TomHttpResiliencePolicy policyFor(Uri uri)` | The policy calls to `uri` are made under: the destination's own, else `defaults`. |
 | `breakerFor` | `static TomCircuitBreaker? breakerFor(String destination, TomHttpResiliencePolicy policy)` | The destination's circuit breaker with `policy`'s thresholds, created on first use, or `null` when `policy` has none. Registers the `tom_http_client_circuit_open` gauge. |
 | `bulkheadFor` | `static TomBulkhead? bulkheadFor(String destination, TomHttpResiliencePolicy policy)` | The destination's bulkhead with `policy`'s limits, created on first use, or `null` when `policy` has none. |
-| `configure` | `static void configure(Object? config)` | Applies a configuration map — `timeoutMs`, `streamedTimeoutMs`, `retry`, `circuitBreaker`, `bulkhead`, `destinations`. The top level replaces parts of `defaults`, each destination's map parts of the new defaults, and the destination policies are replaced as a whole. Throws `http.client.config.invalid` for a `config` that is not a map or holds a value of the wrong shape, before anything is applied. |
+| `configure` | `static void configure(Object? config)` | Applies a configuration map — `timeoutMs`, `streamedTimeoutMs`, `deadlineMs`, `retry`, `circuitBreaker` (with `windowMs`), `bulkhead`, `destinations`; `proxy` and `addressGuard` are `TomOutboundConnections.configure`'s. The top level replaces parts of `defaults`, each destination's map parts of the new defaults, and the destination policies are replaced as a whole. Throws `http.client.config.invalid` for a `config` that is not a map or holds a value of the wrong shape, before anything is applied. |
 | `reset` | `static void reset()` | Forgets every policy and every destination's breaker and bulkhead, unregisters the circuit gauge and restores `clock`, as a fresh isolate starts. For tests. |
 
 #### TomResilientClient
@@ -1816,9 +1834,11 @@ call is a `client` span named after its method, carrying `http.request.method`,
 TomResilientClient([Client? inner, TomHttpResiliencePolicy? policy, Random? random])
 ```
 
-Sends through `inner` (a new `Client` when omitted). With `policy` every call
-uses it; without, `TomHttpResilience.policyFor` decides per destination.
-`random` drives the backoff jitter.
+Sends through `inner` — when omitted, the client `TomOutboundHttp.newClient`
+answers at the first request, so a proxy or guard installed after construction
+still applies. With `policy` every call uses it; without,
+`TomHttpResilience.policyFor` decides per destination. `random` drives the
+backoff jitter.
 
 ##### Properties
 
@@ -1836,8 +1856,110 @@ uses it; without, `TomHttpResilience.policyFor` decides per destination.
 
 | Method | Signature | Description |
 | --- | --- | --- |
-| `send` | `Future<StreamedResponse> send(BaseRequest request)` | *(override)* With a tracer installed, opens the call's `client` span. Adds the trace (`propagateTrace`, the client span's position when there is one), then sends `request` under its policy. Throws `TomHttpResilienceException` (`http.client.circuit_open`, `http.client.bulkhead_full`, or `http.client.timeout` once the attempts run out), or the inner client's error; returns the last response when a retryable status outlasts the attempts. The bulkhead permit is held until the response body has been read, has failed or was cancelled. |
-| `close` | `void close()` | *(override)* Closes the inner client. |
+| `send` | `Future<StreamedResponse> send(BaseRequest request)` | *(override)* With a tracer installed, opens the call's `client` span. Adds the trace (`propagateTrace`, the client span's position when there is one), then sends `request` under its policy, by the earlier of the caller's `TomHttpDeadline` and the policy's `deadline`. Records each attempt's latency (`tom_http_client_attempt_duration_seconds`). Throws `TomHttpResilienceException` (`http.client.circuit_open`, `http.client.bulkhead_full`, `http.client.deadline_exceeded`, or `http.client.timeout` once the attempts run out), or the inner client's error (`http.client.address_refused` from a guarded inner client); returns the last response when a retryable status outlasts the attempts. The bulkhead permit is held until the response body has been read, has failed or was cancelled. |
+| `close` | `void close()` | *(override)* Closes the inner client (when one was made). |
+
+#### TomOutboundHttp
+
+Where the framework's outbound calls get their inner client. Static only.
+
+```dart
+abstract final class TomOutboundHttp
+```
+
+| Member | Signature | Description |
+| --- | --- | --- |
+| `clientFactory` | `static Client Function()? clientFactory` | The factory `newClient` uses (getter and setter); `null`, the default, is `package:http`'s `Client`. A server installs one through `TomOutboundConnections`. |
+| `newClient` | `static Client newClient()` | A new inner client from `clientFactory`, else `package:http`'s. |
+| `reset` | `static void reset()` | Forgets an installed factory. For tests. |
+
+#### TomHttpDeadline
+
+A total deadline for the outgoing calls made inside a callback. Static only.
+
+```dart
+abstract final class TomHttpDeadline
+```
+
+| Member | Signature | Description |
+| --- | --- | --- |
+| `within` | `static Future<T> within<T>(Duration budget, Future<T> Function() body)` | Runs `body` with every call a `TomResilientClient` sends inside it bounded by `budget` from now — or by an enclosing deadline, when that is earlier. A call past it fails with `http.client.deadline_exceeded`. |
+| `current` | `static DateTime? get current` | The deadline of the calls made now, or `null`. |
+
+### Outbound Connections (`tom_core_kernel_io.dart`)
+
+Source: `lib/src/tombase/http_connection/outbound_io.dart`, exported by
+`tom_core_kernel_io.dart` (needs `dart:io`). The forward proxy and the address
+guard of outgoing calls; see
+[HTTP Connection → Proxy and Address Guard](../http_connection/http_connection.md#proxy-and-address-guard).
+
+#### TomOutboundProxy
+
+A forward proxy for outgoing calls.
+
+```dart
+TomOutboundProxy({required Uri url, List<String> noProxy = const [], String? username, String? password})
+```
+
+Throws `http.client.config.invalid` for a URL that is not `http://host:port`,
+or a username without a password (or the other way round).
+
+| Member | Signature | Description |
+| --- | --- | --- |
+| `url` | `Uri` | The proxy's URL. |
+| `noProxy` | `List<String>` | The hosts reached directly: a name, a domain with its subdomains (`.example.com` or `example.com`), an address, a CIDR range, or `*`. |
+| `username`, `password` | `String?` | The proxy's credentials, sent as `Proxy-Authorization: Basic`. |
+| `fromConfiguration` | `static TomOutboundProxy? fromConfiguration(Object? map)` | The proxy of the `httpClient.proxy` map (`url`, `noProxy`, `username`, `password`); `null` without one. |
+| `bypasses` | `bool bypasses(Uri uri)` | Whether `uri`'s host is reached directly. |
+| `findProxy` | `String findProxy(Uri uri)` | The `HttpClient.findProxy` answer: `DIRECT`, or `PROXY [user:pass@]host:port`. |
+
+#### TomAddressRange
+
+An address range: an address and a prefix length.
+
+| Member | Signature | Description |
+| --- | --- | --- |
+| `tryParse` | `static TomAddressRange? tryParse(String text)` | `10.0.0.0/8`, `fd00::/8`, or one address; `null` for anything else. |
+| `prefixLength` | `int` | The prefix length in bits. |
+| `text` | `String` | The range as written. |
+| `contains` | `bool contains(InternetAddress address)` | Whether `address` lies in the range (an IPv4-mapped IPv6 address as its IPv4 address). |
+
+#### TomAddressGuard
+
+Refuses outgoing connections to loopback, private, link-local, unique-local,
+unspecified, multicast and cloud-metadata addresses unless an allow entry
+covers them; a metadata service only when its address is named exactly.
+
+```dart
+TomAddressGuard({List<String> allow = const [], Future<List<InternetAddress>> Function(String host)? lookup})
+```
+
+| Member | Signature | Description |
+| --- | --- | --- |
+| `allow` | `List<TomAddressRange>` | The addresses and ranges let through. |
+| `metadataHosts` | `static const Set<String>` | `metadata.google.internal`, `metadata.goog`, `metadata`. |
+| `fromConfiguration` | `static TomAddressGuard? fromConfiguration(Object? map)` | The guard of the `httpClient.addressGuard` map (`enabled`, `allow`), `true` or `false`; `null` when off. |
+| `refusalOf` | `String? refusalOf(InternetAddress address)` | Why `address` is refused (`loopback`, `private`, `link-local`, `unique-local`, `metadata`, `unspecified`, `multicast`), or `null`. |
+| `resolve` | `Future<List<InternetAddress>> resolve(String host)` | The addresses `host` resolves to, every one checked; throws `http.client.address_refused` for a refused one or a metadata host name. |
+| `connectionFactory` | `Future<ConnectionTask<Socket>> Function(Uri, String?, int?) connectionFactory({SecurityContext? context})` | An `HttpClient.connectionFactory`: checks the target, then connects to the checked address (TLS with `context`, verified against the host name) or, through a proxy, to the proxy. |
+
+#### TomOutboundConnections
+
+The proxy and address guard of the isolate's outgoing calls. Static only.
+
+```dart
+abstract final class TomOutboundConnections
+```
+
+| Member | Signature | Description |
+| --- | --- | --- |
+| `proxy` | `static TomOutboundProxy? get proxy` | The installed proxy, or `null`. |
+| `addressGuard` | `static TomAddressGuard? get addressGuard` | The installed guard, or `null`. |
+| `install` | `static void install({TomOutboundProxy? proxy, TomAddressGuard? addressGuard})` | Sets both and installs `TomOutboundHttp.clientFactory` building `client`s with them (or none when both are `null`). |
+| `configure` | `static void configure(Object? map)` | Applies the `proxy` and `addressGuard` keys of an `httpClient` map with `install`; throws `http.client.config.invalid` before anything is applied. |
+| `httpClient` | `static HttpClient httpClient({SecurityContext? context, TomAddressGuard? guard, bool useInstalledGuard = true})` | A `dart:io` client through the proxy, checked by `guard` or the installed guard (none with `useInstalledGuard: false`). |
+| `client` | `static Client client({SecurityContext? context, TomAddressGuard? guard, bool useInstalledGuard = true})` | A `package:http` client over `httpClient`. |
+| `reset` | `static void reset()` | Forgets both and the installed factory. For tests. |
 
 ## Enums
 

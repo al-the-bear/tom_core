@@ -1,3 +1,14 @@
+## 1.6.1
+
+### Changed
+
+- `TomAwsSts`, `TomAwsCallerIdentityVerifier` and `TomJsonWebKeySet` make
+  their default client a `TomResilientClient` over the kernel's
+  `TomOutboundHttp` (tom_core_kernel 1.28.0), so a server's forward proxy and
+  address guard reach STS and JWKS discovery. The metadata credentials and the
+  Kubernetes verifier keep their own clients: they reach the platform's own
+  link-local or cluster addresses on purpose.
+
 ## 1.6.0
 
 ### Changed

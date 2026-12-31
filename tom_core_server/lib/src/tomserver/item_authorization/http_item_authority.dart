@@ -91,7 +91,7 @@ class TomHttpItemAuthority implements TomItemAuthority {
     http.Client? client,
     this.maximumRateLimitWait = const Duration(seconds: 10),
     Future<void> Function(Duration wait)? delay,
-  }) : _client = client ?? TomResilientClient(http.Client()),
+  }) : _client = client ?? TomResilientClient(),
        _delay = delay;
 
   /// One authority for every tenant.

@@ -39,6 +39,8 @@ The HTTP Connection module provides a comprehensive infrastructure for making HT
   - [What Is Retried](#what-is-retried)
   - [The Circuit Breaker](#the-circuit-breaker)
   - [The Bulkhead](#the-bulkhead)
+  - [A Total Deadline](#a-total-deadline)
+  - [Proxy and Address Guard](#proxy-and-address-guard)
   - [Errors](#errors)
   - [Metrics](#metrics)
   - [Trace Propagation](#trace-propagation)
@@ -73,7 +75,7 @@ The HTTP Connection module provides a comprehensive infrastructure for making HT
 | `TomRequestAbortedException` | class | Aborted-request failure (extends `TomException`). |
 | `TomHttpClientFactory` | class | Resolves a client through a per-instance override or the global registration. |
 | `TomHttpClientAbstractFactory` | abstract interface class | The client-factory contract a custom factory implements. |
-| `TomDefaultHttpClientFactory` | class | The shipped factory: the platform's client inside a `TomResilientClient`. |
+| `TomDefaultHttpClientFactory` | class | The shipped factory: a `TomResilientClient` over the installed outbound client, else the platform's. |
 | `TomRemoteApis` | class | Registry of remote API groups. |
 | `TomApi` | class | A remote API group. |
 | `TomApiEndpoint` | class | A typed remote API endpoint. |
@@ -100,6 +102,12 @@ The HTTP Connection module provides a comprehensive infrastructure for making HT
 | `TomTransferCancellation` | class | A cancel signal shared with an in-flight transfer. |
 | `TomTransferProgress` | class | How far a transfer has got. |
 | `TomHttpResilienceException` | class | A call refused or abandoned by a resilience policy (extends `TomException`). |
+| `TomOutboundHttp` | abstract final class | Where a `TomResilientClient` without its own inner client gets one. |
+| `TomHttpDeadline` | abstract final class | A total deadline for the outgoing calls made inside a callback. |
+| `TomOutboundConnections` | abstract final class | The forward proxy and address guard of the isolate's outgoing calls (`tom_core_kernel_io.dart`). |
+| `TomOutboundProxy` | class | A forward proxy: absolute-form requests, `CONNECT` tunnels, a no-proxy list, Basic credentials (`tom_core_kernel_io.dart`). |
+| `TomAddressGuard` | class | Refuses loopback, private, link-local and metadata addresses after resolution and on every redirect (`tom_core_kernel_io.dart`). |
+| `TomAddressRange` | class | An address and a prefix length (`tom_core_kernel_io.dart`). |
 | `TomHttpRetryPolicy` | class | When and how often a failed attempt is repeated. |
 | `TomCircuitBreakerPolicy` | class | When a destination's circuit opens and how long it stays open. |
 | `TomBulkheadPolicy` | class | How many calls one destination may have at once. |
@@ -121,8 +129,9 @@ The module is made up of ten files:
 | `http_file_transfer.dart` | The HTTP implementation of that contract, plus the descriptor/`Content-Disposition` helpers both ends of the wire share |
 | `httpmethods.dart` | HTTP method definitions (GET, POST, PUT, etc.) |
 | `mimetypes.dart` | MIME type definitions and file extension mapping |
+| `outbound_io.dart` | The forward proxy and address guard of outgoing calls on `dart:io`, exported by `tom_core_kernel_io.dart` |
 | `remote_context.dart` | Client-side configuration of the target API and authentication server URIs |
-| `resilience.dart` | Timeout, retries, circuit breaker and bulkhead for outgoing calls, per destination, in `TomResilientClient` |
+| `resilience.dart` | Timeout, total deadline, retries, circuit breaker and bulkhead for outgoing calls, per destination, in `TomResilientClient`; `TomOutboundHttp`, where its inner client comes from |
 | `server_connection.dart` | HTTP client infrastructure and request execution |
 
 ## Quick Start
@@ -1115,6 +1124,7 @@ configuration file carries:
 ```yaml
 httpClient:
   timeoutMs: 10000              # 0: no timeout
+  deadlineMs: 15000             # a whole call, every attempt; absent or 0: none
   retry:                        # false: no retries
     maxAttempts: 3
     initialBackoffMs: 200
@@ -1123,6 +1133,7 @@ httpClient:
   circuitBreaker:               # false: no breaker
     failureThreshold: 5
     openDurationMs: 30000
+    windowMs: 60000             # failures within 60 s; absent or 0: consecutive
   bulkhead:                     # false: no limit
     maxConcurrent: 32
     maxQueued: 64
@@ -1167,6 +1178,7 @@ first call.
 | Part | In the map | In code |
 | --- | --- | --- |
 | Timeout | `timeoutMs: 0` | `timeout: null` |
+| Total deadline | absent, or `deadlineMs: 0` | `deadline: null` (the default) |
 | Timeout of streamed bodies (uploads) | absent, or `streamedTimeoutMs: 0` | `streamedTimeout: null` (the default) |
 | Retries | `retry: false` | `retry: TomHttpRetryPolicy.none` |
 | Circuit breaker | `circuitBreaker: false` | `circuitBreaker: null` |
@@ -1182,12 +1194,14 @@ thirty seconds, `retry: true` the framework's three attempts.
 | --- | --- | --- |
 | Timeout per attempt, buffered body | 30 s | `timeoutMs` |
 | Timeout per attempt, streamed body (upload) | none | `streamedTimeoutMs` |
+| Total deadline of a call | none (a caller's `TomHttpDeadline` may set one) | `deadlineMs` |
 | Attempts, the first included | 3 | `retry.maxAttempts` |
 | Wait before the first retry | 200 ms, doubling per retry | `retry.initialBackoffMs` |
 | Longest wait, and longest `Retry-After` honoured | 5 s | `retry.maxBackoffMs` |
 | Statuses retried | `429`, `502`, `503`, `504` | `retry.retryStatuses` |
 | Methods retried without a key | `GET`, `HEAD`, `OPTIONS`, `PUT`, `DELETE`, `TRACE` | — |
-| Consecutive failures that open the circuit | 5 | `circuitBreaker.failureThreshold` |
+| Failures that open the circuit | 5 | `circuitBreaker.failureThreshold` |
+| Counting them within a window instead of consecutively | off | `circuitBreaker.windowMs` |
 | How long an open circuit refuses calls | 30 s | `circuitBreaker.openDurationMs` |
 | Calls in flight per destination | 32 | `bulkhead.maxConcurrent` |
 | Calls waiting per destination | 64 | `bulkhead.maxQueued` |
@@ -1235,6 +1249,13 @@ Retries are attempts: a call retrying through `503`s counts each of them, and
 is refused with `http.client.circuit_open` when its own failures open the
 circuit.
 
+**Failures within a window.** With `window` (`circuitBreaker.windowMs`) the
+breaker counts the failures of the last `window` instead of consecutive ones:
+`failureThreshold: 5, windowMs: 60000` opens after five failures within a
+minute, whatever succeeded in between — a destination failing every other call
+opens, which the consecutive count never would. A successful half-open trial
+forgets the counted failures.
+
 ### The Bulkhead
 
 A destination takes at most `maxConcurrent` attempts at once. The next ones
@@ -1245,6 +1266,103 @@ destination as much as a slow answer does. `Client.get` and the other
 convenience methods read the body; a caller of `send` reads or drains the
 `StreamedResponse`, or its permit is never returned.
 
+### A Total Deadline
+
+The timeout bounds one attempt; a deadline bounds the whole call — every
+attempt, every backoff and the wait for a bulkhead permit. Two sources set
+one, and the earlier holds:
+
+- **the destination's policy**, `deadline` (`deadlineMs`): every call to it;
+- **the caller**, `TomHttpDeadline.within(budget, body)`: every call made inside
+  `body`, however deep in a client library, ends by `budget` from now. A
+  deadline inside another keeps the earlier one.
+
+```dart
+import 'package:tom_core_kernel/tom_core_kernel.dart';
+
+/// A sign-in callout gets three seconds, retries included; past them the
+/// sign-in goes on without its answer.
+Future<String?> callout(TomResilientClient client, Uri url) async {
+  try {
+    final response = await TomHttpDeadline.within(
+      const Duration(seconds: 3),
+      () => client.post(url, body: '{}'),
+    );
+    return response.body;
+  } on TomHttpResilienceException catch (e) {
+    if (e.key == 'http.client.deadline_exceeded') return null;
+    rethrow;
+  }
+}
+```
+
+An attempt still waiting when the deadline comes is cut off — not left to its
+longer timeout — and a retry whose backoff would end past the deadline is not
+made. Either way the call fails with `http.client.deadline_exceeded`, counted
+in `tom_http_client_deadlines_exceeded`. A retryable status arriving with no
+time left for another attempt is returned as it is.
+
+### Proxy and Address Guard
+
+On `dart:io`, `TomOutboundConnections` (`tom_core_kernel_io.dart`) gives the
+framework's outgoing calls a forward proxy and an address guard. Every
+`TomResilientClient` made without an inner client takes its client from
+`TomOutboundHttp.clientFactory` at its first request, and
+`TomOutboundConnections.install` (or `configure`) puts a factory there that
+builds a `dart:io` `HttpClient` with both — so the framework's own clients
+(object storage, secret stores, OAuth providers, OTLP export, the message
+buses, the server channels' default factory) connect through them. A Tom
+server installs them from its `httpClient` section at start:
+
+```yaml
+httpClient:
+  proxy:
+    url: http://proxy.internal:3128
+    noProxy: [localhost, .svc.cluster.local, 10.0.0.0/8]
+    username: secret:vault:kv/proxy#user        # resolved before it is read
+    password: secret:vault:kv/proxy#password
+  addressGuard:
+    enabled: true
+    allow: [10.20.0.0/16]
+```
+
+**The proxy** (`TomOutboundProxy`) receives plain `http` calls in absolute form
+and opens a `CONNECT` tunnel for `https`, through which TLS runs end to end;
+with credentials every request carries `Proxy-Authorization: Basic`. A host the
+`noProxy` list names — a host name, a domain with its subdomains (`.example.com`
+or `example.com`), an address or CIDR range, or `*` — is reached directly.
+Credentials come from the configuration, where secret references
+(`secret:<provider>:<path>`) are resolved before the section is read.
+
+**The address guard** (`TomAddressGuard`) refuses a connection to a loopback
+(`127.0.0.0/8`, `::1`), private (`10/8`, `172.16/12`, `192.168/16`,
+`100.64/10`), link-local (`169.254/16`, `fe80::/10`), unique-local
+(`fc00::/7`), unspecified or multicast address, and to the cloud metadata
+services (`169.254.169.254`, `169.254.170.2`, `169.254.170.23`,
+`fd00:ec2::254`, `fd00:ec2::23`, `metadata.google.internal`, `metadata.goog`,
+`metadata`), with `http.client.address_refused` naming the host, the address
+and the reason. It resolves the host itself, checks every address the name
+resolves to, and connects to the checked address — a name answering
+differently a moment later cannot reach another — while TLS still verifies the
+certificate against the host name. Each redirect target opens a connection of
+its own, so every redirect is checked. Through a proxy the target is resolved
+and checked before the tunnel is asked for. An `allow` entry (an address or a
+CIDR range) lets an address through; a metadata service passes only when its
+address is named exactly.
+
+It is off for the framework's clients unless switched on — they call
+configured destinations, often on purpose on the deployment's own network. The
+webhook transport of `tom_core_server`, whose URLs come from tenants, guards
+its deliveries by default. Clients that reach the platform's own metadata or
+API server on purpose (`tom_core_cloud_credentials`' metadata credentials, the
+Kubernetes providers) keep their own clients, so neither the proxy nor the
+guard applies to them; put their hosts on the `noProxy` list where a proxy
+would intercept them.
+
+`TomOutboundConnections.httpClient(context:, guard:)` builds one client
+directly — with a client certificate (`context`), or a stricter guard than the
+installed one.
+
 ### Errors
 
 Each refusal or abandoned attempt is a `TomHttpResilienceException`
@@ -1253,6 +1371,8 @@ Each refusal or abandoned attempt is a `TomHttpResilienceException`
 | Key | Meaning |
 | --- | --- |
 | `http.client.timeout` | An attempt did not receive its status and headers within the timeout. |
+| `http.client.deadline_exceeded` | The call's total deadline passed, across its attempts, backoffs and bulkhead wait. |
+| `http.client.address_refused` | The address guard refused the host's address (`host`, `address`, `reason`); nothing was sent. |
 | `http.client.circuit_open` | The destination's circuit is open; the call was not sent. |
 | `http.client.bulkhead_full` | The destination already has the most concurrent and queued calls its policy allows; the call was not sent. |
 | `http.client.config.invalid` | A configuration value has the wrong shape. |
@@ -1278,7 +1398,9 @@ The client records into `TomMetrics.registry` (see
 | Series | Kind | Labels | Meaning |
 | --- | --- | --- | --- |
 | `tom_http_client_attempts` | counter | `destination`, `outcome` | Attempts sent: `ok`, `retryable_status`, `error`. |
+| `tom_http_client_attempt_duration_seconds` | histogram | `destination`, `outcome` | Each attempt's latency to its response headers — the latency series per destination. |
 | `tom_http_client_retries` | counter | `destination` | Attempts repeated. |
+| `tom_http_client_deadlines_exceeded` | counter | `destination` | Calls cut off at their total deadline. |
 | `tom_http_client_rejections` | counter | `destination`, `reason` | Calls refused without being sent: `circuit_open`, `bulkhead_full`. |
 | `tom_http_client_circuit_open` | observed gauge | `destination` | `1` while the destination's circuit is open or half-open, `0` while closed. |
 
@@ -1359,7 +1481,7 @@ httpClient:
 import 'package:http/http.dart';
 import 'package:tom_core_kernel/tom_core_kernel.dart';
 
-final Client webhookClient = TomResilientClient(Client());
+final Client webhookClient = TomResilientClient();
 
 Future<int> deliver(Uri subscriber, String deliveryId, String event) async {
   final response = await webhookClient.post(
@@ -1378,6 +1500,11 @@ Future<int> deliver(Uri subscriber, String deliveryId, String event) async {
 A delivery refused with `http.client.circuit_open` or `http.client.bulkhead_full`
 was not sent at all, so it can be put back on the application's own delivery
 queue as it is.
+
+A Tom server delivers webhooks with `TomWebhookTransport` (`tom_core_server`,
+see its messaging guide): it signs each delivery with the endpoint's secret,
+encrypts it to the endpoint's key when it has one, and refuses receivers on
+private, loopback, link-local and metadata addresses.
 
 ### Testing Code That Calls Out
 
@@ -1539,17 +1666,18 @@ TomApiEndpoint<PublicData, void>(
 
 | Dependency | Kind | Imported by | For |
 | --- | --- | --- | --- |
-| `dart:async` | dart | `file_transfer.dart`, `http_file_transfer.dart`, `remote_context.dart`, `resilience.dart`, `server_connection.dart` | `Completer`, `Future`, `Stream`, `StreamTransformer`, `TimeoutException`, `unawaited` |
+| `dart:async` | dart | `file_transfer.dart`, `http_file_transfer.dart`, `outbound_io.dart`, `remote_context.dart`, `resilience.dart`, `server_connection.dart` | `Completer`, `Future`, `Stream`, `StreamTransformer`, `TimeoutException`, `unawaited`, `runZoned` (the caller's deadline) |
 | `dart:collection` | dart | `resilience.dart` | `Queue`, the bulkhead's waiting calls |
 | `dart:convert` | dart | `endpoints_apis.dart`, `file_transfer.dart`, `http_file_transfer.dart`, `server_call_error.dart`, `server_connection.dart` | `Encoding`, `json`, `jsonDecode`, `jsonEncode` |
+| `dart:io` | dart | `outbound_io.dart` | `HttpClient` (`findProxy`, `connectionFactory`), `InternetAddress`, `Socket`, `SecureSocket`, `SecurityContext` — the proxy and the guarded connections; only through `tom_core_kernel_io.dart` |
 | `dart:math` | dart | `resilience.dart` | `Random` for the backoff jitter, `min` / `max` |
 | `dart:typed_data` | dart | `file_transfer.dart`, `resilience.dart`, `server_connection.dart` | `Uint8List` |
-| `http` | package | `http_file_transfer.dart`, `resilience.dart`, `server_connection.dart` | `Client`, `Request`, `Response`, `StreamedResponse` — the transport every call and file transfer goes over; `BaseClient` and `AbortableRequest` for `TomResilientClient` |
+| `http` | package | `http_file_transfer.dart`, `outbound_io.dart`, `resilience.dart`, `server_connection.dart` | `Client`, `Request`, `Response`, `StreamedResponse` — the transport every call and file transfer goes over; `BaseClient` and `AbortableRequest` for `TomResilientClient`; `IOClient` over the guarded `HttpClient` |
 | `meta` | package | `remote_context.dart` | `@visibleForTesting` only; no runtime behaviour |
 | `tom_basics` | package | `file_transfer.dart`, `remote_context.dart`, `resilience.dart`, `server_connection.dart` | `TomPlatformUtils.current.httpClient()`, which is how a channel obtains a platform-appropriate client; `tomNow` / `tomSystemNow`, the clocks its time reads go through |
 | [beanlocator](../beanlocator/beanlocator.md) | module | `auth_retry.dart` | `TomBean` for resolving the active `TomAuthRetryPolicy` |
 | [context](../context/context.md) | module | `resilience.dart` | `TomTraceContext`, whose child span every outgoing call carries, and `TomTracing` / `TomSpanKind`, the client span of each call |
-| [little_things](../little_things/little_things.md) | module | 7 of 11 files | `TomException`, the base class for error handling |
+| [little_things](../little_things/little_things.md) | module | 7 of 12 files | `TomException`, the base class for error handling |
 | [metrics](../metrics/metrics.md) | module | `resilience.dart` | `TomMetrics.registry`, which the `tom_http_client_*` series are recorded into |
 | [reflection](../reflection/reflection.md) | module | `server_connection.dart` | `createInstance`, `convertToJsonString` and `convertFromJsonString`, which *are* the send path. A DTO sent through this module needs generated reflection data; without it the send fails loudly — `reflector.reflect.not_reflectable` for a class with no generated data at all, `reflector.type.not_annotated` for one that reflects but carries no `@tomReflector` — rather than sending something empty |
 | [security](../security/security.md) | module | `endpoints_apis.dart`, `http_file_transfer.dart`, `server_connection.dart` | `TomBearerAuthentication`, for the token attached when `includeBearerAuthentication` is set, and `TomAccessControl` / `TomPublicAccess` / `TomAuthenticatedAccess` for the endpoint access policies |

@@ -154,7 +154,7 @@ class TomAwsCallerIdentityVerifier extends TomWorkloadIdentityVerifier {
        ),
        _clock = clock ?? tomNow,
        replayGuard = replayGuard ?? TomMemoryWorkloadReplayGuard(clock: clock),
-       _http = httpClient ?? http.Client();
+       _http = httpClient ?? TomResilientClient();
 
   /// The server id a proof must name.
   final String serverId;

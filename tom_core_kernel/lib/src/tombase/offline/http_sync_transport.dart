@@ -33,7 +33,7 @@ class TomHttpSyncTransport extends TomSyncTransport {
     required this.baseUri,
     http.Client? client,
     Map<String, String> Function()? headers,
-  }) : _client = client ?? TomResilientClient(http.Client()),
+  }) : _client = client ?? TomResilientClient(),
        _headers = headers {
     registerTomSyncApi();
   }

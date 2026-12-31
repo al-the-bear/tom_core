@@ -1008,17 +1008,22 @@ The `httpClient` key of the configuration resources
 (`TomServer.httpClientConfigurationKey`) sets those policies for the deployment.
 It is a nested map read through `TomServerConfigResourceProvider`, like
 `rateLimits`, not a field of the configuration base: `TomServer.start` hands it
-to `TomHttpResilience.configure` through `TomServer.configureHttpClients`.
-Without the key the framework's defaults stand.
+to `TomHttpResilience.configure` and its `proxy` and `addressGuard` keys to
+`TomOutboundConnections.configure` through `TomServer.configureHttpClients`.
+Without the key the framework's defaults stand: no deadline, no proxy, no
+guard (the webhook transport guards its own deliveries).
 
 | Key | Type | Default | What it decides |
 | --- | --- | --- | --- |
 | `timeoutMs` | `int` | `30000` | How long one attempt of a call with a buffered body — every API call — may wait for the response's status and headers. `0` waits forever. |
 | `streamedTimeoutMs` | `int` | none | The same for a call whose body is streamed (`StreamedRequest`, `MultipartRequest` — a file upload through a `TomServerChannel`). A server answers an upload only once the whole body has arrived, so this limit also caps the upload's duration; it is off unless set, and `0` switches it off again. Set it per destination to the longest upload expected. |
+| `deadlineMs` | `int` | none | How long a whole call may take — every attempt, backoff and bulkhead wait together; past it the call fails with `http.client.deadline_exceeded`. A caller's `TomHttpDeadline.within` may set an earlier one. `0` sets none. |
 | `retry` | map, `true` or `false` | on | `maxAttempts` (`3`, the first attempt included), `initialBackoffMs` (`200`, doubling per retry, jittered), `maxBackoffMs` (`5000`, also the longest `Retry-After` honoured) and `retryStatuses` (`[429, 502, 503, 504]`). `false` never retries. Only a call with an idempotent method or an `Idempotency-Key` header is retried at all; the methods are not configurable. |
-| `circuitBreaker` | map, or `false` | on | `failureThreshold` (`5` consecutive failed attempts open the circuit) and `openDurationMs` (`30000` before one trial call is let through). `false` switches the breaker off. |
+| `circuitBreaker` | map, or `false` | on | `failureThreshold` (`5` consecutive failed attempts open the circuit), `openDurationMs` (`30000` before one trial call is let through) and `windowMs` (with it, `failureThreshold` failures within the window open the circuit, successes in between notwithstanding: `{failureThreshold: 5, windowMs: 60000}` is five failures in a minute). `false` switches the breaker off. |
 | `bulkhead` | map, or `false` | on | `maxConcurrent` (`32` calls in flight per destination) and `maxQueued` (`64` waiting; beyond that a call is refused at once). `false` switches the limit off. |
 | `destinations` | map | none | Policies of single destinations, keyed by `scheme://host[:port]` or any URL on it. Each value takes the keys above and replaces parts of the top-level policy; a destination not named here runs under the top level. |
+| `proxy` | map | none | A forward proxy for every framework call made without its own client: `url` (`http://host:port`), `noProxy` (host names, `.domains`, addresses, CIDR ranges, `*`) and `username` / `password` (secret references, resolved with the other sources before `start()` reads the key). `https` goes through a `CONNECT` tunnel. Not per destination. |
+| `addressGuard` | map, `true` or `false` | off | `enabled` (default `true` with a map) and `allow` (addresses and CIDR ranges): refuses connections to loopback, private, link-local, unique-local, unspecified, multicast and cloud-metadata addresses after resolving the host and on every redirect (`http.client.address_refused`). The webhook transport guards its deliveries whatever this says. |
 
 A key a map leaves out keeps the value it had, so a destination entry names
 only what differs. `true` for `circuitBreaker` or `bulkhead` keeps the policy's
@@ -1034,8 +1039,14 @@ httpClient:
   retry: {maxAttempts: 3, initialBackoffMs: 200, maxBackoffMs: 5000}
   circuitBreaker: {failureThreshold: 5, openDurationMs: 30000}
   bulkhead: {maxConcurrent: 32, maxQueued: 64}
+  proxy:
+    url: http://proxy.internal:3128
+    noProxy: [localhost, .svc.cluster.local, 10.0.0.0/8]
+    username: secret:vault:kv/proxy#user
+    password: secret:vault:kv/proxy#password
+  addressGuard: {enabled: true, allow: [10.20.0.0/16]}
   destinations:
-    "https://login.microsoftonline.com": {timeoutMs: 5000}
+    "https://login.microsoftonline.com": {timeoutMs: 5000, deadlineMs: 8000}
     "https://idp.example.com": {timeoutMs: 5000, retry: false}
     "http://otel-collector:4318": {circuitBreaker: false}
     "https://files.example.com": {streamedTimeoutMs: 1800000}
@@ -1051,7 +1062,9 @@ over a slow link gives its destination a longer `timeoutMs`, as above; see
 
 **A value of the wrong shape stops the start.** `httpClient` that is not a map,
 a `destinations` entry that is not a map, a section that is neither a map nor a
-boolean, or a negative or non-numeric number throws a `TomHttpResilienceException`
+boolean, a negative or non-numeric number, a proxy URL that is not
+`http://host:port`, a proxy username without its password, or an `allow` entry
+that is no address or range throws a `TomHttpResilienceException`
 keyed `http.client.config.invalid` before anything is applied, so a misspelt
 setting does not leave a dependency running under a policy nobody chose.
 

@@ -64,7 +64,7 @@ class TomGcsBlobStore extends TomBucketBlobStore {
     http.Client? client,
   }) : endpoint = endpoint ?? Uri.parse(defaultEndpoint),
        _token = accessToken,
-       _client = client ?? TomResilientClient(http.Client()),
+       _client = client ?? TomResilientClient(),
        _ownsClient = client == null {
     if (partSize < chunkGranularity || partSize % chunkGranularity != 0) {
       throw TomStorageException(

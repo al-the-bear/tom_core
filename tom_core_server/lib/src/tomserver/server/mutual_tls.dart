@@ -27,10 +27,10 @@ import 'dart:io';
 
 import 'package:crypto/crypto.dart';
 import 'package:http/http.dart' as http;
-import 'package:http/io_client.dart';
 import 'package:shelf/shelf.dart';
 import 'package:shelf/shelf_io.dart';
 import 'package:tom_core_kernel/tom_core_kernel.dart';
+import 'package:tom_core_kernel/tom_core_kernel_io.dart';
 
 import '../little_things/server_exception.dart';
 import '../ratelimit/rate_limit.dart';
@@ -358,7 +358,9 @@ class TomMutualTlsClientFactory implements TomHttpClientAbstractFactory {
   /// The client TLS context — see [TomMutualTls.clientContext].
   final SecurityContext context;
 
+  /// A resilient client presenting [context]'s certificate, through the
+  /// installed forward proxy and address guard ([TomOutboundConnections]).
   @override
   http.Client getClient() =>
-      TomResilientClient(IOClient(HttpClient(context: context)));
+      TomResilientClient(TomOutboundConnections.client(context: context));
 }

@@ -83,7 +83,7 @@ class TomS3BlobStore extends TomBucketBlobStore {
          region: region,
        ),
        _source = credentialsSource,
-       _client = client ?? TomResilientClient(http.Client()),
+       _client = client ?? TomResilientClient(),
        _ownsClient = client == null {
     if ((credentials == null) == (credentialsSource == null)) {
       // throws-outside-family: programmer error — the constructor takes

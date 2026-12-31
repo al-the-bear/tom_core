@@ -23,10 +23,11 @@ library;
 import 'dart:async';
 import 'dart:convert';
 
-import 'package:crypto/crypto.dart';
 import 'package:tom_core_kernel/tom_core_kernel.dart';
 
 import '../little_things/server_exception.dart';
+import '../messaging/message.dart';
+import '../messaging/webhook_signing.dart';
 import 'cache_invalidation.dart';
 
 /// One reported change: the [item] whose authorizations changed and the
@@ -139,7 +140,8 @@ class TomItemAuthorizationFeedExpiredException extends TomServerException {
 /// | [signatureHeader] | `sha256=` and the hex HMAC-SHA256 of `<id>.<timestamp>.<body>` |
 ///
 /// The HMAC key is the subscription's secret; during a rotation two
-/// [secrets] are valid. A delivery older than [tolerance] is refused, so a
+/// [secrets] are valid. The signature is the webhook transport's
+/// ([TomWebhookSigner]): this receiver verifies with it. A delivery older than [tolerance] is refused, so a
 /// captured one cannot be replayed later. The body is
 /// `{"type": "itemAuthorization.changed", "changes": [<change>, …]}` with each
 /// change as [TomItemAuthorizationChange.fromJson] reads it; other event types
@@ -164,23 +166,29 @@ class TomItemAuthorizationWebhook {
     }
   }
 
-  /// The header carrying the event id.
-  static const String eventIdHeader = 'x-tom-event-id';
+  /// The header carrying the event id ([TomWebhookSigner.eventIdHeader]).
+  static const String eventIdHeader = TomWebhookSigner.eventIdHeader;
 
-  /// The header carrying the send time.
-  static const String timestampHeader = 'x-tom-timestamp';
+  /// The header carrying the send time ([TomWebhookSigner.timestampHeader]).
+  static const String timestampHeader = TomWebhookSigner.timestampHeader;
 
-  /// The header carrying the signature.
-  static const String signatureHeader = 'x-tom-signature';
+  /// The header carrying the signature ([TomWebhookSigner.signatureHeader]).
+  static const String signatureHeader = TomWebhookSigner.signatureHeader;
 
   /// The event type this receiver applies.
   static const String eventType = 'itemAuthorization.changed';
 
   /// How old a delivery may be.
-  static const Duration defaultTolerance = Duration(minutes: 5);
+  static const Duration defaultTolerance = TomWebhookSigner.defaultTolerance;
 
-  /// The secrets a signature may be made with.
+  /// The secrets a signature may be made with: the current one first, the
+  /// previous one during a rotation.
   final List<String> secrets;
+
+  late final TomWebhookSigner _signer = TomWebhookSigner(
+    secrets.first,
+    previousSecret: secrets.length > 1 ? secrets[1] : null,
+  );
 
   /// The tenant the subscription belongs to, or `null`.
   final String? tenantId;
@@ -198,10 +206,7 @@ class TomItemAuthorizationWebhook {
     String eventId,
     String timestamp,
     String body,
-  ) {
-    final mac = Hmac(sha256, utf8.encode(secret));
-    return 'sha256=${mac.convert(utf8.encode('$eventId.$timestamp.$body'))}';
-  }
+  ) => TomWebhookSigner.signatureOf(secret, eventId, timestamp, body);
 
   /// Verifies the delivery of [body] with [headers] (names in any case) and
   /// drops the answers its changes name on every node. Answers how many
@@ -212,32 +217,17 @@ class TomItemAuthorizationWebhook {
   /// wrong signature, `…timestamp_stale` for a delivery outside [tolerance],
   /// `…payload_invalid` for a body that is not an event.
   Future<int> receive(Map<String, String> headers, String body) async {
-    final lower = {
-      for (final entry in headers.entries) entry.key.toLowerCase(): entry.value,
-    };
-    final eventId = lower[eventIdHeader];
-    final timestamp = lower[timestampHeader];
-    final signature = lower[signatureHeader];
-    if (eventId == null ||
-        timestamp == null ||
-        signature == null ||
-        !secrets.any(
-          (secret) => _equal(sign(secret, eventId, timestamp, body), signature),
-        )) {
+    try {
+      _signer.verify(headers, body, tolerance: tolerance, clock: _clock);
+    } on TomMessagingException catch (e) {
       throw TomItemAuthorizationWebhookException(
-        'error.item_authorization.webhook.signature_invalid',
-        'The webhook delivery is not signed by the subscription.',
-      );
-    }
-    final seconds = int.tryParse(timestamp);
-    final sent = seconds == null
-        ? null
-        : DateTime.fromMillisecondsSinceEpoch(seconds * 1000, isUtc: true);
-    if (sent == null || _clock().difference(sent).abs() > tolerance) {
-      throw TomItemAuthorizationWebhookException(
-        'error.item_authorization.webhook.timestamp_stale',
-        'The webhook delivery is too old or from the future.',
-        parameters: {'timestamp': timestamp},
+        e.key == 'messaging.webhook.timestamp_stale'
+            ? 'error.item_authorization.webhook.timestamp_stale'
+            : 'error.item_authorization.webhook.signature_invalid',
+        e.key == 'messaging.webhook.timestamp_stale'
+            ? 'The webhook delivery is too old or from the future.'
+            : 'The webhook delivery is not signed by the subscription.',
+        parameters: e.parameters,
       );
     }
     final changes = _decode(body);
@@ -274,16 +264,6 @@ class TomItemAuthorizationWebhook {
         'error.item_authorization.webhook.payload_invalid',
         'The webhook delivery is not an item authorization event.',
       );
-
-  /// Compares in time independent of where the strings differ.
-  static bool _equal(String a, String b) {
-    if (a.length != b.length) return false;
-    var difference = 0;
-    for (var i = 0; i < a.length; i++) {
-      difference |= a.codeUnitAt(i) ^ b.codeUnitAt(i);
-    }
-    return difference == 0;
-  }
 }
 
 /// Follows the authority's change feed and drops, on every node, the answers

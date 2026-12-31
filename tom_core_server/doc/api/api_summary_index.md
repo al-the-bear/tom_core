@@ -922,8 +922,11 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | `TomPushGatewayAnswer` | class | What a protocol made of it, with a three-valued permanence and a credential flag. |
 | `TomPushRequest` | class | A push notification named by a template key, with a data map. |
 | `TomPushService` | class | Resolves `.title` and `.body` and queues the notification. |
-| `TomWebhookTransport` | class | Real delivery over HTTP: the message's own JSON POSTed to the URL that addresses it. |
-| `TomWebhookSettings` | class | The timeout, the always-applied headers, and how much of the answer the receipt keeps. |
+| `TomWebhookTransport` | class | Real delivery over HTTP: the message's own JSON POSTed to the URL that addresses it, signed and encrypted per endpoint, only to public addresses. |
+| `TomWebhookSettings` | class | The timeout, the always-applied headers, how much of the answer the receipt keeps, and the address guard. |
+| `TomWebhookEndpointSecurity` | class | An endpoint's signer and encryption key. |
+| `TomWebhookSigner` | class | The HMAC-SHA256 signature of a webhook delivery, verified under the current and the previous secret. |
+| `TomWebhookEndpointSecurityResolver` | typedef | Answers an endpoint's signer and encryption key per webhook delivery. |
 | `tomVendorValueAt` | function | The dotted-path reader both vendor mappings share; a numeric segment indexes a list. |
 | `TomDeliveryReport` | class | What a carrier says became of a message after accepting it. |
 | `TomDeliveryState` | enum | `delivered`, `failed`, `expired`, `unknown` — not the same question as `TomDeliveryOutcome`. |
@@ -2606,7 +2609,10 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | `TomWebAuthnSoftwareAuthenticator` | Authentication |
 | `TomWebAuthnVerifiedAssertion` | Authentication |
 | `TomWebAuthnVerifier` | Authentication |
+| `TomWebhookEndpointSecurity` | Messaging |
+| `TomWebhookEndpointSecurityResolver` | Messaging |
 | `TomWebhookSettings` | Messaging |
+| `TomWebhookSigner` | Messaging |
 | `TomWebhookTransport` | Messaging |
 | `TomWebSocketConnection` | Endpoints |
 | `TomWebSocketEndpoint` | Endpoints |
