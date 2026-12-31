@@ -287,6 +287,7 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | `TomOAuthStateStoreSettings` | class | The `oauth.stateStore` block as data, and `createStore()` for what it names. |
 | `TomOAuthTokenTransport` | abstract class | The provider HTTP calls, so a test can stub the provider. |
 | `TomHttpOAuthTokenTransport` | class | The live transport to a provider's token and userinfo endpoints. |
+| `TomOAuthIdTokenVerifier` | class | Verifies an `id_token`'s signature against the provider's key set. |
 | `TomClientCredentialsGrant` | class | The OAuth 2.0 client-credentials grant: the server's own token for a service it calls as itself, cached. |
 | `TomExternalIdentity` | class | What the provider asserted: issuer, subject, username, display name, claims, groups and mapped roles. |
 | `TomExternalIdentityStore` | abstract class | The linking table: (issuer, subject) → local account. |
@@ -2122,6 +2123,7 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | `TomOAuthException` | Authentication |
 | `TomOAuthExchange` | Authentication |
 | `TomOAuthFlow` | Authentication |
+| `TomOAuthIdTokenVerifier` | Authentication |
 | `TomOAuthMemoryStateStore` | Authentication |
 | `TomOAuthPkce` | Authentication |
 | `TomOAuthProviderConfig` | Authentication |

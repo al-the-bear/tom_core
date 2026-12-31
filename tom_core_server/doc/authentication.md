@@ -328,6 +328,7 @@ access rules as a user.
 | `TomOAuthStateStoreSettings` | class | The `oauth.stateStore` block as data, and `createStore()` for what it names |
 | `TomOAuthTokenTransport` | abstract class | The provider HTTP calls, so a test can stub the provider |
 | `TomHttpOAuthTokenTransport` | class | The live transport, over `package:http` |
+| `TomOAuthIdTokenVerifier` | class | Verifies an `id_token`'s signature (RS256 / ES256) against the provider's key set before a claim is read; the key sets cached per transport |
 | `TomClientCredentialsGrant` | class | The server's own access token for a service it calls as itself (RFC 6749 § 4.4), cached until shortly before it expires |
 | `TomExternalIdentity` | class | What the provider asserted: issuer, subject, username, display name, raw claims, groups, and the roles its mapping grants |
 | `TomExternalIdentityStore` | abstract class | The linking table: (issuer, subject) → local account |
@@ -3068,10 +3069,15 @@ and why each check is not optional:
 | The `state` was issued by this server, has not expired, and has not been used | `oauth.flow.unknown_state` |
 | The redirect carried an authorization code | `oauth.flow.missing_code` |
 | The code exchange presents the verifier the challenge was derived from | (the provider rejects the exchange) |
+| The `id_token` is signed RS256 or ES256 — never `none`, never a symmetric algorithm, no `crit` extension | `oauth.flow.id_token_algorithm_refused` |
+| Its signature verifies under the key its `kid` names in the provider's key set (`jwksUri`) | `oauth.flow.id_token_signature_invalid` · `oauth.flow.id_token_key_unknown` · `oauth.flow.no_jwks_uri` · `oauth.flow.jwks_unavailable` |
 | The claims carry `iss` equal to the configured issuer | `oauth.flow.issuer_mismatch` |
 | The claims carry `aud` containing the configured client id | `oauth.flow.audience_mismatch` |
+| A token for several audiences names this client as `azp`; any `azp` names this client | `oauth.flow.authorized_party_missing` · `oauth.flow.authorized_party_mismatch` |
 | The `id_token` carries an `exp`, and has not passed it | `oauth.flow.missing_expiry` · `oauth.flow.id_token_expired` |
 | The `id_token`'s `nbf`, when it sends one, has arrived | `oauth.flow.id_token_not_yet_valid` |
+| The `id_token` carries an `iat` that is not in the future | `oauth.flow.missing_issued_at` · `oauth.flow.id_token_issued_in_future` |
+| Under `maxAgeSeconds`: the `id_token` carries an `auth_time` no longer ago than that | `oauth.flow.missing_auth_time` · `oauth.flow.authentication_too_old` |
 | The `id_token` carries the `nonce` the authorization request sent (whenever the scopes include `openid`) | `oauth.flow.nonce_mismatch` |
 | The claims carry a subject | `oauth.flow.missing_subject` |
 
@@ -3079,18 +3085,59 @@ An unknown, expired and already-spent state are deliberately **indistinguishable
 to a caller**: telling them apart tells an attacker whether a handle was ever
 valid.
 
-The `id_token` signature is **not** checked, and that is a deliberate limitation
-rather than an oversight — see [Status and Limitations](#status-and-limitations).
+**The `id_token` is verified before a claim is read.** `TomOAuthIdTokenVerifier`
+checks its signature against the provider's JSON Web Key Set, published at its
+`jwksUri` — read from the discovery document's `jwks_uri` for a
+`discovery: true` provider, configured otherwise:
 
-**Freshness is checked, and is a different question from that one.** The reason
-the signature may go unchecked is about *authenticity* — the token came down the
-server's own TLS back channel, so nobody could have substituted it. Nothing in
-that argument says the token is *current*, and a token can be unquestionably the
-issuer's and hours out of date. So `exp` is verified, and `nbf` when the provider
-sends one.
+```yaml
+oauth:
+  providers:
+    google:
+      issuer: https://accounts.google.com
+      jwksUri: https://www.googleapis.com/oauth2/v3/certs
+      # … endpoints and client as above
+```
 
-Both are read against a tolerance, `clockSkewSeconds`, which defaults to 60 and
-is configured per provider:
+- **Algorithms.** RS256 and ES256 only. `none`, every symmetric algorithm
+  (`HS256` and the rest — an HMAC "verified" under a published key would be one
+  anybody could compute) and anything else are refused, and so is a header naming
+  a `crit` extension.
+- **Keys.** The key whose `kid` the header names; a token without a `kid` is
+  matched only when the set holds exactly one key for its algorithm. Keys marked
+  for another use than `sig` are not used.
+- **Fetching.** The key set is fetched through the flow's
+  `TomOAuthTokenTransport` — the outbound HTTP client, so the configured proxy
+  and address guard apply ([configuration.md](configuration.md#outgoing-http-calls))
+  — and cached per key-set address for an hour. A token naming a key the cache
+  does not hold fetches the set again, at most every 30 seconds, so a provider's
+  key rotation is picked up without a restart and a stream of tokens naming
+  unknown keys does not turn every sign-in into a fetch.
+- **Required.** A provider whose scopes include `openid` and that names no
+  `jwksUri` is refused at start-up (`oauth.config.missing_value`); a provider
+  constructed in code without one refuses its `id_token`s
+  (`oauth.flow.no_jwks_uri`).
+
+The token arrives as the answer to a TLS-authenticated POST this server made to
+the provider's token endpoint, which OIDC Core §3.1.3.7 would accept in place of
+the signature. The signature is checked all the same, so the token's
+authenticity rests on the provider's key and not on every hop between — a
+TLS-intercepting proxy, a misdirected token endpoint.
+
+Then the claims a signature does not settle: `iss` must be the configured
+issuer and `aud` must contain the configured client id. A token issued to several
+audiences must name this client as its authorized party (`azp`), and any `azp`
+present must be this client (OIDC Core §3.1.3.7, items 4 and 5) — a token minted
+for another relying party at the same provider is refused, signed or not.
+
+**Freshness is checked, and is a different question.** A verified signature says
+who minted the token; it does not say the token is *current*, and a token can be
+unquestionably the issuer's and hours out of date. So `exp` is verified, `nbf`
+when the provider sends one, and `iat`, which must be present and not in the
+future.
+
+All three are read against a tolerance, `clockSkewSeconds`, which defaults to 60
+and is configured per provider:
 
 ```yaml
 oauth:
@@ -3105,16 +3152,27 @@ specific IdP — widening it for the badly-synchronised one must not loosen ever
 other. `clockSkewSeconds: 0` is a legitimate setting; negative is
 `oauth.config.invalid_clock_skew`.
 
-An `id_token` with **no** `exp` is refused rather than read as never expiring:
-OIDC Core §2 requires the claim, so its absence is a non-conformant provider, and
-treating "cannot check" as "check passed" would make the verification true only
-of providers that chose to cooperate.
+An `id_token` with **no** `exp` or **no** `iat` is refused rather than read as
+unbounded: OIDC Core §2 requires both, so their absence is a non-conformant
+provider, and treating "cannot check" as "check passed" would make the
+verification true only of providers that chose to cooperate.
 
-`iat` is deliberately **not** a rejection. It answers "how long ago was this
-minted", which only becomes a refusal once a deployment states a maximum age —
-a policy this module does not hold, and one the provider has already expressed
-on its own terms as `exp`. A deployment that wants one is asking for OIDC
-`max_age` / `auth_time`, which is a separate decision.
+**How recently the user authenticated** is a policy, set per provider as
+`maxAgeSeconds`:
+
+```yaml
+oauth:
+  providers:
+    corporate:
+      maxAgeSeconds: 900
+```
+
+With it, the authorization request carries `max_age`, the `id_token` must carry
+`auth_time` (`oauth.flow.missing_auth_time`), and a sign-in the provider answered
+from a session older than that, beyond the clock skew, is refused with
+`oauth.flow.authentication_too_old` — a provider that ignored `max_age` is not
+believed. Without it, `auth_time` is not read. A negative or non-numeric value is
+`oauth.config.invalid_max_age`.
 
 Providers that predate OIDC return no `id_token`; for those, configure
 `userInfoEndpoint` and the flow fetches the claims with the access token
@@ -3398,7 +3456,7 @@ A SAML provider adds two endpoints of its own, `POST /saml/acs` and
 
 | Key | Meaning |
 | --- | --- |
-| `oauth.config.missing_value` · `oauth.config.not_a_map` · `oauth.config.provider_not_a_map` · `oauth.config.unknown_provisioning` · `oauth.config.invalid_clock_skew` · `oauth.config.invalid_role_mapping` | The `oauth.providers` block is malformed. Startup-time. |
+| `oauth.config.missing_value` · `oauth.config.not_a_map` · `oauth.config.provider_not_a_map` · `oauth.config.unknown_provisioning` · `oauth.config.invalid_clock_skew` · `oauth.config.invalid_max_age` · `oauth.config.invalid_role_mapping` | The `oauth.providers` block is malformed — `missing_value` also for an OpenID Connect provider without its `jwksUri`. Startup-time. |
 | `oauth.config.discovery_not_loaded` · `oauth.config.discovery_failed` · `oauth.config.discovery_issuer_mismatch` | A `discovery: true` provider was read without fetching its document, the document could not be read, or it names another issuer. Startup-time. |
 | `oauth.config.duplicate_provider_id` | One id is configured as both an OAuth and a SAML provider. |
 | `oauth.config.tenants_not_a_map` · `saml.config.tenants_not_a_map` | The `oauth.tenants` or `saml.tenants` block, or one tenant's entry in it, is not a map. Startup-time. |
@@ -3410,8 +3468,11 @@ A SAML provider adds two endpoints of its own, `POST /saml/acs` and
 | `oauth.callback.provider_error` | The provider itself refused (e.g. the user pressed cancel). |
 | `oauth.flow.missing_code` · `oauth.flow.token_exchange_rejected` | The redirect carried no code, or the token endpoint refused the exchange. |
 | `oauth.flow.revocation_rejected` | The provider refused to revoke a grant. Raised by `TomOAuthFlow.revokeGrant`; `unlink` catches it, logs it and deletes anyway. |
-| `oauth.flow.issuer_mismatch` · `oauth.flow.audience_mismatch` · `oauth.flow.missing_subject` · `oauth.flow.malformed_id_token` | The claims failed verification. |
-| `oauth.flow.missing_expiry` · `oauth.flow.id_token_expired` · `oauth.flow.id_token_not_yet_valid` | The `id_token` is outside its own validity window, or carries none. Read against the provider's `clockSkewSeconds`. |
+| `oauth.flow.id_token_algorithm_refused` · `oauth.flow.id_token_signature_invalid` · `oauth.flow.id_token_key_unknown` | The `id_token` is unsigned, signed with a refused algorithm or names a `crit` extension; its signature does not verify; or no key of the provider's set matches its `kid`, also after fetching the set again. |
+| `oauth.flow.no_jwks_uri` · `oauth.flow.jwks_unavailable` | The provider names no key set, or it cannot be fetched or read. |
+| `oauth.flow.issuer_mismatch` · `oauth.flow.audience_mismatch` · `oauth.flow.authorized_party_missing` · `oauth.flow.authorized_party_mismatch` · `oauth.flow.missing_subject` · `oauth.flow.malformed_id_token` | The claims failed verification. |
+| `oauth.flow.missing_expiry` · `oauth.flow.id_token_expired` · `oauth.flow.id_token_not_yet_valid` · `oauth.flow.missing_issued_at` · `oauth.flow.id_token_issued_in_future` | The `id_token` is outside its own validity window, carries no `exp` or `iat`, or was issued in the future. Read against the provider's `clockSkewSeconds`. |
+| `oauth.flow.missing_auth_time` · `oauth.flow.authentication_too_old` | Under the provider's `maxAgeSeconds`: the `id_token` carries no `auth_time`, or the user authenticated longer ago. |
 | `oauth.flow.nonce_mismatch` | The `id_token` does not carry the nonce this flow sent. |
 | `oauth.flow.no_claims_source` · `oauth.flow.no_access_token` | The provider returned neither an `id_token` nor a usable `userInfoEndpoint` call. |
 | `oauth.flow.no_refresh_token` | `refreshGrant` was given a grant that carries none. Not a login failure at all: the caller cannot recover by retrying, and must send the user through consent again — a different action, not a slower one. |
@@ -3844,7 +3905,17 @@ against the metadata, and one encrypted to either certificate decrypts.
   in the document; and the assertion is read only from the element that was
   verified, never found by searching the document. Moving a validly signed
   assertion aside and planting an unsigned one where a careless reader looks
-  therefore fails.
+  therefore fails. `test/saml_wrapping_corpus_test.dart` holds the known
+  variants — the eight classic signature-wrapping attacks (a forged response or
+  assertion before, around or inside the signed one, or the signed one changed
+  in place beside an unchanged copy), a forged assertion
+  under the assertion prefix in another namespace or unprefixed in the real one,
+  comments splitting a signed value (which canonicalization drops, so the value
+  read is the whole signed one), `ID` written `Id` or `xml:id`, references to the
+  whole document, by XPointer or to a second element, a transform outside the
+  profile, a signature below its element, the attacker's key in `KeyInfo`, and a
+  document type expanding an entity. It carries no tag, so every
+  `testkit :test` — the run before every release — runs it.
 - **No document type declarations.** A response or a metadata document that
   declares one is refused before it is parsed — the vector for entity expansion,
   and never part of SAML.
@@ -5792,24 +5863,6 @@ and `TomSessionCookieException` both refusals. See
   cap installs a store its nodes share. See [the attempt counter, and what makes
   it a bound](#the-attempt-counter-and-what-makes-it-a-bound).
   <!-- unpinned: decision — the in-process default store is deliberate; a cluster installs a shared one -->
-- **The OAuth `id_token` signature is not verified.** The token is read for its
-  claims only. This is safe *as deployed here* and unsafe if copied elsewhere:
-  the token arrives over TLS on the server's own back-channel call to the
-  configured token endpoint, presenting the client secret and the PKCE verifier,
-  so an attacker who could substitute it has already broken the transport. It is
-  **not** safe for an implicit flow or for any token that arrived by way of the
-  browser, neither of which this module performs. Adding JWKS fetching and
-  signature verification is the natural next step for a deployment that wants
-  defence in depth. This limitation is about *authenticity* only — the token's
-  `exp` and `nbf` **are** checked, because freshness does not follow from
-  authenticity; see [The handshake](#the-handshake).
-  <!-- pinned: test/oauth_test.dart › an id_token is accepted on its claims, whatever its signature -->
-- **The `id_token`'s age is not policed, only its expiry.** `iat` is read by
-  nothing: a maximum-age policy is a decision this module does not take, and
-  `exp` is the provider's own statement of how long the token is good for. A
-  deployment that needs "re-authenticate if the session is older than an hour"
-  is asking for OIDC `max_age` / `auth_time`, which is not implemented.
-  <!-- pinned: test/oauth_test.dart › an old iat does not refuse a token that has not expired -->
 - **`TomOAuthMemoryStateStore` is the default state store, and is per-process.**
   Pending authorizations live for ten minutes in one isolate's memory, which is
   correct for a single-node deployment and wrong behind a load balancer that may
@@ -5892,36 +5945,36 @@ and `TomSessionCookieException` both refusals. See
 | --- | --- | --- | --- |
 | `dart:async` | dart | `client_credentials.dart`, `server_self_login.dart`, `tenant_key_encryption.dart`, `two_factor.dart`, `two_factor_recovery_codes.dart` | `Future`, `FutureOr`, the `Timer` the server principal's renewal is scheduled on, the `Completer` that serialises a recovery code's spend per account, and the `Timer` a tenant key-encryption key's background renewal runs on |
 | `dart:collection` | dart | `workload_identity_sign_in.dart` | `LinkedHashMap`, the workload-identity cache in insertion order, the oldest evicted first |
-| `dart:convert` | dart | 46 of 68 files | `base64`, `base64Url`, `json`, `jsonDecode`, `jsonEncode`, `utf8` |
+| `dart:convert` | dart | 47 of 69 files | `base64`, `base64Url`, `json`, `jsonDecode`, `jsonEncode`, `utf8` |
 | `dart:ffi` | dart | `server_identity.dart` | `DynamicLibrary`, `Pointer`: libc's `chmod`, making the identity key file its owner's alone on an image without a chmod program |
 | `dart:io` | dart | `jwt_keys.dart`, `saml_flow.dart`, `saml_provider.dart`, `server_identity.dart`, `tenant_key_encryption.dart` | `File`, reading the configured key and certificate files; `ZLibCodec`, deflating a SAML `AuthnRequest` for the redirect binding; `SocketException` and `HandshakeException`, a tenant key service that does not answer |
-| `dart:math` | dart | 12 of 68 files | `Random`, `exp`, and `pow` / `min` for the send pace's doubling interval; `Random.secure` for the unusable signing key a verify-only server holds, for an API key's id and secret, for a device-key challenge, for a session's CSRF token, and for a server-side session's id, cookie secret and refresh tokens |
-| `dart:typed_data` | dart | 15 of 68 files | `Uint8List`, `ByteData`, `BytesBuilder` |
-| `crypto` | package | 17 of 68 files | `sha256` and `sha512`, for the JWK thumbprint a key id is, the hashes of a server-side session's cookie secret and refresh token, the cache key of a workload's proof, the body digest a key-signed request signs, the API-key secret digest, the recovery-code digest, the SCIM bearer-secret digests, the PKCE code challenge, the SAML handoff-code digest and XML Signature digests, the interim-token fingerprint an attempt store keys on, the delivered-code digest, and the WebAuthn RP id hash, client-data hash and user handle |
+| `dart:math` | dart | 12 of 69 files | `Random`, `exp`, and `pow` / `min` for the send pace's doubling interval; `Random.secure` for the unusable signing key a verify-only server holds, for an API key's id and secret, for a device-key challenge, for a session's CSRF token, and for a server-side session's id, cookie secret and refresh tokens |
+| `dart:typed_data` | dart | 16 of 69 files | `Uint8List`, `ByteData`, `BytesBuilder` |
+| `crypto` | package | 17 of 69 files | `sha256` and `sha512`, for the JWK thumbprint a key id is, the hashes of a server-side session's cookie secret and refresh token, the cache key of a workload's proof, the body digest a key-signed request signs, the API-key secret digest, the recovery-code digest, the SCIM bearer-secret digests, the PKCE code challenge, the SAML handoff-code digest and XML Signature digests, the interim-token fingerprint an attempt store keys on, the delivered-code digest, and the WebAuthn RP id hash, client-data hash and user handle |
 | `dart_jsonwebtoken` | package | `jwe.dart`, `jwt_keys.dart`, `jwt_signing.dart`, `saml_provider.dart`, `saml_tenant_keys.dart`, `tenant_keys.dart` | `jwt.JWT.verify`, `jwt.JWTAlgorithm`, `jwt.RSAPrivateKey` / `jwt.RSAPublicKey`, `jwt.ECPrivateKey` / `jwt.ECPublicKey`, `jwt.EdDSAPrivateKey` / `jwt.EdDSAPublicKey`, `jwt.SecretKey`, and `toJWK` for the published set; the PEM readers a tenant key is imported with; reading an application's RSA JWK |
 | `ffi` | package | `server_identity.dart` | `Utf8`, `toNativeUtf8`, `malloc`: the path handed to `chmod` |
-| `http` | package | `client_credentials.dart`, `oauth_flow.dart` | `http.dart`, `http.get`, `http.post` |
+| `http` | package | `client_credentials.dart`, `oauth_flow.dart`, `oauth_id_token.dart` | `http.dart`, `http.get`, `http.post`; `http.BaseClient`, through which a provider's key set is fetched over the OAuth transport |
 | `meta` | package | `tenant_kek_material.dart`, `tenant_key_encryption.dart`, `tenant_keys.dart` | `@immutable` on a tenant key's public description and on the key check |
-| `pointycastle` | package | 13 of 68 files | RSA PKCS#1 v1.5 signing and verification for XML Signature, ECDSA P-256 and RSA PKCS#1 v1.5 signature verification for passkeys, and the software authenticator's key generation and signing; deriving a signing key's public half; generating a tenant's RSA and P-256 keys; RSA-OAEP and AES-GCM / AES-CBC for XML Encryption and JWE |
-| `shelf` | package | 8 of 68 files | `Request` and `Response` (a workload's `Authorization` header is read from the `Request`) — the SCIM endpoints read the raw request and answer in `application/scim+json`; `Response`, which the JSON Web Key Set and SAML metadata endpoints answer with directly to set their content type — and, for the key set, its cache header; the session cookie reads a request's `Cookie` header and adds `Set-Cookie` to a response; a key-signed request's header and path are read from the `Request` |
-| `tom_core_cloud_credentials` | package | `workload_identity_sign_in.dart`, `workload_replay_guard_sql.dart`, `sql_authentication_stores.dart` | `TomWorkloadIdentityVerifier`, `TomWorkloadIdentity`, `TomWorkloadIdentityException`: the verified identities a workload is admitted by; `TomWorkloadReplayGuard` and `TomMemoryWorkloadReplayGuard`, the seam and default of the shared replay guard |
-| `tom_core_kernel` | package | 59 of 68 files | `TomPrincipal`, `TomAccessControlDefinition`, `TomBearerAuthentication`, `TomServerJwtToken`, the 2FA wire types `Tom2FAChallenge` / `Tom2FAClaims` / `Tom2FAPendingEnrolment` / `Tom2FAEnrolmentClaims`, the `Tom2FAMethodDescriptor` every adaptor describes itself with, the `TomTotp` derivation primitives, `TomServerPrincipal` (the holder server self-login installs into), the wire types `TomAuthenticationMessage` / `TomAuthenticationResult`, `TomResilientClient` (the OAuth transport's client), and tom_crypto's `TomSignatures`, re-exported, which verifies a device key's signature. The 2FA types live there and not here because the server writes them and the client reads them |
+| `pointycastle` | package | 13 of 69 files | RSA PKCS#1 v1.5 signing and verification for XML Signature, ECDSA P-256 and RSA PKCS#1 v1.5 signature verification for passkeys, and the software authenticator's key generation and signing; deriving a signing key's public half; generating a tenant's RSA and P-256 keys; RSA-OAEP and AES-GCM / AES-CBC for XML Encryption and JWE |
+| `shelf` | package | 8 of 69 files | `Request` and `Response` (a workload's `Authorization` header is read from the `Request`) — the SCIM endpoints read the raw request and answer in `application/scim+json`; `Response`, which the JSON Web Key Set and SAML metadata endpoints answer with directly to set their content type — and, for the key set, its cache header; the session cookie reads a request's `Cookie` header and adds `Set-Cookie` to a response; a key-signed request's header and path are read from the `Request` |
+| `tom_core_cloud_credentials` | package | `oauth_id_token.dart`, `sql_authentication_stores.dart`, `workload_identity_sign_in.dart`, `workload_replay_guard_sql.dart` | `TomJsonWebKeySet` and `TomJsonWebKey`, which fetch, cache and verify with an OpenID Connect provider's keys; `TomWorkloadIdentityVerifier`, `TomWorkloadIdentity`, `TomWorkloadIdentityException`: the verified identities a workload is admitted by; `TomWorkloadReplayGuard` and `TomMemoryWorkloadReplayGuard`, the seam and default of the shared replay guard |
+| `tom_core_kernel` | package | 59 of 69 files | `TomPrincipal`, `TomAccessControlDefinition`, `TomBearerAuthentication`, `TomServerJwtToken`, the 2FA wire types `Tom2FAChallenge` / `Tom2FAClaims` / `Tom2FAPendingEnrolment` / `Tom2FAEnrolmentClaims`, the `Tom2FAMethodDescriptor` every adaptor describes itself with, the `TomTotp` derivation primitives, `TomServerPrincipal` (the holder server self-login installs into), the wire types `TomAuthenticationMessage` / `TomAuthenticationResult`, `TomResilientClient` (the OAuth transport's client), and tom_crypto's `TomSignatures`, re-exported, which verifies a device key's signature. The 2FA types live there and not here because the server writes them and the client reads them |
 | `tom_core_secrets` | package | `password_peppers.dart`, `server_identity.dart`, `tenant_key_encryption.dart` | `TomSecrets.substitute`, which resolves the `secret:` references among the pepper keys; `TomKeyEncryptionKey` and `TomKeyEncryptionKeyKinds`, a tenant's own key-encryption key and the factories that build it |
 | `xml` | package | `saml_flow.dart`, `saml_provider.dart`, `saml_tenant_keys.dart`, `saml_xml_signature.dart`, `xml_encryption.dart` | `XmlDocument`, `XmlElement`, parsing SAML responses and metadata, and the node walk exclusive canonicalization is written over |
 | [audit](audit.md) | module | `authentication_server.dart` | `TomAuditTrail.recordAction`, `TomAuditAction` and `TomAuditOutcome` — the record of a switch of the sign-in organization (`session.organizationSwitched`) |
 | [authorization](authorization.md) | module | `authentication_server.dart` | `TomAuthorizationCache.isRevoked`, which a session's renewal asks of the token it presents |
 | [cache](cache.md) | module | `api_keys.dart`, `scim_service.dart`, `sessions.dart` | `TomCacheInvalidator.endSession` and `revokeTenant`, which carry the end of a session or of a tenant's sessions to every node; `TomCacheInvalidator.revokePrincipal`, the default revocation a SCIM deprovisioning change calls; `TomCache` and `TomCacheManager` for the node's API-key lookup cache, and `TomCacheInvalidator.invalidateCacheEntry`, which drops a revoked or rotated key from it |
-| [configuration](configuration.md) | module | 7 of 68 files | `TomBaseServerConfiguration` supplies the JWT fields `installJwtSigning` reads and the service-account fields `TomServiceCredential.fromConfiguration` reads; `isDevelopmentOrTestRuntime` decides whether the sample-key fallback is permitted; `TomServerConfigResourceProvider` and `TomConfigurationException` serve `TomPasswordPepperConfiguration` |
-| [datasources](datasources.md) | module | 20 of 68 files | `TomPrimaryReads` (on the external-identity link and token, the second-factor enrolment, the tenant key and the session row, whose reads stay on the primary; `oauth_identity.dart`, `oauth_tokens.dart`, `two_factor_enrolment.dart`, `tenant_keys.dart`, `session_sql.dart`), `TomDataSource`, `TomDataSourceInfo`, `TomFrameworkTable` (the single declaration of `tom_oauth_state`, `tom_scim_resource`, `tom_service_account`, `tom_api_key`, `tom_key_challenge`, `tom_totp_step`, `tom_two_factor_attempt`, `tom_two_factor_send`, `tom_workload_proof` and `tom_compromised_key`), `TomSchemaProvisioning` and `sqlInstant` / `parseSqlInstant` |
+| [configuration](configuration.md) | module | 7 of 69 files | `TomBaseServerConfiguration` supplies the JWT fields `installJwtSigning` reads and the service-account fields `TomServiceCredential.fromConfiguration` reads; `isDevelopmentOrTestRuntime` decides whether the sample-key fallback is permitted; `TomServerConfigResourceProvider` and `TomConfigurationException` serve `TomPasswordPepperConfiguration` |
+| [datasources](datasources.md) | module | 20 of 69 files | `TomPrimaryReads` (on the external-identity link and token, the second-factor enrolment, the tenant key and the session row, whose reads stay on the primary; `oauth_identity.dart`, `oauth_tokens.dart`, `two_factor_enrolment.dart`, `tenant_keys.dart`, `session_sql.dart`), `TomDataSource`, `TomDataSourceInfo`, `TomFrameworkTable` (the single declaration of `tom_oauth_state`, `tom_scim_resource`, `tom_service_account`, `tom_api_key`, `tom_key_challenge`, `tom_totp_step`, `tom_two_factor_attempt`, `tom_two_factor_send`, `tom_workload_proof` and `tom_compromised_key`), `TomSchemaProvisioning` and `sqlInstant` / `parseSqlInstant` |
 | [endpoints](endpoints.md) | module | `jwks_endpoint.dart`, `oauth_endpoints.dart`, `saml_endpoints.dart`, `scim_endpoints.dart`, `server_identity_endpoints.dart`, `session_cookie.dart` | `TomScimApi` declares its seventeen routes with `@TomEndpoint` and `@TomPublicAccess`; `TomSamlService` binds the identity provider's form post as a `TomMultipartForm` and answers it with a `TomRedirect`; `TomOAuthServer` implements the kernel's `tomOAuthApi` through `@TomApiImplementation`, and `registerFrameworkApis()` registers the contract; `TomJwksService` declares its route with `@TomEndpoint` and `@TomPublicAccess`; the CSRF check admits an origin `TomCors` admits |
-| [little_things](little_things.md) | module | 29 of 68 files | `TomServerException`, the base of `TomLoginException`, `Tom2FAException`, `TomServerSelfLoginException`, `TomOAuthException`, `TomSamlException`, `TomScimException`, `TomSigningKeyException`, `TomJwtKeyException`, `TomApiKeyException`, `TomSessionCookieException`, `TomTenantKeyException`, `TomTenantKekException`, `TomJweException`, `TomSessionException` and `TomStepUpRequiredException` |
+| [little_things](little_things.md) | module | 29 of 69 files | `TomServerException`, the base of `TomLoginException`, `Tom2FAException`, `TomServerSelfLoginException`, `TomOAuthException`, `TomSamlException`, `TomScimException`, `TomSigningKeyException`, `TomJwtKeyException`, `TomApiKeyException`, `TomSessionCookieException`, `TomTenantKeyException`, `TomTenantKekException`, `TomJweException`, `TomSessionException` and `TomStepUpRequiredException` |
 | [messaging](messaging.md) | module | `two_factor_delivered_code.dart` | `TomEmailService` and `TomSmsService` deliver the one-time codes, through `TomTemplatedMessageService.deliverNow` rather than the outbox. A deployment that registers neither can still run TOTP |
-| [object_persistence](object_persistence.md) | module | 14 of 68 files | `TomExternalIdentityLink` and `TomUserTwoFactorEnrolment` are ordinary entities over `TomSqlDatasourceRepository`. Neither table is created by the framework; each entity carries its own `createTableSql` for a deployment's migration to run |
+| [object_persistence](object_persistence.md) | module | 14 of 69 files | `TomExternalIdentityLink` and `TomUserTwoFactorEnrolment` are ordinary entities over `TomSqlDatasourceRepository`. Neither table is created by the framework; each entity carries its own `createTableSql` for a deployment's migration to run |
 | [preferences](preferences.md) | module | `authentication_server.dart` | `TomUserPreferences` |
 | [privacy](privacy.md) | module | `two_factor_enrolment.dart` | `TomDataSubject` and `TomPersonal`, which declare `TomUserTwoFactorEnrolment`'s principal and its hint to erasure, export and audit sealing |
 | [resources](resources.md) | module | `two_factor_delivered_code.dart` | no user-facing text originates in this module |
 | [server](server.md) | module | `scim_endpoints.dart` | `TomEndpointCredentials`, which `TomScimProvisioning.install` claims `/scim/v2/` in |
-| [tenancy](tenancy.md) | module | 7 of 68 files | `TomTenantData`, so a purged tenant's API keys, service accounts and pending sign-ins are deleted; `TomTenancy.runFor`, under which a tenant issuer reads the tenant's keys, a tenant's sessions are read and ended, and its tenants, which a key set's path segment is checked against |
+| [tenancy](tenancy.md) | module | 7 of 69 files | `TomTenantData`, so a purged tenant's API keys, service accounts and pending sign-ins are deleted; `TomTenancy.runFor`, under which a tenant issuer reads the tenant's keys, a tenant's sessions are read and ended, and its tenants, which a key set's path segment is checked against |
 | [transactions](transactions.md) | module | `application_encryption_keys.dart`, `compromised_keys.dart`, `tenant_keys.dart` | `TomTransactionManager`: a tenant key's rotation runs in one transaction, the compromised-key and application-key tables are created outside the caller's, and an application's key is replaced in one |
 
 - **Server** (this package): `TomServerChannel` carries the default self-login

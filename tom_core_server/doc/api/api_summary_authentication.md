@@ -133,6 +133,7 @@ they are held to.
   - [TomOAuthStateStoreSettings](#tomoauthstatestoresettings)
   - [TomOAuthTokenTransport](#tomoauthtokentransport)
   - [TomHttpOAuthTokenTransport](#tomhttpoauthtokentransport)
+  - [TomOAuthIdTokenVerifier](#tomoauthidtokenverifier)
   - [TomClientCredentialsGrant](#tomclientcredentialsgrant)
   - [TomExternalIdentity](#tomexternalidentity)
   - [TomOAuthExchange](#tomoauthexchange)
@@ -326,6 +327,7 @@ Sources: `lib/src/tomserver/authentication/authentication_server.dart`,
 `lib/src/tomserver/authentication/sign_in_organization.dart`,
 `lib/src/tomserver/authentication/oauth_provider.dart`,
 `lib/src/tomserver/authentication/oauth_flow.dart`,
+`lib/src/tomserver/authentication/oauth_id_token.dart`,
 `lib/src/tomserver/authentication/client_credentials.dart`,
 `lib/src/tomserver/authentication/oauth_state_sql.dart`,
 `lib/src/tomserver/authentication/sql_oauth_state_store.dart`,
@@ -3699,7 +3701,7 @@ parameter this constructor does *not* forward.
 Keys raised: `oauth.config.missing_value`, `oauth.config.not_a_map`,
 `oauth.config.provider_not_a_map`, `oauth.config.unknown_provider`,
 `oauth.config.unknown_provisioning`, `oauth.config.invalid_clock_skew`,
-`oauth.config.invalid_role_mapping`, `oauth.config.discovery_not_loaded`,
+`oauth.config.invalid_max_age`, `oauth.config.invalid_role_mapping`, `oauth.config.discovery_not_loaded`,
 `oauth.config.discovery_failed`, `oauth.config.discovery_issuer_mismatch`,
 `oauth.config.duplicate_provider_id`,
 `oauth.flow.unknown_state`, `oauth.flow.nonce_mismatch`,
@@ -3708,7 +3710,12 @@ Keys raised: `oauth.config.missing_value`, `oauth.config.not_a_map`,
 `oauth.flow.issuer_mismatch`, `oauth.flow.audience_mismatch`,
 `oauth.flow.missing_subject`, `oauth.flow.malformed_id_token`,
 `oauth.flow.missing_expiry`, `oauth.flow.id_token_expired`,
-`oauth.flow.id_token_not_yet_valid`,
+`oauth.flow.id_token_not_yet_valid`, `oauth.flow.missing_issued_at`,
+`oauth.flow.id_token_issued_in_future`, `oauth.flow.authorized_party_missing`,
+`oauth.flow.authorized_party_mismatch`, `oauth.flow.missing_auth_time`,
+`oauth.flow.authentication_too_old`, `oauth.flow.id_token_algorithm_refused`,
+`oauth.flow.no_jwks_uri`, `oauth.flow.jwks_unavailable`,
+`oauth.flow.id_token_key_unknown`, `oauth.flow.id_token_signature_invalid`,
 `oauth.provider.http_error`, `oauth.provider.malformed_json`.
 
 ### TomOAuthProvisioning
@@ -3772,6 +3779,8 @@ const TomOAuthProviderConfig({
   bool storeTokens = false,
   Map<String, String> authorizationParameters = const {},
   Duration clockSkew = TomOAuthProviderConfig.defaultClockSkew,
+  String? jwksUri,
+  Duration? maxAge,
 })
 
 factory TomOAuthProviderConfig.fromMap(String id, Map<Object?, Object?> map)
@@ -3784,7 +3793,16 @@ YAML list *or* a single space-separated string, which is how every provider's
 own documentation writes them. A provider with `discovery: true` takes its
 missing endpoints from its discovery document — which `fromMap` does not read;
 asked for one it lacks, it throws `oauth.config.discovery_not_loaded`, naming
-`TomOAuthProviders.load`.
+`TomOAuthProviders.load`. A provider whose scopes include `openid` must name its
+`jwksUri` (or have it discovered as `jwks_uri`): without it `fromMap` throws
+`oauth.config.missing_value`.
+
+Two fields exist for the `id_token`:
+
+| Field | Notes |
+| --- | --- |
+| `jwksUri` | Where the provider publishes the keys its `id_token`s are signed with; `TomOAuthIdTokenVerifier` verifies every token against them before a claim is read. Read from the discovery document's `jwks_uri` for a `discovery: true` provider. `null` for a provider that issues no `id_token`. |
+| `maxAge` | The longest time since the user last actively authenticated that a sign-in accepts, or `null` for no limit. YAML key `maxAgeSeconds`; negative or non-numeric is `oauth.config.invalid_max_age`. When set, the authorization request carries `max_age`, the `id_token` must carry `auth_time`, and an older authentication beyond `clockSkew` is refused with `oauth.flow.authentication_too_old`. |
 
 Two fields exist for single sign-on:
 
@@ -3805,13 +3823,14 @@ One field exists for the clocks:
 
 | Field | Notes |
 | --- | --- |
-| `clockSkew` | How far this provider's clock may run ahead of or behind ours before the `id_token`'s `exp` and `nbf` are believed. `defaultClockSkew` (60 s) unless configured. YAML key `clockSkewSeconds`; `0` is a legitimate setting and is distinguished from absent, negative or non-numeric is `oauth.config.invalid_clock_skew`. Per provider because the drift being tolerated belongs to one specific IdP — widening it for the badly-synchronised one must not loosen every other. |
+| `clockSkew` | How far this provider's clock may run ahead of or behind ours before the `id_token`'s `exp`, `nbf`, `iat` and `auth_time` are believed. `defaultClockSkew` (60 s) unless configured. YAML key `clockSkewSeconds`; `0` is a legitimate setting and is distinguished from absent, negative or non-numeric is `oauth.config.invalid_clock_skew`. Per provider because the drift being tolerated belongs to one specific IdP — widening it for the badly-synchronised one must not loosen every other. |
 
 #### Methods
 
 | Method | Signature | Description |
 | --- | --- | --- |
 | `isDiscovered` | `static bool isDiscovered(Map<Object?, Object?> map)` | Whether a provider's configuration map sets `discovery: true`. |
+| `isOpenIdConnect` *(getter)* | `bool` | Whether the provider asks for the `openid` scope, so it can answer with an `id_token`. |
 | `toDto` | `TomOAuthProviderDto toDto()` | The client-facing descriptor: `id`, `displayNameKey`, `iconKey`. No endpoint, client id or secret reaches a client. |
 
 ### TomOAuthProviders
@@ -4123,6 +4142,38 @@ every call is bounded by its destination's timeout and circuit breaker;
 `429`/`502`/`503`/`504`, and `postForm` is sent once — an authorization code is
 single-use.
 
+### TomOAuthIdTokenVerifier
+
+Verifies the signature of a provider's `id_token` before a single claim is
+read: the header's `alg` must be RS256 or ES256 (`none`, every symmetric
+algorithm and a `crit` extension are refused), the key the header's `kid` names
+is looked up in the provider's key set at `jwksUri`, and the signature over the
+first two segments must verify under it. The key set is fetched through
+`transport` — the outbound HTTP client, with its proxy and address guard — and
+kept per transport and key-set address in a `TomJsonWebKeySet`: used for an hour,
+fetched again at most every 30 seconds when a token names a key it does not
+hold.
+
+#### Constructors
+
+```dart
+TomOAuthIdTokenVerifier(TomOAuthTokenTransport transport)
+```
+
+#### Properties
+
+| Property | Type | Description |
+| --- | --- | --- |
+| `transport` | `TomOAuthTokenTransport` | The HTTP seam the key sets are fetched through. |
+| `algorithms` *(static const)* | `Set<String>` | `{'RS256', 'ES256'}` — the algorithms an `id_token` may be signed with. |
+
+#### Methods
+
+| Method | Signature | Description |
+| --- | --- | --- |
+| `verify` | `Future<void> verify(TomOAuthProviderConfig provider, String idToken)` | Throws `TomOAuthException` unless `idToken` is signed by a key of `provider`'s set: `oauth.flow.malformed_id_token`, `oauth.flow.id_token_algorithm_refused`, `oauth.flow.no_jwks_uri`, `oauth.flow.jwks_unavailable`, `oauth.flow.id_token_key_unknown`, `oauth.flow.id_token_signature_invalid`. |
+| `resetCache` | `static void resetCache(TomOAuthTokenTransport transport)` | Forgets the key sets cached for `transport` (tests). |
+
 ### TomClientCredentialsGrant
 
 An access token of the client-credentials grant (RFC 6749 § 4.4) at
@@ -4240,12 +4291,12 @@ state store when any SAML provider is configured.
 | Method | Signature | Description |
 | --- | --- | --- |
 | `beginAuthorization` | `Future<TomOAuthAuthorizationDto> beginAuthorization(TomOAuthAuthorizationRequest request)` | Records the pending authorization and answers where to send the browser. Sends a `nonce` whenever the scopes include `openid`. Dispatches to `saml` for a SAML provider id. Preserves any query the provider's authorization endpoint already carries (some tenanted providers encode the tenant there). |
-| `completeAuthorization` | `Future<TomOAuthExchange> completeAuthorization({required String code, required String state})` | Spends the pending record, exchanges the code, verifies the claims, and answers who the provider says this is — or, for a SAML record, hands over the identity the assertion consumer service verified. Verification covers *whose flow this is* (the `id_token`'s `nonce`, `oauth.flow.nonce_mismatch`), *who minted this* (`iss`, `aud`) and *is it still valid* (`exp`, and `nbf` when sent, against the provider's `clockSkew`) — the second does not follow from the first, and is checked even though the signature is not. |
+| `completeAuthorization` | `Future<TomOAuthExchange> completeAuthorization({required String code, required String state})` | Spends the pending record, exchanges the code, verifies the claims, and answers who the provider says this is — or, for a SAML record, hands over the identity the assertion consumer service verified. Verification covers *who signed this* (the signature under the provider's key set, `TomOAuthIdTokenVerifier`), *whose flow this is* (the `nonce`, `oauth.flow.nonce_mismatch`), *who it was minted for* (`iss`, `aud`, `azp`) and *is it still valid* (`exp`, `iat`, `nbf` when sent and, under `maxAge`, `auth_time`, against the provider's `clockSkew`). Sends `max_age` when the provider sets `maxAge`. |
 | `revokeGrant` | `Future<bool> revokeGrant({required String providerId, required TomOAuthTokenGrant grant})` | Revokes `grant` at the provider's `revocationEndpoint` (RFC 7009). `true` when the provider was asked and did not refuse; `false` when there was nothing to ask — no endpoint configured, or no token — which is a different fact from a refusal and acted on differently. The **refresh token** is what is revoked when there is one: it ends the chain, where an access token outlives it by minutes. An empty body is the success RFC 7009 specifies, for an unknown token as well as a real one; a body decoding to an object with `error` throws `oauth.flow.revocation_rejected`. |
 | `revokeGrantsFor` | `static Future<int> revokeGrantsFor({required String issuer, required String subject, TomOAuthProviders? providers, TomOAuthTokenStore? tokenStore, TomOAuthTokenTransport? transport})` | What `TomExternalIdentityStore.unlink` calls, and it **never throws**: refusing to unlink because a provider is unreachable would leave the deployment holding the credential it was just told to drop. Every failure is logged, naming what stays valid where, and the deletion proceeds. Asks **every registration sharing the issuer**, because the token store is keyed by issuer and so does not record which client credentials minted the grant; RFC 7009 makes an unrecognised token a success, so the extra call costs nothing. Answers how many registrations accepted. |
 | `refreshGrant` | `Future<TomOAuthTokenGrant> refreshGrant({required String providerId, required TomOAuthTokenGrant grant})` | Exchanges the grant's refresh token for a fresh one. **Not a login**: no `TomAuthenticationService`, no 2FA policy, no session, no principal. Throws `oauth.flow.no_refresh_token` when the grant carries none — the caller must send the user through consent again, which is a different action rather than a slower one. |
 | `accessTokenFor` | `Future<TomOAuthTokenGrant?> accessTokenFor({required String providerId, required String subject, Duration minimumValidity = const Duration(seconds: 30), TomOAuthTokenStore? store})` | A live access token for the identity, refreshed and written back when it is within `minimumValidity` of expiry. `null` when nothing is held, when the held grant expired unrefreshably, or when no store is installed — the cue to send the user through consent. A grant found expired with no refresh token is **deleted** on the way out: it can never mint another token, so it is a fact about the past rather than a credential, and leaving it would grow the store with rows an operator cannot tell from live but idle ones. A failed *refresh* throws and keeps the grant, because a provider rejecting a token it issued is an event an operator needs to see rather than an empty answer a job retries forever — and an outage is not proof the grant is dead. |
-| `decodeIdTokenClaims` | `static Map<String, Object?> decodeIdTokenClaims(String idToken)` | The `id_token` payload, decoded only. The **signature is not verified** — see [Status and Limitations](../authentication.md#status-and-limitations) — and neither is `exp`: this is the decoder, not the verifier. `completeAuthorization` checks freshness after calling it; a caller reaching for this method directly gets neither check. |
+| `decodeIdTokenClaims` | `static Map<String, Object?> decodeIdTokenClaims(String idToken)` | The `id_token` payload, decoded only — no signature, no claim is checked: this is the decoder, not the verifier. `completeAuthorization` calls it after `TomOAuthIdTokenVerifier` verified the token, and checks the claims after; a caller reaching for this method directly gets neither. |
 | `randomHandle` | `static String randomHandle(int byteCount)` | `byteCount` cryptographically secure bytes, base64url without padding — the `state` handles, PKCE verifiers, nonces and SAML handoff codes the flows mint. |
 
 ### TomOAuthTokenGrant
@@ -8279,7 +8330,7 @@ lockout and the sign-in policies are the application's. Not constructible.
 | `selfTestJwtSigning()` | `String` | Signs a probe token with the installed signing key through the signer real tokens take (a native one when installed) and verifies it as `verifyBearerToken` verifies a presented token; answers the line `TomServer.start` logs (`Token signing self-test passed: RS256, native.`, or `Token signing self-test: verify only.` for a server that cannot sign). A signer that fails, or a signature the key's public half does not verify, throws `TomSigningSelfTestException` (`jwt.signing.self_test_failed`, `parameters`: `reason`, the signer's error as root), which stops the start. |
 | `readPemFile(String path, TomJwtAlgorithm algorithm)` | `String` | Reads the PEM at `path`; a file that cannot be read raises `jwt.keys.unreadable_key_file` naming it. |
 | `tom2FATokenFingerprint(String tokenString)` | `String` | The SHA-256 of an encoded interim token, which is what a `Tom2FAAttemptStore` keys on. The digest and not the token: a store is a thing a deployment points at shared infrastructure, and an attempt log holding usable bearer credentials would be a worse hazard than the one it closes. Two byte-identical tokens have one fingerprint, which is the right reading — they are the same token, and the second presentation is the replay this refuses. |
-| `verifyBearerToken(String token, {bool decrypt = true})` | `TomClientJwtToken?` | Verifies `token` against `TomJwtSigning.current` and returns it decoded, or `null` when it is not a token this deployment issued. The `alg` header must be the configured algorithm — never taken from the token, so an RS256 public key cannot be presented as an HMAC secret; the `kid` must name a key this deployment holds (the signing key or a retired key still verifying; HS256 has one key and no ids); the signature must verify against that key — through tom_crypto's `TomJws.verifySignature` when a native signer is installed (tom_core_native_crypto: RS256 and ES256 through BoringSSL), else in Dart (ES256 by tom_crypto's `TomEcdsa.verifyRaw`, the signature exactly `r | | s`; RS256 by dart_jsonwebtoken); `iss` must be the configured issuer, and `aud` the configured audience when one is configured, checked as `JWT.verify` checks them on either path. Called from `extractAuthentication`, the single inbound path a client-supplied token enters by; unconditional, with no opt-out. Never throws — every rejection is `null` plus a warning naming the reason and never the token, so a forged token buys anonymous access rather than a distinguishable error. The validity window is deliberately **not** checked (`checkExpiresIn: false` / `checkNotBefore: false`): an expired token must still reach the request zone for a refresh endpoint to use, and expiry is answered by `tomDefaultAuthenticationMiddleware`, which drops the principal and keeps the credentials. |
+| `verifyBearerToken(String token, {bool decrypt = true})` | `TomClientJwtToken?` | Verifies `token` against `TomJwtSigning.current` and returns it decoded, or `null` when it is not a token this deployment issued. The `alg` header must be the configured algorithm — never taken from the token, so an RS256 public key cannot be presented as an HMAC secret; the `kid` must name a key this deployment holds (the signing key or a retired key still verifying; HS256 has one key and no ids); the signature must verify against that key — through tom_crypto's `TomJws.verifySignature` when a native signer is installed (tom_core_native_crypto: RS256 and ES256 through BoringSSL), else in Dart (ES256 by tom_crypto's `TomEcdsa.verifyRaw`, the signature exactly `r \| \| s`; RS256 by dart_jsonwebtoken); `iss` must be the configured issuer, and `aud` the configured audience when one is configured, checked as `JWT.verify` checks them on either path. Called from `extractAuthentication`, the single inbound path a client-supplied token enters by; unconditional, with no opt-out. Never throws — every rejection is `null` plus a warning naming the reason and never the token, so a forged token buys anonymous access rather than a distinguishable error. The validity window is deliberately **not** checked (`checkExpiresIn: false` / `checkNotBefore: false`): an expired token must still reach the request zone for a refresh endpoint to use, and expiry is answered by `tomDefaultAuthenticationMiddleware`, which drops the principal and keeps the credentials. |
 
 `installJwtSigning` and `verifyBearerToken` live in
 `authentication/jwt_signing.dart`, with `selfTestJwtSigning`, `TomSigningKeyException` and `TomSigningSelfTestException` beside them —

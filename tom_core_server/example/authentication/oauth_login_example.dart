@@ -16,7 +16,7 @@
 /// **Everything runs against a scripted provider.** [_ScriptedProvider] is a
 /// [TomOAuthTokenTransport] that answers the token and user-info calls from a
 /// map, and it is the *only* seam replaced: the state check, the PKCE verifier,
-/// the ID-token claim verification, the account linking and the session
+/// the ID-token signature and claim verification, the account linking and the session
 /// issuance all execute exactly as they do against a real IdP. That is what
 /// makes the transport a seam rather than a test hook, and it is why this
 /// example needs no network and no registered client.
@@ -43,7 +43,10 @@
 library;
 
 import 'dart:convert';
+import 'dart:math';
+import 'dart:typed_data';
 
+import 'package:pointycastle/export.dart' as pc;
 import 'package:tom_core_server/tom_core_server.dart';
 
 import '../_support/check.dart';
@@ -65,6 +68,7 @@ Map<String, Object> _providerConfig({required String provisioning}) => {
   'clientSecret': 'sh-sh-secret',
   'redirectUri': 'https://console.example.test/oauth/callback',
   'scopes': ['openid', 'email', 'profile'],
+  'jwksUri': '$_issuer/jwks',
   'provisioning': provisioning,
 };
 
@@ -78,25 +82,81 @@ TomOAuthProviders _providers({String provisioning = 'refuse'}) =>
       }),
     );
 
-/// An unsigned JWT carrying [claims].
+/// The scripted provider's signing key, made once per run.
+final pc.AsymmetricKeyPair<pc.RSAPublicKey, pc.RSAPrivateKey> _providerKey =
+    () {
+      final random = pc.FortunaRandom()
+        ..seed(
+          pc.KeyParameter(
+            Uint8List.fromList(
+              List.generate(32, (_) => Random.secure().nextInt(256)),
+            ),
+          ),
+        );
+      final generator = pc.RSAKeyGenerator()
+        ..init(
+          pc.ParametersWithRandom(
+            pc.RSAKeyGeneratorParameters(BigInt.from(65537), 2048, 64),
+            random,
+          ),
+        );
+      final pair = generator.generateKeyPair();
+      return pc.AsymmetricKeyPair(pair.publicKey, pair.privateKey);
+    }();
+
+String _base64Url(List<int> bytes) =>
+    base64Url.encode(bytes).replaceAll('=', '');
+
+List<int> _bytesOf(BigInt value) {
+  var hex = value.toRadixString(16);
+  if (hex.length.isOdd) hex = '0$hex';
+  return [
+    for (var i = 0; i < hex.length; i += 2)
+      int.parse(hex.substring(i, i + 2), radix: 16),
+  ];
+}
+
+/// The key set the provider publishes at its `jwksUri`: the public half of
+/// [_providerKey].
+Map<String, Object?> _jwks() => {
+  'keys': [
+    {
+      'kty': 'RSA',
+      'kid': 'idp-1',
+      'use': 'sig',
+      'n': _base64Url(_bytesOf(_providerKey.publicKey.modulus!)),
+      'e': _base64Url(_bytesOf(_providerKey.publicKey.exponent!)),
+    },
+  ],
+};
+
+/// [claims] as an ID token, signed RS256 with [_providerKey].
 ///
-/// Unsigned on purpose. The flow deliberately does not verify the ID token's
-/// signature: it did not arrive from the browser, it came back down the
-/// server's own TLS channel to the token endpoint, so there was nobody in a
-/// position to substitute it. A signature here would be asserting something no
-/// production code reads. What *is* checked is the issuer, the audience and the
-/// expiry — authenticity and freshness are different questions.
+/// The flow verifies the signature against the provider's published key set
+/// before it reads a claim, then the issuer, the audience, the nonce and the
+/// times — authenticity and freshness are different questions.
 String _idToken(Map<String, Object?> claims) {
   String segment(Map<String, Object?> value) =>
-      base64Url.encode(utf8.encode(jsonEncode(value))).replaceAll('=', '');
-  return '${segment({'alg': 'none', 'typ': 'JWT'})}.${segment(claims)}.';
+      _base64Url(utf8.encode(jsonEncode(value)));
+  final input =
+      '${segment({'alg': 'RS256', 'typ': 'JWT', 'kid': 'idp-1'})}'
+      '.${segment(claims)}';
+  final signer = pc.RSASigner(pc.SHA256Digest(), '0609608648016503040201')
+    ..init(
+      true,
+      pc.PrivateKeyParameter<pc.RSAPrivateKey>(_providerKey.privateKey),
+    );
+  final signature = signer.generateSignature(
+    Uint8List.fromList(ascii.encode(input)),
+  );
+  return '$input.${_base64Url(signature.bytes)}';
 }
 
 /// The claim set a well-behaved OIDC provider returns.
 ///
-/// `iss`, `aud` and `exp` are the three the flow checks, and they are why a
-/// fixture cannot simply be the interesting claims: a token missing any of them
-/// describes a provider no deployment should accept.
+/// `iss`, `aud`, `exp` and `iat` are claims the flow checks, and they are why
+/// a fixture cannot simply be the interesting claims: a token missing any of
+/// them describes a provider no deployment should accept.
 Map<String, Object?> _claims() => {
   'iss': _issuer,
   'aud': _clientId,
@@ -109,6 +169,7 @@ Map<String, Object?> _claims() => {
           .add(const Duration(minutes: 5))
           .millisecondsSinceEpoch ~/
       1000,
+  'iat': DateTime.now().toUtc().millisecondsSinceEpoch ~/ 1000,
 };
 
 /// The one HTTP seam, answering from a script.
@@ -165,7 +226,7 @@ class _ScriptedProvider implements TomOAuthTokenTransport {
 
   @override
   Future<String> getJson(Uri uri, Map<String, String> headers) async =>
-      jsonEncode(const <String, Object?>{});
+      jsonEncode('$uri' == '$_issuer/jwks' ? _jwks() : const {});
 }
 
 /// The deployment's own account lookup, over a set of usernames.

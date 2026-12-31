@@ -35,6 +35,7 @@ TomOAuthProviderConfig _provider(String id) =>
       'clientSecret': 'secret-$id',
       'redirectUri': 'https://app.example.test/oauth/callback',
       'scopes': ['openid'],
+      'jwksUri': 'https://$id.example.test/jwks',
     });
 
 void main() {
@@ -348,6 +349,7 @@ void main() {
                     'clientSecret': 'secret-staff',
                     'redirectUri': 'https://acme.app.example.test/callback',
                     'scopes': ['openid'],
+                    'jwksUri': 'https://staff.example.test/jwks',
                   },
                 },
               },

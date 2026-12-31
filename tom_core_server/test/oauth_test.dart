@@ -21,9 +21,11 @@ import 'dart:io';
 
 import 'package:test/test.dart';
 import 'package:tom_core_server/tom_core_server.dart';
+import 'package:tom_core_test_support/tom_core_test_support.dart';
 
 import 'fixtures/reflection_fixture.reflection.dart';
 import 'fixtures/jwt_test_keys.dart';
+import 'fixtures/oidc_test_keys.dart';
 
 // =============================================================================
 // FIXTURES
@@ -36,6 +38,9 @@ const String _issuer = 'https://idp.example.test';
 /// every accepted token must carry.
 const String _clientId = 'tom-core-server-test';
 
+/// Where the stub provider publishes its key set.
+const String _jwksUri = '$_issuer/jwks';
+
 /// A provider that mints an `id_token`, which is the OIDC case.
 TomOAuthProviderConfig _oidcProvider({
   TomOAuthProvisioning provisioning = TomOAuthProvisioning.refuse,
@@ -44,6 +49,7 @@ TomOAuthProviderConfig _oidcProvider({
   String? revocationEndpoint,
   String id = 'stub',
   TomExternalTenancyMapping tenancyMapping = TomExternalTenancyMapping.none,
+  Duration? maxAge,
 }) => TomOAuthProviderConfig(
   id: id,
   issuer: _issuer,
@@ -60,6 +66,8 @@ TomOAuthProviderConfig _oidcProvider({
   iconKey: 'oauth.stub.icon',
   clockSkew: clockSkew,
   tenancyMapping: tenancyMapping,
+  jwksUri: _jwksUri,
+  maxAge: maxAge,
 );
 
 /// A provider that returns only an access token, which is the plain OAuth 2.0
@@ -77,18 +85,8 @@ TomOAuthProviderConfig _userInfoProvider() => TomOAuthProviderConfig(
   provisioning: TomOAuthProvisioning.autoProvision,
 );
 
-/// An unsigned JWT carrying [claims].
-///
-/// Unsigned because the flow deliberately does not check the signature — see
-/// the `oauth_flow.dart` library documentation — so a signature here would be
-/// asserting something no production code reads.
-String _idToken(Map<String, Object?> claims) {
-  String segment(Map<String, Object?> value) =>
-      base64Url.encode(utf8.encode(jsonEncode(value))).replaceAll('=', '');
-  return '${segment({'alg': 'none', 'typ': 'JWT'})}'
-      '.${segment(claims)}'
-      '.';
-}
+/// [claims] as an `id_token` signed by the stub provider's published key.
+String _idToken(Map<String, Object?> claims) => oidcIdToken(claims);
 
 /// A NumericDate (RFC 7519 §2): whole seconds since the epoch, UTC.
 int _numericDate(Duration fromNow) =>
@@ -107,7 +105,7 @@ Map<String, Object?> _claims({
   Object? audience,
   Duration expires = const Duration(minutes: 5),
   Object? notBefore,
-  Object? issuedAt,
+  Object? issuedAt = const Duration(seconds: -5),
   Map<String, Object?> extra = const {},
 }) => <String, Object?>{
   'iss': issuer ?? _issuer,
@@ -117,7 +115,8 @@ Map<String, Object?> _claims({
   'name': 'Alice Example',
   'exp': _numericDate(expires),
   if (notBefore != null) 'nbf': notBefore,
-  if (issuedAt != null) 'iat': issuedAt,
+  if (issuedAt != null)
+    'iat': issuedAt is Duration ? _numericDate(issuedAt) : issuedAt,
   ...extra,
 };
 
@@ -212,8 +211,18 @@ class _StubTransport implements TomOAuthTokenTransport {
     };
   }
 
+  /// How often the key set was fetched.
+  int jwksFetches = 0;
+
+  /// The key set the provider publishes at [_jwksUri].
+  Map<String, Object?> jwks = oidcJwks();
+
   @override
   Future<String> getJson(Uri uri, Map<String, String> headers) async {
+    if ('$uri' == _jwksUri) {
+      jwksFetches++;
+      return jsonEncode(jwks);
+    }
     fetchedUri = uri;
     return rawUserInfoBody ?? jsonEncode(userInfo ?? const <String, Object?>{});
   }
@@ -301,6 +310,7 @@ TomOAuthProviderConfig _twinProvider({
   redirectUri: 'https://app.example.test/oauth/callback',
   provisioning: provisioning,
   storeTokens: storeTokens,
+  jwksUri: _jwksUri,
 );
 
 /// The request a client posts to start a login.
@@ -571,6 +581,7 @@ void main() {
                 'clientId': 'client-1',
                 'clientSecret': 'secret-1',
                 'redirectUri': 'https://app.example.test/oauth/callback',
+                'jwksUri': '$_issuer/jwks',
                 'scopes': ['openid', 'email'],
                 'provisioning': 'auto_provision',
               },
@@ -600,6 +611,7 @@ void main() {
             'tokenEndpoint': '$_issuer/token',
             'clientId': _clientId,
             'redirectUri': 'https://app.example.test/oauth/callback',
+            'jwksUri': '$_issuer/jwks',
             ...extra,
           });
 
@@ -638,6 +650,56 @@ void main() {
       );
     });
 
+    test('an OpenID Connect provider without its key set is refused at '
+        'load, a plain OAuth 2.0 one is not', () {
+      Map<Object?, Object?> base(List<String> scopes) => {
+        'issuer': _issuer,
+        'authorizationEndpoint': '$_issuer/authorize',
+        'tokenEndpoint': '$_issuer/token',
+        'clientId': _clientId,
+        'redirectUri': 'https://app.example.test/oauth/callback',
+        'scopes': scopes,
+      };
+      expect(
+        () => TomOAuthProviderConfig.fromMap('p', base(['openid'])),
+        throwsA(
+          isA<TomOAuthException>()
+              .having((e) => e.key, 'key', 'oauth.config.missing_value')
+              .having((e) => e.toString(), 'message', contains('jwksUri')),
+        ),
+      );
+      expect(
+        TomOAuthProviderConfig.fromMap('p', base(['read:user'])).jwksUri,
+        isNull,
+      );
+    });
+
+    test('maxAgeSeconds is read as the provider\'s max_age', () {
+      TomOAuthProviderConfig read(Object? raw) =>
+          TomOAuthProviderConfig.fromMap('p', {
+            'issuer': _issuer,
+            'authorizationEndpoint': '$_issuer/authorize',
+            'tokenEndpoint': '$_issuer/token',
+            'clientId': _clientId,
+            'redirectUri': 'https://app.example.test/oauth/callback',
+            'jwksUri': _jwksUri,
+            'maxAgeSeconds': ?raw,
+          });
+      expect(read(null).maxAge, isNull);
+      expect(read(600).maxAge, const Duration(minutes: 10));
+      expect(read('0').maxAge, Duration.zero);
+      expect(
+        () => read(-5),
+        throwsA(
+          isA<TomOAuthException>().having(
+            (e) => e.key,
+            'key',
+            'oauth.config.invalid_max_age',
+          ),
+        ),
+      );
+    });
+
     test('accepts scopes written the way providers document them', () {
       final config = TomOAuthProviderConfig.fromMap('p', {
         'issuer': _issuer,
@@ -645,6 +707,7 @@ void main() {
         'tokenEndpoint': '$_issuer/token',
         'clientId': _clientId,
         'redirectUri': 'https://app.example.test/oauth/callback',
+        'jwksUri': '$_issuer/jwks',
         'scopes': 'openid email  profile',
       });
       expect(config.scopes, ['openid', 'email', 'profile']);
@@ -784,6 +847,7 @@ void main() {
             // no tokenEndpoint
             'clientId': _clientId,
             'redirectUri': 'https://app.example.test/oauth/callback',
+            'jwksUri': '$_issuer/jwks',
           }),
           throwsA(
             isA<TomOAuthException>().having(
@@ -869,6 +933,7 @@ void main() {
           'tokenEndpoint': '$_issuer/token',
           'clientId': _clientId,
           'redirectUri': 'https://app.example.test/oauth/callback',
+          'jwksUri': '$_issuer/jwks',
           'authorizationParameters': 'prompt=consent',
         }),
         throwsA(
@@ -893,6 +958,7 @@ void main() {
           'tokenEndpoint': '$_issuer/token',
           'clientId': _clientId,
           'redirectUri': 'https://app.example.test/oauth/callback',
+          'jwksUri': '$_issuer/jwks',
           'authorizationParameters': {
             'tenant': {'id': 'contoso'},
           },
@@ -1124,37 +1190,208 @@ void main() {
       },
     );
 
-    test(
-      'an id_token is accepted on its claims, whatever its signature',
-      () async {
-        // Pinned for doc/authentication.md: the signature is not verified, only
-        // the claims are checked. A token signed with nothing (`alg: none`) and
-        // one carrying a signature no key could produce are both accepted. When
-        // JWKS verification lands this fails, and the bullet goes.
-        for (final signature in ['', 'not-a-signature-any-key-produced']) {
-          final unsigned = _idToken(_claims());
-          final token =
-              '${unsigned.substring(0, unsigned.length - 1)}.'
-              '$signature';
-          final flow = _flow(
-            _oidcProvider(),
-            _StubTransport(
-              tokenResponse: {
-                'access_token': 'at-1',
-                'token_type': 'Bearer',
-                'id_token': token,
-              },
-            ),
-          );
+    // The signature is verified against the provider's key set before a
+    // claim is read: a token anyone could have minted signs nobody in.
+    group('id_token signature', () {
+      /// Completes a flow whose provider answers [idToken] verbatim (no nonce
+      /// echoed: the stub re-signs a token it adds a nonce to).
+      Future<TomOAuthExchange> complete(
+        String idToken, {
+        _StubTransport? transport,
+      }) async {
+        final stub =
+            (transport ??
+                  _StubTransport(
+                    tokenResponse: {
+                      'access_token': 'at-1',
+                      'token_type': 'Bearer',
+                      'id_token': idToken,
+                    },
+                  ))
+              ..echoNonce = false;
+        final flow = _flow(_oidcProvider(), stub);
+        final begun = await flow.beginAuthorization(_authorizationRequest());
+        return flow.completeAuthorization(code: 'c', state: begun.state);
+      }
+
+      Matcher refusedWith(String key) =>
+          throwsA(isA<TomOAuthException>().having((e) => e.key, 'key', key));
+
+      test('a token signed with the published RSA key is accepted', () async {
+        final transport = _StubTransport();
+        final flow = _flow(_oidcProvider(), transport);
+        final begun = await flow.beginAuthorization(_authorizationRequest());
+        final exchange = await flow.completeAuthorization(
+          code: 'c',
+          state: begun.state,
+        );
+        expect(exchange.identity.subject, 'sub-1');
+        expect(transport.jwksFetches, 1);
+      });
+
+      test('a token signed ES256 with the published EC key is accepted', () {
+        final transport = _StubTransport();
+        final flow = _flow(_oidcProvider(), transport);
+        return () async {
           final begun = await flow.beginAuthorization(_authorizationRequest());
+          transport.tokenResponse['id_token'] = oidcEcIdToken({
+            ..._claims(),
+            'nonce': transport.nonce,
+          });
+          transport.echoNonce = false;
           final exchange = await flow.completeAuthorization(
             code: 'c',
             state: begun.state,
           );
           expect(exchange.identity.subject, 'sub-1');
-        }
-      },
-    );
+        }();
+      });
+
+      test('a forged signature is refused', () async {
+        final genuine = _idToken(_claims());
+        final forged = genuine.replaceRange(
+          genuine.lastIndexOf('.') + 1,
+          null,
+          base64Url.encode(List.filled(256, 7)).replaceAll('=', ''),
+        );
+        await expectLater(
+          complete(forged),
+          refusedWith('oauth.flow.id_token_signature_invalid'),
+        );
+      });
+
+      test('a token signed by a key the provider never published, under its '
+          'kid, is refused', () async {
+        await expectLater(
+          complete(oidcIdToken(_claims(), key: oidcForeignRsaKey)),
+          refusedWith('oauth.flow.id_token_signature_invalid'),
+        );
+      });
+
+      test('claims changed after signing are refused', () async {
+        final genuine = _idToken(_claims()).split('.');
+        final changed = base64Url
+            .encode(utf8.encode(jsonEncode(_claims(subject: 'mallory'))))
+            .replaceAll('=', '');
+        await expectLater(
+          complete('${genuine[0]}.$changed.${genuine[2]}'),
+          refusedWith('oauth.flow.id_token_signature_invalid'),
+        );
+      });
+
+      for (final (name, header, signature) in [
+        ('unsigned (alg none)', {'alg': 'none', 'typ': 'JWT'}, 'x'),
+        (
+          'HMAC-signed (HS256)',
+          {'alg': 'HS256', 'typ': 'JWT', 'kid': oidcRsaKeyId},
+          'c2lnbmF0dXJl',
+        ),
+        (
+          'signed with an algorithm outside RS256 and ES256 (PS256)',
+          {'alg': 'PS256', 'typ': 'JWT', 'kid': oidcRsaKeyId},
+          'c2lnbmF0dXJl',
+        ),
+        (
+          'naming a critical extension',
+          {
+            'alg': 'RS256',
+            'kid': oidcRsaKeyId,
+            'crit': ['exp'],
+          },
+          'c2lnbmF0dXJl',
+        ),
+      ]) {
+        test('a token $name is refused', () async {
+          await expectLater(
+            complete(
+              oidcForgedToken(_claims(), header: header, signature: signature),
+            ),
+            refusedWith('oauth.flow.id_token_algorithm_refused'),
+          );
+        });
+      }
+
+      test('a token with no signature segment at all is refused', () async {
+        final parts = _idToken(_claims()).split('.');
+        await expectLater(
+          complete('${parts[0]}.${parts[1]}'),
+          refusedWith('oauth.flow.malformed_id_token'),
+        );
+      });
+
+      test('a token naming a key the set does not hold is refused after one '
+          'more fetch', () async {
+        final transport = _StubTransport(
+          tokenResponse: {
+            'access_token': 'at-1',
+            'id_token': oidcIdToken(_claims(), keyId: 'rotated-away'),
+          },
+        );
+        await expectLater(
+          complete('', transport: transport),
+          refusedWith('oauth.flow.id_token_key_unknown'),
+        );
+        expect(transport.jwksFetches, 1);
+      });
+
+      test('a rotated key is fetched on its unknown kid', () async {
+        final transport = _StubTransport()..jwks = {'keys': <Object>[]};
+        final flow = _flow(_oidcProvider(), transport);
+        var begun = await flow.beginAuthorization(_authorizationRequest());
+        await expectLater(
+          flow.completeAuthorization(code: 'c', state: begun.state),
+          refusedWith('oauth.flow.id_token_key_unknown'),
+        );
+        // The provider publishes its new key; within the refetch interval the
+        // cached set is kept, so the token is refused once more ...
+        transport.jwks = oidcJwks();
+        begun = await flow.beginAuthorization(_authorizationRequest());
+        await expectLater(
+          flow.completeAuthorization(code: 'c', state: begun.state),
+          refusedWith('oauth.flow.id_token_key_unknown'),
+        );
+        expect(transport.jwksFetches, 1);
+        // ... and accepted once the interval has passed.
+        TomTestClock(tomNow().add(const Duration(minutes: 1))).install();
+        begun = await flow.beginAuthorization(_authorizationRequest());
+        final exchange = await flow.completeAuthorization(
+          code: 'c',
+          state: begun.state,
+        );
+        expect(exchange.identity.subject, 'sub-1');
+        expect(transport.jwksFetches, 2);
+      });
+
+      test('a provider with no key set is refused', () async {
+        final transport = _StubTransport();
+        final flow = _flow(
+          TomOAuthProviderConfig(
+            id: 'stub',
+            issuer: _issuer,
+            authorizationEndpoint: '$_issuer/authorize',
+            tokenEndpoint: '$_issuer/token',
+            clientId: _clientId,
+            redirectUri: 'https://app.example.test/oauth/callback',
+          ),
+          transport,
+        );
+        final begun = await flow.beginAuthorization(_authorizationRequest());
+        await expectLater(
+          flow.completeAuthorization(code: 'c', state: begun.state),
+          refusedWith('oauth.flow.no_jwks_uri'),
+        );
+      });
+
+      test('a key set that cannot be read is refused', () async {
+        final transport = _StubTransport()..jwks = const {'no': 'keys'};
+        final flow = _flow(_oidcProvider(), transport);
+        final begun = await flow.beginAuthorization(_authorizationRequest());
+        await expectLater(
+          flow.completeAuthorization(code: 'c', state: begun.state),
+          refusedWith('oauth.flow.jwks_unavailable'),
+        );
+      });
+    });
 
     // The exchange names its own provider, so that every decision downstream
     // can be taken from one resolution rather than each finding its own. The
@@ -1340,7 +1577,10 @@ void main() {
         _StubTransport(
           tokenResponse: {
             'id_token': _idToken(
-              _claims(audience: ['other-client', _clientId]),
+              _claims(
+                audience: ['other-client', _clientId],
+                extra: {'azp': _clientId},
+              ),
             ),
           },
         ),
@@ -1353,6 +1593,39 @@ void main() {
       expect(exchange.identity.subject, 'sub-1');
     });
 
+    // OIDC Core 3.1.3.7, items 4 and 5: a token for several audiences names
+    // the party it was issued to, and that party must be this client.
+    for (final (name, extra, key) in [
+      (
+        'several audiences without an azp',
+        <String, Object?>{},
+        'oauth.flow.authorized_party_missing',
+      ),
+      (
+        'an azp naming another client',
+        <String, Object?>{'azp': 'other-client'},
+        'oauth.flow.authorized_party_mismatch',
+      ),
+    ]) {
+      test('an id_token with $name is refused', () async {
+        final flow = _flow(
+          _oidcProvider(),
+          _StubTransport(
+            tokenResponse: {
+              'id_token': _idToken(
+                _claims(audience: ['other-client', _clientId], extra: extra),
+              ),
+            },
+          ),
+        );
+        final begun = await flow.beginAuthorization(_authorizationRequest());
+        await expectLater(
+          flow.completeAuthorization(code: 'c', state: begun.state),
+          throwsA(isA<TomOAuthException>().having((e) => e.key, 'key', key)),
+        );
+      });
+    }
+
     test('a token response with no subject claim is refused', () async {
       final flow = _flow(
         _oidcProvider(),
@@ -1362,6 +1635,7 @@ void main() {
               'iss': _issuer,
               'aud': _clientId,
               'exp': _numericDate(const Duration(minutes: 5)),
+              'iat': _numericDate(Duration.zero),
             }),
           },
         ),
@@ -1380,9 +1654,83 @@ void main() {
       );
     });
 
-    // Freshness is a separate question from authenticity. The signature is not
-    // verified because TLS already answers "did this come from the issuer"; no
-    // part of that argument answers "is it still valid", so `exp` is checked.
+    // Freshness is a separate question from authenticity: a verified
+    // signature says who minted the token, not whether it is still valid.
+    group('max_age and auth_time', () {
+      /// Completes a flow at a provider asking for a recent authentication.
+      Future<TomOAuthExchange> complete(
+        Map<String, Object?> claims, {
+        Duration maxAge = const Duration(minutes: 10),
+      }) async {
+        final transport = _StubTransport(
+          tokenResponse: {'access_token': 'at-1', 'id_token': _idToken(claims)},
+        );
+        final flow = _flow(_oidcProvider(maxAge: maxAge), transport);
+        final begun = await flow.beginAuthorization(_authorizationRequest());
+        expect(
+          Uri.parse(begun.authorizationUri).queryParameters['max_age'],
+          '${maxAge.inSeconds}',
+        );
+        return flow.completeAuthorization(code: 'c', state: begun.state);
+      }
+
+      Matcher refusedWith(String key) =>
+          throwsA(isA<TomOAuthException>().having((e) => e.key, 'key', key));
+
+      test('a recent authentication is accepted', () async {
+        final exchange = await complete(
+          _claims(
+            extra: {'auth_time': _numericDate(const Duration(minutes: -2))},
+          ),
+        );
+        expect(exchange.identity.subject, 'sub-1');
+      });
+
+      test('a stale auth_time is refused under max_age', () async {
+        await expectLater(
+          complete(
+            _claims(
+              extra: {'auth_time': _numericDate(const Duration(minutes: -30))},
+            ),
+          ),
+          refusedWith('oauth.flow.authentication_too_old'),
+        );
+      });
+
+      test('an auth_time just past max_age is accepted within the skew', () {
+        return complete(
+          _claims(
+            extra: {
+              'auth_time': _numericDate(
+                const Duration(minutes: -10, seconds: -30),
+              ),
+            },
+          ),
+        );
+      });
+
+      test('a missing auth_time is refused under max_age', () async {
+        await expectLater(
+          complete(_claims()),
+          refusedWith('oauth.flow.missing_auth_time'),
+        );
+      });
+
+      test('without max_age none is asked for and none is checked', () async {
+        final flow = _flow(_oidcProvider(), _StubTransport());
+        final begun = await flow.beginAuthorization(_authorizationRequest());
+        expect(
+          Uri.parse(begun.authorizationUri).queryParameters,
+          isNot(contains('max_age')),
+        );
+        final exchange = await flow.completeAuthorization(
+          code: 'c',
+          state: begun.state,
+        );
+        expect(exchange.identity.subject, 'sub-1');
+      });
+    });
+
     group('id_token freshness', () {
       /// Completes one exchange over a token carrying [claims].
       Future<TomOAuthExchange> complete(
@@ -1467,7 +1815,29 @@ void main() {
           'aud': _clientId,
           'sub': 'sub-1',
           'exp': '${_numericDate(const Duration(minutes: 5))}',
+          'iat': _numericDate(Duration.zero),
         });
+        expect(exchange.identity.subject, 'sub-1');
+      });
+
+      test('an id_token with no iat is refused', () async {
+        await expectLater(
+          complete(_claims(issuedAt: null)),
+          throwsKey('oauth.flow.missing_issued_at'),
+        );
+      });
+
+      test('an id_token issued in the future is refused', () async {
+        await expectLater(
+          complete(_claims(issuedAt: const Duration(minutes: 5))),
+          throwsKey('oauth.flow.id_token_issued_in_future'),
+        );
+      });
+
+      test('an iat inside the skew is accepted', () async {
+        final exchange = await complete(
+          _claims(issuedAt: const Duration(seconds: 30)),
+        );
         expect(exchange.identity.subject, 'sub-1');
       });
 
@@ -2118,6 +2488,7 @@ void main() {
       scopes: const ['openid', 'email'],
       storeTokens: true,
       authorizationParameters: authorizationParameters,
+      jwksUri: _jwksUri,
     );
 
     /// The token response of a provider that also delegated something.
@@ -2469,6 +2840,7 @@ void main() {
           clientId: _clientId,
           redirectUri: 'https://app.example.test/oauth/callback',
           storeTokens: storeTokens,
+          jwksUri: _jwksUri,
         ),
         _StubTransport(
           tokenResponse: <String, Object?>{
@@ -3395,6 +3767,7 @@ void main() {
                 'revocationEndpoint': '$_issuer/revoke',
                 'clientId': _clientId,
                 'redirectUri': 'https://app.example.test/oauth/callback',
+                'jwksUri': _jwksUri,
               },
             },
           },
@@ -3634,6 +4007,7 @@ void main() {
       clientId: _clientId,
       redirectUri: 'https://app.example.test/oauth/callback',
       provisioning: provisioning,
+      jwksUri: _jwksUri,
       roleMapping: const TomExternalRoleMapping(
         roles: {
           'admins': ['tom.admin'],
@@ -3750,6 +4124,7 @@ void main() {
         'token_endpoint': '$_issuer/protocol/token',
         'userinfo_endpoint': '$_issuer/protocol/userinfo',
         'revocation_endpoint': '$_issuer/protocol/revoke',
+        'jwks_uri': '$_issuer/protocol/certs',
       };
 
       test(
@@ -3769,6 +4144,7 @@ void main() {
           expect(provider.tokenEndpoint, '$_issuer/protocol/token');
           expect(provider.userInfoEndpoint, '$_issuer/protocol/userinfo');
           expect(provider.revocationEndpoint, '$_issuer/protocol/revoke');
+          expect(provider.jwksUri, '$_issuer/protocol/certs');
         },
       );
 
@@ -3942,6 +4318,7 @@ void main() {
           'tokenEndpoint': '$_issuer/token',
           'clientId': _clientId,
           'redirectUri': 'https://app.example.test/sso/callback',
+          'jwksUri': _jwksUri,
         });
         expect(provider.provisioning, TomOAuthProvisioning.autoProvision);
       });

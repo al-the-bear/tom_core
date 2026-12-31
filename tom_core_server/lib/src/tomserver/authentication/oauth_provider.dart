@@ -232,6 +232,30 @@ class TomOAuthProviderConfig implements TomExternalProvider {
   /// [TomOAuthFlow.revokeGrant].
   final String? revocationEndpoint;
 
+  /// Where the provider publishes the keys its `id_token`s are signed with
+  /// (its JSON Web Key Set), or `null` for a provider that issues none.
+  ///
+  /// Read from the discovery document's `jwks_uri` for a `discovery: true`
+  /// provider. Required whenever [scopes] contain `openid`: an `id_token` is
+  /// accepted only once its signature verifies against one of these keys, so
+  /// an OpenID Connect provider without them could sign nobody in. The keys
+  /// are fetched through the outbound HTTP client, so the configured proxy
+  /// and address guard apply, and cached; a token naming a key the cache does
+  /// not hold fetches the set again, which is how a provider's key rotation is
+  /// picked up without a restart.
+  final String? jwksUri;
+
+  /// The longest time since the user last actively authenticated at the
+  /// provider that a sign-in accepts, or `null` for no limit.
+  ///
+  /// When set, the authorization request carries `max_age` (OIDC Core
+  /// §3.1.2.1), the `id_token` must carry `auth_time`, and a token whose
+  /// `auth_time` lies further back than this, beyond [clockSkew], is refused
+  /// with `oauth.flow.authentication_too_old`: a provider that answered from a
+  /// session older than asked for is not believed. Configured as
+  /// `maxAgeSeconds`.
+  final Duration? maxAge;
+
   /// The client id registered with the provider.
   final String clientId;
 
@@ -356,7 +380,13 @@ class TomOAuthProviderConfig implements TomExternalProvider {
     this.storeTokens = false,
     this.authorizationParameters = const {},
     this.clockSkew = defaultClockSkew,
+    this.jwksUri,
+    this.maxAge,
   });
+
+  /// Whether this provider can answer with an `id_token`: it asks for the
+  /// `openid` scope.
+  bool get isOpenIdConnect => scopes.contains('openid');
 
   /// The tolerance applied when a provider configures none.
   static const Duration defaultClockSkew = Duration(seconds: 60);
@@ -395,6 +425,15 @@ class TomOAuthProviderConfig implements TomExternalProvider {
     }
 
     final rawScopes = map['scopes'];
+    final scopes = rawScopes == null
+        ? const ['openid', 'email', 'profile']
+        : _scopesOf(rawScopes);
+    // An OpenID Connect provider's id_token is believed only once its
+    // signature verifies, so a provider without its key set is refused here,
+    // at start-up, rather than at every sign-in.
+    final jwksUri = scopes.contains('openid')
+        ? required('jwksUri')
+        : optional('jwksUri');
     return TomOAuthProviderConfig(
       id: id,
       issuer: required('issuer'),
@@ -405,9 +444,16 @@ class TomOAuthProviderConfig implements TomExternalProvider {
       clientId: required('clientId'),
       clientSecret: optional('clientSecret'),
       redirectUri: required('redirectUri'),
-      scopes: rawScopes == null
-          ? const ['openid', 'email', 'profile']
-          : _scopesOf(rawScopes),
+      scopes: scopes,
+      jwksUri: jwksUri,
+      maxAge: map['maxAgeSeconds'] == null
+          ? null
+          : _secondsOf(
+              id,
+              'maxAgeSeconds',
+              map['maxAgeSeconds']!,
+              'oauth.config.invalid_max_age',
+            ),
       usePkce: map['usePkce'] == null ? true : '${map['usePkce']}' == 'true',
       subjectClaim: optional('subjectClaim') ?? 'sub',
       usernameClaim: optional('usernameClaim') ?? 'email',
@@ -444,14 +490,30 @@ class TomOAuthProviderConfig implements TomExternalProvider {
   /// are synchronised, refuse anything stale", which is a different instruction
   /// from having said nothing. Negative would tighten expiry *past* the token's
   /// own claim and is never what anyone meant to type.
-  static Duration _clockSkewOf(String id, Object? raw) {
-    if (raw == null) return defaultClockSkew;
+  static Duration _clockSkewOf(String id, Object? raw) => raw == null
+      ? defaultClockSkew
+      : _secondsOf(
+          id,
+          'clockSkewSeconds',
+          raw,
+          'oauth.config.invalid_clock_skew',
+        );
+
+  /// Reads the setting [key], which must be a whole number of seconds and not
+  /// negative; anything else is refused with [errorKey].
+  static Duration _secondsOf(
+    String id,
+    String key,
+    Object raw,
+    String errorKey,
+  ) {
     final seconds = raw is num ? raw.toInt() : int.tryParse('$raw');
     if (seconds == null || seconds < 0) {
       throw TomOAuthException(
-        'oauth.config.invalid_clock_skew',
-        "OAuth provider '$id' must declare 'clockSkewSeconds' as a whole "
-            "number of seconds that is not negative, but it was '$raw'.",
+        errorKey,
+        "OAuth provider '$id' must declare '$key' as a whole number of "
+        "seconds that is not negative, but it was '$raw'.",
+        parameters: {'provider': id, 'setting': key},
       );
     }
     return Duration(seconds: seconds);
@@ -731,6 +793,7 @@ class TomOAuthProviders {
         ('tokenEndpoint', 'token_endpoint'),
         ('userInfoEndpoint', 'userinfo_endpoint'),
         ('revocationEndpoint', 'revocation_endpoint'),
+        ('jwksUri', 'jwks_uri'),
       ])
         if (document[published] != null) configured: document[published],
     };

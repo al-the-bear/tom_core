@@ -80,6 +80,12 @@ pending-authorization store, so a login page drives both through `/oauth/*`.
   and name their issuer; `TomOAuthProviders.load` reads the endpoints from the
   issuer's discovery document at start-up and refuses a document published for
   another issuer. Every `openid` flow sends a nonce the `id_token` must return.
+  The `id_token` is believed only once `TomOAuthIdTokenVerifier`
+  (`oauth_id_token.dart`) verified its signature against the provider's key set
+  (`jwksUri`, discovered as `jwks_uri`): RS256 or ES256, never `none` or a
+  symmetric algorithm, the key set cached and fetched again on an unknown `kid`.
+  Then `iss`, `aud`, `azp`, `exp`, `nbf`, `iat` and — under the provider's
+  `maxAgeSeconds`, sent as `max_age` — `auth_time`.
 - **SAML 2.0** providers live under `saml.providers` (`saml_provider.dart`);
   `TomSamlProviders.load` fetches their metadata. The login has three legs
   (`saml_flow.dart`): the `AuthnRequest` out over the redirect binding, the
@@ -94,7 +100,9 @@ pending-authorization store, so a login page drives both through `/oauth/*`.
   one reference to the signed element's unique `ID`. SHA-1 is refused, the
   signature's `KeyInfo` is ignored in favour of the configured certificates, and
   the assertion read is always the one verified, which is what defeats signature
-  wrapping.
+  wrapping; `test/saml_wrapping_corpus_test.dart` runs the known wrapping
+  variants (the eight classic wrapping attacks, namespace, comment and `ID`
+  tricks) in every suite run.
 - **Roles.** `TomExternalRoleMapping` (`groupsClaim`, `roleMapping`,
   `defaultRoles`) turns the provider's groups into Tom roles, recomputed on every
   login and added to the session's principal by `applyExternalRoles` before the
@@ -361,6 +369,7 @@ platform, each answering a `TomWorkloadIdentity`.
 | `TomOAuthFlow` · `TomOAuthPkce` · `TomOAuthStateStore` | The authorization-code + PKCE handshake and its pending-authorization records. |
 | `TomSqlOAuthStateStore` | A `TomOAuthStateStore` over the `tom_oauth_state` table — the one every node of a cluster shares. |
 | `TomOAuthStateStoreSettings` | Which store a deployment gets, read from `oauth.stateStore`; memory unless told otherwise. |
+| `TomOAuthIdTokenVerifier` | The `id_token`'s signature, verified against the provider's key set before a claim is read. In `oauth_id_token.dart`. |
 | `TomOAuthTokenTransport` | The one HTTP call to a provider's token endpoint — the seam a stub provider replaces in tests. The live `TomHttpOAuthTokenTransport` sends through the kernel's `TomResilientClient`: every call is bounded by the provider's timeout and circuit breaker, a `GET` is retried, the token `POST` is not (a code is single-use). |
 | `TomClientCredentialsGrant` | The OAuth 2.0 client-credentials grant: the server's own access token for a service it calls as itself (HTTP Basic or the credentials in the form), cached until shortly before it expires; `invalidate()` after the service refuses it; a failure is `authentication.client_credentials.failed`. |
 | `TomExternalIdentityStore` · `TomExternalIdentityLink` | The linking table: (issuer, subject) → local account, many per account. |
@@ -449,6 +458,8 @@ platform, each answering a `TomWorkloadIdentity`.
 | `oauth.config.invalid_role_mapping` | `TomOAuthException` | `roleMapping` or `defaultRoles` has the wrong shape. |
 | `oauth.config.duplicate_provider_id` | `TomOAuthException` | One id configured as both an OAuth and a SAML provider. |
 | `oauth.flow.nonce_mismatch` | `TomOAuthException` | The `id_token` does not carry the flow's nonce. |
+| `oauth.flow.id_token_algorithm_refused` · `oauth.flow.id_token_signature_invalid` · `oauth.flow.id_token_key_unknown` · `oauth.flow.no_jwks_uri` · `oauth.flow.jwks_unavailable` | `TomOAuthException` | The `id_token`'s signature is refused or cannot be checked against the provider's key set. |
+| `oauth.flow.authorized_party_missing` · `oauth.flow.authorized_party_mismatch` · `oauth.flow.missing_issued_at` · `oauth.flow.id_token_issued_in_future` · `oauth.flow.missing_auth_time` · `oauth.flow.authentication_too_old` | `TomOAuthException` | The `id_token` was issued to another client, carries no or a future `iat`, or rests on an authentication older than the provider's `maxAgeSeconds`. |
 | `login.error.oauth.unverified-email` | `TomLoginException` | An existing account would be linked on an address the provider reports unverified. |
 | `saml.config.*` | `TomSamlException` | The `saml.providers` block, a provider's metadata, certificates or key files cannot be used. |
 | `saml.acs.unknown_state` · `saml.flow.not_asserted` · `saml.flow.handoff_mismatch` | `TomSamlException` | A response or a completion that does not belong to a pending SAML login. |

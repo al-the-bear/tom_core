@@ -24,6 +24,7 @@ import 'dart:convert';
 import 'package:test/test.dart';
 import 'package:tom_core_server/tom_core_server.dart';
 
+import 'fixtures/oidc_test_keys.dart';
 import 'fixtures/reflection_fixture.reflection.dart';
 import 'fixtures/test_database.dart';
 
@@ -41,32 +42,25 @@ TomOAuthProviderConfig _provider() => TomOAuthProviderConfig(
   clientSecret: 'sh-sh-secret',
   redirectUri: 'https://app.example.test/oauth/callback',
   scopes: const ['openid', 'email'],
+  jwksUri: 'https://idp.example.test/jwks',
 );
 
-/// An unsigned JWT carrying the claims a well-behaved provider returns.
-///
-/// Unsigned because the flow deliberately does not check the signature — see the
-/// `oauth_flow.dart` library documentation — so a signature here would assert
-/// something no production code reads.
-///
-/// `exp` is present and in the future because the flow refuses a token without
-/// it (`oauth.flow.missing_expiry`): OIDC Core §2 makes the claim required, so
-/// its absence is a non-conformant provider rather than a token that never
-/// expires. A fixture that omits it is not modelling "a well-behaved provider"
-/// at all, and the tests below are about the *state store*, not about freshness
-/// — they should reach it.
+/// The claims a well-behaved provider returns, signed with its published key
+/// (`oidc_test_keys.dart`): the flow verifies the signature before reading a
+/// claim, and the tests below are about the *state store*, so they should
+/// reach it.
 String _idToken(String? nonce) {
-  String segment(Map<String, Object?> value) =>
-      base64Url.encode(utf8.encode(jsonEncode(value))).replaceAll('=', '');
-  final expires =
-      DateTime.now()
-          .toUtc()
-          .add(const Duration(minutes: 5))
-          .millisecondsSinceEpoch ~/
-      1000;
-  return '${segment({'alg': 'none', 'typ': 'JWT'})}'
-      '.${segment({'iss': 'https://idp.example.test', 'aud': 'tom-core-server-test', 'sub': 'sub-1', 'email': 'alice@example.test', 'exp': expires, 'nonce': ?nonce})}'
-      '.';
+  int at(Duration fromNow) =>
+      DateTime.now().toUtc().add(fromNow).millisecondsSinceEpoch ~/ 1000;
+  return oidcIdToken({
+    'iss': 'https://idp.example.test',
+    'aud': 'tom-core-server-test',
+    'sub': 'sub-1',
+    'email': 'alice@example.test',
+    'exp': at(const Duration(minutes: 5)),
+    'iat': at(Duration.zero),
+    'nonce': ?nonce,
+  });
 }
 
 /// The one HTTP seam, answering the token call from a script and recording the
@@ -96,7 +90,7 @@ class _StubTransport implements TomOAuthTokenTransport {
 
   @override
   Future<String> getJson(Uri uri, Map<String, String> headers) async =>
-      jsonEncode(const <String, Object?>{});
+      jsonEncode('$uri' == 'https://idp.example.test/jwks' ? oidcJwks() : {});
 }
 
 /// The request a client posts to start a login, with every login-context field

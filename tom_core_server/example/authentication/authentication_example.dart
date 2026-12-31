@@ -48,6 +48,7 @@ const Map<String, Object> _providerConfig = {
   'clientId': 'example-client',
   'clientSecret': 'example-secret',
   'redirectUri': 'https://app.example.com/oauth/callback',
+  'jwksUri': 'https://accounts.example.com/jwks',
 };
 
 /// A minimal service: one known user, everything else rejected.

@@ -57,6 +57,7 @@ export 'src/tomserver/authentication/server_identity_endpoints.dart';
 export 'src/tomserver/authentication/oauth_authentication_service.dart';
 export 'src/tomserver/authentication/oauth_endpoints.dart';
 export 'src/tomserver/authentication/oauth_flow.dart';
+export 'src/tomserver/authentication/oauth_id_token.dart';
 export 'src/tomserver/authentication/oauth_identity.dart';
 export 'src/tomserver/authentication/oauth_provider.dart';
 export 'src/tomserver/authentication/oauth_state_sql.dart';

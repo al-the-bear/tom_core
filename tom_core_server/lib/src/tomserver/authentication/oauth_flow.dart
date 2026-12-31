@@ -26,54 +26,46 @@
 /// Each covers a case the others do not, which is why all three are present and
 /// none is optional-by-default.
 ///
-/// ## Why the ID token's signature is not verified
+/// ## The ID token is verified before it is read
 ///
-/// [TomOAuthFlow] reads the claims out of an `id_token` without checking its
-/// signature, and this is deliberate rather than pending. The token arrives as
-/// the response body of a TLS-authenticated, server-to-server POST that *this
-/// server* made to the provider's configured token endpoint, using its client
-/// credentials. OIDC Core §3.1.3.7 explicitly allows TLS server validation in
-/// place of signature checking for exactly that case: there is no untrusted
-/// party between the issuer and the reader, so the signature would be verifying
-/// a channel that is already authenticated.
+/// An `id_token` is believed only once its signature verifies against the
+/// provider's published keys ([TomOAuthProviderConfig.jwksUri], read from the
+/// discovery document's `jwks_uri` or configured), checked by
+/// [TomOAuthIdTokenVerifier] before a single claim is decoded: RS256 or ES256
+/// only, never `none` and never a symmetric algorithm, the key the header's
+/// `kid` names, the key set fetched again when it names one the cache does not
+/// hold. The token arrives over a TLS-authenticated back channel this server
+/// opened, which OIDC Core §3.1.3.7 would accept in place of the signature;
+/// the signature is checked all the same, so the token's authenticity rests on
+/// the provider's key and not on every hop between — a TLS-intercepting proxy,
+/// a misdirected token endpoint, a token a later change accepts from anywhere
+/// else.
 ///
-/// The claims that *are* checked are the ones TLS does not cover: `iss` must be
-/// the configured issuer and `aud` must contain the configured client id, so a
-/// token minted for some other relying party cannot be presented here.
-///
-/// This reasoning stops holding the moment an ID token is accepted from
-/// anywhere else — a front-channel redirect, a client-supplied parameter, a
-/// cached copy. Nothing in this module does that, and nothing added to it may.
+/// Then the claims a signature does not settle: `iss` must be the configured
+/// issuer, `aud` must contain the configured client id, and a token with
+/// several audiences must name this client as its `azp` (any `azp` present
+/// must be this client) — a token minted for another relying party is refused
+/// here even though the provider signed it. The `nonce` must be the one this
+/// flow sent.
 ///
 /// ## Freshness is checked, and is a separate question
 ///
-/// The argument above is about **authenticity**: who minted this token, and
-/// could anyone have substituted it in transit. It says nothing about
-/// **freshness**, and the two do not follow from one another — a token can be
-/// unquestionably the issuer's and hours out of date. So `exp` is verified, and
-/// `nbf` when the provider sends one, against
-/// [TomOAuthProviderConfig.clockSkew] (one minute by default).
+/// Authenticity says who minted the token; it says nothing about **freshness**,
+/// and the two do not follow from one another — a token can be unquestionably
+/// the issuer's and hours out of date. So `exp` is verified, `nbf` when the
+/// provider sends one, and `iat`, which must be present and not in the future,
+/// all against [TomOAuthProviderConfig.clockSkew] (one minute by default).
 ///
-/// It is checked even though, on this back channel, a stale token would mean
-/// the provider is misbehaving rather than that anyone is attacking. Two
-/// reasons. `exp` is the one claim that costs nothing to verify and is the
-/// standard's own requirement of a relying party; and the moment an ID token
-/// reaches this code from a second source — which the section above forbids but
-/// cannot enforce — an unchecked expiry stops being a shortcut and becomes a
-/// replay hole. The skew tolerance is what keeps the check from turning
-/// ordinary clock drift into a failed login.
+/// A token with no `exp` or no `iat` is refused rather than treated as
+/// unbounded: OIDC Core §2 requires both, so their absence is a non-conformant
+/// provider, and reading "cannot check" as "check passed" would make the
+/// verification true only of providers that chose to cooperate.
 ///
-/// A token with no `exp` at all is refused rather than treated as unbounded:
-/// OIDC Core §2 requires the claim, so its absence is a non-conformant provider,
-/// and reading "cannot check" as "check passed" would make the verification true
-/// only of providers that chose to cooperate.
-///
-/// `iat` is deliberately **not** turned into a rejection. It answers "how long
-/// ago was this minted", which is only a refusal once a deployment states a
-/// maximum age — a policy this module does not hold, and one the provider has
-/// already expressed on its own terms as `exp`. An OIDC `max_age` /
-/// `auth_time` policy is the natural place for that decision, and it is a
-/// different decision from this one.
+/// How long ago the user last actively authenticated is a policy, and it is
+/// the provider's [TomOAuthProviderConfig.maxAge]: when set, the authorization
+/// request carries `max_age`, the `id_token` must carry `auth_time`, and a
+/// sign-in answered from an older provider session is refused
+/// (`oauth.flow.authentication_too_old`).
 library;
 
 import 'dart:convert';
@@ -84,6 +76,7 @@ import 'package:http/http.dart' as http;
 import 'package:tom_core_kernel/tom_core_kernel.dart';
 
 import 'external_provider.dart';
+import 'oauth_id_token.dart';
 import 'oauth_provider.dart';
 import 'oauth_tokens.dart';
 import 'saml_flow.dart';
@@ -682,6 +675,8 @@ class TomOAuthFlow {
         'scope': provider.scopes.join(' '),
         'state': state,
         if (nonce.isNotEmpty) 'nonce': nonce,
+        if (provider.maxAge case final maxAge? when nonce.isNotEmpty)
+          'max_age': '${maxAge.inSeconds}',
         if (pkce != null) 'code_challenge': pkce.challenge,
         if (pkce != null) 'code_challenge_method': TomOAuthPkce.method,
       },
@@ -1044,6 +1039,7 @@ class TomOAuthFlow {
   ) async {
     final idToken = tokens['id_token'];
     if (idToken is String && idToken.isNotEmpty) {
+      await TomOAuthIdTokenVerifier(transport).verify(provider, idToken);
       final claims = decodeIdTokenClaims(idToken);
       _verifyIdTokenClaims(provider, claims);
       _verifyNonce(provider, claims, pending);
@@ -1072,20 +1068,13 @@ class TomOAuthFlow {
     return _decodeJsonObject(body, 'user-info response');
   }
 
-  /// Checks the claims TLS does not cover — see the library documentation for
-  /// why these and not the signature.
+  /// Checks the claims a signature does not settle — the library
+  /// documentation says which and why.
   ///
-  /// Two independent questions. *Who minted this* is answered by `iss` and
-  /// `aud`; *is it still valid* is answered by `exp` and `nbf`, both read
-  /// against [TomOAuthProviderConfig.clockSkew]. The argument that lets the
-  /// signature go unchecked is about authenticity over an already-authenticated
-  /// channel and says nothing whatever about freshness, so freshness is checked
-  /// on its own terms.
-  ///
-  /// `iat` is read by nobody here, deliberately. It answers "how long ago was
-  /// this minted", which becomes a rejection only once a deployment states a
-  /// maximum age — a policy this module does not hold, and one the provider has
-  /// already expressed in its own terms as `exp`.
+  /// Two independent questions. *Is it meant for this client* is answered by
+  /// `iss`, `aud` and `azp`; *is it still valid* by `exp`, `nbf`, `iat` and,
+  /// under a [TomOAuthProviderConfig.maxAge], `auth_time`, all read against
+  /// [TomOAuthProviderConfig.clockSkew].
   void _verifyIdTokenClaims(
     TomOAuthProviderConfig provider,
     Map<String, Object?> claims,
@@ -1112,6 +1101,23 @@ class TomOAuthFlow {
             "client id for provider '${provider.id}'.",
       );
     }
+    // OIDC Core §3.1.3.7, items 4 and 5: a token for several audiences says
+    // which of them it was issued to, and that party must be this client.
+    final authorizedParty = claims['azp'];
+    if (authorizedParty != null && '$authorizedParty' != provider.clientId) {
+      throw TomOAuthException(
+        'oauth.flow.authorized_party_mismatch',
+        "The id_token from provider '${provider.id}' was issued to "
+            "'$authorizedParty', not to this client.",
+      );
+    }
+    if (authorizedParty == null && audiences.length > 1) {
+      throw TomOAuthException(
+        'oauth.flow.authorized_party_missing',
+        "The id_token from provider '${provider.id}' names several audiences "
+            "$audiences but no 'azp' saying which it was issued to.",
+      );
+    }
     _verifyIdTokenFreshness(provider, claims);
   }
 
@@ -1135,17 +1141,18 @@ class TomOAuthFlow {
     }
   }
 
-  /// Checks that the token is inside its own validity window.
+  /// Checks that the token is inside its own validity window, was not issued
+  /// in the future and, under a [TomOAuthProviderConfig.maxAge], rests on a
+  /// recent enough authentication.
   ///
-  /// A missing `exp` refuses rather than passing: OIDC Core §2 makes the claim
-  /// required, so its absence is a non-conformant provider and not a token that
-  /// never expires. Treating "cannot check" as "check passed" would leave the
-  /// verification true only of providers that happened to cooperate.
+  /// A missing `exp` or `iat` refuses rather than passing: OIDC Core §2 makes
+  /// both required, so their absence is a non-conformant provider and not a
+  /// token that never expires.
   void _verifyIdTokenFreshness(
     TomOAuthProviderConfig provider,
     Map<String, Object?> claims,
   ) {
-    final now = tomSystemNow();
+    final now = tomNow();
     final skew = provider.clockSkew;
 
     final expiresAt = _numericDate(provider, claims, 'exp');
@@ -1172,6 +1179,45 @@ class TomOAuthFlow {
         'oauth.flow.id_token_not_yet_valid',
         "The id_token from provider '${provider.id}' is not valid before "
             '${notBefore.toIso8601String()}, more than ${skew.inSeconds}s away.',
+      );
+    }
+
+    // `iat` is required (OIDC Core §2); one in the future is a token the
+    // provider says it has not minted yet.
+    final issuedAt = _numericDate(provider, claims, 'iat');
+    if (issuedAt == null) {
+      throw TomOAuthException(
+        'oauth.flow.missing_issued_at',
+        "The id_token from provider '${provider.id}' carries no 'iat' claim. "
+            'OIDC Core §2 requires it.',
+      );
+    }
+    if (now.isBefore(issuedAt.subtract(skew))) {
+      throw TomOAuthException(
+        'oauth.flow.id_token_issued_in_future',
+        "The id_token from provider '${provider.id}' was issued at "
+            '${issuedAt.toIso8601String()}, more than ${skew.inSeconds}s from '
+            'now.',
+      );
+    }
+
+    final maxAge = provider.maxAge;
+    if (maxAge == null) return;
+    final authenticatedAt = _numericDate(provider, claims, 'auth_time');
+    if (authenticatedAt == null) {
+      throw TomOAuthException(
+        'oauth.flow.missing_auth_time',
+        "The id_token from provider '${provider.id}' carries no 'auth_time', "
+            'which a sign-in under max_age requires (OIDC Core §3.1.2.1).',
+      );
+    }
+    if (now.isAfter(authenticatedAt.add(maxAge).add(skew))) {
+      throw TomOAuthException(
+        'oauth.flow.authentication_too_old',
+        "The user last authenticated at provider '${provider.id}' at "
+            '${authenticatedAt.toIso8601String()}, longer ago than the '
+            '${maxAge.inSeconds}s this sign-in accepts.',
+        parameters: {'provider': provider.id},
       );
     }
   }
@@ -1237,11 +1283,9 @@ class TomOAuthFlow {
 
   /// The claims of a JWT, **without** verifying its signature.
   ///
-  /// Public because a test asserting the flow's behaviour needs to build the
-  /// same shape the provider sends, and because the reasoning for not verifying
-  /// (see the library documentation) is a property of *where the token came
-  /// from*, which only the caller knows. Never call it on a token that did not
-  /// arrive over an authenticated back channel.
+  /// The flow calls it only after [TomOAuthIdTokenVerifier] verified the
+  /// token. Public because a test building the shape a provider sends reads
+  /// it back; never trust what it answers for a token nobody verified.
   static Map<String, Object?> decodeIdTokenClaims(String idToken) {
     final segments = idToken.split('.');
     if (segments.length < 2) {

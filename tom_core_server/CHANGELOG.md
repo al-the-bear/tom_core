@@ -1,3 +1,37 @@
+## 1.51.0
+
+### Added
+
+- **The `id_token`'s signature is verified**: `TomOAuthIdTokenVerifier` checks
+  it against the provider's JSON Web Key Set before a claim is read — RS256 or
+  ES256; `none`, symmetric algorithms and `crit` extensions refused; the key
+  the `kid` names, the set fetched through the outbound client (proxy and
+  address guard apply), cached for an hour and fetched again, at most every
+  30 seconds, on an unknown `kid` (`oauth.flow.id_token_algorithm_refused`,
+  `.id_token_signature_invalid`, `.id_token_key_unknown`, `.no_jwks_uri`,
+  `.jwks_unavailable`).
+- **`TomOAuthProviderConfig.jwksUri`**, read from the discovery document's
+  `jwks_uri` or configured; required for a provider whose scopes include
+  `openid` (`oauth.config.missing_value`).
+- **`TomOAuthProviderConfig.maxAge`** (`maxAgeSeconds`): the authorization
+  request sends `max_age`, the `id_token` must carry `auth_time` no older than
+  that (`oauth.flow.missing_auth_time`, `.authentication_too_old`,
+  `oauth.config.invalid_max_age`).
+- **`azp` and `iat` are checked**: a token for several audiences must name this
+  client as `azp`, any `azp` must be this client
+  (`oauth.flow.authorized_party_missing`, `.authorized_party_mismatch`); `iat`
+  must be present and not in the future (`oauth.flow.missing_issued_at`,
+  `.id_token_issued_in_future`).
+- **The SAML signature-wrapping corpus**, `test/saml_wrapping_corpus_test.dart`:
+  the eight classic wrapping attacks, namespace, comment and `ID` tricks, references to the whole
+  document or a second element, `KeyInfo` keys and document types, in every
+  suite run.
+
+### Changed
+
+- **The `id_token`'s times are read against `TomClock.current`**, like every
+  other token expiry.
+
 ## 1.50.0
 
 ### Added
