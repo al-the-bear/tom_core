@@ -11,11 +11,20 @@
 /// (`login.error.session.*` — a reused token ended it). [TomSessionClient.logout]
 /// ends the session on the server before it forgets the tokens.
 ///
+/// A [TomRefreshTokenStore] keeps the refresh token beyond the process: the
+/// client writes every refresh token it stores to it, deletes it when the
+/// session ends or the user signs out, and [TomSessionClient.resume] reads it
+/// at the next start and renews the session by it. tom_core_flutter's
+/// `TomSecureTokenStore` keeps it in the operating system's keychain; without
+/// a store the token lives only in memory.
+///
 /// How the calls reach the server is the application's: it implements
 /// [TomSessionTransport] over its HTTP client.
 library;
 
 import 'dart:convert';
+
+import 'package:tom_basics/tom_basics.dart' show tomLog;
 
 import '../http_connection/auth_retry.dart';
 import '../little_things/exception_base.dart';
@@ -31,6 +40,20 @@ abstract interface class TomSessionTransport {
 
   /// Signs out on the server: ends the session the stored token names.
   Future<void> logout();
+}
+
+/// Where a [TomSessionClient] keeps the refresh token beyond the process —
+/// the operating system's keychain on a desktop (tom_core_flutter's
+/// `TomSecureTokenStore`).
+abstract interface class TomRefreshTokenStore {
+  /// The kept refresh token, or `null` when none is kept.
+  Future<String?> read();
+
+  /// Keeps [refreshToken] in place of the one kept before.
+  Future<void> write(String refreshToken);
+
+  /// Forgets the kept refresh token, if any.
+  Future<void> delete();
 }
 
 /// What a [TomSessionClient.refresh] did.
@@ -50,8 +73,17 @@ enum TomSessionRenewal {
 /// documentation.
 class TomSessionClient implements TomAuthRefresher {
   /// A client reaching the server through [transport]; the stored pair is
-  /// decrypted on storage when [decryptTokens].
-  TomSessionClient(this.transport, {this.decryptTokens = false});
+  /// decrypted on storage when [decryptTokens]; the refresh token is kept in
+  /// [tokenStore] beyond the process when one is given.
+  TomSessionClient(
+    this.transport, {
+    this.decryptTokens = false,
+    this.tokenStore,
+  });
+
+  /// Where the refresh token is kept beyond the process, or `null` for
+  /// memory only.
+  final TomRefreshTokenStore? tokenStore;
 
   /// The server's session endpoints.
   final TomSessionTransport transport;
@@ -67,8 +99,9 @@ class TomSessionClient implements TomAuthRefresher {
   static bool endsSession(String? errorKey) =>
       errorKey != null && errorKey.startsWith(sessionErrorPrefix);
 
-  /// Stores a sign-in's [result]: the pair, and its refresh token.
-  void store(TomAuthenticationResult result) {
+  /// Stores a sign-in's [result]: the pair, and its refresh token — in
+  /// memory, and in [tokenStore] when one is given.
+  Future<void> store(TomAuthenticationResult result) async {
     TomBearerAuthentication.setTokens(
       result.authenticationToken,
       result.authorizationToken,
@@ -76,6 +109,46 @@ class TomSessionClient implements TomAuthRefresher {
     );
     if (result.refreshToken.isNotEmpty) {
       TomBearerAuthentication.setRefreshToken(result.refreshToken);
+      await _keep(() => tokenStore?.write(result.refreshToken));
+    }
+  }
+
+  /// Reads the refresh token [tokenStore] kept into memory: `true` when one
+  /// was kept. The pair is not stored yet — [resume] renews by it.
+  Future<bool> restore() async {
+    final store = tokenStore;
+    if (store == null) return false;
+    String? kept;
+    await _keep(() async => kept = await store.read());
+    if (kept == null || kept!.isEmpty) return false;
+    TomBearerAuthentication.setRefreshToken(kept);
+    return true;
+  }
+
+  /// Resumes the session of an earlier run: [restore]s the kept refresh
+  /// token and [renew]s by it. [TomSessionRenewal.noRefreshToken] when none
+  /// was kept.
+  Future<TomSessionRenewal> resume() async {
+    if (!await restore()) return TomSessionRenewal.noRefreshToken;
+    return renew();
+  }
+
+  /// Clears the tokens in memory and the kept refresh token.
+  Future<void> _forget() async {
+    TomBearerAuthentication.clearTokens();
+    await _keep(() => tokenStore?.delete());
+  }
+
+  /// Runs a [tokenStore] call; a store that fails (a locked keychain) does
+  /// not fail the sign-in: the token stays in memory and a warning is logged.
+  Future<void> _keep(Future<void>? Function() call) async {
+    try {
+      await call();
+    } on Object catch (error) {
+      tomLog.warn(
+        'The refresh token store could not be used ($error); the session is '
+        'kept in memory only.',
+      );
     }
   }
 
@@ -91,7 +164,7 @@ class TomSessionClient implements TomAuthRefresher {
     final result = await transport.refresh(refreshToken);
     if (result.error.isNotEmpty) {
       if (endsSession(result.error)) {
-        TomBearerAuthentication.clearTokens();
+        await _forget();
         return TomSessionRenewal.sessionEnded;
       }
       throw TomSessionClientException(
@@ -99,7 +172,7 @@ class TomSessionClient implements TomAuthRefresher {
         'The session could not be renewed (${result.error}).',
       );
     }
-    store(result);
+    await store(result);
     return TomSessionRenewal.renewed;
   }
 
@@ -119,15 +192,15 @@ class TomSessionClient implements TomAuthRefresher {
     return renew();
   }
 
-  /// Signs out: ends the session on the server, then forgets the tokens —
-  /// also when the server could not be told.
+  /// Signs out: ends the session on the server, then forgets the tokens and
+  /// the kept refresh token — also when the server could not be told.
   Future<void> logout() async {
     try {
       if (TomBearerAuthentication.authorizationToken != null) {
         await transport.logout();
       }
     } finally {
-      TomBearerAuthentication.clearTokens();
+      await _forget();
     }
   }
 }

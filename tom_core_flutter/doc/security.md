@@ -25,6 +25,10 @@ over its own camera plugin to read QR codes and barcodes.
   - [What the dialog shows and offers](#what-the-dialog-shows-and-offers)
   - [Texts](#texts)
   - [The example](#the-example)
+- [The Secure Token Store](#the-secure-token-store)
+  - [Where the token is kept](#where-the-token-is-kept)
+  - [A Linux machine without a Secret Service](#a-linux-machine-without-a-secret-service)
+  - [Verification](#verification)
 - [Dependencies](#dependencies)
 
 ---
@@ -50,6 +54,7 @@ over its own camera plugin to read QR codes and barcodes.
 | `TomCodeFormat` | enum | The symbologies a scan can ask for |
 | `TomCodeScannerAvailability` | enum | Whether a scanner can read codes here, and if not, why |
 | `TomCodeScannerException` | class | Why a scan could not start, keyed `code_scanner.*` |
+| `TomSecureTokenStore` | class | The session's refresh token kept in the operating system's keychain — macOS, Windows, Linux — or in memory only where none answers; the kernel's `TomRefreshTokenStore` |
 | `TomItemShareDialog` | class | The share dialog every Tom application embeds: find users and groups, give them a level, see who has access, change or revoke it |
 | `TomItemShareTexts` | class | The dialog's texts: English defaults, or the `item_share.*` resources |
 | `TomItemSharingClient` | abstract interface class | What the dialog asks the item authorization service, as the signed-in user |
@@ -991,11 +996,102 @@ calls it, drives the same sharing through the dialog, and holds the dialog's
 behaviour above. `flutter run -t example/security/item_sharing_example.dart`
 shows the application.
 
+## The Secure Token Store
+
+A server keeping sessions answers a sign-in with a refresh token, which the
+kernel's `TomSessionClient` keeps in memory. `TomSecureTokenStore`
+(`secure_token_store.dart`) keeps it in the operating system's keychain, so a
+desktop build resumes the session after a restart instead of asking the user
+to sign in again; signing out, or the server ending the session, deletes it.
+
+```dart
+final session = TomSessionClient(
+  MySessionTransport(http),
+  tokenStore: await TomSecureTokenStore.open(service: 'acme-console'),
+);
+if (await session.resume() != TomSessionRenewal.renewed) {
+  await session.store(await signIn(credentials)); // keeps the refresh token
+}
+// …
+await session.logout(); // ends the session on the server, deletes the token
+```
+
+`open(service:)` names the keychain's service — letters, digits and
+`. _ : @ -` — and keeps the token under `TomSecureTokenStore.defaultHandle`
+(`handle:` names another). `persists` says whether the token outlives the
+process.
+
+### Where the token is kept
+
+| Platform | Kept in |
+| --- | --- |
+| macOS | the login keychain: one item the program makes itself, whose access list trusts that program alone — another program of the user gets the system's prompt |
+| Windows | the Credential Manager, a generic credential with the target `<service>/<handle>` |
+| Linux | the Secret Service (gnome-keyring, KeePassXC, KWallet's Secret Service) through libsecret, called with FFI — `libsecret-1.so.0`, installed with every desktop that runs one |
+| web | memory only: a page has no keychain it may use |
+| iOS, Android | memory only, unless the application passes a store of its own: `open(service:, secrets: myStore)` with a `TomSecretStore` over its platform's secure storage |
+
+The stores are tom_core_storage's `TomDesktopSecretStore`; the token is written
+nowhere else.
+
+**A store that does not answer makes the session memory only.** `open` asks the
+store first: a locked keychain, a Windows logon without credentials (a
+key-based SSH logon) or a Linux machine without a Secret Service answer
+"not available", and `open` returns a memory-only store and logs one warning.
+The application works; the user signs in again after a restart. A store that
+fails later — a keychain locked while the program runs — fails nothing either:
+`TomSessionClient` keeps the token in memory and logs a warning. There is no
+fallback to a file: a key kept beside the file would protect nothing against
+anyone who can read the user's home folder.
+
+### A Linux machine without a Secret Service
+
+A server, a container or a minimal desktop has no Secret Service, or no D-Bus
+session to reach one through (an SSH login). The token store is then memory
+only, which is the safe answer; to keep sessions across restarts there, provide
+a Secret Service:
+
+- **A desktop without one** installs gnome-keyring (`sudo apt install
+  gnome-keyring`) or enables KeePassXC's Secret Service integration
+  (Settings › Secret Service Integration); the login unlocks the keyring.
+- **A headless machine** starts a private D-Bus session and an unlocked
+  gnome-keyring for the program's run:
+
+  ```bash
+  dbus-run-session -- bash -c '
+    printf %s "$KEYRING_PASSWORD" | gnome-keyring-daemon --unlock --components=secrets >/dev/null
+    exec ./my_app
+  '
+  ```
+
+  `--unlock` reads the keyring's password from standard input and creates the
+  login keyring on its first run. The password must not be on the command line
+  or in a file next to the keyring — where it comes from (an operator typing
+  it, a secret manager) is what the protection rests on. Without
+  `gnome-keyring-daemon`, install it with `sudo apt install gnome-keyring`;
+  libsecret itself is `libsecret-1-0`. A keyring whose password does not open
+  it asks for one through a prompter that has no display, and the store
+  answers "not available".
+
+### Verification
+
+`test/secure_token_store_test.dart` covers the store over an in-memory secret
+store, the memory-only fallback for a store that does not answer, and a
+mobile application's own store. `test/secure_token_store_os_test.dart` is the
+integration test against the keychain of the machine it runs on: a sign-in
+keeps the token, the next run resumes the session from it, a renewal replaces
+it and signing out deletes it, each read back from the operating system's
+store. It creates and deletes a scratch keychain on macOS, uses the session's
+Secret Service on Linux (run it inside `dbus-run-session` as above on a
+headless machine) and the Credential Manager of an interactive Windows logon;
+where the keychain does not answer it is skipped, saying why.
+
 ## Dependencies
 
 | Dependency | Kind | Imported by | For |
 | --- | --- | --- | --- |
 | `dart:async` | dart | `code_scanner.dart`, `http_item_sharing_client.dart`, `item_share_dialog.dart`, `two_factor_totp_client.dart` | the one-second `Timer` behind the challenge panel's countdown; the scan stream's controller, subscription, completer and timeout `Timer`; `unawaited` for the share dialog's loads |
+| `dart:io` | dart | `secure_token_store_platform_io.dart` | `Platform`, which picks the desktop keychain — selected by a conditional import |
 | `dart:js_interop` | dart | `webauthn_platform_web.dart` | the browser's `navigator.credentials`, on the web only — selected by a conditional import |
 | `dart:js_interop_unsafe` | dart | `webauthn_platform_web.dart` | `setProperty` / `getProperty`, to set WebAuthn's binary fields as typed arrays |
 | `dart:typed_data` | dart | `webauthn_platform_web.dart` | `Uint8List`, converted to and from the browser's array buffers |
@@ -1003,5 +1099,6 @@ shows the application.
 | `http` | package | `http_item_sharing_client.dart` | `Client`, the transport a caller may hand `TomHttpItemSharingClient` |
 | `material_ui` | package | `item_share_dialog.dart`, `two_factor_flow.dart`, `two_factor_totp_client.dart`, `two_factor_webauthn_client.dart` | the flow frame, the TOTP and WebAuthn panels and the share dialog, which style their lines from the ambient Material theme |
 | `qr` | package | `qr_code_view.dart` | the pure-Dart QR encoder `TomQrCodeView` paints |
-| `tom_core_kernel` | package | 11 of 13 files | the wire types the controller surfaces (`Tom2FAPendingEnrolment`, `Tom2FAChallenge`, `Tom2FAMethodDescriptor` and its resource-key convention), `TomTextResourceProvider` for text lookup, `TomTotp` for the default code width, and the passkey wire types (`TomWebAuthnCreationOptions`, `TomWebAuthnRequestOptions`, the two responses, `TomBase64Url`), and `TomBean` and `TomException` for the code scanner's installation and its errors; `TomItemType` (an item's resource key) and `TomTextResourceProvider` for the share dialog's texts; `TomItemAuthorityApiClient` and its exceptions for `TomHttpItemSharingClient` |
+| `tom_core_kernel` | package | 12 of 16 files | the wire types the controller surfaces (`Tom2FAPendingEnrolment`, `Tom2FAChallenge`, `Tom2FAMethodDescriptor` and its resource-key convention), `TomTextResourceProvider` for text lookup, `TomTotp` for the default code width, and the passkey wire types (`TomWebAuthnCreationOptions`, `TomWebAuthnRequestOptions`, the two responses, `TomBase64Url`), and `TomBean` and `TomException` for the code scanner's installation and its errors; `TomRefreshTokenStore`, which the token store implements, and `tomLog` for its warning; `TomItemType` (an item's resource key) and `TomTextResourceProvider` for the share dialog's texts; `TomItemAuthorityApiClient` and its exceptions for `TomHttpItemSharingClient` |
+| `tom_core_storage` | package | `secure_token_store.dart`, `secure_token_store_platform_io.dart`, `secure_token_store_platform_neutral.dart` | `TomSecretStore`, `TomSecretStoreAvailability` and `TomDesktopSecretStore`: the keychain the refresh token is kept in |
 | `tom_flutter_ui` | package | `http_item_sharing_client.dart`, `item_share_dialog.dart`, `item_sharing_client.dart`, `two_factor_flow.dart`, `two_factor_totp_client.dart`, `two_factor_webauthn_client.dart` | `TomText`, `TomListTile`, `TomTextButton`, `TomSelectableText`, `TomTextField` and `TomFilledButton` — plus `TomUIIcons`, which resolves the chooser's icon names to drawable icons; `TomPrincipalPicker`, `TomPrincipalCandidate` and `TomPrincipalKind` for the share dialog's subjects |

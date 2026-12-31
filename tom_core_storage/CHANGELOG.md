@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.1.9
+
+- **Linux: the Secret Service through libsecret, called with FFI.**
+  `TomDesktopSecretStore` no longer runs `secret-tool`, a package most
+  desktops do not install, so the store answered "not available" on them;
+  `TomLinuxSecretService` calls `libsecret-1.so.0` directly, each call on an
+  isolate of its own under the store's timeout. Items are found by the
+  attributes `service` and `handle`, as `secret-tool` writes them, so items
+  kept through the tool are read and replaced alike.
+- **Removed:** `TomDesktopSecretStore`'s `secretToolExecutable` parameter.
+- The README shows how a headless Linux machine provides a Secret Service
+  (`dbus-run-session` and an unlocked gnome-keyring).
+
 ## 0.1.8
 
 - **macOS: a program keeps its secrets in one keychain item it makes

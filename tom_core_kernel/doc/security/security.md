@@ -148,6 +148,7 @@ The security module provides a comprehensive authentication and authorization sy
 | `TomServerIdentityTrust` | final class | A client's check of a server's identity key: the proof verified, the key judged against the pins. |
 | `TomSessionClient` | class | The client side of a server-side session: renewal by refresh token (also as the auth retry's refresher), the session dropped when a renewal is refused for good, sign-out on the server. |
 | `TomSessionTransport` | abstract interface class | How a `TomSessionClient` reaches the server's refresh and logout; the application implements it. |
+| `TomRefreshTokenStore` | abstract interface class | Where a `TomSessionClient` keeps the refresh token beyond the process (`read`, `write`, `delete`); tom_core_flutter's `TomSecureTokenStore` is the keychain one. |
 | `TomSessionRenewal` | enum | What a renewal did: `renewed`, `noRefreshToken`, `sessionEnded`. |
 | `TomSessionClientException` | class | A renewal refused for a reason other than the session's end. |
 | `TomStepUpDemand` | class | The server's step-up demand, read from an error response: the class and age asked for. |
@@ -1825,8 +1826,13 @@ it, over a `TomSessionTransport` the application implements on its HTTP client
 (the server's refresh and logout):
 
 ```dart
-final session = TomSessionClient(MySessionTransport(http));
-session.store(await signIn(credentials)); // the pair and the refresh token
+final session = TomSessionClient(
+  MySessionTransport(http),
+  tokenStore: keychainStore,             // optional: the refresh token beyond the process
+);
+if (await session.resume() != TomSessionRenewal.renewed) {
+  await session.store(await signIn(credentials)); // the pair and the refresh token
+}
 
 await session.renewIfDue();              // renew before the access token expires
 final status = await tomRunWithAuthRetry(
@@ -1851,6 +1857,16 @@ await session.logout();                  // end the session on the server, then 
 - **Sign-out reaches the server.** `logout` ends the session on the server
   before it clears the tokens, and clears them also when the server cannot be
   told.
+- **The refresh token can outlive the process.** A `TomRefreshTokenStore`
+  given as `tokenStore` receives every refresh token `store` and `renew`
+  store, and deletes it when the user signs out or the server ends the
+  session. At the next start `restore` reads it into memory and `resume`
+  renews by it, answering `noRefreshToken` when none was kept. A store that
+  fails (a locked keychain) does not fail the sign-in: the token stays in
+  memory and a warning is logged. tom_core_flutter's `TomSecureTokenStore`
+  keeps it in the operating system's keychain; without a store the token lives
+  in memory only. `store` returns a `Future` that completes once the token is
+  kept.
 - **The step-up demand is typed.** An operation that needs a fresher or
   stronger authentication is refused `403` with the key
   `authentication.step_up.required` and the class and age it asks for in the

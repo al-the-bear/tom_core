@@ -4,6 +4,8 @@
 library;
 
 export 'package:tom_core_kernel/tom_core_kernel.dart';
+export 'package:tom_core_storage/settings.dart'
+    show TomSecretStore, TomSecretStoreAvailability, TomSecretStoreException;
 
 export 'src/tomclient/configuration/client_configuration.dart';
 export 'src/tomclient/configuration/client_configuration_store.dart';
@@ -27,6 +29,7 @@ export 'src/tomclient/security/http_item_sharing_client.dart';
 export 'src/tomclient/security/item_share_dialog.dart';
 export 'src/tomclient/security/item_sharing_client.dart';
 export 'src/tomclient/security/qr_code_view.dart';
+export 'src/tomclient/security/secure_token_store.dart';
 export 'src/tomclient/security/two_factor_client.dart';
 export 'src/tomclient/security/two_factor_flow.dart';
 export 'src/tomclient/security/two_factor_texts.dart';

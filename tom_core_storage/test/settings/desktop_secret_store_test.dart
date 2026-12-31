@@ -161,7 +161,6 @@ void main() {
         service: service,
         operatingSystem: 'linux',
         environment: const {'PATH': '/usr/bin:/bin'},
-        secretToolExecutable: fake('secret-tool', 'sleep 60'),
       );
       final watch = Stopwatch()..start();
       expect(await store.isAvailable(), isFalse);
@@ -172,51 +171,36 @@ void main() {
       expect(watch.elapsed, lessThan(const Duration(seconds: 2)));
     }, testOn: '!windows');
 
-    test('Linux: a tool that does not answer runs into the timeout', () async {
+    test('Linux with a D-Bus session nobody answers on, or without '
+        'libsecret: not available, and every call throws', () async {
       final store = TomDesktopSecretStore(
         service: service,
         operatingSystem: 'linux',
         environment: const {
           'PATH': '/usr/bin:/bin',
-          'DBUS_SESSION_BUS_ADDRESS': 'unix:path=/nonexistent',
+          'DBUS_SESSION_BUS_ADDRESS': 'unix:path=/nonexistent/bus',
         },
-        timeout: const Duration(milliseconds: 300),
-        secretToolExecutable: fake('secret-tool', 'sleep 60'),
+        timeout: const Duration(seconds: 5),
       );
       final watch = Stopwatch()..start();
+      // The environment above is the store's; libsecret reads the process's
+      // own, so on Linux this asks the real session when there is one — the
+      // test only holds where there is none (or no libsecret, as on macOS).
+      if (Platform.isLinux &&
+          (Platform.environment['DBUS_SESSION_BUS_ADDRESS'] ?? '').isNotEmpty) {
+        markTestSkipped('this process has a real D-Bus session');
+        return;
+      }
       await expectLater(
         store.read('demo.handle'),
         throwsA(isA<TomSecretStoreException>()),
       );
-      expect(watch.elapsed, lessThan(const Duration(seconds: 5)));
+      await expectLater(
+        store.write('demo.handle', 'secret'),
+        throwsA(isA<TomSecretStoreException>()),
+      );
       expect(await store.isAvailable(), isFalse);
-    }, testOn: '!windows');
-
-    test('Linux: secret-tool\'s miss (exit 1, nothing said) is null; the '
-        'secret goes on standard input', () async {
-      final store = TomDesktopSecretStore(
-        service: service,
-        operatingSystem: 'linux',
-        environment: const {
-          'PATH': '/usr/bin:/bin',
-          'DBUS_SESSION_BUS_ADDRESS': 'unix:path=/x',
-        },
-        secretToolExecutable: fake(
-          'secret-tool',
-          'printf "%s\\n" "\$@" > "${dir.path}/args"; '
-              'cat > "${dir.path}/stdin"; [ "\$1" = lookup ] && exit 1; exit 0',
-        ),
-      );
-      expect(await store.read('demo.handle'), isNull);
-      await store.write('demo.handle', 'linux-secret');
-      expect(
-        File('${dir.path}/args').readAsStringSync(),
-        isNot(contains('linux-secret')),
-      );
-      expect(
-        File('${dir.path}/stdin').readAsStringSync(),
-        base64.encode(utf8.encode('linux-secret')),
-      );
+      expect(watch.elapsed, lessThan(const Duration(seconds: 15)));
     }, testOn: '!windows');
   });
 }

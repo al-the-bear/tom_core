@@ -8,7 +8,9 @@ enrol-and-challenge flow, a seam onto the application's own auth client, a
 registry of pluggable per-mechanism panels, and the shipped TOTP mechanism. It
 also holds the code-scanner contract an application implements over its own
 camera plugin, and the item share dialog every Tom application embeds to share
-its items with users and groups.
+its items with users and groups, and `TomSecureTokenStore`, which keeps a
+server-side session's refresh token in the operating system's keychain so a
+desktop build resumes its session after a restart.
 
 Everything about a second-factor login that is the same whichever mechanism is
 in play — the chooser, the frame, the attempt counter, the error line, the skip
@@ -35,6 +37,7 @@ whose auth client already handles refresh.
 | `TomCodeFormat` | The symbologies a scan can ask for — `qrCode`, `dataMatrix`, `aztec`, `pdf417`, `code128`, `code39`, `ean13`, `ean8`, `upcA` — and `other` for anything else the decoder reads. |
 | `TomCodeScannerAvailability` | Whether a scanner can read codes here: `available`, `permissionNotRequested`, `permissionDenied`, `noCamera`, `unsupported`. |
 | `TomCodeScannerException` | Why a scan could not start: `code_scanner.permission_denied`, `code_scanner.no_camera`, `code_scanner.unsupported`, `code_scanner.failed`, `code_scanner.disposed`. |
+| `TomSecureTokenStore` | The kernel's `TomRefreshTokenStore` over the operating system's keychain (tom_core_storage's `TomDesktopSecretStore`): the macOS keychain, the Windows Credential Manager, the Linux Secret Service through libsecret. `open(service:)` picks the platform's store and falls back to memory only — with one warning — where none answers (the web, a Linux machine without a Secret Service, a locked keychain); `secrets:` passes a mobile application's own. Signing out deletes the token. In `secure_token_store.dart`; the headless Linux recipe is in `doc/security.md`. |
 | `TomFakeCodeScanner` | The test double: `emit` delivers a code to the running scan, `fail` makes the next scan end with an error, `listening` says whether "the camera is on". Its preview is keyed `tom-fake-code-scanner-preview`. |
 | `TomItemShareDialog` | The share dialog: find users and groups (tom_flutter_ui's `TomPrincipalPicker`), give them a level of the item's type, see who has access, change or revoke it. Offers no level above the user's own, shows a refusal rather than throwing, and takes the full screen on a narrow window (`show`). |
 | `TomItemShareTexts` | The dialog's texts, English by default; `fromResources()` reads the `item_share.*` keys of the installed text resources. |

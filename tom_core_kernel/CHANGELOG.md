@@ -1,3 +1,19 @@
+## 1.29.0
+
+### Added
+
+- **The refresh token beyond the process**: `TomRefreshTokenStore` (`read`,
+  `write`, `delete`) and `TomSessionClient(tokenStore:)` — every refresh token
+  the client stores is kept, signing out or a session the server ended
+  deletes it, and `restore` / `resume` read it at the next start and renew the
+  session by it. A store that fails does not fail the sign-in; the token stays
+  in memory and a warning is logged.
+
+### Changed
+
+- `TomSessionClient.store` returns a `Future`, completing once the refresh
+  token is kept.
+
 ## 1.28.0
 
 ### Added

@@ -16,7 +16,7 @@ the kernel API) and adds the Flutter-specific surface documented here.
 | Preferences | [api_summary_preferences.md](api_summary_preferences.md) | Device-stored preferences (`TomDevicePreferences`, per-platform stores) and the account store's client (`TomUserPreferencesClient`). |
 | Resources | [api_summary_resources.md](api_summary_resources.md) | Typed config properties (`TomProperty` and typed subclasses) and the asset source of the resource hierarchies. |
 | Runtime | [api_summary_runtime.md](api_summary_runtime.md) | Compile-time platform selection (`clientPlatformUtils`). |
-| Security | [api_summary_security.md](api_summary_security.md) | The client second-factor flow (`Tom2FAFlowPanel`, `Tom2FAFlowController`), its pluggable mechanism registry, the shipped TOTP mechanism, and the code-scanner contract (`TomCodeScanner`) an application implements over its camera plugin. |
+| Security | [api_summary_security.md](api_summary_security.md) | The client second-factor flow (`Tom2FAFlowPanel`, `Tom2FAFlowController`), its pluggable mechanism registry, the shipped TOTP mechanism, the code-scanner contract (`TomCodeScanner`) an application implements over its camera plugin, and the keychain token store (`TomSecureTokenStore`). |
 
 ## Modules
 
@@ -111,6 +111,7 @@ the kernel API) and adds the Flutter-specific surface documented here.
 | `TomCodeFormat` | enum | The symbologies a scan can ask for — `qrCode`, `dataMatrix`, `aztec`, `pdf417`, `code128`, `code39`, `ean13`, `ean8`, `upcA`, `other`. |
 | `TomCodeScannerAvailability` | enum | Whether a scanner can read codes here, and if not, why. |
 | `TomCodeScannerException` | class | Why a scan could not start, keyed `code_scanner.*`. |
+| `TomSecureTokenStore` | class | The session's refresh token kept in the operating system's keychain, or in memory only where none answers. |
 
 ## Alphabetical Type Index
 
@@ -168,6 +169,7 @@ the kernel API) and adds the Flutter-specific surface documented here.
 | `TomPropertyException` | Resources |
 | `TomQrCodeView` | Security |
 | `TomScannedCode` | Security |
+| `TomSecureTokenStore` | Security |
 | `TomSetting<T>` | Configuration |
 | `TomStoredDevicePreferences` | Preferences |
 | `TomStringProperty` | Resources |

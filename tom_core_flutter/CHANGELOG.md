@@ -1,3 +1,19 @@
+## 2.1.0
+
+### Added
+
+- **`TomSecureTokenStore`**: a server-side session's refresh token kept in
+  the operating system's keychain — the macOS keychain, the Windows
+  Credential Manager, the Linux Secret Service (tom_core_storage's
+  `TomDesktopSecretStore`) — given to `TomSessionClient` as its `tokenStore`,
+  so a desktop build resumes its session after a restart; signing out deletes
+  it. Memory only on the web, on iOS and Android without a store of the
+  application's own (`open(secrets:)`), and wherever the keychain does not
+  answer (one warning). `doc/security.md` covers a headless Linux machine
+  without a Secret Service.
+- Re-exports `TomSecretStore`, `TomSecretStoreAvailability` and
+  `TomSecretStoreException` from tom_core_storage.
+
 ## 2.0.1
 
 ### Fixed

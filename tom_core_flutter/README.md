@@ -1,6 +1,6 @@
 # tom_core_flutter
 
-Published on pub.dev as [`tom_core_flutter` 2.0.0](https://pub.dev/packages/tom_core_flutter).
+Published on pub.dev as [`tom_core_flutter` 2.1.0](https://pub.dev/packages/tom_core_flutter).
 
 > **Attribution.** The Tom Framework is developed by Peter Nicolai Alexis Kyaw.
 > These packages are BSD-3-Clause licensed and published on pub.dev.
@@ -45,7 +45,9 @@ What it adds on top of the kernel is deliberately small:
   and the shipped TOTP mechanism. Beside it, the code-scanner contract
   (`TomCodeScanner`): the framework declares how a screen reads QR codes and
   barcodes, and the application implements it over the camera plugin it
-  chooses.
+  chooses. And `TomSecureTokenStore`, which keeps a server-side session's
+  refresh token in the operating system's keychain (macOS, Windows, Linux) so
+  a desktop build resumes its session after a restart.
 
 ### Relationship to `tom_flutter_ui`
 
@@ -155,6 +157,7 @@ and the server are two readings of one contract. See
 | `TomCodeScanner` | The contract for reading codes with the device camera; the application implements it over its own camera plugin |
 | `TomFakeCodeScanner` | The scanner a test drives, delivering the codes and failures the test tells it to |
 | `TomScannedCode` / `TomCodeFormat` / `TomCodeScannerAvailability` / `TomCodeScannerException` | A decoded code, the symbologies a scan asks for, whether scanning can work here, and why a scan could not start |
+| `TomSecureTokenStore` | A session's refresh token kept in the operating system's keychain, or in memory only where none answers; signing out deletes it |
 
 ### Little things (`little_things`)
 
@@ -327,7 +330,7 @@ toolkit lives in [`tom_flutter_ui`](../tom_flutter_ui/README.md). See the
 
 ## Status
 
-- **Version:** 2.0.1 (on pub.dev; Flutter 3.50, material_ui)
+- **Version:** 2.1.0 (on pub.dev; Flutter 3.50, material_ui)
 - **Tests:** a module suite per module, each of which also runs the example
   it documents, plus three guards over what the package says about itself: one
   over the markdown — its links, its anchors, its tables of contents and the

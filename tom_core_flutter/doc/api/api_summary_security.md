@@ -36,12 +36,13 @@ own camera plugin, with its test double.
   - [TomHttpItemSharingClient](#tomhttpitemsharingclient)
   - [TomItemShareTexts](#tomitemsharetexts)
   - [TomItemShareDialog](#tomitemsharedialog)
+  - [TomSecureTokenStore](#tomsecuretokenstore)
 - [Global Functions and Constants](#global-functions-and-constants)
 - [Internal Symbols (not exported)](#internal-symbols-not-exported)
 
 ## Overview
 
-Sources: all ten exported from the package barrel
+Sources: all eleven exported from the package barrel
 (`lib/tom_core_flutter.dart`). The two passkey bindings a conditional import
 selects between are not exported, and are listed under
 [Internal Symbols](#internal-symbols-not-exported):
@@ -59,15 +60,17 @@ selects between are not exported, and are listed under
 | `lib/src/tomclient/security/item_sharing_client.dart` | `TomItemRef`, `TomItemAccessEntry`, `TomItemSharingClient` |
 | `lib/src/tomclient/security/http_item_sharing_client.dart` | `TomHttpItemSharingClient` |
 | `lib/src/tomclient/security/item_share_dialog.dart` | `TomItemShareTexts`, `TomItemShareDialog` |
+| `lib/src/tomclient/security/secure_token_store.dart` | `TomSecureTokenStore` |
 
-Twenty-five public types. The flow widget renders whichever stop of a second-factor
+Twenty-six public types. The flow widget renders whichever stop of a second-factor
 login the application's controller reports; per-mechanism rendering is resolved
 through a process-wide registry keyed by mechanism string. The code scanner is
 a contract only: the framework declares `TomCodeScanner` and ships no camera
 plugin, so an application implements it with an adapter over the plugin it
 chooses. The item share dialog shares an application's items with users and
 groups through `TomItemSharingClient`; `TomHttpItemSharingClient` implements it
-over Tom UAM's item interface with the user's token. See
+over Tom UAM's item interface with the user's token. `TomSecureTokenStore` keeps
+a server-side session's refresh token in the operating system's keychain. See
 [`security.md`](../security.md) for the design and the integration narrative.
 
 ## Class Hierarchy
@@ -115,6 +118,9 @@ TomItemSharingClient              (interface)
 TomItemRef                        (value)
 TomItemAccessEntry                (value)
 TomItemShareTexts                 (value)
+
+TomRefreshTokenStore              (interface, tom_core_kernel)
+    └── TomSecureTokenStore       (implements — over the OS keychain, or memory only)
 ```
 
 ## Classes
@@ -962,6 +968,37 @@ const TomItemShareDialog({
 | `show` | `static Future<void> show(BuildContext context, {required TomItemSharingClient client, required TomItemRef item, required String itemName, required List<String> levels, Map<String, String> levelLabels = const {}, TomItemShareTexts texts = const TomItemShareTexts(), bool? notify})` | Opens the dialog — a full-height bottom sheet below `narrowWidth`, a dialog of medium width otherwise — and completes when it is closed. |
 | `createState` | `State<TomItemShareDialog> createState()` | *(override)* |
 
+### TomSecureTokenStore
+
+The session's refresh token kept in a `TomSecretStore` — the operating
+system's keychain — or in memory only. Implements the kernel's
+`TomRefreshTokenStore`, given to `TomSessionClient` as its `tokenStore`.
+
+#### Constructors
+
+```dart
+TomSecureTokenStore(TomSecretStore? secrets, {String handle = defaultHandle})
+TomSecureTokenStore.memory({String handle = defaultHandle})
+```
+
+#### Properties
+
+| Property | Type | Description |
+| --- | --- | --- |
+| `defaultHandle` | `static const String` | `'tom.session.refresh-token'` — the handle the token is kept under when none is named. |
+| `secrets` | `TomSecretStore?` | Where the token is kept, or `null` for memory only (final). |
+| `handle` | `String` | The handle the token is kept under (final). |
+| `persists` | `bool` | *(getter)* Whether the token outlives the process. |
+
+#### Methods
+
+| Method | Signature | Description |
+| --- | --- | --- |
+| `open` | `static Future<TomSecureTokenStore> open({required String service, String handle = defaultHandle, TomSecretStore? secrets})` | The keychain of this platform for `service` — the macOS keychain, the Windows Credential Manager, the Linux Secret Service (tom_core_storage's `TomDesktopSecretStore`) — or `secrets` when given; memory only on the web, on iOS and Android without `secrets`, and wherever the store answers not available (one warning logged). |
+| `read` | `Future<String?> read()` | *(override)* The kept token, or `null`. |
+| `write` | `Future<void> write(String refreshToken)` | *(override)* Keeps `refreshToken` in place of the one before. |
+| `delete` | `Future<void> delete()` | *(override)* Forgets the kept token. |
+
 ## Global Functions and Constants
 
 None — this module exposes no top-level functions or constants.
@@ -973,6 +1010,7 @@ so the widget tree the keys hang on is identifiable.
 
 | Symbol | File | Role |
 | --- | --- | --- |
+| `tomPlatformSecretStore` | `secure_token_store_platform_io.dart`, `secure_token_store_platform_neutral.dart` | The platform's keychain for a service (`TomDesktopSecretStore` on macOS, Windows and Linux), or `null` — the two bindings a conditional import selects between. |
 | `_TomItemShareDialogState` | `item_share_dialog.dart` | Loads the user's level and the access list, holds the picked subjects and the chosen level, and runs each share, change and revocation. |
 | `_Tom2FAFlowPanelState` | `two_factor_flow.dart` | Holds the busy flag and last error, and builds the three stops and their shared frame. |
 | `_TotpEnrolmentPanel` | `two_factor_totp_client.dart` | The QR-and-secret enrolment panel. |

@@ -11,6 +11,7 @@ import 'package:ffi/ffi.dart';
 
 import '../settings/secret_store.dart';
 import 'mac_keychain.dart';
+import 'linux_secret_service.dart';
 import 'mac_keychain_store.dart';
 
 /// [TomSecretStore] over the OS keychain for plain Dart programs (a CLI, a
@@ -27,9 +28,13 @@ import 'mac_keychain_store.dart';
 ///   instead: the one call that carries the secret (`add-generic-password`)
 ///   is sent on the tool's **standard input** (`security -i`), never as an
 ///   argument, which every user sees in `ps`.
-/// - **Linux**: libsecret through `secret-tool`, the secret on standard
-///   input. Without a D-Bus session (an SSH login) or without `secret-tool`
-///   the store is not available.
+/// - **Linux**: the Secret Service through libsecret, called with FFI
+///   ([TomLinuxSecretService]; `libsecret-1.so.0`, installed with every
+///   desktop that runs a Secret Service). An item is found by the attributes
+///   `service` and `handle`, as `secret-tool` stores it, so items kept through
+///   the tool are read alike. Without a D-Bus session (an SSH login), without
+///   libsecret or without a running Secret Service the store is not available;
+///   a headless machine starts one itself (see the README).
 /// - **Windows**: the Credential Manager through `CredWriteW`, `CredReadW`
 ///   and `CredDeleteW` (`CRED_TYPE_GENERIC`, target `<service>/<handle>`).
 ///
@@ -57,7 +62,6 @@ final class TomDesktopSecretStore
     String? operatingSystem,
     Map<String, String>? environment,
     String securityExecutable = '/usr/bin/security',
-    String secretToolExecutable = 'secret-tool',
     String? macAccount,
     String? macLabel,
     String? macKeychainPath,
@@ -65,8 +69,7 @@ final class TomDesktopSecretStore
     bool macSecurityCommand = false,
   }) : _os = operatingSystem ?? Platform.operatingSystem,
        _env = environment ?? Platform.environment,
-       _security = securityExecutable,
-       _secretTool = secretToolExecutable {
+       _security = securityExecutable {
     _checkName(service, 'service');
     if (_os == 'macos' && !macSecurityCommand) {
       final account = macAccount ?? tomMacProgramAccount(service);
@@ -101,7 +104,6 @@ final class TomDesktopSecretStore
   final String _os;
   final Map<String, String> _env;
   final String _security;
-  final String _secretTool;
 
   static final RegExp _name = RegExp(r'^[A-Za-z0-9._:@-]{1,200}$');
 
@@ -127,7 +129,9 @@ final class TomDesktopSecretStore
   Future<bool> isAvailable() async {
     final mac = _macItem;
     if (mac != null) return mac.isAvailable();
-    if (_os == 'linux' && (_env['DBUS_SESSION_BUS_ADDRESS'] ?? '').isEmpty) {
+    if (_os == 'linux' &&
+        ((_env['DBUS_SESSION_BUS_ADDRESS'] ?? '').isEmpty ||
+            !TomLinuxSecretService.libraryPresent)) {
       return false;
     }
     const probe = 'tom.availability-probe';
@@ -199,13 +203,12 @@ final class TomDesktopSecretStore
         case 'windows':
           _windowsDelete(handle);
         default:
-          await _run(_secretTool, [
-            'clear',
-            'service',
-            service,
-            'handle',
-            handle,
-          ], TomSecretStoreStep.write);
+          _checkDbus(TomSecretStoreStep.write);
+          await _linux(
+            TomSecretStoreStep.write,
+            () =>
+                TomLinuxSecretService.clear(service, handle, timeout: timeout),
+          );
       }
     } on TomSecretStoreException {
       rethrow;
@@ -292,45 +295,41 @@ final class TomDesktopSecretStore
     }
   }
 
+  /// Runs a Secret Service [call], its timeout and failures turned into a
+  /// [TomSecretStoreException] of [step].
+  Future<T> _linux<T>(
+    TomSecretStoreStep step,
+    Future<T> Function() call,
+  ) async {
+    try {
+      return await call();
+    } on TimeoutException {
+      throw TomSecretStoreException(
+        step,
+        TimeoutException('the Secret Service did not answer', timeout),
+      );
+    }
+  }
+
   Future<String?> _linuxRead(String handle) async {
     _checkDbus(TomSecretStoreStep.read);
-    final result = await _run(
-      _secretTool,
-      ['lookup', 'service', service, 'handle', handle],
+    return _linux(
       TomSecretStoreStep.read,
-      okCodes: const {0, 1},
+      () => TomLinuxSecretService.lookup(service, handle, timeout: timeout),
     );
-    final stdoutText = (result.stdout as String).trim();
-    if (result.exitCode == 1) {
-      // secret-tool answers a miss with exit code 1 and no output; a failure
-      // also exits 1, but says why on standard error.
-      if ((result.stderr as String).trim().isNotEmpty) {
-        throw TomSecretStoreException(
-          TomSecretStoreStep.read,
-          ProcessException(_secretTool, const [
-            'lookup',
-          ], result.stderr as String),
-        );
-      }
-      return null;
-    }
-    return stdoutText.isEmpty ? null : stdoutText;
   }
 
   Future<void> _linuxWrite(String handle, String stored) async {
     _checkDbus(TomSecretStoreStep.write);
-    await _run(
-      _secretTool,
-      [
-        'store',
-        '--label=$service $handle',
-        'service',
-        service,
-        'handle',
-        handle,
-      ],
+    await _linux(
       TomSecretStoreStep.write,
-      input: stored,
+      () => TomLinuxSecretService.store(
+        service,
+        handle,
+        stored,
+        label: '$service $handle',
+        timeout: timeout,
+      ),
     );
   }
 

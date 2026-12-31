@@ -70,10 +70,11 @@ void main() {
   });
   tearDownAll(() => TomDevMode.enabled = null);
 
-  setUp(() {
+  setUp(() async {
     TomBearerAuthentication.clearTokens();
     server = _Server();
-    client = TomSessionClient(server)..store(_pair('r0'));
+    client = TomSessionClient(server);
+    await client.store(_pair('r0'));
   });
 
   test('SC-1: a sign-in stores the refresh token beside the pair; '
@@ -134,7 +135,7 @@ void main() {
     'SC-5: renewIfDue renews only when the access token expires soon',
     () async {
       expect(await client.renewIfDue(), isNull);
-      client.store(_pair('r0', expiresIn: const Duration(seconds: 30)));
+      await client.store(_pair('r0', expiresIn: const Duration(seconds: 30)));
       expect(await client.renewIfDue(), TomSessionRenewal.renewed);
     },
   );
@@ -157,6 +158,69 @@ void main() {
     expect(server.ended, isTrue);
     expect(TomBearerAuthentication.authorizationToken, isNull);
     expect(TomBearerAuthentication.refreshToken, isNull);
+  });
+
+  group('a refresh token store', () {
+    late _KeptToken kept;
+    late TomSessionClient keeping;
+
+    setUp(() async {
+      TomBearerAuthentication.clearTokens();
+      server = _Server();
+      kept = _KeptToken();
+      keeping = TomSessionClient(server, tokenStore: kept);
+      await keeping.store(_pair('r0'));
+    });
+
+    test('SC-9: every refresh token stored is kept, the renewed one in place '
+        'of the spent one', () async {
+      expect(kept.token, 'r0');
+      await keeping.renew();
+      expect(kept.token, 'r1');
+    });
+
+    test('SC-10: the next run resumes the session from the kept token, no '
+        'sign-in again', () async {
+      TomBearerAuthentication.clearTokens();
+      final nextRun = TomSessionClient(server, tokenStore: kept);
+      expect(await nextRun.resume(), TomSessionRenewal.renewed);
+      expect(server.presented, ['r0']);
+      expect(TomBearerAuthentication.authorizationToken, isNotNull);
+      expect(kept.token, 'r1');
+    });
+
+    test('SC-11: signing out deletes the kept token', () async {
+      await keeping.logout();
+      expect(kept.token, isNull);
+      expect(
+        await TomSessionClient(server, tokenStore: kept).resume(),
+        TomSessionRenewal.noRefreshToken,
+      );
+    });
+
+    test('SC-12: a session the server ended deletes the kept token', () async {
+      server.ended = true;
+      expect(await keeping.renew(), TomSessionRenewal.sessionEnded);
+      expect(kept.token, isNull);
+    });
+
+    test('SC-13: a store that fails does not fail the sign-in; the token '
+        'stays in memory', () async {
+      TomBearerAuthentication.clearTokens();
+      final failing = TomSessionClient(server, tokenStore: _BrokenStore());
+      await failing.store(_pair('r0'));
+      expect(TomBearerAuthentication.refreshToken, 'r0');
+      expect(await failing.restore(), isFalse);
+      await failing.logout();
+      expect(TomBearerAuthentication.refreshToken, isNull);
+    });
+
+    test('SC-14: without a store nothing is kept and resume has nothing to '
+        'renew by', () async {
+      expect(await client.restore(), isFalse);
+      TomBearerAuthentication.clearTokens();
+      expect(await client.resume(), TomSessionRenewal.noRefreshToken);
+    });
   });
 
   test('SC-8: the step-up demand is read from the error envelope as a typed '
@@ -185,4 +249,31 @@ class _Failing implements TomSessionTransport {
 
   @override
   Future<void> logout() async {}
+}
+
+/// A store keeping the token in a field.
+class _KeptToken implements TomRefreshTokenStore {
+  String? token;
+
+  @override
+  Future<String?> read() async => token;
+
+  @override
+  Future<void> write(String refreshToken) async => token = refreshToken;
+
+  @override
+  Future<void> delete() async => token = null;
+}
+
+/// A store whose keychain is locked.
+class _BrokenStore implements TomRefreshTokenStore {
+  @override
+  Future<String?> read() => Future.error(StateError('keychain locked'));
+
+  @override
+  Future<void> write(String refreshToken) =>
+      Future.error(StateError('keychain locked'));
+
+  @override
+  Future<void> delete() => Future.error(StateError('keychain locked'));
 }

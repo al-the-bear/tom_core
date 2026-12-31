@@ -1,6 +1,6 @@
 # tom_core_storage
 
-Published on pub.dev as [`tom_core_storage` 0.1.8](https://pub.dev/packages/tom_core_storage).
+Published on pub.dev as [`tom_core_storage` 0.1.9](https://pub.dev/packages/tom_core_storage).
 
 > **Attribution.** The Tom Framework is developed by Peter Nicolai Alexis Kyaw.
 > These packages are BSD-3-Clause licensed and published on pub.dev.
@@ -56,7 +56,7 @@ Dart SDK `^3.10.0`. No Flutter dependency.
 ## Features
 
 | Type | What it does |
-| ---- | ------------ |
+| --- | --- |
 | `TomStorage` | The port: `list`, `readBytes`, `readBundle`, `commit` against an expected head, `delete`, `headOf`, `headsOf`. |
 | `TomChangeset` | One commit's writes and deletes; `singleFile` for a container that is one file. |
 | `TomBundleMedium` | A keyed file store with atomic writes; `TomMemoryBundleMedium`, `TomReadOnlyBundleMedium`, `TomRecordingBundleMedium`. |
@@ -84,7 +84,7 @@ Dart SDK `^3.10.0`. No Flutter dependency.
 | Import | Holds | Platforms |
 | --- | --- | --- |
 | `package:tom_core_storage/tom_core_storage.dart` | the port, media, cache, journal, asset store and policies, and both repository locators (`TomGitHubLocator`, `TomGitLocator`) | all, the web included (no `dart:io`, no browser API, no cipher) |
-| `package:tom_core_storage/io.dart` | `TomLocalFileSystemStorage`, `TomDirectoryBundleMedium`, `tomGitDirectoryClones`, `tomGitLocalRepositories`, `TomDesktopSecretStore`, `TomMacKeychainItem`, `TomMacKeychainItemStore` | desktop, server, mobile |
+| `package:tom_core_storage/io.dart` | `TomLocalFileSystemStorage`, `TomDirectoryBundleMedium`, `tomGitDirectoryClones`, `tomGitLocalRepositories`, `TomDesktopSecretStore`, `TomLinuxSecretService`, `TomMacKeychainItem`, `TomMacKeychainItemStore` | desktop, server, mobile |
 | `package:tom_core_storage/github.dart` | `TomGitHubStorage`, `tomGitHubWaitOf` | all, the web included (over `tom_github_api`) |
 | `package:tom_core_storage/git.dart` | `TomGitStorage`, `TomGitLocalRepository`, `tomGitMemoryClones` | all, the web included (over `tom_git` and `http`) |
 | `package:tom_core_storage/web.dart` | `tomOpenBrowserMedium`, `TomBrowserStorageException` | browser (a VM test gets an in-memory stand-in) |
@@ -161,14 +161,15 @@ overrides, cache blobs and records, unpushed journal entries — after `survey`
 has said what that would remove.
 
 | Type | What it does |
-| ---- | ------------ |
+| --- | --- |
 | `TomDeviceSettings` | The device settings file: an open registry of keys written back whole, typed accessors for the settings-key handle, the log's path and level and the cache's quota and sealing, and one serialized write queue. |
 | `TomSettingsKeyBootstrap` | Mints the device's settings key into the secret store and records its handle; answers a `TomSettingsKey`. |
 | `TomSecretStore` | The platform secret-store port (implements the cache's `TomCacheKeyStore`); `TomInMemorySecretStore` for tests. |
 | `TomGatedSecretStore` | Device secrets released only after the OS's own check (Touch ID, Windows Hello, the passcode): `availability()`, `write`, `read(handle, reason:)` with the prompt, `delete`; `TomGatedSecretStoreException` (cancelled, lockedOut, invalidated, unavailable, failed); `TomInMemoryGatedSecretStore` for tests. The implementation is the plugin package `tom_biometric_storage`. |
 | `TomSecretStoreException` | A secret store that could not answer, naming the step (`TomSecretStoreStep`) and keeping the cause. |
 | `TomSecretStoreAvailability` | A secret store that says beforehand whether it can be used now (`isAvailable`), without a prompt. |
-| `TomDesktopSecretStore` | The OS keychain for programs without Flutter (`io.dart`): on macOS one keychain item the program makes itself (`TomMacKeychainItemStore`), whose access list trusts that program alone, the items `security` kept before moved into it as they are asked for (`macSecurityCommand: true` keeps the `security` command line, the secret on its standard input, never an argument); libsecret through `secret-tool`; the Windows Credential Manager through FFI; every call with a timeout. Not available without a session that has a keychain (an SSH login on Linux without D-Bus, a Windows key-based SSH logon). |
+| `TomDesktopSecretStore` | The OS keychain for programs without Flutter (`io.dart`): on macOS one keychain item the program makes itself (`TomMacKeychainItemStore`), whose access list trusts that program alone, the items `security` kept before moved into it as they are asked for (`macSecurityCommand: true` keeps the `security` command line, the secret on its standard input, never an argument); the Linux Secret Service through libsecret, called with FFI (`TomLinuxSecretService`; items found by the attributes `service` and `handle`, as `secret-tool` writes them); the Windows Credential Manager through FFI; every call with a timeout. Not available without a session that has a keychain (an SSH login on Linux without D-Bus, a Linux machine without libsecret or a running Secret Service, a Windows key-based SSH logon). |
+| `TomLinuxSecretService` | The Linux Secret Service (gnome-keyring, KeePassXC, KWallet's Secret Service) through `libsecret-1.so.0` with FFI: `lookup`, `store`, `clear` of a service's item by handle, each on an isolate of its own under a timeout. |
 | `TomMacKeychainItem` / `TomMacKeychainItemStore` | A program's secrets on macOS in one keychain item it makes itself (`SecItemAdd` through FFI), so another program of the user gets the system's prompt, never a silent read; `TomMacLegacyKeychain` moves the items the `security` command line made into it. |
 | `TomKeyMaterial` | A container key: passphrase, key-file bytes, key-file locator; `isResolvable` and `isEmpty` kept apart. |
 | `TomKeyRegistry` | The keys a session tries, by container, with a default; `TomMemoryKeyRegistry` opens nothing. |
@@ -203,8 +204,35 @@ Future<void> main() async {
 - **No container format.** The encrypted settings container, and turning key
   material into its credentials, belong to a container binding the application
   supplies.
-- **No platform secret store.** The keychain implementation is the host's —
-  a Flutter host binds the platform keychain behind `TomSecretStore`.
+- **No platform secret store in `settings.dart`.** The keychains of the
+  desktops are `io.dart`'s `TomDesktopSecretStore`; a mobile or web host binds
+  its platform's secure storage behind `TomSecretStore`.
+
+### The Linux Secret Service
+
+On Linux `TomDesktopSecretStore` reaches the Secret Service of the user's
+session — gnome-keyring, KeePassXC's integration, KWallet's Secret Service —
+through libsecret (`libsecret-1.so.0`, package `libsecret-1-0`), called with
+FFI; `secret-tool` is not needed. It is not available without a D-Bus session
+(an SSH login), without libsecret, or without a running, unlocked Secret
+Service: `isAvailable` answers false and every call throws
+`TomSecretStoreException`.
+
+A headless machine provides one for a program's run: a private D-Bus session
+and an unlocked gnome-keyring (`gnome-keyring` package), the keyring's
+password read from standard input and never put on a command line:
+
+```bash
+dbus-run-session -- bash -c '
+  printf %s "$KEYRING_PASSWORD" | gnome-keyring-daemon --unlock --components=secrets >/dev/null
+  exec ./my_program
+'
+```
+
+`--unlock` creates the login keyring on its first run. A keyring whose
+password does not open it asks for one through a prompter that has no display,
+and the store answers "not available". Without a Secret Service, keep the
+secret elsewhere: the store never falls back to a file.
 
 ## Editors on storage
 
@@ -257,7 +285,7 @@ before it is read, so a listing answers it as 0.
 ## Dependencies
 
 | Dependency | Kind | For |
-| ---------- | ---- | --- |
+| --- | --- | --- |
 | `tom_basics` | runtime | the structured diagnostics port, the YAML emitter and the content hash |
 | `archive` | runtime | a medium's ZIP form |
 | `yaml` | runtime | reading the journal back |

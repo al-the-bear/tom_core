@@ -101,6 +101,7 @@ per-principal-per-resource role resolution.
   - [TomServerIdentityProof](#tomserveridentityproof)
   - [TomServerIdentityTrust](#tomserveridentitytrust)
   - [TomSessionTransport](#tomsessiontransport)
+  - [TomRefreshTokenStore](#tomrefreshtokenstore)
   - [TomSessionClient](#tomsessionclient)
   - [TomSessionClientException](#tomsessionclientexception)
   - [TomStepUpDemand](#tomstepupdemand)
@@ -2832,6 +2833,20 @@ by the application over its HTTP client. Abstract interface.
 | `refresh(String refreshToken)` | `Future<TomAuthenticationResult>` | Presents the refresh token to the server's refresh: a new pair and the next refresh token, or a failed result whose `error` is the server's key. |
 | `logout()` | `Future<void>` | Ends the session the stored token names on the server. |
 
+### TomRefreshTokenStore
+
+Where a `TomSessionClient` keeps the refresh token beyond the process — the
+operating system's keychain on a desktop (tom_core_flutter's
+`TomSecureTokenStore`). Abstract interface.
+
+#### Methods
+
+| Method | Return Type | Description |
+| --- | --- | --- |
+| `read()` | `Future<String?>` | The kept refresh token, or `null` when none is kept. |
+| `write(String refreshToken)` | `Future<void>` | Keeps `refreshToken` in place of the one kept before. |
+| `delete()` | `Future<void>` | Forgets the kept refresh token, if any. |
+
 ### TomSessionClient
 
 The client side of a server-side session: keeps the refresh token beside the
@@ -2842,7 +2857,11 @@ Implements `TomAuthRefresher`.
 #### Constructors
 
 ```dart
-TomSessionClient(TomSessionTransport transport, {bool decryptTokens = false})
+TomSessionClient(
+  TomSessionTransport transport, {
+  bool decryptTokens = false,
+  TomRefreshTokenStore? tokenStore,
+})
 ```
 
 #### Properties
@@ -2851,6 +2870,7 @@ TomSessionClient(TomSessionTransport transport, {bool decryptTokens = false})
 | --- | --- | --- |
 | `transport` | `TomSessionTransport` | The server's session endpoints (final). |
 | `decryptTokens` | `bool` | Whether a stored pair's encrypted payload is decrypted (final). |
+| `tokenStore` | `TomRefreshTokenStore?` | Where the refresh token is kept beyond the process, or `null` for memory only (final). |
 
 #### Static Properties
 
@@ -2868,11 +2888,13 @@ TomSessionClient(TomSessionTransport transport, {bool decryptTokens = false})
 
 | Method | Return Type | Description |
 | --- | --- | --- |
-| `store(TomAuthenticationResult result)` | `void` | Stores a sign-in's pair and, when it carries one, its refresh token. |
-| `renew()` | `Future<TomSessionRenewal>` | Presents the stored refresh token and stores the new pair with the next one (`renewed`); `noRefreshToken` without one; `sessionEnded`, the tokens cleared, when the server refused for good (`login.error.session.*`). Any other refusal throws `TomSessionClientException`. |
+| `store(TomAuthenticationResult result)` | `Future<void>` | Stores a sign-in's pair and, when it carries one, its refresh token — in memory at once, and in `tokenStore` before the future completes. A store that fails is logged; the token stays in memory. |
+| `restore()` | `Future<bool>` | Reads the refresh token `tokenStore` kept into memory; `true` when one was kept. |
+| `resume()` | `Future<TomSessionRenewal>` | Resumes an earlier run's session: `restore`, then `renew`; `noRefreshToken` when none was kept. |
+| `renew()` | `Future<TomSessionRenewal>` | Presents the stored refresh token and stores the new pair with the next one (`renewed`); `noRefreshToken` without one; `sessionEnded`, the tokens and the kept refresh token cleared, when the server refused for good (`login.error.session.*`). Any other refusal throws `TomSessionClientException`. |
 | `refresh()` | `Future<bool>` | *(override, `TomAuthRefresher`)* `renew`, answering whether a new pair was stored. |
 | `renewIfDue({Duration before = const Duration(minutes: 1)})` | `Future<TomSessionRenewal?>` | Renews when `TomBearerAuthentication.renewalDue(before:)`; `null` when no renewal was due. |
-| `logout()` | `Future<void>` | Ends the session on the server, then clears the tokens — also when the server could not be told. |
+| `logout()` | `Future<void>` | Ends the session on the server, then clears the tokens and deletes the kept refresh token — also when the server could not be told. |
 
 ### TomSessionClientException
 

@@ -1,6 +1,6 @@
 name: tom_core_flutter
 description: Flutter integration layer for the TOM framework — re-exports tom_core_kernel and adds Flutter widgets and client utilities.
-version: 2.0.1
+version: 2.1.0
 repository: https://github.com/al-the-bear/tom_core
 
 environment:
@@ -21,6 +21,10 @@ dependencies:
   tom_reflection: ^1.1.0
   tom_core_kernel:
     path: ../tom_core_kernel
+  # The operating system's keychain the refresh token is kept in
+  # (security/secure_token_store.dart): TomSecretStore and the desktop store.
+  tom_core_storage:
+    path: ../tom_core_storage
   # The widget library the framework-owned second-factor panels render with, so
   # an application gets the same look and the same resource/authorization
   # plumbing here as it does everywhere else. A sibling of this package over the

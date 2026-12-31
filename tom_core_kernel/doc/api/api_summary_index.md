@@ -465,7 +465,7 @@ declarations are omitted.
 | `TomGradedAccess`, `TomNoAccess`, `TomPublicAccess`, `TomAuthenticatedAccess`, `TomGuestAccess`, `TomCustomAccess`, `TomEntitlementAccess`, `TomRoleAccess`, `TomGroupAccess`, `TomResourceKeyAccess` | class | Concrete access-control policies. |
 | `TomServerPrincipal` | class | The ambient server principal — the deployment's own identity, which caps every user's grants. |
 | `TomServerIdentityTrust`, `TomServerIdentityProof`, `TomServerIdentityException` | class | A client's check of a server's identity key, the proof it verifies, and why one is refused. |
-| `TomSessionClient`, `TomSessionTransport`, `TomSessionRenewal`, `TomSessionClientException` | class / interface / enum / class | The client side of a server-side session: renewal by refresh token, sign-out on the server. |
+| `TomSessionClient`, `TomSessionTransport`, `TomSessionRenewal`, `TomSessionClientException`, `TomRefreshTokenStore` | class / interface / enum / class / interface | The client side of a server-side session: renewal by refresh token, sign-out on the server, the refresh token kept beyond the process and the session resumed from it. |
 | `TomStepUpDemand`, `TomStepUpRequiredError` | class | The server's step-up demand read from an error response, and the typed error a client throws with it. |
 | `TomServerIdentityFormat`, `TomServerIdentityChange` | class | The labels of the exchange; a key-change statement. |
 | `TomServerIdentityPin`, `TomServerIdentityPins`, `TomMemoryServerIdentityPins`, `TomServerIdentityPinFile` | class | The pinned servers: one pin, the store, in memory, in a file (`tom_core_kernel_io.dart`). |
