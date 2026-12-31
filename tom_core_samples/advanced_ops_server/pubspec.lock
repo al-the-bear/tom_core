@@ -931,14 +931,14 @@ packages:
       path: "../../tom_core_cloud_credentials"
       relative: true
     source: path
-    version: "1.6.0"
+    version: "1.6.1"
   tom_core_kernel:
     dependency: "direct main"
     description:
       path: "../../tom_core_kernel"
       relative: true
     source: path
-    version: "1.27.0"
+    version: "1.28.0"
   tom_core_kernel_base:
     dependency: transitive
     description:
@@ -973,7 +973,7 @@ packages:
       path: "../../tom_core_server"
       relative: true
     source: path
-    version: "1.49.0"
+    version: "1.50.0"
   tom_core_test_support:
     dependency: "direct dev"
     description:
