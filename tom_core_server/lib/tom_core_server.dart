@@ -280,6 +280,7 @@ export 'src/tomserver/ratelimit/address_blocks.dart';
 export 'src/tomserver/ratelimit/address_guard.dart';
 export 'src/tomserver/ratelimit/address_ranges.dart';
 export 'src/tomserver/ratelimit/rate_limit.dart';
+export 'src/tomserver/ratelimit/rate_limit_operations.dart';
 export 'src/tomserver/ratelimit/sql_address_block_store.dart';
 export 'src/tomserver/ratelimit/sql_rate_limiter.dart';
 export 'src/tomserver/resources/localized_text_resources.dart';

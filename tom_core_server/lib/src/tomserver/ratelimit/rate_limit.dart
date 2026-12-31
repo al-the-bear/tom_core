@@ -58,6 +58,7 @@ import '../little_things/server_exception.dart';
 import '../little_things/error_response.dart';
 import 'address_blocks.dart';
 import 'address_ranges.dart';
+import 'rate_limit_operations.dart';
 import 'sql_address_block_store.dart';
 import 'sql_rate_limiter.dart';
 
@@ -92,10 +93,29 @@ enum TomRateLimitScope {
   /// recipient, a path segment. A request it answers null for is not counted.
   /// Keyed by the SHA-256 of the key, so a token never reaches a counter
   /// table.
-  key;
+  key,
+
+  /// The tenant the call runs in (`TomTenantContext.currentId`, else the
+  /// principal's). A call outside any tenant is not counted.
+  tenant,
+
+  /// The calling client: the token's `client_id` (or `azp`) claim, else the
+  /// principal's application. A call without one is not counted.
+  client,
+
+  /// The account an unauthenticated call names — the username a sign-in
+  /// enters — as the operation's [TomRateLimitOperation.keysOf] or the
+  /// caller of [TomRateLimits.enforce] supplies it; else the signed-in
+  /// principal's. Hashed in the counter key.
+  account,
+
+  /// The address a call is aimed at — the SMS number or e-mail address a code
+  /// or a confirmation goes to — as the operation or the caller supplies it.
+  /// Hashed in the counter key.
+  target;
 
   /// The scope named [raw] (`principal`, `apiKey` / `api-key`, `address`,
-  /// `key`).
+  /// `key`, `tenant`, `client`, `account`, `target`).
   static TomRateLimitScope parse(String raw) {
     final normalized = raw.replaceAll(RegExp(r'[_\-\s]'), '').toLowerCase();
     for (final value in values) {
@@ -110,13 +130,40 @@ enum TomRateLimitScope {
   }
 }
 
-/// One limit: at most [limit] requests per [window] per key of [scope].
+/// One limit: at most [limit] requests per [window] per key of [scope] (and
+/// [alsoPer]).
 class TomRateLimitRule {
   /// The rule's name — part of every counter's key, and named in a refusal.
   final String name;
 
   /// What requests are counted by.
   final TomRateLimitScope scope;
+
+  /// Further scopes the key combines with [scope]: `per: [account, address]`
+  /// counts each account from each address. A call missing any of the values
+  /// is not counted.
+  final List<TomRateLimitScope> alsoPer;
+
+  /// Every scope the key is made of: [scope], then [alsoPer].
+  List<TomRateLimitScope> get scopes => [scope, ...alsoPer];
+
+  /// The named operations the rule counts; empty for any.
+  final List<String> operations;
+
+  /// The operation classes the rule counts; empty for any.
+  final List<String> classes;
+
+  /// The call states the rule counts in; empty for every state.
+  final List<TomRateLimitCallState> states;
+
+  /// Whether a call is admitted when its count cannot be taken (the shared
+  /// store does not answer). Default `false`: the rule fails closed and
+  /// refuses it.
+  final bool failOpen;
+
+  /// Whether the rule is counted once the operation is known ([operations]
+  /// or [classes] named) rather than by the path middleware.
+  bool get selectsOperations => operations.isNotEmpty || classes.isNotEmpty;
 
   /// The requests allowed per [window].
   final int limit;
@@ -152,8 +199,13 @@ class TomRateLimitRule {
     required this.scope,
     required this.limit,
     required this.window,
+    this.alsoPer = const [],
     this.pathPrefixes = const [],
+    this.operations = const [],
+    this.classes = const [],
+    this.states = const [],
     this.anonymousOnly = true,
+    this.failOpen = false,
     bool? blocks,
     this.keyOf,
   }) : blocks = blocks ?? scope == TomRateLimitScope.address {
@@ -185,6 +237,20 @@ class TomRateLimitRule {
   /// Whether the rule applies to a request for [path].
   bool appliesTo(String path) =>
       pathPrefixes.isEmpty || pathPrefixes.any(path.startsWith);
+
+  /// Whether the rule counts [call]: its operation among [operations], its
+  /// class among [classes] and its state among [states], each when named.
+  bool appliesToCall(TomRateLimitCall call) =>
+      (operations.isEmpty || operations.contains(call.operation)) &&
+      (classes.isEmpty || classes.contains(call.rateLimitClass)) &&
+      (states.isEmpty || states.contains(call.state));
+
+  /// The scopes written as [raw] — one name or a list — for [owner].
+  static List<TomRateLimitScope> scopesOf(Object? raw, String owner) {
+    if (raw == null) return const [];
+    final names = raw is List ? raw : [raw];
+    return [for (final n in names) TomRateLimitScope.parse('$n')];
+  }
 }
 
 /// The outcome of counting one request against one rule.
@@ -257,6 +323,22 @@ class TomRateLimitDecision {
       remaining: 0,
       reset: reset,
       retryAfter: Duration(microseconds: max(0, waitMicros.ceil())),
+    );
+  }
+
+  /// The refusal of a call [rule] could not count (its store does not
+  /// answer) and that it fails closed on: retry after the rule's window, at
+  /// most a minute.
+  factory TomRateLimitDecision.unavailable(TomRateLimitRule rule) {
+    final wait = rule.window < const Duration(minutes: 1)
+        ? rule.window
+        : const Duration(minutes: 1);
+    return TomRateLimitDecision(
+      allowed: false,
+      limit: rule.limit,
+      remaining: 0,
+      reset: wait,
+      retryAfter: wait,
     );
   }
 
@@ -393,17 +475,56 @@ class TomRateLimits {
   /// `429`.
   final TomAddressBlocks? blocks;
 
-  /// Limits applying [rules], counted by [limiter] (in this process by
-  /// default), with the optional [addressFilters] and [blocks].
+  /// The operation registry: the class each named operation counts in.
+  final TomRateLimitOperations operations;
+
+  /// The class registry: every class an operation may name, counted or not.
+  final List<TomRateLimitClass> classes;
+
+  /// How a refused named operation is answered — the contract's error arm —
+  /// instead of the default `429`; `null` for the `429`. Never used on a
+  /// protocol binding or by the path middleware.
+  final TomRateLimitOperationRefusal? operationRefusal;
+
+  /// Every rule: [rules], then one per counted class of [classes].
+  final List<TomRateLimitRule> _allRules;
+
+  /// Limits applying [rules] and the rules of the counted [classes], counted
+  /// by [limiter] (in this process by default), with the optional
+  /// [addressFilters], [blocks], the operation registry [operations] and the
+  /// refusal answer of a named operation [operationRefusal].
   TomRateLimits({
     this.rules = const [],
     TomRateLimiter? limiter,
     this.trustedProxies = const [],
     this.addressFilters,
     this.blocks,
-  }) : limiter = limiter ?? TomMemoryRateLimiter() {
+    TomRateLimitOperations? operations,
+    this.classes = const [],
+    this.operationRefusal,
+  }) : limiter = limiter ?? TomMemoryRateLimiter(),
+       operations = operations ?? TomRateLimitOperations(),
+       _allRules = [...rules, for (final c in classes) ?c.toRule()] {
+    final classNames = {for (final c in classes) c.name};
+    if (classNames.isNotEmpty) {
+      for (final operation in this.operations.all) {
+        for (final name in [
+          ?operation.rateLimitClass,
+          ...operation.classByState.values,
+        ]) {
+          if (!classNames.contains(name)) {
+            throw TomRateLimitException(
+              'rate_limit.config.unknown_class',
+              "Operation '${operation.name}' counts in the class '$name', "
+                  'which the class registry does not declare.',
+              parameters: {'operation': operation.name, 'class': name},
+            );
+          }
+        }
+      }
+    }
     final names = <String>{};
-    for (final rule in rules) {
+    for (final rule in _allRules) {
       if (!names.add(rule.name)) {
         throw TomRateLimitException(
           'rate_limit.config.duplicate_rule',
@@ -414,6 +535,9 @@ class TomRateLimits {
       }
     }
   }
+
+  /// Every rule counted: [rules] and the rules of the counted classes.
+  List<TomRateLimitRule> get allRules => List.unmodifiable(_allRules);
 
   static TomRateLimits? _current;
 
@@ -501,16 +625,33 @@ class TomRateLimits {
         );
       }
       final header = entry['header'];
+      final scopes = TomRateLimitRule.scopesOf(entry['per'], name);
+      if (scopes.isEmpty) {
+        throw TomRateLimitException(
+          'rate_limit.config.invalid_rule',
+          "Rate-limit rule '$name' names no scope ('per').",
+          parameters: {'rule': name, 'field': 'per'},
+        );
+      }
+      List<String> names(String key) => [
+        for (final v in (entry[key] as List?) ?? const []) '$v',
+      ];
       rules.add(
         TomRateLimitRule(
           name: name,
-          scope: TomRateLimitScope.parse('${entry['per']}'),
+          scope: scopes.first,
+          alsoPer: scopes.skip(1).toList(),
           limit: number('limit'),
           window: Duration(seconds: number('windowSeconds')),
-          pathPrefixes: [
-            for (final p in (entry['paths'] as List?) ?? const []) '$p',
+          pathPrefixes: names('paths'),
+          operations: names('operations'),
+          classes: names('classes'),
+          states: [
+            for (final state in names('states'))
+              TomRateLimitCallState.parse(state),
           ],
           anonymousOnly: entry['anonymousOnly'] != false,
+          failOpen: entry['failOpen'] == true,
           blocks: blocks as bool?,
           keyOf: header == null
               ? null
@@ -539,6 +680,8 @@ class TomRateLimits {
     return TomRateLimits(
       rules: rules,
       limiter: limiter,
+      classes: TomRateLimitClass.fromSettings(raw['classes']),
+      operations: TomRateLimitOperations.fromSettings(raw['operations']),
       trustedProxies: TomCidrRange.parseAll(
         raw['trustedProxies'],
         '$configurationKey.trustedProxies',
@@ -578,35 +721,127 @@ class TomRateLimits {
 
   /// The counter key of [request] under [rule], or `null` when the rule does
   /// not count it.
-  String? bucketOf(TomRateLimitRule rule, Request request) {
+  String? bucketOf(TomRateLimitRule rule, Request request) =>
+      _bucket(rule, request, const {});
+
+  /// The counter key of [call] under [rule], or `null` when the rule does not
+  /// count it.
+  String? bucketOfCall(TomRateLimitRule rule, TomRateLimitCall call) =>
+      _bucket(rule, call.request, call.keys);
+
+  String? _bucket(
+    TomRateLimitRule rule,
+    Request? request,
+    Map<TomRateLimitScope, String> keys,
+  ) {
+    final parts = <String>[];
+    for (final scope in rule.scopes) {
+      final part = _keyPart(scope, rule, request, keys);
+      if (part == null) return null;
+      parts.add(part);
+    }
+    return '${rule.name}|${parts.join('|')}';
+  }
+
+  /// The part of a counter key [scope] contributes, or `null` when the call
+  /// has no value for it.
+  String? _keyPart(
+    TomRateLimitScope scope,
+    TomRateLimitRule rule,
+    Request? request,
+    Map<TomRateLimitScope, String> keys,
+  ) {
+    String hashed(String value) =>
+        sha256.convert(utf8.encode(value)).toString();
     final principal = getFromCurrentZone<TomPrincipal>();
     final apiKey = getFromCurrentZone<TomApiKeyIdentity>();
     final signedIn = principal != null && principal.authenticated;
-    switch (rule.scope) {
+    final supplied = keys[scope];
+    switch (scope) {
       case TomRateLimitScope.principal:
+        if (supplied != null) return supplied;
         if (!signedIn || apiKey != null) return null;
         final tenant = principal.tenant;
-        return '${rule.name}|${tenant == null ? '' : '$tenant/'}'
-            '${principal.username}';
+        return '${tenant == null ? '' : '$tenant/'}${principal.username}';
       case TomRateLimitScope.apiKey:
-        return apiKey == null ? null : '${rule.name}|${apiKey.keyId}';
+        return supplied ?? apiKey?.keyId;
       case TomRateLimitScope.address:
+        if (supplied != null) return supplied;
         if (rule.anonymousOnly && signedIn) return null;
-        final address = TomClientAddress.of(
-          request,
-          trustedProxies: trustedProxies,
-        );
-        return address == null ? null : '${rule.name}|$address';
-      case TomRateLimitScope.key:
-        final key = rule.keyOf!(request);
-        return key == null
+        return request == null
             ? null
-            : '${rule.name}|k:${sha256.convert(utf8.encode(key))}';
+            : TomClientAddress.of(request, trustedProxies: trustedProxies);
+      case TomRateLimitScope.key:
+        final key =
+            supplied ?? (request == null ? null : rule.keyOf?.call(request));
+        return key == null ? null : 'k:${hashed(key)}';
+      case TomRateLimitScope.tenant:
+        final tenant =
+            supplied ?? TomTenantContext.currentId ?? principal?.tenant;
+        return tenant == null ? null : 't:$tenant';
+      case TomRateLimitScope.client:
+        final payload = getFromCurrentZone<TomClientJwtToken>()?.payload;
+        final client =
+            supplied ??
+            _claim(payload, 'client_id') ??
+            _claim(payload, 'azp') ??
+            principal?.application;
+        return client == null || client.isEmpty ? null : 'c:$client';
+      case TomRateLimitScope.account:
+        final account =
+            supplied ??
+            (signedIn
+                ? '${principal.tenant ?? ''}/${principal.username}'
+                : null);
+        return account == null ? null : 'a:${hashed(account.toLowerCase())}';
+      case TomRateLimitScope.target:
+        return supplied == null
+            ? null
+            : 'g:${hashed(supplied.trim().toLowerCase())}';
     }
   }
 
-  /// Counts [request] against every rule that covers it: the refusal of the
-  /// first rule it exceeds, or the decision closest to its limit when none.
+  static String? _claim(Map<String, dynamic>? payload, String name) {
+    final value = payload?[name];
+    return value is String && value.isNotEmpty ? value : null;
+  }
+
+  /// Counts [bucket] under [rule]: the decision, or — when the store fails —
+  /// `null` for a rule that fails open, and the unavailable refusal for one
+  /// that fails closed; each failure counted in
+  /// [tomRateLimitStoreFailuresMetric].
+  Future<(TomRateLimitDecision?, bool)> _hit(
+    String bucket,
+    TomRateLimitRule rule,
+  ) async {
+    try {
+      return (await limiter.hit(bucket, rule), false);
+    } on Object catch (error) {
+      TomMetrics.registry
+          .counter(
+            tomRateLimitStoreFailuresMetric,
+            help:
+                'Rate-limit counts the store could not take, by rule and '
+                'outcome (admitted: the rule fails open; refused: closed).',
+          )
+          .add(1, {
+            'rule': rule.name,
+            'outcome': rule.failOpen ? 'admitted' : 'refused',
+          });
+      tomLog.warn(
+        "Rate limit '${rule.name}' could not count a call "
+        '(${rule.failOpen ? 'admitted: fails open' : 'refused: fails closed'}): '
+        '$error',
+      );
+      if (rule.failOpen) return (null, false);
+      return (TomRateLimitDecision.unavailable(rule), true);
+    }
+  }
+
+  /// Counts [request] against every path rule that covers it: the refusal of
+  /// the first rule it exceeds, or the decision closest to its limit when
+  /// none. Rules that select by operation or class are counted by
+  /// [checkCall] once the operation is known.
   ///
   /// [path] counts it as a request for that path instead of its own, and
   /// [exceptPath] leaves out the rules that cover that path. A protocol
@@ -622,12 +857,14 @@ class TomRateLimits {
     TomRateLimitDecision? tightest;
     TomRateLimitRule? tightestRule;
     final checkedPath = path ?? request.requestedUri.path;
-    for (final rule in rules) {
+    for (final rule in _allRules) {
+      if (rule.selectsOperations) continue;
       if (!rule.appliesTo(checkedPath)) continue;
       if (exceptPath != null && rule.appliesTo(exceptPath)) continue;
       final bucket = bucketOf(rule, request);
       if (bucket == null) continue;
-      final decision = await limiter.hit(bucket, rule);
+      final (decision, _) = await _hit(bucket, rule);
+      if (decision == null) continue;
       if (!decision.allowed) {
         if (rule.blocks) await _blockAddressOf(request, rule);
         return (decision, rule);
@@ -639,6 +876,74 @@ class TomRateLimits {
     }
     return (tightest, tightestRule);
   }
+
+  /// The call of [operation] running now, in the state of the zone: its
+  /// class from [operations] (or [rateLimitClass]), and its keys from the
+  /// operation's [TomRateLimitOperation.keysOf] over [arguments], then
+  /// [keys].
+  TomRateLimitCall callOf(
+    String? operation, {
+    String? rateLimitClass,
+    TomRateLimitCallState? state,
+    List<Object?> arguments = const [],
+    Map<TomRateLimitScope, String> keys = const {},
+    Request? request,
+  }) {
+    final callState = state ?? TomRateLimitCallState.current();
+    final registered = operation == null ? null : operations[operation];
+    return TomRateLimitCall(
+      operation: operation,
+      rateLimitClass: rateLimitClass ?? registered?.classIn(callState),
+      state: callState,
+      keys: {...?registered?.keysOf?.call(arguments), ...keys},
+      request: request,
+    );
+  }
+
+  /// Counts [call] against every rule that selects by operation or class and
+  /// covers it: the refusal of the first rule it exceeds, or `null`.
+  Future<TomRateLimitRefusal?> checkCall(TomRateLimitCall call) async {
+    for (final rule in _allRules) {
+      if (!rule.selectsOperations || !rule.appliesToCall(call)) continue;
+      final bucket = bucketOfCall(rule, call);
+      if (bucket == null) continue;
+      final (decision, unavailable) = await _hit(bucket, rule);
+      if (decision == null || decision.allowed) continue;
+      if (rule.blocks && call.request != null) {
+        await _blockAddressOf(call.request!, rule);
+      }
+      countRefusal(rule);
+      tomLog.info(
+        "Rate limit '${rule.name}' refused a call of "
+        "'${call.operation ?? call.rateLimitClass}'; retry after "
+        '${decision.retryAfterSeconds}s.',
+      );
+      return TomRateLimitRefusal(rule, decision, unavailable: unavailable);
+    }
+    return null;
+  }
+
+  /// Counts what an operation does inside — a code sent to a delivery
+  /// address, an e-mail to an entered address — as a call of [counter] (an
+  /// operation name the rules select) with [keys], and throws
+  /// [TomRateLimitedException] when a rule refuses it.
+  Future<void> enforce(
+    String counter, {
+    String? rateLimitClass,
+    Map<TomRateLimitScope, String> keys = const {},
+    TomRateLimitCallState? state,
+  }) async {
+    final refusal = await checkCall(
+      callOf(counter, rateLimitClass: rateLimitClass, keys: keys, state: state),
+    );
+    if (refusal != null) throw TomRateLimitedException(refusal);
+  }
+
+  /// The answer to a refused named operation: [operationRefusal]'s, or the
+  /// `429`.
+  Response refuseCall(TomRateLimitRefusal refusal, Request request) =>
+      operationRefusal?.call(refusal, request) ??
+      tooManyRequests(refusal.decision, refusal.rule, request);
 
   /// Blocks the address [request] came from for exceeding [rule], when
   /// [blocks] are configured.
@@ -676,15 +981,7 @@ class TomRateLimits {
     TomRateLimitRule rule,
     Request request,
   ) {
-    TomMetrics.registry
-        .counter(
-          tomRateLimitRefusalsMetric,
-          help: 'Requests refused by a rate limit, by rule and tenant.',
-        )
-        .add(1, {
-          'rule': rule.name,
-          'tenant': TomTenantContext.currentId ?? tomNoTenantLabel,
-        });
+    countRefusal(rule);
     tomLog.info(
       "Rate limit '${rule.name}' refused a request to "
       '${request.requestedUri.path}; retry after '
@@ -692,6 +989,18 @@ class TomRateLimits {
     );
     return tooManyRequests(decision, rule, request);
   }
+
+  /// Counts a refusal by [rule] in [tomRateLimitRefusalsMetric], under the
+  /// tenant of the call.
+  static void countRefusal(TomRateLimitRule rule) => TomMetrics.registry
+      .counter(
+        tomRateLimitRefusalsMetric,
+        help: 'Requests refused by a rate limit, by rule and tenant.',
+      )
+      .add(1, {
+        'rule': rule.name,
+        'tenant': TomTenantContext.currentId ?? tomNoTenantLabel,
+      });
 
   /// The `429` refusing a request [rule] does not admit, in the error format
   /// [request] asks for ([tomErrorResponse]).
@@ -704,7 +1013,7 @@ class TomRateLimits {
       'rate_limit.exceeded',
       'Too many requests; try again in ${decision.retryAfterSeconds} '
           'seconds.',
-      parameters: {'rule': rule.name},
+      parameters: {'rule': rule.name, 'retryAfter': decision.retryAfterSeconds},
       clientThrow: true,
     ),
     status: 429,
@@ -719,6 +1028,11 @@ class TomRateLimits {
 /// The counter of requests a rate limit refused, labelled `rule` and
 /// `tenant` ([tomNoTenantLabel] outside any tenant).
 const String tomRateLimitRefusalsMetric = 'tom_rate_limit_refusals';
+
+/// The counter of rate-limit counts the store could not take, labelled
+/// `rule` and `outcome` (`admitted` for a rule that fails open, `refused` for
+/// one that fails closed).
+const String tomRateLimitStoreFailuresMetric = 'tom_rate_limit_store_failures';
 
 /// The `tenant` label of a series recorded outside any tenant's context.
 const String tomNoTenantLabel = 'none';

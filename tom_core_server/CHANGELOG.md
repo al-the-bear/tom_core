@@ -1,3 +1,39 @@
+## 1.52.0
+
+### Added
+
+- **Rate limits by operation class**: rules select named `operations`,
+  operation `classes` and call `states` (`TomRateLimitCallState`:
+  `anonymous`, `pendingSignIn`, `session`), counted once the operation is
+  known — by the endpoint pipeline after the arguments are bound
+  (`TomRateLimits.callOf`, `checkCall`) — never again by the path middleware.
+- **The class and operation registries**: `classes:` (`TomRateLimitClass`:
+  scope, limit, window; a class without a limit counts nothing) and
+  `operations:` (`TomRateLimitOperations`: the class of each operation, per
+  state where it differs, and `keysOf` reading the account or target from the
+  bound arguments); an operation naming an undeclared class is refused
+  (`rate_limit.config.unknown_class`).
+- **Scopes `tenant`, `client`, `account` and `target`**, and rules counting by
+  several at once (`per: [account, address]`, `TomRateLimitRule.alsoPer`).
+- **`failOpen` per rule and class**: a store that does not answer admits the
+  call for a rule that fails open and refuses it otherwise, counted in
+  `tom_rate_limit_store_failures` by rule and outcome.
+- **`TomRateLimits.enforce`**: what an operation does inside — codes sent per
+  delivery address and tenant, e-mails per entered address — counted as a
+  call, `TomRateLimitedException` (`rate_limit.exceeded`, `retryAfter`) when
+  refused.
+- **`TomRateLimits.operationRefusal`**: a refused operation of a registry
+  contract answered in its error arm (an application's envelope in a `2xx`,
+  with `Retry-After`); a protocol binding and a SCIM endpoint answer `429`.
+- `TomEndpointHandler.operationName`.
+
+### Changed
+
+- **A store outage no longer fails a request through the error handler**: it
+  is answered per rule (refused with `Retry-After`, or admitted with
+  `failOpen`).
+- The `429`'s parameters carry `retryAfter`.
+
 ## 1.51.0
 
 ### Added

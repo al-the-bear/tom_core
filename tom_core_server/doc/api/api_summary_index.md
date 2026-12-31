@@ -1156,7 +1156,15 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | --- | --- | --- |
 | `TomRateLimits` | class | The rules, the limiter and the trusted proxies; installed once per process or from the `rateLimits` configuration key. |
 | `TomRateLimitRule` | class | At most `limit` requests per `window` per key of a scope, optionally on some paths. |
-| `TomRateLimitScope` | enum | `principal`, `apiKey` or `address`. |
+| `TomRateLimitScope` | enum | `principal`, `apiKey`, `address`, `key`, `tenant`, `client`, `account` or `target`. |
+| `TomRateLimitCallState` | enum | The state a call runs in: `anonymous`, `pendingSignIn`, `session`. |
+| `TomRateLimitCall` | class | One call being counted: operation, class, state, keys, request. |
+| `TomRateLimitOperation` | class | One operation of the registry: its class, per state where it differs, and its keys. |
+| `TomRateLimitOperations` | class | The operation registry. |
+| `TomRateLimitClass` | class | One class of the class registry: scope, limit and window; without a limit it counts nothing. |
+| `TomRateLimitRefusal` | class | A call a rule refused: rule, decision, whether the store could not count. |
+| `TomRateLimitedException` | class | What `TomRateLimits.enforce` throws: `rate_limit.exceeded` with `retryAfter`. |
+| `TomRateLimitOperationRefusal` | typedef | How a refused contract operation is answered: its error arm. |
 | `TomRateLimitDecision` | class | One counted request's outcome; `slidingWindow` is the shared arithmetic. |
 | `TomRateLimiter` | abstract class | Counts one request for a key under a rule. |
 | `TomMemoryRateLimiter` | class | Sliding-window counters in this process — per node. |
@@ -1168,6 +1176,7 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | `rateLimitTable` | top-level function | The `tom_rate_limit` declaration. |
 | `defaultRateLimitTable` | constant | `tom_rate_limit`. |
 | `tomRateLimitRefusalsMetric` | constant | `tom_rate_limit_refusals` — the counter of refused requests by `rule` and `tenant`. |
+| `tomRateLimitStoreFailuresMetric` | constant | `tom_rate_limit_store_failures` — the counter of counts the store could not take, by `rule` and `outcome`. |
 | `tomNoTenantLabel` | constant | `none` — the `tenant` label outside any tenant. |
 | `TomCidrRange` | final class | An address range in CIDR notation, IPv4 or IPv6, for the filters and the trusted proxies. |
 | `TomAddressFilters` | final class | The deny and allow lists checked before anything else; deny beats allow. |
@@ -2220,14 +2229,23 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | `tomRateLimitAddressRefusalsMetric` | Rate Limiting |
 | `tomRateLimitBlockLiftsMetric` | Rate Limiting |
 | `tomRateLimitBlocksMetric` | Rate Limiting |
+| `TomRateLimitCall` | Rate Limiting |
+| `TomRateLimitCallState` | Rate Limiting |
+| `TomRateLimitClass` | Rate Limiting |
 | `TomRateLimitDecision` | Rate Limiting |
+| `TomRateLimitedException` | Rate Limiting |
 | `TomRateLimiter` | Rate Limiting |
 | `TomRateLimitException` | Rate Limiting |
 | `tomRateLimitMiddleware` | Rate Limiting |
+| `TomRateLimitOperation` | Rate Limiting |
+| `TomRateLimitOperationRefusal` | Rate Limiting |
+| `TomRateLimitOperations` | Rate Limiting |
+| `TomRateLimitRefusal` | Rate Limiting |
 | `TomRateLimitRow` | Rate Limiting |
 | `TomRateLimitRule` | Rate Limiting |
 | `TomRateLimits` | Rate Limiting |
 | `TomRateLimitScope` | Rate Limiting |
+| `tomRateLimitStoreFailuresMetric` | Rate Limiting |
 | `TomReadinessCheck` | Health Check |
 | `tomReasonPhrase` | Little Things |
 | `TomRecipient` | Messaging |

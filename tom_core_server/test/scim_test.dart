@@ -340,6 +340,32 @@ void main() {
       });
     });
 
+    test('a rate limit on a SCIM operation answers 429, not an error arm, '
+        'whatever the operation refusal says', () async {
+      TomRateLimits.install(
+        TomRateLimits(
+          rules: [
+            TomRateLimitRule(
+              name: 'scim-config',
+              scope: TomRateLimitScope.key,
+              keyOf: TomRateLimitRule.headerKey('authorization'),
+              limit: 1,
+              window: const Duration(minutes: 1),
+              operations: ['serviceProviderConfig'],
+            ),
+          ],
+          operationRefusal: (refusal, request) => Response.ok('{}'),
+        ),
+      );
+      addTearDown(TomRateLimits.reset);
+      Future<_Answer> readConfiguration() =>
+          call('GET', '/ServiceProviderConfig');
+      expect((await readConfiguration()).status, 200);
+      final refused = await readConfiguration();
+      expect(refused.status, 429);
+      expect(refused.headers['retry-after'], isNotNull);
+    });
+
     group('authentication', () {
       test('a request without the secret is refused', () async {
         final none = await call('GET', '/Users', token: null);

@@ -1,8 +1,11 @@
 # Rate Limiting Module
 
 Request rate limiting for a Tom server: at most so many requests per window,
-counted per signed-in user, per API key or per client address, and answered with
-`429 Too Many Requests` and a `Retry-After` once a caller is over. The module
+counted per signed-in user, per API key, per client address, per tenant, per
+calling client, per account or per target address — or several of them at
+once — selected by path, by named operation, by operation class and by the
+state a call runs in, and answered with `429 Too Many Requests` and a
+`Retry-After` once a caller is over, or in an operation contract's error arm. The module
 says which requests a rule counts, where the counts live — in this process, or
 in a table every node shares — and what a refused and an admitted response
 carry. Before any of that, it decides whether an address is served at all: deny
@@ -26,6 +29,11 @@ authentication module: see
   - [Rules in code](#rules-in-code)
 - [Scopes](#scopes)
   - [Keyed rules](#keyed-rules)
+- [Operations and Classes](#operations-and-classes)
+  - [The class registry](#the-class-registry)
+  - [The operation registry and the call state](#the-operation-registry-and-the-call-state)
+  - [Counting inside an operation](#counting-inside-an-operation)
+  - [A refused operation](#a-refused-operation)
 - [How a Request Is Counted](#how-a-request-is-counted)
   - [The sliding-window counter](#the-sliding-window-counter)
   - [Counted before it is checked](#counted-before-it-is-checked)
@@ -42,6 +50,7 @@ authentication module: see
   - [Listing and lifting blocks](#listing-and-lifting-blocks)
 - [Responses](#responses)
 - [Where It Sits in the Pipeline](#where-it-sits-in-the-pipeline)
+- [When the Store Fails](#when-the-store-fails)
 - [Starting Values](#starting-values)
 - [Failure Keys](#failure-keys)
 - [Not Yet Implemented](#not-yet-implemented)
@@ -56,8 +65,15 @@ authentication module: see
 | Type | Kind | Purpose |
 | --- | --- | --- |
 | `TomRateLimits` | class | The configured rules, the limiter that counts for them and the trusted proxies; installed once per process |
-| `TomRateLimitRule` | class | One limit: at most `limit` requests per `window` per key of its scope, optionally on some paths only |
-| `TomRateLimitScope` | enum | `principal`, `apiKey` or `address` — what a rule counts requests by |
+| `TomRateLimitRule` | class | One limit: at most `limit` requests per `window` per key of its scopes, on some paths, named operations, classes or call states only, failing open or closed |
+| `TomRateLimitScope` | enum | `principal`, `apiKey`, `address`, `key`, `tenant`, `client`, `account` or `target` — what a rule counts requests by |
+| `TomRateLimitClass` | class | One class of the class registry: its scope, limit and window; a class without a limit counts nothing |
+| `TomRateLimitOperation` · `TomRateLimitOperations` | class / class | The operation registry: the class each named operation counts in, per call state where it differs, and the keys read from its arguments |
+| `TomRateLimitCallState` | enum | `anonymous`, `pendingSignIn` or `session` — the state a call runs in |
+| `TomRateLimitCall` | class | One call being counted: operation, class, state, keys and request |
+| `TomRateLimitRefusal` | class | A call a rule refused: the rule, its decision, and whether the store could not count |
+| `TomRateLimitedException` | class | What `TomRateLimits.enforce` throws for a refused call: `rate_limit.exceeded` with `retryAfter` |
+| `TomRateLimitOperationRefusal` | typedef | How a refused operation of a registry contract is answered: its error arm instead of the `429` |
 | `TomRateLimitDecision` | class | The outcome of counting one request against one rule: allowed, remaining, reset, retry-after |
 | `TomRateLimiter` | abstract class | Counts one request for a key under a rule and decides it |
 | `TomMemoryRateLimiter` | class | The default limiter: sliding-window counters in this process |
@@ -82,11 +98,14 @@ authentication module: see
 | `rateLimitTable` | function | The `tom_rate_limit` declaration, from which the limiter's DDL derives |
 | `defaultRateLimitTable` | const String | `'tom_rate_limit'` — the counter table's default name |
 | `tomRateLimitRefusalsMetric` | const String | `'tom_rate_limit_refusals'` — the counter of refused requests, by rule and tenant |
+| `tomRateLimitStoreFailuresMetric` | const String | `'tom_rate_limit_store_failures'` — the counter of counts the store could not take, by rule and outcome |
 | `tomNoTenantLabel` | const String | `'none'` — the `tenant` label outside any tenant |
 
-The module is six files: `rate_limit.dart` holds the rules, the decision
+The module is seven files: `rate_limit.dart` holds the rules, the decision
 arithmetic, the in-process limiter, the client address, the installed limits and
-the rate-limiting middleware; `sql_rate_limiter.dart` holds the shared limiter
+the rate-limiting middleware; `rate_limit_operations.dart` the class and
+operation registries, the call, its state and its refusal;
+`sql_rate_limiter.dart` holds the shared limiter
 and its table; `address_ranges.dart` the ranges and the filters;
 `address_blocks.dart` the blocks, their policy and settings, the in-process
 store and the address metrics; `sql_address_block_store.dart` the shared block
@@ -125,6 +144,32 @@ rateLimits:
       header: x-instance-token
       limit: 600
       windowSeconds: 3600
+    - name: codes-per-target   # an operation's counter, per delivery address
+      per: target
+      operations: [sendSecondFactorCode]
+      limit: 5
+      windowSeconds: 3600
+    - name: lookups            # one operation, only before sign-in
+      per: [address]
+      operations: [lookupTenant]
+      states: [anonymous]
+      anonymousOnly: false
+      limit: 20
+      windowSeconds: 60
+      failOpen: true           # admitted when the store does not answer
+  classes:                     # the class registry; a class without a limit counts nothing
+    administration: {per: [principal, tenant], limit: 120, windowSeconds: 60, failOpen: true}
+    authorization:  {per: [client, tenant],    limit: 600, windowSeconds: 60, failOpen: true}
+    task:           {per: tenant,              limit: 10,  windowSeconds: 60}
+    public:         {per: address,             limit: 20,  windowSeconds: 60}
+    authentication: {per: [account, address],  limit: 10,  windowSeconds: 60}
+    test-support:   {}
+    local:          {}
+  operations:                  # the class each named operation counts in
+    signIn: authentication
+    listUsers: administration
+    confirmSecurityRecipient: public
+    enrolSecondFactor: {class: administration, pendingSignIn: authentication}
   addressFilters:              # optional
     deny: [203.0.113.0/24]
     allow: []                  # when set, only these ranges are served
@@ -146,10 +191,14 @@ rateLimits:
 | `trustedProxies` | none | The address ranges (CIDR; a bare address is a range of one) whose `X-Forwarded-For` header is read — see [The Client Address](#the-client-address). |
 | `rules` | none | The rules, each applied to every request it covers. |
 | `rules[].name` | the `per` value | The rule's name: part of every counter key, and named in a refusal. Unique. |
-| `rules[].per` | — | The scope: `principal`, `apiKey` (also `api-key` / `api_key`), `address` or `key`. |
+| `rules[].per` | — | The scope: `principal`, `apiKey` (also `api-key` / `api_key`), `address`, `key`, `tenant`, `client`, `account` or `target` — or a list of them, counted together (`[account, address]`). |
 | `rules[].limit` | — | The requests admitted per window; a positive whole number. |
 | `rules[].windowSeconds` | — | The window, in seconds; a positive whole number. |
 | `rules[].paths` | every path | Path prefixes the rule applies to. |
+| `rules[].operations` | any | Named operations the rule counts; a rule naming operations or classes is counted once the operation is known, not by the path middleware. |
+| `rules[].classes` | any | Operation classes the rule counts. |
+| `rules[].states` | every state | Call states the rule counts in: `anonymous`, `pendingSignIn`, `session`. |
+| `rules[].failOpen` | `false` | Whether a call is admitted when the store cannot count it; `false` refuses it. See [When the Store Fails](#when-the-store-fails). |
 | `rules[].anonymousOnly` | `true` | For an `address` rule: count only requests with no authenticated principal. |
 | `rules[].blocks` | `true` for `address`, else `false` | Whether a refusal by the rule also blocks the address (with `blocks` configured). `false` answers `429` and serves the address again once the window allows. |
 | `rules[].header` | — | For a `key` rule (required): the request header whose value is the key; a request without it is not counted. |
@@ -164,6 +213,8 @@ rateLimits:
 | `blocks.store` | the `limiter` | `memory` keeps blocks in this process; `sql` in the `tom_rate_limit_block` table of `blocks.datasource`. |
 | `blocks.datasource` | `datasource` | With `store: sql`, the registered data source the block table lives in. |
 | `blocks.cacheSeconds` | `5` | How long a node believes what the block store answered about an address. |
+| `classes` | none | The class registry: per class `per`, `limit`, `windowSeconds`, `failOpen`, `blocks` (default `false`); a class without `limit` counts nothing. Each counted class becomes a rule named after it. |
+| `operations` | none | The operation registry: operation → class, or operation → `{class: <class>, <state>: <class>}`. With `classes` set, a class no class declares is refused. |
 
 An absent `rateLimits` key reads as `null` — no limits, filters or blocks — and
 `TomServer.start` installs nothing. A present key with no `rules` installs limits
@@ -214,6 +265,16 @@ not name is not counted by that rule:
 | `apiKey` | requests a service account's API key authenticated | `<rule>\|<keyId>` | every request not authenticated by a key |
 | `address` | requests by client address | `<rule>\|<address>` | with `anonymousOnly` (the default), requests with an authenticated principal; and requests whose address cannot be told |
 | `key` | requests by a part of the request the application names: `keyOf(request)` in code, a header in configuration | `<rule>\|k:<SHA-256 of the key, hex>` | requests `keyOf` answers null for (no such header) |
+| `tenant` | calls by the tenant they run in — the tenant context, else the principal's | `<rule>\|t:<tenant>` | calls outside any tenant |
+| `client` | calls by the calling client — the token's `client_id` (or `azp`) claim, else the principal's application | `<rule>\|c:<client>` | calls without one |
+| `account` | calls by the account they name — the username a sign-in enters, read by the operation ([The operation registry](#the-operation-registry-and-the-call-state)) — else the signed-in principal's | `<rule>\|a:<SHA-256 of the account in lower case>` | an unauthenticated call that names none |
+| `target` | calls by the address they aim at — the SMS number or e-mail address a code or a confirmation goes to — as the operation or its counter supplies it | `<rule>\|g:<SHA-256 of the address, trimmed, in lower case>` | calls that name none |
+
+A rule may count by several scopes at once — `per: [account, address]` counts
+each account from each address, `per: [principal, tenant]` each user in each
+tenant — its key the parts joined; a call missing any part is not counted by
+it. Every scope's value can also be supplied by the caller
+(`TomRateLimitCall.keys`), and a supplied value wins over what the zone holds.
 
 The `principal` scope keys by tenant and username, so two tenants' `alice` are
 two callers. A service account's requests count against `apiKey` rules only:
@@ -251,6 +312,117 @@ counted by the rule. The key enters a counter only as its SHA-256: a token is
 never written to the shared limiter's table, and every key has the same length
 (the bucket column holds 191 characters, so a rule name stays under 120).
 A key rule does not block an address unless it says `blocks: true`.
+
+## Operations and Classes
+
+A path rule is counted by the middleware before the request is routed, and
+knows a path and nothing else. A rule that names `operations` or `classes` is
+counted once the operation is known: by the endpoint pipeline after the
+operation's arguments are bound, before its transaction starts — and by
+application code (`TomRateLimits.enforce`) for what an operation does inside.
+The two kinds never count one request twice: the middleware skips operation
+rules, and `checkCall` skips path rules. An operation's name is its contract
+id (`TomApiEndpoint.id`), or its handler method's name.
+
+### The class registry
+
+`classes:` (or `TomRateLimits(classes: [...])`) declares every class an
+operation may count in, each with its scope, limit and window
+(`TomRateLimitClass`). A counted class becomes a rule named after it that
+selects its class; a class without a limit — Tom UAM's `test-support` and
+`local` — counts nothing. Tom UAM's registry, as an installation configures it:
+
+| Class | Counted per | Limit | Fails |
+| --- | --- | --- | --- |
+| `administration` | principal and tenant | 120 a minute | open |
+| `authorization` | client and tenant | 600 a minute | open |
+| `task` | tenant | 10 a minute | closed |
+| `public` | address | 20 a minute | closed |
+| `authentication` | account and address | 10 a minute | closed |
+| `test-support` | not counted | — | — |
+| `local` | not counted | — | — |
+
+A class's refusal does not block the address unless it says `blocks: true`.
+
+### The operation registry and the call state
+
+`operations:` (or `TomRateLimitOperations`) names each operation's class.
+Where the class depends on the state the call runs in, the class per state:
+
+```dart
+TomRateLimitOperation(
+  'enrolSecondFactor',
+  rateLimitClass: 'administration',
+  classByState: {TomRateLimitCallState.pendingSignIn: 'authentication'},
+  keysOf: (arguments) => {
+    TomRateLimitScope.account: (arguments.first as EnrolRequest).username,
+  },
+)
+```
+
+`TomRateLimitCallState.current()` reads the state from the zone:
+`pendingSignIn` while the request's token owes a second factor
+(`requires2FA`) — before any session opens — `session` for an authenticated
+principal, `anonymous` otherwise. `enrolSecondFactor` therefore counts in
+`authentication`, per account and address, during a sign-in, and in
+`administration`, per principal and tenant, from a session. A rule's `states`
+restricts it to calls in those states.
+
+`keysOf` reads, from the bound arguments, what an unauthenticated call is
+counted by: the account a sign-in names, the address a code goes to. An
+operation registered in code may carry it; one named in configuration only
+gets its class.
+
+### Counting inside an operation
+
+What an operation does inside is counted the same way, as a call of a counter
+name the rules select, with the keys the operation knows:
+
+```dart
+await TomRateLimits.current?.enforce(
+  'sendSecondFactorCode',
+  keys: {TomRateLimitScope.target: phoneNumber},
+);
+```
+
+`enforce` throws `TomRateLimitedException` (`rate_limit.exceeded`,
+`retryAfter`) when a rule refuses. Rules such as `codes-per-target` (`per:
+target`) and `codes-per-tenant` (`per: tenant`) on `sendSecondFactorCode`
+count the codes sent per delivery address and per tenant; the same holds for
+the tenant-discovery e-mails per entered address and the confirmations to a
+security-event recipient per address and tenant. `checkCall` and `callOf` are
+the parts `enforce` is built of.
+
+### A refused operation
+
+A refused operation of a registry contract is answered by
+`TomRateLimits.operationRefusal` when one is installed — the contract's error
+arm, in the status every application error of the contract uses. Tom UAM
+answers `UAM-429-RATE-LIMITED` with `error.retryAfter`, a `Retry-After` header
+and a `2xx` status:
+
+```dart
+TomRateLimits(
+  classes: classes,
+  operations: operations,
+  operationRefusal: (refusal, request) => Response.ok(
+    jsonEncode({
+      'error': {
+        'code': 'UAM-429-RATE-LIMITED',
+        'retryAfter': refusal.decision.retryAfterSeconds,
+      },
+    }),
+    headers: {
+      'content-type': 'application/json',
+      'Retry-After': '${refusal.decision.retryAfterSeconds}',
+    },
+  ),
+)
+```
+
+Without one, and always on a protocol binding and on an endpoint of a
+standard protocol that has no registry contract (SCIM 2.0), the refusal is the
+`429` of [Responses](#responses).
 
 ## How a Request Is Counted
 
@@ -560,9 +732,15 @@ blocks in `tom_rate_limit_blocks` (by rule) and `tom_rate_limit_block_lifts`;
 it does not log each refusal, since a flood would flood the log too. See
 [metrics.md](metrics.md#caches-and-rate-limits).
 
-A limiter that cannot count — the shared table unreachable — throws, and the
-request fails through the server's error handling rather than being admitted
-uncounted.
+## When the Store Fails
+
+A limiter that cannot count — the shared table unreachable — is answered per
+rule. A rule with `failOpen: true` admits the call uncounted; every other rule
+(the default) refuses it, with a `Retry-After` of the rule's window, at most a
+minute. Each such count is logged as a warning and counted in
+`tom_rate_limit_store_failures` (`tomRateLimitStoreFailuresMetric`), labelled
+with the rule and the `outcome` — `admitted` or `refused`. With Tom UAM's
+registry an outage refuses `authentication` and admits `administration`.
 
 ## Starting Values
 
@@ -587,11 +765,15 @@ codes belong to the authentication module — see
 
 | Key | Raised by | Meaning |
 | --- | --- | --- |
-| `rate_limit.exceeded` | the middleware | A request over a limit; the body of the `429` (`clientThrow: true`). |
+| `rate_limit.exceeded` | the middleware, the endpoint pipeline, `TomRateLimits.enforce` | A request over a limit; the body of the `429` (`clientThrow: true`), or the `TomRateLimitedException` `enforce` throws, with `retryAfter`. |
 | `rate_limit.config.not_a_map` | `TomRateLimits.fromConfiguration` | `rateLimits` is not a map. |
 | `rate_limit.config.invalid_rule` | `TomRateLimitRule`, `fromConfiguration` | A rule that is not a map, has a `limit` or `windowSeconds` that is not a whole number, or a limit or window that is not positive. |
 | `rate_limit.config.duplicate_rule` | `TomRateLimits` | Two rules with one name — a name keys the counters. |
-| `rate_limit.config.unknown_scope` | `TomRateLimitScope.parse` | A `per` other than `principal`, `apiKey` or `address`. |
+| `rate_limit.config.unknown_scope` | `TomRateLimitScope.parse` | A `per` naming no scope. |
+| `rate_limit.config.unknown_state` | `TomRateLimitCallState.parse` | A state other than `anonymous`, `pendingSignIn` or `session`. |
+| `rate_limit.config.invalid_class` | `TomRateLimitClass` | The class registry not a map, a number that is not a whole number, or a class with a limit and no scope or window. |
+| `rate_limit.config.invalid_operations` | `TomRateLimitOperations.fromSettings` | The operation registry not a map. |
+| `rate_limit.config.unknown_class` | `TomRateLimits` | An operation counting in a class the class registry does not declare. |
 | `rate_limit.config.unknown_limiter` | `fromConfiguration` | A `limiter` other than `memory` or `sql`. |
 | `rate_limit.config.missing_datasource` | `fromConfiguration` | `limiter: sql`, or `blocks.store: sql`, without a registered `datasource`. |
 | `rate_limit.address.refused` | `tomAddressGuardMiddleware` | A request refused by its address; the body of the `403` (`clientThrow: true`). |
@@ -612,10 +794,6 @@ than the first request.
 - **The default limiter counts per node.** On N nodes a caller gets up to N
   times the limit; `TomSqlRateLimiter` is the shared alternative.
   <!-- unpinned: decision — the in-process limiter is the default because it costs no database call per request -->
-- **A limiter that cannot count does not admit.** There is no fail-open
-  setting: a shared table that is unreachable fails the requests it would have
-  counted.
-  <!-- unpinned: absence — no fail-open mode is offered -->
 - **Nothing is limited by default.** Limits are deployment configuration.
   <!-- pinned: test/ratelimit_test.dart › are absent without the key: nothing is limited by default -->
 - **By default only `address` rules block.** A principal, an API key or a key
@@ -642,6 +820,22 @@ from the right behind trusted proxies; and the middleware — a `429` with
 `Retry-After` per address, a path a rule does not cover, a preflight, a limit per
 API key apart from the address rule, a refused key counted by its address, no
 limits installed, and a principal rule keyed by tenant and name.
+
+`test/ratelimit_operation_classes_test.dart` covers operations and classes:
+Tom UAM's seven classes read from configuration, five counted and two counting
+nothing; an operation naming an undeclared class refused; sign-in counted per
+account and address; counts per tenant and per client; the codes sent per
+delivery address and per tenant, the discovery e-mails per entered address and
+the recipient confirmations per address and tenant; the two public link
+operations sharing the `public` count per address; `enrolSecondFactor` counted
+in `authentication` in a pending sign-in and in `administration` in a session;
+a rule restricted to a state; a store outage refusing `authentication` and
+admitting `administration` with its metric; `failOpen` read per rule and
+honoured by the path middleware; class refusals counted per rule and tenant;
+and path and operation rules never counting one request twice.
+`test/protocol_binding_test.dart` (PB-13) answers a refused contract operation
+in its error arm, a `2xx` with `Retry-After`, and its binding with `429`;
+`test/scim_test.dart` answers a rule on a SCIM operation with `429`.
 
 `test/ratelimit_address_test.dart` covers the address side without a database:
 `TomCidrRange` for IPv4 and IPv6 — a network and its edges, a mask off a byte
@@ -682,11 +876,20 @@ runs it.
 
 - **`TomRateLimits`** — the rules, the limiter and the trusted proxies; reading
   them (`fromConfiguration`, `configurationKey`), their lifecycle (`install`,
-  `reset`, `current`), counting a request (`bucketOf`, `check`) and the responses
-  (`headersOf`, `tooManyRequests`).
+  `reset`, `current`), counting a request (`bucketOf`, `check`) and a call
+  (`callOf`, `bucketOfCall`, `checkCall`, `enforce`), the rules (`allRules`) and
+  the responses (`headersOf`, `tooManyRequests`, `refuseCall`, `countRefusal`).
+- **`TomRateLimitClass`**, **`TomRateLimitOperation`**,
+  **`TomRateLimitOperations`**, **`TomRateLimitCallState`**,
+  **`TomRateLimitCall`**, **`TomRateLimitRefusal`**,
+  **`TomRateLimitedException`**, **`TomRateLimitOperationRefusal`** — the class
+  and operation registries (`fromSettings`, `toRule`, `classIn`), the call and
+  its state (`current`, `parse`) and its refusal.
 - **`TomRateLimitRule`** / **`TomRateLimitScope`** — one limit and what it
-  counts by; `appliesTo` reads the rule's paths and `TomRateLimitScope.parse` a
-  configured scope.
+  counts by; `appliesTo` reads the rule's paths, `appliesToCall` its
+  operations, classes and states, `scopesOf` a configured scope list and
+  `TomRateLimitScope.parse` a configured scope; `TomRateLimitDecision.unavailable`
+  is the refusal of a store that does not answer.
 - **`TomRateLimitDecision`** — one counted request's outcome;
   `TomRateLimitDecision.slidingWindow` is the arithmetic, `retryAfterSeconds` the
   header value.
@@ -723,8 +926,8 @@ runs it.
 | `dart:math` | dart | `address_blocks.dart`, `rate_limit.dart` | `max`, for the remaining count, the whole-second headers and a block's place in the policy |
 | `dart:typed_data` | dart | `address_ranges.dart` | `Uint8List`, a range's network bytes |
 | `crypto` | package | `rate_limit.dart` | `sha256`, which a key rule's key is counted by |
-| `shelf` | package | `address_guard.dart`, `rate_limit.dart` | `Request`, `Response` and `Middleware` |
-| `tom_core_kernel` | package | `address_blocks.dart`, `address_guard.dart`, `rate_limit.dart`, `sql_address_block_store.dart`, `sql_rate_limiter.dart` | `getFromCurrentZone`, `TomPrincipal`, `tomLog`, `TomMetrics`, `tomNow` and `tomReflector` |
+| `shelf` | package | `address_guard.dart`, `rate_limit.dart`, `rate_limit_operations.dart` | `Request`, `Response` and `Middleware` |
+| `tom_core_kernel` | package | `address_blocks.dart`, `address_guard.dart`, `rate_limit.dart`, `rate_limit_operations.dart`, `sql_address_block_store.dart`, `sql_rate_limiter.dart` | `getFromCurrentZone`, `TomPrincipal`, `TomClientJwtToken` and `Tom2FAClaims` (the call state and the `client` scope), `TomTenantContext`, `tomLog`, `TomMetrics`, `tomNow` and `tomReflector` |
 | [authentication](authentication.md) | module | `rate_limit.dart` | `TomApiKeyIdentity`, the key a request authenticated with |
 | [configuration](configuration.md) | module | `rate_limit.dart` | `TomServerConfigResourceProvider`, which `fromConfiguration` reads the `rateLimits` key from |
 | [datasources](datasources.md) | module | `rate_limit.dart`, `sql_address_block_store.dart`, `sql_rate_limiter.dart` | `TomDataSourceInfo` (the `datasource` a configured `sql` limiter or block store names), `TomDataSource`, `TomFrameworkTable`, `TomSchemaProvisioning` and `TomLiteralSelect` for the shared tables, and `sqlInstant` / `parseSqlInstant` for the block times |

@@ -4,9 +4,25 @@
 > These packages are BSD-3-Clause licensed and internal (`publish_to: none`).
 
 Request rate limiting for a Tom server. A **rule** admits at most so many
-requests per window, counted per signed-in user, per API key or per client
-address; a request over a rule is answered `429 Too Many Requests` with
-`Retry-After`, and an admitted one carries `RateLimit-*` headers.
+requests per window, counted per signed-in user, per API key, per client
+address, per tenant, per calling client, per account or per target address —
+or several at once (`per: [account, address]`); a request over a rule is
+answered `429 Too Many Requests` with `Retry-After`, and an admitted one
+carries `RateLimit-*` headers.
+
+**Operations and classes.** A rule may select named operations, operation
+classes and the state a call runs in (`anonymous`, `pendingSignIn`,
+`session`) instead of paths; it is counted once the operation is known — by
+the endpoint pipeline after the arguments are bound, and by
+`TomRateLimits.enforce` for what an operation does inside (a code sent to an
+address). The class registry (`classes:`) declares each class's scope, limit
+and window — a class without a limit counts nothing — and the operation
+registry (`operations:`) the class of each operation, per state where it
+differs (`enrolSecondFactor`: `authentication` in a pending sign-in,
+`administration` in a session). A refused operation of a registry contract is
+answered in its error arm when `operationRefusal` is installed; a protocol
+binding and a standard protocol's endpoint (SCIM) answer `429`. Each rule
+fails open or closed when the shared store does not answer (`failOpen`).
 
 **Nothing is limited until a deployment says so** — a framework cannot know an
 application's traffic. Rules come from the `rateLimits` configuration key or
@@ -31,9 +47,11 @@ and IPv6, and the trusted proxies are ranges too.
 ## Key types
 
 | Type | Responsibility |
-| ---- | -------------- |
+| --- | --- |
 | `TomRateLimits` | The rules, the limiter and the trusted proxies. `fromConfiguration` reads `rateLimits`; `install` / `reset` / `current`; `check` counts a request; `headersOf` and `tooManyRequests` are the responses. |
 | `TomRateLimitRule` · `TomRateLimitScope` | One limit — name, scope, limit, window, optional path prefixes, whether it blocks the address (`blocks`, default for `address` rules only) — and what it counts by: `principal`, `apiKey`, `address`, or `key`, a part of the request the application names (`keyOf`, `headerKey`; counted by its SHA-256). |
+| `TomRateLimitClass` · `TomRateLimitOperation` · `TomRateLimitOperations` | The class registry and the operation registry: which class each operation counts in, per call state, and the keys read from its arguments. |
+| `TomRateLimitCall` · `TomRateLimitCallState` · `TomRateLimitRefusal` · `TomRateLimitedException` | One call being counted, the state it runs in, a refusal, and what `enforce` throws. |
 | `TomRateLimitDecision` | One counted request's outcome; `slidingWindow` is the arithmetic both limiters share. |
 | `TomRateLimiter` · `TomMemoryRateLimiter` · `TomSqlRateLimiter` | Where the counts live: this process, or the shared `tom_rate_limit` table, counted with one atomic statement per request. |
 | `TomClientAddress` | The address an `address` rule counts by, and the one the filters and blocks judge. |
@@ -96,19 +114,22 @@ rateLimits:
 
 **Metrics.** Every refusal is counted in `tom_rate_limit_refusals`
 (`tomRateLimitRefusalsMetric`) by rule and tenant, `none` (`tomNoTenantLabel`)
-outside any; every request refused by its address in
+outside any; every count the store could not take in
+`tom_rate_limit_store_failures` by rule and outcome; every request refused by its address in
 `tom_rate_limit_address_refusals` by reason, every block in
 `tom_rate_limit_blocks` by rule and every lift in `tom_rate_limit_block_lifts`
 — see [`doc/metrics.md`](../../../../doc/metrics.md).
 
 See [`doc/ratelimit.md`](../../../../doc/ratelimit.md) for the configuration, the
-three scopes, the sliding-window algorithm, per-node and shared counting, the
+scopes, operations and classes, the sliding-window algorithm, per-node and shared counting, the
 client address behind proxies, the address filters and blocks, the response
 headers and starting values, and
 `example/ratelimit/rate_limit_example.dart` for a service account's API key
 counted, refused, rotated and revoked through the server's own middlewares,
 checking its own results. `test/ratelimit_test.dart` and
-`test/ratelimit_address_test.dart` cover the module without a database, the
+`test/ratelimit_address_test.dart` cover the module without a database,
+`test/ratelimit_operation_classes_test.dart` the class and operation
+registries, the
 latter through a running `TomServer` too, and
 `test/ratelimit_api_keys_db_test.dart` (tagged `db`) runs the shared limiter
 across two nodes and the block store across a restart against MariaDB or

@@ -333,5 +333,59 @@ void main() {
       expect(refused.headers['content-type'], tomProblemJsonMediaType);
       expect(FixtureThingsService.things.keys, ['a', 'b']);
     });
+
+    test('PB-13: a rule on the named operation answers the contract route in '
+        "the operation's error arm, a 2xx with Retry-After, and the binding "
+        "in its standard's 429", () async {
+      TomRateLimits.install(
+        TomRateLimits(
+          rules: [
+            TomRateLimitRule(
+              name: 'save-thing',
+              scope: TomRateLimitScope.principal,
+              limit: 1,
+              window: const Duration(minutes: 1),
+              operations: ['saveThing'],
+            ),
+          ],
+          operationRefusal: (refusal, request) => Response.ok(
+            jsonEncode({
+              'error': {
+                'code': 'UAM-429-RATE-LIMITED',
+                'retryAfter': refusal.decision.retryAfterSeconds,
+              },
+            }),
+            headers: {
+              'content-type': 'application/json',
+              'Retry-After': '${refusal.decision.retryAfterSeconds}',
+            },
+          ),
+        ),
+      );
+      Future<Response> post(String id) => _asWriter(
+        () => router.call(
+          _request(
+            'POST',
+            '/fixture-things/saveThing',
+            body: {'id': id, 'name': 'Anvil'},
+          ),
+        ),
+      );
+      expect((await post('a')).statusCode, 200);
+      final refused = await post('b');
+      expect(refused.statusCode, 200);
+      final body = await _json(refused);
+      final error = body['error'] as Map<String, Object?>;
+      expect(error['code'], 'UAM-429-RATE-LIMITED');
+      expect(error['retryAfter'], greaterThan(0));
+      expect(refused.headers['retry-after'], '${error['retryAfter']}');
+      // The binding reaches the same operation, counted under the same rule,
+      // and answers as its standard does.
+      final viaBinding = await put('c', 'Cup');
+      expect(viaBinding.statusCode, 429);
+      expect(viaBinding.headers['retry-after'], isNotNull);
+      expect(viaBinding.headers['content-type'], tomProblemJsonMediaType);
+      expect(FixtureThingsService.things.keys, ['a']);
+    });
   });
 }

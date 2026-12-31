@@ -1132,6 +1132,30 @@ class TomEndpointHandler {
     return TomRateLimits.refuse(decision, rule!, req);
   }
 
+  /// The operation's name for its rate limits: its contract id, or its
+  /// handler method's name.
+  String get operationName => metadata.apiEndpoint?.id ?? method.simpleName;
+
+  /// The refusal of the rate-limit rules that select by operation or class,
+  /// counted for this operation with its bound [arguments], or `null`.
+  Future<Response?> _limitByOperation(
+    Request req,
+    List<Object> arguments,
+  ) async {
+    final limits = TomRateLimits.current;
+    if (limits == null) return null;
+    final refusal = await limits.checkCall(
+      limits.callOf(operationName, arguments: arguments, request: req),
+    );
+    if (refusal == null) return null;
+    // Only an operation of a registry contract has an error arm; a protocol
+    // binding and an endpoint of a standard protocol (SCIM) answer the
+    // standard's 429.
+    return metadata.apiEndpoint != null && metadata.binding == null
+        ? limits.refuseCall(refusal, req)
+        : TomRateLimits.tooManyRequests(refusal.decision, refusal.rule, req);
+  }
+
   /// [response] to [request] carrying the `Access-Control-Allow-Origin`
   /// [TomCors.current] grants the request's origin (with this endpoint's own
   /// `corsAllowedOrigins` first), unless a handler set one itself.
@@ -1229,6 +1253,14 @@ class TomEndpointHandler {
     }
 
     final List<Object> positionalArguments = await bindParameters(req);
+
+    // The rules that select by operation or class count the call now, when
+    // the operation and its arguments are known. A refused operation of a
+    // registry contract is answered in its error arm
+    // (TomRateLimits.operationRefusal); a binding or a standard protocol's
+    // endpoint answers the standard's 429.
+    final limited = await _limitByOperation(req, positionalArguments);
+    if (limited != null) return limited;
 
     String callName = method.simpleName;
 
