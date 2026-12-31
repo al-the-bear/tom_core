@@ -303,7 +303,7 @@ before it is read, so a listing answers it as 0.
 
 ## Status
 
-Version **0.1.8**. `dart test` runs the unit suite, the settings suite in
+Version **0.1.9**. `dart test` runs the unit suite, the settings suite in
 `test/settings/` (the device file and its write queue, the bootstrap against a
 failing and a wiped keychain, the key port, forgetting a location), the
 local-filesystem atomicity suite, the GitHub backend against an in-memory GitHub, the storage
