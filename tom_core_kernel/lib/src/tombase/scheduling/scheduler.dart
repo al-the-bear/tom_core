@@ -529,7 +529,7 @@ class TomScheduler implements TomClosable {
 
   /// Reports [TomJobStore.backlog] for the jobs registered here as
   /// `tom_job_backlog` and `tom_job_backlog_age_seconds`, and
-  /// [TomJobStore.lastSuccess] as `tom_job_last_success_timestamp_seconds`.
+  /// [TomJobRunHistory.lastSuccess] as `tom_job_last_success_timestamp_seconds`.
   ///
   /// Only this scheduler's jobs: two schedulers sharing a store — the
   /// application's and the outbox's — would otherwise both report every job.
@@ -568,7 +568,7 @@ class TomScheduler implements TomClosable {
         ),
       )
       // From the store, not from this node's memory: the last success any
-      // node had, across restarts and purges ([TomJobStore.lastSuccess]).
+      // node had, across restarts and purges ([TomJobRunHistory.lastSuccess]).
       ..add(
         registry.observe(
           'tom_job_last_success_timestamp_seconds',

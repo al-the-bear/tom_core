@@ -25,7 +25,8 @@
   (`tom_scheduling_lease_clock_skew_refusals`,
   `tom_scheduling_lease_clock_skew_seconds`). The framework clock is not used
   for it.
-- **The last success of a job** (`TomSqlJobStore.lastSuccess`), read from the
+- **The last success of a job** (`TomSqlJobStore.lastSuccess`, the kernel's
+  `TomJobRunHistory`), read from the
   queue and the archive; `purgeArchive` keeps the latest success of each job
   and tenant, in the kernel's `tomCompareSuccesses` order, so runs completed
   in one instant keep one.

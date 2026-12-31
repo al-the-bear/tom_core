@@ -79,6 +79,8 @@ fails*, and *which node in a cluster actually runs a given occurrence*.
 | `TomJobRun` | class | One row per schedule *window* — the idempotence key across restarts and cluster nodes. |
 | `TomJobRunState` | enum | `pending`, `running`, `succeeded`, `failed`. |
 | `TomJobStore` | abstract class | The persistence contract the tick loop is written in. |
+| `TomJobRunHistory` | abstract interface class | A store's run history beside `TomJobStore`: `lastSuccess`, which the memory, file and SQL stores answer. |
+| `TomJobStoreHistory` | extension | `lastSuccess` on any `TomJobStore`; `null` for a store that keeps no history. |
 | `TomMemoryJobStore` | class | A `TomJobStore` that keeps everything in memory and nothing across restarts. |
 | `TomFileJobStore` | class | A `TomJobStore` that mirrors the queue to a JSON file on every mutation. Exported by `tom_core_kernel_io.dart` (`dart:io`). |
 | `TomJobBacklog` | class | One job's due, unclaimed runs — how many, and since when the oldest has been due — as `TomJobStore.backlog` answers them. |
@@ -1478,7 +1480,7 @@ series carries a `job` label with the job's name.
 | `tom_job_start_lag_seconds` | histogram | How late an attempt started after its run became due (`runAt`). Recorded when the run is marked started. |
 | `tom_job_run_duration_seconds` | histogram | How long an attempt ran, from dispatch to its outcome — succeeded, failed or timed out. |
 | `tom_job_runs_total` | counter, `outcome` label | Attempts ended: `succeeded`, `retried` (failed with another attempt scheduled), `failed` (terminally). |
-| `tom_job_last_success_timestamp_seconds` | observed gauge | When a run of the job last succeeded on any node, in seconds since the epoch — `TomJobStore.lastSuccess(anyTenant: true)`, read at every scrape; absent until one has. |
+| `tom_job_last_success_timestamp_seconds` | observed gauge | When a run of the job last succeeded on any node, in seconds since the epoch — `TomJobRunHistory.lastSuccess(anyTenant: true)`, read at every scrape; absent until one has. |
 | `tom_job_backlog` | observed gauge | How many runs are due and unclaimed — `TomJobStore.backlog`, read at every scrape. |
 | `tom_job_backlog_age_seconds` | observed gauge | How long the oldest of them has been due. |
 

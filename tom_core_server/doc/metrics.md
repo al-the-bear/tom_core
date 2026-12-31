@@ -132,7 +132,7 @@ because a server is where they are read. `job` is the registered job name.
 | `tom_job_start_lag_seconds` | histogram | `job` | How late a run started after it became due |
 | `tom_job_run_duration_seconds` | histogram | `job` | How long an attempt ran |
 | `tom_job_runs` | counter | `job`, `outcome` | Attempts ended: `succeeded`, `retried` or `failed` |
-| `tom_job_last_success_timestamp_seconds` | observed gauge | `job` | When a run last succeeded on any node, in seconds since the epoch (`TomJobStore.lastSuccess`) |
+| `tom_job_last_success_timestamp_seconds` | observed gauge | `job` | When a run last succeeded on any node, in seconds since the epoch (`TomJobRunHistory.lastSuccess`) |
 | `tom_job_backlog` | observed gauge | `job` | Runs due and not yet claimed |
 | `tom_job_backlog_age_seconds` | observed gauge | `job` | How long the oldest unclaimed due run has been due |
 | `tom_scheduling_lease_clock_skew_seconds` | gauge | `datasource` | The node's clock minus the database server's, as the lease lock last measured it (`tomLeaseClockSkewMetric`) |

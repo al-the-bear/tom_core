@@ -1434,6 +1434,14 @@ void main() {
       expect(await second.lastSuccess('other'), isNull);
     });
 
+    test('a store that keeps no history answers no last success', () async {
+      final TomJobStore store = _NoHistoryStore();
+      expect(store, isNot(isA<TomJobRunHistory>()));
+      expect(await store.lastSuccess('job'), isNull);
+      final TomJobStore memory = TomMemoryJobStore();
+      expect(memory, isA<TomJobRunHistory>());
+    });
+
     test('successes completed in one instant: the later window, then the '
         'greater id, before and after the purge', () async {
       final store = TomMemoryJobStore();
@@ -5845,3 +5853,11 @@ class _CheckpointFailingStore extends TomMemoryJobStore {
 
 int _nullsFirst(String? a, String? b) =>
     a == null ? (b == null ? 0 : -1) : (b == null ? 1 : a.compareTo(b));
+
+/// A [TomJobStore] that keeps no run history: it does not implement
+/// [TomJobRunHistory], and no other member is called on it.
+class _NoHistoryStore implements TomJobStore {
+  @override
+  dynamic noSuchMethod(Invocation invocation) =>
+      throw UnimplementedError('${invocation.memberName}');
+}

@@ -116,7 +116,7 @@ import 'sql_scheduling_sql.dart';
 import '../tenancy/tenant_data.dart';
 
 /// A [TomJobStore] whose queue is a table in a [TomDataSource].
-class TomSqlJobStore implements TomJobStore, TomTenantData {
+class TomSqlJobStore implements TomJobStore, TomJobRunHistory, TomTenantData {
   /// Creates a store over [datasource].
   ///
   /// [table] names the queue table. With [createSchema] left `true` the table

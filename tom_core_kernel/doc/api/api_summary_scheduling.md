@@ -35,6 +35,8 @@ run, and a tick loop that plans, claims, dispatches and retries.
   - [TomJobRun](#tomjobrun)
   - [TomJobClaim](#tomjobclaim)
   - [TomJobStore](#tomjobstore)
+  - [TomJobRunHistory](#tomjobrunhistory)
+  - [TomJobStoreHistory](#tomjobstorehistory)
   - [TomJobBacklog](#tomjobbacklog)
   - [TomMemoryJobStore](#tommemoryjobstore)
   - [TomFileJobStore](#tomfilejobstore)
@@ -110,7 +112,7 @@ TomJobDispatcher  (abstract)
     └── TomInlineJobDispatcher
 
 TomJobStore  (abstract)
-    └── TomMemoryJobStore  (implements TomJobStore)
+    └── TomMemoryJobStore  (implements TomJobStore, TomJobRunHistory)
             └── TomFileJobStore
 
 TomJobBacklog  (value — one job's due, unclaimed runs)
@@ -863,7 +865,6 @@ re-reading the store.
 | `findRun` | `Future<TomJobRun?> findRun(String id)` | The run recorded under `id`, in any state, or `null`. A component that enqueues runs under ids of its own — the messaging outbox keys a run by its message — asks this before enqueueing, so the same id submitted again after its run finished does not run twice. A run removed by `purgeFinished` is not found. |
 | `findWindow` | `Future<TomJobRun?> findWindow(String jobName, DateTime scheduledFor, {String? tenant})` | The existing windowed run for a window of `tenant` (`null` for runs of no tenant), if it was already planned. A window belongs to one tenant: the same instant for two tenants is two windows. A run with `windowed: false` takes no window and is never answered. |
 | `lastWindow` | `Future<DateTime?> lastWindow(String jobName, {String? tenant})` | The most recent window planned for a job in `tenant` (`null` for the runs of no tenant), among its windowed runs, whatever their outcome — where catch-up resumes from. A job planned per tenant is anchored per tenant. |
-| `lastSuccess` | `Future<TomJobRun?> lastSuccess(String jobName, {String? tenant, bool anyTenant = false})` | The latest run of the job that succeeded (the greatest by `tomCompareSuccesses`) in `tenant`, or in any tenant with `anyTenant`; `null` when none ever did. A purge does not lose it. The scheduler's `tom_job_last_success_timestamp_seconds`. |
 | `claimDue` | `Future<List<TomJobClaim>> claimDue(DateTime now, String owner, {int limit = 16, bool Function(TomJobRun run)? accept})` | Atomically claims up to `limit` due runs for `owner`, returning one ticket per run won. Takes runs by descending `priority`, insertion order among equals, and skips the runs of paused jobs. |
 | `release` | `Future<void> release(TomJobClaim claim)` | Hands a claimed run back to `pending` **without** charging an attempt — the voluntary counterpart of `recoverAbandoned`, so lease contention cannot drain a retry budget. |
 | `markStarted` | `Future<void> markStarted(TomJobClaim claim, DateTime now)` | Records that execution began. |
@@ -880,6 +881,28 @@ re-reading the store.
 | `resumeJob` | `Future<void> resumeJob(String jobName)` | Ends the pause; a no-op for a job that is not paused. |
 | `pausedJobs` | `Future<Map<String, DateTime>> pausedJobs()` | The paused jobs and when each was paused. |
 | `backlog` | `Future<List<TomJobBacklog>> backlog(DateTime now)` | The runs due at `now` that nobody has claimed — `pending` with `runAt` at or before `now` — grouped per job: how many, and since when the oldest has been due. A job with nothing due is absent, and so is a paused job. The scheduler reports it as the `tom_job_backlog` and `tom_job_backlog_age_seconds` gauges; a backlog that does not drain is the signal that no node is taking the job's work, which a start-lag histogram cannot give, because a run nobody starts records no lag. |
+
+### TomJobRunHistory
+
+The run history of a job store, an interface beside `TomJobStore`: the memory,
+file and SQL stores implement it. Read it through `store.lastSuccess(...)`
+(`TomJobStoreHistory`), which answers `null` for a store that keeps none.
+
+#### Methods
+
+| Method | Signature | Description |
+| --- | --- | --- |
+| `lastSuccess` | `Future<TomJobRun?> lastSuccess(String jobName, {String? tenant, bool anyTenant = false})` | The latest run of the job that succeeded (the greatest by `tomCompareSuccesses`) in `tenant`, or in any tenant with `anyTenant`; `null` when none ever did. A purge does not lose it. The scheduler's `tom_job_last_success_timestamp_seconds`. |
+
+### TomJobStoreHistory
+
+An extension on `TomJobStore`: `lastSuccess` on any store.
+
+#### Methods
+
+| Method | Signature | Description |
+| --- | --- | --- |
+| `lastSuccess` | `Future<TomJobRun?> lastSuccess(String jobName, {String? tenant, bool anyTenant = false})` | The store's `TomJobRunHistory.lastSuccess` when it keeps the history; else `null`. |
 
 ### TomJobBacklog
 
@@ -904,7 +927,7 @@ const TomJobBacklog({required String jobName, required int due, required DateTim
 
 An in-process store — the default for tests and single-process use.
 
-- **Implements:** `TomJobStore`
+- **Implements:** `TomJobStore`, `TomJobRunHistory`
 
 #### Methods
 
@@ -1256,7 +1279,7 @@ created per request.
 | `tom_job_start_lag_seconds` | histogram (`tomLagBuckets`) | `job` | When an attempt is marked started: how long after the run's `runAt` it began. |
 | `tom_job_run_duration_seconds` | histogram (`tomLagBuckets`) | `job` | When an attempt ends — succeeded, failed or timed out — if its body was dispatched. A run that never reached dispatch records nothing. |
 | `tom_job_runs` | counter (`tom_job_runs_total`) | `job`, `outcome` | When an attempt's outcome is recorded: `succeeded`, `retried` (failed with another attempt scheduled) or `failed` (terminal). |
-| `tom_job_last_success_timestamp_seconds` | observed gauge | `job` | At every scrape: the completion time of the job's last success on any node (`TomJobStore.lastSuccess(anyTenant: true)`), in seconds since the epoch; absent until one has. |
+| `tom_job_last_success_timestamp_seconds` | observed gauge | `job` | At every scrape: the completion time of the job's last success on any node (`TomJobRunHistory.lastSuccess(anyTenant: true)`), in seconds since the epoch; absent until one has. |
 | `tom_job_backlog` | observed gauge | `job` | At every snapshot, between `start` and `close`: `store.backlog(clock()).due`, for this scheduler's registered jobs only. |
 | `tom_job_backlog_age_seconds` | observed gauge | `job` | At every snapshot, between `start` and `close`: how long the oldest unclaimed due run has been due. |
 

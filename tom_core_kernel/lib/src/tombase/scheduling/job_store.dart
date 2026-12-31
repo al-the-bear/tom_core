@@ -369,7 +369,7 @@ class TomJobClaim {
 // STORE CONTRACT
 // =============================================================================
 
-/// Orders two finished runs of a job for [TomJobStore.lastSuccess]: the later
+/// Orders two finished runs of a job for [TomJobRunHistory.lastSuccess]: the later
 /// [TomJobRun.completedAt] is the greater, then the later
 /// [TomJobRun.scheduledFor], then the greater [TomJobRun.id].
 ///
@@ -561,22 +561,6 @@ abstract class TomJobStore {
   /// anchored per tenant, so a tenant onboarded today does not replay the
   /// windows of the others.
   Future<DateTime?> lastWindow(String jobName, {String? tenant});
-
-  /// The latest run of [jobName] that succeeded — the greatest by
-  /// [tomCompareSuccesses] — in [tenant] (`null`: the runs of no tenant),
-  /// or of any tenant with [anyTenant]; `null` when none ever succeeded.
-  ///
-  /// Unlike [lastWindow], which answers the latest window whatever its
-  /// outcome, this is the job's run history as an operator reads it: when did
-  /// it last do its work. A purge ([purgeFinished]) does not lose it — the SQL
-  /// store reads its archive of purged runs, the in-process stores keep the
-  /// latest purged success of each job and tenant. The scheduler reports it
-  /// as `tom_job_last_success_timestamp_seconds`.
-  Future<TomJobRun?> lastSuccess(
-    String jobName, {
-    String? tenant,
-    bool anyTenant = false,
-  });
 
   /// Atomically claims up to [limit] runs that are due at [now], marking each
   /// `running` and leasing it to [owner].
@@ -780,6 +764,50 @@ abstract class TomJobStore {
   Future<List<TomJobBacklog>> backlog(DateTime now);
 }
 
+/// The run history of a job store: when a job last did its work.
+///
+/// A separate interface beside [TomJobStore], which stores implement when they
+/// keep the history: the memory, file and SQL stores of the framework do. Read
+/// it through `store.lastSuccess(...)` (the [TomJobStoreHistory] extension),
+/// which answers `null` for a store that keeps none.
+abstract interface class TomJobRunHistory {
+  /// The latest run of [jobName] that succeeded — the greatest by
+  /// [tomCompareSuccesses] — in [tenant] (`null`: the runs of no tenant),
+  /// or of any tenant with [anyTenant]; `null` when none ever succeeded.
+  ///
+  /// Unlike [TomJobStore.lastWindow], which answers the latest window
+  /// whatever its outcome, this is the job's run history as an operator reads
+  /// it: when did it last do its work. A purge ([TomJobStore.purgeFinished])
+  /// does not lose it — the SQL store reads its archive of purged runs, the
+  /// in-process stores keep the latest purged success of each job and tenant.
+  /// The scheduler reports it as `tom_job_last_success_timestamp_seconds`.
+  Future<TomJobRun?> lastSuccess(
+    String jobName, {
+    String? tenant,
+    bool anyTenant = false,
+  });
+}
+
+/// [TomJobRunHistory.lastSuccess] on any [TomJobStore]: the store's answer
+/// when it keeps the history, else `null`.
+extension TomJobStoreHistory on TomJobStore {
+  /// The job's latest success ([TomJobRunHistory.lastSuccess]); `null` when
+  /// none succeeded or the store keeps no history.
+  Future<TomJobRun?> lastSuccess(
+    String jobName, {
+    String? tenant,
+    bool anyTenant = false,
+  }) {
+    final store = this;
+    if (store is! TomJobRunHistory) return Future.value(null);
+    return (store as TomJobRunHistory).lastSuccess(
+      jobName,
+      tenant: tenant,
+      anyTenant: anyTenant,
+    );
+  }
+}
+
 /// The due, unclaimed runs of one job — see [TomJobStore.backlog].
 class TomJobBacklog {
   /// The backlog of [jobName]: [due] runs, the oldest due since [oldestDueAt].
@@ -808,7 +836,7 @@ class TomJobBacklog {
 /// The base for `TomFileJobStore`, which adds only the mirroring — so both
 /// implementations share one copy of the claim and retry semantics rather than
 /// two that can disagree.
-class TomMemoryJobStore implements TomJobStore {
+class TomMemoryJobStore implements TomJobStore, TomJobRunHistory {
   /// Runs keyed by [TomJobRun.id], in insertion order.
   final Map<String, TomJobRun> _runs = {};
 

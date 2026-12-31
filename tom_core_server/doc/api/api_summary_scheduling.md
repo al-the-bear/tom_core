@@ -120,7 +120,7 @@ state of its own: it takes a data source and issues statements, and every claim,
 release and recovery is decided by the affected-row count of a conditional
 statement.
 
-- **Implements:** `TomJobStore`, `TomTenantData`
+- **Implements:** `TomJobStore`, `TomJobRunHistory`, `TomTenantData`
 
 #### Constructors
 
@@ -176,7 +176,7 @@ tick.
 | `findRun` | `Future<TomJobRun?> findRun(String id)` | *(override)* The queued run whose `id` column is `id`, in any state, or `null`; a run `purgeFinished` moved out of the queue is not found. Read where `enqueue` writes, so a transaction sees the runs it queued itself. |
 | `findWindow` | `Future<TomJobRun?> findWindow(String jobName, DateTime scheduledFor, {String? tenant})` | *(override)* The windowed run recorded for that job and window for `tenant` (`null` matching the stored `''` of a run of no tenant), read on `window_at`, or `null`. |
 | `lastWindow` | `Future<DateTime?> lastWindow(String jobName, {String? tenant})` | *(override)* The greatest `window_at` recorded for the job in `tenant` — of its windowed runs, whatever their outcome — as a UTC instant, or `null` when it has none. |
-| `lastSuccess` | `Future<TomJobRun?> lastSuccess(String jobName, {String? tenant, bool anyTenant = false})` | *(override)* The job's latest succeeded run (latest `completed_at`) in `tenant`, or any tenant, read from the queue and the archive — so a purge does not lose it — or `null`. |
+| `lastSuccess` | `Future<TomJobRun?> lastSuccess(String jobName, {String? tenant, bool anyTenant = false})` | *(override)* The job's latest succeeded run (the greatest by `tomCompareSuccesses`) in `tenant`, or any tenant, read from the queue and the archive — so a purge does not lose it — or `null`. |
 | `claimDue` | `Future<List<TomJobClaim>> claimDue(DateTime now, String owner, {int limit = 16, bool Function(TomJobRun run)? accept})` | *(override)* Scans pending runs due at `now` whose job is not paused, ordered by `priority` descending and `seq` among equals, applies `accept` in Dart, and issues one conditional compare-and-set per survivor; a candidate a peer claimed first is skipped. Returns a ticket per run actually won, at most `limit`. |
 | `release` | `Future<void> release(TomJobClaim claim)` | *(override)* Returns a claimed run to `pending` and clears its lease, fenced on the claim so a completion that raced the release wins. `claim_token` is left where it is — the next claim raises it, and a token that repeats is not a fence. |
 | `markStarted` | `Future<void> markStarted(TomJobClaim claim, DateTime now)` | *(override)* Stamps `started_at` at the moment the dispatcher takes the run, fenced on the claim; this is what lets recovery tell an interrupted execution from an abandoned reservation. |

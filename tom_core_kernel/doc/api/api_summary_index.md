@@ -383,7 +383,7 @@ declarations are omitted.
 | `TomJobAlert` | class | Everything the scheduler wants an operator to know. |
 | `TomJobAlertKind` | enum | Attempt/run failures, timeouts, missed windows, never-fires, and the four lease outcomes. |
 | `TomJobAlertSink` | typedef | `void Function(TomJobAlert alert)`. |
-| `tomCompareSuccesses` | function | The order of `TomJobStore.lastSuccess`: completion, then window, then id. |
+| `tomCompareSuccesses` | function | The order of `TomJobRunHistory.lastSuccess`: completion, then window, then id. |
 | `TomPermanentFailure` | mixin | Marker meaning "do not retry". |
 | `TomPermanentJobFailure` | class | The ready-made permanent failure. |
 | `TomJobBase` | abstract class | Base for an annotation-declared job; carries the injected `TomJobRun`. |
@@ -392,6 +392,8 @@ declarations are omitted.
 | `TomJobRun` | class | One row per schedule *window* — the idempotence key across restarts and cluster nodes. |
 | `TomJobRunState` | enum | `pending`, `running`, `succeeded`, `failed`. |
 | `TomJobStore` | abstract class | The persistence contract the tick loop is written in. |
+| `TomJobRunHistory` | abstract interface class | A store's run history: `lastSuccess`, the latest success of a job. |
+| `TomJobStoreHistory` | extension | `lastSuccess` on any `TomJobStore`; `null` for a store that keeps no history. |
 | `TomMemoryJobStore`, `TomFileJobStore` | class | In-process store, and its JSON-file-backed durable subclass (`tom_core_kernel_io.dart`). |
 | `TomLease` | class | A time-limited claim carrying a monotonic fencing `token`. |
 | `TomLeaseInfo` | class | A resource's lock state, including "the holder vanished". |
