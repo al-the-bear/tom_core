@@ -35,7 +35,11 @@
 #     development fallbacks are permitted — the signal that production lacked;
 #  7. runs the cross-tier integration run and the ops live suites against the
 #     cluster (`--external-stack`, `--external-databases`);
-#  8. deletes the cluster, unless `--keep` is given.
+#  8. deletes the cluster, unless `--keep` is given, and always removes the
+#     three images from the host, each by name (`docker rmi`, never a prune or
+#     -f), and the images their tags named before this run's build; the node
+#     of a kept cluster holds its own copy, and the build cache keeps the
+#     layers.
 #
 # Requirements: docker, kind, kubectl, openssl and the Dart SDK on PATH; host
 # ports 8080, 8081, 3307 and 3308 free.
@@ -62,9 +66,26 @@ CLUSTER=tom-advanced
 CONTEXT_NAME="kind-$CLUSTER"
 NAMESPACE=tom-advanced
 SECRETS_DIR="$(mktemp -d)"
+IMAGES=()
+REPLACED_IDS=()
 
 log() { printf '\n=== %s ===\n' "$*"; }
 kc() { kubectl --context "$CONTEXT_NAME" -n "$NAMESPACE" "$@"; }
+
+# The images this run built, by name, then the ones their tags named before
+# the build, by id, once nothing tags them. A plain `docker rmi` refuses an
+# image a container uses, and the image then stays.
+remove_images() {
+  local image id
+  for image in ${IMAGES[@]+"${IMAGES[@]}"}; do
+    docker rmi "$image" >/dev/null 2>&1 && echo "  removed $image"
+  done
+  for id in ${REPLACED_IDS[@]+"${REPLACED_IDS[@]}"}; do
+    [ -z "$(docker image inspect -f '{{join .RepoTags " "}}' "$id" 2>/dev/null)" ] || continue
+    docker rmi "$id" >/dev/null 2>&1 && echo "  removed the image $id replaced"
+  done
+  return 0
+}
 
 cleanup() {
   local exit_code=$?
@@ -78,6 +99,7 @@ cleanup() {
     done
   fi
   rm -rf "$SECRETS_DIR"
+  remove_images
   if [ "$KEEP" -eq 1 ]; then
     log "Keeping cluster $CLUSTER (kind delete cluster --name $CLUSTER)"
   else
@@ -109,11 +131,17 @@ kind create cluster --config "$SCRIPT_DIR/kind-cluster.yaml" --wait 120s
 build_image() {
   local name="$1" package="$2" entry="$3"
   log "Building $name:local"
+  local before
+  before="$(docker image inspect -f '{{.Id}}' "$name:local" 2>/dev/null || true)"
+  IMAGES+=("$name:local")
   DOCKER_BUILDKIT=1 docker build \
     -f "$SCRIPT_DIR/Dockerfile" \
     --build-arg "PACKAGE=$package" \
     --build-arg "ENTRY=$entry" \
     -t "$name:local" "$CONTEXT"
+  local after
+  after="$(docker image inspect -f '{{.Id}}' "$name:local")"
+  if [ -n "$before" ] && [ "$before" != "$after" ]; then REPLACED_IDS+=("$before"); fi
   kind load docker-image "$name:local" --name "$CLUSTER"
 }
 build_image advanced-auth-server advanced_auth_server bin/auth_server_start.dart

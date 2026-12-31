@@ -222,6 +222,11 @@ host ports 8080, 8081, 3307 and 3308 free. The script:
 7. Runs the sample's suites against the cluster:
    - `advanced_client_core/tool/run_cross_tier_integration.sh --external-stack`;
    - `advanced_ops_server/tool/run_ops_integration.sh --external-databases`.
+8. Deletes the cluster (unless `--keep`) and, passed or failed, removes the
+   three `:local` images from the host by name, and the images their tags
+   named before this run's build. It never prunes and never forces: an image
+   a container uses stays. A kept cluster's node holds its own copy, and the
+   build cache keeps the layers for the next build.
 
 ## Adapting it to another application
 
