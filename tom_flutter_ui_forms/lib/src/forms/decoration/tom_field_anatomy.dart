@@ -299,6 +299,7 @@ InputDecoration applyErrorVisuals({
 /// Shared by every per-widget decoration mixin. Returns `SizedBox.shrink()`
 /// for `TomAuthState.none`. Applies `disabledOpacity` wrapping for
 /// `TomAuthState.disabled`. Paints `readOnlyBackground` in the read state.
+/// Announces the read and disabled states as read-only and not enabled.
 Widget buildFieldAnatomy({
   required BuildContext context,
   required TomFieldStyle style,
@@ -329,14 +330,22 @@ Widget buildFieldAnatomy({
     isSlowPending: isSlowPending,
     actionIcon: actionIcon,
   );
+  // The dimming tells a sighted user the state; the semantics tell a screen
+  // reader the same — read-only, or not enabled.
   if (effectiveAuth == TomAuthState.disabled) {
-    content = Opacity(opacity: style.disabledOpacity, child: content);
+    content = Semantics(
+      enabled: false,
+      child: Opacity(opacity: style.disabledOpacity, child: content),
+    );
   } else if (effectiveAuth == TomAuthState.read) {
     // Light dim for readonly — keeps content readable but visibly distinct
     // from editable fields. Sits outside the optional readOnlyBackground
     // ColoredBox, so a configured background is dimmed uniformly with the
     // rest of the field.
-    content = Opacity(opacity: style.readOnlyOpacity, child: content);
+    content = Semantics(
+      readOnly: true,
+      child: Opacity(opacity: style.readOnlyOpacity, child: content),
+    );
   }
   return content;
 }

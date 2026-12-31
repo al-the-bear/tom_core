@@ -31,6 +31,7 @@ import '../../style/tom_form_style_scope.dart';
 import '../../tom_form_labels.dart';
 import '../tom_field_widget_adapter.dart';
 import '../tom_form_string_field.dart';
+import '../../../theme/tom_accessibility.dart';
 
 // ===========================================================================
 // TomCupertinoFormStringInput — CupertinoTextField
@@ -476,7 +477,7 @@ class _CupertinoStringPickerWidgetState
     final style = field.resolveStyle(context);
     final label = _displayLabel();
 
-    final tile = GestureDetector(
+    final tile = TomTapTarget(
       behavior: HitTestBehavior.opaque,
       onTap: field.isEditable && _items.isNotEmpty ? _showPicker : null,
       child: Container(

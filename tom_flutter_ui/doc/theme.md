@@ -12,6 +12,10 @@ concept of:
    distinct from Material's `enabled: false`).
 2. **Semantic button variants** — primary / secondary / auxiliary / destructive
    styles derived from the ambient `ColorScheme`.
+3. **Accessibility** — the withheld states announced to a screen reader,
+   colour contrast after WCAG 2.2 with dark and high-contrast schemes derived
+   to keep it, the platform's reduced-motion setting, and 44-pixel tap
+   targets.
 
 It also builds Flutter's own theme from a resource: `TomThemeResources` reads
 the values of a `ThemeData` from a JSON file, so an application's colours,
@@ -24,6 +28,7 @@ text styles and spacing can be changed, and overlaid, without a new build.
 - [`TomTheme` & `TomThemeScope` — delivery](#tomtheme--tomthemescope--delivery)
 - [`TomButtonVariants` — semantic button styles](#tombuttonvariants--semantic-button-styles)
 - [`TomThemeResources` — the theme as a resource](#tomthemeresources--the-theme-as-a-resource)
+- [Accessibility](#accessibility)
 - [How it connects to `widget_base`](#how-it-connects-to-widget_base)
 - [Dependencies](#dependencies)
 
@@ -31,19 +36,21 @@ text styles and spacing can be changed, and overlaid, without a new build.
 
 ## Overview
 
-Five types, and each has its own section below: `TomStateStyle` describes the
-treatment of one withheld state, `TomTheme` carries one style per withheld
-state, `TomThemeScope` delivers a theme to a subtree, `TomButtonVariants`
-derives semantic `ButtonStyle`s from a `ColorScheme`, and `TomThemeResources`
-builds a `ThemeData` and a `TomTheme` from a JSON resource.
+Five types carry the theming, and each has its own section below:
+`TomStateStyle` describes the treatment of one withheld state, `TomTheme`
+carries one style per withheld state, `TomThemeScope` delivers a theme to a
+subtree, `TomButtonVariants` derives semantic `ButtonStyle`s from a
+`ColorScheme`, and `TomThemeResources` builds a `ThemeData` and a `TomTheme`
+from a JSON resource. `TomContrast` (with its report types),
+`TomAccessibility` and `TomTapTarget` carry the accessibility, described under
+[Accessibility](#accessibility).
 
 The symbol table for the module is
 [`lib/src/theme/readme.md`](../lib/src/theme/readme.md), which names every
 public type and every public static and is held to that by
-`test/module_readme_inventory_test.dart`. At five types the module is below the
-threshold at which a module earns a summary under `doc/api/` — see
-[`doc/api/api_summary_index.md`](api/api_summary_index.md) — so the readme is
-the mirror, and this page is the explanation rather than a second copy of it.
+`test/module_readme_inventory_test.dart`; the member-level summary is
+[`doc/api/api_summary_theme.md`](api/api_summary_theme.md). This page is the
+explanation rather than a second copy of either.
 
 ## `TomStateStyle` — withheld-state treatment
 
@@ -241,6 +248,80 @@ Widget themedApp(String shipped, Map<String, dynamic>? overrides, Widget home) {
 }
 ```
 
+## Accessibility
+
+### The withheld states, announced
+
+A dimmed widget tells a sighted user it is held back; a screen reader needs
+the same said in semantics. Every visible Tom widget built on
+`TomPolicyNodeBase` gets a semantics node named by its resource path
+(`Semantics.identifier`, which UI automation and widget tests address) and, in
+a withheld state, marked as such: `read` read-only (`Semantics.readOnly`),
+`disabled` not enabled (`Semantics.enabled: false`). The mark is set where the
+state is dispatched, so a family that overrides `buildReadonly` or
+`buildDisabled` is announced too. `TomWidgetMixin.applyAuthState` and the form
+fields' anatomy announce the same states; `TomStateStyle.announce` is the one
+helper, and `TomStateStyle.apply` takes the state to announce it beside the
+treatment.
+
+### Colour contrast
+
+`TomContrast.ratio` is WCAG 2.2's contrast ratio, `(L1 + 0.05) / (L2 + 0.05)`
+of the two relative luminances, 1:1 to 21:1; a translucent foreground is
+composited over its background first. `TomContrast.report` judges a
+`ColorScheme`'s pairs — each `on…` colour on its background, text on the
+surface and the highest container, the primary and error colours as text on
+the surface, the outline as a control boundary — at a `TomContrastLevel`:
+
+| Level | Text | Large text, control boundaries |
+| --- | --- | --- |
+| `aa` | 4.5:1 (SC 1.4.3) | 3:1 (SC 1.4.11) |
+| `aaa` | 7:1 (SC 1.4.6) | 4.5:1 |
+
+The `TomContrastReport` lists every `TomContrastCheck` with its ratio and the
+ratio it needs, and `failures` the pairs that miss it.
+
+`TomContrast.enforce` brings a scheme to a level: each foreground is made
+lighter or darker in its own hue until it reaches the ratio
+(`TomContrast.ensure`), and a background is moved only when no shade of its
+foreground can (white text on a mid-tone at AAA). On that,
+`TomContrast.darkVariant` derives a dark scheme from a light one — the Material
+3 dark palette of its primary colour, then enforced — and
+`TomContrast.highContrast` brings every pair to AAA.
+
+`TomThemeSpec` applies them to the theme it builds: `contrastReport`,
+`toAccessibleThemeData` (the theme at AA), `toDarkThemeData` (its dark
+variant) and `toHighContrastThemeData` (for `MediaQuery.highContrast`).
+
+```dart
+const spec = TomThemeSpec(seed: Color(0xFF5E35B1));
+final report = spec.contrastReport();
+if (!report.passes) debugPrint('$report');
+
+MaterialApp(
+  theme: spec.toAccessibleThemeData(),
+  darkTheme: spec.toDarkThemeData(),
+  highContrastTheme: spec.toHighContrastThemeData(),
+  highContrastDarkTheme: spec.toDarkThemeData(null, TomContrastLevel.aaa),
+);
+```
+
+### Motion and targets
+
+`TomAccessibility.motion(context, duration)` answers `Duration.zero` when the
+platform asks for less motion (`MediaQuery.disableAnimations`: iOS *Reduce
+Motion*, Android *Remove animations*, `prefers-reduced-motion` on the web).
+The implicitly animated widgets, `TomTweenAnimationBuilder`,
+`TomDrawerHeader`, dismissible list rows and fading images run their animations through
+it, so they jump to their end; the skeleton loader stops its shimmer.
+
+`TomTapTarget` is a tappable area of at least `TomAccessibility.minTargetSize`
+(44 logical pixels, Apple's minimum and WCAG 2.2's *Target Size (Enhanced)*)
+in both directions, announced as a button, and disabled when it has no
+callback. The Cupertino form fields' tiles and the expandable list form's
+summary rows are built on it; `TomThemeSpec.toThemeData` keeps Material's
+padded (48-pixel) targets on every platform, desktop included.
+
 ## How it connects to `widget_base`
 
 `theme/` is consumed by Tom's two authorization enforcement points, which is
@@ -272,9 +353,9 @@ family-keyed theme would apply in some places and silently not in others.
 
 | Dependency | Kind | Imported by | For |
 | --- | --- | --- | --- |
-| `flutter` | package | `tom_state_style.dart`, `tom_theme.dart` | `widgets.dart` — `InheritedWidget` |
-| `material_ui` | package | `tom_style_variants.dart` | the `ButtonStyle` / `ColorScheme` the variants build |
-| `tom_core_kernel_base` | package | `tom_theme.dart` | `TomAuthState`, the enum `TomTheme.applyAuthState` switches over |
+| `flutter` | package | `tom_state_style.dart`, `tom_theme.dart` | `widgets.dart` — `InheritedWidget`, `Semantics`; `tom_accessibility.dart` (in `tom_flutter_ui_forms`) also reads `MediaQuery` |
+| `material_ui` | package | `tom_style_variants.dart` | the `ButtonStyle` / `ColorScheme` the variants build; `tom_contrast.dart` (in `tom_flutter_ui_forms`) judges the same `ColorScheme` |
+| `tom_core_kernel_base` | package | `tom_theme.dart`, `tom_state_style.dart` | `TomAuthState`, the enum `TomTheme.applyAuthState` switches over and `TomStateStyle.announce` announces |
 
 > Because the barrel pulls in `flutter/material` (→ `dart:ui`), code that
 > imports `theme` runs under the Flutter toolchain. See

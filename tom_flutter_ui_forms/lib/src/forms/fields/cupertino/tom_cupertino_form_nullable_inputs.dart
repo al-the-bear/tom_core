@@ -28,6 +28,7 @@ import '../../style/tom_form_style_scope.dart';
 import '../../tom_form.dart';
 import '../../tom_form_labels.dart';
 import '../tom_field_widget_adapter.dart';
+import '../../../theme/tom_accessibility.dart';
 
 // ===========================================================================
 // Shared label / description resource resolution
@@ -524,7 +525,7 @@ class _CupertinoNDateInputWidgetState
     final style = f.resolveStyle(context);
     final v = f.get();
 
-    final tile = GestureDetector(
+    final tile = TomTapTarget(
       behavior: HitTestBehavior.opaque,
       onTap: f.isEditable ? _open : null,
       child: Container(

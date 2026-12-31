@@ -3,6 +3,7 @@ import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter/rendering.dart';
 import 'package:tom_core_kernel/tom_core_kernel.dart';
 
+import '../../theme/theme.dart' show TomAccessibility;
 import '../../widget_base/tom_family_base.dart';
 import '../../widget_base/tom_construction_helpers.dart';
 import '../../widget_base/tom_style_resolvers.dart';
@@ -428,9 +429,11 @@ class TomDismissible extends TomListBase {
       onUpdate: onUpdate,
       onDismissed: onDismissed,
       direction: direction,
-      resizeDuration: resizeDuration,
+      resizeDuration: resizeDuration == null
+          ? null
+          : TomAccessibility.motion(context, resizeDuration!),
       dismissThresholds: dismissThresholds,
-      movementDuration: movementDuration,
+      movementDuration: TomAccessibility.motion(context, movementDuration),
       crossAxisEndOffset: _resolvedCrossAxisEndOffset,
       dragStartBehavior: dragStartBehavior,
       behavior: behavior,
@@ -889,6 +892,9 @@ class TomSliverReorderableList extends TomListBase {
     _resolvedItemExtent =
         itemExtent ?? TomCtr.doubleVal(basePath, 'itemExtent');
   }
+
+  @override
+  bool get buildsSliver => true;
 
   @override
   Widget buildContent(BuildContext context) {

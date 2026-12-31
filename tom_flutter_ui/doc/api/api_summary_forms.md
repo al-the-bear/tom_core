@@ -257,7 +257,7 @@ the value types the fields carry or the engines they use: `TomTimeOfDayRange`,
 
 ## Class Hierarchy
 
-```
+```text
 TomClass (tom_core_kernel)
 └── TomForm<T extends TomClass>
 TomObject<T> (tom_core_kernel)
@@ -309,25 +309,25 @@ read surface; `fireEvent` is the write end of the event bus.
 #### Properties and Methods — further members
 
 | Member | Declaration | Description |
-| ------ | ----------- | ----------- |
-| `addListener` | `void addListener(TomFormEventListener listener)` |  |
+| --- | --- | --- |
+| `addListener` | `void addListener(TomFormEventListener listener)` | |
 | `attachToEnclosingForm` | `void attachToEnclosingForm(TomForm? enclosingForm)` | Records that this form is owned by a list-form (or other child container) whose own owner is [enclosingForm]. |
 | `bind` | `void bind(T target)` | Bind to a TomClass instance. |
 | `discard` | `void discard()` | Discard edits — resets every field in this form, every nested form, and every child container (e.g. |
-| `dispose` | `void dispose()` |  |
-| `formId` | `late final String formId` |  |
+| `dispose` | `void dispose()` | |
+| `formId` | `late final String formId` | |
 | `hasFormAncestor` | `bool get hasFormAncestor` | `true` when this form is wired below another form in the form tree — either via an explicit [parentForm] passed at construction, or via a child container (e.g. |
 | `initialSnapshot` | `Map<String, dynamic>? get initialSnapshot` | Get the initial snapshot (values at bind time / last save). |
-| `onBound` | `void onBound()` |  |
-| `onDiscarded` | `void onDiscarded()` |  |
-| `onDiscarding` | `void onDiscarding()` |  |
-| `onSaved` | `void onSaved()` |  |
-| `onSaving` | `void onSaving()` |  |
-| `onUnbinding` | `void onUnbinding()` |  |
-| `parentForm` | `late final TomForm? parentForm` |  |
-| `prepareForSelfObservation` | `void prepareForSelfObservation()` |  |
+| `onBound` | `void onBound()` | |
+| `onDiscarded` | `void onDiscarded()` | |
+| `onDiscarding` | `void onDiscarding()` | |
+| `onSaved` | `void onSaved()` | |
+| `onSaving` | `void onSaving()` | |
+| `onUnbinding` | `void onUnbinding()` | |
+| `parentForm` | `late final TomForm? parentForm` | |
+| `prepareForSelfObservation` | `void prepareForSelfObservation()` | |
 | `registerChildContainer` | `void registerChildContainer(TomFormChildContainer container)` | Register a non-`TomForm` lifecycle child (today: `TomListForm`) so the parent form's [validate] / [save] / [discard] / [unbind] / [isDirty] / [isValid] include it. |
-| `removeListener` | `void removeListener(TomFormEventListener listener)` |  |
+| `removeListener` | `void removeListener(TomFormEventListener listener)` | |
 | `save` | `Future<bool> save({bool? commitBaselines}) async` | Save form values back to bound state. |
 | `unbind` | `void unbind()` | Detach from the bound state object. |
 | `validate` | `Future<List<TomFormValidationError>> validate() async` | Validate every field in this form, every nested form, and every child container (e.g. |
@@ -344,7 +344,7 @@ separate, longer debounce for `TomSlowValidator`s), the optional action icon, an
 #### Properties and Methods — further members
 
 | Member | Declaration | Description |
-| ------ | ----------- | ----------- |
+| --- | --- | --- |
 | `actionIcon` | `final Widget? actionIcon` | Optional icon rendered in the field's action slot (trailing by default, configurable per-style via `actionIconPlacement`). |
 | `actionIconTooltip` | `final String? actionIconTooltip` | Optional tooltip used when [actionIcon] is a plain icon and the anatomy needs to wrap it with an [IconButton] / [Tooltip]. |
 | `authorizer` | `TomAuthorizer? authorizer` | Per-field authorizer (optional). |
@@ -354,8 +354,8 @@ separate, longer debounce for `TomSlowValidator`s), the optional action icon, an
 | `dispose` | `void dispose()` | Dispose resources (timers, controllers, listeners). |
 | `hasSlowValidators` | `bool get hasSlowValidators` | Whether this field has any slow validators. |
 | `isDirty` | `bool get isDirty` | Whether the field value differs from initial. |
-| `isSlowValidationPending` | `bool get isSlowValidationPending` |  |
-| `obscureText` | `bool obscureText` |  |
+| `isSlowValidationPending` | `bool get isSlowValidationPending` | |
+| `obscureText` | `bool obscureText` | |
 | `onActionIconPressed` | `final VoidCallback? onActionIconPressed` | Callback invoked when the action icon is tapped. |
 | `params` | `final Map<String, Object?>? params` | The parameters its texts from resources are rendered with (`${name}`); a value may be a function without arguments, called when a text reads it. |
 | `reset` | `void reset()` | Reset to initial value and reset validation to pristine. |
@@ -365,7 +365,7 @@ separate, longer debounce for `TomSlowValidator`s), the optional action icon, an
 | `scope` | `late String scope` | The path prefix [basePath] is built on: `<frame>.<formId>` for a field that has a form, the frame alone for one that does not. |
 | `setValue` | `void setValue(T newValue)` | Set a new value from user interaction. |
 | `slowValidationDebounce` | `Duration get slowValidationDebounce` | Debounce duration for slow validation. |
-| `tomGroup` | `TomAuthorizationGroup? tomGroup` |  |
+| `tomGroup` | `TomAuthorizationGroup? tomGroup` | |
 | `uiStateController` | `TomUIStateController? uiStateController` | Build-time UI state controller (optional). |
 | `validate` | `Future<TomValidationResult> validate() async` | Validate the current value. |
 | `validationDebounce` | `Duration get validationDebounce` | Debounce duration for fast validation. |
@@ -381,16 +381,16 @@ the parsed value and those that see the raw input.
 #### Properties and Methods — further members
 
 | Member | Declaration | Description |
-| ------ | ----------- | ----------- |
-| `currentRawValue` | `String currentRawValue = ""` |  |
-| `enabled` | `final bool? enabled` |  |
-| `errorText` | `String? get errorText` |  |
-| `helperText` | `final String? helperText` |  |
-| `hintText` | `final String? hintText` |  |
-| `labelText` | `final String? labelText` |  |
-| `prefixIcon` | `final Widget? prefixIcon` |  |
-| `set` | `T set(T value)` |  |
-| `suffixIcon` | `final Widget? suffixIcon` |  |
+| --- | --- | --- |
+| `currentRawValue` | `String currentRawValue = ""` | |
+| `enabled` | `final bool? enabled` | |
+| `errorText` | `String? get errorText` | |
+| `helperText` | `final String? helperText` | |
+| `hintText` | `final String? hintText` | |
+| `labelText` | `final String? labelText` | |
+| `prefixIcon` | `final Widget? prefixIcon` | |
+| `set` | `T set(T value)` | |
+| `suffixIcon` | `final Widget? suffixIcon` | |
 | `t` | `String t(String key)` | Returns translated text with scope prefix applied. |
 | `tOrNull` | `String? tOrNull(String key)` | Returns translated text or `null` if no resource exists. |
 
@@ -403,7 +403,7 @@ in a form is disposed and snapshotted with it.
 #### Properties and Methods — further members
 
 | Member | Declaration | Description |
-| ------ | ----------- | ----------- |
+| --- | --- | --- |
 | `discard` | `void discard()` | Aggregate discard — restore last bound / saved state. |
 | `isDirty` | `bool get isDirty` | `true` when there are unsaved edits in this container or any of its sub-forms. |
 | `isValid` | `bool get isValid` | `true` when every sub-form / row currently passes validation. |
@@ -434,12 +434,12 @@ declared at.
 #### Properties and Methods — further members
 
 | Member | Declaration | Description |
-| ------ | ----------- | ----------- |
-| `build` | `Widget build(BuildContext context)` |  |
+| --- | --- | --- |
+| `build` | `Widget build(BuildContext context)` | |
 | `child` | `final Widget child` | The actual rendered content (the field's own widget). |
-| `effectiveAuthState` | `TomAuthState get effectiveAuthState` |  |
-| `tomGroup` | `TomAuthorizationGroup? get tomGroup` |  |
-| `tomId` | `String? get tomId` |  |
+| `effectiveAuthState` | `TomAuthState get effectiveAuthState` | |
+| `tomGroup` | `TomAuthorizationGroup? get tomGroup` | |
+| `tomId` | `String? get tomId` | |
 
 ## Family selection
 
@@ -457,7 +457,7 @@ form built through a family is written once and renders in either.
 #### Properties and Methods — further members
 
 | Member | Declaration | Description |
-| ------ | ----------- | ----------- |
+| --- | --- | --- |
 | `boolSwitch` | `TomFormBoolField boolSwitch( String tomId, bool initialValue, { String? labelTextOverride, String? descriptionTextOverride, TomForm? form, List<Object>? validators, bool autoValidate = true, TomAuthorizationGroup? tomGroup, TomAuthorizer? authorizer, TomUIStateController? uiStateController})` | Boolean switch. |
 | `boolToggle` | `TomFormBoolField boolToggle( String tomId, bool initialValue, { String? onLabelOverride, String? offLabelOverride, String? labelTextOverride, String? descriptionTextOverride, TomForm? form, List<Object>? validators, bool autoValidate = true, TomAuthorizationGroup? tomGroup, TomAuthorizer? authorizer, TomUIStateController? uiStateController})` | Boolean rendered as a two-segment Off / On control rather than a switch — Material `SegmentedButton` vs `CupertinoSlidingSegmentedControl`. |
 | `currencyInput` | `TomFormDoubleField currencyInput( String tomId, double initialValue, { String? locale, String? currencyCode, String? labelTextOverride, String? hintTextOverride, String? descriptionTextOverride, double? minValue, double? maxValue, TomForm? form, List<Object>? validators, bool autoValidate = true, TomAuthorizationGroup? tomGroup, TomAuthorizer? authorizer, TomUIStateController? uiStateController})` | Decimal input formatted as money. |
@@ -513,21 +513,21 @@ error border and trailing error icon enabled).
 #### Properties and Methods — further members
 
 | Member | Declaration | Description |
-| ------ | ----------- | ----------- |
-| `checkboxStyle` | `final TomCheckboxStyle? checkboxStyle` |  |
-| `chipsStyle` | `final TomChipsStyle? chipsStyle` |  |
-| `copyWith` | `TomFormStyle copyWith({ TomFieldStyle? defaults, TomStringInputStyle? stringInputStyle, TomDropdownStyle? dropdownStyle, TomSliderStyle? sliderStyle, TomCheckboxStyle? checkboxStyle, TomSwitchStyle? switchStyle, TomSegmentedStyle? segmentedStyle, TomRadioGroupStyle? radioGroupStyle, TomDatePickerStyle? datePickerStyle, TomTimePickerStyle? timePickerStyle, TomFilePickerStyle? filePickerStyle, TomChipsStyle? chipsStyle, TomMultilineInputStyle? multilineInputStyle})` |  |
-| `datePickerStyle` | `final TomDatePickerStyle? datePickerStyle` |  |
-| `dropdownStyle` | `final TomDropdownStyle? dropdownStyle` |  |
-| `filePickerStyle` | `final TomFilePickerStyle? filePickerStyle` |  |
-| `multilineInputStyle` | `final TomMultilineInputStyle? multilineInputStyle` |  |
-| `radioGroupStyle` | `final TomRadioGroupStyle? radioGroupStyle` |  |
+| --- | --- | --- |
+| `checkboxStyle` | `final TomCheckboxStyle? checkboxStyle` | |
+| `chipsStyle` | `final TomChipsStyle? chipsStyle` | |
+| `copyWith` | `TomFormStyle copyWith({ TomFieldStyle? defaults, TomStringInputStyle? stringInputStyle, TomDropdownStyle? dropdownStyle, TomSliderStyle? sliderStyle, TomCheckboxStyle? checkboxStyle, TomSwitchStyle? switchStyle, TomSegmentedStyle? segmentedStyle, TomRadioGroupStyle? radioGroupStyle, TomDatePickerStyle? datePickerStyle, TomTimePickerStyle? timePickerStyle, TomFilePickerStyle? filePickerStyle, TomChipsStyle? chipsStyle, TomMultilineInputStyle? multilineInputStyle})` | |
+| `datePickerStyle` | `final TomDatePickerStyle? datePickerStyle` | |
+| `dropdownStyle` | `final TomDropdownStyle? dropdownStyle` | |
+| `filePickerStyle` | `final TomFilePickerStyle? filePickerStyle` | |
+| `multilineInputStyle` | `final TomMultilineInputStyle? multilineInputStyle` | |
+| `radioGroupStyle` | `final TomRadioGroupStyle? radioGroupStyle` | |
 | `resolveFieldStyle` | `TomFieldStyle resolveFieldStyle(TomFieldPartialStyle? over, double width)` | Resolves [defaults] + a per-widget [over] partial override down to a fully-populated [TomFieldStyle] at the given [width]. |
-| `segmentedStyle` | `final TomSegmentedStyle? segmentedStyle` |  |
-| `sliderStyle` | `final TomSliderStyle? sliderStyle` |  |
-| `stringInputStyle` | `final TomStringInputStyle? stringInputStyle` |  |
-| `switchStyle` | `final TomSwitchStyle? switchStyle` |  |
-| `timePickerStyle` | `final TomTimePickerStyle? timePickerStyle` |  |
+| `segmentedStyle` | `final TomSegmentedStyle? segmentedStyle` | |
+| `sliderStyle` | `final TomSliderStyle? sliderStyle` | |
+| `stringInputStyle` | `final TomStringInputStyle? stringInputStyle` | |
+| `switchStyle` | `final TomSwitchStyle? switchStyle` | |
+| `timePickerStyle` | `final TomTimePickerStyle? timePickerStyle` | |
 | `withTheme` | `TomFormStyle withTheme(ThemeData theme)` | Returns a derivative populated from [theme]'s color scheme and text theme. |
 
 ### TomCupertinoFormStyle
@@ -538,7 +538,7 @@ The Cupertino flavour of `TomFormStyle`, exposed as
 #### Properties and Methods — further members
 
 | Member | Declaration | Description |
-| ------ | ----------- | ----------- |
+| --- | --- | --- |
 | `withTheme` | `TomCupertinoFormStyle withTheme(ThemeData theme)` | Returns a derivative populated from [theme]'s color scheme and text theme, then applies Cupertino-flavour error tinting. |
 
 ### TomFieldStyle
@@ -549,49 +549,49 @@ nullable, so resolution always terminates.
 #### Properties and Methods — further members
 
 | Member | Declaration | Description |
-| ------ | ----------- | ----------- |
-| `actionIconPlacement` | `final TomActionIconPlacement actionIconPlacement` |  |
-| `borderRadius` | `final double borderRadius` |  |
+| --- | --- | --- |
+| `actionIconPlacement` | `final TomActionIconPlacement actionIconPlacement` | |
+| `borderRadius` | `final double borderRadius` | |
 | `borderWidth` | `final double? borderWidth` | When non-null, overrides the border-stroke width of the enabled / default state border. |
-| `copyWith` | `TomFieldStyle copyWith({ TomLabelPlacement? labelPlacement, List<(double, TomLabelPlacement)>? labelPlacementBpOverrides, TomErrorPlacement? errorPlacement, TomRequiredIndicator? requiredIndicator, TomRequiredIndicator? requiredIndicatorOnHint, TomRequiredIndicator? requiredIndicatorOnDescription, TomDescriptionPlacement? descriptionPlacement, TomActionIconPlacement? actionIconPlacement, double? labelFieldGap, List<(double, double)>? labelFieldGapBpOverrides, double? errorFieldGap, List<(double, double)>? errorFieldGapBpOverrides, double? descriptionFieldGap, List<(double, double)>? descriptionFieldGapBpOverrides, EdgeInsets? fieldContentPadding, double? borderRadius, double? borderWidth, bool borderWidthSet = false, double? focusedBorderWidth, bool focusedBorderWidthSet = false, InputBorder? fieldBorder, InputBorder? focusedBorder, InputBorder? errorBorder, TextStyle? inputStyle, TextStyle? labelStyle, List<(double, TextStyle)>? labelStyleBpOverrides, TextStyle? hintStyle, List<(double, TextStyle)>? hintStyleBpOverrides, FontWeight? hintFontWeight, bool hintFontWeightSet = false, double? hintOpacity, bool hintOpacitySet = false, TextStyle? errorStyle, TextStyle? descriptionStyle, double? disabledOpacity, double? readOnlyOpacity, WidgetStateProperty<Color>? readOnlyBackground, WidgetStateProperty<Color>? focusedBackground, bool? errorBorderEnabled,` |  |
+| `copyWith` | `TomFieldStyle copyWith({ TomLabelPlacement? labelPlacement, List<(double, TomLabelPlacement)>? labelPlacementBpOverrides, TomErrorPlacement? errorPlacement, TomRequiredIndicator? requiredIndicator, TomRequiredIndicator? requiredIndicatorOnHint, TomRequiredIndicator? requiredIndicatorOnDescription, TomDescriptionPlacement? descriptionPlacement, TomActionIconPlacement? actionIconPlacement, double? labelFieldGap, List<(double, double)>? labelFieldGapBpOverrides, double? errorFieldGap, List<(double, double)>? errorFieldGapBpOverrides, double? descriptionFieldGap, List<(double, double)>? descriptionFieldGapBpOverrides, EdgeInsets? fieldContentPadding, double? borderRadius, double? borderWidth, bool borderWidthSet = false, double? focusedBorderWidth, bool focusedBorderWidthSet = false, InputBorder? fieldBorder, InputBorder? focusedBorder, InputBorder? errorBorder, TextStyle? inputStyle, TextStyle? labelStyle, List<(double, TextStyle)>? labelStyleBpOverrides, TextStyle? hintStyle, List<(double, TextStyle)>? hintStyleBpOverrides, FontWeight? hintFontWeight, bool hintFontWeightSet = false, double? hintOpacity, bool hintOpacitySet = false, TextStyle? errorStyle, TextStyle? descriptionStyle, double? disabledOpacity, double? readOnlyOpacity, WidgetStateProperty<Color>? readOnlyBackground, WidgetStateProperty<Color>? focusedBackground, bool? errorBorderEnabled,` | |
 | `descriptionFieldGap` | `final double descriptionFieldGap` | Gap between the description text and whatever sits above it — the input box when error placement is `above`/`none`, or the error message when placement is `below`/`both`. |
-| `descriptionFieldGapBpOverrides` | `final List<(double, double)> descriptionFieldGapBpOverrides` |  |
-| `descriptionPlacement` | `final TomDescriptionPlacement descriptionPlacement` |  |
-| `descriptionStyle` | `final TextStyle? descriptionStyle` |  |
+| `descriptionFieldGapBpOverrides` | `final List<(double, double)> descriptionFieldGapBpOverrides` | |
+| `descriptionPlacement` | `final TomDescriptionPlacement descriptionPlacement` | |
+| `descriptionStyle` | `final TextStyle? descriptionStyle` | |
 | `disabledOpacity` | `final double disabledOpacity` | Opacity applied to the whole field when the effective auth state is [TomAuthState.disabled]. |
-| `errorBorder` | `final InputBorder? errorBorder` |  |
-| `errorBorderEnabled` | `final bool errorBorderEnabled` |  |
-| `errorBorderEnabledBpOverrides` | `final List<(double, bool)> errorBorderEnabledBpOverrides` |  |
-| `errorFieldGap` | `final double errorFieldGap` |  |
-| `errorFieldGapBpOverrides` | `final List<(double, double)> errorFieldGapBpOverrides` |  |
-| `errorIconEnabled` | `final bool errorIconEnabled` |  |
-| `errorIconEnabledBpOverrides` | `final List<(double, bool)> errorIconEnabledBpOverrides` |  |
-| `errorPlacement` | `final TomErrorPlacement errorPlacement` |  |
-| `errorStyle` | `final TextStyle? errorStyle` |  |
-| `fieldBorder` | `final InputBorder? fieldBorder` |  |
-| `fieldContentPadding` | `final EdgeInsets fieldContentPadding` |  |
-| `focusedBackground` | `final WidgetStateProperty<Color>? focusedBackground` |  |
-| `focusedBorder` | `final InputBorder? focusedBorder` |  |
+| `errorBorder` | `final InputBorder? errorBorder` | |
+| `errorBorderEnabled` | `final bool errorBorderEnabled` | |
+| `errorBorderEnabledBpOverrides` | `final List<(double, bool)> errorBorderEnabledBpOverrides` | |
+| `errorFieldGap` | `final double errorFieldGap` | |
+| `errorFieldGapBpOverrides` | `final List<(double, double)> errorFieldGapBpOverrides` | |
+| `errorIconEnabled` | `final bool errorIconEnabled` | |
+| `errorIconEnabledBpOverrides` | `final List<(double, bool)> errorIconEnabledBpOverrides` | |
+| `errorPlacement` | `final TomErrorPlacement errorPlacement` | |
+| `errorStyle` | `final TextStyle? errorStyle` | |
+| `fieldBorder` | `final InputBorder? fieldBorder` | |
+| `fieldContentPadding` | `final EdgeInsets fieldContentPadding` | |
+| `focusedBackground` | `final WidgetStateProperty<Color>? focusedBackground` | |
+| `focusedBorder` | `final InputBorder? focusedBorder` | |
 | `focusedBorderWidth` | `final double? focusedBorderWidth` | Like [borderWidth] but for the focused-state border. |
 | `hintFontWeight` | `final FontWeight? hintFontWeight` | Forced font weight for the hint (placeholder). |
 | `hintOpacity` | `final double? hintOpacity` | Alpha multiplier applied to the hint's effective color, rendering it visually subordinate to the label. |
-| `hintStyle` | `final TextStyle? hintStyle` |  |
-| `hintStyleBpOverrides` | `final List<(double, TextStyle)> hintStyleBpOverrides` |  |
+| `hintStyle` | `final TextStyle? hintStyle` | |
+| `hintStyleBpOverrides` | `final List<(double, TextStyle)> hintStyleBpOverrides` | |
 | `inputStyle` | `final TextStyle? inputStyle` | Style for the user-entered text inside the field (TextField value, Dropdown selected label). |
-| `labelFieldGap` | `final double labelFieldGap` |  |
-| `labelFieldGapBpOverrides` | `final List<(double, double)> labelFieldGapBpOverrides` |  |
-| `labelPlacement` | `final TomLabelPlacement labelPlacement` |  |
-| `labelPlacementBpOverrides` | `final List<(double, TomLabelPlacement)> labelPlacementBpOverrides` |  |
-| `labelStyle` | `final TextStyle? labelStyle` |  |
-| `labelStyleBpOverrides` | `final List<(double, TextStyle)> labelStyleBpOverrides` |  |
+| `labelFieldGap` | `final double labelFieldGap` | |
+| `labelFieldGapBpOverrides` | `final List<(double, double)> labelFieldGapBpOverrides` | |
+| `labelPlacement` | `final TomLabelPlacement labelPlacement` | |
+| `labelPlacementBpOverrides` | `final List<(double, TomLabelPlacement)> labelPlacementBpOverrides` | |
+| `labelStyle` | `final TextStyle? labelStyle` | |
+| `labelStyleBpOverrides` | `final List<(double, TextStyle)> labelStyleBpOverrides` | |
 | `leadingGap` | `final double leadingGap` | Horizontal gap between [leadingWidget] and the editable area. |
 | `leadingWidget` | `final Widget? leadingWidget` | Optional widget rendered inside the field, before the editable area. |
 | `pickPair` | `T pickPair<T>( double width, T? overValue, List<(double, T)> overOverrides, T baseValue, List<(double, T)> baseOverrides)` | Per-pair atomic pick: if [overValue] is non-null, resolve ([overValue], [overOverrides]) against [width]; otherwise resolve ([baseValue], [baseOverrides]). |
-| `readOnlyBackground` | `final WidgetStateProperty<Color>? readOnlyBackground` |  |
+| `readOnlyBackground` | `final WidgetStateProperty<Color>? readOnlyBackground` | |
 | `readOnlyOpacity` | `final double readOnlyOpacity` | Opacity applied to the whole field when the effective auth state is [TomAuthState.read]. |
-| `requiredIndicator` | `final TomRequiredIndicator requiredIndicator` |  |
-| `requiredIndicatorOnDescription` | `final TomRequiredIndicator requiredIndicatorOnDescription` |  |
-| `requiredIndicatorOnHint` | `final TomRequiredIndicator requiredIndicatorOnHint` |  |
+| `requiredIndicator` | `final TomRequiredIndicator requiredIndicator` | |
+| `requiredIndicatorOnDescription` | `final TomRequiredIndicator requiredIndicatorOnDescription` | |
+| `requiredIndicatorOnHint` | `final TomRequiredIndicator requiredIndicatorOnHint` | |
 | `resolveForBp` | `T resolveForBp<T>(double width, T defaultValue, List<(double, T)> overrides)` | Resolves a breakpointed `(value, overrides)` pair against [width]. |
 | `trailingGap` | `final double trailingGap` | Horizontal gap between the editable area and [trailingWidget]. |
 | `trailingWidget` | `final Widget? trailingWidget` | Optional widget rendered inside the field, after the editable area. |
@@ -604,47 +604,47 @@ The base of the eleven partial overrides: the same properties as
 #### Properties and Methods — further members
 
 | Member | Declaration | Description |
-| ------ | ----------- | ----------- |
-| `actionIconPlacement` | `final TomActionIconPlacement? actionIconPlacement` |  |
-| `borderRadius` | `final double? borderRadius` |  |
-| `borderWidth` | `final double? borderWidth` |  |
-| `descriptionFieldGap` | `final double? descriptionFieldGap` |  |
-| `descriptionFieldGapBpOverrides` | `final List<(double, double)> descriptionFieldGapBpOverrides` |  |
-| `descriptionPlacement` | `final TomDescriptionPlacement? descriptionPlacement` |  |
-| `descriptionStyle` | `final TextStyle? descriptionStyle` |  |
-| `disabledOpacity` | `final double? disabledOpacity` |  |
-| `errorBorder` | `final InputBorder? errorBorder` |  |
-| `errorBorderEnabled` | `final bool? errorBorderEnabled` |  |
-| `errorBorderEnabledBpOverrides` | `final List<(double, bool)> errorBorderEnabledBpOverrides` |  |
-| `errorFieldGap` | `final double? errorFieldGap` |  |
-| `errorFieldGapBpOverrides` | `final List<(double, double)> errorFieldGapBpOverrides` |  |
-| `errorIconEnabled` | `final bool? errorIconEnabled` |  |
-| `errorIconEnabledBpOverrides` | `final List<(double, bool)> errorIconEnabledBpOverrides` |  |
-| `errorPlacement` | `final TomErrorPlacement? errorPlacement` |  |
-| `errorStyle` | `final TextStyle? errorStyle` |  |
-| `fieldBorder` | `final InputBorder? fieldBorder` |  |
-| `fieldContentPadding` | `final EdgeInsets? fieldContentPadding` |  |
-| `focusedBackground` | `final WidgetStateProperty<Color>? focusedBackground` |  |
-| `focusedBorder` | `final InputBorder? focusedBorder` |  |
-| `focusedBorderWidth` | `final double? focusedBorderWidth` |  |
+| --- | --- | --- |
+| `actionIconPlacement` | `final TomActionIconPlacement? actionIconPlacement` | |
+| `borderRadius` | `final double? borderRadius` | |
+| `borderWidth` | `final double? borderWidth` | |
+| `descriptionFieldGap` | `final double? descriptionFieldGap` | |
+| `descriptionFieldGapBpOverrides` | `final List<(double, double)> descriptionFieldGapBpOverrides` | |
+| `descriptionPlacement` | `final TomDescriptionPlacement? descriptionPlacement` | |
+| `descriptionStyle` | `final TextStyle? descriptionStyle` | |
+| `disabledOpacity` | `final double? disabledOpacity` | |
+| `errorBorder` | `final InputBorder? errorBorder` | |
+| `errorBorderEnabled` | `final bool? errorBorderEnabled` | |
+| `errorBorderEnabledBpOverrides` | `final List<(double, bool)> errorBorderEnabledBpOverrides` | |
+| `errorFieldGap` | `final double? errorFieldGap` | |
+| `errorFieldGapBpOverrides` | `final List<(double, double)> errorFieldGapBpOverrides` | |
+| `errorIconEnabled` | `final bool? errorIconEnabled` | |
+| `errorIconEnabledBpOverrides` | `final List<(double, bool)> errorIconEnabledBpOverrides` | |
+| `errorPlacement` | `final TomErrorPlacement? errorPlacement` | |
+| `errorStyle` | `final TextStyle? errorStyle` | |
+| `fieldBorder` | `final InputBorder? fieldBorder` | |
+| `fieldContentPadding` | `final EdgeInsets? fieldContentPadding` | |
+| `focusedBackground` | `final WidgetStateProperty<Color>? focusedBackground` | |
+| `focusedBorder` | `final InputBorder? focusedBorder` | |
+| `focusedBorderWidth` | `final double? focusedBorderWidth` | |
 | `hintFontWeight` | `final FontWeight? hintFontWeight` | Per-widget override for [TomFieldStyle.hintFontWeight]. |
 | `hintOpacity` | `final double? hintOpacity` | Per-widget override for [TomFieldStyle.hintOpacity]. |
-| `hintStyle` | `final TextStyle? hintStyle` |  |
-| `hintStyleBpOverrides` | `final List<(double, TextStyle)> hintStyleBpOverrides` |  |
-| `inputStyle` | `final TextStyle? inputStyle` |  |
-| `labelFieldGap` | `final double? labelFieldGap` |  |
-| `labelFieldGapBpOverrides` | `final List<(double, double)> labelFieldGapBpOverrides` |  |
-| `labelPlacement` | `final TomLabelPlacement? labelPlacement` |  |
-| `labelPlacementBpOverrides` | `final List<(double, TomLabelPlacement)> labelPlacementBpOverrides` |  |
-| `labelStyle` | `final TextStyle? labelStyle` |  |
-| `labelStyleBpOverrides` | `final List<(double, TextStyle)> labelStyleBpOverrides` |  |
+| `hintStyle` | `final TextStyle? hintStyle` | |
+| `hintStyleBpOverrides` | `final List<(double, TextStyle)> hintStyleBpOverrides` | |
+| `inputStyle` | `final TextStyle? inputStyle` | |
+| `labelFieldGap` | `final double? labelFieldGap` | |
+| `labelFieldGapBpOverrides` | `final List<(double, double)> labelFieldGapBpOverrides` | |
+| `labelPlacement` | `final TomLabelPlacement? labelPlacement` | |
+| `labelPlacementBpOverrides` | `final List<(double, TomLabelPlacement)> labelPlacementBpOverrides` | |
+| `labelStyle` | `final TextStyle? labelStyle` | |
+| `labelStyleBpOverrides` | `final List<(double, TextStyle)> labelStyleBpOverrides` | |
 | `leadingGap` | `final double? leadingGap` | Per-widget override for [TomFieldStyle.leadingGap]. |
 | `leadingWidget` | `final Widget? leadingWidget` | Per-widget override for [TomFieldStyle.leadingWidget]. |
-| `readOnlyBackground` | `final WidgetStateProperty<Color>? readOnlyBackground` |  |
-| `readOnlyOpacity` | `final double? readOnlyOpacity` |  |
-| `requiredIndicator` | `final TomRequiredIndicator? requiredIndicator` |  |
-| `requiredIndicatorOnDescription` | `final TomRequiredIndicator? requiredIndicatorOnDescription` |  |
-| `requiredIndicatorOnHint` | `final TomRequiredIndicator? requiredIndicatorOnHint` |  |
+| `readOnlyBackground` | `final WidgetStateProperty<Color>? readOnlyBackground` | |
+| `readOnlyOpacity` | `final double? readOnlyOpacity` | |
+| `requiredIndicator` | `final TomRequiredIndicator? requiredIndicator` | |
+| `requiredIndicatorOnDescription` | `final TomRequiredIndicator? requiredIndicatorOnDescription` | |
+| `requiredIndicatorOnHint` | `final TomRequiredIndicator? requiredIndicatorOnHint` | |
 | `trailingGap` | `final double? trailingGap` | Per-widget override for [TomFieldStyle.trailingGap]. |
 | `trailingWidget` | `final Widget? trailingWidget` | Per-widget override for [TomFieldStyle.trailingWidget]. |
 
@@ -655,7 +655,7 @@ Partial override for text-input fields. Carries `TomStringInputVariant`.
 #### Properties and Methods — further members
 
 | Member | Declaration | Description |
-| ------ | ----------- | ----------- |
+| --- | --- | --- |
 | `variant` | `final TomStringInputVariant? variant` | Which text-input look to render. |
 
 ### TomStringInputVariant
@@ -673,10 +673,10 @@ Partial override for slider fields.
 #### Properties and Methods — further members
 
 | Member | Declaration | Description |
-| ------ | ----------- | ----------- |
-| `activeColor` | `final WidgetStateProperty<Color>? activeColor` |  |
-| `thumbColor` | `final WidgetStateProperty<Color>? thumbColor` |  |
-| `trackColor` | `final WidgetStateProperty<Color>? trackColor` |  |
+| --- | --- | --- |
+| `activeColor` | `final WidgetStateProperty<Color>? activeColor` | |
+| `thumbColor` | `final WidgetStateProperty<Color>? thumbColor` | |
+| `trackColor` | `final WidgetStateProperty<Color>? trackColor` | |
 
 ### TomCheckboxStyle
 
@@ -685,9 +685,9 @@ Partial override for checkbox fields.
 #### Properties and Methods — further members
 
 | Member | Declaration | Description |
-| ------ | ----------- | ----------- |
-| `checkColor` | `final WidgetStateProperty<Color>? checkColor` |  |
-| `fillColor` | `final WidgetStateProperty<Color>? fillColor` |  |
+| --- | --- | --- |
+| `checkColor` | `final WidgetStateProperty<Color>? checkColor` | |
+| `fillColor` | `final WidgetStateProperty<Color>? fillColor` | |
 
 ### TomSwitchStyle
 
@@ -696,9 +696,9 @@ Partial override for switch fields.
 #### Properties and Methods — further members
 
 | Member | Declaration | Description |
-| ------ | ----------- | ----------- |
-| `thumbColor` | `final WidgetStateProperty<Color>? thumbColor` |  |
-| `trackColor` | `final WidgetStateProperty<Color>? trackColor` |  |
+| --- | --- | --- |
+| `thumbColor` | `final WidgetStateProperty<Color>? thumbColor` | |
+| `trackColor` | `final WidgetStateProperty<Color>? trackColor` | |
 
 ### TomSegmentedStyle
 
@@ -707,9 +707,9 @@ Partial override for segmented-button fields.
 #### Properties and Methods — further members
 
 | Member | Declaration | Description |
-| ------ | ----------- | ----------- |
-| `selectedColor` | `final WidgetStateProperty<Color>? selectedColor` |  |
-| `unselectedColor` | `final WidgetStateProperty<Color>? unselectedColor` |  |
+| --- | --- | --- |
+| `selectedColor` | `final WidgetStateProperty<Color>? selectedColor` | |
+| `unselectedColor` | `final WidgetStateProperty<Color>? unselectedColor` | |
 
 ### TomRadioGroupStyle
 
@@ -719,8 +719,8 @@ Partial override for radio-group fields. Distinct from the `custom` module's
 #### Properties and Methods — further members
 
 | Member | Declaration | Description |
-| ------ | ----------- | ----------- |
-| `selectedColor` | `final WidgetStateProperty<Color>? selectedColor` |  |
+| --- | --- | --- |
+| `selectedColor` | `final WidgetStateProperty<Color>? selectedColor` | |
 
 ### TomDatePickerStyle
 
@@ -741,9 +741,9 @@ Partial override for chips and multi-select fields.
 #### Properties and Methods — further members
 
 | Member | Declaration | Description |
-| ------ | ----------- | ----------- |
-| `deletableColor` | `final WidgetStateProperty<Color>? deletableColor` |  |
-| `selectedColor` | `final WidgetStateProperty<Color>? selectedColor` |  |
+| --- | --- | --- |
+| `deletableColor` | `final WidgetStateProperty<Color>? deletableColor` | |
+| `selectedColor` | `final WidgetStateProperty<Color>? selectedColor` | |
 
 ### TomMultilineInputStyle
 
@@ -752,9 +752,9 @@ Partial override for multiline-input fields.
 #### Properties and Methods — further members
 
 | Member | Declaration | Description |
-| ------ | ----------- | ----------- |
-| `maxLines` | `final int? maxLines` |  |
-| `minLines` | `final int? minLines` |  |
+| --- | --- | --- |
+| `maxLines` | `final int? maxLines` | |
+| `minLines` | `final int? minLines` | |
 
 ### TomFormStyleScope
 
@@ -771,9 +771,9 @@ installing a fresh provider does not need it.
 #### Properties and Methods — further members
 
 | Member | Declaration | Description |
-| ------ | ----------- | ----------- |
-| `build` | `Widget build(BuildContext context)` |  |
-| `child` | `final Widget child` |  |
+| --- | --- | --- |
+| `build` | `Widget build(BuildContext context)` | |
+| `child` | `final Widget child` | |
 | `styleBpOverrides` | `final List<(double, TomFormStyle)> styleBpOverrides` | Scope-level breakpoint variants of the programmatic style. |
 | `theme` | `final ThemeData? theme` | Programmatic [ThemeData]. |
 | `themeBpOverrides` | `final List<(double, ThemeData)> themeBpOverrides` | Breakpoint variants of [theme]. |
@@ -800,18 +800,22 @@ theme can be declared in resources rather than in code.
 #### Properties and Methods — further members
 
 | Member | Declaration | Description |
-| ------ | ----------- | ----------- |
-| `bodySize` | `final double? bodySize` |  |
-| `bodyWeight` | `final FontWeight? bodyWeight` |  |
+| --- | --- | --- |
+| `bodySize` | `final double? bodySize` | |
+| `bodyWeight` | `final FontWeight? bodyWeight` | |
 | `brightness` | `final Brightness? brightness` | `null` means "inherit from base". |
+| `contrastReport` | `TomContrastReport contrastReport([ThemeData? base, TomContrastLevel level = TomContrastLevel.aa])` | The WCAG report of the colour scheme [toThemeData] builds over [base]. |
 | `density` | `final VisualDensity? density` | `null` means "inherit from base". |
-| `error` | `final Color? error` |  |
-| `fontFamily` | `final String? fontFamily` |  |
-| `labelWeight` | `final FontWeight? labelWeight` |  |
-| `primary` | `final Color? primary` |  |
-| `secondary` | `final Color? secondary` |  |
-| `seed` | `final Color? seed` |  |
+| `error` | `final Color? error` | |
+| `fontFamily` | `final String? fontFamily` | |
+| `labelWeight` | `final FontWeight? labelWeight` | |
+| `primary` | `final Color? primary` | |
+| `secondary` | `final Color? secondary` | |
+| `seed` | `final Color? seed` | |
 | `toThemeData` | `ThemeData toThemeData([ThemeData? base])` | Materialises the spec into a [ThemeData], deriving from [base] when provided so the app's component themes and other customisations stay intact. |
+| `toAccessibleThemeData` | `ThemeData toAccessibleThemeData([ThemeData? base, TomContrastLevel level = TomContrastLevel.aa])` | [toThemeData] with every pair of its colour scheme brought to [level]. |
+| `toDarkThemeData` | `ThemeData toDarkThemeData([ThemeData? base, TomContrastLevel level = TomContrastLevel.aa])` | The dark variant of the light theme, every pair at [level]. |
+| `toHighContrastThemeData` | `ThemeData toHighContrastThemeData([ThemeData? base])` | The theme for the high-contrast setting: every pair at AAA. |
 
 ### TomLabelPlacement
 
@@ -854,7 +858,7 @@ Nine files mix it in.
 #### Properties and Methods — further members
 
 | Member | Declaration | Description |
-| ------ | ----------- | ----------- |
+| --- | --- | --- |
 | `applyErrorVisualsTo` | `InputDecoration applyErrorVisualsTo( BuildContext context, InputDecoration decoration)` | Applies error visuals (error border + red icon) to a base [InputDecoration] when the field is in error, per the resolved style's `errorBorderEnabled` / `errorIconEnabled` toggles. |
 | `decorateField` | `Widget decorateField(BuildContext context, Widget innerWidget)` | Wraps [innerWidget] with the standard field anatomy. |
 | `descriptionText` | `String? get descriptionText` | Description/helper text — resolved from resources or set explicitly. |
@@ -872,7 +876,7 @@ Decoration for dropdown selection fields. Four files mix it in.
 #### Properties and Methods — further members
 
 | Member | Declaration | Description |
-| ------ | ----------- | ----------- |
+| --- | --- | --- |
 | `applyErrorVisualsTo` | `InputDecoration applyErrorVisualsTo( BuildContext context, InputDecoration decoration)` | Applies error visuals (error border + red icon) to a base [InputDecoration] when the field is in error, per the resolved style's `errorBorderEnabled` / `errorIconEnabled` toggles. |
 | `decorateField` | `Widget decorateField(BuildContext context, Widget innerWidget)` | Wraps [innerWidget] with the standard field anatomy. |
 | `descriptionText` | `String? get descriptionText` | Description/helper text — resolved from resources or set explicitly. |
@@ -894,7 +898,7 @@ field that is not a text input or a dropdown.
 #### Properties and Methods — further members
 
 | Member | Declaration | Description |
-| ------ | ----------- | ----------- |
+| --- | --- | --- |
 | `decorateField` | `Widget decorateField(BuildContext context, Widget innerWidget)` | Wraps [innerWidget] with the standard field anatomy. |
 | `descriptionText` | `String? get descriptionText` | Description/helper text — resolved from resources or set explicitly. |
 | `hasRequiredValidator` | `bool get hasRequiredValidator` | Whether this field has a required validator. |
@@ -928,10 +932,10 @@ The value is invalid; carries the message to display.
 #### Properties and Methods — further members
 
 | Member | Declaration | Description |
-| ------ | ----------- | ----------- |
-| `errorKey` | `final String errorKey` |  |
+| --- | --- | --- |
+| `errorKey` | `final String errorKey` | |
 | `interpolate` | `String interpolate(String template)` | Renders [template], a message text that is at hand, with this error's [params] (`${name}`), in the kernel's text language (`fillTextParams`). |
-| `params` | `final Map<String, dynamic>? params` |  |
+| `params` | `final Map<String, dynamic>? params` | |
 
 ### TomValidationPending
 
@@ -951,8 +955,8 @@ debounces slow validators separately and longer, and reports
 #### Properties and Methods — further members
 
 | Member | Declaration | Description |
-| ------ | ----------- | ----------- |
-| `validate` | `final TomValidator<T> validate` |  |
+| --- | --- | --- |
+| `validate` | `final TomValidator<T> validate` | |
 
 ### TomValidators
 
@@ -978,7 +982,7 @@ splits a spec string into its name and argument list.
 #### Properties and Methods — further members
 
 | Member | Declaration | Description |
-| ------ | ----------- | ----------- |
+| --- | --- | --- |
 | `has` | `bool has(String name)` | Whether a validator named [name] is registered. |
 | `names` | `Iterable<String> get names` | The registered validator names, in insertion order. |
 | `register` | `void register(String name, TomValidatorFactory factory)` | Registers [factory] under [name], replacing any existing factory. |
@@ -996,7 +1000,7 @@ rather than to any one field, which is why it is not a `TomValidationResult`.
 #### Properties and Methods — further members
 
 | Member | Declaration | Description |
-| ------ | ----------- | ----------- |
+| --- | --- | --- |
 | `errorKey` | `final String errorKey` | The primary error key (for the form-level error message). |
 | `fieldErrorKeys` | `final Map<TomField, String>? fieldErrorKeys` | Per-field error keys (optional; use different resource keys per field). |
 | `fields` | `final List<TomField> fields` | Field references involved in this cross-field error. |
@@ -1016,7 +1020,7 @@ The base of every event below. Carries the form and the timestamp.
 #### Properties and Methods — further members
 
 | Member | Declaration | Description |
-| ------ | ----------- | ----------- |
+| --- | --- | --- |
 | `description` | `final String description` | Human-readable description of what happened. |
 | `source` | `final String source` | Human-readable source identifier (e.g., field ID or form ID). |
 
@@ -1027,9 +1031,9 @@ A field's value changed.
 #### Properties and Methods — further members
 
 | Member | Declaration | Description |
-| ------ | ----------- | ----------- |
-| `newValue` | `final Object? newValue` |  |
-| `oldValue` | `final Object? oldValue` |  |
+| --- | --- | --- |
+| `newValue` | `final Object? newValue` | |
+| `oldValue` | `final Object? oldValue` | |
 
 ### TomFieldValidatedEvent
 
@@ -1038,7 +1042,7 @@ A field finished validating; carries the resulting `TomValidationResult`.
 #### Properties and Methods — further members
 
 | Member | Declaration | Description |
-| ------ | ----------- | ----------- |
+| --- | --- | --- |
 | `result` | `final Object result` | The validation result (success, error, or pending). |
 
 ### TomFieldAuthChangedEvent
@@ -1048,9 +1052,9 @@ A field's effective authorization state changed.
 #### Properties and Methods — further members
 
 | Member | Declaration | Description |
-| ------ | ----------- | ----------- |
-| `newState` | `final Object newState` |  |
-| `oldState` | `final Object oldState` |  |
+| --- | --- | --- |
+| `newState` | `final Object newState` | |
+| `oldState` | `final Object oldState` | |
 
 ### TomFieldBoundEvent
 
@@ -1080,7 +1084,7 @@ A form finished validating.
 #### Properties and Methods — further members
 
 | Member | Declaration | Description |
-| ------ | ----------- | ----------- |
+| --- | --- | --- |
 | `errors` | `final List<Object> errors` | The validation errors (empty list = success). |
 
 ### TomListItemAddedEvent
@@ -1090,7 +1094,7 @@ A sub-form was appended to or inserted into a `TomListForm`.
 #### Properties and Methods — further members
 
 | Member | Declaration | Description |
-| ------ | ----------- | ----------- |
+| --- | --- | --- |
 | `index` | `final int index` | Index at which the new sub-form sits after insertion. |
 | `itemFormId` | `final String itemFormId` | Stable id of the newly added sub-form (its `formId`). |
 
@@ -1101,7 +1105,7 @@ A sub-form was removed from a `TomListForm`.
 #### Properties and Methods — further members
 
 | Member | Declaration | Description |
-| ------ | ----------- | ----------- |
+| --- | --- | --- |
 | `index` | `final int index` | Index the sub-form occupied before removal. |
 | `itemFormId` | `final String itemFormId` | Stable id of the removed sub-form. |
 
@@ -1112,7 +1116,7 @@ A sub-form moved within a `TomListForm`.
 #### Properties and Methods — further members
 
 | Member | Declaration | Description |
-| ------ | ----------- | ----------- |
+| --- | --- | --- |
 | `fromIndex` | `final int fromIndex` | Original index of the sub-form before the move. |
 | `itemFormId` | `final String itemFormId` | Stable id of the moved sub-form. |
 | `toIndex` | `final int toIndex` | Final index of the sub-form after the move. |
@@ -1125,20 +1129,20 @@ implementation overrides only the events it cares about.
 #### Properties and Methods — further members
 
 | Member | Declaration | Description |
-| ------ | ----------- | ----------- |
+| --- | --- | --- |
 | `handleEvent` | `void handleEvent(TomFormEvent event)` | Dispatches an event to the appropriate typed handler. |
-| `onFieldAuthChanged` | `void onFieldAuthChanged(TomFieldAuthChangedEvent event)` |  |
-| `onFieldBound` | `void onFieldBound(TomFieldBoundEvent event)` |  |
-| `onFieldCommitted` | `void onFieldCommitted(TomFieldCommittedEvent event)` |  |
-| `onFieldValidated` | `void onFieldValidated(TomFieldValidatedEvent event)` |  |
-| `onFieldValueChanged` | `void onFieldValueChanged(TomFieldValueChangedEvent event)` |  |
-| `onFormBound` | `void onFormBound(TomFormBoundEvent event)` |  |
-| `onFormDiscarded` | `void onFormDiscarded(TomFormDiscardedEvent event)` |  |
-| `onFormSaved` | `void onFormSaved(TomFormSavedEvent event)` |  |
-| `onFormValidated` | `void onFormValidated(TomFormValidatedEvent event)` |  |
-| `onListItemAdded` | `void onListItemAdded(TomListItemAddedEvent event)` |  |
-| `onListItemRemoved` | `void onListItemRemoved(TomListItemRemovedEvent event)` |  |
-| `onListItemReordered` | `void onListItemReordered(TomListItemReorderedEvent event)` |  |
+| `onFieldAuthChanged` | `void onFieldAuthChanged(TomFieldAuthChangedEvent event)` | |
+| `onFieldBound` | `void onFieldBound(TomFieldBoundEvent event)` | |
+| `onFieldCommitted` | `void onFieldCommitted(TomFieldCommittedEvent event)` | |
+| `onFieldValidated` | `void onFieldValidated(TomFieldValidatedEvent event)` | |
+| `onFieldValueChanged` | `void onFieldValueChanged(TomFieldValueChangedEvent event)` | |
+| `onFormBound` | `void onFormBound(TomFormBoundEvent event)` | |
+| `onFormDiscarded` | `void onFormDiscarded(TomFormDiscardedEvent event)` | |
+| `onFormSaved` | `void onFormSaved(TomFormSavedEvent event)` | |
+| `onFormValidated` | `void onFormValidated(TomFormValidatedEvent event)` | |
+| `onListItemAdded` | `void onListItemAdded(TomListItemAddedEvent event)` | |
+| `onListItemRemoved` | `void onListItemRemoved(TomListItemRemovedEvent event)` | |
+| `onListItemReordered` | `void onListItemReordered(TomListItemReorderedEvent event)` | |
 
 ### TomFormEventSource
 
@@ -1147,7 +1151,7 @@ The abstract source a form satisfies: register and unregister listeners.
 #### Properties and Methods — further members
 
 | Member | Declaration | Description |
-| ------ | ----------- | ----------- |
+| --- | --- | --- |
 | `addListener` | `void addListener(TomFormEventListener listener)` | Register a listener for form events. |
 | `fireEvent` | `void fireEvent(TomFormEvent event)` | Dispatch an event to all registered listeners. |
 | `removeListener` | `void removeListener(TomFormEventListener listener)` | Remove a previously registered listener. |
@@ -1161,24 +1165,24 @@ events it should have.
 #### Properties and Methods — further members
 
 | Member | Declaration | Description |
-| ------ | ----------- | ----------- |
+| --- | --- | --- |
 | `clear` | `void clear()` | Clear all collected events. |
 | `fromSource` | `List<TomFormEvent> fromSource(String source)` | Events filtered by source. |
 | `isEmpty` | `bool get isEmpty` | Whether any events have been collected. |
 | `length` | `int get length` | Number of collected events. |
 | `ofType` | `List<T> ofType<T extends TomFormEvent>()` | Events filtered by type. |
-| `onFieldAuthChanged` | `void onFieldAuthChanged(TomFieldAuthChangedEvent event)` |  |
-| `onFieldBound` | `void onFieldBound(TomFieldBoundEvent event)` |  |
-| `onFieldCommitted` | `void onFieldCommitted(TomFieldCommittedEvent event)` |  |
-| `onFieldValidated` | `void onFieldValidated(TomFieldValidatedEvent event)` |  |
-| `onFieldValueChanged` | `void onFieldValueChanged(TomFieldValueChangedEvent event)` |  |
-| `onFormBound` | `void onFormBound(TomFormBoundEvent event)` |  |
-| `onFormDiscarded` | `void onFormDiscarded(TomFormDiscardedEvent event)` |  |
-| `onFormSaved` | `void onFormSaved(TomFormSavedEvent event)` |  |
-| `onFormValidated` | `void onFormValidated(TomFormValidatedEvent event)` |  |
-| `onListItemAdded` | `void onListItemAdded(TomListItemAddedEvent event)` |  |
-| `onListItemRemoved` | `void onListItemRemoved(TomListItemRemovedEvent event)` |  |
-| `onListItemReordered` | `void onListItemReordered(TomListItemReorderedEvent event)` |  |
+| `onFieldAuthChanged` | `void onFieldAuthChanged(TomFieldAuthChangedEvent event)` | |
+| `onFieldBound` | `void onFieldBound(TomFieldBoundEvent event)` | |
+| `onFieldCommitted` | `void onFieldCommitted(TomFieldCommittedEvent event)` | |
+| `onFieldValidated` | `void onFieldValidated(TomFieldValidatedEvent event)` | |
+| `onFieldValueChanged` | `void onFieldValueChanged(TomFieldValueChangedEvent event)` | |
+| `onFormBound` | `void onFormBound(TomFormBoundEvent event)` | |
+| `onFormDiscarded` | `void onFormDiscarded(TomFormDiscardedEvent event)` | |
+| `onFormSaved` | `void onFormSaved(TomFormSavedEvent event)` | |
+| `onFormValidated` | `void onFormValidated(TomFormValidatedEvent event)` | |
+| `onListItemAdded` | `void onListItemAdded(TomListItemAddedEvent event)` | |
+| `onListItemRemoved` | `void onListItemRemoved(TomListItemRemovedEvent event)` | |
+| `onListItemReordered` | `void onListItemReordered(TomListItemReorderedEvent event)` | |
 
 ## Selection sources
 
@@ -1191,7 +1195,7 @@ lookup dialogs all read one.
 #### Properties and Methods — further members
 
 | Member | Declaration | Description |
-| ------ | ----------- | ----------- |
+| --- | --- | --- |
 | `getItems` | `Future<List<TomSelectableItem<T>>> getItems()` | Fetches the current list of selectable items. |
 | `itemsStream` | `Stream<List<TomSelectableItem<T>>>? get itemsStream` | Optional stream of item updates. |
 
@@ -1203,8 +1207,8 @@ and enabled flag.
 #### Properties and Methods — further members
 
 | Member | Declaration | Description |
-| ------ | ----------- | ----------- |
-| `description` | `final String? description` |  |
+| --- | --- | --- |
+| `description` | `final String? description` | |
 
 ### TomStaticSelectableSource
 
@@ -1213,9 +1217,9 @@ and enabled flag.
 #### Properties and Methods — further members
 
 | Member | Declaration | Description |
-| ------ | ----------- | ----------- |
-| `getItems` | `Future<List<TomSelectableItem<T>>> getItems() async` |  |
-| `itemsStream` | `Stream<List<TomSelectableItem<T>>>? get itemsStream` |  |
+| --- | --- | --- |
+| `getItems` | `Future<List<TomSelectableItem<T>>> getItems() async` | |
+| `itemsStream` | `Stream<List<TomSelectableItem<T>>>? get itemsStream` | |
 
 ### TomEnumSelectableSource
 
@@ -1226,9 +1230,9 @@ knowing.
 #### Properties and Methods — further members
 
 | Member | Declaration | Description |
-| ------ | ----------- | ----------- |
+| --- | --- | --- |
 | `of` | `TomEnumSelectableSource.of(TomObservableEnum<E> cell, {super.isEnabled})` | Creates a source offering the values of [cell], in [cell]'s scope. |
-| `valueOf` | `E valueOf(E value)` |  |
+| `valueOf` | `E valueOf(E value)` | |
 
 ### TomEnumNameSelectableSource
 
@@ -1239,8 +1243,8 @@ is a `String`.
 #### Properties and Methods — further members
 
 | Member | Declaration | Description |
-| ------ | ----------- | ----------- |
-| `valueOf` | `String valueOf(E value)` |  |
+| --- | --- | --- |
+| `valueOf` | `String valueOf(E value)` | |
 
 ### TomMutableSelectableSource
 
@@ -1250,12 +1254,12 @@ runtime, which is what a dependent dropdown needs.
 #### Properties and Methods — further members
 
 | Member | Declaration | Description |
-| ------ | ----------- | ----------- |
+| --- | --- | --- |
 | `dispose` | `void dispose()` | Closes the stream. |
-| `getItems` | `Future<List<TomSelectableItem<T>>> getItems() async` |  |
+| `getItems` | `Future<List<TomSelectableItem<T>>> getItems() async` | |
 | `isDisposed` | `bool get isDisposed` | Whether [dispose] has closed the underlying broadcast controller. |
 | `items` | `List<TomSelectableItem<T>> get items` | The current item set. |
-| `itemsStream` | `Stream<List<TomSelectableItem<T>>> get itemsStream` |  |
+| `itemsStream` | `Stream<List<TomSelectableItem<T>>> get itemsStream` | |
 | `setItems` | `void setItems(List<TomSelectableItem<T>> next)` | Replaces the item set and notifies every listening field. |
 
 ## File fields and transfer
@@ -1268,7 +1272,7 @@ not its bytes.
 #### Properties and Methods — further members
 
 | Member | Declaration | Description |
-| ------ | ----------- | ----------- |
+| --- | --- | --- |
 | `copyWith` | `TomFileRef copyWith({ String? name, int? sizeBytes, String? mimeType, Uint8List? bytes, TomFileSource? source, String? storageKey})` | A copy with the given fields replaced. |
 | `extension` | `String get extension` | The lowercase extension without its dot, or `''` when there is none. |
 | `hasLocalContent` | `bool get hasLocalContent` | Whether this reference can produce the file's bytes without a download. |
@@ -1299,7 +1303,7 @@ type.
 #### Properties and Methods — further members
 
 | Member | Declaration | Description |
-| ------ | ----------- | ----------- |
+| --- | --- | --- |
 | `mimeType` | `final String? mimeType` | The media type, when the picker reported one. |
 | `open` | `final Stream<List<int>> Function()? open` | A re-openable byte stream, when the picker offered streamed reads. |
 | `sizeBytes` | `final int? sizeBytes` | The size in bytes, when the picker reported one. |
@@ -1312,7 +1316,7 @@ limit — passed to the registered picker.
 #### Properties and Methods — further members
 
 | Member | Declaration | Description |
-| ------ | ----------- | ----------- |
+| --- | --- | --- |
 | `allowedExtensions` | `final List<String>? allowedExtensions` | Allowed extensions without a dot, lowercase, or `null` for no limit. |
 | `maxSizeBytes` | `final int? maxSizeBytes` | The inclusive maximum size the field will accept, when it has one. |
 
@@ -1352,10 +1356,10 @@ Drives one file slot's transfers and publishes their state as a
 #### Properties and Methods — further members
 
 | Member | Declaration | Description |
-| ------ | ----------- | ----------- |
+| --- | --- | --- |
 | `canRetry` | `bool get canRetry` | Whether [retry] has something to repeat. |
 | `client` | `final TomFileTransferClient client` | The transport moving the bytes. |
-| `dispose` | `void dispose()` |  |
+| `dispose` | `void dispose()` | |
 | `isRunning` | `bool get isRunning` | Whether a transfer is in flight. |
 
 ### TomFileTransferState
@@ -1366,7 +1370,7 @@ file metadata, and the client and slot it belongs to.
 #### Properties and Methods — further members
 
 | Member | Declaration | Description |
-| ------ | ----------- | ----------- |
+| --- | --- | --- |
 | `copyWith` | `TomFileTransferState copyWith({ TomTransferPhase? phase, TomTransferKind? kind, TomTransferProgress? progress, Object? error, TomFileMetadata? metadata, bool clearProgress = false, bool clearError = false, bool clearMetadata = false})` | A copy with the given fields replaced. |
 | `errorKey` | `String? get errorKey` | The error key when the failure came from the transfer layer, else `null`. |
 | `fraction` | `double? get fraction` | The completed fraction, or `null` when it cannot be known. |
@@ -1387,9 +1391,9 @@ Renders the state of the transfer a `TomFileTransferController` is running.
 #### Properties and Methods — further members
 
 | Member | Declaration | Description |
-| ------ | ----------- | ----------- |
+| --- | --- | --- |
 | `basePath` | `final String? basePath` | The resource path this indicator's wording is scoped to — a field's `basePath` when it sits inside one. |
-| `build` | `Widget build(BuildContext context)` |  |
+| `build` | `Widget build(BuildContext context)` | |
 | `controller` | `final TomFileTransferController controller` | The transfer to display. |
 | `onCancel` | `final VoidCallback? onCancel` | Called when the user cancels a running transfer. |
 | `onDownload` | `final VoidCallback? onDownload` | Called when the user asks to download the stored file. |
@@ -1411,26 +1415,26 @@ reorder operations that fire the three list events.
 #### Properties and Methods — further members
 
 | Member | Declaration | Description |
-| ------ | ----------- | ----------- |
-| `addListener` | `void addListener(TomFormEventListener listener)` |  |
+| --- | --- | --- |
+| `addListener` | `void addListener(TomFormEventListener listener)` | |
 | `bind` | `void bind(TomList<TItem> items)` | Bind this list to a [TomList] of [TItem]. |
 | `createItem` | `TItem createItem()` | Override in subclasses to produce a fresh [TItem] when [add] / [insert] is called against a bound list. |
 | `discard` | `void discard()` | Discard edits in every sub-form AND restore the original list order / membership captured at bind / save time. |
 | `dispose` | `void dispose()` | Dispose every sub-form and clear listeners. |
-| `fireEvent` | `void fireEvent(TomFormEvent event)` |  |
+| `fireEvent` | `void fireEvent(TomFormEvent event)` | |
 | `hasStructuralChanges` | `bool get hasStructuralChanges` | `true` when at least one add / remove / reorder happened since the last [bind] / [save]. |
 | `isDirty` | `bool get isDirty` | `true` when any sub-form is dirty OR the list membership / order has changed since the last [bind] / [save]. |
-| `isEmpty` | `bool get isEmpty` |  |
-| `isNotEmpty` | `bool get isNotEmpty` |  |
+| `isEmpty` | `bool get isEmpty` | |
+| `isNotEmpty` | `bool get isNotEmpty` | |
 | `isValid` | `bool get isValid` | `true` when every sub-form currently passes its own validation. |
 | `length` | `int get length` | Number of sub-forms (== bound list length). |
 | `listId` | `final String listId` | Stable resource / event id for the list. |
 | `move` | `void move(int from, int to)` | Move the sub-form from index [from] to index [to]. |
 | `onAfterReset` | `void onAfterReset(TomList list)` | Called by [TomList.resetWith] immediately after new elements are installed. |
 | `onBeforeClear` | `void onBeforeClear(TomList list)` | Called by [TomList.resetWith] immediately before elements are removed. |
-| `parentForm` | `TomForm? get parentForm` |  |
+| `parentForm` | `TomForm? get parentForm` | |
 | `removeAt` | `void removeAt(int index)` | Remove the sub-form at [index] from this list and from the bound underlying list (if any). |
-| `removeListener` | `void removeListener(TomFormEventListener listener)` |  |
+| `removeListener` | `void removeListener(TomFormEventListener listener)` | |
 | `save` | `Future<bool> save({bool? commitBaselines}) async` | Save every sub-form. |
 | `unbind` | `void unbind()` | Detach from the bound list. |
 | `validate` | `Future<List<TomFormValidationError>> validate() async` | Validate every sub-form plus this list's own [validateList] hook. |
@@ -1443,20 +1447,20 @@ Renders the list as a vertically stacked sequence of inline sub-forms.
 #### Properties and Methods — further members
 
 | Member | Declaration | Description |
-| ------ | ----------- | ----------- |
+| --- | --- | --- |
 | `crossAxisAlignment` | `final CrossAxisAlignment crossAxisAlignment` | Cross-axis alignment of the inner [Column]. |
 | `emptyBuilder` | `final Widget Function(BuildContext context)? emptyBuilder` | Optional widget shown in place of any rows when the list is empty. |
-| `footerBuilder` | `footerBuilder` |  |
-| `headerBuilder` | `headerBuilder` |  |
+| `footerBuilder` | `footerBuilder` | |
+| `headerBuilder` | `headerBuilder` | |
 | `listForm` | `final TomListForm<TItem, TForm> listForm` | The list whose rows are rendered inline. |
 | `onReorder` | `final void Function(int from, int to)? onReorder` | Optional reorder hook. |
-| `proxyDecorator` | `proxyDecorator` |  |
+| `proxyDecorator` | `proxyDecorator` | |
 | `reorderable` | `final bool reorderable` | When `true`, rows are rendered inside a [ReorderableListView] and can be reordered via long-press or by dragging a [TomReorderHandle] embedded in the row body. |
-| `rowBuilder` | `rowBuilder` |  |
+| `rowBuilder` | `rowBuilder` | |
 | `rowMoveButtonsPosition` | `final TomRowMoveButtonsPosition rowMoveButtonsPosition` | Whether the auto-rendered move buttons appear before or after the user's row body. |
 | `rowSeparatorBuilder` | `final Widget Function(BuildContext context, int index)? rowSeparatorBuilder` | Optional separator inserted between consecutive rows. |
 | `showRowMoveButtons` | `final bool showRowMoveButtons` | When `true`, the inline list automatically prepends or appends a pair of [TomListRowMoveButtons] to every row built by [rowBuilder]. |
-| `toolbarBuilder` | `toolbarBuilder` |  |
+| `toolbarBuilder` | `toolbarBuilder` | |
 
 ### TomExpandableListForm
 
@@ -1465,23 +1469,23 @@ Renders the list as a vertical sequence of expandable rows.
 #### Properties and Methods — further members
 
 | Member | Declaration | Description |
-| ------ | ----------- | ----------- |
-| `bodyBuilder` | `bodyBuilder` |  |
-| `controller` | `controller` |  |
-| `crossAxisAlignment` | `crossAxisAlignment` |  |
-| `emptyBuilder` | `emptyBuilder` |  |
-| `footerBuilder` | `footerBuilder` |  |
-| `headerBuilder` | `headerBuilder` |  |
-| `initialExpanded` | `initialExpanded` |  |
-| `listForm` | `listForm` |  |
-| `onBeforeChange` | `onBeforeChange` |  |
-| `onExpansionChanged` | `onExpansionChanged` |  |
-| `onReorder` | `onReorder` |  |
-| `proxyDecorator` | `proxyDecorator` |  |
-| `reorderable` | `reorderable` |  |
-| `rowSeparatorBuilder` | `rowSeparatorBuilder` |  |
-| `summaryBuilder` | `summaryBuilder` |  |
-| `toolbarBuilder` | `toolbarBuilder` |  |
+| --- | --- | --- |
+| `bodyBuilder` | `bodyBuilder` | |
+| `controller` | `controller` | |
+| `crossAxisAlignment` | `crossAxisAlignment` | |
+| `emptyBuilder` | `emptyBuilder` | |
+| `footerBuilder` | `footerBuilder` | |
+| `headerBuilder` | `headerBuilder` | |
+| `initialExpanded` | `initialExpanded` | |
+| `listForm` | `listForm` | |
+| `onBeforeChange` | `onBeforeChange` | |
+| `onExpansionChanged` | `onExpansionChanged` | |
+| `onReorder` | `onReorder` | |
+| `proxyDecorator` | `proxyDecorator` | |
+| `reorderable` | `reorderable` | |
+| `rowSeparatorBuilder` | `rowSeparatorBuilder` | |
+| `summaryBuilder` | `summaryBuilder` | |
+| `toolbarBuilder` | `toolbarBuilder` | |
 
 ### TomExpandableListFormController
 
@@ -1491,7 +1495,7 @@ supplied.
 #### Properties and Methods — further members
 
 | Member | Declaration | Description |
-| ------ | ----------- | ----------- |
+| --- | --- | --- |
 | `collapse` | `void collapse(int index)` | Programmatically collapse [index]. |
 | `collapseAll` | `void collapseAll()` | Programmatically collapse every row. |
 | `expand` | `void expand( int index, { TomExpansionPolicy policy = TomExpansionPolicy.singleOpen})` | Programmatically expand [index] under [policy]. |
@@ -1510,14 +1514,14 @@ the selected sub-form on the other.
 #### Properties and Methods — further members
 
 | Member | Declaration | Description |
-| ------ | ----------- | ----------- |
-| `detailBuilder` | `detailBuilder` |  |
-| `draggableSplitter` | `draggableSplitter` |  |
-| `emptyDetailBuilder` | `emptyDetailBuilder` |  |
-| `guardUnsavedSelectionChange` | `guardUnsavedSelectionChange` |  |
-| `initialSelectedIndex` | `initialSelectedIndex` |  |
-| `listForm` | `listForm` |  |
-| `masterBuilder` | `masterBuilder` |  |
+| --- | --- | --- |
+| `detailBuilder` | `detailBuilder` | |
+| `draggableSplitter` | `draggableSplitter` | |
+| `emptyDetailBuilder` | `emptyDetailBuilder` | |
+| `guardUnsavedSelectionChange` | `guardUnsavedSelectionChange` | |
+| `initialSelectedIndex` | `initialSelectedIndex` | |
+| `listForm` | `listForm` | |
+| `masterBuilder` | `masterBuilder` | |
 
 ### TomListFormToolbar
 
@@ -1527,7 +1531,7 @@ remove, and the move pair.
 #### Properties and Methods — further members
 
 | Member | Declaration | Description |
-| ------ | ----------- | ----------- |
+| --- | --- | --- |
 | `afterActions` | `final List<Widget>? afterActions` | Optional extra buttons appended after the standard action set. |
 | `alignment` | `final WrapAlignment alignment` | Horizontal alignment of the [Wrap]'s rows. |
 | `beforeActions` | `final List<Widget>? beforeActions` | Optional extra buttons inserted before the standard action set. |
@@ -1535,15 +1539,15 @@ remove, and the move pair.
 | `beforeMove` | `final Future<bool> Function(int from, int to)? beforeMove` | Optional veto fired before a Move. |
 | `beforeRemove` | `final Future<bool> Function(int index)? beforeRemove` | Optional veto fired before a Remove. |
 | `dense` | `final bool dense` | When `true` (default), uses small icons + tonal buttons. |
-| `iconSize` | `final double iconSize` |  |
+| `iconSize` | `final double iconSize` | |
 | `listForm` | `final TomListForm<TItem, TForm> listForm` | The list whose membership / order is mutated by the buttons. |
 | `onSelectionChanged` | `final Future<void> Function(int? index)? onSelectionChanged` | Optional callback invoked whenever this toolbar changes selection (after Add, Remove, or Move). |
 | `runSpacing` | `final double runSpacing` | Spacing between wrapped rows (vertical). |
 | `selectedIndex` | `final int? selectedIndex` | Currently selected row index. |
-| `showAdd` | `final bool showAdd` |  |
-| `showMoveDown` | `final bool showMoveDown` |  |
-| `showMoveUp` | `final bool showMoveUp` |  |
-| `showRemove` | `final bool showRemove` |  |
+| `showAdd` | `final bool showAdd` | |
+| `showMoveDown` | `final bool showMoveDown` | |
+| `showMoveUp` | `final bool showMoveUp` | |
+| `showRemove` | `final bool showRemove` | |
 | `spacing` | `final double spacing` | Spacing between buttons (horizontal). |
 
 ### TomListRowMoveButtons
@@ -1553,12 +1557,12 @@ A *Move up* / *Move down* pair bound to one row index of a `TomListForm`.
 #### Properties and Methods — further members
 
 | Member | Declaration | Description |
-| ------ | ----------- | ----------- |
-| `axis` | `axis` |  |
-| `beforeMove` | `beforeMove` |  |
-| `dense` | `dense` |  |
-| `listForm` | `listForm` |  |
-| `onReorder` | `onReorder` |  |
+| --- | --- | --- |
+| `axis` | `axis` | |
+| `beforeMove` | `beforeMove` | |
+| `dense` | `dense` | |
+| `listForm` | `listForm` | |
+| `onReorder` | `onReorder` | |
 
 ### TomRowMoveButtonsPosition
 
@@ -1571,7 +1575,7 @@ The standard drag handle for reordering rows in a `ReorderableListView`.
 #### Properties and Methods — further members
 
 | Member | Declaration | Description |
-| ------ | ----------- | ----------- |
+| --- | --- | --- |
 | `index` | `final int index` | The row's index inside the host [ReorderableListView]. |
 
 ## Form-level widgets
@@ -1583,11 +1587,11 @@ A placement-flexible form-wide error display.
 #### Properties and Methods — further members
 
 | Member | Declaration | Description |
-| ------ | ----------- | ----------- |
+| --- | --- | --- |
 | `emptyState` | `final Widget? emptyState` | Optional widget shown when there are no errors. |
 | `includeFieldErrors` | `final bool includeFieldErrors` | Whether per-field validation errors are included alongside cross- field ones. |
 | `onErrorTap` | `final void Function(TomFormValidationError error)? onErrorTap` | Optional handler invoked when an error row is tapped — useful for "focus this field" affordances. |
-| `padding` | `final EdgeInsetsGeometry padding` |  |
+| `padding` | `final EdgeInsetsGeometry padding` | |
 | `title` | `final String? title` | Optional title shown above the list. |
 
 ### TomFormErrorBanner
@@ -1603,7 +1607,7 @@ fit.
 #### Properties and Methods — further members
 
 | Member | Declaration | Description |
-| ------ | ----------- | ----------- |
+| --- | --- | --- |
 | `crossAxisAlignment` | `final CrossAxisAlignment crossAxisAlignment` | Horizontal alignment for both the column children and text. |
 
 ### TomMultiObservableBuilder
@@ -1615,7 +1619,7 @@ outside the field tree uses to follow form state.
 #### Properties and Methods — further members
 
 | Member | Declaration | Description |
-| ------ | ----------- | ----------- |
+| --- | --- | --- |
 | `builder` | `final WidgetBuilder builder` | Builder called when any observed value changes. |
 | `observables` | `final List<TomObservable> observables` | The observables to watch for changes. |
 
@@ -1627,8 +1631,8 @@ dirty, and prompts.
 #### Properties and Methods — further members
 
 | Member | Declaration | Description |
-| ------ | ----------- | ----------- |
-| `child` | `final Widget child` |  |
+| --- | --- | --- |
+| `child` | `final Widget child` | |
 | `message` | `final String? message` | Body of the prompt; `null` resolves it through [TomFormLabels]. |
 | `title` | `final String? title` | Heading of the prompt; `null` resolves it through [TomFormLabels]. |
 
@@ -1652,7 +1656,7 @@ Abstract base for `bool` fields.
 #### Properties and Methods — further members
 
 | Member | Declaration | Description |
-| ------ | ----------- | ----------- |
+| --- | --- | --- |
 | `descriptionTextOverride` | `final String? descriptionTextOverride` | Explicit description text (overrides resource lookup). |
 | `labelTextOverride` | `final String? labelTextOverride` | Explicit label text (overrides resource lookup). |
 
@@ -1663,10 +1667,10 @@ Checkbox rendering.
 #### Properties and Methods — further members
 
 | Member | Declaration | Description |
-| ------ | ----------- | ----------- |
-| `descriptionText` | `String? get descriptionText` |  |
-| `labelText` | `String? get labelText` |  |
-| `resolveStyle` | `TomFieldStyle resolveStyle(BuildContext context)` |  |
+| --- | --- | --- |
+| `descriptionText` | `String? get descriptionText` | |
+| `labelText` | `String? get labelText` | |
+| `resolveStyle` | `TomFieldStyle resolveStyle(BuildContext context)` | |
 
 ### TomFormBoolSwitch
 
@@ -1675,10 +1679,10 @@ Switch rendering.
 #### Properties and Methods — further members
 
 | Member | Declaration | Description |
-| ------ | ----------- | ----------- |
-| `descriptionText` | `String? get descriptionText` |  |
-| `labelText` | `String? get labelText` |  |
-| `resolveStyle` | `TomFieldStyle resolveStyle(BuildContext context)` |  |
+| --- | --- | --- |
+| `descriptionText` | `String? get descriptionText` | |
+| `labelText` | `String? get labelText` | |
+| `resolveStyle` | `TomFieldStyle resolveStyle(BuildContext context)` | |
 
 ### TomFormBoolToggle
 
@@ -1687,14 +1691,14 @@ Toggle-button rendering.
 #### Properties and Methods — further members
 
 | Member | Declaration | Description |
-| ------ | ----------- | ----------- |
-| `descriptionText` | `String? get descriptionText` |  |
-| `labelText` | `String? get labelText` |  |
-| `offLabel` | `String get offLabel` |  |
+| --- | --- | --- |
+| `descriptionText` | `String? get descriptionText` | |
+| `labelText` | `String? get labelText` | |
+| `offLabel` | `String get offLabel` | |
 | `offLabelOverride` | `final String? offLabelOverride` | Label for the `false` segment. |
-| `onLabel` | `String get onLabel` |  |
+| `onLabel` | `String get onLabel` | |
 | `onLabelOverride` | `final String? onLabelOverride` | Label for the `true` segment. |
-| `resolveStyle` | `TomFieldStyle resolveStyle(BuildContext context)` |  |
+| `resolveStyle` | `TomFieldStyle resolveStyle(BuildContext context)` | |
 
 ### TomFormNullableBoolField
 
@@ -1704,10 +1708,10 @@ indeterminate rather than false.
 #### Properties and Methods — further members
 
 | Member | Declaration | Description |
-| ------ | ----------- | ----------- |
-| `descriptionText` | `String? get descriptionText` |  |
+| --- | --- | --- |
+| `descriptionText` | `String? get descriptionText` | |
 | `descriptionTextOverride` | `final String? descriptionTextOverride` | Explicit description text (overrides resource lookup). |
-| `labelText` | `String? get labelText` |  |
+| `labelText` | `String? get labelText` | |
 | `labelTextOverride` | `final String? labelTextOverride` | Explicit label text (overrides resource lookup). |
 | `tristate` | `bool get tristate` | Whether the user can reach the indeterminate state by interacting with the control. |
 | `tristateOverride` | `final bool? tristateOverride` | Explicit [tristate] value (overrides resource lookup). |
@@ -1719,10 +1723,10 @@ Material `Checkbox` with `tristate`.
 #### Properties and Methods — further members
 
 | Member | Declaration | Description |
-| ------ | ----------- | ----------- |
-| `descriptionText` | `String? get descriptionText` |  |
-| `labelText` | `String? get labelText` |  |
-| `resolveStyle` | `TomFieldStyle resolveStyle(BuildContext context)` |  |
+| --- | --- | --- |
+| `descriptionText` | `String? get descriptionText` | |
+| `labelText` | `String? get labelText` | |
+| `resolveStyle` | `TomFieldStyle resolveStyle(BuildContext context)` | |
 
 ### TomFormStringField
 
@@ -1731,7 +1735,7 @@ Abstract base for `String` fields.
 #### Properties and Methods — further members
 
 | Member | Declaration | Description |
-| ------ | ----------- | ----------- |
+| --- | --- | --- |
 | `descriptionText` | `String? get descriptionText` | Resolved description: explicit → resource → null. |
 | `descriptionTextOverride` | `final String? descriptionTextOverride` | Explicit description text (overrides resource lookup). |
 | `hintText` | `String? get hintText` | Resolved hint: explicit → resource → null. |
@@ -1748,10 +1752,10 @@ Single- or multi-line text input.
 #### Properties and Methods — further members
 
 | Member | Declaration | Description |
-| ------ | ----------- | ----------- |
-| `descriptionText` | `String? get descriptionText` |  |
+| --- | --- | --- |
+| `descriptionText` | `String? get descriptionText` | |
 | `keyboardType` | `final TextInputType? keyboardType` | The keyboard type for the input. |
-| `labelText` | `String? get labelText` |  |
+| `labelText` | `String? get labelText` | |
 | `maxLines` | `final int? maxLines` | Maximum number of lines for the input. |
 | `prefixIcon` | `final Widget? prefixIcon` | Optional prefix icon for the input. |
 | `suffixIcon` | `final Widget? suffixIcon` | Optional suffix icon for the input. |
@@ -1763,9 +1767,9 @@ Dropdown over a `TomSelectableSource<String>`.
 #### Properties and Methods — further members
 
 | Member | Declaration | Description |
-| ------ | ----------- | ----------- |
-| `descriptionText` | `String? get descriptionText` |  |
-| `labelText` | `String? get labelText` |  |
+| --- | --- | --- |
+| `descriptionText` | `String? get descriptionText` | |
+| `labelText` | `String? get labelText` | |
 | `source` | `final TomSelectableSource<String> source` | The source of selectable items. |
 
 ### TomFormStringSegmented
@@ -1775,8 +1779,8 @@ Dropdown over a `TomSelectableSource<String>`.
 #### Properties and Methods — further members
 
 | Member | Declaration | Description |
-| ------ | ----------- | ----------- |
-| `resolveStyle` | `TomFieldStyle resolveStyle(BuildContext context)` |  |
+| --- | --- | --- |
+| `resolveStyle` | `TomFieldStyle resolveStyle(BuildContext context)` | |
 
 ### TomFormStringRadioGroup
 
@@ -1785,8 +1789,8 @@ Single-select radio-column rendering of the same source.
 #### Properties and Methods — further members
 
 | Member | Declaration | Description |
-| ------ | ----------- | ----------- |
-| `resolveStyle` | `TomFieldStyle resolveStyle(BuildContext context)` |  |
+| --- | --- | --- |
+| `resolveStyle` | `TomFieldStyle resolveStyle(BuildContext context)` | |
 
 ### TomFormStringChoiceChips
 
@@ -1795,9 +1799,9 @@ Single-select `ChoiceChip` row over the same source.
 #### Properties and Methods — further members
 
 | Member | Declaration | Description |
-| ------ | ----------- | ----------- |
+| --- | --- | --- |
 | `chipGap` | `final double chipGap` | Gap between chips. |
-| `resolveStyle` | `TomFieldStyle resolveStyle(BuildContext context)` |  |
+| `resolveStyle` | `TomFieldStyle resolveStyle(BuildContext context)` | |
 
 ### TomFormStringListField
 
@@ -1806,7 +1810,7 @@ Abstract base for `List<String>` fields — multi-select.
 #### Properties and Methods — further members
 
 | Member | Declaration | Description |
-| ------ | ----------- | ----------- |
+| --- | --- | --- |
 | `descriptionText` | `String? get descriptionText` | Resolved description: explicit → resource → null. |
 | `descriptionTextOverride` | `final String? descriptionTextOverride` | Explicit description text (overrides resource lookup). |
 | `labelText` | `String? get labelText` | Resolved label: explicit → resource → null. |
@@ -1820,10 +1824,10 @@ Filter-chip rendering of a multi-select.
 #### Properties and Methods — further members
 
 | Member | Declaration | Description |
-| ------ | ----------- | ----------- |
+| --- | --- | --- |
 | `chipGap` | `final double chipGap` | Gap between chips. |
-| `resolveStyle` | `TomFieldStyle resolveStyle(BuildContext context)` |  |
-| `source` | `final TomSelectableSource<String> source` |  |
+| `resolveStyle` | `TomFieldStyle resolveStyle(BuildContext context)` | |
+| `source` | `final TomSelectableSource<String> source` | |
 
 ### TomFormStringMultiCheckbox
 
@@ -1832,9 +1836,9 @@ Checkbox-column rendering of a multi-select.
 #### Properties and Methods — further members
 
 | Member | Declaration | Description |
-| ------ | ----------- | ----------- |
-| `resolveStyle` | `TomFieldStyle resolveStyle(BuildContext context)` |  |
-| `source` | `final TomSelectableSource<String> source` |  |
+| --- | --- | --- |
+| `resolveStyle` | `TomFieldStyle resolveStyle(BuildContext context)` | |
+| `source` | `final TomSelectableSource<String> source` | |
 
 ### TomFormIntField
 
@@ -1843,13 +1847,13 @@ Abstract base for `int` fields.
 #### Properties and Methods — further members
 
 | Member | Declaration | Description |
-| ------ | ----------- | ----------- |
-| `descriptionText` | `String? get descriptionText` |  |
-| `descriptionTextOverride` | `final String? descriptionTextOverride` |  |
-| `hintText` | `String? get hintText` |  |
-| `hintTextOverride` | `final String? hintTextOverride` |  |
-| `labelText` | `String? get labelText` |  |
-| `labelTextOverride` | `final String? labelTextOverride` |  |
+| --- | --- | --- |
+| `descriptionText` | `String? get descriptionText` | |
+| `descriptionTextOverride` | `final String? descriptionTextOverride` | |
+| `hintText` | `String? get hintText` | |
+| `hintTextOverride` | `final String? hintTextOverride` | |
+| `labelText` | `String? get labelText` | |
+| `labelTextOverride` | `final String? labelTextOverride` | |
 | `maxValue` | `final int? maxValue` | Optional inclusive maximum. |
 | `minValue` | `final int? minValue` | Optional inclusive minimum. |
 
@@ -1860,11 +1864,11 @@ Numeric text input.
 #### Properties and Methods — further members
 
 | Member | Declaration | Description |
-| ------ | ----------- | ----------- |
-| `descriptionText` | `String? get descriptionText` |  |
-| `labelText` | `String? get labelText` |  |
-| `prefixIcon` | `final Widget? prefixIcon` |  |
-| `suffixIcon` | `final Widget? suffixIcon` |  |
+| --- | --- | --- |
+| `descriptionText` | `String? get descriptionText` | |
+| `labelText` | `String? get labelText` | |
+| `prefixIcon` | `final Widget? prefixIcon` | |
+| `suffixIcon` | `final Widget? suffixIcon` | |
 
 ### TomFormIntSlider
 
@@ -1873,11 +1877,11 @@ Slider rendering.
 #### Properties and Methods — further members
 
 | Member | Declaration | Description |
-| ------ | ----------- | ----------- |
+| --- | --- | --- |
 | `divisions` | `final int? divisions` | Number of discrete divisions; defaults to `max - min`. |
 | `max` | `final int max` | Upper end of the track, forwarded to the base field's `maxValue`. |
 | `min` | `final int min` | Lower end of the track. |
-| `resolveStyle` | `TomFieldStyle resolveStyle(BuildContext context)` |  |
+| `resolveStyle` | `TomFieldStyle resolveStyle(BuildContext context)` | |
 | `showValueLabel` | `final bool showValueLabel` | Whether the current value is shown as a label above the thumb. |
 
 ### TomFormIntStepper
@@ -1887,9 +1891,9 @@ Decrement / increment stepper rendering.
 #### Properties and Methods — further members
 
 | Member | Declaration | Description |
-| ------ | ----------- | ----------- |
-| `resolveStyle` | `TomFieldStyle resolveStyle(BuildContext context)` |  |
-| `step` | `final int step` |  |
+| --- | --- | --- |
+| `resolveStyle` | `TomFieldStyle resolveStyle(BuildContext context)` | |
+| `step` | `final int step` | |
 
 ### TomFormIntListField
 
@@ -1898,10 +1902,10 @@ Abstract base for `List<int>` fields.
 #### Properties and Methods — further members
 
 | Member | Declaration | Description |
-| ------ | ----------- | ----------- |
-| `descriptionText` | `String? get descriptionText` |  |
+| --- | --- | --- |
+| `descriptionText` | `String? get descriptionText` | |
 | `descriptionTextOverride` | `final String? descriptionTextOverride` | Explicit description text (overrides resource lookup). |
-| `labelText` | `String? get labelText` |  |
+| `labelText` | `String? get labelText` | |
 | `labelTextOverride` | `final String? labelTextOverride` | Explicit label text (overrides resource lookup). |
 | `toggleItem` | `void toggleItem(int value, bool include)` | Toggle a value in/out of the selection. |
 
@@ -1912,10 +1916,10 @@ Filter-chip rendering of a multi-select over integers.
 #### Properties and Methods — further members
 
 | Member | Declaration | Description |
-| ------ | ----------- | ----------- |
+| --- | --- | --- |
 | `chipGap` | `final double chipGap` | Gap between chips. |
-| `resolveStyle` | `TomFieldStyle resolveStyle(BuildContext context)` |  |
-| `source` | `final TomSelectableSource<int> source` |  |
+| `resolveStyle` | `TomFieldStyle resolveStyle(BuildContext context)` | |
+| `source` | `final TomSelectableSource<int> source` | |
 
 ### TomFormDoubleField
 
@@ -1924,13 +1928,13 @@ Abstract base for `double` fields.
 #### Properties and Methods — further members
 
 | Member | Declaration | Description |
-| ------ | ----------- | ----------- |
-| `descriptionText` | `String? get descriptionText` |  |
-| `descriptionTextOverride` | `final String? descriptionTextOverride` |  |
-| `hintText` | `String? get hintText` |  |
-| `hintTextOverride` | `final String? hintTextOverride` |  |
-| `labelText` | `String? get labelText` |  |
-| `labelTextOverride` | `final String? labelTextOverride` |  |
+| --- | --- | --- |
+| `descriptionText` | `String? get descriptionText` | |
+| `descriptionTextOverride` | `final String? descriptionTextOverride` | |
+| `hintText` | `String? get hintText` | |
+| `hintTextOverride` | `final String? hintTextOverride` | |
+| `labelText` | `String? get labelText` | |
+| `labelTextOverride` | `final String? labelTextOverride` | |
 | `maxValue` | `final double? maxValue` | Optional inclusive maximum. |
 | `minValue` | `final double? minValue` | Optional inclusive minimum. |
 
@@ -1941,12 +1945,12 @@ Plain decimal text input.
 #### Properties and Methods — further members
 
 | Member | Declaration | Description |
-| ------ | ----------- | ----------- |
+| --- | --- | --- |
 | `decimals` | `final int? decimals` | Number of decimals shown / accepted. |
-| `descriptionText` | `String? get descriptionText` |  |
-| `labelText` | `String? get labelText` |  |
-| `prefixIcon` | `final Widget? prefixIcon` |  |
-| `suffixIcon` | `final Widget? suffixIcon` |  |
+| `descriptionText` | `String? get descriptionText` | |
+| `labelText` | `String? get labelText` | |
+| `prefixIcon` | `final Widget? prefixIcon` | |
+| `suffixIcon` | `final Widget? suffixIcon` | |
 
 ### TomFormCurrencyDoubleInput
 
@@ -1955,11 +1959,11 @@ Locale-aware currency input, formatted through a `TomCurrencyFormatProfile`.
 #### Properties and Methods — further members
 
 | Member | Declaration | Description |
-| ------ | ----------- | ----------- |
+| --- | --- | --- |
 | `currencyCode` | `final String? currencyCode` | ISO 4217 currency code (e.g. |
-| `descriptionText` | `String? get descriptionText` |  |
+| `descriptionText` | `String? get descriptionText` | |
 | `formatProfile` | `TomCurrencyFormatProfile get formatProfile` | Currency formatting profile derived from [locale] / [currencyCode]. |
-| `labelText` | `String? get labelText` |  |
+| `labelText` | `String? get labelText` | |
 | `locale` | `final String? locale` | IETF locale (e.g. |
 | `symbolIsLeading` | `bool get symbolIsLeading` | Returns true when the currency symbol sits *before* the amount (USD, GBP, JPY) — used by the widget to decide whether the symbol becomes the field's prefixIcon (leading) or suffixIcon (trailing). |
 
@@ -1970,10 +1974,10 @@ Percentage input: the display runs 0–100, the value 0.0–1.0.
 #### Properties and Methods — further members
 
 | Member | Declaration | Description |
-| ------ | ----------- | ----------- |
+| --- | --- | --- |
 | `decimals` | `final int decimals` | Decimals shown in the percent string (e.g. |
-| `descriptionText` | `String? get descriptionText` |  |
-| `labelText` | `String? get labelText` |  |
+| `descriptionText` | `String? get descriptionText` | |
+| `labelText` | `String? get labelText` | |
 
 ### TomFormDoubleSlider
 
@@ -1982,11 +1986,11 @@ Slider rendering, with divisions.
 #### Properties and Methods — further members
 
 | Member | Declaration | Description |
-| ------ | ----------- | ----------- |
-| `max` | `final double max` |  |
-| `min` | `final double min` |  |
-| `resolveStyle` | `TomFieldStyle resolveStyle(BuildContext context)` |  |
-| `valueLabelDecimals` | `final int valueLabelDecimals` |  |
+| --- | --- | --- |
+| `max` | `final double max` | |
+| `min` | `final double min` | |
+| `resolveStyle` | `TomFieldStyle resolveStyle(BuildContext context)` | |
+| `valueLabelDecimals` | `final int valueLabelDecimals` | |
 
 ### TomCurrencyFormatProfile
 
@@ -1997,14 +2001,14 @@ picks the profile for a locale or currency code.
 #### Properties and Methods — further members
 
 | Member | Declaration | Description |
-| ------ | ----------- | ----------- |
-| `decimalSeparator` | `final String decimalSeparator` |  |
-| `decimals` | `final int decimals` |  |
-| `format` | `String format(double value)` |  |
-| `groupSeparator` | `final String groupSeparator` |  |
-| `parse` | `double? parse(String text)` |  |
-| `symbol` | `final String symbol` |  |
-| `symbolBeforeAmount` | `final bool symbolBeforeAmount` |  |
+| --- | --- | --- |
+| `decimalSeparator` | `final String decimalSeparator` | |
+| `decimals` | `final int decimals` | |
+| `format` | `String format(double value)` | |
+| `groupSeparator` | `final String groupSeparator` | |
+| `parse` | `double? parse(String text)` | |
+| `symbol` | `final String symbol` | |
+| `symbolBeforeAmount` | `final bool symbolBeforeAmount` | |
 
 ### TomNumRange
 
@@ -2018,13 +2022,13 @@ Abstract base for `TomNumRange<int>` fields.
 #### Properties and Methods — further members
 
 | Member | Declaration | Description |
-| ------ | ----------- | ----------- |
-| `descriptionText` | `String? get descriptionText` |  |
-| `descriptionTextOverride` | `final String? descriptionTextOverride` |  |
-| `labelText` | `String? get labelText` |  |
-| `labelTextOverride` | `final String? labelTextOverride` |  |
-| `max` | `final int max` |  |
-| `min` | `final int min` |  |
+| --- | --- | --- |
+| `descriptionText` | `String? get descriptionText` | |
+| `descriptionTextOverride` | `final String? descriptionTextOverride` | |
+| `labelText` | `String? get labelText` | |
+| `labelTextOverride` | `final String? labelTextOverride` | |
+| `max` | `final int max` | |
+| `min` | `final int min` | |
 
 ### TomFormIntRangeSlider
 
@@ -2033,9 +2037,9 @@ Two-thumb slider rendering.
 #### Properties and Methods — further members
 
 | Member | Declaration | Description |
-| ------ | ----------- | ----------- |
-| `divisions` | `final int? divisions` |  |
-| `resolveStyle` | `TomFieldStyle resolveStyle(BuildContext context)` |  |
+| --- | --- | --- |
+| `divisions` | `final int? divisions` | |
+| `resolveStyle` | `TomFieldStyle resolveStyle(BuildContext context)` | |
 
 ### TomFormDoubleRangeField
 
@@ -2044,13 +2048,13 @@ Abstract base for `TomNumRange<double>` fields.
 #### Properties and Methods — further members
 
 | Member | Declaration | Description |
-| ------ | ----------- | ----------- |
-| `descriptionText` | `String? get descriptionText` |  |
-| `descriptionTextOverride` | `final String? descriptionTextOverride` |  |
-| `labelText` | `String? get labelText` |  |
-| `labelTextOverride` | `final String? labelTextOverride` |  |
-| `max` | `final double max` |  |
-| `min` | `final double min` |  |
+| --- | --- | --- |
+| `descriptionText` | `String? get descriptionText` | |
+| `descriptionTextOverride` | `final String? descriptionTextOverride` | |
+| `labelText` | `String? get labelText` | |
+| `labelTextOverride` | `final String? labelTextOverride` | |
+| `max` | `final double max` | |
+| `min` | `final double min` | |
 
 ### TomFormDoubleRangeSlider
 
@@ -2059,10 +2063,10 @@ Two-thumb slider rendering.
 #### Properties and Methods — further members
 
 | Member | Declaration | Description |
-| ------ | ----------- | ----------- |
-| `divisions` | `final int? divisions` |  |
-| `resolveStyle` | `TomFieldStyle resolveStyle(BuildContext context)` |  |
-| `valueLabelDecimals` | `final int valueLabelDecimals` |  |
+| --- | --- | --- |
+| `divisions` | `final int? divisions` | |
+| `resolveStyle` | `TomFieldStyle resolveStyle(BuildContext context)` | |
+| `valueLabelDecimals` | `final int valueLabelDecimals` | |
 
 ### TomDateTimeFormat
 
@@ -2074,7 +2078,7 @@ ready-made patterns: `TomDateTimeFormat.isoDate`, `europeanDate`, `usDate`,
 #### Properties and Methods — further members
 
 | Member | Declaration | Description |
-| ------ | ----------- | ----------- |
+| --- | --- | --- |
 | `displayPattern` | `final String? displayPattern` | Optional localised display pattern shown to the user as a hint in the text field. |
 | `formatDate` | `String formatDate(DateTime d)` | Formats [d] using the date tokens in [pattern]. |
 | `formatDateTime` | `String formatDateTime(DateTime d)` | Formats [d] using all tokens in [pattern]. |
@@ -2092,14 +2096,14 @@ Abstract base for date-only `DateTime` fields — the time portion is zero.
 #### Properties and Methods — further members
 
 | Member | Declaration | Description |
-| ------ | ----------- | ----------- |
-| `descriptionText` | `String? get descriptionText` |  |
-| `descriptionTextOverride` | `final String? descriptionTextOverride` |  |
-| `firstDate` | `final DateTime firstDate` |  |
-| `formatDate` | `String formatDate(DateTime d)` |  |
-| `labelText` | `String? get labelText` |  |
-| `labelTextOverride` | `final String? labelTextOverride` |  |
-| `lastDate` | `final DateTime lastDate` |  |
+| --- | --- | --- |
+| `descriptionText` | `String? get descriptionText` | |
+| `descriptionTextOverride` | `final String? descriptionTextOverride` | |
+| `firstDate` | `final DateTime firstDate` | |
+| `formatDate` | `String formatDate(DateTime d)` | |
+| `labelText` | `String? get labelText` | |
+| `labelTextOverride` | `final String? labelTextOverride` | |
+| `lastDate` | `final DateTime lastDate` | |
 
 ### TomFormDatePicker
 
@@ -2108,10 +2112,10 @@ Opens the Material date-picker dialog on tap.
 #### Properties and Methods — further members
 
 | Member | Declaration | Description |
-| ------ | ----------- | ----------- |
-| `descriptionText` | `String? get descriptionText` |  |
-| `labelText` | `String? get labelText` |  |
-| `resolveStyle` | `TomFieldStyle resolveStyle(BuildContext context)` |  |
+| --- | --- | --- |
+| `descriptionText` | `String? get descriptionText` | |
+| `labelText` | `String? get labelText` | |
+| `resolveStyle` | `TomFieldStyle resolveStyle(BuildContext context)` | |
 
 ### TomFormDateCalendar
 
@@ -2120,10 +2124,10 @@ Renders an inline calendar rather than a dialog.
 #### Properties and Methods — further members
 
 | Member | Declaration | Description |
-| ------ | ----------- | ----------- |
-| `descriptionText` | `String? get descriptionText` |  |
-| `labelText` | `String? get labelText` |  |
-| `resolveStyle` | `TomFieldStyle resolveStyle(BuildContext context)` |  |
+| --- | --- | --- |
+| `descriptionText` | `String? get descriptionText` | |
+| `labelText` | `String? get labelText` | |
+| `resolveStyle` | `TomFieldStyle resolveStyle(BuildContext context)` | |
 
 ### TomFormDateTextInput
 
@@ -2133,11 +2137,11 @@ the dialog.
 #### Properties and Methods — further members
 
 | Member | Declaration | Description |
-| ------ | ----------- | ----------- |
-| `descriptionText` | `String? get descriptionText` |  |
+| --- | --- | --- |
+| `descriptionText` | `String? get descriptionText` | |
 | `format` | `final TomDateTimeFormat? format` | Optional explicit format. |
-| `labelText` | `String? get labelText` |  |
-| `resolveStyle` | `TomFieldStyle resolveStyle(BuildContext context)` |  |
+| `labelText` | `String? get labelText` | |
+| `resolveStyle` | `TomFieldStyle resolveStyle(BuildContext context)` | |
 | `resolvedFormat` | `TomDateTimeFormat get resolvedFormat` | Resolves the effective format: resource → constructor param → ISO default. |
 | `resolvedHintText` | `String get resolvedHintText` | Resolves the hint text shown in the text field placeholder and error message. |
 
@@ -2148,12 +2152,12 @@ Abstract base for `TimeOfDay` fields.
 #### Properties and Methods — further members
 
 | Member | Declaration | Description |
-| ------ | ----------- | ----------- |
-| `descriptionText` | `String? get descriptionText` |  |
-| `descriptionTextOverride` | `final String? descriptionTextOverride` |  |
-| `formatTime` | `String formatTime(TimeOfDay t)` |  |
-| `labelText` | `String? get labelText` |  |
-| `labelTextOverride` | `final String? labelTextOverride` |  |
+| --- | --- | --- |
+| `descriptionText` | `String? get descriptionText` | |
+| `descriptionTextOverride` | `final String? descriptionTextOverride` | |
+| `formatTime` | `String formatTime(TimeOfDay t)` | |
+| `labelText` | `String? get labelText` | |
+| `labelTextOverride` | `final String? labelTextOverride` | |
 
 ### TomFormTimePicker
 
@@ -2162,10 +2166,10 @@ Opens the Material time-picker dialog.
 #### Properties and Methods — further members
 
 | Member | Declaration | Description |
-| ------ | ----------- | ----------- |
-| `descriptionText` | `String? get descriptionText` |  |
-| `labelText` | `String? get labelText` |  |
-| `resolveStyle` | `TomFieldStyle resolveStyle(BuildContext context)` |  |
+| --- | --- | --- |
+| `descriptionText` | `String? get descriptionText` | |
+| `labelText` | `String? get labelText` | |
+| `resolveStyle` | `TomFieldStyle resolveStyle(BuildContext context)` | |
 
 ### TomFormTimeTextInput
 
@@ -2175,11 +2179,11 @@ dialog.
 #### Properties and Methods — further members
 
 | Member | Declaration | Description |
-| ------ | ----------- | ----------- |
-| `descriptionText` | `String? get descriptionText` |  |
+| --- | --- | --- |
+| `descriptionText` | `String? get descriptionText` | |
 | `format` | `final TomDateTimeFormat? format` | Optional explicit format. |
-| `labelText` | `String? get labelText` |  |
-| `resolveStyle` | `TomFieldStyle resolveStyle(BuildContext context)` |  |
+| `labelText` | `String? get labelText` | |
+| `resolveStyle` | `TomFieldStyle resolveStyle(BuildContext context)` | |
 | `resolvedFormat` | `TomDateTimeFormat get resolvedFormat` | Resolves the effective format: resource → constructor param → 24 h default. |
 | `resolvedHintText` | `String get resolvedHintText` | Resolves the hint text shown in the text field placeholder and error message. |
 
@@ -2190,14 +2194,14 @@ Abstract base for `DateTime` fields carrying both date and time.
 #### Properties and Methods — further members
 
 | Member | Declaration | Description |
-| ------ | ----------- | ----------- |
-| `descriptionText` | `String? get descriptionText` |  |
-| `descriptionTextOverride` | `final String? descriptionTextOverride` |  |
-| `firstDate` | `final DateTime firstDate` |  |
-| `formatDateTime` | `String formatDateTime(DateTime d)` |  |
-| `labelText` | `String? get labelText` |  |
-| `labelTextOverride` | `final String? labelTextOverride` |  |
-| `lastDate` | `final DateTime lastDate` |  |
+| --- | --- | --- |
+| `descriptionText` | `String? get descriptionText` | |
+| `descriptionTextOverride` | `final String? descriptionTextOverride` | |
+| `firstDate` | `final DateTime firstDate` | |
+| `formatDateTime` | `String formatDateTime(DateTime d)` | |
+| `labelText` | `String? get labelText` | |
+| `labelTextOverride` | `final String? labelTextOverride` | |
+| `lastDate` | `final DateTime lastDate` | |
 
 ### TomFormDateTimePicker
 
@@ -2206,10 +2210,10 @@ Date dialog followed by time dialog.
 #### Properties and Methods — further members
 
 | Member | Declaration | Description |
-| ------ | ----------- | ----------- |
-| `descriptionText` | `String? get descriptionText` |  |
-| `labelText` | `String? get labelText` |  |
-| `resolveStyle` | `TomFieldStyle resolveStyle(BuildContext context)` |  |
+| --- | --- | --- |
+| `descriptionText` | `String? get descriptionText` | |
+| `labelText` | `String? get labelText` | |
+| `resolveStyle` | `TomFieldStyle resolveStyle(BuildContext context)` | |
 
 ### TomFormDateTimeTextInput
 
@@ -2218,11 +2222,11 @@ Text field for both halves, with a calendar icon that opens the dialogs.
 #### Properties and Methods — further members
 
 | Member | Declaration | Description |
-| ------ | ----------- | ----------- |
-| `descriptionText` | `String? get descriptionText` |  |
+| --- | --- | --- |
+| `descriptionText` | `String? get descriptionText` | |
 | `format` | `final TomDateTimeFormat? format` | Optional explicit format. |
-| `labelText` | `String? get labelText` |  |
-| `resolveStyle` | `TomFieldStyle resolveStyle(BuildContext context)` |  |
+| `labelText` | `String? get labelText` | |
+| `resolveStyle` | `TomFieldStyle resolveStyle(BuildContext context)` | |
 | `resolvedFormat` | `TomDateTimeFormat get resolvedFormat` | Resolves the effective format: resource → constructor param → ISO default. |
 | `resolvedHintText` | `String get resolvedHintText` | Resolves the hint text shown in the text field placeholder and error message. |
 
@@ -2233,14 +2237,14 @@ Abstract base for `DateTimeRange` fields.
 #### Properties and Methods — further members
 
 | Member | Declaration | Description |
-| ------ | ----------- | ----------- |
-| `descriptionText` | `String? get descriptionText` |  |
-| `descriptionTextOverride` | `final String? descriptionTextOverride` |  |
-| `firstDate` | `final DateTime firstDate` |  |
-| `formatRange` | `String formatRange(DateTimeRange r)` |  |
-| `labelText` | `String? get labelText` |  |
-| `labelTextOverride` | `final String? labelTextOverride` |  |
-| `lastDate` | `final DateTime lastDate` |  |
+| --- | --- | --- |
+| `descriptionText` | `String? get descriptionText` | |
+| `descriptionTextOverride` | `final String? descriptionTextOverride` | |
+| `firstDate` | `final DateTime firstDate` | |
+| `formatRange` | `String formatRange(DateTimeRange r)` | |
+| `labelText` | `String? get labelText` | |
+| `labelTextOverride` | `final String? labelTextOverride` | |
+| `lastDate` | `final DateTime lastDate` | |
 
 ### TomFormDateRangePicker
 
@@ -2249,10 +2253,10 @@ Opens the Material date-range dialog.
 #### Properties and Methods — further members
 
 | Member | Declaration | Description |
-| ------ | ----------- | ----------- |
-| `descriptionText` | `String? get descriptionText` |  |
-| `labelText` | `String? get labelText` |  |
-| `resolveStyle` | `TomFieldStyle resolveStyle(BuildContext context)` |  |
+| --- | --- | --- |
+| `descriptionText` | `String? get descriptionText` | |
+| `labelText` | `String? get labelText` | |
+| `resolveStyle` | `TomFieldStyle resolveStyle(BuildContext context)` | |
 
 ### TomTimeOfDayRange
 
@@ -2266,13 +2270,13 @@ Abstract base for `TomTimeOfDayRange` fields.
 #### Properties and Methods — further members
 
 | Member | Declaration | Description |
-| ------ | ----------- | ----------- |
-| `descriptionText` | `String? get descriptionText` |  |
-| `descriptionTextOverride` | `final String? descriptionTextOverride` |  |
-| `formatRange` | `String formatRange(TomTimeOfDayRange r)` |  |
-| `formatTime` | `String formatTime(TimeOfDay t)` |  |
-| `labelText` | `String? get labelText` |  |
-| `labelTextOverride` | `final String? labelTextOverride` |  |
+| --- | --- | --- |
+| `descriptionText` | `String? get descriptionText` | |
+| `descriptionTextOverride` | `final String? descriptionTextOverride` | |
+| `formatRange` | `String formatRange(TomTimeOfDayRange r)` | |
+| `formatTime` | `String formatTime(TimeOfDay t)` | |
+| `labelText` | `String? get labelText` | |
+| `labelTextOverride` | `final String? labelTextOverride` | |
 
 ### TomFormDateTimeRangeField
 
@@ -2281,15 +2285,15 @@ Abstract base for a `(start, end)` pair of full `DateTime` values.
 #### Properties and Methods — further members
 
 | Member | Declaration | Description |
-| ------ | ----------- | ----------- |
-| `descriptionText` | `String? get descriptionText` |  |
-| `descriptionTextOverride` | `final String? descriptionTextOverride` |  |
-| `firstDate` | `final DateTime firstDate` |  |
-| `formatDateTime` | `String formatDateTime(DateTime d)` |  |
-| `formatRange` | `String formatRange(DateTimeRange r)` |  |
-| `labelText` | `String? get labelText` |  |
-| `labelTextOverride` | `final String? labelTextOverride` |  |
-| `lastDate` | `final DateTime lastDate` |  |
+| --- | --- | --- |
+| `descriptionText` | `String? get descriptionText` | |
+| `descriptionTextOverride` | `final String? descriptionTextOverride` | |
+| `firstDate` | `final DateTime firstDate` | |
+| `formatDateTime` | `String formatDateTime(DateTime d)` | |
+| `formatRange` | `String formatRange(DateTimeRange r)` | |
+| `labelText` | `String? get labelText` | |
+| `labelTextOverride` | `final String? labelTextOverride` | |
+| `lastDate` | `final DateTime lastDate` | |
 
 ### TomFormDurationField
 
@@ -2298,11 +2302,11 @@ Abstract base for `Duration` fields.
 #### Properties and Methods — further members
 
 | Member | Declaration | Description |
-| ------ | ----------- | ----------- |
-| `descriptionText` | `String? get descriptionText` |  |
-| `descriptionTextOverride` | `final String? descriptionTextOverride` |  |
-| `labelText` | `String? get labelText` |  |
-| `labelTextOverride` | `final String? labelTextOverride` |  |
+| --- | --- | --- |
+| `descriptionText` | `String? get descriptionText` | |
+| `descriptionTextOverride` | `final String? descriptionTextOverride` | |
+| `labelText` | `String? get labelText` | |
+| `labelTextOverride` | `final String? labelTextOverride` | |
 
 ### TomFormDurationInput
 
@@ -2311,9 +2315,9 @@ Abstract base for `Duration` fields.
 #### Properties and Methods — further members
 
 | Member | Declaration | Description |
-| ------ | ----------- | ----------- |
+| --- | --- | --- |
 | `maxHours` | `final int maxHours` | Maximum hours allowed (display + clamp). |
-| `resolveStyle` | `TomFieldStyle resolveStyle(BuildContext context)` |  |
+| `resolveStyle` | `TomFieldStyle resolveStyle(BuildContext context)` | |
 
 ### TomFormEnumField
 
@@ -2322,11 +2326,11 @@ Abstract base for `Duration` fields.
 #### Properties and Methods — further members
 
 | Member | Declaration | Description |
-| ------ | ----------- | ----------- |
-| `descriptionText` | `String? get descriptionText` |  |
-| `descriptionTextOverride` | `final String? descriptionTextOverride` |  |
-| `labelText` | `String? get labelText` |  |
-| `labelTextOverride` | `final String? labelTextOverride` |  |
+| --- | --- | --- |
+| `descriptionText` | `String? get descriptionText` | |
+| `descriptionTextOverride` | `final String? descriptionTextOverride` | |
+| `labelText` | `String? get labelText` | |
+| `labelTextOverride` | `final String? labelTextOverride` | |
 
 ### TomFormEnumDropdown
 
@@ -2335,8 +2339,8 @@ Dropdown rendering.
 #### Properties and Methods — further members
 
 | Member | Declaration | Description |
-| ------ | ----------- | ----------- |
-| `source` | `final TomSelectableSource<T> source` |  |
+| --- | --- | --- |
+| `source` | `final TomSelectableSource<T> source` | |
 
 ### TomFormEnumSegmented
 
@@ -2345,9 +2349,9 @@ Segmented-button rendering.
 #### Properties and Methods — further members
 
 | Member | Declaration | Description |
-| ------ | ----------- | ----------- |
-| `resolveStyle` | `TomFieldStyle resolveStyle(BuildContext context)` |  |
-| `source` | `final TomSelectableSource<T> source` |  |
+| --- | --- | --- |
+| `resolveStyle` | `TomFieldStyle resolveStyle(BuildContext context)` | |
+| `source` | `final TomSelectableSource<T> source` | |
 
 ### TomFormEnumRadioGroup
 
@@ -2356,9 +2360,9 @@ Radio-group rendering.
 #### Properties and Methods — further members
 
 | Member | Declaration | Description |
-| ------ | ----------- | ----------- |
-| `resolveStyle` | `TomFieldStyle resolveStyle(BuildContext context)` |  |
-| `source` | `final TomSelectableSource<T> source` |  |
+| --- | --- | --- |
+| `resolveStyle` | `TomFieldStyle resolveStyle(BuildContext context)` | |
+| `source` | `final TomSelectableSource<T> source` | |
 
 ### TomFormEnumListField
 
@@ -2367,12 +2371,12 @@ Radio-group rendering.
 #### Properties and Methods — further members
 
 | Member | Declaration | Description |
-| ------ | ----------- | ----------- |
-| `descriptionText` | `String? get descriptionText` |  |
-| `descriptionTextOverride` | `final String? descriptionTextOverride` |  |
-| `labelText` | `String? get labelText` |  |
-| `labelTextOverride` | `final String? labelTextOverride` |  |
-| `toggleItem` | `void toggleItem(T value, bool include)` |  |
+| --- | --- | --- |
+| `descriptionText` | `String? get descriptionText` | |
+| `descriptionTextOverride` | `final String? descriptionTextOverride` | |
+| `labelText` | `String? get labelText` | |
+| `labelTextOverride` | `final String? labelTextOverride` | |
+| `toggleItem` | `void toggleItem(T value, bool include)` | |
 
 ### TomFormEnumFilterChips
 
@@ -2381,10 +2385,10 @@ Filter-chip rendering of the multi-select.
 #### Properties and Methods — further members
 
 | Member | Declaration | Description |
-| ------ | ----------- | ----------- |
-| `chipGap` | `final double chipGap` |  |
-| `resolveStyle` | `TomFieldStyle resolveStyle(BuildContext context)` |  |
-| `source` | `final TomSelectableSource<T> source` |  |
+| --- | --- | --- |
+| `chipGap` | `final double chipGap` | |
+| `resolveStyle` | `TomFieldStyle resolveStyle(BuildContext context)` | |
+| `source` | `final TomSelectableSource<T> source` | |
 
 ### TomFormObjectField
 
@@ -2395,11 +2399,11 @@ enum values.
 #### Properties and Methods — further members
 
 | Member | Declaration | Description |
-| ------ | ----------- | ----------- |
-| `descriptionText` | `String? get descriptionText` |  |
-| `descriptionTextOverride` | `final String? descriptionTextOverride` |  |
-| `labelText` | `String? get labelText` |  |
-| `labelTextOverride` | `final String? labelTextOverride` |  |
+| --- | --- | --- |
+| `descriptionText` | `String? get descriptionText` | |
+| `descriptionTextOverride` | `final String? descriptionTextOverride` | |
+| `labelText` | `String? get labelText` | |
+| `labelTextOverride` | `final String? labelTextOverride` | |
 
 ### TomFormObjectDropdown
 
@@ -2408,8 +2412,8 @@ Dropdown rendering.
 #### Properties and Methods — further members
 
 | Member | Declaration | Description |
-| ------ | ----------- | ----------- |
-| `source` | `final TomSelectableSource<T> source` |  |
+| --- | --- | --- |
+| `source` | `final TomSelectableSource<T> source` | |
 
 ### TomFormObjectListField
 
@@ -2419,12 +2423,12 @@ objects.
 #### Properties and Methods — further members
 
 | Member | Declaration | Description |
-| ------ | ----------- | ----------- |
-| `descriptionText` | `String? get descriptionText` |  |
-| `descriptionTextOverride` | `final String? descriptionTextOverride` |  |
-| `labelText` | `String? get labelText` |  |
-| `labelTextOverride` | `final String? labelTextOverride` |  |
-| `toggleItem` | `void toggleItem(T value, bool include)` |  |
+| --- | --- | --- |
+| `descriptionText` | `String? get descriptionText` | |
+| `descriptionTextOverride` | `final String? descriptionTextOverride` | |
+| `labelText` | `String? get labelText` | |
+| `labelTextOverride` | `final String? labelTextOverride` | |
+| `toggleItem` | `void toggleItem(T value, bool include)` | |
 
 ### TomFormObjectFilterChips
 
@@ -2433,10 +2437,10 @@ Filter-chip rendering of the multi-select.
 #### Properties and Methods — further members
 
 | Member | Declaration | Description |
-| ------ | ----------- | ----------- |
-| `chipGap` | `final double chipGap` |  |
-| `resolveStyle` | `TomFieldStyle resolveStyle(BuildContext context)` |  |
-| `source` | `final TomSelectableSource<T> source` |  |
+| --- | --- | --- |
+| `chipGap` | `final double chipGap` | |
+| `resolveStyle` | `TomFieldStyle resolveStyle(BuildContext context)` | |
+| `source` | `final TomSelectableSource<T> source` | |
 
 ### TomFormSearchField
 
@@ -2446,13 +2450,13 @@ where the option set is too large to render at once.
 #### Properties and Methods — further members
 
 | Member | Declaration | Description |
-| ------ | ----------- | ----------- |
-| `descriptionText` | `String? get descriptionText` |  |
-| `descriptionTextOverride` | `final String? descriptionTextOverride` |  |
-| `hintText` | `String? get hintText` |  |
-| `hintTextOverride` | `final String? hintTextOverride` |  |
-| `labelText` | `String? get labelText` |  |
-| `labelTextOverride` | `final String? labelTextOverride` |  |
+| --- | --- | --- |
+| `descriptionText` | `String? get descriptionText` | |
+| `descriptionTextOverride` | `final String? descriptionTextOverride` | |
+| `hintText` | `String? get hintText` | |
+| `hintTextOverride` | `final String? hintTextOverride` | |
+| `labelText` | `String? get labelText` | |
+| `labelTextOverride` | `final String? labelTextOverride` | |
 
 ### TomFormSearchInput
 
@@ -2461,12 +2465,12 @@ where the option set is too large to render at once.
 #### Properties and Methods — further members
 
 | Member | Declaration | Description |
-| ------ | ----------- | ----------- |
-| `descriptionText` | `String? get descriptionText` |  |
+| --- | --- | --- |
+| `descriptionText` | `String? get descriptionText` | |
 | `labelOf` | `final String Function(T value)? labelOf` | Map from selected value → display string. |
-| `labelText` | `String? get labelText` |  |
+| `labelText` | `String? get labelText` | |
 | `searchPredicate` | `final bool Function(String query, TomSelectableItem<T> item)? searchPredicate` | Custom search predicate. |
-| `source` | `final TomSelectableSource<T> source` |  |
+| `source` | `final TomSelectableSource<T> source` | |
 
 ### TomFormLookupField
 
@@ -2475,11 +2479,11 @@ where the option set is too large to render at once.
 #### Properties and Methods — further members
 
 | Member | Declaration | Description |
-| ------ | ----------- | ----------- |
-| `descriptionText` | `String? get descriptionText` |  |
-| `descriptionTextOverride` | `final String? descriptionTextOverride` |  |
-| `labelText` | `String? get labelText` |  |
-| `labelTextOverride` | `final String? labelTextOverride` |  |
+| --- | --- | --- |
+| `descriptionText` | `String? get descriptionText` | |
+| `descriptionTextOverride` | `final String? descriptionTextOverride` | |
+| `labelText` | `String? get labelText` | |
+| `labelTextOverride` | `final String? labelTextOverride` | |
 
 ### TomFormLookupDialog
 
@@ -2488,12 +2492,12 @@ A read-only field with a *Browse* dialog.
 #### Properties and Methods — further members
 
 | Member | Declaration | Description |
-| ------ | ----------- | ----------- |
-| `descriptionText` | `String? get descriptionText` |  |
+| --- | --- | --- |
+| `descriptionText` | `String? get descriptionText` | |
 | `dialogTitle` | `final String? dialogTitle` | Title for the lookup dialog. |
 | `labelOf` | `final String Function(T value)? labelOf` | Display string for the selected value. |
-| `labelText` | `String? get labelText` |  |
-| `source` | `final TomSelectableSource<T> source` |  |
+| `labelText` | `String? get labelText` | |
+| `source` | `final TomSelectableSource<T> source` | |
 
 ### TomFormNStringInput
 
@@ -2502,13 +2506,13 @@ Nullable `String?` text input — an empty field is null, not the empty string.
 #### Properties and Methods — further members
 
 | Member | Declaration | Description |
-| ------ | ----------- | ----------- |
-| `descriptionTextOverride` | `final String? descriptionTextOverride` |  |
-| `hintTextOverride` | `final String? hintTextOverride` |  |
-| `labelTextOverride` | `final String? labelTextOverride` |  |
-| `maxLength` | `final int? maxLength` |  |
-| `nullDisplayOverride` | `final String? nullDisplayOverride` |  |
-| `prefixIcon` | `final Widget? prefixIcon` |  |
+| --- | --- | --- |
+| `descriptionTextOverride` | `final String? descriptionTextOverride` | |
+| `hintTextOverride` | `final String? hintTextOverride` | |
+| `labelTextOverride` | `final String? labelTextOverride` | |
+| `maxLength` | `final int? maxLength` | |
+| `nullDisplayOverride` | `final String? nullDisplayOverride` | |
+| `prefixIcon` | `final Widget? prefixIcon` | |
 
 ### TomFormNIntInput
 
@@ -2517,12 +2521,12 @@ Nullable `int?` input.
 #### Properties and Methods — further members
 
 | Member | Declaration | Description |
-| ------ | ----------- | ----------- |
-| `descriptionTextOverride` | `final String? descriptionTextOverride` |  |
-| `hintTextOverride` | `final String? hintTextOverride` |  |
-| `labelTextOverride` | `final String? labelTextOverride` |  |
-| `nullDisplayOverride` | `final String? nullDisplayOverride` |  |
-| `prefixIcon` | `final Widget? prefixIcon` |  |
+| --- | --- | --- |
+| `descriptionTextOverride` | `final String? descriptionTextOverride` | |
+| `hintTextOverride` | `final String? hintTextOverride` | |
+| `labelTextOverride` | `final String? labelTextOverride` | |
+| `nullDisplayOverride` | `final String? nullDisplayOverride` | |
+| `prefixIcon` | `final Widget? prefixIcon` | |
 
 ### TomFormNDoubleInput
 
@@ -2531,12 +2535,12 @@ Nullable `double?` input.
 #### Properties and Methods — further members
 
 | Member | Declaration | Description |
-| ------ | ----------- | ----------- |
-| `decimals` | `final int? decimals` |  |
-| `descriptionTextOverride` | `final String? descriptionTextOverride` |  |
-| `hintTextOverride` | `final String? hintTextOverride` |  |
-| `labelTextOverride` | `final String? labelTextOverride` |  |
-| `nullDisplayOverride` | `final String? nullDisplayOverride` |  |
+| --- | --- | --- |
+| `decimals` | `final int? decimals` | |
+| `descriptionTextOverride` | `final String? descriptionTextOverride` | |
+| `hintTextOverride` | `final String? hintTextOverride` | |
+| `labelTextOverride` | `final String? labelTextOverride` | |
+| `nullDisplayOverride` | `final String? nullDisplayOverride` | |
 
 ### TomFormNDateInput
 
@@ -2545,14 +2549,14 @@ Nullable `DateTime?` input.
 #### Properties and Methods — further members
 
 | Member | Declaration | Description |
-| ------ | ----------- | ----------- |
-| `descriptionTextOverride` | `final String? descriptionTextOverride` |  |
-| `firstDate` | `final DateTime firstDate` |  |
-| `hintTextOverride` | `final String? hintTextOverride` |  |
-| `labelTextOverride` | `final String? labelTextOverride` |  |
-| `lastDate` | `final DateTime lastDate` |  |
-| `nullDisplayOverride` | `final String? nullDisplayOverride` |  |
-| `resolveStyle` | `TomFieldStyle resolveStyle(BuildContext context)` |  |
+| --- | --- | --- |
+| `descriptionTextOverride` | `final String? descriptionTextOverride` | |
+| `firstDate` | `final DateTime firstDate` | |
+| `hintTextOverride` | `final String? hintTextOverride` | |
+| `labelTextOverride` | `final String? labelTextOverride` | |
+| `lastDate` | `final DateTime lastDate` | |
+| `nullDisplayOverride` | `final String? nullDisplayOverride` | |
+| `resolveStyle` | `TomFieldStyle resolveStyle(BuildContext context)` | |
 
 ### TomFormNEnumDropdown
 
@@ -2562,14 +2566,14 @@ option.
 #### Properties and Methods — further members
 
 | Member | Declaration | Description |
-| ------ | ----------- | ----------- |
-| `descriptionText` | `String? get descriptionText` |  |
-| `descriptionTextOverride` | `final String? descriptionTextOverride` |  |
-| `hintTextOverride` | `final String? hintTextOverride` |  |
-| `labelText` | `String? get labelText` |  |
-| `labelTextOverride` | `final String? labelTextOverride` |  |
-| `nullDisplayOverride` | `final String? nullDisplayOverride` |  |
-| `source` | `final TomSelectableSource<T> source` |  |
+| --- | --- | --- |
+| `descriptionText` | `String? get descriptionText` | |
+| `descriptionTextOverride` | `final String? descriptionTextOverride` | |
+| `hintTextOverride` | `final String? hintTextOverride` | |
+| `labelText` | `String? get labelText` | |
+| `labelTextOverride` | `final String? labelTextOverride` | |
+| `nullDisplayOverride` | `final String? nullDisplayOverride` | |
+| `source` | `final TomSelectableSource<T> source` | |
 
 ### TomFormFileField
 
@@ -2578,15 +2582,15 @@ Abstract base for `TomFileRef?` fields.
 #### Properties and Methods — further members
 
 | Member | Declaration | Description |
-| ------ | ----------- | ----------- |
+| --- | --- | --- |
 | `allowedExtensions` | `final List<String>? allowedExtensions` | Optional list of allowed file extensions (without dot, lowercase). |
 | `autoUpload` | `final bool autoUpload` | Whether picking a file immediately uploads it. |
 | `canPick` | `bool get canPick` | Whether this field can open a picker at all. |
 | `canTransfer` | `bool get canTransfer` | Whether this field is wired for upload and download. |
 | `checkFile` | `String? checkFile(TomFileRef ref)` | Validate the picked file against `allowedExtensions` / `maxSizeBytes`. |
 | `createTransferController` | `TomFileTransferController? createTransferController()` | Creates the controller for this field's slot, or `null` when the field is not wired for transfer. |
-| `descriptionTextOverride` | `final String? descriptionTextOverride` |  |
-| `labelTextOverride` | `final String? labelTextOverride` |  |
+| `descriptionTextOverride` | `final String? descriptionTextOverride` | |
+| `labelTextOverride` | `final String? labelTextOverride` | |
 | `maxSizeBytes` | `final int? maxSizeBytes` | Optional inclusive maximum file size in bytes. |
 | `onDownload` | `final void Function(TomFileRef ref, Uint8List bytes)? onDownload` | Called with the bytes of a stored file when the user downloads it. |
 | `pickKind` | `final TomFilePickKind pickKind` | What kind of file this field is after, passed to the registered picker so it can open the right dialog. |
@@ -2605,10 +2609,10 @@ beside it.
 #### Properties and Methods — further members
 
 | Member | Declaration | Description |
-| ------ | ----------- | ----------- |
-| `descriptionText` | `String? get descriptionText` |  |
-| `labelText` | `String? get labelText` |  |
-| `resolveStyle` | `TomFieldStyle resolveStyle(BuildContext context)` |  |
+| --- | --- | --- |
+| `descriptionText` | `String? get descriptionText` | |
+| `labelText` | `String? get labelText` | |
+| `resolveStyle` | `TomFieldStyle resolveStyle(BuildContext context)` | |
 
 ### TomFormFileDropzone
 
@@ -2617,11 +2621,11 @@ Drop-target rendering.
 #### Properties and Methods — further members
 
 | Member | Declaration | Description |
-| ------ | ----------- | ----------- |
-| `descriptionText` | `String? get descriptionText` |  |
+| --- | --- | --- |
+| `descriptionText` | `String? get descriptionText` | |
 | `height` | `final double height` | Height of the drop-zone surface. |
-| `labelText` | `String? get labelText` |  |
-| `resolveStyle` | `TomFieldStyle resolveStyle(BuildContext context)` |  |
+| `labelText` | `String? get labelText` | |
+| `resolveStyle` | `TomFieldStyle resolveStyle(BuildContext context)` | |
 
 ### TomFormFileThumbnail
 
@@ -2630,10 +2634,10 @@ Image-preview rendering.
 #### Properties and Methods — further members
 
 | Member | Declaration | Description |
-| ------ | ----------- | ----------- |
-| `descriptionText` | `String? get descriptionText` |  |
-| `labelText` | `String? get labelText` |  |
-| `resolveStyle` | `TomFieldStyle resolveStyle(BuildContext context)` |  |
+| --- | --- | --- |
+| `descriptionText` | `String? get descriptionText` | |
+| `labelText` | `String? get labelText` | |
+| `resolveStyle` | `TomFieldStyle resolveStyle(BuildContext context)` | |
 | `thumbnailSize` | `final double thumbnailSize` | Edge length of the square preview surface. |
 
 ### TomFileFieldStateMixin
@@ -2644,15 +2648,15 @@ shared by the three file renderings.
 #### Properties and Methods — further members
 
 | Member | Declaration | Description |
-| ------ | ----------- | ----------- |
+| --- | --- | --- |
 | `canDownload` | `bool get canDownload` | Whether the download affordance should be offered. |
 | `cancelTransfer` | `void cancelTransfer()` | Cancels the transfer in flight. |
 | `clear` | `Future<void> clear() async` | Clears the field, and the stored file with it when there is one. |
-| `dispose` | `void dispose()` |  |
+| `dispose` | `void dispose()` | |
 | `download` | `Future<void> download() async` | Downloads the stored file and hands its bytes to the field's `onDownload` callback. |
-| `field` | `TomFormFileField get field` |  |
-| `humanSize` | `String humanSize(int bytes)` |  |
-| `initState` | `void initState()` |  |
+| `field` | `TomFormFileField get field` | |
+| `humanSize` | `String humanSize(int bytes)` | |
+| `initState` | `void initState()` | |
 | `onFieldValueChanged` | `void onFieldValueChanged()` | Called after the field's value changed and the rebuild was scheduled. |
 | `rejectionMessage` | `String rejectionMessage(String errorKey)` | The sentence to show for a file [TomFormFileField.checkFile] refused. |
 | `retryTransfer` | `Future<void> retryTransfer() async` | Retries the last failed or cancelled transfer. |
@@ -2667,10 +2671,10 @@ The preview bytes behind a thumbnail, and the single fetch that obtains them.
 #### Properties and Methods — further members
 
 | Member | Declaration | Description |
-| ------ | ----------- | ----------- |
+| --- | --- | --- |
 | `ensurePreview` | `Future<void> ensurePreview() async` | Reads the bytes of a stored, renderable file that carries none locally. |
-| `initState` | `void initState()` |  |
-| `onFieldValueChanged` | `void onFieldValueChanged()` |  |
+| `initState` | `void initState()` | |
+| `onFieldValueChanged` | `void onFieldValueChanged()` | |
 | `previewBytes` | `Uint8List? get previewBytes` | The bytes to paint, or `null` when there is nothing paintable yet. |
 | `previewOrFallback` | `Widget previewOrFallback({required double size, required Widget fallback})` | The inline preview, or [fallback] when there is nothing to paint. |
 
@@ -2687,10 +2691,10 @@ so a form written against the bases renders in either family, and
 #### Properties and Methods — further members
 
 | Member | Declaration | Description |
-| ------ | ----------- | ----------- |
-| `descriptionText` | `String? get descriptionText` |  |
-| `labelText` | `String? get labelText` |  |
-| `resolveStyle` | `TomFieldStyle resolveStyle(BuildContext context)` |  |
+| --- | --- | --- |
+| `descriptionText` | `String? get descriptionText` | |
+| `labelText` | `String? get labelText` | |
+| `resolveStyle` | `TomFieldStyle resolveStyle(BuildContext context)` | |
 
 ### TomCupertinoFormBoolToggle
 
@@ -2699,14 +2703,14 @@ so a form written against the bases renders in either family, and
 #### Properties and Methods — further members
 
 | Member | Declaration | Description |
-| ------ | ----------- | ----------- |
-| `descriptionText` | `String? get descriptionText` |  |
-| `labelText` | `String? get labelText` |  |
-| `offLabel` | `String get offLabel` |  |
+| --- | --- | --- |
+| `descriptionText` | `String? get descriptionText` | |
+| `labelText` | `String? get labelText` | |
+| `offLabel` | `String get offLabel` | |
 | `offLabelOverride` | `final String? offLabelOverride` | Label for the `false` segment. |
-| `onLabel` | `String get onLabel` |  |
+| `onLabel` | `String get onLabel` | |
 | `onLabelOverride` | `final String? onLabelOverride` | Label for the `true` segment. |
-| `resolveStyle` | `TomFieldStyle resolveStyle(BuildContext context)` |  |
+| `resolveStyle` | `TomFieldStyle resolveStyle(BuildContext context)` | |
 
 ### TomCupertinoFormNullableBoolToggle
 
@@ -2715,16 +2719,16 @@ Three-segment rendering of `TomFormNullableBoolField`.
 #### Properties and Methods — further members
 
 | Member | Declaration | Description |
-| ------ | ----------- | ----------- |
-| `descriptionText` | `String? get descriptionText` |  |
-| `labelText` | `String? get labelText` |  |
-| `nullLabel` | `String get nullLabel` |  |
+| --- | --- | --- |
+| `descriptionText` | `String? get descriptionText` | |
+| `labelText` | `String? get labelText` | |
+| `nullLabel` | `String get nullLabel` | |
 | `nullLabelOverride` | `final String? nullLabelOverride` | Label for the indeterminate segment. |
-| `offLabel` | `String get offLabel` |  |
+| `offLabel` | `String get offLabel` | |
 | `offLabelOverride` | `final String? offLabelOverride` | Label for the `false` segment. |
-| `onLabel` | `String get onLabel` |  |
+| `onLabel` | `String get onLabel` | |
 | `onLabelOverride` | `final String? onLabelOverride` | Label for the `true` segment. |
-| `resolveStyle` | `TomFieldStyle resolveStyle(BuildContext context)` |  |
+| `resolveStyle` | `TomFieldStyle resolveStyle(BuildContext context)` | |
 
 ### TomCupertinoFormStringInput
 
@@ -2733,10 +2737,10 @@ Three-segment rendering of `TomFormNullableBoolField`.
 #### Properties and Methods — further members
 
 | Member | Declaration | Description |
-| ------ | ----------- | ----------- |
-| `descriptionText` | `String? get descriptionText` |  |
+| --- | --- | --- |
+| `descriptionText` | `String? get descriptionText` | |
 | `keyboardType` | `final TextInputType? keyboardType` | Keyboard type for the input. |
-| `labelText` | `String? get labelText` |  |
+| `labelText` | `String? get labelText` | |
 | `maxLines` | `final int? maxLines` | Maximum number of lines. |
 | `prefix` | `final Widget? prefix` | Optional prefix widget shown inside the field box. |
 | `suffix` | `final Widget? suffix` | Optional suffix widget shown inside the field box. |
@@ -2748,10 +2752,10 @@ Three-segment rendering of `TomFormNullableBoolField`.
 #### Properties and Methods — further members
 
 | Member | Declaration | Description |
-| ------ | ----------- | ----------- |
-| `descriptionText` | `String? get descriptionText` |  |
-| `labelText` | `String? get labelText` |  |
-| `resolveStyle` | `TomFieldStyle resolveStyle(BuildContext context)` |  |
+| --- | --- | --- |
+| `descriptionText` | `String? get descriptionText` | |
+| `labelText` | `String? get labelText` | |
+| `resolveStyle` | `TomFieldStyle resolveStyle(BuildContext context)` | |
 | `sheetHeight` | `final double sheetHeight` | Height of the picker sheet. |
 | `source` | `final TomSelectableSource<String> source` | Source of the selectable items. |
 
@@ -2762,9 +2766,9 @@ Cupertino search-field rendering of `TomFormStringField`.
 #### Properties and Methods — further members
 
 | Member | Declaration | Description |
-| ------ | ----------- | ----------- |
-| `descriptionText` | `String? get descriptionText` |  |
-| `labelText` | `String? get labelText` |  |
+| --- | --- | --- |
+| `descriptionText` | `String? get descriptionText` | |
+| `labelText` | `String? get labelText` | |
 
 ### TomCupertinoFormStringSegmented
 
@@ -2773,11 +2777,11 @@ Cupertino search-field rendering of `TomFormStringField`.
 #### Properties and Methods — further members
 
 | Member | Declaration | Description |
-| ------ | ----------- | ----------- |
-| `descriptionText` | `String? get descriptionText` |  |
-| `labelText` | `String? get labelText` |  |
-| `resolveStyle` | `TomFieldStyle resolveStyle(BuildContext context)` |  |
-| `source` | `final TomSelectableSource<String> source` |  |
+| --- | --- | --- |
+| `descriptionText` | `String? get descriptionText` | |
+| `labelText` | `String? get labelText` | |
+| `resolveStyle` | `TomFieldStyle resolveStyle(BuildContext context)` | |
+| `source` | `final TomSelectableSource<String> source` | |
 
 ### TomCupertinoFormStringListCheckedPicker
 
@@ -2786,10 +2790,10 @@ Checked-list sheet rendering of `TomFormStringListField`.
 #### Properties and Methods — further members
 
 | Member | Declaration | Description |
-| ------ | ----------- | ----------- |
-| `hintText` | `String? get hintText` |  |
+| --- | --- | --- |
+| `hintText` | `String? get hintText` | |
 | `hintTextOverride` | `final String? hintTextOverride` | Optional placeholder text shown in the closed tile when nothing is selected. |
-| `resolveStyle` | `TomFieldStyle resolveStyle(BuildContext context)` |  |
+| `resolveStyle` | `TomFieldStyle resolveStyle(BuildContext context)` | |
 | `sheetHeight` | `final double sheetHeight` | Height of the picker sheet body (action area sits above this). |
 | `source` | `final TomSelectableSource<String> source` | Source of the selectable items. |
 
@@ -2800,9 +2804,9 @@ Checked-list sheet rendering of `TomFormStringListField`.
 #### Properties and Methods — further members
 
 | Member | Declaration | Description |
-| ------ | ----------- | ----------- |
-| `descriptionText` | `String? get descriptionText` |  |
-| `labelText` | `String? get labelText` |  |
+| --- | --- | --- |
+| `descriptionText` | `String? get descriptionText` | |
+| `labelText` | `String? get labelText` | |
 | `prefix` | `final Widget? prefix` | Optional prefix widget shown inside the field box. |
 | `suffix` | `final Widget? suffix` | Optional suffix widget shown inside the field box. |
 
@@ -2813,14 +2817,14 @@ Checked-list sheet rendering of `TomFormStringListField`.
 #### Properties and Methods — further members
 
 | Member | Declaration | Description |
-| ------ | ----------- | ----------- |
-| `descriptionText` | `String? get descriptionText` |  |
+| --- | --- | --- |
+| `descriptionText` | `String? get descriptionText` | |
 | `format` | `final String Function(int value)? format` | Optional formatter for the row label (defaults to `value.toString()`). |
-| `labelText` | `String? get labelText` |  |
+| `labelText` | `String? get labelText` | |
 | `max` | `final int max` | Inclusive maximum shown in the picker (uses [maxValue] if not set). |
 | `min` | `final int min` | Inclusive minimum shown in the picker (uses [minValue] if not set). |
-| `renderLabel` | `String renderLabel(int v)` |  |
-| `resolveStyle` | `TomFieldStyle resolveStyle(BuildContext context)` |  |
+| `renderLabel` | `String renderLabel(int v)` | |
+| `resolveStyle` | `TomFieldStyle resolveStyle(BuildContext context)` | |
 | `sheetHeight` | `final double sheetHeight` | Height of the picker sheet (excluding the Cancel/Done bar). |
 | `step` | `final int step` | Step between consecutive values (defaults to 1). |
 | `values` | `List<int> get values` | All values produced by the picker, inclusive of [min] and [max] when reachable from [step]. |
@@ -2832,12 +2836,12 @@ Checked-list sheet rendering of `TomFormStringListField`.
 #### Properties and Methods — further members
 
 | Member | Declaration | Description |
-| ------ | ----------- | ----------- |
+| --- | --- | --- |
 | `decimals` | `final int? decimals` | Number of decimals shown / accepted. |
-| `descriptionText` | `String? get descriptionText` |  |
-| `labelText` | `String? get labelText` |  |
-| `prefix` | `final Widget? prefix` |  |
-| `suffix` | `final Widget? suffix` |  |
+| `descriptionText` | `String? get descriptionText` | |
+| `labelText` | `String? get labelText` | |
+| `prefix` | `final Widget? prefix` | |
+| `suffix` | `final Widget? suffix` | |
 
 ### TomCupertinoFormCurrencyDoubleInput
 
@@ -2846,11 +2850,11 @@ Locale-aware currency input, rendering `TomFormDoubleField`.
 #### Properties and Methods — further members
 
 | Member | Declaration | Description |
-| ------ | ----------- | ----------- |
+| --- | --- | --- |
 | `currencyCode` | `final String? currencyCode` | ISO 4217 currency code (e.g. |
-| `descriptionText` | `String? get descriptionText` |  |
+| `descriptionText` | `String? get descriptionText` | |
 | `formatProfile` | `TomCurrencyFormatProfile get formatProfile` | Reuses the same lightweight `TomCurrencyFormatProfile` shipped with [TomFormCurrencyDoubleInput] so Cupertino renders identical numbers. |
-| `labelText` | `String? get labelText` |  |
+| `labelText` | `String? get labelText` | |
 | `locale` | `final String? locale` | IETF locale (e.g. |
 | `symbolIsLeading` | `bool get symbolIsLeading` | See [TomFormCurrencyDoubleInput.symbolIsLeading] — same convention. |
 
@@ -2861,12 +2865,12 @@ Nullable `String?` Cupertino input.
 #### Properties and Methods — further members
 
 | Member | Declaration | Description |
-| ------ | ----------- | ----------- |
-| `descriptionTextOverride` | `final String? descriptionTextOverride` |  |
-| `hintTextOverride` | `final String? hintTextOverride` |  |
-| `labelTextOverride` | `final String? labelTextOverride` |  |
-| `maxLength` | `final int? maxLength` |  |
-| `prefix` | `final Widget? prefix` |  |
+| --- | --- | --- |
+| `descriptionTextOverride` | `final String? descriptionTextOverride` | |
+| `hintTextOverride` | `final String? hintTextOverride` | |
+| `labelTextOverride` | `final String? labelTextOverride` | |
+| `maxLength` | `final int? maxLength` | |
+| `prefix` | `final Widget? prefix` | |
 
 ### TomCupertinoFormNIntInput
 
@@ -2875,11 +2879,11 @@ Nullable `int?` Cupertino input.
 #### Properties and Methods — further members
 
 | Member | Declaration | Description |
-| ------ | ----------- | ----------- |
-| `descriptionTextOverride` | `final String? descriptionTextOverride` |  |
-| `hintTextOverride` | `final String? hintTextOverride` |  |
-| `labelTextOverride` | `final String? labelTextOverride` |  |
-| `prefix` | `final Widget? prefix` |  |
+| --- | --- | --- |
+| `descriptionTextOverride` | `final String? descriptionTextOverride` | |
+| `hintTextOverride` | `final String? hintTextOverride` | |
+| `labelTextOverride` | `final String? labelTextOverride` | |
+| `prefix` | `final Widget? prefix` | |
 
 ### TomCupertinoFormNDoubleInput
 
@@ -2888,11 +2892,11 @@ Nullable `double?` Cupertino input.
 #### Properties and Methods — further members
 
 | Member | Declaration | Description |
-| ------ | ----------- | ----------- |
-| `decimals` | `final int? decimals` |  |
-| `descriptionTextOverride` | `final String? descriptionTextOverride` |  |
-| `hintTextOverride` | `final String? hintTextOverride` |  |
-| `labelTextOverride` | `final String? labelTextOverride` |  |
+| --- | --- | --- |
+| `decimals` | `final int? decimals` | |
+| `descriptionTextOverride` | `final String? descriptionTextOverride` | |
+| `hintTextOverride` | `final String? hintTextOverride` | |
+| `labelTextOverride` | `final String? labelTextOverride` | |
 
 ### TomCupertinoFormNDateInput
 
@@ -2901,13 +2905,13 @@ Nullable `DateTime?` Cupertino input.
 #### Properties and Methods — further members
 
 | Member | Declaration | Description |
-| ------ | ----------- | ----------- |
-| `descriptionTextOverride` | `final String? descriptionTextOverride` |  |
-| `firstDate` | `final DateTime firstDate` |  |
-| `hintTextOverride` | `final String? hintTextOverride` |  |
-| `labelTextOverride` | `final String? labelTextOverride` |  |
-| `lastDate` | `final DateTime lastDate` |  |
-| `resolveStyle` | `TomFieldStyle resolveStyle(BuildContext context)` |  |
+| --- | --- | --- |
+| `descriptionTextOverride` | `final String? descriptionTextOverride` | |
+| `firstDate` | `final DateTime firstDate` | |
+| `hintTextOverride` | `final String? hintTextOverride` | |
+| `labelTextOverride` | `final String? labelTextOverride` | |
+| `lastDate` | `final DateTime lastDate` | |
+| `resolveStyle` | `TomFieldStyle resolveStyle(BuildContext context)` | |
 | `sheetHeight` | `final double sheetHeight` | Height of the picker sheet (excluding the Cancel/Done bar). |
 
 ### TomCupertinoFormDatePicker
@@ -2917,10 +2921,10 @@ Nullable `DateTime?` Cupertino input.
 #### Properties and Methods — further members
 
 | Member | Declaration | Description |
-| ------ | ----------- | ----------- |
-| `descriptionText` | `String? get descriptionText` |  |
-| `labelText` | `String? get labelText` |  |
-| `resolveStyle` | `TomFieldStyle resolveStyle(BuildContext context)` |  |
+| --- | --- | --- |
+| `descriptionText` | `String? get descriptionText` | |
+| `labelText` | `String? get labelText` | |
+| `resolveStyle` | `TomFieldStyle resolveStyle(BuildContext context)` | |
 
 ### TomCupertinoFormTimePicker
 
@@ -2929,10 +2933,10 @@ Nullable `DateTime?` Cupertino input.
 #### Properties and Methods — further members
 
 | Member | Declaration | Description |
-| ------ | ----------- | ----------- |
-| `descriptionText` | `String? get descriptionText` |  |
-| `labelText` | `String? get labelText` |  |
-| `resolveStyle` | `TomFieldStyle resolveStyle(BuildContext context)` |  |
+| --- | --- | --- |
+| `descriptionText` | `String? get descriptionText` | |
+| `labelText` | `String? get labelText` | |
+| `resolveStyle` | `TomFieldStyle resolveStyle(BuildContext context)` | |
 
 ### TomCupertinoFormDateTimePicker
 
@@ -2941,10 +2945,10 @@ Nullable `DateTime?` Cupertino input.
 #### Properties and Methods — further members
 
 | Member | Declaration | Description |
-| ------ | ----------- | ----------- |
-| `descriptionText` | `String? get descriptionText` |  |
-| `labelText` | `String? get labelText` |  |
-| `resolveStyle` | `TomFieldStyle resolveStyle(BuildContext context)` |  |
+| --- | --- | --- |
+| `descriptionText` | `String? get descriptionText` | |
+| `labelText` | `String? get labelText` | |
+| `resolveStyle` | `TomFieldStyle resolveStyle(BuildContext context)` | |
 
 ### TomCupertinoFormDurationPicker
 
@@ -2953,13 +2957,13 @@ Nullable `DateTime?` Cupertino input.
 #### Properties and Methods — further members
 
 | Member | Declaration | Description |
-| ------ | ----------- | ----------- |
-| `descriptionText` | `String? get descriptionText` |  |
-| `formatDuration` | `String formatDuration(Duration d)` |  |
-| `labelText` | `String? get labelText` |  |
+| --- | --- | --- |
+| `descriptionText` | `String? get descriptionText` | |
+| `formatDuration` | `String formatDuration(Duration d)` | |
+| `labelText` | `String? get labelText` | |
 | `minuteInterval` | `final int minuteInterval` | Minute interval for the picker (must divide 60 evenly). |
 | `mode` | `final CupertinoTimerPickerMode mode` | Picker mode (defaults to hour + minute). |
-| `resolveStyle` | `TomFieldStyle resolveStyle(BuildContext context)` |  |
+| `resolveStyle` | `TomFieldStyle resolveStyle(BuildContext context)` | |
 
 ### TomCupertinoFormDateRangePicker
 
@@ -2968,10 +2972,10 @@ Two `CupertinoDatePicker`s in one sheet, rendering `TomFormDateRangeField`.
 #### Properties and Methods — further members
 
 | Member | Declaration | Description |
-| ------ | ----------- | ----------- |
-| `descriptionText` | `String? get descriptionText` |  |
-| `labelText` | `String? get labelText` |  |
-| `resolveStyle` | `TomFieldStyle resolveStyle(BuildContext context)` |  |
+| --- | --- | --- |
+| `descriptionText` | `String? get descriptionText` | |
+| `labelText` | `String? get labelText` | |
+| `resolveStyle` | `TomFieldStyle resolveStyle(BuildContext context)` | |
 
 ### TomCupertinoFormEnumPicker
 
@@ -2980,13 +2984,13 @@ Two `CupertinoDatePicker`s in one sheet, rendering `TomFormDateRangeField`.
 #### Properties and Methods — further members
 
 | Member | Declaration | Description |
-| ------ | ----------- | ----------- |
-| `descriptionText` | `String? get descriptionText` |  |
-| `labelText` | `String? get labelText` |  |
+| --- | --- | --- |
+| `descriptionText` | `String? get descriptionText` | |
+| `labelText` | `String? get labelText` | |
 | `placeholder` | `final String? placeholder` | Optional placeholder shown when the bound value isn't present in the current source snapshot. |
-| `resolveStyle` | `TomFieldStyle resolveStyle(BuildContext context)` |  |
+| `resolveStyle` | `TomFieldStyle resolveStyle(BuildContext context)` | |
 | `sheetHeight` | `final double sheetHeight` | Height of the picker sheet (excluding the Cancel/Done bar). |
-| `source` | `final TomSelectableSource<T> source` |  |
+| `source` | `final TomSelectableSource<T> source` | |
 
 ### TomCupertinoFormEnumSegmented
 
@@ -2995,11 +2999,11 @@ Sliding segmented-control rendering of `TomFormEnumField`.
 #### Properties and Methods — further members
 
 | Member | Declaration | Description |
-| ------ | ----------- | ----------- |
-| `descriptionText` | `String? get descriptionText` |  |
-| `labelText` | `String? get labelText` |  |
-| `resolveStyle` | `TomFieldStyle resolveStyle(BuildContext context)` |  |
-| `source` | `final TomSelectableSource<T> source` |  |
+| --- | --- | --- |
+| `descriptionText` | `String? get descriptionText` | |
+| `labelText` | `String? get labelText` | |
+| `resolveStyle` | `TomFieldStyle resolveStyle(BuildContext context)` | |
+| `source` | `final TomSelectableSource<T> source` | |
 
 ### TomCupertinoFormObjectPicker
 
@@ -3008,13 +3012,13 @@ Sliding segmented-control rendering of `TomFormEnumField`.
 #### Properties and Methods — further members
 
 | Member | Declaration | Description |
-| ------ | ----------- | ----------- |
-| `descriptionText` | `String? get descriptionText` |  |
-| `labelText` | `String? get labelText` |  |
-| `placeholder` | `final String? placeholder` |  |
-| `resolveStyle` | `TomFieldStyle resolveStyle(BuildContext context)` |  |
-| `sheetHeight` | `final double sheetHeight` |  |
-| `source` | `final TomSelectableSource<T> source` |  |
+| --- | --- | --- |
+| `descriptionText` | `String? get descriptionText` | |
+| `labelText` | `String? get labelText` | |
+| `placeholder` | `final String? placeholder` | |
+| `resolveStyle` | `TomFieldStyle resolveStyle(BuildContext context)` | |
+| `sheetHeight` | `final double sheetHeight` | |
+| `source` | `final TomSelectableSource<T> source` | |
 
 ### TomCupertinoFormSearchInput
 
@@ -3023,12 +3027,12 @@ Sliding segmented-control rendering of `TomFormEnumField`.
 #### Properties and Methods — further members
 
 | Member | Declaration | Description |
-| ------ | ----------- | ----------- |
-| `descriptionText` | `String? get descriptionText` |  |
+| --- | --- | --- |
+| `descriptionText` | `String? get descriptionText` | |
 | `labelOf` | `final String Function(T value)? labelOf` | Display-label resolver. |
-| `labelText` | `String? get labelText` |  |
+| `labelText` | `String? get labelText` | |
 | `searchPredicate` | `final bool Function(String query, TomSelectableItem<T> item)? searchPredicate` | Custom predicate. |
-| `source` | `final TomSelectableSource<T> source` |  |
+| `source` | `final TomSelectableSource<T> source` | |
 
 ### TomCupertinoFormLookupSheet
 
@@ -3038,13 +3042,13 @@ Cupertino answer to `TomFormLookupDialog`.
 #### Properties and Methods — further members
 
 | Member | Declaration | Description |
-| ------ | ----------- | ----------- |
-| `descriptionText` | `String? get descriptionText` |  |
+| --- | --- | --- |
+| `descriptionText` | `String? get descriptionText` | |
 | `labelOf` | `final String Function(T value)? labelOf` | Display-label resolver. |
-| `labelText` | `String? get labelText` |  |
-| `resolveStyle` | `TomFieldStyle resolveStyle(BuildContext context)` |  |
+| `labelText` | `String? get labelText` | |
+| `resolveStyle` | `TomFieldStyle resolveStyle(BuildContext context)` | |
 | `sheetTitle` | `final String? sheetTitle` | Title for the lookup sheet. |
-| `source` | `final TomSelectableSource<T> source` |  |
+| `source` | `final TomSelectableSource<T> source` | |
 
 ### TomCupertinoFormFileUpload
 
@@ -3053,10 +3057,10 @@ Cupertino rendering of `TomFormFileField` with upload progress.
 #### Properties and Methods — further members
 
 | Member | Declaration | Description |
-| ------ | ----------- | ----------- |
-| `descriptionText` | `String? get descriptionText` |  |
-| `labelText` | `String? get labelText` |  |
-| `resolveStyle` | `TomFieldStyle resolveStyle(BuildContext context)` |  |
+| --- | --- | --- |
+| `descriptionText` | `String? get descriptionText` | |
+| `labelText` | `String? get labelText` | |
+| `resolveStyle` | `TomFieldStyle resolveStyle(BuildContext context)` | |
 
 ### TomCupertinoFormFileThumbnail
 
@@ -3065,16 +3069,16 @@ Cupertino image-preview rendering of `TomFormFileField`.
 #### Properties and Methods — further members
 
 | Member | Declaration | Description |
-| ------ | ----------- | ----------- |
-| `descriptionText` | `String? get descriptionText` |  |
-| `labelText` | `String? get labelText` |  |
-| `resolveStyle` | `TomFieldStyle resolveStyle(BuildContext context)` |  |
+| --- | --- | --- |
+| `descriptionText` | `String? get descriptionText` | |
+| `labelText` | `String? get labelText` | |
+| `resolveStyle` | `TomFieldStyle resolveStyle(BuildContext context)` | |
 | `thumbnailSize` | `final double thumbnailSize` | Edge length of the square preview surface. |
 
 ## Global Functions and Constants
 
 | Name | Declaration | Description |
-| ---- | ----------- | ----------- |
+| --- | --- | --- |
 | `applyBorderRadius` | `InputBorder? applyBorderRadius(InputBorder? border, double radius)` | Returns [border] with its [BorderRadius] replaced by [radius], when the border is one of Flutter's built-in rounded input-border types. |
 | `applyBorderWidth` | `InputBorder? applyBorderWidth(InputBorder? border, double? width)` | Returns [border] with its stroke width replaced by [width]. |
 | `applyErrorVisuals` | `InputDecoration applyErrorVisuals({ required InputDecoration decoration, required TomFieldStyle style, required bool hasError})` | Applies style-driven decoration add-ons to an [InputDecoration] — the fixed leading / trailing slots and (if the field is in error) the error border switch + trailing error icon. |
@@ -3096,4 +3100,3 @@ Cupertino image-preview rendering of `TomFormFileField`.
 | `tomFormFieldTextKeys` | `const Map<String, List<TomTextKey>> tomFormFieldTextKeys` | The text keys every form field, list form and list toolbar reads under its resource path, by class name; every key optional. |
 | `tomHumanFileSize` | `String tomHumanFileSize(int bytes)` | A human-readable rendering of a byte count. |
 | `tomTransferErrorMessage` | `String tomTransferErrorMessage(TomFileTransferState state, {String? basePath})` | A user-facing message for a failed transfer. |
-

@@ -29,6 +29,7 @@ import '../../style/tom_form_style_scope.dart';
 import '../../tom_form_labels.dart';
 import '../tom_field_widget_adapter.dart';
 import '../tom_form_string_list_field.dart';
+import '../../../theme/tom_accessibility.dart';
 
 @tomReflector
 class TomCupertinoFormStringListCheckedPicker extends TomFormStringListField
@@ -182,7 +183,7 @@ class _CupertinoStringListCheckedPickerWidgetState
     final hasSelection = selected.isNotEmpty;
     final label = _displayLabel();
 
-    final tile = GestureDetector(
+    final tile = TomTapTarget(
       behavior: HitTestBehavior.opaque,
       onTap: field.isEditable && _items.isNotEmpty ? _showSheet : null,
       child: Container(

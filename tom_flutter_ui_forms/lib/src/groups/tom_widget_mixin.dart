@@ -99,7 +99,14 @@ mixin TomWidgetMixin on Widget implements TomWidgetSurface {
   /// [child] is already built by the caller, so the laziness the callback
   /// affords is spent here; it still matters for the other enforcement point.
   Widget applyAuthState(BuildContext context, Widget child) {
-    return TomThemeScope.applyAuthState(context, getAuth(), () => child);
+    final state = getAuth();
+    if (state == TomAuthState.none) return const SizedBox.shrink();
+    // The theme paints and announces the state; the node is named by the
+    // widget's resource path.
+    return Semantics(
+      identifier: basePath,
+      child: TomThemeScope.applyAuthState(context, state, () => child),
+    );
   }
 
   /// Debug description for this widget.

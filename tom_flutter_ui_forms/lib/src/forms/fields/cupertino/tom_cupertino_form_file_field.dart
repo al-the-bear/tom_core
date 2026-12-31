@@ -31,6 +31,7 @@ import '../../style/tom_form_style.dart';
 import '../../style/tom_form_style_scope.dart';
 import '../tom_field_widget_adapter.dart';
 import '../tom_form_file_field.dart';
+import '../../../theme/tom_accessibility.dart';
 
 @tomReflector
 class TomCupertinoFormFileUpload extends TomFormFileField
@@ -297,7 +298,7 @@ class _CupertinoFileThumbnailWidgetState
       color: CupertinoColors.systemGrey,
     );
 
-    final preview = GestureDetector(
+    final preview = TomTapTarget(
       onTap: f.isEditable && f.canPick ? pick : null,
       child: Container(
         width: size,

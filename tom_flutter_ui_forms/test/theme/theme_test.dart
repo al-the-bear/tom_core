@@ -190,8 +190,18 @@ void main() {
         TomAuthState.disabled,
         () => content,
       );
-      expect(((read as AbsorbPointer).child as Opacity).opacity, 0.5);
-      expect(((disabled as AbsorbPointer).child as Opacity).opacity, 0.2);
+      // Each treatment is announced: read-only, or not enabled.
+      final readNode = read as Semantics;
+      final disabledNode = disabled as Semantics;
+      expect(readNode.properties.readOnly, isTrue);
+      expect(readNode.properties.enabled, isNull);
+      expect(disabledNode.properties.enabled, isFalse);
+      expect(disabledNode.properties.readOnly, isNull);
+      expect(((readNode.child as AbsorbPointer).child as Opacity).opacity, 0.5);
+      expect(
+        ((disabledNode.child as AbsorbPointer).child as Opacity).opacity,
+        0.2,
+      );
     });
   });
 

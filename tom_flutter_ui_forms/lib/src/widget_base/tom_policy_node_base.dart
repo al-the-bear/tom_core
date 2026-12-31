@@ -1,6 +1,7 @@
 import 'package:flutter/widgets.dart';
 import 'package:tom_core_kernel_base/tom_core_kernel_base.dart';
 
+import '../theme/tom_state_style.dart';
 import '../theme/tom_theme.dart';
 import 'tom_auth_layers.dart';
 import 'tom_node_base.dart';
@@ -13,7 +14,8 @@ import 'tom_node_base.dart';
 /// the build-time [uiStateController] in an order that is load-bearing.
 ///
 /// Enforcement:
-/// - [TomAuthState.none] → [SizedBox.shrink] (hidden from layout)
+/// - [TomAuthState.none] → [SizedBox.shrink] (hidden from layout; an empty
+///   sliver for a widget that [buildsSliver])
 /// - [TomAuthState.disabled] → disabled visual treatment
 /// - [TomAuthState.read] → readonly visual treatment
 /// - [TomAuthState.full] → normal rendering
@@ -67,17 +69,36 @@ abstract class TomPolicyNodeBase extends TomNodeBase {
   Widget _buildWithAuth(BuildContext context) {
     final authState = resolveEffectiveAuth();
 
+    // Every visible Tom widget gets a semantics node named by its resource
+    // path and announcing its state — here rather than in the hooks, so an
+    // overridden [buildReadonly] or [buildDisabled] is announced too.
+    Widget announced(Widget child) => TomStateStyle.announce(
+      child,
+      authState,
+      identifier: basePath,
+      sliver: buildsSliver,
+    );
     switch (authState) {
       case TomAuthState.none:
-        return const SizedBox.shrink();
+        // A sliver list takes no box: an empty sliver hides a sliver.
+        return buildsSliver
+            ? const SliverToBoxAdapter()
+            : const SizedBox.shrink();
       case TomAuthState.disabled:
-        return buildDisabled(context);
+        return announced(buildDisabled(context));
       case TomAuthState.read:
-        return buildReadonly(context);
+        return announced(buildReadonly(context));
       case TomAuthState.full:
-        return buildContent(context);
+        return announced(buildContent(context));
     }
   }
+
+  /// Whether [buildContent] builds a sliver (a widget a `CustomScrollView`
+  /// takes among its slivers) rather than a box: its semantics node is then a
+  /// [SliverSemantics]. `false` here; `TomSliverBase` and the other sliver
+  /// widgets answer `true`.
+  @protected
+  bool get buildsSliver => false;
 
   /// Builds the actual widget content after authorization has been resolved.
   ///
@@ -91,7 +112,7 @@ abstract class TomPolicyNodeBase extends TomNodeBase {
   /// [TomStateStyle.readonly] is used (AbsorbPointer + 0.6 opacity).
   Widget buildReadonly(BuildContext context) {
     final style = TomThemeScope.readonlyStyleOf(context);
-    return style.apply(buildContent(context));
+    return style.apply(buildContent(context), sliver: buildsSliver);
   }
 
   /// Builds the disabled visual treatment — visible, but not available.
@@ -104,6 +125,6 @@ abstract class TomPolicyNodeBase extends TomNodeBase {
   /// withheld states and not the other.
   Widget buildDisabled(BuildContext context) {
     final style = TomThemeScope.disabledStyleOf(context);
-    return style.apply(buildContent(context));
+    return style.apply(buildContent(context), sliver: buildsSliver);
   }
 }

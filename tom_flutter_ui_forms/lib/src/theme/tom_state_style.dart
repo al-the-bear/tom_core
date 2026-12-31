@@ -1,4 +1,6 @@
 import 'package:flutter/widgets.dart';
+import 'package:tom_core_kernel_base/tom_core_kernel_base.dart'
+    show TomAuthState;
 
 /// Controls the visual treatment of a non-interactive authorization state.
 ///
@@ -8,6 +10,12 @@ import 'package:flutter/widgets.dart';
 /// `disabled` here is not Material's `enabled: false` — and both are treated
 /// the same way: dim the content and stop it receiving pointers. So one class
 /// describes both, and a `TomTheme` carries one instance per state.
+///
+/// The state is also told to assistive technology: [apply] given the
+/// [TomAuthState] marks the content read-only (`read`) or not enabled
+/// (`disabled`) in the semantics tree, so a screen reader says what a sighted
+/// user reads from the dimming. AbsorbPointer blocks the semantic actions
+/// along with the pointers.
 ///
 /// The two framework defaults are [readonly] and [disabled]. They differ only
 /// in opacity, which is the whole reason they are separate values rather than
@@ -71,7 +79,62 @@ class TomStateStyle {
   static const disabled = TomStateStyle(opacity: 0.38);
 
   /// Applies this style to the given content widget.
-  Widget apply(Widget content) {
+  ///
+  /// With [state], the content is announced in that state: `read` marks it
+  /// read-only, `disabled` not enabled (`Semantics.readOnly`,
+  /// `Semantics.enabled`) — also around a custom [builder]'s widget. Without
+  /// it nothing is announced; the framework always passes the state.
+  ///
+  /// A [sliver] content gets the sliver forms of the treatment
+  /// ([SliverOpacity], [SliverIgnorePointer]); [colorOverlay] has no sliver
+  /// form and is left out there, and a [builder] receives the sliver as it is.
+  Widget apply(Widget content, {TomAuthState? state, bool sliver = false}) {
+    final treated = sliver ? _treatSliver(content) : _treat(content);
+    return state == null ? treated : announce(treated, state, sliver: sliver);
+  }
+
+  Widget _treatSliver(Widget sliver) {
+    if (builder != null) return builder!(sliver);
+    Widget result = sliver;
+    if (opacity < 1.0) result = SliverOpacity(opacity: opacity, sliver: result);
+    if (absorbPointers) result = SliverIgnorePointer(sliver: result);
+    return result;
+  }
+
+  /// [child] announced to a screen reader in [state]: `read` read-only,
+  /// `disabled` not enabled, `full` neither; [identifier] (a Tom widget's
+  /// resource path) names its semantics node for tests and UI automation
+  /// (`Semantics.identifier`). `none` is never built, so it announces
+  /// nothing. A [sliver] child is wrapped in [SliverSemantics], which a
+  /// scroll view's sliver list takes where a box [Semantics] would break it.
+  static Widget announce(
+    Widget child,
+    TomAuthState state, {
+    String? identifier,
+    bool sliver = false,
+  }) {
+    final readOnly = state == TomAuthState.read ? true : null;
+    final enabled = state == TomAuthState.disabled ? false : null;
+    if (readOnly == null && enabled == null && identifier == null) {
+      return child;
+    }
+    if (sliver) {
+      return SliverSemantics(
+        identifier: identifier,
+        readOnly: readOnly,
+        enabled: enabled,
+        sliver: child,
+      );
+    }
+    return Semantics(
+      identifier: identifier,
+      readOnly: readOnly,
+      enabled: enabled,
+      child: child,
+    );
+  }
+
+  Widget _treat(Widget content) {
     if (builder != null) return builder!(content);
 
     Widget result = content;

@@ -32,6 +32,7 @@ import '../../style/tom_form_style_scope.dart';
 import '../../tom_form_labels.dart';
 import '../tom_field_widget_adapter.dart';
 import '../tom_form_search_lookup_fields.dart';
+import '../../../theme/tom_accessibility.dart';
 
 // ===========================================================================
 // TomCupertinoFormSearchInput<T> — Autocomplete with CupertinoTextField
@@ -379,7 +380,7 @@ class _CupertinoLookupSheetWidgetState<T>
     final v = f.get();
     final display = _label(v);
 
-    final tile = GestureDetector(
+    final tile = TomTapTarget(
       behavior: HitTestBehavior.opaque,
       onTap: f.isEditable ? _openSheet : null,
       child: Container(

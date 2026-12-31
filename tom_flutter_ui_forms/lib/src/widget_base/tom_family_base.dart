@@ -230,6 +230,9 @@ abstract class TomSliverBase extends TomFamilyBase {
     super.authorizer,
     super.uiStateController,
   });
+
+  @override
+  bool get buildsSliver => true;
 }
 
 /// Base for the Animated family (implicit animations).

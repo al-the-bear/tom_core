@@ -382,6 +382,9 @@ class TomCupertinoSliverRefreshControl extends TomProgressBase {
   }
 
   @override
+  bool get buildsSliver => true;
+
+  @override
   Widget buildContent(BuildContext context) {
     return CupertinoSliverRefreshControl(
       refreshTriggerPullDistance: _resolvedRefreshTriggerPullDistance,

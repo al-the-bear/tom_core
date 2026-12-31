@@ -78,9 +78,9 @@ class TomTheme {
       case TomAuthState.none:
         return const SizedBox.shrink();
       case TomAuthState.disabled:
-        return disabledStyle.apply(content());
+        return disabledStyle.apply(content(), state: TomAuthState.disabled);
       case TomAuthState.read:
-        return readonlyStyle.apply(content());
+        return readonlyStyle.apply(content(), state: TomAuthState.read);
       case TomAuthState.full:
         return content();
     }

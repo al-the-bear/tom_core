@@ -1,6 +1,6 @@
 # tom_flutter_ui
 
-Published on pub.dev as [`tom_flutter_ui` 2.0.0](https://pub.dev/packages/tom_flutter_ui).
+Published on pub.dev as [`tom_flutter_ui` 2.1.0](https://pub.dev/packages/tom_flutter_ui).
 
 > Part of the Tom Framework. © Peter Nicolai Alexis Kyaw — BSD 3-Clause
 > licensed.
@@ -47,7 +47,7 @@ Or:
 flutter pub add tom_flutter_ui --path ../tom_flutter_ui
 ```
 
-It is on pub.dev (`tom_flutter_ui: ^2.0.0`). It targets **Dart SDK `^3.14.0`** / **Flutter `>=3.50.0`**, builds on
+It is on pub.dev (`tom_flutter_ui: ^2.1.0`). It targets **Dart SDK `^3.14.0`** / **Flutter `>=3.50.0`**, builds on
 [`material_ui`](https://pub.dev/packages/material_ui) / [`cupertino_ui`](https://pub.dev/packages/cupertino_ui) — the standalone
 Material and Cupertino libraries, whose types are distinct from the SDK's
 `package:flutter/material.dart` ones, so an application imports them too — and
@@ -142,8 +142,10 @@ and download with progress, cancel and retry over the kernel's
 | Type | Responsibility |
 | --- | --- |
 | `TomTheme`, `TomThemeScope` | The Tom theme and its inherited scope |
-| `TomStateStyle` | The treatment of a withheld authorization state; the theme carries one per state (`read`, `disabled`) |
+| `TomStateStyle` | The treatment of a withheld authorization state; the theme carries one per state (`read`, `disabled`), and `TomStateStyle.announce` tells a screen reader |
 | `TomButtonVariants` | Button style-variant set |
+| `TomContrast` (`TomContrastReport`, `TomContrastCheck`, `TomContrastLevel`, `TomContrastUse`) | WCAG 2.2 contrast of a colour scheme, and the dark and high-contrast schemes that keep it |
+| `TomAccessibility`, `TomTapTarget` | Reduced motion, high contrast, and tap targets of at least 44 logical pixels |
 
 ### Resource & configuration inputs (`resource_auth/`)
 
@@ -418,7 +420,7 @@ tooling rather than part of this package's documentation.
 
 ## Status
 
-- **Version:** 2.0.0 (on pub.dev; Flutter 3.50, material_ui)
+- **Version:** 2.1.0 (on pub.dev; Flutter 3.50, material_ui, accessibility)
 - **Tests:** run with `flutter test`. No count is given: a count is a claim
   nothing checks, and every added test would be a README edit nobody makes. The
   version above is checked, because a wrong one is the claim that actively

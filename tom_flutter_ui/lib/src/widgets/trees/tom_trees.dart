@@ -230,6 +230,9 @@ class TomTreeSliver<T> extends TomTreeBase {
   }
 
   @override
+  bool get buildsSliver => true;
+
+  @override
   Widget buildContent(BuildContext context) {
     return TreeSliver<T>(
       tree: tree,

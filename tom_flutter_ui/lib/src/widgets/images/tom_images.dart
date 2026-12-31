@@ -4,6 +4,7 @@ import 'dart:ui';
 import 'package:material_ui/material_ui.dart';
 import 'package:tom_core_kernel/tom_core_kernel.dart';
 
+import '../../theme/theme.dart' show TomAccessibility;
 import '../../resource_auth/tom_icons.dart';
 import '../../widget_base/tom_family_base.dart';
 import '../../widget_base/tom_construction_helpers.dart';
@@ -378,9 +379,9 @@ class TomFadeInImage extends TomImageBase {
     return FadeInImage(
       placeholder: placeholder,
       image: image,
-      fadeOutDuration: fadeOutDuration,
+      fadeOutDuration: TomAccessibility.motion(context, fadeOutDuration),
       fadeOutCurve: fadeOutCurve,
-      fadeInDuration: fadeInDuration,
+      fadeInDuration: TomAccessibility.motion(context, fadeInDuration),
       fadeInCurve: fadeInCurve,
       width: _resolvedWidth,
       height: _resolvedHeight,

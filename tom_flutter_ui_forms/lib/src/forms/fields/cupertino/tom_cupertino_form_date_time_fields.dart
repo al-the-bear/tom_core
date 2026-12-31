@@ -32,6 +32,7 @@ import '../../style/tom_form_style_scope.dart';
 import '../tom_field_widget_adapter.dart';
 import '../tom_form_date_time_fields.dart';
 import '../tom_form_duration_field.dart';
+import '../../../theme/tom_accessibility.dart';
 
 // ===========================================================================
 // Shared helpers
@@ -49,7 +50,7 @@ Widget _cupertinoTriggerTile({
   required bool enabled,
   required VoidCallback? onTap,
 }) {
-  return GestureDetector(
+  return TomTapTarget(
     behavior: HitTestBehavior.opaque,
     onTap: enabled ? onTap : null,
     child: Container(

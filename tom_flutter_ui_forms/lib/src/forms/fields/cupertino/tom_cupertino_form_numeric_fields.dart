@@ -32,6 +32,7 @@ import '../../tom_form_labels.dart';
 import '../tom_field_widget_adapter.dart';
 import '../tom_form_double_field.dart';
 import '../tom_form_int_field.dart';
+import '../../../theme/tom_accessibility.dart';
 
 // ===========================================================================
 // TomCupertinoFormIntInput — CupertinoTextField with numeric keyboard
@@ -357,7 +358,7 @@ class _CupertinoIntPickerWidgetState extends State<_CupertinoIntPickerWidget> {
   @override
   Widget build(BuildContext context) {
     final style = field.resolveStyle(context);
-    final tile = GestureDetector(
+    final tile = TomTapTarget(
       behavior: HitTestBehavior.opaque,
       onTap: field.isEditable ? _showPicker : null,
       child: Container(

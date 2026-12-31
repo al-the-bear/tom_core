@@ -1,3 +1,16 @@
+## 2.1.0
+
+### Added — accessibility
+
+- Requires `tom_flutter_ui_forms` 2.1.0, which adds the screen-reader
+  semantics of the withheld states, the contrast engine (`TomContrast`), the
+  dark and high-contrast themes of `TomThemeSpec`, `TomAccessibility` and
+  `TomTapTarget`; re-exported here.
+- **Reduced motion.** The implicitly animated widgets,
+  `TomTweenAnimationBuilder`, `TomDrawerHeader`, dismissible list rows and
+  fading images run their animations through `TomAccessibility.motion`, so
+  they jump to their end when the platform asks for less motion.
+
 ## 2.0.0
 
 ### Changed — Flutter 3.50 and the standalone Material library

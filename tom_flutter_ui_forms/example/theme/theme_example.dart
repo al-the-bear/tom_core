@@ -133,8 +133,11 @@ void run() {
   // The four states map to: nothing, the disabled style, the readonly style,
   // the content itself.
   assert(hidden is SizedBox);
-  assert(inert is AbsorbPointer);
-  assert(((inert as AbsorbPointer).child as Opacity).opacity == 0.2);
+  // A withheld state is announced to a screen reader around its treatment.
+  assert(inert is Semantics && inert.properties.enabled == false);
+  final treatment = (inert as Semantics).child;
+  assert(treatment is AbsorbPointer);
+  assert(((treatment as AbsorbPointer).child as Opacity).opacity == 0.2);
   assert(editable is Text);
   // `full` and `disabled` each built the content once; `none` built nothing.
   assert(builds == 2);

@@ -82,7 +82,7 @@ Headings carry the bare type name; generic parameters appear in the body.
 
 ## Class Hierarchy
 
-```
+```text
 TomAuthorizable (tom_core_kernel)
 └── TomWidgetSurface
     └── TomNodeBase (StatelessWidget)
@@ -132,13 +132,13 @@ elsewhere. It also holds `params`, the parameters its texts from resources are r
 #### Properties and Methods — further members
 
 | Member | Declaration | Description |
-| ------ | ----------- | ----------- |
+| --- | --- | --- |
 | `debugLabel` | `String get debugLabel` | Debug description for this node. |
 
 #### Properties and Methods — further members
 
 | Member | Declaration | Description |
-| ------ | ----------- | ----------- |
+| --- | --- | --- |
 | `createElement` | `StatelessElement createElement()` | Joins [tomGroup] while mounted rather than on construction, so the group counts the node in the tree and not every instance a rebuild produced. |
 
 ### TomPolicyNodeBase
@@ -148,7 +148,12 @@ resolves `effectiveAuthState` through `resolveEffectiveAuth()` and routes to one
 of three hooks a subclass may override — `buildContent` (abstract, the normal
 rendering), `buildReadonly` and `buildDisabled` (defaulting to the nearest
 `TomThemeScope`'s `readonlyStyle` / `disabledStyle`). `TomAuthState.none`
-renders `SizedBox.shrink()` and never calls a hook.
+renders `SizedBox.shrink()` and never calls a hook. Every visible state is
+announced to a screen reader around the hook's widget — a semantics node named
+by `basePath`, read-only in `read`, not enabled in `disabled`
+(`TomStateStyle.announce`). `buildsSliver` (`false` here) says the content is a
+sliver: the node is then a `SliverSemantics`, the treatments their sliver forms
+and `none` an empty sliver.
 
 ### TomFamilyBase
 
@@ -220,7 +225,7 @@ belongs to exactly one family.
 
 ### TomSliverBase
 
-`abstract class TomSliverBase extends TomFamilyBase`. The sliver family — sliver-based scrolling widgets.
+`abstract class TomSliverBase extends TomFamilyBase`. The sliver family — sliver-based scrolling widgets. `buildsSliver` answers `true`, so its members are announced and treated as slivers.
 
 ### TomAnimatedBase
 
@@ -263,8 +268,8 @@ state half of the pair: implement `buildContent(BuildContext)`.
 #### Properties and Methods — further members
 
 | Member | Declaration | Description |
-| ------ | ----------- | ----------- |
-| `build` | `Widget build(BuildContext context)` |  |
+| --- | --- | --- |
+| `build` | `Widget build(BuildContext context)` | |
 
 ## Screen elements
 
@@ -284,8 +289,8 @@ enclosing one. `getScopePath()` is the resulting path.
 #### Properties and Methods — further members
 
 | Member | Declaration | Description |
-| ------ | ----------- | ----------- |
-| `runInScope` | `T runInScope<T>(T Function() body)` |  |
+| --- | --- | --- |
+| `runInScope` | `T runInScope<T>(T Function() body)` | |
 
 ## Authorization
 
@@ -323,7 +328,7 @@ static int revisionOf(BuildContext context)
 ```
 
 | Member | Description |
-| ------ | ----------- |
+| --- | --- |
 | `child` | The subtree whose grades follow the authorization. |
 | `revisionOf` | The `TomAuthorization.revision` the nearest scope built with, registering `context` to rebuild when it changes; without a scope, `TomAuthorization.revision`. For a widget that keeps something derived from a grade outside its build. |
 
@@ -342,7 +347,7 @@ static (T, Set<TomObservable>) collect<T>(T Function() body)
 ```
 
 | Static | Description |
-| ------ | ----------- |
+| --- | --- |
 | `report` | Called by every Tom widget constructor that takes `params`; hands them to the collector of the current zone, and does nothing outside `collect`. |
 | `collect` | Runs `body` in a collecting zone and answers its result with the observables reported meanwhile, by identity, in the order first reported: a `TomObservable` at the top level or inside a plain map or list (recursively); a `TomClass`, `TomList` or `TomMap` as a whole; not a function value. |
 
@@ -353,7 +358,7 @@ static (T, Set<TomObservable>) collect<T>(T Function() body)
 The one place a scope path and a widget id become a canonical resource path.
 
 | Static | Signature | Returns |
-| ------ | --------- | ------- |
+| --- | --- | --- |
 | `join` | `String join(String parentPath, String tomId)` | `parentPath.tomId` (the id alone when `parentPath` is empty); forwards to the kernel's `TomScope.joinPath` |
 | `qualify` | `String qualify(String tomId, [TomScope? scope])` | the id qualified by `scope` or the ambient one |
 | `resolve` | `String? resolve(String? tomId, [TomScope? scope])` | the same, `null` when `tomId` is `null` |
@@ -374,7 +379,7 @@ The three text readers render the text in the kernel's text language
 (`TomTextTemplate`), with the text's key and `params` (`${name}`).
 
 | Static | Signature |
-| ------ | --------- |
+| --- | --- |
 | `resolvePath` | `String? resolvePath(String? tomId, [TomScope? scope])` |
 | `childTomId` | `String? childTomId(String? tomId, String suffix)` |
 | `text` | `String text(String? basePath, [String suffix = '', Map<String, Object?>? params])` |
@@ -412,7 +417,7 @@ stored as.
 #### Properties and Methods — further members
 
 | Member | Declaration | Description |
-| ------ | ----------- | ----------- |
+| --- | --- | --- |
 | `static` | `static` | Resolves a breakpointed `(value, overrides)` pair from resources. |
 
 ## Style resolution
@@ -427,7 +432,7 @@ itself `null`, which it is for a widget with no `tomId`, so a caller passes a
 widget's `basePath` straight through, as it does to `TomCtr`.
 
 | Pair | Produces |
-| ---- | -------- |
+| --- | --- |
 | `parseTextStyle` / `resolveTextStyle` | `TextStyle?` |
 | `parseButtonStyle` / `resolveButtonStyle` | `ButtonStyle?` |
 | `parseInputDecoration` / `resolveInputDecoration` | `InputDecoration?` |
@@ -496,5 +501,5 @@ per wrapper, the key lists it reads instead when the last segment of its
 `SearchField` read their hint (required) and no label.
 
 | Name | Declaration | Description |
-| ---- | ----------- | ----------- |
+| --- | --- | --- |
 | `tomWrapperTextKeysFor` | `List<TomTextKey>? tomWrapperTextKeysFor(String wrapper, {String? tomId})` | The keys [wrapper] reads when built with [tomId]: the variant of `tomWrapperTextKeysBySuffix` whose suffix ends the id's last segment, else `tomWrapperTextKeys[wrapper]`; null for a wrapper the catalogue does not know. |

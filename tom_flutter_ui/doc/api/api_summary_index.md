@@ -33,11 +33,11 @@ asks for one per module, and holds each to its barrel: Source list, index
 rows, every exported name and every public member.
 
 **A module owes one at ten exported public types**, which is the floor this
-package's own suite enforces. Below it the module's `lib/src/<module>/readme.md`
-is a mirror too — an inventory readme is held to every public type and every
+package's own suite enforces. A module's `lib/src/<module>/readme.md` can be a
+mirror too — an inventory readme is held to every public type and every
 public static by the same test — so `groups` and `theme` are each checked
 twice. Types, not lines: `resource_auth` declares 13 types across 11,352 lines
-and `theme` 4 across 365, and a line threshold would be measuring the generated
+and `theme` 12 across 1,264, and a line threshold would be measuring the generated
 tables inside one of them.
 
 **`tom_core_agentic` summarises its whole API, with no threshold**: its
@@ -396,9 +396,17 @@ Summary: [api_summary_theme.md](api_summary_theme.md)
 
 | Type | Kind | Description |
 | --- | --- | --- |
+| `TomAccessibility` | abstract final class | The platform accessibility settings Tom widgets honour: reduced motion, high contrast, the 44-pixel target size. |
 | `TomButtonVariants` | class | Convenience factories that produce standard [ButtonStyle] objects for semantic action variants (primary, secondary, destructive, auxiliary). |
+| `TomContrast` | abstract final class | Contrast ratios after WCAG 2.2 and the derivations that keep them. |
+| `TomContrastCheck` | class | One checked colour pair. |
+| `TomContrastLevel` | enum | A WCAG conformance level for contrast. |
+| `TomContrastReport` | class | The contrast of a colour scheme's pairs at one level. |
+| `TomContrastUse` | enum | What a colour pair is used for, which decides the ratio it needs. |
 | `TomStateStyle` | class | Controls the visual treatment of a non-interactive authorization state. |
+| `TomTapTarget` | class | A tappable area of at least 44 logical pixels in both directions, announced as a button. |
 | `TomTheme` | class | Tom-specific theme extensions that layer on top of Flutter's [ThemeData]. |
+| `TomThemeResources` | class | A whole theme as a JSON resource: `ThemeData`, `ColorScheme`, `TextTheme` and `TomTheme` built from its sections and overlays. |
 | `TomThemeScope` | class | Provides a [TomTheme] to descendant widgets. |
 
 ### Widget Base (`lib/src/widget_base/`)

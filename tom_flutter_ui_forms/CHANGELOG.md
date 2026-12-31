@@ -1,4 +1,27 @@
-## Unreleased
+## 2.1.0
+
+### Added — accessibility
+
+- **Withheld states are announced.** Every visible widget built on
+  `TomPolicyNodeBase` gets a semantics node named by its resource path
+  (`Semantics.identifier`), marked read-only in `read` and not enabled in
+  `disabled`, also when a family overrides `buildReadonly` / `buildDisabled`.
+  `TomWidgetMixin.applyAuthState` and the form fields' anatomy announce the
+  same. `TomStateStyle.announce` is the helper; `TomStateStyle.apply` takes the
+  state to announce beside the treatment. Before, the two states were only
+  dimmed and blocked.
+- **`TomContrast`**: WCAG 2.2 contrast ratios, the report of a `ColorScheme`'s
+  pairs at AA or AAA (`TomContrastReport`, `TomContrastCheck`,
+  `TomContrastLevel`, `TomContrastUse`), and `ensure` / `enforce` /
+  `darkVariant` / `highContrast` to derive schemes that keep it.
+- **`TomThemeSpec`**: `contrastReport`, `toAccessibleThemeData`,
+  `toDarkThemeData` (a dark variant that passes AA) and
+  `toHighContrastThemeData` (AAA). `toThemeData` keeps Material's padded tap
+  targets on every platform.
+- **`TomAccessibility`** (reduced motion, high contrast, the 44-pixel target
+  size) and **`TomTapTarget`**, a tappable area of at least 44 × 44 logical
+  pixels announced as a button. The Cupertino form fields' tiles and the
+  expandable list form's summary rows are built on it.
 
 ### Fixed
 

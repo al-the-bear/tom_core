@@ -1694,6 +1694,9 @@ class TomSliverAppBar extends TomContainerBase {
   }
 
   @override
+  bool get buildsSliver => true;
+
+  @override
   Widget buildContent(BuildContext context) {
     final effectiveTitle = title ?? Text(_resolvedTitle);
 
@@ -1763,6 +1766,9 @@ class TomSliverToBoxAdapter extends TomContainerBase {
   });
 
   @override
+  bool get buildsSliver => true;
+
+  @override
   Widget buildContent(BuildContext context) {
     return SliverToBoxAdapter(child: child);
   }
@@ -1782,6 +1788,9 @@ class TomSliverList extends TomContainerBase {
     super.uiStateController,
     required this.delegate,
   });
+
+  @override
+  bool get buildsSliver => true;
 
   @override
   Widget buildContent(BuildContext context) {
@@ -1807,6 +1816,9 @@ class TomSliverGrid extends TomContainerBase {
   });
 
   @override
+  bool get buildsSliver => true;
+
+  @override
   Widget buildContent(BuildContext context) {
     return SliverGrid(delegate: delegate, gridDelegate: gridDelegate);
   }
@@ -1830,6 +1842,9 @@ class TomSliverFillRemaining extends TomContainerBase {
     this.hasScrollBody = true,
     this.fillOverscroll = false,
   });
+
+  @override
+  bool get buildsSliver => true;
 
   @override
   Widget buildContent(BuildContext context) {

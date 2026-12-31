@@ -6,6 +6,7 @@ import '../../widget_base/tom_family_base.dart';
 import '../tom_form.dart';
 import 'tom_list_form.dart';
 import 'tom_reorder_handle.dart';
+import '../../theme/tom_accessibility.dart';
 
 // ---------------------------------------------------------------------------
 // TomExpandableListForm
@@ -640,7 +641,7 @@ class _TomExpandableRow<TItem extends TomClass, TForm extends TomForm<TItem>>
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
       children: [
-        GestureDetector(
+        TomTapTarget(
           behavior: HitTestBehavior.opaque,
           onTap: onTap,
           child: summaryBuilder(context, index, rowForm),

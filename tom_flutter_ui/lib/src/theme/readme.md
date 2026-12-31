@@ -12,7 +12,15 @@ Two of the four `TomAuthState`s render the widget but hold it back: `read`
 (visible, not editable) and `disabled` (visible, not available). Both are Tom
 authorization concepts — `disabled` here is *not* Material's
 `enabled: false` — and both are dimmed and made non-interactive, so one class
-describes them and the theme carries one instance per state.
+describes them and the theme carries one instance per state. Both are
+announced to a screen reader too: every Tom widget's semantics node is named by
+its resource path (`Semantics.identifier`) and marked read-only in `read` and
+not enabled in `disabled` (`TomStateStyle.announce`).
+
+The module also holds what a Tom application promises for accessibility:
+colour contrast after WCAG 2.2 (`TomContrast`), the platform's reduced-motion
+and high-contrast settings, and tap targets of at least 44 logical pixels
+(`TomAccessibility`, `TomTapTarget`).
 
 ## Key types
 
@@ -20,8 +28,11 @@ describes them and the theme carries one instance per state.
 | --- | --- |
 | `TomTheme` | The Tom theme value; `TomTheme.defaultTheme` + `copyWith`, one `TomStateStyle` per withheld state. `TomTheme.applyAuthState(state, content)` is the single mapping from authorization state to appearance, which both enforcement points come through |
 | `TomThemeScope` | Inherited widget delivering a `TomTheme` to its `child`. `TomThemeScope.readonlyStyleOf(context)` / `disabledStyleOf(context)` are the lookups the widget layer actually calls — they fall back to the framework defaults, so a subtree with no scope above it still styles correctly; `TomThemeScope.applyAuthState(context, state, content)` combines the lookup and the mapping |
-| `TomStateStyle` | The treatment of one withheld state (opacity within `0.0`..`1.0`, pointer absorption, overlay, optional builder). `TomStateStyle.readonly` and `TomStateStyle.disabled` are the framework defaults — `AbsorbPointer` plus 0.6 and 0.38 opacity respectively |
+| `TomStateStyle` | The treatment of one withheld state (opacity within `0.0`..`1.0`, pointer absorption, overlay, optional builder), announced with `TomStateStyle.announce`. `TomStateStyle.readonly` and `TomStateStyle.disabled` are the framework defaults — `AbsorbPointer` plus 0.6 and 0.38 opacity respectively |
 | `TomButtonVariants` | Semantic button `ButtonStyle` set from a `ColorScheme` |
+| `TomContrast` | Contrast after WCAG 2.2: `TomContrast.ratio` of two colours, `TomContrast.report` of a `ColorScheme`'s pairs (a `TomContrastReport` of `TomContrastCheck`s at a `TomContrastLevel`, each pair used as `TomContrastUse.text` or `nonText`), `TomContrast.ensure` (a foreground lightened or darkened to a ratio), `TomContrast.enforce` (a whole scheme brought to a level), `TomContrast.darkVariant` (a dark scheme from a light one that keeps AA) and `TomContrast.highContrast` (every pair at AAA). `TomThemeSpec.contrastReport`, `toAccessibleThemeData`, `toDarkThemeData` and `toHighContrastThemeData` apply them to a theme |
+| `TomAccessibility` | The platform's settings: `TomAccessibility.reduceMotion` and `TomAccessibility.motion` (a duration, zero under reduced motion — the animated widgets, the tween builder, dismissible lists and fading images use it), `TomAccessibility.highContrast`, and `TomAccessibility.minTargetSize` (44) |
+| `TomTapTarget` | A tappable area of at least 44 × 44 logical pixels with a button semantics node, disabled without a callback; the Cupertino form fields' tiles and the expandable list's summary rows are built on it |
 | `TomThemeResources` | A whole theme as a JSON resource: `themeData`, `colorScheme`, `textTheme` and `tomTheme` built from its `light` / `dark` sections (and `shared`), the application's own values read with `color` / `colors` / `number` / `textStyle`, an override file laid over it with `overlaidWith`. `TomThemeResources.empty`, `TomThemeResources.deepMerge`, `TomThemeResources.parseColor` and `TomThemeResources.parseTextStyle` are its statics |
 
 ## Quick start

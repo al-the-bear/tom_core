@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:tom_core_kernel/tom_core_kernel.dart';
 
+import '../../theme/theme.dart' show TomAccessibility;
 import '../../groups/tom_auth_gate.dart';
 import '../../groups/tom_widget_mixin.dart';
 import '../../widget_base/tom_construction_helpers.dart';
@@ -64,7 +65,7 @@ class TomAnimatedAlign extends TomAnimatedBase {
       alignment: _resolvedAlignment ?? Alignment.center,
       heightFactor: _resolvedHeightFactor,
       widthFactor: _resolvedWidthFactor,
-      duration: _resolvedDuration,
+      duration: TomAccessibility.motion(context, _resolvedDuration),
       curve: curve,
       onEnd: onEnd,
       child: child,
@@ -209,7 +210,7 @@ class TomAnimatedContainer extends TomAnimatedBase {
       transform: transform,
       transformAlignment: _resolvedTransformAlignment,
       clipBehavior: clipBehavior,
-      duration: _resolvedDuration,
+      duration: TomAccessibility.motion(context, _resolvedDuration),
       curve: curve,
       onEnd: onEnd,
       child: child,
@@ -287,7 +288,7 @@ class TomAnimatedCrossFade extends TomAnimatedBase {
       firstChild: firstChild,
       secondChild: secondChild,
       crossFadeState: crossFadeState,
-      duration: _resolvedDuration,
+      duration: TomAccessibility.motion(context, _resolvedDuration),
       reverseDuration: reverseDuration,
       firstCurve: firstCurve,
       secondCurve: secondCurve,
@@ -364,7 +365,7 @@ class TomAnimatedDefaultTextStyle extends TomAnimatedBase {
       maxLines: _resolvedMaxLines,
       textWidthBasis: textWidthBasis,
       textHeightBehavior: textHeightBehavior,
-      duration: _resolvedDuration,
+      duration: TomAccessibility.motion(context, _resolvedDuration),
       curve: curve,
       onEnd: onEnd,
       child: child,
@@ -426,7 +427,7 @@ class TomAnimatedFractionallySizedBox extends TomAnimatedBase {
       alignment: _resolvedAlignment ?? Alignment.center,
       widthFactor: _resolvedWidthFactor,
       heightFactor: _resolvedHeightFactor,
-      duration: _resolvedDuration,
+      duration: TomAccessibility.motion(context, _resolvedDuration),
       curve: curve,
       onEnd: onEnd,
       child: child,
@@ -483,7 +484,7 @@ class TomAnimatedOpacity extends TomAnimatedBase {
   Widget buildContent(BuildContext context) {
     return AnimatedOpacity(
       opacity: _resolvedOpacity,
-      duration: _resolvedDuration,
+      duration: TomAccessibility.motion(context, _resolvedDuration),
       curve: curve,
       onEnd: onEnd,
       alwaysIncludeSemantics: _resolvedAlwaysIncludeSemantics,
@@ -537,7 +538,7 @@ class TomAnimatedPadding extends TomAnimatedBase {
 
     return AnimatedPadding(
       padding: _resolvedPadding,
-      duration: _resolvedDuration,
+      duration: TomAccessibility.motion(context, _resolvedDuration),
       curve: curve,
       onEnd: onEnd,
       child: child,
@@ -621,7 +622,7 @@ class TomAnimatedPhysicalModel extends TomAnimatedBase {
       animateColor: _resolvedAnimateColor,
       shadowColor: _resolvedShadowColor,
       animateShadowColor: _resolvedAnimateShadowColor,
-      duration: _resolvedDuration,
+      duration: TomAccessibility.motion(context, _resolvedDuration),
       curve: curve,
       onEnd: onEnd,
       child: child,
@@ -853,7 +854,7 @@ class TomAnimatedRotation extends TomAnimatedBase {
       turns: _resolvedTurns,
       alignment: _resolvedAlignment ?? Alignment.center,
       filterQuality: filterQuality,
-      duration: _resolvedDuration,
+      duration: TomAccessibility.motion(context, _resolvedDuration),
       curve: curve,
       onEnd: onEnd,
       child: child,
@@ -911,7 +912,7 @@ class TomAnimatedScale extends TomAnimatedBase {
       scale: _resolvedScale,
       alignment: _resolvedAlignment ?? Alignment.center,
       filterQuality: filterQuality,
-      duration: _resolvedDuration,
+      duration: TomAccessibility.motion(context, _resolvedDuration),
       curve: curve,
       onEnd: onEnd,
       child: child,
@@ -965,7 +966,7 @@ class TomAnimatedSize extends TomAnimatedBase {
   Widget buildContent(BuildContext context) {
     return AnimatedSize(
       alignment: _resolvedAlignment ?? Alignment.center,
-      duration: _resolvedDuration,
+      duration: TomAccessibility.motion(context, _resolvedDuration),
       reverseDuration: reverseDuration,
       curve: curve,
       clipBehavior: clipBehavior,
@@ -1017,7 +1018,7 @@ class TomAnimatedSlide extends TomAnimatedBase {
   Widget buildContent(BuildContext context) {
     return AnimatedSlide(
       offset: _resolvedOffset,
-      duration: _resolvedDuration,
+      duration: TomAccessibility.motion(context, _resolvedDuration),
       curve: curve,
       onEnd: onEnd,
       child: child,
@@ -1069,7 +1070,7 @@ class TomAnimatedSwitcher extends TomAnimatedBase {
   @override
   Widget buildContent(BuildContext context) {
     return AnimatedSwitcher(
-      duration: _resolvedDuration,
+      duration: TomAccessibility.motion(context, _resolvedDuration),
       reverseDuration: reverseDuration,
       switchInCurve: switchInCurve,
       switchOutCurve: switchOutCurve,

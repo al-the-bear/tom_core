@@ -29,6 +29,7 @@ import '../../style/tom_form_style_scope.dart';
 import '../../tom_form_labels.dart';
 import '../tom_field_widget_adapter.dart';
 import '../tom_form_enum_object_fields.dart';
+import '../../../theme/tom_accessibility.dart';
 
 // ===========================================================================
 // Shared modal-sheet picker helper
@@ -105,7 +106,7 @@ Widget _cupertinoPickerTile({
   required bool isEditable,
   required VoidCallback? onTap,
 }) {
-  return GestureDetector(
+  return TomTapTarget(
     behavior: HitTestBehavior.opaque,
     onTap: isEditable ? onTap : null,
     child: Container(

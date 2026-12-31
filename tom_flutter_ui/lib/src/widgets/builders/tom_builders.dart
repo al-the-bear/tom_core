@@ -8,6 +8,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:tom_core_kernel/tom_core_kernel.dart';
 
+import '../../theme/theme.dart' show TomAccessibility;
 import '../../widget_base/tom_family_base.dart';
 import '../../widget_base/tom_construction_helpers.dart';
 
@@ -260,7 +261,7 @@ class TomTweenAnimationBuilder<T extends Object> extends TomBuilderBase {
   Widget buildContent(BuildContext context) {
     return TweenAnimationBuilder<T>(
       tween: tween,
-      duration: duration,
+      duration: TomAccessibility.motion(context, duration),
       curve: _resolvedCurve,
       builder: builder,
       onEnd: onEnd,

@@ -455,7 +455,7 @@ narrowing layers.
 | [groups](groups.md) | module | 8 of 24 files | `TomAuthGate`, `TomWidgetMixin` |
 | [observing](observing.md) | module | `labels/tom_labels.dart` | `TomObserving`, which `TomObsText` builds its `TomText` in |
 | [resource_auth](resource_auth.md) | module | `images/tom_images.dart` | `TomIcon`'s icon table, through `tom_icons.dart` |
-| [theme](theme.md) | module | `containers/acl/tom_acl.dart` | `TomThemeScope` |
+| [theme](theme.md) | module | `animated/tom_animated.dart`, `builders/tom_builders.dart`, `containers/acl/tom_acl.dart`, `images/tom_images.dart`, `lists/tom_lists.dart`, `navigation/tom_navigation.dart` | `TomThemeScope` (`containers/acl/tom_acl.dart`); `TomAccessibility.motion`, the reduced-motion duration of the animated, builder, navigation, list and image wrappers |
 | [widget_base](widget_base.md) | module | 21 of 24 files | the family base classes, `TomCtr`, and the style resolvers; `../groups/...` for `TomWidgetMixin`; `../theme/...` for the read-only style used by the readonly treatment |
 
 > Family membership, `basePath`, `effectiveAuthState`, and resource resolution

@@ -3,6 +3,7 @@ import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tom_core_kernel/tom_core_kernel.dart';
 
+import '../../theme/theme.dart' show TomAccessibility;
 import '../../groups/tom_group_membership.dart';
 import '../../groups/tom_widget_mixin.dart';
 import '../../widget_base/tom_construction_helpers.dart';
@@ -1402,6 +1403,9 @@ class TomCupertinoSliverNavigationBar extends TomNavigationBase {
   static const Object _defaultHeroTag = 'TomCupertinoSliverNavigationBar';
 
   @override
+  bool get buildsSliver => true;
+
+  @override
   Widget buildContent(BuildContext context) {
     return CupertinoSliverNavigationBar(
       largeTitle: largeTitle,
@@ -1512,7 +1516,7 @@ class TomDrawerHeader extends TomNavigationBase {
       decoration: decoration,
       padding: _resolvedPadding,
       margin: _resolvedMargin,
-      duration: duration,
+      duration: TomAccessibility.motion(context, duration),
       curve: curve,
       child: child,
     );

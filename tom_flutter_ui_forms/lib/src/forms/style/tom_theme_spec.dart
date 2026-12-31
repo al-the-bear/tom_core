@@ -2,6 +2,7 @@ library;
 
 import 'package:material_ui/material_ui.dart';
 
+import '../../theme/tom_contrast.dart';
 import '../../widget_base/tom_construction_helpers.dart';
 
 /// A tiny, serialisable view of [ThemeData] covering the ~90% of
@@ -173,7 +174,55 @@ class TomThemeSpec {
       colorScheme: scheme,
       textTheme: textTheme,
       visualDensity: density,
+      // Every Material control keeps a 48-pixel target on every platform
+      // (desktop shrinks them by default), above the 44 pixels Tom promises.
+      materialTapTargetSize: MaterialTapTargetSize.padded,
     );
+  }
+
+  /// The WCAG report ([TomContrast.report]) of the colour scheme
+  /// [toThemeData] builds over [base], at [level] (AA unless given): which
+  /// text/background pairs reach their contrast ratio and which fail.
+  TomContrastReport contrastReport([
+    ThemeData? base,
+    TomContrastLevel level = TomContrastLevel.aa,
+  ]) => TomContrast.report(toThemeData(base).colorScheme, level: level);
+
+  /// The theme [toThemeData] builds over [base], with every pair of its
+  /// colour scheme brought to [level] ([TomContrast.enforce]); backgrounds
+  /// are kept, foregrounds made lighter or darker.
+  ThemeData toAccessibleThemeData([
+    ThemeData? base,
+    TomContrastLevel level = TomContrastLevel.aa,
+  ]) => _withScheme(
+    toThemeData(base),
+    (scheme) => TomContrast.enforce(scheme, level: level),
+  );
+
+  /// The dark variant of the (light) theme [toThemeData] builds over
+  /// [base]: the Material 3 dark palette of its primary colour, every pair
+  /// at [level] ([TomContrast.darkVariant]); text, density and component
+  /// themes as the light theme has them.
+  ThemeData toDarkThemeData([
+    ThemeData? base,
+    TomContrastLevel level = TomContrastLevel.aa,
+  ]) => _withScheme(
+    toThemeData(base),
+    (scheme) => TomContrast.darkVariant(scheme, level: level),
+  );
+
+  /// The theme for the platform's high-contrast setting
+  /// (`MediaQuery.highContrast`): [toThemeData] over [base] with every pair
+  /// at WCAG AAA ([TomContrast.highContrast]).
+  ThemeData toHighContrastThemeData([ThemeData? base]) =>
+      _withScheme(toThemeData(base), TomContrast.highContrast);
+
+  static ThemeData _withScheme(
+    ThemeData theme,
+    ColorScheme Function(ColorScheme) derive,
+  ) {
+    final scheme = derive(theme.colorScheme);
+    return theme.copyWith(brightness: scheme.brightness, colorScheme: scheme);
   }
 
   static Brightness? _parseBrightness(String? raw) {

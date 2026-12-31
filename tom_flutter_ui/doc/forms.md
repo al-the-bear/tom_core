@@ -618,6 +618,7 @@ not solve.
 | `tom_core_kernel_base` | package | 43 of 75 files | `TomClass`/reflection, `TomScope`, `TomObject`/observables, and the authorization types (`TomAuthState`, `TomAuthorizer`, `TomUIStateController`, …) |
 | [actions](actions.md) | module | `tom_form.dart` | `TomAction`, `TomActionController` |
 | [resource_auth](resource_auth.md) | module | `style/tom_form_style_scope.dart` | `TomUIColors` |
+| [theme](theme.md) | module | 10 of 75 files | `TomTapTarget` (the Cupertino fields' tiles, the expandable list's rows) and `TomContrast` (`TomThemeSpec`'s contrast report and derived themes) |
 | [widget_base](widget_base.md) | module | 36 of 75 files | `TomAuthLayers`, `TomContainerBase`, `TomCtr`, `TomImageBase`, `TomListBase`, `TomScopePath` |
 
 > The model, validation, selectable-source, event, and style-value surfaces are
