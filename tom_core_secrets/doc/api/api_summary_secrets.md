@@ -25,6 +25,7 @@ configuration a provider reads its own settings from. The guide is
   - [TomKeyEncryptionKey](#tomkeyencryptionkey)
   - [TomKeyEncryptionKeyKinds](#tomkeyencryptionkeykinds)
   - [TomSecretsConfiguration](#tomsecretsconfiguration)
+- [Enums](#enums)
 - [Global Functions and Constants](#global-functions-and-constants)
 
 ## Overview
@@ -244,15 +245,15 @@ TomMapSecretsProvider(this.name, Map<String, Object> secrets, {this.writer = 'to
 | --- | --- | --- |
 | `name` | `String` | The provider name references use. |
 | `writer` | `String` | Who it writes as. |
-| `secrets` | `Map<String, Object>` | The secrets, by path — a `String` or a map of members. Change them to simulate a rotation. |
+| `secrets` | `Map<String, Object>` | The secrets, by path — a `String` or a map of members, or the bytes `putSecret` stored (a copy). Change them to simulate a rotation. |
 | `labels` | `Map<String, Map<String, String>>` | The labels of each written path. |
 
 #### Methods
 
 | Method | Signature | Description |
 | --- | --- | --- |
-| `fetch` | `Future<TomSecretPayload> fetch(TomSecretReference reference)` | The entry at the reference's path, with its version once written; `secrets.fetch.not_found` when there is none. |
-| `putSecret` | `Future<TomSecretWritten> putSecret(String path, Object value, {Map<String, String> labels = const {}})` | Stores a `String` or `Map<String, String>`; the next version. |
+| `fetch` | `Future<TomSecretPayload> fetch(TomSecretReference reference)` | The entry at the reference's path, with its version once written; `secrets.fetch.not_found` when there is none. Bytes are read as their UTF-8 text, `secrets.fetch.binary_not_text` when they are none. |
+| `putSecret` | `Future<TomSecretWritten> putSecret(String path, Object value, {Map<String, String> labels = const {}})` | Stores a value of any `TomSecretValueForm` (bytes as a copy); the next version. |
 | `deleteSecret` | `Future<bool> deleteSecret(String path)` | Removes it; whether there was one. |
 | `listSecrets` | `Future<List<TomSecretListing>> listSecrets({Map<String, String> labels = const {}, String prefix = ''})` | By labels and prefix, sorted by path. |
 | `close` | `Future<void> close()` | Does nothing. |
@@ -267,7 +268,7 @@ A secret store that can be written — for synchronisation.
 | --- | --- | --- |
 | `writerLabel` | `static const String writerLabel = 'tom-writer'` | The label every write carries. |
 | `writer` | `String get writer` | Who this provider writes as. |
-| `putSecret` | `Future<TomSecretWritten> putSecret(String path, Object value, {Map<String, String> labels = const {}})` | The new current version (a `String` or `Map<String, String>`), the secret created when there is none, its labels `labels` plus the writer's. |
+| `putSecret` | `Future<TomSecretWritten> putSecret(String path, Object value, {Map<String, String> labels = const {}})` | The new current version — a `String`, a `Map<String, String>`, or bytes: a `List<int>` or a `Map<String, List<int>>` (`TomSecretValueForm`) — the secret created when there is none, its labels `labels` plus the writer's. A form the store cannot hold is refused before anything is sent (`tomSecretValueRefused`). |
 | `deleteSecret` | `Future<bool> deleteSecret(String path)` | Deletes it with every version; whether there was one. |
 | `listSecrets` | `Future<List<TomSecretListing>> listSecrets({Map<String, String> labels = const {}, String prefix = ''})` | The secrets whose labels hold every entry of `labels` and whose path starts with `prefix`. |
 
@@ -467,12 +468,28 @@ abstract interface class TomSecretsConfiguration {
 | `exists` | `bool exists(String key)` | Whether `key` is configured; a key configured as `null` exists. |
 | `get` | `Object? get(String key)` | The value of `key`. Gate on `exists` first: what an unknown key answers is the implementation's (the server's answers the key itself, `from`'s `null`). |
 
+## Enums
+
+### TomSecretValueForm
+
+The forms of a value `TomWritableSecretsProvider.putSecret` takes; `description`
+is how a refusal names one.
+
+| Value | Description |
+| --- | --- |
+| `text` | A `String`. |
+| `fields` | A `Map<String, String>` of fields. |
+| `bytes` | A `List<int>` of bytes (each 0 to 255): a value that is no text. |
+| `byteFields` | A `Map<String, List<int>>` of fields whose values are bytes. |
+
 ## Global Functions and Constants
 
 | Function | Signature | Description |
 | --- | --- | --- |
 | `tomWriterLabels` | `Map<String, String> tomWriterLabels(Map<String, String> labels, String writer)` | `labels` with the writer label set to `writer`. |
 | `tomLabelsMatch` | `bool tomLabelsMatch(Map<String, String> labels, Map<String, String> wanted)` | Whether `labels` holds every entry of `wanted`. |
+| `tomSecretValueForm` | `TomSecretValueForm? tomSecretValueForm(Object value)` | The form of `value` as `putSecret` takes it; `null` for none, bytes outside 0 to 255 included. |
+| `tomSecretValueRefused` | `TomSecretsException tomSecretValueRefused(String provider, String path, Object value, {Set<TomSecretValueForm> accepted = const {TomSecretValueForm.text, TomSecretValueForm.fields}})` | The `secrets.write.invalid` refusal of a value whose form the store does not take: names the forms in `accepted` and, in the parameter `form`, the one given — never the value. |
 
 | Typedef | Definition | Source |
 | --- | --- | --- |

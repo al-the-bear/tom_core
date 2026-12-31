@@ -18,6 +18,8 @@ configuration uses it — sources, precedence, boot order — is
 | `TomWritableSecretsProvider` | abstract class | A store that can also be written: `putSecret`, `deleteSecret`, `listSecrets`, every write labelled with its `writer` |
 | `TomSecretWritten` · `TomSecretListing` | class | What a write did (path, version); a secret as a listing answers it (path, labels, annotations, version, updated, writer) |
 | `tomWriterLabels` · `tomLabelsMatch` | function | A write's labels with the writer's set; whether labels hold every wanted entry |
+| `TomSecretValueForm` | enum | The forms of a value `putSecret` takes: text, fields, bytes, byte fields |
+| `tomSecretValueForm` · `tomSecretValueRefused` | function | A value's form, `null` for none; the `secrets.write.invalid` refusal of a form a store does not take |
 | `TomSecretReference` | class | A parsed `secret:<provider>:<path>[#<field>]` reference |
 | `TomSecretPayload` | class | What a provider read: the whole secret at a path, or one field's value |
 | `TomSecretSubscription` | class | A watcher's registration, ended by `cancel` |
@@ -185,7 +187,7 @@ await store.deleteSecret('prod/old');
 | Member | What it does |
 | --- | --- |
 | `writer` | Who the provider writes as: every secret it writes carries the label `tom-writer` (`TomWritableSecretsProvider.writerLabel`) with it, whatever the labels given say. |
-| `putSecret(path, value, {labels})` | Stores `value` — a `String`, or a `Map<String, String>` of fields, kept as fields where the store has them and as JSON otherwise — as the new current version, creating the secret; its labels are set to `labels` plus the writer's. Answers `TomSecretWritten` (path, version). |
+| `putSecret(path, value, {labels})` | Stores `value` — a `String`, or a `Map<String, String>` of fields, kept as fields where the store has them and as JSON otherwise; or bytes, a `List<int>` or a `Map<String, List<int>>` ([Values that are bytes](#values-that-are-bytes)) — as the new current version, creating the secret; its labels are set to `labels` plus the writer's. Answers `TomSecretWritten` (path, version). |
 | `deleteSecret(path)` | Deletes the secret with every version; answers whether there was one. |
 | `listSecrets({labels, prefix})` | The secrets whose labels hold every entry of `labels` and whose path starts with `prefix` — `{writerLabel: writer}` lists this writer's own — as `TomSecretListing`s (path, labels, version and updated where the store says). |
 
@@ -193,6 +195,30 @@ A label the store's alphabet refuses (Google Cloud and Kubernetes have
 narrow ones) is refused before anything is sent. `TomMapSecretsProvider` is
 writable, numbering versions from 1 — the provider a test of a synchroniser
 writes to.
+
+### Values that are bytes
+
+A value that is no UTF-8 text — a PKCS #12 file, a Java keystore, a DER
+certificate — is written as bytes: a `List<int>`, or a `Map<String, List<int>>`
+of fields, each byte 0 to 255. `tomSecretValueForm(value)` names a value's form
+(`TomSecretValueForm`: `text`, `fields`, `bytes`, `byteFields`), `null` for a
+value `putSecret` takes in no form. A store that cannot hold a form refuses it
+before anything is sent, with `tomSecretValueRefused` — `secrets.write.invalid`
+naming the forms it takes and, in the parameter `form`, the one given, never
+the value:
+
+```dart
+await store.putSecret('tls/keystore', await File('server.p12').readAsBytes());
+await store.putSecret('tls/pair', {
+  'cert.der': certBytes,
+  'password': utf8.encode(keystorePassword),
+});
+```
+
+Reading stays text: a configuration value read from bytes is their UTF-8, and
+bytes that are not are refused (`TomMapSecretsProvider`:
+`secrets.fetch.binary_not_text`). `TomMapSecretsProvider` keeps a copy of the
+bytes written.
 
 ## Key-encryption keys
 
@@ -241,6 +267,7 @@ secret's value.
 | `secrets.field.required` | `load`, `resolve` | The secret holds several values and the reference names no field. |
 | `secrets.field.missing` | `load`, `resolve` | The secret has no member of the field's name. |
 | `secrets.fetch.not_found` | a provider's `fetch` | The store holds nothing at the path. |
+| `secrets.fetch.binary_not_text` | `TomMapSecretsProvider.fetch` | The secret was written as bytes that are not UTF-8 text, so it is no configuration value. |
 | `secrets.fetch.failed` | a provider's `fetch`; `load`, `resolve` | Anything else a fetch fails with — a provider exception that is not a `TomSecretsException` is wrapped in this key, with the original as `rootException`. |
 | `secrets.write.invalid` | a writable provider's `putSecret` | A path, label or value the store does not take. |
 | `secrets.write.denied` | a writable provider | The store refused for want of permission. |
@@ -262,7 +289,7 @@ paths, a provider's own exception wrapped, unloaded references refused) and
 rotation (watchers, versions, fail-soft refresh, `startRefresh`).
 `test/writable_secrets_test.dart` covers the write side on the map provider
 (versions, the writer label, listing by labels and prefix, delete, an invalid
-value). `test/key_encryption_key_test.dart` covers the kind registry and
+value, the value forms, bytes kept and read back as text, a form refused). `test/key_encryption_key_test.dart` covers the kind registry and
 `test/secrets_configuration_test.dart` the configuration interface.
 `example/secrets_example.dart` walks references, rotation, a provider of one's
 own, the configuration and a key kind in five checked steps;

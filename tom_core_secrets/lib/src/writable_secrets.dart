@@ -92,11 +92,16 @@ abstract class TomWritableSecretsProvider implements TomSecretsProvider {
   String get writer;
 
   /// Stores [value] as the new current version of the secret at [path],
-  /// creating the secret when there is none. [value] is a `String`, or a
-  /// `Map<String, String>` of fields — kept as fields where the store has
-  /// them (a Kubernetes Secret's keys), as JSON text otherwise, which a
-  /// reference's `#<field>` reads back. [labels] replace the secret's
-  /// labels, [writerLabel] set to [writer] whatever they say.
+  /// creating the secret when there is none. [value] is one of the forms
+  /// [TomSecretValueForm] names: a `String`, or a `Map<String, String>` of
+  /// fields — kept as fields where the store has them (a Kubernetes Secret's
+  /// keys), as JSON text otherwise, which a reference's `#<field>` reads
+  /// back; or bytes, for a value that is no text (a PKCS #12 file, a
+  /// keystore, a DER certificate): a `List<int>`, or a
+  /// `Map<String, List<int>>` of fields. A store that cannot hold a form
+  /// refuses it with `secrets.write.invalid`, before anything is sent
+  /// ([tomSecretValueRefused]). [labels] replace the secret's labels,
+  /// [writerLabel] set to [writer] whatever they say.
   Future<TomSecretWritten> putSecret(
     String path,
     Object value, {
@@ -126,3 +131,63 @@ Map<String, String> tomWriterLabels(
 /// Whether [labels] holds every entry of [wanted].
 bool tomLabelsMatch(Map<String, String> labels, Map<String, String> wanted) =>
     wanted.entries.every((e) => labels[e.key] == e.value);
+
+/// The forms of a value [TomWritableSecretsProvider.putSecret] takes.
+enum TomSecretValueForm {
+  /// A `String`.
+  text('a String'),
+
+  /// A `Map<String, String>` of fields.
+  fields('a Map<String, String>'),
+
+  /// A `List<int>` of bytes (each 0 to 255): a value that is no text.
+  bytes('a List<int> of bytes'),
+
+  /// A `Map<String, List<int>>` of fields whose values are bytes.
+  byteFields('a Map<String, List<int>> of bytes');
+
+  const TomSecretValueForm(this.description);
+
+  /// How a refusal names the form.
+  final String description;
+}
+
+/// The form of [value] as [TomWritableSecretsProvider.putSecret] takes it,
+/// or `null` for none of them — also bytes outside 0 to 255.
+TomSecretValueForm? tomSecretValueForm(Object value) {
+  bool isBytes(List<int> bytes) => bytes.every((b) => b >= 0 && b <= 255);
+  return switch (value) {
+    String() => TomSecretValueForm.text,
+    List<int>() => isBytes(value) ? TomSecretValueForm.bytes : null,
+    Map<String, String>() => TomSecretValueForm.fields,
+    Map<String, List<int>>() =>
+      value.values.every(isBytes) ? TomSecretValueForm.byteFields : null,
+    _ => null,
+  };
+}
+
+/// The `secrets.write.invalid` refusal of a value whose form the store
+/// [provider] does not take: [accepted] are the forms it does. It names the
+/// value's type, never the value.
+TomSecretsException tomSecretValueRefused(
+  String provider,
+  String path,
+  Object value, {
+  Set<TomSecretValueForm> accepted = const {
+    TomSecretValueForm.text,
+    TomSecretValueForm.fields,
+  },
+}) {
+  final form = tomSecretValueForm(value);
+  final takes = [for (final f in accepted) f.description].join(', ');
+  return TomSecretsException(
+    'secrets.write.invalid',
+    form == null
+        ? 'A secret value is a String, a Map<String, String>, a List<int> of '
+              'bytes (0 to 255) or a Map<String, List<int>>, not '
+              '${value.runtimeType}.'
+        : 'The "$provider" secrets provider takes a secret value as $takes, '
+              'not as ${form.description}.',
+    parameters: {'provider': provider, 'path': path, 'form': ?form?.name},
+  );
+}

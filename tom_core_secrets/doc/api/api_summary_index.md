@@ -26,7 +26,9 @@ declarations are omitted.
 | `TomWritableSecretsProvider` | abstract class | A store that can also be written: put, delete, list by labels; every write labelled with its writer. |
 | `TomSecretWritten` | class | What a write did: path and version. |
 | `TomSecretListing` | class | A secret as a listing answers it: path, labels, annotations, version, updated. |
+| `TomSecretValueForm` | enum | The forms of a value `putSecret` takes: text, fields, bytes, byte fields. |
 | `tomWriterLabels` · `tomLabelsMatch` | function | A write's labels with the writer's; whether labels hold every wanted entry. |
+| `tomSecretValueForm` · `tomSecretValueRefused` | function | A value's form for `putSecret`, `null` for none; the refusal of a form a store does not take. |
 | `TomSecretReference` | class | A parsed `secret:<provider>:<path>[#<field>]` reference. |
 | `TomSecretPayload` | class | What a provider read for one path. |
 | `TomSecretSubscription` | class | A watcher's registration, ended by `cancel`. |

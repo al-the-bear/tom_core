@@ -1,6 +1,6 @@
 # tom_core_secrets
 
-Published on pub.dev as [`tom_core_secrets` 1.3.0](https://pub.dev/packages/tom_core_secrets).
+Published on pub.dev as [`tom_core_secrets` 1.4.0](https://pub.dev/packages/tom_core_secrets).
 
 > **Attribution.** The Tom Framework is developed by Peter Nicolai Alexis Kyaw.
 > These packages are BSD-3-Clause licensed and published on pub.dev.
@@ -37,8 +37,10 @@ This package holds the interface and what goes with it, on
   A provider reads its own settings through `TomSecretsConfiguration`.
 - **Writing** — `TomWritableSecretsProvider` is what a store that can be
   written implements, for synchronisation: `putSecret` (a new version, with
-  labels), `deleteSecret`, `listSecrets` by labels and prefix; every write is
-  labelled with its writer (`tom-writer`). `TomMapSecretsProvider` is one.
+  labels; text, fields, or bytes — `List<int>`, `Map<String, List<int>>` —
+  for a value that is no text), `deleteSecret`, `listSecrets` by labels and
+  prefix; every write is labelled with its writer (`tom-writer`).
+  `TomMapSecretsProvider` is one.
 - **Key-encryption keys** — `TomKeyEncryptionKey` wraps the data keys of
   `tom_core_server`'s field encryption; `TomKeyEncryptionKeyKinds` holds the
   factory a key-management service's package registers for its kind.
@@ -54,7 +56,7 @@ Secrets, in `tom_core_extensions`) and the Tom Secrets Manager's
 
 ```yaml
 dependencies:
-  tom_core_secrets: ^1.3.0
+  tom_core_secrets: ^1.4.0
 ```
 
 ```dart
@@ -84,13 +86,13 @@ the provider's settings, key-encryption keys and the error keys; the
 ## Dependencies
 
 | Package | For |
-| ------- | --- |
+| --- | --- |
 | `tom_core_kernel_base` | `TomException`, the base of `TomSecretsException`, and the logger |
 
 ## Documentation
 
 | Document | What it covers |
-| -------- | -------------- |
+| --- | --- |
 | [doc/secrets.md](doc/secrets.md) | The guide |
 | [doc/api/api_summary_index.md](doc/api/api_summary_index.md) | The API summaries |
 | [CHANGELOG.md](CHANGELOG.md) | What changed, by version |

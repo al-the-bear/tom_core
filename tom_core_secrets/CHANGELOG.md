@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.4.0
+
+### Added
+
+- **Values that are bytes:** `TomWritableSecretsProvider.putSecret` takes a
+  `List<int>` or a `Map<String, List<int>>` beside a `String` and a
+  `Map<String, String>`, for a value that is no text (a PKCS #12 file, a
+  keystore, a DER certificate). `TomSecretValueForm` and `tomSecretValueForm`
+  name a value's form; `tomSecretValueRefused` is the `secrets.write.invalid`
+  a store answers for a form it cannot hold. `TomMapSecretsProvider` keeps
+  bytes as a copy and reads them as their UTF-8 text
+  (`secrets.fetch.binary_not_text` when they are none).
+
 ## 1.3.0
 
 ### Added

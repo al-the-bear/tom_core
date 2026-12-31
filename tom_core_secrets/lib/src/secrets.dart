@@ -272,7 +272,35 @@ class TomMapSecretsProvider implements TomWritableSecretsProvider {
       );
     }
     final version = _versions[path];
-    return TomSecretPayload(data, version: version == null ? null : '$version');
+    return TomSecretPayload(
+      _textOf(data, path),
+      version: version == null ? null : '$version',
+    );
+  }
+
+  /// [data] as configuration reads it: bytes written by [putSecret] as UTF-8
+  /// text, as a store that keeps bytes answers them.
+  Object _textOf(Object data, String path) {
+    String text(List<int> bytes) {
+      try {
+        return utf8.decode(bytes);
+      } on FormatException {
+        throw TomSecretsException(
+          'secrets.fetch.binary_not_text',
+          'The secret at "$path" is not UTF-8 text, so it cannot be a '
+              'configuration value.',
+          parameters: {'provider': name, 'path': path},
+        );
+      }
+    }
+
+    return switch (data) {
+      List<int>() => text(data),
+      Map<String, List<int>>() => {
+        for (final e in data.entries) e.key: text(e.value),
+      },
+      _ => data,
+    };
   }
 
   @override
@@ -281,14 +309,18 @@ class TomMapSecretsProvider implements TomWritableSecretsProvider {
     Object value, {
     Map<String, String> labels = const {},
   }) async {
-    if (value is! String && value is! Map<String, String>) {
-      throw TomSecretsException(
-        'secrets.write.invalid',
-        'A secret value is a String or a Map<String, String>.',
-        parameters: {'provider': name, 'path': path},
-      );
-    }
-    secrets[path] = value is Map ? Map.of(value) : value;
+    secrets[path] = switch (tomSecretValueForm(value)) {
+      TomSecretValueForm.text => value,
+      TomSecretValueForm.fields => Map<String, String>.of(
+        value as Map<String, String>,
+      ),
+      TomSecretValueForm.bytes => List<int>.unmodifiable(value as List<int>),
+      TomSecretValueForm.byteFields => {
+        for (final e in (value as Map<String, List<int>>).entries)
+          e.key: List<int>.unmodifiable(e.value),
+      },
+      null => throw tomSecretValueRefused(name, path, value),
+    };
     this.labels[path] = tomWriterLabels(labels, writer);
     final version = _versions[path] = (_versions[path] ?? 0) + 1;
     return TomSecretWritten(path, version: '$version');
