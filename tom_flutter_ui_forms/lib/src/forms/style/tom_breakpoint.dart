@@ -34,17 +34,30 @@ library;
 ///
 /// The highest `minWidth <= available width` wins; named and literal
 /// entries compete in the same pool after name resolution.
+///
+/// ## One scale for the whole package
+///
+/// The ladder is also the form-factor scale of the advanced container layout:
+/// `AclDeviceContext.resolveFormFactor` answers *phone* below [mobile],
+/// *tablet* from [mobile] to below [tablet], and *desktop* from [tablet] on.
+/// With the defaults that is 600 / 1,024, and one [configure] call moves the
+/// form styling's `@bp` entries and the layout's form factors together.
 class TomBreakpoint {
-  static double _mobile = 600;
-  static double _tablet = 900;
-  static double _desktop = 1200;
+  static const double _defaultMobile = 600;
+  static const double _defaultTablet = 1024;
+  static const double _defaultDesktop = 1200;
+
+  static double _mobile = _defaultMobile;
+  static double _tablet = _defaultTablet;
+  static double _desktop = _defaultDesktop;
 
   /// Minimum width (in logical pixels) at which the layout is considered
-  /// "mobile". Default: `600`.
+  /// "mobile". Default: `600` — where the layout's *tablet* form factor
+  /// starts; narrower is a phone.
   static double get mobile => _mobile;
 
   /// Minimum width at which the layout is considered "tablet".
-  /// Default: `900`.
+  /// Default: `1024` — where the layout's *desktop* form factor starts.
   static double get tablet => _tablet;
 
   /// Minimum width at which the layout is considered "desktop".
@@ -60,12 +73,12 @@ class TomBreakpoint {
     if (desktop != null) _desktop = desktop;
   }
 
-  /// Restores the default ladder (`600` / `900` / `1200`). Intended for tests
-  /// so breakpoint state cannot leak between cases.
+  /// Restores the default ladder (`600` / `1024` / `1200`). Intended for
+  /// tests so breakpoint state cannot leak between cases.
   static void reset() {
-    _mobile = 600;
-    _tablet = 900;
-    _desktop = 1200;
+    _mobile = _defaultMobile;
+    _tablet = _defaultTablet;
+    _desktop = _defaultDesktop;
   }
 
   /// Resolves a named key to its current numeric breakpoint value. Returns

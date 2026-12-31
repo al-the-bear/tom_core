@@ -1800,16 +1800,18 @@ A tiny class with three static getters behind one setter — apps retune the lad
 ```dart
 class TomBreakpoint {
   static double get mobile { ... }    // 600 until configured
-  static double get tablet { ... }    // 900
+  static double get tablet { ... }    // 1024
   static double get desktop { ... }   // 1200
 
   static void configure({double? mobile, double? tablet, double? desktop}) { ... }
-  static void reset() { ... }         // back to 600 / 900 / 1200
+  static void reset() { ... }         // back to 600 / 1024 / 1200
 
   static double? resolve(String name) { ... }   // 'mobile' | 'tablet' | 'desktop' → value
   static const List<String> names = ['mobile', 'tablet', 'desktop'];
 }
 ```
+
+It is the package's one breakpoint scale: `AclDeviceContext.resolveFormFactor` answers phone below `mobile`, tablet below `tablet` and desktop from there, so `TomBreakpoint.configure(mobile: 560, tablet: 960)` moves the form styling's `@bp` entries and the advanced container layout's form factors together.
 
 Both resources and programmatic code can refer to named breakpoints; the name resolves to the current value at query time, so runtime retuning flows through without cache invalidation (see §10a.Scope caching).
 

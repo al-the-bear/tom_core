@@ -112,11 +112,23 @@ Summary: [api_summary_custom.md](api_summary_custom.md)
 | `TomInfiniteScrollState` | class | Public state for [TomInfiniteScroll]. |
 | `TomLoadingOverlay` | class | Full-surface loading indicator overlay. |
 | `TomPageFetcher` | typedef | Fetches one page of items. |
+| `TomPageQuery` | class | One page request of a [TomServerPagedTable]: page, page size, sort, filter. |
+| `TomPageResult` | class | The server's answer to a [TomPageQuery]: the page's rows and the total. |
+| `TomServerPageFetcher` | typedef | Fetches one page for a [TomServerPagedTable]. |
+| `TomServerPagedTable` | class | A sortable, filterable table over a server-side, paged source. |
+| `TomServerPagedTableState` | class | The state of a [TomServerPagedTable]: the current query and page, and refresh. |
+| `TomServerPagedTableTexts` | class | The texts of a [TomServerPagedTable]. |
+| `TomServerTableColumn` | class | One column of a [TomServerPagedTable]. |
 | `TomSkeletonLoader` | class | Shimmering skeleton placeholder for async-loading surfaces. |
 | `TomPrincipalCandidate` | class | One user or group a [TomPrincipalPicker] offers: what the search answered with — an [id], a [displayName] to show, and its [kind]. |
 | `TomPrincipalKind` | enum | Whether a [TomPrincipalCandidate] is one user or a group of users. |
 | `TomPrincipalPicker` | class | A search field that finds users and groups through an injected [search] and shows the picked ones as chips. |
 | `TomPrincipalSearch` | typedef | Answers the candidates whose name, username or e-mail starts with [query]. |
+| `TomStepUp` | abstract final class | The step-up hand-off: runs an operation, opens the sign-in on a step-up demand, resumes it. |
+| `TomStepUpCancelledException` | class | Thrown when the user cancelled the step-up an operation needed. |
+| `TomStepUpScope` | class | Provides the application's [TomStepUpSignIn]. |
+| `TomStepUpSignIn` | typedef | Opens the sign-in page for a demand and answers whether the step-up succeeded. |
+| `TomTableSort` | class | The sort a [TomServerPagedTable] asks for: one column, either direction. |
 
 ### Forms (`lib/src/forms/`)
 

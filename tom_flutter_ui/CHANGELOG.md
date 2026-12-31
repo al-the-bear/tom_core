@@ -1,3 +1,27 @@
+## 2.2.0
+
+### Added — administration widgets
+
+- **`TomServerPagedTable`**: a sortable, filterable table over a server-side,
+  paged source. Every change of page, page size, sort or filter is one
+  `TomPageQuery` (page, page size, `TomTableSort`, filter) to an async
+  `TomServerPageFetcher`, which answers a `TomPageResult` (the rows and the
+  total); an overtaken answer is dropped. `TomServerTableColumn`,
+  `TomServerPagedTableTexts`, `TomServerPagedTableState`.
+- **The step-up hand-off**: `TomStepUp.run` runs an operation and, on the
+  server's step-up demand (`authentication.step_up.required`), opens the
+  sign-in (`TomStepUpSignIn`, from a `TomStepUpScope`; `TomStepUp.route` pushes
+  a page) and resumes the operation; `TomStepUpCancelledException` when the
+  user cancels. `TomStepUp.demandOf` reads the demand from a
+  `TomStepUpRequiredError` or the server connection's error.
+
+### Changed — one breakpoint scale
+
+- Requires `tom_flutter_ui_forms` 2.2.0. `AclDeviceContext.resolveFormFactor`
+  reads `TomBreakpoint` instead of hard-coding 600 / 1024: phone below
+  `TomBreakpoint.mobile` (600), tablet below `TomBreakpoint.tablet` (1024),
+  desktop from there. One `TomBreakpoint.configure` call moves both ladders.
+
 ## 2.1.0
 
 ### Added — accessibility

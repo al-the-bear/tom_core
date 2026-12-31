@@ -49,6 +49,7 @@ export 'src/tombase/security/data_scoped_grants.dart';
 export 'src/tombase/security/item_permissions.dart';
 export 'src/tombase/security/resource_role_authorization.dart';
 export 'src/tombase/security/server_principal.dart';
+export 'src/tombase/security/step_up_demand.dart';
 export 'src/tombase/security/tom_authorization.dart';
 export 'src/tombase/security/user_principal_aci.dart';
 export 'src/tombase/timezoned/date_timestamp.dart';

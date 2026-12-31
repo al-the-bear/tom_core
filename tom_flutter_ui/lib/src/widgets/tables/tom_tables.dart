@@ -157,7 +157,9 @@ class TomDataTable extends TomTableBase {
 
 /// Tom wrapper for [PaginatedDataTable].
 ///
-/// Adds ID, group, authorization, and resource resolution.
+/// Adds ID, group, authorization, and resource resolution. Its [source]
+/// answers every row synchronously; for rows the server pages, sorts and
+/// filters, use `TomServerPagedTable`.
 class TomPaginatedDataTable extends TomTableBase {
   final Widget? header;
   final List<Widget>? actions;

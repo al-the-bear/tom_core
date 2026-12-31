@@ -1,7 +1,8 @@
 # Tom Flutter UI API Reference: Custom Module
 
-Nine composites that are not form fields: authorization guards, a principal
-picker, list states, and loading affordances.
+Ten composites that are not form fields — authorization guards, a principal
+picker, list states, a server-paged table and loading affordances — and the
+step-up hand-off.
 
 ## Table of Contents
 
@@ -26,6 +27,20 @@ picker, list states, and loading affordances.
   - [TomInfiniteScrollItemBuilder\<T\>](#tominfinitescrollitembuildert)
   - [TomInfiniteScrollErrorBuilder](#tominfinitescrollerrorbuilder)
   - [TomEmptyState](#tomemptystate)
+- [Server-paged table](#server-paged-table)
+  - [TomServerPagedTable\<T\>](#tomserverpagedtablet)
+  - [TomServerPagedTableState\<T\>](#tomserverpagedtablestatet)
+  - [TomServerPageFetcher\<T\>](#tomserverpagefetchert)
+  - [TomPageQuery](#tompagequery)
+  - [TomPageResult\<T\>](#tompageresultt)
+  - [TomTableSort](#tomtablesort)
+  - [TomServerTableColumn\<T\>](#tomservertablecolumnt)
+  - [TomServerPagedTableTexts](#tomserverpagedtabletexts)
+- [Step-up hand-off](#step-up-hand-off)
+  - [TomStepUp](#tomstepup)
+  - [TomStepUpSignIn](#tomstepupsignin)
+  - [TomStepUpScope](#tomstepupscope)
+  - [TomStepUpCancelledException](#tomstepupcancelledexception)
 - [Failure and progress](#failure-and-progress)
   - [TomErrorBoundary](#tomerrorboundary)
   - [TomErrorBoundaryFallbackBuilder](#tomerrorboundaryfallbackbuilder)
@@ -35,7 +50,7 @@ picker, list states, and loading affordances.
 
 ## Overview
 
-Sources: `lib/src/custom/tom_auth_guard.dart`, `lib/src/custom/tom_auth_tree.dart`, `lib/src/custom/tom_choice_group.dart`, `lib/src/custom/tom_custom_widgets.dart`, `lib/src/custom/tom_empty_state.dart`, `lib/src/custom/tom_error_boundary.dart`, `lib/src/custom/tom_infinite_scroll.dart`, `lib/src/custom/tom_loading_overlay.dart`, `lib/src/custom/tom_principal_picker.dart`, `lib/src/custom/tom_skeleton_loader.dart`.
+Sources: `lib/src/custom/tom_auth_guard.dart`, `lib/src/custom/tom_auth_tree.dart`, `lib/src/custom/tom_choice_group.dart`, `lib/src/custom/tom_custom_widgets.dart`, `lib/src/custom/tom_empty_state.dart`, `lib/src/custom/tom_error_boundary.dart`, `lib/src/custom/tom_infinite_scroll.dart`, `lib/src/custom/tom_loading_overlay.dart`, `lib/src/custom/tom_principal_picker.dart`, `lib/src/custom/tom_server_paged_table.dart`, `lib/src/custom/tom_skeleton_loader.dart`, `lib/src/custom/tom_step_up.dart`.
 
 The module `lib/src/custom/` is barrelled by `tom_custom_widgets.dart`.
 
@@ -50,7 +65,7 @@ from the forms module's `TomRadioGroupStyle`.
 Three of them gate content on a `TomAuthState` and share one contract:
 
 | State | Treatment |
-| ----- | --------- |
+| --- | --- |
 | `none` | removed from the tree |
 | `disabled` | rendered, faded to `disabledOpacity`, pointer-blocked |
 | `read` | rendered, pointer-blocked — visible, not interactive |
@@ -64,7 +79,7 @@ node's own row.
 
 ## Class Hierarchy
 
-```
+```text
 Widget
 ├── StatelessWidget
 │   ├── TomAuthGuard
@@ -76,12 +91,27 @@ Widget
     ├── TomErrorBoundary
     ├── TomInfiniteScroll<T>        (State: TomInfiniteScrollState<T>, public)
     ├── TomPrincipalPicker
+    ├── TomServerPagedTable<T>      (State: TomServerPagedTableState<T>, public)
     └── TomSkeletonLoader
+
+InheritedWidget
+└── TomStepUpScope
+
+TomException
+└── TomStepUpCancelledException
+
+(abstract final)
+└── TomStepUp
 
 (data models)
 ├── TomAuthTreeNode
 ├── TomChoiceGroupItem<T>
-└── TomPrincipalCandidate
+├── TomPrincipalCandidate
+├── TomPageQuery
+├── TomPageResult<T>
+├── TomTableSort
+├── TomServerTableColumn<T>
+└── TomServerPagedTableTexts
 
 (enums)
 ├── TomInfiniteScrollErrorPlacement
@@ -92,7 +122,9 @@ Widget
 ├── TomInfiniteScrollItemBuilder<T>
 ├── TomInfiniteScrollErrorBuilder
 ├── TomErrorBoundaryFallbackBuilder
-└── TomPrincipalSearch
+├── TomPrincipalSearch
+├── TomServerPageFetcher<T>
+└── TomStepUpSignIn
 ```
 
 `TomAuthState`, `TomAuthorization` and `TomScope` are declared in
@@ -101,7 +133,7 @@ Widget
 ## Exported Surface
 
 | File | Public declarations |
-| ---- | ------------------- |
+| --- | --- |
 | `tom_auth_guard.dart` | `TomAuthGuard` |
 | `tom_auth_tree.dart` | `TomAuthTreeView`, `TomAuthTreeNode` |
 | `tom_choice_group.dart` | `TomChoiceGroup`, `TomChoiceGroupItem` |
@@ -110,12 +142,16 @@ Widget
 | `tom_infinite_scroll.dart` | `TomInfiniteScroll`, `TomInfiniteScrollState`, `TomInfiniteScrollErrorPlacement`, `TomPageFetcher`, `TomInfiniteScrollItemBuilder`, `TomInfiniteScrollErrorBuilder` |
 | `tom_loading_overlay.dart` | `TomLoadingOverlay` |
 | `tom_principal_picker.dart` | `TomPrincipalPicker`, `TomPrincipalCandidate`, `TomPrincipalKind`, `TomPrincipalSearch` |
+| `tom_server_paged_table.dart` | `TomServerPagedTable`, `TomServerPagedTableState`, `TomServerPageFetcher`, `TomPageQuery`, `TomPageResult`, `TomTableSort`, `TomServerTableColumn`, `TomServerPagedTableTexts` |
 | `tom_skeleton_loader.dart` | `TomSkeletonLoader` |
+| `tom_step_up.dart` | `TomStepUp`, `TomStepUpSignIn`, `TomStepUpScope`, `TomStepUpCancelledException` |
 
-Nineteen public declarations. Five public static members —
+Thirty-one public declarations. Eleven public static members —
 `TomErrorBoundary.debugReleaseGlobalHook`,
-`TomErrorBoundary.debugDefaultFallback`, and `TomPrincipalPicker`'s
-`defaultMinimumQueryLength`, `defaultMaximumResults` and `defaultDebounce` —
+`TomErrorBoundary.debugDefaultFallback`, `TomPrincipalPicker`'s
+`defaultMinimumQueryLength`, `defaultMaximumResults` and `defaultDebounce`,
+`TomStepUp.run`, `TomStepUp.demandOf`, `TomStepUp.route`,
+`TomStepUpScope.maybeOf` and `TomStepUpCancelledException.errorKey` —
 and one `@visibleForTesting` instance method, `TomAuthGuard.resolveAuthState`.
 
 ## Authorization composites
@@ -140,7 +176,7 @@ const TomAuthGuard({
 ```
 
 | Parameter | Type | Description |
-|-----------|------|-------------|
+| --- | --- | --- |
 | `tomId` | `String` | Resource key, qualified by `scope` or the ambient `TomScope`. |
 | `child` | `Widget` | The guarded subtree. One key governs all of it. |
 | `scope` | `TomScope?` | Explicit scope; the ambient one when null. |
@@ -149,14 +185,14 @@ const TomAuthGuard({
 | `blockPointerOnRead` | `bool` | Whether `read` also blocks pointers. The one documented way back into a withheld subtree. |
 
 | Method | Description |
-|--------|-------------|
+| --- | --- |
 | `resolveAuthState()` | The decision without a widget tree. `@visibleForTesting`. |
 
 #### Properties and Methods — further members
 
 | Member | Declaration | Description |
-| ------ | ----------- | ----------- |
-| `build` | `Widget build(BuildContext context)` |  |
+| --- | --- | --- |
+| `build` | `Widget build(BuildContext context)` | |
 
 ### TomAuthTreeView
 
@@ -179,7 +215,7 @@ const TomAuthTreeView({
 ```
 
 | Parameter | Type | Description |
-|-----------|------|-------------|
+| --- | --- | --- |
 | `nodes` | `List<TomAuthTreeNode>` | Top-level nodes. |
 | `parentPath` | `String?` | Prefix for the **top-level** nodes only; the ambient scope when null or empty. Deeper nodes are qualified by their own ancestors. |
 | `indentation` | `double` | Pixels per nesting level. |
@@ -196,8 +232,8 @@ outside the barrier and outside the fade.
 #### Properties and Methods — further members
 
 | Member | Declaration | Description |
-| ------ | ----------- | ----------- |
-| `build` | `Widget build(BuildContext context)` |  |
+| --- | --- | --- |
+| `build` | `Widget build(BuildContext context)` | |
 
 ### TomAuthTreeNode
 
@@ -218,7 +254,7 @@ TomAuthTreeNode({
 ```
 
 | Parameter | Type | Description |
-|-----------|------|-------------|
+| --- | --- | --- |
 | `tomId` | `String` | Key segment, unique **among siblings**. Paths compose along the branch: `<parentPath>.<ancestor ids…>.<own id>`. |
 | `title` | `Widget` | The row's content. |
 | `leading` | `Widget?` | Icon, avatar, … Covered by the node's pointer block. |
@@ -248,7 +284,7 @@ const TomChoiceGroup({
 ```
 
 | Parameter | Type | Description |
-|-----------|------|-------------|
+| --- | --- | --- |
 | `tomId` | `String?` | Group key. `null` means no check — always `full`. |
 | `scope` | `TomScope?` | Explicit scope; the ambient one when null. |
 | `items` | `List<TomChoiceGroupItem<T>>` | The options. |
@@ -277,7 +313,7 @@ const TomChoiceGroupItem({
 ```
 
 | Parameter | Type | Description |
-|-----------|------|-------------|
+| --- | --- | --- |
 | `value` | `T` | The value this option selects. |
 | `label` | `String` | Primary text. |
 | `description` | `String?` | Optional supporting line beneath the label. |
@@ -312,7 +348,7 @@ TomPrincipalPicker({
 ```
 
 | Parameter | Type | Description |
-|-----------|------|-------------|
+| --- | --- | --- |
 | `params` | `final Map<String, Object?>? params` | The parameters its texts from resources are rendered with (`${name}`); a value may be a function without arguments, called when a text reads it. |
 | `tomId` | `String?` | Key of the texts and of the authorization. `null`: fully interactive. |
 | `scope` | `TomScope?` | Explicit scope; the ambient one when null. |
@@ -328,7 +364,7 @@ TomPrincipalPicker({
 | `resultsMaxHeight` | `double` | The tallest the result list grows before it scrolls. |
 
 | Static member | Type | Description |
-|---------------|------|-------------|
+| --- | --- | --- |
 | `defaultMinimumQueryLength` | `int` | 3. |
 | `defaultMaximumResults` | `int` | 20. |
 | `defaultDebounce` | `Duration` | 300 ms. |
@@ -360,7 +396,7 @@ const TomPrincipalCandidate({
 ```
 
 | Property | Type | Description |
-|----------|------|-------------|
+| --- | --- | --- |
 | `id` | `String` | The user's or group's id, as the directory names it. |
 | `displayName` | `String` | The name shown in the list and on the chip. |
 | `kind` | `TomPrincipalKind` | Whether this is a user or a group. |
@@ -400,7 +436,7 @@ const TomInfiniteScroll({
 ```
 
 | Parameter | Type | Description |
-|-----------|------|-------------|
+| --- | --- | --- |
 | `fetcher` | `TomPageFetcher<T>` | Fetches one page. **Must be idempotent and re-entrant** — see the typedef. |
 | `itemBuilder` | `TomInfiniteScrollItemBuilder<T>` | Builds one row. |
 | `pageSize` | `int` | Items per page. A page shorter than this exhausts the source. |
@@ -423,7 +459,7 @@ and inspect it.
 **Kind:** `class extends State<TomInfiniteScroll<T>>`
 
 | Member | Type | Description |
-|--------|------|-------------|
+| --- | --- | --- |
 | `loadedCount` | `int` | Items currently loaded. |
 | `isPending` | `bool` | Whether a page fetch is in flight. |
 | `isExhausted` | `bool` | Whether the last page came back short. |
@@ -438,7 +474,7 @@ Where a page failure is being reported.
 **Kind:** `enum`
 
 | Value | Meaning |
-|-------|---------|
+| --- | --- |
 | `surface` | Nothing is loaded, so the report takes the whole surface. |
 | `tile` | Items are on screen and stay there; the report is the list's last tile. |
 
@@ -489,7 +525,7 @@ TomEmptyState({
 ```
 
 | Parameter | Type | Description |
-|-----------|------|-------------|
+| --- | --- | --- |
 | `params` | `final Map<String, Object?>? params` | The parameters its texts from resources are rendered with (`${name}`); a value may be a function without arguments, called when a text reads it. |
 | `tomId` | `String?` | Base path for `<basePath>.title` / `.description` / `.actionLabel`. |
 | `scope` | `TomScope?` | Explicit scope; the ambient one when null. |
@@ -505,6 +541,166 @@ missing headline throws on the caller's own line rather than inside `build`,
 where an enclosing [TomErrorBoundary](#tomerrorboundary) would convert it into
 an error card. Supplying neither a `title` nor a `tomId` is a `StateError`; a
 `tomId` whose resource is missing renders the key.
+
+## Server-paged table
+
+### TomServerPagedTable\<T\>
+
+A sortable, filterable table over a server-side, paged source.
+
+**Kind:** `class extends StatefulWidget`
+
+```dart
+const TomServerPagedTable({
+  Key? key,
+  required TomServerPageFetcher<T> fetcher,
+  required List<TomServerTableColumn<T>> columns,
+  int pageSize = 10,
+  List<int> availablePageSizes = const [10, 25, 50, 100],
+  TomTableSort? initialSort,
+  bool filterable = true,
+  Duration filterDebounce = const Duration(milliseconds: 300),
+  Widget? header,
+  List<Widget>? actions,
+  void Function(T row)? onRowTap,
+  Widget Function(BuildContext, Object error, VoidCallback retry)? errorBuilder,
+  TomServerPagedTableTexts texts = const TomServerPagedTableTexts(),
+})
+```
+
+| Parameter | Type | Description |
+| --- | --- | --- |
+| `fetcher` | `TomServerPageFetcher<T>` | Fetches one page. **Must be idempotent.** |
+| `columns` | `List<TomServerTableColumn<T>>` | The columns; a `sortable` one sorts on a tap of its heading. |
+| `pageSize` | `int` | Rows per page at the start. |
+| `availablePageSizes` | `List<int>` | The sizes the footer offers; empty hides the selector. |
+| `initialSort` | `TomTableSort?` | The sort at the start; `null` for the server's order. |
+| `filterable` | `bool` | Shows the filter field. |
+| `filterDebounce` | `Duration` | The wait after the last keystroke before the filter asks the server. |
+| `header` / `actions` | `Widget?` / `List<Widget>?` | Beside the filter field. |
+| `onRowTap` | `void Function(T)?` | A tapped row. |
+| `errorBuilder` | builder | The report of a failed fetch; the default shows the error and a retry button. |
+| `texts` | `TomServerPagedTableTexts` | The texts. |
+
+Only the page on screen is held. A change of page, page size, sort or filter
+is one `TomPageQuery`; a sort or filter goes back to page 0. A fetch that is
+overtaken is not cancelled, but its answer is dropped. The footer shows the
+range and the total the server reported (`11–20 of 42`), the page-size
+selector and the previous / next buttons. While a page is on its way the
+table is dimmed (not animated) under a thin progress bar.
+
+### TomServerPagedTableState\<T\>
+
+The table's state, public for a `GlobalKey<TomServerPagedTableState<T>>`.
+
+| Member | Declaration | Description |
+| --- | --- | --- |
+| `filterBy` | `Future<void> filterBy(String text)` | Filters at once (no debounce), from page 0. |
+| `goToPage` | `Future<void> goToPage(int page)` | Shows a page, clamped to the pages there are. |
+| `isLoading` | `bool get isLoading` | Whether a fetch runs. |
+| `pageCount` | `int get pageCount` | The pages the total fills, at least 1. |
+| `query` | `TomPageQuery get query` | The query of the page shown or being fetched. |
+| `refresh` | `Future<void> refresh()` | Fetches the current page again. |
+| `rows` | `List<T> get rows` | The rows on screen. |
+| `setPageSize` | `Future<void> setPageSize(int pageSize)` | Rows per page, from page 0. |
+| `sortBy` | `Future<void> sortBy(TomTableSort? sort)` | Sorts, from page 0. |
+| `total` | `int? get total` | The total the server last reported. |
+
+### TomServerPageFetcher\<T\>
+
+**Kind:** `typedef` — `Future<TomPageResult<T>> Function(TomPageQuery query)`.
+
+The server pages, sorts and filters; the table asks again for the same query
+on a retry or a refresh, so it must be idempotent.
+
+### TomPageQuery
+
+**Kind:** `class` (immutable, equal by value)
+
+| Member | Declaration | Description |
+| --- | --- | --- |
+| `filter` | `final String filter` | The trimmed filter text; empty for none. |
+| `offset` | `int get offset` | `page * pageSize`. |
+| `page` | `final int page` | Zero-based. |
+| `pageSize` | `final int pageSize` | Rows per page. |
+| `sort` | `final TomTableSort? sort` | The sort, or `null`. |
+
+### TomPageResult\<T\>
+
+**Kind:** `class` (immutable)
+
+| Member | Declaration | Description |
+| --- | --- | --- |
+| `items` | `final List<T> items` | The page's rows. |
+| `total` | `final int total` | The rows that match the filter, across all pages. |
+
+### TomTableSort
+
+**Kind:** `class` (immutable, equal by value)
+
+| Member | Declaration | Description |
+| --- | --- | --- |
+| `ascending` | `final bool ascending` | The direction. |
+| `column` | `final String column` | A `TomServerTableColumn.key`. |
+
+### TomServerTableColumn\<T\>
+
+**Kind:** `class`
+
+| Member | Declaration | Description |
+| --- | --- | --- |
+| `cell` | `final Widget Function(BuildContext, T) cell` | The cell of a row. |
+| `key` | `final String key` | What a sort names. |
+| `label` | `final Widget label` | The heading. |
+| `numeric` | `final bool numeric` | Right-aligned numbers. |
+| `sortable` | `final bool sortable` | A heading tap sorts by it. |
+| `tooltip` | `final String? tooltip` | The heading's tooltip. |
+
+### TomServerPagedTableTexts
+
+**Kind:** `class` (immutable) — the table's texts, English by default:
+`filterHint`, `empty`, `retry`, `previousPage`, `nextPage`, `rowsPerPage`, and
+`range(first, last, total)` for the footer.
+
+## Step-up hand-off
+
+### TomStepUp
+
+**Kind:** `abstract final class`
+
+| Member | Declaration | Description |
+| --- | --- | --- |
+| `demandOf` | `static TomStepUpDemand? demandOf(Object error)` | The step-up demand an error carries: a `TomStepUpRequiredError`'s, or a `TomException` keyed `authentication.step_up.required` read from the server's error body. |
+| `route` | `static TomStepUpSignIn route(Widget Function(BuildContext, TomStepUpDemand) page, {bool fullscreenDialog = true})` | A sign-in that pushes `page` as a route; the page pops `true` after the sign-in. |
+| `run` | `static Future<T> run<T>(BuildContext context, Future<T> Function() operation, {TomStepUpSignIn? signIn, int maxStepUps = 1})` | Runs the operation; on a step-up demand opens the sign-in and runs it again, completing with the resumed call's result. |
+
+A demand with no sign-in to open, or after `maxStepUps` step-ups, is rethrown;
+a cancelled sign-in throws `TomStepUpCancelledException`; other errors pass
+through untouched.
+
+### TomStepUpSignIn
+
+**Kind:** `typedef` — `Future<bool> Function(BuildContext context, TomStepUpDemand demand)`:
+opens the sign-in for the demand and answers whether the user signed in again.
+
+### TomStepUpScope
+
+**Kind:** `class extends InheritedWidget`
+
+| Member | Declaration | Description |
+| --- | --- | --- |
+| `maybeOf` | `static TomStepUpSignIn? maybeOf(BuildContext context)` | The nearest scope's sign-in. |
+| `signIn` | `final TomStepUpSignIn signIn` | The application's sign-in. |
+| `updateShouldNotify` | `bool updateShouldNotify(TomStepUpScope oldWidget)` | Dependents rebuild when the sign-in changed. |
+
+### TomStepUpCancelledException
+
+**Kind:** `class extends TomException`
+
+| Member | Declaration | Description |
+| --- | --- | --- |
+| `demand` | `final TomStepUpDemand demand` | What the server asked for. |
+| `errorKey` | `static const String errorKey` | `authentication.step_up.cancelled`. |
 
 ## Failure and progress
 
@@ -525,13 +721,13 @@ const TomErrorBoundary({
 ```
 
 | Parameter | Type | Description |
-|-----------|------|-------------|
+| --- | --- | --- |
 | `child` | `Widget` | The guarded subtree. |
 | `fallbackBuilder` | `TomErrorBoundaryFallbackBuilder?` | Replaces the default Material error card. If it throws, the boundary shows the default card with the original error; if that fails too, the error goes to the builder installed before any boundary. |
 | `onError` | `void Function(FlutterErrorDetails)?` | Called once per caught error, for logging or routing elsewhere. |
 
 | Static member | Description |
-|---------------|-------------|
+| --- | --- |
 | `debugDefaultFallback` | Static `TomErrorBoundaryFallbackBuilder?` that replaces the default card, so a test can make it fail. `@visibleForTesting`; `null` in an application. |
 | `debugReleaseGlobalHook()` | Hands `ErrorWidget.builder` back and forgets every mounted boundary. `@visibleForTesting`; the count is process-wide, so a boundary whose `dispose` never runs would otherwise hold the slot for the rest of the process. |
 
@@ -566,7 +762,7 @@ const TomLoadingOverlay({
 ```
 
 | Parameter | Type | Description |
-|-----------|------|-------------|
+| --- | --- | --- |
 | `child` | `Widget` | What the overlay covers. |
 | `isLoading` | `bool` | Whether the overlay is shown at all. |
 | `message` | `String?` | Optional caption beneath the indicator. |
@@ -577,8 +773,8 @@ const TomLoadingOverlay({
 #### Properties and Methods — further members
 
 | Member | Declaration | Description |
-| ------ | ----------- | ----------- |
-| `build` | `Widget build(BuildContext context)` |  |
+| --- | --- | --- |
+| `build` | `Widget build(BuildContext context)` | |
 
 ### TomSkeletonLoader
 
@@ -601,7 +797,7 @@ const TomSkeletonLoader({
 ```
 
 | Parameter | Type | Description |
-|-----------|------|-------------|
+| --- | --- | --- |
 | `child` | `Widget?` | Silhouette the shimmer is masked to. Only the silhouette survives — the mask replaces the child's colours. Pass a placeholder shape, not real content. |
 | `width` / `height` | `double` | The rectangle drawn when there is no `child`. |
 | `borderRadius` | `BorderRadius` | Corners of that rectangle. |

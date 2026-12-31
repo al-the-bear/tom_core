@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:material_ui/material_ui.dart';
 
+import '../forms/style/tom_breakpoint.dart';
 import 'acl_container.dart';
 
 // ── Variant-related enums ────────────────────────────────────────────────────
@@ -132,14 +133,18 @@ class AclDeviceContext {
     }
   }
 
-  /// Determines form factor from available width.
+  /// Determines form factor from available width, on the package's one
+  /// breakpoint scale ([TomBreakpoint]):
   ///
-  /// - < 600 px → [AclFormFactor.phone]
-  /// - < 1024 px → [AclFormFactor.tablet]
-  /// - ≥ 1024 px → [AclFormFactor.desktop]
+  /// - < [TomBreakpoint.mobile] (600 by default) → [AclFormFactor.phone]
+  /// - < [TomBreakpoint.tablet] (1024 by default) → [AclFormFactor.tablet]
+  /// - otherwise → [AclFormFactor.desktop]
+  ///
+  /// `TomBreakpoint.configure` moves these thresholds together with the form
+  /// styling's `@bp` entries.
   static AclFormFactor resolveFormFactor(double width) {
-    if (width < 600) return AclFormFactor.phone;
-    if (width < 1024) return AclFormFactor.tablet;
+    if (width < TomBreakpoint.mobile) return AclFormFactor.phone;
+    if (width < TomBreakpoint.tablet) return AclFormFactor.tablet;
     return AclFormFactor.desktop;
   }
 

@@ -100,4 +100,11 @@ export 'package:tom_core_kernel_base/tom_core_kernel_base.dart'
         TomFileMetadata,
         TomTransferProgress,
         TomTransferCancellation,
-        TomFileTransferException;
+        TomFileTransferException,
+        // Step-up — `TomStepUpSignIn` (tom_flutter_ui's step-up hand-off)
+        // takes the server's `TomStepUpDemand`, `TomStepUpCancelledException`
+        // extends `TomException`, and `TomStepUpRequiredError` is what a
+        // client throws with a demand for `TomStepUp.run` to answer.
+        TomException,
+        TomStepUpDemand,
+        TomStepUpRequiredError;

@@ -6,7 +6,7 @@ package: 'tom_flutter_ui_forms'
 segment: 'lib/src/tom_flutter_ui_forms.reflection_segment.dart'
 generatorVersion: '2.1.1'
 runtimeVersion: '1.2.1'
-sourcesHash: 'd5f7227c7d97fe0ced7515149c30f2ebd78bd509eb7cfd35236a4963c391a701'
+sourcesHash: '5993cc475d783906cf15acca5aa06048ef008921b4208010ab7e0eaa01ef132a'
 foreignDeclarationsHash: '5ced72be09bd6d0b09489129c7a9ccd9a63ae35a2069750920d0a3faa36d694d'
 foreignDeclarations:
   'constant dart:core#override': 'e0dee0a13fbfc247471ded0bdbc68388b1fe429f70be5bfc9ae9469dad8fcb52'

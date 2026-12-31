@@ -744,7 +744,7 @@ static** — testable with no widget tree:
 
 | Resolver | Rule |
 | --- | --- |
-| `resolveFormFactor(width)` | `< 600` → phone, `< 1024` → tablet, else desktop. |
+| `resolveFormFactor(width)` | `< TomBreakpoint.mobile` (600) → phone, `< TomBreakpoint.tablet` (1024) → tablet, else desktop — the package's one breakpoint scale, which `TomBreakpoint.configure` retunes together with the form styling's `@bp` entries. |
 | `resolveDensity(visualDensity)` | avg of the two axes: `≤ −1.5` compact, `≤ −0.5` comfortable, else standard. |
 | `resolveInputMode(platform)` | iOS/Android → touch; desktop → pointer. The web is not consulted: a browser reports the platform it is running on, and a phone browser is a touch device. |
 
@@ -958,6 +958,7 @@ top of it.
 | `flutter` | package | `acl_container.dart`, `acl_device_context.dart`, `acl_flow.dart`, `acl_group_visibility.dart`, `acl_scope.dart` | `widgets.dart` and `rendering.dart` — the layout and the render objects the flow lays out |
 | `material_ui` | package | `acl_builder.dart`, `acl_container.dart`, `acl_device_context.dart` | the Material borders and theme a titled group draws |
 | `tom_core_kernel` | package | `acl_container.dart` | `TomAuthorizable` / `TomAuthState` for the authorization-aware hiding |
+| [forms](forms.md) | module | `acl_device_context.dart` | `TomBreakpoint`, the breakpoint scale `resolveFormFactor` reads |
 | [theme](theme.md) | module | `acl_container.dart` | `TomThemeScope` |
 
 > The builder, flags, device-context resolvers, and visibility controllers are

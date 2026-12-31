@@ -1,3 +1,11 @@
+## 1.29.1
+
+### Changed
+
+- `TomStepUpDemand` and `TomStepUpRequiredError` are declared in
+  `tom_core_kernel_base` 1.6.0 and re-exported by `session_client.dart`
+  unchanged, so the kernel barrel names them as before.
+
 ## 1.29.0
 
 ### Added

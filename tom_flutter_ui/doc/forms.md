@@ -265,13 +265,15 @@ Form rendering is themeable and responsive, kept separate from the model:
   resolvers (`resolveColorSchemeToken` / `resolveAnyColor` / `isColorSchemeToken`)
   map token strings to concrete `Color`s against the active `ColorScheme`.
 - `TomBreakpoint` holds the shared `mobile` / `tablet` / `desktop` ladder
-  (`600` / `900` / `1200` by default) as **read-only getters**, retuned through
+  (`600` / `1024` / `1200` by default) as **read-only getters**, retuned through
   the single `configure({mobile, tablet, desktop})` entry point — called once
   early at startup, and passing only the thresholds you want changed. There is
   no settable field, so a ladder cannot be reassigned from scattered call sites;
   `reset()` restores the defaults and exists so breakpoint state cannot leak
   between tests. `resolve(name)` maps a named key to its current pixel value
-  (unknown names → `null`, i.e. "skip this entry").
+  (unknown names → `null`, i.e. "skip this entry"). It is the package's one
+  breakpoint scale: the advanced container layout's form factors read
+  `mobile` (where tablet starts) and `tablet` (where desktop starts).
 - The anatomy enums (`TomLabelPlacement`, `TomErrorPlacement`, `TomRequiredIndicator`,
   `TomDescriptionPlacement`, `TomActionIconPlacement`) configure where each part of a
   field sits, consumed by the decoration mixins

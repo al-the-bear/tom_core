@@ -786,7 +786,8 @@ installing a fresh provider does not need it.
 
 The named widths shared across the form system and the rest of the kit.
 `TomBreakpoint.mobile`, `tablet` and `desktop` read the current values (600,
-900 and 1200 by default); `TomBreakpoint.configure` retunes them at startup and
+1024 and 1200 by default) — `mobile` and `tablet` are also where the advanced
+container layout's tablet and desktop form factors start; `TomBreakpoint.configure` retunes them at startup and
 `TomBreakpoint.reset` restores the defaults. `TomBreakpoint.resolve` maps a
 name to its width and `TomBreakpoint.names` is the list of valid names — the
 pair a resource-declared breakpoint is parsed with.

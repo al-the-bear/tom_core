@@ -186,6 +186,19 @@ void main() {
       );
     });
 
+    test('a consumer can name the step-up types', () {
+      // TomStepUpSignIn takes a TomStepUpDemand; a client throws the demand as
+      // a TomStepUpRequiredError, which is a TomException.
+      final demand = TomStepUpDemand.fromResponseBody(
+        '{"errorKey": "authentication.step_up.required", '
+        '"details": {"acr": "mfa", "maxAge": 300}}',
+      );
+      expect(demand!.acr, 'mfa');
+      final TomException error = TomStepUpRequiredError(demand);
+      expect(error.key, TomStepUpDemand.errorKey);
+      expect(TomStepUp.demandOf(error), same(demand));
+    });
+
     test('a consumer can name TomScopeMixin, the public supertype', () {
       // TomScreenElementsProviderBase mixes TomScopeMixin in, so the mixin is
       // part of a supertype chain a consumer subclasses.

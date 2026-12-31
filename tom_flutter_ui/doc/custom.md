@@ -55,6 +55,8 @@ lookup and the plain data models — is what the example demonstrates.
 - [Authorization widgets](#authorization-widgets)
 - [Picking users and groups](#picking-users-and-groups)
 - [Placeholder & state widgets](#placeholder--state-widgets)
+- [Server-paged table](#server-paged-table)
+- [Step-up hand-off](#step-up-hand-off)
 - [The shared auth lookup](#the-shared-auth-lookup)
 - [Dependencies](#dependencies)
 
@@ -73,15 +75,20 @@ lookup and the plain data models — is what the example demonstrates.
 | `TomErrorBoundary` | class | Catches build errors in `child` and renders a fallback instead of propagating. |
 | `TomInfiniteScroll` | class | Paginated list with a `TomPageFetcher`, reusing the empty / skeleton / error widgets above. |
 | `TomPrincipalPicker` / `TomPrincipalCandidate` | classes | A search field that finds users and groups through an injected `TomPrincipalSearch` and shows the picked ones as chips. |
+| `TomServerPagedTable` | class | A sortable, filterable table the server pages, sorts and filters through an async `TomServerPageFetcher`, with the total in its footer. |
+| `TomStepUp` / `TomStepUpScope` | abstract final class / class | The step-up hand-off: an operation the server holds back for a fresh sign-in opens the sign-in page and resumes after it. |
 
-All nine are exported from the package barrel via
+All ten widgets and the step-up hand-off are exported from the package barrel via
 `lib/src/custom/tom_custom_widgets.dart`, together with the models and callback
 signatures they take — `TomAuthTreeNode`, `TomChoiceGroupItem`,
 `TomInfiniteScrollState`, `TomPageFetcher`, `TomInfiniteScrollItemBuilder`,
-`TomErrorBoundaryFallbackBuilder`, `TomPrincipalCandidate`, `TomPrincipalKind`
-and `TomPrincipalSearch`. The module readme
+`TomErrorBoundaryFallbackBuilder`, `TomPrincipalCandidate`, `TomPrincipalKind`,
+`TomPrincipalSearch`, `TomServerPageFetcher`, `TomPageQuery`, `TomPageResult`,
+`TomTableSort`, `TomServerTableColumn`, `TomServerPagedTableTexts`,
+`TomServerPagedTableState`, `TomStepUpSignIn` and
+`TomStepUpCancelledException`. The module readme
 ([`lib/src/custom/readme.md`](../lib/src/custom/readme.md)) tables all of them;
-this document covers the nine widgets.
+this document covers the widgets and the hand-off.
 
 ## Authorization widgets
 
@@ -349,6 +356,89 @@ The remaining five are presentation idioms with no auth gate:
   besides return items — writing a cache, marking a page consumed — has to
   tolerate doing it twice, and doing it for a result nobody reads.
 
+## Server-paged table
+
+`TomPaginatedDataTable` wraps Flutter's `PaginatedDataTable`, whose
+`DataTableSource` answers every row synchronously — fine for rows in memory,
+wrong for an administration screen over thousands of users.
+`TomServerPagedTable` holds only the page on screen and leaves paging, sorting
+and filtering to the server: every change becomes one `TomPageQuery` (zero-based
+`page`, `pageSize`, a `TomTableSort` of one column and direction, the trimmed
+`filter` text) to a `TomServerPageFetcher`, which answers a `TomPageResult` —
+the page's rows and the `total` that match the filter.
+
+```dart
+TomServerPagedTable<User>(
+  fetcher: (query) async {
+    final page = await users.find(
+      offset: query.offset,
+      limit: query.pageSize,
+      orderBy: query.sort?.column,
+      descending: !(query.sort?.ascending ?? true),
+      search: query.filter,
+    );
+    return TomPageResult(page.items, total: page.total);
+  },
+  columns: [
+    TomServerTableColumn(
+      key: 'name',
+      label: const Text('Name'),
+      sortable: true,
+      cell: (_, u) => Text(u.name),
+    ),
+    TomServerTableColumn(
+      key: 'email',
+      label: const Text('E-mail'),
+      cell: (_, u) => Text(u.email),
+    ),
+  ],
+)
+```
+
+A tap on a `sortable` heading sorts (again: the other direction), the filter
+field asks after `filterDebounce` (300 ms) without a keystroke, and both go
+back to page 0; the footer offers the page sizes, shows the range and the total
+(`11–20 of 42`) and pages back and forth. A fetch the user overtakes is not
+cancelled — the fetcher has no channel for it — but its answer is dropped, so
+the table shows the answer to the last query; the fetcher must therefore be
+idempotent. A failure shows the error and a retry button (`errorBuilder`
+replaces it). The texts are `TomServerPagedTableTexts`, English by default.
+`TomServerPagedTableState` (through a `GlobalKey`) reads the query, rows and
+total and calls `refresh()` after the screen changed the data, `goToPage`,
+`sortBy`, `filterBy` and `setPageSize`.
+
+## Step-up hand-off
+
+A server with server-side sessions answers an operation that needs a fresher
+or stronger sign-in with the demand `authentication.step_up.required`
+(tom_core_kernel's `TomStepUpDemand`: the class and how recent the sign-in
+must be). `TomStepUp.run` runs an operation, recognises the demand in what it
+throws (`TomStepUp.demandOf`: a `TomStepUpRequiredError`, or a `TomException`
+with the demand's key, read from the server's error body), opens the sign-in
+the application provides through a `TomStepUpScope` (or passes as `signIn`)
+and, once the user signed in again, runs the operation again. The caller awaits
+one future, which completes with the resumed call's result: the operation is
+held, not lost.
+
+```dart
+TomStepUpScope(
+  signIn: TomStepUp.route(
+    (context, demand) => StepUpSignInPage(demand: demand), // pops true when done
+  ),
+  child: app,
+);
+
+// In a screen:
+await TomStepUp.run(context, () => admin.deleteUser(id));
+```
+
+`TomStepUp.route` pushes the page as a route; the page pops `true` after the
+sign-in, `false` (or a back gesture) cancels it, and `run` then throws
+`TomStepUpCancelledException` (`authentication.step_up.cancelled`) without
+running the operation again. A demand after `maxStepUps` step-ups (one by
+default), or with no sign-in to open, is rethrown; every other error passes
+through untouched.
+
 ## The shared auth lookup
 
 Every auth-gated composite qualifies its `tomId` the same way before calling
@@ -367,10 +457,10 @@ TomAuthState.full.narrow(TomAuthState.disabled);  // disabled — the tree's cap
 
 | Dependency | Kind | Imported by | For |
 | --- | --- | --- | --- |
-| `dart:async` | dart | `tom_principal_picker.dart` | `Timer`, which holds a query back until it has rested |
+| `dart:async` | dart | `tom_principal_picker.dart`, `tom_server_paged_table.dart` | `Timer`, which holds a query or a filter back until it has rested |
 | `flutter` | package | `tom_auth_guard.dart`, `tom_error_boundary.dart` | `widgets.dart` and `foundation.dart` |
-| `material_ui` | package | 8 of 10 files | the Material widgets the kit composes (`Material`, `ListTile`, `Icons`, ...) |
-| `tom_core_kernel` | package | `tom_auth_guard.dart`, `tom_auth_tree.dart`, `tom_empty_state.dart`, `tom_choice_group.dart`, `tom_principal_picker.dart` | `TomAuthState`, `TomAuthorization`, `TomScope`, and the resource provider used by `TomEmptyState` and `TomPrincipalPicker` |
+| `material_ui` | package | 10 of 12 files | the Material widgets the kit composes (`Material`, `ListTile`, `Icons`, ...) |
+| `tom_core_kernel` | package | `tom_auth_guard.dart`, `tom_auth_tree.dart`, `tom_empty_state.dart`, `tom_choice_group.dart`, `tom_principal_picker.dart`, `tom_step_up.dart` | `TomAuthState`, `TomAuthorization`, `TomScope`, the resource provider used by `TomEmptyState` and `TomPrincipalPicker`, and the step-up demand `TomStepUp` reads |
 | [widget_base](widget_base.md) | module | `tom_auth_guard.dart`, `tom_auth_tree.dart`, `tom_empty_state.dart`, `tom_choice_group.dart`, `tom_principal_picker.dart` | `TomScopePath` (the scope-qualified auth key) and the `TomCtr` resource resolvers (used by `TomEmptyState` and `TomPrincipalPicker`) |
 
 - the sibling custom widgets — `TomInfiniteScroll` reuses `TomEmptyState` and

@@ -1,3 +1,13 @@
+## 1.6.0
+
+### Added
+
+- **The server's step-up demand** (`security/step_up_demand.dart`):
+  `TomStepUpDemand` (`authentication.step_up.required`, its class and age,
+  `fromResponseBody`) and `TomStepUpRequiredError`, moved here from
+  `tom_core_kernel` so the UI packages, which reach the kernel only through
+  this package, can name them in a step-up hand-off.
+
 ## 1.5.2
 
 ### Fixed

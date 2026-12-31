@@ -206,7 +206,7 @@ void main() {
 
       final atTablet = await _resolve(
         tester,
-        width: 1000,
+        width: 1100,
         style: const TomFormStyle(),
         tomId: 'myForm',
       );
@@ -224,20 +224,20 @@ void main() {
     testWidgets('retuning TomBreakpoint flows through without cache bust', (
       tester,
     ) async {
-      // Push tablet up to 1500; width=1000 should no longer reach tablet
+      // Push tablet up to 1500; width=1100 should no longer reach tablet
       // (falls back to mobile) — the cached entry's minWidth is
       // re-resolved at query time.
-      TomBreakpoint.configure(tablet: 1500);
+      TomBreakpoint.configure(tablet: 1500, desktop: 1600);
 
       final atOneK = await _resolve(
         tester,
-        width: 1000,
+        width: 1100,
         style: const TomFormStyle(),
         tomId: 'myForm',
       );
       expect(atOneK.defaults.labelFieldGap, 4); // mobile, not tablet
 
-      TomBreakpoint.configure(tablet: 900);
+      TomBreakpoint.reset();
     });
   });
 

@@ -1,6 +1,6 @@
 # tom_flutter_ui
 
-Published on pub.dev as [`tom_flutter_ui` 2.1.0](https://pub.dev/packages/tom_flutter_ui).
+Published on pub.dev as [`tom_flutter_ui` 2.2.0](https://pub.dev/packages/tom_flutter_ui).
 
 > Part of the Tom Framework. © Peter Nicolai Alexis Kyaw — BSD 3-Clause
 > licensed.
@@ -47,7 +47,7 @@ Or:
 flutter pub add tom_flutter_ui --path ../tom_flutter_ui
 ```
 
-It is on pub.dev (`tom_flutter_ui: ^2.1.0`). It targets **Dart SDK `^3.14.0`** / **Flutter `>=3.50.0`**, builds on
+It is on pub.dev (`tom_flutter_ui: ^2.2.0`). It targets **Dart SDK `^3.14.0`** / **Flutter `>=3.50.0`**, builds on
 [`material_ui`](https://pub.dev/packages/material_ui) / [`cupertino_ui`](https://pub.dev/packages/cupertino_ui) — the standalone
 Material and Cupertino libraries, whose types are distinct from the SDK's
 `package:flutter/material.dart` ones, so an application imports them too — and
@@ -213,6 +213,8 @@ atomic transactions, undo/redo history, composites, and widget triggers.
 | `TomAuthorizationScope` | Rebuilds its subtree when `TomAuthorization.refresh()` announces new grades (sign-in, new roles, a reloaded policy) |
 | `TomAuthGuard`, `TomAuthTreeView`, `TomEmptyState`, `TomErrorBoundary` | Non-form composites |
 | `TomInfiniteScroll`, `TomLoadingOverlay`, `TomChoiceGroup`, `TomSkeletonLoader` | More composites |
+| `TomServerPagedTable` | A sortable, filterable table the server pages, with the total |
+| `TomStepUp`, `TomStepUpScope` | The step-up hand-off: open the sign-in on the server's step-up demand and resume the held operation |
 
 ## Quick start
 
@@ -358,7 +360,7 @@ tom_flutter_ui
 ├── advanced_container_layout/   # AclBuilder fluent row engine + Acl render widgets
 ├── forms/                       # TomForm model + TomFormFieldFamily field catalogue + styles
 ├── widgets/                     # general widget kit (buttons … trees, animated variants)
-└── custom/                      # non-form composites (auth guard/tree, overlays, skeleton)
+└── custom/                      # non-form composites (auth guard/tree, overlays, skeleton, server-paged table, step-up)
 ```
 
 Every layer rests on `widget_base` (the `TomAuthorizable` contract + base
@@ -420,7 +422,7 @@ tooling rather than part of this package's documentation.
 
 ## Status
 
-- **Version:** 2.1.0 (on pub.dev; Flutter 3.50, material_ui, accessibility)
+- **Version:** 2.2.0 (on pub.dev; Flutter 3.50, material_ui, accessibility, administration widgets)
 - **Tests:** run with `flutter test`. No count is given: a count is a claim
   nothing checks, and every added test would be a README edit nobody makes. The
   version above is checked, because a wrong one is the claim that actively

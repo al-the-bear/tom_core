@@ -1,3 +1,15 @@
+## 2.2.0
+
+### Changed — one breakpoint scale
+
+- **`TomBreakpoint.tablet` defaults to 1024** (was 900); `mobile` (600) and
+  `desktop` (1200) are unchanged, and `reset()` restores 600 / 1024 / 1200.
+  The ladder is the package's one breakpoint scale: tom_flutter_ui's
+  `AclDeviceContext.resolveFormFactor` reads phone below `mobile`, tablet below
+  `tablet` and desktop from there, so one `TomBreakpoint.configure` call moves
+  the form styling's `@bp` entries and the layout's form factors together. A
+  style resource's `@bp.tablet` entry now applies from 1024 px.
+
 ## 2.1.0
 
 ### Added — accessibility
