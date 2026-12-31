@@ -37,6 +37,9 @@ class SqlPlaceholderScan {
   static const int _singleQuote = 0x27; // '
   static const int _doubleQuote = 0x22; // "
   static const int _backtick = 0x60; // `
+  static const int _dash = 0x2D; // -
+  static const int _slash = 0x2F; // /
+  static const int _star = 0x2A; // *
   static const int _backslash = 0x5C; // \
   static const int _underscore = 0x5F; // _
   static const int _zero = 0x30; // 0
@@ -50,9 +53,10 @@ class SqlPlaceholderScan {
   /// positional `?`, returning the rewritten SQL and the placeholder names in
   /// the exact left-to-right order the `?` slots appear (repeats included).
   ///
-  /// Content inside string literals is copied verbatim, so a `:name`-looking
-  /// substring there never becomes a slot, and a `::` (a PostgreSQL cast) is
-  /// never read as a placeholder.
+  /// Content inside string literals and comments (`-- …` to the end of the
+  /// line, `/* … */`) is copied verbatim, so a `:name`-looking substring there
+  /// never becomes a slot, and a `::` (a PostgreSQL cast) is never read as a
+  /// placeholder.
   ///
   /// [slot] renders the placeholder for the slot at a 0-based index — `?` by
   /// default; PostgreSQL's `$1`, `$2`, … for its driver. [backslashEscapes]
@@ -87,6 +91,24 @@ class SqlPlaceholderScan {
         i += 2;
         continue;
       }
+      if (c == _dash && i + 1 < length && namedSql.codeUnitAt(i + 1) == _dash) {
+        // A line comment — `-- tom:expand` declaring a migration's kind, say —
+        // is copied to its end: a `:word` there is no placeholder.
+        final newline = namedSql.indexOf('\n', i);
+        final end = newline < 0 ? length : newline;
+        out.write(namedSql.substring(i, end));
+        i = end;
+        continue;
+      }
+      if (c == _slash &&
+          i + 1 < length &&
+          namedSql.codeUnitAt(i + 1) == _star) {
+        final close = namedSql.indexOf('*/', i + 2);
+        final end = close < 0 ? length : close + 2;
+        out.write(namedSql.substring(i, end));
+        i = end;
+        continue;
+      }
       if (c == _backtick) {
         // Backtick identifiers have no backslash escaping; only a doubled
         // backtick escapes a literal backtick.
@@ -112,7 +134,8 @@ class SqlPlaceholderScan {
   }
 
   /// The placeholder names in [namedSql] in textual order (repeats included),
-  /// skipping any `:name`-looking substring inside a string literal.
+  /// skipping any `:name`-looking substring inside a string literal or a
+  /// comment.
   ///
   /// Equivalent to `toPositional(namedSql).$2`; the positional rewrite is
   /// discarded. Used by the CRUD repository, which binds names to a raw

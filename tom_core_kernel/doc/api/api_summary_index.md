@@ -383,6 +383,7 @@ declarations are omitted.
 | `TomJobAlert` | class | Everything the scheduler wants an operator to know. |
 | `TomJobAlertKind` | enum | Attempt/run failures, timeouts, missed windows, never-fires, and the four lease outcomes. |
 | `TomJobAlertSink` | typedef | `void Function(TomJobAlert alert)`. |
+| `tomCompareSuccesses` | function | The order of `TomJobStore.lastSuccess`: completion, then window, then id. |
 | `TomPermanentFailure` | mixin | Marker meaning "do not retry". |
 | `TomPermanentJobFailure` | class | The ready-made permanent failure. |
 | `TomJobBase` | abstract class | Base for an annotation-declared job; carries the injected `TomJobRun`. |

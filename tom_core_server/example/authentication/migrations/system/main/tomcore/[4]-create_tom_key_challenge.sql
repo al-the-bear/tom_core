@@ -1,3 +1,4 @@
+-- tom:expand
 -- Reference migration for the shared device-key challenge store.
 --
 -- Creates `tom_key_challenge`: one row per challenge issued for a device key

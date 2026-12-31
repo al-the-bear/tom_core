@@ -1,3 +1,4 @@
+-- tom:expand
 -- Reference migration for the four-state authorization model.
 --
 -- Creates the `tom_resource_grant` table that stores a per-(role, resource-key)

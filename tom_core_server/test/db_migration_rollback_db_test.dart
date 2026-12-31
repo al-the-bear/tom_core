@@ -71,8 +71,9 @@ void main() async {
   void writeSet(String datasource, {int? without}) {
     final dir = Directory('${root.path}/system/$datasource/$_schema')
       ..createSync(recursive: true);
-    void file(String name, String sql) =>
-        File('${dir.path}/$name').writeAsStringSync(sql);
+    void file(String name, String sql) => File(
+      '${dir.path}/$name',
+    ).writeAsStringSync(name.contains('.down.') ? sql : '-- tom:expand\n$sql');
     file('[0]-create_one.sql', 'CREATE TABLE rb_one (id INT);');
     file('[1]-add_note.sql', 'ALTER TABLE rb_one ADD COLUMN note VARCHAR(20);');
     file('[2]-create_two.sql', 'CREATE TABLE rb_two (id INT);');
@@ -189,7 +190,7 @@ void main() async {
       await TomDbMigrations.migrateAll(root.path);
       File(
         '${root.path}/system/$name/$_schema/[2]-create_two.sql',
-      ).writeAsStringSync('CREATE TABLE rb_two (id BIGINT);');
+      ).writeAsStringSync('-- tom:expand\nCREATE TABLE rb_two (id BIGINT);');
       await expectLater(
         TomDbMigrations.rollback(
           root.path,

@@ -1,3 +1,4 @@
+-- tom:expand
 -- Optional database-side guard: reject every DELETE from the audit trail.
 --
 -- Tagged `@immutable` rather than `@hardened`, and separated from the UPDATE

@@ -30,7 +30,7 @@ void main() {
 
   void file(String path) => File(p.join(root.path, path))
     ..createSync(recursive: true)
-    ..writeAsStringSync('-- $path');
+    ..writeAsStringSync('-- tom:expand\n-- $path');
 
   void register(Iterable<String> names) {
     for (final name in names) {
@@ -164,41 +164,48 @@ void main() {
   });
 
   group('two types, three tenants, one failing', () {
-    test('MO-8: system first, then every tenant by its type; the failing '
-        'one is marked and the others go on', () async {
-      final tenancy = await installTwoTypes();
-      failing.add('initech_db/tenant_enterprise/1');
+    test(
+      'MO-8: system first, then every tenant by its type; the failing '
+      'one keeps being served, its failure recorded, and the others go on',
+      () async {
+        final tenancy = await installTwoTypes();
+        failing.add('initech_db/tenant_enterprise/1');
 
-      final result = await TomDbMigrations.migrateAll(
-        root.path,
-        migrators: migrator,
-      );
+        final result = await TomDbMigrations.migrateAll(
+          root.path,
+          migrators: migrator,
+        );
 
-      expect(result.runs.map((r) => r.target), [
-        'system',
-        'tenant:acme',
-        'tenant:umbrella',
-        'tenant:initech',
-      ]);
-      expect(result.succeeded, isFalse);
-      expect(result.failed.single.target, 'tenant:initech');
-      expect(result.failed.single.error, contains('initech_db'));
-      expect(history, {
-        'main/tomcore': [1, 2],
-        'acme_db/tenant_standard': [1, 2],
-        'umbrella_db/tenant_standard': [1, 2],
-        'initech_db/tenant_enterprise': <int>[],
-      });
+        expect(result.runs.map((r) => r.target), [
+          'system',
+          'tenant:acme',
+          'tenant:umbrella',
+          'tenant:initech',
+        ]);
+        expect(result.succeeded, isFalse);
+        expect(result.failed.single.target, 'tenant:initech');
+        expect(result.failed.single.error, contains('initech_db'));
+        expect(history, {
+          'main/tomcore': [1, 2],
+          'acme_db/tenant_standard': [1, 2],
+          'umbrella_db/tenant_standard': [1, 2],
+          'initech_db/tenant_enterprise': <int>[],
+        });
 
-      expect(tenancy.statusOf('acme'), TomTenantStatus.active);
-      expect(tenancy.statusOf('initech'), TomTenantStatus.migrationFailed);
-      final initech = await tenancy.registry.find('initech');
-      expect(initech!.status, TomTenantStatus.migrationFailed);
-      expect(initech.statusDetail, contains('tenant_enterprise'));
-      final acme = await tenancy.registry.find('acme');
-      expect(acme!.migrated, {'main': 2, 'main/requires': 2});
-      expect(acme.statusDetail, isNull);
-    });
+        // Expand migrations only: the release before runs on the schema, so a
+        // failure leaves the tenant served, its failure as the detail.
+        expect(tenancy.statusOf('acme'), TomTenantStatus.active);
+        expect(tenancy.statusOf('initech'), TomTenantStatus.active);
+        final initech = await tenancy.registry.find('initech');
+        expect(initech!.status, TomTenantStatus.active);
+        expect(initech.statusDetail, contains('expand migration failed'));
+        expect(initech.statusDetail, contains('tenant_enterprise'));
+        final acme = await tenancy.registry.find('acme');
+        // Every migration here is expand, so the schema serves code from 0.
+        expect(acme!.migrated, {'main': 2, 'main/requires': 0});
+        expect(acme.statusDetail, isNull);
+      },
+    );
 
     test('MO-9: a failed tenant is migrated again once fixed', () async {
       final tenancy = await installTwoTypes();
@@ -358,7 +365,7 @@ void main() {
       expect(tenancy.statusOf('solo'), TomTenantStatus.active);
       expect((await tenancy.registry.find('duo'))!.migrated, {
         'main': 1,
-        'main/requires': 1,
+        'main/requires': 0,
       });
 
       final one = await TomDbMigrations.migrateAll(

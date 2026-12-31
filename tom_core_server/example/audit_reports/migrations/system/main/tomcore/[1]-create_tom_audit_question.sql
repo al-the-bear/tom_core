@@ -1,3 +1,4 @@
+-- tom:expand
 -- Reference migration for the saved audit questions (`TomSqlAuditQuestionStore`).
 --
 -- Creates `tom_audit_question`: an auditor's questions of the audit trail,

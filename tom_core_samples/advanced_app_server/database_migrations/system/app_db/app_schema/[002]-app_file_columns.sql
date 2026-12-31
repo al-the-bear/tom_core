@@ -1,3 +1,4 @@
+-- tom:expand
 -- @TomFileReference key columns on app_items.
 --
 -- Untagged on purpose: these are schema, not demo content, so they must reach

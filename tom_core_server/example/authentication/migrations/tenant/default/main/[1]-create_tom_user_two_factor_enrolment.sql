@@ -1,3 +1,4 @@
+-- tom:expand
 -- Reference migration for enrolled second factors (C-10).
 --
 -- Creates the `tom_user_two_factor_enrolment` table that stores which second

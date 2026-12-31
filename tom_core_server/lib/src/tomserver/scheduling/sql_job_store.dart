@@ -338,6 +338,42 @@ class TomSqlJobStore implements TomJobStore, TomTenantData {
     return value == null || value.isEmpty ? null : parseSqlInstant(value);
   }
 
+  /// Reads the queue table and, when the store archives, the archive of
+  /// purged runs ([archiveTable]): a success purged from the queue still
+  /// answers.
+  @override
+  Future<TomJobRun?> lastSuccess(
+    String jobName, {
+    String? tenant,
+    bool anyTenant = false,
+  }) async {
+    await ensureSchema();
+    final where =
+        'WHERE job_name = :jobName AND state = :succeeded '
+        '${anyTenant ? '' : 'AND tenant = :tenant '}'
+        'AND completed_at IS NOT NULL '
+        'ORDER BY completed_at DESC, scheduled_for DESC, id DESC LIMIT 1';
+    final params = {
+      'jobName': jobName,
+      'succeeded': TomJobRunState.succeeded.name,
+      if (!anyTenant) 'tenant': tenant ?? '',
+    };
+    final candidates = [
+      ...await _select(where, params),
+      if (archiveTable != null)
+        ...await _select(
+          where,
+          params,
+          target: (datasource: datasource, table: archiveTable!),
+        ),
+    ];
+    TomJobRun? latest;
+    for (final run in candidates) {
+      if (latest == null || tomCompareSuccesses(run, latest) > 0) latest = run;
+    }
+    return latest;
+  }
+
   @override
   Future<List<TomJobClaim>> claimDue(
     DateTime now,
@@ -929,7 +965,9 @@ class TomSqlJobStore implements TomJobStore, TomTenantData {
     ];
   }
 
-  /// Deletes the archived runs archived before [before], returning how many.
+  /// Deletes the archived runs archived before [before], returning how many
+  /// — all but the latest success of each job and tenant, which
+  /// [lastSuccess] answers whatever the retention.
   ///
   /// The archive keeps history for as long as the deployment wants it, which
   /// is a decision for its retention job, as [purgeFinished] is for the queue.
@@ -937,9 +975,23 @@ class TomSqlJobStore implements TomJobStore, TomTenantData {
     final archive = archiveTable;
     if (archive == null) return 0;
     await ensureSchema();
+    // The kept ids — each job's and tenant's latest success, in the order of
+    // [tomCompareSuccesses] — are read through a derived table: MariaDB
+    // refuses a DELETE whose subquery reads the table it deletes from.
     final removed = await datasource.executeCommand(
-      'DELETE FROM $archive WHERE archived_at < :before',
-      {'before': sqlInstant(before)},
+      'DELETE FROM $archive WHERE archived_at < :before AND id NOT IN ('
+      'SELECT id FROM (SELECT a.id FROM $archive a '
+      'WHERE a.state = :succeeded AND NOT EXISTS ('
+      'SELECT 1 FROM $archive b '
+      'WHERE b.job_name = a.job_name AND b.tenant = a.tenant '
+      'AND b.state = :succeeded AND (b.completed_at > a.completed_at '
+      'OR (b.completed_at = a.completed_at AND (b.scheduled_for > '
+      'a.scheduled_for OR (b.scheduled_for = a.scheduled_for '
+      'AND b.id > a.id)))))) kept)',
+      {
+        'before': sqlInstant(before),
+        'succeeded': TomJobRunState.succeeded.name,
+      },
     );
     return removed.toInt();
   }

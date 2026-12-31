@@ -1,3 +1,4 @@
+-- tom:expand
 -- Deliberately divergent baseline: the failure case the check exists to catch.
 --
 -- Two defects against FixtureTaskRecord, both of the kind that a hand-written

@@ -17,9 +17,31 @@ Matcher _throwsKey(String key) =>
     throwsA(isA<TomServerException>().having((e) => e.key, 'key', key));
 
 const _expand = '-- tom:expand\nALTER TABLE t ADD COLUMN note VARCHAR(20);';
-const _contract = 'ALTER TABLE t DROP COLUMN note;';
+const _contract = '-- tom:invasive\nALTER TABLE t DROP COLUMN note;';
+
+/// Takes no snapshot: the guard's suites migrate memory-migrator targets, whose
+/// data sources are not SQL, and their invasive migrations always succeed.
+class _NoSnapshots implements TomSchemaSnapshotter {
+  @override
+  Future<TomSchemaSnapshot> snapshot(TomDataSourceInfo target) async =>
+      TomSchemaSnapshot(
+        target: target,
+        schema: target.name,
+        location: 'none',
+        takenAt: DateTime.utc(2026),
+      );
+
+  @override
+  Future<void> restore(TomSchemaSnapshot snapshot) async {}
+
+  @override
+  Future<void> discard(TomSchemaSnapshot snapshot) async {}
+}
 
 void main() {
+  setUp(() => TomDbMigrations.snapshotter = _NoSnapshots());
+  tearDown(() => TomDbMigrations.snapshotter = const TomSqlSchemaSnapshotter());
+
   setUpAll(initializeReflection);
 
   group('the expand marker and the version arithmetic', () {
@@ -106,7 +128,10 @@ void main() {
         'main',
         const {},
       );
-      file('system/main/tomcore/[1]-create_t.sql', 'CREATE TABLE t (id INT);');
+      file(
+        'system/main/tomcore/[1]-create_t.sql',
+        '-- tom:invasive\nCREATE TABLE t (id INT);',
+      );
     });
 
     tearDown(() {
@@ -299,7 +324,10 @@ void main() {
       for (final name in ['main', 'acme_db', 'umbrella_db']) {
         TomDataSourceInfo.datasources[name] = TomDataSourceInfo(name, const {});
       }
-      file('tenant/standard/main/[1]-create_invoice.sql', 'CREATE TABLE i;');
+      file(
+        'tenant/standard/main/[1]-create_invoice.sql',
+        '-- tom:invasive\nCREATE TABLE i;',
+      );
     });
 
     tearDown(() async {

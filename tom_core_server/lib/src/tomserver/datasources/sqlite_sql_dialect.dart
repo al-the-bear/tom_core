@@ -224,6 +224,10 @@ class SqliteSqlDialect extends TomStandardSqlDialect {
   @override
   SqlString get currentSchema => "'main'";
 
+  /// The clock of the process SQLite runs in, in UTC, to the millisecond.
+  @override
+  SqlString get currentUtcInstantText => "strftime('%Y-%m-%d %H:%M:%f', 'now')";
+
   @override
   SqlString get tableExistsQuery =>
       "SELECT COUNT(*) AS count FROM sqlite_master "

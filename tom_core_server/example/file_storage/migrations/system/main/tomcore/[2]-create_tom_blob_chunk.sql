@@ -1,3 +1,4 @@
+-- tom:expand
 -- Reference migration for the database blob store's content table
 -- (`TomDatabaseBlobStore`).
 --

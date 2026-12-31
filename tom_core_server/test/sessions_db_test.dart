@@ -113,6 +113,7 @@ void main() async {
       File(p.join(root.path, 'tenant', 'default', 'main', '[1]-session.sql'))
         ..createSync(recursive: true)
         ..writeAsStringSync(
+          '-- tom:expand\n'
           '${dialect.translateCanonicalScript(TomSessionRow.createTableSql)};',
         );
       tenancy = TomTenancy(

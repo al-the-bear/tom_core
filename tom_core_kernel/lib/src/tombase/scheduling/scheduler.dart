@@ -528,7 +528,8 @@ class TomScheduler implements TomClosable {
   final List<TomMetricObservation> _backlogObservations = [];
 
   /// Reports [TomJobStore.backlog] for the jobs registered here as
-  /// `tom_job_backlog` and `tom_job_backlog_age_seconds`.
+  /// `tom_job_backlog` and `tom_job_backlog_age_seconds`, and
+  /// [TomJobStore.lastSuccess] as `tom_job_last_success_timestamp_seconds`.
   ///
   /// Only this scheduler's jobs: two schedulers sharing a store — the
   /// application's and the outbox's — would otherwise both report every job.
@@ -565,6 +566,27 @@ class TomScheduler implements TomClosable {
             ];
           },
         ),
+      )
+      // From the store, not from this node's memory: the last success any
+      // node had, across restarts and purges ([TomJobStore.lastSuccess]).
+      ..add(
+        registry.observe(
+          'tom_job_last_success_timestamp_seconds',
+          help:
+              'When a run of the job last succeeded on any node, in seconds '
+              'since the epoch, by job; absent until one has.',
+          unit: 's',
+          observer: () async => [
+            for (final name in _jobs.keys)
+              if (await store.lastSuccess(name, anyTenant: true)
+                  case final TomJobRun run)
+                TomObservedValue(
+                  run.completedAt!.millisecondsSinceEpoch /
+                      Duration.millisecondsPerSecond,
+                  {'job': name},
+                ),
+          ],
+        ),
       );
   }
 
@@ -588,14 +610,6 @@ class TomScheduler implements TomClosable {
   static TomCounter get _runsEnded => TomMetrics.registry.counter(
     'tom_job_runs',
     help: 'Attempts ended, by job and outcome (succeeded, retried, failed).',
-  );
-
-  static TomGauge get _lastSuccess => TomMetrics.registry.gauge(
-    'tom_job_last_success_timestamp_seconds',
-    help:
-        'When a run of the job last succeeded on this node, in seconds '
-        'since the epoch.',
-    unit: 's',
   );
 
   /// Arms a one-shot timer for the next pass and re-arms from its own callback.
@@ -1269,10 +1283,6 @@ class TomScheduler implements TomClosable {
         final now = clock();
         await store.complete(claim, now);
         _runsEnded.add(1, {'job': job.name, 'outcome': 'succeeded'});
-        _lastSuccess.set(
-          now.millisecondsSinceEpoch / Duration.millisecondsPerSecond,
-          {'job': job.name},
-        );
       }
     } on TimeoutException catch (error, stack) {
       onAlert(

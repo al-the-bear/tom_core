@@ -1,3 +1,4 @@
+-- tom:expand
 -- Reference migration for the paused jobs of the relational job queue
 -- (`TomSqlJobStore.pauseJob`).
 --

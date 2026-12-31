@@ -976,8 +976,9 @@ void main() {
         TomDataSourceInfo('tom_core_server_test', <String, dynamic>{})
           ..type = 'mariadb';
 
-    void write(String name, String sql) =>
-        File(p.join(schema.path, name)).writeAsStringSync(sql);
+    void write(String name, String sql) => File(
+      p.join(schema.path, name),
+    ).writeAsStringSync('-- tom:expand\n$sql');
 
     test('a collision aborts the run', () async {
       write('[0]-create_it.sql', 'CREATE TABLE a (id BIGINT);');
@@ -1061,8 +1062,9 @@ void main() {
         TomDataSourceInfo('tom_core_server_test', <String, dynamic>{})
           ..type = 'mariadb';
 
-    void write(String name, String sql) =>
-        File(p.join(schema.path, name)).writeAsStringSync(sql);
+    void write(String name, String sql) => File(
+      p.join(schema.path, name),
+    ).writeAsStringSync('-- tom:expand\n$sql');
 
     Future<void> run(TomDbMigrator migrator, String environment) =>
         TomDbMigrations.migrateDataSource(migrator, dsi(), root, environment);

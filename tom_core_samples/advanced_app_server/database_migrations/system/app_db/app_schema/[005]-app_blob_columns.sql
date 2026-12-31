@@ -1,3 +1,4 @@
+-- tom:expand
 -- The framework blob-store columns added after [003]-app_blob_tables.sql copied the tables, in
 -- app_db: the same two columns tom_core_server's reference migrations add
 -- (example/file_storage/migrations/system/main/tomcore/[6] and [7]), kept in

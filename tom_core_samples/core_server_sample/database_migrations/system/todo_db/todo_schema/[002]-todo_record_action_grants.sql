@@ -1,3 +1,4 @@
+-- tom:expand
 -- Record-level grants: whether a role may create or delete a todo item at all.
 --
 -- `[001]` grades the four item fields; an action on the record as a whole is a

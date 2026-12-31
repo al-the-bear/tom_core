@@ -12,6 +12,7 @@ import '../datasources/sql_datasource.dart';
 import '../datasources/sql_lexer.dart';
 import '../transactions/transaction_manager.dart';
 import 'db_migration.dart';
+import 'schema_versions.dart';
 
 /// Thrown for SQL migration failures (versioning-table creation, version
 /// query, a changed description/checksum for an already-applied version, or a
@@ -195,7 +196,11 @@ abstract class TomSqlMigrationAdaptor implements TomDbMigrator {
   String? _boundTo;
 
   /// The checksum recorded for a migration script: the lowercase hex SHA-256
-  /// of its UTF-8 bytes.
+  /// of its UTF-8 bytes, without the line that declares its kind
+  /// ([TomSchemaVersionCheck.withoutKindMarker]) — the kind is a property of
+  /// the migration, not part of what ran, so declaring it on a migration
+  /// already applied is no edit. A script that declares no kind digests as
+  /// before.
   ///
   /// This value outlives the process that wrote it — it is read back on every
   /// later startup to decide whether an already-applied migration has since
@@ -211,8 +216,16 @@ abstract class TomSqlMigrationAdaptor implements TomDbMigrator {
   /// a constant so a change of algorithm is caught by the suite rather than by
   /// a fleet of deployed databases, and an operator repairing a row needs to be
   /// able to compute the value the adaptor expects.
-  static String checksumOf(String sql) =>
-      sha256.convert(utf8.encode(sql)).toString();
+  static String checksumOf(String sql) => sha256
+      .convert(utf8.encode(TomSchemaVersionCheck.withoutKindMarker(sql)))
+      .toString();
+
+  /// Whether [recorded] is the checksum of [sql]: [checksumOf], or the digest
+  /// of the whole script as earlier releases recorded it for a script that
+  /// already carried its kind marker when it was applied.
+  static bool checksumMatches(String recorded, String sql) =>
+      recorded == checksumOf(sql) ||
+      recorded == sha256.convert(utf8.encode(sql)).toString();
 
   /// The shape [checksumOf] produces: exactly 64 lowercase hex characters.
   ///
@@ -278,10 +291,10 @@ abstract class TomSqlMigrationAdaptor implements TomDbMigrator {
       {'table': table.toLowerCase()},
     );
     if (exists.single.count == 0) return const {};
+    // Only the columns every versioning table has: this is read before a run
+    // has added `downChecksum` to a table written by an older release.
     final rows = await datasource.executeQuery<TomDbVersion>(
-      'SELECT installedRank, version, description, checksum, downChecksum, '
-      'installedBy, '
-      'installedOn, executionTimeMs, success, script FROM $table '
+      'SELECT installedRank, version, success, script FROM $table '
       'ORDER BY installedRank',
     );
     return {
@@ -462,7 +475,7 @@ abstract class TomSqlMigrationAdaptor implements TomDbMigrator {
         // Compared as text rather than parsed as a number, so the comparison
         // cannot throw; by here the stored value is known to be a digest, so an
         // inequality means what it says — the script was edited.
-        if (v.checksum != checksumOf(sql)) {
+        if (!checksumMatches(v.checksum, sql)) {
           throw migrationException(
             "$applyKeyPrefix.apply_migration.checksum_mismatch",
             "$adaptorLabel: Script checksum for version $version "
@@ -562,7 +575,7 @@ abstract class TomSqlMigrationAdaptor implements TomDbMigrator {
         );
       }
       if (script.description != v.description ||
-          checksumOf(script.up) != v.checksum) {
+          !checksumMatches(v.checksum, script.up)) {
         throw migrationException(
           "$applyKeyPrefix.rollback_migration.script_changed",
           "$adaptorLabel: $where was applied with a different script than "

@@ -1,3 +1,4 @@
+-- tom:expand
 -- app_db application schema: the workspaces/projects/lists/items the app server
 -- serves. Column names match the @TomDbColumn mappings in
 -- lib/src/persistence/app_persistence_model.dart exactly, so the

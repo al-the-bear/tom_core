@@ -1,3 +1,4 @@
+-- tom:expand
 -- Reference migration for the API-key store's service accounts.
 --
 -- Creates `tom_service_account`: one row per non-human principal an API key is

@@ -54,7 +54,7 @@ void main() async {
 
     void file(String path, String sql) => File(p.join(root.path, path))
       ..createSync(recursive: true)
-      ..writeAsStringSync(sql);
+      ..writeAsStringSync('-- tom:expand\n$sql');
 
     Future<List<String>> textsOf(String tenant) async => [
       for (final note in await tenancy.runFor(tenant, notes.findAll))

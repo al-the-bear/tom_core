@@ -1,3 +1,4 @@
+-- tom:expand
 -- Reference migration for the deduplicating blob store's ledger
 -- (`TomSqlBlobLedger`), content table.
 --

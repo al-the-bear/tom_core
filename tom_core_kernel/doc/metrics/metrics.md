@@ -271,7 +271,7 @@ scheduler and the outgoing HTTP client (`TomResilientClient`):
 | `tom_job_start_lag_seconds` | histogram | `job` | How late an attempt started after its run became due. |
 | `tom_job_run_duration_seconds` | histogram | `job` | How long an attempt ran. |
 | `tom_job_runs_total` | counter | `job`, `outcome` | Attempts ended: `succeeded`, `retried`, `failed`. |
-| `tom_job_last_success_timestamp_seconds` | gauge | `job` | When the job last succeeded on this node. |
+| `tom_job_last_success_timestamp_seconds` | observed gauge | `job` | When the job last succeeded on any node, from the store's run history (`TomJobStore.lastSuccess`). |
 | `tom_job_backlog` | observed gauge | `job` | Runs due and unclaimed. |
 | `tom_job_backlog_age_seconds` | observed gauge | `job` | How long the oldest of them has been due. |
 | `tom_http_client_attempts` | counter | `destination`, `outcome` | Outgoing HTTP attempts: `ok`, `retryable_status`, `error`. |

@@ -1,3 +1,24 @@
+## 1.27.0
+
+### Added
+
+- **`TomJobStore.lastSuccess`** (`jobName`, `tenant`, `anyTenant`): the
+  latest run of a job that succeeded, where `lastWindow` answers the latest
+  window whatever its outcome. A purge does not lose it: `TomMemoryJobStore`
+  keeps the latest purged success of each job and tenant, and
+  `TomFileJobStore` writes it with the queue (`purgedSuccesses`). A store that
+  implements `TomJobStore` implements it too.
+- **`tomCompareSuccesses`**: the order of `lastSuccess` — the later completion,
+  then the later window, then the greater id — so stores agree on runs
+  completed in one instant.
+
+### Changed
+
+- **`tom_job_last_success_timestamp_seconds` reads the store.** The scheduler
+  observes it at every scrape from `TomJobStore.lastSuccess`, so it is the
+  last success on any node and survives restarts and purges, instead of a
+  per-node value set on success.
+
 ## 1.26.1
 
 ### Changed

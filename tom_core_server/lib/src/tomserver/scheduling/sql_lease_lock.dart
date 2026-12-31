@@ -45,6 +45,20 @@
 /// [forget] is the one operation that destroys the counter, which is why it must
 /// stay restricted to per-run resource names — a resource whose name is reused
 /// (a job name, say) would restart at 1, and a repeated token is not a fence.
+///
+/// ## Clocks
+///
+/// A lease's `expires_at` is computed from the **node's** clock and compared
+/// with the clocks of the nodes that read it later, so the cluster's clocks
+/// have to agree. Before a node takes or renews a lease it compares its clock
+/// with the database server's ([TomStandardSqlDialect.currentUtcInstantText],
+/// measured around the round trip and re-measured every
+/// [TomSqlLeaseLock.clockSkewCheckInterval]); beyond
+/// [TomSqlLeaseLock.maxClockSkew] it takes no lease and renews none, so a node
+/// whose clock drifted cannot hold a lease longer, or take one over sooner,
+/// than the others think. The framework clock (`TomClock.current`, which a
+/// test installation sets) is never used for this: it would agree with
+/// itself.
 library;
 
 import 'dart:async';
@@ -53,6 +67,8 @@ import 'package:tom_core_kernel/tom_core_kernel.dart';
 
 import '../datasources/datasource_initialization.dart';
 import '../datasources/framework_table.dart';
+import '../datasources/sql_datasource.dart';
+import '../datasources/sql_dialects.dart';
 import '../datasources/sql_instant.dart';
 import '../little_things/server_exception.dart';
 import '../object_persistence/persistence_annotations.dart';
@@ -68,13 +84,25 @@ class TomSqlLeaseLock extends TomLeaseLock {
   /// waiting — expiry is absolute-instant arithmetic done here and stored, not
   /// computed by the database, so the two nodes never have to agree about
   /// *whose* clock the database is using, only about the instant it was told.
+  ///
+  /// Before it takes or renews a lease the lock compares [systemClock] — the
+  /// node's real clock, the system clock by default — with the database
+  /// server's clock, refusing beyond [maxClockSkew] (10 seconds; `null` turns
+  /// the check off) and measuring again every [clockSkewCheckInterval].
   TomSqlLeaseLock(
     TomDataSource datasource, {
     this.table = defaultLeaseTable,
     this.createSchema = true,
     DateTime Function()? clock,
+    this.maxClockSkew = defaultMaxClockSkew,
+    this.clockSkewCheckInterval = const Duration(minutes: 1),
+    DateTime Function()? systemClock,
   }) : datasource = TomFrameworkTable.systemOf(datasource),
-       clock = clock ?? tomSystemNow;
+       clock = clock ?? tomSystemNow,
+       systemClock = systemClock ?? tomSystemNow;
+
+  /// The default of [maxClockSkew].
+  static const Duration defaultMaxClockSkew = Duration(seconds: 10);
 
   /// Creates a lock over the registered data source named [datasourceName].
   ///
@@ -87,6 +115,7 @@ class TomSqlLeaseLock extends TomLeaseLock {
     String table = defaultLeaseTable,
     bool createSchema = true,
     DateTime Function()? clock,
+    Duration? maxClockSkew = defaultMaxClockSkew,
   }) {
     final info = TomDataSourceInfo.getBaseDataSourceInfo(datasourceName);
     if (info == null) {
@@ -101,6 +130,7 @@ class TomSqlLeaseLock extends TomLeaseLock {
       table: table,
       createSchema: createSchema,
       clock: clock,
+      maxClockSkew: maxClockSkew,
     );
   }
 
@@ -113,8 +143,90 @@ class TomSqlLeaseLock extends TomLeaseLock {
   /// Whether to create the table on first use.
   final bool createSchema;
 
-  /// The clock every expiry is computed against.
+  /// The clock every expiry is computed against: the node's own. Injectable
+  /// so tests can expire leases without waiting.
   final DateTime Function() clock;
+
+  /// The node's real clock, which the skew check compares with the database
+  /// server's: the system clock (`TomClock.system`) unless a test simulates a
+  /// drifted node. Never the framework clock a test installation sets
+  /// (`TomClock.current`), and apart from [clock], which tests move to expire
+  /// leases.
+  final DateTime Function() systemClock;
+
+  /// The largest difference between [clock] and the database server's clock
+  /// at which the lock takes or renews a lease, or `null` for no check.
+  final Duration? maxClockSkew;
+
+  /// How long a measured skew is trusted before it is measured again.
+  final Duration clockSkewCheckInterval;
+
+  /// The last measured difference: [systemClock] minus the database server's
+  /// clock (positive when the node is ahead), or `null` before the first.
+  Duration? get clockSkew => _skew;
+
+  Duration? _skew;
+  DateTime? _skewMeasuredAt;
+
+  /// Measures how far [systemClock] is from the database server's clock: the
+  /// server's instant against the middle of the round trip that read it.
+  /// Positive when the node is ahead.
+  Future<Duration> measureClockSkew() async {
+    final before = systemClock().toUtc();
+    final rows = await datasource.executeQuery<TomDatabaseClockRow>(
+      'SELECT ${datasource.sqlDialect.currentUtcInstantText} AS now',
+    );
+    final after = systemClock().toUtc();
+    final database = parseSqlInstant(rows.single.now);
+    final middle = before.add(after.difference(before) ~/ 2);
+    _skew = middle.difference(database);
+    _skewMeasuredAt = after;
+    TomMetrics.registry
+        .gauge(
+          tomLeaseClockSkewMetric,
+          help:
+              "A node's clock minus its database server's clock, as the lease "
+              'lock last measured it, by data source.',
+          unit: 's',
+        )
+        .set(_skew!.inMicroseconds / 1e6, {'datasource': _label});
+    return _skew!;
+  }
+
+  String get _label => datasource is TomSqlDatasource
+      ? (datasource as TomSqlDatasource).registeredName
+      : '$datasource';
+
+  /// Whether the node's real clock agrees with the database's to within
+  /// [maxClockSkew], measuring again when the last measurement is older
+  /// than [clockSkewCheckInterval]. A refusal is logged and counted.
+  Future<bool> _clockAgrees() async {
+    final limit = maxClockSkew;
+    if (limit == null) return true;
+    final measuredAt = _skewMeasuredAt;
+    final skew =
+        measuredAt == null ||
+            systemClock().toUtc().difference(measuredAt).abs() >=
+                clockSkewCheckInterval
+        ? await measureClockSkew()
+        : _skew!;
+    if (skew.abs() <= limit) return true;
+    TomMetrics.registry
+        .counter(
+          tomLeaseClockSkewRefusalsMetric,
+          help:
+              'Leases a node did not take or renew because its clock was too '
+              "far from the database server's, by data source.",
+        )
+        .add(1, {'datasource': _label});
+    tomLog.warn(
+      'TomSqlLeaseLock: no lease taken — this node\'s clock is '
+      '${skew.inMilliseconds} ms from the database server\'s, beyond the '
+      '${limit.inMilliseconds} ms allowed (maxClockSkew). Synchronise the '
+      'clock (NTP).',
+    );
+    return false;
+  }
 
   final TomSchemaProvisioning _schema = TomSchemaProvisioning();
 
@@ -150,6 +262,7 @@ class TomSqlLeaseLock extends TomLeaseLock {
   @override
   Future<TomLease?> acquire(String resource, String owner, Duration ttl) async {
     await ensureSchema();
+    if (!await _clockAgrees()) return null;
     final now = clock().toUtc();
     final expiresAt = now.add(ttl);
 
@@ -249,6 +362,7 @@ class TomSqlLeaseLock extends TomLeaseLock {
   @override
   Future<TomLease?> renew(TomLease lease, Duration ttl) async {
     await ensureSchema();
+    if (!await _clockAgrees()) return null;
     final now = clock().toUtc();
     final expiresAt = now.add(ttl);
 
@@ -418,4 +532,28 @@ class TomLeaseRow {
   /// The write counter, incremented on every update of this row.
   @TomDbColumn(columnName: "version")
   int version = 1;
+}
+
+/// The gauge of a node's clock minus its database server's clock, as
+/// [TomSqlLeaseLock.measureClockSkew] last measured it, labelled `datasource`.
+const String tomLeaseClockSkewMetric =
+    'tom_scheduling_lease_clock_skew_seconds';
+
+/// The counter of leases not taken or renewed because the node's clock was
+/// beyond [TomSqlLeaseLock.maxClockSkew], labelled `datasource`.
+const String tomLeaseClockSkewRefusalsMetric =
+    'tom_scheduling_lease_clock_skew_refusals';
+
+/// The database server's clock, as [TomStandardSqlDialect.currentUtcInstantText]
+/// answers it.
+@tomReflector
+@TomDbTable(
+  datasource: "irrelevant",
+  table: "irrelevant",
+  primaryKeyFields: ["irrelevant"],
+)
+class TomDatabaseClockRow {
+  /// The instant, `YYYY-MM-DD HH:MM:SS.ffffff` in UTC.
+  @TomDbColumn(columnName: "now")
+  String now = "";
 }

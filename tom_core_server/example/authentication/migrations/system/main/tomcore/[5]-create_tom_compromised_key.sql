@@ -1,3 +1,4 @@
+-- tom:expand
 -- Reference migration for the platform's compromised-key list
 -- (`TomSqlCompromisedKeys`).
 --

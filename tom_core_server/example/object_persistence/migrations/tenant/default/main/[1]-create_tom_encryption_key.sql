@@ -1,3 +1,4 @@
+-- tom:expand
 -- Reference migration for the data-key store of field-level encryption
 -- (`TomSqlDataKeyStore`).
 --

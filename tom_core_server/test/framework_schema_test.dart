@@ -412,6 +412,29 @@ void main() {
   });
 
   group('every column a statement names is a column its table declares', () {
+    test('a name the statement declares is known; a column behind it is '
+        'still checked', () {
+      final table = TomFrameworkTable(
+        kind: TomTableKind.system,
+        name: 'tom_widget',
+        origin: 'a test table',
+        columns: const [TomFrameworkColumn('id', 'BIGINT')],
+      );
+      expect(
+        unknownFrameworkColumns(
+          'SELECT id FROM (SELECT w.id AS id FROM tom_widget w '
+          'WHERE NOT EXISTS (SELECT 1 FROM tom_widget v WHERE v.id > w.id)) '
+          'kept',
+          [table],
+        ),
+        isEmpty,
+      );
+      expect(
+        unknownFrameworkColumns('SELECT w.nope FROM tom_widget w', [table]),
+        ['nope'],
+      );
+    });
+
     /// Drives [store] through [body] and audits every statement it issued.
     ///
     /// This is the guard on the half a generated column list cannot cover: the

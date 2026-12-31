@@ -1,3 +1,4 @@
+-- tom:expand
 -- The two demo accounts that carry the second-factor story, and the two roles
 -- the deployment's `Tom2FAPolicy` keys on — so both halves of the policy,
 -- challenge and offer, are exercised out of the box rather than merely available:

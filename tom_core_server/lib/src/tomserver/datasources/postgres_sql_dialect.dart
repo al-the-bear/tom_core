@@ -253,6 +253,13 @@ class PostgresSqlDialect extends TomStandardSqlDialect {
   @override
   SqlString get currentSchema => 'current_schema()';
 
+  /// The server's clock now — `clock_timestamp()`, not the transaction's
+  /// start — in UTC.
+  @override
+  SqlString get currentUtcInstantText =>
+      "to_char(clock_timestamp() AT TIME ZONE 'UTC', "
+      "'YYYY-MM-DD HH24:MI:SS.US')";
+
   /// The type by its catalogue name (`udt_name`, as `varchar` or `timestamp`), which a
   /// move compares across PostgreSQL schemas.
   @override

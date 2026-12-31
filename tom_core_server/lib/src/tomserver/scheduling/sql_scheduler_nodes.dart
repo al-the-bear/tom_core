@@ -63,10 +63,13 @@
 ///
 /// The formula compares one node's `checkin_at` against another node's `now`, so
 /// it assumes the cluster's clocks agree to within roughly a second. Quartz
-/// documents the same requirement and for the same reason. Run NTP. Note that
-/// this constrains only the *heartbeat*: claiming, leasing and lease expiry are
-/// all decided from instants written and compared by the database, and are
-/// unaffected by node clock skew.
+/// documents the same requirement and for the same reason. Run NTP. The leases
+/// share the assumption: a lease's `expires_at` is computed from the node's
+/// clock and compared with the clocks of the nodes that read it, so
+/// `TomSqlLeaseLock` compares each node's clock with the database server's
+/// before it takes or renews a lease, and refuses beyond its `maxClockSkew`
+/// (10 seconds by default) — a node whose clock drifted holds no lease rather
+/// than one the others misjudge.
 library;
 
 import 'package:tom_core_kernel/tom_core_kernel.dart';

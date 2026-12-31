@@ -1,3 +1,4 @@
+-- tom:expand
 -- Reference migration for the shared second-factor send limiter.
 --
 -- Creates `tom_two_factor_send`: one row per run of codes sent to a

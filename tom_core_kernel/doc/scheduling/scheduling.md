@@ -555,7 +555,14 @@ it for its [backlog gauges](#metrics). A paused job's runs are not in it.
 `enqueue` adds a run, or replaces the run recorded under its id; the caller is
 responsible for idempotence. `findWindow(jobName, scheduledFor, tenant:)`
 answers the windowed run of that job, window and tenant, and `lastWindow`
-the latest window of a job's windowed runs. `findRun(id)` answers the run
+the latest window of a job's windowed runs, whatever their outcome.
+`lastSuccess(jobName, tenant:, anyTenant:)` answers the latest run that
+succeeded — the job's run history as an operator reads it; of runs completed
+in one instant, the later window, then the greater id (`tomCompareSuccesses`,
+the order every store uses) — and a purge does
+not lose it: the memory and file stores keep the latest purged success of each
+job and tenant (the file store writes it with the queue), the SQL store reads
+its archive. `findRun(id)` answers the run
 recorded under an id, in any state, or `null`. A run `purgeFinished` removed is
 not found.
 
@@ -602,8 +609,10 @@ are two runs, and neither stands in for the window of that instant.
 
 ### The on-disk format
 
-One JSON object with two members: `runs`, an array of run objects, and `paused`,
-the paused jobs by name with the instant each was paused. A queue holding a
+One JSON object with three members: `runs`, an array of run objects, `paused`,
+the paused jobs by name with the instant each was paused, and
+`purgedSuccesses`, the latest succeeded run of each job and tenant that a purge
+removed (what `lastSuccess` answers after it), run objects too. A queue holding a
 single pending run of a job that is not paused, pretty-printed (the file itself
 is written unindented):
 
@@ -630,7 +639,8 @@ is written unindented):
       "windowed": true
     }
   ],
-  "paused": {}
+  "paused": {},
+  "purgedSuccesses": []
 }
 ```
 
@@ -640,7 +650,7 @@ cross-referencing which fields a given build chose to skip. Decoding tolerates
 more than that: a missing `attempt` reads as `1`, a missing `claimToken` and a
 missing `priority` as `0`, a missing `checkpoint` as none, a missing `windowed`
 as `true`, a missing `paused` as
-no paused jobs, and an unrecognised `state` reads as `pending`, so a queue written by a newer
+no paused jobs, a missing `purgedSuccesses` as none, and an unrecognised `state` reads as `pending`, so a queue written by a newer
 build cannot stop an older one from starting.
 
 The `id` is `<jobName>:<microsecondsSinceEpoch>:<counter>`, assigned by the
@@ -1468,7 +1478,7 @@ series carries a `job` label with the job's name.
 | `tom_job_start_lag_seconds` | histogram | How late an attempt started after its run became due (`runAt`). Recorded when the run is marked started. |
 | `tom_job_run_duration_seconds` | histogram | How long an attempt ran, from dispatch to its outcome — succeeded, failed or timed out. |
 | `tom_job_runs_total` | counter, `outcome` label | Attempts ended: `succeeded`, `retried` (failed with another attempt scheduled), `failed` (terminally). |
-| `tom_job_last_success_timestamp_seconds` | gauge | When a run of the job last succeeded **on this node**, in seconds since the epoch. |
+| `tom_job_last_success_timestamp_seconds` | observed gauge | When a run of the job last succeeded on any node, in seconds since the epoch — `TomJobStore.lastSuccess(anyTenant: true)`, read at every scrape; absent until one has. |
 | `tom_job_backlog` | observed gauge | How many runs are due and unclaimed — `TomJobStore.backlog`, read at every scrape. |
 | `tom_job_backlog_age_seconds` | observed gauge | How long the oldest of them has been due. |
 
@@ -1482,7 +1492,8 @@ node is taking a job's work — every node down, a lease held by a dead holder,
 the job registered nowhere — the histogram simply stops receiving
 observations, which reads exactly like a quiet period. A backlog that does not
 drain and an age that keeps rising are the signal. They are observed from
-`start()` until `close()`, so they are read only while the scheduler runs, and
+`start()` until `close()` — with the last-success gauge —, so they are read
+only while the scheduler runs, and
 each scheduler reports only **its own registered jobs**: two schedulers sharing
 one store — an application's and the messaging outbox's, which runs as the job
 `messaging.outbox` in `tom_core_server` — would otherwise both report every
@@ -1493,9 +1504,8 @@ Two alert rules cover most of what an operator wants:
 - `tom_job_backlog_age_seconds > <a few tick intervals>` — work is due and
   nobody is taking it.
 - `time() - tom_job_last_success_timestamp_seconds > <the job's period>` —
-  a job has not succeeded when it should have. Take the `max` across nodes:
-  the gauge is per node, and the node that ran the last success is the one
-  holding the newest value.
+  a job has not succeeded when it should have. Every node reports the same
+  value, read from the shared store, so it survives restarts and purges.
 
 ## Best Practices
 

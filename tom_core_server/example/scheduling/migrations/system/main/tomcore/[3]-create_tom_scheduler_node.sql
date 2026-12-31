@@ -1,3 +1,4 @@
+-- tom:expand
 -- Reference migration for the scheduler roll call (`TomSqlSchedulerNodes`).
 --
 -- Creates the `tom_scheduler_node` table: one row per scheduler node, rewritten

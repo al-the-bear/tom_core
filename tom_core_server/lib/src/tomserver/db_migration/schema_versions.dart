@@ -3,6 +3,26 @@
 /// tenant's — has recorded, during a rolling deploy or after a partial run.
 library;
 
+/// What a migration does to the schema, as its script declares it
+/// ([TomSchemaVersionCheck.kindOf]). Every migration declares one; a script
+/// without a declaration is refused before anything runs
+/// (`db_migration.kind.undeclared`).
+enum TomMigrationKind {
+  /// Only expands the schema — a table, a nullable or defaulted column, an
+  /// index — so the release before and the release after both run on it.
+  /// Migrated in the background without downtime or snapshot; a failed one
+  /// leaves its tenants served and is repaired forward by a corrected
+  /// migration. Declared by `-- tom:expand`.
+  expand,
+
+  /// Changes or removes what the release before uses. Migrated in a short
+  /// downtime: each schema is snapshotted before its migration, its tenants
+  /// are in maintenance until every schema of the run is migrated, and a
+  /// failure restores every schema the run migrated. Declared by
+  /// `-- tom:invasive`.
+  invasive,
+}
+
 /// How a schema's recorded versions stand against the code's.
 enum TomSchemaSkew {
   /// Every history is at the code's version.
@@ -78,21 +98,51 @@ class TomSchemaVersionCheck {
   /// The marker of an expand migration: a leading comment line
   /// `-- tom:expand`. An expand migration only adds — a table, a nullable or
   /// defaulted column, an index — so the code of the release before it still
-  /// works on the schema it leaves.
+  /// works on the schema it leaves ([TomMigrationKind.expand]).
   static const String expandMarker = '-- tom:expand';
 
-  /// Whether [script] is marked expand: one of its leading comment lines —
-  /// before the first statement — is [expandMarker] (case and the space after
-  /// `--` aside).
-  static bool isExpand(String script) {
+  /// The marker of an invasive migration: a leading comment line
+  /// `-- tom:invasive`. An invasive migration changes or removes what the
+  /// release before it uses ([TomMigrationKind.invasive]).
+  static const String invasiveMarker = '-- tom:invasive';
+
+  /// The kind [script] declares — one of its leading comment lines, before
+  /// the first statement, is [expandMarker] or [invasiveMarker] (case and the
+  /// space after `--` aside) — or `null` when it declares none. The first
+  /// marker found counts.
+  static TomMigrationKind? kindOf(String script) {
     for (final raw in script.split('\n')) {
       final line = raw.trim();
       if (line.isEmpty) continue;
-      if (!line.startsWith('--')) return false;
+      if (!line.startsWith('--')) return null;
       final comment = line.substring(2).trim().toLowerCase();
-      if (comment == 'tom:expand') return true;
+      if (comment == 'tom:expand') return TomMigrationKind.expand;
+      if (comment == 'tom:invasive') return TomMigrationKind.invasive;
     }
-    return false;
+    return null;
+  }
+
+  /// Whether [script] is marked expand ([kindOf] is
+  /// [TomMigrationKind.expand]).
+  static bool isExpand(String script) =>
+      kindOf(script) == TomMigrationKind.expand;
+
+  /// [script] without the line that declares its kind (see [kindOf]): what a
+  /// migration's checksum is computed over, so declaring the kind of a
+  /// migration already applied — or changing it — is no edit of what ran.
+  /// A script without a marker is answered unchanged.
+  static String withoutKindMarker(String script) {
+    final lines = script.split('\n');
+    for (var i = 0; i < lines.length; i++) {
+      final line = lines[i].trim();
+      if (line.isEmpty) continue;
+      if (!line.startsWith('--')) return script;
+      final comment = line.substring(2).trim().toLowerCase();
+      if (comment == 'tom:expand' || comment == 'tom:invasive') {
+        return (List.of(lines)..removeAt(i)).join('\n');
+      }
+    }
+    return script;
   }
 
   /// The lowest code version a schema migrated by [scripts] (version → script)

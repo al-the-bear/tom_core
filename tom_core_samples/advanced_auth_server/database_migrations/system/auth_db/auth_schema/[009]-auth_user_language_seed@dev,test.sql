@@ -1,3 +1,4 @@
+-- tom:expand
 -- Demo language preferences.
 --
 -- `bob` reads German; everybody else keeps the deployment default. `bob` and

@@ -44,7 +44,9 @@ void main() async {
 
     void file(String path, String sql) => File(p.join(root.path, path))
       ..createSync(recursive: true)
-      ..writeAsStringSync(sql);
+      ..writeAsStringSync(
+        path.contains('.down.') ? sql : '-- tom:expand\n$sql',
+      );
 
     // The maintenance route: a tenant whose migration failed is not routed
     // for ordinary work, and initech's tables are read while it is.
@@ -193,7 +195,8 @@ void main() async {
       });
 
       test('MOD-1: the system schema, the shared schema, then each tenant; the '
-          'failing one is marked and the others are active', () async {
+          'failing one keeps serving with the failure noted, the others are '
+          'active', () async {
         final result = await TomDbMigrations.migrateAll(root.path);
 
         expect(result.runs.map((r) => r.target), [
@@ -225,11 +228,18 @@ void main() async {
 
         final records = {for (final r in await registry.all()) r.id: r};
         expect(records['moacme']!.status, TomTenantStatus.active);
-        expect(records['moacme']!.migrated, {'main': 2, 'main/requires': 2});
+        // Both migrations are expand: the schema still serves the code that
+        // knew none of them.
+        expect(records['moacme']!.migrated, {'main': 2, 'main/requires': 0});
         expect(records['moglobex']!.status, TomTenantStatus.active);
-        expect(records['moinitech']!.status, TomTenantStatus.migrationFailed);
-        expect(records['moinitech']!.statusDetail, isNotEmpty);
-        expect(tenancy.statusOf('moinitech'), TomTenantStatus.migrationFailed);
+        // An expand migration failed: the tenant keeps serving the release
+        // before, the failure in its status detail.
+        expect(records['moinitech']!.status, TomTenantStatus.active);
+        expect(
+          records['moinitech']!.statusDetail,
+          contains('expand migration failed'),
+        );
+        expect(tenancy.statusOf('moinitech'), TomTenantStatus.active);
         expect(await hasTable(initech, 'tenant_enterprise_versioning'), isTrue);
       }, skip: skipReason);
 
@@ -291,7 +301,7 @@ void main() async {
           'registry: every schema is current', () async {
         final migrator = TomDbMigrations.newMigratorFor(main);
         expect(await migrator.appliedScripts(main, 'tomcore'), {
-          1: 'CREATE TABLE mo_system (id INT);',
+          1: '-- tom:expand\nCREATE TABLE mo_system (id INT);',
         });
         expect(
           await migrator.appliedScripts(main, 'no_such_history'),

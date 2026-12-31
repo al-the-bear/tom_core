@@ -1,3 +1,4 @@
+-- tom:expand
 -- The framework's second-factor enrolment table.
 --
 -- Untagged: schema, not demo content, so it must reach every environment. It

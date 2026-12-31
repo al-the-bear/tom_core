@@ -1,3 +1,4 @@
+-- tom:expand
 -- Optional database-side guard: reject every UPDATE of the audit trail.
 --
 -- Tagged `@hardened`, so it applies only in an environment of that name (C-16

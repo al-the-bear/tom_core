@@ -1,3 +1,4 @@
+-- tom:expand
 -- Reference migration for the identity linking table
 -- (`TomExternalIdentityLink`, read and written through
 -- `TomPersistentExternalIdentityStore`).

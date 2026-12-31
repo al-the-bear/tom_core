@@ -49,7 +49,7 @@ covers only what changes when the substrate is a database.
 ## Overview
 
 | Type | Kind | Purpose |
-| ---- | ---- | ------- |
+| --- | --- | --- |
 | `TomSqlJobStore` | class | `TomJobStore` over one row per scheduled run, one row per paused job, and an archive of purged runs |
 | `TomArchivedJobRun` | class | A run read back from the archive, with the instant it was archived |
 | `TomSqlLeaseLock` | class | `TomLeaseLock` over one row per contended resource |
@@ -60,6 +60,7 @@ covers only what changes when the substrate is a database.
 | `jobRunTableDdl` / `jobPauseTableDdl` / `jobRunArchiveTableDdl` / `leaseTableDdl` / `schedulerNodeTableDdl` | function | The shipped DDL, parameterised by table name |
 | `defaultJobRunTable` / `defaultJobPauseTable` / `defaultJobRunArchiveTable` / `defaultLeaseTable` / `defaultSchedulerNodeTable` | const String | `tom_job_run`, `tom_job_pause`, `tom_job_run_archive`, `tom_lease`, `tom_scheduler_node` |
 | `TomJobRunRow` / `TomJobRunArchiveRow` / `TomJobPauseRow` / `TomLeaseRow` / `TomSchedulerNodeRow` | class | The reflected row types the stores' result mappers materialise, one per table |
+| `TomDatabaseClockRow` | class | The database server's clock as the lease lock's clock-skew check reads it (`currentUtcInstantText`) |
 | `TomJobRunWindowRow` | class | The single aggregate column `TomSqlJobStore.lastWindow` projects — its own row type because the mapper binds by column name and that select has no other columns |
 | `TomJobBacklogRow` | class | One job's aggregate row of `TomSqlJobStore.backlog`: its due, unclaimed runs and the earliest `run_at` among them |
 
@@ -67,7 +68,7 @@ Two things the stores lean on hardest belong to `datasources`, because nothing
 about them is specific to scheduling:
 
 | Name | Module | Purpose |
-| ---- | ------ | ------- |
+| --- | --- | --- |
 | `classifySqlFailure` / `TomSqlFailureMode` | `datasources` | Whether a failed write is definite or ambiguous — the distinction [When the Answer to a Claim Is Lost](#when-the-answer-to-a-claim-is-lost) turns on |
 | `sqlInstant` / `parseSqlInstant` | `datasources` | The UTC `DATETIME(6)` encoding the stores use |
 
@@ -95,7 +96,7 @@ the other. So `TomSqlJobStore` and `TomSqlLeaseLock` are meant to be pointed at
 the same `TomDataSource`: one thing to be up, or down.
 
 | Store | Lock | Shared by |
-| ----- | ---- | --------- |
+| --- | --- | --- |
 | `TomMemoryJobStore` | `TomMemoryLeaseLock` | nothing — one process |
 | `TomFileJobStore` | `TomFileLeaseLock` | a filesystem |
 | `TomSqlJobStore` | `TomSqlLeaseLock` | a database |
@@ -106,7 +107,7 @@ The database decides, never the application. Every transition is a conditional
 statement whose affected-row count *is* the answer:
 
 | Transition | Statement | Winner |
-| ---------- | --------- | ------ |
+| --- | --- | --- |
 | claim a due run | `UPDATE … WHERE id = :id AND state = 'pending'` | the one update that changes a row |
 | first acquisition of a free resource | an insert that keeps a stored row on a key conflict — `INSERT IGNORE` on MariaDB, `INSERT … ON CONFLICT DO NOTHING` on PostgreSQL (`insertRow(…, ignoreConflict: true)`) | the insert that creates the row |
 | extension by the live holder | `UPDATE … WHERE resource = :r AND token = :t AND owner = :o AND released = 0` | the holder, while its token is still current |
@@ -171,7 +172,7 @@ does nothing.
 So a failed claim is classified rather than assumed:
 
 | The failure | Meaning | What the store does |
-| ----------- | ------- | ------------------- |
+| --- | --- | --- |
 | `MySQLServerException` (the server answered) | The server processed the statement and refused it | **Definite** — rethrow; nothing was claimed |
 | anything else | The statement's fate is unknown | **Ambiguous** — re-read the row and believe it |
 
@@ -320,6 +321,15 @@ the archive newest first, at most `limit` rows (100 by default), optionally for
 one job, each a `TomArchivedJobRun(run, archivedAt)`. The archive is bounded by
 its own purge, `purgeArchive(before)`, on `archived_at`.
 
+`lastSuccess(jobName, {tenant, anyTenant})` answers the job's latest run that
+succeeded (the greatest by the kernel's `tomCompareSuccesses`: completion,
+then window, then id) — not its latest window (`lastWindow`), which answers whatever the
+outcome — reading the queue and the archive, so a purge does not lose it. The
+archive's purge keeps it too: `purgeArchive` deletes every archived run before
+`before` except the latest success of each job and tenant. The scheduler
+reports it as `tom_job_last_success_timestamp_seconds` from the store, so it is
+the last success on any node, across restarts.
+
 `archiveTable` is a constructor argument, and `null` turns the archive off:
 `purgeFinished` then deletes, `archivedRuns` answers an empty list and
 `purgeArchive` deletes nothing. `deleteAll` empties the queue, the pauses and the
@@ -402,7 +412,7 @@ charged the card or written half the file.
 branches on it:
 
 | The row | Recovered as |
-| ------- | ------------ |
+| --- | --- |
 | claimed, never started | `pending` — re-queued for any job, no opt-in needed |
 | started, job sets `requestsRecovery` | `pending` — re-queued, attempt count untouched |
 | started, job does not | `failed`, with `TomJobStore.recoveryDeclinedError` as `last_error` |
@@ -471,7 +481,7 @@ queues in one schema would otherwise collide on `uq_…_window`.
 One row per scheduled run of a job, shared by every node.
 
 | Column | Type | Role |
-| ------ | ---- | ---- |
+| --- | --- | --- |
 | `seq` | `BIGINT AUTO_INCREMENT` | Insertion order, so every node scans the queue in the same order |
 | `id` | `VARCHAR(191)` | Primary key; what every claim, completion and failure addresses |
 | `job_name`, `tenant`, `scheduled_for` | `VARCHAR(150)`, `VARCHAR(32)`, `DATETIME(6)` | The job, the tenant (`''` for a run of no tenant) and the run's scheduled instant |
@@ -522,7 +532,7 @@ on a server that has not been switched to `DYNAMIC`.
 One row per paused job, deleted when the job is resumed.
 
 | Column | Type | Role |
-| ------ | ---- | ---- |
+| --- | --- | --- |
 | `job_name` | `VARCHAR(150)` | Primary key; the job's name, as in `tom_job_run.job_name` |
 | `paused_at` | `DATETIME(6)` | When the job was first paused, in UTC |
 
@@ -571,7 +581,7 @@ history, which is why a replacing write against the primary key (`REPLACE INTO`
 on MariaDB) keeps it one row per node however long the cluster runs.
 
 | Column | Type | Role |
-| ------ | ---- | ---- |
+| --- | --- | --- |
 | `node_id` | `VARCHAR(191)` | Primary key; the same string the node claims runs under |
 | `checkin_at` | `DATETIME(6)` | When this node last announced itself, in UTC |
 | `checkin_interval` | `BIGINT` | Milliseconds; this node's *own* published cadence |
@@ -627,8 +637,23 @@ Dart, so a `run_at <= :now` comparison cannot be surprised by a shorter fraction
 A caller that passes a local `DateTime` gets a UTC one back: the same moment,
 differently labelled. A cluster must not compare wall clocks, so every caller
 receives a UTC instant regardless of what it supplied. Clocks are compared across
-nodes only through expiry timestamps, so **`leaseTtl` must comfortably exceed the
-fleet's worst clock skew**.
+nodes through expiry timestamps: a lease's `expires_at` is computed from the
+node's clock and judged by the clocks of the nodes that read it.
+
+**A node whose clock drifted takes no lease.** Before `TomSqlLeaseLock` takes
+or renews a lease it compares the node's real clock (`systemClock`, the system
+clock) with the database server's — `UTC_TIMESTAMP(6)` on MariaDB,
+`clock_timestamp()` on PostgreSQL, through the dialect's
+`currentUtcInstantText` — against the middle of the round trip, and re-measures
+every `clockSkewCheckInterval` (a minute). Beyond `maxClockSkew` (10 seconds by
+default; `null` turns the check off) `acquire` and `renew` answer `null`, the
+refusal is logged and counted (`tom_scheduling_lease_clock_skew_refusals`), and
+the last measurement is the gauge `tom_scheduling_lease_clock_skew_seconds`.
+`clockSkew` and `measureClockSkew()` expose it. The framework clock a test
+installation sets (`TomClock.current`) plays no part: it would agree with
+itself. The lock's `clock`, which tests move to expire leases without waiting,
+is apart from `systemClock` too. **`leaseTtl` must still comfortably exceed
+`maxClockSkew`.**
 
 ## Wiring a Cluster Node
 
@@ -746,7 +771,7 @@ on the messaging outbox one unit with the business write that caused it (see
 Where the statement runs depends on the store's data source:
 
 | Store's data source | Where `enqueue` and `findRun` run | Commit |
-| ------------------- | --------------------------------- | ------ |
+| --- | --- | --- |
 | The one the transaction writes to | The same branch, on the same connection: the SQL data source enlists in the zone's current transaction on its first statement. | One commit. |
 | Another data source | A participant of its own; `TomTransaction.participantIds` lists both. | The coordinator commits each participant in turn. A rollback undoes both; with two one-phase data sources a failure between the commits can leave one committed (`partiallyCommitted`), unless both are XA data sources. |
 | The unrouted base data source of a tenant routed (`TomDataSourceInfo.route`) to a data source that `canQualify` it | The tenant's data source, with the table qualified by the base schema (`TomSqlDatasource.qualify`) — `tom_job_run` of the base schema, where the scheduler polls. | One commit, on the tenant's branch. |
@@ -803,11 +828,13 @@ transaction at all: its `enqueue` takes effect at once.
 
 ## Not Yet Implemented
 
-- **The roll call reads peers' clocks and does not compensate for skew.** It is
-  the one place a node judges another by a timestamp the other wrote, so skew
-  beyond a second or so makes nodes accuse each other or excuse each other — see
-  [The Roll Call](#the-roll-call). Claiming and leasing are unaffected, because
-  both are arbitrated by the database's own clock. Run NTP.
+- **The roll call reads peers' clocks and does not compensate for skew.** A
+  node judges another by a timestamp the other wrote, so skew beyond a second
+  or so makes nodes accuse each other or excuse each other — see
+  [The Roll Call](#the-roll-call). The leases have the same exposure, and are
+  guarded against it: the lease lock refuses leases on a node whose clock is
+  beyond `maxClockSkew` from the database server's ([Time](#time)); the roll
+  call has no such guard and still assumes a second. Run NTP.
   <!-- unpinned: untestable — clock skew between nodes cannot be staged in a unit test -->
 - **A recovered run resumes only from its own checkpoint.** Recovery re-queues an
   abandoned run, and the next attempt starts from the last checkpoint the body
@@ -835,6 +862,14 @@ gauges — to the answer the in-memory store gives.
 
 It is tagged `db` and skips when no server is reachable, so the default
 `testkit :test` run stays green without one.
+
+`test/scheduling_clock_history_db_test.dart` (tagged `db`, on MariaDB and
+PostgreSQL) holds the clock-skew check — a node whose clock is two minutes
+ahead takes no lease and renews none, measured against the database server;
+a node in step takes its lease whatever the framework clock says — and the run
+history: `lastSuccess` answers the latest success rather than the latest run,
+and keeps it through `purgeFinished` and `purgeArchive`, per tenant and across
+tenants.
 
 `test/outbox_transaction_db_test.dart` (tagged `db`, on MariaDB and PostgreSQL)
 holds [Queueing in a Transaction](#queueing-in-a-transaction): on the data
@@ -911,7 +946,7 @@ of wall clock, so it is run deliberately, not by `testkit :test`.
 ## Core Components
 
 | File | Contents |
-| ---- | -------- |
+| --- | --- |
 | `lib/src/tomserver/scheduling/sql_job_store.dart` | `TomSqlJobStore` and its row types |
 | `lib/src/tomserver/scheduling/sql_lease_lock.dart` | `TomSqlLeaseLock` and its row type |
 | `lib/src/tomserver/scheduling/sql_scheduler_nodes.dart` | `TomSqlSchedulerNodes`, `TomSchedulerNode` and the failure formula |
@@ -924,7 +959,7 @@ of wall clock, so it is run deliberately, not by `testkit :test`.
 ## Dependencies
 
 | Dependency | Kind | Imported by | For |
-| ---------- | ---- | ----------- | --- |
+| --- | --- | --- | --- |
 | `dart:async` | dart | `sql_job_store.dart`, `sql_lease_lock.dart` | `Future` |
 | `dart:convert` | dart | `sql_job_store.dart` | `jsonDecode` |
 | `tom_core_kernel` | package | `sql_job_store.dart`, `sql_lease_lock.dart`, `sql_scheduler_nodes.dart` | `TomJobStore`, `TomLeaseLock`, `TomJobRun`, `TomLease` and the scheduler that drives them |

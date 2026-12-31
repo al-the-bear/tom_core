@@ -1,3 +1,4 @@
+-- tom:expand
 -- auth_db admin seed: the single administrator account the /admin/* API is
 -- gated on, plus the `admin` role and the assignment that grants it. This is the
 -- one seed a **production** apply keeps — it is **untagged**, so it runs in every

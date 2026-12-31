@@ -1,3 +1,4 @@
+-- tom:expand
 -- The account's stored language preference.
 --
 -- Untagged: a language preference is an account attribute every deployment

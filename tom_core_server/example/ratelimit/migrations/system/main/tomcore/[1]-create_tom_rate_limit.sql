@@ -1,3 +1,4 @@
+-- tom:expand
 -- Reference migration for the SQL rate limiter.
 --
 -- Creates `tom_rate_limit`: one counter row per bucket and window. A system

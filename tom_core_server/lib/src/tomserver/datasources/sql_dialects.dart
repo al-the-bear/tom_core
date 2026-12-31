@@ -778,6 +778,13 @@ class TomStandardSqlDialect {
   /// `DATABASE()` — for a query of the catalogue about "this" schema.
   SqlString get currentSchema => 'DATABASE()';
 
+  /// An expression answering the database server's clock as a UTC instant in
+  /// text, `YYYY-MM-DD HH:MM:SS.ffffff` — what [parseSqlInstant] reads. The
+  /// lease lock compares it with the node's clock before it takes a lease
+  /// (`TomSqlLeaseLock.maxClockSkew`).
+  SqlString get currentUtcInstantText =>
+      "DATE_FORMAT(UTC_TIMESTAMP(6), '%Y-%m-%d %H:%i:%s.%f')";
+
   /// A query answering, for the table bound as `:table` in [currentSchema],
   /// one row per column in declaration order: `column_name`, `column_type`
   /// (with its length — `varchar(191)`, `tinyint(1)`), `is_nullable` (`YES`

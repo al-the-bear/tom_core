@@ -1,3 +1,4 @@
+-- tom:expand
 -- Reference migration for the shared second-factor attempt store.
 --
 -- Creates `tom_two_factor_attempt`: one row per answered interim two-factor

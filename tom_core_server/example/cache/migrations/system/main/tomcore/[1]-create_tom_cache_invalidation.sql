@@ -1,3 +1,4 @@
+-- tom:expand
 -- Reference migration for the cache-invalidation log
 -- (`TomSqlInvalidationChannel`).
 --

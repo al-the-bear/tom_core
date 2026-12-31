@@ -1,3 +1,4 @@
+-- tom:expand
 -- Reference migration for the archive of the relational job queue
 -- (`TomSqlJobStore.purgeFinished`).
 --

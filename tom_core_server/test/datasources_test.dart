@@ -1486,6 +1486,27 @@ void main() {
       // real bound :p is extracted.
       expect(SqlPlaceholderScan.extractNames('`weird:col` = :p'), ['p']);
     });
+
+    test(
+      'a `:word` in a comment is no placeholder, and the comment is kept',
+      () {
+        // A migration declares its kind in a leading comment (`-- tom:expand`);
+        // read as a placeholder it made PostgreSQL ask for a parameter's type.
+        const sql =
+            '-- tom:expand\n/* note:x */ SELECT 1 FROM t WHERE a = :p -- :q\n'
+            'AND b = :r';
+        expect(SqlPlaceholderScan.extractNames(sql), ['p', 'r']);
+        final (positional, _) = SqlPlaceholderScan.toPositional(
+          sql,
+          slot: (i) => '\$${i + 1}',
+        );
+        expect(
+          positional,
+          '-- tom:expand\n/* note:x */ SELECT 1 FROM t WHERE a = \$1 -- :q\n'
+          'AND b = \$2',
+        );
+      },
+    );
   });
 
   group('MariadbPreparedStatement.normalizeGeneratedId', () {

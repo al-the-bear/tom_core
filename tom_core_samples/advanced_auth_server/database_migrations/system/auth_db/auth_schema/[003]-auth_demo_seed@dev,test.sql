@@ -1,3 +1,4 @@
+-- tom:expand
 -- auth_db demo seed: the sample principals, project roles, demo group and the
 -- tom_resource_grant matrix that let a first login, the admin lists, and
 -- per-field grading all return non-empty out of the box. This is **demo**

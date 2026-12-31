@@ -1,3 +1,4 @@
+-- tom:expand
 -- Reference migration for the saga store (`TomSqlSagaStore`).
 --
 -- Creates `tom_saga`: one row per saga a `TomSagaOrchestrator` began, holding

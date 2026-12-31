@@ -1,3 +1,4 @@
+-- tom:expand
 -- Composite indexes for the two ordered child reads on an item: the comment
 -- thread and the subtask checklist.
 --

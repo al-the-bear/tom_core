@@ -330,7 +330,21 @@ class TomFileJobStore extends TomMemoryJobStore {
         skipped++;
       }
     }
-    replaceAll(runs, paused);
+    final purgedSuccesses = <TomJobRun>[];
+    for (final entry in decoded['purgedSuccesses'] as List? ?? const []) {
+      if (entry is! Map) {
+        skipped++;
+        continue;
+      }
+      try {
+        purgedSuccesses.add(
+          TomJobRun.fromJson(Map<String, Object?>.from(entry)),
+        );
+      } catch (_) {
+        skipped++;
+      }
+    }
+    replaceAll(runs, paused, purgedSuccesses);
     if (skipped > 0) {
       // Partial corruption presents as a shorter queue, which reads exactly
       // like a queue that had been drained. Count what was dropped.
@@ -408,6 +422,9 @@ class TomFileJobStore extends TomMemoryJobStore {
         for (final MapEntry(:key, :value) in pausedSync().entries)
           key: value.toIso8601String(),
       },
+      'purgedSuccesses': [
+        for (final run in purgedSuccessesSync()) run.toJson(),
+      ],
     });
     tomWriteFileAtomically(file, encoded);
   }

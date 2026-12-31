@@ -288,14 +288,13 @@ void main() {
               .count,
           1,
         );
-        expect(
-          registry
-              .gauge('tom_job_last_success_timestamp_seconds', help: '')
-              .valueOf({'job': 'metrics.ok'}),
-          now.millisecondsSinceEpoch / 1000,
-        );
-
         final families = {for (final f in await registry.collect()) f.name: f};
+        // Read from the store's run history, so it is there for every node,
+        // after a restart and after a purge.
+        final lastSuccess =
+            families['tom_job_last_success_timestamp_seconds']!.points.single;
+        expect(lastSuccess.labels, {'job': 'metrics.ok'});
+        expect(lastSuccess.value, now.millisecondsSinceEpoch / 1000);
         final backlog = families['tom_job_backlog']!.points;
         expect(backlog.single.labels, {'job': 'metrics.ok'});
         expect(backlog.single.value, 1);
@@ -307,6 +306,10 @@ void main() {
         await scheduler.close();
         final after = {for (final f in await registry.collect()) f.name};
         expect(after, isNot(contains('tom_job_backlog')));
+        expect(
+          after,
+          isNot(contains('tom_job_last_success_timestamp_seconds')),
+        );
       },
     );
   });

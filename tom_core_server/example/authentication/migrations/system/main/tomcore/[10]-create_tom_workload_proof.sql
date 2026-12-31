@@ -1,3 +1,4 @@
+-- tom:expand
 -- Reference migration for the shared workload identity replay guard.
 --
 -- Creates `tom_workload_proof`: one row per accepted single-use workload

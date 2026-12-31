@@ -1,3 +1,4 @@
+-- tom:expand
 -- Reference migration for the two-phase decision log (`TomSqlDecisionLog`).
 --
 -- Creates `tom_transaction_decision`: one row per prepared branch of a

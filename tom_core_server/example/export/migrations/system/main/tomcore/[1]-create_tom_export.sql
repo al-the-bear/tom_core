@@ -1,3 +1,4 @@
+-- tom:expand
 -- Reference migration for the export register (`TomSqlExportRegister`).
 --
 -- Creates the `tom_export` table: one row per stored export — its storage key,

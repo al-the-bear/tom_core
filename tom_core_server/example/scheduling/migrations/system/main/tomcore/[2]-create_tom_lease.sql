@@ -1,3 +1,4 @@
+-- tom:expand
 -- Reference migration for the relational lease lock (`TomSqlLeaseLock`).
 --
 -- Creates the `tom_lease` table: one row per contended resource. This file is

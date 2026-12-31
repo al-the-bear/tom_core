@@ -1,3 +1,4 @@
+-- tom:expand
 -- Reference migration for retained provider tokens (`TomExternalIdentityToken`,
 -- read and written through `TomPersistentOAuthTokenStore`).
 --

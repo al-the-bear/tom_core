@@ -71,7 +71,7 @@ void main() async {
 
       void file(String path, String sql) => File(p.join(root.path, path))
         ..createSync(recursive: true)
-        ..writeAsStringSync(sql);
+        ..writeAsStringSync('-- tom:expand\n$sql');
 
       Future<TomDataSourceInfo> routed(String tenant) => tenancy.runFor(
         tenant,
@@ -163,7 +163,8 @@ void main() async {
         expect(tenancy.statusOf('lcacme'), TomTenantStatus.active);
         expect((await registry.find('lcacme'))!.migrated, {
           'main': 1,
-          'main/requires': 1,
+          // An expand migration: the schema serves the code before it too.
+          'main/requires': 0,
         });
         final acme = await routed('lcacme');
         expect(acme.name, 'main@lcacme');

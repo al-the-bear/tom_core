@@ -34,6 +34,9 @@ with a down script beside it can be [rolled back](#rolling-migrations-back).
   - [Expand, then contract](#expand-then-contract)
   - [The system schema at start](#the-system-schema-at-start)
   - [A tenant behind or ahead](#a-tenant-behind-or-ahead)
+- [Migration Kinds and Invasive Runs](#migration-kinds-and-invasive-runs)
+  - [An invasive run](#an-invasive-run)
+  - [Snapshots](#snapshots)
 - [Adaptor Discovery](#adaptor-discovery)
 - [The SQL Adaptors](#the-sql-adaptors)
   - [The outcome row is written with bound parameters](#the-outcome-row-is-written-with-bound-parameters)
@@ -103,11 +106,16 @@ them run against a live server.
 | `SqliteMigrationAdaptor` | class | The SQLite migrator, for `sqlite` (the driver is `tom_core_datasource_sqlite`'s) — a script and its version row in one transaction |
 | `TomDbVersion` | class | One row of a `<schema>_versioning` table |
 | `TomMigrationRun` | class | One target of a `migrateAll` call — `system`, `shared:<type>` or `tenant:<id>` — with its state, tenants, start, end and error (`TomDbMigrations.runs`) |
-| `TomMigrationRunState` | enum | `notRun`, `running`, `succeeded` or `failed` — what the framework readiness check reads |
+| `TomMigrationRunState` | enum | `notRun`, `running`, `succeeded`, `failed` or `rolledBack` — what the framework readiness check reads |
 | `TomMigrationTargetKind` | enum | What a target is: the `system` schema, a type's `shared` schema, or one `tenant`'s own |
-| `TomMigrationResult` | class | Every target's run of one `migrateAll` call, with `succeeded`, `failed` and `runOf` |
+| `TomMigrationResult` | class | Every target's run of one `migrateAll` call, with `succeeded`, `failed`, `rolledBack` and `runOf` |
 | `TomMemoryDbMigrator` | class | A migrator that records what it applies instead of running SQL — for tests and examples of the orchestration |
-| `TomSchemaVersionCheck` | class | How the system schema or a tenant's schema stands against the code's migration versions, with the expand marker (`-- tom:expand`) and its arithmetic |
+| `TomSchemaVersionCheck` | class | How the system schema or a tenant's schema stands against the code's migration versions, with the kind markers (`-- tom:expand`, `-- tom:invasive`, `kindOf`, `withoutKindMarker`) and their arithmetic |
+| `TomMigrationKind` | enum | What a migration declares it does: `expand` or `invasive` |
+| `TomSchemaSnapshotter` | abstract interface class | Takes, restores and discards the snapshot of a schema before an invasive migration (`TomDbMigrations.snapshotter`) |
+| `TomSchemaSnapshot` | class | One snapshot: the data source, the schema, where the snapshot is and when it was taken |
+| `TomSqlSchemaSnapshotter` | class | The default snapshotter: a copy inside the same MariaDB, PostgreSQL or SQLite database |
+| `TomSnapshotNameRow`, `TomSnapshotObjectRow`, `TomSnapshotOwnedSequenceRow`, `TomSnapshotSequenceRow`, `TomSnapshotConstraintRow`, `TomSnapshotGrantRow` | class | The catalogue rows the snapshotter reads |
 | `TomSchemaSkew` | enum | `current`, `behind`, `aheadCompatible` or `aheadIncompatible` — whether a schema serves the code |
 | `TomChainVersion` | typedef | A chain's highest version and the lowest code version a schema at it serves |
 | `TomDbMigrationException` | class | Orchestration / discovery / parsing failures |
@@ -665,17 +673,22 @@ reaches it whatever its status (`TomTenancy.routeForMaintenance`, which also
 reaches a tenant whose migration failed), so the scripts run in the tenant's
 place.
 
-Per target, its tenants are set `migrating` in the registry
-(`TomTenancy.setStatus`) — a request for one is refused as
-`tenancy.tenant.unavailable` (503) meanwhile — and then:
+What the tenants of a target go through depends on the kinds of its pending
+migrations ([Migration Kinds and Invasive Runs](#migration-kinds-and-invasive-runs)).
+A target whose pending migrations are all **expand** migrates while its
+tenants keep their status — they are served throughout:
 
 | Outcome | Status | Also recorded |
 | --- | --- | --- |
 | every migration applied | `active` — a `suspended` tenant stays `suspended` | the highest version applied per data source, `TomTenantRegistry.setMigrated(id, '<datasource>', version)` |
-| a migration failed | `migration-failed`, the error as its status detail — refused with `tenancy.tenant.migration_failed` (503) and not routed | — |
+| a migration failed | unchanged for an `active` or `suspended` tenant, the failure as its status detail (`expand migration failed: …`), logged at error level; a tenant not served yet — one being onboarded — `migration-failed`, refused with `tenancy.tenant.migration_failed` (503) and not routed | — |
 
-**A failing target does not stop the others**: its failure is its run's, and
-the result lists every target. Each target is migrated under its database's
+In an **invasive** run, a target with a pending invasive migration has its
+tenants set `migrating` — refused as `tenancy.tenant.unavailable` (503) — from
+its snapshot until the whole run is settled.
+
+**In a run without an invasive migration a failing target does not stop the
+others**: its failure is its run's, and the result lists every target. Each target is migrated under its database's
 migration lock and the registry's lock of the target,
 `TomTenantRegistry.withMigrationLock('tenant:<id>' | 'shared:<type>')`, so two
 processes never migrate one tenant at once; the SQL registry holds it as a
@@ -742,6 +755,7 @@ first:
 | `running` | the target's migration has started and not ended | `startedAt` |
 | `succeeded` | it applied every migration | `startedAt`, `finishedAt` |
 | `failed` | it failed | `startedAt`, `finishedAt`, `error` (the error as text) |
+| `rolledBack` | it succeeded, but another target of the same invasive run failed and its schema was restored from its snapshot | `startedAt`, `finishedAt`, `error` naming the target that failed |
 
 A check of the tree that fails — a missing root, an entry it does not hold —
 is the system schema's failure. A failed system schema still throws; the record
@@ -749,7 +763,10 @@ is what lets something other than the caller see it. The framework readiness
 check on `GET /ready` reads it per target: a system schema that is running or
 failed answers not ready, with the error in the body; a shared schema or a
 tenant is listed with its state and does not hold the server back, because its
-own requests are refused while it is not active. A process that never migrates
+own requests are refused while it is not active. A system schema
+`rolledBack` answers not ready too: it is at the version before, which this
+release does not serve. `TomMigrationResult.rolledBack` says whether a run was
+rolled back. A process that never migrates
 — its schema applied by a DBA or a job — passes (see
 [healthcheck.md](healthcheck.md#the-framework-readiness-checks)).
 
@@ -787,14 +804,16 @@ ALTER TABLE invoice ADD COLUMN note VARCHAR(200) NULL;
 An expand migration only adds — a table, a nullable or defaulted column, an
 index — so the code of the release before it still works on the schema it
 leaves. Anything else — dropping or renaming a column, tightening a
-constraint, changing a type — is a **contract** migration, unmarked. A change
-that needs both is split over two releases:
+constraint, changing a type — is a **contract** migration, declared
+`-- tom:invasive`: an invasive migration in the sense of
+[Migration Kinds and Invasive Runs](#migration-kinds-and-invasive-runs). A
+change that needs both is split over two releases:
 
 1. **Release N expands**: it adds the new column (marked expand) and writes
    both the old and the new; nodes of release N−1 still serve, because the
    migration in between is expand.
 2. **Release N+1 contracts**: once no node of release N−1 runs, it drops the
-   old column (unmarked); nodes of release N would now be refused by a schema
+   old column (`-- tom:invasive`); nodes of release N would now be refused by a schema
    ahead incompatibly — which is why the contraction waits a release.
 
 The marker is in the script, not the file name, because it has to travel with
@@ -802,7 +821,8 @@ the schema: the versioning table records the script, so a node of an older
 release — whose tree has never seen the newer files — reads the marker from
 the history. The lowest code version a schema serves is the highest version of
 its migrations not marked expand
-(`TomSchemaVersionCheck.requiredCodeVersion`).
+(`TomSchemaVersionCheck.requiredCodeVersion`). A history recorded before every
+migration declared its kind counts an unmarked script as invasive.
 
 ### The system schema at start
 
@@ -861,6 +881,101 @@ back. `TomTenancy.schemaCheckOf(id)` answers one tenant's comparison. Run the
 migration of a release before its nodes take traffic — `--migrate` as the
 release job — and a node of the new release refuses only the tenants whose
 migration failed.
+
+## Migration Kinds and Invasive Runs
+
+**Every migration declares its kind** by a leading comment line — before its
+first statement — `-- tom:expand` or `-- tom:invasive`
+(`TomSchemaVersionCheck.expandMarker`, `invasiveMarker`, read by `kindOf` into a
+`TomMigrationKind`):
+
+| Kind | What it does | How it runs |
+| --- | --- | --- |
+| `expand` | only expands the schema — a table, a nullable or defaulted column, an index, rows — so the release before and the release after both run on it | in the background, without downtime and without a snapshot; its tenants are served throughout, and a failure leaves them served and is repaired forward by a corrected migration |
+| `invasive` | changes or removes what the release before uses | in a short downtime: each schema is snapshotted just before its migration, its tenants are in maintenance until every schema of the run is migrated, and any failure restores every schema the run migrated |
+
+A migration that declares no kind is refused before anything runs, the system
+schema included, with `db_migration.kind.undeclared` naming the file
+(`TomDbMigrations.requireKinds` checks a chain). Down scripts declare none.
+
+```sql
+-- tom:invasive
+-- Drops the column release 7 stopped reading.
+ALTER TABLE invoice DROP COLUMN legacy_ref;
+```
+
+**The kind is no part of the checksum**: `checksumOf` digests the script
+without its marker line, so declaring the kind of a migration already applied
+— or changing it — is no edit of what ran. A record written by an earlier
+release over a script that already carried its marker, the digest of the whole
+file, is accepted too (`TomSqlMigrationAdaptor.checksumMatches`).
+
+### An invasive run
+
+`migrateAll` (and `migrateTenant`) first reads every target's applied history
+(`appliedScripts`, which changes nothing) and finds the schemas an invasive
+migration is pending in. When there is one, **the run is invasive and is one
+unit**:
+
+1. Each schema with a pending invasive migration — a system data source, a
+   type's shared schema, a tenant's schema or database — is snapshotted under
+   its migration lock, just before its migration
+   (`TomDbMigrations.snapshotter.snapshot`).
+2. The tenants of such a target are set `migrating` from its snapshot on and
+   stay there — their versions not yet recorded — until the run is settled; a
+   target whose pending migrations are all expand migrates in the same run
+   while its tenants are served, and takes no snapshot.
+3. **On the first failure no further target starts.** Once the running ones
+   end, every snapshot is restored, newest first, and discarded; every held
+   tenant goes back to its status before the run, with
+   `invasive migration rolled back: the run failed at <target>` as its detail.
+   The target that failed stays `failed` (its error says its schemas were
+   restored), the targets migrated before it are `rolledBack`, and so is the
+   system schema when it was snapshotted. The run is logged at error level.
+4. **When every target succeeded**, the snapshots are discarded, the held
+   tenants' versions recorded and their statuses set (`active`, a suspended
+   tenant `suspended`), and the guard judges them again.
+
+A snapshot that cannot be restored is kept for a restore by hand, its tenants
+go `migration-failed` with the restore's error as their detail, and the failed
+target's error says what could not be restored. Every migration of a release
+must be done before the next release's upgrade starts: the schema version guard
+refuses a schema behind its code
+([Rolling Deploys](#rolling-deploys-version-skew)).
+
+An invasive system-schema migration makes the system schema part of the unit
+(it is snapshotted first, and restored with the tenants); a system schema that
+fails still throws, after restoring what it migrated.
+
+### Snapshots
+
+`TomDbMigrations.snapshotter` is a `TomSchemaSnapshotter` — `snapshot(target)`
+answering a `TomSchemaSnapshot` (`target`, `schema`, `location`, `takenAt`),
+`restore(snapshot)`, `discard(snapshot)` — and defaults to
+`TomSqlSchemaSnapshotter`, a copy inside the same database server:
+
+| Engine | The snapshot | The restore |
+| --- | --- | --- |
+| MariaDB | a database `<schema>__snap`: a copy of every table's rows, and the exact definitions (`SHOW CREATE TABLE` — the `AUTO_INCREMENT` position included —, `SHOW CREATE TRIGGER`, `SHOW CREATE VIEW`) in its `tom_schema_snapshot_object` | on one connection with foreign-key checks off: the schema's views and tables dropped, the tables recreated from their definitions and their rows copied back, the triggers and views recreated; table grants survive, as MariaDB keeps them by name |
+| PostgreSQL | a schema `<schema>__snap`: every table copied with `LIKE … INCLUDING ALL` (columns, defaults, constraints, indexes, identity) and its rows, every sequence at its position (the copies' defaults point at the copied sequences), and the definitions a copy does not carry — foreign keys, triggers, the schema's functions, views, grants on the schema and its relations | in one transaction: the schema dropped, the snapshot renamed in its place, then the functions, foreign keys, views, triggers and grants recreated |
+| SQLite | copies `__tomsnap_<table>` and the definitions from `sqlite_master` (and `sqlite_sequence`), in the same database | with foreign keys off: every view, trigger and table dropped, the tables recreated and their rows copied back, then the indexes, triggers and views |
+
+The name is shortened with a digest of the full one where the engine's limit
+(64, PostgreSQL 63) requires. A snapshot found already there is refused with
+`db_migration.snapshot.exists`: it belongs to a run that died before it
+restored or discarded it, and only an operator can tell which state the schema
+should return to. A data source that is not SQL, or of another engine, is
+refused with `db_migration.snapshot.unsupported`, as is a PostgreSQL schema with
+types of its own (an enum, a domain, a composite type), which a restore would
+drop with the columns that use them. A failure while copying is
+`db_migration.snapshot.failed`, a failed restore
+`db_migration.snapshot.restore_failed`. An installation whose database offers
+native snapshots — a managed service's point-in-time copy — installs its own
+`TomSchemaSnapshotter`.
+
+The database needs room for a second copy of each schema an invasive run
+migrates while it runs, and the migration credential the right to create a
+database (MariaDB) or schema (PostgreSQL).
 
 ## Adaptor Discovery
 
@@ -1144,6 +1259,12 @@ database, becomes a mismatch at the same moment*. The failure is total, it
 happens at startup, and it presents as `checksum_mismatch`, which is the module
 saying "someone edited a migration". An operator's first instinct would be to
 look for an edit that never happened.
+
+The digest is taken over the script without the line that declares its kind
+([Migration Kinds and Invasive Runs](#migration-kinds-and-invasive-runs)), so
+declaring a kind is no edit; the digest of the whole file, what an earlier
+release recorded for a script that already declared its kind, is accepted as
+well.
 
 A digest is checkable in a way a hash code is not: a test pins
 `checksumOf('CREATE TABLE orders (id INT PRIMARY KEY);')` to the literal
@@ -1861,6 +1982,24 @@ So the reader derives structure two ways only, and never a third:
 Four suites always run: one per half of the module, the orchestrator, and the
 module's error vocabulary.
 
+`test/migration_kinds_test.dart` holds [Migration Kinds and Invasive
+Runs](#migration-kinds-and-invasive-runs) with the in-memory migrator and a
+recording snapshotter: the marker read from the leading comments and left out
+of the checksum; an undeclared migration refused before anything runs; an
+expand-only run leaving a failed tenant served; an invasive run snapshotting
+each schema before its migration and holding its tenants in maintenance until
+the last; a failure stopping the run and restoring every schema newest first,
+the tenants back to where they were; the system schema part of the unit when
+its migration is invasive; a failed restore leaving its tenants
+`migration-failed`; and `migrateTenant` as a unit of its own.
+`test/schema_snapshot_db_test.dart` (tagged `db`, on MariaDB and PostgreSQL)
+snapshots a schema with foreign keys, a trigger, a view and counters, changes
+it invasively and restores it — tables, columns, rows, the foreign key
+enforced, the trigger firing, the view back and the counters where they were —,
+refuses a second snapshot, and fails an invasive run in one of two schema
+tenants: both are restored, serve again, and their histories are back at the
+version before.
+
 `test/db_migration_error_keys_test.dart` pins the module's error vocabulary: each case reaches a raise with a real input and asserts the exact key, so a key the module stops raising, or raises for a different condition, fails by name. None needs a database.
 
 `test/db_migration_test.dart` covers the connection-free surface: file-name
@@ -1993,8 +2132,9 @@ their migrations and skipped by the forward collection, a command line without
 a rollback answered `false`, and malformed rollback requests refused.
 `example/db_migration/migrate_all_example.dart` runs `migrateAll` on the
 in-memory migrator: a root with a system tree and two types' trees, a tenancy
-of three tenants on databases of their own, one failing and marked
-`migration-failed` while the others become active, the failed one migrated
+of three tenants on databases of their own, one tenant's expand migration
+failing — it keeps serving, the failure in its status detail — while the others
+go on, the failed one migrated
 alone once fixed, and the readiness check's lines per target.
 
 One guard is worth naming separately, because it is the reason this page can be
@@ -2015,7 +2155,11 @@ here it cannot drift silently.
   answering a **`TomMigrationResult`**), `migrateFromArgs` (`--migrate`,
   `--migrate-tenant`) and `migrateOnStart` (`migrations.onStart`), and `runs`
   (a **`TomMigrationRun`** per target with its `TomMigrationTargetKind` and
-  `TomMigrationRunState`), the record readiness reads.
+  `TomMigrationRunState`), the record readiness reads; `requireKinds` and
+  `snapshotter` — every migration's declared **`TomMigrationKind`** and the
+  **`TomSchemaSnapshotter`** an invasive run snapshots and restores its
+  schemas with (**`TomSqlSchemaSnapshotter`** by default, each snapshot a
+  **`TomSchemaSnapshot`**).
 - **`TomMemoryDbMigrator`** — a migrator in memory, for tests and examples of
   the orchestration.
 - **`TomDbMigrator`** (+ the `TomDbMigrationAdaptor` annotation) — the migrator
@@ -2084,6 +2228,13 @@ here it cannot drift silently.
   what it cannot read is not compared, and a down script is never run against a
   database before a rollback runs it.
   <!-- pinned: test/schema_convergence_test.dart › a down script that leaves a table behind is reported -->
+- **A snapshot copies tables, their rows and the definitions listed under
+  [Snapshots](#snapshots), not everything a schema can hold.** MariaDB's
+  stored routines and events, PostgreSQL's materialized views and objects of
+  other schemas that depend on the schema's (a view or foreign key elsewhere,
+  which the restore's `DROP SCHEMA … CASCADE` removes) are not carried; a
+  PostgreSQL schema with types of its own is refused rather than half-restored.
+  <!-- pinned: test/schema_snapshot_db_test.dart › SS-1: a restore undoes an invasive change: tables, columns, rows, foreign keys, triggers, views and counters as they were -->
 - **The migration lock excludes only runs made through this module.** It is a
   session lock the migrators take; SQL applied by anything else — a database
   container's init hook running the same tree, a DBA's session, another
@@ -2108,24 +2259,25 @@ here it cannot drift silently.
 | `dart:math` | dart | `db_migration.dart` | `min` and `max`: the workers of a bounded run, a tree's highest version |
 | `crypto` | package | `sql_migration_adaptor.dart` | `sha256`, for the checksum that pins a migration's SQL to the row recording it |
 | `meta` | package | `sql_migration_adaptor.dart` | `@protected` on the members an adaptor supplies or calls |
+| `mysql_client` | package | `schema_snapshot.dart` | `MySQLConnection`: `TomSqlSchemaSnapshotter` reads `SHOW CREATE` output and copies a MariaDB schema on one driver connection |
 | `path` | package | `db_migration.dart`, `schema_convergence.dart` | migration-file name parsing |
-| `tom_core_kernel` | package | `db_migration.dart`, `mariadb_migration_adapter.dart`, `postgres_migration_adapter.dart`, `schema_convergence.dart`, `sql_migration_adaptor.dart`, `sqlite_migration_adapter.dart` | `tomReflector` (adaptor discovery, row mapping), `tomLog` |
+| `tom_core_kernel` | package | 7 of 13 files | `tomReflector` (adaptor discovery, row mapping), `tomLog` |
 | [audit](audit.md) | module | `framework_convergence.dart` | `auditTrailTable`, `defaultAuditTrailTable`, `defaultMerkleLeafTable`, `merkleLeafTable` |
 | [audit_reports](audit_reports.md) | module | `framework_convergence.dart` | `auditQuestionTable`, `defaultAuditQuestionTable` |
 | [authentication](authentication.md) | module | `framework_convergence.dart` | `defaultApiKeyTable`, `defaultOAuthStateTable`, `defaultScimResourceTable`, `defaultServiceAccountTable`, `apiKeyTable`, `oauthStateTable`, `scimResourceTable`, `serviceAccountTable` |
 | [authorization](authorization.md) | module | `framework_convergence.dart` | `defaultQuorumProposalTable`, `quorumProposalTable` |
 | [cache](cache.md) | module | `framework_convergence.dart` | `defaultInvalidationTable`, `invalidationTable` |
 | [cmdline](cmdline.md) | module | `db_migration.dart` | `TomArgs.parseArgsToMap`, reading `--repair-migration`, `--repair-action` and `--rollback-migrations` |
-| [datasources](datasources.md) | module | 9 of 12 files | `TomDataSourceInfo` (named data sources) and its `executeCommand` / `executeQuery`; `TomSqlLexer`, the statement splitter and quote scanner; the connected data source's dialect, which `verifyLive` classifies and queries the catalogue with; `TomSqlDatasource.withSessionLock`, which holds the migration lock |
+| [datasources](datasources.md) | module | 10 of 13 files | `TomDataSourceInfo` (named data sources) and its `executeCommand` / `executeQuery`; `TomSqlLexer`, the statement splitter and quote scanner; the connected data source's dialect, which `verifyLive` classifies and queries the catalogue with; `TomSqlDatasource.withSessionLock`, which holds the migration lock |
 | [endpoints](endpoints.md) | module | `framework_convergence.dart` | `defaultIdempotencyTable`, `idempotencyTable` |
 | [export](export.md) | module | `framework_convergence.dart` | `defaultExportRegisterTable`, `exportRegisterTable` |
 | [file_storage](file_storage.md) | module | `framework_convergence.dart` | `blobChunkTable`, `blobContentTable`, `blobLedgerTable`, `blobManifestTable`, `defaultBlobChunkTable`, `defaultBlobContentTable`, `defaultBlobLedgerTable`, `defaultBlobManifestTable` |
 | [little_things](little_things.md) | module | `db_migration.dart`, `mariadb_migration_adapter.dart`, `postgres_migration_adapter.dart`, `sql_migration_adaptor.dart`, `sqlite_migration_adapter.dart` | `TomServerException` |
 | [messaging](messaging.md) | module | `framework_convergence.dart` | `defaultDeliveryReportTable`, `deliveryReportTable`, `defaultSuppressionTable`, `suppressionTable`, `defaultInboxTable`, `inboxTable` |
-| [object_persistence](object_persistence.md) | module | `framework_convergence.dart`, `sql_migration_adaptor.dart`, `schema_convergence.dart`, `sqlite_migration_adapter.dart` | `TomDbTable` / `TomDbColumn` on `TomDbVersion`; `TomCountResult`, which SQLite's `upgradeVersioningTable` reads the versioning table's columns into; `defaultEncryptionKeyTable` and `encryptionKeyTable`, the data-key table of field-level encryption; `TomAnnotationAnalyzer.isTenantTable` and `findTable`, which `verifyTree` reads an entity's classification and table with |
+| [object_persistence](object_persistence.md) | module | `framework_convergence.dart`, `schema_convergence.dart`, `schema_snapshot.dart`, `sql_migration_adaptor.dart`, `sqlite_migration_adapter.dart` | `TomDbTable` / `TomDbColumn` on `TomDbVersion` and on the snapshotter's catalogue rows; `TomCountResult`, which SQLite's `upgradeVersioningTable` reads the versioning table's columns into; `defaultEncryptionKeyTable` and `encryptionKeyTable`, the data-key table of field-level encryption; `TomAnnotationAnalyzer.isTenantTable` and `findTable`, which `verifyTree` reads an entity's classification and table with |
 | [privacy](privacy.md) | module | `framework_convergence.dart` | `defaultSubjectKeyTable`, `subjectKeyTable` |
 | [ratelimit](ratelimit.md) | module | `framework_convergence.dart` | `defaultRateLimitTable`, `rateLimitTable` |
 | [scheduling](scheduling.md) | module | `framework_convergence.dart` | `defaultJobRunTable`, `defaultLeaseTable`, `defaultSchedulerNodeTable`, `defaultJobPauseTable`, `defaultJobRunArchiveTable`, `jobRunTable`, `leaseTable`, `schedulerNodeTable`, `jobPauseTable`, `jobRunArchiveTable` |
 | [sync](sync.md) | module | `framework_convergence.dart` | `defaultSyncChangeTable`, `defaultSyncSequenceTable`, `syncChangeTable`, `syncSequenceTable` |
 | [tenancy](tenancy.md) | module | `db_migration.dart`, `framework_convergence.dart` | `TomTenancy` (the installed tenancy whose tenants `migrateAll` migrates: `tenants`, `types`, `isolationOf`, `datasourcesOf`, `runFor`, `setStatus`, `statusOf`, `unknownTenant`), `TomTenant`, `TomTenantIsolation`, `TomTenantType` (`migrations`, `treeUnder`), `TomTenantStatus`, `TomTenantRegistry` (`withMigrationLock`, `setMigrated`); `defaultTenantTable`, `tenantTable` |
-| [transactions](transactions.md) | module | `framework_convergence.dart`, `sql_migration_adaptor.dart` | `defaultSagaTable` and `sagaTable`, `defaultDecisionTable` and `decisionTable`; `TomTransactionManager.runInTransaction`, which runs a PostgreSQL or SQLite script and its version row — or a down script and the deletion of its record — as one transaction |
+| [transactions](transactions.md) | module | `framework_convergence.dart`, `schema_snapshot.dart`, `sql_migration_adaptor.dart` | `defaultSagaTable` and `sagaTable`, `defaultDecisionTable` and `decisionTable`; `TomTransactionManager.runInTransaction`, which runs a PostgreSQL or SQLite script and its version row — or a down script and the deletion of its record — as one transaction, and a PostgreSQL snapshot's restore |

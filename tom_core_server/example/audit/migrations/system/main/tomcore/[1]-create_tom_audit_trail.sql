@@ -1,3 +1,4 @@
+-- tom:expand
 -- Reference migration for the relational audit trail (`TomSqlAuditSink`).
 --
 -- Creates the `tom_audit_trail` table: one row per audit entry, appended and

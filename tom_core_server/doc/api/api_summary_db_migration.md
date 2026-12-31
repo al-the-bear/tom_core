@@ -22,6 +22,9 @@ with a down script beside it can be rolled back.
   - [TomMemoryDbMigrator](#tommemorydbmigrator)
   - [TomSchemaVersionCheck](#tomschemaversioncheck)
   - [TomChainVersion](#tomchainversion)
+  - [TomSchemaSnapshotter](#tomschemasnapshotter)
+  - [TomSchemaSnapshot](#tomschemasnapshot)
+  - [TomSqlSchemaSnapshotter](#tomsqlschemasnapshotter)
   - [TomDbMigrations](#tomdbmigrations)
   - [TomDbMigrator](#tomdbmigrator)
   - [TomDbMigrationAdaptor](#tomdbmigrationadaptor)
@@ -75,6 +78,7 @@ Sources: `lib/src/tomserver/db_migration/db_migration.dart`,
 `lib/src/tomserver/db_migration/schema_convergence.dart`,
 `lib/src/tomserver/db_migration/schema_ddl_reader.dart`,
 `lib/src/tomserver/db_migration/schema_model.dart`,
+`lib/src/tomserver/db_migration/schema_snapshot.dart`,
 `lib/src/tomserver/db_migration/schema_versions.dart`,
 `lib/src/tomserver/db_migration/sql_migration_adaptor.dart`,
 `lib/src/tomserver/db_migration/sqlite_migration_adapter.dart`. The SQL lexer both the
@@ -283,6 +287,7 @@ then the tenants.
 | --- | --- | --- |
 | `runs` | `List<TomMigrationRun>` | Every target's run (final). |
 | `succeeded` | `bool` | *(getter)* Whether every target succeeded. |
+| `rolledBack` | `bool` | *(getter)* Whether an invasive run failed and its schemas were restored: a target is `rolledBack`. |
 | `failed` | `List<TomMigrationRun>` | *(getter)* The targets that failed. |
 
 #### Methods
@@ -366,13 +371,16 @@ the lowest code version the recorded schema still serves. Built by
 
 | Property | Type | Description |
 | --- | --- | --- |
-| `expandMarker` | `static const String` | `-- tom:expand`: the leading comment line that marks a migration expand — it only adds, so the release before still works on the schema it leaves. |
+| `expandMarker` | `static const String` | `-- tom:expand`: the leading comment line that declares a migration expand — it only adds, so the release before still works on the schema it leaves. |
+| `invasiveMarker` | `static const String` | `-- tom:invasive`: the leading comment line that declares a migration invasive — it changes or removes what the release before uses. |
 
 #### Static Methods
 
 | Method | Signature | Description |
 | --- | --- | --- |
-| `isExpand` | `static bool isExpand(String script)` | Whether one of `script`'s leading comment lines — before its first statement — is `expandMarker`, case and the space after `--` aside. |
+| `kindOf` | `static TomMigrationKind? kindOf(String script)` | The kind `script` declares — a leading comment line, before its first statement, that is `expandMarker` or `invasiveMarker` (case and the space after `--` aside; the first counts) — or `null`. |
+| `isExpand` | `static bool isExpand(String script)` | Whether `kindOf(script)` is `TomMigrationKind.expand`. |
+| `withoutKindMarker` | `static String withoutKindMarker(String script)` | `script` without the line declaring its kind: what the checksum is computed over, so declaring or changing a kind is no edit. Unchanged when it declares none. |
 | `requiredCodeVersion` | `static int requiredCodeVersion(Map<int, String> scripts)` | The lowest code version a schema migrated by `scripts` (version → script) serves: the highest version not marked expand, `0` when every one is. |
 | `skewOf` | `static TomSchemaSkew skewOf(int code, int? recorded, int? requires)` | How a history recorded at `recorded` (`null`: never migrated) that serves code from `requires` (`null`: only its own version) stands against `code`. |
 | `worst` | `static TomSchemaSkew worst(Iterable<TomSchemaSkew> skews)` | The worst of `skews`: behind, then ahead-incompatible, then ahead-compatible, then current. |
@@ -392,6 +400,95 @@ typedef TomChainVersion = ({int version, int requires});
 The highest `version` of a migration chain, and the lowest code version a
 schema at it serves (`requires`) — what `TomDbMigrations.migrateTree` and
 `chainVersion` answer.
+
+### TomSchemaSnapshotter
+
+Takes, restores and discards the snapshot of a schema before an invasive
+migration (`TomDbMigrations.snapshotter`). An `abstract interface class`.
+
+#### Methods
+
+| Method | Signature | Description |
+| --- | --- | --- |
+| `snapshot` | `Future<TomSchemaSnapshot> snapshot(TomDataSourceInfo target)` | Snapshots the schema `target` speaks to: its tables' definitions and rows, and whatever else a restore must recreate. |
+| `restore` | `Future<void> restore(TomSchemaSnapshot snapshot)` | Puts the schema back as it was: what was added since is dropped, what was changed or removed recreated. The snapshot stays until `discard`. |
+| `discard` | `Future<void> discard(TomSchemaSnapshot snapshot)` | Removes the snapshot. |
+
+### TomSchemaSnapshot
+
+One snapshot of a schema, as `TomSchemaSnapshotter.snapshot` took it.
+
+#### Constructors
+
+| Constructor | Signature | Description |
+| --- | --- | --- |
+| `TomSchemaSnapshot` | `const TomSchemaSnapshot({required TomDataSourceInfo target, required String schema, required String location, required DateTime takenAt})` | A snapshot of `schema` of `target`, kept at `location`. |
+
+#### Properties
+
+| Property | Type | Description |
+| --- | --- | --- |
+| `target` | `TomDataSourceInfo` | The data source whose schema was snapshotted — a tenant's routed one, the system schema's registered one (final). |
+| `schema` | `String` | The schema: the database on MariaDB, the schema on PostgreSQL, `main` on SQLite (final). |
+| `location` | `String` | Where the snapshot is: the snapshot database or schema, or the prefix of the copies on SQLite (final). |
+| `takenAt` | `DateTime` | When it was taken (final). |
+
+#### Methods
+
+| Method | Signature | Description |
+| --- | --- | --- |
+| `toString` | `String toString()` | *(override)* `<data source>/<schema> → <location>`. |
+
+### TomSqlSchemaSnapshotter
+
+The default `TomSchemaSnapshotter`: a copy inside the same database server — on
+MariaDB a database `<schema>__snap` with the rows and the exact definitions, on
+PostgreSQL a schema `<schema>__snap` swapped back by rename, on SQLite
+`__tomsnap_` copies and the `sqlite_master` definitions. A snapshot already
+there is refused (`db_migration.snapshot.exists`), another engine or a
+PostgreSQL schema with types of its own `db_migration.snapshot.unsupported`; a
+failed copy is `db_migration.snapshot.failed`, a failed restore
+`db_migration.snapshot.restore_failed`. See
+[Snapshots](../db_migration.md#snapshots).
+
+- **Implements:** `TomSchemaSnapshotter`
+
+#### Constructors
+
+| Constructor | Signature | Description |
+| --- | --- | --- |
+| `TomSqlSchemaSnapshotter` | `const TomSqlSchemaSnapshotter()` | The snapshotter. |
+
+#### Static Properties
+
+| Property | Type | Description |
+| --- | --- | --- |
+| `suffix` | `static const String` | `__snap`: the suffix of a snapshot database or schema. |
+| `objectTable` | `static const String` | `tom_schema_snapshot_object`: the table a snapshot keeps its definitions in. |
+| `sqlitePrefix` | `static const String` | `__tomsnap_`: the prefix of SQLite's copies. |
+
+#### Static Methods
+
+| Method | Signature | Description |
+| --- | --- | --- |
+| `snapshotName` | `static String snapshotName(String schema, int maxLength)` | `<schema>__snap`, shortened with a digest of the full name to fit `maxLength` (64 on MariaDB, 63 on PostgreSQL). |
+
+#### Methods
+
+| Method | Signature | Description |
+| --- | --- | --- |
+| `snapshot` | `Future<TomSchemaSnapshot> snapshot(TomDataSourceInfo target)` | *(override)* Copies the schema by its engine. |
+| `restore` | `Future<void> restore(TomSchemaSnapshot snapshot)` | *(override)* Restores the schema by its engine. |
+| `discard` | `Future<void> discard(TomSchemaSnapshot snapshot)` | *(override)* Drops the snapshot database, schema or copies. |
+
+The catalogue rows it reads — `TomSnapshotNameRow` (`name`),
+`TomSnapshotObjectRow` (`ordinal`, `kind`, `name`, `ddl`),
+`TomSnapshotOwnedSequenceRow` (`sequence`, `table`, `column`, `kind`),
+`TomSnapshotSequenceRow` (`name`, `dataType`, `startValue`, `minValue`,
+`maxValue`, `incrementBy`, `cycle`, `cacheSize`, `lastValue`),
+`TomSnapshotConstraintRow` (`name`, `table`, `definition`) and
+`TomSnapshotGrantRow` (`grantee`, `object`, `kind`, `privilege`) — are
+reflected result rows, every field a `String` but `ordinal` (`int`).
 
 ### TomDbMigrations
 
@@ -414,7 +511,8 @@ system schema, `tenant/<type>/<datasource>/` for each tenant type's targets.
 | `rollbackMigrationsOption` | `static const String` | `rollback-migrations`: the command-line option asking for a rollback, `--rollback-migrations=system/<datasource>/<schema>/<version>` or `--rollback-migrations=tenant:<id>/<datasource>/<version>`, keeping the migrations up to `<version>` (`-1` for none). |
 | `downSuffix` | `static const String` | `.down`: the suffix that marks a down script — `[3]-add_column.down.sql` undoes `[3]-add_column.sql`, `[3]-x@dev.down.sql` undoes `[3]-x@dev.sql`. |
 | `systemSchemaCheck` | `static TomSchemaVersionCheck? get` | The last `checkSystemSchema` answer of this process, or `null`; the readiness check lists it while it is not current. |
-| `runs` | `static List<TomMigrationRun> get` | Every target's run in this process's most recent `migrateAll` call, as it stands now — running ones included, in the order they started; empty before the first call. The fact the framework readiness check reads: a running or failed system schema keeps the server from traffic; a failed tenant is reported while the others are served. |
+| `runs` | `static List<TomMigrationRun> get` | Every target's run in this process's most recent `migrateAll` call, as it stands now — running ones included, in the order they started; empty before the first call. The fact the framework readiness check reads: a running, failed or rolled-back system schema keeps the server from traffic; a failed tenant is reported while the others are served. |
+| `snapshotter` | `static TomSchemaSnapshotter` | What takes, restores and discards the snapshot of a schema before an invasive migration; `TomSqlSchemaSnapshotter` by default. Settable. |
 
 #### Static Methods
 
@@ -429,10 +527,11 @@ system schema, `tenant/<type>/<datasource>/` for each tenant type's targets.
 | `orderMigrationNames` | `static List<({String basename, TomMigrationFileName parsed})> orderMigrationNames(Iterable<String> basenames)` | Parses `basenames` and returns them ordered by ascending numeric version, each paired with its parsed name. Two names claiming the **same version** throw `db_migration.migration.duplicate_migration_version`, naming both in a stable order. The version is the whole of a migration's recorded identity, so a pair sharing one applies twice on the first run — a migrator's applied-version list is an initialisation snapshot, so the second call cannot see the first — in an order the sort does not define, and leaves the versioning table holding two rows for one version; the next run matches the first of them against the other's script and reports a description/checksum mismatch, blaming an edit that never happened. Compared on the parsed integer, so `[1]` and `[001]` collide, and checked **before** environment selection, so a tagged and an untagged file cannot share a version either — a tag decides which of the pair runs *here*, not which row the shared history keeps, and a tree may not be valid on one box and broken on the next. Shared with `TomSchemaConvergenceCheck.readChain`, which has no environment to filter by at all. |
 | `resolveActiveEnvironment` | `static String resolveActiveEnvironment()` | The environment name migrations are filtered against, via `TomRuntime` (falling back to the production-safe default). |
 | `selectForEnvironment` | `static List<({String basename, TomMigrationFileName parsed})> selectForEnvironment(Iterable<({String basename, TomMigrationFileName parsed})> ordered, String environmentName)` | Filters an ordered migration list to those applying in `environmentName`, preserving order. |
-| `migrateAll` | `static Future<TomMigrationResult> migrateAll(String root, {int parallelism = 1, String? tenant, TomDbMigrator Function(TomDataSourceInfo dsInfo)? migrators})` | Migrates the system schema, then every tenant by its type. Checks the whole tree first — the root exists (`db_migration.migration.migrations_directory_not_found`), holds only `system/` and `tenant/` (`db_migration.layout.unknown_entry`), every type folder is a declared type (`db_migration.tenant.undeclared_type`) and every data-source folder of a type tree is routed by the type (`db_migration.tenant.unrouted_datasource`). Then applies `system/` to the registered data sources, unrouted — **fatal**: a failure is recorded and rethrown; then each type's tree once to its shared schema (target `shared:<type>`) and to each tenant with a schema or database of its own (`tenant:<id>`), at most `parallelism` at once (below one: `db_migration.migration.invalid_parallelism`), each under its database's migration lock and `TomTenantRegistry.withMigrationLock` of the target, under the history `tenantHistoryLabel(type)`. A target's tenants go `migrating`, then `active` (a `suspended` one stays `suspended`) with `setMigrated(id, '<datasource>', highest version)`, or `migration-failed` with the error as status detail; a failing target does not stop the others. Without a tenancy it applies `system/` and the type `default`'s tree to the registered data sources. `tenant` migrates that tenant's target alone, not the system schema (`tenancy.tenant.unknown` for one the deployment does not have). `migrators` replaces `newMigratorFor`. Records every target in `runs`. |
-| `migrateTenant` | `static Future<TomMigrationRun?> migrateTenant(String tenantId, {String? root, TomTenancy? tenancy, TomDbMigrator Function(TomDataSourceInfo dsInfo)? migrators})` | Migrates one tenant's target by its type's tree — its own schema or database, or its type's shared schema — and answers the run, or `null` when the type has no tree. As `migrateAll` does for one target: `migrating`, then `active` or `migration-failed`, recorded in `runs`; a failed migration is reported by the run, not thrown. `tenancy` is the installed one unless given. What `TomTenancy.addTenant` and `TomTenancy.migrateTenant` call. |
+| `migrateAll` | `static Future<TomMigrationResult> migrateAll(String root, {int parallelism = 1, String? tenant, TomDbMigrator Function(TomDataSourceInfo dsInfo)? migrators})` | Migrates the system schema, then every tenant by its type. Checks the whole tree first — the root exists (`db_migration.migration.migrations_directory_not_found`), holds only `system/` and `tenant/` (`db_migration.layout.unknown_entry`), every type folder is a declared type (`db_migration.tenant.undeclared_type`) and every data-source folder of a type tree is routed by the type (`db_migration.tenant.unrouted_datasource`). Then applies `system/` to the registered data sources, unrouted — **fatal**: a failure is recorded and rethrown; then each type's tree once to its shared schema (target `shared:<type>`) and to each tenant with a schema or database of its own (`tenant:<id>`), at most `parallelism` at once (below one: `db_migration.migration.invalid_parallelism`), each under its database's migration lock and `TomTenantRegistry.withMigrationLock` of the target, under the history `tenantHistoryLabel(type)`. Every migration must declare its kind (`db_migration.kind.undeclared`, before anything runs). A target with expand migrations only migrates while its tenants keep their status — `active` (a `suspended` one `suspended`) with `setMigrated(id, '<datasource>', highest version)` on success; on failure a served tenant stays served with the failure as its detail, one not yet served goes `migration-failed` — and a failing target does not stop the others. When an invasive migration is pending anywhere the run is one unit: each schema it is pending in is snapshotted (`snapshotter`) before its migration, its tenants are `migrating` until the run is settled; the first failure stops the run and restores every snapshot (targets `rolledBack`, tenants back to their status before), and success discards them and records and releases the tenants. Without a tenancy it applies `system/` and the type `default`'s tree to the registered data sources. `tenant` migrates that tenant's target alone, not the system schema (`tenancy.tenant.unknown` for one the deployment does not have). `migrators` replaces `newMigratorFor`. Records every target in `runs`. |
+| `migrateTenant` | `static Future<TomMigrationRun?> migrateTenant(String tenantId, {String? root, TomTenancy? tenancy, TomDbMigrator Function(TomDataSourceInfo dsInfo)? migrators})` | Migrates one tenant's target by its type's tree — its own schema or database, or its type's shared schema — and answers the run, or `null` when the type has no tree. As `migrateAll` does for one target — an invasive change as a unit of its own, snapshotted and restored on failure —, recorded in `runs`; a failed migration is reported by the run, not thrown. `tenancy` is the installed one unless given. What `TomTenancy.addTenant` and `TomTenancy.migrateTenant` call. |
 | `resetRuns` | `static void resetRuns()` | Forgets `runs` and `systemSchemaCheck`, as a fresh process starts. For tests. |
 | `migrateTree` | `static Future<TomChainVersion?> migrateTree(TomDbMigrator migrator, TomDataSourceInfo dsInfo, Directory chain, String label, String environmentName)` | Applies the one chain in `chain` — a type tree's `<datasource>/` folder — to `dsInfo` under the history `label`, through `migrator` and under `dsInfo`'s migration lock; answers the highest version it holds for `environmentName` and the lowest code version that schema serves (`TomSchemaVersionCheck.requiredCodeVersion`), or `null` when it holds none. |
+| `requireKinds` | `static Map<String, TomMigrationKind> requireKinds(Directory chain)` | The kind every migration of `chain` declares, by file basename, or `db_migration.kind.undeclared` naming the first that declares none. `migrateAll`, `migrateTenant` and every chain applied check it before anything runs. |
 | `requiresKey` | `static String requiresKey(String datasource)` | `<datasource>/requires`: the registry key under which `migrateAll` records, beside a tenant's version of `datasource`, the lowest code version its schema serves. |
 | `chainVersion` | `static TomChainVersion? chainVersion(Directory chain, String environmentName)` | The highest version of the one chain in `chain` that applies in `environmentName`, with the lowest code version a schema at it serves; `null` for a chain with none. |
 | `treeVersions` | `static Map<String, int> treeVersions(Directory tree, String environmentName)` | The highest version of each `<datasource>/` chain of a tenant type's `tree` that applies in `environmentName` — what this code expects of a tenant of the type; empty for a missing tree. |
@@ -602,7 +701,8 @@ database it came from:
 | Method | Signature | Description |
 | --- | --- | --- |
 | `migrationLockName` | `static String migrationLockName(String databaseName)` | The session-lock name of `databaseName`'s migration lock: `tom_db_migration:<databaseName>`. MariaDB's lock names are server-wide and at most 64 characters, so the name carries the database, and a name that would not fit carries the leading characters of the database name's `checksumOf` instead. |
-| `checksumOf` | `static String checksumOf(String sql)` | The checksum recorded for a migration script: the lowercase hex SHA-256 of its UTF-8 bytes. Public because it *is* the definition of the stored value — a test pins it to a constant, and an operator repairing a row needs to compute what the adaptor expects. It replaced `String.hashCode`, which Dart guarantees only within one run. |
+| `checksumOf` | `static String checksumOf(String sql)` | The checksum recorded for a migration script: the lowercase hex SHA-256 of its UTF-8 bytes, without the line declaring its kind (`TomSchemaVersionCheck.withoutKindMarker`). Public because it *is* the definition of the stored value — a test pins it to a constant, and an operator repairing a row needs to compute what the adaptor expects. It replaced `String.hashCode`, which Dart guarantees only within one run. |
+| `checksumMatches` | `static bool checksumMatches(String recorded, String sql)` | Whether `recorded` is `checksumOf(sql)`, or the digest of the whole script as an earlier release recorded it for a script that already carried its kind marker. |
 | `isWellFormedChecksum` | `static bool isWellFormedChecksum(String checksum)` | Whether `checksum` is a value this adaptor could have written — exactly 64 lowercase hex characters, anchored. The counterpart of `checksumOf`: a stored value that fails it is not evidence of an edit but of a row written by something else (the column's `DEFAULT ''`, an older schema, a hand-written repair), and is reported as `checksum_unreadable` rather than `checksum_mismatch`. |
 
 #### Methods
@@ -1388,7 +1488,19 @@ Where a migration target's run stands — the `state` of a `TomMigrationRun`.
 | `notRun` | Not run in this process. |
 | `running` | Being applied now. Not ready, for the system schema. |
 | `succeeded` | Every migration applied. |
-| `failed` | A migration failed; `TomMigrationRun.error` says why. Not ready, for the system schema; a tenant is `migration-failed` and refused on its own. |
+| `failed` | A migration failed; `TomMigrationRun.error` says why. Not ready, for the system schema. A tenant of an expand-only target stays served, its failure as its status detail; in an invasive run, every schema the run migrated is restored. |
+| `rolledBack` | The target's migrations succeeded, but another target of the same invasive run failed, so its schema was restored from its snapshot; `error` names the failure. Not ready, for the system schema. |
+
+### TomMigrationKind
+
+What a migration declares it does, by a leading comment line
+(`TomSchemaVersionCheck.kindOf`). Every migration declares one; one that does
+not is refused (`db_migration.kind.undeclared`).
+
+| Value | Meaning |
+| --- | --- |
+| `expand` | `-- tom:expand`: only expands the schema, so the release before and after both run on it. Migrated without downtime or snapshot; a failure leaves its tenants served. |
+| `invasive` | `-- tom:invasive`: changes or removes what the release before uses. Each schema is snapshotted before its migration, its tenants are in maintenance until the run is settled, and a failure restores every schema the run migrated. |
 
 ### TomMigrationTargetKind
 

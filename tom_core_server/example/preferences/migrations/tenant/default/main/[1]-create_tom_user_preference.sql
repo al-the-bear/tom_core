@@ -1,3 +1,4 @@
+-- tom:expand
 -- Reference migration for server-stored user preferences (C-13).
 --
 -- Creates the `tom_user_preference` table that holds the settings which follow a

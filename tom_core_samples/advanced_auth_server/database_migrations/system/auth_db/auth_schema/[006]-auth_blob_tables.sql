@@ -1,3 +1,4 @@
+-- tom:expand
 -- Framework blob-store tables for TomDatabaseBlobStore, in auth_db.
 --
 -- Untagged on purpose: schema, not demo content, so it reaches every

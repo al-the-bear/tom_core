@@ -1405,6 +1405,50 @@ void main() {
       );
     });
 
+    test('the last success survives the purge and losing the store '
+        'instance', () async {
+      final path = '${makeTempDir().path}/queue.json';
+      final first = TomFileJobStore(path);
+      Future<void> once(String id, DateTime when, {bool ok = true}) async {
+        await first.enqueue(
+          TomJobRun(id: id, jobName: 'job', scheduledFor: when, runAt: when),
+        );
+        final claim = (await first.claimDue(when, 'o')).single;
+        ok
+            ? await first.complete(claim, when)
+            : await first.fail(claim, 'boom', when);
+      }
+
+      await once('a', at);
+      await once('b', at.add(const Duration(hours: 1)));
+      await once('c', at.add(const Duration(hours: 2)), ok: false);
+      expect((await first.lastSuccess('job'))!.id, 'b');
+      expect(await first.lastSuccess('job', tenant: 'acme'), isNull);
+
+      await first.purgeFinished(at.add(const Duration(days: 1)));
+      expect(await first.all(), isEmpty);
+      expect((await first.lastSuccess('job'))!.id, 'b');
+      final second = TomFileJobStore(path);
+      expect((await second.lastSuccess('job'))!.id, 'b');
+      expect((await second.lastSuccess('job', anyTenant: true))!.id, 'b');
+      expect(await second.lastSuccess('other'), isNull);
+    });
+
+    test('successes completed in one instant: the later window, then the '
+        'greater id, before and after the purge', () async {
+      final store = TomMemoryJobStore();
+      for (final (id, minutes) in [('r2', 2), ('r0', 0), ('r1', 2)]) {
+        final window = at.add(Duration(minutes: minutes));
+        await store.enqueue(
+          TomJobRun(id: id, jobName: 'job', scheduledFor: window, runAt: at),
+        );
+        await store.complete((await store.claimDue(at, 'o')).single, at);
+      }
+      expect((await store.lastSuccess('job'))!.id, 'r2');
+      await store.purgeFinished(at.add(const Duration(days: 1)));
+      expect((await store.lastSuccess('job'))!.id, 'r2');
+    });
+
     group('shared by several stores on one file', () {
       // Two scheduler processes on one host, or on one shared mount, each
       // construct their own store over the same path. Each store is its own

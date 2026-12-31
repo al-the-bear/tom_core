@@ -1,3 +1,4 @@
+-- tom:expand
 -- Reference migration for the shared Merkle log store.
 --
 -- Creates `tom_merkle_leaf`: one row per leaf of each Merkle log — its index,

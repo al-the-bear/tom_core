@@ -1,3 +1,4 @@
+-- tom:expand
 -- Reference migration for the shared address block store.
 --
 -- Creates `tom_rate_limit_block`: one row per blocked address, its canonical

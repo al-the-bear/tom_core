@@ -1,3 +1,56 @@
+## 1.49.0
+
+### Added
+
+- **Every migration declares its kind** — `-- tom:expand` (it only adds what
+  the release before can run beside) or `-- tom:invasive` (it changes or
+  removes what the release before uses) as a leading comment
+  (`TomMigrationKind`, `TomSchemaVersionCheck.kindOf`). A migration that
+  declares none is refused before anything runs
+  (`db_migration.kind.undeclared`). The marker is no part of the checksum, so
+  declaring the kind of a migration already applied is no edit.
+- **Invasive runs are one unit with snapshot and restore.** When an invasive
+  migration is pending, `migrateAll` and `migrateTenant` snapshot each schema
+  it is pending in just before its migration, hold its tenants `migrating`
+  until every target is migrated, and on the first failure stop the run and
+  restore every schema it migrated — targets `rolledBack`, tenants back to
+  their status before. `TomSchemaSnapshotter` is the plug-in point;
+  `TomSqlSchemaSnapshotter`, the default, copies a schema inside the same
+  MariaDB, PostgreSQL or SQLite database (`db_migration.snapshot.exists`,
+  `.unsupported`, `.failed`, `.restore_failed`).
+- **A clock-skew check before job leases.** `TomSqlLeaseLock` compares the
+  node's real clock with the database server's (the dialect's new
+  `currentUtcInstantText`) and takes or renews no lease beyond `maxClockSkew`
+  (10 seconds by default), logging and counting the refusal
+  (`tom_scheduling_lease_clock_skew_refusals`,
+  `tom_scheduling_lease_clock_skew_seconds`). The framework clock is not used
+  for it.
+- **The last success of a job** (`TomSqlJobStore.lastSuccess`), read from the
+  queue and the archive; `purgeArchive` keeps the latest success of each job
+  and tenant, in the kernel's `tomCompareSuccesses` order, so runs completed
+  in one instant keep one.
+
+### Changed
+
+- **An expand migration migrates while its tenants are served.** A target
+  whose pending migrations are all expand no longer sets its tenants
+  `migrating`, and a failure leaves a served tenant served, the failure as its
+  status detail; only a tenant not served yet goes `migration-failed`.
+- **Every migration in tom_core and its samples declares `-- tom:expand`.**
+
+### Fixed
+
+- **A `:word` in a SQL comment is no placeholder.** `SqlPlaceholderScan` copies
+  `-- …` and `/* … */` comments as they stand, so a migration's
+  `-- tom:expand` no longer makes PostgreSQL ask for a parameter's type.
+- **`appliedScripts` reads a versioning table of an older release.** It selects
+  only the columns every versioning table has, so the schema version guard and
+  a run's look at the pending migrations no longer fail on a table written
+  before `downChecksum`.
+- **`unknownFrameworkColumns` knows the names a statement declares** — table
+  aliases, derived tables and `AS` result names — instead of reporting them as
+  unknown columns; a column read through an alias is still checked.
+
 ## 1.48.1
 
 ### Changed

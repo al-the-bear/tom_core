@@ -616,11 +616,26 @@ final result = await TomDbMigrations.migrateAll('migrations');
 
 Every target keeps its own versioning table, `tenant_<type>_versioning` for a
 type's tree, so a target is brought to the current version by the same call
-whenever it runs. Its tenants are `migrating` meanwhile, then `active`, or
-`migration-failed` with the error in their registry row; a failing tenant does
-not stop the others, and is refused (`tenancy.tenant.migration_failed`, 503)
-and not routed until `migrateAll(root, tenant: id)`, `TomTenancy.migrateTenant(id)`
-or a start script's `--migrate-tenant=<id>` migrates it again. Each target is migrated under its database's migration lock
+whenever it runs. What its tenants go through depends on the kind each
+pending migration declares (`-- tom:expand` or `-- tom:invasive`; see
+[db_migration.md](db_migration.md#migration-kinds-and-invasive-runs)):
+
+- **Expand migrations only** — the rule — migrate while the tenants are
+  served. A failure leaves a served tenant served, the failure as its registry
+  row's detail, and does not stop the others; a corrected migration repairs it
+  forward with the next run. Only a tenant not served yet (one being onboarded)
+  goes `migration-failed` — refused (`tenancy.tenant.migration_failed`, 503)
+  and not routed until `migrateAll(root, tenant: id)`,
+  `TomTenancy.migrateTenant(id)` or a start script's `--migrate-tenant=<id>`
+  migrates it again.
+- **An invasive migration** — the exception — makes the run one unit: each
+  schema it is pending in is snapshotted just before its migration, its
+  tenants are `migrating` (503, `tenancy.tenant.unavailable`) from the
+  snapshot until every schema of the run is migrated, and the first failure
+  stops the run and restores every schema it migrated, the tenants back to
+  their status before it.
+
+Each target is migrated under its database's migration lock
 and the registry's lock of the target, so two processes never migrate one
 tenant at once; `parallelism` bounds how many migrate at once. See
 [db_migration.md](db_migration.md#tenants-by-their-type).
@@ -1101,8 +1116,8 @@ final run = await tenancy.addTenant(
 
 One call onboards a tenant. `addTenant` records it in the registry as
 `provisioning`, provisions its schema or database, migrates it by its type's
-tree (`migrateTenant`, through `TomDbMigrations.migrateTenant`: `migrating`,
-then `active`) and only then serves it, so a request naming the tenant cannot
+tree (`migrateTenant`, through `TomDbMigrations.migrateTenant`; `migrating`
+only while an invasive migration runs) and only then serves it, `active`, so a request naming the tenant cannot
 arrive before its tables exist. It answers the migration run, `null` when the
 type has no tree. No restart is needed and no configuration change: the next
 start reads the tenant from the registry, and every node serves it from its

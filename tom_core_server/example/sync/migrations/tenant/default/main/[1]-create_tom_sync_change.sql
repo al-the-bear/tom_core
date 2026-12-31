@@ -1,3 +1,4 @@
+-- tom:expand
 -- Reference migration for the sync change log (`TomSqlSyncLog`).
 --
 -- Creates `tom_sync_change`, one row per change of an entity exposed for

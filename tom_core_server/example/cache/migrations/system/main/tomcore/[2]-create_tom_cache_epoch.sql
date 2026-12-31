@@ -1,3 +1,4 @@
+-- tom:expand
 -- Reference migration for the cache epochs (`TomSqlCacheEpochs`).
 --
 -- Creates `tom_cache_epoch`: one row per epoch a node raised — a counter per

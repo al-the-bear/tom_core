@@ -1,3 +1,4 @@
+-- tom:expand
 -- Reference migration for the shared quorum store.
 --
 -- Creates `tom_quorum_proposal`: one row per request held for its M-of-N

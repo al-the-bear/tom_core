@@ -110,7 +110,7 @@ const List<TourStop> tour = [
   TourStop(
     'example/db_migration/migrate_all_example.dart',
     'One migration entry point: the system schema, then every tenant by its '
-        'type, a failing tenant marked while the others go on',
+        'type, a failing tenant noted while the others go on',
   ),
   TourStop(
     'example/ratelimit/rate_limit_example.dart',

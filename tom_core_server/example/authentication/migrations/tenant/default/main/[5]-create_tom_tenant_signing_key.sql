@@ -1,3 +1,4 @@
+-- tom:expand
 -- Reference migration for a tenant's own keys (`TomTenantKeys`).
 --
 -- Creates `tom_tenant_signing_key`, a tenant table: it lives in the tenant's

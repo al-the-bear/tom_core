@@ -1,3 +1,4 @@
+-- tom:expand
 -- What the contract review recorded per tenant: a system table written
 -- from inside each tenant's run.
 CREATE TABLE mt_review_report (

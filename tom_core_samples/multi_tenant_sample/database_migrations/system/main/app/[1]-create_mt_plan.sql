@@ -1,3 +1,4 @@
+-- tom:expand
 -- The plan catalogue: a system table, the same for every tenant.
 CREATE TABLE mt_plan (
   code          VARCHAR(32)  NOT NULL,

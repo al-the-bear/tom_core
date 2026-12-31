@@ -1,3 +1,4 @@
+-- tom:expand
 -- app_db demo seed: the starter rows that make the app non-empty on first run.
 -- This is **demo** content — the filename carries the `@dev,test` environment tag
 -- (G-MIG-2/3), so a production apply (any environment other than

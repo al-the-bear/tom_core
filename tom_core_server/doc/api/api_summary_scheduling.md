@@ -90,7 +90,7 @@ such runs of one job and tenant enqueued in the same instant are two runs.
 
 ## Class Hierarchy
 
-```
+```text
 TomJobStore  (tom_core_kernel)
     └── TomSqlJobStore  (implements)
 
@@ -158,7 +158,7 @@ tick.
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `datasource` | `TomDataSource` | Where the queue table lives (final). |
 | `table` | `String` | Name of the queue table; index names follow it, so two queues can share a schema (final). |
 | `pauseTable` | `String` | Name of the table holding the paused jobs, one row per job (final). |
@@ -170,12 +170,13 @@ tick.
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `ensureSchema` | `Future<void> ensureSchema()` | Creates the queue, pause and archive tables if they do not exist. Idempotent, called by every operation, and exposed so a start-up sequence can provision the schema before serving traffic. Never inside the caller's transaction: the DDL runs in a transaction scope of its own (`TomTransactionManager.runInTransactionScope`), on a connection of its own, because on MariaDB a `CREATE TABLE` commits the transaction its connection holds. |
 | `enqueue` | `Future<void> enqueue(TomJobRun run)` | *(override)* Writes the run with a replacing write (`TomFrameworkTable.replaceRow`: `REPLACE` on MariaDB; on PostgreSQL a `DELETE` of the rows it supersedes and an upsert, in one transaction), so re-planning a window overwrites it; the unique key on `(job_name, tenant, window_at)` keeps one-run-per-window — per tenant — a database invariant; a run that is not `windowed` writes `window_at` `NULL` and is keyed by its id alone. A payload that is not JSON-encodable is refused by `TomJobStore.encodePayload` while the bind map is built, so no statement is sent. Inside a transaction the run is written in it and commits or rolls back with it: in the transaction's branch when it writes to this store's data source, else as a participant of its own; for a tenant whose data source is routed (`TomDataSourceInfo.route`) to one that `TomSqlDatasource.canQualify` this store's, on the tenant's data source against this store's table qualified by its schema (`TomSqlDatasource.qualify`), so the row rides the tenant's branch and lands in the table the scheduler polls. |
 | `findRun` | `Future<TomJobRun?> findRun(String id)` | *(override)* The queued run whose `id` column is `id`, in any state, or `null`; a run `purgeFinished` moved out of the queue is not found. Read where `enqueue` writes, so a transaction sees the runs it queued itself. |
 | `findWindow` | `Future<TomJobRun?> findWindow(String jobName, DateTime scheduledFor, {String? tenant})` | *(override)* The windowed run recorded for that job and window for `tenant` (`null` matching the stored `''` of a run of no tenant), read on `window_at`, or `null`. |
-| `lastWindow` | `Future<DateTime?> lastWindow(String jobName)` | *(override)* The greatest `window_at` recorded for the job — of its windowed runs — as a UTC instant, or `null` when it has none. |
+| `lastWindow` | `Future<DateTime?> lastWindow(String jobName, {String? tenant})` | *(override)* The greatest `window_at` recorded for the job in `tenant` — of its windowed runs, whatever their outcome — as a UTC instant, or `null` when it has none. |
+| `lastSuccess` | `Future<TomJobRun?> lastSuccess(String jobName, {String? tenant, bool anyTenant = false})` | *(override)* The job's latest succeeded run (latest `completed_at`) in `tenant`, or any tenant, read from the queue and the archive — so a purge does not lose it — or `null`. |
 | `claimDue` | `Future<List<TomJobClaim>> claimDue(DateTime now, String owner, {int limit = 16, bool Function(TomJobRun run)? accept})` | *(override)* Scans pending runs due at `now` whose job is not paused, ordered by `priority` descending and `seq` among equals, applies `accept` in Dart, and issues one conditional compare-and-set per survivor; a candidate a peer claimed first is skipped. Returns a ticket per run actually won, at most `limit`. |
 | `release` | `Future<void> release(TomJobClaim claim)` | *(override)* Returns a claimed run to `pending` and clears its lease, fenced on the claim so a completion that raced the release wins. `claim_token` is left where it is — the next claim raises it, and a token that repeats is not a fence. |
 | `markStarted` | `Future<void> markStarted(TomJobClaim claim, DateTime now)` | *(override)* Stamps `started_at` at the moment the dispatcher takes the run, fenced on the claim; this is what lets recovery tell an interrupted execution from an abandoned reservation. |
@@ -188,7 +189,7 @@ tick.
 | `backlog` | `Future<List<TomJobBacklog>> backlog(DateTime now)` | *(override)* One `TomJobBacklog` per job that is not paused and has pending runs due at `now` — how many, and the earliest `run_at` among them — in one grouped `SELECT` (projected as `TomJobBacklogRow`). The kernel scheduler reads it for the `tom_job_backlog` and `tom_job_backlog_age_seconds` gauges when a scrape or an export takes a snapshot. |
 | `purgeFinished` | `Future<int> purgeFinished(DateTime before, {DateTime? now})` | *(override)* Removes terminal runs completed before the cutoff from the queue and returns how many were removed. With an archive table it moves them, in one transaction: an `INSERT … SELECT` into the archive stamped `archived_at = now` (default the current UTC time), then a `DELETE` of exactly the runs the archive holds. Without one it deletes them. |
 | `archivedRuns` | `Future<List<TomArchivedJobRun>> archivedRuns({String? jobName, int limit = 100})` | The archived runs, newest `archived_at` first, at most `limit`, of one job when `jobName` is given. An empty list when the store has no archive table. |
-| `purgeArchive` | `Future<int> purgeArchive(DateTime before)` | Deletes archived runs archived before the cutoff and returns how many; `0` when the store has no archive table. |
+| `purgeArchive` | `Future<int> purgeArchive(DateTime before)` | Deletes archived runs archived before the cutoff, all but the latest success of each job and tenant (what `lastSuccess` answers), and returns how many; `0` when the store has no archive table. |
 | `pauseJob` | `Future<void> pauseJob(String jobName, DateTime now)` | *(override)* Records the job as paused at `now`, with an insert that keeps a stored row on a conflict, so pausing a paused job keeps the first instant. Its runs are left out of `claimDue` and `backlog` on every node until it is resumed. |
 | `resumeJob` | `Future<void> resumeJob(String jobName)` | *(override)* Deletes the job's pause row; a job that is not paused is left as it is. |
 | `pausedJobs` | `Future<Map<String, DateTime>> pausedJobs()` | *(override)* The paused jobs and the instant each was paused. |
@@ -211,7 +212,7 @@ const TomArchivedJobRun(TomJobRun run, DateTime archivedAt)
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `run` | `TomJobRun` | The archived run, with its outcome, attempt count, priority and checkpoint (final). |
 | `archivedAt` | `DateTime` | When the run was moved into the archive, in UTC (final). |
 
@@ -231,7 +232,7 @@ TomJobRunRow()
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `id` | `String` | The run's stable id, and the primary key every other statement addresses. |
 | `jobName` | `String` | The job this run belongs to. |
 | `tenant` | `String` | The run's tenant, or `''` for a run of no tenant — `''` rather than `NULL` because a unique key never treats two `NULL`s as equal. |
@@ -267,7 +268,7 @@ TomJobRunArchiveRow()
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `id` | `String` | The run's stable id. |
 | `jobName` | `String` | The job the run belonged to. |
 | `tenant` | `String` | The run's tenant, or `''` for a run of no tenant. |
@@ -291,7 +292,7 @@ TomJobRunArchiveRow()
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `toRunRow` | `TomJobRunRow toRunRow()` | The run's columns as a queue row, so one conversion turns both into a `TomJobRun`. |
 
 ### TomJobPauseRow
@@ -308,7 +309,7 @@ TomJobPauseRow()
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `jobName` | `String` | The paused job (`job_name`), the table's primary key. |
 | `pausedAt` | `String` | When the job was paused, as stored UTC text (`paused_at`). |
 
@@ -327,7 +328,7 @@ TomJobRunWindowRow()
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `scheduledFor` | `String?` | The latest window (`MAX(window_at)`, projected under this name), as stored UTC text, or `null` when the job has no windowed runs. |
 
 ### TomJobBacklogRow
@@ -346,7 +347,7 @@ TomJobBacklogRow()
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `jobName` | `String` | The job (`job_name`). |
 | `due` | `int` | How many of its runs are due and unclaimed (`due`). |
 | `oldestRunAt` | `String?` | The earliest due `run_at`, as stored UTC text (`oldest_run_at`). |
@@ -357,7 +358,9 @@ A `TomLeaseLock` whose leases are rows in a `TomDataSource`. First acquisition i
 an insert that keeps a stored row on a conflict (`INSERT IGNORE` on MariaDB,
 `ON CONFLICT DO NOTHING` on PostgreSQL), extension by the live holder keeps the token, and takeover of
 a released or lapsed lease is a compare-and-set on `(token, version)` that writes
-`token + 1`. Meant to live in the same data source as `TomSqlJobStore`.
+`token + 1`. Meant to live in the same data source as `TomSqlJobStore`. Before
+it takes or renews a lease it compares the node's real clock with the database
+server's and refuses beyond `maxClockSkew`.
 
 - **Extends:** `TomLeaseLock`
 
@@ -369,6 +372,9 @@ TomSqlLeaseLock(
   String table = defaultLeaseTable,
   bool createSchema = true,
   DateTime Function()? clock,
+  Duration? maxClockSkew = defaultMaxClockSkew,
+  Duration clockSkewCheckInterval = const Duration(minutes: 1),
+  DateTime Function()? systemClock,
 })
 ```
 
@@ -380,6 +386,7 @@ factory TomSqlLeaseLock.named(
   String table = defaultLeaseTable,
   bool createSchema = true,
   DateTime Function()? clock,
+  Duration? maxClockSkew = defaultMaxClockSkew,
 })
 ```
 
@@ -390,24 +397,42 @@ registered.
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `datasource` | `TomDataSource` | Where the lease table lives (final). |
 | `table` | `String` | Name of the lease table (final). |
 | `createSchema` | `bool` | Whether the table is created lazily on first use (final). |
-| `clock` | `DateTime Function()` | The clock every expiry is computed against; injectable so tests can expire leases without waiting. Defaults to `DateTime.now` (final). |
+| `defaultMaxClockSkew` | `static const Duration` | Ten seconds: the default of `maxClockSkew`. |
+| `clock` | `DateTime Function()` | The clock every expiry is computed against; injectable so tests can expire leases without waiting. Defaults to the system clock (final). |
+| `systemClock` | `DateTime Function()` | The node's real clock, which the skew check compares with the database server's: the system clock unless a test simulates a drifted node — never the framework clock a test installation sets, and apart from `clock` (final). |
+| `maxClockSkew` | `Duration?` | The largest difference between `systemClock` and the database server's clock at which a lease is taken or renewed; `null` turns the check off (final). |
+| `clockSkewCheckInterval` | `Duration` | How long a measured skew is trusted before it is measured again (final). |
+| `clockSkew` | `Duration?` | *(getter)* The last measured `systemClock` minus the database server's clock — positive when the node is ahead — or `null` before the first. |
 
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `ensureSchema` | `Future<void> ensureSchema()` | Creates the lease table if it does not exist. Idempotent, called by every operation, and exposed for start-up provisioning. |
-| `acquire` | `Future<TomLease?> acquire(String resource, String owner, Duration ttl)` | *(override)* Grants the lease and returns it, or `null` when another node holds it. A free resource is created with token 1; the live holder re-acquiring gets an extension keeping its token; a released or lapsed lease is taken over with the next token up. |
-| `renew` | `Future<TomLease?> renew(TomLease lease, Duration ttl)` | *(override)* Extends the lease if this owner still holds it under the same token and it has not lapsed; returns the renewed lease or `null`. |
+| `measureClockSkew` | `Future<Duration> measureClockSkew()` | Measures `systemClock` against the database server's clock (`currentUtcInstantText`) at the middle of the round trip, records it as `clockSkew` and in `tom_scheduling_lease_clock_skew_seconds`, and answers it. |
+| `acquire` | `Future<TomLease?> acquire(String resource, String owner, Duration ttl)` | *(override)* Grants the lease and returns it, or `null` when another node holds it — or when the node's clock is beyond `maxClockSkew` (logged and counted in `tom_scheduling_lease_clock_skew_refusals`). A free resource is created with token 1; the live holder re-acquiring gets an extension keeping its token; a released or lapsed lease is taken over with the next token up. |
+| `renew` | `Future<TomLease?> renew(TomLease lease, Duration ttl)` | *(override)* Extends the lease if this owner still holds it under the same token and it has not lapsed, and the node's clock is within `maxClockSkew`; returns the renewed lease or `null`. |
 | `release` | `Future<void> release(TomLease lease)` | *(override)* Marks the row `released = 1`, guarded on the token so a displaced holder's late release does nothing. The row is never deleted — it carries the fencing counter. |
 | `inspect` | `Future<TomLeaseInfo> inspect(String resource)` | *(override)* Reports the current or most recent lease, whether it is held now, and whether it was released deliberately; `TomLeaseInfo.free` when no row exists. |
 | `forget` | `Future<void> forget(TomOneShotResource resource)` | *(override)* Deletes the resource's row. Destroys the fencing counter, which is why it takes the kernel's `TomOneShotResource` — a name declared single-use where it was built — rather than any `String`. |
 | `deleteAll` | `Future<void> deleteAll()` | Empties the lease table. Not part of `TomLeaseLock`, and destructive in the same way `forget` is: every fencing counter goes back to zero. For provisioning and tests only. |
 | `toString` | `String toString()` | *(override)* Renders `"TomSqlLeaseLock(<table>)"`. |
+
+### Constants
+
+| Constant | Value | Description |
+| --- | --- | --- |
+| `tomLeaseClockSkewMetric` | `'tom_scheduling_lease_clock_skew_seconds'` | Gauge of a node's clock minus its database server's, as `TomSqlLeaseLock.measureClockSkew` last measured it, labelled `datasource`. |
+| `tomLeaseClockSkewRefusalsMetric` | `'tom_scheduling_lease_clock_skew_refusals'` | Counter of leases not taken or renewed because the node's clock was beyond `maxClockSkew`, labelled `datasource`. |
+
+### TomDatabaseClockRow
+
+The database server's clock as `currentUtcInstantText` answers it: one field,
+`now` (`String`, `YYYY-MM-DD HH:MM:SS.ffffff` in UTC).
 
 ### TomLeaseRow
 
@@ -424,7 +449,7 @@ TomLeaseRow()
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `resource` | `String` | The resource the lease names, and the table's primary key. |
 | `owner` | `String` | The node holding — or last to have held — the resource. |
 | `token` | `int` | The fencing token of the current or most recent lease. |
@@ -451,7 +476,7 @@ const TomSchedulerNode({
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `nodeId` | `String` | The node's identity, deliberately the same string it claims runs under, so an attribution can be joined back to the runs it explains (final). |
 | `checkinAt` | `DateTime` | When the node last announced itself (final). |
 | `checkinInterval` | `Duration` | How often the node says it intends to check in; carried in the row rather than assumed, so nodes with different poll intervals judge each other by the interval each actually keeps (final). |
@@ -459,7 +484,7 @@ const TomSchedulerNode({
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `toString` | `String toString()` | *(override)* Renders the node id, check-in instant and interval. |
 
 ### TomSqlSchedulerNodes
@@ -502,7 +527,7 @@ registered.
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `datasource` | `TomDataSource` | Where the roll-call table lives (final). |
 | `nodeId` | `String` | This node's identity; must be the same string the scheduler claims runs under (`TomScheduler.ownerId`), or a failed node's work cannot be attributed to it (final). |
 | `table` | `String` | Name of the roll-call table (final). |
@@ -514,7 +539,7 @@ registered.
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `ensureSchema` | `Future<void> ensureSchema()` | Creates the roll-call table if it does not exist. Idempotent and called by every operation. |
 | `checkIn` | `Future<void> checkIn(DateTime now)` | Announces this node as alive at `now`, rewriting its single row with a replacing write (`replaceRow`) and recording the instant as `lastCheckin`. |
 | `nodes` | `Future<List<TomSchedulerNode>> nodes()` | Every node in the roll call, including this one, ordered by node id. |
@@ -537,7 +562,7 @@ TomSchedulerNodeRow()
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `nodeId` | `String` | The node's identity, and the table's primary key. |
 | `checkinAt` | `String` | When the node last checked in, as stored UTC text. |
 | `checkinInterval` | `int` | The node's published cadence, in milliseconds. |
@@ -547,7 +572,7 @@ TomSchedulerNodeRow()
 ### Constants
 
 | Constant | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `defaultNodeFailureSlack` | `Duration` | Quartz's 7.5 s grace period added on top of a peer's expected check-in, absorbing the jitter of a poll that waited on a slow query or a busy pool. |
 | `defaultJobRunTable` | `String` | The default name of the job queue table, `tom_job_run`. |
 | `defaultJobPauseTable` | `String` | The default name of the paused-job table, `tom_job_pause`. |
@@ -558,7 +583,7 @@ TomSchedulerNodeRow()
 ### Functions
 
 | Function | Signature | Description |
-| -------- | --------- | ----------- |
+| --- | --- | --- |
 | `schedulerNodeFailedAfter` | `DateTime schedulerNodeFailedAfter({required TomSchedulerNode peer, required DateTime now, required DateTime lastSelfCheckin, Duration slack = defaultNodeFailureSlack})` | The instant after which `peer` counts as failed: its last check-in plus the greater of its own published interval and the asking node's lateness, plus `slack`. Pure, so the judgement is assertable without a database. |
 | `isSchedulerNodeFailed` | `bool isSchedulerNodeFailed({required TomSchedulerNode peer, required DateTime now, required DateTime lastSelfCheckin, Duration slack = defaultNodeFailureSlack})` | Whether `now` is past `schedulerNodeFailedAfter` for that peer. |
 | `jobRunTable` | `TomFrameworkTable jobRunTable(String table)` | The one declaration of the job queue table: `seq` as an auto-increment ordering surrogate, `id` as the key, the `tenant` column (`VARCHAR(32)`, default `''`), the nullable `window_at` (`scheduled_for` for a windowed run), the unique key on `(job_name, tenant, window_at)`, and the `(state, run_at)` and `(state, claimed_at)` indexes the claim and recovery scans ride; `priority` (`INT`, default `0`) and the nullable `checkpoint` text. |

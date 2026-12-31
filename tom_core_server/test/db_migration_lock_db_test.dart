@@ -131,8 +131,9 @@ void main() async {
     TomSqlMigrationAdaptor.lockWait = const Duration(minutes: 10);
   });
 
-  void migration(String name, String sql) =>
-      File('${schemaDir.path}/$name.sql').writeAsStringSync(sql);
+  void migration(String name, String sql) => File(
+    '${schemaDir.path}/$name.sql',
+  ).writeAsStringSync('-- tom:expand\n$sql');
 
   Future<void> migrate(TomDbMigrator migrator, TomDataSourceInfo dsi) =>
       TomDbMigrations.migrateDataSource(migrator, dsi, root, 'prod');

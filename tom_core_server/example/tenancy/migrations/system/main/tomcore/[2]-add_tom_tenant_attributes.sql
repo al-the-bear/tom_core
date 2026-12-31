@@ -1,3 +1,4 @@
+-- tom:expand
 -- Reference migration for the tenant registry (`TomSqlTenantRegistry`).
 --
 -- Adds `attributes` to `tom_tenant`: the application's own fields of a tenant

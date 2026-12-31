@@ -1,3 +1,4 @@
+-- tom:expand
 -- Reference migration for the idempotency-key store (`TomSqlIdempotencyStore`).
 --
 -- Creates `tom_idempotency_key`: one row per Idempotency-Key a caller sent to a

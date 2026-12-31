@@ -1,3 +1,4 @@
+-- tom:expand
 -- Four-state authorization grants. The table DDL is the canonical
 -- `tom_resource_grant` shape published by tom_core_server's graded_authorization
 -- library (TomResourceGrant.createTableSql) — reused verbatim so the sample and

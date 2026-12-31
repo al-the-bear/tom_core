@@ -369,6 +369,21 @@ class TomJobClaim {
 // STORE CONTRACT
 // =============================================================================
 
+/// Orders two finished runs of a job for [TomJobStore.lastSuccess]: the later
+/// [TomJobRun.completedAt] is the greater, then the later
+/// [TomJobRun.scheduledFor], then the greater [TomJobRun.id].
+///
+/// Runs completed in the same instant are not equal, so every store — and the
+/// SQL store's archive retention, which keeps each job's latest success —
+/// picks the same one.
+int tomCompareSuccesses(TomJobRun a, TomJobRun b) {
+  final completed = a.completedAt!.compareTo(b.completedAt!);
+  if (completed != 0) return completed;
+  final scheduled = a.scheduledFor.compareTo(b.scheduledFor);
+  if (scheduled != 0) return scheduled;
+  return a.id.compareTo(b.id);
+}
+
 /// Durable storage for job runs.
 ///
 /// Every method is asynchronous so a database-backed implementation fits the
@@ -546,6 +561,22 @@ abstract class TomJobStore {
   /// anchored per tenant, so a tenant onboarded today does not replay the
   /// windows of the others.
   Future<DateTime?> lastWindow(String jobName, {String? tenant});
+
+  /// The latest run of [jobName] that succeeded — the greatest by
+  /// [tomCompareSuccesses] — in [tenant] (`null`: the runs of no tenant),
+  /// or of any tenant with [anyTenant]; `null` when none ever succeeded.
+  ///
+  /// Unlike [lastWindow], which answers the latest window whatever its
+  /// outcome, this is the job's run history as an operator reads it: when did
+  /// it last do its work. A purge ([purgeFinished]) does not lose it — the SQL
+  /// store reads its archive of purged runs, the in-process stores keep the
+  /// latest purged success of each job and tenant. The scheduler reports it
+  /// as `tom_job_last_success_timestamp_seconds`.
+  Future<TomJobRun?> lastSuccess(
+    String jobName, {
+    String? tenant,
+    bool anyTenant = false,
+  });
 
   /// Atomically claims up to [limit] runs that are due at [now], marking each
   /// `running` and leasing it to [owner].
@@ -784,6 +815,14 @@ class TomMemoryJobStore implements TomJobStore {
   /// Paused jobs and the instant each was paused.
   final Map<String, DateTime> _paused = {};
 
+  /// The latest succeeded run of each job and tenant that [purgeFinished]
+  /// removed, keyed `<job>\u0000<tenant>` — what keeps [lastSuccess]
+  /// answering after a purge.
+  final Map<String, TomJobRun> _purgedSuccesses = {};
+
+  static String _successKey(TomJobRun run) =>
+      '${run.jobName}\u0000${run.tenant ?? ''}';
+
   /// Hook for subclasses that mirror the queue somewhere durable. Called after
   /// every mutation, and never during a read.
   void onMutated() {}
@@ -829,6 +868,27 @@ class TomMemoryJobStore implements TomJobStore {
       }
       if (latest == null || run.scheduledFor.isAfter(latest)) {
         latest = run.scheduledFor;
+      }
+    }
+    return latest;
+  }
+
+  @override
+  Future<TomJobRun?> lastSuccess(
+    String jobName, {
+    String? tenant,
+    bool anyTenant = false,
+  }) async {
+    TomJobRun? latest;
+    for (final run in [..._runs.values, ..._purgedSuccesses.values]) {
+      if (run.jobName != jobName ||
+          run.state != TomJobRunState.succeeded ||
+          run.completedAt == null ||
+          (!anyTenant && run.tenant != tenant)) {
+        continue;
+      }
+      if (latest == null || tomCompareSuccesses(run, latest) > 0) {
+        latest = run;
       }
     }
     return latest;
@@ -1034,7 +1094,13 @@ class TomMemoryJobStore implements TomJobStore {
           run.id,
     ];
     for (final id in doomed) {
-      _runs.remove(id);
+      final run = _runs.remove(id)!;
+      if (run.state != TomJobRunState.succeeded) continue;
+      final key = _successKey(run);
+      final kept = _purgedSuccesses[key];
+      if (kept == null || tomCompareSuccesses(run, kept) > 0) {
+        _purgedSuccesses[key] = run;
+      }
     }
     if (doomed.isNotEmpty) onMutated();
     return doomed.length;
@@ -1063,7 +1129,9 @@ class TomMemoryJobStore implements TomJobStore {
         if (run.tenant == tenant) run.id,
     ];
     doomed.forEach(_runs.remove);
-    if (doomed.isNotEmpty) onMutated();
+    final before = _purgedSuccesses.length;
+    _purgedSuccesses.removeWhere((_, run) => run.tenant == tenant);
+    if (doomed.isNotEmpty || _purgedSuccesses.length != before) onMutated();
     return doomed.length;
   }
 
@@ -1086,11 +1154,17 @@ class TomMemoryJobStore implements TomJobStore {
   /// [snapshotSync].
   Map<String, DateTime> pausedSync() => Map.of(_paused);
 
-  /// Replaces the queue's contents, and with [paused] its paused jobs. Used by
-  /// `TomFileJobStore` when reloading.
+  /// The latest purged success of each job and tenant ([lastSuccess]),
+  /// without going through the asynchronous contract — see [snapshotSync].
+  List<TomJobRun> purgedSuccessesSync() => List.of(_purgedSuccesses.values);
+
+  /// Replaces the queue's contents, and with [paused] its paused jobs and
+  /// with [purgedSuccesses] the latest purged success of each job and tenant.
+  /// Used by `TomFileJobStore` when reloading.
   void replaceAll(
     Iterable<TomJobRun> runs, [
     Map<String, DateTime> paused = const {},
+    Iterable<TomJobRun> purgedSuccesses = const [],
   ]) {
     _runs
       ..clear()
@@ -1098,5 +1172,8 @@ class TomMemoryJobStore implements TomJobStore {
     _paused
       ..clear()
       ..addAll(paused);
+    _purgedSuccesses
+      ..clear()
+      ..addEntries(purgedSuccesses.map((r) => MapEntry(_successKey(r), r)));
   }
 }

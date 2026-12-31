@@ -1,3 +1,4 @@
+-- tom:expand
 -- Reference migration for the subject-key store of crypto-shredding
 -- (`TomSqlSubjectKeyStore`).
 --

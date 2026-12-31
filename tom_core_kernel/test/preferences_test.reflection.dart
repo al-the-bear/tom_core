@@ -78,42 +78,43 @@ import 'package:tom_core_server/src/tomserver/datasources/sql_datasource.dart' a
 import 'package:tom_core_server/src/tomserver/db_migration/mariadb_migration_adapter.dart' as prefix72;
 import 'package:tom_core_server/src/tomserver/db_migration/postgres_migration_adapter.dart' as prefix73;
 import 'package:tom_core_server/src/tomserver/db_migration/schema_convergence.dart' as prefix74;
-import 'package:tom_core_server/src/tomserver/db_migration/sql_migration_adaptor.dart' as prefix75;
-import 'package:tom_core_server/src/tomserver/db_migration/sqlite_migration_adapter.dart' as prefix76;
-import 'package:tom_core_server/src/tomserver/endpoints/file_endpoint.dart' as prefix77;
-import 'package:tom_core_server/src/tomserver/endpoints/idempotency.dart' as prefix78;
-import 'package:tom_core_server/src/tomserver/endpoints/openapi_document_endpoint.dart' as prefix79;
-import 'package:tom_core_server/src/tomserver/export/export_register_sql.dart' as prefix80;
-import 'package:tom_core_server/src/tomserver/file_storage/blob_ledger_sql.dart' as prefix81;
-import 'package:tom_core_server/src/tomserver/file_storage/blob_store_backends.dart' as prefix82;
-import 'package:tom_core_server/src/tomserver/file_storage/database_blob_store.dart' as prefix83;
-import 'package:tom_core_server/src/tomserver/healthcheck/health_check.dart' as prefix84;
-import 'package:tom_core_server/src/tomserver/messaging/delivery_report_endpoint.dart' as prefix85;
-import 'package:tom_core_server/src/tomserver/messaging/inbox.dart' as prefix86;
-import 'package:tom_core_server/src/tomserver/messaging/sql_delivery_report_store.dart' as prefix87;
-import 'package:tom_core_server/src/tomserver/messaging/sql_suppression_list.dart' as prefix88;
-import 'package:tom_core_server/src/tomserver/notifications/notification_preferences_endpoint.dart' as prefix89;
-import 'package:tom_core_server/src/tomserver/object_persistence/crud_repository.dart' as prefix90;
-import 'package:tom_core_server/src/tomserver/object_persistence/entity_lifecycle.dart' as prefix91;
-import 'package:tom_core_server/src/tomserver/object_persistence/field_encryption.dart' as prefix92;
-import 'package:tom_core_server/src/tomserver/object_persistence/mariadb_repository.dart' as prefix93;
-import 'package:tom_core_server/src/tomserver/preferences/preference_default.dart' as prefix94;
-import 'package:tom_core_server/src/tomserver/preferences/user_preference.dart' as prefix95;
-import 'package:tom_core_server/src/tomserver/preferences/user_preferences_endpoints.dart' as prefix96;
-import 'package:tom_core_server/src/tomserver/privacy/subject_keys.dart' as prefix97;
-import 'package:tom_core_server/src/tomserver/ratelimit/sql_address_block_store.dart' as prefix98;
-import 'package:tom_core_server/src/tomserver/ratelimit/sql_rate_limiter.dart' as prefix99;
-import 'package:tom_core_server/src/tomserver/scheduling/sql_job_store.dart' as prefix100;
-import 'package:tom_core_server/src/tomserver/scheduling/sql_lease_lock.dart' as prefix101;
-import 'package:tom_core_server/src/tomserver/scheduling/sql_scheduler_nodes.dart' as prefix102;
-import 'package:tom_core_server/src/tomserver/sync/sync.dart' as prefix103;
-import 'package:tom_core_server/src/tomserver/sync/sync_endpoint.dart' as prefix104;
-import 'package:tom_core_server/src/tomserver/tenancy/tenant_registry.dart' as prefix105;
-import 'package:tom_core_server/src/tomserver/transactions/saga.dart' as prefix106;
-import 'package:tom_core_server/src/tomserver/transactions/transaction_recovery.dart' as prefix107;
-import 'package:tom_crypto/src/jwt_token.dart' as prefix108;
-import 'package:tom_reflection/src/reflection/mirrors.dart' as prefix109;
-import 'preferences_test.dart' as prefix110;
+import 'package:tom_core_server/src/tomserver/db_migration/schema_snapshot.dart' as prefix75;
+import 'package:tom_core_server/src/tomserver/db_migration/sql_migration_adaptor.dart' as prefix76;
+import 'package:tom_core_server/src/tomserver/db_migration/sqlite_migration_adapter.dart' as prefix77;
+import 'package:tom_core_server/src/tomserver/endpoints/file_endpoint.dart' as prefix78;
+import 'package:tom_core_server/src/tomserver/endpoints/idempotency.dart' as prefix79;
+import 'package:tom_core_server/src/tomserver/endpoints/openapi_document_endpoint.dart' as prefix80;
+import 'package:tom_core_server/src/tomserver/export/export_register_sql.dart' as prefix81;
+import 'package:tom_core_server/src/tomserver/file_storage/blob_ledger_sql.dart' as prefix82;
+import 'package:tom_core_server/src/tomserver/file_storage/blob_store_backends.dart' as prefix83;
+import 'package:tom_core_server/src/tomserver/file_storage/database_blob_store.dart' as prefix84;
+import 'package:tom_core_server/src/tomserver/healthcheck/health_check.dart' as prefix85;
+import 'package:tom_core_server/src/tomserver/messaging/delivery_report_endpoint.dart' as prefix86;
+import 'package:tom_core_server/src/tomserver/messaging/inbox.dart' as prefix87;
+import 'package:tom_core_server/src/tomserver/messaging/sql_delivery_report_store.dart' as prefix88;
+import 'package:tom_core_server/src/tomserver/messaging/sql_suppression_list.dart' as prefix89;
+import 'package:tom_core_server/src/tomserver/notifications/notification_preferences_endpoint.dart' as prefix90;
+import 'package:tom_core_server/src/tomserver/object_persistence/crud_repository.dart' as prefix91;
+import 'package:tom_core_server/src/tomserver/object_persistence/entity_lifecycle.dart' as prefix92;
+import 'package:tom_core_server/src/tomserver/object_persistence/field_encryption.dart' as prefix93;
+import 'package:tom_core_server/src/tomserver/object_persistence/mariadb_repository.dart' as prefix94;
+import 'package:tom_core_server/src/tomserver/preferences/preference_default.dart' as prefix95;
+import 'package:tom_core_server/src/tomserver/preferences/user_preference.dart' as prefix96;
+import 'package:tom_core_server/src/tomserver/preferences/user_preferences_endpoints.dart' as prefix97;
+import 'package:tom_core_server/src/tomserver/privacy/subject_keys.dart' as prefix98;
+import 'package:tom_core_server/src/tomserver/ratelimit/sql_address_block_store.dart' as prefix99;
+import 'package:tom_core_server/src/tomserver/ratelimit/sql_rate_limiter.dart' as prefix100;
+import 'package:tom_core_server/src/tomserver/scheduling/sql_job_store.dart' as prefix101;
+import 'package:tom_core_server/src/tomserver/scheduling/sql_lease_lock.dart' as prefix102;
+import 'package:tom_core_server/src/tomserver/scheduling/sql_scheduler_nodes.dart' as prefix103;
+import 'package:tom_core_server/src/tomserver/sync/sync.dart' as prefix104;
+import 'package:tom_core_server/src/tomserver/sync/sync_endpoint.dart' as prefix105;
+import 'package:tom_core_server/src/tomserver/tenancy/tenant_registry.dart' as prefix106;
+import 'package:tom_core_server/src/tomserver/transactions/saga.dart' as prefix107;
+import 'package:tom_core_server/src/tomserver/transactions/transaction_recovery.dart' as prefix108;
+import 'package:tom_crypto/src/jwt_token.dart' as prefix109;
+import 'package:tom_reflection/src/reflection/mirrors.dart' as prefix110;
+import 'preferences_test.dart' as prefix111;
 import 'package:tom_core_kernel/src/tom_core_kernel.reflection_segment.dart' as segment0;
 import 'package:tom_core_kernel_base/src/tom_core_kernel_base.reflection_segment.dart' as segment1;
 import 'package:tom_core_server/src/tom_core_server.reflection_segment.dart' as segment2;
@@ -133,7 +134,7 @@ import 'package:tom_reflection/tom_reflection.dart' as r show Reflection;
 final _data = <r.Reflection, r.ReflectorData>{
   const prefix26.TomReflector(): r.ReflectorData(
     <m.TypeMirror>[
-      r.NonGenericClassMirrorImpl<prefix110.DisplayPreference>(
+      r.NonGenericClassMirrorImpl<prefix111.DisplayPreference>(
         r'DisplayPreference',
         r'.DisplayPreference',
         134217735,
@@ -145,14 +146,14 @@ final _data = <r.Reflection, r.ReflectorData>{
         10,
         {},
         {},
-        {r'': (bool b) => () => b ? prefix110.DisplayPreference() : null},
+        {r'': (bool b) => () => b ? prefix111.DisplayPreference() : null},
         0,
         0,
         const <int>[],
         const <Object>[prefix26.tomReflector],
         null
       ),
-      r.NonGenericClassMirrorImpl<prefix110.NotificationPreference>(
+      r.NonGenericClassMirrorImpl<prefix111.NotificationPreference>(
         r'NotificationPreference',
         r'.NotificationPreference',
         134217735,
@@ -164,14 +165,14 @@ final _data = <r.Reflection, r.ReflectorData>{
         10,
         {},
         {},
-        {r'': (bool b) => () => b ? prefix110.NotificationPreference() : null},
+        {r'': (bool b) => () => b ? prefix111.NotificationPreference() : null},
         0,
         1,
         const <int>[],
         const <Object>[prefix26.tomReflector],
         null
       ),
-      r.GenericClassMirrorImpl<prefix110.BoxPreference>(
+      r.GenericClassMirrorImpl<prefix111.BoxPreference>(
         r'BoxPreference',
         r'.BoxPreference',
         134217735,
@@ -183,17 +184,17 @@ final _data = <r.Reflection, r.ReflectorData>{
         10,
         {},
         {},
-        {r'': (bool b) => () => b ? prefix110.BoxPreference() : null},
+        {r'': (bool b) => () => b ? prefix111.BoxPreference() : null},
         0,
         2,
         const <int>[],
         const <Object>[prefix26.tomReflector],
         null,
-        (o) { return o is prefix110.BoxPreference; },
+        (o) { return o is prefix111.BoxPreference; },
         const <int>[43],
         2
       ),
-      r.NonGenericClassMirrorImpl<prefix110.BasePreference>(
+      r.NonGenericClassMirrorImpl<prefix111.BasePreference>(
         r'BasePreference',
         r'.BasePreference',
         134217735,
@@ -205,14 +206,14 @@ final _data = <r.Reflection, r.ReflectorData>{
         10,
         {},
         {},
-        {r'': (bool b) => () => b ? prefix110.BasePreference() : null},
+        {r'': (bool b) => () => b ? prefix111.BasePreference() : null},
         0,
         3,
         const <int>[],
         const <Object>[prefix26.tomReflector],
         null
       ),
-      r.NonGenericClassMirrorImpl<prefix110.SubPreference>(
+      r.NonGenericClassMirrorImpl<prefix111.SubPreference>(
         r'SubPreference',
         r'.SubPreference',
         134217735,
@@ -224,14 +225,14 @@ final _data = <r.Reflection, r.ReflectorData>{
         3,
         {},
         {},
-        {r'': (bool b) => () => b ? prefix110.SubPreference() : null},
+        {r'': (bool b) => () => b ? prefix111.SubPreference() : null},
         0,
         4,
         const <int>[],
         const <Object>[prefix26.tomReflector],
         null
       ),
-      r.NonGenericClassMirrorImpl<prefix110.ConstructedPreference>(
+      r.NonGenericClassMirrorImpl<prefix111.ConstructedPreference>(
         r'ConstructedPreference',
         r'.ConstructedPreference',
         134217735,
@@ -244,7 +245,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         {},
         {},
         {
-          r'': (bool b) => (size) => b ? prefix110.ConstructedPreference(size) : null
+          r'': (bool b) => (size) => b ? prefix111.ConstructedPreference(size) : null
         },
         0,
         5,
@@ -252,7 +253,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         const <Object>[prefix26.tomReflector],
         null
       ),
-      r.NonGenericClassMirrorImpl<prefix110.ConstructorDefaultedPreference>(
+      r.NonGenericClassMirrorImpl<prefix111.ConstructorDefaultedPreference>(
         r'ConstructorDefaultedPreference',
         r'.ConstructorDefaultedPreference',
         134217735,
@@ -269,7 +270,7 @@ final _data = <r.Reflection, r.ReflectorData>{
             theme = 'light',
             fontSize = 14,
             compact = false
-          }) => b ? prefix110.ConstructorDefaultedPreference(
+          }) => b ? prefix111.ConstructorDefaultedPreference(
             compact: compact,
             fontSize: fontSize,
             theme: theme
@@ -281,7 +282,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         const <Object>[prefix26.tomReflector],
         null
       ),
-      r.NonGenericClassMirrorImpl<prefix110.ThemePreference>(
+      r.NonGenericClassMirrorImpl<prefix111.ThemePreference>(
         r'ThemePreference',
         r'.ThemePreference',
         138412039,
@@ -292,10 +293,10 @@ final _data = <r.Reflection, r.ReflectorData>{
         const <int>[164, 165, 166, 167],
         11,
         {
-          r'light': () => prefix110.ThemePreference.light,
-          r'dark': () => prefix110.ThemePreference.dark,
-          r'highContrast': () => prefix110.ThemePreference.highContrast,
-          r'values': () => prefix110.ThemePreference.values
+          r'light': () => prefix111.ThemePreference.light,
+          r'dark': () => prefix111.ThemePreference.dark,
+          r'highContrast': () => prefix111.ThemePreference.highContrast,
+          r'values': () => prefix111.ThemePreference.values
         },
         {},
         {},
@@ -305,7 +306,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         const <Object>[prefix26.tomReflector],
         null
       ),
-      r.NonGenericClassMirrorImpl<prefix110.DensityPreference>(
+      r.NonGenericClassMirrorImpl<prefix111.DensityPreference>(
         r'DensityPreference',
         r'.DensityPreference',
         138412039,
@@ -316,9 +317,9 @@ final _data = <r.Reflection, r.ReflectorData>{
         const <int>[170, 171, 172],
         11,
         {
-          r'comfortable': () => prefix110.DensityPreference.comfortable,
-          r'compact': () => prefix110.DensityPreference.compact,
-          r'values': () => prefix110.DensityPreference.values
+          r'comfortable': () => prefix111.DensityPreference.comfortable,
+          r'compact': () => prefix111.DensityPreference.compact,
+          r'values': () => prefix111.DensityPreference.values
         },
         {},
         {},
@@ -328,7 +329,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         const <Object>[prefix26.tomReflector],
         null
       ),
-      r.NonGenericClassMirrorImpl<prefix110.RenamedPreference>(
+      r.NonGenericClassMirrorImpl<prefix111.RenamedPreference>(
         r'RenamedPreference',
         r'.RenamedPreference',
         138412039,
@@ -339,9 +340,9 @@ final _data = <r.Reflection, r.ReflectorData>{
         const <int>[175, 176, 177],
         11,
         {
-          r'first': () => prefix110.RenamedPreference.first,
-          r'second': () => prefix110.RenamedPreference.second,
-          r'values': () => prefix110.RenamedPreference.values
+          r'first': () => prefix111.RenamedPreference.first,
+          r'second': () => prefix111.RenamedPreference.second,
+          r'values': () => prefix111.RenamedPreference.values
         },
         {},
         {},
@@ -1077,7 +1078,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         const [],
         null
       ),
-      r.NonGenericClassMirrorImpl<prefix108.TomClientJwtToken>(
+      r.NonGenericClassMirrorImpl<prefix109.TomClientJwtToken>(
         r'TomClientJwtToken',
         r'.TomClientJwtToken',
         134217735,
@@ -1091,16 +1092,16 @@ final _data = <r.Reflection, r.ReflectorData>{
         const <int>[595, 600],
         10,
         {
-          r'globalSettingShowContentInToString': () => prefix108.TomClientJwtToken.globalSettingShowContentInToString
+          r'globalSettingShowContentInToString': () => prefix109.TomClientJwtToken.globalSettingShowContentInToString
         },
         {
-          r'globalSettingShowContentInToString=': (dynamic value) => prefix108.TomClientJwtToken.globalSettingShowContentInToString = value
+          r'globalSettingShowContentInToString=': (dynamic value) => prefix109.TomClientJwtToken.globalSettingShowContentInToString = value
         },
         {
           r'': (bool b) => (
             token,
             {signingConfiguration, decrypt = true}
-          ) => b ? prefix108.TomClientJwtToken(
+          ) => b ? prefix109.TomClientJwtToken(
             token,
             decrypt: decrypt,
             signingConfiguration: signingConfiguration
@@ -1482,7 +1483,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         const [],
         null
       ),
-      r.GenericClassMirrorImpl<prefix109.ClassMirror>(
+      r.GenericClassMirrorImpl<prefix110.ClassMirror>(
         r'ClassMirror',
         r'tom_reflection.mirrors.ClassMirror',
         134218247,
@@ -16719,16 +16720,16 @@ final _data = <r.Reflection, r.ReflectorData>{
       )
     ],
     <Type>[
-      prefix110.DisplayPreference,
-      prefix110.NotificationPreference,
-      prefix110.BoxPreference,
-      prefix110.BasePreference,
-      prefix110.SubPreference,
-      prefix110.ConstructedPreference,
-      prefix110.ConstructorDefaultedPreference,
-      prefix110.ThemePreference,
-      prefix110.DensityPreference,
-      prefix110.RenamedPreference,
+      prefix111.DisplayPreference,
+      prefix111.NotificationPreference,
+      prefix111.BoxPreference,
+      prefix111.BasePreference,
+      prefix111.SubPreference,
+      prefix111.ConstructedPreference,
+      prefix111.ConstructorDefaultedPreference,
+      prefix111.ThemePreference,
+      prefix111.DensityPreference,
+      prefix111.RenamedPreference,
       Object,
       Enum,
       prefix16.TomJobBase,
@@ -16750,7 +16751,7 @@ final _data = <r.Reflection, r.ReflectorData>{
       prefix15.TomJobRun,
       prefix0.Future,
       prefix5.Request,
-      prefix108.TomClientJwtToken,
+      prefix109.TomClientJwtToken,
       prefix28.TomPrincipal,
       Duration,
       prefix6.Response,
@@ -16759,17 +16760,17 @@ final _data = <r.Reflection, r.ReflectorData>{
       prefix27.TomAuthState,
       StackTrace,
       prefix4.IResultSet,
-      prefix109.ClassMirror,
+      prefix110.ClassMirror,
       prefix0.Stream,
       prefix0.FutureOr,
-      const m.TypeValue<List<prefix110.ThemePreference>>().type,
-      const m.TypeValue<List<prefix110.DensityPreference>>().type,
-      const m.TypeValue<List<prefix110.RenamedPreference>>().type,
+      const m.TypeValue<List<prefix111.ThemePreference>>().type,
+      const m.TypeValue<List<prefix111.DensityPreference>>().type,
+      const m.TypeValue<List<prefix111.RenamedPreference>>().type,
       prefix15.TomJobRunState,
       const m.TypeValue<Map<String, Object?>>().type,
       Uri,
       const m.TypeValue<Map<String, Object>>().type,
-      prefix108.TomJwtConfiguration,
+      prefix109.TomJwtConfiguration,
       prefix3.JWT,
       const m.TypeValue<Map<String, dynamic>>().type,
       prefix28.TomAccessControlInformation,
@@ -16840,13 +16841,13 @@ final _data = <r.Reflection, r.ReflectorData>{
       const r.FakeType(r'dart.core.Map<T, V>'),
       const r.FakeType(r'dart.core.Map<T, T>'),
       Function,
-      const m.TypeValue<prefix109.ClassMirror<dynamic>>().type,
-      const m.TypeValue<List<prefix109.ClassMirror<dynamic>>>().type,
-      prefix109.DeclarationMirror,
-      const m.TypeValue<Map<String, prefix109.DeclarationMirror>>().type,
-      prefix109.MethodMirror,
-      const m.TypeValue<Map<String, prefix109.MethodMirror>>().type,
-      const m.TypeValue<prefix109.ClassMirror<dynamic>>().type,
+      const m.TypeValue<prefix110.ClassMirror<dynamic>>().type,
+      const m.TypeValue<List<prefix110.ClassMirror<dynamic>>>().type,
+      prefix110.DeclarationMirror,
+      const m.TypeValue<Map<String, prefix110.DeclarationMirror>>().type,
+      prefix110.MethodMirror,
+      const m.TypeValue<Map<String, prefix110.MethodMirror>>().type,
+      const m.TypeValue<prefix110.ClassMirror<dynamic>>().type,
       const r.FakeType(r'tom_reflection.mirrors.ClassMirror<T>'),
       const r.FakeType(r'dart.async.Stream<T>'),
       const r.FakeType(r'dart.async.Stream<T>'),
@@ -16930,7 +16931,7 @@ final _data = <r.Reflection, r.ReflectorData>{
       const m.TypeValue<void Function(
         void Function(prefix7.StreamChannel<List<int>>)
       )>().type,
-      prefix108.TomJwtConfiguration,
+      prefix109.TomJwtConfiguration,
       prefix28.TomClientLimitsInformation,
       prefix28.TomAccessControlInformation,
       prefix28.TomUser,

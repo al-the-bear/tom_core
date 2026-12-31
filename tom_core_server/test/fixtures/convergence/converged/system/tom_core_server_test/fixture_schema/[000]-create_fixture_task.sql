@@ -1,3 +1,4 @@
+-- tom:expand
 -- Baseline of the converged fixture chain for the CE-DB ↔ CE-MG check.
 --
 -- Creates only the two columns FixtureTaskRecord's baseline needs; the

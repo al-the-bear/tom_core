@@ -1,3 +1,4 @@
+-- tom:expand
 -- Core todo-management schema: users own projects, projects hold lists, lists
 -- hold items. Column names match the @TomDbColumn mappings in
 -- lib/src/persistence/todo_records.dart. Seed rows let the first `curl` return

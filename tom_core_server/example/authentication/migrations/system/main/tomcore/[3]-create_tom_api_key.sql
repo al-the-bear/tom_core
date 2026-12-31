@@ -1,3 +1,4 @@
+-- tom:expand
 -- Reference migration for the API-key store's keys.
 --
 -- Creates `tom_api_key`: one row per key — the account it belongs to, the

@@ -1,3 +1,4 @@
+-- tom:expand
 -- Reference migration for the shared TOTP step store.
 --
 -- Creates `tom_totp_step`: one row per account (its tenant-qualified principal

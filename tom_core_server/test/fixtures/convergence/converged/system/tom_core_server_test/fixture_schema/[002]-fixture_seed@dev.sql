@@ -1,3 +1,4 @@
+-- tom:expand
 -- An environment-tagged seed (C-16), present so the check is seen to apply the
 -- engine's own environment filter.
 --

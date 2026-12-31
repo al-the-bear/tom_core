@@ -1,3 +1,4 @@
+-- tom:expand
 -- Reference migration for the database blob backend (`TomDatabaseBlobStore`),
 -- manifest table.
 --

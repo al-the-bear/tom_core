@@ -642,11 +642,16 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | `TomMigrationFileName` | class | Parses/validates migration file names. |
 | `TomDbVersion` | class | A schema version. |
 | `TomMigrationRun` | class | One target of a `migrateAll` call — system, shared schema or tenant — and where it stands (`TomDbMigrations.runs`). |
-| `TomMigrationRunState` | enum | `notRun`, `running`, `succeeded` or `failed`. |
+| `TomMigrationRunState` | enum | `notRun`, `running`, `succeeded`, `failed` or `rolledBack`. |
 | `TomMigrationTargetKind` | enum | `system`, `shared` or `tenant`. |
 | `TomMigrationResult` | class | Every target's run of one `migrateAll` call. |
 | `TomMemoryDbMigrator` | class | A migrator in memory, for tests and examples of the orchestration. |
 | `TomSchemaVersionCheck` | class | How the system schema or a tenant's schema stands against the code's migration versions. |
+| `TomMigrationKind` | enum | What a migration declares it does: `expand` or `invasive`. |
+| `TomSchemaSnapshotter` | interface | Takes, restores and discards the snapshot of a schema before an invasive migration. |
+| `TomSchemaSnapshot` | class | One snapshot: the data source, the schema, where it is and when it was taken. |
+| `TomSqlSchemaSnapshotter` | class | The default snapshotter: a copy inside the same MariaDB, PostgreSQL or SQLite database. |
+| `TomSnapshotNameRow` / `TomSnapshotObjectRow` / `TomSnapshotOwnedSequenceRow` / `TomSnapshotSequenceRow` / `TomSnapshotConstraintRow` / `TomSnapshotGrantRow` | class | The catalogue rows the snapshotter reads. |
 | `TomSchemaSkew` | enum | `current`, `behind`, `aheadCompatible` or `aheadIncompatible`. |
 | `TomChainVersion` | typedef | A chain's highest version and the lowest code version a schema at it serves. |
 | `TomMigrationRepair` | enum | What repair does with a failed migration: `remove` it or `markResolved`. |
@@ -1201,6 +1206,7 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | `TomJobBacklogRow` | class | One job's aggregate row of `backlog`: due runs and the earliest `run_at`. |
 | `TomSqlLeaseLock` | class | A `TomLeaseLock` whose leases are rows in a `TomDataSource`. |
 | `TomLeaseRow` | class | One row of the lease table. |
+| `TomDatabaseClockRow` | class | The database server's clock, as the lease lock's skew check reads it. |
 | `TomSqlSchedulerNodes` | class | The cluster roll call, backed by a table. |
 | `TomSchedulerNode` | class | One node of the cluster, as the roll call knows it. |
 | `TomSchedulerNodeRow` | class | One row of the roll-call table. |
@@ -1762,6 +1768,7 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | `TomDartType` | Object Persistence |
 | `TomDatabaseBlobStore` | File Storage |
 | `TomDatabaseBlobStoreBackend` | File Storage |
+| `TomDatabaseClockRow` | Scheduling |
 | `TomDataKeyPurpose` | Object Persistence |
 | `TomDataKeyRecord` | Object Persistence |
 | `TomDataKeyRow` | Object Persistence |
@@ -2069,6 +2076,7 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | `tomMetricsEndpointMiddleware` | Metrics |
 | `TomMigrationArtifact` | Database Migration |
 | `TomMigrationFileName` | Database Migration |
+| `TomMigrationKind` | Database Migration |
 | `TomMigrationRepair` | Database Migration |
 | `TomMigrationResult` | Database Migration |
 | `TomMigrationRun` | Database Migration |
@@ -2295,6 +2303,8 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | `TomSchemaModel` | Database Migration |
 | `TomSchemaProvisioning` | Datasources |
 | `TomSchemaSkew` | Database Migration |
+| `TomSchemaSnapshot` | Database Migration |
+| `TomSchemaSnapshotter` | Database Migration |
 | `TomSchemaTable` | Database Migration |
 | `TomSchemaVersionCheck` | Database Migration |
 | `TomScimAnd` | Authentication |
@@ -2381,6 +2391,12 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | `TomSmtpSecurity` | Messaging |
 | `TomSmtpSettings` | Messaging |
 | `TomSmtpTransport` | Messaging |
+| `TomSnapshotConstraintRow` | Database Migration |
+| `TomSnapshotGrantRow` | Database Migration |
+| `TomSnapshotNameRow` | Database Migration |
+| `TomSnapshotObjectRow` | Database Migration |
+| `TomSnapshotOwnedSequenceRow` | Database Migration |
+| `TomSnapshotSequenceRow` | Database Migration |
 | `TomSocketSmtpConnection` | Messaging |
 | `TomSoftDelete` | Object Persistence |
 | `TomSortDirection` | Object Persistence |
@@ -2431,6 +2447,7 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | `TomSqlRow` | Datasources |
 | `TomSqlSagaStore` | Transactions |
 | `TomSqlSchedulerNodes` | Scheduling |
+| `TomSqlSchemaSnapshotter` | Database Migration |
 | `TomSqlScimStore` | Authentication |
 | `TomSqlSessionStore` | Authentication |
 | `TomSqlSubjectKeyStore` | Privacy |

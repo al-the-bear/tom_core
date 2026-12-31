@@ -1,3 +1,4 @@
+-- tom:expand
 -- Reference migration for the relational SCIM store (`TomSqlScimStore`).
 --
 -- Creates the `tom_scim_resource` table: one row per user or group an identity

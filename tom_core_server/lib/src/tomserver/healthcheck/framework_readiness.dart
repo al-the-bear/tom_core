@@ -231,6 +231,7 @@ class TomFrameworkReadinessAnalyzer extends TomHealthAnalyzer {
             TomMigrationRunState.running => 'running',
             TomMigrationRunState.notRun => 'not run',
             TomMigrationRunState.failed => 'failed: ${run.error}',
+            TomMigrationRunState.rolledBack => 'rolled back: ${run.error}',
           },
         ),
     ];

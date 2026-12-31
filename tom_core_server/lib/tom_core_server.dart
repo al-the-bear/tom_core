@@ -166,6 +166,7 @@ export 'src/tomserver/db_migration/sqlite_migration_adapter.dart';
 export 'src/tomserver/db_migration/schema_convergence.dart';
 export 'src/tomserver/db_migration/schema_ddl_reader.dart';
 export 'src/tomserver/db_migration/schema_model.dart';
+export 'src/tomserver/db_migration/schema_snapshot.dart';
 export 'src/tomserver/db_migration/schema_versions.dart';
 export 'src/tomserver/endpoints/cors.dart';
 export 'src/tomserver/endpoints/endpoint_annotation.dart';

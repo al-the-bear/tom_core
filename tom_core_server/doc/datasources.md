@@ -743,6 +743,12 @@ SqlPlaceholderScan.toPositional(
 // (r"WHERE path = 'C:\' AND id = $1", ['id'])
 ```
 
+Comments are skipped too: a `-- …` line comment to the end of its line, and a
+`/* … */` block comment, are copied as they stand, so a migration's kind
+declaration `-- tom:expand` (or any `:word` in a comment) is never read as a
+placeholder — PostgreSQL would otherwise ask for a parameter whose type it
+cannot determine.
+
 Three quoting forms are skipped, each with the escape rule its delimiter
 actually uses:
 
@@ -2137,6 +2143,10 @@ and numbers are stripped before the scan and a fixed set of SQL words is
 ignored; anything else that survives is reported. A word missing from that set
 is a false positive in a test — noisy and self-correcting — whereas a missed
 column reference is the production failure the whole file exists to prevent.
+The names a statement declares for itself — a table's alias
+(`FROM tom_job_run_archive a`), a derived table's (`(SELECT …) kept`), a result
+column's (`AS now`) — are known for that statement, and a column read through
+an alias (`a.nope`) is still checked.
 
 ### System tables and tenant tables
 

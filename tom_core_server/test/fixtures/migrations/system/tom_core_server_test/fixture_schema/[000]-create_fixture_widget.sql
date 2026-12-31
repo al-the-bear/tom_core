@@ -1,3 +1,4 @@
+-- tom:expand
 -- Fixture migration for the db_migration DB-backed test.
 --
 -- A minimal, multi-statement DDL script: it exercises the migrator's

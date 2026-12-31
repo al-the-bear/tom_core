@@ -1,3 +1,4 @@
+-- tom:expand
 -- Reference migration for the tenant registry (`TomSqlTenantRegistry`).
 --
 -- Creates `tom_tenant`, one row per tenant of the deployment: the durable list

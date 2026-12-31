@@ -144,6 +144,7 @@ void main() async {
       File(p.join(root.path, 'tenant', 'default', 'main', '[1]-keys.sql'))
         ..createSync(recursive: true)
         ..writeAsStringSync(
+          '-- tom:expand\n'
           '${dialect.translateCanonicalScript(TomTenantSigningKey.createTableSql)};',
         );
       await TomFieldEncryption.install(

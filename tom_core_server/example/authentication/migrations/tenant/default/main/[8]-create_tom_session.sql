@@ -1,3 +1,4 @@
+-- tom:expand
 -- Reference migration for the server-side sessions (`TomSqlSessionStore`).
 --
 -- Creates `tom_session`, a tenant table: one row per sign-in and per

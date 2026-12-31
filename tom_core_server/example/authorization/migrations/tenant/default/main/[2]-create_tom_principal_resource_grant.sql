@@ -1,3 +1,4 @@
+-- tom:expand
 -- Reference migration for per-principal-per-resource roles (C-5).
 --
 -- Creates the `tom_principal_resource_grant` table that stores which role a

@@ -1,3 +1,4 @@
+-- tom:expand
 -- Reference migration for role delegation (C-6).
 --
 -- Creates the `tom_principal_delegation` table that stores a delegator lending

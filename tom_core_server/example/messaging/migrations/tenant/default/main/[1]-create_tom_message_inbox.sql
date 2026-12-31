@@ -1,3 +1,4 @@
+-- tom:expand
 -- Reference migration for the idempotent-receiver inbox (`TomSqlInbox`).
 --
 -- Creates `tom_message_inbox`: one row per message a consumer has processed.

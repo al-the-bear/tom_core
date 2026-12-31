@@ -1,3 +1,4 @@
+-- tom:expand
 -- Reference migration for the tenants' own key-encryption keys
 -- (`TomSqlTenantKekStore`, "bring your own key").
 --

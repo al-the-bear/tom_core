@@ -1,3 +1,4 @@
+-- tom:expand
 -- Second schema under the same data source, for the multi-schema test.
 --
 -- Its version number is deliberately **000 — the same as

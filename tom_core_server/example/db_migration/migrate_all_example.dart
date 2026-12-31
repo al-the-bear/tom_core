@@ -5,7 +5,8 @@
 ///  1. a migration root with a system tree and two tenant types' trees;
 ///  2. a tenancy of two types and three tenants, each on a database of its own;
 ///  3. `migrateAll`: the system schema first, then every tenant by its type,
-///     one tenant failing while the others become active;
+///     one tenant's expand migration failing: it keeps serving the release
+///     before, the failure in its status detail, while the others go on;
 ///  4. the failed tenant, fixed, migrated alone;
 ///  5. the readiness check, one line per target.
 ///
@@ -25,9 +26,11 @@ Future<void> run() async {
   // 1. The root: `system/<datasource>/<schema>/` and
   //    `tenant/<type>/<datasource>/`.
   final root = Directory.systemTemp.createTempSync('migrate_all_example_');
+  // Every migration here only adds (`-- tom:expand`), so a failed one leaves
+  // its tenant serving; an invasive one would restore its snapshot instead.
   void file(String path) => File('${root.path}/$path')
     ..createSync(recursive: true)
-    ..writeAsStringSync('-- $path');
+    ..writeAsStringSync('-- tom:expand\n-- $path');
   file('system/main/tomcore/[1]-create_tom_job_run.sql');
   file('tenant/standard/main/[1]-create_invoice.sql');
   file('tenant/standard/main/[2]-add_invoice_note.sql');
@@ -82,9 +85,11 @@ Future<void> run() async {
       history['acme_db/tenant_standard']!.length == 2,
       "acme's database holds its type's tree under its own history",
     );
+    final initech = (await tenancy.registry.find('initech'))!;
     check(
-      tenancy.statusOf('initech') == TomTenantStatus.migrationFailed,
-      'the failing tenant is marked migration-failed',
+      initech.status == TomTenantStatus.active &&
+          initech.statusDetail!.contains('expand migration failed'),
+      'the failing tenant keeps serving, the failure in its status detail',
     );
     check(
       tenancy.statusOf('umbrella') == TomTenantStatus.active,

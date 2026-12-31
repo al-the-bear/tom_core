@@ -1,3 +1,4 @@
+-- tom:expand
 -- Reference migration for the relational job queue (`TomSqlJobStore`).
 --
 -- Creates the `tom_job_run` table: one row per scheduled run of a job, shared

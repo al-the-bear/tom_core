@@ -1,3 +1,4 @@
+-- tom:expand
 -- Reference migration for default preferences beneath every principal's own.
 --
 -- Creates the `tom_preference_default` table: one row per default, for the

@@ -1,3 +1,4 @@
+-- tom:expand
 -- Adds the two columns [000] leaves out, in the multi-action, guarded form real
 -- migrations use.
 --

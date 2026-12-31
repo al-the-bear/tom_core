@@ -1,3 +1,4 @@
+-- tom:expand
 -- The auditor: the demo account that reads the audit trail through the
 -- framework's audit-report API (`tomAuditReportsApi`), which every endpoint
 -- gates on the `auditor` role. The advanced_audit_client application signs in

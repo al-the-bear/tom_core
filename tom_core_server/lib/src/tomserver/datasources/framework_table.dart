@@ -590,6 +590,11 @@ class TomFrameworkTable {
 /// missing from that set is a **false positive in a test**, which is noisy and
 /// self-correcting, whereas a missed column reference is the production failure
 /// this exists to prevent.
+///
+/// The names a statement declares for itself are not columns of a table: a
+/// table's alias (`FROM tom_job_run_archive a`), a derived table's
+/// (`(SELECT …) kept`) and a result column's (`… AS now`). Their uses
+/// (`a.id`) are then known too.
 List<String> unknownFrameworkColumns(
   String sql,
   Iterable<TomFrameworkTable> tables,
@@ -611,6 +616,22 @@ List<String> unknownFrameworkColumns(
       for (final key in table.keys) key.nameOn(table.name).toLowerCase(),
     ],
   };
+  bool isAlias(String? word) =>
+      word != null && !_sqlWords.contains(word.toLowerCase());
+  for (final match in RegExp(
+    r'(?:\bAS\s+|\)\s*)([A-Za-z_]\w*)',
+    caseSensitive: false,
+  ).allMatches(stripped)) {
+    if (isAlias(match[1])) known.add(match[1]!.toLowerCase());
+  }
+  for (final match in RegExp(
+    r'\b([A-Za-z_]\w*)(?=\s+([A-Za-z_]\w*))',
+  ).allMatches(stripped)) {
+    final isTable = tables.any(
+      (table) => table.name.toLowerCase() == match[1]!.toLowerCase(),
+    );
+    if (isTable && isAlias(match[2])) known.add(match[2]!.toLowerCase());
+  }
   final seen = <String>{};
   return [
     for (final match in RegExp(r'[A-Za-z_][A-Za-z0-9_]*').allMatches(stripped))
@@ -651,6 +672,7 @@ const Set<String> _sqlWords = {
   'database',
   'date',
   'datetime',
+  'date_format',
   'decimal',
   'default',
   'delete',

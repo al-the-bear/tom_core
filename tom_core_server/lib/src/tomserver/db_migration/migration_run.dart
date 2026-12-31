@@ -28,6 +28,12 @@ enum TomMigrationRunState {
 
   /// A migration failed; [TomMigrationRun.error] says why.
   failed,
+
+  /// The target's migrations succeeded, but another target of the same
+  /// invasive run failed, so the schema was restored from the snapshot taken
+  /// before its migration ([TomDbMigrations.migrateAll]);
+  /// [TomMigrationRun.error] names the failure.
+  rolledBack,
 }
 
 /// One target of a migration run: which it is, where its run stands, when it
@@ -113,6 +119,11 @@ class TomMigrationResult {
   /// Whether every target succeeded.
   bool get succeeded =>
       runs.every((run) => run.state == TomMigrationRunState.succeeded);
+
+  /// Whether an invasive run failed and its schemas were restored from their
+  /// snapshots: a target [TomMigrationRunState.rolledBack].
+  bool get rolledBack =>
+      runs.any((run) => run.state == TomMigrationRunState.rolledBack);
 
   /// The targets that failed.
   List<TomMigrationRun> get failed => [

@@ -11,6 +11,7 @@ import '../tenancy/tenancy.dart';
 import '../tenancy/tenant_registry.dart';
 import '../tenancy/tenant_type.dart';
 import 'migration_run.dart';
+import 'schema_snapshot.dart';
 import 'schema_versions.dart';
 
 /// Thrown when a database migration cannot be discovered, parsed, or applied
@@ -730,6 +731,8 @@ class TomDbMigrations {
           )
         : null;
     final List<_TomTenantTarget> plan;
+    final unit = _InvasiveUnit(snapshotter);
+    final invasiveTargets = <_TomTenantTarget>{};
     try {
       // Validated before the adaptor scan: the path is the argument this call
       // was handed, and answering a wrong one with "reflection has not been
@@ -740,19 +743,77 @@ class TomDbMigrations {
       }
       plan = _planTenantTargets(root, tenancy, tenant);
       final system = Directory(p.join(root, systemTreeName));
-      if (systemRun != null && system.existsSync()) {
-        for (final database in _subdirectoriesOf(system)) {
-          final dsInfo = _baseInfoOf(p.basename(database.path));
-          await migrateDataSource(
-            migratorOf(dsInfo),
-            dsInfo,
-            database,
-            environmentName,
-          );
+      final systemDatabases = systemRun != null && system.existsSync()
+          ? _subdirectoriesOf(system)
+          : const <Directory>[];
+      // Every migration of the run declares its kind before anything runs.
+      for (final database in systemDatabases) {
+        for (final chain in _subdirectoriesOf(database)) {
+          requireKinds(chain);
         }
       }
+      for (final target in plan) {
+        for (final chain in _subdirectoriesOf(target.tree)) {
+          requireKinds(chain);
+        }
+      }
+      // Which schemas an invasive migration is pending in: they are
+      // snapshotted before their migration, and the run is one unit.
+      final invasiveDatabases = <Directory>{};
+      for (final database in systemDatabases) {
+        final dsInfo = _baseInfoOf(p.basename(database.path));
+        for (final chain in _subdirectoriesOf(database)) {
+          if (await _pendingInvasive(
+            migratorOf(dsInfo),
+            dsInfo,
+            chain,
+            p.basename(chain.path),
+            environmentName,
+          )) {
+            invasiveDatabases.add(database);
+          }
+        }
+      }
+      for (final target in plan) {
+        if (await _targetPendingInvasive(
+          target,
+          tenancy,
+          migratorOf,
+          environmentName,
+        )) {
+          invasiveTargets.add(target);
+        }
+      }
+      unit.invasive =
+          invasiveDatabases.isNotEmpty || invasiveTargets.isNotEmpty;
+      for (final database in systemDatabases) {
+        final dsInfo = _baseInfoOf(p.basename(database.path));
+        final migrator = migratorOf(dsInfo);
+        if (!invasiveDatabases.contains(database)) {
+          await migrateDataSource(migrator, dsInfo, database, environmentName);
+          continue;
+        }
+        // The snapshot is taken under the migration lock, just before the
+        // migration: no other process migrates the schema in between.
+        unit.migrated.add(TomMigrationRun.systemTarget);
+        await migrator.withMigrationLock(dsInfo, () async {
+          await unit.snapshot(dsInfo);
+          await migrateDataSource(migrator, dsInfo, database, environmentName);
+        });
+      }
     } catch (error) {
-      if (systemRun != null) runs.add(_finish(systemRun, error));
+      if (systemRun != null) {
+        final restored = await unit.rollBack('$error', tenancy);
+        runs.add(
+          _finish(
+            systemRun,
+            restored == null
+                ? error
+                : '$error; the schemas it migrated were restored from their '
+                      'snapshots${restored.isEmpty ? '' : ', but $restored'}',
+          ),
+        );
+      }
       rethrow;
     }
     if (systemRun != null) runs.add(_finish(systemRun, null));
@@ -766,17 +827,26 @@ class TomDbMigrations {
         if (target.kind == TomMigrationTargetKind.tenant) target,
     ];
     for (final phase in [shared, own]) {
+      if (unit.stopped) break;
       final results = List<TomMigrationRun?>.filled(phase.length, null);
       var next = 0;
       Future<void> worker() async {
-        while (next < phase.length) {
+        // In an invasive run a failure stops the run: no target starts after
+        // it, and every schema migrated so far is restored.
+        while (next < phase.length && !unit.stopped) {
           final index = next++;
-          results[index] = await _migrateTenantTarget(
+          final run = await _migrateTenantTarget(
             phase[index],
             tenancy,
             migratorOf,
             environmentName,
+            unit: unit,
+            invasive: invasiveTargets.contains(phase[index]),
           );
+          results[index] = run;
+          if (unit.invasive && run.state == TomMigrationRunState.failed) {
+            unit.stopped = true;
+          }
         }
       }
 
@@ -785,11 +855,157 @@ class TomDbMigrations {
       ]);
       runs.addAll(results.whereType<TomMigrationRun>());
     }
-    final result = TomMigrationResult(runs);
+    await _settle(unit, runs, tenancy);
+    final result = TomMigrationResult([
+      for (final run in runs) _currentRuns[run.target] ?? run,
+    ]);
     for (final run in result.failed) {
       tomLog.warn('Migration of ${run.target} failed: ${run.error}');
     }
     return result;
+  }
+
+  /// What takes, restores and discards the snapshot of a schema before an
+  /// invasive migration ([TomSchemaSnapshotter]); the built-in copy inside the
+  /// database server by default.
+  static TomSchemaSnapshotter snapshotter = const TomSqlSchemaSnapshotter();
+
+  /// The kind every migration of [chain] declares, by file basename, or
+  /// `db_migration.kind.undeclared` naming the first that declares none
+  /// ([TomSchemaVersionCheck.kindOf]: a leading `-- tom:expand` or
+  /// `-- tom:invasive`).
+  static Map<String, TomMigrationKind> requireKinds(Directory chain) =>
+      _requireKinds(chain, collectMigrationFiles(chain.listSync()));
+
+  static Map<String, TomMigrationKind> _requireKinds(
+    Directory chain,
+    Map<String, File> migrations,
+  ) {
+    final kinds = <String, TomMigrationKind>{};
+    for (final basename in migrations.keys.toList()..sort()) {
+      final kind = TomSchemaVersionCheck.kindOf(
+        migrations[basename]!.readAsStringSync(),
+      );
+      if (kind == null) {
+        throw TomDbMigrationException(
+          'db_migration.kind.undeclared',
+          'The migration ${p.join(chain.path, basename)} declares no kind: '
+              'its first lines must hold `-- tom:expand` (it only adds what '
+              'the release before can run beside) or `-- tom:invasive` (it '
+              'changes or removes what the release before uses). Nothing has '
+              'been migrated.',
+          parameters: {'migration': p.join(chain.path, basename)},
+        );
+      }
+      kinds[basename] = kind;
+    }
+    return kinds;
+  }
+
+  /// Whether a migration of [chain] not yet applied to [label] in [dsInfo]
+  /// is invasive. Reads the applied history only.
+  static Future<bool> _pendingInvasive(
+    TomDbMigrator migrator,
+    TomDataSourceInfo dsInfo,
+    Directory chain,
+    String label,
+    String environmentName,
+  ) async {
+    final migrations = collectMigrationFiles(chain.listSync());
+    final kinds = _requireKinds(chain, migrations);
+    final applied = await migrator.appliedScripts(dsInfo, label);
+    for (final entry in selectForEnvironment(
+      orderMigrationNames(migrations.keys),
+      environmentName,
+    )) {
+      if (applied.containsKey(entry.parsed.version)) continue;
+      if (kinds[entry.basename] == TomMigrationKind.invasive) return true;
+    }
+    return false;
+  }
+
+  /// The data source [chain] of [target] is migrated through: a tenant's
+  /// routed one, or the registered one for a shared default target.
+  static TomDataSourceInfo _targetSource(
+    _TomTenantTarget target,
+    TomTenancy? tenancy,
+    Directory chain,
+  ) {
+    final base = _baseInfoOf(p.basename(chain.path));
+    return target.tenants.isEmpty
+        ? base
+        : tenancy!.routeForMaintenance(target.tenants.first, base);
+  }
+
+  /// Whether an invasive migration is pending in a chain of [target].
+  static Future<bool> _targetPendingInvasive(
+    _TomTenantTarget target,
+    TomTenancy? tenancy,
+    TomDbMigrator Function(TomDataSourceInfo) migratorOf,
+    String environmentName,
+  ) async {
+    for (final chain in _subdirectoriesOf(target.tree)) {
+      final dsInfo = _targetSource(target, tenancy, chain);
+      if (await _pendingInvasive(
+        migratorOf(dsInfo),
+        dsInfo,
+        chain,
+        tenantHistoryLabel(target.type),
+        environmentName,
+      )) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /// Ends [unit]: an invasive run that failed is rolled back — every snapshot
+  /// restored, every held tenant back to its status before the run, every
+  /// target migrated in it [TomMigrationRunState.rolledBack] —; one that
+  /// succeeded discards its snapshots and records and releases its held
+  /// tenants.
+  static Future<void> _settle(
+    _InvasiveUnit unit,
+    List<TomMigrationRun> runs,
+    TomTenancy? tenancy,
+  ) async {
+    if (!unit.invasive) return;
+    TomMigrationRun? failure;
+    for (final run in runs) {
+      if (run.state == TomMigrationRunState.failed) {
+        failure = run;
+        break;
+      }
+    }
+    if (failure == null) {
+      await unit.commit(tenancy);
+      return;
+    }
+    final restoreFailure = await unit.rollBack(failure.target, tenancy);
+    final at = tomNow();
+    for (final run in runs) {
+      final current = _currentRuns[run.target] ?? run;
+      if (current.target == failure.target) {
+        _currentRuns[current.target] = current.finished(
+          TomMigrationRunState.failed,
+          at: current.finishedAt ?? at,
+          error:
+              '${current.error}; every schema the run migrated was '
+              '${restoreFailure == null || restoreFailure.isEmpty ? 'restored from its snapshot' : 'meant to be restored, but $restoreFailure'}',
+        );
+      } else if (current.state == TomMigrationRunState.succeeded &&
+          unit.migrated.contains(current.target)) {
+        _currentRuns[current.target] = current.finished(
+          TomMigrationRunState.rolledBack,
+          at: at,
+          error: 'the run failed at ${failure.target}',
+        );
+      }
+    }
+    tomLog.error(
+      'The invasive migration run failed at ${failure.target} and was rolled '
+      'back: ${failure.error}',
+    );
   }
 
   /// The folder of the system tree under a migration root.
@@ -962,6 +1178,9 @@ class TomDbMigrations {
     if (migrators == null && _migrationAdaptorTypes.isEmpty) {
       _initializeMigrationAdaptorTypes();
     }
+    for (final chain in _subdirectoriesOf(tree)) {
+      requireKinds(chain);
+    }
     final shared = tenancy.isolationOf(tenant) == TomTenantIsolation.shared;
     final target = _TomTenantTarget(
       shared ? TomMigrationTargetKind.shared : TomMigrationTargetKind.tenant,
@@ -976,22 +1195,45 @@ class TomDbMigrations {
             ]..sort())
           : [tenantId],
     );
-    return _migrateTenantTarget(
+    final migratorOf = migrators ?? newMigratorFor;
+    final environmentName = resolveActiveEnvironment();
+    final unit = _InvasiveUnit(snapshotter)
+      ..invasive = await _targetPendingInvasive(
+        target,
+        tenancy,
+        migratorOf,
+        environmentName,
+      );
+    final run = await _migrateTenantTarget(
       target,
       tenancy,
-      migrators ?? newMigratorFor,
-      resolveActiveEnvironment(),
+      migratorOf,
+      environmentName,
+      unit: unit,
+      invasive: unit.invasive,
     );
+    await _settle(unit, [run], tenancy);
+    return _currentRuns[run.target] ?? run;
   }
 
   /// Migrates one tenant target, recording its tenants' statuses; never
   /// throws — a failure is the run's.
+  ///
+  /// An [invasive] target is snapshotted before each chain's migration and
+  /// its tenants are in maintenance (`migrating`) from the first snapshot on;
+  /// recording its versions and releasing its tenants is left to [unit],
+  /// which settles the whole run. Any other target migrates while its tenants
+  /// keep their status: a failure leaves a served tenant served, with the
+  /// failure as its status detail, and only a tenant not yet served (one
+  /// being onboarded) goes `migration-failed`.
   static Future<TomMigrationRun> _migrateTenantTarget(
     _TomTenantTarget target,
     TomTenancy? tenancy,
     TomDbMigrator Function(TomDataSourceInfo) migratorOf,
-    String environmentName,
-  ) async {
+    String environmentName, {
+    required _InvasiveUnit unit,
+    required bool invasive,
+  }) async {
     final name = target.kind == TomMigrationTargetKind.shared
         ? TomMigrationRun.sharedTarget(target.type)
         : TomMigrationRun.tenantTarget(target.tenants.single);
@@ -1000,8 +1242,10 @@ class TomDbMigrations {
       final previous = {
         for (final id in target.tenants) id: tenancy?.statusOf(id),
       };
-      for (final id in target.tenants) {
-        await tenancy!.setStatus(id, TomTenantStatus.migrating);
+      if (invasive) {
+        for (final id in target.tenants) {
+          await tenancy!.setStatus(id, TomTenantStatus.migrating);
+        }
       }
       final label = tenantHistoryLabel(target.type);
       final migrated = <String, TomChainVersion>{};
@@ -1009,56 +1253,71 @@ class TomDbMigrations {
       try {
         for (final chain in _subdirectoriesOf(target.tree)) {
           final datasource = p.basename(chain.path);
-          final dsInfo = target.tenants.isEmpty
-              ? _baseInfoOf(datasource)
-              : tenancy!.routeForMaintenance(
-                  target.tenants.first,
-                  _baseInfoOf(datasource),
+          final dsInfo = _targetSource(target, tenancy, chain);
+          final migrator = migratorOf(dsInfo);
+          final applied = invasive
+              // Snapshotted under the migration lock, just before the
+              // migration.
+              ? await migrator.withMigrationLock(dsInfo, () async {
+                  await unit.snapshot(dsInfo);
+                  return migrateTree(
+                    migrator,
+                    dsInfo,
+                    chain,
+                    label,
+                    environmentName,
+                  );
+                })
+              : await migrateTree(
+                  migrator,
+                  dsInfo,
+                  chain,
+                  label,
+                  environmentName,
                 );
-          final applied = await migrateTree(
-            migratorOf(dsInfo),
-            dsInfo,
-            chain,
-            label,
-            environmentName,
-          );
           if (applied != null) migrated[datasource] = applied;
         }
       } catch (error) {
         failure = error;
       }
+      if (invasive) {
+        unit.migrated.add(name);
+        unit.held.add(_HeldTarget(target, previous, migrated));
+        if (failure != null) throw failure;
+        return;
+      }
       final at = tomNow();
       for (final id in target.tenants) {
         if (failure != null) {
-          await tenancy!.setStatus(
-            id,
-            TomTenantStatus.migrationFailed,
-            detail: '$failure',
-          );
+          final was = previous[id];
+          if (was == TomTenantStatus.active ||
+              was == TomTenantStatus.suspended) {
+            await tenancy!.setStatus(
+              id,
+              was!,
+              detail: 'expand migration failed: $failure',
+            );
+          } else {
+            await tenancy!.setStatus(
+              id,
+              TomTenantStatus.migrationFailed,
+              detail: '$failure',
+            );
+          }
           continue;
         }
-        for (final MapEntry(:key, :value) in migrated.entries) {
-          await tenancy!.registry.setMigrated(id, key, value.version, at: at);
-          await tenancy.registry.setMigrated(
-            id,
-            requiresKey(key),
-            value.requires,
-            at: at,
-          );
-        }
-        await tenancy!.setStatus(
-          id,
-          previous[id] == TomTenantStatus.suspended
-              ? TomTenantStatus.suspended
-              : TomTenantStatus.active,
-        );
+        await _recordMigrated(tenancy!, id, migrated, at);
+        await tenancy.setStatus(id, _settled(previous[id]));
       }
       // The node's guard judges the target's tenants again against what was
       // just recorded.
       if (tenancy != null && target.tenants.isNotEmpty) {
         await tenancy.checkSchemaVersions(target.tenants);
       }
-      if (failure != null) throw failure;
+      if (failure != null) {
+        tomLog.error('The expand migration of $name failed: $failure');
+        throw failure;
+      }
     }
 
     try {
@@ -1071,6 +1330,31 @@ class TomDbMigrations {
       return _finish(run, null);
     } catch (error) {
       return _finish(run, error);
+    }
+  }
+
+  /// The status a tenant takes once its migration succeeded: suspended stays
+  /// suspended, anything else is active.
+  static TomTenantStatus _settled(TomTenantStatus? previous) =>
+      previous == TomTenantStatus.suspended
+      ? TomTenantStatus.suspended
+      : TomTenantStatus.active;
+
+  /// Records the versions [migrated] holds for tenant [id].
+  static Future<void> _recordMigrated(
+    TomTenancy tenancy,
+    String id,
+    Map<String, TomChainVersion> migrated,
+    DateTime at,
+  ) async {
+    for (final MapEntry(:key, :value) in migrated.entries) {
+      await tenancy.registry.setMigrated(id, key, value.version, at: at);
+      await tenancy.registry.setMigrated(
+        id,
+        requiresKey(key),
+        value.requires,
+        at: at,
+      );
     }
   }
 
@@ -1595,6 +1879,7 @@ class TomDbMigrations {
     final entries = await chain.list().toList();
     final migrations = collectMigrationFiles(entries);
     final downs = collectDownMigrationFiles(entries);
+    _requireKinds(chain, migrations);
     // Parse + validate the names, reject a duplicate version, apply in
     // ascending version order (numeric, so [2] precedes [10]) and skip any
     // migration tagged for a non-active environment (C-16); a malformed name
@@ -1857,4 +2142,117 @@ class _TomTenantTarget {
   final String type;
   final Directory tree;
   final List<String> tenants;
+}
+
+/// A target of an invasive run whose tenants are held in maintenance until
+/// the run is settled: its tenants' statuses before the run and the versions
+/// its migration reached.
+class _HeldTarget {
+  _HeldTarget(this.target, this.previous, this.migrated);
+
+  final _TomTenantTarget target;
+  final Map<String, TomTenantStatus?> previous;
+  final Map<String, TomChainVersion> migrated;
+}
+
+/// One migration run as a unit: when an invasive migration is pending in any
+/// of its schemas, each such schema is snapshotted just before its migration,
+/// the tenants of its targets are held in maintenance, and the run is settled
+/// at its end — committed, or rolled back from the snapshots.
+class _InvasiveUnit {
+  _InvasiveUnit(this.snapshotter);
+
+  final TomSchemaSnapshotter snapshotter;
+
+  /// Whether an invasive migration is pending in the run.
+  bool invasive = false;
+
+  /// Whether a target failed and no further target may start.
+  bool stopped = false;
+
+  /// The snapshots taken, in order.
+  final List<TomSchemaSnapshot> snapshots = [];
+
+  /// The targets whose schemas were snapshotted and migrated.
+  final Set<String> migrated = {};
+
+  /// The held targets, in order.
+  final List<_HeldTarget> held = [];
+
+  /// Snapshots the schema of [dsInfo] once per run.
+  Future<void> snapshot(TomDataSourceInfo dsInfo) async {
+    if (snapshots.any((s) => s.target.name == dsInfo.name)) return;
+    snapshots.add(await snapshotter.snapshot(dsInfo));
+  }
+
+  /// Restores every snapshot, newest first, and puts every held tenant back
+  /// to its status before the run. Answers `null` when there was nothing to
+  /// restore, `''` when everything was restored, else what could not be — a
+  /// snapshot that failed to restore is kept, and its tenants go
+  /// `migration-failed`.
+  Future<String?> rollBack(String failedAt, TomTenancy? tenancy) async {
+    if (snapshots.isEmpty && held.isEmpty) return null;
+    final problems = <String>[];
+    for (final snapshot in snapshots.reversed) {
+      try {
+        await snapshotter.restore(snapshot);
+        await snapshotter.discard(snapshot);
+      } catch (error) {
+        problems.add('$error');
+        tomLog.error(
+          'Restoring $snapshot after the failed run at $failedAt failed: '
+          '$error',
+        );
+      }
+    }
+    snapshots.clear();
+    for (final target in held) {
+      for (final id in target.target.tenants) {
+        if (tenancy == null || !tenancy.tenants.containsKey(id)) continue;
+        if (problems.isNotEmpty) {
+          await tenancy.setStatus(
+            id,
+            TomTenantStatus.migrationFailed,
+            detail: 'restore after a failed invasive run: ${problems.first}',
+          );
+          continue;
+        }
+        await tenancy.setStatus(
+          id,
+          target.previous[id] ?? TomTenantStatus.active,
+          detail: 'invasive migration rolled back: the run failed at $failedAt',
+        );
+      }
+    }
+    held.clear();
+    return problems.join('; ');
+  }
+
+  /// Discards every snapshot, records the held targets' versions and
+  /// releases their tenants.
+  Future<void> commit(TomTenancy? tenancy) async {
+    for (final snapshot in snapshots) {
+      try {
+        await snapshotter.discard(snapshot);
+      } catch (error) {
+        tomLog.warn('Discarding $snapshot failed: $error');
+      }
+    }
+    snapshots.clear();
+    if (tenancy == null) return;
+    final at = tomNow();
+    final released = <String>[];
+    for (final target in held) {
+      for (final id in target.target.tenants) {
+        await TomDbMigrations._recordMigrated(tenancy, id, target.migrated, at);
+        await tenancy.setStatus(
+          id,
+          TomDbMigrations._settled(target.previous[id]),
+        );
+        released.add(id);
+      }
+    }
+    held.clear();
+    if (released.isNotEmpty) await tenancy.checkSchemaVersions(released);
+  }
 }

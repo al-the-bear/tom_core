@@ -1,3 +1,4 @@
+-- tom:expand
 -- auth_db identity schema: the principals the auth server authenticates and the
 -- admin API manages. Column names match the @TomDbColumn mappings in
 -- lib/src/persistence/auth_persistence_model.dart.

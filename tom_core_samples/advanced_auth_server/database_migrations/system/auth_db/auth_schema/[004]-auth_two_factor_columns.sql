@@ -1,3 +1,4 @@
+-- tom:expand
 -- Second-factor enrolment columns.
 --
 -- Untagged on purpose: these are schema, not demo content, so they must reach

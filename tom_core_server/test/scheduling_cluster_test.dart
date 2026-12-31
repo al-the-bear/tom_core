@@ -927,7 +927,14 @@ void main() {
 
     setUp(() {
       datasource = _ScriptedDataSource();
-      lock = TomSqlLeaseLock(datasource, createSchema: false, clock: () => at);
+      // The scripted data source answers the lease statements only, so the
+      // clock-skew check, which asks the database's clock, is off.
+      lock = TomSqlLeaseLock(
+        datasource,
+        createSchema: false,
+        clock: () => at,
+        maxClockSkew: null,
+      );
       // `INSERT IGNORE` reporting no new row is the entry condition for both
       // branches below: the resource row already existed.
       datasource.commandAnswers.add(BigInt.zero);
@@ -987,6 +994,7 @@ void main() {
         datasource,
         createSchema: false,
         clock: () => at,
+        maxClockSkew: null,
       );
 
       await lock.renew(

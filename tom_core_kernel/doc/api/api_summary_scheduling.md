@@ -95,7 +95,7 @@ treatment, including that window.
 
 ## Class Hierarchy
 
-```
+```text
 TomSchedule  (abstract)
     ├── TomCronSchedule
     ├── TomCalendarSchedule
@@ -151,13 +151,13 @@ const TomSchedule()
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `isClockDriven` | `bool` | Whether fire times come from the clock (getter, default `true`); `false` for a schedule driven by an external stream. |
 
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `nextFireAfter` | `DateTime? nextFireAfter(DateTime from)` | The first fire time strictly after `from`, or `null` if the schedule will never fire again. Answered in `from`'s zone; for the wall-clock kinds (cron, calendar) that zone also decides what the fields *mean*. |
 | `describe` | `String describe()` | A short human-readable form, used in logs and alerts. |
 | `toString` | `String toString()` | *(override)* Delegates to `describe`. |
@@ -180,13 +180,13 @@ factory TomCronSchedule(String expression)
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `expression` | `String` | The expression as given. |
 
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `nextFireAfter` | `DateTime? nextFireAfter(DateTime from)` | *(override)* Searches forward for a matching minute. Returns `null` only for an expression that can never match (e.g. February 30th): the nine-year horizon clears the widest gap a satisfiable expression can produce, the eight years between February 29th 2096 and 2104. |
 | `describe` | `String describe()` | *(override)* `cron(<expression>)`. |
 
@@ -226,7 +226,7 @@ Both validate eagerly and throw `TomScheduleException` on an out-of-range value
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `rule` | `TomCalendarRule` | Which of the two forms this schedule uses, and therefore which fields below are set. The fields the rule does not use are `null`, never a stand-in value. |
 | `dayOfMonth` | `int?` | Day of month; negative counts back from the month's end. `null` under `weekdayOfMonth`. |
 | `weekday` | `int?` | `DateTime.monday`…`DateTime.sunday`. `null` under `dayOfMonth`. |
@@ -239,7 +239,7 @@ Both validate eagerly and throw `TomScheduleException` on an out-of-range value
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `nextFireAfter` | `DateTime? nextFireAfter(DateTime from)` | *(override)* Walks forward month by month within the search horizon — 108 months, the same nine years `TomCronSchedule` uses, since a yearly rule anchored on February can name the 29th. |
 | `describe` | `String describe()` | *(override)* A readable rendering of the rule. |
 
@@ -263,14 +263,14 @@ TomIntervalSchedule(Duration period, {DateTime? anchor})
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `period` | `Duration` | The gap between consecutive fire times. |
 | `anchor` | `DateTime` | The instant the grid is aligned to. |
 
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `nextFireAfter` | `DateTime? nextFireAfter(DateTime from)` | *(override)* The next grid point after `from`. |
 | `describe` | `String describe()` | *(override)* `interval(<period>)`. |
 
@@ -289,13 +289,13 @@ const TomOnceSchedule(DateTime at)
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `at` | `DateTime` | The single fire instant. |
 
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `nextFireAfter` | `DateTime? nextFireAfter(DateTime from)` | *(override)* `at` when it is still ahead, otherwise `null` — which is what raises `TomJobAlertKind.neverFires` for a deadline restored after its moment has passed. |
 | `describe` | `String describe()` | *(override)* `once(<ISO-8601 UTC>)`. |
 
@@ -315,7 +315,7 @@ const TomEventSchedule(Stream<Object?> events, {String sourceName = 'event'})
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `events` | `Stream<Object?>` | The trigger stream; each element becomes a run's `payload`. |
 | `sourceName` | `String` | A label for logs and alerts. |
 | `isClockDriven` | `bool` | *(override)* Always `false`. |
@@ -323,7 +323,7 @@ const TomEventSchedule(Stream<Object?> events, {String sourceName = 'event'})
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `nextFireAfter` | `DateTime? nextFireAfter(DateTime from)` | *(override)* Always `null` — there is no clock to consult. |
 | `describe` | `String describe()` | *(override)* `event(<sourceName>)`. |
 
@@ -361,7 +361,7 @@ rather than at the constructor that built it — see `TomRetryPolicy.validate`.
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `name` | `String` | The job's unique name; also the store and lease key. |
 | `schedule` | `TomSchedule` | When it fires. |
 | `body` | `TomCommand Function(TomJobRun run)` | Builds the command for one run — a factory, not an instance, so each run gets a fresh command. |
@@ -377,7 +377,7 @@ rather than at the constructor that built it — see `TomRetryPolicy.validate`.
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `toString` | `String toString()` | *(override)* Name and schedule description. |
 
 ### TomJobTenants
@@ -404,14 +404,14 @@ const TomJobTenants({List<String> types = const [], bool system = false})
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `types` | `List<String>` | The tenant types the job runs for; empty for every type. |
 | `system` | `bool` | Whether the job also runs once outside any tenant. |
 
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `toString` | `String toString()` | *(override)* The types, and whether the system is included. |
 
 ### TomRetryPolicy
@@ -440,13 +440,13 @@ a job name exists to name in the message.
 #### Static Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `none` | `TomRetryPolicy` | One attempt; a failure is final. |
 
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `maxAttempts` | `int` | Total attempts, including the first. At least 1. |
 | `initialBackoff` | `Duration` | Delay before attempt 2. Non-negative; zero retries at once. |
 | `multiplier` | `double` | Growth factor per attempt. At least 1; exactly 1 is a constant delay. |
@@ -456,7 +456,7 @@ a job name exists to name in the message.
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `allowsRetryAfter` | `bool allowsRetryAfter(int attempt)` | Whether another attempt is permitted after `attempt`. |
 | `backoffFor` | `Duration backoffFor(int attempt, [Random? random])` | The delay before the given attempt, jitter applied, never above `maxBackoff`. Without a `Random`, the unjittered low end. |
 | `validate` | `void validate(String job)` | Throws a `schedule.retry.*` `TomScheduleException` if a field is out of range, naming `job`. Called by `TomJobDefinition`. |
@@ -478,7 +478,7 @@ const TomJobDispatcher()
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `dispatch` | `Future<Object?> dispatch(TomCommand command)` | Executes the command and returns its result. |
 | `close` | `void close()` | Releases dispatcher-owned resources; a no-op by default. |
 
@@ -497,7 +497,7 @@ const TomWorkerPoolJobDispatcher(TomWorkerPool pool, {bool ownsPool = false})
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `pool` | `TomWorkerPool` | The pool commands are executed on. |
 | `ownsPool` | `bool` | Whether `close` should also close the pool. |
 
@@ -540,7 +540,7 @@ const TomJobAlert({
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `jobName` | `String` | The job the alert concerns. |
 | `kind` | `TomJobAlertKind` | What happened. |
 | `run` | `TomJobRun?` | The run involved, when there is one. |
@@ -555,7 +555,7 @@ const TomJobAlert({
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `describe` | `String describe()` | A one-line description suitable for a log line or notification body. |
 | `toString` | `String toString()` | *(override)* Delegates to `describe`. |
 
@@ -577,7 +577,7 @@ const TomPermanentJobFailure(String message, {Object? cause})
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `message` | `String` | Why the failure is permanent. |
 | `cause` | `Object?` | The underlying error, if any. |
 
@@ -593,7 +593,7 @@ what the dispatcher runs — with the run it was created for injected.
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `run` | `TomJobRun` | The run this instance was built for. Assigned by `TomScheduledJobs` after construction and before `execute`; reading it on a hand-built instance throws (`late final`). |
 
 ### TomScheduledJob
@@ -630,7 +630,7 @@ const TomScheduledJob({
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `name` | `String?` | The job name; defaults to the class name. |
 | `cron` | `String?` | A cron expression trigger. |
 | `interval` | `Duration?` | A fixed-interval trigger. |
@@ -646,7 +646,7 @@ namespace; the constructor is private.
 #### Static Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `discover` | `static List<TomJobDefinition> discover({Stream<Object?>? Function(String jobName)? eventSource, bool Function(ClassMirror candidate)? where})` | Scans the reflected classes and builds a definition per annotated job. `eventSource` supplies the stream for `event: true` jobs; `where` narrows the scan. Validation failures throw `TomScheduledJobException` at scan time. |
 | `registerAll` | `static List<TomJobDefinition> registerAll(TomScheduler scheduler, {Stream<Object?>? Function(String jobName)? eventSource, bool Function(ClassMirror candidate)? where})` | Discovers, validates the whole scan, then registers. Refuses to overwrite a name the scheduler already knows. Returns what it registered. |
 
@@ -662,14 +662,14 @@ scheduler's isolate through a port and completes once it is stored.
 #### Static Members
 
 | Member | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `current` | `static TomJobRunContext? get current` | The context of the run the calling code executes, or `null` outside a job body. |
 | `require` | `static TomJobRunContext require()` | The current context; throws a `schedule.run_context.missing` `TomScheduleException` outside a job body. |
 
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `runId` | `String` | The run's id. |
 | `jobName` | `String` | The run's job. |
 | `checkpoint` | `Map<String, Object?>?` | The checkpoint handed to this attempt, or the last one it saved; `null` when there is none. |
@@ -677,7 +677,7 @@ scheduler's isolate through a port and completes once it is stored.
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `saveCheckpoint` | `Future<bool> saveCheckpoint(Map<String, Object?>? checkpoint)` | Stores the map as the run's progress (`null` clears it). `true` once stored; `false` when the run is no longer this attempt's (lease lost, attempt timed out) — the body should stop. Throws `schedule.job.checkpoint` for a map that is not JSON-encodable and `schedule.job.checkpoint_failed` when the store could not write it. |
 
 ### TomJobRunCommand
@@ -705,7 +705,7 @@ TomJobRunCommand({
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `inner` | `TomCommand` | The body. |
 | `runId` | `String` | The run. |
 | `jobName` | `String` | The run's job. |
@@ -715,7 +715,7 @@ TomJobRunCommand({
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `execute` | `Future<Object?> execute()` | *(override)* Runs `inner` under `TomRequestId.runRoot` — a new trace, its trace id the request id every log line of the attempt carries — in a zone carrying the context; with a tracer installed, as the span `job <jobName>`. |
 
 ## The store
@@ -758,7 +758,7 @@ factory TomJobRun.fromJson(Map<String, Object?> map)
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `id` | `String` | Unique run id. |
 | `jobName` | `String` | The job this run belongs to. |
 | `scheduledFor` | `DateTime` | The window this run *is* — the idempotence key together with `jobName` and `tenant` for a windowed run. For a run enqueued under an id of its own, the instant it was enqueued for, which identifies nothing. |
@@ -781,7 +781,7 @@ factory TomJobRun.fromJson(Map<String, Object?> map)
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `isDue` | `bool isDue(DateTime now)` | Whether this run is pending and `runAt` has arrived. |
 | `toJson` | `Map<String, Object?> toJson()` | The persisted form. |
 | `toString` | `String toString()` | *(override)* Id, job, window, state, attempt. |
@@ -809,7 +809,7 @@ const TomJobClaim(TomJobRun run, String owner, int token)
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `run` | `TomJobRun` | The run this ticket was issued for. |
 | `owner` | `String` | The node the claim was won by. |
 | `token` | `int` | The value of `TomJobRun.claimToken` this claim wrote. |
@@ -818,7 +818,7 @@ const TomJobClaim(TomJobRun run, String owner, int token)
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `holds` | `bool holds(TomJobRun stored)` | Whether `stored` is still held under this claim — the fence every transition checks. |
 | `toString` | `String toString()` | *(override)* Run id, owner and token. |
 
@@ -848,7 +848,7 @@ re-reading the store.
 #### Static Members
 
 | Member | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `encodePayload` | `static String? encodePayload(TomJobRun run)` | The JSON text a durable store writes for the run's payload, and the contract's definition of "JSON-encodable". Throws a `schedule.job.payload` `TomScheduleException` naming the job and the offending type. Every `enqueue` calls it — including the in-memory one, which has nothing to write, so that a payload fails on the developer's machine rather than on the first deployment with a database. |
 | `encodeCheckpoint` | `static String? encodeCheckpoint(TomJobRun run, Map<String, Object?>? checkpoint)` | The JSON text a store writes for a checkpoint; throws a `schedule.job.checkpoint` `TomScheduleException` for one that is not JSON-encodable. Every `saveCheckpoint` calls it before writing. |
 | `isRecoverable` | `static bool isRecoverable(TomJobRun run, bool Function(String jobName)? requestsRecovery)` | Whether an abandoned run may be re-queued: always, if it never started; otherwise only if its job opted in. |
@@ -858,11 +858,12 @@ re-reading the store.
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `enqueue` | `Future<void> enqueue(TomJobRun run)` | Adds a run, or replaces the run recorded under its id. Idempotence is the caller's job — via `findWindow` for a windowed run, via `findRun` for one enqueued under an id of its own. Throws `schedule.job.payload` — **before** changing the queue — when `payload` is not JSON-encodable. |
 | `findRun` | `Future<TomJobRun?> findRun(String id)` | The run recorded under `id`, in any state, or `null`. A component that enqueues runs under ids of its own — the messaging outbox keys a run by its message — asks this before enqueueing, so the same id submitted again after its run finished does not run twice. A run removed by `purgeFinished` is not found. |
 | `findWindow` | `Future<TomJobRun?> findWindow(String jobName, DateTime scheduledFor, {String? tenant})` | The existing windowed run for a window of `tenant` (`null` for runs of no tenant), if it was already planned. A window belongs to one tenant: the same instant for two tenants is two windows. A run with `windowed: false` takes no window and is never answered. |
-| `lastWindow` | `Future<DateTime?> lastWindow(String jobName, {String? tenant})` | The most recent window planned for a job in `tenant` (`null` for the runs of no tenant), among its windowed runs — where catch-up resumes from. A job planned per tenant is anchored per tenant. |
+| `lastWindow` | `Future<DateTime?> lastWindow(String jobName, {String? tenant})` | The most recent window planned for a job in `tenant` (`null` for the runs of no tenant), among its windowed runs, whatever their outcome — where catch-up resumes from. A job planned per tenant is anchored per tenant. |
+| `lastSuccess` | `Future<TomJobRun?> lastSuccess(String jobName, {String? tenant, bool anyTenant = false})` | The latest run of the job that succeeded (the greatest by `tomCompareSuccesses`) in `tenant`, or in any tenant with `anyTenant`; `null` when none ever did. A purge does not lose it. The scheduler's `tom_job_last_success_timestamp_seconds`. |
 | `claimDue` | `Future<List<TomJobClaim>> claimDue(DateTime now, String owner, {int limit = 16, bool Function(TomJobRun run)? accept})` | Atomically claims up to `limit` due runs for `owner`, returning one ticket per run won. Takes runs by descending `priority`, insertion order among equals, and skips the runs of paused jobs. |
 | `release` | `Future<void> release(TomJobClaim claim)` | Hands a claimed run back to `pending` **without** charging an attempt — the voluntary counterpart of `recoverAbandoned`, so lease contention cannot drain a retry budget. |
 | `markStarted` | `Future<void> markStarted(TomJobClaim claim, DateTime now)` | Records that execution began. |
@@ -894,7 +895,7 @@ const TomJobBacklog({required String jobName, required int due, required DateTim
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `jobName` | `final String` | The job. |
 | `due` | `final int` | How many of its runs are due and unclaimed; at least 1. |
 | `oldestDueAt` | `final DateTime` | When the oldest of them became due — its `runAt`, so a backed-off retry counts from its retry time, not its window. |
@@ -908,11 +909,12 @@ An in-process store — the default for tests and single-process use.
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `onMutated` | `void onMutated()` | Hook called after every mutation; the extension point `TomFileJobStore` uses to learn that an operation changed the queue and must be written back. |
 | `snapshotSync` | `List<TomJobRun> snapshotSync()` | A synchronous copy of the held runs. |
 | `pausedSync` | `Map<String, DateTime> pausedSync()` | A synchronous copy of the paused jobs. |
-| `replaceAll` | `void replaceAll(Iterable<TomJobRun> runs, [Map<String, DateTime> paused = const {}])` | Replaces the runs and the paused jobs wholesale (used when loading). |
+| `purgedSuccessesSync` | `List<TomJobRun> purgedSuccessesSync()` | A synchronous copy of the latest purged success of each job and tenant — what keeps `lastSuccess` answering after `purgeFinished`. |
+| `replaceAll` | `void replaceAll(Iterable<TomJobRun> runs, [Map<String, DateTime> paused = const {}, Iterable<TomJobRun> purgedSuccesses = const []])` | Replaces the runs, the paused jobs and the purged successes wholesale (used when loading). |
 | `findRun` | `Future<TomJobRun?> findRun(String id)` | *(override)* The held run under `id`, or `null`. |
 | `backlog` | `Future<List<TomJobBacklog>> backlog(DateTime now)` | *(override)* One pass over the held runs, counting those `isDue(now)` per job — paused jobs left out — and keeping the earliest `runAt`. |
 | `cancelTenantRuns` | `Future<int> cancelTenantRuns(String tenant, DateTime now)` | *(override)* Fails the tenant's pending runs with `TomJobStore.tenantRemovedError`. |
@@ -964,13 +966,13 @@ effect on disk, and the price of a salvage that survives the next restart.
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `file` | `File` | The backing file. |
 
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `findRun` | `Future<TomJobRun?> findRun(String id)` | *(override)* The in-memory answer, taken under the file mutex. |
 | `backlog` | `Future<List<TomJobBacklog>> backlog(DateTime now)` | *(override)* The in-memory answer, taken under the file mutex after re-reading the file, so it counts what every store on the file has enqueued and claimed. |
 | `cancelTenantRuns` | `Future<int> cancelTenantRuns(String tenant, DateTime now)` | *(override)* The in-memory cancellation, under the file mutex. |
@@ -1001,7 +1003,7 @@ factory TomLease.fromJson(Map<String, Object?> map)
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `resource` | `String` | What is locked. |
 | `owner` | `String` | Who holds it. |
 | `token` | `int` | Monotonic fencing token. |
@@ -1011,7 +1013,7 @@ factory TomLease.fromJson(Map<String, Object?> map)
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `isExpiredAt` | `bool isExpiredAt(DateTime now)` | Whether the lease has lapsed at `now`. |
 | `remainingAt` | `Duration remainingAt(DateTime now)` | Time left before expiry. |
 | `toJson` | `Map<String, Object?> toJson()` | The persisted form. |
@@ -1042,7 +1044,7 @@ arrived at by leaving the argument out.
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `resource` | `String` | The inspected resource. |
 | `lease` | `TomLease?` | The most recent lease, held or not. |
 | `isHeld` | `bool` | Whether a live lease exists now. |
@@ -1052,7 +1054,7 @@ arrived at by leaving the argument out.
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `describe` | `String describe()` | A readable summary. |
 | `toString` | `String toString()` | *(override)* Delegates to `describe`. |
 
@@ -1071,7 +1073,7 @@ const TomLeaseLock()
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `acquire` | `Future<TomLease?> acquire(String resource, String owner, Duration ttl)` | Grants a lease, or returns `null` if a live one is held elsewhere. |
 | `renew` | `Future<TomLease?> renew(TomLease lease, Duration ttl)` | Extends a still-valid lease; `null` when the lease is no longer ours. |
 | `release` | `Future<void> release(TomLease lease)` | Gives the lease up early. |
@@ -1095,7 +1097,7 @@ strings that differ by a prefix, so the distinction is carried by this type: a
 name reaches `forget` only after being declared one-shot where it was built.
 
 | Constructor | Description |
-| ----------- | ----------- |
+| --- | --- |
 | `TomOneShotResource.run(String runId)` | `run:<runId>` — the per-run resource the scheduler leases for a job that allows overlap. Run ids are unique for the life of the queue. |
 | `TomOneShotResource.unique(String name)` | Any name the caller guarantees will never be acquired again after it is forgotten; the claim is made, visibly, at this one call. |
 
@@ -1115,7 +1117,7 @@ TomMemoryLeaseLock({DateTime Function()? clock})
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `clock` | `DateTime Function()` | Time source; injectable so expiry is testable without waiting. |
 
 ### TomFileLeaseLock
@@ -1137,7 +1139,7 @@ Creates the directory if it is missing.
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `directory` | `Directory` | Where lease records live. |
 | `clock` | `DateTime Function()` | Time source. |
 
@@ -1179,7 +1181,7 @@ Every argument whose range matters is checked at construction, each throwing a
 `TomScheduleException` under its own `schedule.scheduler.*` code:
 
 | Condition | Code | Why it is an error |
-| --------- | ---- | ------------------ |
+| --- | --- | --- |
 | `tickInterval <= 0` | `tick_interval` | The timer chain re-arms on the next event-loop turn and spins against the store. Use `tick()` to drive passes by hand. |
 | `leaseTimeout <= 0` | `lease_timeout` | Every run is abandoned the moment it is claimed, so nothing finishes. |
 | `leaseTtl <= 0` | `lease_ttl` | A coordination lease expires as soon as it is acquired. |
@@ -1196,7 +1198,7 @@ the interval is defaulted from it.
 #### Static Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `maxCatchUpScan` | `int` | Hard ceiling (`100000`) on windows examined in one catch-up scan. |
 | `tenantGate` | `bool Function(String tenant)?` | Whether a tenant's runs may be claimed now, for every scheduler of the isolate; `null` (the default) claims every tenant's runs. `tom_core_server`'s tenancy installs it so a suspended tenant's runs stay pending until it is resumed. A run of no tenant is never held. |
 | `tenantsFor` | `Iterable<String> Function(List<String> types)?` | The active tenants of the given types (every type for an empty list), for every scheduler of the isolate; what a job declaring `TomJobDefinition.tenants` is planned for. `null` (the default) without tenancy: such a job is planned once, outside any tenant. `tom_core_server`'s tenancy installs it. |
@@ -1205,7 +1207,7 @@ the interval is defaulted from it.
 #### Properties
 
 | Property | Type | Description |
-| -------- | ---- | ----------- |
+| --- | --- | --- |
 | `store` | `TomJobStore` | Where runs live. |
 | `dispatcher` | `TomJobDispatcher` | How commands are executed. |
 | `tickInterval` | `Duration` | Nominal gap between passes. Positive. |
@@ -1229,7 +1231,7 @@ the interval is defaulted from it.
 #### Methods
 
 | Method | Signature | Description |
-| ------ | --------- | ----------- |
+| --- | --- | --- |
 | `register` | `void register(TomJobDefinition job)` | Adds a job; subscribes its stream for an event schedule. |
 | `pauseJob` | `Future<void> pauseJob(String name)` | Pauses the job across every node sharing the store. A paused clock-driven job is not planned, so on resume its missed windows follow its `TomMissedWindowPolicy`; a paused event job's events are enqueued and wait. |
 | `resumeJob` | `Future<void> resumeJob(String name)` | Ends the pause; its due runs are claimed from the next pass on. |
@@ -1250,11 +1252,11 @@ The scheduler records into `TomMetrics.registry` (see
 created per request.
 
 | Series | Kind | Labels | Recorded |
-| ------ | ---- | ------ | -------- |
+| --- | --- | --- | --- |
 | `tom_job_start_lag_seconds` | histogram (`tomLagBuckets`) | `job` | When an attempt is marked started: how long after the run's `runAt` it began. |
 | `tom_job_run_duration_seconds` | histogram (`tomLagBuckets`) | `job` | When an attempt ends — succeeded, failed or timed out — if its body was dispatched. A run that never reached dispatch records nothing. |
 | `tom_job_runs` | counter (`tom_job_runs_total`) | `job`, `outcome` | When an attempt's outcome is recorded: `succeeded`, `retried` (failed with another attempt scheduled) or `failed` (terminal). |
-| `tom_job_last_success_timestamp_seconds` | gauge | `job` | On every success: the completion time in seconds since the epoch, as seen by this node. |
+| `tom_job_last_success_timestamp_seconds` | observed gauge | `job` | At every scrape: the completion time of the job's last success on any node (`TomJobStore.lastSuccess(anyTenant: true)`), in seconds since the epoch; absent until one has. |
 | `tom_job_backlog` | observed gauge | `job` | At every snapshot, between `start` and `close`: `store.backlog(clock()).due`, for this scheduler's registered jobs only. |
 | `tom_job_backlog_age_seconds` | observed gauge | `job` | At every snapshot, between `start` and `close`: how long the oldest unclaimed due run has been due. |
 
@@ -1269,7 +1271,7 @@ schedulers sharing a store — an application's and the messaging outbox's
 What to do about windows that elapsed while nothing was running.
 
 | Value | Meaning |
-| ----- | ------- |
+| --- | --- |
 | `skip` | Forget them; only future windows run. |
 | `runOnce` | Collapse them into a single catch-up run (the default). |
 | `runAll` | Enqueue every missed window, up to `catchUpLimit`. |
@@ -1277,7 +1279,7 @@ What to do about windows that elapsed while nothing was running.
 ### TomJobRunState
 
 | Value | Meaning |
-| ----- | ------- |
+| --- | --- |
 | `pending` | Planned, not yet claimed or awaiting a retry backoff. |
 | `running` | Claimed and executing. |
 | `succeeded` | Terminal success. |
@@ -1286,14 +1288,14 @@ What to do about windows that elapsed while nothing was running.
 ### TomCalendarRule
 
 | Value | Meaning |
-| ----- | ------- |
+| --- | --- |
 | `dayOfMonth` | Fire on a numbered day, counting from the start or the end of the month. |
 | `weekdayOfMonth` | Fire on the *n*-th (or last) given weekday of the month. |
 
 ### TomJobAlertKind
 
 | Value | Meaning |
-| ----- | ------- |
+| --- | --- |
 | `attemptFailed` | An attempt failed and another will follow. |
 | `timedOut` | An attempt exceeded the job's `timeout`. Its body is still running and holds the job until it settles. |
 | `runFailed` | Every attempt is spent; the run is terminally failed. |
@@ -1308,7 +1310,7 @@ What to do about windows that elapsed while nothing was running.
 ## Exceptions and mixins
 
 | Type | Kind | Description |
-| ---- | ---- | ----------- |
+| --- | --- | --- |
 | `TomScheduleException` | class | Schedule/definition/scheduler misconfiguration (extends `TomException`). Thrown eagerly at construction, never at tick time. |
 | `TomScheduledJobException` | class | Annotation-scan failure — a job with no trigger, two triggers, a duplicate name (extends `TomException`). |
 | `TomPermanentFailure` | mixin | Marker meaning "do not retry"; mix into an application exception to opt out of the retry policy. |
@@ -1316,5 +1318,6 @@ What to do about windows that elapsed while nothing was running.
 ## Global Functions and Constants
 
 | Name | Kind | Description |
-| ---- | ---- | ----------- |
+| --- | --- | --- |
 | `TomJobAlertSink` | typedef | `void Function(TomJobAlert alert)` — where the scheduler reports. |
+| `tomCompareSuccesses` | function | `int tomCompareSuccesses(TomJobRun a, TomJobRun b)` — the order of `lastSuccess`: the later `completedAt`, then the later `scheduledFor`, then the greater `id`; runs completed in one instant are not equal. |

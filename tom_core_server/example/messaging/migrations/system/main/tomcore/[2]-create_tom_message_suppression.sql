@@ -1,3 +1,4 @@
+-- tom:expand
 -- Reference migration for the suppression list (`TomSqlSuppressionList`).
 --
 -- Creates `tom_message_suppression`: the addresses a carrier reported as

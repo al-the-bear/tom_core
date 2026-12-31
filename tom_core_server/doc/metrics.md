@@ -132,15 +132,19 @@ because a server is where they are read. `job` is the registered job name.
 | `tom_job_start_lag_seconds` | histogram | `job` | How late a run started after it became due |
 | `tom_job_run_duration_seconds` | histogram | `job` | How long an attempt ran |
 | `tom_job_runs` | counter | `job`, `outcome` | Attempts ended: `succeeded`, `retried` or `failed` |
-| `tom_job_last_success_timestamp_seconds` | gauge | `job` | When a run last succeeded on this node, in seconds since the epoch |
+| `tom_job_last_success_timestamp_seconds` | observed gauge | `job` | When a run last succeeded on any node, in seconds since the epoch (`TomJobStore.lastSuccess`) |
 | `tom_job_backlog` | observed gauge | `job` | Runs due and not yet claimed |
 | `tom_job_backlog_age_seconds` | observed gauge | `job` | How long the oldest unclaimed due run has been due |
+| `tom_scheduling_lease_clock_skew_seconds` | gauge | `datasource` | The node's clock minus the database server's, as the lease lock last measured it (`tomLeaseClockSkewMetric`) |
+| `tom_scheduling_lease_clock_skew_refusals` | counter | `datasource` | Leases not taken or renewed because the node's clock was beyond `maxClockSkew` (`tomLeaseClockSkewRefusalsMetric`) |
 
-The two backlog gauges are read from the job store when a snapshot is taken —
-for a shared queue, from `TomSqlJobStore.backlog`, one grouped `SELECT` over the
-`tom_job_run` table — and report only the jobs registered with the scheduler
+The two backlog gauges and the last-success gauge are read from the job store
+when a snapshot is taken — for a shared queue, from `TomSqlJobStore.backlog`,
+one grouped `SELECT` over the `tom_job_run` table, and `lastSuccess`, which
+reads the archive too — and report only the jobs registered with the scheduler
 that observes them, so two schedulers sharing one store do not both report
-every job. See [scheduling.md](scheduling.md#operating-notes).
+every job. See [scheduling.md](scheduling.md#operating-notes). The clock-skew
+series are the lease lock's ([scheduling.md](scheduling.md#time)).
 
 **The messaging outbox is a job.** It runs on the scheduler as
 `messaging.outbox` (`tomOutboxJobName`), so its delivery lag is
