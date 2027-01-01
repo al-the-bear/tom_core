@@ -296,6 +296,7 @@ they are held to.
 ## Overview
 
 Sources: `lib/src/tomserver/authentication/authentication_server.dart`,
+`lib/src/tomserver/authentication/identity_export.dart`,
 `lib/src/tomserver/authentication/scim_auth.dart`,
 `lib/src/tomserver/authentication/server_identity.dart`,
 `lib/src/tomserver/authentication/server_identity_endpoints.dart`,
@@ -7082,6 +7083,174 @@ every tenant only `bearerTokens` do. `fromConfiguration` reads
 | `authorizes` | `bool authorizes(String? header)` | Whether the `Authorization` header `header` is `Bearer <secret>` with a secret of the tenant in context — outside every tenant, of the deployment — compared against every digest in constant time. |
 | `authenticate` | `Future<TomScimActor> authenticate(String? header)` | The actor the first admitting authenticator answers — what `TomScimServer` calls on every request; `scim.unauthorized` (401) when none admits, `scim.forbidden` (403) for a service account without the right. |
 
+### TomIdentityExport
+
+The identity export of a Tom application into Tom UAM's JSON import format
+(`tom-uam-identity-import`, version 1): the application's accounts from a
+`TomIdentityExportAccounts` hook, tom_core's own rows from a
+`TomIdentityExportSource`, one file per tenant. In
+`authentication/identity_export.dart`.
+
+#### Constructors
+
+```dart
+TomIdentityExport({
+  required String application,
+  required TomIdentityExportAccounts accounts,
+  TomIdentityExportSource? source,
+  TomApiKeyStore? apiKeys,
+  TomIdentityExportManifest? manifest,
+  int pageSize = 500,
+  DateTime Function()? clock,
+})
+```
+
+`source` defaults to a `TomSqlIdentityExportSource`; `clock` to `tomNow`.
+
+#### Properties and Methods
+
+| Member | Signature | Description |
+| --- | --- | --- |
+| `format` | `static const String format = 'tom-uam-identity-import'` | The format identifier every file carries. |
+| `formatVersion` | `static const int formatVersion = 1` | The format version. |
+| `application` | `final String application` | The first segment of every source key. |
+| `accounts` | `final TomIdentityExportAccounts accounts` | The application's accounts. |
+| `source` | `final TomIdentityExportSource source` | tom_core's own rows. |
+| `apiKeys` | `final TomApiKeyStore? apiKeys` | The service accounts and API keys to list for recreation. |
+| `manifest` | `final TomIdentityExportManifest? manifest` | The manifest role names are checked against. |
+| `pageSize` | `final int pageSize` | Accounts asked for per page. |
+| `sourceKey` | `String sourceKey(String? tenant, String principalId)` | `<application>/<tenant>/<principal id>` (`default` without a tenant). |
+| `build` | `Future<Map<String, Object?>> build({String? tenant})` | The export of a tenant as a JSON object, keys in a stable order, the tenant in context. |
+| `render` | `Future<TomIdentityExportResult> render({String? tenant})` | The file's text; two runs differ only in `exportedAt`. |
+| `write` | `Future<TomIdentityExportResult> write(String path, {String? tenant, bool dryRun = false})` | Writes the file owner-only; a dry run builds the same text and writes nothing. |
+| `writeTenants` | `Future<List<TomIdentityExportResult>> writeTenants(String directory, Iterable<String?> tenants, {bool dryRun = false})` | One `<application>.<tenant>.identity-export.json` per tenant. |
+
+### TomIdentityExportAccounts
+
+**Kind:** `abstract interface class` — the application's hook. In
+`authentication/identity_export.dart`.
+
+| Member | Signature | Description |
+| --- | --- | --- |
+| `accounts` | `Future<TomExportedAccountPage> accounts({required String? tenant, required int offset, required int limit})` | A page of the tenant's accounts in a stable order; the tenant is also in context. |
+
+### TomExportedAccount
+
+One account as the hook answers it. In `authentication/identity_export.dart`.
+
+| Member | Declaration | Description |
+| --- | --- | --- |
+| `principalId` | `final String principalId` | The id the application keys the user by. |
+| `username` | `final String username` | The username. |
+| `email` | `final String? email` | The e-mail address. |
+| `displayName` | `final String? displayName` | The display name. |
+| `status` | `final String status` | `active` by default; `frozen`, `locked` or the application's word. |
+| `lastActivity` | `final DateTime? lastActivity` | When the user was last active. |
+| `passwordHash` | `final String? passwordHash` | The stored hash, `<salt>$<key>`. |
+| `passwordSpec` | `final String? passwordSpec` | The spec stored with it. |
+| `roles` | `final List<TomExportedRole> roles` | The account's roles. |
+| `organizations` | `final List<String> organizations` | Organization memberships. |
+| `groups` | `final List<String> groups` | Groups. |
+| `category` | `final String? category` | The user category. |
+
+### TomExportedRole
+
+One role of an account. In `authentication/identity_export.dart`.
+
+| Member | Declaration | Description |
+| --- | --- | --- |
+| `role` | `final String role` | The role's name. |
+| `organization` | `final String? organization` | The organization it holds in. |
+| `application` | `final String? application` | The application; `null` for the exporting one. |
+
+### TomExportedAccountPage
+
+A page of accounts. In `authentication/identity_export.dart`.
+
+| Member | Declaration | Description |
+| --- | --- | --- |
+| `accounts` | `final List<TomExportedAccount> accounts` | The page's accounts. |
+| `hasMore` | `final bool hasMore` | Whether another page follows. |
+
+### TomIdentityExportSource
+
+**Kind:** `abstract interface class` — tom_core's own rows, for the tenant in
+context. In `authentication/identity_export.dart`.
+
+| Member | Signature | Description |
+| --- | --- | --- |
+| `resourceGrants` | `Future<List<TomPrincipalResourceGrant>> resourceGrants()` | `tom_principal_resource_grant`. |
+| `delegations` | `Future<List<TomPrincipalDelegation>> delegations()` | `tom_principal_delegation`. |
+| `externalIdentities` | `Future<List<TomExternalIdentityLink>> externalIdentities()` | `tom_external_identity`. |
+| `twoFactorMechanisms` | `Future<List<({String principalId, String mechanism})>> twoFactorMechanisms()` | `tom_user_two_factor_enrolment`, principal and mechanism only. |
+| `preferences` | `Future<List<TomUserPreference>> preferences()` | `tom_user_preference`. |
+
+### TomSqlIdentityExportSource
+
+Reads the tables directly: four through repositories (tenant-routed, row
+scopes bypassed), the enrolments with a query selecting only `principal_id`
+and `mechanism` of the tenant's rows. In `authentication/identity_export.dart`.
+
+| Member | Signature | Description |
+| --- | --- | --- |
+| `TomSqlIdentityExportSource` | `TomSqlIdentityExportSource({TomSqlDatasourceRepository<TomPrincipalResourceGrant, int>? grants, TomSqlDatasourceRepository<TomPrincipalDelegation, int>? delegations, TomSqlDatasourceRepository<TomExternalIdentityLink, int>? links, TomSqlDatasourceRepository<TomUserPreference, int>? preferences, String datasource = 'main'})` | The source; each repository defaults to one over the entity's data source. |
+| `datasource` | `final String datasource` | The data source the enrolments are read from. |
+| `resourceGrants` · `delegations` · `externalIdentities` · `twoFactorMechanisms` · `preferences` | see `TomIdentityExportSource` | The rows. |
+
+### TomMemoryIdentityExportSource
+
+A source over given rows, filtered by the tenant in context. In
+`authentication/identity_export.dart`.
+
+| Member | Declaration | Description |
+| --- | --- | --- |
+| `grants` | `final List<TomPrincipalResourceGrant> grants` | The grant rows. |
+| `shares` | `final List<TomPrincipalDelegation> shares` | The delegation rows. |
+| `links` | `final List<TomExternalIdentityLink> links` | The external identity rows. |
+| `enrolments` | `final List<TomUserTwoFactorEnrolment> enrolments` | The enrolment rows. |
+| `userPreferences` | `final List<TomUserPreference> userPreferences` | The preference rows. |
+| `resourceGrants` · `delegations` · `externalIdentities` · `twoFactorMechanisms` · `preferences` | see `TomIdentityExportSource` | The rows of the tenant in context. |
+
+### TomIdentityExportManifest
+
+The roles the application's Tom UAM manifest declares. In
+`authentication/identity_export.dart`.
+
+| Member | Signature | Description |
+| --- | --- | --- |
+| `TomIdentityExportManifest` | `TomIdentityExportManifest(Iterable<String> roles)` | The manifest of `roles`. |
+| `fromFile` | `factory TomIdentityExportManifest.fromFile(String path)` | A JSON or YAML file with a top-level `roles` list of names or of maps with `name` / `key`. |
+| `roles` | `final Set<String> roles` | The declared role names. |
+
+### TomIdentityExportException
+
+```dart
+class TomIdentityExportException extends TomServerException
+```
+
+A refusal of the identity export. It is an operator's tool, so the
+refusal never reaches a client (`clientThrow: false`).
+
+```dart
+TomIdentityExportException(String key, String defaultUserMessage, {Map<String, Object?>? parameters})
+```
+
+| Key | Raised when |
+| --- | --- |
+| `identity_export.source.unknown_datasource` | `TomSqlIdentityExportSource.twoFactorMechanisms` finds no registered SQL data source under its `datasource`. |
+| `identity_export.manifest.without_roles` | `TomIdentityExportManifest.fromFile` reads a manifest with no top-level `roles` list. |
+
+### TomIdentityExportResult
+
+One tenant's export. In `authentication/identity_export.dart`.
+
+| Member | Declaration | Description |
+| --- | --- | --- |
+| `tenant` | `final String? tenant` | The tenant. |
+| `json` | `final String json` | The file's text, the same for a dry run. |
+| `summary` | `final Map<String, Object?> summary` | The file's `summary`. |
+| `path` | `final String? path` | Where it was written; `null` for a dry run. |
+
 ### TomScimUserDeletion
 
 **Kind:** `enum` — what a DELETE of a user does: `delete` (the default), or
@@ -8430,6 +8599,7 @@ lockout and the sign-in policies are the application's. Not constructible.
 
 | Name | Type | Description |
 | --- | --- | --- |
+| `identityExportSchemaJson` | `String` | The JSON Schema (2020-12) of the identity export file, `tom-uam-identity-import/1`; also `schemas/tom-uam-identity-import-1.schema.json`. In `authentication/identity_export.dart`. |
 | `tomScimBearerOf` | `String? tomScimBearerOf(String? header)` | The bearer token of an `Authorization` header, or `null`. In `authentication/scim_auth.dart`. |
 | `tomServerOwnerOnly` | `void tomServerOwnerOnly(String path)` | Makes a file its owner's alone (libc `chmod 600`; nothing on Windows); `server_identity.not_private` when it fails. In `authentication/server_identity.dart`. |
 | `defaultOAuthStateTable` | `String` | `'tom_oauth_state'` — the pending-authorization table's default name |

@@ -401,6 +401,17 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | `TomScimServiceAccountAuthenticator` | class | Admits a service account's OAuth access token holding the provisioning right. |
 | `TomScimActor` | class | The caller a SCIM request runs as. |
 | `tomScimBearerOf` | top-level function | The bearer token of an `Authorization` header. |
+| `TomIdentityExport` | class | The identity export into Tom UAM's JSON import format. |
+| `TomIdentityExportAccounts` | abstract interface class | The application's hook: its accounts, page by page. |
+| `TomExportedAccount` | class | One account the hook answers. |
+| `TomExportedRole` | class | One role of an exported account. |
+| `TomExportedAccountPage` | class | A page of exported accounts. |
+| `TomIdentityExportSource` | abstract interface class | tom_core's own rows the export reads. |
+| `TomSqlIdentityExportSource` | class | The rows read directly from the tables. |
+| `TomMemoryIdentityExportSource` | class | The rows given, for tests. |
+| `TomIdentityExportManifest` | class | The roles the application's manifest declares. |
+| `TomIdentityExportException` | class | A refusal of the identity export. |
+| `TomIdentityExportResult` | class | One tenant's export file and summary. |
 | `TomScimApi` | abstract class | The SCIM 2.0 endpoints under `/scim/v2` (`@tomService`). |
 | `TomScimServer` | class | The default SCIM endpoint component, in `application/scim+json`. |
 | `TomScimIdentityDirectory` | class | Single sign-on over the provisioned users, with roles from their groups. |
@@ -1891,6 +1902,9 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | `tomErrorResponse` | Little Things |
 | `TomExclusiveCanonicalizer` | Authentication |
 | `TomExists` | Object Persistence |
+| `TomExportedAccount` | Authentication |
+| `TomExportedAccountPage` | Authentication |
+| `TomExportedRole` | Authentication |
 | `TomExportEmailDelivery` | Export |
 | `TomExportEmailMode` | Export |
 | `TomExportException` | Export |
@@ -1978,6 +1992,12 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | `TomIdempotencyScope` | Endpoints |
 | `TomIdempotencyStore` | Endpoints |
 | `TomIdempotent` | Endpoints |
+| `TomIdentityExport` | Authentication |
+| `TomIdentityExportAccounts` | Authentication |
+| `TomIdentityExportException` | Authentication |
+| `TomIdentityExportManifest` | Authentication |
+| `TomIdentityExportResult` | Authentication |
+| `TomIdentityExportSource` | Authentication |
 | `TomIfMatch` | Endpoints |
 | `TomInbox` | Messaging |
 | `TomInboxException` | Messaging |
@@ -2065,6 +2085,7 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | `TomMemoryExportStore` | Export |
 | `TomMemoryExternalIdentityStore` | Authentication |
 | `TomMemoryIdempotencyStore` | Endpoints |
+| `TomMemoryIdentityExportSource` | Authentication |
 | `TomMemoryInbox` | Messaging |
 | `TomMemoryInvalidationLog` | Cache |
 | `TomMemoryKeyChallengeStore` | Authentication |
@@ -2470,6 +2491,7 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | `TomSqlExportRegister` | Export |
 | `TomSqlFailureMode` | Datasources |
 | `TomSqlIdempotencyStore` | Endpoints |
+| `TomSqlIdentityExportSource` | Authentication |
 | `TomSqlInbox` | Messaging |
 | `TomSqlInvalidationChannel` | Cache |
 | `TomSqlJobStore` | Scheduling |

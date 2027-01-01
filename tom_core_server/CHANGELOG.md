@@ -1,3 +1,26 @@
+## 1.54.0
+
+### Added — identity export into Tom UAM's JSON import format
+
+- **`TomIdentityExport`** (`authentication/identity_export.dart`): a Tom
+  application's identities in one file per tenant
+  (`tom-uam-identity-import`, version 1). The accounts come from the
+  application through `TomIdentityExportAccounts` (paged
+  `TomExportedAccount`s with roles, organizations, groups and category);
+  tom_core's own tables are read directly by `TomSqlIdentityExportSource` —
+  resource grants at their `TomResourceRoleRegistry` level, active shares as
+  grants of the delegate, external identity links, second-factor mechanisms
+  (never `secret_data`) and preferences. The password hash is carried over
+  unchanged with its scheme and encoding (`utf8-nfkc`, or `codeUnits8` for a
+  spec written before tom_crypto's encoding fix). Service accounts, API keys
+  and other delegations are listed for recreation; a manifest
+  (`TomIdentityExportManifest`) reports role names it lacks. Files are written
+  owner-only; a dry run builds the same text; repeated runs differ only in
+  `exportedAt`. The JSON Schema is `identityExportSchemaJson`, also
+  `schemas/tom-uam-identity-import-1.schema.json`. Its refusals are
+  `TomIdentityExportException`s: `identity_export.source.unknown_datasource`
+  and `identity_export.manifest.without_roles`.
+
 ## 1.53.0
 
 ### Added — SCIM hooks for a domain user store

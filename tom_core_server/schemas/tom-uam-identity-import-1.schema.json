@@ -1,0 +1,138 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://tom.kyaw.net/schemas/tom-uam-identity-import/1.json",
+  "title": "Tom UAM identity import (from a Tom application)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["format", "formatVersion", "source", "exportedAt", "users", "grants", "externalIdentities", "preferences", "summary"],
+  "properties": {
+    "format": {"const": "tom-uam-identity-import"},
+    "formatVersion": {"const": 1},
+    "source": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["system", "application", "tenant"],
+      "properties": {
+        "system": {"const": "tom_core"},
+        "application": {"type": "string", "minLength": 1},
+        "tenant": {"type": "string", "minLength": 1}
+      }
+    },
+    "exportedAt": {"type": "string", "format": "date-time"},
+    "users": {"type": "array", "items": {"$ref": "#/$defs/user"}},
+    "grants": {"type": "array", "items": {"$ref": "#/$defs/grant"}},
+    "externalIdentities": {"type": "array", "items": {"$ref": "#/$defs/externalIdentity"}},
+    "preferences": {"type": "array", "items": {"$ref": "#/$defs/preference"}},
+    "summary": {"$ref": "#/$defs/summary"}
+  },
+  "$defs": {
+    "sourceKey": {"type": "string", "pattern": "^[^/]+/[^/]+/.+$"},
+    "user": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["sourceKey", "principalId", "username", "status", "secondFactorKinds", "organizations", "groups"],
+      "properties": {
+        "sourceKey": {"$ref": "#/$defs/sourceKey"},
+        "principalId": {"type": "string", "minLength": 1},
+        "username": {"type": "string", "minLength": 1},
+        "email": {"type": "string"},
+        "displayName": {"type": "string"},
+        "status": {"type": "string", "minLength": 1},
+        "category": {"type": "string"},
+        "lastActivity": {"type": "string", "format": "date-time"},
+        "password": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["hash", "scheme", "encoding"],
+          "properties": {
+            "hash": {"type": "string", "pattern": "^[^$]+\\$[^$]+$"},
+            "scheme": {"type": "string", "pattern": "^Argon2;"},
+            "encoding": {"enum": ["codeUnits8", "utf8-nfkc"]},
+            "pepperVersion": {"type": "integer"}
+          }
+        },
+        "secondFactorKinds": {"type": "array", "items": {"type": "string"}, "uniqueItems": true},
+        "organizations": {"type": "array", "items": {"type": "string"}},
+        "groups": {"type": "array", "items": {"type": "string"}}
+      }
+    },
+    "grant": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["user", "kind", "application", "role"],
+          "properties": {
+            "user": {"$ref": "#/$defs/sourceKey"},
+            "kind": {"const": "role"},
+            "organization": {"type": "string"},
+            "application": {"type": "string"},
+            "role": {"type": "string", "minLength": 1}
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["user", "kind", "resourceKey", "level", "sourceRole"],
+          "properties": {
+            "user": {"$ref": "#/$defs/sourceKey"},
+            "kind": {"const": "resource"},
+            "resourceKey": {"type": "string", "minLength": 1},
+            "level": {"enum": ["none", "disabled", "read", "full"]},
+            "sourceRole": {"type": "string", "minLength": 1},
+            "via": {"const": "share"},
+            "sharedBy": {"$ref": "#/$defs/sourceKey"}
+          }
+        }
+      ]
+    },
+    "externalIdentity": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["user", "issuer", "subject"],
+      "properties": {
+        "user": {"$ref": "#/$defs/sourceKey"},
+        "issuer": {"type": "string", "minLength": 1},
+        "subject": {"type": "string", "minLength": 1},
+        "displayName": {"type": "string"},
+        "linkedAt": {"type": "string", "format": "date-time"}
+      }
+    },
+    "preference": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["user", "application", "key", "valueType", "value"],
+      "properties": {
+        "user": {"$ref": "#/$defs/sourceKey"},
+        "application": {"type": "string"},
+        "key": {"type": "string", "minLength": 1},
+        "valueType": {"type": "string"},
+        "value": {}
+      }
+    },
+    "summary": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["users", "grants", "externalIdentities", "preferences", "pepperedHashes", "unknownRoles", "unknownPrincipals", "toRecreate"],
+      "properties": {
+        "users": {"type": "integer", "minimum": 0},
+        "grants": {"type": "integer", "minimum": 0},
+        "externalIdentities": {"type": "integer", "minimum": 0},
+        "preferences": {"type": "integer", "minimum": 0},
+        "pepperedHashes": {"type": "integer", "minimum": 0},
+        "unknownRoles": {"type": "array", "items": {"type": "string"}},
+        "unknownPrincipals": {"type": "array", "items": {"type": "string"}},
+        "toRecreate": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["serviceAccounts", "apiKeys", "delegations"],
+          "properties": {
+            "serviceAccounts": {"type": "array", "items": {"type": "object"}},
+            "apiKeys": {"type": "array", "items": {"type": "object"}},
+            "delegations": {"type": "array", "items": {"type": "object"}}
+          }
+        }
+      }
+    }
+  }
+}

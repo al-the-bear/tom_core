@@ -442,6 +442,7 @@ platform, each answering a `TomWorkloadIdentity`.
 | `TomScimProvisioning` · `TomScimApi` · `TomScimServer` | The installed service and the authenticators that admit a client, and the seventeen endpoints under `/scim/v2` in `application/scim+json`, with `ETag` headers and `If-Match`. In `scim_endpoints.dart`. |
 | `TomScimAuthenticator` · `TomScimSecretAuthenticator` · `TomScimServiceAccountAuthenticator` · `TomScimActor` · `tomScimBearerOf` | Who may call: a static secret (SHA-256 digests, compared in constant time) or a service account's OAuth access token holding the provisioning right, and the actor a request runs as. In `scim_auth.dart`. |
 | `TomScimIdentityDirectory` | Single sign-on over the provisioned users, with roles from their groups. In `scim_directory.dart`. |
+| `TomIdentityExport` · `TomIdentityExportAccounts` · `TomExportedAccount` · `TomExportedRole` · `TomExportedAccountPage` · `TomIdentityExportSource` · `TomSqlIdentityExportSource` · `TomMemoryIdentityExportSource` · `TomIdentityExportManifest` · `TomIdentityExportResult` · `TomIdentityExportException` · `identityExportSchemaJson` | The identity export into Tom UAM's JSON import format: the application's accounts through a hook, tom_core's own tables read directly (second-factor mechanisms only, never their secrets), the hash carried over with its scheme and encoding, one owner-only file per tenant, validated by the checked-in schema. In `identity_export.dart`. |
 | `TomApiKeys` · `TomApiKeyException` | Issues, rotates, revokes and checks API keys; `install` makes it the one the request pipeline reads `X-API-Key` with. In `api_keys.dart`. |
 | `TomServiceAccount` · `TomApiKey` · `TomIssuedApiKey` · `TomApiKeyIdentity` | The account, a key's stored record (the hash of its secret, never the secret), a key as issued — the one time its value is visible — and the key a request authenticated with, in the request zone. In `api_keys.dart`. |
 | `TomApiKeyStore` · `TomMemoryApiKeyStore` · `TomSqlApiKeyStore` · `TomServiceAccountRow` · `TomApiKeyRow` | Where accounts and key records live: per process, or rows of `tom_service_account` and `tom_api_key` every node shares. In `api_keys.dart` and `sql_api_key_store.dart`. |
@@ -490,6 +491,13 @@ platform, each answering a `TomWorkloadIdentity`.
 | `scim.not_enabled` | `TomScimException` (404) | No `TomScimProvisioning` is installed, or none could be configured. |
 | `scim.store.unknown_datasource` | `TomServerException` | `TomSqlScimStore.named` names a data source that is not registered. |
 | `login.error.scim.inactive` | `TomLoginException` | A single sign-on login to an account its identity provider deactivated. |
+
+### Error keys raised by the identity export
+
+| Key | Exception | Meaning |
+| --- | --- | --- |
+| `identity_export.source.unknown_datasource` | `TomIdentityExportException` | `TomSqlIdentityExportSource` reads the second-factor enrolments from a data source that is not a registered SQL data source. |
+| `identity_export.manifest.without_roles` | `TomIdentityExportException` | `TomIdentityExportManifest.fromFile` reads a manifest with no top-level `roles` list. |
 
 ### Error keys raised by API keys
 
