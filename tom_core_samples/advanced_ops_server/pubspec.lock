@@ -973,7 +973,7 @@ packages:
       path: "../../tom_core_server"
       relative: true
     source: path
-    version: "1.54.0"
+    version: "1.55.0"
   tom_core_test_support:
     dependency: "direct dev"
     description:

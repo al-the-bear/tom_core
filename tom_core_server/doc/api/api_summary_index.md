@@ -411,6 +411,12 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | `TomMemoryIdentityExportSource` | class | The rows given, for tests. |
 | `TomIdentityExportManifest` | class | The roles the application's manifest declares. |
 | `TomIdentityExportException` | class | A refusal of the identity export. |
+| `TomUamGuestAuthenticationService` | class | The guest login whose rights Tom UAM keeps. |
+| `TomGuestRightsAuthority` | abstract interface class | Where the guest principal's rights come from. |
+| `TomHttpGuestRightsAuthority` | class | The guest rights from Tom UAM's `effectiveRights`. |
+| `TomGuestRightsConnection` | class | A tenant's Tom UAM and service account. |
+| `TomGuestRight` | class | One right of the guest principal. |
+| `TomGuestRightsException` | class | A guest-rights call that could not be answered. |
 | `TomIdentityExportResult` | class | One tenant's export file and summary. |
 | `TomScimApi` | abstract class | The SCIM 2.0 endpoints under `/scim/v2` (`@tomService`). |
 | `TomScimServer` | class | The default SCIM endpoint component, in `application/scim+json`. |
@@ -1968,6 +1974,10 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | `TomGradedAccessControlInformation` | Authorization |
 | `TomGroupedRow` | Object Persistence |
 | `TomGroupedSelect` | Object Persistence |
+| `TomGuestRight` | Authentication |
+| `TomGuestRightsAuthority` | Authentication |
+| `TomGuestRightsConnection` | Authentication |
+| `TomGuestRightsException` | Authentication |
 | `TomHealthAnalyzer` | Health Check |
 | `TomHealthCheck` | Health Check |
 | `TomHealthCheckCancelled` | Health Check |
@@ -1980,6 +1990,7 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | `TomHistoryMeta` | Object Persistence |
 | `TomHttp1PushExchange` | Messaging |
 | `TomHttp2PushExchange` | Messaging |
+| `TomHttpGuestRightsAuthority` | Authentication |
 | `TomHttpItemAuthority` | Item Authorization |
 | `TomHttpItemAuthorityException` | Item Authorization |
 | `TomHttpOAuthTokenTransport` | Authentication |
@@ -2649,6 +2660,7 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | `TomTwoPhaseRecoverable` | Transactions |
 | `TomTypedPersistenceBase` | Datasources |
 | `TomTypePersistenceInfo` | Datasources |
+| `TomUamGuestAuthenticationService` | Authentication |
 | `TomUnaryOperator` | Object Persistence |
 | `TomUntracedClient` | Tracing |
 | `TomUpdate` | Datasources |

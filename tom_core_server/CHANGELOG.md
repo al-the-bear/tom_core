@@ -1,3 +1,23 @@
+## 1.55.0
+
+### Added — guest logins backed by Tom UAM
+
+- **`TomUamGuestAuthenticationService`**
+  (`authentication/uam_guest_authentication.dart`): a guest service for
+  `globalSettingGuestAuthenticationService` whose rights Tom UAM keeps. For
+  the tenant and application of a guest login it asks a
+  `TomGuestRightsAuthority` for the guest principal's effective rights —
+  `TomHttpGuestRightsAuthority` asks Tom UAM's `effectiveRights` with
+  `guest: true` as the application's service account (client-credentials
+  grant per tenant, `TomGuestRightsConnection`) — and returns them as the
+  guest's access-control definition: the role `guest` with the `full` rights
+  as resource keys, narrower rights as resource roles. Answers are cached per
+  tenant and application under the tenant's `rights` epoch, dropped by
+  `invalidate` (the application's Tom UAM webhook) and after `maximumAge`. No
+  guest preset, Tom UAM unreachable or a refusal give a guest token without
+  rights (`TomGuestRightsException`:
+  `authentication.guest_rights.no_connection`, `.unreachable`, `.refused`).
+
 ## 1.54.0
 
 ### Added — identity export into Tom UAM's JSON import format

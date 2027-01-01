@@ -297,6 +297,7 @@ they are held to.
 
 Sources: `lib/src/tomserver/authentication/authentication_server.dart`,
 `lib/src/tomserver/authentication/identity_export.dart`,
+`lib/src/tomserver/authentication/uam_guest_authentication.dart`,
 `lib/src/tomserver/authentication/scim_auth.dart`,
 `lib/src/tomserver/authentication/server_identity.dart`,
 `lib/src/tomserver/authentication/server_identity_endpoints.dart`,
@@ -7250,6 +7251,110 @@ One tenant's export. In `authentication/identity_export.dart`.
 | `json` | `final String json` | The file's text, the same for a dry run. |
 | `summary` | `final Map<String, Object?> summary` | The file's `summary`. |
 | `path` | `final String? path` | Where it was written; `null` for a dry run. |
+
+### TomUamGuestAuthenticationService
+
+```dart
+class TomUamGuestAuthenticationService implements TomAuthenticationService
+```
+
+The guest login of an application whose guests' rights Tom UAM keeps: the
+rights of the guest preset a tenant chose, none without one or when Tom UAM
+does not answer. Install it as
+`TomAuthenticationServer.globalSettingGuestAuthenticationService`. Answers
+are cached per tenant and application, tagged with the tenant's `rights`
+epoch. In `authentication/uam_guest_authentication.dart`.
+
+| Member | Signature | Description |
+| --- | --- | --- |
+| `TomUamGuestAuthenticationService` | `TomUamGuestAuthenticationService(TomGuestRightsAuthority authority, {Duration maximumAge = const Duration(minutes: 5)})` | The service over `authority`; registers `full`, `read` and `disabled` in `TomResourceRoleRegistry` where nothing else is. |
+| `guestRole` | `static const String guestRole = 'guest'` | The role the guest principal holds and the definition defines. |
+| `rightsEpochNamespace` | `static const String rightsEpochNamespace = 'rights'` | The epoch namespace whose raise, per tenant, drops the cached rights. |
+| `authority` | `final TomGuestRightsAuthority authority` | The authority asked. |
+| `maximumAge` | `final Duration maximumAge` | How long an answer is used before it is asked again. |
+| `invalidate` | `void invalidate({String? tenant, String? application})` | Drops the cached rights of an application of a tenant, of every application of a tenant, or all. |
+| `rightsOf` | `Future<List<TomGuestRight>> rightsOf(String application)` | The guest's rights in the tenant in context: cached while current, else the authority's; none when it cannot answer. |
+| `authenticateUser` | `Future<TomAuthenticationInfo> authenticateUser(TomAuthenticationData authData)` | The guest principal (`GUEST`, not authenticated, role `guest`, narrower rights as resource roles) and the definition of `guest` with the `full` rights as resource keys. |
+
+### TomGuestRightsAuthority
+
+```dart
+abstract interface class TomGuestRightsAuthority
+```
+
+Where the guest principal's rights come from. In
+`authentication/uam_guest_authentication.dart`.
+
+| Member | Signature | Description |
+| --- | --- | --- |
+| `guestRights` | `Future<List<TomGuestRight>> guestRights(String application)` | The rights of the application's guest preset in the tenant in context, empty without one; throws when it cannot answer. |
+
+### TomHttpGuestRightsAuthority
+
+```dart
+class TomHttpGuestRightsAuthority implements TomGuestRightsAuthority
+```
+
+Tom UAM's `effectiveRights` with `{guest: true, applicationId}` at
+`<baseUri>/api/v1/effectiveRights`, bearing the token of the tenant's
+client-credentials grant (asked again once after a `401`); reads the result
+envelope's `value.rights`. In `authentication/uam_guest_authentication.dart`.
+
+| Member | Signature | Description |
+| --- | --- | --- |
+| `TomHttpGuestRightsAuthority` | `TomHttpGuestRightsAuthority({required TomGuestRightsConnection? Function(String? tenantId, String application) connectionFor, http.Client? client})` | An authority per tenant and application. |
+| `single` | `TomHttpGuestRightsAuthority.single(TomGuestRightsConnection connection, {http.Client? client})` | One Tom UAM for every tenant and application. |
+| `connectionFor` | `final TomGuestRightsConnection? Function(String?, String) connectionFor` | The connection of a tenant (`null` for the default tenant) and application. |
+| `guestRights` | `Future<List<TomGuestRight>> guestRights(String application)` | Asks Tom UAM; throws `TomGuestRightsException`. |
+
+### TomGuestRightsConnection
+
+```dart
+class TomGuestRightsConnection
+```
+
+Where a tenant's Tom UAM is and how the application signs in to it as its
+service account. In `authentication/uam_guest_authentication.dart`.
+
+| Member | Signature | Description |
+| --- | --- | --- |
+| `TomGuestRightsConnection` | `const TomGuestRightsConnection({required Uri baseUri, required Uri tokenUri, required String clientId, required String clientSecret, required String applicationId, String? scope})` | Creates the connection. |
+| `baseUri` | `final Uri baseUri` | Tom UAM's root; `/api/v1` is appended. |
+| `tokenUri` | `final Uri tokenUri` | The token endpoint of the client-credentials grant. |
+| `clientId` · `clientSecret` | `final String` | The service account's credentials. |
+| `applicationId` | `final String applicationId` | The application's id in Tom UAM. |
+| `scope` | `final String? scope` | The scopes asked for. |
+
+### TomGuestRight
+
+```dart
+class TomGuestRight
+```
+
+One right of the guest principal: an access level on a resource-key pattern.
+In `authentication/uam_guest_authentication.dart`.
+
+| Member | Signature | Description |
+| --- | --- | --- |
+| `TomGuestRight` | `const TomGuestRight(String resourceKeyPattern, String accessLevel)` | `accessLevel` on `resourceKeyPattern`. |
+| `resourceKeyPattern` | `final String resourceKeyPattern` | The resource key or pattern. |
+| `accessLevel` | `final String accessLevel` | A `TomAuthState` name; another level is left out. |
+
+### TomGuestRightsException
+
+```dart
+class TomGuestRightsException extends TomServerException
+```
+
+A guest-rights call that could not be made or answered; the guest then holds
+no right. Never sent to a client. In
+`authentication/uam_guest_authentication.dart`.
+
+| Key | Raised when |
+| --- | --- |
+| `authentication.guest_rights.no_connection` | `connectionFor` answers no connection for the tenant and application. |
+| `authentication.guest_rights.unreachable` | Tom UAM could not be reached, answered a failed status, or an answer without an envelope or rights. |
+| `authentication.guest_rights.refused` | Tom UAM answered its error arm; the code is in `parameters['code']`. |
 
 ### TomScimUserDeletion
 
