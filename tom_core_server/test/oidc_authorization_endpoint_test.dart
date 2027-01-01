@@ -4,6 +4,7 @@
 /// asked once per scope, the code kept once in the protocol state.
 library;
 
+import 'package:dart_jsonwebtoken/dart_jsonwebtoken.dart' as jwt;
 import 'package:shelf/shelf.dart';
 import 'package:shelf_router/shelf_router.dart';
 import 'package:test/test.dart';
@@ -25,6 +26,16 @@ class _Issuers implements TomOidcIssuerResolver {
   Future<Map<String, Object?>> keySet(TomOidcIssuer issuer) async => const {
     'keys': [],
   };
+
+  @override
+  Future<TomJwtConfiguration> signingFor(TomOidcIssuer issuer) async =>
+      throw TomOidcError.serverError('No keys in this suite.');
+
+  @override
+  Future<jwt.JWTKey?> verificationKeyFor(
+    TomOidcIssuer issuer,
+    String token,
+  ) async => null;
 }
 
 /// A sign-in that answers the current [session] (or a page to sign in), and

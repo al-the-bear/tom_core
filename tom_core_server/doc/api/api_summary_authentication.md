@@ -280,6 +280,7 @@ they are held to.
   - [TomMemorySessionStore](#tommemorysessionstore)
   - [TomOpenedSession](#tomopenedsession)
   - [TomRefreshedSession](#tomrefreshedsession)
+  - [TomRefreshReuseGrace](#tomrefreshreusegrace)
   - [TomSessionEnded](#tomsessionended)
   - [TomLogoutTokenDelivery](#tomlogouttokendelivery)
   - [TomSessions](#tomsessions)
@@ -299,6 +300,7 @@ Sources: `lib/src/tomserver/authentication/authentication_server.dart`,
 `lib/src/tomserver/authentication/identity_export.dart`,
 `lib/src/tomserver/authentication/authorization_server.dart`,
 `lib/src/tomserver/authentication/authorization_endpoint.dart`,
+`lib/src/tomserver/authentication/token_endpoint.dart`,
 `lib/src/tomserver/authentication/authorization_server_hooks.dart`,
 `lib/src/tomserver/authentication/protocol_state.dart`,
 `lib/src/tomserver/authentication/uam_guest_authentication.dart`,
@@ -7266,14 +7268,18 @@ The OAuth 2.0 / OpenID Connect authorization server as a protocol feature, off u
 
 | Member | Signature | Description |
 | --- | --- | --- |
-| `TomAuthorizationServer` | `TomAuthorizationServer({TomOidcIssuerResolver issuers = const TomTenantOidcIssuerResolver(), TomOidcClientRegistry? clients, TomOidcUserAuthentication? userAuthentication, TomOidcConsentStore? consents, TomOidcClaimsProvider? claims, TomOidcScopePolicy scopes = const TomDefaultOidcScopePolicy(), TomOidcGrantPolicy grants = const TomDefaultOidcGrantPolicy(), TomOidcAuditSink audit = const TomAuditTrailOidcAuditSink(), TomOidcRateLimitClasses rateLimitClasses = const TomDefaultOidcRateLimitClasses(), TomOidcConsentPrompt? consentPrompt, TomProtocolStateStore? protocolState, Duration codeLifetime = const Duration(seconds: 60)})` | The server over its hooks, each defaulting to its reference implementation. |
+| `TomAuthorizationServer` | `TomAuthorizationServer({TomOidcIssuerResolver issuers = const TomTenantOidcIssuerResolver(), TomOidcClientRegistry? clients, TomOidcUserAuthentication? userAuthentication, TomOidcConsentStore? consents, TomOidcClaimsProvider? claims, TomOidcScopePolicy scopes = const TomDefaultOidcScopePolicy(), TomOidcGrantPolicy grants = const TomDefaultOidcGrantPolicy(), TomOidcAuditSink audit = const TomAuditTrailOidcAuditSink(), TomOidcRateLimitClasses rateLimitClasses = const TomDefaultOidcRateLimitClasses(), TomOidcConsentPrompt? consentPrompt, TomProtocolStateStore? protocolState, Duration codeLifetime = const Duration(seconds: 60), TomSessions? sessions, Duration accessTokenLifetime = const Duration(minutes: 5), Duration idTokenLifetime = const Duration(minutes: 5), Duration Function(TomOidcIssuer issuer) refreshReuseGrace = defaultRefreshReuseGrace})` | The server over its hooks, each defaulting to its reference implementation. |
 | `featureName` | `static const String featureName` | `oidc-authorization-server`. |
 | `paths` | `static const Map<String, String> paths` | The endpoint paths under an issuer: discovery, jwks, authorize, token, userinfo, introspect, revoke, logout. |
 | `issuers` · `clients` · `userAuthentication` · `consents` · `claims` · `scopes` · `grants` · `audit` · `rateLimitClasses` | `final` | The hooks. |
 | `consentPrompt` | `final TomOidcConsentPrompt? consentPrompt` | Asks the user's consent; `null`: a missing consent is `consent_required`. |
 | `protocolState` | `final TomProtocolStateStore protocolState` | Where codes are kept once; memory unless a shared store is given. |
 | `codeLifetime` | `final Duration codeLifetime` | How long a code can be exchanged (60 s). |
-| `mountRoutes` | `void mountRoutes(Router router)` | Mounts `GET /t/<segment>/.well-known/openid-configuration` and `GET`/`POST /t/<segment>/authorize`. |
+| `sessions` | `TomSessions? get sessions` | The sessions refresh tokens belong to: the given ones, else `TomSessions.current`; `null`: no refresh tokens. |
+| `accessTokenLifetime` · `idTokenLifetime` | `final Duration` | The lifetimes of the access and ID tokens (5 min each). |
+| `refreshReuseGrace` | `final Duration Function(TomOidcIssuer issuer) refreshReuseGrace` | The reuse grace of an issuer's refresh tokens, held between 0 and 60 s; zero turns it off. |
+| `defaultRefreshReuseGrace` | `static Duration defaultRefreshReuseGrace(TomOidcIssuer issuer)` | 30 seconds. |
+| `mountRoutes` | `void mountRoutes(Router router)` | Mounts `GET /t/<segment>/.well-known/openid-configuration`, `GET`/`POST /t/<segment>/authorize` and `POST /t/<segment>/token`. |
 | `authenticators` | `List<TomRequestAuthenticator> get authenticators` | Claims the `Basic` scheme for the client credentials. |
 | `discoveryResponse` | `Future<Response> discoveryResponse(String segment)` | The discovery response of the issuer `segment` names; `404` for none. |
 | `discovery` | `Future<Map<String, Object?>> discovery(TomOidcIssuer issuer)` | The issuer's discovery document. |
@@ -7288,11 +7294,11 @@ The OAuth 2.0 / OpenID Connect authorization server as a protocol feature, off u
 class TomOidcError extends TomServerException
 ```
 
-An OAuth 2.0 error response (RFC 6749 § 5.2): keys `oidc.invalid_request`, `oidc.invalid_client` (401, `WWW-Authenticate: Basic`), `oidc.invalid_grant`, `oidc.unauthorized_client`, `oidc.unsupported_grant_type`, `oidc.invalid_scope`, `oidc.access_denied` (403), `oidc.unsupported_response_type`. Never sent as a framework error. In `authentication/authorization_server_hooks.dart`.
+An OAuth 2.0 error response (RFC 6749 § 5.2): keys `oidc.invalid_request`, `oidc.invalid_client` (401, `WWW-Authenticate: Basic`), `oidc.invalid_grant`, `oidc.unauthorized_client`, `oidc.unsupported_grant_type`, `oidc.invalid_scope`, `oidc.access_denied` (403), `oidc.unsupported_response_type`, `oidc.server_error` (500). Never sent as a framework error. In `authentication/authorization_server_hooks.dart`.
 
 | Member | Signature | Description |
 | --- | --- | --- |
-| `invalidRequest` · `invalidClient` · `invalidGrant` · `unauthorizedClient` · `unsupportedGrantType` · `invalidScope` · `accessDenied` · `unsupportedResponseType` | `named constructors` | One per error; `invalidClient` takes the `realm`. |
+| `invalidRequest` · `invalidClient` · `invalidGrant` · `unauthorizedClient` · `unsupportedGrantType` · `invalidScope` · `accessDenied` · `unsupportedResponseType` · `serverError` | `named constructors` | One per error; `invalidClient` takes the `realm`. |
 | `error` | `final String error` | The RFC 6749 error code. |
 | `description` | `final String description` | The `error_description` the client receives. |
 | `status` | `final int status` | The HTTP status. |
@@ -7325,6 +7331,8 @@ Which issuer a `/t/<segment>` path names, and its keys. In `authentication/autho
 | --- | --- | --- |
 | `resolve` | `Future<TomOidcIssuer?> resolve(String segment)` | The issuer, or `null` (answered `404`). |
 | `keySet` | `Future<Map<String, Object?>> keySet(TomOidcIssuer issuer)` | Its JSON Web Key Set. |
+| `signingFor` | `Future<TomJwtConfiguration> signingFor(TomOidcIssuer issuer)` | The key its tokens are signed with; `TomOidcError` `server_error` when it has none. |
+| `verificationKeyFor` | `Future<jwt.JWTKey?> verificationKeyFor(TomOidcIssuer issuer, String token)` | The key of its own that verifies `token`, by the token's `kid`; `null` when none. |
 
 ### TomTenantOidcIssuerResolver
 
@@ -7338,6 +7346,7 @@ The reference resolver: each tenant's issuer of `TomTenantIssuers` whose path is
 | --- | --- | --- |
 | `TomTenantOidcIssuerResolver` | `const TomTenantOidcIssuerResolver([TomTenantIssuers? issuers])` | Over `issuers`, or the installed ones. |
 | `issuers` | `final TomTenantIssuers? issuers` | The issuers used; `null` reads the installed ones at each call. |
+| `signingFor` · `verificationKeyFor` | `Future<TomJwtConfiguration> signingFor(TomOidcIssuer issuer)` · `Future<jwt.JWTKey?> verificationKeyFor(TomOidcIssuer issuer, String token)` | The tenant's active signing key; the tenant's key the token's `kid` names, never another tenant's. |
 
 ### TomOidcClientAuthMethod
 
@@ -7566,6 +7575,29 @@ protocol state; refusals back to the client with `state` and `iss`. In
 | `parameters` | `static Future<Map<String, String>> parameters(Request request)` | The query of a `GET` or the form of a `POST`, each parameter once; `invalid_request` otherwise. |
 | `errorPage` | `static Response errorPage(int status, String description)` | The page for a request that cannot go back to the client. |
 | `newCode` | `static String newCode()` | A new code: 32 random bytes, base64url. |
+
+### TomOidcTokenEndpoint
+
+```dart
+class TomOidcTokenEndpoint
+```
+
+The token endpoint of a `TomAuthorizationServer` (`POST <issuer>/token`):
+the authorization code grant with the PKCE verifier, refresh tokens of an
+application session for the client rotated with reuse detection and a reuse
+grace, client credentials, and token exchange (RFC 8693) with `act`; every
+answer `Cache-Control: no-store`, every refusal an RFC 6749 § 5.2 error.
+Tokens are signed with the issuer's own key. In
+`authentication/token_endpoint.dart`.
+
+| Member | Signature | Description |
+| --- | --- | --- |
+| `TomOidcTokenEndpoint` | `const TomOidcTokenEndpoint(TomAuthorizationServer server)` | The endpoint of a server. |
+| `server` | `final TomAuthorizationServer server` | The server whose hooks decide. |
+| `handle` | `Future<Response> handle(Request request, String segment)` | The answer to one token request. |
+| `verify` | `Future<Map<String, Object?>?> verify(TomOidcIssuer issuer, String token)` | The claims of a token the issuer signed, under its issuer and unexpired; `null` otherwise. |
+| `s256Challenge` | `static String s256Challenge(String verifier)` | The S256 code challenge of a verifier (RFC 7636). |
+| `accessTokenHash` | `static String accessTokenHash(String accessToken, jwt.JWTAlgorithm algorithm)` | The `at_hash` of an access token: the left half of its SHA-256 (SHA-512 for EdDSA), base64url. |
 
 ### TomOidcConsentRequest
 
@@ -7894,6 +7926,8 @@ What a one-time entry is, each kind with its own key space. In
 | `samlLogoutRequest` | A received SAML logout request's id (`saml_logout`). |
 | `authenticationRequest` | A received authentication request's id (`authn_request`). |
 | `securityEventToken` | A received Security Event Token's `jti` (`set`). |
+| `refreshGrant` | What a refresh family was granted — client, subject, scope —, read at every refresh (`refresh_grant`). |
+| `refreshGrace` | A rotated refresh token within its reuse grace, with its successor; taken once (`refresh_grace`). |
 
 | Member | Signature | Description |
 | --- | --- | --- |
@@ -7924,6 +7958,7 @@ lifetime plus `skew`. In `authentication/protocol_state.dart`.
 | `skew` | `Duration get skew` | The clock skew added to every lifetime. |
 | `put` | `Future<bool> put(TomProtocolStateKind kind, String key, Map<String, Object?> payload, {required Duration lifetime})` | Keeps the payload; `false` while the key is held and not expired. |
 | `take` | `Future<Map<String, Object?>?> take(TomProtocolStateKind kind, String key)` | The payload, removed; `null` when none, expired or taken. |
+| `read` | `Future<Map<String, Object?>?> read(TomProtocolStateKind kind, String key)` | The payload, kept; `null` when none or expired. |
 | `acceptOnce` | `Future<bool> acceptOnce(TomProtocolStateKind kind, String id, {required Duration lifetime})` | `true` once, `false` for a replay. |
 | `expire` | `Future<int> expire()` | Removes the tenant's expired entries; answers how many. |
 
@@ -9092,6 +9127,16 @@ const TomRefreshedSession(TomSessionRecord session, String refreshToken)
 | `session` | `TomSessionRecord` | The record (final). |
 | `refreshToken` | `String` | The family's next token; the one presented is spent (final). |
 
+### TomRefreshReuseGrace
+
+```dart
+typedef TomRefreshReuseGrace = Future<String?> Function(TomSessionRecord record, String presented);
+```
+
+Asked by `TomSessions.refresh` for the token of the generation just before the
+current one: the token it was rotated to, when that reuse is forgiven, or
+`null` to end the family as a reuse. In `authentication/sessions.dart`.
+
 ### TomSessionEnded
 
 A session that ended, handed to the `TomLogoutTokenDelivery`: the session and
@@ -9184,7 +9229,7 @@ TomSessions({
 | `bySecret` | `Future<TomSessionRecord> bySecret(String secret)` | The live session of a cookie secret, marked used. |
 | `touch` | `Future<TomSessionRecord> touch(String id)` | Marks the live session used now. |
 | `stepUp` | `Future<TomOpenedSession> stepUp(String id, {required String method, String acr = TomAcr.multiFactor})` | `auth_time` and the second factor become now, the class `acr`, `method` is recorded and added to `methods`, the cookie secret is replaced; the `sid` stays. |
-| `refresh` | `Future<TomRefreshedSession> refresh(String refreshToken, {String? keyThumbprint})` | Rotates the family: the next token, the presented one spent. A reused token ends the session (`refreshReuse`) and throws `session.refresh.reused`; a bound family needs its thumbprint (`session.refresh.key_mismatch`); else `session.refresh.invalid` or `session.ended`. |
+| `refresh` | `Future<TomRefreshedSession> refresh(String refreshToken, {String? keyThumbprint, TomRefreshReuseGrace? reuseGrace})` | Rotates the family: the next token, the presented one spent. A reused token ends the session (`refreshReuse`) and throws `session.refresh.reused`, unless it is the generation just before the current one and `reuseGrace` answers its successor, which is answered instead; a bound family needs its thumbprint (`session.refresh.key_mismatch`); else `session.refresh.invalid` or `session.ended`. |
 | `end` | `Future<void> end(String id, TomSessionEndCause cause)` | Ends it with its application sessions, records the cause, clears the secrets, ends its tokens on every node (`TomCacheInvalidator.endSession`) and its session key, and hands it to `delivery`. |
 | `endAllFor` | `Future<int> endAllFor(String username, TomSessionEndCause cause)` | Ends every live session of the user in the tenant in context; how many. |
 | `endAllForTenant` | `Future<int> endAllForTenant(String tenant, TomSessionEndCause cause)` | Ends every live session of the tenant and revokes every token of it issued until now on every node (`TomCacheInvalidator.revokeTenant`); how many sessions. |
@@ -9414,6 +9459,8 @@ lockout and the sign-in policies are the application's. Not constructible.
 | Name | Type | Description |
 | --- | --- | --- |
 | `identityExportSchemaJson` | `String` | The JSON Schema (2020-12) of the identity export file, `tom-uam-identity-import/1`; also `schemas/tom-uam-identity-import-1.schema.json`. In `authentication/identity_export.dart`. |
+| `tomOidcAccessTokenType` | `String` | `urn:ietf:params:oauth:token-type:access_token`, the access-token type of a token exchange. In `authentication/token_endpoint.dart`. |
+| `tomOidcJwtTokenType` | `String` | `urn:ietf:params:oauth:token-type:jwt`, the JWT type of a token exchange. In `authentication/token_endpoint.dart`. |
 | `tomScimBearerOf` | `String? tomScimBearerOf(String? header)` | The bearer token of an `Authorization` header, or `null`. In `authentication/scim_auth.dart`. |
 | `tomServerOwnerOnly` | `void tomServerOwnerOnly(String path)` | Makes a file its owner's alone (libc `chmod 600`; nothing on Windows); `server_identity.not_private` when it fails. In `authentication/server_identity.dart`. |
 | `defaultOAuthStateTable` | `String` | `'tom_oauth_state'` — the pending-authorization table's default name |

@@ -158,4 +158,19 @@ void main() {
       contains(defaultProtocolStateTable),
     );
   });
+
+  test(
+    'PS-11: read answers an entry without taking it, until it expires',
+    () async {
+      const grant = TomProtocolStateKind.refreshGrant;
+      await store.put(grant, 'family', const {
+        'client_id': 'app',
+      }, lifetime: minute);
+      expect(await store.read(grant, 'family'), {'client_id': 'app'});
+      expect(await store.read(grant, 'family'), {'client_id': 'app'});
+      expect(await store.read(code, 'family'), isNull, reason: 'another kind');
+      now = now.add(const Duration(seconds: 90));
+      expect(await store.read(grant, 'family'), isNull);
+    },
+  );
 }

@@ -73,7 +73,15 @@ enum TomProtocolStateKind {
   authenticationRequest('authn_request'),
 
   /// A received Security Event Token's `jti`, accepted once.
-  securityEventToken('set');
+  securityEventToken('set'),
+
+  /// What a refresh family was granted (client, subject, scope), read at
+  /// every refresh for as long as its session lives.
+  refreshGrant('refresh_grant'),
+
+  /// A rotated refresh token within its reuse grace, with the token it was
+  /// rotated to; taken once by a concurrent refresh.
+  refreshGrace('refresh_grace');
 
   const TomProtocolStateKind(this.wireName);
 
@@ -107,6 +115,10 @@ abstract interface class TomProtocolStateStore {
     Map<String, Object?> payload, {
     required Duration lifetime,
   });
+
+  /// The payload of the entry under [key] of [kind], left in place; `null`
+  /// when there is none or it expired.
+  Future<Map<String, Object?>?> read(TomProtocolStateKind kind, String key);
 
   /// Takes the entry under [key] of [kind]: its payload, removed so that no
   /// other take — on this node or another — answers it; `null` when there is
@@ -170,6 +182,16 @@ class TomMemoryProtocolStateStore implements TomProtocolStateStore {
       notAfter: now.add(lifetime + skew),
     );
     return true;
+  }
+
+  @override
+  Future<Map<String, Object?>?> read(
+    TomProtocolStateKind kind,
+    String key,
+  ) async {
+    final held = _entries[_key(kind, key)];
+    if (held == null || !held.notAfter.isAfter(_clock())) return null;
+    return held.payload;
   }
 
   @override
@@ -346,6 +368,22 @@ class TomSqlProtocolStateStore implements TomProtocolStateStore {
       {...row, 'now': sqlInstant(now)},
     );
     return taken != BigInt.zero;
+  }
+
+  @override
+  Future<Map<String, Object?>?> read(
+    TomProtocolStateKind kind,
+    String key,
+  ) async {
+    final ds = await _datasource();
+    final read = await (ds as TomSqlDatasource).executeResult(
+      'SELECT payload FROM $table WHERE $_where AND not_after > :now',
+      {..._keyOf(kind, key), 'now': sqlInstant(_clock())},
+    );
+    final payload = read.rows.isEmpty ? null : read.rows.first.text('payload');
+    if (payload == null) return null;
+    final decoded = jsonDecode(payload);
+    return decoded is Map ? decoded.cast<String, Object?>() : const {};
   }
 
   @override

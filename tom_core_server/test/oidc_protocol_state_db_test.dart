@@ -133,6 +133,31 @@ void main() async {
       });
     });
 
+    test(
+      'PSDB-06: read answers an entry on any node without taking it',
+      () async {
+        await inTenant('psacme', () async {
+          const grant = TomProtocolStateKind.refreshGrant;
+          final a = node();
+          final b = node();
+          await a.put(grant, 'family', const {
+            'client_id': 'app',
+          }, lifetime: minute);
+          expect(await b.read(grant, 'family'), {'client_id': 'app'});
+          expect(await a.read(grant, 'family'), {'client_id': 'app'});
+          expect(await b.read(code, 'family'), isNull);
+          now = now.add(const Duration(minutes: 5));
+          expect(await a.read(grant, 'family'), isNull);
+        });
+        await inTenant('psglobex', () async {
+          expect(
+            await node().read(TomProtocolStateKind.refreshGrant, 'family'),
+            isNull,
+          );
+        });
+      },
+    );
+
     test('PSDB-02: a pushed-request URI and once-ids are taken or accepted '
         'once across nodes', () async {
       await inTenant('psacme', () async {

@@ -11,6 +11,7 @@ import 'dart:io';
 import 'package:dart_jsonwebtoken/dart_jsonwebtoken.dart' as jwt;
 import 'package:path/path.dart' as p;
 import 'package:shelf/shelf.dart';
+import 'package:shelf_router/shelf_router.dart';
 import 'package:test/test.dart';
 import 'package:tom_core_server/tom_core_server.dart';
 
@@ -273,6 +274,66 @@ void main() async {
       // has no issuer.
       expect((await server.discoveryResponse('tiacme')).statusCode, 404);
       expect((await server.discoveryResponse('initech')).statusCode, 404);
+    });
+
+    test('TI-AS2: the token endpoint signs with each tenant\'s own key and '
+        'verifies a token only under the issuer that signed it', () async {
+      final clients = TomMemoryOidcClientRegistry();
+      for (final tenant in ['tiacme', 'tiglobex']) {
+        clients.register(
+          TomOidcClient(
+            clientId: 'svc',
+            secretHash: TomOidcClient.hashSecret('svc-secret'),
+            scopes: const {'api.read'},
+            grantTypes: const {TomOidcGrantTypes.clientCredentials},
+          ),
+          tenant: tenant,
+        );
+      }
+      final server = TomAuthorizationServer(
+        clients: clients,
+        scopes: const TomDefaultOidcScopePolicy(extraScopes: {'api.read'}),
+        audit: TomMemoryOidcAuditSink(),
+        protocolState: TomMemoryProtocolStateStore(),
+      );
+      final router = Router();
+      server.mountRoutes(router);
+      Future<String> issue(String segment) async {
+        final response = await router.call(
+          Request(
+            'POST',
+            Uri.parse('https://id.example.test/t/$segment/token'),
+            body: 'grant_type=client_credentials',
+            headers: {
+              'content-type': 'application/x-www-form-urlencoded',
+              'authorization':
+                  'Basic ${base64.encode(utf8.encode('svc:svc-secret'))}',
+            },
+          ),
+        );
+        final body =
+            jsonDecode(await response.readAsString()) as Map<String, Object?>;
+        expect(response.statusCode, 200, reason: '$body');
+        return body['access_token']! as String;
+      }
+
+      final acme = await issue('acme-gmbh');
+      final globex = await issue('tiglobex');
+      expect(jwt.JWT.decode(acme).header!['alg'], 'RS256');
+      expect(jwt.JWT.decode(globex).header!['alg'], 'ES256');
+      verifiesWith(await jwksAt('acme-gmbh'), acme);
+      verifiesWith(await jwksAt('tiglobex'), globex);
+
+      final endpoint = TomOidcTokenEndpoint(server);
+      final acmeIssuer = (await server.issuers.resolve('acme-gmbh'))!;
+      final globexIssuer = (await server.issuers.resolve('tiglobex'))!;
+      expect((await endpoint.verify(acmeIssuer, acme))?['sub'], 'svc');
+      expect(
+        (await endpoint.verify(globexIssuer, globex))?['iss'],
+        'https://id.example.test/t/tiglobex',
+      );
+      expect(await endpoint.verify(acmeIssuer, globex), isNull);
+      expect(await endpoint.verify(globexIssuer, acme), isNull);
     });
 
     test('TI-2: each tenant\'s token verifies through its own JWKS and not '

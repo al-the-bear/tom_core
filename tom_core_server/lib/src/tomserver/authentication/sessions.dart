@@ -597,6 +597,12 @@ class TomOpenedSession {
   final String? refreshToken;
 }
 
+/// Decides a reuse of a rotated refresh token within its grace window
+/// ([TomSessions.refresh]): the token [presented] was rotated to, or `null`
+/// when the reuse is not forgiven.
+typedef TomRefreshReuseGrace =
+    Future<String?> Function(TomSessionRecord record, String presented);
+
 /// A refresh token rotated: the session and its next token.
 class TomRefreshedSession {
   /// The session and its next refresh token.
@@ -942,9 +948,16 @@ class TomSessions {
   /// - Anything else that is not the family's live token is
   ///   `session.refresh.invalid`; a session past a limit is ended and
   ///   `session.ended`.
+  ///
+  /// [reuseGrace] lets a reuse of the family's previous token within a grace
+  /// window succeed instead: asked before the family would end, it answers
+  /// the token that one was rotated to (the session is answered with it,
+  /// nothing rotates and nothing ends), or `null` — outside the window, or
+  /// the grace already used — and the family ends as above.
   Future<TomRefreshedSession> refresh(
     String refreshToken, {
     String? keyThumbprint,
+    TomRefreshReuseGrace? reuseGrace,
   }) async {
     final parts = refreshToken.split('.');
     final generation = parts.length == 3 ? int.tryParse(parts[1]) : null;
@@ -959,6 +972,10 @@ class TomSessions {
       );
     }
     if (generation < record.refreshGeneration) {
+      if (generation == record.refreshGeneration - 1 && reuseGrace != null) {
+        final successor = await reuseGrace(record, refreshToken);
+        if (successor != null) return TomRefreshedSession(record, successor);
+      }
       await end(record.id, TomSessionEndCause.refreshReuse);
       throw TomSessionException(
         'session.refresh.reused',
@@ -986,6 +1003,10 @@ class TomSessions {
       ..lastSeenAt = _clock();
     if (!await store.rotateRefresh(live, generation)) {
       // Another presentation of the same token rotated it first: a reuse.
+      if (reuseGrace != null) {
+        final successor = await reuseGrace(live, refreshToken);
+        if (successor != null) return TomRefreshedSession(live, successor);
+      }
       await end(live.id, TomSessionEndCause.refreshReuse);
       throw TomSessionException(
         'session.refresh.reused',

@@ -451,4 +451,43 @@ void main() {
       );
     });
   });
+
+  test('SE-14: a reuse grace may answer the successor of the token just '
+      'rotated; without one, or for an older token, the family ends', () async {
+    final opened = await sessions.open(username: 'alice');
+    final first = opened.refreshToken!;
+    final second = await sessions.refresh(first);
+    final forgiven = await sessions.refresh(
+      first,
+      reuseGrace: (record, presented) async =>
+          presented == first ? second.refreshToken : null,
+    );
+    expect(forgiven.refreshToken, second.refreshToken);
+    expect(forgiven.session.id, opened.session.id);
+    expect((await store.read(null, opened.session.id))!.endCause, isNull);
+
+    final third = await sessions.refresh(second.refreshToken);
+    // Two generations back is never forgiven, whatever the grace says.
+    await expectLater(
+      sessions.refresh(first, reuseGrace: (_, _) async => third.refreshToken),
+      _throwsKey('session.refresh.reused'),
+    );
+    expect(
+      (await store.read(null, opened.session.id))!.endCause,
+      TomSessionEndCause.refreshReuse,
+    );
+  });
+
+  test(
+    'SE-15: a grace that answers nothing ends the family as a reuse',
+    () async {
+      final opened = await sessions.open(username: 'alice');
+      final first = opened.refreshToken!;
+      await sessions.refresh(first);
+      await expectLater(
+        sessions.refresh(first, reuseGrace: (_, _) async => null),
+        _throwsKey('session.refresh.reused'),
+      );
+    },
+  );
 }

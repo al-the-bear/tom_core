@@ -1,5 +1,27 @@
 ## Unreleased
 
+### Added — the authorization server's token endpoint
+
+- **`TomOidcTokenEndpoint`** (`authentication/token_endpoint.dart`),
+  `POST <issuer>/token`: the authorization code grant (the code spent by its
+  first presentation, the redirect URI and client matched, the PKCE S256
+  verifier checked), answering an access token, an ID token (`nonce`,
+  `auth_time`, `acr`, `amr`, `sid`, `at_hash`) and a refresh token of an
+  application session for the client; refresh tokens rotated with reuse
+  detection and a reuse grace (`refreshReuseGrace`, 30 s by default, held
+  between 0 and 60 s); client credentials; token exchange (RFC 8693) with
+  `act`, allowed only by the grant policy. Every token is signed with the
+  issuer's own key; answers are `Cache-Control: no-store`, refusals RFC 6749
+  § 5.2 errors, and sign-in completion, refresh reuse and token exchange are
+  audit events.
+- `TomOidcIssuerResolver.signingFor` and `verificationKeyFor`, implemented by
+  `TomTenantOidcIssuerResolver` over the tenant's keys; `TomOidcError.serverError`
+  (`oidc.server_error`).
+- `TomSessions.refresh` takes a `reuseGrace` (`TomRefreshReuseGrace`) that may
+  forgive the reuse of the token just rotated.
+- `TomProtocolStateStore.read`, and the kinds `refreshGrant` and
+  `refreshGrace`.
+
 ### Added — the authorization server's hooks, discovery and client authentication
 
 - **`TomAuthorizationServer`** (`authentication/authorization_server.dart`):

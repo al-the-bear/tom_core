@@ -22,6 +22,7 @@ import 'dart:convert';
 import 'dart:math';
 
 import 'package:crypto/crypto.dart' as crypto;
+import 'package:dart_jsonwebtoken/dart_jsonwebtoken.dart' as jwt;
 import 'package:shelf/shelf.dart';
 import 'package:tom_core_kernel/tom_core_kernel.dart';
 
@@ -93,6 +94,11 @@ class TomOidcError extends TomServerException {
   /// `access_denied`: the user or a policy refused.
   TomOidcError.accessDenied(String description)
     : this._('oidc.access_denied', 'access_denied', description, status: 403);
+
+  /// `server_error`: the server cannot answer, e.g. an issuer without a
+  /// signing key; `500`.
+  TomOidcError.serverError(String description)
+    : this._('oidc.server_error', 'server_error', description, status: 500);
 
   /// `unsupported_response_type`: an authorization request for a response
   /// type other than `code`.
@@ -171,6 +177,15 @@ abstract interface class TomOidcIssuerResolver {
   /// [issuer]'s JSON Web Key Set, whose keys' `alg` values discovery
   /// announces.
   Future<Map<String, Object?>> keySet(TomOidcIssuer issuer);
+
+  /// How [issuer] signs its tokens: its active key.
+  ///
+  /// Throws [TomOidcError] `server_error` when it has none.
+  Future<TomJwtConfiguration> signingFor(TomOidcIssuer issuer);
+
+  /// The key that verifies [token] as one of [issuer]'s — the key its `kid`
+  /// names among [issuer]'s keys — or `null` when [issuer] holds none.
+  Future<jwt.JWTKey?> verificationKeyFor(TomOidcIssuer issuer, String token);
 }
 
 /// The reference [TomOidcIssuerResolver]: each tenant's issuer of the
@@ -206,6 +221,43 @@ class TomTenantOidcIssuerResolver implements TomOidcIssuerResolver {
     final tenant = issuer.tenant;
     if (issuers == null || tenant == null) return const {'keys': []};
     return issuers.jwksFor(tenant);
+  }
+
+  /// The tenant's signing of `TomTenantIssuers.signingFor`; a tenant issued
+  /// the deployment's tokens (no key of its own) is `server_error`: the
+  /// authorization server signs only with the tenant's own key.
+  @override
+  Future<TomJwtConfiguration> signingFor(TomOidcIssuer issuer) async {
+    final issuers = _issuers;
+    final tenant = issuer.tenant;
+    final signing = issuers == null || tenant == null
+        ? null
+        : await issuers.signingFor(tenant);
+    if (signing == null) {
+      throw TomOidcError.serverError('The issuer has no signing key.');
+    }
+    return signing.configuration;
+  }
+
+  /// The tenant's key the token's `kid` names, read through
+  /// `TomTenantIssuers.prepare` (a key the cache lacks reads the store).
+  @override
+  Future<jwt.JWTKey?> verificationKeyFor(
+    TomOidcIssuer issuer,
+    String token,
+  ) async {
+    final issuers = _issuers;
+    final tenant = issuer.tenant;
+    if (issuers == null || tenant == null) return null;
+    await issuers.prepare(token);
+    final String? keyId;
+    try {
+      keyId = jwt.JWT.decode(token).header?['kid'] as String?;
+    } on jwt.JWTException {
+      return null;
+    }
+    if (keyId == null) return null;
+    return issuers.cachedKey(tenant, keyId)?.verificationKey;
   }
 }
 

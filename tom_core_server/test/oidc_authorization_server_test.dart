@@ -4,6 +4,7 @@ library;
 
 import 'dart:convert';
 
+import 'package:dart_jsonwebtoken/dart_jsonwebtoken.dart' as jwt;
 import 'package:shelf/shelf.dart';
 import 'package:shelf_router/shelf_router.dart';
 import 'package:test/test.dart';
@@ -37,6 +38,16 @@ class _Issuers implements TomOidcIssuerResolver {
   @override
   Future<Map<String, Object?>> keySet(TomOidcIssuer issuer) async =>
       sets[issuer.segment]!;
+
+  @override
+  Future<TomJwtConfiguration> signingFor(TomOidcIssuer issuer) async =>
+      throw TomOidcError.serverError('No keys in this suite.');
+
+  @override
+  Future<jwt.JWTKey?> verificationKeyFor(
+    TomOidcIssuer issuer,
+    String token,
+  ) async => null;
 }
 
 const _acme = TomOidcIssuer(

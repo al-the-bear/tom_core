@@ -25,6 +25,10 @@
 /// consents through [TomAuthorizationServer.consentPrompt], and the code is
 /// kept once in [TomAuthorizationServer.protocolState].
 ///
+/// The token endpoint (`POST <issuer>/token`, [TomOidcTokenEndpoint])
+/// answers the authorization code, refresh token, client credentials and
+/// token exchange grants.
+///
 /// Clients authenticate at the token-side endpoints as they are registered
 /// ([authenticateClient]): HTTP Basic (`client_secret_basic`), the form
 /// (`client_secret_post`), or not at all for a public client (`none`). A
@@ -43,6 +47,8 @@ import '../ratelimit/rate_limit_operations.dart';
 import 'authorization_endpoint.dart';
 import 'authorization_server_hooks.dart';
 import 'protocol_state.dart';
+import 'sessions.dart';
+import 'token_endpoint.dart';
 import 'request_authenticators.dart';
 
 /// The authorization server; see the library documentation.
@@ -62,7 +68,12 @@ class TomAuthorizationServer extends TomProtocolFeature {
     this.consentPrompt,
     TomProtocolStateStore? protocolState,
     this.codeLifetime = const Duration(seconds: 60),
-  }) : clients = clients ?? TomMemoryOidcClientRegistry(),
+    TomSessions? sessions,
+    this.accessTokenLifetime = const Duration(minutes: 5),
+    this.idTokenLifetime = const Duration(minutes: 5),
+    this.refreshReuseGrace = defaultRefreshReuseGrace,
+  }) : _sessions = sessions,
+       clients = clients ?? TomMemoryOidcClientRegistry(),
        consents = consents ?? TomMemoryOidcConsentStore(),
        claims = claims ?? TomMapOidcClaimsProvider(const {}),
        protocolState = protocolState ?? TomMemoryProtocolStateStore();
@@ -122,6 +133,29 @@ class TomAuthorizationServer extends TomProtocolFeature {
   /// How long an authorization code can be exchanged.
   final Duration codeLifetime;
 
+  final TomSessions? _sessions;
+
+  /// The sessions whose application sessions carry the clients' refresh
+  /// tokens: the ones given, else the installed `TomSessions.current`;
+  /// `null`: no client gets a refresh token.
+  TomSessions? get sessions => _sessions ?? TomSessions.current;
+
+  /// How long an access token lives.
+  final Duration accessTokenLifetime;
+
+  /// How long an ID token lives.
+  final Duration idTokenLifetime;
+
+  /// The reuse grace of an issuer's refresh tokens: how long after a
+  /// rotation the rotated token may be presented once more (a concurrent
+  /// refresh) and answered with the token it was rotated to, instead of
+  /// ending the family. Clamped to 0 to 60 seconds; 0 has none.
+  final Duration Function(TomOidcIssuer issuer) refreshReuseGrace;
+
+  /// The default reuse grace: 30 seconds for every issuer.
+  static Duration defaultRefreshReuseGrace(TomOidcIssuer issuer) =>
+      const Duration(seconds: 30);
+
   @override
   String get name => featureName;
 
@@ -130,6 +164,11 @@ class TomAuthorizationServer extends TomProtocolFeature {
     router.get(
       '/t/<segment>/${paths['discovery']}',
       (Request request, String segment) => discoveryResponse(segment),
+    );
+    router.post(
+      '/t/<segment>/${paths['token']}',
+      (Request request, String segment) =>
+          TomOidcTokenEndpoint(this).handle(request, segment),
     );
     for (final method in ['GET', 'POST']) {
       router.add(
@@ -164,6 +203,28 @@ class TomAuthorizationServer extends TomProtocolFeature {
         ],
         'responses': {
           '200': {'description': 'The discovery document.'},
+          '404': {'description': 'No issuer at this path.'},
+        },
+      },
+    },
+    '/t/{segment}/${paths['token']}': {
+      'post': {
+        'operationId': TomOidcOperations.token,
+        'summary':
+            'The token endpoint: authorization code, refresh token, client '
+            'credentials and token exchange.',
+        'parameters': [
+          {
+            'name': 'segment',
+            'in': 'path',
+            'required': true,
+            'schema': {'type': 'string'},
+          },
+        ],
+        'responses': {
+          '200': {'description': 'The tokens.'},
+          '400': {'description': 'An RFC 6749 error.'},
+          '401': {'description': 'invalid_client.'},
           '404': {'description': 'No issuer at this path.'},
         },
       },

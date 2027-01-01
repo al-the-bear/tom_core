@@ -177,6 +177,7 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | `TomSessionEndCause` | enum | Why a session ended. |
 | `TomOpenedSession` | class | A session with its cookie secret and refresh token, in plain text only now. |
 | `TomRefreshedSession` | class | A rotated refresh token: the session and its next token. |
+| `TomRefreshReuseGrace` | typedef | The successor a reused refresh token is forgiven with, within a reuse grace. |
 | `TomSessionEnded` | class | An ended session with exactly the application sessions that ended with it. |
 | `TomLogoutTokenDelivery` | abstract interface class | Where the end of a session is handed on to the applications. |
 | `TomSessionClaims` | abstract final class | The claims a session puts into its tokens: `sid`, `auth_time`, `acr`, `amr`. |
@@ -401,6 +402,7 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | `TomScimServiceAccountAuthenticator` | class | Admits a service account's OAuth access token holding the provisioning right. |
 | `TomScimActor` | class | The caller a SCIM request runs as. |
 | `tomScimBearerOf` | top-level function | The bearer token of an `Authorization` header. |
+| `tomOidcAccessTokenType` · `tomOidcJwtTokenType` | constant | The token types of a token exchange. |
 | `TomIdentityExport` | class | The identity export into Tom UAM's JSON import format. |
 | `TomIdentityExportAccounts` | abstract interface class | The application's hook: its accounts, page by page. |
 | `TomExportedAccount` | class | One account the hook answers. |
@@ -456,6 +458,7 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | `TomSqlProtocolStateStore` | class | The one-time protocol state in the tenant's table. |
 | `protocolStateTable` · `defaultProtocolStateTable` · `protocolStateKeyHash` | function / constant / function | The `tom_protocol_state` declaration, its default name, and the SHA-256 a key is stored as. |
 | `TomOidcAuthorizationEndpoint` | class | The authorization endpoint: code flow with PKCE, sign-in, consent. |
+| `TomOidcTokenEndpoint` | class | The token endpoint: authorization code, refresh, client credentials, token exchange. |
 | `TomOidcConsentRequest` | class | What a consent prompt is asked. |
 | `TomOidcConsentAnswer` | sealed class | The outcome of a consent prompt. |
 | `TomOidcConsentGiven` | final class | The user consented to scopes. |
@@ -2260,6 +2263,7 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | `TomOAuthTokenStore` | Authentication |
 | `TomOAuthTokenTransport` | Authentication |
 | `TomObjectClockSettingStore` | Server |
+| `tomOidcAccessTokenType` | Authentication |
 | `TomOidcAskConsent` | Authentication |
 | `TomOidcAuditSink` | Authentication |
 | `TomOidcAuthenticatedUser` | Authentication |
@@ -2287,11 +2291,13 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | `TomOidcInteractionRequired` | Authentication |
 | `TomOidcIssuer` | Authentication |
 | `TomOidcIssuerResolver` | Authentication |
+| `tomOidcJwtTokenType` | Authentication |
 | `TomOidcOperations` | Authentication |
 | `TomOidcRateLimitClasses` | Authentication |
 | `TomOidcScopePolicy` | Authentication |
 | `TomOidcSignedIn` | Authentication |
 | `TomOidcSignIn` | Authentication |
+| `TomOidcTokenEndpoint` | Authentication |
 | `TomOidcTokenExchange` | Authentication |
 | `TomOidcUserAuthentication` | Authentication |
 | `TomOneTimeCodeSet` | Authentication |
@@ -2407,6 +2413,7 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | `TomReencryptionReport` | Object Persistence |
 | `TomReference` | Object Persistence |
 | `TomRefreshedSession` | Authentication |
+| `TomRefreshReuseGrace` | Authentication |
 | `TomReplicaRouting` | Datasources |
 | `TomRepository` | Object Persistence |
 | `TomRepositoryBlobReferences` | Object Persistence |
