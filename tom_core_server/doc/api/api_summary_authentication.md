@@ -298,6 +298,7 @@ they are held to.
 Sources: `lib/src/tomserver/authentication/authentication_server.dart`,
 `lib/src/tomserver/authentication/identity_export.dart`,
 `lib/src/tomserver/authentication/authorization_server.dart`,
+`lib/src/tomserver/authentication/authorization_endpoint.dart`,
 `lib/src/tomserver/authentication/authorization_server_hooks.dart`,
 `lib/src/tomserver/authentication/protocol_state.dart`,
 `lib/src/tomserver/authentication/uam_guest_authentication.dart`,
@@ -7265,11 +7266,14 @@ The OAuth 2.0 / OpenID Connect authorization server as a protocol feature, off u
 
 | Member | Signature | Description |
 | --- | --- | --- |
-| `TomAuthorizationServer` | `TomAuthorizationServer({TomOidcIssuerResolver issuers = const TomTenantOidcIssuerResolver(), TomOidcClientRegistry? clients, TomOidcUserAuthentication? userAuthentication, TomOidcConsentStore? consents, TomOidcClaimsProvider? claims, TomOidcScopePolicy scopes = const TomDefaultOidcScopePolicy(), TomOidcGrantPolicy grants = const TomDefaultOidcGrantPolicy(), TomOidcAuditSink audit = const TomAuditTrailOidcAuditSink(), TomOidcRateLimitClasses rateLimitClasses = const TomDefaultOidcRateLimitClasses()})` | The server over its hooks, each defaulting to its reference implementation. |
+| `TomAuthorizationServer` | `TomAuthorizationServer({TomOidcIssuerResolver issuers = const TomTenantOidcIssuerResolver(), TomOidcClientRegistry? clients, TomOidcUserAuthentication? userAuthentication, TomOidcConsentStore? consents, TomOidcClaimsProvider? claims, TomOidcScopePolicy scopes = const TomDefaultOidcScopePolicy(), TomOidcGrantPolicy grants = const TomDefaultOidcGrantPolicy(), TomOidcAuditSink audit = const TomAuditTrailOidcAuditSink(), TomOidcRateLimitClasses rateLimitClasses = const TomDefaultOidcRateLimitClasses(), TomOidcConsentPrompt? consentPrompt, TomProtocolStateStore? protocolState, Duration codeLifetime = const Duration(seconds: 60)})` | The server over its hooks, each defaulting to its reference implementation. |
 | `featureName` | `static const String featureName` | `oidc-authorization-server`. |
 | `paths` | `static const Map<String, String> paths` | The endpoint paths under an issuer: discovery, jwks, authorize, token, userinfo, introspect, revoke, logout. |
 | `issuers` · `clients` · `userAuthentication` · `consents` · `claims` · `scopes` · `grants` · `audit` · `rateLimitClasses` | `final` | The hooks. |
-| `mountRoutes` | `void mountRoutes(Router router)` | Mounts `GET /t/<segment>/.well-known/openid-configuration`. |
+| `consentPrompt` | `final TomOidcConsentPrompt? consentPrompt` | Asks the user's consent; `null`: a missing consent is `consent_required`. |
+| `protocolState` | `final TomProtocolStateStore protocolState` | Where codes are kept once; memory unless a shared store is given. |
+| `codeLifetime` | `final Duration codeLifetime` | How long a code can be exchanged (60 s). |
+| `mountRoutes` | `void mountRoutes(Router router)` | Mounts `GET /t/<segment>/.well-known/openid-configuration` and `GET`/`POST /t/<segment>/authorize`. |
 | `authenticators` | `List<TomRequestAuthenticator> get authenticators` | Claims the `Basic` scheme for the client credentials. |
 | `discoveryResponse` | `Future<Response> discoveryResponse(String segment)` | The discovery response of the issuer `segment` names; `404` for none. |
 | `discovery` | `Future<Map<String, Object?>> discovery(TomOidcIssuer issuer)` | The issuer's discovery document. |
@@ -7284,11 +7288,11 @@ The OAuth 2.0 / OpenID Connect authorization server as a protocol feature, off u
 class TomOidcError extends TomServerException
 ```
 
-An OAuth 2.0 error response (RFC 6749 § 5.2): keys `oidc.invalid_request`, `oidc.invalid_client` (401, `WWW-Authenticate: Basic`), `oidc.invalid_grant`, `oidc.unauthorized_client`, `oidc.unsupported_grant_type`, `oidc.invalid_scope`, `oidc.access_denied` (403). Never sent as a framework error. In `authentication/authorization_server_hooks.dart`.
+An OAuth 2.0 error response (RFC 6749 § 5.2): keys `oidc.invalid_request`, `oidc.invalid_client` (401, `WWW-Authenticate: Basic`), `oidc.invalid_grant`, `oidc.unauthorized_client`, `oidc.unsupported_grant_type`, `oidc.invalid_scope`, `oidc.access_denied` (403), `oidc.unsupported_response_type`. Never sent as a framework error. In `authentication/authorization_server_hooks.dart`.
 
 | Member | Signature | Description |
 | --- | --- | --- |
-| `invalidRequest` · `invalidClient` · `invalidGrant` · `unauthorizedClient` · `unsupportedGrantType` · `invalidScope` · `accessDenied` | `named constructors` | One per error; `invalidClient` takes the `realm`. |
+| `invalidRequest` · `invalidClient` · `invalidGrant` · `unauthorizedClient` · `unsupportedGrantType` · `invalidScope` · `accessDenied` · `unsupportedResponseType` | `named constructors` | One per error; `invalidClient` takes the `realm`. |
 | `error` | `final String error` | The RFC 6749 error code. |
 | `description` | `final String description` | The `error_description` the client receives. |
 | `status` | `final int status` | The HTTP status. |
@@ -7411,7 +7415,8 @@ What an authorization request asks of the sign-in: `prompt`, `max_age`, `acr_val
 
 | Member | Signature | Description |
 | --- | --- | --- |
-| `TomOidcAuthenticationRequest` | `const TomOidcAuthenticationRequest({required TomOidcIssuer issuer, required TomOidcClient client, required Request request, Set<String> prompt = const {}, Duration? maxAge, List<String> acrValues = const [], String? loginHint})` | A request. |
+| `TomOidcAuthenticationRequest` | `const TomOidcAuthenticationRequest({required TomOidcIssuer issuer, required TomOidcClient client, required Request request, Set<String> prompt = const {}, Duration? maxAge, List<String> acrValues = const [], String? loginHint, bool forceSignIn = false})` | A request. |
+| `forceSignIn` | `final bool forceSignIn` | Whether the user must sign in afresh: `prompt=login`, or a session older than `max_age` asked for again. |
 | `issuer` · `client` · `request` · `prompt` · `maxAge` · `acrValues` · `loginHint` | `final` | Its parts. |
 
 ### TomOidcAuthenticatedUser
@@ -7539,6 +7544,133 @@ class TomMemoryOidcConsentStore implements TomOidcConsentStore
 ```
 
 The reference consent store, in memory. In `authentication/authorization_server_hooks.dart`.
+
+### TomOidcAuthorizationEndpoint
+
+```dart
+class TomOidcAuthorizationEndpoint
+```
+
+The authorization endpoint of a `TomAuthorizationServer`: the code flow
+with PKCE (S256 only), the redirect URI matched exactly (an error page
+otherwise, never a redirect), `prompt`, `max_age` and `acr_values` through
+the user-authentication hook, consent per scope, the code kept once in the
+protocol state; refusals back to the client with `state` and `iss`. In
+`authentication/authorization_endpoint.dart`.
+
+| Member | Signature | Description |
+| --- | --- | --- |
+| `TomOidcAuthorizationEndpoint` | `const TomOidcAuthorizationEndpoint(TomAuthorizationServer server)` | The endpoint of a server. |
+| `server` | `final TomAuthorizationServer server` | The server whose hooks decide. |
+| `handle` | `Future<Response> handle(Request request, String segment)` | The answer to one authorization request. |
+| `parameters` | `static Future<Map<String, String>> parameters(Request request)` | The query of a `GET` or the form of a `POST`, each parameter once; `invalid_request` otherwise. |
+| `errorPage` | `static Response errorPage(int status, String description)` | The page for a request that cannot go back to the client. |
+| `newCode` | `static String newCode()` | A new code: 32 random bytes, base64url. |
+
+### TomOidcConsentRequest
+
+```dart
+class TomOidcConsentRequest
+```
+
+What a consent prompt is asked: the user's consent to scopes for a client,
+with the scopes already consented to. In
+`authentication/authorization_server_hooks.dart`.
+
+| Member | Signature | Description |
+| --- | --- | --- |
+| `TomOidcConsentRequest` | `const TomOidcConsentRequest({required TomOidcIssuer issuer, required TomOidcClient client, required TomOidcAuthenticatedUser user, required Set<String> scopes, required Set<String> granted, required Request request})` | A request. |
+| `issuer` · `client` · `user` · `scopes` · `granted` · `request` | `final` | Its parts. |
+
+### TomOidcConsentAnswer
+
+```dart
+sealed class TomOidcConsentAnswer
+```
+
+The outcome of a `TomOidcConsentPrompt`. In
+`authentication/authorization_server_hooks.dart`.
+
+### TomOidcConsentGiven
+
+```dart
+final class TomOidcConsentGiven extends TomOidcConsentAnswer
+```
+
+The user consented to `scopes`. In
+`authentication/authorization_server_hooks.dart`.
+
+| Member | Signature | Description |
+| --- | --- | --- |
+| `scopes` | `final Set<String> scopes` | The scopes consented to. |
+
+### TomOidcConsentInteraction
+
+```dart
+final class TomOidcConsentInteraction extends TomOidcConsentAnswer
+```
+
+The user is asked first: the consent page is answered. In
+`authentication/authorization_server_hooks.dart`.
+
+| Member | Signature | Description |
+| --- | --- | --- |
+| `response` | `final Response response` | The consent page or a redirect to it. |
+
+### TomOidcConsentDenied
+
+```dart
+final class TomOidcConsentDenied extends TomOidcConsentAnswer
+```
+
+The user refused; the client receives `access_denied`. In
+`authentication/authorization_server_hooks.dart`.
+
+### TomOidcConsentPrompt
+
+```dart
+abstract interface class TomOidcConsentPrompt
+```
+
+Asks the user's consent for the scopes the consent store lacks. In
+`authentication/authorization_server_hooks.dart`.
+
+| Member | Signature | Description |
+| --- | --- | --- |
+| `askConsent` | `Future<TomOidcConsentAnswer> askConsent(TomOidcConsentRequest request)` | The user's answer. |
+
+### TomAutoOidcConsentPrompt
+
+```dart
+class TomAutoOidcConsentPrompt implements TomOidcConsentPrompt
+```
+
+A reference prompt consenting to every scope asked for, for tests and samples.
+In `authentication/authorization_server_hooks.dart`.
+
+### TomOidcAskConsent
+
+The application's consent page, as `TomCallbackOidcConsentPrompt` calls it. In
+`authentication/authorization_server_hooks.dart`.
+
+```dart
+typedef TomOidcAskConsent =
+    Future<TomOidcConsentAnswer> Function(TomOidcConsentRequest request);
+```
+
+### TomCallbackOidcConsentPrompt
+
+```dart
+class TomCallbackOidcConsentPrompt implements TomOidcConsentPrompt
+```
+
+A reference prompt answering through the application's consent page. In
+`authentication/authorization_server_hooks.dart`.
+
+| Member | Signature | Description |
+| --- | --- | --- |
+| `TomCallbackOidcConsentPrompt` | `const TomCallbackOidcConsentPrompt(TomOidcAskConsent callback)` | Asks `callback`. |
+| `callback` | `final TomOidcAskConsent callback` | The application's consent page. |
 
 ### TomOidcClaimsRequest
 

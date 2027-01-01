@@ -94,6 +94,15 @@ class TomOidcError extends TomServerException {
   TomOidcError.accessDenied(String description)
     : this._('oidc.access_denied', 'access_denied', description, status: 403);
 
+  /// `unsupported_response_type`: an authorization request for a response
+  /// type other than `code`.
+  TomOidcError.unsupportedResponseType(String description)
+    : this._(
+        'oidc.unsupported_response_type',
+        'unsupported_response_type',
+        description,
+      );
+
   /// The RFC 6749 error code.
   final String error;
 
@@ -372,6 +381,7 @@ class TomOidcAuthenticationRequest {
     this.maxAge,
     this.acrValues = const [],
     this.loginHint,
+    this.forceSignIn = false,
   });
 
   /// The issuer asked.
@@ -394,6 +404,11 @@ class TomOidcAuthenticationRequest {
 
   /// `login_hint`.
   final String? loginHint;
+
+  /// Whether the user must sign in afresh, an existing session not counting:
+  /// `prompt=login`, or a session older than [maxAge] the server asks
+  /// again for.
+  final bool forceSignIn;
 }
 
 /// The signed-in user an interaction answers: [subject], how they signed in
@@ -563,6 +578,107 @@ class TomMemoryOidcConsentStore implements TomOidcConsentStore {
     String subject,
     String clientId,
   ) async => _granted.remove(_key(issuer, subject, clientId));
+}
+
+/// What a consent prompt is asked: [user]'s consent to [scopes] for
+/// [client] at [issuer], the scopes they already consented to in [granted].
+class TomOidcConsentRequest {
+  /// A request.
+  const TomOidcConsentRequest({
+    required this.issuer,
+    required this.client,
+    required this.user,
+    required this.scopes,
+    required this.granted,
+    required this.request,
+  });
+
+  /// The issuer.
+  final TomOidcIssuer issuer;
+
+  /// The client asking.
+  final TomOidcClient client;
+
+  /// The signed-in user.
+  final TomOidcAuthenticatedUser user;
+
+  /// The scopes the client asks for.
+  final Set<String> scopes;
+
+  /// The scopes the user consented to before.
+  final Set<String> granted;
+
+  /// The HTTP request.
+  final Request request;
+}
+
+/// The outcome of a [TomOidcConsentPrompt]: [TomOidcConsentGiven],
+/// [TomOidcConsentInteraction] or [TomOidcConsentDenied].
+sealed class TomOidcConsentAnswer {
+  const TomOidcConsentAnswer();
+}
+
+/// The user consented to [scopes]; the authorization grants them.
+final class TomOidcConsentGiven extends TomOidcConsentAnswer {
+  /// Consent to [scopes].
+  const TomOidcConsentGiven(this.scopes);
+
+  /// The scopes consented to.
+  final Set<String> scopes;
+}
+
+/// The user is asked first: [response] (the consent page) is answered, and
+/// the authorization request is resumed afterwards.
+final class TomOidcConsentInteraction extends TomOidcConsentAnswer {
+  /// Answer [response].
+  const TomOidcConsentInteraction(this.response);
+
+  /// The consent page or a redirect to it.
+  final Response response;
+}
+
+/// The user refused: the client receives `access_denied`.
+final class TomOidcConsentDenied extends TomOidcConsentAnswer {
+  /// Refused.
+  const TomOidcConsentDenied();
+}
+
+/// Asks the user's consent for the scopes a client asks for that the consent
+/// store does not hold yet.
+abstract interface class TomOidcConsentPrompt {
+  /// The user's answer to [request].
+  Future<TomOidcConsentAnswer> askConsent(TomOidcConsentRequest request);
+}
+
+/// A reference [TomOidcConsentPrompt] that consents to every scope asked for
+/// — for tests and samples run without a consent page.
+class TomAutoOidcConsentPrompt implements TomOidcConsentPrompt {
+  /// The prompt.
+  const TomAutoOidcConsentPrompt();
+
+  @override
+  Future<TomOidcConsentAnswer> askConsent(
+    TomOidcConsentRequest request,
+  ) async => TomOidcConsentGiven(request.scopes);
+}
+
+/// The application's consent page for a consent request, as
+/// [TomCallbackOidcConsentPrompt] calls it.
+typedef TomOidcAskConsent =
+    Future<TomOidcConsentAnswer> Function(TomOidcConsentRequest request);
+
+/// A reference [TomOidcConsentPrompt] answering through [callback]: the
+/// application's own consent page.
+class TomCallbackOidcConsentPrompt implements TomOidcConsentPrompt {
+  /// Asks [callback].
+  const TomCallbackOidcConsentPrompt(this.callback);
+
+  /// The application's consent page.
+  final TomOidcAskConsent callback;
+
+  @override
+  Future<TomOidcConsentAnswer> askConsent(TomOidcConsentRequest request) =>
+      callback(request);
 }
 
 // ---------------------------------------------------------------------------

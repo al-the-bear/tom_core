@@ -19,6 +19,12 @@
 /// announces the endpoints under the issuer — `authorize`, `token`,
 /// `userinfo`, `introspect`, `revoke`, `logout` ([TomAuthorizationServer.paths]).
 ///
+/// The authorization endpoint (`GET` and `POST <issuer>/authorize`) runs the
+/// authorization code flow with PKCE ([TomOidcAuthorizationEndpoint]): the
+/// user signs in through [TomAuthorizationServer.userAuthentication],
+/// consents through [TomAuthorizationServer.consentPrompt], and the code is
+/// kept once in [TomAuthorizationServer.protocolState].
+///
 /// Clients authenticate at the token-side endpoints as they are registered
 /// ([authenticateClient]): HTTP Basic (`client_secret_basic`), the form
 /// (`client_secret_post`), or not at all for a public client (`none`). A
@@ -34,7 +40,9 @@ import '../audit/audit_record.dart';
 import '../endpoints/protocol_feature.dart';
 import '../ratelimit/rate_limit.dart';
 import '../ratelimit/rate_limit_operations.dart';
+import 'authorization_endpoint.dart';
 import 'authorization_server_hooks.dart';
+import 'protocol_state.dart';
 import 'request_authenticators.dart';
 
 /// The authorization server; see the library documentation.
@@ -51,9 +59,13 @@ class TomAuthorizationServer extends TomProtocolFeature {
     this.grants = const TomDefaultOidcGrantPolicy(),
     this.audit = const TomAuditTrailOidcAuditSink(),
     this.rateLimitClasses = const TomDefaultOidcRateLimitClasses(),
+    this.consentPrompt,
+    TomProtocolStateStore? protocolState,
+    this.codeLifetime = const Duration(seconds: 60),
   }) : clients = clients ?? TomMemoryOidcClientRegistry(),
        consents = consents ?? TomMemoryOidcConsentStore(),
-       claims = claims ?? TomMapOidcClaimsProvider(const {});
+       claims = claims ?? TomMapOidcClaimsProvider(const {}),
+       protocolState = protocolState ?? TomMemoryProtocolStateStore();
 
   /// The feature's name.
   static const String featureName = 'oidc-authorization-server';
@@ -98,6 +110,18 @@ class TomAuthorizationServer extends TomProtocolFeature {
   /// The rate-limit class of each endpoint.
   final TomOidcRateLimitClasses rateLimitClasses;
 
+  /// Asks the user's consent for a third-party client; `null`: a consent the
+  /// store lacks is answered `consent_required`.
+  final TomOidcConsentPrompt? consentPrompt;
+
+  /// Where authorization codes and the other one-time state are kept; one
+  /// process's memory unless a shared store is given (a cluster needs
+  /// `TomSqlProtocolStateStore`).
+  final TomProtocolStateStore protocolState;
+
+  /// How long an authorization code can be exchanged.
+  final Duration codeLifetime;
+
   @override
   String get name => featureName;
 
@@ -107,6 +131,14 @@ class TomAuthorizationServer extends TomProtocolFeature {
       '/t/<segment>/${paths['discovery']}',
       (Request request, String segment) => discoveryResponse(segment),
     );
+    for (final method in ['GET', 'POST']) {
+      router.add(
+        method,
+        '/t/<segment>/${paths['authorize']}',
+        (Request request, String segment) =>
+            TomOidcAuthorizationEndpoint(this).handle(request, segment),
+      );
+    }
   }
 
   /// The Basic credentials of a client are the token endpoint's to read, not
@@ -135,6 +167,36 @@ class TomAuthorizationServer extends TomProtocolFeature {
           '404': {'description': 'No issuer at this path.'},
         },
       },
+    },
+    '/t/{segment}/${paths['authorize']}': {
+      for (final method in ['get', 'post'])
+        method: {
+          'operationId': '${TomOidcOperations.authorize}_$method',
+          'summary':
+              'The authorization endpoint: the authorization code flow with '
+              'PKCE (S256).',
+          'parameters': [
+            {
+              'name': 'segment',
+              'in': 'path',
+              'required': true,
+              'schema': {'type': 'string'},
+            },
+          ],
+          'responses': {
+            '302': {
+              'description':
+                  'Back to the client with a code or an error, or to the '
+                  'sign-in or consent page.',
+            },
+            '400': {
+              'description':
+                  'No client, an unknown one, or an unregistered redirect '
+                  'URI: an error page.',
+            },
+            '404': {'description': 'No issuer at this path.'},
+          },
+        },
     },
   };
 

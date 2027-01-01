@@ -32,6 +32,17 @@
   `example/authentication/`), in the tenant's own placement, keys as their
   SHA-256, each entry expiring after its lifetime plus the skew;
   `TomMemoryProtocolStateStore` in one process.
+- **The authorization endpoint** (`TomOidcAuthorizationEndpoint`, `GET` and
+  `POST <issuer>/authorize`): the authorization code flow with PKCE (`S256`
+  only); the client and its redirect URI matched exactly, an error page
+  otherwise; `state`, `nonce`, `prompt` (`none`, `login`, `consent`),
+  `max_age` (an older sign-in asked for again) and `acr_values` through the
+  user-authentication hook (`forceSignIn`); consent per scope through the new
+  consent prompt hook (`TomOidcConsentPrompt`, `TomAutoOidcConsentPrompt`,
+  `TomCallbackOidcConsentPrompt`), first-party clients not asked; the code
+  kept once in `TomAuthorizationServer.protocolState` for `codeLifetime`;
+  refusals back to the client with `state` and `iss` (RFC 9207), new key
+  `oidc.unsupported_response_type`.
 - **`TomTenancy.leftOutOfBackups`**: tenant tables no backup carries —
   `exportTenant` leaves them out, `importTenant` skips them — holding
   `tom_protocol_state`, so a restore never brings back a used code.

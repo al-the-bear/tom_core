@@ -455,6 +455,16 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | `TomMemoryProtocolStateStore` | class | The one-time protocol state in memory. |
 | `TomSqlProtocolStateStore` | class | The one-time protocol state in the tenant's table. |
 | `protocolStateTable` · `defaultProtocolStateTable` · `protocolStateKeyHash` | function / constant / function | The `tom_protocol_state` declaration, its default name, and the SHA-256 a key is stored as. |
+| `TomOidcAuthorizationEndpoint` | class | The authorization endpoint: code flow with PKCE, sign-in, consent. |
+| `TomOidcConsentRequest` | class | What a consent prompt is asked. |
+| `TomOidcConsentAnswer` | sealed class | The outcome of a consent prompt. |
+| `TomOidcConsentGiven` | final class | The user consented to scopes. |
+| `TomOidcConsentInteraction` | final class | The consent page to answer first. |
+| `TomOidcConsentDenied` | final class | The user refused consent. |
+| `TomOidcConsentPrompt` | abstract interface class | Asks the user's consent. |
+| `TomAutoOidcConsentPrompt` | class | A prompt consenting to everything, for tests and samples. |
+| `TomCallbackOidcConsentPrompt` | class | A prompt answering through the application's consent page. |
+| `TomOidcAskConsent` | typedef | The application's consent page callback. |
 | `TomUamGuestAuthenticationService` | class | The guest login whose rights Tom UAM keeps. |
 | `TomGuestRightsAuthority` | abstract interface class | Where the guest principal's rights come from. |
 | `TomHttpGuestRightsAuthority` | class | The guest rights from Tom UAM's `effectiveRights`. |
@@ -1766,6 +1776,7 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | `TomAuthorizationCacheStoreMessage` | Authorization |
 | `TomAuthorizationServer` | Authentication |
 | `TomAuthStateCodec` | Authorization |
+| `TomAutoOidcConsentPrompt` | Authentication |
 | `TomBaseServerConfiguration` | Configuration |
 | `TomBinaryOperator` | Object Persistence |
 | `TomBindingErrorHandler` | Endpoints |
@@ -1821,6 +1832,7 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | `TomCacheRemoveMessage` | Cache |
 | `TomCacheRetrieveMessage` | Cache |
 | `TomCacheStoreMessage` | Cache |
+| `TomCallbackOidcConsentPrompt` | Authentication |
 | `TomCallbackOidcUserAuthentication` | Authentication |
 | `TomCanonicalDdl` | Datasources |
 | `TomChainVersion` | Database Migration |
@@ -2248,14 +2260,22 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | `TomOAuthTokenStore` | Authentication |
 | `TomOAuthTokenTransport` | Authentication |
 | `TomObjectClockSettingStore` | Server |
+| `TomOidcAskConsent` | Authentication |
 | `TomOidcAuditSink` | Authentication |
 | `TomOidcAuthenticatedUser` | Authentication |
 | `TomOidcAuthenticationRequest` | Authentication |
+| `TomOidcAuthorizationEndpoint` | Authentication |
 | `TomOidcClaimsProvider` | Authentication |
 | `TomOidcClaimsRequest` | Authentication |
 | `TomOidcClient` | Authentication |
 | `TomOidcClientAuthMethod` | Authentication |
 | `TomOidcClientRegistry` | Authentication |
+| `TomOidcConsentAnswer` | Authentication |
+| `TomOidcConsentDenied` | Authentication |
+| `TomOidcConsentGiven` | Authentication |
+| `TomOidcConsentInteraction` | Authentication |
+| `TomOidcConsentPrompt` | Authentication |
+| `TomOidcConsentRequest` | Authentication |
 | `TomOidcConsentStore` | Authentication |
 | `TomOidcError` | Authentication |
 | `TomOidcEvent` | Authentication |
