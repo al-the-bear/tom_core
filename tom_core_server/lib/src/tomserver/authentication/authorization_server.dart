@@ -158,8 +158,8 @@ class TomAuthorizationServer extends TomProtocolFeature {
     );
   }
 
-  /// [issuer]'s discovery document (OpenID Connect Discovery 1.0 § 3, RFC
-  /// 8414).
+  /// [issuer]'s discovery document (OpenID Connect Discovery 1.0, section 3;
+  /// RFC 8414).
   Future<Map<String, Object?>> discovery(TomOidcIssuer issuer) async {
     final keySet = await issuers.keySet(issuer);
     final algorithms = <String>{
@@ -279,9 +279,9 @@ class TomAuthorizationServer extends TomProtocolFeature {
     return client;
   }
 
-  /// The client id and secret of an HTTP Basic `Authorization` header (RFC
-  /// 6749 § 2.3.1: each form-encoded before the base64), or `null` when
-  /// [header] is no Basic header.
+  /// The client id and secret of an HTTP Basic `Authorization` header, or
+  /// `null` when [header] is no Basic header. Each is form-encoded before the
+  /// base64 (RFC 6749 § 2.3.1).
   ///
   /// Throws [TomOidcError] `invalid_request` for a Basic header that cannot
   /// be read.

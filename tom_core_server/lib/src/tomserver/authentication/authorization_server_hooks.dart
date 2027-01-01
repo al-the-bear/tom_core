@@ -612,7 +612,7 @@ abstract interface class TomOidcClaimsProvider {
 }
 
 /// The reference [TomOidcClaimsProvider]: each subject's claims from a map,
-/// released by the standard scopes (OpenID Connect Core § 5.4) — `profile`
+/// released by the standard scopes (OpenID Connect Core 1.0, section 5.4) — `profile`
 /// the profile claims, `email` `email` and `email_verified`, `phone`,
 /// `address`. The ID token and userinfo carry the same claims; the access
 /// token none beyond the protocol's.

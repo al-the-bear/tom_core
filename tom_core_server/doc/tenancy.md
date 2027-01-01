@@ -1336,6 +1336,16 @@ empty placement — a move to another server — still carries them, encrypted a
 they were. An application adds a table of its own to the set. A key the
 platform lists as compromised stays refused whatever a restore brings back.
 
+**No backup carries the one-time protocol state.** The tables of
+`TomTenancy.leftOutOfBackups` are left out of every backup and skipped in one
+that has them, so neither a restore nor a move writes their rows, and a restore
+over the tenant leaves the current ones as they are. It holds
+`tom_protocol_state`, the authorization codes, pushed-request URIs and ids a
+protocol accepts once (see
+[authentication.md](authentication.md#one-time-protocol-state)): a restore can
+never bring back a code or an id that was already used. An application adds a
+table of its own.
+
 ## Operating Costs
 
 - **Connection pools.** Every `schema` and `database` tenant has a data source

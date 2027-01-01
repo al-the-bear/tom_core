@@ -796,6 +796,37 @@ void main() {
       });
     });
 
+    test('the protocol state store', () async {
+      final datasource = _RecordingDataSource();
+      final store = TomSqlProtocolStateStore.over(datasource);
+      await audit(
+        datasource,
+        [protocolStateTable(defaultProtocolStateTable)],
+        () async {
+          await _issuing(
+            () => store.put(
+              TomProtocolStateKind.authorizationCode,
+              'c1',
+              const {'client': 'app'},
+              lifetime: const Duration(seconds: 60),
+            ),
+          );
+          await _issuing(
+            () => store.take(TomProtocolStateKind.authorizationCode, 'c1'),
+          );
+          await _issuing(
+            () => store.acceptOnce(
+              TomProtocolStateKind.dpopProof,
+              'j1',
+              lifetime: const Duration(minutes: 1),
+            ),
+          );
+          await _issuing(store.expire);
+          await _issuing(store.deleteAll);
+        },
+      );
+    });
+
     test('the idempotency store', () async {
       final datasource = _RecordingDataSource();
       final store = TomSqlIdempotencyStore.over(datasource);

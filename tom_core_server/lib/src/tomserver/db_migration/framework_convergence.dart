@@ -40,6 +40,7 @@ import '../audit/merkle_log_sql.dart';
 import '../audit/sql_audit_sql.dart';
 import '../audit_reports/audit_question_sql.dart';
 import '../authentication/key_challenge_sql.dart';
+import '../authentication/protocol_state.dart';
 import '../authentication/two_factor_attempts_sql.dart';
 import '../authentication/two_factor_send_limit_sql.dart';
 import '../authentication/two_factor_totp_steps_sql.dart';
@@ -136,6 +137,7 @@ List<TomFrameworkTable> frameworkOwnedTables({
   String apiKey = defaultApiKeyTable,
   String rateLimit = defaultRateLimitTable,
   String addressBlock = defaultAddressBlockTable,
+  String protocolState = defaultProtocolStateTable,
 }) => [
   jobRunTable(jobRun),
   leaseTable(lease),
@@ -177,6 +179,7 @@ List<TomFrameworkTable> frameworkOwnedTables({
   apiKeyTable(apiKey),
   rateLimitTable(rateLimit),
   addressBlockTable(addressBlock),
+  protocolStateTable(protocolState),
 ];
 
 /// The framework's system tables ([TomTableKind.system]), at their default

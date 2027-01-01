@@ -449,6 +449,12 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | `TomDefaultOidcRateLimitClasses` | class | The reference classes: authorize, token and logout in `authentication`; userinfo, introspection and revocation in `authorization`; discovery in none. |
 | `TomOidcSignIn` | typedef | The application's sign-in for an authorization request. |
 | `TomOidcExchangeDecision` | typedef | Whether a client may make a token exchange. |
+| `TomProtocolStateKind` | enum | What a one-time protocol entry is. |
+| `TomProtocolStateException` | class | A protocol state store that could not be used. |
+| `TomProtocolStateStore` | abstract interface class | The one-time protocol state, taken once across nodes. |
+| `TomMemoryProtocolStateStore` | class | The one-time protocol state in memory. |
+| `TomSqlProtocolStateStore` | class | The one-time protocol state in the tenant's table. |
+| `protocolStateTable` · `defaultProtocolStateTable` · `protocolStateKeyHash` | function / constant / function | The `tom_protocol_state` declaration, its default name, and the SHA-256 a key is stored as. |
 | `TomUamGuestAuthenticationService` | class | The guest login whose rights Tom UAM keeps. |
 | `TomGuestRightsAuthority` | abstract interface class | Where the guest principal's rights come from. |
 | `TomHttpGuestRightsAuthority` | class | The guest rights from Tom UAM's `effectiveRights`. |
@@ -1586,6 +1592,8 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | `PostgresXADatasource` | Datasources |
 | `PrincipalDelegationStore` | Authorization |
 | `PrincipalResourceGrantStore` | Authorization |
+| `protocolStateKeyHash` | Authentication |
+| `protocolStateTable` | Authentication |
 | `quorumProposalTable` | Authorization |
 | `rateLimitTable` | Rate Limiting |
 | `readPemFile` | Authentication |
@@ -2153,6 +2161,7 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | `TomMemoryOidcClientRegistry` | Authentication |
 | `TomMemoryOidcConsentStore` | Authentication |
 | `TomMemoryPasskeyChallengeStore` | Authentication |
+| `TomMemoryProtocolStateStore` | Authentication |
 | `TomMemoryQuorumStore` | Authorization |
 | `TomMemoryRateLimiter` | Rate Limiting |
 | `TomMemorySagaStore` | Transactions |
@@ -2312,6 +2321,9 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | `tomProblemJsonMediaType` | Little Things |
 | `TomProtocolFeature` | Endpoints |
 | `TomProtocolFeatures` | Endpoints |
+| `TomProtocolStateException` | Authentication |
+| `TomProtocolStateKind` | Authentication |
+| `TomProtocolStateStore` | Authentication |
 | `TomProtocolTransportContext` | Endpoints |
 | `TomPushCredential` | Messaging |
 | `TomPushExchange` | Messaging |
@@ -2592,6 +2604,7 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | `tomSqlOwnsBranch` | Datasources |
 | `TomSqlPasskeyChallengeStore` | Authentication |
 | `TomSqlPreparedStatement` | Datasources |
+| `TomSqlProtocolStateStore` | Authentication |
 | `TomSqlQuorumStore` | Authorization |
 | `TomSqlRateLimiter` | Rate Limiting |
 | `TomSqlResult` | Datasources |

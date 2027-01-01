@@ -21,6 +21,20 @@
   scope, scope and audience policy, grant and token-exchange policy (exchange
   closed unless allowed), audit events (`TomAuditTrailOidcAuditSink`) and
   rate-limit classes (`TomDefaultOidcRateLimitClasses`).
+- **`TomProtocolStateStore`** (`authentication/protocol_state.dart`): the
+  one-time protocol state — authorization codes, pushed-request URIs, device
+  and user codes, domain hand-over codes, and the ids a protocol accepts once
+  (DPoP proofs and nonces, client assertions, workload tokens, logout tokens,
+  SAML logout requests, authentication requests, Security Event Tokens) —
+  with take-once semantics across nodes. `TomSqlProtocolStateStore` keeps it
+  in the new tenant table `tom_protocol_state` (`protocolStateTable`, the
+  reference migration `[9]-create_tom_protocol_state.sql` under
+  `example/authentication/`), in the tenant's own placement, keys as their
+  SHA-256, each entry expiring after its lifetime plus the skew;
+  `TomMemoryProtocolStateStore` in one process.
+- **`TomTenancy.leftOutOfBackups`**: tenant tables no backup carries —
+  `exportTenant` leaves them out, `importTenant` skips them — holding
+  `tom_protocol_state`, so a restore never brings back a used code.
 
 ## 1.55.0
 

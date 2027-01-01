@@ -1494,7 +1494,7 @@ class TomTenancy {
   /// to restore with [importTenant] — here, into another schema or database
   /// after a move, or on another server: every routed data source's tenant
   /// tables that exist in the tenant's placement, each with its rows of the
-  /// tenant. Its system-table rows are not in it. Throws
+  /// tenant, but for [leftOutOfBackups]. Its system-table rows are not in it. Throws
   /// `tenancy.tenant.unknown` for a tenant the deployment does not serve.
   Future<TomTenantBackup> exportTenant(String tenantId) async {
     final tenant = tenants[tenantId];
@@ -1505,6 +1505,7 @@ class TomTenancy {
       final datasource = _sqlOf(routeForMaintenance(tenantId, _baseOf(name)));
       for (final MapEntry(key: table, value: column)
           in (await TomTenantTables.present(datasource, name)).entries) {
+        if (leftOutOfBackups.contains(table)) continue;
         tables.add(
           await TomTenantTables.export(
             datasource,
@@ -1540,6 +1541,15 @@ class TomTenancy {
     'tom_tenant_key_material',
   };
 
+  /// The tenant tables no backup carries: [exportTenant] leaves them out and
+  /// [importTenant] skips them in a backup that has them, so neither a
+  /// restore nor a move writes their rows and a restore over the tenant
+  /// leaves the current ones as they are. Holds the one-time protocol state
+  /// (`tom_protocol_state`): a restore must never bring back an authorization
+  /// code, a pushed-request URI or an id that was already used; an
+  /// application adds a table of its own.
+  static final Set<String> leftOutOfBackups = {'tom_protocol_state'};
+
   /// Restores [backup] into its tenant's placement, which must be served and
   /// migrated, and answers the rows written by `<datasource>/<table>`.
   ///
@@ -1564,6 +1574,7 @@ class TomTenancy {
     final routed = datasourcesOf(typeOf(tenant));
     final byDatasource = <String, List<TomTenantTableBackup>>{};
     for (final table in backup.tables) {
+      if (leftOutOfBackups.contains(table.table)) continue;
       if (replace && keptOnRestore.contains(table.table)) continue;
       if (!routed.contains(table.datasource)) {
         throw TomTenancyException(

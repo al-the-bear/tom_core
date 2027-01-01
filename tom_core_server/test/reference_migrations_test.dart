@@ -191,6 +191,9 @@ final Map<String, String> _guardedElsewhere = {
   _migration('authentication', _system, '[1]-create_tom_oauth_state.sql'):
       'descriptor table — framework_schema_test.dart converges the chain, and '
       'oauth_state_store_test.dart compares the file to oauthStateTableDdl',
+  _migration('authentication', _tenant, '[9]-create_tom_protocol_state.sql'):
+      'descriptor table — framework_schema_test.dart converges the chain '
+      'against protocolStateTable',
   _migration('authentication', _tenant, '[4]-create_tom_scim_resource.sql'):
       'descriptor table — framework_schema_test.dart converges the chain '
       'against scimResourceTable',

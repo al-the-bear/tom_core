@@ -299,6 +299,7 @@ Sources: `lib/src/tomserver/authentication/authentication_server.dart`,
 `lib/src/tomserver/authentication/identity_export.dart`,
 `lib/src/tomserver/authentication/authorization_server.dart`,
 `lib/src/tomserver/authentication/authorization_server_hooks.dart`,
+`lib/src/tomserver/authentication/protocol_state.dart`,
 `lib/src/tomserver/authentication/uam_guest_authentication.dart`,
 `lib/src/tomserver/authentication/scim_auth.dart`,
 `lib/src/tomserver/authentication/server_identity.dart`,
@@ -7741,6 +7742,93 @@ The reference classes: authorize, token and logout in `authentication`; userinfo
 | `authenticationClass` · `authorizationClass` | `final String` | The two classes. |
 | `operations` | `List<TomRateLimitOperation> operations()` | The operations in their classes, for `TomRateLimitOperations`. |
 
+### TomProtocolStateKind
+
+What a one-time entry is, each kind with its own key space. In
+`authentication/protocol_state.dart`.
+
+| Value | Meaning |
+| --- | --- |
+| `authorizationCode` | An authorization code with what its exchange needs; taken once (`code`). |
+| `parRequestUri` | A pushed authorization request's `request_uri` (`par`). |
+| `deviceCode` | A device code of the device authorization grant (`device`). |
+| `userCode` | A user code of the device authorization grant (`user_code`). |
+| `domainHandOver` | A domain hand-over code (`handover`). |
+| `dpopProof` | A DPoP proof's `jti`, accepted once (`dpop_jti`). |
+| `dpopNonce` | A DPoP nonce the server issued (`dpop_nonce`). |
+| `clientAssertion` | A client assertion's `jti` (`client_assertion`). |
+| `workloadToken` | A workload token's id (`workload`). |
+| `logoutToken` | An inbound logout token's `jti` (`logout_token`). |
+| `samlLogoutRequest` | A received SAML logout request's id (`saml_logout`). |
+| `authenticationRequest` | A received authentication request's id (`authn_request`). |
+| `securityEventToken` | A received Security Event Token's `jti` (`set`). |
+
+| Member | Signature | Description |
+| --- | --- | --- |
+| `wireName` | `final String wireName` | The name the kind is stored under. |
+
+### TomProtocolStateException
+
+```dart
+class TomProtocolStateException extends TomServerException
+```
+
+A store could not be used: its data source is not registered
+(`protocol_state.store.unknown_datasource`). Never sent to a client. In
+`authentication/protocol_state.dart`.
+
+### TomProtocolStateStore
+
+```dart
+abstract interface class TomProtocolStateStore
+```
+
+The one-time protocol state of the tenant in context: what one node puts, the
+first take on any node answers and removes. Every entry expires after its
+lifetime plus `skew`. In `authentication/protocol_state.dart`.
+
+| Member | Signature | Description |
+| --- | --- | --- |
+| `skew` | `Duration get skew` | The clock skew added to every lifetime. |
+| `put` | `Future<bool> put(TomProtocolStateKind kind, String key, Map<String, Object?> payload, {required Duration lifetime})` | Keeps the payload; `false` while the key is held and not expired. |
+| `take` | `Future<Map<String, Object?>?> take(TomProtocolStateKind kind, String key)` | The payload, removed; `null` when none, expired or taken. |
+| `acceptOnce` | `Future<bool> acceptOnce(TomProtocolStateKind kind, String id, {required Duration lifetime})` | `true` once, `false` for a replay. |
+| `expire` | `Future<int> expire()` | Removes the tenant's expired entries; answers how many. |
+
+### TomMemoryProtocolStateStore
+
+```dart
+class TomMemoryProtocolStateStore implements TomProtocolStateStore
+```
+
+The store of one process, in memory: for a single node and for tests; tenants'
+entries never meet. In `authentication/protocol_state.dart`.
+
+| Member | Signature | Description |
+| --- | --- | --- |
+| `TomMemoryProtocolStateStore` | `TomMemoryProtocolStateStore({Duration skew = const Duration(seconds: 60), DateTime Function()? clock})` | A store; the clock defaults to the framework's. |
+
+### TomSqlProtocolStateStore
+
+```dart
+class TomSqlProtocolStateStore implements TomProtocolStateStore
+```
+
+The shared store: `tom_protocol_state` in the placement of the tenant in
+context. A take is one conditional `DELETE`, so of two nodes taking one code
+one answers it; a put is one insert, an expired row taken over by one
+conditional update; every hundredth write sweeps the tenant's expired rows. In
+`authentication/protocol_state.dart`.
+
+| Member | Signature | Description |
+| --- | --- | --- |
+| `TomSqlProtocolStateStore` | `TomSqlProtocolStateStore(String this.datasourceName, {String table = defaultProtocolStateTable, bool createSchema = true, Duration skew = const Duration(seconds: 60), DateTime Function()? clock})` | On a registered data source, placed per tenant at each call. |
+| `over` | `TomSqlProtocolStateStore.over(TomDataSource datasource, {String table = defaultProtocolStateTable, bool createSchema = true, Duration skew = const Duration(seconds: 60), DateTime Function()? clock})` | Over a data source, placed per tenant at each call. |
+| `datasourceName` | `final String? datasourceName` | The registered data source's name. |
+| `table` | `final String table` | The table's name. |
+| `createSchema` | `final bool createSchema` | Whether the table is created on first use in each placement. |
+| `deleteAll` | `Future<void> deleteAll()` | Deletes every entry of the tenant. Test support. |
+
 ### TomUamGuestAuthenticationService
 
 ```dart
@@ -9202,6 +9290,9 @@ lockout and the sign-in policies are the application's. Not constructible.
 | `defaultTwoFactorAttemptTable` | `String` | `'tom_two_factor_attempt'` — the attempt table's default name |
 | `defaultTwoFactorSendTable` | `String` | `'tom_two_factor_send'` — the send table's default name |
 | `defaultWorkloadProofTable` | `String` | `'tom_workload_proof'` — the spent-proof table's default name |
+| `defaultProtocolStateTable` | `String` | `'tom_protocol_state'` — the one-time protocol state table's default name. In `authentication/protocol_state.dart`. |
+| `protocolStateTable(String table)` | `TomFrameworkTable` | The one-time protocol state table's declaration, a **tenant** table — `tenant` (`VARCHAR(32)`), `kind` (`VARCHAR(32)`), `state_key` (`VARCHAR(64)`), primary key the three; `payload` (`TEXT`), `not_after` (`DATETIME(6)`), keyed. Left out of tenant backups. |
+| `protocolStateKeyHash(String key)` | `String` | The base64url SHA-256 a key is stored as, so a code never stands in clear. |
 | `defaultCompromisedKeyTable` | `String` | `'tom_compromised_key'` — the compromised-key list's default name |
 | `compromisedKeyTable(String table)` | `TomFrameworkTable` | The compromised-key list's declaration, a system table — `key_id` (`VARCHAR(64)`, primary key), `reason` (`VARCHAR(255)`), `compromised_at` (`DATETIME(6)`); listed by `frameworkOwnedTables` |
 | `compromisedKeyTableDdl(String table)` | `String` | The `CREATE TABLE` of the list, for a deployment that applies DDL by hand |
