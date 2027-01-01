@@ -119,6 +119,7 @@ abstract final class TomRequestCache {
     'tom_api_key',
     'tom_rate_limit',
     'tom_rate_limit_block',
+    'tom_protocol_state',
   };
 
   static final RegExp _target = RegExp(

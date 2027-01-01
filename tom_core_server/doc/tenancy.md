@@ -989,6 +989,7 @@ built at start-up serves every tenant. A data source registered under no name
 | `tom_subject_key` | `TomSqlSubjectKeyStore` | tenant | a `tenant` column |
 | `tom_scim_resource` | `TomSqlScimStore` | tenant | a `tenant` column |
 | `tom_sync_change`, `tom_sync_sequence` | `TomSync` | tenant | a `tenant` column |
+| `tom_protocol_state` | `TomSqlProtocolStateStore` | tenant | `tenant` leads the primary key; left out of backups (`TomTenancy.leftOutOfBackups`) |
 
 The framework's eight per-tenant entities — preferences, preference defaults,
 resource grants and grades, delegations, 2FA enrolments, external identities and

@@ -583,6 +583,7 @@ CREATE TABLE IF NOT EXISTS thing (
         'tom_scim_resource',
         'tom_sync_change',
         'tom_sync_sequence',
+        'tom_protocol_state',
       };
       for (final t in frameworkOwnedTables()) {
         expect(

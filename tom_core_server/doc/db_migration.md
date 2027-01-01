@@ -1734,7 +1734,7 @@ The framework's tables — `tom_job_run`, `tom_lease`, `tom_scheduler_node`,
 `tom_message_inbox`,
 `tom_cache_invalidation`, `tom_idempotency_key`, `tom_saga`,
 `tom_encryption_key`, `tom_subject_key`, `tom_transaction_decision`,
-`tom_export`, `tom_sync_change`, `tom_sync_sequence`, `tom_tenant` — are not
+`tom_export`, `tom_sync_change`, `tom_sync_sequence`, `tom_tenant`, `tom_protocol_state` — are not
 application entities
 and deliberately stay that way: making them entities would pull them into the
 application's reflection build and have `discoverEntityTypes()` report them
@@ -1774,7 +1774,7 @@ window key `(job_name, tenant, window_at)`), `tom_audit_trail.tenant`,
 `tom_message_suppression.tenant`, `tom_oauth_state.tenant` and
 `tom_service_account.tenant`. A **tenant** table — `tom_message_inbox`,
 `tom_idempotency_key`, `tom_saga`, `tom_encryption_key`, `tom_subject_key`,
-`tom_scim_resource`, `tom_sync_change` and `tom_sync_sequence` — is kept where
+`tom_scim_resource`, `tom_sync_change`, `tom_sync_sequence` and `tom_protocol_state` — is kept where
 the tenant in context's data lives, and every row names its tenant. Every store
 finds its data source by one rule, `TomFrameworkTable.placedInfo`; the table of
 every framework table with its kind and its store is in
