@@ -301,6 +301,8 @@ Sources: `lib/src/tomserver/authentication/authentication_server.dart`,
 `lib/src/tomserver/authentication/authorization_server.dart`,
 `lib/src/tomserver/authentication/authorization_endpoint.dart`,
 `lib/src/tomserver/authentication/token_endpoint.dart`,
+`lib/src/tomserver/authentication/token_status_endpoints.dart`,
+`lib/src/tomserver/authentication/logout_endpoint.dart`,
 `lib/src/tomserver/authentication/authorization_server_hooks.dart`,
 `lib/src/tomserver/authentication/protocol_state.dart`,
 `lib/src/tomserver/authentication/uam_guest_authentication.dart`,
@@ -7279,7 +7281,8 @@ The OAuth 2.0 / OpenID Connect authorization server as a protocol feature, off u
 | `accessTokenLifetime` · `idTokenLifetime` | `final Duration` | The lifetimes of the access and ID tokens (5 min each). |
 | `refreshReuseGrace` | `final Duration Function(TomOidcIssuer issuer) refreshReuseGrace` | The reuse grace of an issuer's refresh tokens, held between 0 and 60 s; zero turns it off. |
 | `defaultRefreshReuseGrace` | `static Duration defaultRefreshReuseGrace(TomOidcIssuer issuer)` | 30 seconds. |
-| `mountRoutes` | `void mountRoutes(Router router)` | Mounts `GET /t/<segment>/.well-known/openid-configuration`, `GET`/`POST /t/<segment>/authorize` and `POST /t/<segment>/token`. |
+| `logoutPages` | `final TomOidcLogoutPages logoutPages` | The end-session endpoint's confirmation and signed-out pages (`TomDefaultOidcLogoutPages`). |
+| `mountRoutes` | `void mountRoutes(Router router)` | Mounts under `/t/<segment>/`: `GET .well-known/openid-configuration`, `GET`/`POST authorize`, `POST token`, `GET`/`POST userinfo`, `POST introspect`, `POST revoke`, `GET`/`POST logout`. |
 | `authenticators` | `List<TomRequestAuthenticator> get authenticators` | Claims the `Basic` scheme for the client credentials. |
 | `discoveryResponse` | `Future<Response> discoveryResponse(String segment)` | The discovery response of the issuer `segment` names; `404` for none. |
 | `discovery` | `Future<Map<String, Object?>> discovery(TomOidcIssuer issuer)` | The issuer's discovery document. |
@@ -7287,6 +7290,7 @@ The OAuth 2.0 / OpenID Connect authorization server as a protocol feature, off u
 | `basicCredentials` | `static (String, String)? basicCredentials(String? header)` | The client id and secret of a Basic header (each form-decoded), or `null`. |
 | `readForm` | `static Future<Map<String, String>> readForm(Request request)` | The form parameters, each once; `invalid_request` otherwise. |
 | `rateLimited` | `Future<Response?> rateLimited(String operation)` | Counts an operation in its class; the `429` refusal, or `null`. |
+| `atIssuer` | `Future<Response> atIssuer(String segment, String operation, Future<Response> Function(TomOidcIssuer issuer) handler, {Response Function()? notFound})` | Serves one request of an endpoint: the rate limit first, then `handler` with the issuer `segment` names, in its tenant's context; `notFound` (else a plain `404`) for no issuer. |
 
 ### TomOidcError
 
@@ -7574,6 +7578,7 @@ protocol state; refusals back to the client with `state` and `iss`. In
 | `handle` | `Future<Response> handle(Request request, String segment)` | The answer to one authorization request. |
 | `parameters` | `static Future<Map<String, String>> parameters(Request request)` | The query of a `GET` or the form of a `POST`, each parameter once; `invalid_request` otherwise. |
 | `errorPage` | `static Response errorPage(int status, String description)` | The page for a request that cannot go back to the client. |
+| `redirectWith` | `static Response redirectWith(String redirectUri, Map<String, String> parameters)` | A redirect to `redirectUri` with `parameters` added to its query, which it keeps; `Cache-Control: no-store`. |
 | `newCode` | `static String newCode()` | A new code: 32 random bytes, base64url. |
 
 ### TomOidcTokenEndpoint
@@ -7595,9 +7600,130 @@ Tokens are signed with the issuer's own key. In
 | `TomOidcTokenEndpoint` | `const TomOidcTokenEndpoint(TomAuthorizationServer server)` | The endpoint of a server. |
 | `server` | `final TomAuthorizationServer server` | The server whose hooks decide. |
 | `handle` | `Future<Response> handle(Request request, String segment)` | The answer to one token request. |
-| `verify` | `Future<Map<String, Object?>?> verify(TomOidcIssuer issuer, String token)` | The claims of a token the issuer signed, under its issuer and unexpired; `null` otherwise. |
+| `verify` | `Future<Map<String, Object?>?> verify(TomOidcIssuer issuer, String token, {bool allowExpired = false})` | The claims of a token the issuer signed, under its issuer and unexpired (or expired, with `allowExpired`); `null` otherwise. Revocation is not checked. |
+| `activeAccessToken` | `Future<Map<String, Object?>?> activeAccessToken(TomOidcIssuer issuer, String token)` | The claims of a live access token of the issuer: verified, naming a `client_id` and `sub`, and not revoked (`TomAuthorizationCache.isRevoked`); `null` otherwise. |
+| `scopesOf` | `static Set<String> scopesOf(Object? scope)` | The scopes of a space-separated `scope` value. |
 | `s256Challenge` | `static String s256Challenge(String verifier)` | The S256 code challenge of a verifier (RFC 7636). |
 | `accessTokenHash` | `static String accessTokenHash(String accessToken, jwt.JWTAlgorithm algorithm)` | The `at_hash` of an access token: the left half of its SHA-256 (SHA-512 for EdDSA), base64url. |
+
+### TomOidcUserinfoEndpoint
+
+```dart
+class TomOidcUserinfoEndpoint
+```
+
+The userinfo endpoint (`GET`/`POST <issuer>/userinfo`): the claims the
+claims provider gives a live access token's client for its granted scopes,
+with `sub`; refusals are RFC 6750 bearer challenges (`401` without a token,
+`401` `invalid_token`, `403` `insufficient_scope` without `openid`, `400`
+`invalid_request` for two tokens). In
+`authentication/token_status_endpoints.dart`.
+
+| Member | Signature | Description |
+| --- | --- | --- |
+| `TomOidcUserinfoEndpoint` | `const TomOidcUserinfoEndpoint(TomAuthorizationServer server)` | The endpoint of a server. |
+| `server` | `final TomAuthorizationServer server` | The server whose hooks decide. |
+| `handle` | `Future<Response> handle(Request request, String segment)` | The answer to one userinfo request. |
+| `bearerOf` | `static Future<String?> bearerOf(Request request)` | The `Authorization: Bearer` token, or the `access_token` of a form `POST`; `null` for none; `invalid_request` for both. |
+| `challenge` | `static Response challenge(TomOidcIssuer issuer, int status, String? error, String? description, {String? scope})` | A bearer challenge with `WWW-Authenticate: Bearer realm="<issuer>"` and the error, if any. |
+
+### TomOidcIntrospectionEndpoint
+
+```dart
+class TomOidcIntrospectionEndpoint
+```
+
+The introspection endpoint (`POST <issuer>/introspect`, RFC 7662), for a
+confidential client: a live access token `active` with its claims (`act` for
+an exchanged one); a live refresh token `active` to its own client; anything
+else `{"active": false}`. In `authentication/token_status_endpoints.dart`.
+
+| Member | Signature | Description |
+| --- | --- | --- |
+| `TomOidcIntrospectionEndpoint` | `const TomOidcIntrospectionEndpoint(TomAuthorizationServer server)` | The endpoint of a server. |
+| `server` | `final TomAuthorizationServer server` | The server whose hooks decide. |
+| `handle` | `Future<Response> handle(Request request, String segment)` | The answer to one introspection request. |
+| `introspect` | `Future<Map<String, Object?>> introspect(TomOidcIssuer issuer, TomOidcClient client, String token, {String? hint})` | What `client` learns of `token`; `hint` says which kind to try first. |
+
+### TomOidcRevocationEndpoint
+
+```dart
+class TomOidcRevocationEndpoint
+```
+
+The revocation endpoint (`POST <issuer>/revoke`, RFC 7009): a refresh token
+ends the application session of its family; an access token is revoked by
+its `jti` on every node; another client's token is `unauthorized_client`;
+an unknown one `200`. In `authentication/token_status_endpoints.dart`.
+
+| Member | Signature | Description |
+| --- | --- | --- |
+| `TomOidcRevocationEndpoint` | `const TomOidcRevocationEndpoint(TomAuthorizationServer server)` | The endpoint of a server. |
+| `server` | `final TomAuthorizationServer server` | The server whose hooks decide. |
+| `handle` | `Future<Response> handle(Request request, String segment)` | The answer to one revocation request. |
+| `revoke` | `Future<void> revoke(TomOidcIssuer issuer, TomOidcClient client, String token, {String? hint})` | Revokes `token` for `client`; audit event `oidc.token.revoked`. |
+
+### TomOidcLogoutRequest
+
+```dart
+class TomOidcLogoutRequest
+```
+
+One logout request, as the logout pages are asked about it. In
+`authentication/logout_endpoint.dart`.
+
+| Member | Signature | Description |
+| --- | --- | --- |
+| `TomOidcLogoutRequest` | `const TomOidcLogoutRequest({required TomOidcIssuer issuer, required Request request, TomOidcClient? client, String? postLogoutRedirectUri, String? state})` | A request. |
+| `issuer` · `request` · `client` · `postLogoutRedirectUri` · `state` | `final` | Its parts: the client named, the registered URI to go back to, the client's `state`. |
+
+### TomOidcLogoutPages
+
+```dart
+abstract interface class TomOidcLogoutPages
+```
+
+The end-session endpoint's pages. In `authentication/logout_endpoint.dart`.
+
+| Member | Signature | Description |
+| --- | --- | --- |
+| `confirm` | `Future<Response> confirm(TomOidcLogoutRequest request)` | The page asking to confirm a logout without `id_token_hint`; it posts back with the client, redirect URI and state. |
+| `signedOut` | `Future<Response> signedOut(TomOidcLogoutRequest request)` | The page shown once signed out, without a redirect URI. |
+
+### TomDefaultOidcLogoutPages
+
+```dart
+class TomDefaultOidcLogoutPages implements TomOidcLogoutPages
+```
+
+The reference logout pages: two plain HTML pages, every value
+attribute-escaped. In `authentication/logout_endpoint.dart`.
+
+| Member | Signature | Description |
+| --- | --- | --- |
+| `TomDefaultOidcLogoutPages` | `const TomDefaultOidcLogoutPages()` | The pages. |
+
+### TomOidcLogoutEndpoint
+
+```dart
+class TomOidcLogoutEndpoint
+```
+
+The end-session endpoint (`GET`/`POST <issuer>/logout`, OpenID Connect
+RP-Initiated Logout 1.0): the `id_token_hint` (expired or not) names the
+session and the client, `post_logout_redirect_uri` must be registered
+exactly; the session ends through `TomSessions.end` (`signOut`) with its
+application sessions, then the browser goes back with `state` or gets the
+signed-out page. Without a hint a `GET` asks to confirm and a `POST` ends the
+request's own session. An invalid request is an error page, `400`. In
+`authentication/logout_endpoint.dart`.
+
+| Member | Signature | Description |
+| --- | --- | --- |
+| `TomOidcLogoutEndpoint` | `const TomOidcLogoutEndpoint(TomAuthorizationServer server)` | The endpoint of a server. |
+| `server` | `final TomAuthorizationServer server` | The server whose hooks decide. |
+| `handle` | `Future<Response> handle(Request request, String segment)` | The answer to one logout request. |
+| `errorPage` | `static Response errorPage(int status, String description)` | The page for a logout request that cannot go back to a client. |
 
 ### TomOidcConsentRequest
 
@@ -9229,6 +9355,8 @@ TomSessions({
 | `bySecret` | `Future<TomSessionRecord> bySecret(String secret)` | The live session of a cookie secret, marked used. |
 | `touch` | `Future<TomSessionRecord> touch(String id)` | Marks the live session used now. |
 | `stepUp` | `Future<TomOpenedSession> stepUp(String id, {required String method, String acr = TomAcr.multiFactor})` | `auth_time` and the second factor become now, the class `acr`, `method` is recorded and added to `methods`, the cookie secret is replaced; the `sid` stays. |
+| `liveByRefreshToken` | `Future<TomSessionRecord?> liveByRefreshToken(String refreshToken)` | The live session whose family's current token is `refreshToken`, or `null` (spent, unknown, ended, past a limit); reads only. |
+| `endByRefreshToken` | `Future<bool> endByRefreshToken(String refreshToken, TomSessionEndCause cause)` | Ends the session holding the family of `refreshToken` (current or spent); whether a live session ended. |
 | `refresh` | `Future<TomRefreshedSession> refresh(String refreshToken, {String? keyThumbprint, TomRefreshReuseGrace? reuseGrace})` | Rotates the family: the next token, the presented one spent. A reused token ends the session (`refreshReuse`) and throws `session.refresh.reused`, unless it is the generation just before the current one and `reuseGrace` answers its successor, which is answered instead; a bound family needs its thumbprint (`session.refresh.key_mismatch`); else `session.refresh.invalid` or `session.ended`. |
 | `end` | `Future<void> end(String id, TomSessionEndCause cause)` | Ends it with its application sessions, records the cause, clears the secrets, ends its tokens on every node (`TomCacheInvalidator.endSession`) and its session key, and hands it to `delivery`. |
 | `endAllFor` | `Future<int> endAllFor(String username, TomSessionEndCause cause)` | Ends every live session of the user in the tenant in context; how many. |

@@ -189,16 +189,20 @@ void main() async {
       await writer.publish(
         TomCacheInvalidation.cache('settings', origin: 'node-b'),
       );
+      await writer.publish(
+        TomCacheInvalidation.token('jti-1', origin: 'node-b'),
+      );
 
       final received = <TomCacheInvalidation>[];
       final joining = TomSqlInvalidationChannel(ds);
       await joining.start((i) async => received.add(i));
       addTearDown(joining.stop);
 
-      expect(received.map((i) => i.target), ['alice']);
+      // A revoked token is a revocation in force too; a cache eviction not.
+      expect(received.map((i) => i.target), ['alice', 'jti-1']);
       // Already-applied history is not delivered again by the next poll.
       await joining.poll();
-      expect(received, hasLength(1));
+      expect(received, hasLength(2));
     });
 
     test('rows past their retention are deleted', () async {

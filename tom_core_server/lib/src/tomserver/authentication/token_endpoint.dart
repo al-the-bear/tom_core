@@ -21,6 +21,7 @@ import 'package:shelf/shelf.dart';
 import 'package:tom_core_kernel/tom_core_kernel.dart';
 
 import '../audit/audit_record.dart';
+import '../authorization/authorization_cache.dart';
 import 'authorization_server.dart';
 import 'authorization_server_hooks.dart';
 import 'protocol_state.dart';
@@ -46,21 +47,11 @@ class TomOidcTokenEndpoint {
 
   /// The answer to the token request [request] at the issuer [segment]
   /// names: the tokens, or an RFC 6749 § 5.2 error.
-  Future<Response> handle(Request request, String segment) async {
-    final limited = await server.rateLimited(TomOidcOperations.token);
-    if (limited != null) return limited;
-    final issuer = await server.issuers.resolve(segment);
-    if (issuer == null) {
-      return Response.notFound(
-        'No issuer at this path.',
-        headers: const {'content-type': 'text/plain; charset=utf-8'},
-      );
-    }
-    final tenant = issuer.tenant;
-    return tenant == null
-        ? _handle(request, issuer)
-        : TomTenantContext.run(tenant, () => _handle(request, issuer));
-  }
+  Future<Response> handle(Request request, String segment) => server.atIssuer(
+    segment,
+    TomOidcOperations.token,
+    (issuer) => _handle(request, issuer),
+  );
 
   Future<Response> _handle(Request request, TomOidcIssuer issuer) async {
     try {
@@ -138,7 +129,7 @@ class TomOidcTokenEndpoint {
         s256Challenge(verifier) != grant['code_challenge']) {
       throw TomOidcError.invalidGrant('The code_verifier does not match.');
     }
-    final scopes = _scopesOf(grant['scope']);
+    final scopes = scopesOf(grant['scope']);
     final subject = grant['subject']! as String;
     final parentSession = grant['session'] as String?;
     final user = _UserGrant(
@@ -210,10 +201,8 @@ class TomOidcTokenEndpoint {
         grant['client_id'] != client.clientId) {
       throw TomOidcError.invalidGrant('The refresh token is invalid.');
     }
-    final granted = _scopesOf(grant['scope']);
-    final asked = form.containsKey('scope')
-        ? _scopesOf(form['scope'])
-        : granted;
+    final granted = scopesOf(grant['scope']);
+    final asked = form.containsKey('scope') ? scopesOf(form['scope']) : granted;
     if (!granted.containsAll(asked)) {
       throw TomOidcError.invalidScope(
         'A refresh cannot widen the scope the grant was given.',
@@ -318,7 +307,7 @@ class TomOidcTokenEndpoint {
       );
     }
     final asked = form.containsKey('scope')
-        ? _scopesOf(form['scope'])
+        ? scopesOf(form['scope'])
         : client.scopes.difference(const {'openid', 'offline_access'});
     if (asked.contains('openid') || asked.contains('offline_access')) {
       throw TomOidcError.invalidScope(
@@ -386,8 +375,8 @@ class TomOidcTokenEndpoint {
       throw TomOidcError.invalidGrant('The subject_token names no subject.');
     }
     final actor = actorClaims?['sub'] as String? ?? client.clientId;
-    final held = _scopesOf(subjectClaims['scope']);
-    final asked = form.containsKey('scope') ? _scopesOf(form['scope']) : held;
+    final held = scopesOf(subjectClaims['scope']);
+    final asked = form.containsKey('scope') ? scopesOf(form['scope']) : held;
     if (!held.containsAll(asked)) {
       throw TomOidcError.invalidScope(
         'An exchange cannot widen the subject token\'s scope.',
@@ -457,11 +446,13 @@ class TomOidcTokenEndpoint {
   }
 
   /// The claims of [token] when it is a token [issuer] signed, under its
-  /// issuer and unexpired; `null` otherwise.
+  /// issuer and unexpired (or expired, with [allowExpired]); `null`
+  /// otherwise. Revocation is not checked here.
   Future<Map<String, Object?>?> verify(
     TomOidcIssuer issuer,
-    String token,
-  ) async {
+    String token, {
+    bool allowExpired = false,
+  }) async {
     // Why: a resolver reads the token's header to pick the key; a token that
     // is no JWT at all is refused here, before any resolver sees it.
     try {
@@ -472,12 +463,37 @@ class TomOidcTokenEndpoint {
     final key = await server.issuers.verificationKeyFor(issuer, token);
     if (key == null) return null;
     try {
-      final verified = jwt.JWT.verify(token, key, issuer: issuer.issuer);
+      final verified = jwt.JWT.verify(
+        token,
+        key,
+        issuer: issuer.issuer,
+        checkExpiresIn: !allowExpired,
+      );
       final payload = verified.payload;
       return payload is Map ? payload.cast<String, Object?>() : null;
     } on jwt.JWTException {
       return null;
     }
+  }
+
+  /// The claims of [token] when it is a live access token of [issuer]: one
+  /// it signed (a token naming a `client_id`, which an ID token does not),
+  /// unexpired and not revoked — neither its `jti`
+  /// (`TomCacheInvalidator.revokeToken`) nor its session (`sid`) nor its
+  /// tenant's tokens. `null` otherwise.
+  Future<Map<String, Object?>?> activeAccessToken(
+    TomOidcIssuer issuer,
+    String token,
+  ) async {
+    final claims = await verify(issuer, token);
+    if (claims == null || claims['client_id'] is! String) return null;
+    if (claims['sub'] is! String) return null;
+    if (TomAuthorizationCache.isRevoked(
+      TomClientJwtToken(token, decrypt: false),
+    )) {
+      return null;
+    }
+    return claims;
   }
 
   // -------------------------------------------------------------------------
@@ -604,7 +620,8 @@ class TomOidcTokenEndpoint {
     return value;
   }
 
-  static Set<String> _scopesOf(Object? scope) => {
+  /// The scopes of a space-separated `scope` value (empty for `null`).
+  static Set<String> scopesOf(Object? scope) => {
     for (final part in '${scope ?? ''}'.split(' '))
       if (part.isNotEmpty) part,
   };

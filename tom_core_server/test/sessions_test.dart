@@ -490,4 +490,48 @@ void main() {
       );
     },
   );
+
+  test('SE-16: liveByRefreshToken reads the current token only, and changes '
+      'nothing', () async {
+    final opened = await sessions.open(username: 'alice');
+    final first = opened.refreshToken!;
+    expect((await sessions.liveByRefreshToken(first))?.id, opened.session.id);
+    final second = await sessions.refresh(first);
+    expect(await sessions.liveByRefreshToken(first), isNull, reason: 'spent');
+    expect(
+      (await sessions.liveByRefreshToken(second.refreshToken))?.id,
+      opened.session.id,
+    );
+    expect(await sessions.liveByRefreshToken('x.1.y'), isNull);
+    expect(await sessions.liveByRefreshToken('nonsense'), isNull);
+    expect((await store.read(null, opened.session.id))!.isEnded, isFalse);
+    now = now.add(const Duration(hours: 9));
+    expect(
+      await sessions.liveByRefreshToken(second.refreshToken),
+      isNull,
+      reason: 'past the absolute limit',
+    );
+  });
+
+  test('SE-17: endByRefreshToken ends the session of the family, by any of '
+      'its tokens', () async {
+    final opened = await sessions.open(username: 'alice');
+    final first = opened.refreshToken!;
+    await sessions.refresh(first);
+    expect(
+      await sessions.endByRefreshToken(first, TomSessionEndCause.revoked),
+      isTrue,
+    );
+    final ended = (await store.read(null, opened.session.id))!;
+    expect(ended.endCause, TomSessionEndCause.revoked);
+    expect(
+      await sessions.endByRefreshToken(first, TomSessionEndCause.revoked),
+      isFalse,
+      reason: 'already ended',
+    );
+    expect(
+      await sessions.endByRefreshToken('x.1.y', TomSessionEndCause.revoked),
+      isFalse,
+    );
+  });
 }

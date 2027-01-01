@@ -36,18 +36,12 @@ class TomOidcAuthorizationEndpoint {
   /// The answer to the authorization request [request] at the issuer
   /// [segment] names: a redirect to the client with a code or an error, the
   /// sign-in or consent page a hook answers, or an error page.
-  Future<Response> handle(Request request, String segment) async {
-    final limited = await server.rateLimited(TomOidcOperations.authorize);
-    if (limited != null) return limited;
-    final issuer = await server.issuers.resolve(segment);
-    if (issuer == null) {
-      return errorPage(404, 'No issuer at this path.');
-    }
-    final tenant = issuer.tenant;
-    return tenant == null
-        ? _handle(request, issuer)
-        : TomTenantContext.run(tenant, () => _handle(request, issuer));
-  }
+  Future<Response> handle(Request request, String segment) => server.atIssuer(
+    segment,
+    TomOidcOperations.authorize,
+    (issuer) => _handle(request, issuer),
+    notFound: () => errorPage(404, 'No issuer at this path.'),
+  );
 
   Future<Response> _handle(Request request, TomOidcIssuer issuer) async {
     final Map<String, String> params;
@@ -76,7 +70,7 @@ class TomOidcAuthorizationEndpoint {
     final state = params['state'];
     Future<Response> fail(String error, String description) async {
       await _refused(issuer, clientId, error);
-      return _redirect(redirectUri, {
+      return redirectWith(redirectUri, {
         'error': error,
         'error_description': description,
         'state': ?state,
@@ -131,7 +125,7 @@ class TomOidcAuthorizationEndpoint {
         detail: 'scope ${(scopes.toList()..sort()).join(' ')}',
       ),
     );
-    return _redirect(redirectUri, {
+    return redirectWith(redirectUri, {
       'code': code,
       'state': ?state,
       'iss': issuer.issuer,
@@ -367,8 +361,8 @@ class TomOidcAuthorizationEndpoint {
       );
 
   /// A redirect to [redirectUri] with [parameters] added to its query,
-  /// which it keeps.
-  static Response _redirect(
+  /// which it keeps; `Cache-Control: no-store`.
+  static Response redirectWith(
     String redirectUri,
     Map<String, String> parameters,
   ) {

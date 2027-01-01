@@ -39,6 +39,7 @@ import 'dart:convert';
 
 import 'package:shelf/shelf.dart';
 import 'package:shelf_router/shelf_router.dart';
+import 'package:tom_core_kernel/tom_core_kernel.dart';
 
 import '../audit/audit_record.dart';
 import '../endpoints/protocol_feature.dart';
@@ -46,9 +47,11 @@ import '../ratelimit/rate_limit.dart';
 import '../ratelimit/rate_limit_operations.dart';
 import 'authorization_endpoint.dart';
 import 'authorization_server_hooks.dart';
+import 'logout_endpoint.dart';
 import 'protocol_state.dart';
 import 'sessions.dart';
 import 'token_endpoint.dart';
+import 'token_status_endpoints.dart';
 import 'request_authenticators.dart';
 
 /// The authorization server; see the library documentation.
@@ -72,6 +75,7 @@ class TomAuthorizationServer extends TomProtocolFeature {
     this.accessTokenLifetime = const Duration(minutes: 5),
     this.idTokenLifetime = const Duration(minutes: 5),
     this.refreshReuseGrace = defaultRefreshReuseGrace,
+    this.logoutPages = const TomDefaultOidcLogoutPages(),
   }) : _sessions = sessions,
        clients = clients ?? TomMemoryOidcClientRegistry(),
        consents = consents ?? TomMemoryOidcConsentStore(),
@@ -156,6 +160,10 @@ class TomAuthorizationServer extends TomProtocolFeature {
   static Duration defaultRefreshReuseGrace(TomOidcIssuer issuer) =>
       const Duration(seconds: 30);
 
+  /// The end-session endpoint's pages: the confirmation asked without an
+  /// `id_token_hint`, and the signed-out page.
+  final TomOidcLogoutPages logoutPages;
+
   @override
   String get name => featureName;
 
@@ -170,12 +178,34 @@ class TomAuthorizationServer extends TomProtocolFeature {
       (Request request, String segment) =>
           TomOidcTokenEndpoint(this).handle(request, segment),
     );
+    router.post(
+      '/t/<segment>/${paths['introspect']}',
+      (Request request, String segment) =>
+          TomOidcIntrospectionEndpoint(this).handle(request, segment),
+    );
+    router.post(
+      '/t/<segment>/${paths['revoke']}',
+      (Request request, String segment) =>
+          TomOidcRevocationEndpoint(this).handle(request, segment),
+    );
     for (final method in ['GET', 'POST']) {
       router.add(
         method,
         '/t/<segment>/${paths['authorize']}',
         (Request request, String segment) =>
             TomOidcAuthorizationEndpoint(this).handle(request, segment),
+      );
+      router.add(
+        method,
+        '/t/<segment>/${paths['userinfo']}',
+        (Request request, String segment) =>
+            TomOidcUserinfoEndpoint(this).handle(request, segment),
+      );
+      router.add(
+        method,
+        '/t/<segment>/${paths['logout']}',
+        (Request request, String segment) =>
+            TomOidcLogoutEndpoint(this).handle(request, segment),
       );
     }
   }
@@ -187,8 +217,76 @@ class TomAuthorizationServer extends TomProtocolFeature {
     _ClientCredentialsHeader(),
   ];
 
+  static Map<String, Object?> _item(
+    String operationId,
+    String summary,
+    Map<String, Object?> responses,
+  ) => {
+    'operationId': operationId,
+    'summary': summary,
+    'parameters': [
+      {
+        'name': 'segment',
+        'in': 'path',
+        'required': true,
+        'schema': {'type': 'string'},
+      },
+    ],
+    'responses': responses,
+  };
+
   @override
   Map<String, Map<String, Object?>> get openApiPaths => {
+    '/t/{segment}/${paths['userinfo']}': {
+      for (final method in ['get', 'post'])
+        method: _item(
+          '${TomOidcOperations.userinfo}_$method',
+          'The userinfo endpoint: the claims of the access token\'s user.',
+          const {
+            '200': {'description': 'The claims.'},
+            '401': {'description': 'No token, or an invalid one.'},
+            '403': {'description': 'The token lacks the openid scope.'},
+            '404': {'description': 'No issuer at this path.'},
+          },
+        ),
+    },
+    '/t/{segment}/${paths['introspect']}': {
+      'post': _item(
+        TomOidcOperations.introspect,
+        'Token introspection (RFC 7662).',
+        const {
+          '200': {'description': 'Whether the token is active, and what.'},
+          '400': {'description': 'An RFC 6749 error.'},
+          '401': {'description': 'invalid_client.'},
+          '404': {'description': 'No issuer at this path.'},
+        },
+      ),
+    },
+    '/t/{segment}/${paths['revoke']}': {
+      'post': _item(
+        TomOidcOperations.revoke,
+        'Token revocation (RFC 7009).',
+        const {
+          '200': {'description': 'Revoked, or nothing to revoke.'},
+          '400': {'description': 'An RFC 6749 error.'},
+          '401': {'description': 'invalid_client.'},
+          '404': {'description': 'No issuer at this path.'},
+        },
+      ),
+    },
+    '/t/{segment}/${paths['logout']}': {
+      for (final method in ['get', 'post'])
+        method: _item(
+          '${TomOidcOperations.logout}_$method',
+          'RP-initiated logout: ends the user\'s session.',
+          const {
+            '200': {'description': 'The confirmation or signed-out page.'},
+            '302': {'description': 'Back to the post-logout redirect URI.'},
+            '400': {'description': 'An invalid hint or redirect URI.'},
+            '404': {'description': 'No issuer at this path.'},
+          },
+        ),
+    },
     '/t/{segment}/${paths['discovery']}': {
       'get': {
         'operationId': TomOidcOperations.discovery,
@@ -464,6 +562,32 @@ class TomAuthorizationServer extends TomProtocolFeature {
       throw TomOidcError.invalidRequest('The form is malformed.');
     }
     return form;
+  }
+
+  /// Serves one request of [operation] at the issuer [segment] names: the
+  /// rate limit counted first, then [handler] with the issuer, in its
+  /// tenant's context. No issuer at that path answers [notFound], or a plain
+  /// `404`.
+  Future<Response> atIssuer(
+    String segment,
+    String operation,
+    Future<Response> Function(TomOidcIssuer issuer) handler, {
+    Response Function()? notFound,
+  }) async {
+    final limited = await rateLimited(operation);
+    if (limited != null) return limited;
+    final issuer = await issuers.resolve(segment);
+    if (issuer == null) {
+      return notFound?.call() ??
+          Response.notFound(
+            'No issuer at this path.',
+            headers: const {'content-type': 'text/plain; charset=utf-8'},
+          );
+    }
+    final tenant = issuer.tenant;
+    return tenant == null
+        ? handler(issuer)
+        : TomTenantContext.run(tenant, () => handler(issuer));
   }
 
   /// Counts [operation] in its rate-limit class ([rateLimitClasses]) with the

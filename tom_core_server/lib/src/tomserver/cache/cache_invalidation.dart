@@ -61,6 +61,10 @@ enum TomInvalidationKind {
   /// Every token of a tenant issued at or before the invalidation:
   /// [TomCacheInvalidation.target] is the tenant id.
   tenant,
+
+  /// One token revoked: [TomCacheInvalidation.target] is its `jti` claim;
+  /// the token is refused from then on, whenever it was issued.
+  token,
 }
 
 /// One invalidation, as it travels between nodes.
@@ -94,6 +98,20 @@ class TomCacheInvalidation {
   }) => TomCacheInvalidation._(
     TomInvalidationKind.session,
     sessionId,
+    null,
+    (at ?? tomNow()).toUtc(),
+    origin ?? TomCacheInvalidator.nodeId,
+  );
+
+  /// Revokes the one token whose `jti` claim is [tokenId] (at [at], now by
+  /// default).
+  factory TomCacheInvalidation.token(
+    String tokenId, {
+    DateTime? at,
+    String? origin,
+  }) => TomCacheInvalidation._(
+    TomInvalidationKind.token,
+    tokenId,
     null,
     (at ?? tomNow()).toUtc(),
     origin ?? TomCacheInvalidator.nodeId,
@@ -192,11 +210,18 @@ class TomCacheInvalidation {
   final String origin;
 
   /// Whether this is a revocation a joining node must still apply — a
-  /// principal's, a session's or a tenant's — rather than a cache eviction.
-  bool get isRevocation =>
-      kind == TomInvalidationKind.principal ||
-      kind == TomInvalidationKind.session ||
-      kind == TomInvalidationKind.tenant;
+  /// principal's, a session's, a tenant's or a token's — rather than a cache
+  /// eviction.
+  bool get isRevocation => revocationKinds.contains(kind);
+
+  /// The kinds that revoke tokens, which a joining node must still apply
+  /// within the revocation retention; the others evict caches.
+  static const Set<TomInvalidationKind> revocationKinds = {
+    TomInvalidationKind.principal,
+    TomInvalidationKind.session,
+    TomInvalidationKind.tenant,
+    TomInvalidationKind.token,
+  };
 
   @override
   String toString() =>
@@ -307,6 +332,12 @@ abstract final class TomCacheInvalidator {
   static Future<void> revokeTenant(String tenant) =>
       _raise(TomCacheInvalidation.tenant(tenant));
 
+  /// Revokes, on every node, the one token whose `jti` claim is [tokenId]:
+  /// refused from then on, whoever presents it (an access token revoked at
+  /// the authorization server's revocation endpoint).
+  static Future<void> revokeToken(String tokenId) =>
+      _raise(TomCacheInvalidation.token(tokenId));
+
   /// Removes [key] from the cache named [cacheName] on every node — the
   /// current tenant's entry, in a tenant's context, as `TomCache` keys it.
   static Future<void> invalidateCacheEntry(String cacheName, String key) =>
@@ -394,6 +425,11 @@ abstract final class TomCacheInvalidator {
         );
       case TomInvalidationKind.tenant:
         TomAuthorizationCache.revokeTenantLocally(
+          invalidation.target,
+          invalidation.at,
+        );
+      case TomInvalidationKind.token:
+        TomAuthorizationCache.revokeTokenLocally(
           invalidation.target,
           invalidation.at,
         );

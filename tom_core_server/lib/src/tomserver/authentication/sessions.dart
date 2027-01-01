@@ -34,7 +34,8 @@ enum TomSessionEndCause {
   /// The absolute limit passed.
   absoluteTimeout,
 
-  /// Ended from the session list, by its user or an administrator.
+  /// Ended from the session list, by its user or an administrator, or by
+  /// its client revoking its refresh token (RFC 7009).
   revoked,
 
   /// The account was frozen.
@@ -1015,6 +1016,39 @@ class TomSessions {
       );
     }
     return TomRefreshedSession(live, next);
+  }
+
+  /// The live session whose family's current refresh token is
+  /// [refreshToken], or `null`: an unknown family, a spent or foreign token,
+  /// an ended session, or one past a limit. Reads only: nothing rotates or
+  /// ends (an introspection asks it).
+  Future<TomSessionRecord?> liveByRefreshToken(String refreshToken) async {
+    final parts = refreshToken.split('.');
+    if (parts.length != 3) return null;
+    final record = await store.readByRefreshFamily(_tenant, parts[0]);
+    if (record == null ||
+        record.isEnded ||
+        record.refreshHash != hashOf(refreshToken) ||
+        record.limitPassedAt(_clock()) != null) {
+      return null;
+    }
+    return record;
+  }
+
+  /// Ends, for [cause], the session holding the refresh family of
+  /// [refreshToken] — current or already spent; every token of the family
+  /// belongs to it. Answers whether a live session ended; an unknown family
+  /// or an ended session is nothing to end.
+  Future<bool> endByRefreshToken(
+    String refreshToken,
+    TomSessionEndCause cause,
+  ) async {
+    final parts = refreshToken.split('.');
+    if (parts.length != 3) return false;
+    final record = await store.readByRefreshFamily(_tenant, parts[0]);
+    if (record == null || record.isEnded) return false;
+    await end(record.id, cause);
+    return true;
   }
 
   TomSessionException _invalidRefresh() => TomSessionException(

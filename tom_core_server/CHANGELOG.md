@@ -1,5 +1,33 @@
 ## Unreleased
 
+### Added — the authorization server's userinfo, introspection, revocation and logout
+
+- **`TomOidcUserinfoEndpoint`** (`GET`/`POST <issuer>/userinfo`): the claims
+  of a live access token's user for its granted scopes; RFC 6750 bearer
+  challenges (`invalid_token`, `insufficient_scope` without `openid`).
+- **`TomOidcIntrospectionEndpoint`** (`POST <issuer>/introspect`, RFC 7662,
+  confidential clients): `active`, `scope`, `client_id`, `sub`, `exp`, `iat`,
+  `iss`, `aud`, `token_type`, `jti`, `sid`, `act`; a refresh token only to its
+  own client; `{"active": false}` for anything revoked, expired, foreign or
+  unknown.
+- **`TomOidcRevocationEndpoint`** (`POST <issuer>/revoke`, RFC 7009): a
+  refresh token ends its family (`TomSessions.endByRefreshToken`); an access
+  token is revoked by its `jti` on every node; another client's token is
+  `unauthorized_client`; an unknown one `200`.
+- **`TomOidcLogoutEndpoint`** (`GET`/`POST <issuer>/logout`, RP-Initiated
+  Logout 1.0): `id_token_hint` (expired accepted), `post_logout_redirect_uri`
+  matched exactly, `state`, `client_id`; the session ends through
+  `TomSessions`; a confirmation page (`TomOidcLogoutPages`,
+  `TomDefaultOidcLogoutPages`) without a hint.
+- The invalidation kind `token`: `TomCacheInvalidator.revokeToken(jti)` and
+  `TomAuthorizationCache.revokeTokenLocally` refuse one token on every node;
+  `TomCacheInvalidation.revocationKinds` names the kinds a joining node
+  applies, and the SQL channel's catch-up reads them from it.
+- `TomSessions.liveByRefreshToken` and `endByRefreshToken`;
+  `TomAuthorizationServer.atIssuer` and `logoutPages`;
+  `TomOidcTokenEndpoint.activeAccessToken`, `scopesOf` and `verify`'s
+  `allowExpired`; `TomOidcAuthorizationEndpoint.redirectWith`.
+
 ### Added — the authorization server's token endpoint
 
 - **`TomOidcTokenEndpoint`** (`authentication/token_endpoint.dart`),

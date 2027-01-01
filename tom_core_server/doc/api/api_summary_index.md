@@ -459,6 +459,13 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | `protocolStateTable` · `defaultProtocolStateTable` · `protocolStateKeyHash` | function / constant / function | The `tom_protocol_state` declaration, its default name, and the SHA-256 a key is stored as. |
 | `TomOidcAuthorizationEndpoint` | class | The authorization endpoint: code flow with PKCE, sign-in, consent. |
 | `TomOidcTokenEndpoint` | class | The token endpoint: authorization code, refresh, client credentials, token exchange. |
+| `TomOidcUserinfoEndpoint` | class | The userinfo endpoint: the scoped claims of a live access token. |
+| `TomOidcIntrospectionEndpoint` | class | Token introspection (RFC 7662). |
+| `TomOidcRevocationEndpoint` | class | Token revocation (RFC 7009). |
+| `TomOidcLogoutEndpoint` | class | RP-initiated logout: ends the session, redirects only to a registered URI. |
+| `TomOidcLogoutRequest` | class | One logout request, as the logout pages see it. |
+| `TomOidcLogoutPages` | abstract interface class | The logout confirmation and signed-out pages. |
+| `TomDefaultOidcLogoutPages` | class | The reference logout pages, plain HTML. |
 | `TomOidcConsentRequest` | class | What a consent prompt is asked. |
 | `TomOidcConsentAnswer` | sealed class | The outcome of a consent prompt. |
 | `TomOidcConsentGiven` | final class | The user consented to scopes. |
@@ -574,7 +581,7 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | `TomCacheRetrieveMessage` | class | Retrieve command (extends `TomCommand`). |
 | `TomCacheException` | class | Cache error (extends `TomServerException`). |
 | `TomCacheInvalidation` | class | One invalidation as it travels between nodes: kind, target, key, instant, origin. |
-| `TomInvalidationKind` | enum | `principal`, `cacheEntry`, `cache`, `item`. |
+| `TomInvalidationKind` | enum | `principal`, `cacheEntry`, `cache`, `item`, `session`, `tenant`, `token`. |
 | `TomInvalidationChannel` | abstract interface class | How invalidations reach the other nodes; states its `stalenessBound`. |
 | `TomLocalInvalidationChannel` | class | The default single-process channel; staleness bound zero. |
 | `TomSqlInvalidationChannel` | class | Channel over a polled database table; staleness bound is the poll interval. Also a `TomInvalidationLog`. |
@@ -1915,6 +1922,7 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | `TomDefaultErrorHandler` | Endpoints |
 | `TomDefaultHealthAnalyzer` | Health Check |
 | `TomDefaultOidcGrantPolicy` | Authentication |
+| `TomDefaultOidcLogoutPages` | Authentication |
 | `TomDefaultOidcRateLimitClasses` | Authentication |
 | `TomDefaultOidcScopePolicy` | Authentication |
 | `TomDelegationMode` | Authorization |
@@ -2289,17 +2297,23 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | `TomOidcInteraction` | Authentication |
 | `TomOidcInteractionRefused` | Authentication |
 | `TomOidcInteractionRequired` | Authentication |
+| `TomOidcIntrospectionEndpoint` | Authentication |
 | `TomOidcIssuer` | Authentication |
 | `TomOidcIssuerResolver` | Authentication |
 | `tomOidcJwtTokenType` | Authentication |
+| `TomOidcLogoutEndpoint` | Authentication |
+| `TomOidcLogoutPages` | Authentication |
+| `TomOidcLogoutRequest` | Authentication |
 | `TomOidcOperations` | Authentication |
 | `TomOidcRateLimitClasses` | Authentication |
+| `TomOidcRevocationEndpoint` | Authentication |
 | `TomOidcScopePolicy` | Authentication |
 | `TomOidcSignedIn` | Authentication |
 | `TomOidcSignIn` | Authentication |
 | `TomOidcTokenEndpoint` | Authentication |
 | `TomOidcTokenExchange` | Authentication |
 | `TomOidcUserAuthentication` | Authentication |
+| `TomOidcUserinfoEndpoint` | Authentication |
 | `TomOneTimeCodeSet` | Authentication |
 | `TomOpenApiServer` | Endpoints |
 | `TomOpenApiService` | Endpoints |

@@ -125,6 +125,10 @@ class TomAuthorizationCache implements TomDisposable {
   /// [_revokedAt].
   final Map<String, DateTime> _endedSessions = {};
 
+  /// The tokens revoked one by one, by their `jti` claim: each is refused,
+  /// whenever it was issued. Kept like [_revokedAt].
+  final Map<String, DateTime> _revokedTokens = {};
+
   /// Tenants all of whose tokens issued at or before the instant are revoked
   /// (`TomSessions.endAllForTenant`), by tenant id.
   final Map<String, DateTime> _tenantRevokedAt = {};
@@ -220,6 +224,9 @@ class TomAuthorizationCache implements TomDisposable {
     _endedSessions.removeWhere(
       (_, at) => now.difference(at) > revocationRetention,
     );
+    _revokedTokens.removeWhere(
+      (_, at) => now.difference(at) > revocationRetention,
+    );
     _tenantRevokedAt.removeWhere(
       (_, at) => now.difference(at) > revocationRetention,
     );
@@ -248,6 +255,7 @@ class TomAuthorizationCache implements TomDisposable {
     _cache.clear();
     _revokedAt.clear();
     _endedSessions.clear();
+    _revokedTokens.clear();
     _tenantRevokedAt.clear();
   }
 
@@ -292,6 +300,13 @@ class TomAuthorizationCache implements TomDisposable {
     _current._ensureEviction();
   }
 
+  /// Refuses, in this process, the token whose `jti` claim is [tokenId] —
+  /// revoked at [at]. Raised on every node by `TomCacheInvalidator.revokeToken`.
+  static void revokeTokenLocally(String tokenId, DateTime at) {
+    _current._revokedTokens[tokenId] ??= at.toUtc();
+    _current._ensureEviction();
+  }
+
   /// Revokes, in this process, every token of [tenant] issued at or before
   /// [at]. Raised on every node by `TomCacheInvalidator.revokeTenant`.
   static void revokeTenantLocally(String tenant, DateTime at) {
@@ -323,13 +338,18 @@ class TomAuthorizationCache implements TomDisposable {
   /// was issued afterwards and counts as revoked. A token naming no user is
   /// never revoked by user.
   ///
-  /// A token naming a server-side session (`sid`) that was ended is revoked
-  /// whenever it was issued, and a token of a tenant whose tokens were
-  /// revoked ([revokeTenantLocally]) like a user's.
+  /// A token naming a server-side session (`sid`) that was ended, or whose
+  /// own `jti` was revoked ([revokeTokenLocally]), is revoked whenever it was
+  /// issued, and a token of a tenant whose tokens were revoked
+  /// ([revokeTenantLocally]) like a user's.
   static bool isRevoked(TomClientJwtToken token) {
     final payload = token.payload;
     final sid = payload?['sid'];
     if (sid is String && _current._endedSessions.containsKey(sid)) {
+      return true;
+    }
+    final jti = payload?['jti'];
+    if (jti is String && _current._revokedTokens.containsKey(jti)) {
       return true;
     }
     final user = payload?['username'];

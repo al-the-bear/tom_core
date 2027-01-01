@@ -197,6 +197,46 @@ void main() {
     });
   });
 
+  group('revoking one token', () {
+    TomClientJwtToken withJti(String jti) {
+      String segment(Object value) =>
+          base64Url.encode(utf8.encode(jsonEncode(value))).replaceAll('=', '');
+      return TomClientJwtToken(
+        '${segment({'alg': 'HS256'})}.${segment({'sub': 'alice', 'jti': jti, 'iat': 1})}.sig',
+        decrypt: false,
+      );
+    }
+
+    test('refuses that token, whenever issued, and no other', () async {
+      await TomCacheInvalidator.revokeToken('j-1');
+      expect(TomAuthorizationCache.isRevoked(withJti('j-1')), isTrue);
+      expect(TomAuthorizationCache.isRevoked(withJti('j-2')), isFalse);
+    });
+
+    test(
+      'is published as a revocation, and applied from another node',
+      () async {
+        await TomCacheInvalidator.revokeToken('j-1');
+        final sent = channel.published.single;
+        expect(sent.kind, TomInvalidationKind.token);
+        expect(sent.target, 'j-1');
+        expect(sent.isRevocation, isTrue);
+
+        await channel.fromAnotherNode(
+          TomCacheInvalidation.token('j-9', origin: 'node-b'),
+        );
+        expect(TomAuthorizationCache.isRevoked(withJti('j-9')), isTrue);
+        final rebuilt = TomCacheInvalidation.fromParts(
+          kind: 'token',
+          target: 'j-9',
+          at: DateTime.utc(2027),
+          origin: 'n',
+        );
+        expect(rebuilt.kind, TomInvalidationKind.token);
+      },
+    );
+  });
+
   group('an invalidation from another node', () {
     test('a revocation raised elsewhere refuses the token here', () async {
       final token = _token(
