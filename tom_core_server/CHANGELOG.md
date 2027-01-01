@@ -1,5 +1,35 @@
 ## Unreleased
 
+### Added — sign-in policies and callouts
+
+- **The sign-in decision point** (`authentication/sign_in_decisions.dart`):
+  `TomSignInPolicy`, installed as a bean, is asked in
+  `TomAuthenticationServer`'s login completion after the credential check and
+  before the second factor — with the request's address, the request (for the
+  device) and the account — and answers `TomSignInAllowed` (a
+  `rememberedDevice` leaves out the factor the settings require),
+  `TomSignInBlocked` (`login.error.signin.blocked`, audited) or
+  `TomSignInSecondFactorRequired` (optionally `phishingResistant`: only such
+  mechanisms offered, no recovery code;
+  `login.error.2fa.phishing-resistant-required`). It is asked again at a
+  refresh (`TomAuthenticationServer.refresh` and the authorization server's
+  refresh grant; `login.error.signin.second-factor-required` for a factor the
+  session lacks, the token unspent) and at a single sign-on from another
+  address (the authorize endpoint).
+- **The callouts**: `TomSignInCallouts` is asked after the second factor and
+  before the session opens, before an authorization code's and a token
+  exchange's tokens, and at `switchOrganization`; never for client
+  credentials, a workload's sign-in, nor break-glass, account-recovery, setup
+  or key-recovery sessions. A denial is `login.error.signin.callout-denied`
+  (`access_denied` at the token endpoint). Their claims are kept on the session
+  and a refreshed token carries them without a new callout.
+- `TomSessionKind.breakGlass`, `accountRecovery` and `setup`, opened with
+  `authenticatePass1(m, kind: ...)`; `TomSessionRecord.address` and
+  `calloutClaims`, stored in `tom_session` by the reference migration
+  `[10]-add_tom_session_sign_in_state.sql` (`TomSessionRow.addSignInStateSql`);
+  `TomSessions.noteAddress` and `setCalloutClaims`;
+  `TomAmr.phishingResistantMechanisms`.
+
 ### Added — the authorization server's userinfo, introspection, revocation and logout
 
 - **`TomOidcUserinfoEndpoint`** (`GET`/`POST <issuer>/userinfo`): the claims

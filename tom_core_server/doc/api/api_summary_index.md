@@ -186,6 +186,20 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | `TomStepUp` | abstract final class | The step-up check of an operation. |
 | `TomStepUpRequiredException` | class | The typed step-up demand, `authentication.step_up.required` (extends `TomServerException`). |
 | `TomSessionKinds` | abstract final class | The allow-list of operations of each restricted session kind. |
+| `TomSignInStage` | enum | Where the sign-in decision point is asked: sign-in, refresh, single sign-on. |
+| `TomSignInAttempt` | class | What the sign-in decision point is asked about. |
+| `TomSignInDecision` | sealed class | The sign-in decision point's answer. |
+| `TomSignInAllowed` | final class | Allowed; a remembered device leaves out the settings' factor. |
+| `TomSignInBlocked` | final class | Blocked: `login.error.signin.blocked`. |
+| `TomSignInSecondFactorRequired` | final class | A (phishing-resistant) second factor required. |
+| `TomSignInPolicy` | abstract interface class | The sign-in decision point: the application's sign-in policies. |
+| `TomSignInPolicies` | abstract final class | How the framework asks the decision point and applies its answer. |
+| `TomCalloutStage` | enum | Where a callout is asked: sign-in, token issuance, organization switch. |
+| `TomCalloutRequest` | class | What the callouts are asked about. |
+| `TomCalloutAnswer` | sealed class | A callout's answer. |
+| `TomCalloutAllowed` | final class | Allowed, with claims. |
+| `TomCalloutDenied` | final class | Denied: `login.error.signin.callout-denied`. |
+| `TomSignInCallouts` | abstract interface class | The sign-in and token-issuance callouts. |
 | `TomSessionException` | class | A session failure (extends `TomServerException`). |
 | `TomKeyRecoverySignIn` | abstract final class | The hooks of a key-recovery sign-in: the key right, the lockout, the sign-in policies. |
 | `TomKeyRecoveryCredential` | class | A key-recovery sign-in's password and one-time password. |
@@ -1844,6 +1858,11 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | `TomCacheStoreMessage` | Cache |
 | `TomCallbackOidcConsentPrompt` | Authentication |
 | `TomCallbackOidcUserAuthentication` | Authentication |
+| `TomCalloutAllowed` | Authentication |
+| `TomCalloutAnswer` | Authentication |
+| `TomCalloutDenied` | Authentication |
+| `TomCalloutRequest` | Authentication |
+| `TomCalloutStage` | Authentication |
 | `TomCanonicalDdl` | Datasources |
 | `TomChainVersion` | Database Migration |
 | `TomChartType` | Export |
@@ -2572,11 +2591,20 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | `TomSharedItemsPage` | Item Authorization |
 | `TomSharedSecretCallbackVerifier` | Messaging |
 | `TomShareSubjectKind` | Item Authorization |
+| `TomSignInAllowed` | Authentication |
+| `TomSignInAttempt` | Authentication |
+| `TomSignInBlocked` | Authentication |
+| `TomSignInCallouts` | Authentication |
+| `TomSignInDecision` | Authentication |
 | `TomSigningKeyException` | Authentication |
 | `TomSigningSelfTestException` | Authentication |
 | `TomSignInOrganization` | Authentication |
 | `TomSignInOrganizationDirectory` | Authentication |
 | `TomSignInOrganizations` | Authentication |
+| `TomSignInPolicies` | Authentication |
+| `TomSignInPolicy` | Authentication |
+| `TomSignInSecondFactorRequired` | Authentication |
+| `TomSignInStage` | Authentication |
 | `TomSmsAuthScheme` | Messaging |
 | `TomSmsBodyFormat` | Messaging |
 | `TomSmsCode2FAService` | Authentication |

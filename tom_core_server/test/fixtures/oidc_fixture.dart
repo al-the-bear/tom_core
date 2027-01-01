@@ -183,6 +183,7 @@ class OidcFixture {
     String scope = 'openid profile offline_access',
     TomAuthorizationServer? using,
     String client = 'app',
+    String? address,
   }) async {
     final response = await routes(using).call(
       Request(
@@ -199,6 +200,10 @@ class OidcFixture {
             'code_challenge_method': 'S256',
           },
         ),
+        context: {
+          if (address != null)
+            TomClientAddress.connectionInfoKey: OidcTestConnection(address),
+        },
       ),
     );
     expect(response.statusCode, 302);
@@ -254,4 +259,23 @@ class OidcFixture {
                   .payload
               as Map)
           .cast<String, Object?>();
+}
+
+/// A client connection from [address], as shelf's server adapter puts it
+/// into a request's context.
+class OidcTestConnection implements HttpConnectionInfo {
+  /// A connection.
+  OidcTestConnection(this.address);
+
+  /// The client address.
+  final String address;
+
+  @override
+  InternetAddress get remoteAddress => InternetAddress(address);
+
+  @override
+  int get remotePort => 40000;
+
+  @override
+  int get localPort => 443;
 }

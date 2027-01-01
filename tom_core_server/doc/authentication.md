@@ -140,6 +140,13 @@ access rules as a user.
   - [When a tenant's keys change](#when-a-tenants-keys-change)
   - [The `sessions` key](#the-sessions-key)
   - [Session failure keys](#session-failure-keys)
+- [Sign-in Policies and Callouts](#sign-in-policies-and-callouts)
+  - [The decision point](#the-decision-point)
+  - [Asked again at a refresh and a single sign-on](#asked-again-at-a-refresh-and-a-single-sign-on)
+  - [The callouts](#the-callouts)
+  - [Callout claims at a refresh](#callout-claims-at-a-refresh)
+  - [Sessions that ask no callout](#sessions-that-ask-no-callout)
+  - [Sign-in policy failure keys](#sign-in-policy-failure-keys)
 - [Tenant Keys](#tenant-keys)
   - [Generating, importing and rotating](#generating-importing-and-rotating)
   - [Where the keys live](#where-the-keys-live)
@@ -258,6 +265,10 @@ access rules as a user.
 | `TomSessionClaims` · `TomAcr` · `TomAmr` | abstract final classes | The claims a session puts into its tokens, the context classes and the method references |
 | `TomStepUp` · `TomStepUpRequiredException` | abstract final class / class | The step-up check of an operation and its typed demand, `authentication.step_up.required` |
 | `TomSessionKinds` | abstract final class | The allow-list of operations of each restricted session kind |
+| `TomSignInPolicy` · `TomSignInPolicies` · `TomSignInAttempt` · `TomSignInStage` | abstract interface class / abstract final class / class / enum | The sign-in decision point: the application's policies, how the framework asks them, what they are asked about and where |
+| `TomSignInDecision` · `TomSignInAllowed` · `TomSignInBlocked` · `TomSignInSecondFactorRequired` | sealed class / final class / final class / final class | The decision point's answer: allow (a remembered device), block, require a (phishing-resistant) second factor |
+| `TomSignInCallouts` · `TomCalloutRequest` · `TomCalloutStage` | abstract interface class / class / enum | The sign-in and token-issuance callouts, what they are asked about and where |
+| `TomCalloutAnswer` · `TomCalloutAllowed` · `TomCalloutDenied` | sealed class / final class / final class | A callout's answer: allow with claims, or deny |
 | `TomSessionException` | class | A session failure: unknown, ended, a refresh token refused or reused |
 | `TomKeyRecoverySignIn` · `TomKeyRecoveryCredential` | abstract final class / class | The hooks of a key-recovery sign-in (the key right, the lockout, the sign-in policies) and its credential |
 | `Tom2FAEnrolmentLookup` | abstract class | What an enrolment store implements to find an enrolment by its id alone |
@@ -4631,7 +4642,9 @@ hooks; each has a reference implementation the samples use:
    `prompt=none` it is `login_required` instead. A sign-in older than
    `max_age` is asked for again with `forceSignIn`; still too old, or with
    `prompt=none`, it is `login_required`. The hook's refusal goes back to the
-   client as it names it.
+   client as it names it. A single sign-on from another address than the
+   session's is decided by the sign-in policies again
+   ([Asked again at a refresh and a single sign-on](#asked-again-at-a-refresh-and-a-single-sign-on)).
 4. **Consent.** A first-party client is granted its scopes without asking.
    For any other, the scopes the consent store lacks — all of them with
    `prompt=consent` — are asked of the consent prompt; what the user consents
@@ -4690,6 +4703,9 @@ missing parameter `invalid_request`. The answer holds:
   ([Application sessions and the logout tokens](#application-sessions-and-the-logout-tokens)), so ending the user's
   session ends it too.
 
+The token-issuance callouts are asked first
+([The callouts](#the-callouts)); their claims go into the access and the ID
+token and onto the application session, and a denial is `access_denied`.
 The event is `oidc.signin.completed`.
 
 **The refresh token.** What a refresh family was granted — the client, the
@@ -4706,13 +4722,18 @@ with the same successor, so a client whose answer was lost, or two requests of
 one client racing, go on; the next presentation ends the family. A grace of
 zero turns it off. The grant is left out of a tenant backup like the rest of
 the protocol state, so after a restore every refresh token of the tenant is
-`invalid_grant` and its users sign in again.
+`invalid_grant` and its users sign in again. Before the family rotates the
+sign-in policies are asked again; a block, or a factor the session did not
+prove, is `invalid_grant` with the event `oidc.refresh.refused`, and the
+token stays unspent. The refreshed tokens carry the application session's
+last callout claims, with no callout
+([Callout claims at a refresh](#callout-claims-at-a-refresh)).
 
 **Client credentials.** A confidential client gets an access token for
 itself (`sub` its `client_id`), for the scopes it asks or all of its own but
 `openid` and `offline_access`, which are a user's (`invalid_scope`); no ID
-token, no refresh token, no user hook asked. A public client has no
-credentials (`unauthorized_client`).
+token, no refresh token, no user hook and no callout asked. A public client
+has no credentials (`unauthorized_client`).
 
 **Token exchange** (RFC 8693). `subject_token`, with `subject_token_type`
 the access-token or JWT type, must be a token this issuer signed and that has
@@ -4724,8 +4745,9 @@ access token can be requested (`requested_token_type`). The grant policy's
 scopes); refused, it is `invalid_grant` and `oidc.token.exchange_refused`.
 The token issued has `sub` the subject and `act` the actor, with the subject
 token's own `act` nested inside it, its `sid`, and the `audience` asked for;
-the answer names `issued_token_type`, and no refresh token. The event is
-`oidc.token.exchanged`; every other issue is `oidc.token.issued`.
+the answer names `issued_token_type`, and no refresh token. The
+token-issuance callouts are asked before it, their claims in the token. The
+event is `oidc.token.exchanged`; every other issue is `oidc.token.issued`.
 
 The suite is `test/oidc_token_endpoint_test.dart`; the tenants' real keys in
 `test/tenant_issuers_db_test.dart` (TI-AS2).
@@ -5278,9 +5300,11 @@ TomSessions.install(
 A `TomSessionRecord` holds what the server knows of one sign-in: the user and
 tenant, how they authenticated (`methods`, the `amr` values, and `acr`), when
 (`authTime`, and `secondFactorAt` for the last second factor), the client and
-device, the principal acted for, its kind, its idle and absolute limits, and,
-once it ended, when and why (`endCause`). Its `id` is an opaque random value,
-the `sid` claim of its tokens.
+device, the principal acted for, its kind, its idle and absolute limits, the
+client address the sign-in policies last decided for (`address`), the claims
+of the last callout's answer (`calloutClaims`), and, once it ended, when and
+why (`endCause`). Its `id` is an opaque random value, the `sid` claim of its
+tokens.
 
 Two secrets belong to a session, and the server keeps only their SHA-256
 hashes:
@@ -5292,8 +5316,18 @@ hashes:
 - **The refresh token**, `TomAuthenticationResult.refreshToken`.
 
 `TomSqlSessionStore` keeps the records in `tom_session`, a tenant table
-(reference migration `[8]-create_tom_session.sql` of this module's tenant
-tree), and `TomMemorySessionStore` keeps them in one process.
+(reference migrations `[8]-create_tom_session.sql` and
+`[10]-add_tom_session_sign_in_state.sql` of this module's tenant tree — the
+second adds `address` and `callout_claims`, `TomSessionRow.addSignInStateSql`),
+and `TomMemorySessionStore` keeps them in one process.
+
+A session's kind is `interactive` (an ordinary sign-in), `keyRecovery`
+([Key-recovery sessions](#key-recovery-sessions)), or one the application
+opens with `authenticatePass1(m, kind: ...)`: `breakGlass` (emergency
+access), `accountRecovery` or `setup` (installation setup). Every kind but
+`interactive` reaches only the operations `TomSessionKinds.allow` lists for
+it, and asks no sign-in callout
+([Sessions that ask no callout](#sessions-that-ask-no-callout)).
 
 ### The claims
 
@@ -5496,6 +5530,120 @@ answer.
 | `login.error.key_recovery.no_right` | The account does not hold the key right |
 | `login.error.key_recovery.code_invalid` | A wrong or used key-recovery code |
 | `login.error.key_recovery.blocked` | A sign-in policy blocks it (`policyKey`) |
+
+## Sign-in Policies and Callouts
+
+Two hooks let the application take part in a sign-in: the **decision
+point**, its sign-in policies, asked before the second factor; and the
+**callouts**, its tenants' services, asked before a session opens and
+before tokens are issued. Both are beans:
+
+```dart
+TomBean.withType<TomSignInPolicy>(mySignInPolicies);
+TomBean.withType<TomSignInCallouts>(myCallouts);
+```
+
+With neither installed every sign-in is allowed and no callout is asked.
+
+### The decision point
+
+`TomAuthenticationServer` asks the installed `TomSignInPolicy` in its login
+completion, after the credential check and before the second factor
+(`TomSignInStage.signIn`; a guest is not asked). The `TomSignInAttempt`
+names the account, the principal, the request's client address
+(`TomSignInPolicies.addressOf`: the socket's peer, or the `X-Forwarded-For`
+chain behind the rate limits' trusted proxies), the request itself — from
+which the policy reads what identifies the device, its own cookie or header
+—, the session kind, the client and the application. The answer:
+
+| Answer | The sign-in |
+| --- | --- |
+| `TomSignInAllowed()` | goes on: the second factor is what the settings (`Tom2FAPolicy`) decide |
+| `TomSignInAllowed(rememberedDevice: true)` | goes on without the second factor the settings require — the device is one the user had the application remember |
+| `TomSignInSecondFactorRequired()` | needs a second factor whatever the settings say, and whether or not the device is remembered |
+| `TomSignInSecondFactorRequired(phishingResistant: true)` | needs a phishing-resistant one: only such mechanisms are offered, and no recovery code answers the challenge (`login.error.2fa.phishing-resistant-required`) |
+| `TomSignInBlocked(reason)` | is refused, `login.error.signin.blocked`; the reason goes to the audit trail (`signin.blocked`), never to the client |
+
+A phishing-resistant mechanism is one of `TomAmr.phishingResistantMechanisms`
+(`webauthn`, `passkey`): its answer is bound to the page's origin, and a
+session that proved one records `hwk` among its methods. A required factor
+offers the mechanisms the settings permit (every registered one when they
+permit none), narrowed to the phishing-resistant ones where asked. A factor
+an upstream provider proved counts as the second factor unless a
+phishing-resistant one is required.
+
+### Asked again at a refresh and a single sign-on
+
+The decision point is asked again with the live session
+(`TomSignInPolicies.checkSession`):
+
+- **At a refresh** (`TomSignInStage.refresh`) — `TomAuthenticationServer.refresh`
+  and the authorization server's refresh grant — before the family rotates.
+  A block is `login.error.signin.blocked` (the authorization server:
+  `invalid_grant` and the event `oidc.refresh.refused`); a required factor the
+  session did not prove (a phishing-resistant one: `hwk` among its methods) is
+  `login.error.signin.second-factor-required`. The token is not spent, so the
+  client signs in again.
+- **At a single sign-on from another address**
+  (`TomSignInStage.singleSignOn`, `TomSignInPolicies.checkSingleSignOn`) — the
+  authorization server's authorize endpoint reusing a session — when the
+  request's address differs from the session's `address`. A block is
+  `access_denied`; a factor the session lacks asks the sign-in again with
+  `forceSignIn` once, then is `login_required` (at once with `prompt=none`).
+
+An allowed address is recorded on the session (`TomSessions.noteAddress`),
+so the next single sign-on from it is not asked again.
+
+### The callouts
+
+The installed `TomSignInCallouts` is asked through
+`TomSignInCallouts.consult` with a `TomCalloutRequest` — the stage, the
+account and principal, the organization, client, application and scopes,
+the address, the session when it exists, and its kind:
+
+| Stage | Where |
+| --- | --- |
+| `signIn` | `TomAuthenticationServer`: after the second factor, before the session opens |
+| `tokenIssuance` | the authorization server: before the tokens of an authorization code, and of a token exchange |
+| `organizationSwitch` | `TomAuthenticationServer.switchOrganization`: before the new organization's tokens |
+
+`TomCalloutAllowed(claims)` lets it go on, and the tokens carry the claims —
+which the callouts place under their own namespace; a claim the server sets
+itself (`sub`, `sid`, `acr`, the principal's) is never replaced
+(`TomSignInCallouts.merge`). `TomCalloutDenied(reason)` refuses it:
+`login.error.signin.callout-denied`, or `access_denied` at the token
+endpoint; the reason goes to the audit trail (`signin.calloutDenied`).
+Tokens by client credentials ask no callout, nor does a workload's sign-in.
+
+### Callout claims at a refresh
+
+The claims of the last answer are kept on the session
+(`TomSessionRecord.calloutClaims`): the signed-in session's at a sign-in, the
+application session's at an authorization code, the session's again at an
+organization switch (`TomSessions.setCalloutClaims`). A refreshed token
+carries them as they are, with no callout.
+
+### Sessions that ask no callout
+
+Break-glass access, account recovery, installation setup and key recovery
+ask no callout: `TomSignInCallouts.asksFor` is true for an `interactive`
+session only. The application opens such a session with
+`authenticatePass1(m, kind: TomSessionKind.breakGlass)` (or
+`accountRecovery`, `setup`); the kind survives a second factor answered in
+between. The decision point is asked for every kind, with the kind in the
+attempt.
+
+### Sign-in policy failure keys
+
+| Key | Meaning |
+| --- | --- |
+| `login.error.signin.blocked` | A sign-in policy refused the sign-in, the renewal or the single sign-on |
+| `login.error.signin.second-factor-required` | A sign-in policy requires a second factor the session did not prove; sign in again |
+| `login.error.signin.callout-denied` | A callout refused the sign-in or the tokens |
+| `login.error.2fa.phishing-resistant-required` | A sign-in policy requires a phishing-resistant factor; another, or a recovery code, does not answer the challenge |
+
+The suites are `test/sign_in_decisions_test.dart` and
+`test/oidc_sign_in_decisions_test.dart`.
 
 ## Tenant Keys
 
@@ -6603,41 +6751,41 @@ and `TomSessionCookieException` both refusals. See
 
 | Dependency | Kind | Imported by | For |
 | --- | --- | --- | --- |
-| `dart:async` | dart | 7 of 79 files | `Future`, `FutureOr`, the `Timer` the server principal's renewal is scheduled on, the `Completer` that serialises a recovery code's spend per account, the `Timer` a tenant key-encryption key's background renewal runs on, and the zone that carries a SCIM request's actor and context |
+| `dart:async` | dart | 7 of 80 files | `Future`, `FutureOr`, the `Timer` the server principal's renewal is scheduled on, the `Completer` that serialises a recovery code's spend per account, the `Timer` a tenant key-encryption key's background renewal runs on, and the zone that carries a SCIM request's actor and context |
 | `dart:collection` | dart | `workload_identity_sign_in.dart` | `LinkedHashMap`, the workload-identity cache in insertion order, the oldest evicted first |
-| `dart:convert` | dart | 57 of 79 files | `base64`, `base64Url`, `json`, `jsonDecode`, `jsonEncode`, `utf8` |
+| `dart:convert` | dart | 58 of 80 files | `base64`, `base64Url`, `json`, `jsonDecode`, `jsonEncode`, `utf8` |
 | `dart:ffi` | dart | `server_identity.dart` | `DynamicLibrary`, `Pointer`: libc's `chmod`, making the identity key file its owner's alone on an image without a chmod program |
 | `dart:io` | dart | `identity_export.dart`, `jwt_keys.dart`, `saml_flow.dart`, `saml_provider.dart`, `server_identity.dart`, `tenant_key_encryption.dart` | `File`, reading the configured key and certificate files and writing an identity export; `ZLibCodec`, deflating a SAML `AuthnRequest` for the redirect binding; `SocketException` and `HandshakeException`, a tenant key service that does not answer |
-| `dart:math` | dart | 15 of 79 files | `Random`, `exp`, and `pow` / `min` for the send pace's doubling interval; `Random.secure` for the unusable signing key a verify-only server holds, for an API key's id and secret, for a device-key challenge, for a session's CSRF token, and for a server-side session's id, cookie secret and refresh tokens |
-| `dart:typed_data` | dart | 16 of 79 files | `Uint8List`, `ByteData`, `BytesBuilder` |
-| `crypto` | package | 20 of 79 files | `sha256` and `sha512`, for the JWK thumbprint a key id is, the hashes of a server-side session's cookie secret and refresh token, the cache key of a workload's proof, the body digest a key-signed request signs, the API-key secret digest, the recovery-code digest, the SCIM bearer-secret digests, the PKCE code challenge, the key a one-time protocol entry is stored under, the SAML handoff-code digest and XML Signature digests, the interim-token fingerprint an attempt store keys on, the delivered-code digest, and the WebAuthn RP id hash, client-data hash and user handle |
-| `dart_jsonwebtoken` | package | 8 of 79 files | `jwt.JWT.verify`, `jwt.JWTAlgorithm`, `jwt.RSAPrivateKey` / `jwt.RSAPublicKey`, `jwt.ECPrivateKey` / `jwt.ECPublicKey`, `jwt.EdDSAPrivateKey` / `jwt.EdDSAPublicKey`, `jwt.SecretKey`, and `toJWK` for the published set; the PEM readers a tenant key is imported with; reading an application's RSA JWK |
+| `dart:math` | dart | 15 of 80 files | `Random`, `exp`, and `pow` / `min` for the send pace's doubling interval; `Random.secure` for the unusable signing key a verify-only server holds, for an API key's id and secret, for a device-key challenge, for a session's CSRF token, and for a server-side session's id, cookie secret and refresh tokens |
+| `dart:typed_data` | dart | 16 of 80 files | `Uint8List`, `ByteData`, `BytesBuilder` |
+| `crypto` | package | 20 of 80 files | `sha256` and `sha512`, for the JWK thumbprint a key id is, the hashes of a server-side session's cookie secret and refresh token, the cache key of a workload's proof, the body digest a key-signed request signs, the API-key secret digest, the recovery-code digest, the SCIM bearer-secret digests, the PKCE code challenge, the key a one-time protocol entry is stored under, the SAML handoff-code digest and XML Signature digests, the interim-token fingerprint an attempt store keys on, the delivered-code digest, and the WebAuthn RP id hash, client-data hash and user handle |
+| `dart_jsonwebtoken` | package | 8 of 80 files | `jwt.JWT.verify`, `jwt.JWTAlgorithm`, `jwt.RSAPrivateKey` / `jwt.RSAPublicKey`, `jwt.ECPrivateKey` / `jwt.ECPublicKey`, `jwt.EdDSAPrivateKey` / `jwt.EdDSAPublicKey`, `jwt.SecretKey`, and `toJWK` for the published set; the PEM readers a tenant key is imported with; reading an application's RSA JWK |
 | `ffi` | package | `server_identity.dart` | `Utf8`, `toNativeUtf8`, `malloc`: the path handed to `chmod` |
 | `http` | package | `client_credentials.dart`, `oauth_flow.dart`, `oauth_id_token.dart`, `uam_guest_authentication.dart` | `http.dart`, `http.get`, `http.post`; `http.BaseClient`, through which a provider's key set is fetched over the OAuth transport; the guest rights' call to Tom UAM |
 | `meta` | package | `tenant_kek_material.dart`, `tenant_key_encryption.dart`, `tenant_keys.dart` | `@immutable` on a tenant key's public description and on the key check |
-| `pointycastle` | package | 13 of 79 files | RSA PKCS#1 v1.5 signing and verification for XML Signature, ECDSA P-256 and RSA PKCS#1 v1.5 signature verification for passkeys, and the software authenticator's key generation and signing; deriving a signing key's public half; generating a tenant's RSA and P-256 keys; RSA-OAEP and AES-GCM / AES-CBC for XML Encryption and JWE |
-| `shelf` | package | 14 of 79 files | `Request` and `Response` (a workload's `Authorization` header is read from the `Request`) — the SCIM endpoints read the raw request and answer in `application/scim+json`; `Response`, which the JSON Web Key Set and SAML metadata endpoints answer with directly to set their content type — and, for the key set, its cache header; the session cookie reads a request's `Cookie` header and adds `Set-Cookie` to a response; a key-signed request's header and path are read from the `Request` |
+| `pointycastle` | package | 13 of 80 files | RSA PKCS#1 v1.5 signing and verification for XML Signature, ECDSA P-256 and RSA PKCS#1 v1.5 signature verification for passkeys, and the software authenticator's key generation and signing; deriving a signing key's public half; generating a tenant's RSA and P-256 keys; RSA-OAEP and AES-GCM / AES-CBC for XML Encryption and JWE |
+| `shelf` | package | 16 of 80 files | `Request` and `Response` (a workload's `Authorization` header is read from the `Request`) — the SCIM endpoints read the raw request and answer in `application/scim+json`; `Response`, which the JSON Web Key Set and SAML metadata endpoints answer with directly to set their content type — and, for the key set, its cache header; the session cookie reads a request's `Cookie` header and adds `Set-Cookie` to a response; a key-signed request's header and path are read from the `Request` |
 | `shelf_router` | package | `authorization_server.dart` | `Router`, on which the authorization server mounts its routes |
 | `tom_core_cloud_credentials` | package | `oauth_id_token.dart`, `sql_authentication_stores.dart`, `workload_identity_sign_in.dart`, `workload_replay_guard_sql.dart` | `TomJsonWebKeySet` and `TomJsonWebKey`, which fetch, cache and verify with an OpenID Connect provider's keys; `TomWorkloadIdentityVerifier`, `TomWorkloadIdentity`, `TomWorkloadIdentityException`: the verified identities a workload is admitted by; `TomWorkloadReplayGuard` and `TomMemoryWorkloadReplayGuard`, the seam and default of the shared replay guard |
-| `tom_core_kernel` | package | 70 of 79 files | `TomPrincipal`, `TomAccessControlDefinition`, `TomBearerAuthentication`, `TomServerJwtToken`, the 2FA wire types `Tom2FAChallenge` / `Tom2FAClaims` / `Tom2FAPendingEnrolment` / `Tom2FAEnrolmentClaims`, the `Tom2FAMethodDescriptor` every adaptor describes itself with, the `TomTotp` derivation primitives, `TomServerPrincipal` (the holder server self-login installs into), the wire types `TomAuthenticationMessage` / `TomAuthenticationResult`, `TomResilientClient` (the OAuth transport's client), and tom_crypto's `TomSignatures`, re-exported, which verifies a device key's signature. The 2FA types live there and not here because the server writes them and the client reads them |
+| `tom_core_kernel` | package | 71 of 80 files | `TomPrincipal`, `TomAccessControlDefinition`, `TomBearerAuthentication`, `TomServerJwtToken`, the 2FA wire types `Tom2FAChallenge` / `Tom2FAClaims` / `Tom2FAPendingEnrolment` / `Tom2FAEnrolmentClaims`, the `Tom2FAMethodDescriptor` every adaptor describes itself with, the `TomTotp` derivation primitives, `TomServerPrincipal` (the holder server self-login installs into), the wire types `TomAuthenticationMessage` / `TomAuthenticationResult`, `TomResilientClient` (the OAuth transport's client), and tom_crypto's `TomSignatures`, re-exported, which verifies a device key's signature. The 2FA types live there and not here because the server writes them and the client reads them |
 | `tom_core_secrets` | package | `password_peppers.dart`, `server_identity.dart`, `tenant_key_encryption.dart` | `TomSecrets.substitute`, which resolves the `secret:` references among the pepper keys; `TomKeyEncryptionKey` and `TomKeyEncryptionKeyKinds`, a tenant's own key-encryption key and the factories that build it |
 | `xml` | package | `saml_flow.dart`, `saml_provider.dart`, `saml_tenant_keys.dart`, `saml_xml_signature.dart`, `xml_encryption.dart` | `XmlDocument`, `XmlElement`, parsing SAML responses and metadata, and the node walk exclusive canonicalization is written over |
 | `yaml` | package | `identity_export.dart` | `loadYaml`, reading an identity export's manifest (JSON or YAML) |
-| [audit](audit.md) | module | `authentication_server.dart`, `authorization_endpoint.dart`, `authorization_server.dart`, `authorization_server_hooks.dart`, `scim_service.dart`, `token_endpoint.dart` | `TomAuditOutcome`, the outcome of a protocol event, and `TomAuditTrail.recordAction`, where `TomAuditTrailOidcAuditSink` records it; `TomAuditTrail.recordAction`, `TomAuditAction` and `TomAuditOutcome` — the record of a switch of the sign-in organization (`session.organizationSwitched`); `TomAuditTrail.record`, `TomAuditRecord` and `TomAuditActor`, the default record of a SCIM change |
+| [audit](audit.md) | module | 7 of 80 files | `TomAuditOutcome`, the outcome of a protocol event, and `TomAuditTrail.recordAction`, where `TomAuditTrailOidcAuditSink` records it; `TomAuditTrail.recordAction`, `TomAuditAction` and `TomAuditOutcome` — the record of a switch of the sign-in organization (`session.organizationSwitched`); `TomAuditTrail.record`, `TomAuditRecord` and `TomAuditActor`, the default record of a SCIM change; `TomAuditTrail.recordAction` with `TomAuditOutcome.denied`, the record of a blocked sign-in and a denied callout |
 | [authorization](authorization.md) | module | `authentication_server.dart`, `identity_export.dart`, `token_endpoint.dart` | `TomAuthorizationCache.isRevoked`, which a session's renewal asks of the token it presents and the authorization server of an access token it reads; `TomPrincipalResourceGrant` and `TomPrincipalDelegation`, the rows the identity export reads |
 | [cache](cache.md) | module | `api_keys.dart`, `scim_service.dart`, `sessions.dart`, `token_status_endpoints.dart`, `uam_guest_authentication.dart` | `TomCacheEpochs` and `TomCacheEpochTag`, the tenant's `rights` epoch a guest's cached rights are tagged with; `TomCacheInvalidator.endSession` and `revokeTenant`, which carry the end of a session or of a tenant's sessions to every node, and `revokeToken`, which carries an access token revoked at the revocation endpoint; `TomCacheInvalidator.revokePrincipal`, the default revocation a SCIM deprovisioning change calls; `TomCache` and `TomCacheManager` for the node's API-key lookup cache, and `TomCacheInvalidator.invalidateCacheEntry`, which drops a revoked or rotated key from it |
-| [configuration](configuration.md) | module | 7 of 79 files | `TomBaseServerConfiguration` supplies the JWT fields `installJwtSigning` reads and the service-account fields `TomServiceCredential.fromConfiguration` reads; `isDevelopmentOrTestRuntime` decides whether the sample-key fallback is permitted; `TomServerConfigResourceProvider` and `TomConfigurationException` serve `TomPasswordPepperConfiguration` |
-| [datasources](datasources.md) | module | 22 of 79 files | `TomPrimaryReads` (on the external-identity link and token, the second-factor enrolment, the tenant key and the session row, whose reads stay on the primary; `oauth_identity.dart`, `oauth_tokens.dart`, `two_factor_enrolment.dart`, `tenant_keys.dart`, `session_sql.dart`), `TomDataSource`, `TomDataSourceInfo`, `TomFrameworkTable` (the single declaration of `tom_oauth_state`, `tom_scim_resource`, `tom_service_account`, `tom_api_key`, `tom_key_challenge`, `tom_totp_step`, `tom_two_factor_attempt`, `tom_two_factor_send`, `tom_workload_proof` and `tom_compromised_key`), `TomSchemaProvisioning` and `sqlInstant` / `parseSqlInstant` |
-| [endpoints](endpoints.md) | module | 7 of 79 files | `TomScimApi` declares its seventeen routes with `@TomEndpoint` and `@TomPublicAccess`; `TomSamlService` binds the identity provider's form post as a `TomMultipartForm` and answers it with a `TomRedirect`; `TomOAuthServer` implements the kernel's `tomOAuthApi` through `@TomApiImplementation`, and `registerFrameworkApis()` registers the contract; `TomJwksService` declares its route with `@TomEndpoint` and `@TomPublicAccess`; the CSRF check admits an origin `TomCors` admits; `TomProtocolFeature`, which the authorization server is |
-| [little_things](little_things.md) | module | 33 of 79 files | `TomServerException`, the base of `TomLoginException`, `Tom2FAException`, `TomServerSelfLoginException`, `TomOAuthException`, `TomSamlException`, `TomScimException`, `TomSigningKeyException`, `TomJwtKeyException`, `TomApiKeyException`, `TomIdentityExportException`, `TomProtocolStateException`, `TomGuestRightsException`, `TomSessionCookieException`, `TomTenantKeyException`, `TomTenantKekException`, `TomJweException`, `TomSessionException` and `TomStepUpRequiredException` |
+| [configuration](configuration.md) | module | 7 of 80 files | `TomBaseServerConfiguration` supplies the JWT fields `installJwtSigning` reads and the service-account fields `TomServiceCredential.fromConfiguration` reads; `isDevelopmentOrTestRuntime` decides whether the sample-key fallback is permitted; `TomServerConfigResourceProvider` and `TomConfigurationException` serve `TomPasswordPepperConfiguration` |
+| [datasources](datasources.md) | module | 22 of 80 files | `TomPrimaryReads` (on the external-identity link and token, the second-factor enrolment, the tenant key and the session row, whose reads stay on the primary; `oauth_identity.dart`, `oauth_tokens.dart`, `two_factor_enrolment.dart`, `tenant_keys.dart`, `session_sql.dart`), `TomDataSource`, `TomDataSourceInfo`, `TomFrameworkTable` (the single declaration of `tom_oauth_state`, `tom_scim_resource`, `tom_service_account`, `tom_api_key`, `tom_key_challenge`, `tom_totp_step`, `tom_two_factor_attempt`, `tom_two_factor_send`, `tom_workload_proof` and `tom_compromised_key`), `TomSchemaProvisioning` and `sqlInstant` / `parseSqlInstant` |
+| [endpoints](endpoints.md) | module | 7 of 80 files | `TomScimApi` declares its seventeen routes with `@TomEndpoint` and `@TomPublicAccess`; `TomSamlService` binds the identity provider's form post as a `TomMultipartForm` and answers it with a `TomRedirect`; `TomOAuthServer` implements the kernel's `tomOAuthApi` through `@TomApiImplementation`, and `registerFrameworkApis()` registers the contract; `TomJwksService` declares its route with `@TomEndpoint` and `@TomPublicAccess`; the CSRF check admits an origin `TomCors` admits; `TomProtocolFeature`, which the authorization server is |
+| [little_things](little_things.md) | module | 33 of 80 files | `TomServerException`, the base of `TomLoginException`, `Tom2FAException`, `TomServerSelfLoginException`, `TomOAuthException`, `TomSamlException`, `TomScimException`, `TomSigningKeyException`, `TomJwtKeyException`, `TomApiKeyException`, `TomIdentityExportException`, `TomProtocolStateException`, `TomGuestRightsException`, `TomSessionCookieException`, `TomTenantKeyException`, `TomTenantKekException`, `TomJweException`, `TomSessionException` and `TomStepUpRequiredException` |
 | [messaging](messaging.md) | module | `two_factor_delivered_code.dart` | `TomEmailService` and `TomSmsService` deliver the one-time codes, through `TomTemplatedMessageService.deliverNow` rather than the outbox. A deployment that registers neither can still run TOTP |
-| [object_persistence](object_persistence.md) | module | 15 of 79 files | `TomExternalIdentityLink` and `TomUserTwoFactorEnrolment` are ordinary entities over `TomSqlDatasourceRepository`. Neither table is created by the framework; each entity carries its own `createTableSql` for a deployment's migration to run |
+| [object_persistence](object_persistence.md) | module | 15 of 80 files | `TomExternalIdentityLink` and `TomUserTwoFactorEnrolment` are ordinary entities over `TomSqlDatasourceRepository`. Neither table is created by the framework; each entity carries its own `createTableSql` for a deployment's migration to run |
 | [preferences](preferences.md) | module | `authentication_server.dart`, `identity_export.dart` | `TomUserPreferences`; `TomUserPreference` and its repository, the rows the identity export reads |
 | [privacy](privacy.md) | module | `two_factor_enrolment.dart` | `TomDataSubject` and `TomPersonal`, which declare `TomUserTwoFactorEnrolment`'s principal and its hint to erasure, export and audit sealing |
-| [ratelimit](ratelimit.md) | module | `authorization_server.dart`, `authorization_server_hooks.dart` | `TomRateLimits.enforce` and `TomRateLimitedException`, the authorization server's endpoints counted in their classes; `TomRateLimitOperation`, the operations `TomDefaultOidcRateLimitClasses` registers |
+| [ratelimit](ratelimit.md) | module | `authorization_server.dart`, `authorization_server_hooks.dart`, `sign_in_decisions.dart` | `TomRateLimits.enforce` and `TomRateLimitedException`, the authorization server's endpoints counted in their classes; `TomClientAddress` and the rate limits' trusted proxies, from which the sign-in policies read a request's address; `TomRateLimitOperation`, the operations `TomDefaultOidcRateLimitClasses` registers |
 | [resources](resources.md) | module | `two_factor_delivered_code.dart` | no user-facing text originates in this module |
 | [server](server.md) | module | `scim_endpoints.dart` | `TomEndpointCredentials`, which `TomScimProvisioning.install` claims `/scim/v2/` in |
-| [tenancy](tenancy.md) | module | 7 of 79 files | `TomTenantData`, so a purged tenant's API keys, service accounts and pending sign-ins are deleted; `TomTenancy.runFor`, under which a tenant issuer reads the tenant's keys, a tenant's sessions are read and ended, and its tenants, which a key set's path segment is checked against |
+| [tenancy](tenancy.md) | module | 7 of 80 files | `TomTenantData`, so a purged tenant's API keys, service accounts and pending sign-ins are deleted; `TomTenancy.runFor`, under which a tenant issuer reads the tenant's keys, a tenant's sessions are read and ended, and its tenants, which a key set's path segment is checked against |
 | [transactions](transactions.md) | module | `application_encryption_keys.dart`, `compromised_keys.dart`, `tenant_keys.dart` | `TomTransactionManager`: a tenant key's rotation runs in one transaction, the compromised-key and application-key tables are created outside the caller's, and an application's key is replaced in one |
 
 - **Server** (this package): `TomServerChannel` carries the default self-login

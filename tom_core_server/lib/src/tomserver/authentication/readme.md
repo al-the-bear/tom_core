@@ -458,6 +458,7 @@ platform, each answering a `TomWorkloadIdentity`.
 | `TomSessions` · `TomSessionRecord` · `TomSessionStore` · `TomMemorySessionStore` · `TomSqlSessionStore` · `TomSessionRow` · `TomSessionRowRepository` | Server-side sessions: every completed sign-in opens one (`sid`, `auth_time`, `acr`, `amr` in its tokens, `TomSessionClaims`, `TomAcr`, `TomAmr`); its cookie secret (`TomSessionCookie.attachSession`) and refresh token are kept as hashes only, in memory or in `tom_session`, a tenant table. In `sessions.dart` and `session_sql.dart`. |
 | `TomSessionSettings` · `TomSessionLimits` · `TomSessionKind` · `TomSessionEndCause` · `TomOpenedSession` · `TomRefreshedSession` · `TomSessionException` | The idle and absolute limits (`sessions` key; administrator and stay-signed-in limits of their own), what a session may do, why it ended, and what opening and renewing answer: the refresh token is rotated on every use, a reused one ends the session (`refreshReuse`), a DPoP-bound family keeps its key thumbprint. |
 | `TomSessionEnded` · `TomLogoutTokenDelivery` | An ended session with exactly the application sessions that ended with it, handed on to the applications; `logoutTokenClaims` gives a back-channel logout token's claims with the opaque `sid`. |
+| `TomSignInPolicy` · `TomSignInPolicies` · `TomSignInAttempt` · `TomSignInStage` · `TomSignInDecision` · `TomSignInAllowed` · `TomSignInBlocked` · `TomSignInSecondFactorRequired` · `TomSignInCallouts` · `TomCalloutRequest` · `TomCalloutStage` · `TomCalloutAnswer` · `TomCalloutAllowed` · `TomCalloutDenied` | The sign-in decision point — allow (a remembered device leaves out the settings' factor), block, or require a (phishing-resistant) second factor; asked after the credential check, again at a refresh and at a single sign-on from another address — and the sign-in and token-issuance callouts, asked before a session opens, before an authorization code's or an exchange's tokens and at an organization switch, never for client credentials nor break-glass, account-recovery, setup or key-recovery sessions; their claims kept on the session for refreshes. In `sign_in_decisions.dart`. |
 | `TomStepUp` · `TomStepUpRequiredException` · `TomSessionKinds` | The step-up check an operation runs (`authentication.step_up.required`), answered by `TomAuthenticationServer.beginStepUp` into the same session; and the allow-list of operations of a restricted session kind, checked by the endpoint pipeline. |
 | `TomKeyRecoverySignIn` · `TomKeyRecoveryCredential` · `TomKeyRecoveryCodes` · `TomOneTimeCodeSet` | The key-recovery sign-in (`TomAuthenticationServer.authenticateKeyRecovery`): while a tenant's own key cannot be used, a holder of the key right signs in with its password and a one-time password of its set into a `keyRecovery` session signed by a key of its own. The right, the lockout and the sign-in policies are the application's hooks. In `key_recovery_session.dart`; the code sets in `two_factor_recovery_codes.dart`. |
 
@@ -498,6 +499,15 @@ platform, each answering a `TomWorkloadIdentity`.
 | `scim.not_enabled` | `TomScimException` (404) | No `TomScimProvisioning` is installed, or none could be configured. |
 | `scim.store.unknown_datasource` | `TomServerException` | `TomSqlScimStore.named` names a data source that is not registered. |
 | `login.error.scim.inactive` | `TomLoginException` | A single sign-on login to an account its identity provider deactivated. |
+
+### Error keys raised by the sign-in policies and callouts
+
+| Key | Exception | Meaning |
+| --- | --- | --- |
+| `login.error.signin.blocked` | `TomLoginException` | A sign-in policy refused the sign-in or the renewal. |
+| `login.error.signin.second-factor-required` | `TomLoginException` | A sign-in policy requires a second factor the session did not prove. |
+| `login.error.signin.callout-denied` | `TomLoginException` | A callout refused the sign-in or the tokens. |
+| `login.error.2fa.phishing-resistant-required` | `TomLoginException` | A sign-in policy requires a phishing-resistant factor; another, or a recovery code, does not answer the challenge. |
 
 ### Error keys raised by the identity export
 

@@ -88,7 +88,19 @@ enum TomSessionKind {
   /// A key-recovery sign-in (`TomKeyRecoverySignIn`): only the operations
   /// [TomSessionKinds] allows it, its tokens signed by a key of its own that
   /// no other party can verify; never renewed, never single sign-on.
-  keyRecovery;
+  keyRecovery,
+
+  /// Break-glass access: an emergency sign-in the application opens; only
+  /// the operations [TomSessionKinds] allows it, no sign-in callout.
+  breakGlass,
+
+  /// An account-recovery sign-in: only the operations [TomSessionKinds]
+  /// allows it, no sign-in callout.
+  accountRecovery,
+
+  /// An installation-setup sign-in: only the operations [TomSessionKinds]
+  /// allows it, no sign-in callout.
+  setup;
 
   /// The kind named [name], [interactive] when unknown.
   static TomSessionKind parse(String? name) =>
@@ -153,12 +165,21 @@ abstract final class TomAmr {
   /// Several factors.
   static const String multiFactor = 'mfa';
 
-  /// The reference of the second-factor mechanism [type].
-  static String forSecondFactor(String type) => switch (type) {
-    'webauthn' || 'passkey' => hardwareKey,
-    'sms' => sms,
-    _ => oneTimePassword,
+  /// The second-factor mechanisms that are phishing-resistant — their
+  /// answer is bound to the page's origin (passkeys, security keys) —, whose
+  /// reference is [hardwareKey].
+  static Set<String> phishingResistantMechanisms = const {
+    'webauthn',
+    'passkey',
   };
+
+  /// The reference of the second-factor mechanism [type].
+  static String forSecondFactor(String type) =>
+      phishingResistantMechanisms.contains(type)
+      ? hardwareKey
+      : type == 'sms'
+      ? sms
+      : oneTimePassword;
 }
 
 /// An idle and an absolute limit.
@@ -327,6 +348,8 @@ class TomSessionRecord {
     this.refreshGeneration = 0,
     this.refreshHash,
     this.refreshKeyThumbprint,
+    this.address,
+    this.calloutClaims,
     this.endedAt,
     this.endCause,
   });
@@ -402,6 +425,15 @@ class TomSessionRecord {
   /// rotations.
   String? refreshKeyThumbprint;
 
+  /// The client address the sign-in policies last decided for
+  /// (`TomSignInPolicies`): the sign-in's, then the address of a refresh or
+  /// single sign-on they allowed; `null` when unknown.
+  String? address;
+
+  /// The claims of the last sign-in callout's answer (`TomSignInCallouts`),
+  /// which a refreshed token carries without a new callout; `null` for none.
+  Map<String, Object?>? calloutClaims;
+
   /// How long it may go unused.
   Duration idleLimit;
 
@@ -469,6 +501,8 @@ class TomSessionRecord {
     refreshGeneration: refreshGeneration,
     refreshHash: refreshHash,
     refreshKeyThumbprint: refreshKeyThumbprint,
+    address: address,
+    calloutClaims: calloutClaims == null ? null : Map.of(calloutClaims!),
     endedAt: endedAt,
     endCause: endCause,
   );
@@ -727,9 +761,11 @@ class TomSessions {
 
   /// Opens a session for [username] in the tenant in context, proved by
   /// [methods] to the class [acr]. [secondFactor] marks a sign-in that
-  /// proved a second factor. A session of [kind] other than interactive is
-  /// never renewed; [refresh] false opens none either. [refreshKeyThumbprint]
-  /// binds the refresh family to a DPoP key.
+  /// proved a second factor. A key-recovery session is never renewed;
+  /// [refresh] false opens no refresh family either. [refreshKeyThumbprint]
+  /// binds the refresh family to a DPoP key. [address] is the client address
+  /// the sign-in policies decided for, [calloutClaims] the sign-in callout's
+  /// claims.
   Future<TomOpenedSession> open({
     required String username,
     List<String> methods = const [TomAmr.password],
@@ -743,6 +779,8 @@ class TomSessions {
     String? actingFor,
     bool refresh = true,
     String? refreshKeyThumbprint,
+    String? address,
+    Map<String, Object?>? calloutClaims,
   }) async {
     final now = _clock();
     final keyRecovery = kind == TomSessionKind.keyRecovery;
@@ -771,6 +809,8 @@ class TomSessions {
       device: device,
       actingFor: actingFor,
       secretHash: hashOf(secret),
+      address: address,
+      calloutClaims: calloutClaims,
     );
     final refreshToken = refresh && !keyRecovery
         ? _newFamily(record, refreshKeyThumbprint)
@@ -784,13 +824,16 @@ class TomSessions {
   /// [samlSessionIndex] of a SAML sign-on recorded. Over the application's
   /// concurrent-session limit the user's oldest application session of it
   /// ends ([TomSessionEndCause.concurrentLimit]), handed to the delivery
-  /// alone. A key-recovery session has none
-  /// (`session.single_sign_on.refused`).
+  /// alone. Only an interactive session has them
+  /// (`session.single_sign_on.refused`). It takes the owner's [address];
+  /// [calloutClaims] are the token-issuance callout's claims its refreshed
+  /// tokens carry.
   Future<TomOpenedSession> openApplicationSession({
     required String parent,
     required String application,
     String? samlSessionIndex,
     String? refreshKeyThumbprint,
+    Map<String, Object?>? calloutClaims,
   }) async {
     final owner = await requireLive(parent);
     if (owner.kind != TomSessionKind.interactive) {
@@ -835,6 +878,8 @@ class TomSessions {
       application: application,
       samlSessionIndex: samlSessionIndex,
       secretHash: hashOf(secret),
+      address: owner.address,
+      calloutClaims: calloutClaims,
     );
     final refreshToken = _newFamily(record, refreshKeyThumbprint);
     await store.insert(record);
@@ -1016,6 +1061,27 @@ class TomSessions {
       );
     }
     return TomRefreshedSession(live, next);
+  }
+
+  /// Records [address] as the one the sign-in policies last decided for on
+  /// session [id]; nothing for an unknown session or an unchanged address.
+  Future<void> noteAddress(String id, String? address) async {
+    final record = await store.read(_tenant, id);
+    if (record == null || address == null || record.address == address) {
+      return;
+    }
+    record.address = address;
+    await store.update(record);
+  }
+
+  /// Replaces the callout claims of session [id] with [claims] — the last
+  /// callout's answer, which its refreshed tokens carry; nothing for an
+  /// unknown session.
+  Future<void> setCalloutClaims(String id, Map<String, Object?>? claims) async {
+    final record = await store.read(_tenant, id);
+    if (record == null) return;
+    record.calloutClaims = claims == null ? null : Map.of(claims);
+    await store.update(record);
   }
 
   /// The live session whose family's current refresh token is

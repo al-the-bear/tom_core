@@ -116,6 +116,20 @@ void main() async {
           '-- tom:expand\n'
           '${dialect.translateCanonicalScript(TomSessionRow.createTableSql)};',
         );
+      File(
+          p.join(
+            root.path,
+            'tenant',
+            'default',
+            'main',
+            '[2]-sign_in_state.sql',
+          ),
+        )
+        ..createSync(recursive: true)
+        ..writeAsStringSync(
+          '-- tom:expand\n'
+          '${dialect.translateCanonicalScript(TomSessionRow.addSignInStateSql)}',
+        );
       tenancy = TomTenancy(
         types: [
           TomTenantType(
@@ -168,6 +182,64 @@ void main() async {
         expect([for (final s in listed) s.client], [tenant]);
       }
     }, skip: skipReason);
+
+    test(
+      'SD-6: the sign-in address and the callout claims are stored with '
+      'the session, updated, and taken by its application sessions',
+      () async {
+        final opened = await inTenant(
+          'ssglobex',
+          () => sessions.open(
+            username: 'alice',
+            address: '203.0.113.5',
+            calloutClaims: const {
+              'https://callout.example.test/tier': 'gold',
+              'https://callout.example.test/groups': ['a', 'b'],
+            },
+          ),
+        );
+        var stored = (await inTenant(
+          'ssglobex',
+          () => sessions.store.read('ssglobex', opened.session.id),
+        ))!;
+        expect(stored.address, '203.0.113.5');
+        expect(stored.calloutClaims, {
+          'https://callout.example.test/tier': 'gold',
+          'https://callout.example.test/groups': ['a', 'b'],
+        });
+        await inTenant('ssglobex', () async {
+          await sessions.noteAddress(opened.session.id, '198.51.100.7');
+          await sessions.setCalloutClaims(opened.session.id, const {
+            'https://callout.example.test/tier': 'silver',
+          });
+        });
+        stored = (await inTenant(
+          'ssglobex',
+          () => sessions.store.read('ssglobex', opened.session.id),
+        ))!;
+        expect(stored.address, '198.51.100.7');
+        expect(stored.calloutClaims, {
+          'https://callout.example.test/tier': 'silver',
+        });
+        final application = await inTenant(
+          'ssglobex',
+          () => sessions.openApplicationSession(
+            parent: opened.session.id,
+            application: 'console',
+            calloutClaims: const {'https://callout.example.test/app': true},
+          ),
+        );
+        final refreshed = await inTenant(
+          'ssglobex',
+          () => sessions.refresh(application.refreshToken!),
+        );
+        expect(refreshed.session.address, '198.51.100.7');
+        expect(refreshed.session.calloutClaims, {
+          'https://callout.example.test/app': true,
+        });
+      },
+      skip: skipReason,
+    );
 
     test('SD-2: the refresh token rotates; a reuse ends the session with its '
         'cause, and two presentations of one token rotate it once', () async {

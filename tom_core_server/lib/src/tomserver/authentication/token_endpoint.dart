@@ -26,6 +26,7 @@ import 'authorization_server.dart';
 import 'authorization_server_hooks.dart';
 import 'protocol_state.dart';
 import 'sessions.dart';
+import 'sign_in_decisions.dart';
 
 /// The token type of an access token in a token exchange (RFC 8693 § 3).
 const String tomOidcAccessTokenType =
@@ -140,14 +141,27 @@ class TomOidcTokenEndpoint {
       amr: [for (final m in (grant['amr'] as List?) ?? const []) '$m'],
     );
 
-    String? refreshToken;
     final sessions = server.sessions;
+    final parent = sessions == null || parentSession == null
+        ? null
+        : await sessions.store.read(TomTenantContext.currentId, parentSession);
+    // The token-issuance callouts, before any token is issued.
+    final calloutClaims = await _callout(
+      issuer,
+      client,
+      subject,
+      scopes,
+      session: parent,
+    );
+
+    String? refreshToken;
     if (sessions != null &&
         parentSession != null &&
         await server.grants.mayIssueRefreshToken(issuer, client, scopes)) {
       final opened = await sessions.openApplicationSession(
         parent: parentSession,
         application: client.clientId,
+        calloutClaims: calloutClaims,
       );
       refreshToken = opened.refreshToken;
       final family = opened.session.refreshFamily;
@@ -167,6 +181,7 @@ class TomOidcTokenEndpoint {
       scopes,
       nonce: grant['nonce'] as String?,
       refreshToken: refreshToken,
+      calloutClaims: calloutClaims,
     );
     await _event(
       issuer,
@@ -207,6 +222,31 @@ class TomOidcTokenEndpoint {
       throw TomOidcError.invalidScope(
         'A refresh cannot widen the scope the grant was given.',
       );
+    }
+    // The sign-in decision point, asked again before the family rotates; a
+    // spent or unknown token is the rotation's to refuse.
+    final live = await sessions.liveByRefreshToken(presented);
+    if (live != null) {
+      final verdict = await TomSignInPolicies.checkSession(
+        live,
+        TomSignInStage.refresh,
+        sessions: sessions,
+      );
+      if (verdict is! TomSignInAllowed) {
+        await _event(
+          issuer,
+          'oidc.refresh.refused',
+          client,
+          subject: grant['subject'] as String?,
+          outcome: TomAuditOutcome.denied,
+          detail: verdict is TomSignInBlocked
+              ? 'blocked by a sign-in policy'
+              : 'a second factor the session did not prove is required',
+        );
+        throw TomOidcError.invalidGrant(
+          'A sign-in policy refuses the renewal; sign in again.',
+        );
+      }
     }
     final grace = _clampedGrace(issuer);
     final TomRefreshedSession refreshed;
@@ -255,6 +295,8 @@ class TomOidcTokenEndpoint {
       ),
       asked,
       refreshToken: refreshed.refreshToken,
+      // The last callout's answer, kept on the session: no callout now.
+      calloutClaims: session.calloutClaims,
     );
     await _event(
       issuer,
@@ -265,6 +307,30 @@ class TomOidcTokenEndpoint {
     );
     return answer;
   }
+
+  /// The claims of the token-issuance callouts for tokens of [client] for
+  /// [subject], or `null` with none installed; a denial is `access_denied`.
+  Future<Map<String, Object?>?> _callout(
+    TomOidcIssuer issuer,
+    TomOidcClient client,
+    String subject,
+    Set<String> scopes, {
+    TomSessionRecord? session,
+  }) => TomSignInCallouts.consult(
+    TomCalloutRequest(
+      stage: TomCalloutStage.tokenIssuance,
+      username: subject,
+      client: client.clientId,
+      application: client.clientId,
+      scopes: scopes,
+      address: TomSignInPolicies.addressOf(),
+      session: session,
+      kind: session?.kind ?? TomSessionKind.interactive,
+    ),
+    onDenied: (_) => throw TomOidcError.accessDenied(
+      'A sign-in callout refused the tokens.',
+    ),
+  );
 
   Duration _clampedGrace(TomOidcIssuer issuer) {
     final grace = server.refreshReuseGrace(issuer);
@@ -403,16 +469,18 @@ class TomOidcTokenEndpoint {
         form['audience'] ??
         (await server.scopes.audienceFor(issuer, client, asked)).first;
     final previousAct = subjectClaims['act'];
+    // The token-issuance callouts, as for a sign-in's tokens.
+    final calloutClaims = await _callout(issuer, client, subject, asked);
     final accessToken = await _sign(
       issuer,
-      {
+      TomSignInCallouts.merge({
         'sub': subject,
         'client_id': client.clientId,
         'scope': (asked.toList()..sort()).join(' '),
         'jti': _random(16),
         'act': {'sub': actor, 'act': ?previousAct},
         'sid': ?subjectClaims['sid'],
-      },
+      }, calloutClaims),
       audience: audience,
       lifetime: server.accessTokenLifetime,
     );
@@ -507,6 +575,7 @@ class TomOidcTokenEndpoint {
     Set<String> scopes, {
     String? nonce,
     String? refreshToken,
+    Map<String, Object?>? calloutClaims,
   }) async {
     final request = TomOidcClaimsRequest(
       issuer: issuer,
@@ -517,7 +586,7 @@ class TomOidcTokenEndpoint {
     final audience = await server.scopes.audienceFor(issuer, client, scopes);
     final accessToken = await _sign(
       issuer,
-      {
+      TomSignInCallouts.merge({
         ...await server.claims.accessTokenClaims(request),
         'sub': user.subject,
         'client_id': client.clientId,
@@ -525,7 +594,7 @@ class TomOidcTokenEndpoint {
         'jti': _random(16),
         'auth_time': _seconds(user.authTime),
         'sid': ?user.sessionId,
-      },
+      }, calloutClaims),
       audience: audience.first,
       lifetime: server.accessTokenLifetime,
     );
@@ -534,7 +603,7 @@ class TomOidcTokenEndpoint {
       final configuration = await server.issuers.signingFor(issuer);
       answer['id_token'] = await _sign(
         issuer,
-        {
+        TomSignInCallouts.merge({
           ...await server.claims.idTokenClaims(request),
           'sub': user.subject,
           'auth_time': _seconds(user.authTime),
@@ -543,7 +612,7 @@ class TomOidcTokenEndpoint {
           if (user.amr.isNotEmpty) 'amr': user.amr,
           'sid': ?user.sessionId,
           'at_hash': accessTokenHash(accessToken, configuration.algorithm),
-        },
+        }, calloutClaims),
         audience: client.clientId,
         lifetime: server.idTokenLifetime,
         configuration: configuration,

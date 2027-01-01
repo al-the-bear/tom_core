@@ -287,6 +287,20 @@ they are held to.
   - [TomStepUpRequiredException](#tomstepuprequiredexception)
   - [TomStepUp](#tomstepup)
   - [TomSessionKinds](#tomsessionkinds)
+  - [TomSignInStage](#tomsigninstage)
+  - [TomSignInAttempt](#tomsigninattempt)
+  - [TomSignInDecision](#tomsignindecision)
+  - [TomSignInAllowed](#tomsigninallowed)
+  - [TomSignInBlocked](#tomsigninblocked)
+  - [TomSignInSecondFactorRequired](#tomsigninsecondfactorrequired)
+  - [TomSignInPolicy](#tomsigninpolicy)
+  - [TomSignInPolicies](#tomsigninpolicies)
+  - [TomCalloutStage](#tomcalloutstage)
+  - [TomCalloutRequest](#tomcalloutrequest)
+  - [TomCalloutAnswer](#tomcalloutanswer)
+  - [TomCalloutAllowed](#tomcalloutallowed)
+  - [TomCalloutDenied](#tomcalloutdenied)
+  - [TomSignInCallouts](#tomsignincallouts)
   - [TomSessionRow](#tomsessionrow)
   - [TomSessionRowRepository](#tomsessionrowrepository)
   - [TomSqlSessionStore](#tomsqlsessionstore)
@@ -336,6 +350,7 @@ Sources: `lib/src/tomserver/authentication/authentication_server.dart`,
 `lib/src/tomserver/authentication/password_peppers.dart`,
 `lib/src/tomserver/authentication/server_self_login.dart`,
 `lib/src/tomserver/authentication/sign_in_organization.dart`,
+`lib/src/tomserver/authentication/sign_in_decisions.dart`,
 `lib/src/tomserver/authentication/oauth_provider.dart`,
 `lib/src/tomserver/authentication/oauth_flow.dart`,
 `lib/src/tomserver/authentication/oauth_id_token.dart`,
@@ -3403,12 +3418,13 @@ The implicit default constructor.
 | Method | Signature | Description |
 | --- | --- | --- |
 | `authenticateGuest` | `Future<TomAuthenticationResult> authenticateGuest(TomAuthenticationMessage m)` | Authenticates a guest login via `globalSettingGuestAuthenticationService`. |
-| `authenticatePass1` | `Future<TomAuthenticationResult> authenticatePass1(TomAuthenticationMessage m)` | First pass: validates user credentials via `globalSettingUserAuthenticationService` and issues tokens on success. |
+| `authenticatePass1` | `Future<TomAuthenticationResult> authenticatePass1(TomAuthenticationMessage m, {TomSessionKind kind = TomSessionKind.interactive})` | First pass: validates user credentials via `globalSettingUserAuthenticationService` and issues tokens on success; `kind` opens a break-glass, account-recovery or setup session, which asks no sign-in callout. |
 | `authenticatePass2` | `Future<TomAuthenticationResult> authenticatePass2(TomAuthenticationMessage m, {TomClientJwtToken? challengeToken})` | Second pass: answers the challenge issued by pass 1. The submitted factor travels in `m.password`; the challenge is recovered from the interim token the client presents as its bearer (`challengeToken` overrides that lookup, defaulting to the request zone's token). Returns the completed token pair, a re-issued interim token with `login.error.2fa.invalid-code`, or a failed result carrying `login.error.2fa.attempts-exhausted` / `.expired` / `.no-challenge` / `.unsupported-mechanism`. |
-| `authenticateUser` | `Future<TomAuthenticationResult> authenticateUser(TomAuthenticationMessage m, bool guestLogin)` | Runs a login: builds `TomAuthenticationData`, delegates to the guest or user service per `guestLogin`, and encodes the principal into the authentication/authorization JWTs of the result. What follows a verified credential is the policy's to decide and not the principal's: the server asks `Tom2FAPolicy.resolve().decideFor(context)` once, and a decision that `isSatisfiedWithoutFactor` completes the login here. Otherwise it challenges the user's primary enrolled mechanism among those the decision permits — or offers enrolment instead, when a `Tom2FAEnrolmentStore` is installed and the user has none — and returns an interim token either way. Fails on `login.error.2fa.unsupported-mechanism` when no mechanism the decision permits has an adaptor in `Tom2FARegistry`. The default policy `TomPrincipalFlag2FAPolicy` reads `requires2FA` and `twoFactorType` off the principal, so a deployment that installs none keeps the pre-policy behaviour; one that installs `TomRole2FAPolicy` gets a second factor for principals whose `requires2FA` is false. |
+| `authenticateUser` | `Future<TomAuthenticationResult> authenticateUser(TomAuthenticationMessage m, bool guestLogin, {TomSessionKind kind = TomSessionKind.interactive})` | Runs a login: builds `TomAuthenticationData`, delegates to the guest or user service per `guestLogin`, and encodes the principal into the authentication/authorization JWTs of the result. After the credential check the sign-in decision point is asked (`TomSignInPolicies`): a block is `login.error.signin.blocked`, a remembered device leaves out the settings' factor, a required (phishing-resistant) factor is challenged whatever the settings say. What follows is the policy's to decide and not the principal's: the server asks `Tom2FAPolicy.resolve().decideFor(context)` once, and a decision that `isSatisfiedWithoutFactor` completes the login here. Otherwise it challenges the user's primary enrolled mechanism among those the decision permits — or offers enrolment instead, when a `Tom2FAEnrolmentStore` is installed and the user has none — and returns an interim token either way. Fails on `login.error.2fa.unsupported-mechanism` when no mechanism the decision permits has an adaptor in `Tom2FARegistry`. The default policy `TomPrincipalFlag2FAPolicy` reads `requires2FA` and `twoFactorType` off the principal, so a deployment that installs none keeps the pre-policy behaviour; one that installs `TomRole2FAPolicy` gets a second factor for principals whose `requires2FA` is false. |
 | `authenticateExternal` | `Future<TomAuthenticationResult> authenticateExternal(TomAuthenticationMessage m, Object credential, {String method = TomAmr.federated})` | Authenticates a login whose credential was established by an external identity provider, and completes it exactly as a password login does. `credential` travels in `TomAuthenticationData.key` — the slot a password would occupy — and is verified by `globalSettingUserAuthenticationService`, which a deployment offering external identity wraps in a `TomOAuthAuthenticationService`. Adds no second way to authenticate: the 2FA policy, the enrolment offer, the stored-timezone resolution and the claim set all come from the same continuation `authenticateUser` reaches, so this method raises no error keys of its own. |
 | `authenticateRecoveryCode` | `Future<TomAuthenticationResult> authenticateRecoveryCode(TomAuthenticationMessage m, {TomClientJwtToken? challengeToken})` | Answers a pending challenge with a recovery code (`TomRecoveryCodes`) instead of the challenged factor, the code in `m.password`. Everything else is `authenticatePass2`'s — one answer per token, a wrong code spends an attempt and re-issues the token, an accepted code completes the login and is used up. |
-| `refresh` | `Future<TomAuthenticationResult> refresh(TomAuthenticationMessage m, {String? keyThumbprint, TomClientJwtToken? token})` | Renews a session by the refresh token in `m.password`: a new pair and the next refresh token (`TomSessions.refresh`). The principal is `globalSettingSessionPrincipalResolver`'s, else the presented token's, which must name the session and not be revoked (`login.error.session.reauthorize`). A session failure is answered `login.error.session.*`; `login.error.session.none` without sessions. |
+| `refresh` | `Future<TomAuthenticationResult> refresh(TomAuthenticationMessage m, {String? keyThumbprint, TomClientJwtToken? token})` | Renews a session by the refresh token in `m.password`: a new pair and the next refresh token (`TomSessions.refresh`). The principal is `globalSettingSessionPrincipalResolver`'s, else the presented token's, which must name the session and not be revoked (`login.error.session.reauthorize`). A session failure is answered `login.error.session.*`; `login.error.session.none` without sessions. The sign-in decision point is asked again first: a block is `login.error.signin.blocked`, a required factor the session lacks `login.error.signin.second-factor-required`, and the token stays unspent. The tokens carry the session's last callout claims, with no callout. |
+| `signInBlocked` · `signInFactorRequired` · `calloutDenied` | `static TomLoginException signInBlocked()` · `static TomLoginException signInFactorRequired()` · `static TomLoginException calloutDenied()` | The refusals `login.error.signin.blocked`, `login.error.signin.second-factor-required` and `login.error.signin.callout-denied`. |
 | `logout` | `Future<bool> logout({TomClientJwtToken? token})` | Ends the session the token (the request's) names (`signOut`) on every node; whether one ended. |
 | `logoutEverywhere` | `Future<int> logoutEverywhere({TomClientJwtToken? token})` | Ends every session of the token's user; how many. |
 | `beginStepUp` | `Future<TomAuthenticationResult> beginStepUp(TomAuthenticationMessage m, {TomClientJwtToken? token})` | A challenge for the user's second factor, answered through `authenticatePass2` into the same session. `login.error.step_up.no_session`, `login.error.step_up.no_factor`. |
@@ -3423,7 +3439,7 @@ The implicit default constructor.
 | `completeTwoFactorEnrolment` | `Future<TomAuthenticationResult> completeTwoFactorEnrolment(TomAuthenticationMessage m, {TomClientJwtToken? enrolmentToken})` | Enrolment pass 2: confirms the offer and completes the login. The typed confirmation travels in `m.password`. On success the factor is written to the `Tom2FAEnrolmentStore` and the full token pair is issued immediately, with no further challenge. A wrong code stores nothing and re-issues the same offer with one attempt spent, exactly as `authenticatePass2` does, until `Tom2FAEnrolmentOffer.attemptsAllowed` is exhausted. Fails on `login.error.2fa.enrolment-offer-invalid` / `.enrolment-expired` / `.enrolment-attempts-exhausted` / `.unsupported-mechanism` / `.enrolment-unavailable`. |
 | `skipTwoFactorEnrolment` | `Future<TomAuthenticationResult> skipTwoFactorEnrolment(TomAuthenticationMessage m, {TomClientJwtToken? enrolmentToken})` | Declines a skippable enrolment offer and completes the login with no factor. A pass of its own rather than a flag on `completeTwoFactorEnrolment`, because "I set up a factor" and "I chose not to" are different events with different consequences — only the second spends a grace login. Refuses unless the presented token, which this server signed, says the offer was skippable; fails on `login.error.2fa.enrolment-required` or `.no-enrolment`. |
 | `signInOrganizations` | `Future<TomSignInOrganizations> signInOrganizations({TomPrincipal? principal})` | The organizations the session's principal (or `principal`) may sign in for, as the installed `TomSignInOrganizationDirectory` answers. Throws `login.error.not-authenticated` without a fully signed-in principal, `login.error.organization.no-directory` without a directory. |
-| `switchOrganization` | `Future<TomAuthenticationResult> switchOrganization(TomAuthenticationMessage m, {TomPrincipal? principal})` | Issues new tokens for the session's principal (or `principal`) signed in for `m.organization`, without a credential check; the second factor carries over. Refuses a non-member organization (`login.error.organization.not-member`), a list offering no choice (`login.error.organization.choice-not-offered`), a session not fully signed in and a missing directory, as a failed result. Audits the switch under `switchAuditTarget` with the previous and the new organization. |
+| `switchOrganization` | `Future<TomAuthenticationResult> switchOrganization(TomAuthenticationMessage m, {TomPrincipal? principal})` | Issues new tokens for the session's principal (or `principal`) signed in for `m.organization`, without a credential check; the second factor carries over. Refuses a non-member organization (`login.error.organization.not-member`), a list offering no choice (`login.error.organization.choice-not-offered`), a session not fully signed in and a missing directory, as a failed result. Audits the switch under `switchAuditTarget` with the previous and the new organization. The callouts are asked again (`TomCalloutStage.organizationSwitch`): their claims replace the session's and are in the tokens; a denial is `login.error.signin.callout-denied`. |
 
 ### TomSignInOrganization
 
@@ -8970,6 +8986,9 @@ What a session may do.
 | --- | --- |
 | `interactive` | An ordinary sign-in: every operation its grants allow. |
 | `keyRecovery` | A key-recovery sign-in: only the operations `TomSessionKinds` allows it, signed by a key of its own, never renewed, never single sign-on. |
+| `breakGlass` | Break-glass access the application opens: only the operations `TomSessionKinds` allows it, no sign-in callout. |
+| `accountRecovery` | An account-recovery sign-in: only the operations `TomSessionKinds` allows it, no sign-in callout. |
+| `setup` | An installation-setup sign-in: only the operations `TomSessionKinds` allows it, no sign-in callout. |
 
 #### Static Methods
 
@@ -9024,6 +9043,7 @@ constructible.
 | `sms` | `String` | `'sms'`. |
 | `federated` | `String` | `'fed'` — a sign-in from another identity provider. |
 | `multiFactor` | `String` | `'mfa'`. |
+| `phishingResistantMechanisms` | `Set<String>` | The second-factor mechanisms that are phishing-resistant (`webauthn`, `passkey`), whose reference is `hwk`; settable. |
 
 #### Static Methods
 
@@ -9144,6 +9164,8 @@ TomSessionRecord({
   int refreshGeneration = 0,
   String? refreshHash,
   String? refreshKeyThumbprint,
+  String? address,
+  Map<String, Object?>? calloutClaims,
   DateTime? endedAt,
   TomSessionEndCause? endCause,
 })
@@ -9175,6 +9197,8 @@ TomSessionRecord({
 | `refreshGeneration` | `int` | The generation of the family's live token. |
 | `refreshHash` | `String?` | The SHA-256 of the family's live token. |
 | `refreshKeyThumbprint` | `String?` | The DPoP key thumbprint the family is bound to, kept across rotations. |
+| `address` | `String?` | The client address the sign-in policies last decided for; `null` when unknown. |
+| `calloutClaims` | `Map<String, Object?>?` | The claims of the last callout's answer, which a refreshed token carries without a new callout. |
 | `idleLimit` | `Duration` | How long it may go unused. |
 | `absoluteLimit` | `Duration` | How long it may last. |
 | `createdAt` | `DateTime` | When it was opened (final). |
@@ -9349,8 +9373,10 @@ TomSessions({
 
 | Method | Signature | Description |
 | --- | --- | --- |
-| `open` | `Future<TomOpenedSession> open({required String username, List<String> methods = const [TomAmr.password], String acr = TomAcr.singleFactor, bool secondFactor = false, TomSessionKind kind = TomSessionKind.interactive, bool administrator = false, bool staySignedIn = false, String? client, String? device, String? actingFor, bool refresh = true, String? refreshKeyThumbprint})` | Opens a session in the tenant in context; a refresh family unless `refresh` is false or the kind is not interactive, bound to `refreshKeyThumbprint` when given. |
-| `openApplicationSession` | `Future<TomOpenedSession> openApplicationSession({required String parent, required String application, String? samlSessionIndex, String? refreshKeyThumbprint})` | An application session under the live `parent`, with its own `sid` and family; over the application's limit the user's oldest one ends (`concurrentLimit`). `session.single_sign_on.refused` under a key-recovery session. |
+| `open` | `Future<TomOpenedSession> open({required String username, List<String> methods = const [TomAmr.password], String acr = TomAcr.singleFactor, bool secondFactor = false, TomSessionKind kind = TomSessionKind.interactive, bool administrator = false, bool staySignedIn = false, String? client, String? device, String? actingFor, bool refresh = true, String? refreshKeyThumbprint, String? address, Map<String, Object?>? calloutClaims})` | Opens a session in the tenant in context; a refresh family unless `refresh` is false or it is a key-recovery session, bound to `refreshKeyThumbprint` when given; `address` the client address the sign-in policies decided for, `calloutClaims` the sign-in callout's claims. |
+| `openApplicationSession` | `Future<TomOpenedSession> openApplicationSession({required String parent, required String application, String? samlSessionIndex, String? refreshKeyThumbprint, Map<String, Object?>? calloutClaims})` | An application session under the live `parent`, with its own `sid` and family and the owner's address; `calloutClaims` the token-issuance callout's claims its refreshed tokens carry. Over the application's limit the user's oldest one ends (`concurrentLimit`). `session.single_sign_on.refused` under any but an interactive session. |
+| `noteAddress` | `Future<void> noteAddress(String id, String? address)` | Records the address the sign-in policies last decided for on session `id`; nothing for an unknown session or an unchanged address. |
+| `setCalloutClaims` | `Future<void> setCalloutClaims(String id, Map<String, Object?>? claims)` | Replaces the session's callout claims with the last callout's answer. |
 | `requireLive` | `Future<TomSessionRecord> requireLive(String id)` | The live session; a session past a limit is ended with that cause. `session.unknown`, `session.ended`. |
 | `bySecret` | `Future<TomSessionRecord> bySecret(String secret)` | The live session of a cookie secret, marked used. |
 | `touch` | `Future<TomSessionRecord> touch(String id)` | Marks the live session used now. |
@@ -9413,6 +9439,184 @@ allow-list none. Not constructible.
 | `kindOf` | `static TomSessionKind kindOf(TomClientJwtToken? token)` | The kind of the token's session (`skind`). |
 | `allows` | `static bool allows(TomClientJwtToken? token, String method, String route)` | Whether the token's session may call it; the endpoint pipeline answers a refusal as a denied request. |
 
+### TomSignInStage
+
+Where in a sign-in the decision point is asked. In
+`authentication/sign_in_decisions.dart`.
+
+| Value | Meaning |
+| --- | --- |
+| `signIn` | After the credential check, before the second factor. |
+| `refresh` | At the renewal of a session by its refresh token. |
+| `singleSignOn` | At a single sign-on from another address than the session's. |
+
+### TomSignInAttempt
+
+What the decision point is asked about. In
+`authentication/sign_in_decisions.dart`.
+
+| Member | Signature | Description |
+| --- | --- | --- |
+| `TomSignInAttempt` | `const TomSignInAttempt({required TomSignInStage stage, required String username, TomPrincipal? principal, String? address, Request? request, TomSessionRecord? session, TomSessionKind kind = TomSessionKind.interactive, String? client, String? application})` | An attempt. |
+| `stage` · `username` · `principal` · `address` · `request` · `session` · `kind` · `client` · `application` | `final` | Where it is asked, the account, the principal when known, the client address, the request (the policy reads the device from it), the session at a refresh or a single sign-on, the session kind, the client and the application. |
+
+### TomSignInDecision
+
+```dart
+sealed class TomSignInDecision
+```
+
+The decision point's answer: `TomSignInAllowed`, `TomSignInBlocked` or
+`TomSignInSecondFactorRequired`. In `authentication/sign_in_decisions.dart`.
+
+### TomSignInAllowed
+
+```dart
+final class TomSignInAllowed extends TomSignInDecision
+```
+
+The sign-in goes on. In `authentication/sign_in_decisions.dart`.
+
+| Member | Signature | Description |
+| --- | --- | --- |
+| `TomSignInAllowed` | `const TomSignInAllowed({bool rememberedDevice = false})` | An allow. |
+| `rememberedDevice` | `final bool rememberedDevice` | The device is remembered: the second factor the settings require is left out. |
+
+### TomSignInBlocked
+
+```dart
+final class TomSignInBlocked extends TomSignInDecision
+```
+
+The sign-in is refused, `login.error.signin.blocked`. In
+`authentication/sign_in_decisions.dart`.
+
+| Member | Signature | Description |
+| --- | --- | --- |
+| `TomSignInBlocked` | `const TomSignInBlocked(String reason)` | A block. |
+| `reason` | `final String reason` | Why, for the audit trail; never shown. |
+
+### TomSignInSecondFactorRequired
+
+```dart
+final class TomSignInSecondFactorRequired extends TomSignInDecision
+```
+
+The sign-in needs a second factor whatever the settings say and whether or
+not the device is remembered. In `authentication/sign_in_decisions.dart`.
+
+| Member | Signature | Description |
+| --- | --- | --- |
+| `TomSignInSecondFactorRequired` | `const TomSignInSecondFactorRequired({bool phishingResistant = false})` | A requirement. |
+| `phishingResistant` | `final bool phishingResistant` | Only a phishing-resistant factor counts (`TomAmr.phishingResistantMechanisms`); a recovery code does not. |
+
+### TomSignInPolicy
+
+```dart
+abstract interface class TomSignInPolicy
+```
+
+The decision point: the application's sign-in policies, installed as a bean.
+In `authentication/sign_in_decisions.dart`.
+
+| Member | Signature | Description |
+| --- | --- | --- |
+| `decide` | `Future<TomSignInDecision> decide(TomSignInAttempt attempt)` | The decision on `attempt`. |
+| `resolve` | `static TomSignInPolicy? resolve()` | The installed policy, or `null`. |
+
+### TomSignInPolicies
+
+```dart
+abstract final class TomSignInPolicies
+```
+
+How the framework asks the decision point and applies its answer. In
+`authentication/sign_in_decisions.dart`.
+
+| Member | Signature | Description |
+| --- | --- | --- |
+| `blockedAuditTarget` | `static const String blockedAuditTarget` | `signin.blocked`, the audit target of a block. |
+| `isPhishingResistant` | `static bool isPhishingResistant(String mechanism)` | Whether `mechanism` is one of `TomAmr.phishingResistantMechanisms`. |
+| `addressOf` | `static String? addressOf([Request? request])` | The client address of `request` (the current one by default) as the rate limits read it, or `null`. |
+| `satisfies` | `static bool satisfies(TomSessionRecord session, TomSignInSecondFactorRequired requirement)` | Whether the session proved a second factor meeting the requirement (`hwk` for a phishing-resistant one). |
+| `decide` | `static Future<TomSignInDecision> decide(TomSignInAttempt attempt)` | The decision: allowed with no policy installed; a block audited. |
+| `checkSession` | `static Future<TomSignInDecision> checkSession(TomSessionRecord session, TomSignInStage stage, {Request? request, TomPrincipal? principal, TomSessions? sessions})` | The decision at a refresh or a single sign-on: allowed (also when a required factor is met, the address recorded), blocked, or the requirement the session does not meet. |
+| `checkSingleSignOn` | `static Future<TomSignInDecision> checkSingleSignOn(String? sessionId, {Request? request, TomSessions? sessions})` | The decision at a single sign-on, asked only from another address than the session's. |
+
+### TomCalloutStage
+
+Where a callout is asked. In `authentication/sign_in_decisions.dart`.
+
+| Value | Meaning |
+| --- | --- |
+| `signIn` | After the second factor, before the session opens. |
+| `tokenIssuance` | Before an application's tokens after a sign-in or a token exchange. |
+| `organizationSwitch` | At a switch of the sign-in organization. |
+
+### TomCalloutRequest
+
+What the callouts are asked about. In `authentication/sign_in_decisions.dart`.
+
+| Member | Signature | Description |
+| --- | --- | --- |
+| `TomCalloutRequest` | `const TomCalloutRequest({required TomCalloutStage stage, required String username, TomPrincipal? principal, String? organization, String? client, String? application, Set<String> scopes = const {}, String? address, TomSessionRecord? session, TomSessionKind kind = TomSessionKind.interactive})` | A request. |
+| `stage` · `username` · `principal` · `organization` · `client` · `application` · `scopes` · `address` · `session` · `kind` | `final` | Where it is asked, the account, the principal when known, the organization, client and application the tokens are for, the scopes granted, the client address, the session when it exists, the session kind. |
+
+### TomCalloutAnswer
+
+```dart
+sealed class TomCalloutAnswer
+```
+
+A callout's answer: `TomCalloutAllowed` or `TomCalloutDenied`. In
+`authentication/sign_in_decisions.dart`.
+
+### TomCalloutAllowed
+
+```dart
+final class TomCalloutAllowed extends TomCalloutAnswer
+```
+
+It goes on, the tokens carrying the claims. In
+`authentication/sign_in_decisions.dart`.
+
+| Member | Signature | Description |
+| --- | --- | --- |
+| `TomCalloutAllowed` | `const TomCalloutAllowed([Map<String, Object?> claims = const {}])` | An allow. |
+| `claims` | `final Map<String, Object?> claims` | The claims, under the callouts' own namespace; a claim the server sets is never replaced. |
+
+### TomCalloutDenied
+
+```dart
+final class TomCalloutDenied extends TomCalloutAnswer
+```
+
+It is refused: `login.error.signin.callout-denied`, or `access_denied` at the
+token endpoint. In `authentication/sign_in_decisions.dart`.
+
+| Member | Signature | Description |
+| --- | --- | --- |
+| `TomCalloutDenied` | `const TomCalloutDenied(String reason)` | A denial. |
+| `reason` | `final String reason` | Why, for the audit trail. |
+
+### TomSignInCallouts
+
+```dart
+abstract interface class TomSignInCallouts
+```
+
+The sign-in and token-issuance callouts, all of an application asked by one
+call, installed as a bean. In `authentication/sign_in_decisions.dart`.
+
+| Member | Signature | Description |
+| --- | --- | --- |
+| `ask` | `Future<TomCalloutAnswer> ask(TomCalloutRequest request)` | The answer to `request`. |
+| `resolve` | `static TomSignInCallouts? resolve()` | The installed callouts, or `null`. |
+| `deniedAuditTarget` | `static const String deniedAuditTarget` | `signin.calloutDenied`, the audit target of a denial. |
+| `asksFor` | `static bool asksFor(TomSessionKind kind)` | Whether a session of `kind` asks callouts: an interactive one only. |
+| `consult` | `static Future<Map<String, Object?>?> consult(TomCalloutRequest request, {required Never Function(TomCalloutDenied denial) onDenied})` | The claims of the answer, `null` with none installed or for a kind that asks none; a denial is audited and handed to `onDenied`, which throws the caller's refusal. |
+| `merge` | `static Map<String, Object?> merge(Map<String, Object?> claims, Map<String, Object?>? callout)` | `claims` with the callout's claims added — those it does not set already. |
+
 ### TomSessionRow
 
 A session as stored: a row of `tom_session`, a tenant table (`@tomReflector`,
@@ -9453,6 +9657,8 @@ TomSessionRow({
   DateTime? lastSeenAt,
   DateTime? endedAt,
   String? endCause,
+  String? address,
+  String? calloutClaims,
 })
 ```
 
@@ -9490,12 +9696,15 @@ TomSessionRow({
 | `lastSeenAt` | `DateTime?` | `last_seen_at`. |
 | `endedAt` | `DateTime?` | `ended_at`. |
 | `endCause` | `String?` | `end_cause`, `TomSessionEndCause.name`. |
+| `address` | `String?` | `address`, the address the sign-in policies last decided for. |
+| `calloutClaims` | `String?` | `callout_claims`, the last callout's claims as a JSON object. |
 
 #### Static Properties
 
 | Property | Type | Description |
 | --- | --- | --- |
-| `createTableSql` | `String` | The DDL; the reference migration `[8]-create_tom_session.sql` reproduces it. |
+| `createTableSql` | `String` | The DDL as first shipped; the reference migration `[8]-create_tom_session.sql` reproduces it. |
+| `addSignInStateSql` | `String` | The columns added since (`address`, `callout_claims`); the reference migration `[10]-add_tom_session_sign_in_state.sql` reproduces it, and a table made by `createTableSql` needs it too. |
 
 #### Methods
 

@@ -21,6 +21,7 @@ import '../audit/audit_record.dart';
 import 'authorization_server.dart';
 import 'authorization_server_hooks.dart';
 import 'protocol_state.dart';
+import 'sign_in_decisions.dart';
 
 /// Answers one authorization request of a [TomAuthorizationServer]; see the
 /// library documentation.
@@ -230,7 +231,12 @@ class TomOidcAuthorizationEndpoint {
 
   /// The signed-in user, or the response that ends the request: the hook's
   /// page, or an error to the client. A sign-in older than `max_age` is asked
-  /// again with `forceSignIn`; still too old, it is `login_required`.
+  /// again with `forceSignIn`; still too old, it is `login_required`. A
+  /// single sign-on from another address than the session's is decided by
+  /// the sign-in policies ([TomSignInPolicies.checkSingleSignOn]): a block is
+  /// `access_denied`; a second factor the session did not prove asks again
+  /// with `forceSignIn` once, then is `login_required` (at once with
+  /// `prompt=none`).
   Future<Object> _signIn(
     Request request,
     TomOidcIssuer issuer,
@@ -273,8 +279,37 @@ class TomOidcAuthorizationEndpoint {
       return maxAge != null && startedAt.difference(user.authTime) > maxAge;
     }
 
+    // A single sign-on from another address than the session's is decided
+    // by the sign-in policies again: a block is access_denied; a second
+    // factor the session did not prove asks for a new sign-in once.
+    Future<Object> decided(Object answer, {required bool mayAskAgain}) async {
+      if (answer is! TomOidcAuthenticatedUser) return answer;
+      final verdict = await TomSignInPolicies.checkSingleSignOn(
+        answer.sessionId,
+        request: request,
+        sessions: server.sessions,
+      );
+      switch (verdict) {
+        case TomSignInBlocked():
+          return fail('access_denied', 'A sign-in policy refused the sign-in.');
+        case TomSignInSecondFactorRequired():
+          if (none || !mayAskAgain) {
+            return fail(
+              'login_required',
+              'A sign-in policy requires a second factor the session did not '
+                  'prove.',
+            );
+          }
+          return decided(await ask(true), mayAskAgain: false);
+        case TomSignInAllowed():
+          return answer;
+      }
+    }
+
     final first = await ask(checked.prompt.contains('login'));
-    if (first is! TomOidcAuthenticatedUser || !tooOld(first)) return first;
+    if (first is! TomOidcAuthenticatedUser || !tooOld(first)) {
+      return decided(first, mayAskAgain: true);
+    }
     if (none) {
       return fail('login_required', 'The sign-in is older than max_age.');
     }
@@ -282,7 +317,7 @@ class TomOidcAuthorizationEndpoint {
     if (again is TomOidcAuthenticatedUser && tooOld(again)) {
       return fail('login_required', 'The sign-in is older than max_age.');
     }
-    return again;
+    return decided(again, mayAskAgain: false);
   }
 
   /// The scopes the code grants, or the response that ends the request. A

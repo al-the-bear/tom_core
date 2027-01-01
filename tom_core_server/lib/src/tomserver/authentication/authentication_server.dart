@@ -1,3 +1,4 @@
+import 'package:shelf/shelf.dart' show Request;
 import 'package:tom_core_kernel/tom_core_kernel.dart';
 
 import '../audit/audit_record.dart';
@@ -14,6 +15,7 @@ import 'sign_in_organization.dart';
 import 'key_challenge_sign_in.dart';
 import 'workload_identity_sign_in.dart';
 import 'passkey_sign_in.dart';
+import 'sign_in_decisions.dart';
 import 'two_factor.dart';
 import 'two_factor_attempts.dart';
 import 'two_factor_enrolment.dart';
@@ -242,10 +244,15 @@ class TomAuthenticationServer {
 
   /// First authentication pass: validates user credentials via
   /// [globalSettingUserAuthenticationService] and issues tokens on success.
+  ///
+  /// [kind] opens a session of that kind — break-glass access, account
+  /// recovery or installation setup: restricted to what [TomSessionKinds]
+  /// allows, and asking no sign-in callout.
   Future<TomAuthenticationResult> authenticatePass1(
-    TomAuthenticationMessage m,
-  ) async {
-    return await authenticateUser(m, false);
+    TomAuthenticationMessage m, {
+    TomSessionKind kind = TomSessionKind.interactive,
+  }) async {
+    return await authenticateUser(m, false, kind: kind);
   }
 
   /// Second authentication pass: answers the challenge issued by
@@ -334,6 +341,7 @@ class TomAuthenticationServer {
     m,
     challengeToken,
     (_, context, _) => TomRecoveryCodes.consume(context, m.password),
+    recoveryCode: true,
   );
 
   /// The checks every answer to a pending challenge passes — a challenge is
@@ -348,8 +356,9 @@ class TomAuthenticationServer {
       Tom2FAContext context,
       TomClientJwtToken token,
     )
-    verify,
-  ) async {
+    verify, {
+    bool recoveryCode = false,
+  }) async {
     try {
       final token = challengeToken ?? getFromCurrentZone<TomClientJwtToken>();
       if (token == null) {
@@ -380,6 +389,17 @@ class TomAuthenticationServer {
           'login.error.2fa.attempts-exhausted',
           'No two-factor attempts remain',
           reason: TomLoginFailure.rateLimited,
+        );
+      }
+      // A sign-in policy that asked for a phishing-resistant factor is met by
+      // none other — not by a recovery code either.
+      if (_phishingResistantOf(token) &&
+          (recoveryCode ||
+              !TomSignInPolicies.isPhishingResistant(challenge.type))) {
+        throw TomLoginException(
+          'login.error.2fa.phishing-resistant-required',
+          'A sign-in policy requires a phishing-resistant second factor',
+          reason: TomLoginFailure.secondFactorRequired,
         );
       }
 
@@ -430,6 +450,7 @@ class TomAuthenticationServer {
           ],
           stepUpSession: stepUp is String ? stepUp : null,
           stepUpMethod: challenge.type,
+          pendingFrom: token,
         );
       }
 
@@ -452,6 +473,7 @@ class TomAuthenticationServer {
         twoFactorVerification: _verificationDataOf(token),
         methods: _methodsOf(token),
         stepUpSession: stepUp is String ? stepUp : null,
+        pendingFrom: token,
       );
       retry.error = 'login.error.2fa.invalid-code';
       retry.loginFailureReason = TomLoginFailure.secondFactorInvalid;
@@ -492,8 +514,9 @@ class TomAuthenticationServer {
   /// error yields a `"login.error.unknown"` result.
   Future<TomAuthenticationResult> authenticateUser(
     TomAuthenticationMessage m,
-    bool guestLogin,
-  ) async {
+    bool guestLogin, {
+    TomSessionKind kind = TomSessionKind.interactive,
+  }) async {
     var authData = TomAuthenticationData(
       client: m.client,
       username: m.userName,
@@ -521,7 +544,7 @@ class TomAuthenticationServer {
                   : globalSettingUserAuthenticationService)
               .authenticateUser(authData);
 
-      return await _completeLogin(authInfo, m);
+      return await _completeLogin(authInfo, m, kind: kind);
     } catch (ex, s) {
       return _failedResult(ex, s);
     }
@@ -553,6 +576,13 @@ class TomAuthenticationServer {
     TomAuthenticationMessage m,
     Object credential, {
     String method = TomAmr.federated,
+  }) => _authenticateExternal(m, credential, method: method);
+
+  Future<TomAuthenticationResult> _authenticateExternal(
+    TomAuthenticationMessage m,
+    Object credential, {
+    String method = TomAmr.federated,
+    bool callouts = true,
   }) async {
     final authData = TomAuthenticationData(
       client: m.client,
@@ -568,7 +598,12 @@ class TomAuthenticationServer {
     try {
       final authInfo = await globalSettingUserAuthenticationService
           .authenticateUser(authData);
-      return await _completeLogin(authInfo, m, method: method);
+      return await _completeLogin(
+        authInfo,
+        m,
+        method: method,
+        callouts: callouts,
+      );
     } catch (ex, s) {
       return _failedResult(ex, s);
     }
@@ -650,11 +685,14 @@ class TomAuthenticationServer {
         StackTrace.current,
       );
     }
-    return authenticateExternal(m, credential);
+    // A workload signs in as a service does by client credentials: no
+    // sign-in callout is asked for it.
+    return _authenticateExternal(m, credential, callouts: false);
   }
 
-  /// Everything that happens *after* a credential has been verified: the 2FA
-  /// policy decision, the challenge-or-enrolment branch, and token issuance.
+  /// Everything that happens *after* a credential has been verified: the
+  /// sign-in decision point ([TomSignInPolicies]), the 2FA policy decision,
+  /// the challenge-or-enrolment branch, and token issuance.
   ///
   /// Extracted so that there is exactly one of it. [authenticateUser] and
   /// [authenticateExternal] resolve a principal by different means and then join
@@ -669,27 +707,51 @@ class TomAuthenticationServer {
     TomAuthenticationInfo resolved,
     TomAuthenticationMessage m, {
     String method = TomAmr.password,
+    TomSessionKind kind = TomSessionKind.interactive,
+    bool callouts = true,
   }) async {
     // The organization first: the 2FA policy and every right below are the
     // settled organization's.
     final authInfo = await _settleOrganization(resolved);
-    if (resolved.secondFactorSatisfied) {
+    // The sign-in decision point: after the credential check, before the
+    // second factor.
+    final policy = await _decideSignIn(authInfo.principal, m, kind);
+    final required = policy is TomSignInSecondFactorRequired ? policy : null;
+    final phishingResistant = required?.phishingResistant ?? false;
+    if (resolved.secondFactorSatisfied && !phishingResistant) {
       return _issueTokens(
         authInfo.principal,
         authInfo.acd,
         m,
         twoFactorSatisfied: true,
         methods: [method, TomAmr.multiFactor],
+        sessionKind: kind,
+        callouts: callouts,
+      );
+    }
+    // A remembered device leaves out the factor the settings require —
+    // never one the policy requires.
+    if (policy case TomSignInAllowed(rememberedDevice: true)) {
+      return _issueTokens(
+        authInfo.principal,
+        authInfo.acd,
+        m,
+        methods: [method],
+        sessionKind: kind,
+        callouts: callouts,
       );
     }
     final context = _contextFor(authInfo.principal, m);
-    final decision = await Tom2FAPolicy.resolve().decideFor(context);
+    var decision = await Tom2FAPolicy.resolve().decideFor(context);
+    if (required != null) decision = _requiredBy(decision, required);
     if (decision.isSatisfiedWithoutFactor) {
       return _issueTokens(
         authInfo.principal,
         authInfo.acd,
         m,
         methods: [method],
+        sessionKind: kind,
+        callouts: callouts,
       );
     }
 
@@ -714,7 +776,16 @@ class TomAuthenticationServer {
     // challenge path, the second is what forces enrolment.
     final enrolled = await _usableEnrolments(context, offerable);
     if (enrolled != null && enrolled.isEmpty) {
-      return _offerEnrolment(authInfo, m, decision, offerable, method);
+      return _offerEnrolment(
+        authInfo,
+        m,
+        decision,
+        offerable,
+        method,
+        kind: kind,
+        phishingResistant: phishingResistant,
+        callouts: callouts,
+      );
     }
 
     // The user's primary factor among the permitted ones — not simply the
@@ -747,6 +818,86 @@ class TomAuthenticationServer {
       challenge: challenge,
       twoFactorVerification: spec.verificationData,
       methods: [method],
+      sessionKind: kind,
+      phishingResistantRequired: phishingResistant,
+      callouts: callouts,
+    );
+  }
+
+  /// Asks the sign-in decision point ([TomSignInPolicies.decide]) about the
+  /// sign-in of [principal]: a block is thrown
+  /// (`login.error.signin.blocked`). A guest is not asked.
+  Future<TomSignInDecision> _decideSignIn(
+    TomPrincipal principal,
+    TomAuthenticationMessage m,
+    TomSessionKind kind,
+  ) async {
+    if (principal.username == TomUser.guestUsername) {
+      return const TomSignInAllowed();
+    }
+    final decision = await TomSignInPolicies.decide(
+      TomSignInAttempt(
+        stage: TomSignInStage.signIn,
+        username: principal.username,
+        principal: principal,
+        address: TomSignInPolicies.addressOf(),
+        request: getFromCurrentZone<Request>(),
+        kind: kind,
+        client: m.client.isEmpty ? null : m.client,
+        application: m.application.isEmpty ? null : m.application,
+      ),
+    );
+    if (decision is TomSignInBlocked) throw signInBlocked();
+    return decision;
+  }
+
+  /// The refusal of a sign-in a policy blocked.
+  static TomLoginException signInBlocked() => TomLoginException(
+    'login.error.signin.blocked',
+    'A sign-in policy refused the sign-in.',
+    reason: TomLoginFailure.accountProblem,
+  );
+
+  /// The refusal of a renewal or single sign-on whose session lacks the
+  /// second factor a sign-in policy requires.
+  static TomLoginException signInFactorRequired() => TomLoginException(
+    'login.error.signin.second-factor-required',
+    'A sign-in policy requires a second factor the session did not prove; '
+        'sign in again.',
+    reason: TomLoginFailure.secondFactorRequired,
+  );
+
+  /// The refusal of a sign-in or of tokens a callout denied.
+  static TomLoginException calloutDenied() => TomLoginException(
+    'login.error.signin.callout-denied',
+    'The sign-in was refused.',
+    reason: TomLoginFailure.accountProblem,
+  );
+
+  /// [decision] made a requirement, as the policy's [required] asks: the
+  /// mechanisms it permits (every registered one when it permits none),
+  /// narrowed to the phishing-resistant ones where asked — and where the
+  /// settings permit none of those, every registered phishing-resistant one.
+  static Tom2FADecision _requiredBy(
+    Tom2FADecision decision,
+    TomSignInSecondFactorRequired required,
+  ) {
+    var mechanisms = decision.allowedMechanisms.isEmpty
+        ? Tom2FARegistry.registeredTypes.toList()
+        : decision.allowedMechanisms;
+    if (required.phishingResistant) {
+      final resistant = mechanisms
+          .where(TomSignInPolicies.isPhishingResistant)
+          .toList();
+      mechanisms = resistant.isNotEmpty
+          ? resistant
+          : Tom2FARegistry.registeredTypes
+                .where(TomSignInPolicies.isPhishingResistant)
+                .toList();
+    }
+    return Tom2FADecision(
+      requirement: Tom2FARequirement.required,
+      allowedMechanisms: mechanisms,
     );
   }
 
@@ -793,7 +944,10 @@ class TomAuthenticationServer {
   /// rights for the organization come from
   /// [TomSignInOrganizationDirectory.signInFor]; the tokens are minted where
   /// every other token is, so they carry the same claim set as a sign-in's,
-  /// and the session's second factor carries over. The switch is audited as
+  /// and the session's second factor carries over. The sign-in callouts are
+  /// asked again ([TomCalloutStage.organizationSwitch]; a denial is
+  /// `login.error.signin.callout-denied`), and their claims replace the
+  /// session's. The switch is audited as
   /// `session.organizationSwitched`, with the previous and the new
   /// organization. [m] supplies the organization and the client's locale.
   ///
@@ -818,12 +972,33 @@ class TomAuthenticationServer {
       }
       final previous = current.organization;
       final info = await directory.signInFor(current, m.organization);
+      final session = await _zoneSession();
+      // The callouts are asked again for the new organization's tokens; their
+      // answer replaces the session's, which later refreshes carry.
+      final claims = await TomSignInCallouts.consult(
+        TomCalloutRequest(
+          stage: TomCalloutStage.organizationSwitch,
+          username: info.principal.username,
+          principal: info.principal,
+          organization: m.organization,
+          client: m.client.isEmpty ? null : m.client,
+          application: m.application.isEmpty ? null : m.application,
+          address: TomSignInPolicies.addressOf(),
+          session: session,
+          kind: session?.kind ?? TomSessionKind.interactive,
+        ),
+        onDenied: (_) => throw calloutDenied(),
+      );
+      if (claims != null && session != null) {
+        await TomSessions.current?.setCalloutClaims(session.id, claims);
+      }
       final result = await _issueTokens(
         info.principal,
         info.acd,
         m,
         twoFactorSatisfied: true,
-        session: await _zoneSession(),
+        session: session,
+        calloutClaims: claims,
       );
       await TomAuditTrail.recordAction(
         action: TomAuditAction.execute,
@@ -930,6 +1105,7 @@ class TomAuthenticationServer {
         null,
         m,
         enrolment: state.withOffer(offer),
+        pendingFrom: token,
       );
     } catch (ex, s) {
       return _failedResult(ex, s);
@@ -1056,6 +1232,7 @@ class TomAuthenticationServer {
           null,
           m,
           enrolment: consumed,
+          pendingFrom: token,
         );
         retry.error = ex.key;
         retry.loginFailureReason = ex.reason;
@@ -1076,6 +1253,7 @@ class TomAuthenticationServer {
         m,
         twoFactorSatisfied: true,
         methods: [..._methodsOf(token), TomAmr.forSecondFactor(confirmed.type)],
+        pendingFrom: token,
       );
     } catch (ex, s) {
       return _failedResult(ex, s);
@@ -1127,6 +1305,7 @@ class TomAuthenticationServer {
         m,
         twoFactorSatisfied: true,
         methods: _methodsOf(token),
+        pendingFrom: token,
       );
     } catch (ex, s) {
       return _failedResult(ex, s);
@@ -1178,8 +1357,11 @@ class TomAuthenticationServer {
     TomAuthenticationMessage m,
     Tom2FADecision decision,
     List<String> offerable,
-    String method,
-  ) async {
+    String method, {
+    TomSessionKind kind = TomSessionKind.interactive,
+    bool phishingResistant = false,
+    bool callouts = true,
+  }) async {
     final enrollable = [
       for (final type in offerable)
         if (Tom2FARegistry.enrolmentSupportFor(type) != null) type,
@@ -1209,6 +1391,9 @@ class TomAuthenticationServer {
         skipSpendsGrace: onGrace,
       ),
       methods: [method],
+      sessionKind: kind,
+      phishingResistantRequired: phishingResistant,
+      callouts: callouts,
     );
   }
 
@@ -1290,7 +1475,19 @@ class TomAuthenticationServer {
     TomSessionRecord? session,
     String? refreshToken,
     TomSessionKind sessionKind = TomSessionKind.interactive,
+    bool phishingResistantRequired = false,
+    bool callouts = true,
+    Map<String, Object?>? calloutClaims,
+    TomClientJwtToken? pendingFrom,
   }) async {
+    // A pass continuing a pending sign-in takes what its interim token
+    // carries: the session kind, a phishing-resistant requirement, whether
+    // callouts are asked.
+    if (pendingFrom != null) {
+      sessionKind = _pendingKindOf(pendingFrom);
+      phishingResistantRequired = _phishingResistantOf(pendingFrom);
+      callouts = _pendingCalloutsOf(pendingFrom);
+    }
     _bindTenant(principal);
     await _applyStoredTimezone(principal, m);
     await _applyClientLimits(principal);
@@ -1325,17 +1522,43 @@ class TomAuthenticationServer {
         methods ?? _methodsOf(getFromCurrentZone<TomClientJwtToken>());
     publicInfo[TomSessionClaims.amr] = proved;
     TomOpenedSession? opened;
+    Map<String, Object?>? carried;
     if (interim) {
       // A step-up answers its challenge into the session it steps up.
       if (stepUpSession != null) {
         publicInfo[TomSessionClaims.stepUpSession] = stepUpSession;
       }
+      if (sessionKind != TomSessionKind.interactive) {
+        publicInfo[_pendingKindClaim] = sessionKind.name;
+      }
+      if (phishingResistantRequired) {
+        publicInfo[_phishingResistantClaim] = true;
+      }
+      if (!callouts) publicInfo[_noCalloutsClaim] = true;
     } else if (principal.username != TomUser.guestUsername) {
       final secondFactor =
           twoFactorSatisfied &&
           (proved.length > 1 || proved.contains(TomAmr.multiFactor));
       final sessions = TomSessions.current;
       var current = session;
+      // The sign-in callouts: after the second factor, before the session
+      // opens — never for a session kind that asks none.
+      Map<String, Object?>? fresh;
+      if (current == null && stepUpSession == null && callouts) {
+        fresh = await TomSignInCallouts.consult(
+          TomCalloutRequest(
+            stage: TomCalloutStage.signIn,
+            username: principal.username,
+            principal: principal,
+            organization: principal.organization,
+            client: m.client.isEmpty ? null : m.client,
+            application: m.application.isEmpty ? null : m.application,
+            address: TomSignInPolicies.addressOf(),
+            kind: sessionKind,
+          ),
+          onDenied: (_) => throw calloutDenied(),
+        );
+      }
       if (current == null && sessions != null) {
         opened = stepUpSession != null
             ? await sessions.stepUp(
@@ -1352,9 +1575,14 @@ class TomAuthenticationServer {
                     globalSettingIsAdministrator?.call(principal) ?? false,
                 staySignedIn: m.staySignedIn,
                 client: m.client.isEmpty ? null : m.client,
+                address: TomSignInPolicies.addressOf(),
+                calloutClaims: fresh,
               );
         current = opened.session;
       }
+      // A session in hand carries its last callout's claims; a switch of the
+      // organization hands the new answer in.
+      carried = fresh ?? calloutClaims ?? current?.calloutClaims;
       final authTime = current?.authTime ?? tomNow();
       publicInfo[TomSessionClaims.authTime] =
           authTime.toUtc().millisecondsSinceEpoch ~/ 1000;
@@ -1369,6 +1597,11 @@ class TomAuthenticationServer {
         }
       }
       session = current;
+    }
+    if (carried != null) {
+      for (final entry in carried.entries) {
+        publicInfo.putIfAbsent(entry.key, () => entry.value);
+      }
     }
 
     var result = TomAuthenticationResult();
@@ -1451,6 +1684,27 @@ class TomAuthenticationServer {
     return const [TomAmr.password];
   }
 
+  /// The claim an interim token carries the kind of the session its sign-in
+  /// opens in, when not interactive.
+  static const String _pendingKindClaim = 'pending_skind';
+
+  /// The claim an interim token carries a phishing-resistant requirement in.
+  static const String _phishingResistantClaim = 'phishing_resistant';
+
+  /// The claim an interim token carries that its sign-in asks no callout.
+  static const String _noCalloutsClaim = 'no_callouts';
+
+  static TomSessionKind _pendingKindOf(TomClientJwtToken token) {
+    final kind = token.payload?[_pendingKindClaim];
+    return TomSessionKind.parse(kind is String ? kind : null);
+  }
+
+  static bool _phishingResistantOf(TomClientJwtToken token) =>
+      token.payload?[_phishingResistantClaim] == true;
+
+  static bool _pendingCalloutsOf(TomClientJwtToken token) =>
+      token.payload?[_noCalloutsClaim] != true;
+
   /// The live session the request's token names, or `null` without sessions
   /// or without a `sid`.
   static Future<TomSessionRecord?> _zoneSession([
@@ -1491,6 +1745,13 @@ class TomAuthenticationServer {
   /// the one [token] (the request's) carries — it must name the session, and
   /// is refused (`login.error.session.reauthorize`) when the user's grants
   /// were revoked after it was issued.
+  ///
+  /// The sign-in decision point is asked again first
+  /// ([TomSignInStage.refresh]): a block is `login.error.signin.blocked`, a
+  /// second factor it requires that the session did not prove
+  /// `login.error.signin.second-factor-required`, and the token is not
+  /// spent. The new tokens carry the session's last callout claims, with no
+  /// callout asked.
   Future<TomAuthenticationResult> refresh(
     TomAuthenticationMessage m, {
     String? keyThumbprint,
@@ -1498,6 +1759,22 @@ class TomAuthenticationServer {
   }) async {
     try {
       final sessions = _requireSessions();
+      // The sign-in decision point, asked again before the family rotates: a
+      // block, or a factor the session did not prove, refuses the renewal
+      // and leaves the token as it was. A spent or unknown token is the
+      // rotation's to refuse.
+      final live = await sessions.liveByRefreshToken(m.password);
+      if (live != null) {
+        final verdict = await TomSignInPolicies.checkSession(
+          live,
+          TomSignInStage.refresh,
+          sessions: sessions,
+        );
+        if (verdict is TomSignInBlocked) throw signInBlocked();
+        if (verdict is TomSignInSecondFactorRequired) {
+          throw signInFactorRequired();
+        }
+      }
       final TomRefreshedSession refreshed;
       try {
         refreshed = await sessions.refresh(

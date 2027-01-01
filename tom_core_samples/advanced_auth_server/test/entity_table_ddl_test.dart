@@ -92,6 +92,17 @@ void main() {
       });
     });
 
+    test('tom_session gains the columns of TomSessionRow.addSignInStateSql, '
+        'verbatim but for IF NOT EXISTS', () {
+      final sql = File('$_authSchemaDir[013]-auth_session_sign_in_state.sql')
+          .readAsStringSync();
+      // IF NOT EXISTS, since the folder is also the container's initdb hook.
+      expect(
+        sql.replaceAll(' IF NOT EXISTS', ''),
+        contains(TomSessionRow.addSignInStateSql),
+      );
+    });
+
     for (final pin in _entityPins) {
       test('${pin.table} is the entity createTableSql, verbatim', () {
         final sql = File('$_authSchemaDir${pin.migration}').readAsStringSync();

@@ -1,6 +1,8 @@
 /// The server-side sessions in a database: `tom_session`, a tenant table.
 library;
 
+import 'dart:convert';
+
 import 'package:tom_core_kernel/tom_core_kernel.dart';
 
 import '../datasources/read_replicas.dart';
@@ -140,6 +142,14 @@ class TomSessionRow {
   @TomDbColumn(columnName: 'end_cause')
   String? endCause;
 
+  /// The address the sign-in policies last decided for.
+  @TomDbColumn(columnName: 'address')
+  String? address;
+
+  /// The last callout's claims, a JSON object.
+  @TomDbColumn(columnName: 'callout_claims')
+  String? calloutClaims;
+
   /// Creates a row; every field defaults for the repository.
   TomSessionRow({
     this.id = -1,
@@ -172,10 +182,13 @@ class TomSessionRow {
     this.lastSeenAt,
     this.endedAt,
     this.endCause,
+    this.address,
+    this.calloutClaims,
   });
 
-  /// The table's DDL; the reference migration `[8]-create_tom_session.sql`
-  /// of the authentication module's tenant tree reproduces it.
+  /// The table's DDL as it was first shipped; the reference migration
+  /// `[8]-create_tom_session.sql` of the authentication module's tenant tree
+  /// reproduces it, and [addSignInStateSql] completes it.
   static const String createTableSql = '''
 CREATE TABLE IF NOT EXISTS tom_session (
   id BIGINT NOT NULL AUTO_INCREMENT,
@@ -215,6 +228,14 @@ CREATE TABLE IF NOT EXISTS tom_session (
   KEY ix_tom_session_user (tenant_id, username)
 );''';
 
+  /// The columns added since: the address the sign-in policies last decided
+  /// for and the last callout's claims. The reference migration
+  /// `[10]-add_tom_session_sign_in_state.sql` reproduces it; a table made by
+  /// [createTableSql] needs it too.
+  static const String addSignInStateSql = '''
+ALTER TABLE tom_session ADD COLUMN address VARCHAR(64) NULL;
+ALTER TABLE tom_session ADD COLUMN callout_claims TEXT NULL;''';
+
   /// The record this row holds.
   TomSessionRecord toRecord(String? tenant) => TomSessionRecord(
     id: sid,
@@ -245,6 +266,10 @@ CREATE TABLE IF NOT EXISTS tom_session (
     refreshKeyThumbprint: refreshKeyThumbprint,
     endedAt: endedAt?.toUtc(),
     endCause: TomSessionEndCause.tryParse(endCause),
+    address: address,
+    calloutClaims: calloutClaims == null
+        ? null
+        : (jsonDecode(calloutClaims!) as Map).cast<String, Object?>(),
   );
 
   /// Takes [record]'s values (all but the surrogate key and the version).
@@ -276,6 +301,9 @@ CREATE TABLE IF NOT EXISTS tom_session (
     lastSeenAt = record.lastSeenAt;
     endedAt = record.endedAt;
     endCause = record.endCause?.name;
+    address = record.address;
+    final claims = record.calloutClaims;
+    calloutClaims = claims == null ? null : jsonEncode(claims);
   }
 }
 

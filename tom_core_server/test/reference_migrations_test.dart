@@ -132,6 +132,16 @@ final List<_EntityPin> _entityPins = [
   ),
   (
     path: _migration(
+      'authentication',
+      _tenant,
+      '[10]-add_tom_session_sign_in_state.sql',
+    ),
+    version: '10',
+    description: 'add_tom_session_sign_in_state',
+    ddl: TomSessionRow.addSignInStateSql,
+  ),
+  (
+    path: _migration(
       'authorization',
       _tenant,
       '[1]-create_tom_resource_grants.sql',

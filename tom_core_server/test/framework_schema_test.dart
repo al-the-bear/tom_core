@@ -39,8 +39,12 @@ import 'fixtures/reflection_fixture.reflection.dart';
 /// Read from disk rather than re-typed, so what is compared is the file a DBA
 /// applies and not a parallel copy of it.
 List<TomMigrationArtifact> _chain(String directory) {
+  // In version order, as the orchestrator applies them: `[10]` after `[9]`.
+  int version(File file) => int.parse(
+    RegExp(r'\[([0-9]+)\]').firstMatch(file.uri.pathSegments.last)!.group(1)!,
+  );
   final files = Directory(directory).listSync().whereType<File>().toList()
-    ..sort((a, b) => a.path.compareTo(b.path));
+    ..sort((a, b) => version(a).compareTo(version(b)));
   return [
     for (final file in files)
       TomMigrationArtifact(file.uri.pathSegments.last, file.readAsStringSync()),
