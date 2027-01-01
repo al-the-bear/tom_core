@@ -135,7 +135,7 @@ see [Repairing a failed migration](../README_advanced_sample.md#repairing-a-fail
 Migrations with down scripts are rolled back the same way —
 `dart run bin/auth_server_start.dart --rollback-migrations=system/auth_db/auth_schema/<version>`;
 see [Rolling migrations back](../README_advanced_sample.md#rolling-migrations-back).
-The seeded credentials are (sample only — never ship them):
+The seeded credentials are (sample only — never ship them; the untagged `admin` row is a shared development bootstrap whose password `seedDemoPasswords()` sets at every boot, not a production pattern — see the samples' [hardening note](../README.md#before-you-copy-anything-hardening-for-production)):
 
 <!-- account-roster: auth-db -->
 

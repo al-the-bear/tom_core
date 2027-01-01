@@ -14,6 +14,14 @@ second pass** (TOTP), the Flutter-free client auth layer (`auth_client.dart` +
 `authorized_http.dart`) and its refresh-once-on-401, and the pre-login vs
 authenticated request paths.
 
+> **Development credentials.** Every password in this part — the `*-pass`
+> demo passwords and the shared `admin` account's `admin-pass` — and the
+> machine's development signing keys are for running the sample, not for a
+> deployment. A production application names its administrators as people (or
+> takes identities from an identity provider), gives its servers a real signing
+> key, and for production identities and administration uses Tom UAM; see the
+> samples' [hardening note](README.md#before-you-copy-anything-hardening-for-production).
+
 ## Token issuance at the auth server
 
 The auth server exposes five `/auth/*` endpoints (plus the public login-resources
@@ -84,7 +92,10 @@ hashing is the server's job, not the SQL's. At boot the auth server runs an
 idempotent `seedDemoPasswords()` that fills a demo password onto each seed user
 that still has none (<!-- account-roster: auth-db -->`admin`/`alice`/`bob`/`carol`/`dave`/`erin`/`audrey`<!-- /account-roster --> → `*-pass`), so
 the README `curl`s authenticate on first run; a user that already carries a hash
-is left untouched, so a real credential is never clobbered.
+is left untouched, so a real credential is never clobbered. It runs at every
+boot, whatever the environment: outside `dev`/`test` the only row it finds is
+the `[002]` administrator, which then gets `admin-pass` — one more reason the
+sample auth server is not a production bootstrap.
 
 ## The bearer token and the signing keys
 

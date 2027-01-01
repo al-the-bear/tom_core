@@ -91,10 +91,15 @@ not-yet-fetched sibling.
 
 Every sample pubspec declares `publish_to: none`. The samples are **teaching
 artifacts internal to the monorepo**, not pub.dev packages: they wire to Tom
-packages by relative `path:`, they ship seeded demo accounts and a
-`change-me-in-production` JWT secret, and they are meant to be read and run in
+packages by relative `path:`, they ship seeded demo accounts and sign tokens
+with this machine's development keys, and they are meant to be read and run in
 place, never depended on as a release. `publish_to: none` makes that explicit and
 prevents an accidental `dart pub publish`.
+
+> **Not a production setup.** The seeded accounts, the demo passwords, the
+> shared `admin` bootstrap and the framework's open defaults are for
+> development only; what a production application does instead is in the
+> samples' [hardening note](README.md#before-you-copy-anything-hardening-for-production).
 
 ## Reflection generation
 

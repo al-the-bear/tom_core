@@ -237,7 +237,7 @@ reading their URLs from the `AdvancedClientConfig` config bean. Launch with
 `--dart-define=TEST_MODE=true` to boot on a **seeded in-memory backend** instead
 — the opt-in offline mode, and the same fake the socket-free widget tests inject.
 
-**Seeded live accounts** (sample only — never ship them):
+**Seeded live accounts** (sample only — never ship them; what a production application does instead is in the samples' [hardening note](README.md#before-you-copy-anything-hardening-for-production)):
 
 <!-- account-roster: auth-db -->
 

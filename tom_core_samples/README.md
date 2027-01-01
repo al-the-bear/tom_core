@@ -9,6 +9,56 @@ running application — a todo-management system** — so the same domain model
 flows from the server, through the client, into the showcases. Read an article,
 open the matching sample, run it, change it.
 
+## Before you copy anything: hardening for production
+
+These samples run with seeded accounts and the framework's open defaults so
+that they work on first start. **None of that is a production setup**, and an
+application that copies a sample copies it too. Before an application built
+from these patterns goes near real users:
+
+1. **Seeded accounts and demo passwords are for development only.** The demo
+   seeds (`@dev,test` migrations: `alice`, `bob`, `carol`, `dave`, `erin`,
+   `audrey`) and the demo passwords `seedDemoPasswords()` fills in at boot
+   (`*-pass`) exist so the walk-throughs authenticate. `seedDemoPasswords()`
+   also sets `admin-pass` on the `[002]` administrator whenever that row has no
+   password yet — in every environment, a production apply included — so a
+   production deployment must never boot the sample auth server as it is.
+2. **The `[002]` admin bootstrap is a shared account.** One account named
+   `admin` that several people sign in to has no owner and leaves no trace of
+   who did what. A production application names its first administrator as a
+   person — created once, with a password or passkey that person sets — or
+   takes its identities from an identity provider (OpenID Connect, SAML, SCIM;
+   see [authentication](../tom_core_server/doc/authentication.md)), and gives
+   no account the name `admin`.
+3. **Switch the security defaults on.**
+   - *Endpoint access declarations.* An endpoint without an access declaration
+     is **open** until protection is switched on, and resource keys are not
+     enforced at all while it is off. Declare access on every endpoint
+     (`@TomPublicAccess()` where public is meant) and start production servers
+     with `tom.protection.resourceKeys=true` — see
+     [access control](../tom_core_server/doc/endpoints.md#access-control) and
+     [switching protection](../tom_core_server/doc/configuration.md#switching-protection-off-from-the-command-line).
+   - *The client authorization adapter.* With no adapter installed,
+     `TomAuthorization.resolveAuth` answers `full` for every element — the
+     development mode. A production client installs an adapter backed by the
+     grants the server issued — see the kernel's
+     [UI authorization](../tom_core_kernel/doc/security/security.md#tomauthorization-global-singleton).
+   - *A real signing key.* The samples set no JWT key and fall back to this
+     machine's development keys. Production servers are given their own
+     signing key (`jwtSigningKeyFile`, verification keys, issuer and audience) —
+     see [the signing keys](../tom_core_server/doc/authentication.md#the-signing-keys).
+4. **For production identities and administration, use Tom UAM.** The
+   samples' auth server is a teaching device. Tom applications are meant to
+   take users, administrators, roles and their grants from
+   [Tom UAM](../../../tom_uam/README.md), the framework's user and access
+   management product, rather than from a copy of this auth server.
+
+The advanced parts that seed accounts and configure authentication —
+[02](README_advanced_02_project_layout_build.md),
+[05](README_advanced_05_persistence_database.md) and
+[06](README_advanced_06_authentication.md) — and the
+[multi-tenant sample](multi_tenant_sample/README.md) point back to this note.
+
 This document is the **map**; each sample ships its own article-grade `README.md`
 with the depth. Nothing about a package's API is re-documented here — the samples
 *use* the Tom Core packages and link back to their READMEs

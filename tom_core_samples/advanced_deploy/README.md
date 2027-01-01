@@ -6,6 +6,15 @@ three servers: `advanced_auth_server`, `advanced_app_server` and
 same files deploy the sample to a local [kind](https://kind.sigs.k8s.io/)
 cluster, where its integration suites run against them.
 
+> **The template, not the sample's accounts.** The manifests are production
+> shaped — real keys, no demo data — but the auth server they run is still the
+> sample's: it applies the untagged `[002]` migration and `seedDemoPasswords()`
+> gives that shared `admin` account the password `admin-pass`. An application
+> deploying from this template brings its own first administrator, a person (or
+> an identity provider), switches the security defaults on and, for production
+> identities and administration, uses Tom UAM; see the samples'
+> [hardening note](../README.md#before-you-copy-anything-hardening-for-production).
+
 | File | What it is |
 | --- | --- |
 | `Dockerfile` | One multi-stage build for every server, parameterised by `PACKAGE` and `ENTRY` |

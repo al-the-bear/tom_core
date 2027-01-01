@@ -15,6 +15,14 @@ socket, then walks through what a deployment does with its tenants and prints
 what each step found. Serving requests is shown by the other samples; how a
 request names its tenant is shown here through `resolveRequest`.
 
+> **Not a production setup.** The sample's seed tenants, its database
+> credentials from the environment and the framework's open security defaults
+> are for running it, not for a deployment; a production application switches
+> the defaults on, gives every tenant's administrators personal accounts (or
+> takes identities from an identity provider) and, for production identities
+> and administration, uses Tom UAM. See the samples'
+> [hardening note](../README.md#before-you-copy-anything-hardening-for-production).
+
 ## The application
 
 Customers subscribe to plans and are invoiced; enterprise customers also hold

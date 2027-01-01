@@ -286,9 +286,11 @@ runner's, not MariaDB's) — the numeric order agrees with alphabetical for thes
 zero-padded names. The version is digits-only and the description is
 letters/underscores-only, both enforced by the runner's filename pattern.
 
-**This sample separates DDL, the production admin bootstrap, and demo content**
-into consecutively-numbered migrations, so a production apply seeds the
-administrator account while omitting every demo user. The migrations are numbered
+**This sample separates DDL, the admin bootstrap, and demo content** into
+consecutively-numbered migrations, so an apply outside `dev`/`test` seeds the
+sample's administrator account while omitting every demo user (the shared
+`admin` account is a development bootstrap; see the
+[hardening note](README.md#before-you-copy-anything-hardening-for-production)). The migrations are numbered
 `000, 001, 002, …`; the demo seeds carry the `@dev,test` tag so the runner skips
 them outside `dev`/`test`:
 
@@ -343,10 +345,17 @@ descriptors drift apart. There is no column migration alongside `auth_db` `[006]
 `auth_users.avatar_ref` already existed from `[000]` at the right width, so the
 avatar feature reuses a column rather than adding one.
 
-The **admin seed** (`auth_db` `[002]`, untagged) is the one seed a production
-apply keeps: just the administrator account, the `admin` role, and the assignment
-the `/admin/*` gate resolves against. The **demo seeds** (`@dev,test`) are the
-sample cast, skipped in production: in `auth_db`, three end-users (`alice`,
+The **admin seed** (`auth_db` `[002]`, untagged) is the one seed the runner does
+not skip outside `dev`/`test`: just the administrator account, the `admin` role,
+and the assignment the `/admin/*` gate resolves against. It is the *sample's*
+bootstrap, not a production pattern — a shared account named `admin`, whose
+password the auth server's `seedDemoPasswords()` sets to `admin-pass` at boot. A
+production application names its first administrator as a person or takes its
+identities from an identity provider; see the samples'
+[hardening note](README.md#before-you-copy-anything-hardening-for-production).
+
+The **demo seeds** (`@dev,test`) are the sample cast, skipped outside
+`dev`/`test`: in `auth_db`, three end-users (`alice`,
 `bob`, `carol`), the four project roles, a group, and the **32-row grant matrix**
 (8 graded `todo.item.*` keys × 4 project roles — the seven form fields plus the
 item's file column `todo.item.attachment`), plus `dave` from `[005]` —
@@ -369,10 +378,12 @@ format (part [06](README_advanced_06_authentication.md)).
 > project / 2 lists / 3 items / 1 comment / 2 subtasks / 2 shares; auth: 6 users —
 > <!-- account-roster: auth-db -->`admin`, `alice`, `bob`, `carol`, TOTP-enrolled `dave`, enrollable `erin` and the auditor `audrey`<!-- /account-roster --> —
 > / 7 roles / 3 user-roles / 1 group / 2 members / 32 grants), and the
-> cross-tier scenario stays green. A **production** apply runs only the untagged
-> migrations — the schema (including `[004]`'s second-factor columns) plus
-> `auth_db` `[002]` — so it lands **1 admin user / 1 role / 1 user-role** and
-> **no demo users, no grants, no app rows**.
+> cross-tier scenario stays green. An apply outside `dev`/`test` runs only the
+> untagged migrations — the schema (including `[004]`'s second-factor columns)
+> plus `auth_db` `[002]` — so it lands **1 admin user / 1 role / 1 user-role**
+> and **no demo users, no grants, no app rows**. That shows the tagging works; it
+> does not make the shared `admin` account a production bootstrap (see the
+> [hardening note](README.md#before-you-copy-anything-hardening-for-production)).
 
 ## Primary sources
 
