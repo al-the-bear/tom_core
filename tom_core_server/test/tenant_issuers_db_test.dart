@@ -241,6 +241,40 @@ void main() async {
       expect(principal.tenant, 'tiglobex');
     });
 
+    test('TI-AS: the authorization server\'s discovery names each tenant\'s '
+        'issuer and its own key set', () async {
+      final server = TomAuthorizationServer(audit: TomMemoryOidcAuditSink());
+      Future<Map<String, Object?>> discover(String segment) async {
+        final response = await server.discoveryResponse(segment);
+        expect(response.statusCode, 200);
+        return jsonDecode(await response.readAsString())
+            as Map<String, Object?>;
+      }
+
+      final acme = await discover('acme-gmbh');
+      final globex = await discover('tiglobex');
+      expect(acme['issuer'], 'https://id.example.test/t/acme-gmbh');
+      expect(globex['issuer'], 'https://id.example.test/t/tiglobex');
+      expect(
+        acme['jwks_uri'],
+        'https://id.example.test/t/acme-gmbh/.well-known/jwks.json',
+      );
+      expect(acme['id_token_signing_alg_values_supported'], ['RS256']);
+      expect(globex['id_token_signing_alg_values_supported'], ['ES256']);
+
+      // The key sets the two jwks_uri name are the tenants' own.
+      final acmeKids = kidsOf(await jwksAt('acme-gmbh'));
+      final globexKids = kidsOf(await jwksAt('tiglobex'));
+      expect(acmeKids, isNotEmpty);
+      expect(globexKids, isNotEmpty);
+      expect(acmeKids.toSet().intersection(globexKids.toSet()), isEmpty);
+
+      // A tenant's id is no segment when it has a slug; an unknown tenant
+      // has no issuer.
+      expect((await server.discoveryResponse('tiacme')).statusCode, 404);
+      expect((await server.discoveryResponse('initech')).statusCode, 404);
+    });
+
     test('TI-2: each tenant\'s token verifies through its own JWKS and not '
         'through the other\'s', () async {
       final acme = await minted('tiacme');

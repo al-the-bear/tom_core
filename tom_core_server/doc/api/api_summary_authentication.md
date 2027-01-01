@@ -297,6 +297,8 @@ they are held to.
 
 Sources: `lib/src/tomserver/authentication/authentication_server.dart`,
 `lib/src/tomserver/authentication/identity_export.dart`,
+`lib/src/tomserver/authentication/authorization_server.dart`,
+`lib/src/tomserver/authentication/authorization_server_hooks.dart`,
 `lib/src/tomserver/authentication/uam_guest_authentication.dart`,
 `lib/src/tomserver/authentication/scim_auth.dart`,
 `lib/src/tomserver/authentication/server_identity.dart`,
@@ -7251,6 +7253,493 @@ One tenant's export. In `authentication/identity_export.dart`.
 | `json` | `final String json` | The file's text, the same for a dry run. |
 | `summary` | `final Map<String, Object?> summary` | The file's `summary`. |
 | `path` | `final String? path` | Where it was written; `null` for a dry run. |
+
+### TomAuthorizationServer
+
+```dart
+class TomAuthorizationServer extends TomProtocolFeature
+```
+
+The OAuth 2.0 / OpenID Connect authorization server as a protocol feature, off until installed with `TomProtocolFeatures.install`: each issuer's discovery document at `/t/<segment>/.well-known/openid-configuration`, client authentication for the token-side endpoints, and the hooks the endpoints use. In `authentication/authorization_server.dart`.
+
+| Member | Signature | Description |
+| --- | --- | --- |
+| `TomAuthorizationServer` | `TomAuthorizationServer({TomOidcIssuerResolver issuers = const TomTenantOidcIssuerResolver(), TomOidcClientRegistry? clients, TomOidcUserAuthentication? userAuthentication, TomOidcConsentStore? consents, TomOidcClaimsProvider? claims, TomOidcScopePolicy scopes = const TomDefaultOidcScopePolicy(), TomOidcGrantPolicy grants = const TomDefaultOidcGrantPolicy(), TomOidcAuditSink audit = const TomAuditTrailOidcAuditSink(), TomOidcRateLimitClasses rateLimitClasses = const TomDefaultOidcRateLimitClasses()})` | The server over its hooks, each defaulting to its reference implementation. |
+| `featureName` | `static const String featureName` | `oidc-authorization-server`. |
+| `paths` | `static const Map<String, String> paths` | The endpoint paths under an issuer: discovery, jwks, authorize, token, userinfo, introspect, revoke, logout. |
+| `issuers` · `clients` · `userAuthentication` · `consents` · `claims` · `scopes` · `grants` · `audit` · `rateLimitClasses` | `final` | The hooks. |
+| `mountRoutes` | `void mountRoutes(Router router)` | Mounts `GET /t/<segment>/.well-known/openid-configuration`. |
+| `authenticators` | `List<TomRequestAuthenticator> get authenticators` | Claims the `Basic` scheme for the client credentials. |
+| `discoveryResponse` | `Future<Response> discoveryResponse(String segment)` | The discovery response of the issuer `segment` names; `404` for none. |
+| `discovery` | `Future<Map<String, Object?>> discovery(TomOidcIssuer issuer)` | The issuer's discovery document. |
+| `authenticateClient` | `Future<TomOidcClient> authenticateClient(TomOidcIssuer issuer, Request request, Map<String, String> form)` | The client a request authenticates as, by its registered method; throws `TomOidcError` `invalid_client` or `invalid_request`; audited. |
+| `basicCredentials` | `static (String, String)? basicCredentials(String? header)` | The client id and secret of a Basic header (each form-decoded), or `null`. |
+| `readForm` | `static Future<Map<String, String>> readForm(Request request)` | The form parameters, each once; `invalid_request` otherwise. |
+| `rateLimited` | `Future<Response?> rateLimited(String operation)` | Counts an operation in its class; the `429` refusal, or `null`. |
+
+### TomOidcError
+
+```dart
+class TomOidcError extends TomServerException
+```
+
+An OAuth 2.0 error response (RFC 6749 § 5.2): keys `oidc.invalid_request`, `oidc.invalid_client` (401, `WWW-Authenticate: Basic`), `oidc.invalid_grant`, `oidc.unauthorized_client`, `oidc.unsupported_grant_type`, `oidc.invalid_scope`, `oidc.access_denied` (403). Never sent as a framework error. In `authentication/authorization_server_hooks.dart`.
+
+| Member | Signature | Description |
+| --- | --- | --- |
+| `invalidRequest` · `invalidClient` · `invalidGrant` · `unauthorizedClient` · `unsupportedGrantType` · `invalidScope` · `accessDenied` | `named constructors` | One per error; `invalidClient` takes the `realm`. |
+| `error` | `final String error` | The RFC 6749 error code. |
+| `description` | `final String description` | The `error_description` the client receives. |
+| `status` | `final int status` | The HTTP status. |
+| `headers` | `final Map<String, String> headers` | Headers it is answered with. |
+| `toResponse` | `Response toResponse()` | JSON `{error, error_description}`, `Cache-Control: no-store`. |
+
+### TomOidcIssuer
+
+```dart
+class TomOidcIssuer
+```
+
+One issuer: the tenant it serves, its path segment and its identifier. In `authentication/authorization_server_hooks.dart`.
+
+| Member | Signature | Description |
+| --- | --- | --- |
+| `TomOidcIssuer` | `const TomOidcIssuer({required String? tenant, required String segment, required String issuer})` | An issuer. |
+| `tenant` · `segment` · `issuer` | `final` | The tenant (`null`: the deployment), the segment after `/t/`, the issuer URL. |
+| `endpoint` | `String endpoint(String path)` | The URL of an endpoint under the issuer. |
+
+### TomOidcIssuerResolver
+
+```dart
+abstract interface class TomOidcIssuerResolver
+```
+
+Which issuer a `/t/<segment>` path names, and its keys. In `authentication/authorization_server_hooks.dart`.
+
+| Member | Signature | Description |
+| --- | --- | --- |
+| `resolve` | `Future<TomOidcIssuer?> resolve(String segment)` | The issuer, or `null` (answered `404`). |
+| `keySet` | `Future<Map<String, Object?>> keySet(TomOidcIssuer issuer)` | Its JSON Web Key Set. |
+
+### TomTenantOidcIssuerResolver
+
+```dart
+class TomTenantOidcIssuerResolver implements TomOidcIssuerResolver
+```
+
+The reference resolver: each tenant's issuer of `TomTenantIssuers` whose path is `/t/<segment>`, its keys the tenant's. In `authentication/authorization_server_hooks.dart`.
+
+| Member | Signature | Description |
+| --- | --- | --- |
+| `TomTenantOidcIssuerResolver` | `const TomTenantOidcIssuerResolver([TomTenantIssuers? issuers])` | Over `issuers`, or the installed ones. |
+| `issuers` | `final TomTenantIssuers? issuers` | The issuers used; `null` reads the installed ones at each call. |
+
+### TomOidcClientAuthMethod
+
+How a client authenticates at the token-side endpoints (RFC 7591
+`token_endpoint_auth_method`). In `authentication/authorization_server_hooks.dart`.
+
+| Value | Meaning |
+| --- | --- |
+| `clientSecretBasic` | HTTP Basic with the client id and secret (`client_secret_basic`). |
+| `clientSecretPost` | The client id and secret in the form body (`client_secret_post`). |
+| `none` | No authentication: a public client, which proves itself with PKCE (`none`). |
+
+| Member | Signature | Description |
+| --- | --- | --- |
+| `wireName` | `final String wireName` | The name RFC 7591 and discovery use. |
+
+### TomOidcGrantTypes
+
+```dart
+abstract final class TomOidcGrantTypes
+```
+
+The grant types: `authorizationCode`, `refreshToken`, `clientCredentials`, `tokenExchange`, and `all`. In `authentication/authorization_server_hooks.dart`.
+
+### TomOidcClient
+
+```dart
+class TomOidcClient
+```
+
+A registered client; its secret kept only as a hash. In `authentication/authorization_server_hooks.dart`.
+
+| Member | Signature | Description |
+| --- | --- | --- |
+| `TomOidcClient` | `TomOidcClient({required String clientId, String? name, List<String> redirectUris = const [], List<String> postLogoutRedirectUris = const [], Set<String> grantTypes = const {TomOidcGrantTypes.authorizationCode}, Set<String> scopes = const {'openid'}, TomOidcClientAuthMethod authMethod = TomOidcClientAuthMethod.clientSecretBasic, String? secretHash, bool firstParty = false})` | A client. |
+| `clientId` · `name` · `redirectUris` · `postLogoutRedirectUris` · `grantTypes` · `scopes` · `authMethod` · `secretHash` · `firstParty` | `final` | Its registration. |
+| `isPublic` | `bool get isPublic` | Whether it has no secret. |
+| `allowsRedirectUri` · `allowsPostLogoutRedirectUri` | `bool allowsRedirectUri(String uri)` | Exact matches. |
+| `verifySecret` | `bool verifySecret(String secret)` | Constant-time comparison with the hash. |
+| `hashSecret` | `static String hashSecret(String secret)` | `sha256:` and the base64url SHA-256. |
+| `generateSecret` | `static String generateSecret()` | 32 random bytes, base64url. |
+
+### TomOidcClientRegistry
+
+```dart
+abstract interface class TomOidcClientRegistry
+```
+
+The registered clients of each issuer. In `authentication/authorization_server_hooks.dart`.
+
+| Member | Signature | Description |
+| --- | --- | --- |
+| `client` | `Future<TomOidcClient?> client(TomOidcIssuer issuer, String clientId)` | The client, or `null`. |
+
+### TomMemoryOidcClientRegistry
+
+```dart
+class TomMemoryOidcClientRegistry implements TomOidcClientRegistry
+```
+
+The reference registry, in memory, per tenant. In `authentication/authorization_server_hooks.dart`.
+
+| Member | Signature | Description |
+| --- | --- | --- |
+| `register` | `void register(TomOidcClient client, {String? tenant})` | Registers a client of a tenant. |
+| `remove` | `void remove(String clientId, {String? tenant})` | Removes it. |
+
+### TomOidcAuthenticationRequest
+
+```dart
+class TomOidcAuthenticationRequest
+```
+
+What an authorization request asks of the sign-in: `prompt`, `max_age`, `acr_values`, `login_hint`. In `authentication/authorization_server_hooks.dart`.
+
+| Member | Signature | Description |
+| --- | --- | --- |
+| `TomOidcAuthenticationRequest` | `const TomOidcAuthenticationRequest({required TomOidcIssuer issuer, required TomOidcClient client, required Request request, Set<String> prompt = const {}, Duration? maxAge, List<String> acrValues = const [], String? loginHint})` | A request. |
+| `issuer` · `client` · `request` · `prompt` · `maxAge` · `acrValues` · `loginHint` | `final` | Its parts. |
+
+### TomOidcAuthenticatedUser
+
+```dart
+class TomOidcAuthenticatedUser
+```
+
+A signed-in user: `sub`, `auth_time`, `amr`, `acr`, the session id. In `authentication/authorization_server_hooks.dart`.
+
+| Member | Signature | Description |
+| --- | --- | --- |
+| `TomOidcAuthenticatedUser` | `const TomOidcAuthenticatedUser({required String subject, required DateTime authTime, List<String> amr = const [], String? acr, String? sessionId})` | A user. |
+| `subject` · `authTime` · `amr` · `acr` · `sessionId` | `final` | Its claims. |
+
+### TomOidcInteraction
+
+```dart
+sealed class TomOidcInteraction
+```
+
+The outcome of a `TomOidcUserAuthentication`. In `authentication/authorization_server_hooks.dart`.
+
+### TomOidcSignedIn
+
+```dart
+final class TomOidcSignedIn extends TomOidcInteraction
+```
+
+The user is signed in. In `authentication/authorization_server_hooks.dart`.
+
+| Member | Signature | Description |
+| --- | --- | --- |
+| `user` | `final TomOidcAuthenticatedUser user` | The user. |
+
+### TomOidcInteractionRequired
+
+```dart
+final class TomOidcInteractionRequired extends TomOidcInteraction
+```
+
+The user must interact first: the page or redirect to answer. In `authentication/authorization_server_hooks.dart`.
+
+| Member | Signature | Description |
+| --- | --- | --- |
+| `response` | `final Response response` | The page or redirect. |
+
+### TomOidcInteractionRefused
+
+```dart
+final class TomOidcInteractionRefused extends TomOidcInteraction
+```
+
+Refused without interaction (`login_required`) or by the user (`access_denied`). In `authentication/authorization_server_hooks.dart`.
+
+| Member | Signature | Description |
+| --- | --- | --- |
+| `error` · `description` | `final` | The error code and its description. |
+
+### TomOidcUserAuthentication
+
+```dart
+abstract interface class TomOidcUserAuthentication
+```
+
+Signs the user in, or up, for an authorization request. In `authentication/authorization_server_hooks.dart`.
+
+| Member | Signature | Description |
+| --- | --- | --- |
+| `authenticate` | `Future<TomOidcInteraction> authenticate(TomOidcAuthenticationRequest request)` | The user, or what must happen first. |
+
+### TomFixedOidcUserAuthentication
+
+```dart
+class TomFixedOidcUserAuthentication implements TomOidcUserAuthentication
+```
+
+A reference that signs every request in as one user, for tests and samples. In `authentication/authorization_server_hooks.dart`.
+
+| Member | Signature | Description |
+| --- | --- | --- |
+| `user` | `final TomOidcAuthenticatedUser user` | The user. |
+
+### TomOidcSignIn
+
+The application's sign-in for an authorization request, as
+`TomCallbackOidcUserAuthentication` calls it. In
+`authentication/authorization_server_hooks.dart`.
+
+```dart
+typedef TomOidcSignIn =
+    Future<TomOidcInteraction> Function(TomOidcAuthenticationRequest request);
+```
+
+### TomCallbackOidcUserAuthentication
+
+```dart
+class TomCallbackOidcUserAuthentication implements TomOidcUserAuthentication
+```
+
+A reference answering through the application's callback. In `authentication/authorization_server_hooks.dart`.
+
+| Member | Signature | Description |
+| --- | --- | --- |
+| `callback` | `final TomOidcSignIn callback` | The application's sign-in. |
+
+### TomOidcConsentStore
+
+```dart
+abstract interface class TomOidcConsentStore
+```
+
+The scopes each user consented to per client. In `authentication/authorization_server_hooks.dart`.
+
+| Member | Signature | Description |
+| --- | --- | --- |
+| `granted` | `Future<Set<String>> granted(TomOidcIssuer issuer, String subject, String clientId)` | The consented scopes. |
+| `grant` | `Future<void> grant(TomOidcIssuer issuer, String subject, String clientId, Set<String> scopes)` | Adds to them. |
+| `revoke` | `Future<void> revoke(TomOidcIssuer issuer, String subject, String clientId)` | Withdraws the consent. |
+
+### TomMemoryOidcConsentStore
+
+```dart
+class TomMemoryOidcConsentStore implements TomOidcConsentStore
+```
+
+The reference consent store, in memory. In `authentication/authorization_server_hooks.dart`.
+
+### TomOidcClaimsRequest
+
+```dart
+class TomOidcClaimsRequest
+```
+
+The subject, client and granted scopes claims are asked for. In `authentication/authorization_server_hooks.dart`.
+
+| Member | Signature | Description |
+| --- | --- | --- |
+| `TomOidcClaimsRequest` | `const TomOidcClaimsRequest({required TomOidcIssuer issuer, required TomOidcClient client, required String subject, required Set<String> scopes})` | A request. |
+| `issuer` · `client` · `subject` · `scopes` | `final` | Its parts. |
+
+### TomOidcClaimsProvider
+
+```dart
+abstract interface class TomOidcClaimsProvider
+```
+
+The user claims of the ID token, the access token and userinfo; the protocol claims are the server's. In `authentication/authorization_server_hooks.dart`.
+
+| Member | Signature | Description |
+| --- | --- | --- |
+| `supportedClaims` | `Set<String> get supportedClaims` | The claims discovery announces. |
+| `idTokenClaims` · `accessTokenClaims` · `userinfoClaims` | `Future<Map<String, Object?>> idTokenClaims(TomOidcClaimsRequest request)` | The claims of each. |
+
+### TomMapOidcClaimsProvider
+
+```dart
+class TomMapOidcClaimsProvider implements TomOidcClaimsProvider
+```
+
+The reference provider: each subject's claims from a map, released by the standard scopes. In `authentication/authorization_server_hooks.dart`.
+
+| Member | Signature | Description |
+| --- | --- | --- |
+| `TomMapOidcClaimsProvider` | `TomMapOidcClaimsProvider(Map<String, Map<String, Object?>> claimsOf)` | Over the claims of each subject. |
+| `claimsOf` | `final Map<String, Map<String, Object?>> claimsOf` | The claims. |
+| `scopeClaims` | `static const Map<String, List<String>> scopeClaims` | The claims each standard scope releases. |
+
+### TomOidcScopePolicy
+
+```dart
+abstract interface class TomOidcScopePolicy
+```
+
+The scopes a client is granted and its tokens' audience. In `authentication/authorization_server_hooks.dart`.
+
+| Member | Signature | Description |
+| --- | --- | --- |
+| `supportedScopes` | `Set<String> get supportedScopes` | The scopes discovery announces. |
+| `grantedScopes` | `Future<Set<String>> grantedScopes(TomOidcIssuer issuer, TomOidcClient client, Set<String> requested)` | The granted scopes; `invalid_scope` otherwise. |
+| `audienceFor` | `Future<List<String>> audienceFor(TomOidcIssuer issuer, TomOidcClient client, Set<String> scopes, {String? resource})` | The access token's `aud`. |
+
+### TomDefaultOidcScopePolicy
+
+```dart
+class TomDefaultOidcScopePolicy implements TomOidcScopePolicy
+```
+
+The reference policy: the standard scopes and extra ones; a client is granted its own; the audience is the client or the resource. In `authentication/authorization_server_hooks.dart`.
+
+| Member | Signature | Description |
+| --- | --- | --- |
+| `TomDefaultOidcScopePolicy` | `const TomDefaultOidcScopePolicy({Set<String> extraScopes = const {}})` | The policy. |
+| `standardScopes` | `static const Set<String> standardScopes` | `openid`, `profile`, `email`, `phone`, `address`, `offline_access`. |
+| `extraScopes` | `final Set<String> extraScopes` | The installation's own scopes. |
+
+### TomOidcTokenExchange
+
+```dart
+class TomOidcTokenExchange
+```
+
+A token exchange asked for (RFC 8693): subject, actor, audience, scopes. In `authentication/authorization_server_hooks.dart`.
+
+| Member | Signature | Description |
+| --- | --- | --- |
+| `TomOidcTokenExchange` | `const TomOidcTokenExchange({required String subject, String? actor, String? audience, Set<String> scopes = const {}})` | An exchange. |
+| `subject` · `actor` · `audience` · `scopes` | `final` | Its parts. |
+
+### TomOidcGrantPolicy
+
+```dart
+abstract interface class TomOidcGrantPolicy
+```
+
+Which grants a client may use, refresh tokens and token exchanges. In `authentication/authorization_server_hooks.dart`.
+
+| Member | Signature | Description |
+| --- | --- | --- |
+| `mayUseGrant` | `Future<bool> mayUseGrant(TomOidcIssuer issuer, TomOidcClient client, String grantType)` | Whether the grant is the client's. |
+| `mayIssueRefreshToken` | `Future<bool> mayIssueRefreshToken(TomOidcIssuer issuer, TomOidcClient client, Set<String> scopes)` | Whether it gets a refresh token. |
+| `mayExchange` | `Future<bool> mayExchange(TomOidcIssuer issuer, TomOidcClient client, TomOidcTokenExchange exchange)` | Whether the exchange is allowed. |
+
+### TomOidcExchangeDecision
+
+Whether a client may make a token exchange, as
+`TomDefaultOidcGrantPolicy.exchangeAllowed` decides it. In
+`authentication/authorization_server_hooks.dart`.
+
+```dart
+typedef TomOidcExchangeDecision =
+    Future<bool> Function(
+      TomOidcIssuer issuer,
+      TomOidcClient client,
+      TomOidcTokenExchange exchange,
+    );
+```
+
+### TomDefaultOidcGrantPolicy
+
+```dart
+class TomDefaultOidcGrantPolicy implements TomOidcGrantPolicy
+```
+
+The reference policy: registered grants; a refresh token with `offline_access` or for a first-party client; token exchange refused unless allowed. In `authentication/authorization_server_hooks.dart`.
+
+| Member | Signature | Description |
+| --- | --- | --- |
+| `TomDefaultOidcGrantPolicy` | `const TomDefaultOidcGrantPolicy({TomOidcExchangeDecision? exchangeAllowed})` | The policy. |
+| `exchangeAllowed` | `final TomOidcExchangeDecision? exchangeAllowed` | Decides an exchange; `null` refuses all. |
+
+### TomOidcEvent
+
+```dart
+class TomOidcEvent
+```
+
+One protocol event: name, issuer, client, subject, outcome, detail, time. In `authentication/authorization_server_hooks.dart`.
+
+| Member | Signature | Description |
+| --- | --- | --- |
+| `TomOidcEvent` | `TomOidcEvent({required String name, required String issuer, String? clientId, String? subject, TomAuditOutcome outcome = TomAuditOutcome.succeeded, String? detail, DateTime? at})` | An event. |
+| `name` · `issuer` · `clientId` · `subject` · `outcome` · `detail` · `at` | `final` | Its parts; never a secret or token. |
+
+### TomOidcAuditSink
+
+```dart
+abstract interface class TomOidcAuditSink
+```
+
+Where the protocol events go. In `authentication/authorization_server_hooks.dart`.
+
+| Member | Signature | Description |
+| --- | --- | --- |
+| `record` | `Future<void> record(TomOidcEvent event)` | Records an event. |
+
+### TomAuditTrailOidcAuditSink
+
+```dart
+class TomAuditTrailOidcAuditSink implements TomOidcAuditSink
+```
+
+The reference sink: each event an audit-trail entry (action `execute`, target the event's name, target key the client). In `authentication/authorization_server_hooks.dart`.
+
+### TomMemoryOidcAuditSink
+
+```dart
+class TomMemoryOidcAuditSink implements TomOidcAuditSink
+```
+
+A sink keeping the events, for tests. In `authentication/authorization_server_hooks.dart`.
+
+| Member | Signature | Description |
+| --- | --- | --- |
+| `events` | `final List<TomOidcEvent> events` | The events, oldest first. |
+
+### TomOidcOperations
+
+```dart
+abstract final class TomOidcOperations
+```
+
+The operation names the endpoints count as: `discovery`, `authorize`, `token`, `userinfo`, `introspect`, `revoke`, `logout`, and `all`. In `authentication/authorization_server_hooks.dart`.
+
+### TomOidcRateLimitClasses
+
+```dart
+abstract interface class TomOidcRateLimitClasses
+```
+
+The rate-limit class of each endpoint. In `authentication/authorization_server_hooks.dart`.
+
+| Member | Signature | Description |
+| --- | --- | --- |
+| `classOf` | `String? classOf(String operation)` | The class, or `null` for none. |
+
+### TomDefaultOidcRateLimitClasses
+
+```dart
+class TomDefaultOidcRateLimitClasses implements TomOidcRateLimitClasses
+```
+
+The reference classes: authorize, token and logout in `authentication`; userinfo, introspection and revocation in `authorization`; discovery in none. In `authentication/authorization_server_hooks.dart`.
+
+| Member | Signature | Description |
+| --- | --- | --- |
+| `TomDefaultOidcRateLimitClasses` | `const TomDefaultOidcRateLimitClasses({String authenticationClass = 'authentication', String authorizationClass = 'authorization'})` | The classes. |
+| `authenticationClass` · `authorizationClass` | `final String` | The two classes. |
+| `operations` | `List<TomRateLimitOperation> operations()` | The operations in their classes, for `TomRateLimitOperations`. |
 
 ### TomUamGuestAuthenticationService
 

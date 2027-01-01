@@ -411,6 +411,44 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | `TomMemoryIdentityExportSource` | class | The rows given, for tests. |
 | `TomIdentityExportManifest` | class | The roles the application's manifest declares. |
 | `TomIdentityExportException` | class | A refusal of the identity export. |
+| `TomAuthorizationServer` | class | The OAuth 2.0 / OpenID Connect authorization server as a protocol feature, off until installed with `TomProtocolFeatures.install`: each issuer's discovery document at `/t/<segment>/.well-known/openid-configuration`, client authentication for the token-side endpoints, and the hooks the endpoints use. |
+| `TomOidcError` | class | An OAuth 2.0 error response (RFC 6749 § 5.2): keys `oidc.invalid_request`, `oidc.invalid_client` (401, `WWW-Authenticate: Basic`), `oidc.invalid_grant`, `oidc.unauthorized_client`, `oidc.unsupported_grant_type`, `oidc.invalid_scope`, `oidc.access_denied` (403). |
+| `TomOidcIssuer` | class | One issuer: the tenant it serves, its path segment and its identifier. |
+| `TomOidcIssuerResolver` | class | Which issuer a `/t/<segment>` path names, and its keys. |
+| `TomTenantOidcIssuerResolver` | class | The reference resolver: each tenant's issuer of `TomTenantIssuers` whose path is `/t/<segment>`, its keys the tenant's. |
+| `TomOidcClientAuthMethod` | enum | How a client authenticates: `clientSecretBasic` (`client_secret_basic`), `clientSecretPost` (`client_secret_post`), `none`. |
+| `TomOidcGrantTypes` | class | The grant types: `authorizationCode`, `refreshToken`, `clientCredentials`, `tokenExchange`, and `all`. |
+| `TomOidcClient` | class | A registered client; its secret kept only as a hash. |
+| `TomOidcClientRegistry` | class | The registered clients of each issuer. |
+| `TomMemoryOidcClientRegistry` | class | The reference registry, in memory, per tenant. |
+| `TomOidcAuthenticationRequest` | class | What an authorization request asks of the sign-in: `prompt`, `max_age`, `acr_values`, `login_hint`. |
+| `TomOidcAuthenticatedUser` | class | A signed-in user: `sub`, `auth_time`, `amr`, `acr`, the session id. |
+| `TomOidcInteraction` | class | The outcome of a `TomOidcUserAuthentication`. |
+| `TomOidcSignedIn` | class | The user is signed in. |
+| `TomOidcInteractionRequired` | class | The user must interact first: the page or redirect to answer. |
+| `TomOidcInteractionRefused` | class | Refused without interaction (`login_required`) or by the user (`access_denied`). |
+| `TomOidcUserAuthentication` | class | Signs the user in, or up, for an authorization request. |
+| `TomFixedOidcUserAuthentication` | class | A reference that signs every request in as one user, for tests and samples. |
+| `TomCallbackOidcUserAuthentication` | class | A reference answering through the application's callback. |
+| `TomOidcConsentStore` | class | The scopes each user consented to per client. |
+| `TomMemoryOidcConsentStore` | class | The reference consent store, in memory. |
+| `TomOidcClaimsRequest` | class | The subject, client and granted scopes claims are asked for. |
+| `TomOidcClaimsProvider` | class | The user claims of the ID token, the access token and userinfo; the protocol claims are the server's. |
+| `TomMapOidcClaimsProvider` | class | The reference provider: each subject's claims from a map, released by the standard scopes. |
+| `TomOidcScopePolicy` | class | The scopes a client is granted and its tokens' audience. |
+| `TomDefaultOidcScopePolicy` | class | The reference policy: the standard scopes and extra ones; a client is granted its own; the audience is the client or the resource. |
+| `TomOidcTokenExchange` | class | A token exchange asked for (RFC 8693): subject, actor, audience, scopes. |
+| `TomOidcGrantPolicy` | class | Which grants a client may use, refresh tokens and token exchanges. |
+| `TomDefaultOidcGrantPolicy` | class | The reference policy: registered grants; a refresh token with `offline_access` or for a first-party client; token exchange refused unless allowed. |
+| `TomOidcEvent` | class | One protocol event: name, issuer, client, subject, outcome, detail, time. |
+| `TomOidcAuditSink` | class | Where the protocol events go. |
+| `TomAuditTrailOidcAuditSink` | class | The reference sink: each event an audit-trail entry (action `execute`, target the event's name, target key the client). |
+| `TomMemoryOidcAuditSink` | class | A sink keeping the events, for tests. |
+| `TomOidcOperations` | class | The operation names the endpoints count as: `discovery`, `authorize`, `token`, `userinfo`, `introspect`, `revoke`, `logout`, and `all`. |
+| `TomOidcRateLimitClasses` | class | The rate-limit class of each endpoint. |
+| `TomDefaultOidcRateLimitClasses` | class | The reference classes: authorize, token and logout in `authentication`; userinfo, introspection and revocation in `authorization`; discovery in none. |
+| `TomOidcSignIn` | typedef | The application's sign-in for an authorization request. |
+| `TomOidcExchangeDecision` | typedef | Whether a client may make a token exchange. |
 | `TomUamGuestAuthenticationService` | class | The guest login whose rights Tom UAM keeps. |
 | `TomGuestRightsAuthority` | abstract interface class | Where the guest principal's rights come from. |
 | `TomHttpGuestRightsAuthority` | class | The guest rights from Tom UAM's `effectiveRights`. |
@@ -1697,6 +1735,7 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | `TomAuditSeqRow` | Audit |
 | `TomAuditSink` | Audit |
 | `TomAuditTrail` | Audit |
+| `TomAuditTrailOidcAuditSink` | Authentication |
 | `TomAuditTrailRow` | Audit |
 | `TomAuditTrailSource` | Audit Reports |
 | `TomAuditTriggerRow` | Audit |
@@ -1717,6 +1756,7 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | `TomAuthorizationCacheExecutor` | Authorization |
 | `TomAuthorizationCacheRetrieveMessage` | Authorization |
 | `TomAuthorizationCacheStoreMessage` | Authorization |
+| `TomAuthorizationServer` | Authentication |
 | `TomAuthStateCodec` | Authorization |
 | `TomBaseServerConfiguration` | Configuration |
 | `TomBinaryOperator` | Object Persistence |
@@ -1773,6 +1813,7 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | `TomCacheRemoveMessage` | Cache |
 | `TomCacheRetrieveMessage` | Cache |
 | `TomCacheStoreMessage` | Cache |
+| `TomCallbackOidcUserAuthentication` | Authentication |
 | `TomCanonicalDdl` | Datasources |
 | `TomChainVersion` | Database Migration |
 | `TomChartType` | Export |
@@ -1850,6 +1891,9 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | `tomDefaultAuthenticationMiddleware` | Server |
 | `TomDefaultErrorHandler` | Endpoints |
 | `TomDefaultHealthAnalyzer` | Health Check |
+| `TomDefaultOidcGrantPolicy` | Authentication |
+| `TomDefaultOidcRateLimitClasses` | Authentication |
+| `TomDefaultOidcScopePolicy` | Authentication |
 | `TomDelegationMode` | Authorization |
 | `TomDelegationResolver` | Authorization |
 | `TomDelete` | Datasources |
@@ -1958,6 +2002,7 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | `TomFileSlot` | Endpoints |
 | `TomFileSlotException` | Endpoints |
 | `TomFileSlots` | Endpoints |
+| `TomFixedOidcUserAuthentication` | Authentication |
 | `tomFormatCellAsText` | Export |
 | `TomFormBindingException` | Endpoints |
 | `TomFormFile` | Endpoints |
@@ -2073,6 +2118,7 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | `tomLoggingMiddleware` | Server |
 | `TomLoginException` | Authentication |
 | `TomLogoutTokenDelivery` | Authentication |
+| `TomMapOidcClaimsProvider` | Authentication |
 | `TomMemory2FAEnrolmentStore` | Authentication |
 | `TomMemory2FAGraceStore` | Authentication |
 | `TomMemoryAddressBlockStore` | Rate Limiting |
@@ -2103,6 +2149,9 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | `TomMemoryMerkleLogStore` | Audit |
 | `TomMemoryMessageTransport` | Messaging |
 | `TomMemoryOAuthTokenStore` | Authentication |
+| `TomMemoryOidcAuditSink` | Authentication |
+| `TomMemoryOidcClientRegistry` | Authentication |
+| `TomMemoryOidcConsentStore` | Authentication |
 | `TomMemoryPasskeyChallengeStore` | Authentication |
 | `TomMemoryQuorumStore` | Authorization |
 | `TomMemoryRateLimiter` | Rate Limiting |
@@ -2190,6 +2239,32 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | `TomOAuthTokenStore` | Authentication |
 | `TomOAuthTokenTransport` | Authentication |
 | `TomObjectClockSettingStore` | Server |
+| `TomOidcAuditSink` | Authentication |
+| `TomOidcAuthenticatedUser` | Authentication |
+| `TomOidcAuthenticationRequest` | Authentication |
+| `TomOidcClaimsProvider` | Authentication |
+| `TomOidcClaimsRequest` | Authentication |
+| `TomOidcClient` | Authentication |
+| `TomOidcClientAuthMethod` | Authentication |
+| `TomOidcClientRegistry` | Authentication |
+| `TomOidcConsentStore` | Authentication |
+| `TomOidcError` | Authentication |
+| `TomOidcEvent` | Authentication |
+| `TomOidcExchangeDecision` | Authentication |
+| `TomOidcGrantPolicy` | Authentication |
+| `TomOidcGrantTypes` | Authentication |
+| `TomOidcInteraction` | Authentication |
+| `TomOidcInteractionRefused` | Authentication |
+| `TomOidcInteractionRequired` | Authentication |
+| `TomOidcIssuer` | Authentication |
+| `TomOidcIssuerResolver` | Authentication |
+| `TomOidcOperations` | Authentication |
+| `TomOidcRateLimitClasses` | Authentication |
+| `TomOidcScopePolicy` | Authentication |
+| `TomOidcSignedIn` | Authentication |
+| `TomOidcSignIn` | Authentication |
+| `TomOidcTokenExchange` | Authentication |
+| `TomOidcUserAuthentication` | Authentication |
 | `TomOneTimeCodeSet` | Authentication |
 | `TomOpenApiServer` | Endpoints |
 | `TomOpenApiService` | Endpoints |
@@ -2618,6 +2693,7 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | `TomTenantKeys` | Authentication |
 | `TomTenantKeyState` | Authentication |
 | `TomTenantMoveReport` | Tenancy |
+| `TomTenantOidcIssuerResolver` | Authentication |
 | `TomTenantPathResolver` | Tenancy |
 | `TomTenantPoolSettings` | Tenancy |
 | `TomTenantProviderSets` | Authentication |

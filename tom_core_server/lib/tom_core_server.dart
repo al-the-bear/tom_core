@@ -41,6 +41,8 @@ export 'src/tomserver/audit_reports/audit_reports_endpoint.dart';
 export 'src/tomserver/audit_reports/audit_reports_service.dart';
 export 'src/tomserver/audit_reports/audit_view.dart';
 export 'src/tomserver/authentication/api_keys.dart';
+export 'src/tomserver/authentication/authorization_server.dart';
+export 'src/tomserver/authentication/authorization_server_hooks.dart';
 export 'src/tomserver/authentication/identity_export.dart';
 export 'src/tomserver/authentication/uam_guest_authentication.dart';
 export 'src/tomserver/authentication/authentication_server.dart';

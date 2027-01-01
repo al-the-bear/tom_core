@@ -1,3 +1,27 @@
+## Unreleased
+
+### Added — the authorization server's hooks, discovery and client authentication
+
+- **`TomAuthorizationServer`** (`authentication/authorization_server.dart`):
+  tom_core_server as an OAuth 2.0 / OpenID Connect authorization server, a
+  protocol feature off until installed. Each tenant's issuer
+  `https://<host>/t/<segment>` answers its discovery document at
+  `<issuer>/.well-known/openid-configuration` — endpoints, response type
+  `code`, PKCE `S256` only, grants, scopes, claims, the signing algorithms of
+  the tenant's keys, client authentication methods — and announces the
+  tenant's key set as `jwks_uri`. Clients authenticate at the token-side
+  endpoints by HTTP Basic, the form or not at all (public clients);
+  failures are RFC 6749 errors (`TomOidcError`, `invalid_client` with `401`
+  and `WWW-Authenticate: Basic`).
+- **The hooks** (`authentication/authorization_server_hooks.dart`), each with
+  a reference implementation: issuer resolver (`TomTenantOidcIssuerResolver`),
+  client registry with secrets as hashes (`TomMemoryOidcClientRegistry`),
+  user-authentication interaction (`TomFixedOidcUserAuthentication`,
+  `TomCallbackOidcUserAuthentication`), consent store, claims provider by
+  scope, scope and audience policy, grant and token-exchange policy (exchange
+  closed unless allowed), audit events (`TomAuditTrailOidcAuditSink`) and
+  rate-limit classes (`TomDefaultOidcRateLimitClasses`).
+
 ## 1.55.0
 
 ### Added — guest logins backed by Tom UAM

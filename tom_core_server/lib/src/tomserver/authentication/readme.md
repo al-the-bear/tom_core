@@ -443,6 +443,7 @@ platform, each answering a `TomWorkloadIdentity`.
 | `TomScimAuthenticator` · `TomScimSecretAuthenticator` · `TomScimServiceAccountAuthenticator` · `TomScimActor` · `tomScimBearerOf` | Who may call: a static secret (SHA-256 digests, compared in constant time) or a service account's OAuth access token holding the provisioning right, and the actor a request runs as. In `scim_auth.dart`. |
 | `TomScimIdentityDirectory` | Single sign-on over the provisioned users, with roles from their groups. In `scim_directory.dart`. |
 | `TomIdentityExport` · `TomIdentityExportAccounts` · `TomExportedAccount` · `TomExportedRole` · `TomExportedAccountPage` · `TomIdentityExportSource` · `TomSqlIdentityExportSource` · `TomMemoryIdentityExportSource` · `TomIdentityExportManifest` · `TomIdentityExportResult` · `TomIdentityExportException` · `identityExportSchemaJson` | The identity export into Tom UAM's JSON import format: the application's accounts through a hook, tom_core's own tables read directly (second-factor mechanisms only, never their secrets), the hash carried over with its scheme and encoding, one owner-only file per tenant, validated by the checked-in schema. In `identity_export.dart`. |
+| `TomAuthorizationServer` · `TomOidcIssuer` · `TomOidcIssuerResolver` · `TomTenantOidcIssuerResolver` · `TomOidcClient` · `TomOidcClientRegistry` · `TomMemoryOidcClientRegistry` · `TomOidcUserAuthentication` · `TomOidcConsentStore` · `TomOidcClaimsProvider` · `TomOidcScopePolicy` · `TomOidcGrantPolicy` · `TomOidcAuditSink` · `TomOidcRateLimitClasses` · `TomOidcError` | The OAuth 2.0 / OpenID Connect authorization server as a protocol feature: each tenant's issuer `/t/<segment>` with its discovery document and key set, client authentication (Basic, form, none), and the hooks an installation plugs in with their reference implementations. In `authorization_server.dart` and `authorization_server_hooks.dart`. |
 | `TomUamGuestAuthenticationService` · `TomGuestRightsAuthority` · `TomHttpGuestRightsAuthority` · `TomGuestRightsConnection` · `TomGuestRight` · `TomGuestRightsException` | Guest logins whose rights Tom UAM keeps: the guest preset's rights from `effectiveRights` (`guest: true`), asked as the application's service account, cached per tenant and application under the `rights` epoch, none when there is no guest preset or Tom UAM does not answer. In `uam_guest_authentication.dart`. |
 | `TomApiKeys` · `TomApiKeyException` | Issues, rotates, revokes and checks API keys; `install` makes it the one the request pipeline reads `X-API-Key` with. In `api_keys.dart`. |
 | `TomServiceAccount` · `TomApiKey` · `TomIssuedApiKey` · `TomApiKeyIdentity` | The account, a key's stored record (the hash of its secret, never the secret), a key as issued — the one time its value is visible — and the key a request authenticated with, in the request zone. In `api_keys.dart`. |
@@ -499,6 +500,18 @@ platform, each answering a `TomWorkloadIdentity`.
 | --- | --- | --- |
 | `identity_export.source.unknown_datasource` | `TomIdentityExportException` | `TomSqlIdentityExportSource` reads the second-factor enrolments from a data source that is not a registered SQL data source. |
 | `identity_export.manifest.without_roles` | `TomIdentityExportException` | `TomIdentityExportManifest.fromFile` reads a manifest with no top-level `roles` list. |
+
+### Error keys raised by the authorization server
+
+| Key | Exception | Meaning |
+| --- | --- | --- |
+| `oidc.invalid_request` | `TomOidcError` | A parameter is missing, repeated or malformed; two authentication methods or client ids (400). |
+| `oidc.invalid_client` | `TomOidcError` | An unknown client, a missing or wrong secret, another method than the registered one (401, `WWW-Authenticate: Basic`). |
+| `oidc.invalid_grant` | `TomOidcError` | A code or refresh token that is invalid, expired, revoked or another client's (400). |
+| `oidc.unauthorized_client` | `TomOidcError` | A client using a grant it may not (400). |
+| `oidc.unsupported_grant_type` | `TomOidcError` | A grant the server does not know (400). |
+| `oidc.invalid_scope` | `TomOidcError` | A scope that is unknown or not the client's (400). |
+| `oidc.access_denied` | `TomOidcError` | The user or a policy refused (403). |
 
 ### Error keys raised by the guest rights
 

@@ -1,0 +1,388 @@
+/// The OAuth 2.0 / OpenID Connect authorization server as a protocol feature
+/// of tom_core_server: each tenant's issuer `https://<host>/t/<segment>`, its
+/// discovery document, its key set, and the endpoints built on the hooks of
+/// `authorization_server_hooks.dart`.
+///
+/// ```dart
+/// TomProtocolFeatures.install([
+///   TomAuthorizationServer(
+///     clients: registry,
+///     userAuthentication: mySignIn,
+///   ),
+/// ]);
+/// ```
+///
+/// It is off until installed. Installed, it mounts
+/// `GET /t/<segment>/.well-known/openid-configuration` for every issuer
+/// [TomOidcIssuerResolver] resolves; the key set is the tenant's, served by
+/// `TomTenantJwksServer` at `/t/<segment>/.well-known/jwks.json`. Discovery
+/// announces the endpoints under the issuer — `authorize`, `token`,
+/// `userinfo`, `introspect`, `revoke`, `logout` ([TomAuthorizationServer.paths]).
+///
+/// Clients authenticate at the token-side endpoints as they are registered
+/// ([authenticateClient]): HTTP Basic (`client_secret_basic`), the form
+/// (`client_secret_post`), or not at all for a public client (`none`). A
+/// failure is `invalid_client`, `401` with `WWW-Authenticate: Basic`.
+library;
+
+import 'dart:convert';
+
+import 'package:shelf/shelf.dart';
+import 'package:shelf_router/shelf_router.dart';
+
+import '../audit/audit_record.dart';
+import '../endpoints/protocol_feature.dart';
+import '../ratelimit/rate_limit.dart';
+import '../ratelimit/rate_limit_operations.dart';
+import 'authorization_server_hooks.dart';
+import 'request_authenticators.dart';
+
+/// The authorization server; see the library documentation.
+class TomAuthorizationServer extends TomProtocolFeature {
+  /// The server over its hooks; each defaults to its reference
+  /// implementation, the client registry to an empty one.
+  TomAuthorizationServer({
+    this.issuers = const TomTenantOidcIssuerResolver(),
+    TomOidcClientRegistry? clients,
+    this.userAuthentication,
+    TomOidcConsentStore? consents,
+    TomOidcClaimsProvider? claims,
+    this.scopes = const TomDefaultOidcScopePolicy(),
+    this.grants = const TomDefaultOidcGrantPolicy(),
+    this.audit = const TomAuditTrailOidcAuditSink(),
+    this.rateLimitClasses = const TomDefaultOidcRateLimitClasses(),
+  }) : clients = clients ?? TomMemoryOidcClientRegistry(),
+       consents = consents ?? TomMemoryOidcConsentStore(),
+       claims = claims ?? TomMapOidcClaimsProvider(const {});
+
+  /// The feature's name.
+  static const String featureName = 'oidc-authorization-server';
+
+  /// The paths of the endpoints under an issuer.
+  static const Map<String, String> paths = {
+    'discovery': '.well-known/openid-configuration',
+    'jwks': '.well-known/jwks.json',
+    'authorize': 'authorize',
+    'token': 'token',
+    'userinfo': 'userinfo',
+    'introspect': 'introspect',
+    'revoke': 'revoke',
+    'logout': 'logout',
+  };
+
+  /// Which issuer a request names.
+  final TomOidcIssuerResolver issuers;
+
+  /// The registered clients.
+  final TomOidcClientRegistry clients;
+
+  /// Signs the user in for an authorization request; `null` until the
+  /// authorization endpoint is used.
+  final TomOidcUserAuthentication? userAuthentication;
+
+  /// The users' consents.
+  final TomOidcConsentStore consents;
+
+  /// The claims per client.
+  final TomOidcClaimsProvider claims;
+
+  /// The scopes a client is granted and the audience of its tokens.
+  final TomOidcScopePolicy scopes;
+
+  /// The grants a client may use.
+  final TomOidcGrantPolicy grants;
+
+  /// Where the protocol events go.
+  final TomOidcAuditSink audit;
+
+  /// The rate-limit class of each endpoint.
+  final TomOidcRateLimitClasses rateLimitClasses;
+
+  @override
+  String get name => featureName;
+
+  @override
+  void mountRoutes(Router router) {
+    router.get(
+      '/t/<segment>/${paths['discovery']}',
+      (Request request, String segment) => discoveryResponse(segment),
+    );
+  }
+
+  /// The Basic credentials of a client are the token endpoint's to read, not
+  /// the framework's.
+  @override
+  List<TomRequestAuthenticator> get authenticators => const [
+    _ClientCredentialsHeader(),
+  ];
+
+  @override
+  Map<String, Map<String, Object?>> get openApiPaths => {
+    '/t/{segment}/${paths['discovery']}': {
+      'get': {
+        'operationId': TomOidcOperations.discovery,
+        'summary': 'The OpenID Connect discovery document of an issuer.',
+        'parameters': [
+          {
+            'name': 'segment',
+            'in': 'path',
+            'required': true,
+            'schema': {'type': 'string'},
+          },
+        ],
+        'responses': {
+          '200': {'description': 'The discovery document.'},
+          '404': {'description': 'No issuer at this path.'},
+        },
+      },
+    },
+  };
+
+  /// The discovery response of the issuer [segment] names: `404` for none.
+  Future<Response> discoveryResponse(String segment) async {
+    final refused = await rateLimited(TomOidcOperations.discovery);
+    if (refused != null) return refused;
+    final issuer = await issuers.resolve(segment);
+    if (issuer == null) {
+      return Response.notFound(
+        'No issuer at this path.',
+        headers: {'content-type': 'text/plain; charset=utf-8'},
+      );
+    }
+    return Response.ok(
+      jsonEncode(await discovery(issuer)),
+      headers: {
+        'content-type': 'application/json; charset=utf-8',
+        'cache-control': 'public, max-age=300',
+      },
+    );
+  }
+
+  /// [issuer]'s discovery document (OpenID Connect Discovery 1.0 § 3, RFC
+  /// 8414).
+  Future<Map<String, Object?>> discovery(TomOidcIssuer issuer) async {
+    final keySet = await issuers.keySet(issuer);
+    final algorithms = <String>{
+      for (final key in (keySet['keys'] as List?) ?? const [])
+        if (key is Map && key['alg'] is String) key['alg'] as String,
+    };
+    const authMethods = ['client_secret_basic', 'client_secret_post', 'none'];
+    return {
+      'issuer': issuer.issuer,
+      'authorization_endpoint': issuer.endpoint(paths['authorize']!),
+      'token_endpoint': issuer.endpoint(paths['token']!),
+      'userinfo_endpoint': issuer.endpoint(paths['userinfo']!),
+      'jwks_uri': issuer.endpoint(paths['jwks']!),
+      'introspection_endpoint': issuer.endpoint(paths['introspect']!),
+      'revocation_endpoint': issuer.endpoint(paths['revoke']!),
+      'end_session_endpoint': issuer.endpoint(paths['logout']!),
+      'scopes_supported': (scopes.supportedScopes.toList()..sort()),
+      'response_types_supported': const ['code'],
+      'response_modes_supported': const ['query'],
+      'grant_types_supported': TomOidcGrantTypes.all,
+      'subject_types_supported': const ['public'],
+      'id_token_signing_alg_values_supported': algorithms.isEmpty
+          ? const ['RS256']
+          : (algorithms.toList()..sort()),
+      'token_endpoint_auth_methods_supported': authMethods,
+      'introspection_endpoint_auth_methods_supported': authMethods,
+      'revocation_endpoint_auth_methods_supported': authMethods,
+      'code_challenge_methods_supported': const ['S256'],
+      'claims_supported': (claims.supportedClaims.toList()..sort()),
+      'claims_parameter_supported': false,
+      'request_parameter_supported': false,
+      'request_uri_parameter_supported': false,
+      'authorization_response_iss_parameter_supported': true,
+    };
+  }
+
+  /// The client [request] authenticates as at [issuer], with the form
+  /// parameters [form] (`client_id`, `client_secret`).
+  ///
+  /// The method is the one the client is registered with: HTTP Basic
+  /// (`client_secret_basic`: `client_id` and secret form-encoded, then
+  /// base64), the form (`client_secret_post`), or `none` — the `client_id`
+  /// alone, for a public client. Throws [TomOidcError] `invalid_client` for
+  /// an unknown client, a missing or wrong secret, or another method than
+  /// the registered one, and `invalid_request` when the request uses two
+  /// methods or names two clients. Each outcome is an audit event.
+  Future<TomOidcClient> authenticateClient(
+    TomOidcIssuer issuer,
+    Request request,
+    Map<String, String> form,
+  ) async {
+    try {
+      final client = await _authenticateClient(issuer, request, form);
+      await audit.record(
+        TomOidcEvent(
+          name: 'oidc.client.authenticated',
+          issuer: issuer.issuer,
+          clientId: client.clientId,
+          detail: client.authMethod.wireName,
+        ),
+      );
+      return client;
+    } on TomOidcError catch (error) {
+      await audit.record(
+        TomOidcEvent(
+          name: 'oidc.client.refused',
+          issuer: issuer.issuer,
+          clientId: form['client_id'],
+          outcome: TomAuditOutcome.denied,
+          detail: error.error,
+        ),
+      );
+      rethrow;
+    }
+  }
+
+  Future<TomOidcClient> _authenticateClient(
+    TomOidcIssuer issuer,
+    Request request,
+    Map<String, String> form,
+  ) async {
+    TomOidcError refused(String why) =>
+        TomOidcError.invalidClient(why, realm: issuer.issuer);
+    final basic = basicCredentials(request.headers['authorization']);
+    final postedSecret = form['client_secret'];
+    if (basic != null && postedSecret != null) {
+      throw TomOidcError.invalidRequest(
+        'The client authenticated by more than one method.',
+      );
+    }
+    final formId = form['client_id'];
+    if (basic != null && formId != null && formId != basic.$1) {
+      throw TomOidcError.invalidRequest('Two client ids were sent.');
+    }
+    final clientId = basic?.$1 ?? formId;
+    if (clientId == null || clientId.isEmpty) {
+      throw refused('The client did not identify itself.');
+    }
+    final client = await clients.client(issuer, clientId);
+    if (client == null) throw refused('Unknown client.');
+    final method = basic != null
+        ? TomOidcClientAuthMethod.clientSecretBasic
+        : postedSecret != null
+        ? TomOidcClientAuthMethod.clientSecretPost
+        : TomOidcClientAuthMethod.none;
+    if (method != client.authMethod) {
+      throw refused(
+        'The client is registered to authenticate by '
+        '${client.authMethod.wireName}.',
+      );
+    }
+    final secret = basic?.$2 ?? postedSecret;
+    if (method != TomOidcClientAuthMethod.none &&
+        (secret == null || !client.verifySecret(secret))) {
+      throw refused('The client secret is wrong.');
+    }
+    return client;
+  }
+
+  /// The client id and secret of an HTTP Basic `Authorization` header (RFC
+  /// 6749 § 2.3.1: each form-encoded before the base64), or `null` when
+  /// [header] is no Basic header.
+  ///
+  /// Throws [TomOidcError] `invalid_request` for a Basic header that cannot
+  /// be read.
+  static (String, String)? basicCredentials(String? header) {
+    if (header == null) return null;
+    final space = header.indexOf(' ');
+    if (space < 0 || header.substring(0, space).toLowerCase() != 'basic') {
+      return null;
+    }
+    try {
+      final decoded = utf8.decode(
+        base64.decode(base64.normalize(header.substring(space + 1).trim())),
+      );
+      final colon = decoded.indexOf(':');
+      if (colon < 0) {
+        throw TomOidcError.invalidRequest('The Basic credentials lack a ":".');
+      }
+      return (
+        Uri.decodeQueryComponent(decoded.substring(0, colon)),
+        Uri.decodeQueryComponent(decoded.substring(colon + 1)),
+      );
+    } on FormatException {
+      throw TomOidcError.invalidRequest('The Basic credentials are malformed.');
+    }
+  }
+
+  /// The form parameters of [request] (`application/x-www-form-urlencoded`),
+  /// each once.
+  ///
+  /// Throws [TomOidcError] `invalid_request` for another content type, a
+  /// body that is no form, or a parameter sent twice (RFC 6749 § 3.1).
+  static Future<Map<String, String>> readForm(Request request) async {
+    final type = request.headers['content-type'] ?? '';
+    if (!type.toLowerCase().startsWith('application/x-www-form-urlencoded')) {
+      throw TomOidcError.invalidRequest(
+        'The request must be application/x-www-form-urlencoded.',
+      );
+    }
+    final body = await request.readAsString();
+    final form = <String, String>{};
+    try {
+      for (final pair in body.split('&')) {
+        if (pair.isEmpty) continue;
+        final equals = pair.indexOf('=');
+        final name = Uri.decodeQueryComponent(
+          equals < 0 ? pair : pair.substring(0, equals),
+        );
+        final value = equals < 0
+            ? ''
+            : Uri.decodeQueryComponent(pair.substring(equals + 1));
+        if (form.containsKey(name)) {
+          throw TomOidcError.invalidRequest('The parameter $name is repeated.');
+        }
+        form[name] = value;
+      }
+    } on ArgumentError {
+      throw TomOidcError.invalidRequest('The form is malformed.');
+    }
+    return form;
+  }
+
+  /// Counts [operation] in its rate-limit class ([rateLimitClasses]) with the
+  /// installed rate limits, and answers the refusal — RFC 6749's `429` form
+  /// — or `null` when it may go on (or no limits are installed).
+  Future<Response?> rateLimited(String operation) async {
+    final limits = TomRateLimits.current;
+    final rateLimitClass = rateLimitClasses.classOf(operation);
+    if (limits == null || rateLimitClass == null) return null;
+    try {
+      await limits.enforce(operation, rateLimitClass: rateLimitClass);
+      return null;
+    } on TomRateLimitedException catch (limited) {
+      return Response(
+        429,
+        body: jsonEncode({
+          'error': 'temporarily_unavailable',
+          'error_description': 'Too many requests.',
+        }),
+        headers: {
+          'content-type': 'application/json; charset=utf-8',
+          'retry-after': '${limited.retryAfter}',
+          'cache-control': 'no-store',
+        },
+      );
+    }
+  }
+}
+
+/// Claims the `Basic` scheme for the authorization server: the token-side
+/// endpoints read a client's credentials themselves ([TomAuthorizationServer
+/// .authenticateClient]), so the framework leaves the header unread.
+class _ClientCredentialsHeader extends TomRequestAuthenticator {
+  const _ClientCredentialsHeader();
+
+  @override
+  Future<TomRequestAuthentication?> authenticate(
+    Request request,
+    TomRequestBody body,
+  ) async => null;
+
+  @override
+  bool readsAuthorizationScheme(String scheme) =>
+      scheme.toLowerCase() == 'basic';
+}
